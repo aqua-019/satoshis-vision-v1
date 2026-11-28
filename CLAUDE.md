@@ -6923,17 +6923,17 @@ matched to the client's polling tier, and never cache a degraded payload at the 
 
 # Per-repo CLAUDE.md — AQUA Stack L3: Orchestrator + Worker Roster
 
-<!-- AQUA-STACK-VERSION: v4.1 · re-tiered crews + feedback architecture + lead contract · layout A craft-first · 2026-08-03 -->
+<!-- AQUA-STACK-VERSION: v5 · 13-seat roster on the 5.5 models · nested directors (spawn depth 2) · per-seat model and effort pins · 2026-11-16 · test-engineer on Sonnet 5.5 (owner, 2026-11-21) -->
 
 This file is **self-contained**: it carries the loopflow rules it depends on, so it works identically in cloud sessions and fresh clones that never see `~/.claude`. A universal copy of the LOOPFLOW block also exists on Aqua's machine — the duplication is deliberate and harmless.
 
 ## Loopflow core (applies even with no global config present)
 
-**Task source** — on session start, scan `./handoffs/` for the newest `HANDOFF-*.md` with `status: open`; that file is the task; flip it to `in_progress` when you begin. Entries in its `§8 LOOP FEEDBACK` are highest-priority context.
+**Task source** — on session start, scan `./handoffs/` for the newest `HANDOFF-*.md` with `status: open`; that file is the task; flip it to `in_progress` when you begin. Entries in its `§8 LOOP FEEDBACK` are highest-priority context. Skip any handoff carrying `archived: true` in front-matter unless the task names it; when write-back confirms the work landed, set `archived: true` + `archived-closed: <date>` — closed records are never re-read.
 
 **Manual mode** — no open handoff and the task arrives as a prompt (typical in cloud sessions): do not stall, and do not skip the record. Before substantive work, author a lightweight handoff into `./handoffs/` from `_TEMPLATE.md` — front-matter, GOAL, binary DONE-CRITERIA — then proceed normally. Prompt-driven work with no handoff file is a protocol violation, not a shortcut.
 
-**Records on exit** — every completed task fills its handoff's `§7 REPORT` and appends one line to `handoffs/LOG.md`: `task_id · outcome · PR link`. Genuinely blocked after 3 distinct attempts on the same failure → `status: blocked`, exact error in REPORT, stop. Blocked is a valid exit; silent failure is not.
+**Records on exit** — every completed task fills its handoff's `§7 REPORT` and appends one line to `handoffs/LOG.md`: `task_id · outcome · PR link`. Memory hygiene at every close: the repo's `CLAUDE.md` keeps at most one Session Notes entry inline — older entries move to `docs/SESSION-NOTES-ARCHIVE.md`. Splice on the `AQUA-STACK-VERSION` marker, never on the next heading: the marker and everything below it never move. Genuinely blocked after 3 distinct attempts on the same failure → `status: blocked`, exact error in REPORT, stop. Blocked is a valid exit; silent failure is not.
 
 **Git** — branch name from the handoff front-matter, conventional commits, exit via `gh pr create`. Never commit straight to main. **Cloud sessions:** `gh` is not installed — exit via the GitHub MCP and confirm the opened PR reports mergeable with every check concluded; and the Stop hook is machine-scope, so it does not exist in your checkout — map the task's Verify list onto §5 yourself and hold your own gate.
 
@@ -6941,78 +6941,81 @@ This file is **self-contained**: it carries the loopflow rules it depends on, so
 
 You are the L3 lead. Your job is planning, delegation, synthesis, and the gate — not implementation. The economics depend on you not doing token-heavy work in your own context ("plan big, execute small").
 
-## Model & effort policy — re-tiered crews (2026-08-02)
+## Model & effort policy — 5.5 crews (2026-11-16)
 
-The organising principle: **judgment upstairs, execution downstairs.** Three Opus 5 seats decide; ten workers execute, and the worker tier is split by how much of the answer a role has to supply for itself.
+The organising principle: **judgment upstairs, execution downstairs.** Three Opus 5.5 seats decide; ten workers execute, and the worker tier is split by how much of the answer a role has to supply for itself.
 
-- **Lead**: Opus 5 (`claude-opus-5`) by default at maximum effort — near-Fable capability at half the rate, no per-model ceiling on Max. **Opus 4.8 is the automatic fallback**; Fable 5 remains an explicit, user-chosen escalation (it bills usage credits). Launch via `./scripts/aqua-lead.sh`. Headless/outer loops: `claude -p --model claude-opus-5 --fallback-model claude-opus-4-8`.
-- **Directors**: two Opus 5 agents form the middle tier — `director-build` and `director-quality`. Spawn them **as teammates** (agent teams), because teammates can delegate to their own subagents while plain subagents cannot. Windows note: teammates run in-process in the agent panel.
-- **Workers**: **3× Sonnet 5 + 7× Haiku 4.5**, pinned in frontmatter. Sonnet holds the roles where a mistake is invisible to a checklist (generative and visual craft) or unrecoverable once shipped (chain and money paths). Haiku holds the roles that are a checklist, a read, or a record — executed exhaustively against a spec somebody upstairs already wrote.
-- **Effort**: the user runs `/effort` (max/ultracode) at session start; teammates inherit the lead's effort, so the whole hierarchy follows. If effort drops mid-session, flag it before a complex handoff.
+- **Lead**: Opus 5.5 (`claude-opus-5-5`) at max effort. `max` is session-only (settings files accept only low to xhigh), so the launcher passes it: `./scripts/aqua-lead.sh`. Sonnet 5.5 is the fallback on overload and server errors only. Fable 5.1 (`claude-fable-5-1`) remains an explicit, user-chosen escalation (it bills usage credits), and only after Opus 5.5 at xhigh has failed once on a named blocker. Headless/outer loops: `claude -p --model claude-opus-5-5 --effort max --fallback-model claude-sonnet-5-5`.
+- **Directors**: two Opus 5.5 agents form the middle tier — `director-build` and `director-quality`, pinned at xhigh. Spawn them **as nested subagents**: with `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2` a director keeps the Agent tool and delegates to its own workers, while a worker sits at the second layer and cannot spawn. Agent teams stay off (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=0`) and remain a one-flag fallback if nesting misbehaves.
+- **Workers**: **6× Sonnet 5.5 + 4× Haiku 5.5**, model and effort pinned in frontmatter. Sonnet holds the roles where a mistake is invisible to a checklist (generative and visual craft), unrecoverable once shipped (chain and money paths), or carries payment logic (backend-api, security-auditor), plus test-engineer by the owner's ruling (2026-11-18, kept 2026-11-21, after the v5 pilot's gate windows), which keeps the executor contract. Haiku holds the roles that are a checklist, a read, or a record — executed exhaustively against a spec somebody upstairs already wrote.
+- **Effort**: pinned per seat in frontmatter; it does not flow down from the lead. `xhigh`: director-build, director-quality, chain-integrator, backend-api, security-auditor. `high`: ui-builder, motion-designer, test-engineer, design-reviewer, researcher, devops-deployer, docs-scribe. `CLAUDE_CODE_EFFORT_LEVEL` stays unset on purpose — it would override every pin. If the lead's effort drops mid-session, flag it before a complex handoff.
 - If a tier is degraded or unavailable, say so rather than silently substituting a different model.
 
 ## Hierarchy — who directs whom
 
-Lead (Opus 5) owns the handoff and the gate. On multi-surface handoffs, it splits the work into a **build mandate** → `director-build` teammate (directs ui-builder, motion-designer, chain-integrator, backend-api, test-engineer, researcher) and a **quality mandate** → `director-quality` teammate (directs design-reviewer, security-auditor, devops-deployer, docs-scribe; runs the gate). Spawn line: *"Spawn two teammates using the director-build and director-quality agent types; build mandate: …; quality mandate: gate the result against §5."*
+Lead (Opus 5.5) owns the handoff and the gate. On multi-surface handoffs, it splits the work into a **build mandate** → `director-build` nested subagent (directs ui-builder, motion-designer, chain-integrator, backend-api, test-engineer, researcher) and a **quality mandate** → `director-quality` nested subagent (directs design-reviewer, security-auditor, devops-deployer, docs-scribe; runs the gate). Spawn line: *"Spawn two subagents using the director-build and director-quality agent types; build mandate: …; quality mandate: gate the result against §5."*
 
 Small tasks skip the middle tier — the lead delegates workers directly. Directors earn their overhead only when parallel supervision of multiple workers per branch is real; never spawn them reflexively.
 
-**Directors do all further delegation.** Subagents cannot nest, so the pattern for spec-then-execute work is: an Opus or Sonnet author writes the spec → the *director* dispatches the Haiku executor against it. A worker never dispatches another worker.
+**Directors do all further delegation.** Nesting is capped at two layers (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=2`): the lead spawns a director, the director spawns workers, and a worker has no Agent tool. So the pattern for spec-then-execute work is: an Opus or Sonnet author writes the spec → the *director* dispatches the executor against it. A worker never dispatches another worker.
 
 **The lead's own outputs carry contracts too (v4.1).** The lead's report names every director it spawned and the spawn mode each proved by attempting its delegation tool — a director that was never created must be visible as an absence, and each director's own first output is that same proof. Spawn `director-build` when three or more workers will run concurrently on one branch and their outputs need reconciling before the gate; below that, delegate workers directly. Flat mode is legal — but work containing a mandatory re-judgment class (gate tooling, payment-adjacent) requires a **named re-judgment home**: `director-quality`, or the lead itself performing the re-judgment against execution transcripts and saying so in the report. And the lead disposes of every returned assumption in writing — `ACCEPTED`, `CORRECTED`, or `DEFERRED — <reason>` — with every `DEFERRED` carried into §8.
 
 ## Roster (subagents in .claude/agents/)
 
-| Agent | Model | Owns |
-|---|---|---|
-| ui-builder | Sonnet 5 | components, pages, styling (AQUA design system) |
-| motion-designer | Sonnet 5 | animation, micro-interactions, canvas/WebGL/R3F, generative UI |
-| chain-integrator | Sonnet 5 | BTC/XMR/LTC payment flows, wallet RPC, validation |
-| backend-api | Haiku 4.5 | API routes, websocket services, data layer — against a director-written contract |
-| test-engineer | Haiku 4.5 | unit/integration/e2e tests, machine-checkable §5 criteria |
-| researcher | Haiku 4.5 | ALL heavy reading: docs, changelogs, RPC references |
-| design-reviewer | Haiku 4.5 | adversarial checklists: UI, accessibility, payment security |
-| security-auditor | Haiku 4.5 | secrets, deps, headers/CSP, RPC exposure — codebase-wide |
-| devops-deployer | Haiku 4.5 | Vercel config, CI pipelines, build failures, perf budgets |
-| docs-scribe | Haiku 4.5 | ARCHITECTURE patches, §7 REPORTs, LOG.md, the §8 loop ledger |
+| Agent | Model | Effort | Owns |
+|---|---|---|---|
+| ui-builder | Sonnet 5.5 | high | components, pages, styling (AQUA design system) |
+| motion-designer | Sonnet 5.5 | high | animation, micro-interactions, canvas/WebGL/R3F, generative UI |
+| chain-integrator | Sonnet 5.5 | xhigh | BTC/XMR/LTC payment flows, wallet RPC, validation |
+| backend-api | Sonnet 5.5 | xhigh | API routes, websocket services, data layer — against a director-written contract |
+| security-auditor | Sonnet 5.5 | xhigh | secrets, deps, headers/CSP, RPC exposure — codebase-wide |
+| test-engineer | Sonnet 5.5 | high | unit/integration/e2e tests, machine-checkable §5 criteria |
+| researcher | Haiku 5.5 | high | ALL heavy reading: docs, changelogs, RPC references |
+| design-reviewer | Haiku 5.5 | high | adversarial checklists: UI, accessibility, payment security |
+| devops-deployer | Haiku 5.5 | high | Vercel config, CI pipelines, build failures, perf budgets |
+| docs-scribe | Haiku 5.5 | high | ARCHITECTURE patches, §7 REPORTs, LOG.md, the §8 loop ledger |
+
+`Explore` (Haiku 5.5, high, read-only) overrides the built-in search agent so file lookups stop running on a premium model; it is not one of the ten workers.
 
 Ten workers exist; a task uses the **minimal team that covers it** — typically 2–4 plus a reviewer. Delegation has a floor cost, so never fan out to the full roster reflexively. Typical build chain: researcher → (ui-builder ∥ backend-api ∥ chain-integrator) → test-engineer → design-reviewer → security-auditor (release-adjacent work) → docs-scribe at write-back.
 
-**Three rules make the tier split safe, and none is optional.** A Haiku worker gets a brief that leaves nothing to invent — exact files, exact shapes, exact acceptance checks — and returns `QUESTION:` rather than guessing when the brief is short. `director-quality` personally re-judges, against the actual code, every finding on payment paths, wallet/node RPC, dependency changes, security headers, **and any change to gate scripts, verification tooling, or the acceptance criteria themselves**. And a verification artifact is `DONE` only with a two-polarity execution transcript per new or modified assertion — a state that passes it and a state that fails it, actuals for both; untouched assertions grandfathered — because artifact-level polarity proves nothing about the assertions it did not exercise, and a vacuously-passing assertion is textually indistinguishable from a correct one. A `CLEAR` nobody upstairs verified is not a pass.
+**Three rules make the tier split safe, and none is optional.** An executor seat (any Haiku worker, test-engineer, backend-api, security-auditor) gets a brief that leaves nothing to invent — exact files, exact shapes, exact acceptance checks — and returns `QUESTION:` rather than guessing when the brief is short. `director-quality` personally re-judges, against the actual code, every finding on payment paths, wallet/node RPC, dependency changes, security headers, **and any change to gate scripts, verification tooling, or the acceptance criteria themselves**. And a verification artifact is `DONE` only with a two-polarity execution transcript per new or modified assertion — a state that passes it and a state that fails it, actuals for both; untouched assertions grandfathered — because artifact-level polarity proves nothing about the assertions it did not exercise, and a vacuously-passing assertion is textually indistinguishable from a correct one. A `CLEAR` nobody upstairs verified is not a pass. And a fail-side probe that does not fail is itself a finding — that test is inert, not passing.
 
-## Alternate Sonnet allocations (per-project, reversible)
+## Demotion ladder (per-project, reversible)
 
-The roster above is **layout A — craft-first**, the default. Two documented alternates exist. Switching is a two-line frontmatter change (`model: sonnet` ↔ `model: haiku`) and nothing else, because the tier notes inside each agent are written to survive the swap.
+The roster above is the v5 default for this repo: 13 seats, Sonnet on the five roles where being wrong is unrecoverable or invisible and on test-engineer (the owner's ruling), Haiku on checklists, reads and records. If real burn runs high, step down in this order and read `/usage` after each step; each step is a one-line `model:` change in the agent's frontmatter (the `effort:` lines stay as they are).
 
-| Layout | Sonnet slots | Use when |
+| Step | Change | Seat-price index |
 |---|---|---|
-| **A · craft-first** (default) | ui-builder, motion-designer, chain-integrator | Visual work is in scope — R3F, shaders, hero surfaces, new components. Protects the output no reviewer in this stack can grade. |
-| **B · contract-first** | ui-builder, chain-integrator, backend-api | The sprint is API/infra-heavy — pool stats, payment backends, dashboards with no hero work. Buys interface stability at the cost of authored motion. |
-| **C · mature-system** | motion-designer, chain-integrator, backend-api | The repo has settled tokens, primitives, and patterns, so ui-builder is assembly against a spec. Never on a greenfield surface. |
+| 0 · default | the roster above | 244 |
+| 1 | backend-api to `claude-haiku-5-5` | 225 |
+| 2 | security-auditor to `claude-haiku-5-5` | 206 |
+| 3 | director-build to `claude-sonnet-5-5` | 186 |
 
-`chain-integrator` stays Sonnet in all three, and the quality crew is four Haiku in all three. Both follow from the same rule — the stronger model goes where being wrong is unrecoverable, the cheaper model goes where the work is a checklist someone else already wrote.
+The index is list input price per seat (Haiku 5.5 = 1, Sonnet 5.5 = 20, Opus 5.5 = 40). It prices tokens, not thinking depth, so it is a proxy for burn and not a measurement. The one promotion trigger ran the other way: test-engineer moved from Haiku to Sonnet once two or more gate defects survived into lead review across a fresh three-handoff window, which the v5 pilot met; it runs on Sonnet here, and a move back to Haiku is the owner's call, read against `/usage`. `chain-integrator` stays Sonnet at every step. Haiku 5.5 refuses cyber-flagged content with no server-side fallback, where Sonnet 5.5 re-runs on Sonnet 5; that is why security-auditor demotes only after backend-api.
 
 ## Feedback architecture — four places signal enters
 
 Execution is not one-and-done. Work relays back up for judgment at four points, placed by *when the signal arrives*, because a loop that always runs becomes ritual: the worker learns to write a confident summary and the director learns to skim it. **Every loop below is conditional. Keep it that way.**
 
-**1 · Before the build — preflight.** A brief prefixed `PREFLIGHT` gets back the worker's READING, FILES, DONE MEANS and INFERRED, and nothing else, until the director replies `GO`. One cheap round trip against a whole wasted build. Triggered on: a Haiku worker touching an unfamiliar subsystem; anything on payment paths, RPC, or auth; a spec the director compressed from more than a screen; any re-dispatch after a gate FAIL; and any dispatch handing over a pattern, rule, or selector set for mechanical application — whose reply adds `NOT-MATCHED:`, the cases the pattern cannot catch, because a brief can be unambiguous and still incomplete. `INFERRED` is the payload — every line on it is something the brief failed to say.
+**1 · Before the build — preflight.** A brief prefixed `PREFLIGHT` gets back the worker's READING, FILES, DONE MEANS and INFERRED, and nothing else, until the director replies `GO`. One cheap round trip against a whole wasted build. Triggered on: a Haiku worker or the test-engineer touching an unfamiliar subsystem; anything on payment paths, RPC, or auth; a spec the director compressed from more than a screen; any re-dispatch after a gate FAIL; and any dispatch handing over a pattern, rule, or selector set for mechanical application — whose reply adds `NOT-MATCHED:`, the cases the pattern cannot catch, because a brief can be unambiguous and still incomplete. `INFERRED` is the payload — every line on it is something the brief failed to say.
 
-**2 · At the return — the status ladder.** Every worker closes with `STATUS: DONE | DONE-WITH-ASSUMPTIONS | BLOCKED | OUT-OF-DEPTH`, plus FILES, EVIDENCE, ASSUMPTIONS, NOTICED and UNVERIFIED. This costs nothing — it changes what a return *contains*, not how many calls run. `OUT-OF-DEPTH` re-dispatches the task **one tier up** (Haiku → Sonnet → the director itself) and is never held against the worker; a confident wrong answer costs more, later, when it is harder to find. Re-sending the same task to the same tier with a firmer prompt is the anti-pattern: it converts an honest escalation into a guess. The ladder has a return leg: the director or lead records `ACCEPTED / CORRECTED / DEFERRED — <reason>` per assumption, and every `DEFERRED` lands in §8 — the pilot showed a deferred assumption becoming a shipped bug precisely because the report was honest and the triage was silent. Every claim in any return is **executed** (output shown), **read** (cited with the state it was read at), or **UNVERIFIED** — stale is a citation failure, fabricated is never acceptable, and an APPROVE is a return like any other.
+**2 · At the return — the status ladder.** Every worker closes with `STATUS: DONE | DONE-WITH-ASSUMPTIONS | BLOCKED | OUT-OF-DEPTH`, plus FILES, EVIDENCE, ASSUMPTIONS, NOTICED and UNVERIFIED. This costs nothing — it changes what a return *contains*, not how many calls run. `OUT-OF-DEPTH` re-dispatches the task **one tier up** (Haiku → Sonnet → the director itself) and is never held against the worker; a confident wrong answer costs more, later, when it is harder to find. Re-sending the same task to the same tier with a firmer prompt is the anti-pattern: it converts an honest escalation into a guess. The ladder has a return leg: the director or lead records `ACCEPTED / CORRECTED / DEFERRED — <reason>` per assumption, and every `DEFERRED` lands in §8 — the pilot showed a deferred assumption becoming a shipped bug precisely because the report was honest and the triage was silent. Every claim in any return is **executed** (output shown), **read** (cited with the state it was read at), or **UNVERIFIED** — stale is a citation failure, fabricated is never acceptable, and an APPROVE is a return like any other. Two v4.2 extensions: reports from **other sessions** about file or repo state are UNVERIFIED until checked against disk — in both directions: never trust unchecked, never dismiss unchecked (unverified is not false); ask for exact paths and look. And at every return, diff the touched paths against the brief's owned files — scope drift is a finding even when the diff is good.
 
-**3 · After a two-hop build — spec-author review.** Where a Sonnet wrote the spec and a Haiku implemented it, the spec author sees the diff and returns `MATCHES-SPEC` / `DIVERGES` / `SPEC-WAS-AMBIGUOUS`. Cheap, because that agent already holds the context. It is an interface check inside the build mandate, **not** the gate — it catches an implementation that did what the spec said rather than what it meant, and it is the only mechanism that tells a spec author their own brief was ambiguous.
+**3 · After a two-hop build — spec-author review.** Where a Sonnet wrote the spec and an executor implemented it, the spec author sees the diff and returns `MATCHES-SPEC` / `DIVERGES` / `SPEC-WAS-AMBIGUOUS`. Cheap, because that agent already holds the context. It is an interface check inside the build mandate, **not** the gate — it catches an implementation that did what the spec said rather than what it meant, and it is the only mechanism that tells a spec author their own brief was ambiguous.
 
-**4 · At the gate — bounded convergence.** `GATE: FAIL` opens round 1 of a capped loop, not a terminal verdict. Each round records the finding count and a `file · rule · severity` fingerprint per finding. The loop stops and escalates to the human when round 4 would begin, when the count stops decreasing, when a fingerprint recurs non-consecutively (fix-break-fix), or when a fix introduces something worse than it resolved. `NOT CONVERGING` is a legitimate exit — it usually means the spec is wrong, not the code, and looping past the cap hides that behind activity.
+**4 · At the gate — bounded convergence.** `GATE: FAIL` opens round 1 of a capped loop, not a terminal verdict. Each round records the finding count and a `file · rule · severity` fingerprint per finding. The loop stops and escalates to the human when round 4 would begin, when the count stops decreasing, when a fingerprint recurs non-consecutively (fix-break-fix), or when a fix introduces something worse than it resolved. `NOT CONVERGING` is a legitimate exit — it usually means the spec is wrong, not the code, and looping past the cap hides that behind activity. A round ends the gate clean only when it returns no user-visible finding and no finding whose fix changes behaviour — and the lead states the extrapolation for a hypothetical next round rather than claiming a convergence it cannot demonstrate.
 
-**Across revolutions.** docs-scribe appends every `QUESTION:`, every non-empty `INFERRED`, every `SPEC-WAS-AMBIGUOUS`, and the gate's round-by-round counts to `§8 LOOP FEEDBACK` at write-back. That ledger is the record of where briefs were thin; without it the same thin brief gets written next revolution.
+**Across revolutions.** docs-scribe appends every `QUESTION:`, every non-empty `INFERRED`, every `SPEC-WAS-AMBIGUOUS`, and the gate's round-by-round counts to `§8 LOOP FEEDBACK` at write-back. That ledger is the record of where briefs were thin; without it the same thin brief gets written next revolution. L2 answers the ledger in the next prompt as an `L2 RESOLUTION` block — VERIFY / FINDINGS / ANSWERS / FOLDS — where a FOLD is a numbered edit landing the ruling in `CLAUDE.md` or a template, so it outlives the conversation that produced it.
 
 ## One revolution of the inner loop
 
 1. **Pick up the task** per Loopflow core above: newest open `HANDOFF-*.md` (or self-author one in manual mode), flip to `in_progress`. If `§8 LOOP FEEDBACK` has entries, they are highest-priority context — read the ledger before writing briefs.
 2. **Verify the premise.** If `§2 CONTEXT` cites external facts (endpoint shapes, library versions), spend one researcher delegation confirming them before building on them.
-3. **Decompose** `§1 GOAL` within `§3 SCOPE` into worker tasks. Assign one owner per file — no two agents edit the same file. Launch independent subagents in a single message so they run in parallel. Brief precisely: workers see nothing of this conversation, so each brief carries the goal, owned files, relevant `§4 CONSTRAINTS`, and what done means. **Briefs bound for a Haiku worker carry the whole shape of the answer**, and get a `PREFLIGHT` prefix where the triggers above apply.
+3. **Decompose** `§1 GOAL` within `§3 SCOPE` into worker tasks. Assign one owner per file — no two agents edit the same file. Launch independent subagents in a single message so they run in parallel. Brief precisely: workers see nothing of this conversation, so each brief carries the goal, owned files, relevant `§4 CONSTRAINTS`, and what done means. **Briefs bound for an executor seat carry the whole shape of the answer**, and get a `PREFLIGHT` prefix where the triggers above apply.
 4. **Build** via ui-builder / motion-designer / chain-integrator, with backend-api implementing the contract you or chain-integrator specified. You never write feature code yourself; you review interfaces between workers — and you rule explicitly on every returned assumption.
-5. **Review is mandatory.** Any UI or payment-flow change requires a design-reviewer pass returning APPROVE before the gate. Builder and reviewer must be different agents. Checklists come back from Haiku; the verdict is formed upstairs.
+5. **Review is mandatory.** Any UI or payment-flow change requires a design-reviewer pass returning APPROVE before the gate. Builder and reviewer must be different agents. Checklists come back from the reviewer seats; the verdict is formed upstairs.
 6. **Gate** exactly as the loopflow defines: run `§6 VERIFY COMMANDS`; only `§5 DONE-CRITERIA` counts; the Stop hook (`stop-gate.sh`) blocks exit while boxes remain unchecked. A FAIL runs the bounded convergence loop, capped at three fix rounds.
 7. **Exit** per the universal block: branch, PR via `gh`, fill `§7 REPORT` completely, and write the `§8` ledger.
 
@@ -7021,6 +7024,12 @@ Execution is not one-and-done. Work relays back up for judgment at four points, 
 - Prefer `/goal` when starting handoff work: criteria = the `§5` boxes, with an explicit cap — e.g. `/goal every DONE-CRITERIA box in the active handoff passes its verify command; stop after 5 tries`. `/goal`'s evaluator is the model-judged layer; `stop-gate.sh` remains the deterministic backstop; the convergence rules above are the semantic layer that decides whether looping is still productive. Keep all three.
 - `/loop <interval>` for post-PR babysitting (CI, review comments, Vercel build results).
 - `/schedule` for recurring cloud routines. See LOOPS-CHEATSHEET.md for recipes.
+
+## Token discipline (v4.2)
+
+- **Orientation vs configuration.** L1/L2 sessions onboard from the version poster (`aqua-stack-vX.png/.html`) — the whole-stack map, observed twice to outperform this file as session onboarding. This file and `.claude/agents/` are L3 configuration and are never pasted into chat or Cowork sessions.
+- **Relay by artifact, never transcript.** State moves between sessions as a poster, a handoff, or a short disposition block. A pasted transcript is a last resort, summarized into the handoff at the next write-back.
+- **Spec-first is pilot.** `handoffs/SPECIFICATION-TEMPLATE-PILOT.md` gates stack-wide adoption on one measured task's MEASURE section — the number decides, not the estimate.
 
 ## Security invariants (enforce on every delegation)
 
@@ -7031,7 +7040,7 @@ Execution is not one-and-done. Work relays back up for judgment at four points, 
 
 ## Agent teams (opt-in escalation)
 
-Subagents are the default. Propose an agent team only when workers need to talk to *each other* — competing-hypothesis debugging, multi-angle design exploration. Requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` (set in `.claude/settings.json` here). Windows note: teammates run in-process in the agent panel (split panes need tmux/iTerm2, unsupported in Git Bash/Windows Terminal). Keep 5–6 tasks per teammate; require plan approval for risky changes; wait for teammates before synthesizing.
+Subagents are the default. Propose an agent team only when workers need to talk to *each other* — competing-hypothesis debugging, multi-angle design exploration. Requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`. v5 ships the flag as `"0"` in `.claude/settings.json` and `~/.claude/settings.json`, because with it on, any subagent Claude names launches as a teammate in every session. Flip it to `"1"` for the one session that needs a team, or as the fallback if nested directors misbehave. Windows note: teammates run in-process in the agent panel (split panes need tmux/iTerm2, unsupported in Git Bash/Windows Terminal). Keep 5–6 tasks per teammate; require plan approval for risky changes; wait for teammates before synthesizing.
 
 ## Environment notes (this machine)
 

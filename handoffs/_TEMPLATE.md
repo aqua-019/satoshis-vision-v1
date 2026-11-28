@@ -1,9 +1,10 @@
 ---
-handoff: v1
-project: <LUXXPOOL | XMR.IRISH | DJPEPE.WTF | CUSTOMPEN>
+handoff: v2
+project: <LUXXPOOL | XMR.IRISH | DJPEPE.WTF | CUSTOMPEN | ZCASHREVEAL | DUIX>
 task_id: <PROJ>-<YYYYMMDD>-<nn>
 branch: <feat/short-name>
 status: open            # open -> in_progress -> done | blocked
+archived: false         # flip true once archived-closed below is filled - sessions skip archived: true handoffs by default (v4.2 rule)
 written_by: cowork
 owner: claude-code
 ---
@@ -56,12 +57,20 @@ npm run build
 
 ## 7 · REPORT  — claude code fills this on exit, completely
 status:
+archived-closed:       # cowork fills when confirmed landed and safe to stop re-reading - date
 pr:
 commits:
 deps added:
 deviations from spec:
+scope sweep:           # touched paths diffed against §3 IN - drift is a finding even when the diff is good (v4.2)
 notes for ARCHITECTURE.md patch:
 open questions:
 
-## 8 · LOOP FEEDBACK  — cowork appends here when verify (step 04) fails
-<vercel build / runtime errors, minimal context, dated>
+## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
+Claude Code appends here at write-back: every QUESTION, non-empty INFERRED,
+SPEC-WAS-AMBIGUOUS, and the gate's round counts. Cowork answers in the next
+prompt as an L2 RESOLUTION block — VERIFY / FINDINGS / ANSWERS / FOLDS —
+where a FOLD is a numbered edit landing a ruling in CLAUDE.md or this
+template, so it outlives the conversation that produced it. (v4.2)
+
+<entries, dated, minimal context>
