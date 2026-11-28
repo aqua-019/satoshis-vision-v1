@@ -59,7 +59,7 @@ defaults:
 jobs:
   build:
     name: typecheck + build + offline gates
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -232,7 +232,7 @@ jobs:
     # of the remaining verify-*.mjs are marked HISTORICAL (pre-v5.0.14) or
     # expect live upstreams, and wiring those up is a separate audit.
     name: hardening gates
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     # `needs: build` is SEQUENCING ONLY — this job runs its own `npm ci`,
     # `verify:static`, Playwright install and `npm run build`, and consumes no
