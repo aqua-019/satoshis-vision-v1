@@ -1,34 +1,29 @@
 #!/usr/bin/env bash
-# aqua-lead.sh — launch the L3 lead with automated model detection.
-# Policy: Fable 5 default; Opus 4.8 fallback when Fable is unavailable
-# (usage limit reached, model not offered, or outage).
+# aqua-lead.sh — launch the L3 lead on the AQUA v5 settings.
+# Policy: Opus 5.5 at max effort. Sonnet 5.5 is the fallback on overload or
+# server errors only. Fable 5.1 stays a manual escalation (it bills credits),
+# and only after Opus 5.5 at xhigh has failed once on a named blocker.
 #
 # Usage (Git Bash, from the repo root):   ./scripts/aqua-lead.sh [claude args...]
-# Reminder: run /effort high after launch — teammates and delegated work
-# follow the lead's effort level.
+# Effort: max is session-only (settings files accept only low..xhigh), so this
+# launcher passes it. Override per launch:  AQUA_EFFORT=xhigh ./scripts/aqua-lead.sh
+# Every subagent seat pins its own effort in its frontmatter; the lead's level
+# does not flow down to them.
 
 set -u
-LEAD="claude-opus-5"       # v3 default: near-Fable at half rate, Max default
-FALLBACK="claude-opus-4-8" # Fable 5 stays a manual escalation (bills credits)
-
-echo "[aqua-lead] probing ${LEAD} availability..." >&2
-if claude -p "ok" --model "$LEAD" --max-turns 1 >/dev/null 2>&1; then
-  MODEL="$LEAD"
-  echo "[aqua-lead] ${LEAD} available — leading with Fable." >&2
-else
-  MODEL="$FALLBACK"
-  echo "[aqua-lead] ${LEAD} unavailable — falling back to ${FALLBACK}." >&2
-fi
+LEAD="claude-opus-5-5"
+FALLBACK="claude-sonnet-5-5"
+EFFORT="${AQUA_EFFORT:-max}"
 
 # MinTTY (standalone Git Bash) needs winpty for an interactive terminal —
 # and winpty can only launch real executables, so target the npm shim
 # claude.cmd, not the extensionless `claude` shell shim. The VS Code
 # integrated terminal needs neither.
 if command -v winpty >/dev/null 2>&1 && [ "${TERM_PROGRAM:-}" != "vscode" ]; then
-  exec winpty claude.cmd --model "$MODEL" "$@"
+  exec winpty claude.cmd --model "$LEAD" --effort "$EFFORT" --fallback-model "$FALLBACK" "$@"
 else
-  exec claude --model "$MODEL" "$@"
+  exec claude --model "$LEAD" --effort "$EFFORT" --fallback-model "$FALLBACK" "$@"
 fi
 
 # Headless equivalent for scripted/outer loops (fleet, cron):
-#   claude -p "<prompt>" --model claude-fable-5 --fallback-model claude-opus-4-8
+#   claude -p "<prompt>" --model claude-opus-5-5 --effort max --fallback-model claude-sonnet-5-5
