@@ -3,7 +3,8 @@ handoff: v1
 project: XMR.IRISH
 task_id: XMRIRISH-20260816-40
 branch: claude/attached-prompt-e8gjpl
-status: in_progress        # open -> in_progress -> done | blocked
+status: done        # open -> in_progress -> done | blocked
+archived: true
 written_by: claude-code    # manual mode — task arrived as an attached prompt
 owner: claude-code
 ---
