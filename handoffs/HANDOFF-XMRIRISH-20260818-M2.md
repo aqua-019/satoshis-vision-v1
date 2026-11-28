@@ -3,7 +3,8 @@ handoff: v1
 project: XMR.IRISH
 task_id: XMRIRISH-20260818-M2
 branch: claude/readme-about-redesign-4aqutw
-status: in_progress
+status: done
+archived: true
 written_by: claude-code (manual mode — prompt-driven, self-authored)
 owner: claude-code
 ---
