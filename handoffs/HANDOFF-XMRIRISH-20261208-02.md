@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261208-02
 branch: fix/resilience-mempool-polish
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: carbon
 owner: carbon
 ---
@@ -80,10 +80,10 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress   # committed locally on fix/resilience-mempool-polish; awaiting Aqua go-ahead to push, open PR #217, bump SITE_PR=217 + LOG.md, and confirm CI green + merge
-archived-closed:
-pr: pending (#217 expected once pushed)
-commits: pending local commit on fix/resilience-mempool-polish (off 62fba83)
+status: done
+archived-closed: 2026-12-08
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/217
+commits: 41ad63d, 98e1844 (merged into main as dc26797; CI Run #348 on PR #217 and post-merge main Run #349 both green on both jobs)
 deps added: none (`app/package.json` and `app/package-lock.json` untouched)
 deviations from spec:
 - `SITE_PR` stays at `215` in the local commit per Aqua's correction (`#216` was the docs-only write-back for `#215`, so this PR will be `#217`; once GitHub confirms `#217`, `SITE_PR` will bump to `217` together with `handoffs/LOG.md`'s `#217` line in the same commit, the M11 pattern).
@@ -126,7 +126,7 @@ verification log (exact commands and counts on final `SITE_PR=215` tree):
   - Live `ubuntu-24.04` GitHub Actions CI run (branch not pushed yet per go-ahead rule).
   - Live network probe against public Monero RPC nodes (offline test harness exercises `handleMempool` via injected fixtures).
 notes for ARCHITECTURE.md patch: none required (empty-pool cascade state is warm-Lambda-only like `_nodes.js` and `FIRST_SEEN`, and `empty_pool_nodes` honors `status.js`'s public-host-only redaction rule).
-open questions: none — ready for Aqua's review and go-ahead to push `fix/resilience-mempool-polish`, open PR `#217`, and bump `SITE_PR = 217` + append `handoffs/LOG.md` once `#217` is confirmed on GitHub.
+open questions: none — PR #217 merged as dc26797 (`v6 · #217` live on xmr.irish); live `/api/xmr/mempool` follow-up carried to `XMRIRISH-20261208-03` (see §8 below).
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
-<entries, dated, minimal context>
+- 2026-12-08 (post-merge live probe on `v6 · #217` / `dc26797`): Production `/api/xmr/mempool` still returned `tx_count: 0`, `bytes_total > 0`, `empty_pool_nodes: []`. Direct probing of `https://xmr.irish/api/status` (`primaryConfigured: false`, 6 default `REFERENCE_MAINNET` hosts) and all 6 default hosts showed that production's actual failure mode is **restricted-RPC `HTTP 404` on `/get_transaction_pool`** (e.g. `https://xmr-node.cakewallet.com:18081` returns `404` on `/get_transaction_pool` while answering `200` on `/get_transaction_pool_stats` and `/get_transaction_pool_hashes.bin`) **plus DNS-dead, timing-out, and self-signed default hosts** (`node.moneroworld.com:18089` / `node.community.rino.io:18081` `ENOTFOUND`, `nodes.hashvault.pro:18081` / `opennode.xmr-tw.org:18089` timeout, `node.sethforprivacy.com:18089` `DEPTH_ZERO_SELF_SIGNED_CERT`), **not empty-200 lists**. Furthermore, `fetchPoolJson` called `markNodeDown()` on `HTTP 404`, benching the only reachable default node across all RPCs. Carried directly to `XMRIRISH-20261208-03` (restricted-RPC `/get_transaction_pool_hashes` → batched `/get_transactions` fallback, per-node/endpoint 404 tracking without `markNodeDown()`, surfacing 404/restricted nodes alongside `empty_pool_nodes`, and Vercel-preview probing + replacement proposal for `REFERENCE_MAINNET`).
