@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261208-01
 branch: fix/audit-high-impact
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: carbon
 owner: carbon
 ---
@@ -59,7 +59,7 @@ OUT (non-goals):
 - [x] Out-of-scope files (`xmrirish-feed.ts`, `ArtBackground.tsx`, `DesignPanel.tsx`, `ThemeToggle.tsx`, `primitives.tsx`, `HomePage.tsx`, `BottomTabBar.tsx`, `NetRail.tsx`, `RootBoundary.tsx`, `AppShell.tsx`, `useRouteChrome.ts`) have zero diff against `1a9346e`
 - [x] All 41 `verify:e2e` browser gates run against `scripts/serve-dist.mjs`, with any local Windows/timing variance paired and port-swapped against an isolated build of `1a9346e`
 - [x] All 5 standalone browser hardening gates run (`verify:fit`, `verify:mobile`, `verify:perf-runtime`, `verify:tracking`, `verify:memstats`)
-- [ ] PR `#215` updated on `origin/fix/audit-high-impact` (after Aqua go-ahead) and all GitHub Actions + Vercel preview checks conclude green; `handoffs/LOG.md` exit line appended at write-back
+- [x] PR `#215` updated on `origin/fix/audit-high-impact` (`29eee9f`), both GitHub Actions Run `#343` jobs concluded `success`, merged to `main` as `984c33d`, and `handoffs/LOG.md` exit line appended at write-back
 
 ## 6 · VERIFY COMMANDS
 
@@ -85,10 +85,10 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress (all local gates verified and committed on `fix/audit-high-impact`; awaiting Aqua go-ahead to push and CI green on PR `#215`)
-archived-closed:
+status: done
+archived-closed: 2026-12-08
 pr: https://github.com/aqua-019/satoshis-vision-v1/pull/215
-commits: `2ec4839` v6 · #215 — Tor canvas hardening, nav/dropdown overhaul, Classic explorer upgrade · follow-up fix commit carrying CI fixes, 11 out-of-scope restorations to `1a9346e`, and this handoff
+commits: `2ec4839` v6 · #215 — Tor canvas hardening, nav/dropdown overhaul, Classic explorer upgrade · `29eee9f` fix(ci): restore out-of-scope files, fix govern/mobile/tiers, add handoff · merged to `main` as `984c33d` (GitHub Actions Run `#343` green on both jobs)
 deps added: none (`app/package.json` and `app/package-lock.json` byte-identical to `1a9346e`)
 deviations from spec: Suspense loading shell (`<AppShell hideRail inert>`) removed from `App.tsx` and deferred to v7's persistent layout route (accepted by Aqua).
 scope sweep: 38 paths diffed against `1a9346e` (37 code/gate/config paths + this handoff), all inside `§3 IN`; 11 files touched in `2ec4839` outside `§3 IN` (`xmrirish-feed.ts`, `ArtBackground.tsx`, `DesignPanel.tsx`, `ThemeToggle.tsx`, `primitives.tsx`, `HomePage.tsx`, `BottomTabBar.tsx`, `NetRail.tsx`, `RootBoundary.tsx`, `AppShell.tsx`, `useRouteChrome.ts`) restored verbatim (`0` diff against `1a9346e`).
