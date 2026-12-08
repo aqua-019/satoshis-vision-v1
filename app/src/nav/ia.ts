@@ -100,13 +100,13 @@ export interface IaSection {
   cols: IaCol[];
 }
 
-/** Market history range keys, from data/useMarketHistory.ts's RANGE_DAYS. */
-const MARKET_RANGE_META: readonly { id: string; label: string }[] = [
-  { id: "7D", label: "7 days" },
-  { id: "30D", label: "30 days" },
-  { id: "90D", label: "90 days" },
-  { id: "1Y", label: "1 year" },
-];
+const liveMarketsCol: IaCol = {
+  h: "Markets",
+  items: [
+    { l: "Price & candles", p: R.LIVE_MARKETS },
+    { l: "Market thesis", p: R.MARKETS_THESIS, note: "moved from /monero" },
+  ],
+};
 
 /**
  * Future protocol ids/labels, hand-copied from pages/future/data.ts's
@@ -164,14 +164,6 @@ const liveNetworkCol: IaCol = {
   h: "Network",
   items: [{ l: "Chain telemetry", p: R.LIVE_NETWORK }],
 };
-const liveMarketsCol: IaCol = {
-  h: "Markets",
-  items: [
-    { l: "Price & candles", p: R.LIVE_MARKETS },
-    ...MARKET_RANGE_META.map((r) => ({ l: r.label, p: `${R.LIVE_MARKETS}?range=${r.id}` })),
-    { l: "Market thesis", p: R.MARKETS_THESIS, note: "moved from /monero" },
-  ],
-};
 
 // ── Monero ─────────────────────────────────────────────────────────────
 const moneroCol: IaCol = {
@@ -193,18 +185,13 @@ const learnEducationCol: IaCol = {
     { l: "Run a simulator", p: R.LEARN_SIM },
   ],
 };
-const learnPrimitivesCol: IaCol = {
-  h: "Simulators · privacy primitives",
-  items: PROTOCOL_PRIMITIVES_META.map((m) => ({ l: m.label, p: `${R.LEARN_SIM}?p=${m.id}` })),
-};
-const learnFutureCol: IaCol = {
-  h: "Simulators · future protocols",
-  items: PROTOCOL_FUTURE_META.map((m) => ({ l: m.label, p: `${R.LEARN_SIM}?p=${m.id}` })),
-};
-const learnMetaphorsCol: IaCol = {
-  h: "Simulators · metaphors",
-  items: PROTOCOL_METAPHORS_META.map((m) => ({ l: m.label, p: `${R.LEARN_SIM}?p=${m.id}` })),
-};
+const simCol = (sub: string, list: readonly { id: string; label: string }[]): IaCol => ({
+  h: `Simulators · ${sub}`,
+  items: list.map((m) => ({ l: m.label, p: `${R.LEARN_SIM}?p=${m.id}` })),
+});
+const learnPrimitivesCol = simCol("privacy primitives", PROTOCOL_PRIMITIVES_META);
+const learnFutureCol = simCol("future protocols", PROTOCOL_FUTURE_META);
+const learnMetaphorsCol = simCol("metaphors", PROTOCOL_METAPHORS_META);
 
 // ── Future ─────────────────────────────────────────────────────────────
 const futureCol: IaCol = {
@@ -292,7 +279,7 @@ export const IA: readonly IaSection[] = [
     key: "monero",
     label: "Monero",
     path: R.MONERO,
-    blurb: "The argument, in seven chapters.",
+    blurb: "The argument, in eight chapters.",
     cols: [moneroCol],
   },
   {

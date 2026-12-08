@@ -2,6 +2,19 @@ import * as React from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { App } from "./App";
+import { MONERO_TABS } from "./pages/monero/tabs";
+import { EDU_TABS } from "./pages/_education/tabs";
+
+/**
+ * Bookmarkable `/monero/:tab` and `/learn/:tab` sub-routes exported from the
+ * Vite-compiled SSR bundle (`dist-ssr/entry-ssr.js`) so `scripts/prerender.mjs`
+ * stays pure JavaScript and runs on any Node 18/20/22+ build image without
+ * relying on Node >=22.18 runtime `.ts` type-stripping.
+ */
+export const SUB_TAB_ROUTES = [
+  ...MONERO_TABS.filter((t) => t.id !== "overview").map((t) => `/monero/${t.id}`),
+  ...EDU_TABS.filter((t) => t.id !== "journey").map((t) => `/learn/${t.id}`),
+];
 
 /**
  * Render one route to static HTML.

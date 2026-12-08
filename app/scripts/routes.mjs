@@ -223,6 +223,12 @@ export const REDIRECTS = [
   // itself minted and p4·06 moved. The rule is the same either way: a path
   // that once served content never 404s.
   { from: "/about/peers", to: R.OPERATE_PEERS },
+  // Section-grouping roots whose prefixes are not standalone ROUTES entries:
+  // server 301s (vercel.json) + client mirrors (App.tsx) ensure both JS-off
+  // Tor Safest visitors and SPA routers land on each section's primary page.
+  { from: "/live", to: R.LIVE_MEMPOOL },
+  { from: "/operate", to: R.OPERATE_NODE },
+  { from: "/about", to: R.ABOUT_SOURCES },
 ];
 
 /**

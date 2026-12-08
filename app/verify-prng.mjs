@@ -13,6 +13,7 @@
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-lib.mjs';
 import { h3, mulberry32 } from './src/design/prng.ts';
 
@@ -245,7 +246,7 @@ r.group('5 · particle-field distribution contract (ArtBackground.tsx arithmetic
 r.group('6 · Math.random() is gone from app/src/ (except src/protocols/)');
 
 {
-  const dir = new URL('./src/', import.meta.url).pathname;
+  const dir = fileURLToPath(new URL('./src/', import.meta.url));
   const EXEMPT = 'protocols/'; // the educational simulators — the rule's one carve-out
   const files = [];
   const walk = (p) => {
@@ -256,7 +257,8 @@ r.group('6 · Math.random() is gone from app/src/ (except src/protocols/)');
     }
   };
   walk(dir);
-  const scanned = files.filter((f) => !f.replace(dir, '').startsWith(EXEMPT));
+  const rel = (f) => f.slice(dir.length).replace(/^[/\\]/, '').replaceAll('\\', '/');
+  const scanned = files.filter((f) => !rel(f).startsWith(EXEMPT));
   r.info(`scanned ${scanned.length} .ts/.tsx files under src/ (${files.length - scanned.length} under src/protocols/ exempt by rule)`);
 
   const offenders = [];
@@ -277,7 +279,7 @@ r.group('6 · Math.random() is gone from app/src/ (except src/protocols/)');
   // vacuous one: assert the simulators DO use it, so a future refactor that
   // empties protocols/ makes this line fail loudly instead of passing silently.
   const inProtocols = files
-    .filter((f) => f.replace(dir, '').startsWith(EXEMPT))
+    .filter((f) => rel(f).startsWith(EXEMPT))
     .filter((f) => /Math\.random\(/.test(readFileSync(f, 'utf8')));
   r.ok(inProtocols.length > 0,
     `the src/protocols/ exemption is load-bearing — ${inProtocols.length} simulator file(s) use Math.random()`);

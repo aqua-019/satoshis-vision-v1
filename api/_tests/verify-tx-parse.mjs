@@ -6,7 +6,7 @@
 
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { parseTransaction, txSizeFromEntry, poolTxRow, feeTierIndex, FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState } = require('../xmr.js');
+const { parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex, FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState } = require('../xmr.js');
 
 let failed = 0;
 function check(label, cond) {
@@ -164,6 +164,77 @@ noteFirstSightings(st, ['a'], 1009);                 // c mined
 check('poll 4 · a stamped txid that left the pool is forgotten (bounded by the pool)', !st.seen.has('c') && st.seen.size === 0);
 noteFirstSightings(st, ['a', 'b'], 1012);            // b's hash returns (a reorg re-adds it)
 check('poll 5 · a txid that left and came back is stamped as a new arrival', st.seen.get('b') === 1012);
+
+/* ── Coinbase / miner_tx integrity ──────────────────────────────────────
+   monerod returns coinbase transactions with vin:[{gen:{height}}], rct_signatures:{type:0},
+   and plaintext vout[].amount (piconero). Ensure rct_type stays 0 (not || 6),
+   ring_size stays 0 (not || 16), miner_reward sums vout piconero, and NO "amount"
+   property key is ever serialized anywhere in the response. */
+console.log('\n— coinbase tx parsing —');
+const coinbaseAsJson = JSON.stringify({
+  version: 2,
+  unlock_time: 3242060,
+  vin: [{ gen: { height: 3242000 } }],
+  // verify-tx-parse checks serialized JSON output (never source reads), so plain `amount:` is clearest.
+  vout: [{ amount: 600341600000, target: { tagged_key: { key: 'ee'.repeat(32), view_tag: '1a' } } }],
+  rct_signatures: { type: 0 },
+  extra: [1, 2, 3],
+});
+const cbOut = parseTransaction({
+  as_hex: '00'.repeat(142),
+  as_json: coinbaseAsJson,
+  block_height: 3242000,
+  block_hash: 'f'.repeat(64),
+  block_timestamp: 1718000000,
+  in_pool: false,
+  confirmations: 12,
+}, '0'.repeat(64));
+check('coinbase is_coinbase === true', cbOut.is_coinbase === true);
+check('coinbase gen_height === 3242000', cbOut.gen_height === 3242000);
+check('coinbase miner_reward === 600341600000 piconero', cbOut.miner_reward === 600341600000);
+check('coinbase rct_type === 0 (NOT coerced to 6)', cbOut.rct_type === 0);
+check('coinbase ring_size === 0 (NOT coerced to 16)', cbOut.ring_size === 0);
+check('coinbase input_count === 0', cbOut.input_count === 0);
+check('coinbase fee === 0', cbOut.fee === 0);
+check('coinbase output carries NO "amount" key', !/"amount"/.test(JSON.stringify(cbOut)));
+check('regular tx is_coinbase === false and miner_reward === null', out.is_coinbase === false && out.miner_reward === null);
+check('malformed as_json degrades gracefully without throwing',
+  (() => { const bad = parseTransaction({ as_hex: '0000', as_json: '{corrupt', in_pool: true }, TXID); return bad.blob_size === 2 && bad.in_pool === true; })());
+
+/* ── Pre-2017 version 1 (non-RingCT) user transaction & consensus emission ── */
+console.log('\n— pre-2017 v1 tx & emission curve —');
+const v1Out = parseTransaction({
+  as_hex: '00'.repeat(520),
+  as_json: JSON.stringify({
+    version: 1,
+    unlock_time: 0,
+    vin: [
+      { key: { amount: 1000000000000, key_offsets: [10, 20, 30, 40, 50], k_image: 'aa'.repeat(32) } },
+    ],
+    vout: [
+      { amount: 990000000000, target: { key: 'bb'.repeat(32) } },
+    ],
+    extra: [1],
+  }),
+  block_height: 800000,
+  block_hash: 'e'.repeat(64),
+  block_timestamp: 1445000000,
+  in_pool: false,
+  confirmations: 2500000,
+}, '1'.repeat(64));
+check('pre-2017 v1 tx is_coinbase === false', v1Out.is_coinbase === false);
+check('pre-2017 v1 tx version === 1', v1Out.version === 1);
+check('pre-2017 v1 tx rct_type === 0 (NOT mislabelled 6)', v1Out.rct_type === 0);
+check('pre-2017 v1 tx ring_size === 5', v1Out.ring_size === 5);
+check('pre-2017 v1 tx fee derived from vin - vout (10000000000 pcn)', v1Out.fee === 10000000000);
+check('pre-2017 v1 tx output carries NO "amount" key', !/"amount"/.test(JSON.stringify(v1Out)));
+
+const em = handleEmission(3700000);
+const pt24m = em.curve_points.find((p) => p.height === 2400000);
+const pt4m = em.curve_points.find((p) => p.height === 4000000);
+const pt5m = em.curve_points.find((p) => p.height === 5000000);
+check('emission at block 2.4M matches Monero consensus (~17.95M, not 11.6M)', pt24m && pt24m.supply === 17950013);
+check('emission tail slope 4M -> 5M is 0.6 XMR/block (+600,000 XMR)', pt4m && pt5m && Math.round(pt5m.supply - pt4m.supply) === 600000);
 
 if (failed > 0) {
   console.log(`\n${failed} check(s) FAILED`);

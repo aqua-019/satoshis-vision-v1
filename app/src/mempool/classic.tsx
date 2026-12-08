@@ -3,9 +3,10 @@
 import * as React from "react";
 import { fmtAgeS, fmtBytes, shortHash as ShortHash } from "@/data/types";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
-import type { MoneroLive, Tx } from "@/data/types";
-import { useMempoolTracking, MemViewShell, TrackChip, MemTxTable} from "@/mempool/mempool-shared";
-import { chainTip, confOf, CONF_UNLOCK, RIBBON_BLOCKS } from "@/mempool/conf";
+import { hasData, type FeedStatusMap } from "@/data/feed-status";
+import type { Block, MoneroLive, Tx } from "@/data/types";
+import { useMempoolTracking, MemViewShell, TrackChip, MemTxTable, type Tracking } from "@/mempool/mempool-shared";
+import { chainTip, CONF_UNLOCK, RIBBON_BLOCKS } from "@/mempool/conf";
 import { BlockEta } from "@/mempool/mem-stats";
 import { NodeProvenance } from "@/design/primitives";
 import { useRibbonGlide } from "@/mempool/useRibbonGlide";
@@ -39,82 +40,89 @@ interface ViewProps {
 
 /* ── flatter block ribbon ─────────────────────────────────── */
 
-export function ClassicBlock({ block, status, confLabel, tracked, tracking, data, onClick, glideKey, etaNode }: any) {
+type RibbonCardStatus = "queued" | "next" | "current" | "past" | "placeholder";
+
+interface QueuedRibbonSlot {
+  height: number | null;
+  txs: number;
+  sizeKB?: number;
+  reward?: number;
+  age?: number;
+  conf?: number;
+}
+
+type RibbonSlotData = Block | QueuedRibbonSlot;
+
+export interface ClassicBlockProps {
+  block: RibbonSlotData;
+  status: RibbonCardStatus;
+  confLabel: string;
+  tracked: boolean;
+  tracking: Tracking;
+  data: MoneroLive;
+  onClick?: () => void;
+  glideKey?: number;
+  etaNode?: React.ReactNode;
+}
+
+const BLK_CARD_BASE: React.CSSProperties = {
+  minHeight: 132, padding: "var(--sp-3) var(--sp-2)", borderRadius: 6,
+  display: "flex", flexDirection: "column", justifyContent: "space-between", fontFamily: "var(--f-mono)",
+};
+
+export function ClassicBlock({ block, status, confLabel, tracked, tracking, data, onClick, glideKey, etaNode }: ClassicBlockProps) {
   const isQueued = status === "queued" || status === "next";
-  // A card is interactive exactly when a tap does something: it is confirmed AND
-  // a handler was supplied. `isQueued` is the same predicate ClassicRibbon's own
-  // `confirmed` uses, negated — kept derived here so the two cannot disagree.
-  const interactive = !isQueued && typeof onClick === "function";
-  const trackedTxId = tracked && tracking?.kind === "tx" ? tracking.id : undefined;
+  const isPlaceholder = status === "placeholder";
+  const isPending = isQueued || isPlaceholder;
+  const h = block.height;
+  const interactive = !isPending && h != null && typeof onClick === "function";
+  const poolOk = hasData(data.status.mempool);
   return (
-    // p4·M8 — a card that opens a panel is a CONTROL, and this one was a bare
-    // <div>: no role, no tabindex, no accessible name, so it was unreachable by
-    // keyboard and announced as nothing. It also showed `cursor: pointer` on the
-    // two QUEUED/NEXT cards and did nothing when they were tapped — the guard
-    // `confirmed && …` lives INSIDE the handler, so every card claimed to be
-    // interactive and two of twelve were not. `interactive` is now derived from
-    // the same fact the handler tests, so the cursor, the role, the tab stop and
-    // the label all agree with what a tap actually does.
     <div
       onClick={interactive ? onClick : undefined}
-      onKeyDown={interactive ? (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
-      } : undefined}
+      onKeyDown={interactive ? (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Block ${block.height.toLocaleString()}, ${confLabel}` : undefined}
+      aria-label={interactive && h != null ? `Block ${h.toLocaleString()}, ${confLabel}` : undefined}
       data-glide-key={glideKey}
-      data-tracked-block={tracked ? block.height : undefined}
-      data-tracked-tx={trackedTxId}
+      data-tracked-block={tracked && h != null ? h : undefined}
+      data-tracked-tx={tracked && tracking?.kind === "tx" ? tracking.id : undefined}
       className={"mp-block" + (glideKey != null ? " glide-block" : "")}
-      style={{
-        display: "flex", flexDirection: "column", gap: "var(--sp-1)",
-        cursor: interactive ? "pointer" : "default", minWidth: 108,
-      }}
+      style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)", cursor: interactive ? "pointer" : "default", minWidth: 108 }}
     >
       <div style={{ padding: "0 2px" }}>
-        <div className="mono" style={{ fontSize: "var(--fs-mono)", color: isQueued ? "var(--ink-40)" : "var(--ink-100)" }}>
-          {isQueued ? "~" + block.height : "#" + block.height.toLocaleString()}
+        <div className="mono" style={{ fontSize: "var(--fs-mono)", color: isPending ? "var(--ink-40)" : "var(--ink-100)" }}>
+          {h == null ? "—" : (isQueued ? "~" : "#") + h.toLocaleString()}
         </div>
-        <div className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.08em", color: isQueued ? "var(--ink-40)" : "var(--tk-accent)", textTransform: "uppercase", marginTop: 1 }}>
+        <div className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.08em", color: isPending ? "var(--ink-40)" : "var(--tk-accent)", textTransform: "uppercase", marginTop: 1 }}>
           {confLabel}
         </div>
       </div>
       <div style={{
-        minHeight: 132, padding: "var(--sp-3) var(--sp-2)",
-        borderRadius: 6,
-        border: tracked ? "1.5px solid var(--y-50)" : isQueued ? "1px dashed var(--ink-20)" : "1px solid color-mix(in srgb, var(--accent-structural) 45%, transparent)",
-        background: isQueued
+        ...BLK_CARD_BASE,
+        border: tracked ? "1.5px solid var(--y-50)" : isPending ? "1px dashed var(--ink-20)" : "1px solid color-mix(in srgb, var(--accent-structural) 45%, transparent)",
+        background: isPending
           ? "color-mix(in srgb, var(--surface-sunk) 30%, transparent)"
           : "linear-gradient(180deg, color-mix(in srgb, var(--accent-structural) 42%, transparent), color-mix(in srgb, var(--accent-structural) 78%, transparent))",
-        color: isQueued ? "var(--ink-60)" : "var(--bg-0)",
+        color: isPending ? "var(--ink-60)" : "var(--bg-0)",
         boxShadow: tracked ? "0 0 12px color-mix(in srgb, var(--status-warn) 40%, transparent)" : "none",
-        display: "flex", flexDirection: "column", justifyContent: "space-between",
-        fontFamily: "var(--f-mono)",
       }}>
         <div>
-          <div style={{ fontSize: 24, fontWeight: 500, lineHeight: 1, color: isQueued ? "var(--ink-80)" : "var(--bg-0)" }}>
-            {isQueued && status === "queued" ? "—" : block.txs}
+          <div style={{ fontSize: 24, fontWeight: 500, lineHeight: 1, color: isPending ? "var(--ink-80)" : "var(--bg-0)" }}>
+            {isPlaceholder || status === "queued" || (status === "next" && !poolOk) ? "—" : block.txs}
           </div>
-          {!isQueued ? (
-            <div style={{ fontSize: "var(--fs-label)", opacity: 0.7, marginTop: 2 }}>TXS</div>
-          ) : (
-            <div style={{ fontSize: "var(--fs-label)", opacity: 0.6, marginTop: "var(--sp-1)" }}>
-              {status === "next" ? "NEXT · " + (block.txs || 0) + " TXS" : "QUEUED"}
-            </div>
-          )}
+          <div style={{ fontSize: "var(--fs-label)", opacity: isPending ? 0.6 : 0.7, marginTop: isPending ? "var(--sp-1)" : 2 }}>
+            {!isPending ? "TXS" : isPlaceholder ? "AWAITING NODE" : status === "next" ? `NEXT · ${poolOk ? block.txs : "—"} TXS` : "QUEUED"}
+          </div>
         </div>
         <div style={{ fontSize: "var(--fs-label)", opacity: 0.9, lineHeight: 1.5 }}>
-          {isQueued ? (
-            <>
-              <div>—</div>
-              <div>In ~{etaNode || block.eta || "2 min"}</div>
-            </>
+          {isPending ? (
+            <><div>—</div><div>{isQueued ? (etaNode || "—") : "—"}</div></>
           ) : (
             <>
-              <div>{block.sizeKB.toFixed(1)} KB</div>
-              <div>{block.reward.toFixed(2)} XMR</div>
-              <div style={{ opacity: 0.7 }}>{Math.floor(block.age / 60)}m ago</div>
+              <div>{(block.sizeKB ?? 0).toFixed(1)} KB</div>
+              <div>{(block.reward ?? 0).toFixed(2)} XMR</div>
+              <div style={{ opacity: 0.7 }}>{Math.floor(Math.max(0, block.age ?? 0) / 60)}m ago</div>
             </>
           )}
         </div>
@@ -129,21 +137,47 @@ export function ClassicBlock({ block, status, confLabel, tracked, tracking, data
   );
 }
 
-export function ClassicRibbon({ data, tracking, onSelectBlock }: any) {
-  const queued = [
-    { height: data.height + 2, eta: "4 min", txs: 0 },
-    { height: data.height + 1, eta: "2 min", txs: data.mempool.length },
-  ];
-  const past = data.blocks.slice(0, RIBBON_BLOCKS);
-  while (past.length < CONF_UNLOCK) past.push({ height: data.height - past.length, hash: "—", txs: 0, sizeKB: 0, reward: 0, pool: "—", age: 120 * past.length, conf: past.length + 1 });
+export interface ClassicRibbonProps {
+  data: MoneroLive;
+  tracking: Tracking;
+  onSelectBlock?: (height: number) => void;
+}
 
-  const ribbon = [
-    ...queued.map((b, i) => ({ b, status: i === 0 ? "queued" : "next", confLabel: i === 0 ? "QUEUED" : "NEXT" })),
-    ...past.map((b: any, i: number) => ({ b, status: i === 0 ? "current" : "past", confLabel: b.conf + (b.conf === 1 ? " confirmation" : " confirmations") })),
+const RIBBON_DIV: React.CSSProperties = {
+  alignSelf: "stretch", flex: "0 0 auto", display: "flex",
+  flexDirection: "column", alignItems: "center", justifyContent: "center",
+  gap: "var(--sp-1)", padding: "0 var(--sp-1)",
+};
+const RIBBON_VTEXT: React.CSSProperties = {
+  fontSize: "var(--fs-label)", letterSpacing: "0.14em",
+  writingMode: "vertical-rl", transform: "rotate(180deg)",
+};
+
+export function ClassicRibbon({ data, tracking, onSelectBlock }: ClassicRibbonProps) {
+  // Derive pending heights from chainTip(data) — the newest CONFIRMED block
+  // height. Using `data.height` (`get_info.height === tip + 1`) skipped `tip + 1`
+  // entirely and rendered `~2` / `~1` when `tip === 0` before the first poll.
+  const tip = chainTip(data);
+  const realPast = data.blocks.slice(0, RIBBON_BLOCKS);
+  const ribbon: { b: RibbonSlotData; status: RibbonCardStatus; confLabel: string }[] = [
+    { b: { height: tip > 0 ? tip + 2 : null, txs: 0 }, status: "queued", confLabel: "QUEUED" },
+    { b: { height: tip > 0 ? tip + 1 : null, txs: data.mempool.length }, status: "next", confLabel: "NEXT" },
+    ...realPast.map((b, i) => ({
+      b,
+      status: (i === 0 ? "current" : "past") as RibbonCardStatus,
+      confLabel: b.conf + (b.conf === 1 ? " confirmation" : " confirmations"),
+    })),
+    ...Array.from({ length: Math.max(0, CONF_UNLOCK - realPast.length) }, (_, k) => {
+      const slotIdx = realPast.length + k;
+      return {
+        b: { height: tip > slotIdx ? tip - slotIdx : null, txs: 0, conf: slotIdx + 1 },
+        status: "placeholder" as RibbonCardStatus,
+        confLabel: `${slotIdx + 1}/${CONF_UNLOCK} conf`,
+      };
+    }),
   ];
 
   const trackedHeight = tracking?.kind === "tx" ? (tracking.blockHeight ?? null) : null;
-  const trackedConf = trackedHeight != null ? confOf(trackedHeight, data) : null;
 
   // The 10th confirmation is the unlock point — find that block's slot so we can
   // drop a single vertical UNLOCK divider in the gap immediately before it.
@@ -179,23 +213,13 @@ export function ClassicRibbon({ data, tracking, onSelectBlock }: any) {
           element the phone composition permits to scroll. */}
       <div ref={ladderRef} data-mem-ladder style={{ display: "flex", alignItems: "flex-start", gap: "var(--sp-2)", overflowX: "auto", paddingBottom: "var(--sp-3)" }}>
         {ribbon.map((r, i) => {
-          const confirmed = r.status !== "queued" && r.status !== "next";
-          // Live next-block countdown on the QUEUED/NEXT cards, via the shared
-          // BlockEta leaf (mem-stats.tsx) — isolated so only its text re-renders
-          // each second (own useTick(1000)); the ribbon + FLIP glide stay
-          // untouched. Reads the node's real data.blockTarget instead of the
-          // hardcoded 120s literal this view used to carry. offsetSec shifts the
-          // QUEUED card one block-target further out than the imminent NEXT card.
+          const confirmed = r.status === "current" || r.status === "past";
           const etaNode =
-            r.status === "next" ? <BlockEta data={data} /> :
-            r.status === "queued" ? <BlockEta data={data} offsetSec={data.blockTarget || 120} /> :
+            r.status === "next" ? <BlockEta data={data} prefix="In ~" /> :
+            r.status === "queued" ? <BlockEta data={data} offsetSec={data.blockTarget || 120} prefix="In ~" /> :
             undefined;
           return (
-            // Confirmed blocks: stable identity by height (so React reuses the DOM
-            // node across the shift — a FLIP prerequisite). Queued/next placeholders
-            // keep an index key and do not glide. The UNLOCK divider is a static
-            // flex sibling with no data-glide-key, so it's invisible to the glide.
-            <React.Fragment key={confirmed ? "b" + r.b.height : "q" + i}>
+            <React.Fragment key={confirmed && r.b.height != null ? "b" + r.b.height : "q" + i}>
               {/* p4·M8 — the NOW divider. The Bitcoin block explorer this view
                   was forked from in v4 keeps a dashed rule at the pending/mined
                   boundary, and it is what makes a two-card phone viewport
@@ -209,25 +233,21 @@ export function ClassicRibbon({ data, tracking, onSelectBlock }: any) {
                   literal 2, so a change to the queued-card count moves it.
                   It is also the anchor useLadderAnchor scrolls to. */}
               {i === nowIndex ? (
-                <div data-now-divider aria-hidden style={{ alignSelf: "stretch", flex: "0 0 auto", display: "flex",
-                     flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "var(--sp-1)", padding: "0 var(--sp-1)" }}>
+                <div data-now-divider aria-hidden style={RIBBON_DIV}>
                   <div style={{ width: 0, flex: 1, borderLeft: "1px dashed var(--ink-40)" }} />
-                  <div className="mono classic-now" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--ink-60)",
-                       writingMode: "vertical-rl", transform: "rotate(180deg)" }}>NOW</div>
+                  <div className="mono classic-now" style={{ ...RIBBON_VTEXT, color: "var(--ink-60)" }}>NOW</div>
                 </div>
               ) : null}
               {i === dividerIndex ? (
-                <div aria-hidden style={{ alignSelf: "stretch", flex: "0 0 auto", display: "flex",
-                     flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "var(--sp-1)", padding: "0 var(--sp-1)" }}>
+                <div aria-hidden style={RIBBON_DIV}>
                   <div style={{ width: 2, flex: 1, borderRadius: 1,
                        background: "linear-gradient(180deg, color-mix(in srgb, var(--status-warn) 12%, transparent), color-mix(in srgb, var(--status-warn) 85%, transparent), color-mix(in srgb, var(--status-warn) 12%, transparent))",
                        boxShadow: "0 0 8px color-mix(in srgb, var(--status-warn) 50%, transparent)" }} />
-                  <div className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--y-50)",
-                       writingMode: "vertical-rl", transform: "rotate(180deg)" }}>UNLOCK</div>
+                  <div className="mono" style={{ ...RIBBON_VTEXT, color: "var(--y-50)" }}>UNLOCK</div>
                 </div>
               ) : null}
               <ClassicBlock
-                glideKey={confirmed ? r.b.height : undefined}
+                glideKey={confirmed && r.b.height != null ? r.b.height : undefined}
                 block={r.b}
                 status={r.status}
                 confLabel={r.confLabel}
@@ -235,22 +255,12 @@ export function ClassicRibbon({ data, tracking, onSelectBlock }: any) {
                 tracked={trackedHeight != null && r.b.height === trackedHeight}
                 tracking={tracking}
                 data={data}
-                onClick={() => confirmed && onSelectBlock?.(r.b.height)}
+                onClick={confirmed && r.b.height != null ? () => onSelectBlock?.(r.b.height!) : undefined}
               />
             </React.Fragment>
           );
         })}
       </div>
-    </div>
-  );
-}
-
-
-export function DetailItem({ k, v, tone }: any) {
-  return (
-    <div>
-      <div className="kicker">{k}</div>
-      <div className={"mono " + (tone === "acc" ? "acc" : "")} style={{ fontSize: 16, marginTop: "var(--sp-1)" }}>{v}</div>
     </div>
   );
 }
@@ -280,21 +290,11 @@ export function ClassicView({ data, focusBlock, onClearFocus }: ViewProps) {
   }, [focusBlock]);
 
   return (
-    <div className="main" style={{ overflow: "auto", padding: 0 }}>
+    <div className="classic-scroll" style={{ overflow: "auto", padding: 0 }}>
       <div className="classic-shell" style={{ padding: "var(--sp-3) 20px 0" }}>
-        {/* MemViewShell (mempool-shared.tsx) supplies the search bar, heartbeat,
-            tracked-chip and stat strip shared by all six mempool views. The
-            ribbon stays mounted while tracking (keepBodyWhileTracking, default
-            true) so the tracked ▲ rides its block alongside the detail panel
-            below (both read confOf) — same placement as before this refactor. */}
         <MemViewShell id="classic" table={<MemTxTable data={data} tracking={tracking} viewId="classic" columns={["txid", "perB", "tier", "size", "age", "inout"]} onPickTx={(id) => onSearch({ kind: "tx", id })} />} data={data} tracking={tracking} onSearch={onSearch} onClearTracking={clear}>
           <ClassicRibbon data={data} tracking={tracking} onSelectBlock={(h: number) => onSearch({ kind: "block", height: h })} />
           {!tracking ? (
-            // trackedTxId is always null here: ClassicLanding (and its tx feed)
-            // only renders while nothing is tracked — see MempoolTrackingDetail
-            // below, which takes over as soon as `tracking` is set. ClassicTxFeed
-            // still accepts the prop (and wires data-tracked-tx off it) for
-            // whichever consumer keeps the feed mounted during tracking.
             <ClassicLanding
               data={data}
               onPickTx={(id: string) => onSearch({ kind: "tx", id, blockHeight: null })}
@@ -303,29 +303,6 @@ export function ClassicView({ data, focusBlock, onClearFocus }: ViewProps) {
           ) : null}
         </MemViewShell>
       </div>
-    </div>
-  );
-}
-
-export function ClassicBlockDetail({ block, onBack }: any) {
-  return (
-    <div style={{ padding: "var(--sp-5) 28px 60px" }}>
-      <button type="button" onClick={onBack}
-        style={{ appearance: "none", cursor: "pointer", background: "transparent",
-          border: "1px solid var(--ink-20)", color: "var(--ink-60)",
-          padding: "var(--sp-1) var(--sp-3)", borderRadius: 4,
-          fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)",
-          marginBottom: "var(--sp-4)",
-        }}>← Back</button>
-      <h2 className="serif" style={{ margin: 0, fontSize: 26, fontWeight: 400, color: "var(--ink-100)" }}>Block #{block.height.toLocaleString()}</h2>
-      <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-1)", wordBreak: "break-all" }}>{block.hash}</div>
-      <section style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: "var(--sp-5)", padding: "20px 0", borderTop: "1px solid var(--rule)", marginTop: "var(--sp-4)" }}>
-        <DetailItem k="Txs" v={block.txs} tone="acc" />
-        <DetailItem k="Size" v={block.sizeKB.toFixed(1) + " KB"} />
-        <DetailItem k="Reward" v={block.reward.toFixed(3) + " XMR"} />
-        <DetailItem k="Pool" v={block.pool} />
-        <DetailItem k="Confirmations" v={block.conf} tone="acc" />
-      </section>
     </div>
   );
 }
@@ -404,21 +381,17 @@ function classicBucketByTier(mempool: Tx[], tiers: number[], weightLimit: number
 
 /* ── 4-card fee hero ──────────────────────────────────────── */
 
+const TIER_CARD_BASE: React.CSSProperties = {
+  background: "var(--surface-raised)", border: "1px solid var(--rule)", borderRadius: 8, padding: "var(--sp-4)",
+};
+const LABEL_UP: React.CSSProperties = { fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase" };
+const DEPTH_ROW: React.CSSProperties = { display: "grid", gridTemplateColumns: "84px 1fr 80px 60px", gap: "var(--sp-3)", alignItems: "center" };
+const DEPTH_TRACK: React.CSSProperties = { position: "relative", height: 18, background: "var(--line-d)", borderRadius: 3, overflow: "hidden" };
+const PROJ_TRACK: React.CSSProperties = { height: 22, background: "var(--surface-sunk)", borderRadius: 5, overflow: "hidden", position: "relative", border: "1px solid var(--ink-10)" };
+const BAR_ABS: React.CSSProperties = { position: "absolute", left: 0, top: 0, bottom: 0, width: "100%", transformOrigin: "left" };
+
 export function ClassicFeeHero({ buckets, xmrUsd }: { buckets: ClassicBuckets; xmrUsd: number }) {
   const reduceMotion = useReducedMotion();
-  // Per-tier figures, computed ONCE per `buckets` change instead of on every
-  // render. Every figure is a real one or an absence:
-  //   rate   — the node's own price for the tier (NODE), which is what a wallet
-  //            at that priority pays; distinct across the four cards however
-  //            small or flat the pool is, where the old per-tier MEDIAN was
-  //            20,000 on two cards at once.
-  //   sample — the median-fee tx IN the tier, whose real fee is the "≈ cost"
-  //            line. An empty tier has no sample; it used to invent one from
-  //            the quartile threshold × 1,800 bytes, a fabricated cost on a
-  //            live surface.
-  //   fits   — how many of the tier's txs a fee-sorted fill puts in the next
-  //            block, replacing four hard-coded ETA strings ("~4 min") that no
-  //            data produced and that the node's tiers do not mean.
   const tierStats = React.useMemo(
     () => CLASSIC_TIERS.map((tier) => {
       const tx = buckets.byTier[tier.id];
@@ -432,51 +405,29 @@ export function ClassicFeeHero({ buckets, xmrUsd }: { buckets: ClassicBuckets; x
 
   return (
     <section className="classic-tiers" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "var(--sp-2)" }}>
-      {tierStats.map(({ tier, tx, rate, sample, fits }) => {
-        return (
-          <div key={tier.id} style={{
-            background: "var(--surface-raised)",
-            border: "1px solid var(--rule)",
-            borderTop: "3px solid " + tier.color,
-            borderRadius: 8,
-            padding: "var(--sp-4) var(--sp-4)",
-            // D0651: 0.18s (bare, no easing keyword) → var(--d-2) var(--e-standard)
-            transition: reduceMotion ? "border-color var(--d-2) var(--e-standard)" : "transform var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard)",
-          }}
-            onMouseEnter={(e) => { if (!reduceMotion) e.currentTarget.style.transform = "translateY(-2px)"; }}
-            onMouseLeave={(e) => { if (!reduceMotion) e.currentTarget.style.transform = "translateY(0)"; }}>
-            <div className="mono" style={{ fontSize: "var(--fs-mono)", fontWeight: 700, letterSpacing: "0.18em", color: tier.color, marginBottom: "var(--sp-2)" }}>{tier.label}</div>
-            <div className="classic-tier-fig" style={{ display: "flex", alignItems: "baseline", gap: "var(--sp-1)", marginBottom: "var(--sp-1)" }}>
-              <span className="mono" style={{ fontSize: 22, fontWeight: 500, color: "var(--ink-100)" }}>{rate != null ? Math.round(rate).toLocaleString() : "—"}</span>
-              <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase" }}>pcn/B</span>
-            </div>
-            <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-80)", marginBottom: 3 }}>
-              {sample
-                ? <>≈ {sample.fee.toFixed(6)} XMR{xmrUsd > 0 ? <span className="dim classic-tier-usd"> · ${(sample.fee * xmrUsd).toFixed(4)}</span> : null}</>
-                : <span className="dim">no tx at this tier</span>}
-            </div>
-            <div className="mono classic-tier-foot" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
-              {/* p4·M9b — three elements where this was one interpolated string.
-                  MEASURED at 390: "146 TX · 146 NEXT BLOCK" is 23 uppercase
-                  characters at --fs-label with 0.12em tracking in a 145px
-                  column, so it wrapped to 2 lines (3 at 320, where the column
-                  is 110px). It is TWO readings — how many transactions sit at
-                  this tier, and how many of them the next block has room for —
-                  so the phone stacks them and drops the separator, which is a
-                  deliberate two-line label rather than a one-line label that
-                  broke. Desktop is unchanged: the spans are inline and the
-                  separator renders, so the rendered string is identical. */}
-              <span className="classic-tier-foot__n">{tx.length} tx</span>
-              {fits != null ? (
-                <>
-                  <span className="classic-tier-sep"> · </span>
-                  <span className="classic-tier-foot__f">{fits} next block</span>
-                </>
-              ) : null}
-            </div>
+      {tierStats.map(({ tier, tx, rate, sample, fits }) => (
+        <div key={tier.id} style={{
+          ...TIER_CARD_BASE, borderTop: "3px solid " + tier.color,
+          transition: reduceMotion ? "border-color var(--d-2) var(--e-standard)" : "transform var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard)",
+        }}
+          onMouseEnter={(e) => { if (!reduceMotion) e.currentTarget.style.transform = "translateY(-2px)"; }}
+          onMouseLeave={(e) => { if (!reduceMotion) e.currentTarget.style.transform = "translateY(0)"; }}>
+          <div className="mono" style={{ fontSize: "var(--fs-mono)", fontWeight: 700, letterSpacing: "0.18em", color: tier.color, marginBottom: "var(--sp-2)" }}>{tier.label}</div>
+          <div className="classic-tier-fig" style={{ display: "flex", alignItems: "baseline", gap: "var(--sp-1)", marginBottom: "var(--sp-1)" }}>
+            <span className="mono" style={{ fontSize: 22, fontWeight: 500, color: "var(--ink-100)" }}>{rate != null ? Math.round(rate).toLocaleString() : "—"}</span>
+            <span className="mono dim" style={LABEL_UP}>pcn/B</span>
           </div>
-        );
-      })}
+          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-80)", marginBottom: 3 }}>
+            {sample
+              ? <>≈ {sample.fee.toFixed(6)} XMR{xmrUsd > 0 ? <span className="dim classic-tier-usd"> · ${(sample.fee * xmrUsd).toFixed(4)}</span> : null}</>
+              : <span className="dim">no tx at this tier</span>}
+          </div>
+          <div className="mono classic-tier-foot" style={{ ...LABEL_UP, color: "var(--ink-40)" }}>
+            <span className="classic-tier-foot__n">{tx.length} tx</span>
+            {fits != null ? <><span className="classic-tier-sep"> · </span><span className="classic-tier-foot__f">{fits} next block</span></> : null}
+          </div>
+        </div>
+      ))}
     </section>
   );
 }
@@ -495,69 +446,71 @@ function ClassicCaption() {
   );
 }
 
+const CLASSIC_PANEL: React.CSSProperties = {
+  background: "var(--surface-raised)",
+  border: "1px solid var(--rule)",
+  borderRadius: 8,
+  padding: "var(--sp-3) var(--sp-4)",
+};
+const CHIP_BTN_BASE: React.CSSProperties = {
+  appearance: "none",
+  cursor: "pointer",
+  padding: "3px 8px",
+  borderRadius: 3,
+  fontFamily: "var(--f-mono)",
+  fontSize: "var(--fs-label)",
+  letterSpacing: "0.1em",
+  textTransform: "uppercase",
+};
+const chipStyle = (active: boolean, color = "var(--tk-accent)"): React.CSSProperties => ({
+  ...CHIP_BTN_BASE,
+  border: "1px solid " + (active ? color : "var(--ink-10)"),
+  background: active ? "color-mix(in srgb, var(--accent-structural) 10%, transparent)" : "transparent",
+  color: active ? color : "var(--ink-60)",
+});
+
 /* ── projected next-block strip ──────────────────────────── */
 
-export function ClassicProjBlock({ buckets, mempool, height, data }: { buckets: ClassicBuckets; mempool: Tx[]; height: number; data: MoneroLive }) {
+export function ClassicProjBlock({ buckets, mempool, data }: { buckets: ClassicBuckets; mempool: Tx[]; height?: number; data: MoneroLive }) {
   const reduceMotion = useReducedMotion();
-  const total = mempool.length || 1;
-  const totalBytes = mempool.reduce((a: number, t: any) => a + t.size, 0);
-  // Real block-weight capacity from the node (bytes) — this used to be a
-  // hardcoded `target = 250` styled as an "approx block-tx capacity", which
-  // rendered a fabricated percentage (ALL-REAL-DATA, v5.0.14, forbids a
-  // plausible-looking number that isn't actually measured). blockWeightLimit
-  // is 0 until the node snapshot lands, so fill is null (renders "—") then —
-  // never a guessed number.
+  const txCount = mempool.length;
+  const barDenom = txCount || 1;
+  const totalBytes = mempool.reduce((a: number, t: Tx) => a + t.size, 0);
   const weightLimit = data.blockWeightLimit || 0;
   const fill = weightLimit > 0 ? Math.min(1, totalBytes / weightLimit) : null;
+  const tip = chainTip(data);
+  const nextHeight = tip > 0 ? tip + 1 : null;
+  const poolReady = hasData(data.status.mempool);
   return (
-    <div className="classic-panel" style={{
-      background: "var(--surface-raised)", border: "1px solid var(--rule)",
-      borderRadius: 8, padding: "var(--sp-3) var(--sp-4)",
-    }}>
+    <div className="classic-panel" style={CLASSIC_PANEL}>
       <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--sp-2)" }}>
-        <span className="mono" style={{ fontSize: "var(--fs-mono)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)" }}>Projected next block · #{(height + 1).toLocaleString()}</span>
-        <span className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", letterSpacing: "0.06em" }}>ETA ~<BlockEta data={data} /></span>
+        <span className="mono" style={{ fontSize: "var(--fs-mono)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)" }}>
+          Projected next block · {nextHeight != null ? `#${nextHeight.toLocaleString()}` : "—"}
+        </span>
+        <span className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", letterSpacing: "0.06em" }}>
+          <BlockEta data={data} prefix="ETA ~" />
+        </span>
       </div>
-      {/* Segmented bar — D0673, and the one shape here where scaleX alone cannot
-          work. As flex items each segment's LAYOUT width positioned the next one,
-          so scaling only the paint would leave gaps or overlaps. The container is
-          therefore `position: relative` and each segment is absolutely positioned
-          at full width, then placed AND sized by one compositor transform:
-          translateX to its cumulative offset, scaleX to its share. */}
-      <div style={{ height: 22, background: "var(--surface-sunk)", borderRadius: 5, overflow: "hidden", position: "relative", border: "1px solid var(--ink-10)" }}>
+      <div style={PROJ_TRACK}>
         {(() => {
           let offset = 0;
           return CLASSIC_TIERS.map((tier, i) => {
             const tx = buckets.byTier[tier.id];
-            const pct = tx.length / total;
+            const pct = txCount > 0 ? tx.length / barDenom : 0;
             const at = offset;
             offset += pct;
-            // Guarded because an empty tier gives pct === 0, and the separator
-            // below counter-scales by 1/pct — 1/0 is Infinity, which silently
-            // produces an unrendered element rather than an error.
             const seg = Math.max(pct, 0.0001);
             return (
               <div key={tier.id} title={tier.label + " · " + tx.length + " tx"} style={{
-                position: "absolute", left: 0, top: 0, bottom: 0, width: "100%",
-                background: tier.color,
-                opacity: 0.78,
-                transformOrigin: "left",
+                ...BAR_ABS, background: tier.color, opacity: txCount > 0 ? 0.78 : 0,
                 transform: `translateX(${at * 100}%) scaleX(${seg})`,
                 transition: reduceMotion ? "none" : "transform var(--d-4) var(--e-standard)",
               }}>
-                {/* The 1px tier separator, counter-scaled. Left on the segment it
-                    would be scaled by that segment's share — at scaleX(0.05) a 1px
-                    rule renders as 0.05px and the divisions between small tiers
-                    disappear. scaleX(1/seg) inside the already-scaled segment nets
-                    out to 1, so it stays a crisp 1px at every share; origin `right`
-                    pins it to the segment's trailing edge. */}
-                {i < 3 ? (
+                {i < 3 && txCount > 0 ? (
                   <div style={{
                     position: "absolute", top: 0, bottom: 0, right: 0, width: 1,
                     background: "color-mix(in srgb, var(--bg-0) 40%, transparent)",
-                    transformOrigin: "right",
-                    transform: `scaleX(${1 / seg})`,
-                    pointerEvents: "none",
+                    transformOrigin: "right", transform: `scaleX(${1 / seg})`, pointerEvents: "none",
                   }} />
                 ) : null}
               </div>
@@ -567,7 +520,7 @@ export function ClassicProjBlock({ buckets, mempool, height, data }: { buckets: 
       </div>
       <div className="mono classic-hd" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-mono)", color: "var(--ink-60)", marginTop: "var(--sp-2)" }}>
         <span>{fill != null ? Math.round(fill * 100) + "% of block capacity" : "— capacity"}</span>
-        <span>{total} tx · {fmtBytes(totalBytes)}</span>
+        <span>{poolReady ? `${txCount} tx · ${fmtBytes(totalBytes)}` : "— tx · —"}</span>
       </div>
       <div className="mono" style={{ display: "flex", gap: "var(--sp-3)", fontSize: "var(--fs-label)", color: "var(--ink-40)", marginTop: "var(--sp-1)", flexWrap: "wrap" }}>
         {CLASSIC_TIERS.map((tier) => (
@@ -587,58 +540,29 @@ export function ClassicFeeDepth({ buckets }: { buckets: ClassicBuckets }) {
   const reduceMotion = useReducedMotion();
   const total = CLASSIC_TIERS.reduce((a, tier) => a + buckets.byTier[tier.id].reduce((s: number, t: Tx) => s + t.size, 0), 0) || 1;
   return (
-    <div className="classic-panel" style={{
-      background: "var(--surface-raised)", border: "1px solid var(--rule)",
-      borderRadius: 8, padding: "var(--sp-3) var(--sp-4)",
-    }}>
+    <div className="classic-panel" style={CLASSIC_PANEL}>
       <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--sp-3)" }}>
-        <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)" }}>Fee depth</span>
-        <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase" }}>by tier · % of mempool weight</span>
+        <span className="mono" style={{ ...LABEL_UP, letterSpacing: "0.16em", color: "var(--ink-60)" }}>Fee depth</span>
+        <span className="mono dim" style={LABEL_UP}>by tier · % of mempool weight</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-2)" }}>
         {CLASSIC_TIERS.map((tier) => {
           const tx = buckets.byTier[tier.id];
           const bytes = tx.reduce((s: number, t: Tx) => s + t.size, 0);
           const pct = bytes / total;
-          // Floor carried over from the old `Math.max(2, pct * 100) + "%"`: an
-          // empty tier still shows a sliver rather than vanishing. 0.02 of an
-          // 18px-tall track is ~2px at the widths this renders at, matching the
-          // old 2% intent closely enough that the bars measure the same.
           const barScale = Math.max(0.02, pct);
           return (
-            <div key={tier.id} className="classic-depth-row" style={{ display: "grid", gridTemplateColumns: "84px 1fr 80px 60px", gap: "var(--sp-3)", alignItems: "center" }}>
+            <div key={tier.id} className="classic-depth-row" style={DEPTH_ROW}>
               <span className="mono" style={{ fontSize: "var(--fs-label)", color: tier.color, letterSpacing: "0.12em", fontWeight: 600 }}>{tier.label}</span>
-              <div style={{ position: "relative", height: 18, background: "var(--line-d)", borderRadius: 3, overflow: "hidden" }}>
-                {/* D0673: scaleX rather than width. The element is laid out at full
-                    width and scaled down, so the animated property is a compositor
-                    one. Two things had to move off the scaled node to survive that:
-                    the 8px glow (a box-shadow scales WITH the transform, so at
-                    scaleX(0.06) it renders as a smeared 0.5px smudge) now lives on
-                    a non-scaled overlay below, and the old `Math.max(2, …)` floor —
-                    which existed to keep an empty tier visibly non-zero — becomes a
-                    floor on the SCALE factor, same intent expressed in the new
-                    unit. `inset: "0 auto 0 0"` was a static position, never a
-                    transition target, and is replaced by an explicit left/width. */}
+              <div style={DEPTH_TRACK}>
                 <div style={{
-                  position: "absolute", left: 0, top: 0, bottom: 0,
-                  width: "100%",
-                  transformOrigin: "left",
-                  transform: `scaleX(${barScale})`,
+                  ...BAR_ABS, transform: `scaleX(${barScale})`,
                   background: `linear-gradient(90deg, color-mix(in srgb, ${tier.color} 25%, transparent), color-mix(in srgb, ${tier.color} 93%, transparent))`,
                   transition: reduceMotion ? "none" : "transform var(--d-4) var(--e-standard)",
                 }}>
-                  {/* The glow, counter-scaled back to net 1. Nested inside the
-                      scaled bar it inherits scaleX(barScale), so scaleX(1/barScale)
-                      cancels it exactly — the blur renders round instead of smeared,
-                      and because transform-origin is `right` the two right edges
-                      stay coincident, so the halo tracks the bar's leading edge for
-                      free instead of needing its own position animation. */}
                   <div style={{
-                    position: "absolute", inset: 0,
-                    transformOrigin: "right",
-                    transform: `scaleX(${1 / barScale})`,
-                    boxShadow: `0 0 8px color-mix(in srgb, ${tier.color} 33%, transparent)`,
-                    pointerEvents: "none",
+                    position: "absolute", inset: 0, transformOrigin: "right", transform: `scaleX(${1 / barScale})`,
+                    boxShadow: `0 0 8px color-mix(in srgb, ${tier.color} 33%, transparent)`, pointerEvents: "none",
                   }} />
                 </div>
               </div>
@@ -671,13 +595,49 @@ const CLASSIC_TX_ENTER_CSS = `
 .classic-tx-enter { animation: classic-tx-enter-kf var(--d-4) ease-out; }
 `;
 
-export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }: any) {
-  const rows = mempool.slice(0, 14);
+type FeedSort = "age" | "perB" | "size";
+type FeedTierFilter = "all" | ClassicTier["id"];
+
+export interface ClassicTxFeedProps {
+  mempool: Tx[];
+  onPickTx: (id: string) => void;
+  tiers: number[];
+  trackedTxId: string | null;
+  status: FeedStatusMap;
+}
+
+const FEED_ROW: React.CSSProperties = {
+  fontSize: "var(--fs-mono)", padding: "var(--sp-2)", borderBottom: "1px solid var(--line-d)",
+  cursor: "pointer", transition: "background var(--d-2) var(--e-standard)", fontFamily: "var(--f-mono)",
+};
+const FEED_HEAD: React.CSSProperties = {
+  fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase",
+  color: "var(--ink-40)", padding: "var(--sp-1) var(--sp-2)", borderBottom: "1px solid var(--rule)",
+};
+const PHASE_VIEW: Record<string, readonly [string, string]> = {
+  live: ["var(--g-50)", "polling · 3s"],
+  stale: ["var(--y-50)", "stale · last good"],
+  error: ["var(--r-50)", "node unreachable"],
+};
+
+export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }: ClassicTxFeedProps) {
+  const [tierFilter, setTierFilter] = React.useState<FeedTierFilter>("all");
+  const [sortBy, setSortBy] = React.useState<FeedSort>("age");
+  const [showAll, setShowAll] = React.useState(false);
   const reduceMotion = useReducedMotion();
 
-  // Ids already rendered in a PRIOR commit — read during render (pure, safe
-  // under React.StrictMode's double-invoke), written only from the effect
-  // below (once per real commit, idempotent), so the two passes can't race.
+  const filtered = React.useMemo(() => {
+    const base = tierFilter === "all" ? mempool : mempool.filter((t) => classicTierOf(t, tiers)?.id === tierFilter);
+    return [...base].sort((a, b) =>
+      sortBy === "perB" ? b.perB - a.perB : sortBy === "size" ? b.size - a.size : (a.age ?? Infinity) - (b.age ?? Infinity),
+    );
+  }, [mempool, tiers, tierFilter, sortBy]);
+
+  const DEFAULT_CAP = 14;
+  const rows = showAll ? filtered : filtered.slice(0, DEFAULT_CAP);
+  const phase = status.mempool.phase;
+  const [statusLedColor, statusLabel] = PHASE_VIEW[phase] ?? ["var(--ink-40)", "connecting…"];
+
   const seenIds = React.useRef<Set<string>>(new Set());
   const newIds = React.useMemo(() => {
     const fresh = new Set<string>();
@@ -686,44 +646,71 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mempool]);
   React.useEffect(() => {
-    seenIds.current = new Set(rows.map((t: any) => t.id));
+    seenIds.current = new Set(rows.map((t: Tx) => t.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mempool]);
 
   return (
-    <div className="classic-panel classic-txfeed" style={{
-      background: "var(--surface-raised)", border: "1px solid var(--rule)",
-      borderRadius: 8, padding: "var(--sp-3) var(--sp-3)",
-    }}>
+    <div className="classic-panel classic-txfeed" style={{ ...CLASSIC_PANEL, padding: "var(--sp-3)" }}>
       <style>{CLASSIC_TX_ENTER_CSS}</style>
-      <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--sp-2)" }}>
-        <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}><NodeProvenance source="node" keys={["mempool"]} status={status} inline /> last {rows.length} tx in mempool</span>
-        <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
-          <span className="led pulse" style={{ background: "var(--g-50)", boxShadow: "0 0 4px var(--g-50)" }} /> streaming
+      <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--sp-2)", marginBottom: "var(--sp-2)", flexWrap: "wrap" }}>
+        <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
+          <NodeProvenance source="node" keys={["mempool"]} status={status} inline />
+          showing {rows.length} of {filtered.length} tx in mempool
+        </span>
+        <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <span
+            className={"led" + (phase === "live" || phase === "stale" ? " pulse" : "")}
+            style={{ background: statusLedColor, boxShadow: phase === "loading" ? "none" : `0 0 4px ${statusLedColor}` }}
+          />
+          {statusLabel}
         </span>
       </div>
+      {mempool.length > 0 ? (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--sp-2)", flexWrap: "wrap", marginBottom: "var(--sp-2)", paddingBottom: "var(--sp-2)", borderBottom: "1px dashed var(--line-d)" }}>
+          <div role="group" aria-label="Filter by fee tier" style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            {(["all", ...CLASSIC_TIERS.map((t) => t.id)] as FeedTierFilter[]).map((fid) => {
+              const active = tierFilter === fid;
+              const meta = CLASSIC_TIERS.find((t) => t.id === fid);
+              return (
+                <button key={fid} type="button" aria-pressed={active} onClick={() => setTierFilter(fid)}
+                  style={chipStyle(active, meta?.color)}>
+                  {fid}
+                </button>
+              );
+            })}
+          </div>
+          <div role="group" aria-label="Sort transactions" style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase", marginRight: 2 }}>Sort</span>
+            {([["age", "Recent"], ["perB", "Fee/B"], ["size", "Size"]] as const).map(([sid, label]) => (
+              <button key={sid} type="button" aria-pressed={sortBy === sid} onClick={() => setSortBy(sid)}
+                style={chipStyle(sortBy === sid)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <div className="table-scroll"><div className="mp-txbody">
-      <div style={{
-        fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase",
-        color: "var(--ink-40)", padding: "var(--sp-1) var(--sp-2)", borderBottom: "1px solid var(--rule)",
-      }} className="mono mp-txgrid">
+      <div style={FEED_HEAD} className="mono mp-txgrid">
         <span>TXID</span><span>Size</span><span>Fee · XMR</span><span>Pcn/B</span><span>Tier</span><span>Age</span>
       </div>
       <div>
-        {rows.map((t: any) => {
+        {rows.length > 0 ? rows.map((t: Tx) => {
           const tier = classicTierOf(t, tiers);
           const entering = !reduceMotion && newIds.has(t.id);
           return (
-            <div key={t.id} onClick={() => onPickTx(t.id)}
+            <div
+              key={t.id}
+              role="button"
+              tabIndex={0}
+              aria-label={`Inspect transaction ${ShortHash(t.id)}, ${Math.round(t.perB)} piconero per byte`}
+              onClick={() => onPickTx(t.id)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPickTx(t.id); } }}
               data-tracked-tx={trackedTxId && trackedTxId === t.id ? t.id : undefined}
               className={"mp-txgrid" + (entering ? " classic-tx-enter" : "")}
               onAnimationEnd={(e) => e.currentTarget.classList.remove("classic-tx-enter")}
-              style={{
-                fontSize: "var(--fs-mono)", padding: "var(--sp-2) var(--sp-2)",
-                borderBottom: "1px solid var(--line-d)",
-                cursor: "pointer", transition: "background var(--d-2) var(--e-standard)", // D0651: 0.12s → --d-2 (nearest)
-                fontFamily: "var(--f-mono)",
-              }}
+              style={FEED_ROW}
               onMouseEnter={(e) => e.currentTarget.style.background = "var(--line-d)"}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <span style={{ color: "var(--c-50)" }}>{ShortHash(t.id)}</span>
@@ -739,17 +726,36 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
               <span style={{ color: "var(--ink-60)" }}>{fmtAgeS(t.age)}</span>
             </div>
           );
-        })}
+        }) : (
+          <div className="mono dim" style={{ padding: "var(--sp-4) var(--sp-2)", fontSize: "var(--fs-mono)" }}>
+            {!hasData(status.mempool)
+              ? "Awaiting mempool snapshot from node…"
+              : tierFilter !== "all"
+                ? `No transactions currently in the ${tierFilter.toUpperCase()} tier.`
+                : "Mempool is currently clear — 0 unconfirmed transactions waiting."}
+          </div>
+        )}
       </div>
       </div></div>
+      {filtered.length > DEFAULT_CAP ? (
+        <div style={{ marginTop: "var(--sp-2)", display: "flex", justifyContent: "center" }}>
+          <button type="button" onClick={() => setShowAll((v) => !v)}
+            style={{ ...CHIP_BTN_BASE, background: "transparent", border: "1px solid var(--ink-20)", color: "var(--ink-80)", padding: "var(--sp-1) var(--sp-3)" }}>
+            {showAll ? `Show top ${DEFAULT_CAP}` : `Show all ${filtered.length} transactions`}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-export function ClassicLanding({ data, onPickTx, trackedTxId }: any) {
-  // Bucketed against the node's tiers and its weight ceiling, so the cards,
-  // the projected-block bar, the depth rows and the feed's tier column all
-  // classify the same way as the shared table below them.
+export interface ClassicLandingProps {
+  data: MoneroLive;
+  onPickTx: (id: string) => void;
+  trackedTxId: string | null;
+}
+
+export function ClassicLanding({ data, onPickTx, trackedTxId }: ClassicLandingProps) {
   const buckets = React.useMemo(
     () => classicBucketByTier(data.mempool, data.feeTiers, data.blockWeightLimit || 0),
     [data.mempool, data.feeTiers, data.blockWeightLimit],
@@ -758,18 +764,9 @@ export function ClassicLanding({ data, onPickTx, trackedTxId }: any) {
     <div className="classic-landing" style={{ padding: "20px var(--sp-5) var(--sp-7)", display: "flex", flexDirection: "column", gap: "var(--sp-3)" }}>
       <ClassicFeeHero buckets={buckets} xmrUsd={data.price || 0} />
       <ClassicCaption />
-      <ClassicProjBlock buckets={buckets} mempool={data.mempool} height={data.height} data={data} />
+      <ClassicProjBlock buckets={buckets} mempool={data.mempool} data={data} />
       <ClassicFeeDepth buckets={buckets} />
       <ClassicTxFeed mempool={data.mempool} onPickTx={onPickTx} tiers={buckets.tiers} trackedTxId={trackedTxId} status={data.status} />
-    </div>
-  );
-}
-
-export function ClassicStat({ k, v, tone }: any) {
-  return (
-    <div style={{ padding: "var(--sp-3) var(--sp-3)", border: "1px solid var(--rule)", borderRadius: 6, background: "var(--surface-raised)" }}>
-      <div className="kicker">{k}</div>
-      <div className={"mono " + (tone === "acc" ? "acc" : "")} style={{ fontSize: 20, marginTop: "var(--sp-1)", fontWeight: 500 }}>{v}</div>
     </div>
   );
 }

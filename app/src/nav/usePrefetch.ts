@@ -60,46 +60,40 @@
 import * as React from "react";
 
 import { getDeviceTier, prefersReducedMotion } from "@/design/deviceTier";
-import { IA } from "./ia";
+import { chunkKeyFor, markChunkResolved } from "@/design/useViewTransitionNavigate";
 
-/** `navigator.connection` is not in lib.dom for this repo's pinned TS
- *  version (see deviceTier.ts's own PerfNavigator) — same narrow, optional
- *  shape rather than an `any` cast. */
 interface PerfNavigator extends Navigator {
   connection?: { saveData?: boolean };
 }
 
 const fetched = new Set<string>();
 
-/** Test/debug seam only — no production caller. Mirrors
- *  useViewTransitionNavigate.ts's resetResolvedChunksForTests. */
-export function resetPrefetchedForTests(): void {
-  fetched.clear();
+const LOADERS: Record<string, () => Promise<unknown>> = {};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyRoute(
+  key: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  fn: () => Promise<Record<string, any>>,
+): React.LazyExoticComponent<React.ComponentType<any>> {
+  LOADERS[key] = fn;
+  return React.lazy(() =>
+    fn().then((m) => (
+      markChunkResolved(key),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      { default: (m.default ?? Object.values(m).find((v) => typeof v === "function")) as React.ComponentType<any> }
+    )),
+  );
 }
 
-function prefersSaveData(): boolean {
+export function preloadRoutePath(targetPath: string): void {
   try {
-    return (navigator as PerfNavigator).connection?.saveData === true;
-  } catch {
-    return false;
-  }
-}
-
-/** Returns a stable callback — `prefetchSection(sectionKey)` — for a caller
- *  to invoke exactly where a dropdown transitions from closed to open. */
-export function usePrefetch(): (sectionKey: string) => void {
-  return React.useCallback((sectionKey: string) => {
-    if (prefersSaveData()) return;
-    // See file header: this is deliberately NOT `getDeviceTier() === "low"`.
-    if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
-
-    const section = IA.find((s) => s.key === sectionKey);
-    const url = section?.cols[0]?.items[0]?.p;
-    if (!url || fetched.has(url)) return;
-    fetched.add(url);
-
-    fetch(url, { mode: "same-origin", credentials: "same-origin" }).catch(() => {
-      // A failed prefetch is not a failed navigation — see file header.
-    });
-  }, []);
+    if ((navigator as PerfNavigator).connection?.saveData === true) return;
+  } catch { /* ignore */ }
+  if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
+  const key = chunkKeyFor(targetPath.split(/[?#]/)[0] || "");
+  const fn = key ? LOADERS[key] : undefined;
+  if (!key || !fn || fetched.has(key)) return;
+  fetched.add(key);
+  fn().catch(() => fetched.delete(key));
 }

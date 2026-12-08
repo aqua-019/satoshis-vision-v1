@@ -383,16 +383,7 @@ body::after {
      4-step --d-* interaction scale would collapse the very thing that
      makes them look aperiodic. Left literal, same reasoning as the long
      loops in styles-ambient.css. */
-  animation: bg-pulse-a 23s ease-in-out infinite,
-             bg-pulse-b 31s ease-in-out infinite,
-             bg-pulse-c 41s ease-in-out infinite,
-             bg-pulse-d 53s ease-in-out infinite;
-  /* Single 'animation' line would apply to all backgrounds; split
-     animations into per-layer position keyframes for true desync. */
-  animation-name: bg-grey-pulse;
-  animation-duration: 64s;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
+  animation: bg-grey-pulse 64s ease-in-out infinite;
 }
 
 /* Each iteration drifts all four blobs through 5 keyframes on relatively
@@ -556,7 +547,7 @@ header > div > h1.serif {
    <button> triggers plus a dropdown that is absent while closed left 6 of the
    13 prerendered routes with no anchor anywhere when scripting is disabled;
    this is what reaches them. See NavTop.tsx's <noscript> block. */
-.nav-noscript { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 16px; border-top: 1px solid var(--line-d); font-family: var(--f-mono); font-size: 12px; }
+.nav-noscript { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 16px; border-top: 1px solid var(--line-d); font-family: var(--f-mono); font-size: 12px; }
 .nav-noscript a { color: var(--ink-60); text-decoration: none; }
 .nav-noscript a:hover { color: var(--ui-accent-text); }
 /* DEFAULT HIDDEN, revealed only on a proven-degraded boot.
@@ -595,6 +586,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .dd {
   position: absolute; top: 100%; z-index: 55;
   min-width: 290px; max-width: min(720px, 92cqi);
+  max-height: min(78vh, 560px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface-ground);
   border: 1px solid var(--line); border-top-color: transparent;
   border-radius: 0 0 4px 4px;
@@ -614,7 +606,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   text-decoration: none; color: var(--ink-60); font-size: 13px;
   transition: background var(--d-1) var(--e-standard), color var(--d-1) var(--e-standard);
 }
-.dd a:hover, .dd a:focus-visible { background: color-mix(in srgb, var(--ui-accent) 10%, transparent); color: var(--ui-accent-text); }
+.dd a:hover, .dd a:focus-visible, .dd a[aria-current="page"] { background: color-mix(in srgb, var(--ui-accent) 10%, transparent); color: var(--ui-accent-text); }
 .dd a small { margin-left: auto; font: 12px var(--f-mono); color: var(--ink-20); }
 .dd-foot {
   margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--ink-10);
@@ -3856,7 +3848,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      121.6px past the right edge, at 7.3 x 12.5px — measured, and it is off-screen
      on desktop too. The panel is now the first thing under the ladder (see
      MemViewShell), so this button is the first thing in it. */
-  .mp-backbtn { min-height: 44px; padding-inline: var(--sp-4) !important; }
+  .mp-backbtn, .mp-ctrl { min-height: 44px; min-width: 44px; padding-inline: var(--sp-4) !important; }
 
   /* ── 6 · THE LADDER IS THE ONE THING THAT SCROLLS ───────────────────────
      Stated positively so the intent survives a future edit: everything above

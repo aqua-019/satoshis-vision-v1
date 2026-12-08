@@ -38,7 +38,10 @@
     { "source": "/sources", "destination": "/about/sources", "statusCode": 301 },
     { "source": "/mempool/tx/:txid", "destination": "/live/mempool/tx/:txid", "statusCode": 301 },
     { "source": "/monero/future", "destination": "/future", "statusCode": 301 },
-    { "source": "/about/peers", "destination": "/operate/peers", "statusCode": 301 }
+    { "source": "/about/peers", "destination": "/operate/peers", "statusCode": 301 },
+    { "source": "/live", "destination": "/live/mempool", "statusCode": 301 },
+    { "source": "/operate", "destination": "/operate/node", "statusCode": 301 },
+    { "source": "/about", "destination": "/about/sources", "statusCode": 301 }
   ],
   "rewrites": [
     { "source": "/api/xmr/:path*", "destination": "/api/xmr?_p=:path*" },

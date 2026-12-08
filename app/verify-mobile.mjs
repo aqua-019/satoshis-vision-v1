@@ -762,6 +762,7 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
      THE SECOND HALF IS THE POINT — "no motion" is satisfied by a sheet that
      renders nothing, so the row count and the text length must MATCH the
      animated build. Measured: 18 rows and 278 chars in both. */
+  const liveRows = IA[0].cols.reduce((n, c) => n + c.items.length, 0);
   for (const [pref, wantRunning] of [['reduce', 0], ['no-preference', null]]) {
     const ctx = await browser.newContext({
       viewport: PHONE, hasTouch: true,
@@ -788,8 +789,8 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
       R.ok(m.running === 0 && m.smil === 0,
         `10h · under prefers-reduced-motion the sheet runs no animation and renders no SMIL (${m.running} running, ${m.smil} SMIL)`);
     }
-    R.ok(m.rows === 18 && m.chars > 200,
-      `10i [${pref}] · and it still offers the whole section (${m.rows} rows, ${m.chars} chars) — "no motion" must not be satisfied by rendering nothing`);
+    R.ok(m.rows === liveRows && m.chars > 200,
+      `10i [${pref}] · and it still offers the whole section (${m.rows} rows === ${liveRows}, ${m.chars} chars) — "no motion" must not be satisfied by rendering nothing`);
     await ctx.close();
   }
 }

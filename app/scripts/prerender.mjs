@@ -26,7 +26,7 @@
 // Run from app/: `node scripts/prerender.mjs` (wired into `npm run build`).
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 // v6.1.0: the route list moved to scripts/routes.mjs so the sitemap generator
 // builds from the same source. Adding a route is one edit, not two.
@@ -72,10 +72,11 @@ if (!htmlTagMatch) {
 // two used to be separate literals, and they drifted by exactly one space —
 // which is how /simulate shipped an empty #root for an unknown number of
 // builds. One pattern, one place, both consumers.
-const { render, SUSPENDED_RE } = await import(join(dist + "-ssr", "entry-ssr.js"));
+const { render, SUSPENDED_RE, SUB_TAB_ROUTES } = await import(pathToFileURL(join(dist + "-ssr", "entry-ssr.js")).href);
+const PRERENDER_TARGETS = [...ROUTES, ...SUB_TAB_ROUTES];
 
 let failed = 0;
-for (const route of ROUTES) {
+for (const route of PRERENDER_TARGETS) {
   let html;
   try {
     html = await render(route);
@@ -105,7 +106,7 @@ if (failed) {
   console.error(`\n❌ prerender: ${failed} route(s) failed`);
   process.exit(1);
 }
-console.log(`\n✅ prerendered ${ROUTES.length} routes`);
+console.log(`\n✅ prerendered ${PRERENDER_TARGETS.length} routes (${ROUTES.length} primary + ${SUB_TAB_ROUTES.length} sub-tabs)`);
 
 /* ── D1908 · stamp the SHA this dist was built from ───────────────────────
  *

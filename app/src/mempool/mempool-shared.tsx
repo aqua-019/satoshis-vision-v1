@@ -4,8 +4,10 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import type { MoneroLive, Block } from "@/data/types";
 import { shortHash, fmtBytes } from "@/data/types";
-import { LiveTxDetail, LiveBlockDetail } from "@/mempool/tx-detail";
 import { useTrackedTxHeight } from "@/mempool/live-detail";
+
+const LazyLiveTxDetail = React.lazy(() => import("@/mempool/tx-detail").then((m) => ({ default: m.LiveTxDetail })));
+const LazyLiveBlockDetail = React.lazy(() => import("@/mempool/tx-detail").then((m) => ({ default: m.LiveBlockDetail })));
 import { useTick } from "@/design/ArtBackground";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { confOf, CONF_UNLOCK } from "@/mempool/conf";
@@ -53,6 +55,13 @@ export function readTxParam(params: URLSearchParams): string | null {
   return raw != null && TXID_RE.test(raw) ? raw.toLowerCase() : null;
 }
 
+export function readBlockParam(params: URLSearchParams): number | null {
+  const raw = params.get("block");
+  if (raw == null || !/^\d{1,8}$/.test(raw)) return null;
+  const h = parseInt(raw, 10);
+  return Number.isSafeInteger(h) && h >= 0 ? h : null;
+}
+
 // MempoolHeartbeat — a per-mempool liveness chip. Real Monero blocks are ~2 min
 // apart, so the block ribbon is legitimately quiet between them; this gives the
 // user a per-second signal the feed is alive. `useTick(1000, { motion: false })`
@@ -75,27 +84,15 @@ export function MempoolHeartbeat({ data }: { data: MoneroLive }) {
   const ageSec = Math.max(0, Math.round((Date.now() - freshAt(data.status.network)) / 1000));
   const state = useChromeState(data.status, CHAIN_CHROME_KEYS);
   const detail = chromeDetail(state, data.status, CHAIN_CHROME_KEYS) ?? undefined;
-  if (state === "offline" || state === "loading") {
+  if (state !== "live") {
+    const ledStyle: React.CSSProperties =
+      state === "error" ? { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" } :
+      state === "stale" ? { background: "var(--y-50)", boxShadow: "0 0 6px var(--y-50)" } :
+      { background: "var(--ink-40)", boxShadow: "none" };
     return (
-      <span className="pill" title={detail}>
-        <span className="led" style={{ background: "var(--ink-40)", boxShadow: "none" }} />
+      <span className="pill" title={state === "stale" ? `Last good snapshot ${ageSec}s ago · ${detail}` : detail}>
+        <span className="led" style={ledStyle} />
         {CHROME_LABEL[state]}
-      </span>
-    );
-  }
-  if (state === "error") {
-    return (
-      <span className="pill" title={detail}>
-        <span className="led" style={{ background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" }} />
-        {CHROME_LABEL.error}
-      </span>
-    );
-  }
-  if (state === "stale") {
-    return (
-      <span className="pill" title={`Last good snapshot ${ageSec}s ago · ${detail}`}>
-        <span className="led" style={{ background: "var(--y-50)", boxShadow: "0 0 6px var(--y-50)" }} />
-        {CHROME_LABEL.stale}
       </span>
     );
   }
@@ -165,89 +162,47 @@ export function useMempoolTracking(data: MoneroLive) {
   // navigation at all.
   const [params, setParams] = useSearchParams();
   const txParam = readTxParam(params);
-  const [tracking, setTracking] = React.useState<Tracking>(() =>
-    txParam ? { kind: "tx", id: txParam, blockHeight: null, explicit: false } : null,
-  );
+  const blockParam = txParam == null ? readBlockParam(params) : null;
+  const fromUrl = (t: Tracking): Tracking => {
+    if (txParam != null) return t?.kind === "tx" && t.id.toLowerCase() === txParam ? t : { kind: "tx", id: txParam, blockHeight: null, explicit: false };
+    if (blockParam != null) return t?.kind === "block" && t.height === blockParam ? t : { kind: "block", height: blockParam, block: data.blocks.find((b) => b.height === blockParam) };
+    return null;
+  };
+  const [tracking, setTracking] = React.useState<Tracking>(() => fromUrl(null));
 
-  // URL → state. The initializer covers mount; this covers Back/Forward and
-  // any other navigation that changes the parameter under a mounted view.
-  // Functional and identity-checked, so it cannot loop: after this hook's own
-  // write the URL names the txid the state already holds, the updater returns
-  // the SAME reference and React bails out — which is also what keeps an
-  // EXPLICIT click-from-block height from being wiped by that write. A block
-  // tracking is never touched here: a block has no URL claim, so the
-  // parameter's absence says nothing about it.
+  // URL → state. Covers mount + Back/Forward across both ?tx= and ?block= deep links.
   React.useEffect(() => {
-    setTracking((t) => {
-      if (txParam == null) return t?.kind === "tx" ? null : t;
-      if (t?.kind === "tx" && t.id.toLowerCase() === txParam) return t;
-      return { kind: "tx", id: txParam, blockHeight: null, explicit: false };
-    });
-  }, [txParam]);
+    setTracking(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [txParam, blockParam]);
+
+  const setTrackUrl = React.useCallback((tx: string | null, block: string | null, replace = false) => {
+    setParams((prev) => {
+      const out = new URLSearchParams(prev);
+      if (tx) out.set("tx", tx); else out.delete("tx");
+      if (block) out.set("block", block); else out.delete("block");
+      return out;
+    }, replace ? { replace: true } : undefined);
+  }, [setParams]);
 
   const onSearch = React.useCallback((q: SearchQuery) => {
     if (q.kind === "tx") {
-      // The tx's block is UNKNOWN until the node answers — never guess it from the
-      // txid hash. Seed only an EXPLICIT click-from-a-confirmed-block height; otherwise
-      // null (pending) and let useTrackedTxHeight resolve the real height from the node:
-      //   • number    → clicked a confirmed block (authoritative; keep, drives the arrow now)
-      //   • null       → clicked a mempool list (unconfirmed → resolve from the node)
-      //   • undefined → raw txid typed in the search box (→ resolve from the node)
-      // Confirmations then derive live (confOf) on every render.
       const explicit = typeof q.blockHeight === "number";
       setTracking({ kind: "tx", id: q.id, blockHeight: explicit ? q.blockHeight! : null, explicit });
       const id = q.id.toLowerCase();
-      // No write when the URL already names this txid and claims no block: a
-      // navigation to the URL you are on would PUSH a duplicate entry, and Back
-      // would then appear to do nothing.
-      if (readTxParam(params) !== id || params.has("block")) {
-        setParams((prev) => {
-          // ALWAYS the functional form — routes/useUrlState.ts's whole reason to
-          // exist: compose onto the params in the URL now, so `?v=` survives.
-          const out = new URLSearchParams(prev);
-          out.set("tx", id);
-          out.delete("block");
-          return out;
-        });
-      }
+      if (readTxParam(params) !== id || params.has("block")) setTrackUrl(id, null);
     } else {
       const block = data.blocks.find((b) => b.height === q.height);
       setTracking({ kind: "block", height: q.height, block });
-      // The slot is a block now, so a `tx` claim goes, and so does a `block`
-      // claim about a DIFFERENT block — a stale `block=` left standing would
-      // come back to life the moment `tx` went. A `block=` naming THIS height
-      // stays: it is the Home ribbon's deep link, and the views' own
-      // `focusBlock` effects reach this branch by way of it, so deleting it
-      // here would make every `?block=` link consume itself on arrival
-      // (verify-nav §4a caught exactly that in this release's first cut).
-      // PUSHED, not replaced: the transaction (or the linked block) WAS the
-      // primary content, and Back should return to it.
-      const staleBlock = params.has("block") && params.get("block") !== String(q.height);
-      if (params.has("tx") || staleBlock) {
-        setParams((prev) => {
-          const out = new URLSearchParams(prev);
-          out.delete("tx");
-          if (staleBlock) out.delete("block");
-          return out;
-        });
-      }
+      const targetStr = String(q.height);
+      if (params.get("block") !== targetStr || params.has("tx")) setTrackUrl(null, targetStr);
     }
-  }, [data.blocks, params, setParams]);
+  }, [data.blocks, params, setTrackUrl]);
 
   const clearTracking = React.useCallback(() => {
     setTracking(null);
-    if (params.has("tx") || params.has("block")) {
-      setParams(
-        (prev) => {
-          const out = new URLSearchParams(prev);
-          out.delete("tx");
-          out.delete("block");
-          return out;
-        },
-        { replace: true },
-      );
-    }
-  }, [params, setParams]);
+    if (params.has("tx") || params.has("block")) setTrackUrl(null, null, true);
+  }, [params, setTrackUrl]);
 
   // ONE real block height, resolved from the node and re-polled while pending. The
   // ribbon reads tracking.blockHeight and the detail panel resolves the same height,
@@ -280,45 +235,61 @@ export function useMempoolTracking(data: MoneroLive) {
   return { tracking, onSearch, clearTracking };
 }
 
-export function MempoolSearchBar({ onSearch, placeholder, compact }: {
+const XMR_ADDR_RE = /^[48][1-9A-HJ-NP-Za-km-z]{94}([1-9A-HJ-NP-Za-km-z]{11})?$/;
+const SEARCH_INPUT_BASE: React.CSSProperties = {
+  flex: "1 1 0", minWidth: 0, appearance: "none", background: "var(--surface-sunk)",
+  color: "var(--ink-100)", borderRadius: 3, fontFamily: "var(--f-mono)", letterSpacing: "0.02em", outline: "none",
+};
+
+export function MempoolSearchBar({ onSearch, data, placeholder, compact }: {
   onSearch: (q: SearchQuery) => void;
+  data?: MoneroLive;
   placeholder?: string;
   compact?: boolean;
 }) {
   const [q, setQ] = React.useState("");
+  const [notice, setNotice] = React.useState<string | null>(null);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const t = q.trim();
-    if (!t) return;
-    if (TXID_RE.test(t)) onSearch({ kind: "tx", id: t });
-    else if (/^\d{1,8}$/.test(t)) onSearch({ kind: "block", height: parseInt(t, 10) });
+    const raw = q.trim();
+    if (!raw) { setNotice(null); return; }
+    if (TXID_RE.test(raw)) {
+      setNotice(null);
+      const lower = raw.toLowerCase();
+      const blk = data?.blocks.find((b) => b.hash?.toLowerCase() === lower);
+      onSearch(blk ? { kind: "block", height: blk.height } : { kind: "tx", id: lower });
+      return;
+    }
+    const hStr = raw.replace(/^#\s*/, "").replace(/,/g, "");
+    if (/^\d{1,8}$/.test(hStr)) {
+      setNotice(null);
+      onSearch({ kind: "block", height: parseInt(hStr, 10) });
+      return;
+    }
+    setNotice(
+      XMR_ADDR_RE.test(raw)
+        ? "Monero addresses never appear on-chain (outputs use one-time stealth keys). Paste a 64-hex tx/block hash or block height."
+        : "Enter a 64-hex transaction/block hash or a numeric block height.",
+    );
   };
   return (
-    // minWidth:0 on BOTH the form and the input. A flex item defaults to
-    // min-width:auto, which is its content's intrinsic minimum — for a text
-    // input that is wide enough to hold the placeholder. Without this the row
-    // cannot shrink at 390px: it overflows the view, and whichever sibling is
-    // allowed to give (the SEARCH button) collapses to a vertical stack of
-    // letters instead.
-    <form onSubmit={submit} style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", flex: "1 1 0", minWidth: 0, maxWidth: compact ? 380 : 520 }}>
+    <form onSubmit={submit} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--sp-2)", flex: "1 1 0", minWidth: 0, maxWidth: compact ? 380 : 560 }}>
       <input
-        type="text" value={q} onChange={(e) => setQ(e.target.value)}
-        placeholder={placeholder || "Search by 64-char txid or block height…"}
+        type="text"
+        value={q}
+        onChange={(e) => { setQ(e.target.value); if (notice) setNotice(null); }}
+        placeholder={placeholder || "Search 64-hex tx / block hash or block height…"}
+        aria-label="Search transaction hash, block hash, or block height"
         spellCheck={false}
         style={{
-          flex: "1 1 0", minWidth: 0, appearance: "none",
-          background: "var(--surface-sunk)", color: "var(--ink-100)",
-          border: "1px solid var(--ink-20)", borderRadius: 3,
-          padding: compact ? "var(--sp-2) var(--sp-2)" : "var(--sp-2) var(--sp-3)",
-          fontFamily: "var(--f-mono)", fontSize: compact ? "var(--fs-label)" : "var(--fs-mono)",
-          letterSpacing: "0.02em", outline: "none",
+          ...SEARCH_INPUT_BASE,
+          border: "1px solid " + (notice ? "var(--y-50)" : "var(--ink-20)"),
+          padding: compact ? "var(--sp-2)" : "var(--sp-2) var(--sp-3)",
+          fontSize: compact ? "var(--fs-label)" : "var(--fs-mono)",
         }}
         onFocus={(e) => (e.target.style.borderColor = "var(--tk-accent)")}
-        onBlur={(e) => (e.target.style.borderColor = "var(--ink-20)")}
+        onBlur={(e) => (e.target.style.borderColor = notice ? "var(--y-50)" : "var(--ink-20)")}
       />
-      {/* flexShrink:0 + nowrap. Without them the button is the flex item that
-          gives when the row is tight, and at 390px it collapses to ~40px wide,
-          wrapping the label into a vertical column of letters. */}
       <button type="submit" className="proto-btn"
         style={{
           padding: compact ? "var(--sp-1) var(--sp-3)" : "var(--sp-2) var(--sp-3)",
@@ -327,6 +298,11 @@ export function MempoolSearchBar({ onSearch, placeholder, compact }: {
         }}>
         SEARCH
       </button>
+      {notice ? (
+        <div role="status" className="mono" style={{ flexBasis: "100%", fontSize: "var(--fs-mono)", color: "var(--y-50)", lineHeight: 1.45, wordBreak: "break-word" }}>
+          {notice}
+        </div>
+      ) : null}
     </form>
   );
 }
@@ -344,62 +320,24 @@ export interface TrackChipProps { tracking: Tracking; data: MoneroLive; onClear?
 
 export function TrackChip({ tracking, data, onClear }: TrackChipProps): JSX.Element | null {
   if (!tracking) return null;
-
-  const clearBtn = onClear ? (
-    <button
-      type="button"
-      onClick={onClear}
-      aria-label="Clear tracked"
-      style={{
-        appearance: "none", cursor: "pointer", background: "transparent", border: 0,
-        color: "inherit", fontSize: "var(--fs-mono)", lineHeight: 1, padding: 0, marginLeft: 2,
-      }}
-    >
-      ×
-    </button>
-  ) : null;
-
-  if (tracking.kind === "tx") {
-    const conf = confOf(tracking.blockHeight, data);
-    const pending = tracking.blockHeight == null;
-    const unlocked = !pending && conf >= CONF_UNLOCK;
-    const tone = pending ? "var(--tk-accent)" : unlocked ? "var(--g-50)" : "var(--y-50)";
-    const state = pending ? "IN MEMPOOL" : unlocked ? "CONFIRMED · UNLOCKED" : `${conf}/${CONF_UNLOCK} CONF`;
-    return (
-      // The data-* attributes are the machine-readable form of what the text
-      // says. A gate asserting "tracking survives the mempool → block
-      // transition and counts 0→10" cannot reliably parse a rendered pill —
-      // the shortened txid runs straight into the count — but it can read these.
-      <span
-        className="pill mono"
-        style={{ borderColor: tone, color: tone }}
-        data-mem-track-phase={pending ? "mempool" : unlocked ? "unlocked" : "confirmed"}
-        data-mem-track-conf={conf}
-      >
-        {shortHash(tracking.id)}
-        <span className="dim2" style={{ color: tone, opacity: 0.6 }}>·</span>
-        {state}
-        {clearBtn}
-      </span>
-    );
-  }
-
-  // tracking.kind === "block"
-  const conf = confOf(tracking.height, data);
-  const unlocked = conf >= CONF_UNLOCK;
-  const tone = unlocked ? "var(--g-50)" : "var(--y-50)";
-  const state = unlocked ? "CONFIRMED · UNLOCKED" : `${conf}/${CONF_UNLOCK} CONF`;
+  const isTx = tracking.kind === "tx";
+  const conf = confOf(isTx ? tracking.blockHeight : tracking.height, data);
+  const pending = isTx && tracking.blockHeight == null;
+  const unlocked = !pending && conf >= CONF_UNLOCK;
+  const tone = pending ? "var(--tk-accent)" : unlocked ? "var(--g-50)" : "var(--y-50)";
+  const state = pending ? "IN MEMPOOL" : unlocked ? "CONFIRMED · UNLOCKED" : `${conf}/${CONF_UNLOCK} CONF`;
+  const phase = isTx ? (pending ? "mempool" : unlocked ? "unlocked" : "confirmed") : "block";
   return (
-    <span
-      className="pill mono"
-      style={{ borderColor: tone, color: tone }}
-      data-mem-track-phase="block"
-      data-mem-track-conf={conf}
-    >
-      {`BLOCK #${tracking.height.toLocaleString()}`}
+    <span className="pill mono" style={{ borderColor: tone, color: tone }} data-mem-track-phase={phase} data-mem-track-conf={conf}>
+      {isTx ? shortHash(tracking.id) : `BLOCK #${tracking.height.toLocaleString()}`}
       <span className="dim2" style={{ color: tone, opacity: 0.6 }}>·</span>
       {state}
-      {clearBtn}
+      {onClear ? (
+        <button type="button" onClick={onClear} aria-label="Clear tracked"
+          style={{ appearance: "none", cursor: "pointer", background: "transparent", border: 0, color: "inherit", fontSize: "var(--fs-mono)", lineHeight: 1, padding: 0, marginLeft: 2 }}>
+          ×
+        </button>
+      ) : null}
     </span>
   );
 }
@@ -467,34 +405,30 @@ function useDetailReveal(active: boolean) {
   return ref;
 }
 
-export function MempoolTrackingDetail({ tracking, data, onBack, onPickTx }: {
+export function MempoolTrackingDetail({ tracking, data, onBack, onPickTx, onSelectBlock }: {
   tracking: Tracking;
   data: MoneroLive;
   onBack: () => void;
   onPickTx?: (id: string, blockHeight?: number | null) => void;
+  onSelectBlock?: (height: number) => void;
 }) {
-  // The hook is called UNCONDITIONALLY and takes `active` as a parameter — the
-  // early `return null` below used to be the first statement, and a hook after
-  // it would be called on some renders and not others. `useDetailReveal` is a
-  // no-op when inactive.
   const revealRef = useDetailReveal(Boolean(tracking));
   if (!tracking) return null;
   return (
-    // `data-mem-detail` is the panel's handle — it had none, so no gate could
-    // say where the detail renders or whether a tap reached it. The wrapper is
-    // a plain block box that adds no geometry of its own.
     <div ref={revealRef} data-mem-detail={tracking.kind}>
-      {tracking.kind === "tx" ? (
-        <LiveTxDetail txid={tracking.id} data={data} onBack={onBack} />
-      ) : (
-        // Clicking a tx inside the block pins it to THIS block height (no hash hop).
-        <LiveBlockDetail
-          height={tracking.height}
-          data={data}
-          onBack={onBack}
-          onPickTx={(id, h) => onPickTx?.(id, h)}
-        />
-      )}
+      <React.Suspense fallback={null}>
+        {tracking.kind === "tx" ? (
+          <LazyLiveTxDetail txid={tracking.id} data={data} onBack={onBack} onSelectBlock={onSelectBlock} />
+        ) : (
+          <LazyLiveBlockDetail
+            height={tracking.height}
+            data={data}
+            onBack={onBack}
+            onPickTx={(id, h) => onPickTx?.(id, h)}
+            onSelectBlock={onSelectBlock}
+          />
+        )}
+      </React.Suspense>
     </div>
   );
 }
@@ -583,11 +517,12 @@ export function MemViewShell({
   return (
     <div className="mem-view" data-mem-view={id} style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", minHeight: 0 }}>
       <div className="mempool-search-bar">
-        <MempoolSearchBar onSearch={onSearch} />
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", marginLeft: "auto" }}>
-          <MempoolHeartbeat data={data} />
-          {tracking ? <TrackChip tracking={tracking} data={data} onClear={onClearTracking} /> : null}
-        </div>
+        <MempoolSearchBar onSearch={onSearch} data={data} />
+        {tracking ? (
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", marginLeft: "auto" }}>
+            <TrackChip tracking={tracking} data={data} onClear={onClearTracking} />
+          </div>
+        ) : null}
       </div>
       {/* `stats={false}` lets a view carry its own dense telemetry instead of
           the strip (Terminal does). But that telemetry lives INSIDE the body,
@@ -626,6 +561,7 @@ export function MemViewShell({
           data={data}
           onBack={onClearTracking}
           onPickTx={(id, h) => onSearch({ kind: "tx", id, blockHeight: h })}
+          onSelectBlock={(h) => onSearch({ kind: "block", height: h })}
         />
       ) : null}
       {/* Always in the DOM, CSS-gated to the states that need it (reduced

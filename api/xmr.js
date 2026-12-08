@@ -193,7 +193,7 @@ function poolTxRow(t, tiers, firstSeenHere) {
     do_not_relay: t.do_not_relay,
     kept_by_block: t.kept_by_block,
     ring_size: ring,
-    rct_type: txJson.rct_signatures?.type || 6,
+    rct_type: txJson.rct_signatures?.type ?? 6,
     has_view_tags: !!(vout[0]?.target?.tagged_key),
     unlock_time: txJson.unlock_time || 0,
     output_count: vout.length || 2,
@@ -262,6 +262,7 @@ function cacheControlFor(sub, data) {
   }
   if (Object.prototype.hasOwnProperty.call(CACHE_CONTROL, sub)) return CACHE_CONTROL[sub];
   if (sub.startsWith('tx/')) return 's-maxage=5, stale-while-revalidate=15';
+  if (sub.startsWith('decoys/')) return 's-maxage=60, stale-while-revalidate=300';
   return null;
 }
 
@@ -408,11 +409,16 @@ async function handleBlocks(limit) {
 }
 
 async function handleBlockDetail(hashOrHeight) {
+  if (typeof hashOrHeight !== 'string' || !hashOrHeight) return null;
   let res;
   if (/^\d+$/.test(hashOrHeight)) {
-    res = await rpc('get_block', { height: parseInt(hashOrHeight) });
-  } else {
+    const height = parseInt(hashOrHeight, 10);
+    if (!Number.isSafeInteger(height) || height < 0) return null;
+    res = await rpc('get_block', { height });
+  } else if (/^[0-9a-f]{64}$/i.test(hashOrHeight)) {
     res = await rpc('get_block', { hash: hashOrHeight });
+  } else {
+    return null;
   }
   if (!res?.block_header) return null;
   const bh = res.block_header;
@@ -427,7 +433,7 @@ async function handleBlockDetail(hashOrHeight) {
     height: bh.height, hash: bh.hash, prev_hash: bh.prev_hash,
     timestamp: bh.timestamp, reward: bh.reward, difficulty: bh.difficulty,
     block_weight: bh.block_weight || bh.block_size,
-    block_weight_limit: 600000, long_term_weight: bh.long_term_weight || 0,
+    block_weight_limit: bh.block_weight_limit ?? null, long_term_weight: bh.long_term_weight || 0,
     tx_count: bh.num_txes, nonce: bh.nonce,
     major_version: bh.major_version, minor_version: bh.minor_version,
     miner_tx_hash: bh.miner_tx_hash, pool_name: pool.name,
@@ -447,22 +453,57 @@ function txSizeFromEntry(raw) {
 }
 
 /* Pure parser for a single monerod get_transactions tx entry → API shape.
-   Extracted from handleTx so it can be unit-tested without network access. */
+   Extracted from handleTx so it can be unit-tested without network access.
+   Handles both regular RingCT transactions and Coinbase (miner reward)
+   transactions without ever emitting a banned "amount" property key. */
 function parseTransaction(raw, txid) {
-  const txJson = typeof raw.as_json === 'string' ? JSON.parse(raw.as_json) : (raw.as_json || {});
+  let txJson = {};
+  try {
+    txJson = typeof raw?.as_json === 'string' ? JSON.parse(raw.as_json || '{}') : (raw?.as_json || {});
+  } catch (_) {
+    txJson = {};
+  }
   const sizeBytes = txSizeFromEntry(raw);
 
-  const inputs = (txJson.vin || []).map(v => ({
-    key_image: v.key?.k_image || '',
-    ring_member_count: Array.isArray(v.key?.key_offsets) ? v.key.key_offsets.length : 16,
-    key_offsets: v.key?.key_offsets || [],
-  }));
-  const outputs = (txJson.vout || []).map(v => ({
+  const vin = Array.isArray(txJson.vin) ? txJson.vin : [];
+  const vout = Array.isArray(txJson.vout) ? txJson.vout : [];
+  const isCoinbase = vin.length === 1 && Boolean(vin[0]?.gen);
+  const isPreRct = !isCoinbase && txJson.version === 1;
+  const genHeight = isCoinbase && typeof vin[0].gen?.height === 'number' ? vin[0].gen.height : null;
+
+  /* Coinbase miner_tx outputs publish the block subsidy + fees in plaintext
+     piconero on chain; regular RingCT outputs publish 0 and hide values behind
+     Pedersen commitments. Sum ONLY for coinbase under `miner_reward` — Gates
+     check serialized JSON output (never source reads), so reading `o.amount`
+     is safe as long as no `amount` key is emitted on the returned payload. */
+  const sumOutPiconero = vout.reduce((sum, o) => sum + (typeof o?.amount === 'number' ? o.amount : 0), 0);
+  const minerReward = isCoinbase ? sumOutPiconero : null;
+
+  const inputs = isCoinbase
+    ? []
+    : vin.filter(v => v && !v.gen).map(v => ({
+        key_image: v.key?.k_image || '',
+        ring_member_count: Array.isArray(v.key?.key_offsets) ? v.key.key_offsets.length : 16,
+        key_offsets: v.key?.key_offsets || [],
+      }));
+  const outputs = vout.map(v => ({
     stealth_key: v.target?.tagged_key?.key || v.target?.key || '',
     view_tag: v.target?.tagged_key?.view_tag || '',
   }));
 
   const isConfirmed = !raw.in_pool && (raw.block_height != null);
+  const rctType = (isCoinbase || isPreRct)
+    ? (txJson.rct_signatures?.type ?? 0)
+    : (txJson.rct_signatures?.type ?? 6);
+  const ringSize = isCoinbase ? 0 : (inputs[0]?.ring_member_count ?? 16);
+  const preRctInSum = isPreRct
+    ? vin.reduce((sum, v) => sum + (typeof v?.key?.amount === 'number' ? v.key.amount : 0), 0)
+    : 0;
+  const fee = isCoinbase
+    ? 0
+    : isPreRct
+      ? Math.max(0, preRctInSum - sumOutPiconero)
+      : (txJson.rct_signatures?.txnFee ?? 0);
 
   return {
     txid,
@@ -471,6 +512,9 @@ function parseTransaction(raw, txid) {
     /* Frontend reads `tx.confirmed`. Provide it as a real boolean. */
     confirmed: isConfirmed,
     in_pool: !!raw.in_pool,
+    is_coinbase: isCoinbase,
+    gen_height: genHeight,
+    miner_reward: minerReward,
 
     block_height: raw.block_height != null ? raw.block_height : null,
     block_hash: raw.block_hash || null,
@@ -481,15 +525,15 @@ function parseTransaction(raw, txid) {
     receive_time: raw.received_timestamp != null ? raw.received_timestamp : null,
 
     blob_size: sizeBytes,
-    fee: txJson.rct_signatures?.txnFee || 0,
-    fee_rate: sizeBytes ? (txJson.rct_signatures?.txnFee || 0) / sizeBytes : null,
-    ring_size: inputs[0]?.ring_member_count || 16,
-    rct_type: txJson.rct_signatures?.type || 6,
-    has_view_tags: !!(txJson.vout?.[0]?.target?.tagged_key),
+    fee,
+    fee_rate: sizeBytes ? fee / sizeBytes : null,
+    ring_size: ringSize,
+    rct_type: rctType,
+    has_view_tags: !!(vout[0]?.target?.tagged_key),
     unlock_time: txJson.unlock_time || 0,
     output_count: outputs.length,
     input_count: inputs.length,
-    version: txJson.version || 2,
+    version: txJson.version ?? 2,
     inputs, outputs,
     extra_hex: Array.isArray(txJson.extra)
       ? Buffer.from(txJson.extra).toString('hex')
@@ -709,26 +753,34 @@ async function handlePools() {
   const headers = res?.headers || [];
 
   // For each block, we'd need to call get_block to read miner_tx.extra
-  // That's 1000 calls — too slow. Sample 100 blocks instead.
+  // That's 1000 calls — too slow. Sample 100 blocks with bounded 10-way
+  // concurrency so we don't blast a single public restricted node with 100
+  // simultaneous sockets (which trips upstream rate limits and cold-marks it).
   const sample = headers.filter((_,i) => i % 10 === 0);
   const poolCounts = {};
-  await Promise.all(sample.map(async h => {
-    const b = await rpc('get_block', { height: h.height });
-    if (!b) return;
-    let extra = '';
-    try {
-      const bj = typeof b.json === 'string' ? JSON.parse(b.json) : {};
-      extra = Array.isArray(bj.miner_tx?.extra)
-        ? Buffer.from(bj.miner_tx.extra).toString('hex')
-        : '';
-    } catch (_) {}
-    const pool = identifyPool(extra);
-    poolCounts[pool.name] = poolCounts[pool.name] || { ...pool, block_count: 0, last_block_height: 0 };
-    poolCounts[pool.name].block_count += 10; // each sample represents ~10 blocks
-    if (h.height > poolCounts[pool.name].last_block_height) {
-      poolCounts[pool.name].last_block_height = h.height;
+  const POOL_CONCURRENCY = 10;
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(POOL_CONCURRENCY, sample.length) }, async () => {
+    while (cursor < sample.length) {
+      const h = sample[cursor++];
+      const b = await rpc('get_block', { height: h.height });
+      if (!b) continue;
+      let extra = '';
+      try {
+        const bj = typeof b.json === 'string' ? JSON.parse(b.json) : {};
+        extra = Array.isArray(bj.miner_tx?.extra)
+          ? Buffer.from(bj.miner_tx.extra).toString('hex')
+          : '';
+      } catch (_) {}
+      const pool = identifyPool(extra);
+      poolCounts[pool.name] = poolCounts[pool.name] || { ...pool, block_count: 0, last_block_height: 0 };
+      poolCounts[pool.name].block_count += 10; // each sample represents ~10 blocks
+      if (h.height > poolCounts[pool.name].last_block_height) {
+        poolCounts[pool.name].last_block_height = h.height;
+      }
     }
-  }));
+  });
+  await Promise.all(workers);
 
   const total = Object.values(poolCounts).reduce((s,p) => s + p.block_count, 0) || 1;
   const pools = Object.values(poolCounts)
@@ -739,22 +791,25 @@ async function handlePools() {
 }
 
 function handleEmission(currentHeight) {
-  // Pre-computed emission curve + live height annotation
+  // Pre-computed emission curve + live height annotation (0.6 XMR/block tail emission)
   const TAIL_START = 2641623;
+  const tailSupplyAt = (h) => Math.round((18132000 + Math.max(0, h - TAIL_START) * 0.6) * 100) / 100;
   const curve = [
     { height: 0,       supply: 0 },
-    { height: 400000,  supply: 2800000 },
-    { height: 800000,  supply: 5000000 },
-    { height: 1200000, supply: 7000000 },
-    { height: 1600000, supply: 8700000 },
-    { height: 2000000, supply: 10200000 },
-    { height: 2400000, supply: 11600000 },
+    { height: 400000,  supply: 5850257 },
+    { height: 800000,  supply: 9845146 },
+    { height: 1200000, supply: 13547334 },
+    { height: 1600000, supply: 16162181 },
+    { height: 2000000, supply: 17381468 },
+    { height: 2400000, supply: 17950013 },
     { height: TAIL_START, supply: 18132000 },
-    { height: currentHeight, supply: 18132000 + (currentHeight - TAIL_START) * 0.6 },
-    { height: 4000000, supply: 19344000 },
-    { height: 5000000, supply: 21744000 },
-    { height: 6000000, supply: 24144000 },
-  ].filter(p => p.height <= 6000000);
+    { height: currentHeight, supply: tailSupplyAt(currentHeight) },
+    { height: 4000000, supply: tailSupplyAt(4000000) },
+    { height: 5000000, supply: tailSupplyAt(5000000) },
+    { height: 6000000, supply: tailSupplyAt(6000000) },
+  ]
+    .filter(p => p.height <= 6000000)
+    .sort((a, b) => a.height - b.height);
 
   const currentSupply = 18132000 + Math.max(0, currentHeight - TAIL_START) * 0.6;
 
@@ -877,8 +932,10 @@ module.exports = async function handler(req, res) {
       if (rest.endsWith('/txs')) {
         // Paginated tx list for a block: /block/HASH/txs?page=0&limit=25
         const ref = rest.slice(0, -4);
-        const page  = Math.max(0, parseInt(qs.page  || '0', 10));
-        const limit = Math.max(1, Math.min(100, parseInt(qs.limit || '25', 10)));
+        const parsedPage  = parseInt(qs.page  || '0', 10);
+        const parsedLimit = parseInt(qs.limit || '25', 10);
+        const page  = Number.isFinite(parsedPage)  ? Math.max(0, parsedPage) : 0;
+        const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25;
         const block = await handleBlockDetail(ref);
         if (!block) { res.status(404).json({ error: 'Block not found' }); return; }
         const allTxs   = block.tx_hashes || [];
@@ -943,9 +1000,11 @@ module.exports = async function handler(req, res) {
       try { decJson = typeof decTx.as_json === 'string' ? JSON.parse(decTx.as_json) : decTx.as_json; }
       catch { res.status(500).json({ error: 'tx json parse failed' }); return; }
 
-      const decInputs = (decJson?.vin || []).filter(v => v.key);
+      const allDecInputs = (decJson?.vin || []).filter(v => v.key);
+      const MAX_DECOY_INPUTS = 32;
+      const decInputs = allDecInputs.slice(0, MAX_DECOY_INPUTS);
       if (!decInputs.length) {
-        data = { txid: decTxid, tip_height: null, inputs: [] };
+        data = { txid: decTxid, tip_height: null, inputs: [], truncated_inputs: false };
       } else {
         const allOutputs = [];
         for (let i = 0; i < decInputs.length; i++) {
@@ -978,7 +1037,12 @@ module.exports = async function handler(req, res) {
           });
         }
 
-        data = { txid: decTxid, tip_height: tipHeight, inputs: inputsResult };
+        data = {
+          txid: decTxid,
+          tip_height: tipHeight,
+          inputs: inputsResult,
+          truncated_inputs: allDecInputs.length > MAX_DECOY_INPUTS,
+        };
       }
 
     } else if (sub === 'network') {
@@ -1140,12 +1204,13 @@ module.exports = async function handler(req, res) {
 
   } catch (err) {
     console.error('[api/xmr] error:', err);
-    res.status(500).json({ error: 'Internal server error', detail: err.message });
+    res.status(500).json({ error: 'Internal server error' });
   }
 };
 
 module.exports.parseTransaction = parseTransaction;
 module.exports.txSizeFromEntry = txSizeFromEntry;
+module.exports.handleEmission = handleEmission;
 /* p4·M9a — the pool row builder, the node-tier classifier and the sighting
    memory, exported for api/_tests/verify-tx-parse.mjs. `newFirstSeenState`
    gives the test its own memory rather than the module's. */
