@@ -17,7 +17,7 @@
  * The fix does not touch `React.lazy` (considered and rejected — see
  * App.tsx's comment: replacing it would sit under all 13 routes,
  * prerender.mjs and verify-nojs.mjs for a Chrome-only enhancement). Instead,
- * `App.tsx`'s 12 lazy imports each call `markChunkResolved(key)` from their
+ * `App.tsx`'s lazy imports each call `markChunkResolved(key)` from their
  * own `.then()`, recording "this chunk's real content is actually in memory
  * now" in the module-level `resolved` Set below. This hook consults that Set
  * before ever calling `startVt`:
@@ -37,23 +37,44 @@ import { flushSync } from "react-dom";
 import { useLocation, useNavigate, matchRoutes, type RouteObject } from "react-router-dom";
 
 import { startVt } from "./viewTransition";
-// R is scripts/routes.mjs's single authority for the 13 real route paths —
+// R is scripts/routes.mjs's single authority for the real route paths —
 // see that file's header. ROUTE_TABLE and ROUTE_ORDER below are built from
 // it rather than retyping path literals, the same discipline App.tsx and
 // nav/ia.ts follow.
 import { R, ROUTES } from "../../scripts/routes.mjs";
 
+// HomePage is EAGER (App.tsx keeps it off React.lazy — it is the LCP route),
+// so its real content is synchronously available on every render; there is
+// no "fallback capture" risk to guard against for it. Seeding it here rather
+// than special-casing `path === "/"` in navigate() below keeps exactly ONE
+// mechanism ("is this chunk's real content in the Set") instead of two.
 const resolved = new Set<string>([R.HOME]);
 
+/** Called once from each `React.lazy(() => import(...))`'s own `.then()` in
+ *  App.tsx (via `lazyRoute` in `nav/usePrefetch.ts`), at the moment that
+ *  route's chunk has actually finished downloading and evaluating — not at
+ *  declaration time. */
 export function markChunkResolved(chunk: string): void {
   resolved.add(chunk);
 }
 
+/** Test/debug seam only — no production caller. Lets verify-motion.mjs (or a
+ *  future unit test) exercise the "never visited" branch deterministically
+ *  without needing a real chunk load to *not* have happened yet. */
 export function resetResolvedChunksForTests(): void {
   resolved.clear();
   resolved.add(R.HOME);
 }
 
+// Mirrors App.tsx's <Routes> table. Order does not affect matching —
+// `matchRoutes()` ranks by specificity itself (static segments outrank a
+// `:param`), so this does not hand-roll that precedence.
+//
+// `handle` is react-router's own arbitrary-per-route-data extension point;
+// a string handle here is that route's key into `resolved` and `LOADERS`
+// (see nav/usePrefetch.ts), matching `lazyRoute(key, ...)` in App.tsx.
+// `handle: null` on `/monero/future` prevents that redirect source from
+// falling through to `${R.MONERO}/:tab`.
 const ROUTE_TABLE: RouteObject[] = [
   ...ROUTES.map((path) => ({ path, handle: path })),
   { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: `${R.LIVE_MEMPOOL}/tx/:txid` },
@@ -63,6 +84,12 @@ const ROUTE_TABLE: RouteObject[] = [
   { path: "*", handle: "*" },
 ];
 
+// Direction for the slide, in the nav order (nav/ia.ts's IA section
+// order: Live → Monero → Learn → Future → Operate → About), not R's own
+// declaration order in scripts/routes.mjs — Monero sits right after the
+// Live surfaces here, ahead of Learn. Purely cosmetic: an unranked pathname
+// (a deep link like a mempool txid, or the `/monero/future` redirect) just
+// always reads as "forward" rather than picking a direction that means nothing.
 const ROUTE_ORDER = [
   ...ROUTES.slice(0, 5),
   R.MONERO,

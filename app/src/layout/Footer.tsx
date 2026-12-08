@@ -12,7 +12,9 @@ import { R } from "../../scripts/routes.mjs";
 
 const F_LINK: React.CSSProperties = { color: "inherit", textDecoration: "none" };
 
-/** Exhaustive over ChromeState. */
+/** Exhaustive over ChromeState. The degraded words come from the shared map so
+ *  this strip stops being a fourth dialect of the same three facts; only the
+ *  healthy word stays local, because nothing is at stake in that one. */
 function statusWord(state: ChromeState): string {
   switch (state) {
     case "live":

@@ -117,13 +117,16 @@ export function BottomTabBar() {
   // closed, which is what keeps `[role="dialog"]` absent.
   const [everOpened, setEverOpened] = React.useState(false);
 
-  const openSheet = (key: string) => {
+  const openSheet = React.useCallback((key: string) => {
     setSheetKey(key);
     setEverOpened(true);
     setOpen(true);
-  };
+  }, []);
   const closeSheet = React.useCallback(() => setOpen(false), []);
-  const sheetSection = IA.find((s) => s.key === sheetKey) ?? null;
+  const sheetSection = React.useMemo(
+    () => IA.find((s) => s.key === sheetKey) ?? null,
+    [sheetKey],
+  );
 
   return (
     <div className="tabbar-anchor" aria-hidden={false}>

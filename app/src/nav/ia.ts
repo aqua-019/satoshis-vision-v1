@@ -322,15 +322,3 @@ export const IA: readonly IaSection[] = [
 export function sectionForPath(pathname: string): IaSection | undefined {
   return IA.find((s) => pathname === s.path || pathname.startsWith(s.path + "/"));
 }
-
-export function routeLabel(path: string): string {
-  if (path === R.HOME) return "Home";
-  for (const s of IA) {
-    for (const c of s.cols) {
-      const hit = c.items.find((i) => i.p === path);
-      if (hit) return `${s.label} · ${hit.l}`;
-    }
-  }
-  const tail = path.split("/").filter(Boolean).pop() ?? path;
-  return tail.replace(/-/g, " ").replace(/^./, (ch) => ch.toUpperCase());
-}

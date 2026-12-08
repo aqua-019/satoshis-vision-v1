@@ -25,7 +25,6 @@ import { R, REDIRECTS } from "../scripts/routes.mjs";
 // HomePage stays EAGER. It is the LCP route — lazy-loading it would add a
 // round trip to the exact metric this pass exists to improve.
 import { HomePage } from "@/pages/HomePage";
-import { AppShell } from "@/layout/AppShell";
 
 // Everything else is route-split (v6.0.8). Before this, every visitor
 // downloaded every page: the ten Monero tab modules, the whole /future card
@@ -41,25 +40,25 @@ import { AppShell } from "@/layout/AppShell";
 // whether it is safe to view-transition into (chunk already resolved) or
 // must fall back to a plain navigate (first visit — see that hook's header
 // for why a naive transition here would morph into the Suspense fallback).
-const MempoolPage           = lazyRoute(R.LIVE_MEMPOOL, () => import("@/pages/MempoolPage"), "MempoolPage");
-const MempoolTxPage         = lazyRoute(`${R.LIVE_MEMPOOL}/tx/:txid`, () => import("@/pages/MempoolTxPage"), "MempoolTxPage");
-const MarketsPage           = lazyRoute(R.LIVE_MARKETS, () => import("@/pages/MarketsPage"), "MarketsPage");
-const MarketsThesisPage     = lazyRoute(R.MARKETS_THESIS, () => import("@/pages/markets/MarketsThesisPage"), "MarketsThesisPage");
-const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/NetworkPage"), "NetworkPage");
-const EducationPage         = lazyRoute(R.LEARN, () => import("@/pages/EducationPage"), "EducationPage");
-const MoneroPage            = lazyRoute(R.MONERO, () => import("@/pages/MoneroPage"), "MoneroPage");
-const FuturePage            = lazyRoute(R.FUTURE, () => import("@/pages/FuturePage"), "FuturePage");
-const OutlookPage           = lazyRoute(R.FUTURE_OUTLOOK, () => import("@/pages/future/OutlookPage"), "OutlookPage");
-const TrustedPeersPage      = lazyRoute(R.OPERATE_PEERS, () => import("@/pages/TrustedPeersPage"), "TrustedPeersPage");
-const ProtocolPage          = lazyRoute(R.FUTURE_PROTOCOL, () => import("@/pages/future/ProtocolPage"), "ProtocolPage");
-const NodePage              = lazyRoute(R.OPERATE_NODE, () => import("@/pages/NodePage"), "NodePage");
-const MinePage              = lazyRoute(R.OPERATE_MINE, () => import("@/pages/MinePage"), "MinePage");
-const SuperstressPage       = lazyRoute(R.OPERATE_SUPERSTRESS, () => import("@/pages/SuperstressPage"), "SuperstressPage");
-const StressnetExplorerPage = lazyRoute(R.OPERATE_SUPERSTRESS_EXPLORER, () => import("@/pages/operate/StressnetExplorerPage"), "StressnetExplorerPage");
-const SourcesPage           = lazyRoute(R.ABOUT_SOURCES, () => import("@/pages/SourcesPage"), "SourcesPage");
-const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/SitePage"), "SitePage");
-const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"), "TermsPage");
-const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"), "NotFoundPage");
+const MempoolPage           = lazyRoute(R.LIVE_MEMPOOL, () => import("@/pages/MempoolPage"));
+const MempoolTxPage         = lazyRoute(`${R.LIVE_MEMPOOL}/tx/:txid`, () => import("@/pages/MempoolTxPage"));
+const MarketsPage           = lazyRoute(R.LIVE_MARKETS, () => import("@/pages/MarketsPage"));
+const MarketsThesisPage     = lazyRoute(R.MARKETS_THESIS, () => import("@/pages/markets/MarketsThesisPage"));
+const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/NetworkPage"));
+const EducationPage         = lazyRoute(R.LEARN, () => import("@/pages/EducationPage"));
+const MoneroPage            = lazyRoute(R.MONERO, () => import("@/pages/MoneroPage"));
+const FuturePage            = lazyRoute(R.FUTURE, () => import("@/pages/FuturePage"));
+const OutlookPage           = lazyRoute(R.FUTURE_OUTLOOK, () => import("@/pages/future/OutlookPage"));
+const TrustedPeersPage      = lazyRoute(R.OPERATE_PEERS, () => import("@/pages/TrustedPeersPage"));
+const ProtocolPage          = lazyRoute(R.FUTURE_PROTOCOL, () => import("@/pages/future/ProtocolPage"));
+const NodePage              = lazyRoute(R.OPERATE_NODE, () => import("@/pages/NodePage"));
+const MinePage              = lazyRoute(R.OPERATE_MINE, () => import("@/pages/MinePage"));
+const SuperstressPage       = lazyRoute(R.OPERATE_SUPERSTRESS, () => import("@/pages/SuperstressPage"));
+const StressnetExplorerPage = lazyRoute(R.OPERATE_SUPERSTRESS_EXPLORER, () => import("@/pages/operate/StressnetExplorerPage"));
+const SourcesPage           = lazyRoute(R.ABOUT_SOURCES, () => import("@/pages/SourcesPage"));
+const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/SitePage"));
+const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"));
+const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"));
 const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/SimulatePage"));
 
 // v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
@@ -78,6 +77,8 @@ const ColdBoot = React.lazy(() => import("@/coldboot/ColdBoot").then((m) => ({ d
 // to unmount it, because nothing is in a position to. The rect flows the
 // other way, via ColdBoot's exported useColdBootOrbState().
 const Orb = React.lazy(() => import("@/coldboot/Orb.tsx").then((m) => ({ default: m.Orb })));
+
+const PAD40: React.CSSProperties = { padding: 40 };
 
 /**
  * Renders children only on `/`. A wrapper rather than an early return inside
@@ -173,13 +174,7 @@ export function App({ useFeed }: AppProps = {}) {
             produces no entries to score.
 
             If you add a reserve here, measure first. */}
-        <React.Suspense
-          fallback={
-            <AppShell hideRail inert>
-              <div className="mono dim" style={{ padding: 40 }}>loading…</div>
-            </AppShell>
-          }
-        >
+        <React.Suspense fallback={<div className="mono dim" style={PAD40}>loading…</div>}>
         <Routes>
           {/* ── Live ─────────────────────────────────────────────── */}
           <Route path={R.HOME}                            element={<HomePage />} />
@@ -199,12 +194,12 @@ export function App({ useFeed }: AppProps = {}) {
               inline message and leaves every other route working. */}
           <Route path={R.LEARN_SIM}  element={
             <RootBoundary inline={() => (
-              <div className="mono dim" style={{ padding: 40 }}>
+              <div className="mono dim" style={PAD40}>
                 the simulators failed to load — this is usually a blocked or dropped
                 request. <a href={R.LEARN_SIM}>Retry</a>, or carry on with the rest of the site.
               </div>
             )}>
-              <React.Suspense fallback={<div className="mono dim" style={{ padding: 40 }}>loading simulators…</div>}><SimulatePage /></React.Suspense>
+              <React.Suspense fallback={<div className="mono dim" style={PAD40}>loading simulators…</div>}><SimulatePage /></React.Suspense>
             </RootBoundary>
           } />
 

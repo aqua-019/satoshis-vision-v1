@@ -208,11 +208,11 @@ function DetailShell({ onBack, kicker, head, waiting, showPending, errText }: {
       <BackBtn onBack={onBack} />
       <div className="kicker">{kicker}</div>
       {head}
-      {waiting ? (showPending ? (
+      {waiting ? <>{showPending ? (
         <div className="mono dim" style={{ marginTop: "var(--sp-3)", fontSize: "var(--fs-mono)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
           <span className="led pulse" /> resolving from the node…
         </div>
-      ) : null) : (
+      ) : null}</> : (
         <div style={{ marginTop: "var(--sp-4)", padding: "var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
           <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", marginBottom: "var(--sp-1)" }}>Not returned by the node</div>
           <div className="mono dim" style={BODY_FS}>{errText} No data is shown rather than invented values.</div>

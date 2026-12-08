@@ -193,44 +193,75 @@ export function useXmrIrishFeed(): MoneroLive {
    * to live.
    */
   const note = React.useCallback((key: FeedKey, ok: boolean, reason: FailReason = "http") => {
-    setObs((o) => ({
-      ...o,
-      [key]: ok ? { okAt: Date.now(), fails: 0, reason: null } : { okAt: o[key].okAt, fails: o[key].fails + 1, reason },
-    }));
+    setObs((o) => {
+      const prev = o[key];
+      if (ok) {
+        return { ...o, [key]: { okAt: Date.now(), fails: 0, reason: null } };
+      }
+      return { ...o, [key]: { okAt: prev.okAt, fails: prev.fails + 1, reason } };
+    });
   }, []);
 
-  const why = (signal: AbortSignal): FailReason =>
-    signal.aborted ? "timeout" : typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "http";
+  /** Classify a failure from what we can actually observe. `getJSON` collapses
+   *  every failure to null, so anything beyond these three would be invented. */
+  const why = (signal: AbortSignal): FailReason => {
+    if (signal.aborted) return "timeout";
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+    return "http";
+  };
 
-  const commit = React.useCallback((src: SnapshotSources, pushHash = false) => {
-    setSnap((s) => mapToMoneroLive(s, src, s.source === "ws" ? "ws" : "rpc", { pushHash }));
+  /** Fold a successful tier result into the snapshot. */
+  const commit = React.useCallback((src: SnapshotSources, opts: { pushHash?: boolean }) => {
+    setSnap((s) =>
+      mapToMoneroLive(s, src, s.source === "ws" ? "ws" : "rpc", { pushHash: opts.pushHash }),
+    );
   }, []);
 
+  // ── FAST tier (3s): mempool + fee estimate ──────────────────────────────
   const fastTick = async (signal: AbortSignal): Promise<boolean> => {
     const [mempool, fees] = await Promise.all([
       getJSON("/api/xmr/mempool", { signal }),
       getJSON("/api/xmr/fees", { signal }),
     ]);
-    const r = why(signal);
-    note("mempool", mempool != null, r);
-    note("fees", fees != null, r);
+    /* Recorded SEPARATELY (v6.1.4). The old code kept one counter for the pair
+       and only incremented it when BOTH failed, so a dead /api/xmr/fees behind a
+       healthy /api/xmr/mempool was invisible. `feedDegraded` still applies the
+       pair-AND rule, so this changes what is KNOWABLE, not what is rendered. */
+    note("mempool", mempool != null, why(signal));
+    note("fees", fees != null, why(signal));
     if (!mempool && !fees) return false;
-    commit({ mempool: mempool as SnapshotSources["mempool"], fees: fees as SnapshotSources["fees"] });
+    /* Deliberately does NOT mark the chain ready: chain numbers gate on
+       status.network, which only the chain tier supplies. Marking them here
+       would render BOOT's 0 as a block height. */
+    commit(
+      {
+        mempool: mempool as SnapshotSources["mempool"],
+        fees: fees as SnapshotSources["fees"],
+      },
+      {},
+    );
     return true;
   };
 
+  // ── CHAIN tier (15s): tip watch, full pull only when the tip moves ───────
   const chainTick = async (signal: AbortSignal): Promise<boolean> => {
     const tip = await getJSON<XmrTip>("/api/xmr/tip");
     const tipHeight = typeof tip?.height === "number" ? tip.height : null;
-    const r = why(signal);
-    note("tip", tipHeight !== null, r);
+    /* The tip watch has its own status, but it is NOT part of `feedDegraded`:
+       a failed watch falls through to the full pull below rather than freezing
+       the chain numbers, so it is a cost, not a degradation. */
+    note("tip", tipHeight !== null, why(signal));
 
-    if (
-      lastTip.current !== null &&
-      tipHeight !== null &&
-      tipHeight === lastTip.current &&
-      Date.now() - lastFull.current < FULL_REFRESH_FLOOR_MS
-    ) {
+    const first = lastTip.current === null;
+    const advanced = tipHeight !== null && tipHeight !== lastTip.current;
+    const floorDue = Date.now() - lastFull.current >= FULL_REFRESH_FLOOR_MS;
+    /* A null tip means the watch itself failed; fall through to the full pull
+       rather than silently freezing the chain numbers. */
+    const needFull = first || advanced || floorDue || tipHeight === null;
+
+    if (!needFull) {
+      // Tip answered and hasn't moved — nothing to fetch. This is the steady
+      // state and the whole point of the tier: 1 cheap RPC instead of 20.
       return true;
     }
 
@@ -238,22 +269,40 @@ export function useXmrIrishFeed(): MoneroLive {
       getJSON("/api/xmr/network", { signal }),
       getJSON("/api/xmr/blocks?limit=100", { signal }),
     ]);
-    const r2 = why(signal);
-    note("network", network != null, r2);
-    note("blocks", blocks != null, r2);
+
+    // Separately, for the same reason as the fast tier above: /network feeds the
+    // KPI row and the hashrate chart, /blocks feeds the block panels, and they
+    // can fail independently.
+    note("network", network != null, why(signal));
+    note("blocks", blocks != null, why(signal));
+
     if (!network && !blocks) return false;
 
     if (tipHeight !== null) lastTip.current = tipHeight;
     lastFull.current = Date.now();
-    commit({ network: network as SnapshotSources["network"], blocks: blocks as SnapshotSources["blocks"] }, true);
+    /* pushHash here and nowhere else — hashrate derives from difficulty, which
+       only moves on a new block. */
+    commit(
+      {
+        network: network as SnapshotSources["network"],
+        blocks: blocks as SnapshotSources["blocks"],
+      },
+      { pushHash: true },
+    );
     return true;
   };
 
+  // ── MARKET tier (60s): CoinGecko spot ───────────────────────────────────
   const marketTick = async (signal: AbortSignal): Promise<boolean> => {
     const market = await getJSON(COINGECKO, { signal });
+    /* v6.1.4: a market failure is now RECORDED. It still never marks the chain
+       feed stale (feedDegraded excludes `market` — CoinGecko failing says
+       nothing about node health), but it used to return here with no state
+       write at all, which made a total CoinGecko outage indistinguishable from
+       a cold boot: both rendered "connecting", forever. */
     note("market", market != null, why(signal));
     if (!market) return false;
-    commit({ market: market as SnapshotSources["market"] });
+    commit({ market: market as SnapshotSources["market"] }, {});
     return true;
   };
 
@@ -285,17 +334,28 @@ export function useXmrIrishFeed(): MoneroLive {
       };
       ws.onmessage = (e) => {
         let m: { type?: string; data?: unknown };
-        try { m = JSON.parse(e.data as string); } catch { return; }
-        if (!alive || !m?.type) return;
-        const handlers: Record<string, [FeedKey, (s: MoneroLive, d: never) => MoneroLive]> = {
-          block: ["blocks", applyWsBlock],
-          "mempool-update": ["mempool", applyWsMempool],
-          "network-update": ["network", applyWsNetwork],
-        };
-        const hit = handlers[m.type];
-        if (hit) {
-          setSnap((s) => hit[1](s, m.data as never));
-          note(hit[0], true);
+        try {
+          m = JSON.parse(e.data as string);
+        } catch {
+          return;
+        }
+        if (!alive || !m || !m.type) return;
+        switch (m.type) {
+          case "block":
+            setSnap((s) => applyWsBlock(s, m.data as never));
+            note("blocks", true);
+            break;
+          case "mempool-update":
+            setSnap((s) => applyWsMempool(s, m.data as never));
+            note("mempool", true);
+            break;
+          case "network-update":
+            setSnap((s) => applyWsNetwork(s, m.data as never));
+            note("network", true);
+            break;
+          // hello / fee-update / pong / tx-confirmed: no MoneroLive field to map
+          default:
+            break;
         }
       };
       ws.onerror = () => {

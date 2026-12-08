@@ -147,15 +147,6 @@ function PanelUpdated({ at }: { at?: number }) {
   );
 }
 
-const TICKS = (
-  <>
-    <span className="tick tl" />
-    <span className="tick tr" />
-    <span className="tick bl" />
-    <span className="tick br" />
-  </>
-);
-
 export function PanelFrame({ title, right, children, scrollable, style, ticks = true, dataKey, stale, updatedAt, refreshing }: PanelFrameProps) {
   return (
     <div
@@ -165,7 +156,12 @@ export function PanelFrame({ title, right, children, scrollable, style, ticks = 
       data-stale={stale ? "true" : undefined}
       data-refreshing={refreshing ? "true" : undefined}
     >
-      {ticks ? TICKS : null}
+      {ticks ? (<>
+        <span className="tick tl" />
+        <span className="tick tr" />
+        <span className="tick bl" />
+        <span className="tick br" />
+      </>) : null}
       {title ? (
         <div className="panel-h">
           <div className="l">{typeof title === "string" ? <span>{title}</span> : title}</div>
@@ -210,12 +206,10 @@ export interface SparklineProps {
   hover?: boolean;
 }
 
-const defaultFmt = (v: number) => fmtN(v, 2);
-
 export function Sparkline({
   data, width = 220, height = 40,
   color = "var(--tk-accent)", fill = true, dots = false, area = 0.25,
-  detail = false, fmt = defaultFmt, hover = false,
+  detail = false, fmt = (v: number) => fmtN(v, 2), hover = false,
 }: SparklineProps) {
   // Hooks run unconditionally, before any early return below.
   const gradId = useGradientId("spark");
@@ -350,7 +344,7 @@ export interface MiniBarProps {
 
 export function MiniBar({
   data, width = 220, height = 36, color = "var(--tk-accent)",
-  labels, fmt = defaultFmt, hover = false,
+  labels, fmt = (v: number) => fmtN(v, 2), hover = false,
 }: MiniBarProps) {
   // Hooks run unconditionally, before the early return below.
   const gradId = useGradientId("bar");
@@ -583,7 +577,8 @@ export function Card({ children, onClick, accentBorder, style }: CardProps) {
         ...style,
       }}
     >
-      {TICKS}
+      <span className="tick tl" /><span className="tick tr" />
+      <span className="tick bl" /><span className="tick br" />
       {children}
     </div>
   );

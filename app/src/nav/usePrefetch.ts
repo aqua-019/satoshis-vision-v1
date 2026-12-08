@@ -61,7 +61,6 @@ import * as React from "react";
 
 import { getDeviceTier, prefersReducedMotion } from "@/design/deviceTier";
 import { chunkKeyFor, markChunkResolved } from "@/design/useViewTransitionNavigate";
-import { IA } from "./ia";
 
 interface PerfNavigator extends Navigator {
   connection?: { saveData?: boolean };
@@ -72,23 +71,19 @@ const fetched = new Set<string>();
 const LOADERS: Record<string, () => Promise<unknown>> = {};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyRoute<M>(
+export function lazyRoute(
   key: string,
-  fn: () => Promise<M>,
-  pick?: keyof M,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  fn: () => Promise<Record<string, any>>,
 ): React.LazyExoticComponent<React.ComponentType<any>> {
   LOADERS[key] = fn;
   return React.lazy(() =>
     fn().then((m) => (
       markChunkResolved(key),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { default: (pick ? m[pick] : (m as any).default) as React.ComponentType<any> }
+      { default: (m.default ?? Object.values(m).find((v) => typeof v === "function")) as React.ComponentType<any> }
     )),
   );
-}
-
-export function resetPrefetchedForTests(): void {
-  fetched.clear();
 }
 
 export function preloadRoutePath(targetPath: string): void {
@@ -101,11 +96,4 @@ export function preloadRoutePath(targetPath: string): void {
   if (!key || !fn || fetched.has(key)) return;
   fetched.add(key);
   fn().catch(() => fetched.delete(key));
-}
-
-export function usePrefetch(): (sectionKey: string) => void {
-  return React.useCallback((sectionKey: string) => {
-    const url = IA.find((s) => s.key === sectionKey)?.cols[0]?.items[0]?.p;
-    if (url) preloadRoutePath(url);
-  }, []);
 }

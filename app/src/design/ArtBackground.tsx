@@ -113,9 +113,10 @@ function makeGlowSprite(hue: number, dpr: number): HTMLCanvasElement {
   if (!g) return c;
   g.scale(dpr, dpr);
   const grad = g.createRadialGradient(GLOW_R, GLOW_R, 0, GLOW_R, GLOW_R, GLOW_R);
-  for (const [p, l, a] of [[0, 74, 1], [0.14, 60, 0.9], [0.42, 55, 0.24], [1, 50, 0]] as const) {
-    grad.addColorStop(p, `hsla(${hue}, 100%, ${l}%, ${a})`);
-  }
+  grad.addColorStop(0, `hsla(${hue}, 100%, 74%, 1)`);
+  grad.addColorStop(0.14, `hsla(${hue}, 100%, 60%, 0.9)`);
+  grad.addColorStop(0.42, `hsla(${hue}, 100%, 55%, 0.24)`);
+  grad.addColorStop(1, `hsla(${hue}, 100%, 50%, 0)`);
   g.fillStyle = grad;
   g.fillRect(0, 0, size, size);
   return c;

@@ -50,9 +50,9 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 // releases.ts carries the five curated release notes — importing it here put
 // ~600 B of editorial prose into the entry chunk on all fourteen routes.
 import { SITE_VERSION } from "@/data/siteVersion";
-import { assertNever, CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
-import { CHROME_LABEL, chromeDetail, useChromeState } from "@/design/useOnline";
-import { IA, routeLabel, sectionForPath, type IaSection } from "@/nav/ia";
+import { CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
+import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
+import { IA, sectionForPath, type IaSection } from "@/nav/ia";
 import { usePaletteHotkey } from "@/nav/usePaletteHotkey";
 import { preloadRoutePath } from "@/nav/usePrefetch";
 import { R, ROUTES } from "../../scripts/routes.mjs";
@@ -79,6 +79,20 @@ const HOVER_CLOSE_MS = 220;
  *  routes/useRouteChrome.ts:124 / mempool/useRibbonGlide.ts:45, copied rather
  *  than shared for the same reason those two don't share it either. */
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+function noscriptLabel(p: string): string {
+  for (const s of IA) for (const c of s.cols) for (const i of c.items) if (i.p === p) return `${s.label} · ${i.l}`;
+  return p === R.HOME ? "Home" : p.slice(1);
+}
+
+const LED_OFF: React.CSSProperties = { background: "var(--ink-40)", boxShadow: "none" };
+const NO_DEC: React.CSSProperties = { textDecoration: "none", color: "inherit" };
+const LED_STYLES = {
+  error: { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" },
+  stale: { background: "var(--y-50)" },
+  offline: LED_OFF,
+  loading: LED_OFF,
+} satisfies Record<Exclude<ChromeState, "live">, React.CSSProperties>;
 
 export function NavTop() {
   const data = useMoneroLive();
@@ -121,18 +135,16 @@ export function NavTop() {
 
   const tIn = React.useRef<number | undefined>(undefined);
   const tOut = React.useRef<number | undefined>(undefined);
-  const clearTimers = React.useCallback(() => {
-    window.clearTimeout(tIn.current);
-    window.clearTimeout(tOut.current);
-  }, []);
-  React.useEffect(() => clearTimers, [clearTimers]);
+  const clearTimers = () => {
+    clearTimeout(tIn.current);
+    clearTimeout(tOut.current);
+  };
+  React.useEffect(() => clearTimers, []);
 
   // openDD early-returns when already open on this section — re-entrant
   // hover/keyboard events must not restart the panel's own effects.
-  const openDD = React.useCallback((key: string) => {
-    setOpenKey((cur) => (cur === key ? cur : key));
-  }, []);
-  const closeDD = React.useCallback(() => setOpenKey(null), []);
+  const openDD = (key: string) => setOpenKey((cur) => (cur === key ? cur : key));
+  const closeDD = () => setOpenKey(null);
 
   // D0724 hover prefetch — fires exactly when a dropdown ACTUALLY opens
   // (openKey transitioning from null/another key to this one), never on raw
@@ -193,12 +205,11 @@ export function NavTop() {
     const k = e.key;
     if (k === "Escape") { e.preventDefault(); escapeClose(openKey); return; }
     const d = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : k === "Home" ? 2 : k === "End" ? -2 : 0;
-    if (!d) return;
-    const links = Array.from(panelRef.current?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+    const links = d ? Array.from(panelRef.current?.querySelectorAll<HTMLAnchorElement>("a") ?? []) : [];
     if (!links.length) return;
     e.preventDefault();
-    const cur = links.indexOf(document.activeElement as HTMLAnchorElement);
-    links[d === 2 ? 0 : d === -2 ? links.length - 1 : (cur + d + links.length) % links.length]?.focus();
+    const n = links.length, cur = links.indexOf(document.activeElement as HTMLAnchorElement);
+    links[d === 2 ? 0 : d === -2 ? n - 1 : (cur + d + n) % n]?.focus();
   };
 
   // Move focus into the panel's first link — but only when the open was
@@ -242,29 +253,25 @@ export function NavTop() {
     };
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [openKey, closeDD]);
+  }, [openKey]);
 
   // ── dropdown panel geometry ──────────────────────────────────────────
   // Adapted from the mockup's nav-relative clamp: here `.dd`'s positioned
   // ancestor is `.topbar` (not `.nav-main`, which is only the middle grid
   // column) so both the panel and its clamp read the SAME box — see the
   // file header.
-  const positionPanel = React.useCallback((key: string) => {
+  const positionPanel = (key: string) => {
     const topbar = topbarRef.current;
     const btn = itemRefs.current.get(key);
     const panel = panelRef.current;
     if (!topbar || !btn || !panel) return;
     const topbarRect = topbar.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
-    const left = Math.max(
-      8,
-      Math.min(btnRect.left - topbarRect.left - 12, topbarRect.width - panel.offsetWidth - 8),
-    );
-    panel.style.left = `${left}px`;
-  }, []);
+    panel.style.left = `${Math.max(8, Math.min(btnRect.left - topbarRect.left - 12, topbarRect.width - panel.offsetWidth - 8))}px`;
+  };
   useIsoLayoutEffect(() => {
     if (openKey) positionPanel(openKey);
-  }, [openKey, renderedKey, positionPanel]);
+  }, [openKey, renderedKey]);
 
   // ── D0235 morphing pill ──────────────────────────────────────────────
   const recomputePill = React.useCallback(() => {
@@ -296,7 +303,7 @@ export function NavTop() {
       navEl?.removeEventListener("scroll", recomputePill);
       ro?.disconnect();
     };
-  }, [recomputePill, openKey, positionPanel]);
+  }, [recomputePill, openKey]);
 
   const onItemClick = (section: IaSection) => (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.detail > 0 && isTouch.current && openKey !== section.key) {
@@ -321,7 +328,7 @@ export function NavTop() {
       <div className="nav-shell">
       <div className="topbar" ref={topbarRef}>
         <div className="brand-col" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <Link to={R.HOME} className="brand" style={{ textDecoration: "none", color: "inherit" }}>
+          <Link to={R.HOME} className="brand" style={NO_DEC}>
             <span className="brand-mark" />
             <span>xmr<b>.irish</b></span>
           </Link>
@@ -434,12 +441,7 @@ export function NavTop() {
             <span className="pill" title={chromeDetail(chromeState, data.status, CHAIN_MARKET_CHROME_KEYS) ?? undefined}>
               <span
                 className={"led" + (chromeState === "stale" ? " pulse" : "")}
-                style={
-                  chromeState === "error" ? { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" } :
-                  chromeState === "stale" ? { background: "var(--y-50)" } :
-                  chromeState === "offline" || chromeState === "loading" ? { background: "var(--ink-40)", boxShadow: "none" } :
-                  assertNever(chromeState, "NavTop pill")
-                }
+                style={LED_STYLES[chromeState]}
               />
               {CHROME_LABEL[chromeState]}
             </span>
@@ -457,7 +459,7 @@ export function NavTop() {
 
         <nav className="nav-noscript" aria-label="All pages">
           {ROUTES.map((path) => (
-            <a key={path} href={path}>{routeLabel(path)}</a>
+            <a key={path} href={path}>{noscriptLabel(path)}</a>
           ))}
         </nav>
 
