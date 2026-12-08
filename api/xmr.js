@@ -74,26 +74,102 @@ async function rpc(method, params = {}) {
   return null;
 }
 
-async function rpcHttp(path, payload) {
+/* ── per-(node, endpoint) unsupported (HTTP 404) memory ─────────────────────
+   Restricted monerod nodes un-mount endpoints such as /get_transaction_pool
+   and reply with HTTP 404 while staying completely healthy on /json_rpc,
+   /get_transaction_pool_stats, /get_transaction_pool_hashes, and
+   /get_transactions. Calling markNodeDown() on a 404 benches a healthy node
+   across ALL RPCs. Instead, track HTTP 404 per (node, path) in warm-Lambda
+   memory with a bounded cooldown (never dropping a node permanently), keep the
+   node transport-healthy, and reserve markNodeDown() for transport failures
+   (timeouts, DNS/TLS/socket errors, and 5xx / non-404 HTTP errors). */
+const UNSUPPORTED_ENDPOINT_COOLDOWN_MS = 10 * 60_000;
+function newUnsupportedEndpointsState() { return new Map(); }
+const UNSUPPORTED_ENDPOINTS = newUnsupportedEndpointsState();
+
+function unsupportedKey(url, path) { return `${url}|${path}`; }
+
+function isEndpointUnsupported(state, url, path, now = Date.now()) {
+  const key = unsupportedKey(url, path);
+  const rec = state.get(key);
+  if (!rec) return false;
+  if (now >= rec.until) { state.delete(key); return false; }
+  return true;
+}
+
+function recordUnsupportedEndpoint(state, url, path, now = Date.now(), warnImpl = console.warn) {
+  const key = unsupportedKey(url, path);
+  const prev = state.get(key);
+  const count = (prev?.count || 0) + 1;
+  state.set(key, { url, path, count, lastAt: now, until: now + UNSUPPORTED_ENDPOINT_COOLDOWN_MS });
+  if (!prev) {
+    warnImpl('[api/xmr] endpoint unsupported (HTTP 404) on node:', {
+      node: safeNodeLabel(url),
+      endpoint: path,
+      count,
+    });
+  }
+}
+
+function clearUnsupportedEndpoint(state, url, path) {
+  state.delete(unsupportedKey(url, path));
+}
+
+function endpointNodeOrder(list, path, unsupportedState, now = Date.now()) {
+  const supported = [];
+  const unsupported = [];
+  for (const n of list) {
+    (isEndpointUnsupported(unsupportedState, n, path, now) ? unsupported : supported).push(n);
+  }
+  return supported.concat(unsupported);
+}
+
+function listUnsupportedNodes(state, path, now = Date.now()) {
+  const out = [];
+  const seen = new Set();
+  for (const [key, rec] of state.entries()) {
+    if (now >= rec.until) { state.delete(key); continue; }
+    if (rec.path !== path) continue;
+    const label = safeNodeLabel(rec.url);
+    if (!seen.has(label)) { seen.add(label); out.push(label); }
+  }
+  return out;
+}
+
+async function rpcHttp(path, payload, deps = {}) {
   const body = payload != null ? JSON.stringify(payload) : '{}';
+  const nodesImpl = deps.nodes || nodes;
+  const fetchImpl = deps.fetch || fetch;
+  const markDown = deps.markNodeDown || markNodeDown;
+  const markUp = deps.markNodeUp || markNodeUp;
+  const unsupportedState = deps.unsupportedState || UNSUPPORTED_ENDPOINTS;
+  const warnImpl = deps.warn || console.warn;
+  const nowMs = deps.now ?? Date.now();
+  const ordered = endpointNodeOrder(nodesImpl(), path, unsupportedState, nowMs);
   const deadline = Date.now() + CASCADE_BUDGET_MS;
-  for (const node of nodes()) {
+  for (const node of ordered) {
     if (Date.now() >= deadline) break;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(8000, deadline - Date.now()));
-      const res = await fetch(`${node}${path}`, {
+      const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
+      const res = await fetchImpl(`${node}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
         signal: ctrl.signal,
       });
       clearTimeout(timer);
-      if (!res.ok) { markNodeDown(node); continue; }
-      markNodeUp(node);
+      if (res.status === 404) {
+        recordUnsupportedEndpoint(unsupportedState, node, path, deps.now ?? Date.now(), warnImpl);
+        markUp(node);
+        continue;
+      }
+      if (!res.ok) { markDown(node); continue; }
+      clearUnsupportedEndpoint(unsupportedState, node, path);
+      markUp(node);
       return await res.json();
     } catch (_) {
-      markNodeDown(node);
+      markDown(node);
     }
   }
   return null;
@@ -163,11 +239,15 @@ function noteFirstSightings(state, txids, nowS) {
   return state;
 }
 
-/* One /get_transaction_pool entry → one API row. Pure, exported for
-   api/_tests/verify-tx-parse.mjs. `tiers` is the node's get_fee_estimate
-   array (or null); `firstSeenHere` is this instance's own sighting (or null). */
+/* One /get_transaction_pool (or restricted-RPC hydrated) entry → one API row.
+   Pure, exported for api/_tests/verify-tx-parse.mjs. `tiers` is the node's
+   get_fee_estimate array (or null); `firstSeenHere` is this instance's own
+   sighting (or null). `weight` stays null unless the node supplied a finite
+   number (never fabricated from blob_size). */
 function poolTxRow(t, tiers, firstSeenHere) {
-  const rate = t.blob_size > 0 ? t.fee / t.blob_size : 0;
+  const blobSize = typeof t.blob_size === 'number' && Number.isFinite(t.blob_size) ? t.blob_size : 0;
+  const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) ? t.weight : null;
+  const rate = blobSize > 0 ? t.fee / blobSize : 0;
   let txJson = {};
   try { txJson = typeof t.tx_json === 'string' ? JSON.parse(t.tx_json || '{}') : (t.tx_json || {}); } catch (_) { txJson = {}; }
   const vin = Array.isArray(txJson.vin) ? txJson.vin : [];
@@ -180,7 +260,8 @@ function poolTxRow(t, tiers, firstSeenHere) {
   const ring = Array.isArray(vin[0]?.key?.key_offsets) ? vin[0].key.key_offsets.length : 16;
   return {
     txid: t.id_hash,
-    blob_size: t.blob_size,
+    blob_size: blobSize,
+    weight,
     fee: t.fee,
     fee_rate: rate,
     /* As the node reported it. 0 means it reported NOTHING (map.ts treats any
@@ -342,7 +423,70 @@ function listEmptyPoolNodes(emptyState, now = Date.now()) {
   return out;
 }
 
-async function fetchPoolJson(node, deadline, fetchImpl, markDown, markUp) {
+/* Restricted-RPC /get_transactions batch ceiling (monerod caps restricted
+   requests at 100 tx hashes per call). MAX_RESTRICTED_HYDRATE_TXS bounds total
+   hydration work during a spam flood so we never overrun CASCADE_BUDGET_MS. */
+const TX_BATCH_SIZE = 100;
+const MAX_RESTRICTED_HYDRATE_TXS = 1000;
+const MONERO_GENESIS_S = 1_397_818_193;
+
+/* Convert one /get_transactions (decode_as_json:true) entry into the shape
+   poolTxRow expects. Pure, exported for api/_tests/verify-tx-parse.mjs.
+     • blob_size comes from as_hex length / 2 (via txSizeFromEntry), NEVER 1847.
+     • weight stays null unless the node explicitly supplied a finite number.
+     • receive_time is 0 (restricted /get_transactions omits arrival times), so
+       FIRST_SEEN provides honest site-observed arrival bounds.
+     • Never emits an "amount" property key. */
+function hydratedTxToPoolEntry(raw, fallbackHash = null) {
+  let txJson = {};
+  try {
+    txJson = typeof raw?.as_json === 'string' ? JSON.parse(raw.as_json || '{}') : (raw?.as_json || {});
+  } catch (_) {
+    txJson = {};
+  }
+  const vin = Array.isArray(txJson.vin) ? txJson.vin : [];
+  const vout = Array.isArray(txJson.vout) ? txJson.vout : [];
+  const isCoinbase = vin.length === 1 && Boolean(vin[0]?.gen);
+  const isPreRct = !isCoinbase && txJson.version === 1;
+  const sumOutPiconero = isPreRct
+    ? vout.reduce((sum, o) => sum + (typeof o?.amount === 'number' ? o.amount : 0), 0)
+    : 0;
+  const preRctInSum = isPreRct
+    ? vin.reduce((sum, v) => sum + (typeof v?.key?.amount === 'number' ? v.key.amount : 0), 0)
+    : 0;
+  const fee = isCoinbase
+    ? 0
+    : isPreRct
+      ? Math.max(0, preRctInSum - sumOutPiconero)
+      : (typeof txJson.rct_signatures?.txnFee === 'number' && Number.isFinite(txJson.rct_signatures.txnFee)
+          ? txJson.rct_signatures.txnFee
+          : 0);
+  const blobSize = txSizeFromEntry(raw);
+  const weight = typeof raw?.weight === 'number' && Number.isFinite(raw.weight) ? raw.weight : null;
+  return {
+    id_hash: raw?.tx_hash || fallbackHash || '',
+    blob_size: blobSize ?? 0,
+    weight,
+    fee,
+    receive_time: 0,
+    relayed: raw?.relayed ?? true,
+    double_spend_seen: Boolean(raw?.double_spend_seen),
+    do_not_relay: Boolean(raw?.do_not_relay),
+    kept_by_block: Boolean(raw?.kept_by_block),
+    tx_json: raw?.as_json ?? txJson,
+  };
+}
+
+async function fetchPoolJson(
+  node,
+  deadline,
+  fetchImpl,
+  markDown,
+  markUp,
+  unsupportedState = UNSUPPORTED_ENDPOINTS,
+  nowMs = Date.now(),
+  warnImpl = console.warn,
+) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
@@ -353,13 +497,178 @@ async function fetchPoolJson(node, deadline, fetchImpl, markDown, markUp) {
       signal: ctrl.signal,
     });
     clearTimeout(timer);
-    if (!res.ok) { markDown(node); return null; }
+    if (res.status === 404) {
+      /* 404 on /get_transaction_pool means restricted RPC — remember per
+         (node, '/get_transaction_pool') and NEVER call markNodeDown(). */
+      recordUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool', nowMs, warnImpl);
+      markUp(node);
+      return { data: null, status: 404 };
+    }
+    if (!res.ok) { markDown(node); return { data: null, status: res.status }; }
+    clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool');
     markUp(node);
-    return await res.json();
+    return { data: await res.json(), status: res.status };
   } catch (_) {
     markDown(node);
-    return null;
+    return { data: null, status: null };
   }
+}
+
+async function fetchPoolHashesJson(
+  node,
+  deadline,
+  fetchImpl,
+  markDown,
+  markUp,
+  unsupportedState,
+  nowMs,
+  warnImpl,
+) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
+    const res = await fetchImpl(`${node}/get_transaction_pool_hashes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (res.status === 404) {
+      recordUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes', nowMs, warnImpl);
+      markUp(node);
+      return { hashes: null, status: 404 };
+    }
+    if (!res.ok) { markDown(node); return { hashes: null, status: res.status }; }
+    clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes');
+    markUp(node);
+    let j;
+    try { j = await res.json(); } catch (_) { return { hashes: null, status: res.status }; }
+    if (Array.isArray(j?.tx_hashes)) {
+      const hashes = j.tx_hashes.filter(h => typeof h === 'string' && /^[0-9a-f]{64}$/i.test(h));
+      return { hashes, status: res.status };
+    }
+    /* monerod omits `tx_hashes` when the pool is genuinely empty and status is OK. */
+    if (j && j.status === 'OK') return { hashes: [], status: res.status };
+    return { hashes: null, status: res.status };
+  } catch (_) {
+    markDown(node);
+    return { hashes: null, status: null };
+  }
+}
+
+async function hydratePoolHashes(
+  hashes,
+  candidateNodes,
+  deadline,
+  fetchImpl,
+  markDown,
+  markUp,
+  unsupportedState,
+  nowMs,
+  warnImpl,
+) {
+  const capped = hashes.slice(0, MAX_RESTRICTED_HYDRATE_TXS);
+  const out = [];
+  const seen = new Set();
+  let chunksSucceeded = 0;
+
+  for (let offset = 0; offset < capped.length; offset += TX_BATCH_SIZE) {
+    if (Date.now() >= deadline) break;
+    const chunk = capped.slice(offset, offset + TX_BATCH_SIZE);
+    const ordered = endpointNodeOrder(candidateNodes, '/get_transactions', unsupportedState, nowMs);
+    let chunkDone = false;
+
+    for (const node of ordered) {
+      if (Date.now() >= deadline) break;
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
+        const res = await fetchImpl(`${node}/get_transactions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ txs_hashes: chunk, decode_as_json: true }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (res.status === 404) {
+          recordUnsupportedEndpoint(unsupportedState, node, '/get_transactions', nowMs, warnImpl);
+          markUp(node);
+          continue;
+        }
+        if (!res.ok) { markDown(node); continue; }
+        clearUnsupportedEndpoint(unsupportedState, node, '/get_transactions');
+        markUp(node);
+        let j;
+        try { j = await res.json(); } catch (_) { continue; }
+        const list = Array.isArray(j?.txs) ? j.txs : null;
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const raw = list[k];
+          if (!raw || typeof raw !== 'object') continue;
+          /* Skip transactions confirmed into a block between /get_transaction_pool_hashes
+             and /get_transactions so we never publish a mined tx as unconfirmed. */
+          if (raw.in_pool === false) continue;
+          const fallbackHash = list.length === chunk.length ? chunk[k] : null;
+          const entry = hydratedTxToPoolEntry(raw, fallbackHash);
+          if (!entry.id_hash || seen.has(entry.id_hash)) continue;
+          seen.add(entry.id_hash);
+          out.push(entry);
+        }
+        chunksSucceeded++;
+        chunkDone = true;
+        break;
+      } catch (_) {
+        markDown(node);
+      }
+    }
+
+    if (!chunkDone && chunksSucceeded === 0) return null;
+  }
+
+  return chunksSucceeded > 0 ? out : null;
+}
+
+async function fetchRestrictedPool(
+  candidateNodes,
+  deadline,
+  statsNonEmpty,
+  fetchImpl,
+  markDown,
+  markUp,
+  unsupportedState,
+  nowMs,
+  warnImpl,
+) {
+  const ordered = endpointNodeOrder(candidateNodes, '/get_transaction_pool_hashes', unsupportedState, nowMs);
+  for (const node of ordered) {
+    if (Date.now() >= deadline) break;
+    const { hashes } = await fetchPoolHashesJson(
+      node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+    );
+    if (hashes === null) continue;
+    if (hashes.length === 0) {
+      if (statsNonEmpty) continue;
+      return { transactions: [], node, source: 'hashes+txs' };
+    }
+    const hydrateOrder = [node, ...candidateNodes.filter(n => n !== node)];
+    const entries = await hydratePoolHashes(
+      hashes, hydrateOrder, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+    );
+    if (entries === null) continue;
+    if (entries.length === 0 && statsNonEmpty) continue;
+    return { transactions: entries, node, source: 'hashes+txs' };
+  }
+  return null;
+}
+
+function dedupeNodes(list) {
+  const seen = new Set();
+  const out = [];
+  for (const n of list) {
+    if (n && !seen.has(n)) { seen.add(n); out.push(n); }
+  }
+  return out;
 }
 
 // ── Route handlers ────────────────────────────────────────────────────────
@@ -372,21 +681,56 @@ async function handleMempool(deps = {}) {
   const markDown = deps.markNodeDown || markNodeDown;
   const markUp = deps.markNodeUp || markNodeUp;
   const emptyState = deps.emptyPoolState || EMPTY_POOL;
+  const unsupportedState = deps.unsupportedState || UNSUPPORTED_ENDPOINTS;
   const firstSeenState = deps.firstSeenState || FIRST_SEEN;
   const warnImpl = deps.warn || console.warn;
   const nowMs = deps.now ?? Date.now();
 
-  const ordered = poolNodeOrder(nodesImpl(), emptyState, nowMs);
+  const allNodes = nodesImpl();
+  const directCandidates = [];
+  const knownRestricted = [];
+  for (const n of allNodes) {
+    (isEndpointUnsupported(unsupportedState, n, '/get_transaction_pool', nowMs)
+      ? knownRestricted
+      : directCandidates).push(n);
+  }
+  const directOrdered = poolNodeOrder(directCandidates, emptyState, nowMs);
   const deadline = Date.now() + CASCADE_BUDGET_MS;
 
   const firstPoolAttempt = (async () => {
-    for (let i = 0; i < ordered.length; i++) {
-      if (Date.now() >= deadline) break;
-      const node = ordered[i];
-      const data = await fetchPoolJson(node, deadline, fetchImpl, markDown, markUp);
-      if (data !== null) return { data, node, nextIdx: i + 1 };
+    if (directOrdered.length > 0) {
+      const restrictedAlive = [];
+      for (let i = 0; i < directOrdered.length; i++) {
+        if (Date.now() >= deadline) break;
+        const node = directOrdered[i];
+        const res = await fetchPoolJson(
+          node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+        );
+        if (res.status === 404) { restrictedAlive.push(node); continue; }
+        if (res.data !== null) {
+          return { data: res.data, node, nextIdx: i + 1, source: 'pool', restrictedAlive };
+        }
+      }
+      return { data: null, node: null, nextIdx: directOrdered.length, source: null, restrictedAlive };
     }
-    return null;
+    /* Every cascade node is already known to 404 on /get_transaction_pool inside
+       its warm cooldown window — skip the guaranteed 404 round trips and run the
+       restricted-RPC path directly alongside get_info / pool_stats / fee_estimate. */
+    if (knownRestricted.length > 0) {
+      const restricted = await fetchRestrictedPool(
+        knownRestricted, deadline, false, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+      );
+      if (restricted) {
+        return {
+          data: restricted,
+          node: restricted.node,
+          nextIdx: 0,
+          source: 'hashes+txs',
+          restrictedAlive: knownRestricted,
+        };
+      }
+    }
+    return { data: null, node: null, nextIdx: 0, source: null, restrictedAlive: knownRestricted };
   })();
 
   const [info, firstPool, stats, feeEst] = await Promise.all([
@@ -396,27 +740,69 @@ async function handleMempool(deps = {}) {
     rpcImpl('get_fee_estimate'),   // p4·M9a: the tier vocabulary is the node's, fetched beside the pool it classifies
   ]);
 
-  let pool = firstPool?.data ?? null;
+  let pool = null;
+  let poolSource = null;
   const statsNonEmpty = poolStatsNonEmpty(stats);
+  const restrictedAlive = firstPool?.restrictedAlive ? [...firstPool.restrictedAlive] : [];
 
-  if (firstPool) {
-    if (hasPoolTxs(pool)) {
+  if (firstPool?.source === 'pool' && firstPool.data) {
+    if (hasPoolTxs(firstPool.data)) {
       emptyState.delete(firstPool.node);
+      pool = firstPool.data;
+      poolSource = 'pool';
     } else if (statsNonEmpty) {
       recordEmptyPoolNode(emptyState, firstPool.node, stats, nowMs, warnImpl);
-      pool = null;
-      for (let i = firstPool.nextIdx; i < ordered.length; i++) {
+      for (let i = firstPool.nextIdx; i < directOrdered.length; i++) {
         if (Date.now() >= deadline) break;
-        const node = ordered[i];
-        const nextData = await fetchPoolJson(node, deadline, fetchImpl, markDown, markUp);
-        if (nextData === null) continue;
-        if (hasPoolTxs(nextData)) {
+        const node = directOrdered[i];
+        const nextRes = await fetchPoolJson(
+          node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+        );
+        if (nextRes.status === 404) { restrictedAlive.push(node); continue; }
+        if (nextRes.data === null) continue;
+        if (hasPoolTxs(nextRes.data)) {
           emptyState.delete(node);
-          pool = nextData;
+          pool = nextRes.data;
+          poolSource = 'pool';
           break;
         }
         recordEmptyPoolNode(emptyState, node, stats, nowMs, warnImpl);
       }
+    } else {
+      pool = firstPool.data;
+      poolSource = 'pool';
+    }
+  } else if (firstPool?.source === 'hashes+txs' && firstPool.data) {
+    if (hasPoolTxs(firstPool.data) || !statsNonEmpty) {
+      pool = firstPool.data;
+      poolSource = 'hashes+txs';
+    } else {
+      /* Warm-path restricted call returned empty hashes while stats arrived non-empty;
+         retry the remaining cascade nodes before giving up so FIRST_SEEN isn't wiped. */
+      const retryNodes = dedupeNodes(allNodes.filter(n => n !== firstPool.node));
+      const retry = await fetchRestrictedPool(
+        retryNodes, deadline, true, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+      );
+      if (retry) {
+        pool = retry;
+        poolSource = 'hashes+txs';
+      }
+    }
+  }
+
+  /* No direct /get_transaction_pool node yielded a usable list — fall back to
+     the restricted-RPC hashes + batched /get_transactions path whenever any
+     node returned 404 on /get_transaction_pool (this call or within cooldown),
+     unless the warm-path attempt already exhausted the restricted cascade. */
+  const triedRestricted = firstPool?.source === 'hashes+txs' || (directOrdered.length === 0 && knownRestricted.length > 0);
+  if (pool === null && !triedRestricted && (restrictedAlive.length > 0 || knownRestricted.length > 0)) {
+    const restrictedCandidates = dedupeNodes([...restrictedAlive, ...knownRestricted, ...allNodes]);
+    const restricted = await fetchRestrictedPool(
+      restrictedCandidates, deadline, statsNonEmpty, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+    );
+    if (restricted) {
+      pool = restricted;
+      poolSource = 'hashes+txs';
     }
   }
 
@@ -426,6 +812,19 @@ async function handleMempool(deps = {}) {
   const rawTxs = Array.isArray(pool?.transactions) ? pool.transactions : null;
   if (rawTxs) noteFirstSightings(firstSeenState, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
   const txs = (rawTxs || []).map(t => poolTxRow(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null));
+
+  /* Provenance for arrival times:
+     • 'hashes+txs' never receives node receive_time (restricted /get_transactions
+       leaves received_timestamp at 0), so ages come from FIRST_SEEN (`first_seen`).
+     • Direct 'pool' reports 'node' when at least one tx carried a real post-genesis
+       receive_time, else 'first_seen' when txs are present without node clocks. */
+  let receiveTimeSource = null;
+  if (poolSource === 'hashes+txs') {
+    receiveTimeSource = 'first_seen';
+  } else if (poolSource === 'pool') {
+    const hasNodeTime = txs.some(t => typeof t.receive_time === 'number' && t.receive_time >= MONERO_GENESIS_S);
+    receiveTimeSource = hasNodeTime ? 'node' : (txs.length > 0 ? 'first_seen' : null);
+  }
 
   // Fee histogram — one bucket per NODE tier, or null when the node gave no
   // tiers (a histogram over a vocabulary nobody published is a fabrication).
@@ -495,9 +894,17 @@ async function handleMempool(deps = {}) {
        first_seen_here is null was already present then, or the poll that would
        have stamped it has not happened */
     first_seen_since: firstSeenState.since,
+    /* provenance: 'pool' (direct /get_transaction_pool) or 'hashes+txs'
+       (restricted-RPC /get_transaction_pool_hashes + batched /get_transactions),
+       plus where per-tx arrival times came from ('node' vs 'first_seen') */
+    pool_source: poolSource,
+    receive_time_source: receiveTimeSource,
     /* public-default cascade nodes currently recorded as returning an empty
        /get_transaction_pool list despite non-empty pool_stats */
     empty_pool_nodes: listEmptyPoolNodes(emptyState, nowMs),
+    /* public-default cascade nodes currently recorded as returning HTTP 404
+       (restricted RPC) on /get_transaction_pool, under the same redaction rule */
+    restricted_pool_nodes: listUnsupportedNodes(unsupportedState, '/get_transaction_pool', nowMs),
   };
 }
 
@@ -691,11 +1098,11 @@ function parseTransaction(raw, txid) {
 async function handleTx(txid) {
   const res = await (async () => {
     const deadline = Date.now() + CASCADE_BUDGET_MS;
-    for (const node of nodes()) {
+    for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
       if (Date.now() >= deadline) break;
       try {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), Math.min(6000, deadline - Date.now()));
+        const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
         const r = await fetch(`${node}/get_transactions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -703,9 +1110,15 @@ async function handleTx(txid) {
           signal: ctrl.signal,
         });
         clearTimeout(timer);
+        if (r.status === 404) {
+          recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
+          markNodeUp(node);
+          continue;
+        }
         if (!r.ok) { markNodeDown(node); continue; }
         /* Answered ⇒ healthy. An empty list just means this node doesn't have
            the tx (unindexed / already mined out of its pool), not a fault. */
+        clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
         markNodeUp(node);
         const data = await r.json();
         const list = data?.txs || data?.txs_as_json || [];
@@ -1120,11 +1533,11 @@ module.exports = async function handler(req, res) {
 
       const txData = await (async () => {
         const deadline = Date.now() + CASCADE_BUDGET_MS;
-        for (const node of nodes()) {
+        for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
           if (Date.now() >= deadline) break;
           try {
             const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), Math.min(6000, deadline - Date.now()));
+            const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
             const r = await fetch(`${node}/get_transactions`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1132,7 +1545,13 @@ module.exports = async function handler(req, res) {
               signal: ctrl.signal,
             });
             clearTimeout(timer);
+            if (r.status === 404) {
+              recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
+              markNodeUp(node);
+              continue;
+            }
             if (!r.ok) { markNodeDown(node); continue; }
+            clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
             markNodeUp(node);
             const j = await r.json();
             if (j?.txs?.length || j?.txs_as_json?.length) return j;
@@ -1367,11 +1786,21 @@ module.exports.FEE_TIER_LABELS = FEE_TIER_LABELS;
 module.exports.noteFirstSightings = noteFirstSightings;
 module.exports.newFirstSeenState = newFirstSeenState;
 module.exports.handleMempool = handleMempool;
+module.exports.rpcHttp = rpcHttp;
+module.exports.fetchPoolJson = fetchPoolJson;
+module.exports.hydratedTxToPoolEntry = hydratedTxToPoolEntry;
+module.exports.TX_BATCH_SIZE = TX_BATCH_SIZE;
 module.exports.newEmptyPoolState = newEmptyPoolState;
 module.exports.poolStatsNonEmpty = poolStatsNonEmpty;
 module.exports.poolNodeOrder = poolNodeOrder;
 module.exports.listEmptyPoolNodes = listEmptyPoolNodes;
 module.exports.EMPTY_POOL_COOLDOWN_MS = EMPTY_POOL_COOLDOWN_MS;
+module.exports.newUnsupportedEndpointsState = newUnsupportedEndpointsState;
+module.exports.isEndpointUnsupported = isEndpointUnsupported;
+module.exports.recordUnsupportedEndpoint = recordUnsupportedEndpoint;
+module.exports.endpointNodeOrder = endpointNodeOrder;
+module.exports.listUnsupportedNodes = listUnsupportedNodes;
+module.exports.UNSUPPORTED_ENDPOINT_COOLDOWN_MS = UNSUPPORTED_ENDPOINT_COOLDOWN_MS;
 
 /* Exported for api/verify-history.mjs (S1-CONTRACT.md D1-D7). Pure helpers
    plus the two RPC-calling handlers, which accept an injectable rpcImpl so

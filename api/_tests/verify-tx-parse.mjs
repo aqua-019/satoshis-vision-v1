@@ -9,8 +9,11 @@ const require = createRequire(import.meta.url);
 const {
   parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex,
   FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState,
-  handleMempool, newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
+  handleMempool, rpcHttp, fetchPoolJson, hydratedTxToPoolEntry, TX_BATCH_SIZE,
+  newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
+  newUnsupportedEndpointsState, isEndpointUnsupported, endpointNodeOrder,
+  listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
 } = require('../xmr.js');
 
 let failed = 0;
@@ -256,9 +259,12 @@ check('emission tail slope 4M -> 5M is 0.6 XMR/block (+600,000 XMR)', pt4m && pt
        or warn logs (redacted to "configured-node"). */
 console.log('\n— empty mempool list failover —');
 const T0_MS = 1_750_000_000_000;
-const PUB_A = 'http://node.moneroworld.com:18089';
-const PUB_B = 'http://nodes.hashvault.pro:18081';
-const PUB_C = 'http://node.community.rino.io:18081';
+const PUB_A = 'http://opennode.xmr-tw.org:18089';
+const PUB_B = 'https://xmr-node.cakewallet.com:18081';
+const PUB_C = 'https://mainnet.xmr.kernal.eu:18089';
+const PUB_D = 'https://xmr.privacygateway.io';
+const PUB_E = 'https://anstee.dev:18081';
+const PUB_F = 'https://node.chaoswg.dev';
 const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
 
 {
@@ -291,7 +297,7 @@ const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
   check('empty-pool nodes are NOT transport-marked down (markNodeDown called 0 times)', downCalls.length === 0);
   check('both offending public nodes recorded in emptyState and empty_pool_nodes',
     emptyState.has(PUB_A) && emptyState.has(PUB_B) && !emptyState.has(PUB_C) &&
-    JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['node.moneroworld.com:18089', 'nodes.hashvault.pro:18081']));
+    JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['opennode.xmr-tw.org:18089', 'xmr-node.cakewallet.com:18081']));
   check('structured warn emitted for both offending nodes', warns.length === 2);
 
   // Second request 3s later on warm instance: PUB_C leads, PUB_A/PUB_B demoted to back
@@ -313,7 +319,7 @@ const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
   });
   check('warm follow-up hits healthy PUB_C FIRST in 1 hop', fetchedUrls2.length === 1 && fetchedUrls2[0].startsWith(PUB_C) && mp2.tx_count === 1);
   check('warm follow-up still reports recorded offending nodes during cooldown',
-    JSON.stringify(mp2.empty_pool_nodes) === JSON.stringify(['node.moneroworld.com:18089', 'nodes.hashvault.pro:18081']));
+    JSON.stringify(mp2.empty_pool_nodes) === JSON.stringify(['opennode.xmr-tw.org:18089', 'xmr-node.cakewallet.com:18081']));
 
   // After cooldown expires, original cascade order is restored and recovery clears offending status
   const restoredOrder = poolNodeOrder([PUB_A, PUB_B, PUB_C], emptyState, T0_MS + EMPTY_POOL_COOLDOWN_MS + 1);
@@ -377,6 +383,347 @@ const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
     JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['configured-node']) &&
     !JSON.stringify(mp).includes(SENTINEL_HOST) &&
     !JSON.stringify(warns).includes(SENTINEL_HOST));
+}
+
+/* ── Per-(node, endpoint) 404 memory (rpcHttp & fetchPoolJson) ────────────
+   HTTP 404 means "endpoint unsupported on this node" — remember per (node, path)
+   and NEVER call markNodeDown(). Timeouts, DNS/network errors, and 5xx STILL
+   call markNodeDown(). */
+console.log('\n— per-(node, endpoint) 404 memory —');
+{
+  const unsupported = newUnsupportedEndpointsState();
+  const downCalls = [];
+  const upCalls = [];
+  const warns = [];
+  const calls = [];
+  const res = await rpcHttp('/get_outs', { outputs: [] }, {
+    now: T0_MS,
+    unsupportedState: unsupported,
+    nodes: () => [PUB_B, PUB_C, PUB_D],
+    fetch: async (url) => {
+      calls.push(url);
+      if (url.startsWith(PUB_B)) return { ok: false, status: 404 };
+      if (url.startsWith(PUB_C)) return { ok: false, status: 503 };
+      return { ok: true, status: 200, json: async () => ({ status: 'OK', outs: [] }) };
+    },
+    markNodeDown: (n) => downCalls.push(n),
+    markNodeUp: (n) => upCalls.push(n),
+    warn: (...a) => warns.push(a),
+  });
+  check('rpcHttp recovers from 404 on PUB_B and 503 on PUB_C by succeeding on PUB_D',
+    res && res.status === 'OK' && calls.length === 3);
+  check('rpcHttp 404 on PUB_B does NOT call markNodeDown (only 503 on PUB_C does)',
+    !downCalls.includes(PUB_B) && downCalls.includes(PUB_C) && upCalls.includes(PUB_B));
+  check('rpcHttp records (PUB_B, /get_outs) without benching PUB_B on /get_transaction_pool_stats',
+    isEndpointUnsupported(unsupported, PUB_B, '/get_outs', T0_MS + 1) &&
+    !isEndpointUnsupported(unsupported, PUB_B, '/get_transaction_pool_stats', T0_MS + 1) &&
+    !isEndpointUnsupported(unsupported, PUB_C, '/get_outs', T0_MS + 1));
+  check('endpointNodeOrder demotes PUB_B for /get_outs ONLY and preserves it at slot 0 for other endpoints',
+    JSON.stringify(endpointNodeOrder([PUB_B, PUB_C, PUB_D], '/get_outs', unsupported, T0_MS + 1)) === JSON.stringify([PUB_C, PUB_D, PUB_B]) &&
+    JSON.stringify(endpointNodeOrder([PUB_B, PUB_C, PUB_D], '/get_transaction_pool_stats', unsupported, T0_MS + 1)) === JSON.stringify([PUB_B, PUB_C, PUB_D]));
+  check('after UNSUPPORTED_ENDPOINT_COOLDOWN_MS, unsupported entry expires and order restores',
+    !isEndpointUnsupported(unsupported, PUB_B, '/get_outs', T0_MS + UNSUPPORTED_ENDPOINT_COOLDOWN_MS + 1) &&
+    JSON.stringify(endpointNodeOrder([PUB_B, PUB_C, PUB_D], '/get_outs', unsupported, T0_MS + UNSUPPORTED_ENDPOINT_COOLDOWN_MS + 1)) === JSON.stringify([PUB_B, PUB_C, PUB_D]));
+
+  // Transport error (timeout/DNS throw) still calls markNodeDown
+  const downOnThrow = [];
+  await rpcHttp('/get_transaction_pool_stats', {}, {
+    now: T0_MS,
+    unsupportedState: newUnsupportedEndpointsState(),
+    nodes: () => [PUB_A],
+    fetch: async () => { throw new Error('ENOTFOUND'); },
+    markNodeDown: (n) => downOnThrow.push(n),
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('rpcHttp transport/DNS failure still calls markNodeDown', downOnThrow.length === 1 && downOnThrow[0] === PUB_A);
+}
+
+{
+  // fetchPoolJson: 404 records unsupported without markNodeDown; 502 and timeout call markNodeDown
+  const unsupported = newUnsupportedEndpointsState();
+  const downCalls = [];
+  const upCalls = [];
+  const r404 = await fetchPoolJson(
+    PUB_B, Date.now() + 5000,
+    async () => ({ ok: false, status: 404 }),
+    (n) => downCalls.push(n),
+    (n) => upCalls.push(n),
+    unsupported, T0_MS, () => {},
+  );
+  const r502 = await fetchPoolJson(
+    PUB_C, Date.now() + 5000,
+    async () => ({ ok: false, status: 502 }),
+    (n) => downCalls.push(n),
+    (n) => upCalls.push(n),
+    unsupported, T0_MS, () => {},
+  );
+  const rErr = await fetchPoolJson(
+    PUB_D, Date.now() + 5000,
+    async () => { throw new Error('AbortError'); },
+    (n) => downCalls.push(n),
+    (n) => upCalls.push(n),
+    unsupported, T0_MS, () => {},
+  );
+  check('fetchPoolJson 404 returns status 404, records unsupported, and does NOT call markNodeDown',
+    r404.status === 404 && r404.data === null &&
+    !downCalls.includes(PUB_B) && upCalls.includes(PUB_B) &&
+    isEndpointUnsupported(unsupported, PUB_B, '/get_transaction_pool', T0_MS + 1));
+  check('fetchPoolJson 502 and timeout still call markNodeDown and do NOT mark unsupported',
+    r502.status === 502 && rErr.status === null &&
+    downCalls.includes(PUB_C) && downCalls.includes(PUB_D) &&
+    !isEndpointUnsupported(unsupported, PUB_C, '/get_transaction_pool', T0_MS + 1) &&
+    !isEndpointUnsupported(unsupported, PUB_D, '/get_transaction_pool', T0_MS + 1));
+}
+
+/* ── Restricted-RPC mempool hydration (/get_transaction_pool_hashes + /get_transactions) ── */
+console.log('\n— restricted-RPC mempool hydration —');
+{
+  // Pure entry conversion: blob_size from as_hex/2, weight null unless provided, receive_time 0, no "amount" key
+  const rawNoWeight = {
+    tx_hash: 'e1'.repeat(32),
+    as_hex: 'ab'.repeat(1532),
+    as_json: asJson,
+    in_pool: true,
+    relayed: true,
+    double_spend_seen: false,
+    received_timestamp: 0,
+  };
+  const entryNoWeight = hydratedTxToPoolEntry(rawNoWeight);
+  const rowNoWeight = poolTxRow(entryNoWeight, NODE_TIERS, null);
+  check('hydrated blob_size === 1532 (as_hex.length / 2, NOT 1847)', entryNoWeight.blob_size === 1532 && rowNoWeight.blob_size === 1532);
+  check('hydrated weight === null when node omits weight', entryNoWeight.weight === null && rowNoWeight.weight === null);
+  check('hydrated weight preserved when node provides finite number',
+    poolTxRow(hydratedTxToPoolEntry({ ...rawNoWeight, weight: 2048 }), NODE_TIERS, null).weight === 2048);
+  check('hydrated receive_time === 0 (never invented)', entryNoWeight.receive_time === 0 && rowNoWeight.receive_time === 0);
+  check('hydrated fee === 34160000 and no "amount" key anywhere',
+    rowNoWeight.fee === 34160000 && !/"amount"/.test(JSON.stringify(rowNoWeight)));
+  check('TX_BATCH_SIZE <= 100 (restricted node cap)', TX_BATCH_SIZE > 0 && TX_BATCH_SIZE <= 100);
+}
+
+{
+  // End-to-end all-restricted cascade with 125 txids (>100 => 2 batches: 100 + 25),
+  // plus 1 mined tx (in_pool: false) filtered out => 124 live mempool txs.
+  const unsupported = newUnsupportedEndpointsState();
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  const downCalls = [];
+  const fetchedCalls = [];
+  const batchSizes = [];
+  const makeHash = (i) => i.toString(16).padStart(64, '0');
+  const allHashes = Array.from({ length: 125 }, (_, i) => makeHash(i + 1));
+
+  const mockFetch = async (url, opts) => {
+    fetchedCalls.push(url);
+    if (url.endsWith('/get_transaction_pool')) {
+      return { ok: false, status: 404 };
+    }
+    if (url.endsWith('/get_transaction_pool_hashes')) {
+      return { ok: true, status: 200, json: async () => ({ status: 'OK', tx_hashes: allHashes }) };
+    }
+    if (url.endsWith('/get_transactions')) {
+      const body = JSON.parse(opts.body);
+      batchSizes.push(body.txs_hashes.length);
+      if (body.txs_hashes.length > 100 || body.decode_as_json !== true) {
+        return { ok: false, status: 400 };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'OK',
+          txs: body.txs_hashes.map((h, idx) => ({
+            tx_hash: h,
+            as_hex: '00'.repeat(1600 + (idx % 5) * 10),
+            as_json: asJson,
+            in_pool: h !== allHashes[124], // last hash already mined -> must be filtered out
+            relayed: true,
+            double_spend_seen: false,
+            received_timestamp: 0,
+            ...(idx === 0 ? { weight: 1600 } : {}),
+          })),
+        }),
+      };
+    }
+    return { ok: false, status: 500 };
+  };
+
+  const mp1 = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    unsupportedState: unsupported,
+    firstSeenState: seenState,
+    nodes: () => [PUB_B, PUB_F],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 125, bytes_total: 200000, fee_total: 4270000000 } }),
+    fetch: mockFetch,
+    markNodeDown: (n) => downCalls.push(n),
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+
+  check('restricted-RPC hydration recovers 124 in-pool txs (125 hashes minus 1 in_pool:false)',
+    mp1.tx_count === 124 && mp1.recent_txs.length === 100);
+  check('restricted-RPC hydration chunks /get_transactions in batches <= 100 ([100, 25])',
+    JSON.stringify(batchSizes) === JSON.stringify([100, 25]));
+  check('restricted-RPC provenance reports pool_source="hashes+txs" and receive_time_source="first_seen"',
+    mp1.pool_source === 'hashes+txs' && mp1.receive_time_source === 'first_seen');
+  check('restricted_pool_nodes exposes both public 404 hosts (with default-port hostname for node.chaoswg.dev)',
+    JSON.stringify(mp1.restricted_pool_nodes) === JSON.stringify(['xmr-node.cakewallet.com:18081', 'node.chaoswg.dev']) &&
+    mp1.empty_pool_nodes.length === 0);
+  check('restricted-RPC 404s never call markNodeDown (downCalls === 0)', downCalls.length === 0);
+  check('hydrated rows have computed blob_size (as_hex/2), honest weight (numeric when given, null otherwise), receive_time 0, no "amount" key',
+    mp1.recent_txs[0].blob_size === 1600 &&
+    mp1.recent_txs[0].weight === 1600 &&
+    mp1.recent_txs[1].blob_size === 1610 &&
+    mp1.recent_txs[1].weight === null &&
+    mp1.recent_txs[0].receive_time === 0 &&
+    mp1.recent_txs[0].first_seen_here === null &&
+    !/"amount"/.test(JSON.stringify(mp1)));
+
+  // Warm poll 2 (3s later): every node is known-404 on /get_transaction_pool -> skips 404 hops completely
+  // and stamps newly arrived txid via FIRST_SEEN!
+  const newHash = makeHash(999);
+  const poll2Urls = [];
+  const mp2 = await handleMempool({
+    now: T0_MS + 3000,
+    emptyPoolState: emptyState,
+    unsupportedState: unsupported,
+    firstSeenState: seenState,
+    nodes: () => [PUB_B, PUB_F],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 2, bytes_total: 3200 } }),
+    fetch: async (url, opts) => {
+      poll2Urls.push(url);
+      if (url.endsWith('/get_transaction_pool_hashes')) {
+        return { ok: true, status: 200, json: async () => ({ status: 'OK', tx_hashes: [allHashes[0], newHash] }) };
+      }
+      if (url.endsWith('/get_transactions')) {
+        const body = JSON.parse(opts.body);
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            status: 'OK',
+            txs: body.txs_hashes.map((h) => ({
+              tx_hash: h, as_hex: '00'.repeat(1600), as_json: asJson, in_pool: true, relayed: true, received_timestamp: 0,
+            })),
+          }),
+        };
+      }
+      return { ok: false, status: 404 };
+    },
+    markNodeDown: (n) => downCalls.push(n),
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  const baseRow = mp2.recent_txs.find(t => t.txid === allHashes[0]);
+  const newRow = mp2.recent_txs.find(t => t.txid === newHash);
+  check('warm follow-up skips /get_transaction_pool 404 round trips completely',
+    !poll2Urls.some(u => u.endsWith('/get_transaction_pool')) &&
+    poll2Urls[0].endsWith('/get_transaction_pool_hashes'));
+  check('warm follow-up stamps newly arrived tx via FIRST_SEEN while keeping baseline tx null',
+    baseRow && baseRow.first_seen_here === null &&
+    newRow && newRow.first_seen_here === Math.floor((T0_MS + 3000) / 1000) &&
+    mp2.first_seen_since === Math.floor(T0_MS / 1000));
+}
+
+{
+  // Mixed cascade: PUB_B returns 404 on /get_transaction_pool, PUB_A returns direct 200 with real receive_time
+  const unsupported = newUnsupportedEndpointsState();
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  const downCalls = [];
+  const nodeTime = Math.floor(T0_MS / 1000) - 45;
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    unsupportedState: unsupported,
+    firstSeenState: seenState,
+    nodes: () => [PUB_B, PUB_A],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 1, bytes_total: 1532 } }),
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) return { ok: false, status: 404 };
+      return { ok: true, status: 200, json: async () => ({ status: 'OK', transactions: [{ ...SAMPLE_POOL_TX, receive_time: nodeTime }] }) };
+    },
+    markNodeDown: (n) => downCalls.push(n),
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('mixed cascade uses direct /get_transaction_pool when available and still reports 404 node',
+    mp.tx_count === 1 && mp.pool_source === 'pool' && mp.receive_time_source === 'node' &&
+    JSON.stringify(mp.restricted_pool_nodes) === JSON.stringify(['xmr-node.cakewallet.com:18081']) &&
+    downCalls.length === 0);
+}
+
+{
+  // Mixed empty-200 (PUB_A) + restricted-404 (PUB_B) -> falls back to hashes+txs and reports BOTH lists
+  const unsupported = newUnsupportedEndpointsState();
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  const h1 = 'f1'.repeat(32);
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    unsupportedState: unsupported,
+    firstSeenState: seenState,
+    nodes: () => [PUB_A, PUB_B],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 1, bytes_total: 1600 } }),
+    fetch: async (url) => {
+      if (url === `${PUB_A}/get_transaction_pool`) return { ok: true, status: 200, json: async () => ({ status: 'OK', transactions: [] }) };
+      if (url === `${PUB_B}/get_transaction_pool`) return { ok: false, status: 404 };
+      if (url === `${PUB_B}/get_transaction_pool_hashes`) return { ok: true, status: 200, json: async () => ({ status: 'OK', tx_hashes: [h1] }) };
+      if (url === `${PUB_B}/get_transactions`) {
+        return {
+          ok: true, status: 200,
+          json: async () => ({ status: 'OK', txs: [{ tx_hash: h1, as_hex: 'aa'.repeat(1600), as_json: asJson, in_pool: true, relayed: true }] }),
+        };
+      }
+      return { ok: false, status: 500 };
+    },
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('empty-200 node + restricted-404 node recovers via hashes+txs and reports both empty_pool_nodes and restricted_pool_nodes',
+    mp.tx_count === 1 && mp.pool_source === 'hashes+txs' &&
+    JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['opennode.xmr-tw.org:18089']) &&
+    JSON.stringify(mp.restricted_pool_nodes) === JSON.stringify(['xmr-node.cakewallet.com:18081']));
+}
+
+{
+  // Privacy & negative controls on restricted_pool_nodes and empty hashes
+  const SENTINEL_RESTRICTED = 'sentinel-restricted-4a8d.invalid:18089';
+  const unsupported = newUnsupportedEndpointsState();
+  const seenState = newFirstSeenState();
+  noteFirstSightings(seenState, ['tx-base'], 1000);
+  noteFirstSightings(seenState, ['tx-base', 'tx-seen'], 1003);
+  const warns = [];
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: newEmptyPoolState(),
+    unsupportedState: unsupported,
+    firstSeenState: seenState,
+    nodes: () => [`https://${SENTINEL_RESTRICTED}`],
+    rpc: async () => ({ block_weight_limit: 600000, fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 25, bytes_total: 60000 } }),
+    fetch: async (url) => {
+      if (url.endsWith('/get_transaction_pool')) return { ok: false, status: 404 };
+      if (url.endsWith('/get_transaction_pool_hashes')) return { ok: true, status: 200, json: async () => ({ status: 'OK', tx_hashes: [] }) };
+      return { ok: false, status: 404 };
+    },
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: (...a) => warns.push(a),
+  });
+  check('private restricted node is redacted in restricted_pool_nodes and warn logs, and empty hashes under non-empty stats preserves FIRST_SEEN',
+    JSON.stringify(mp.restricted_pool_nodes) === JSON.stringify(['configured-node']) &&
+    !JSON.stringify(mp).includes(SENTINEL_RESTRICTED) &&
+    !JSON.stringify(warns).includes(SENTINEL_RESTRICTED) &&
+    seenState.seen.get('tx-seen') === 1003 &&
+    listUnsupportedNodes(unsupported, '/get_transaction_pool', T0_MS + UNSUPPORTED_ENDPOINT_COOLDOWN_MS + 1).length === 0);
 }
 
 if (failed > 0) {
