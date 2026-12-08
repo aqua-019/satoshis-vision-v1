@@ -6,7 +6,12 @@
 
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex, FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState } = require('../xmr.js');
+const {
+  parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex,
+  FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState,
+  handleMempool, newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
+  listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
+} = require('../xmr.js');
 
 let failed = 0;
 function check(label, cond) {
@@ -235,6 +240,144 @@ const pt4m = em.curve_points.find((p) => p.height === 4000000);
 const pt5m = em.curve_points.find((p) => p.height === 5000000);
 check('emission at block 2.4M matches Monero consensus (~17.95M, not 11.6M)', pt24m && pt24m.supply === 17950013);
 check('emission tail slope 4M -> 5M is 0.6 XMR/block (+600,000 XMR)', pt4m && pt5m && Math.round(pt5m.supply - pt4m.supply) === 600000);
+
+/* ── Empty mempool list failover & offending-node recording ──────────────
+   Two-polarity offline verification:
+     • Positive: node 0 returns an empty/absent `transactions` list while
+       /get_transaction_pool_stats reports 420 KB / 185 txs ⇒ fails over to
+       node 1, returns node 1's transactions, records node 0 in emptyPoolState
+       + console.warn + public `empty_pool_nodes`, and demotes node 0 to the
+       back of the pool cascade on the next request without calling markNodeDown.
+     • Negative: when stats ALSO say the pool is empty (txs_total=0, bytes_total=0),
+       an empty transactions list does NOT fault node 0 or cascade to node 1.
+     • All-empty discrepancy: preserves existing first-seen sightings instead of
+       pruning them against a bogus empty list.
+     • Privacy: env-supplied private node hostnames never leak into `empty_pool_nodes`
+       or warn logs (redacted to "configured-node"). */
+console.log('\n— empty mempool list failover —');
+const T0_MS = 1_750_000_000_000;
+const PUB_A = 'http://node.moneroworld.com:18089';
+const PUB_B = 'http://nodes.hashvault.pro:18081';
+const PUB_C = 'http://node.community.rino.io:18081';
+const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
+
+{
+  // Positive polarity: PUB_A omits transactions, PUB_B returns [], PUB_C returns real tx
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  const fetchedUrls = [];
+  const downCalls = [];
+  const warns = [];
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    firstSeenState: seenState,
+    nodes: () => [PUB_A, PUB_B, PUB_C],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 185, bytes_total: 420000, fee_total: 90000000, oldest: Math.floor(T0_MS / 1000) - 60 } }),
+    fetch: async (url) => {
+      fetchedUrls.push(url);
+      if (url.startsWith(PUB_A)) return { ok: true, json: async () => ({ status: 'OK' }) };
+      if (url.startsWith(PUB_B)) return { ok: true, json: async () => ({ status: 'OK', transactions: [] }) };
+      return { ok: true, json: async () => ({ status: 'OK', transactions: [SAMPLE_POOL_TX] }) };
+    },
+    markNodeDown: (n) => downCalls.push(n),
+    markNodeUp: () => {},
+    warn: (...args) => warns.push(args),
+  });
+  check('failover reaches node with real txs (tx_count === 1, not 0)', mp.tx_count === 1 && mp.recent_txs.length === 1);
+  check('cascade queried PUB_A, PUB_B, then PUB_C in order',
+    fetchedUrls.length === 3 && fetchedUrls[0].startsWith(PUB_A) && fetchedUrls[1].startsWith(PUB_B) && fetchedUrls[2].startsWith(PUB_C));
+  check('empty-pool nodes are NOT transport-marked down (markNodeDown called 0 times)', downCalls.length === 0);
+  check('both offending public nodes recorded in emptyState and empty_pool_nodes',
+    emptyState.has(PUB_A) && emptyState.has(PUB_B) && !emptyState.has(PUB_C) &&
+    JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['node.moneroworld.com:18089', 'nodes.hashvault.pro:18081']));
+  check('structured warn emitted for both offending nodes', warns.length === 2);
+
+  // Second request 3s later on warm instance: PUB_C leads, PUB_A/PUB_B demoted to back
+  const fetchedUrls2 = [];
+  const mp2 = await handleMempool({
+    now: T0_MS + 3000,
+    emptyPoolState: emptyState,
+    firstSeenState: seenState,
+    nodes: () => [PUB_A, PUB_B, PUB_C],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 185, bytes_total: 420000 } }),
+    fetch: async (url) => {
+      fetchedUrls2.push(url);
+      return { ok: true, json: async () => ({ status: 'OK', transactions: [SAMPLE_POOL_TX] }) };
+    },
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('warm follow-up hits healthy PUB_C FIRST in 1 hop', fetchedUrls2.length === 1 && fetchedUrls2[0].startsWith(PUB_C) && mp2.tx_count === 1);
+  check('warm follow-up still reports recorded offending nodes during cooldown',
+    JSON.stringify(mp2.empty_pool_nodes) === JSON.stringify(['node.moneroworld.com:18089', 'nodes.hashvault.pro:18081']));
+
+  // After cooldown expires, original cascade order is restored and recovery clears offending status
+  const restoredOrder = poolNodeOrder([PUB_A, PUB_B, PUB_C], emptyState, T0_MS + EMPTY_POOL_COOLDOWN_MS + 1);
+  check('after cooldown expires, original cascade order restores and offenders clear',
+    JSON.stringify(restoredOrder) === JSON.stringify([PUB_A, PUB_B, PUB_C]) &&
+    listEmptyPoolNodes(emptyState, T0_MS + EMPTY_POOL_COOLDOWN_MS + 1).length === 0);
+}
+
+{
+  // Negative polarity: genuinely empty pool (txs_total === 0 && bytes_total === 0)
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  const fetchedUrls = [];
+  const warns = [];
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    firstSeenState: seenState,
+    nodes: () => [PUB_A, PUB_B],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 0, bytes_total: 0 } }),
+    fetch: async (url) => {
+      fetchedUrls.push(url);
+      return { ok: true, json: async () => ({ status: 'OK', transactions: [] }) };
+    },
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: (...args) => warns.push(args),
+  });
+  check('genuinely empty pool stops at node 0 without cascading or faulting',
+    fetchedUrls.length === 1 && mp.tx_count === 0 && emptyState.size === 0 &&
+    mp.empty_pool_nodes.length === 0 && warns.length === 0);
+  check('poolStatsNonEmpty returns false for zero/missing stats and true for bytes_total>0 or txs_total>0',
+    !poolStatsNonEmpty(null) && !poolStatsNonEmpty({ pool_stats: { txs_total: 0, bytes_total: 0 } }) &&
+    poolStatsNonEmpty({ pool_stats: { bytes_total: 420000 } }) && poolStatsNonEmpty({ pool_stats: { txs_total: 1 } }));
+}
+
+{
+  // All-empty discrepancy preserves FIRST_SEEN and redacts private env hostnames
+  const SENTINEL_HOST = 'sentinel-private-node-9f1c.invalid:18081';
+  const emptyState = newEmptyPoolState();
+  const seenState = newFirstSeenState();
+  noteFirstSightings(seenState, ['tx-base'], 1000);
+  noteFirstSightings(seenState, ['tx-base', 'tx-seen'], 1003);
+  const warns = [];
+  const mp = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: emptyState,
+    firstSeenState: seenState,
+    nodes: () => [`http://${SENTINEL_HOST}`],
+    rpc: async () => ({ block_weight_limit: 600000, fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 50, bytes_total: 120000 } }),
+    fetch: async () => ({ ok: true, json: async () => ({ status: 'OK', transactions: [] }) }),
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: (...args) => warns.push(args),
+  });
+  check('all-empty discrepancy does NOT wipe first-seen memory', seenState.seen.get('tx-seen') === 1003);
+  check('private env node is recorded internally but redacted in public response and warn log',
+    emptyState.has(`http://${SENTINEL_HOST}`) &&
+    JSON.stringify(mp.empty_pool_nodes) === JSON.stringify(['configured-node']) &&
+    !JSON.stringify(mp).includes(SENTINEL_HOST) &&
+    !JSON.stringify(warns).includes(SENTINEL_HOST));
+}
 
 if (failed > 0) {
   console.log(`\n${failed} check(s) FAILED`);

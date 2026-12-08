@@ -369,22 +369,102 @@ await coldBootOffBrowser(b);
 }
 
 // ── C) lazy /simulate chunk dropped — a routine Tor outcome ─────────────────
+// Persistent drop: retries once, reloads once (guarded by sessionStorage so it
+// cannot loop), then renders the inline chunk boundary rather than unmounting
+// or reload-looping. Engines that remember failed dynamic import() per document
+// (e.g. Chromium 148 / Firefox ESR) make 1 HTTP attempt per load (attempts >= 2);
+// newer engines that refetch on retry make 2 per load (attempts === 4).
 {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
+  let docLoads = 0;
+  let chunkHits = 0;
+  // Count real HTTP document navigation requests (not same-document history.replaceState).
+  p.on('request', (req) => {
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/learn/sim')) docLoads++;
+  });
   await p.route('**/api/**', (r) => r.abort());
-  await p.route('**/assets/SimulatePage-*.js', (r) => r.abort());
+  await p.route('**/assets/SimulatePage-*.js', (r) => { chunkHits++; return r.abort(); });
   await p.goto(base + '/learn/sim', { waitUntil: 'load' });
   await p.waitForTimeout(2000);
 
   const text = await p.evaluate(() => document.body.innerText);
   ok(/failed to load/i.test(text), 'C: the chunk boundary renders its message instead of unmounting');
+  ok(docLoads === 2, `C: persistent chunk failure reloads once and stops (doc loads: ${docLoads}, expected 2)`);
+  ok(chunkHits >= 2, `C: chunk import attempted at least once per load before degrading (attempts: ${chunkHits}, expected >=2)`);
+
+  const reloadGuard = await p.evaluate(() => {
+    try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; }
+  });
+  ok(typeof reloadGuard === 'string' && reloadGuard.startsWith('/learn/sim|'),
+    `C: sessionStorage reload guard set for /learn/sim (got ${JSON.stringify(reloadGuard)})`);
 
   const rootChildren = await p.evaluate(() => document.getElementById('root')?.childElementCount ?? 0);
   ok(rootChildren > 0, `C: the app is still mounted — only the route degraded (#root children: ${rootChildren})`);
 
   const bg = await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   ok(bg !== 'rgb(255, 255, 255)', `C: page did not go white (got ${bg})`);
+  await ctx.close();
+}
+
+// ── C2/C3) transient single-drop of lazy route + Orb chunks recovers ────────
+// Recovers without RootBoundary fallback using at most one reload: newer engines
+// refetch on the 150ms retry (doc loads: 1), while engines that cache failed
+// dynamic import() per document recover via the single guarded reload (doc loads: 2)
+// and clear the sessionStorage guard once the chunk loads.
+{
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  let docLoads = 0;
+  let simHits = 0;
+  p.on('request', (req) => {
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/learn/sim')) docLoads++;
+  });
+  await p.route('**/api/**', (r) => r.abort());
+  await p.route('**/assets/SimulatePage-*.js', (r) => {
+    simHits++;
+    return simHits === 1 ? r.abort() : r.continue();
+  });
+  await p.goto(base + '/learn/sim', { waitUntil: 'load' });
+  await p.waitForTimeout(2000);
+
+  const res = await p.evaluate(() => ({
+    text: document.body.innerText,
+    guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
+  }));
+  const via = docLoads === 1 ? 'retry' : 'reload';
+  ok(!/failed to load/i.test(res.text) && /simulator/i.test(res.text),
+    `C2: transient SimulatePage chunk drop recovers via ${via} without falling back`);
+  ok(simHits >= 2 && docLoads >= 1 && docLoads <= 2 && res.guard === null,
+    `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${simHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
+  await ctx.close();
+}
+{
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  let docLoads = 0;
+  let orbHits = 0;
+  p.on('request', (req) => {
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().replace(/\/$/, '') === base) docLoads++;
+  });
+  await p.route('**/api/**', (r) => r.abort());
+  await p.route('**/assets/Orb-*.js', (r) => {
+    orbHits++;
+    return orbHits === 1 ? r.abort() : r.continue();
+  });
+  await p.goto(base + '/', { waitUntil: 'load' });
+  await p.waitForTimeout(2000);
+
+  const state = await p.evaluate(() => ({
+    hasOrb: !!document.querySelector('[data-orb]'),
+    crashed: /Something failed while rendering/i.test(document.body.innerText),
+    guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
+  }));
+  const via = docLoads === 1 ? 'retry' : 'reload';
+  ok(state.hasOrb && !state.crashed,
+    `C3: transient Orb chunk drop recovers via ${via} without RootBoundary fallback (hasOrb=${state.hasOrb}, crashed=${state.crashed})`);
+  ok(orbHits >= 2 && docLoads >= 1 && docLoads <= 2 && state.guard === null,
+    `C3: Orb recovered via ${via} with <=1 reload and cleared guard (attempts: ${orbHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
   await ctx.close();
 }
 
