@@ -47,8 +47,8 @@ const send = (res, status, body, type) => {
 
 createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
-  // normalize + the dist prefix check together block ../ traversal.
-  const pathname = normalize(decodeURIComponent(url.pathname));
+  const rawPath = decodeURIComponent(url.pathname);
+  const pathname = normalize(rawPath);
   const target = join(dist, pathname);
   if (!target.startsWith(dist)) return send(res, 403, "forbidden", "text/plain");
 
@@ -75,11 +75,11 @@ createServer((req, res) => {
   // serve it, and a gate that wanted it answered must route it with
   // verify-lib.mjs's mockStatus() (or its own ctx.route) rather than silently
   // parsing HTML.
-  if (pathname === "/api" || pathname.startsWith("/api/")) {
+  if (rawPath === "/api" || rawPath.startsWith("/api/")) {
     return send(res, 501, JSON.stringify({
       error: "no serverless runtime in serve-dist",
       hint: "route this path in your gate — see mockStatus() in verify-lib.mjs",
-      path: pathname,
+      path: rawPath,
     }), MIME[".json"]);
   }
 

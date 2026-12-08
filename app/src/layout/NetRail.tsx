@@ -18,6 +18,8 @@ export interface NetRailProps {
   extra?: React.ReactNode;
 }
 
+const H6_ROW: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };
+
 export function NetRail({ extra }: NetRailProps) {
   const data = useMoneroLive();
   const memBytes = data.mempool.reduce((a, t) => a + t.size, 0);
@@ -27,7 +29,7 @@ export function NetRail({ extra }: NetRailProps) {
   return (
     <aside className="rail">
       <div className="rail-block">
-        <h6 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>Network <NodeProvenance source="node" keys={["network", "mempool"]} status={data.status} bare /></h6>
+        <h6 style={H6_ROW}>Network <NodeProvenance source="node" keys={["network", "mempool"]} status={data.status} bare /></h6>
         <KV k={<><span className="led pulse" />Block height</>} v={ready ? data.height.toLocaleString() : "—"} accent />
         <KV k="Hashrate"      v={ready ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} />
         <KV k="Difficulty"    v={ready ? `${(data.difficulty / 1e9).toFixed(2)}G` : "—"} />
@@ -37,7 +39,7 @@ export function NetRail({ extra }: NetRailProps) {
       </div>
 
       <div className="rail-block">
-        <h6 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>Remote node <NodeProvenance source="node" keys={["network", "mempool"]} status={data.status} bare /></h6>
+        <h6 style={H6_ROW}>Remote node <NodeProvenance source="node" keys={["network", "mempool"]} status={data.status} bare /></h6>
         <KV k="Daemon"     v={data.version || "—"} />
         <KV k="Network"    v={data.nettype || "—"} />
         <KV k="DB size"    v={data.databaseSize ? `${(data.databaseSize / 1e9).toFixed(1)} GB` : "—"} />
@@ -51,7 +53,7 @@ export function NetRail({ extra }: NetRailProps) {
         {/* data.feeTiers is written by both mapFees and mapNetwork (data/map.ts),
             so this panel genuinely has two source endpoints — worst-of across
             both is the honest resolution. */}
-        <h6 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>Fee tiers <NodeProvenance source="node" keys={["fees", "network"]} status={data.status} bare /></h6>
+        <h6 style={H6_ROW}>Fee tiers <NodeProvenance source="node" keys={["fees", "network"]} status={data.status} bare /></h6>
         {FEE_TIER_LABELS.map((label, i) => (
           <KV
             key={label}
@@ -68,7 +70,7 @@ export function NetRail({ extra }: NetRailProps) {
       </div>
 
       <div className="rail-block">
-        <h6 style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>Market <NodeProvenance source="coingecko" keys={["market"]} status={data.status} bare /></h6>
+        <h6 style={H6_ROW}>Market <NodeProvenance source="coingecko" keys={["market"]} status={data.status} bare /></h6>
         <KV k="XMR/USD" v={hasData(data.status.market) ? `$${data.price.toFixed(2)}` : "—"} accent />
         <KV k="24h Δ" v={hasData(data.status.market) ? (
           <span className={data.change24h >= 0 ? "up" : "dn"}>

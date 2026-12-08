@@ -52,29 +52,11 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { SITE_VERSION } from "@/data/siteVersion";
 import { assertNever, CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState } from "@/design/useOnline";
-import { IA, sectionForPath, type IaSection } from "@/nav/ia";
+import { IA, routeLabel, sectionForPath, type IaSection } from "@/nav/ia";
 import { usePaletteHotkey } from "@/nav/usePaletteHotkey";
-import { usePrefetch } from "@/nav/usePrefetch";
+import { preloadRoutePath } from "@/nav/usePrefetch";
 import { R, ROUTES } from "../../scripts/routes.mjs";
 import { BottomTabBar } from "./BottomTabBar";
-
-/** Human label for a prerendered route, for the JS-off nav below.
- *
- *  Reads the IA rather than carrying a fourteenth hand-typed list: if a leaf
- *  names the route, its label is already the one the nav shows. The fallback
- *  is derived from the path itself, so a route added to ROUTES without an IA
- *  leaf still gets a usable link instead of an empty <a>. */
-function noscriptLabel(path: string): string {
-  if (path === R.HOME) return "Home";
-  for (const s of IA) {
-    for (const c of s.cols) {
-      const hit = c.items.find((i) => i.p === path);
-      if (hit) return `${s.label} · ${hit.l}`;
-    }
-  }
-  const tail = path.split("/").filter(Boolean).pop() ?? path;
-  return tail.replace(/-/g, " ").replace(/^./, (ch) => ch.toUpperCase());
-}
 
 // CommandPalette.tsx is React.lazy and imported ONLY here, on first ⌘K — see
 // nav/usePaletteHotkey.ts's header for why the hook that triggers it is
@@ -119,10 +101,8 @@ export function NavTop() {
   // this satisfies through V6Modal's own present/open split, not through
   // this flag.
   const palette = usePaletteHotkey();
-  const [paletteEverOpened, setPaletteEverOpened] = React.useState(false);
-  React.useEffect(() => {
-    if (palette.open) setPaletteEverOpened(true);
-  }, [palette.open]);
+  const paletteEverOpened = React.useRef(false);
+  if (palette.open) paletteEverOpened.current = true;
 
   const topbarRef = React.useRef<HTMLDivElement>(null);
   const navRef = React.useRef<HTMLElement>(null);
@@ -132,13 +112,9 @@ export function NavTop() {
 
   // ── D1542 hover-intent open/close ─────────────────────────────────────
   const [openKey, setOpenKey] = React.useState<string | null>(null);
-  // The panel keeps rendering the LAST open section's content while it
-  // fades out, exactly like the mockup's renderDD (never cleared on close)
-  // — otherwise the closing transition plays over an empty box.
-  const [renderedKey, setRenderedKey] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (openKey) setRenderedKey(openKey);
-  }, [openKey]);
+  const lastOpenRef = React.useRef<string | null>(null);
+  if (openKey) lastOpenRef.current = openKey;
+  const renderedKey = lastOpenRef.current;
   const renderedSection: IaSection | undefined = renderedKey
     ? IA.find((s) => s.key === renderedKey)
     : undefined;
@@ -166,50 +142,63 @@ export function NavTop() {
   // observes the state that timer already produces. See nav/usePrefetch.ts's
   // header for why a fetch() exists here at all alongside index.html's
   // speculation-rules block.
-  const prefetchSection = usePrefetch();
   React.useEffect(() => {
-    if (openKey) prefetchSection(openKey);
-  }, [openKey, prefetchSection]);
+    const url = openKey && IA.find((s) => s.key === openKey)?.cols[0]?.items[0]?.p;
+    if (url) preloadRoutePath(url);
+  }, [openKey]);
 
   const focusPanelOnOpen = React.useRef(false);
+  const isTouch = React.useRef(false);
+  const queueClose = () => {
+    tOut.current = window.setTimeout(closeDD, reducedMotion ? 0 : HOVER_CLOSE_MS);
+  };
 
-  const onItemPointerEnter = (key: string) => () => {
-    // Clear the pending CLOSE first — this is the whole mechanism that makes
-    // crossing an item on the way somewhere else fire nothing; do not
-    // paraphrase the order.
-    window.clearTimeout(tOut.current);
+  const onItemPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    isTouch.current = e.pointerType === "touch";
+  };
+
+  const onItemPointerEnter = (key: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "touch") return;
+    clearTimeout(tOut.current);
+    if (openKey && openKey !== key) { clearTimeout(tIn.current); openDD(key); return; }
     tIn.current = window.setTimeout(() => openDD(key), reducedMotion ? 0 : HOVER_OPEN_MS);
   };
-  const onItemPointerLeave = () => {
-    window.clearTimeout(tIn.current);
-    tOut.current = window.setTimeout(closeDD, reducedMotion ? 0 : HOVER_CLOSE_MS);
+  const onItemPointerLeave = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "touch") return;
+    clearTimeout(tIn.current);
+    queueClose();
   };
-  const onPanelPointerEnter = () => window.clearTimeout(tOut.current);
-  const onPanelPointerLeave = () => {
-    tOut.current = window.setTimeout(closeDD, reducedMotion ? 0 : HOVER_CLOSE_MS);
+  const onPanelPointerEnter = () => clearTimeout(tOut.current);
+  const onPanelWarmLink = (e: React.SyntheticEvent<HTMLDivElement>) => {
+    const href = (e.target as HTMLElement | null)?.closest?.("a")?.getAttribute("href");
+    if (href) preloadRoutePath(href);
   };
 
-  const escapeClose = (key: string | null) => {
-    closeDD();
-    if (key) itemRefs.current.get(key)?.focus();
-  };
+  const escapeClose = (key: string | null) => { closeDD(); if (key) itemRefs.current.get(key)?.focus(); };
 
   const onItemKeyDown = (key: string) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowDown") {
+    const k = e.key;
+    if (k === "ArrowDown") {
+      e.preventDefault(); clearTimers(); focusPanelOnOpen.current = true; openDD(key);
+    } else if (k === "ArrowRight" || k === "ArrowLeft") {
       e.preventDefault();
-      clearTimers();
-      focusPanelOnOpen.current = true;
-      openDD(key);
-    } else if (e.key === "Escape" && openKey !== null) {
-      e.preventDefault();
-      escapeClose(openKey);
+      const idx = IA.findIndex((s) => s.key === key);
+      const nextKey = IA[(idx + (k === "ArrowRight" ? 1 : IA.length - 1)) % IA.length]?.key;
+      if (nextKey) { itemRefs.current.get(nextKey)?.focus(); if (openKey) { clearTimers(); openDD(nextKey); } }
+    } else if (k === "Escape" && openKey) {
+      e.preventDefault(); escapeClose(openKey);
     }
   };
   const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      escapeClose(openKey);
-    }
+    const k = e.key;
+    if (k === "Escape") { e.preventDefault(); escapeClose(openKey); return; }
+    const d = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : k === "Home" ? 2 : k === "End" ? -2 : 0;
+    if (!d) return;
+    const links = Array.from(panelRef.current?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+    if (!links.length) return;
+    e.preventDefault();
+    const cur = links.indexOf(document.activeElement as HTMLAnchorElement);
+    links[d === 2 ? 0 : d === -2 ? links.length - 1 : (cur + d + links.length) % links.length]?.focus();
   };
 
   // Move focus into the panel's first link — but only when the open was
@@ -225,15 +214,13 @@ export function NavTop() {
   // because a target that the engine hasn't yet recomputed as "being
   // rendered" silently no-ops a focus call instead of queuing it.
   React.useEffect(() => {
-    if (openKey && renderedKey === openKey && focusPanelOnOpen.current) {
+    if (openKey && focusPanelOnOpen.current) {
       focusPanelOnOpen.current = false;
       // D0699-EXEMPT: one deferred focus after panel commit, not a loop
-      const id = requestAnimationFrame(() => {
-        panelRef.current?.querySelector<HTMLAnchorElement>("a")?.focus();
-      });
+      const id = requestAnimationFrame(() => panelRef.current?.querySelector<HTMLAnchorElement>("a")?.focus());
       return () => cancelAnimationFrame(id);
     }
-  }, [openKey, renderedKey]);
+  }, [openKey]);
 
   // Focus leaving the combined item+panel region closes the panel — Tabbing
   // past the last link, or a click landing somewhere else that also moves
@@ -278,12 +265,6 @@ export function NavTop() {
   useIsoLayoutEffect(() => {
     if (openKey) positionPanel(openKey);
   }, [openKey, renderedKey, positionPanel]);
-  React.useEffect(() => {
-    if (!openKey) return;
-    const onResize = () => positionPanel(openKey);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [openKey, positionPanel]);
 
   // ── D0235 morphing pill ──────────────────────────────────────────────
   const recomputePill = React.useCallback(() => {
@@ -298,28 +279,40 @@ export function NavTop() {
     const navRect = nav.getBoundingClientRect();
     const btnRect = btn.getBoundingClientRect();
     pill.style.width = `${btnRect.width}px`;
-    pill.style.transform = `translateX(${btnRect.left - navRect.left}px)`;
+    pill.style.transform = `translateX(${btnRect.left - navRect.left + nav.scrollLeft}px)`;
   }, [activeKey]);
   useIsoLayoutEffect(() => {
     recomputePill();
   }, [recomputePill, location.pathname]);
   React.useEffect(() => {
-    window.addEventListener("resize", recomputePill);
-    let ro: ResizeObserver | undefined;
-    if (navRef.current) {
-      ro = new ResizeObserver(recomputePill);
-      ro.observe(navRef.current);
-    }
+    const onResize = () => { recomputePill(); if (openKey) positionPanel(openKey); };
+    window.addEventListener("resize", onResize);
+    const navEl = navRef.current;
+    navEl?.addEventListener("scroll", recomputePill, { passive: true });
+    const ro = navEl ? new ResizeObserver(recomputePill) : undefined;
+    if (navEl) ro!.observe(navEl);
     return () => {
-      window.removeEventListener("resize", recomputePill);
+      window.removeEventListener("resize", onResize);
+      navEl?.removeEventListener("scroll", recomputePill);
       ro?.disconnect();
     };
-  }, [recomputePill]);
+  }, [recomputePill, openKey, positionPanel]);
 
-  const onItemClick = (section: IaSection) => () => {
+  const onItemClick = (section: IaSection) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (e.detail > 0 && isTouch.current && openKey !== section.key) {
+      e.preventDefault();
+      clearTimers();
+      openDD(section.key);
+      return;
+    }
+    isTouch.current = false;
     navigate(section.cols[0].items[0].p);
     closeDD();
   };
+
+  const mkt = hasData(data.status.market);
+  const chg = (v: number) => <em className={v < 0 ? "dn" : ""}>{mkt ? `${v >= 0 ? "+" : ""}${v.toFixed(2)}%` : "—"}</em>;
+  const fullCur = location.pathname + location.search + location.hash;
 
   return (
     <>
@@ -360,6 +353,7 @@ export function NavTop() {
                 aria-haspopup="true"
                 aria-controls="nav-dd-panel"
                 aria-current={isActive ? "page" : undefined}
+                onPointerDown={onItemPointerDown}
                 onPointerEnter={onItemPointerEnter(section.key)}
                 onPointerLeave={onItemPointerLeave}
                 onKeyDown={onItemKeyDown(section.key)}
@@ -433,82 +427,48 @@ export function NavTop() {
             are prerendered to real documents. A ?v= / ?p= leaf would advertise
             a URL that needs the bundle to mean anything, which is the same
             broken promise one level down. */}
-        <nav className="nav-noscript" aria-label="All pages">
-          {ROUTES.map((path) => (
-            <a key={path} href={path}>{noscriptLabel(path)}</a>
-          ))}
-        </nav>
-
         <div className="ticker-strip">
-          {/* Exhaustive over ChromeState: a fifth FeedPhase stops compiling here
-              rather than silently falling through to LIVE. `error` and `offline`
-              are separate facts and say separate things — see design/useOnline.ts. */}
-          {(() => {
-            const state = chromeState;
-            const title = chromeDetail(state, data.status, CHAIN_MARKET_CHROME_KEYS) ?? undefined;
-            switch (state) {
-              case "offline":
-                return (
-                  <span className="pill" title={title}>
-                    <span className="led" style={{ background: "var(--ink-40)", boxShadow: "none" }} />
-                    {CHROME_LABEL.offline}
-                  </span>
-                );
-              case "loading":
-                return (
-                  <span className="pill" title={title}>
-                    <span className="led" style={{ background: "var(--ink-40)", boxShadow: "none" }} />
-                    {CHROME_LABEL.loading}
-                  </span>
-                );
-              case "error":
-                return (
-                  <span className="pill" title={title}>
-                    <span className="led" style={{ background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" }} />
-                    {CHROME_LABEL.error}
-                  </span>
-                );
-              case "stale":
-                return (
-                  <span className="pill" title={title}>
-                    <span className="led pulse" style={{ background: "var(--y-50)" }} />
-                    {CHROME_LABEL.stale}
-                  </span>
-                );
-              case "live":
-                return (
-                  <span className="pill live">
-                    <span className="led pulse" />
-                    LIVE
-                  </span>
-                );
-              default:
-                return assertNever(state, "NavTop pill");
-            }
-          })()}
+          {chromeState === "live" ? (
+            <span className="pill live"><span className="led pulse" />LIVE</span>
+          ) : (
+            <span className="pill" title={chromeDetail(chromeState, data.status, CHAIN_MARKET_CHROME_KEYS) ?? undefined}>
+              <span
+                className={"led" + (chromeState === "stale" ? " pulse" : "")}
+                style={
+                  chromeState === "error" ? { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" } :
+                  chromeState === "stale" ? { background: "var(--y-50)" } :
+                  chromeState === "offline" || chromeState === "loading" ? { background: "var(--ink-40)", boxShadow: "none" } :
+                  assertNever(chromeState, "NavTop pill")
+                }
+              />
+              {CHROME_LABEL[chromeState]}
+            </span>
+          )}
           <span className="tk dim">
-            XMR <b className="acc">{hasData(data.status.market) ? `$${data.price.toFixed(2)}` : "—"}</b>
-            <em className={data.change24h < 0 ? "dn" : ""}>
-              {hasData(data.status.market) ? `${data.change24h >= 0 ? "+" : ""}${data.change24h.toFixed(2)}%` : "—"}
-            </em>
+            XMR <b className="acc">{mkt ? `$${data.price.toFixed(2)}` : "—"}</b>
+            {chg(data.change24h)}
           </span>
           <span className="tk dim tk--btc">
-            BTC <b>{hasData(data.status.market) ? `$${Math.round(data.btc).toLocaleString()}` : "—"}</b>
-            <em className={data.btcChg < 0 ? "dn" : ""}>
-              {hasData(data.status.market) ? `${data.btcChg >= 0 ? "+" : ""}${data.btcChg.toFixed(2)}%` : "—"}
-            </em>
+            BTC <b>{mkt ? `$${Math.round(data.btc).toLocaleString()}` : "—"}</b>
+            {chg(data.btcChg)}
           </span>
-          {/* Must stay the LAST child of .ticker-strip — see
-              design/DesignPanel.tsx's header comment for why. */}
           <DesignPanel />
         </div>
+
+        <nav className="nav-noscript" aria-label="All pages">
+          {ROUTES.map((path) => (
+            <a key={path} href={path}>{routeLabel(path)}</a>
+          ))}
+        </nav>
 
         <div
           id="nav-dd-panel"
           ref={panelRef}
           className={"dd" + (openKey ? " on" : "")}
           onPointerEnter={onPanelPointerEnter}
-          onPointerLeave={onPanelPointerLeave}
+          onPointerLeave={queueClose}
+          onPointerOver={onPanelWarmLink}
+          onFocus={onPanelWarmLink}
           onKeyDown={onPanelKeyDown}
           onBlur={onRegionBlur}
           role="region"
@@ -524,12 +484,21 @@ export function NavTop() {
                 {renderedSection.cols.map((col) => (
                   <div className="dd-col" key={col.h}>
                     <h4>{col.h}</h4>
-                    {col.items.map((it) => (
-                      <Link key={it.p} to={it.p} onClick={closeDD} tabIndex={openKey ? 0 : -1}>
-                        {it.l}
-                        {it.note ? <small>{it.note}</small> : null}
-                      </Link>
-                    ))}
+                    {col.items.map((it) => {
+                      const isCur = /[?#]/.test(it.p) ? fullCur === it.p : location.pathname === it.p && !location.search;
+                      return (
+                        <Link
+                          key={it.p}
+                          to={it.p}
+                          onClick={closeDD}
+                          aria-current={isCur ? "page" : undefined}
+                          tabIndex={openKey ? 0 : -1}
+                        >
+                          {it.l}
+                          {it.note ? <small>{it.note}</small> : null}
+                        </Link>
+                      );
+                    })}
                   </div>
                 ))}
               </div>
@@ -550,7 +519,7 @@ export function NavTop() {
           and already resolving by the time React would need to paint
           anything in its place, and a visible "loading…" here would be a
           worse first frame than a one-tick-late dialog. */}
-      {paletteEverOpened ? (
+      {paletteEverOpened.current ? (
         <React.Suspense fallback={null}>
           <LazyCommandPalette open={palette.open} onClose={() => palette.setOpen(false)} />
         </React.Suspense>

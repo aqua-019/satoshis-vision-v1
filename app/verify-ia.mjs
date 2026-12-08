@@ -37,7 +37,7 @@ let REDIRECTS = [];
 let HASH_REDIRECTS = [];
 try { ({ REDIRECTS, HASH_REDIRECTS } = await import('./scripts/routes.mjs')); REDIRECTS ??= []; HASH_REDIRECTS ??= []; } catch { REDIRECTS = []; HASH_REDIRECTS = []; }
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -105,7 +105,7 @@ function stripStrings(src) {
 R.group('§1 · routes.mjs exports exactly 19 ROUTES in specified order');
 
 try {
-  const routesModule = await import(join(__dirname, 'scripts', 'routes.mjs'));
+  const routesModule = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
   routes = routesModule.ROUTES;
 
   if (!Array.isArray(routes)) {
@@ -155,20 +155,20 @@ try {
 }
 
 // ============================================================================
-// §2 · vercel.json structure: 13 redirects + SPA catch-all in rewrites
+// §2 · vercel.json structure: 16 redirects + SPA catch-all in rewrites
 // ============================================================================
-R.group('§2 · vercel.json: 13 redirects (statusCode 301, no /api/ sources) + SPA catch-all in rewrites');
+R.group('§2 · vercel.json: 16 redirects (statusCode 301, no /api/ sources) + SPA catch-all in rewrites');
 
 let vercelJsonContent;
 try {
   const vercelPath = join(__dirname, '..', 'vercel.json');
   vercelJsonContent = JSON.parse(readFileSync(vercelPath, 'utf8'));
 
-  // Check redirects array (destination-based nav redirects, 13 entries expected)
+  // Check redirects array (destination-based nav redirects, 16 entries expected)
   if (!Array.isArray(vercelJsonContent.redirects)) {
-    R.ok(false, `redirects is ${typeof vercelJsonContent.redirects} (expected array of 13)`);
+    R.ok(false, `redirects is ${typeof vercelJsonContent.redirects} (expected array of 16)`);
   } else {
-    R.ok(vercelJsonContent.redirects.length === 13, `redirects.length: ${vercelJsonContent.redirects.length} (expected 13)`);
+    R.ok(vercelJsonContent.redirects.length === 16, `redirects.length: ${vercelJsonContent.redirects.length} (expected 16)`);
 
     if (vercelJsonContent.redirects.length > 0) {
       const all301 = vercelJsonContent.redirects.every(r => r.statusCode === 301);
@@ -350,7 +350,7 @@ R.group('§7 · app/src/nav/ia.ts leaf paths agree with ROUTES');
 let iaLeafPaths = [];
 try {
   const iaPath = join(__dirname, 'src', 'nav', 'ia.ts');
-  const iaModule = await import(iaPath);
+  const iaModule = await import(pathToFileURL(iaPath).href);
 
   if (!Array.isArray(iaModule.IA)) {
     /* A FAIL, for the same reason as the catch below — and this is F2's
@@ -494,7 +494,7 @@ try {
       ? `registry parses ${registryIds.length} view ids: ${registryIds.join(', ')}`
       : 'parsed NO ids from src/views/mempool-meta.ts — the instrument is pointed at the wrong file or the literals changed shape');
 
-  const iaModule = await import(join(__dirname, 'src', 'nav', 'ia.ts'));
+  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
 
   /* Find the column that carries the view links rather than assuming it is
@@ -656,7 +656,7 @@ try {
       ? 'FUTURE_PROTOCOLS and ECOSYSTEM are disjoint (no id in both)'
       : `${intersection.length} id(s) appear in BOTH arrays (each should appear in exactly one): ${intersection.join(', ')}`);
 
-  const iaModule = await import(join(__dirname, 'src', 'nav', 'ia.ts'));
+  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
   const allLeaves = IA.flatMap((s) => s.cols || []).flatMap((c) => c.items || []);
 

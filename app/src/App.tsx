@@ -12,7 +12,7 @@ import { DataProvider } from "@/data/DataContext";
 import { VisualProvider } from "@/design/VisualContext";
 import { AmbientField } from "@/design/AmbientField";
 import { RootBoundary } from "@/design/RootBoundary";
-import { markChunkResolved } from "@/design/useViewTransitionNavigate";
+import { lazyRoute } from "@/nav/usePrefetch";
 import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
@@ -25,6 +25,7 @@ import { R, REDIRECTS } from "../scripts/routes.mjs";
 // HomePage stays EAGER. It is the LCP route — lazy-loading it would add a
 // round trip to the exact metric this pass exists to improve.
 import { HomePage } from "@/pages/HomePage";
+import { AppShell } from "@/layout/AppShell";
 
 // Everything else is route-split (v6.0.8). Before this, every visitor
 // downloaded every page: the ten Monero tab modules, the whole /future card
@@ -40,26 +41,26 @@ import { HomePage } from "@/pages/HomePage";
 // whether it is safe to view-transition into (chunk already resolved) or
 // must fall back to a plain navigate (first visit — see that hook's header
 // for why a naive transition here would morph into the Suspense fallback).
-const MempoolPage        = React.lazy(() => import("@/pages/MempoolPage").then((m) => { markChunkResolved("mempool"); return { default: m.MempoolPage }; }));
-const MempoolTxPage      = React.lazy(() => import("@/pages/MempoolTxPage").then((m) => { markChunkResolved("mempool-tx"); return { default: m.MempoolTxPage }; }));
-const MarketsPage        = React.lazy(() => import("@/pages/MarketsPage").then((m) => { markChunkResolved("markets"); return { default: m.MarketsPage }; }));
-const MarketsThesisPage  = React.lazy(() => import("@/pages/markets/MarketsThesisPage").then((m) => { markChunkResolved("markets-thesis"); return { default: m.MarketsThesisPage }; }));
-const NetworkPage        = React.lazy(() => import("@/pages/NetworkPage").then((m) => { markChunkResolved("network"); return { default: m.NetworkPage }; }));
-const EducationPage      = React.lazy(() => import("@/pages/EducationPage").then((m) => { markChunkResolved("education"); return { default: m.EducationPage }; }));
-const MoneroPage         = React.lazy(() => import("@/pages/MoneroPage").then((m) => { markChunkResolved("monero"); return { default: m.MoneroPage }; }));
-const FuturePage         = React.lazy(() => import("@/pages/FuturePage").then((m) => { markChunkResolved("future"); return { default: m.FuturePage }; }));
-const OutlookPage        = React.lazy(() => import("@/pages/future/OutlookPage").then((m) => { markChunkResolved("outlook"); return { default: m.OutlookPage }; }));
-const TrustedPeersPage   = React.lazy(() => import("@/pages/TrustedPeersPage").then((m) => { markChunkResolved("peers"); return { default: m.TrustedPeersPage }; }));
-const ProtocolPage       = React.lazy(() => import("@/pages/future/ProtocolPage").then((m) => { markChunkResolved("protocol"); return { default: m.ProtocolPage }; }));
-const NodePage           = React.lazy(() => import("@/pages/NodePage").then((m) => { markChunkResolved("node"); return { default: m.NodePage }; }));
-const MinePage           = React.lazy(() => import("@/pages/MinePage").then((m) => { markChunkResolved("mine"); return { default: m.MinePage }; }));
-const SuperstressPage    = React.lazy(() => import("@/pages/SuperstressPage").then((m) => { markChunkResolved("superstress"); return { default: m.SuperstressPage }; }));
-const StressnetExplorerPage = React.lazy(() => import("@/pages/operate/StressnetExplorerPage").then((m) => { markChunkResolved("superstress-explorer"); return { default: m.StressnetExplorerPage }; }));
-const SourcesPage        = React.lazy(() => import("@/pages/SourcesPage").then((m) => { markChunkResolved("sources"); return { default: m.SourcesPage }; }));
-const SitePage           = React.lazy(() => import("@/pages/SitePage").then((m) => { markChunkResolved("site"); return { default: m.SitePage }; }));
-const TermsPage          = React.lazy(() => import("@/pages/TermsPage").then((m) => { markChunkResolved("terms"); return { default: m.TermsPage }; }));
-const NotFoundPage       = React.lazy(() => import("@/pages/NotFoundPage").then((m) => { markChunkResolved("notfound"); return { default: m.NotFoundPage }; }));
-const SimulatePage       = React.lazy(() => import("@/pages/SimulatePage").then((m) => { markChunkResolved("simulate"); return m; }));
+const MempoolPage           = lazyRoute(R.LIVE_MEMPOOL, () => import("@/pages/MempoolPage"), "MempoolPage");
+const MempoolTxPage         = lazyRoute(`${R.LIVE_MEMPOOL}/tx/:txid`, () => import("@/pages/MempoolTxPage"), "MempoolTxPage");
+const MarketsPage           = lazyRoute(R.LIVE_MARKETS, () => import("@/pages/MarketsPage"), "MarketsPage");
+const MarketsThesisPage     = lazyRoute(R.MARKETS_THESIS, () => import("@/pages/markets/MarketsThesisPage"), "MarketsThesisPage");
+const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/NetworkPage"), "NetworkPage");
+const EducationPage         = lazyRoute(R.LEARN, () => import("@/pages/EducationPage"), "EducationPage");
+const MoneroPage            = lazyRoute(R.MONERO, () => import("@/pages/MoneroPage"), "MoneroPage");
+const FuturePage            = lazyRoute(R.FUTURE, () => import("@/pages/FuturePage"), "FuturePage");
+const OutlookPage           = lazyRoute(R.FUTURE_OUTLOOK, () => import("@/pages/future/OutlookPage"), "OutlookPage");
+const TrustedPeersPage      = lazyRoute(R.OPERATE_PEERS, () => import("@/pages/TrustedPeersPage"), "TrustedPeersPage");
+const ProtocolPage          = lazyRoute(R.FUTURE_PROTOCOL, () => import("@/pages/future/ProtocolPage"), "ProtocolPage");
+const NodePage              = lazyRoute(R.OPERATE_NODE, () => import("@/pages/NodePage"), "NodePage");
+const MinePage              = lazyRoute(R.OPERATE_MINE, () => import("@/pages/MinePage"), "MinePage");
+const SuperstressPage       = lazyRoute(R.OPERATE_SUPERSTRESS, () => import("@/pages/SuperstressPage"), "SuperstressPage");
+const StressnetExplorerPage = lazyRoute(R.OPERATE_SUPERSTRESS_EXPLORER, () => import("@/pages/operate/StressnetExplorerPage"), "StressnetExplorerPage");
+const SourcesPage           = lazyRoute(R.ABOUT_SOURCES, () => import("@/pages/SourcesPage"), "SourcesPage");
+const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/SitePage"), "SitePage");
+const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"), "TermsPage");
+const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"), "NotFoundPage");
+const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/SimulatePage"));
 
 // v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
 // HomePage's eager entry chunk nothing; `fallback={null}` is also what makes
@@ -76,7 +77,7 @@ const ColdBoot = React.lazy(() => import("@/coldboot/ColdBoot").then((m) => ({ d
 // survives the collapse" true by construction: nothing has to remember not
 // to unmount it, because nothing is in a position to. The rect flows the
 // other way, via ColdBoot's exported useColdBootOrbState().
-const Orb = React.lazy(() => import("@/coldboot/Orb").then((m) => ({ default: m.Orb })));
+const Orb = React.lazy(() => import("@/coldboot/Orb.tsx").then((m) => ({ default: m.Orb })));
 
 /**
  * Renders children only on `/`. A wrapper rather than an early return inside
@@ -172,7 +173,13 @@ export function App({ useFeed }: AppProps = {}) {
             produces no entries to score.
 
             If you add a reserve here, measure first. */}
-        <React.Suspense fallback={<div className="mono dim" style={{ padding: 40 }}>loading…</div>}>
+        <React.Suspense
+          fallback={
+            <AppShell hideRail inert>
+              <div className="mono dim" style={{ padding: 40 }}>loading…</div>
+            </AppShell>
+          }
+        >
         <Routes>
           {/* ── Live ─────────────────────────────────────────────── */}
           <Route path={R.HOME}                            element={<HomePage />} />

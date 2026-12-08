@@ -25,6 +25,7 @@
 
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 
 const R = makeReporter('verify-resilience');
@@ -213,7 +214,7 @@ R.group('5 · feedDegraded — the pair-AND global — has only reasoned callers
     },
   ];
 
-  const SRC = new URL('./src/', import.meta.url).pathname;
+  const SRC = fileURLToPath(new URL('./src/', import.meta.url));
   const files = [];
   (function walk(d) {
     for (const n of readdirSync(d)) {
@@ -225,7 +226,7 @@ R.group('5 · feedDegraded — the pair-AND global — has only reasoned callers
 
   const callers = files
     .filter((f) => /\bfeedDegraded\s*\(/.test(strip(readFileSync(f, 'utf8'))))
-    .map((f) => 'src/' + f.slice(SRC.length));
+    .map((f) => 'src/' + f.slice(SRC.length).replace(/^[/\\]/, '').replaceAll('\\', '/'));
 
   const orphans = callers.filter((c) => !ALLOW.some((a) => a.file === c));
   R.ok(orphans.length === 0,
@@ -341,9 +342,9 @@ R.group('7 · the swap overlays, it does not replace');
    both polarities and `judge` must actually return both. */
 R.group('8 · PanelBoundary\'s `also` escape hatch stays honest');
 {
-  const SRC = new URL('./src/', import.meta.url).pathname;
-  const API = new URL('../api/', import.meta.url).pathname;
-  const VERCEL = new URL('../vercel.json', import.meta.url).pathname;
+  const SRC = fileURLToPath(new URL('./src/', import.meta.url));
+  const API = fileURLToPath(new URL('../api/', import.meta.url));
+  const VERCEL = fileURLToPath(new URL('../vercel.json', import.meta.url));
 
   /** First segments vercel.json rewrites into a function with `:path*`. */
   const rewritten = new Set(

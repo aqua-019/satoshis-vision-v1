@@ -111,6 +111,42 @@ ok(blk.reward === 0.6, `reward sourced from the recent-blocks window (${blk.rewa
 ok(blk.hardforkLabel.startsWith("v16"), `hardfork label derived from real major_version`);
 ok(!/"amount"/.test(JSON.stringify(blk)), `no amount key in block view`);
 
+// Historical block (>22 blocks old, outside recent-blocks window) falls back to api.reward (piconero)
+const histBlock = mapBlockDetail({ ...apiBlock, reward: 600000000000, block_weight_limit: null }, confOf(apiBlock.height, data), null);
+ok(histBlock.reward === 0.6, `historical block reward derived from api.reward piconero when recent-window lookup is null (${histBlock.reward})`);
+ok(histBlock.weightLimit === null && histBlock.fullnessPct === null, `unreported block_weight_limit maps to null rather than hardcoded 600000`);
+
+console.log("\n— coinbase tx mapper —\n");
+const apiCoinbase = {
+  ...apiTx,
+  is_coinbase: true,
+  gen_height: CONF_H,
+  miner_reward: 600305800000,
+  fee: 0,
+  fee_rate: 0,
+  ring_size: 0,
+  rct_type: 0,
+  input_count: 0,
+  inputs: [],
+};
+const cbTx = mapTxDetail(apiCoinbase, txConf(apiCoinbase));
+ok(cbTx.isCoinbase === true, `coinbase flag mapped`);
+ok(cbTx.ringSize === 0, `coinbase ringSize === 0 (not coerced to 16) — got ${cbTx.ringSize}`);
+ok(cbTx.rctType === 0 && cbTx.rctTypeLabel.includes("coinbase"), `coinbase rctType === 0 (${cbTx.rctTypeLabel})`);
+ok(cbTx.minerReward === 600305800000 / 1e12, `coinbase minerReward converted piconero→XMR (${cbTx.minerReward})`);
+ok(!/"amount"/.test(JSON.stringify(cbTx)), `coinbase view still carries NO "amount" key`);
+
+const v1UserTx = mapTxDetail({
+  ...apiTx,
+  is_coinbase: false,
+  version: 1,
+  rct_type: 0,
+  ring_size: 5,
+  has_view_tags: false,
+}, txConf(apiTx));
+ok(v1UserTx.isCoinbase === false && v1UserTx.rctType === 0 && v1UserTx.rctTypeLabel === "non-RingCT (pre-2017 v1)",
+  `pre-2017 v1 user tx stays non-coinbase with honest rctTypeLabel (${v1UserTx.rctTypeLabel})`);
+
 console.log("\n— decoys mapper —\n");
 
 const apiDecoys = {

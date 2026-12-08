@@ -12,8 +12,11 @@
 // loading / error / placeholder states.
 
 import * as React from "react";
+import { getJSON } from "@/data/http";
 import { Stat, NodeProvenance } from "@/design/primitives";
 import { usePendingDelay } from "@/design/usePendingDelay";
+import { chainTip } from "@/mempool/conf";
+import type { ApiBlockDetail } from "@/mempool/detail-map";
 import {
   useLiveTx,
   useLiveBlock,
@@ -26,41 +29,133 @@ import type { MoneroLive } from "@/data/types";
 
 /* ─── shared atoms ─────────────────────────────────────────────── */
 
-function DKV({ k, v, mono = true, tone, copy, wrap }: any) {
+const WRAP_PAD: React.CSSProperties = { padding: "20px 28px 60px" };
+const HEAD_GRID: React.CSSProperties = {
+  display: "grid", gridTemplateColumns: "1fr auto", gap: "var(--sp-5)",
+  alignItems: "flex-start", paddingBottom: "var(--sp-4)", borderBottom: "1px solid var(--rule)",
+};
+const GRID_6: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "var(--sp-2)" };
+const GRID_2: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--sp-3)" };
+const H2_HERO: React.CSSProperties = { margin: "var(--sp-1) 0 0", fontSize: 36, fontWeight: 400, lineHeight: 1, color: "var(--tk-accent)" };
+const MONO_FS: React.CSSProperties = { fontSize: "var(--fs-mono)" };
+const BODY_FS: React.CSSProperties = { fontSize: "var(--fs-body)", lineHeight: 1.55 };
+const EXTRA_CODE: React.CSSProperties = {
+  fontSize: "var(--fs-mono)", color: "var(--ink-60)", display: "block", padding: "var(--sp-2)",
+  background: "var(--surface-sunk)", borderRadius: 3, wordBreak: "break-all", maxHeight: 80, overflow: "auto",
+};
+const DECOY_GRID: React.CSSProperties = {
+  display: "grid", gridTemplateColumns: "auto 1fr 90px 80px 70px", gap: "var(--sp-2)",
+  fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", alignItems: "center",
+};
+const btn = (extra?: React.CSSProperties): React.CSSProperties =>
+  Object.assign(
+    { appearance: "none", cursor: "pointer", background: "transparent", border: "1px solid var(--ink-20)", borderRadius: 3, fontFamily: "var(--f-mono)" },
+    extra,
+  );
+const BTN_CTRL = btn({ color: "var(--ink-60)", padding: "var(--sp-1) var(--sp-3)", fontSize: "var(--fs-mono)" });
+const BTN_CTRL_MB = btn({ color: "var(--ink-60)", padding: "var(--sp-1) var(--sp-3)", fontSize: "var(--fs-mono)", marginBottom: "var(--sp-4)" });
+const BTN_LABEL = btn({
+  color: "var(--ink-60)", padding: "var(--sp-1) var(--sp-3)",
+  fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase",
+});
+const BTN_LINK = btn({
+  border: 0, padding: 0, textAlign: "left", color: "var(--c-50)",
+  fontSize: "var(--fs-mono)", textDecoration: "underline", textUnderlineOffset: 3, wordBreak: "break-all",
+});
+const CARD_PLAIN: React.CSSProperties = { padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4 };
+const CARD_RAISED: React.CSSProperties = { padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" };
+const BADGE_CHIP: React.CSSProperties = {
+  padding: "var(--sp-1) var(--sp-2)", border: "1px solid var(--g-50)", color: "var(--g-50)",
+  background: "color-mix(in srgb, var(--status-up) 6%, transparent)", borderRadius: 3,
+  fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase",
+};
+const PRE_RPC: React.CSSProperties = {
+  marginTop: "var(--sp-2)", padding: "var(--sp-3)", background: "var(--surface-sunk)", border: "1px solid var(--rule)",
+  borderRadius: 3, color: "var(--c-50)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", lineHeight: 1.5, overflow: "auto", maxHeight: 440,
+};
+
+function CopyBtn({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = React.useState(false);
+  const onCopy = () => {
+    try {
+      navigator.clipboard?.writeText?.(text).then(
+        () => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        },
+        () => {},
+      );
+    } catch {
+      /* clipboard permission denied in hardened / non-secure context */
+    }
+  };
+  const c = copied ? "var(--g-50)" : "var(--ink-60)";
+  return (
+    <button
+      type="button"
+      className="mp-ctrl"
+      onClick={onCopy}
+      style={btn({
+        borderColor: copied ? "var(--g-50)" : "var(--ink-20)", color: c, padding: "3px var(--sp-2)",
+        fontSize: "var(--fs-label)", letterSpacing: "0.1em",
+      })}
+      title={"Copy " + label}
+    >
+      {copied ? "COPIED" : "COPY"}
+    </button>
+  );
+}
+
+interface DKVProps {
+  k: string;
+  v: React.ReactNode;
+  mono?: boolean;
+  tone?: "acc" | "purple" | "cyan" | "dim";
+  copy?: string;
+  wrap?: boolean;
+}
+
+function DKV({ k, v, mono = true, tone, copy, wrap }: DKVProps) {
   return (
     <div className={"dkv " + (tone || "")} style={{
-      display: "grid", gridTemplateColumns: "180px 1fr",
-      gap: "var(--sp-3)", padding: "var(--sp-2) 0",
-      borderBottom: "1px dashed var(--ink-10)",
-      alignItems: "baseline",
-      ...(wrap ? { gridTemplateColumns: "180px 1fr auto" } : {}),
+      display: "grid", gap: "var(--sp-3)", padding: "var(--sp-2) 0",
+      borderBottom: "1px dashed var(--ink-10)", alignItems: "baseline",
+      gridTemplateColumns: copy || wrap ? "180px 1fr auto" : "180px 1fr",
     }}>
       <div className="kicker" style={{ color: "var(--ink-40)" }}>{k}</div>
       <div className={mono ? "mono" : "serif"} style={{
         fontSize: mono ? "var(--fs-mono)" : "var(--fs-body)",
-        color: tone === "acc" ? "var(--tk-accent)" : tone === "purple" ? "var(--p-50)" : tone === "cyan" ? "var(--c-50)" : tone === "dim" ? "var(--ink-60)" : "var(--ink-100)",
-        wordBreak: "break-all",
-        lineHeight: 1.55,
+        color: (tone && TONE_COLOR[tone]) || "var(--ink-100)",
+        wordBreak: "break-all", lineHeight: 1.55,
       }}>{v}</div>
-      {copy ? (
-        <button onClick={() => navigator.clipboard.writeText(copy)}
-          style={{ appearance: "none", background: "transparent", border: "1px solid var(--ink-20)",
-            color: "var(--ink-60)", padding: "3px var(--sp-2)", fontSize: "var(--fs-label)",
-            fontFamily: "var(--f-mono)", letterSpacing: "0.1em",
-            cursor: "pointer", borderRadius: 3 }}
-          title={"Copy " + k}>COPY</button>
-      ) : null}
+      {copy ? <CopyBtn text={copy} label={k} /> : null}
     </div>
   );
 }
 
-function Section({ title, right, children, kicker }: any) {
+interface SectionProps {
+  title: React.ReactNode;
+  right?: React.ReactNode;
+  kicker?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+const TONE_COLOR: Record<string, string> = {
+  acc: "var(--tk-accent)", purple: "var(--p-50)", cyan: "var(--c-50)", dim: "var(--ink-60)",
+};
+const SEC_HD: React.CSSProperties = {
+  display: "flex", alignItems: "baseline", justifyContent: "space-between",
+  marginBottom: "var(--sp-2)", gap: "var(--sp-4)", paddingBottom: "var(--sp-1)", borderBottom: "1px solid var(--rule)",
+};
+const SEC_H3: React.CSSProperties = { margin: 0, fontSize: 18, fontWeight: 400, color: "var(--ink-100)" };
+
+function Section({ title, right, children, kicker }: SectionProps) {
   return (
     <section style={{ marginTop: 20 }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "var(--sp-2)", gap: "var(--sp-4)", paddingBottom: "var(--sp-1)", borderBottom: "1px solid var(--rule)" }}>
+      <div className="classic-hd" style={SEC_HD}>
         <div>
           {kicker ? <div className="kicker" style={{ marginBottom: "var(--sp-1)" }}>{kicker}</div> : null}
-          <h3 className="serif" style={{ margin: 0, fontSize: 18, fontWeight: 400, color: "var(--ink-100)" }}>{title}</h3>
+          <h3 className="serif" style={SEC_H3}>{title}</h3>
         </div>
         {right ? <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-60)" }}>{right}</div> : null}
       </div>
@@ -69,200 +164,213 @@ function Section({ title, right, children, kicker }: any) {
   );
 }
 
-function PrivacyBadges() {
-  return ["CLSAG", "BP+", "View Tags", "Stealth", "Dandelion++"].map((b) => (
-    <span key={b} style={{
-      padding: "var(--sp-1) var(--sp-2)", border: "1px solid var(--g-50)", color: "var(--g-50)",
-      background: "color-mix(in srgb, var(--status-up) 6%, transparent)", borderRadius: 3,
-      fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase",
-    }}>{b}</span>
-  ));
+function PrivacyBadges({ tx }: { tx: RealTxView }) {
+  const badges = tx.isCoinbase
+    ? ["Coinbase · miner_tx", ...(tx.hasViewTags ? ["View Tags"] : []), "Stealth"]
+    : [
+        tx.rctType >= 5 ? "CLSAG" : tx.rctType >= 1 ? "MLSAG" : "Pre-RingCT",
+        ...(tx.rctType === 6 ? ["BP+"] : tx.rctType >= 3 ? ["Bulletproofs"] : tx.rctType >= 1 ? ["Borromean"] : []),
+        ...(tx.hasViewTags ? ["View Tags"] : []),
+        "Stealth",
+        ...(tx.rctType > 0 ? ["Dandelion++"] : []),
+      ];
+  return <>{badges.map((b) => <span key={b} style={BADGE_CHIP}>{b}</span>)}</>;
 }
 
-// p4·M8 — `mp-backbtn` is a hook for the touch band, not a style. On a phone
-// this is the ONLY dismiss control the reader can reach: TrackChip's `×` renders
-// at x=511.6 in a 390px viewport (measured — 121.6px off the right edge) at
-// 7.3 × 12.5px, so it is neither visible nor tappable there. The inline style
-// sets padding and font-size and never `min-height`, which is why a plain class
-// rule can floor the box without `!important`.
-const BackBtn = ({ onBack }: { onBack?: () => void }) => onBack ? (
+const BackBtn = ({ onBack, mb = true }: { onBack?: () => void; mb?: boolean }) => onBack ? (
   <button type="button" onClick={onBack} className="mp-backbtn" aria-label="Close detail and return to the mempool"
-    style={{ appearance: "none", cursor: "pointer", background: "transparent",
-      border: "1px solid var(--ink-20)", color: "var(--ink-60)",
-      padding: "var(--sp-1) var(--sp-3)", borderRadius: 3,
-      fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", marginBottom: "var(--sp-4)" }}>← Back</button>
+    style={mb ? BTN_CTRL_MB : BTN_CTRL}>← Back</button>
 ) : null;
+
+function RawRpcSection({ kicker, payload, call }: { kicker: string; payload: unknown; call: string }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Section title="Raw RPC" kicker={kicker}>
+      <button type="button" className="mp-ctrl" onClick={() => setOpen((s) => !s)} style={BTN_LABEL}>
+        {open ? "▼ Hide JSON" : "▶ Show JSON"}
+      </button>
+      {open ? <pre style={PRE_RPC}>{JSON.stringify(payload, null, 2)}</pre> : null}
+      <DKV k="rpc call" v={<code style={{ color: "var(--ink-80)" }}>{call}</code>} />
+    </Section>
+  );
+}
 
 const fmtKB = (b: number | null) => b == null ? "—" : (b / 1024).toFixed(2);
 const fmtAge = (s: number | null) => s == null ? "—" : s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s";
 
 /* ─── stateful wrappers (loading / error / ready) ──────────────── */
 
-export function LiveTxDetail({ txid, data, onBack }: {
+function DetailShell({ onBack, kicker, head, waiting, showPending, errText }: {
+  onBack?: () => void; kicker: string; head: React.ReactNode; waiting: boolean; showPending: boolean; errText: string;
+}) {
+  return (
+    <div style={WRAP_PAD}>
+      <BackBtn onBack={onBack} />
+      <div className="kicker">{kicker}</div>
+      {head}
+      {waiting ? (showPending ? (
+        <div className="mono dim" style={{ marginTop: "var(--sp-3)", fontSize: "var(--fs-mono)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
+          <span className="led pulse" /> resolving from the node…
+        </div>
+      ) : null) : (
+        <div style={{ marginTop: "var(--sp-4)", padding: "var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
+          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", marginBottom: "var(--sp-1)" }}>Not returned by the node</div>
+          <div className="mono dim" style={BODY_FS}>{errText} No data is shown rather than invented values.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function LiveTxDetail({ txid, data, onBack, onSelectBlock }: {
   txid: string;
   data: MoneroLive;
   onBack?: () => void;
+  onSelectBlock?: (height: number) => void;
 }) {
   const { status, tx } = useLiveTx(txid, data);
-  // D0697 — gate the PENDING INDICATOR, never the data. A tx already in the
-  // feed resolves from memory, so the row below renders and unmounts inside one
-  // frame; that flicker reads as instability rather than as feedback. The txid
-  // and the back button still render immediately, because they are known before
-  // the lookup starts and hiding them would replace a 90ms spinner with a 90ms
-  // hole. Declared before the early return so the hook order is unconditional.
-  const showPending = usePendingDelay(status === "loading");
-  if (status === "loading") {
+  const [probingBlock, setProbingBlock] = React.useState(false);
+
+  React.useEffect(() => {
+    if (status !== "error" || !onSelectBlock || !/^[0-9a-f]{64}$/i.test(txid)) return;
+    let alive = true;
+    setProbingBlock(true);
+    getJSON<ApiBlockDetail>(`/api/xmr/block/${txid.toLowerCase()}`)
+      .then((blk) => {
+        if (!alive) return;
+        setProbingBlock(false);
+        if (blk && typeof blk.height === "number") onSelectBlock(blk.height);
+      })
+      .catch(() => { if (alive) setProbingBlock(false); });
+    return () => { alive = false; };
+  }, [status, txid, onSelectBlock]);
+
+  const waiting = status === "loading" || probingBlock;
+  const showPending = usePendingDelay(waiting);
+  if (waiting || status === "error" || !tx) {
     return (
-      <div style={{ padding: "20px 28px 60px" }}>
-        <BackBtn onBack={onBack} />
-        <div className="kicker">Transaction</div>
-        <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-1)", wordBreak: "break-all" }}>{txid}</div>
-        {showPending ? (
-          <div className="mono dim" style={{ marginTop: "var(--sp-3)", fontSize: "var(--fs-mono)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
-            <span className="led pulse" /> resolving from the node…
-            <span style={{ color: "var(--ink-40)" }}>pending · awaiting first block</span>
-          </div>
-        ) : null}
-      </div>
+      <DetailShell
+        onBack={onBack}
+        kicker="Transaction"
+        head={<div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-1)", wordBreak: "break-all" }}>{txid}</div>}
+        waiting={waiting}
+        showPending={showPending}
+        errText="The node did not return this transaction or block hash. It may be unpropagated, pruned, or the RPC relay is unreachable."
+      />
     );
   }
-  if (status === "error" || !tx) {
-    return (
-      <div style={{ padding: "20px 28px 60px" }}>
-        <BackBtn onBack={onBack} />
-        <div className="kicker">Transaction</div>
-        <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-1)", wordBreak: "break-all" }}>{txid}</div>
-        <div style={{ marginTop: "var(--sp-4)", padding: "var(--sp-4) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
-          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", marginBottom: "var(--sp-1)" }}>Not returned by the node</div>
-          <div className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.6 }}>
-            The node did not return this transaction. It may be too recent to have propagated, pruned,
-            or the RPC relay is unreachable from this browser. No data is shown rather than invented values.
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return <FullTxDetail tx={tx} data={data} txStatus={status} onBack={onBack} />;
+  return <FullTxDetail tx={tx} data={data} txStatus={status} onBack={onBack} onSelectBlock={onSelectBlock} />;
 }
 
-export function LiveBlockDetail({ height, data, onBack, onPickTx }: {
+export function LiveBlockDetail({ height, data, onBack, onPickTx, onSelectBlock }: {
   height: number;
   data: MoneroLive;
   onBack?: () => void;
   onPickTx?: (id: string, blockHeight: number) => void;
+  onSelectBlock?: (height: number) => void;
 }) {
   const { status, block } = useLiveBlock(height, data);
-  // D0697 — same shape as LiveTxDetail above: the height is known before the
-  // lookup and renders at once; only the spinner waits out the threshold.
   const showPending = usePendingDelay(status === "loading");
-  if (status === "loading") {
+  if (status === "loading" || status === "error" || !block) {
     return (
-      <div style={{ padding: "20px 28px 60px" }}>
-        <BackBtn onBack={onBack} />
-        <div className="kicker">Block</div>
-        <h2 className="serif acc" style={{ margin: "var(--sp-1) 0 0", fontSize: 36, fontWeight: 400, lineHeight: 1, color: "var(--tk-accent)" }}>#{height.toLocaleString()}</h2>
-        {showPending ? (
-          <div className="mono dim" style={{ marginTop: "var(--sp-3)", fontSize: "var(--fs-mono)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
-            <span className="led pulse" /> resolving from the node…
-          </div>
-        ) : null}
-      </div>
+      <DetailShell
+        onBack={onBack}
+        kicker="Block"
+        head={<h2 className="serif acc" style={H2_HERO}>#{height.toLocaleString()}</h2>}
+        waiting={status === "loading"}
+        showPending={showPending}
+        errText="The node did not return this block. The RPC relay may be unreachable."
+      />
     );
   }
-  if (status === "error" || !block) {
-    return (
-      <div style={{ padding: "20px 28px 60px" }}>
-        <BackBtn onBack={onBack} />
-        <div className="kicker">Block</div>
-        <h2 className="serif acc" style={{ margin: "var(--sp-1) 0 0", fontSize: 36, fontWeight: 400, lineHeight: 1, color: "var(--tk-accent)" }}>#{height.toLocaleString()}</h2>
-        <div style={{ marginTop: "var(--sp-4)", padding: "var(--sp-4) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
-          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--tk-accent)", marginBottom: "var(--sp-1)" }}>Not returned by the node</div>
-          <div className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.6 }}>
-            The node did not return this block. The RPC relay may be unreachable from this browser.
-            No data is shown rather than invented values.
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return <FullBlockDetail block={block} blockStatus={status} onBack={onBack} onPickTx={onPickTx} />;
+  return <FullBlockDetail block={block} data={data} blockStatus={status} onBack={onBack} onPickTx={onPickTx} onSelectBlock={onSelectBlock} />;
 }
 
 /* ─── FULL TX DETAIL ───────────────────────────────────────────── */
 
-export function FullTxDetail({ tx, data, txStatus, onBack }: {
+export function FullTxDetail({ tx, data, txStatus, onBack, onSelectBlock }: {
   tx: RealTxView;
   data: MoneroLive;
   txStatus: "loading" | "ready" | "error";
   onBack?: () => void;
+  onSelectBlock?: (height: number) => void;
 }) {
-  const [showJson, setShowJson] = React.useState(false);
   const [openIn, setOpenIn] = React.useState(0);
   const [wantDecoys, setWantDecoys] = React.useState(false);
   const decoys = useLiveDecoys(tx.id, wantDecoys);
-  // D0697 — the ring-age resolve is an explicit user action, so unlike the two
-  // skeletons above it always has a visible cause; the threshold only stops
-  // "resolving…" strobing when the node answers immediately.
   const showDecoysPending = usePendingDelay(decoys.status === "loading");
 
   const remaining = Math.max(0, 10 - tx.confirmations);
 
   return (
-    <div style={{ padding: "20px 28px 60px" }}>
+    <div style={WRAP_PAD}>
       <BackBtn onBack={onBack} />
 
       {/* Header */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "var(--sp-5)", alignItems: "flex-start", paddingBottom: "var(--sp-4)", borderBottom: "1px solid var(--rule)" }}>
+      <div style={HEAD_GRID}>
         <div>
-          <div className="kicker">Transaction</div>
-          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-1)", wordBreak: "break-all", lineHeight: 1.4 }}>{tx.id}</div>
-          <div style={{ display: "flex", gap: "var(--sp-3)", marginTop: "var(--sp-2)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", color: "var(--ink-60)", flexWrap: "wrap" }}>
-            <span>v{tx.version}</span>
-            <span>·</span>
-            <span>rct_type: <b style={{ color: "var(--p-50)" }}>{tx.rctType}</b> ({tx.rctTypeLabel})</span>
-            <span>·</span>
-            <span>{tx.inMempool ? "in mempool" : "in block " + tx.blockHeight!.toLocaleString()}</span>
+          <div className="kicker">{tx.isCoinbase ? "Coinbase Transaction · Block Reward" : "Transaction"}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", marginTop: "var(--sp-1)", flexWrap: "wrap" }}>
+            <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", wordBreak: "break-all", lineHeight: 1.4 }}>{tx.id}</div>
+            <CopyBtn text={tx.id} label="txid" />
+          </div>
+          <div style={{ display: "flex", gap: "var(--sp-3)", marginTop: "var(--sp-2)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", color: "var(--ink-60)", flexWrap: "wrap", alignItems: "center" }}>
+            <span>v{tx.version}</span><span>·</span>
+            <span>rct_type: <b style={{ color: "var(--p-50)" }}>{tx.rctType}</b> ({tx.rctTypeLabel})</span><span>·</span>
+            {tx.inMempool ? <span>in mempool</span> : tx.blockHeight != null && onSelectBlock ? (
+              <button type="button" className="mp-ctrl" onClick={() => onSelectBlock(tx.blockHeight!)}
+                style={BTN_LINK}>
+                in block #{tx.blockHeight.toLocaleString()} ↗
+              </button>
+            ) : <span>{tx.blockHeight != null ? `in block #${tx.blockHeight.toLocaleString()}` : "confirmed"}</span>}
             {tx.inMempool && tx.firstSeen ? <><span>·</span><span>seen {Math.max(0, Math.floor(Date.now() / 1000) - tx.firstSeen)}s ago</span></> : null}
           </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "var(--sp-1)" }}>
-          {tx.inMempool ? (
-            <span className="pill warn"><span className="led pulse" />MEMPOOL</span>
-          ) : tx.confirmations >= 10 ? (
-            <span className="pill live"><span className="led pulse" />UNLOCKED</span>
-          ) : (
-            <span className="pill warn"><span className="led pulse" />CONFIRMING</span>
-          )}
-          <span className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>{tx.confirmations}/10 confirmations</span>
+          <span className={"pill " + (!tx.inMempool && tx.confirmations >= 10 ? "live" : "warn")}>
+            <span className="led pulse" />
+            {tx.inMempool ? "MEMPOOL" : tx.confirmations >= 10 ? "UNLOCKED" : "CONFIRMING"}
+          </span>
+          <span className="mono dim" style={MONO_FS}>{tx.confirmations}/10 confirmations</span>
         </div>
       </div>
 
       {/* KPI tiles (all real; size/fee null → "—") */}
       <Section title="Summary" kicker={<>Top-line <NodeProvenance source="node" bare phase={detailPhase(txStatus)} /></>}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "var(--sp-2)" }}>
-          <Stat k="Fee" v={tx.fee != null ? tx.fee.toFixed(7) : "—"} sub="XMR" tone="acc" />
-          <Stat k="Fee rate" v={tx.feePerB != null ? tx.feePerB.toFixed(2) : "—"} sub="piconero / B" />
-          <Stat k="Size" v={fmtKB(tx.sizeBytes)} sub="KB" />
-          <Stat k="Ring size" v={tx.ringSize} sub="members" tone="p" />
-          <Stat k="Inputs" v={tx.inputs.length || tx.outputs.length ? tx.inputs.length : "—"} sub={"× ring " + tx.ringSize} />
-          <Stat k="Outputs" v={tx.outputs.length || "—"} sub="one-time" />
+        <div style={GRID_6}>
+          {([
+            tx.isCoinbase
+              ? ["Miner reward", tx.minerReward != null ? tx.minerReward.toFixed(6) : "—", "XMR (public)", "acc"]
+              : ["Fee", tx.fee != null ? tx.fee.toFixed(7) : "—", "XMR", "acc"],
+            ["Fee rate", tx.isCoinbase ? "—" : (tx.feePerB != null ? tx.feePerB.toFixed(2) : "—"), tx.isCoinbase ? "coinbase" : "piconero / B"],
+            ["Size", fmtKB(tx.sizeBytes), "KB"],
+            ["Ring size", tx.ringSize, tx.isCoinbase ? "no ring (gen)" : "members", "p"],
+            ["Inputs", tx.isCoinbase ? 0 : (tx.inputs.length || tx.outputs.length ? tx.inputs.length : "—"), tx.isCoinbase ? "block gen" : "× ring " + tx.ringSize],
+            ["Outputs", tx.outputs.length || "—", "one-time"],
+          ] as [string, React.ReactNode, string, ("acc" | "p")?][]).map(([k, v, sub, tone]) => (
+            <Stat key={k} k={k} v={v} sub={sub} tone={tone} />
+          ))}
         </div>
       </Section>
 
-      {/* Privacy strip — protocol facts, NO fabricated score */}
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", padding: "var(--sp-3) var(--sp-4)", marginTop: "var(--sp-4)", border: "1px solid var(--g-50)", background: "color-mix(in srgb, var(--status-up) 5%, transparent)", borderRadius: 4 }}>
+      {/* Privacy strip */}
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--g-50)", borderRadius: 4, marginTop: "var(--sp-4)", background: "color-mix(in srgb, var(--status-up) 5%, transparent)", flexWrap: "wrap" }}>
         <span style={{ color: "var(--g-50)", fontSize: 22, lineHeight: 1 }}>✓</span>
         <div>
           <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-100)" }}>
-            Monero protocol privacy
-            <span className="up" style={{ marginLeft: "var(--sp-2)", fontSize: "var(--fs-label)", letterSpacing: "0.12em" }}>ALWAYS-ON</span>
+            {tx.isCoinbase ? "Monero coinbase emission" : "Monero protocol privacy"}
+            <span className="up" style={{ marginLeft: "var(--sp-2)", fontSize: "var(--fs-label)", letterSpacing: "0.12em" }}>
+              {tx.isCoinbase ? "CONSENSUS AUDITABLE" : "ALWAYS-ON"}
+            </span>
           </div>
           <div className="mono dim" style={{ fontSize: "var(--fs-mono)", marginTop: "var(--sp-1)", letterSpacing: "0.04em" }}>
-            sender hidden (ring signature) · recipient hidden (stealth address) · amount hidden (RingCT)
+            {tx.isCoinbase
+              ? "miner reward + fees · recipient hidden (stealth address) · emission public for supply audit"
+              : "sender hidden (ring signature) · recipient hidden (stealth address) · value hidden (RingCT)"}
           </div>
         </div>
         <div style={{ flex: 1 }} />
-        <div style={{ display: "flex", gap: "var(--sp-1)", flexWrap: "wrap" }}><PrivacyBadges /></div>
+        <div style={{ display: "flex", gap: "var(--sp-1)", flexWrap: "wrap" }}><PrivacyBadges tx={tx} /></div>
       </div>
 
       {/* Confirmation panel */}
@@ -274,16 +382,14 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
           <Stat k="Per-block target" v="~2:00" big />
           <Stat k="Until full unlock" v={"~" + remaining * 2 + ":00"} big />
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-1)", marginTop: "var(--sp-4)", marginBottom: "var(--sp-1)" }}>
-          {Array.from({ length: 11 }).map((_, i) => {
-            const reached = i <= tx.confirmations;
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-1)", marginTop: "var(--sp-4)" }}>
+          {Array.from({ length: 11 }, (_, i) => {
+            const on = i <= tx.confirmations;
+            const glow = on ? "0 0 4px var(--c-50)" : "none";
             return (
               <React.Fragment key={i}>
-                {i > 0 ? <div style={{ flex: 1, height: 2, background: reached ? "var(--c-50)" : "var(--ink-10)", boxShadow: reached ? "0 0 4px var(--c-50)" : "none" }} /> : null}
-                <div style={{ width: 12, height: 12, borderRadius: 6,
-                  background: reached ? "var(--c-50)" : "transparent",
-                  border: "1px solid " + (reached ? "var(--c-50)" : "var(--ink-20)"),
-                  boxShadow: reached ? "0 0 4px var(--c-50)" : "none" }} />
+                {i > 0 ? <div style={{ flex: 1, height: 2, background: on ? "var(--c-50)" : "var(--ink-10)", boxShadow: glow }} /> : null}
+                <div style={{ width: 12, height: 12, borderRadius: 6, background: on ? "var(--c-50)" : "transparent", border: "1px solid " + (on ? "var(--c-50)" : "var(--ink-20)"), boxShadow: glow }} />
               </React.Fragment>
             );
           })}
@@ -309,7 +415,7 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
       <Section title="tx_extra" kicker="On-chain metadata" right={<span>{tx.extraSize} bytes</span>}>
         {tx.extraHex ? (
           <DKV k="raw_extra_hex"
-            v={<code style={{ fontSize: "var(--fs-mono)", color: "var(--ink-60)", display: "block", padding: "var(--sp-2)", background: "var(--surface-sunk)", borderRadius: 3, wordBreak: "break-all", maxHeight: 80, overflow: "auto" }}>{tx.extraHex}</code>}
+            v={<code style={EXTRA_CODE}>{tx.extraHex}</code>}
             copy={tx.extraHex} />
         ) : <DKV k="raw_extra_hex" v="(empty)" tone="dim" />}
         <div className="mono dim" style={{ fontSize: "var(--fs-body)", marginTop: "var(--sp-1)" }}>
@@ -318,81 +424,90 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
       </Section>
 
       {/* Inputs */}
-      <Section title={`Inputs · ${tx.inputs.length}`} kicker="Ring signatures (CLSAG)"
-        right={<span>{tx.ringSize}-member ring · amount hidden</span>}>
-
-        {tx.inputs.length > 1 ? (
-          <div style={{ display: "flex", gap: "var(--sp-1)", marginBottom: "var(--sp-2)", flexWrap: "wrap" }}>
-            {tx.inputs.map((_, i) => (
-              <button key={i} onClick={() => setOpenIn(i)}
-                style={{
-                  appearance: "none", cursor: "pointer", padding: "var(--sp-1) var(--sp-2)",
-                  background: openIn === i ? "color-mix(in srgb, var(--accent-structural) 10%, transparent)" : "transparent",
-                  border: "1px solid " + (openIn === i ? "var(--tk-accent)" : "var(--ink-20)"),
-                  color: openIn === i ? "var(--tk-accent)" : "var(--ink-60)",
-                  borderRadius: 2, fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)",
-                }}>Input #{i}</button>
-            ))}
+      <Section
+        title={tx.isCoinbase ? "Inputs · Coinbase Generation" : `Inputs · ${tx.inputs.length}`}
+        kicker={tx.isCoinbase ? "Block subsidy · vin[0].gen" : `Ring signatures (${tx.rctType >= 5 ? "CLSAG" : "MLSAG"})`}
+        right={<span>{tx.isCoinbase ? `gen height #${(tx.genHeight ?? tx.blockHeight ?? 0).toLocaleString()}` : `${tx.ringSize}-member ring · commitment hidden`}</span>}
+      >
+        {tx.isCoinbase ? (
+          <div className="mono dim" style={CARD_RAISED}>
+            Coinbase miner transaction for block #{(tx.genHeight ?? tx.blockHeight ?? 0).toLocaleString()} — mints the block reward plus fees directly into stealth output(s), spending no prior outputs and carrying no ring decoys.
           </div>
-        ) : null}
-
-        {(() => {
-          const inp = tx.inputs[openIn] || tx.inputs[0];
-          if (!inp) return <div className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>No inputs returned.</div>;
-          const decoyInput = decoys.inputs?.find((d) => d.inputIdx === openIn);
-          return (
-            <div style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
-              <DKV k="key_image" v={inp.keyImage} tone="cyan" copy={inp.keyImage} />
-              <DKV k="amount" v="HIDDEN (Pedersen commitment)" tone="dim" />
-              <DKV k="ring members" v={`${inp.ringMembers} · one is the real spender, ${Math.max(0, inp.ringMembers - 1)} are decoys`} />
-              <DKV k="key_offsets (relative)" v={inp.keyOffsets.length ? inp.keyOffsets.join(", ") : "—"} mono />
-
-              {/* Real ring decoy ages (lazy — extra RPC via /api/xmr/decoys) */}
-              <div style={{ marginTop: "var(--sp-3)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--sp-2)", gap: "var(--sp-3)" }}>
-                  <div className="kicker">Ring decoys · real on-chain ages</div>
-                  {!wantDecoys ? (
-                    <button type="button" onClick={() => setWantDecoys(true)}
-                      style={{ appearance: "none", cursor: "pointer", background: "transparent",
-                        border: "1px solid var(--ink-20)", color: "var(--ink-60)", padding: "var(--sp-1) var(--sp-2)",
-                        borderRadius: 3, fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)" }}>
-                      ▶ Resolve ring ages (extra RPC)
-                    </button>
-                  ) : showDecoysPending ? (
-                    <span className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>resolving…</span>
-                  ) : null}
-                </div>
-
-                {decoys.status === "error" ? (
-                  <div className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>decoy ages unavailable from the node</div>
-                ) : decoyInput && decoyInput.ring.length ? (
-                  <div style={{ display: "grid", gridTemplateColumns: "auto 1fr 90px 80px 70px", gap: "var(--sp-2)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)" }}>
-                    <span className="kicker">#</span>
-                    <span className="kicker">Block height</span>
-                    <span className="kicker">Age (blocks)</span>
-                    <span className="kicker">Age (days)</span>
-                    <span className="kicker">Unlocked</span>
-                    {decoyInput.ring.map((m) => (
-                      <React.Fragment key={m.ringIdx}>
-                        <span className="dim">{String(m.ringIdx).padStart(2, "0")}</span>
-                        <span style={{ color: "var(--c-50)" }}>{m.blockHeight != null ? m.blockHeight.toLocaleString() : "—"}</span>
-                        <span className="dim">{m.ageBlocks != null ? m.ageBlocks.toLocaleString() : "—"}</span>
-                        <span className="dim">{m.ageDays != null ? m.ageDays + "d" : "—"}</span>
-                        <span className="dim">{m.unlocked ? "yes" : "no"}</span>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                ) : wantDecoys && decoys.status === "ready" ? (
-                  <div className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>no ring data for this input</div>
-                ) : (
-                  <div className="mono dim" style={{ fontSize: "var(--fs-body)" }}>
-                    Ring-member ages resolve each decoy's on-chain output to its block height (one batched /get_outs call).
-                  </div>
-                )}
+        ) : (
+          <>
+            {tx.inputs.length > 1 ? (
+              <div style={{ display: "flex", gap: "var(--sp-1)", marginBottom: "var(--sp-2)", flexWrap: "wrap" }}>
+                {tx.inputs.map((_, i) => (
+                  <button key={i} type="button" className="mp-ctrl" onClick={() => setOpenIn(i)}
+                    style={btn({
+                      padding: "var(--sp-1) var(--sp-2)", borderRadius: 2, fontSize: "var(--fs-mono)",
+                      background: openIn === i ? "color-mix(in srgb, var(--accent-structural) 10%, transparent)" : "transparent",
+                      borderColor: openIn === i ? "var(--tk-accent)" : "var(--ink-20)",
+                      color: openIn === i ? "var(--tk-accent)" : "var(--ink-60)",
+                    })}>Input #{i}</button>
+                ))}
               </div>
-            </div>
-          );
-        })()}
+            ) : null}
+
+            {(() => {
+              const inp = tx.inputs[openIn] || tx.inputs[0];
+              if (!inp) return <div className="mono dim" style={MONO_FS}>No inputs returned.</div>;
+              const decoyInput = decoys.inputs?.find((d) => d.inputIdx === openIn);
+              return (
+                <div style={CARD_RAISED}>
+                  <DKV k="key_image" v={inp.keyImage} tone="cyan" copy={inp.keyImage} />
+                  <DKV k="value" v="HIDDEN (Pedersen commitment)" tone="dim" />
+                  <DKV k="ring members" v={`${inp.ringMembers} · 1 real spender, ${Math.max(0, inp.ringMembers - 1)} decoys`} />
+                  <DKV k="key_offsets" v={inp.keyOffsets.length ? inp.keyOffsets.join(", ") : "—"} mono />
+
+                  <div style={{ marginTop: "var(--sp-3)" }}>
+                    <div className="classic-hd" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "var(--sp-2)", gap: "var(--sp-3)" }}>
+                      <div className="kicker">Ring decoys · real on-chain ages</div>
+                      {!wantDecoys ? (
+                        <button type="button" className="mp-ctrl" onClick={() => setWantDecoys(true)} style={BTN_CTRL}>
+                          ▶ Resolve ring ages (extra RPC)
+                        </button>
+                      ) : showDecoysPending ? (
+                        <span className="mono dim" style={MONO_FS}>resolving…</span>
+                      ) : null}
+                    </div>
+
+                    {decoys.status === "error" ? (
+                      <div className="mono dim" style={MONO_FS}>decoy ages unavailable from the node</div>
+                    ) : decoyInput && decoyInput.ring.length ? (
+                      <div style={DECOY_GRID}>
+                        {["#", "Block height", "Age (blocks)", "Age (days)", "Unlocked"].map((h) => (
+                          <span key={h} className="kicker">{h}</span>
+                        ))}
+                        {decoyInput.ring.map((m) => (
+                          <React.Fragment key={m.ringIdx}>
+                            <span className="dim">{String(m.ringIdx).padStart(2, "0")}</span>
+                            {m.blockHeight != null && onSelectBlock ? (
+                              <button type="button" className="mp-ctrl" onClick={() => onSelectBlock(m.blockHeight!)} style={BTN_LINK}>
+                                #{m.blockHeight.toLocaleString()}
+                              </button>
+                            ) : (
+                              <span style={{ color: "var(--c-50)" }}>{m.blockHeight != null ? m.blockHeight.toLocaleString() : "—"}</span>
+                            )}
+                            <span className="dim">{m.ageBlocks != null ? m.ageBlocks.toLocaleString() : "—"}</span>
+                            <span className="dim">{m.ageDays != null ? m.ageDays + "d" : "—"}</span>
+                            <span className="dim">{m.unlocked ? "yes" : "no"}</span>
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    ) : wantDecoys && decoys.status === "ready" ? (
+                      <div className="mono dim" style={MONO_FS}>no ring data for this input</div>
+                    ) : (
+                      <div className="mono dim" style={{ fontSize: "var(--fs-body)" }}>
+                        Ring-member ages resolve each decoy's on-chain output to its block height (one batched /get_outs call).
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+          </>
+        )}
       </Section>
 
       {/* Outputs */}
@@ -400,16 +515,20 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
         right={<span>view tag · 1 byte · 256× scan</span>}>
         <div style={{ display: "grid", gap: "var(--sp-2)" }}>
           {tx.outputs.map((o, i) => (
-            <div key={i} style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4, background: "var(--surface-raised)" }}>
-              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: "var(--sp-1)" }}>
-                <div className="kicker" style={{ color: "var(--p-50)" }}>Output #{i}</div>
-              </div>
+            <div key={i} style={CARD_RAISED}>
+              <div className="kicker" style={{ color: "var(--p-50)", marginBottom: "var(--sp-1)" }}>Output #{i}</div>
               <DKV k="stealth_address" v={o.stealthKey || "—"} tone="purple" copy={o.stealthKey || undefined} />
               <DKV k="view_tag" v={o.viewTag ? <><b style={{ color: "var(--tk-accent)" }}>0x{o.viewTag}</b> <span className="dim" style={{ marginLeft: "var(--sp-2)", fontSize: "var(--fs-mono)" }}>· 1 byte · scan acceleration</span></> : "—"} />
-              <DKV k="amount" v="HIDDEN (Pedersen commitment)" tone="dim" />
+              <DKV
+                k="value"
+                v={tx.isCoinbase && tx.outputs.length === 1 && tx.minerReward != null
+                  ? `${tx.minerReward.toFixed(7)} XMR (public miner reward)`
+                  : tx.isCoinbase ? "PUBLIC (coinbase output)" : "HIDDEN (Pedersen commitment)"}
+                tone={tx.isCoinbase ? "acc" : "dim"}
+              />
             </div>
           ))}
-          {!tx.outputs.length ? <div className="mono dim" style={{ fontSize: "var(--fs-mono)" }}>No outputs returned.</div> : null}
+          {!tx.outputs.length ? <div className="mono dim" style={MONO_FS}>No outputs returned.</div> : null}
         </div>
       </Section>
 
@@ -418,33 +537,42 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
           per-proof byte sizes, so none are shown). */}
       <Section title="Proof system" kicker="On-chain components">
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: "var(--sp-5)", marginBottom: "var(--sp-3)" }}>
-          <DKV k="rct_type" v={tx.rctTypeLabel} tone="purple" />
-          <DKV k="ring_size" v={tx.ringSize} />
-          <DKV k="tx_version" v={"v" + tx.version} />
-          <DKV k="inputs / outputs" v={tx.inputs.length + " / " + tx.outputs.length} />
-          <DKV k="size" v={tx.sizeBytes != null ? tx.sizeBytes.toLocaleString() + " B" : "—"} />
-          <DKV k="fee_rate" v={tx.feePerB != null ? tx.feePerB.toFixed(2) + " pcn/B" : "—"} />
-          <DKV k="view_tags" v={tx.outputs[0]?.viewTag ? "✓ present" : "—"} tone={tx.outputs[0]?.viewTag ? "acc" : "dim"} />
+          {([
+            ["rct_type", tx.rctTypeLabel, "purple"],
+            ["ring_size", tx.ringSize],
+            ["tx_version", "v" + tx.version],
+            ["inputs / outputs", tx.inputs.length + " / " + tx.outputs.length],
+            ["size", tx.sizeBytes != null ? tx.sizeBytes.toLocaleString() + " B" : "—"],
+            ["fee_rate", tx.feePerB != null ? tx.feePerB.toFixed(2) + " pcn/B" : "—"],
+            ["view_tags", tx.outputs[0]?.viewTag ? "✓ present" : "—", tx.outputs[0]?.viewTag ? "acc" : "dim"],
+          ] as [string, React.ReactNode, DKVProps["tone"]?][]).map(([k, v, tone]) => (
+            <DKV key={k} k={k} v={v} tone={tone} />
+          ))}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--sp-3)" }}>
-          <div style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4 }}>
-            <div className="kicker">CLSAG · ring signature</div>
-            <p className="mono dim" style={{ margin: "var(--sp-2) 0 0", fontSize: "var(--fs-body)", lineHeight: 1.55 }}>
-              Each of {tx.inputs.length} input{tx.inputs.length === 1 ? "" : "s"} proves "this is one of the {tx.ringSize} keys" without revealing which — the spender is hidden in the ring.
-            </p>
-          </div>
-          <div style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4 }}>
-            <div className="kicker">Bulletproofs+ · range proof</div>
-            <p className="mono dim" style={{ margin: "var(--sp-2) 0 0", fontSize: "var(--fs-body)", lineHeight: 1.55 }}>
-              Proves all {tx.outputs.length} output amounts are in range without revealing the values. Logarithmic verification.
-            </p>
-          </div>
+        <div style={GRID_2}>
+          {[
+            ["CLSAG · ring signature", `Each of ${tx.inputs.length} input${tx.inputs.length === 1 ? "" : "s"} proves 1-of-${tx.ringSize} key ownership without revealing which — hiding the spender.`],
+            ["Bulletproofs+ · range proof", `Proves all ${tx.outputs.length} output commitments are in range without revealing values. Logarithmic verification.`],
+          ].map(([hd, copy]) => (
+            <div key={hd} style={CARD_PLAIN}>
+              <div className="kicker">{hd}</div>
+              <p className="mono dim" style={{ margin: "var(--sp-2) 0 0", fontSize: "var(--fs-body)", lineHeight: 1.55 }}>{copy}</p>
+            </div>
+          ))}
         </div>
       </Section>
 
       {/* Block context (if mined) */}
       {!tx.inMempool && tx.blockHash ? (
-        <Section title={`Block · #${tx.blockHeight!.toLocaleString()}`} kicker="Inclusion context">
+        <Section
+          title={tx.blockHeight != null ? `Block · #${tx.blockHeight.toLocaleString()}` : "Block"}
+          kicker="Inclusion context"
+          right={tx.blockHeight != null && onSelectBlock ? (
+            <button type="button" className="mp-ctrl" onClick={() => onSelectBlock(tx.blockHeight!)} style={BTN_LINK}>
+              Inspect block ↗
+            </button>
+          ) : undefined}
+        >
           <DKV k="block_hash" v={tx.blockHash} tone="cyan" copy={tx.blockHash} />
           <DKV k="block age" v={fmtAge(tx.ageSeconds)} />
           <DKV k="unlock_time" v={tx.unlockTime === 0 ? "0 (spendable at 10 confs)" : String(tx.unlockTime)} />
@@ -455,22 +583,8 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
         </Section>
       )}
 
-      {/* Raw RPC JSON toggle — dumps the REAL mapped object */}
-      <Section title="Raw RPC" kicker="monerod · get_transactions">
-        <button type="button" onClick={() => setShowJson((s) => !s)}
-          style={{ appearance: "none", cursor: "pointer", background: "transparent",
-            border: "1px solid var(--ink-20)", color: "var(--ink-60)",
-            padding: "var(--sp-1) var(--sp-3)", borderRadius: 3,
-            fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
-          {showJson ? "▼ Hide JSON" : "▶ Show JSON"}
-        </button>
-        {showJson ? (
-          <pre style={{ marginTop: "var(--sp-2)", padding: "var(--sp-3)", background: "var(--surface-sunk)", border: "1px solid var(--rule)", borderRadius: 3, color: "var(--c-50)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", lineHeight: 1.5, overflow: "auto", maxHeight: 440 }}>
-{JSON.stringify(tx, null, 2)}
-          </pre>
-        ) : null}
-        <DKV k="rpc call" v={<code style={{ color: "var(--ink-80)" }}>{`POST /get_transactions { "txs_hashes": ["${tx.id}"], "decode_as_json": true }`}</code>} />
-      </Section>
+      <RawRpcSection kicker="monerod · get_transactions" payload={tx}
+        call={`POST /get_transactions { "txs_hashes": ["${tx.id}"], "decode_as_json": true }`} />
     </div>
   );
 }
@@ -479,32 +593,55 @@ export function FullTxDetail({ tx, data, txStatus, onBack }: {
 
 const BLOCK_TX_RENDER_CAP = 50;
 
-export function FullBlockDetail({ block, blockStatus, onBack, onPickTx }: {
+export function FullBlockDetail({ block, data, blockStatus, onBack, onPickTx, onSelectBlock }: {
   block: RealBlockView;
+  data?: MoneroLive;
   blockStatus: "loading" | "ready" | "error";
   onBack?: () => void;
   onPickTx?: (id: string, blockHeight: number) => void;
+  onSelectBlock?: (height: number) => void;
 }) {
-  const [showJson, setShowJson] = React.useState(false);
+  const [showAllTxs, setShowAllTxs] = React.useState(false);
+  React.useEffect(() => { setShowAllTxs(false); }, [block.height]);
 
-  // Coinbase first, then real non-coinbase hashes (render-capped for performance).
+  const tip = data ? chainTip(data) : 0;
+  const hasPrevBlock = onSelectBlock && block.height > 0;
+  const hasNextBlock = onSelectBlock && ((tip > 0 && block.height < tip) || block.confirmations > 1);
+
   const rows: { id: string; coinbase: boolean }[] = [
-    { id: block.coinbaseTxHash, coinbase: true },
+    ...(block.coinbaseTxHash ? [{ id: block.coinbaseTxHash, coinbase: true }] : []),
     ...block.txHashes.map((id) => ({ id, coinbase: false })),
   ];
-  const shown = rows.slice(0, BLOCK_TX_RENDER_CAP);
+  const shown = showAllTxs ? rows : rows.slice(0, BLOCK_TX_RENDER_CAP);
   const remaining = Math.max(0, rows.length - shown.length);
 
   return (
-    <div style={{ padding: "20px 28px 60px" }}>
-      <BackBtn onBack={onBack} />
+    <div style={WRAP_PAD}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--sp-2)", flexWrap: "wrap", marginBottom: "var(--sp-4)" }}>
+        <div><BackBtn onBack={onBack} mb={false} /></div>
+        <div style={{ display: "flex", gap: "var(--sp-2)", flexWrap: "wrap" }}>
+          {[-1, 1].map((delta) => {
+            const ok = delta < 0 ? hasPrevBlock : hasNextBlock;
+            if (!ok) return null;
+            const target = block.height + delta;
+            const fmt = target.toLocaleString();
+            return (
+              <button key={delta} type="button" className="mp-ctrl" onClick={() => onSelectBlock!(target)}
+                aria-label={`${delta < 0 ? "Previous" : "Next"} block ${fmt}`}
+                style={BTN_CTRL}>
+                {delta < 0 ? `← #${fmt}` : `#${fmt} →`}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {/* Header */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "var(--sp-5)", alignItems: "flex-start", paddingBottom: "var(--sp-4)", borderBottom: "1px solid var(--rule)" }}>
+      <div style={HEAD_GRID}>
         <div>
           <div className="kicker">Block</div>
           <h2 className="serif acc" style={{ margin: "var(--sp-1) 0 0", fontSize: 36, fontWeight: 400, lineHeight: 1, color: "var(--tk-accent)", textShadow: "var(--glow-1)" }}>#{block.height.toLocaleString()}</h2>
-          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", marginTop: "var(--sp-2)", wordBreak: "break-all" }}>{block.hash}</div>
+          <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--c-50)", wordBreak: "break-all", marginTop: "var(--sp-2)" }}>{block.hash}</div>
           <div className="mono dim" style={{ fontSize: "var(--fs-mono)", marginTop: "var(--sp-2)" }}>
             Mined by <b style={{ color: "var(--ink-100)" }}>{block.pool}</b> · {block.timestampIso} · {fmtAge(block.ageSeconds)} ago
           </div>
@@ -514,40 +651,54 @@ export function FullBlockDetail({ block, blockStatus, onBack, onPickTx }: {
 
       {/* KPI tiles */}
       <Section title="Block summary" kicker={<>At a glance <NodeProvenance source="node" bare phase={detailPhase(blockStatus)} /></>}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "var(--sp-2)" }}>
-          <Stat k="Transactions" v={block.txCount} tone="acc" />
-          <Stat k="Weight" v={(block.weightBytes / 1024).toFixed(1)} sub="KB" />
-          <Stat k="Fullness" v={block.fullnessPct != null ? block.fullnessPct + "%" : "—"} sub={"vs " + (block.weightLimit / 1024).toFixed(0) + "KB limit"} />
-          <Stat k="Reward" v={block.reward != null ? block.reward.toFixed(4) : "—"} sub="XMR" />
-          <Stat k="Difficulty" v={(block.difficulty / 1e9).toFixed(2)} sub="G" />
-          <Stat k="Long-term wt" v={(block.longTermWeight / 1024).toFixed(1)} sub="KB" />
+        <div style={GRID_6}>
+          {([
+            ["Transactions", block.txCount, undefined, "acc"],
+            ["Weight", (block.weightBytes / 1024).toFixed(1), "KB"],
+            ["Fullness", block.fullnessPct != null ? block.fullnessPct + "%" : "—", block.weightLimit ? "vs " + (block.weightLimit / 1024).toFixed(0) + "KB limit" : "limit unreported"],
+            ["Reward", block.reward != null ? block.reward.toFixed(4) : "—", "XMR"],
+            ["Difficulty", (block.difficulty / 1e9).toFixed(2), "G"],
+            ["Long-term wt", (block.longTermWeight / 1024).toFixed(1), "KB"],
+          ] as [string, React.ReactNode, string?, "acc"?][]).map(([k, v, sub, tone]) => (
+            <Stat key={k} k={k} v={v} sub={sub} tone={tone} />
+          ))}
         </div>
       </Section>
 
       {/* Mining */}
       <Section title="Mining" kicker="RandomX · proof of work">
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--sp-3)" }}>
-          <div style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4 }}>
-            <DKV k="pool" v={block.pool} tone="acc" />
-            <DKV k="miner_tx_hash" v={block.minerTxHash} tone="cyan" copy={block.minerTxHash} />
-            <DKV k="reward" v={block.reward != null ? block.reward.toFixed(7) + " XMR" : "—"} tone="acc" />
-          </div>
-          <div style={{ padding: "var(--sp-3) var(--sp-4)", border: "1px solid var(--rule)", borderRadius: 4 }}>
-            <DKV k="difficulty" v={(block.difficulty / 1e9).toFixed(2) + "G"} />
-            <DKV k="nonce" v={block.nonce.toLocaleString()} />
-            <DKV k="hardfork" v={block.hardforkLabel} tone="acc" />
-          </div>
+        <div style={GRID_2}>
+          {([
+            [
+              ["pool", block.pool, "acc"],
+              ["miner_tx_hash", block.minerTxHash, "cyan", block.minerTxHash],
+              ["reward", block.reward != null ? block.reward.toFixed(7) + " XMR" : "—", "acc"],
+            ],
+            [
+              ["difficulty", (block.difficulty / 1e9).toFixed(2) + "G"],
+              ["nonce", block.nonce.toLocaleString()],
+              ["hardfork", block.hardforkLabel, "acc"],
+            ],
+          ] as [string, string, DKVProps["tone"]?, string?][][]).map((col, ci) => (
+            <div key={ci} style={CARD_PLAIN}>
+              {col.map(([k, v, tone, copy]) => <DKV key={k} k={k} v={v} tone={tone} copy={copy} />)}
+            </div>
+          ))}
         </div>
       </Section>
 
       {/* Block header */}
       <Section title="Block header" kicker="Chain linkage">
-        <DKV k="height" v={block.height.toLocaleString()} tone="acc" />
-        <DKV k="hash" v={block.hash} tone="cyan" copy={block.hash} />
-        <DKV k="prev_hash" v={block.prevHash} tone="cyan" copy={block.prevHash} />
-        <DKV k="major_version / minor_version" v={`${block.majorVersion} / ${block.minorVersion}`} />
-        <DKV k="timestamp" v={block.timestamp + " · " + block.timestampIso} />
-        <DKV k="weight" v={(block.weightBytes / 1024).toFixed(1) + " KB"} />
+        {([
+          ["height", block.height.toLocaleString(), "acc"],
+          ["hash", block.hash, "cyan", block.hash],
+          ["prev_hash", hasPrevBlock ? <button type="button" className="mp-ctrl" onClick={() => onSelectBlock(block.height - 1)} style={BTN_LINK}>{block.prevHash}</button> : block.prevHash, "cyan", block.prevHash],
+          ["major_version / minor_version", `${block.majorVersion} / ${block.minorVersion}`],
+          ["timestamp", block.timestamp + " · " + block.timestampIso],
+          ["weight", (block.weightBytes / 1024).toFixed(1) + " KB"],
+        ] as [string, React.ReactNode, DKVProps["tone"]?, string?][]).map(([k, v, tone, copy]) => (
+          <DKV key={k} k={k} v={v} tone={tone} copy={copy} />
+        ))}
       </Section>
 
       {/* TX list — REAL coinbase + tx_hashes */}
@@ -555,15 +706,13 @@ export function FullBlockDetail({ block, blockStatus, onBack, onPickTx }: {
         right={<span>showing {shown.length}{remaining ? " · " + remaining + " more" : ""}</span>}>
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)" }}>
           {shown.map((row, i) => (
-            // Thread the REAL block height so the tx pins to THIS block (no hash hop).
-            <button key={row.id + i} onClick={() => onPickTx?.(row.id, block.height)}
-              style={{ appearance: "none", cursor: "pointer", textAlign: "left",
+            <button key={row.id + i} type="button" className="mp-ctrl" onClick={() => onPickTx?.(row.id, block.height)}
+              style={btn({
+                borderColor: row.coinbase ? "var(--tk-accent)" : "var(--ink-10)", textAlign: "left",
                 display: "grid", gridTemplateColumns: "64px 1fr auto", gap: "var(--sp-3)", alignItems: "center",
-                padding: "var(--sp-2) var(--sp-3)", background: "transparent",
-                border: "1px solid " + (row.coinbase ? "var(--tk-accent)" : "var(--ink-10)"), borderRadius: 3,
-                color: "var(--ink-100)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)",
-                transition: "background var(--d-2) var(--e-standard)", // D0651: 0.12s → --d-2 (nearest)
-              }}
+                padding: "var(--sp-2) var(--sp-3)", color: "var(--ink-100)", fontSize: "var(--fs-mono)",
+                transition: "background var(--d-2) var(--e-standard)",
+              })}
               onMouseEnter={(e) => e.currentTarget.style.background = "color-mix(in srgb, var(--accent-structural) 5%, transparent)"}
               onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
               <span className={row.coinbase ? "acc" : "dim"} style={{ fontSize: "var(--fs-label)" }}>{row.coinbase ? "COINBASE" : String(i).padStart(2, "0")}</span>
@@ -571,30 +720,16 @@ export function FullBlockDetail({ block, blockStatus, onBack, onPickTx }: {
               <span className="dim">↗</span>
             </button>
           ))}
-          {remaining ? (
-            <div className="mono dim" style={{ padding: "var(--sp-2) var(--sp-3)", fontSize: "var(--fs-mono)", fontStyle: "italic" }}>
-              + {remaining} more txs in this block (truncated for display)
-            </div>
+          {rows.length > BLOCK_TX_RENDER_CAP ? (
+            <button type="button" className="mp-ctrl" onClick={() => setShowAllTxs((v) => !v)} style={BTN_CTRL}>
+              {showAllTxs ? `Show first ${BLOCK_TX_RENDER_CAP} transactions` : `Show all ${rows.length} transactions (+${remaining} more)`}
+            </button>
           ) : null}
         </div>
       </Section>
 
-      {/* Raw JSON */}
-      <Section title="Raw RPC" kicker="monerod · get_block">
-        <button type="button" onClick={() => setShowJson((s) => !s)}
-          style={{ appearance: "none", cursor: "pointer", background: "transparent",
-            border: "1px solid var(--ink-20)", color: "var(--ink-60)",
-            padding: "var(--sp-1) var(--sp-3)", borderRadius: 3,
-            fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
-          {showJson ? "▼ Hide JSON" : "▶ Show JSON"}
-        </button>
-        {showJson ? (
-          <pre style={{ marginTop: "var(--sp-2)", padding: "var(--sp-3)", background: "var(--surface-sunk)", border: "1px solid var(--rule)", borderRadius: 3, color: "var(--c-50)", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", lineHeight: 1.5, overflow: "auto", maxHeight: 440 }}>
-{JSON.stringify(block, null, 2)}
-          </pre>
-        ) : null}
-        <DKV k="rpc call" v={<code style={{ color: "var(--ink-80)" }}>{`POST /get_block { "height": ${block.height} }`}</code>} />
-      </Section>
+      <RawRpcSection kicker="monerod · get_block" payload={block}
+        call={`POST /get_block { "height": ${block.height} }`} />
     </div>
   );
 }

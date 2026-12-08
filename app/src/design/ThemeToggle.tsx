@@ -42,57 +42,59 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemeKey; label: string }> = [
   { value: "indigo", label: "Indigo" },
 ];
 
-export interface ThemeToggleProps {
+const RADIO_LABEL_BASE: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  cursor: "pointer",
+  userSelect: "none",
+  padding: "5px 9px",
+  borderRadius: 3,
+  fontFamily: "var(--f-mono)",
+  fontSize: "var(--fs-label)",
+  letterSpacing: "0.06em",
+  textTransform: "uppercase",
+};
+
+export interface RadioChoiceGroupProps<T extends string> {
+  testId?: string;
   className?: string;
   style?: React.CSSProperties;
+  legend: string;
+  groupName: string;
+  idPrefix: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T | null;
+  onChange: (v: T) => void;
 }
 
-export function ThemeToggle({ className, style }: ThemeToggleProps) {
-  const { theme, setTheme } = useVisual();
-  // Unique per mounted instance — see the header comment on why this can't
-  // be a fixed id/name.
-  const uid = React.useId();
-
+export function RadioChoiceGroup<T extends string>({
+  testId, className, style, legend, groupName, idPrefix, options, value, onChange,
+}: RadioChoiceGroupProps<T>) {
   return (
-    <fieldset
-      data-testid="theme-toggle"
-      className={className}
-      style={{ border: "none", margin: 0, padding: 0, ...style }}
-    >
-      <legend className="kicker" style={{ padding: 0, marginBottom: 6 }}>
-        Theme
-      </legend>
+    <fieldset data-testid={testId} className={className} style={{ border: "none", margin: 0, padding: 0, ...style }}>
+      <legend className="kicker" style={{ padding: 0, marginBottom: 6 }}>{legend}</legend>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {THEME_OPTIONS.map((opt) => {
-          const on = opt.value === theme;
-          const id = `${uid}-${opt.value}`;
+        {options.map((opt) => {
+          const on = opt.value === value;
+          const id = `${idPrefix}-${opt.value}`;
           return (
             <label
               key={opt.value}
               htmlFor={id}
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                cursor: "pointer",
-                userSelect: "none",
+                ...RADIO_LABEL_BASE,
                 border: "1px solid " + (on ? "var(--ui-accent)" : "var(--ink-10)"),
                 color: on ? "var(--ui-accent-text)" : "var(--ink-60)",
-                padding: "5px 9px",
-                borderRadius: 3,
-                fontFamily: "var(--f-mono)",
-                fontSize: "var(--fs-label)",
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
                 boxShadow: on ? "var(--glow-v-soft)" : "none",
               }}
             >
               <input
                 type="radio"
                 id={id}
-                name={uid}
+                name={groupName}
                 checked={on}
-                onChange={() => setTheme(opt.value)}
+                onChange={() => onChange(opt.value)}
                 style={{ margin: 0, accentColor: "var(--ui-accent)" }}
               />
               {opt.label}
@@ -101,5 +103,28 @@ export function ThemeToggle({ className, style }: ThemeToggleProps) {
         })}
       </div>
     </fieldset>
+  );
+}
+
+export interface ThemeToggleProps {
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export function ThemeToggle({ className, style }: ThemeToggleProps) {
+  const { theme, setTheme } = useVisual();
+  const uid = React.useId();
+  return (
+    <RadioChoiceGroup
+      testId="theme-toggle"
+      className={className}
+      style={style}
+      legend="Theme"
+      groupName={uid}
+      idPrefix={uid}
+      options={THEME_OPTIONS}
+      value={theme}
+      onChange={setTheme}
+    />
   );
 }

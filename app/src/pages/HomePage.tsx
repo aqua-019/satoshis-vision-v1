@@ -76,15 +76,16 @@ const HEADLINE_BOX_STYLE: React.CSSProperties = {
 const LEDE_STYLE: React.CSSProperties = {
   margin: "10px 0 0", minHeight: "5.2em", maxWidth: "56ch", fontSize: "var(--fs-body)", lineHeight: 1.65, color: "var(--ink-60)",
 };
+const MONO_LBL: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)" };
 const ATTR_ROW_STYLE: React.CSSProperties = { display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", margin: "10px 0 0" };
-const ATTR_WHO_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--tk-accent)" };
-const ATTR_META_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
-const ATTR_LINK_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-60)", textDecoration: "none", borderBottom: "1px solid var(--rule)" };
+const ATTR_WHO_STYLE: React.CSSProperties = { ...MONO_LBL, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--tk-accent)" };
+const ATTR_META_STYLE: React.CSSProperties = { ...MONO_LBL, color: "var(--ink-40)" };
+const ATTR_LINK_STYLE: React.CSSProperties = { ...MONO_LBL, color: "var(--ink-60)", textDecoration: "none", borderBottom: "1px solid var(--rule)" };
 
 const DOTS_ROW_STYLE: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6, marginTop: 14 };
 const DOT_STYLE: React.CSSProperties = { position: "relative", width: 26, height: 3, borderRadius: 2, background: "var(--ink-10)", border: 0, padding: 0, cursor: "pointer", overflow: "hidden" };
 const DOT_FILL_STYLE: React.CSSProperties = { position: "absolute", inset: 0, background: "var(--tk-accent)", transformOrigin: "left", transition: "transform 150ms linear" };
-const DOT_STATUS_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", marginLeft: 4 };
+const DOT_STATUS_STYLE: React.CSSProperties = { ...MONO_LBL, color: "var(--ink-40)", marginLeft: 4 };
 
 const CTA_ROW_STYLE: React.CSSProperties = { display: "flex", gap: 10, marginTop: 8, alignItems: "center", flexWrap: "wrap" };
 const LINK_RESET: React.CSSProperties = { textDecoration: "none" };
@@ -96,10 +97,10 @@ const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", colo
 
 const CARDS_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 3, gap: 12 };
 const CARD_HEAD_STYLE: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };
-const CARD_TITLE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.18em", textTransform: "uppercase" };
-const CARD_META_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
+const CARD_TITLE_STYLE: React.CSSProperties = { ...MONO_LBL, letterSpacing: "0.18em", textTransform: "uppercase" };
+const CARD_META_STYLE = ATTR_META_STYLE;
 const CARD_BODY_STYLE: React.CSSProperties = { margin: "8px 0 0", fontFamily: "var(--f-mono)", fontSize: "var(--fs-body)", lineHeight: 1.55, color: "var(--ink-60)" };
-const CARD_CTA_STYLE: React.CSSProperties = { display: "block", marginTop: 12, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
+const CARD_CTA_STYLE: React.CSSProperties = { display: "block", marginTop: 12, ...MONO_LBL, color: "var(--ink-40)" };
 const CARD_LINK_STYLE: React.CSSProperties = { textDecoration: "none", color: "inherit", display: "block" };
 
 const THESIS_CARD_STYLE: React.CSSProperties = {
@@ -108,7 +109,7 @@ const THESIS_CARD_STYLE: React.CSSProperties = {
   borderColor: "color-mix(in srgb, var(--tk-accent) 25%, transparent)",
 };
 const THESIS_QUOTE_STYLE: React.CSSProperties = { fontFamily: "var(--f-serif)", fontSize: 25, lineHeight: 1.42, color: "var(--ink-100)", margin: "0 auto", maxWidth: "52ch" };
-const THESIS_CITE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--tk-accent)", marginTop: 16, display: "block" };
+const THESIS_CITE_STYLE: React.CSSProperties = { ...MONO_LBL, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--tk-accent)", marginTop: 16, display: "block" };
 
 export function HomePage() {
   const data = useMoneroLive();
@@ -116,6 +117,10 @@ export function HomePage() {
   const rotation = useHeroRotation(PASSAGES.length);
   const passage = PASSAGES[rotation.index];
   const topBlock = data.blocks[0];
+
+  const netOk = hasData(data.status.network);
+  const mktOk = hasData(data.status.market);
+  const fade: React.CSSProperties = { opacity: rotation.fading ? 0 : 1, transition: rotation.reduced ? "none" : "opacity 300ms var(--e-standard)" };
 
   return (
     <PageShell width="wide" className="home-hero" bg={{ intensity: "busy" }}>
@@ -126,7 +131,7 @@ export function HomePage() {
       <section style={HERO_GRID_STYLE}>
         <div style={HERO_LEFT_STYLE}>
           <div className="kicker" style={KICKER_STYLE}>
-            {hasData(data.status.network) ? "LIVE · MONERO NETWORK" : "MONERO NETWORK"}
+            {netOk ? "LIVE · MONERO NETWORK" : "MONERO NETWORK"}
           </div>
 
           <div
@@ -136,31 +141,15 @@ export function HomePage() {
             onFocus={rotation.handlers.onFocus}
             onBlur={rotation.handlers.onBlur}
           >
-            {/* id="page-title" — names the <main> landmark (AppShell.tsx). Home
-                does not use PageHeader, so it carries the id itself. */}
-            <h1
-              id="page-title"
-              className="serif"
-              style={{ ...HEADLINE_BOX_STYLE, opacity: rotation.fading ? 0 : 1, transition: rotation.reduced ? "none" : "opacity 300ms var(--e-standard)" }}
-            >
-              {/* The trailing space is NOT cosmetic. Each line is its own
-                  block span, so visually these stack correctly with or
-                  without it — but `textContent` concatenates children with
-                  nothing between them, so a copy-paste (or any consumer
-                  reading textContent) yielded "signatures,it is possible".
-                  A rendered-correct headline that copies out as a run-on is
-                  still wrong; the space collapses at end-of-line visually and
-                  survives in the text. Caught by design-reviewer, whose probe
-                  read textContent and reported it as a rendering bug — it was
-                  not one, which is why the fix is here and not in CSS. */}
+            <h1 id="page-title" className="serif" style={{ ...HEADLINE_BOX_STYLE, ...fade }}>
               {passage.lines.map((line, i) => (
                 <span key={i}>{line}{i < passage.lines.length - 1 ? " " : ""}</span>
               ))}
             </h1>
-            <p className="mono" style={{ ...LEDE_STYLE, opacity: rotation.fading ? 0 : 1, transition: rotation.reduced ? "none" : "opacity 300ms var(--e-standard)" }}>
+            <p className="mono" style={{ ...LEDE_STYLE, ...fade }}>
               {passage.lede}
             </p>
-            <div style={{ ...ATTR_ROW_STYLE, opacity: rotation.fading ? 0 : 1, transition: rotation.reduced ? "none" : "opacity 300ms var(--e-standard)" }}>
+            <div style={{ ...ATTR_ROW_STYLE, ...fade }}>
               <span style={ATTR_WHO_STYLE}>{passage.who}</span>
               <span style={ATTR_META_STYLE}>{passage.meta}</span>
               <Link to={passage.href} style={ATTR_LINK_STYLE}>{passage.where} →</Link>
@@ -194,33 +183,30 @@ export function HomePage() {
           </div>
 
           <div className="kpi-grid" style={STRIP_GRID_STYLE}>
-            <Stat k="Height" v={hasData(data.status.network) ? data.height.toLocaleString() : "—"} tone="acc" />
-            <Stat k="Hashrate" v={hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} />
+            <Stat k="Height" v={netOk ? data.height.toLocaleString() : "—"} tone="acc" />
+            <Stat k="Hashrate" v={netOk ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} />
             <Stat k="Mempool" v={hasData(data.status.mempool) ? `${data.mempool.length} tx` : "—"} />
             <Stat k="Block Δ" v={hasData(data.status.blocks) && topBlock ? `${Math.round(topBlock.age)}s` : "—"} />
             <Stat
               k="XMR / USD"
-              v={hasData(data.status.market) ? `$${data.price.toFixed(2)}` : "—"}
-              tone={hasData(data.status.market) && data.change24h >= 0 ? "g" : undefined}
-              sub={hasData(data.status.market) ? `${data.change24h >= 0 ? "▲" : "▼"} ${Math.abs(data.change24h).toFixed(2)}%` : undefined}
+              v={mktOk ? `$${data.price.toFixed(2)}` : "—"}
+              tone={mktOk && data.change24h >= 0 ? "g" : undefined}
+              sub={mktOk ? `${data.change24h >= 0 ? "▲" : "▼"} ${Math.abs(data.change24h).toFixed(2)}%` : undefined}
             />
           </div>
 
           <div style={PROV_ROW_STYLE}>
-            {(() => {
-              // Exhaustive over ChromeState — the FIFTH chrome surface, missed
-              // when the other four were converted. It was still collapsing
-              // `error` onto CONNECTING, i.e. still telling the lie.
-              const title = chromeDetail(chromeState, data.status, CHAIN_MARKET_CHROME_KEYS) ?? undefined;
-              switch (chromeState) {
-                case "offline": return <Pill dot title={title}>{CHROME_LABEL.offline}</Pill>;
-                case "loading": return <Pill title={title}>{CHROME_LABEL.loading}</Pill>;
-                case "error": return <Pill tone="warn" dot title={title}>{CHROME_LABEL.error}</Pill>;
-                case "stale": return <Pill tone="warn" dot title={title}>{CHROME_LABEL.stale}</Pill>;
-                case "live": return <Pill tone="live" dot>SYNCED</Pill>;
-                default: return assertNever(chromeState, "HomePage pill");
-              }
-            })()}
+            {chromeState === "live" ? (
+              <Pill tone="live" dot>SYNCED</Pill>
+            ) : (
+              <Pill
+                tone={chromeState === "error" || chromeState === "stale" ? "warn" : chromeState === "offline" || chromeState === "loading" ? undefined : assertNever(chromeState, "HomePage pill")}
+                dot={chromeState !== "loading"}
+                title={chromeDetail(chromeState, data.status, CHAIN_MARKET_CHROME_KEYS) ?? undefined}
+              >
+                {CHROME_LABEL[chromeState]}
+              </Pill>
+            )}
             {/* Two badges, not three: this strip never reads the public node
                 CENSUS (`NETWORK` — that is the orb's data), only this site's
                 own node cascade and CoinGecko. */}

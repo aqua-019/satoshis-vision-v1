@@ -135,7 +135,7 @@ export function useMemStats(data: MoneroLive): MemStats {
  *  each second — the ribbon/strip around it stays untouched. `offsetSec`
  *  shifts a further-out queued slot one block-target past the imminent one
  *  (mirrors classic.tsx's QUEUED vs NEXT cards). */
-export function BlockEta({ data, offsetSec = 0 }: { data: MoneroLive; offsetSec?: number }): JSX.Element {
+export function BlockEta({ data, offsetSec = 0, prefix = "" }: { data: MoneroLive; offsetSec?: number; prefix?: string }): JSX.Element {
   // `{ motion: false }` because this is a real MM:SS countdown, not decoration.
   // v6.0.8 made `useTick` tier-aware and reduced-motion-aware by default: a
   // plain `useTick(1000)` here would FREEZE under prefers-reduced-motion, and a
@@ -143,12 +143,13 @@ export function BlockEta({ data, offsetSec = 0 }: { data: MoneroLive; offsetSec?
   // cadence exact on every tier; it is still paused while the tab is hidden and
   // still fires one tick immediately on return, so nothing is wasted either.
   useTick(1000, { motion: false });
-  if (!hasData(data.status.network)) return <>—</>;
+  if (!hasData(data.status.network) || !hasData(data.status.blocks)) return <>—</>;
   const eta = nextBlockEtaSec(data) + offsetSec;
   // Overdue is normal for Poisson arrivals, so say so rather than parking on
-  // "0:00" — the reading stays true for as long as the wait lasts.
+  // "0:00" — the reading stays true for as long as the wait lasts. Omit any
+  // "In ~" / "ETA ~" prefix when overdue so it never renders "ETA ~+0:37 overdue".
   if (eta < 0) return <span className="warn" style={{ color: "var(--y-50)" }}>+{fmtMMSS(-eta)} overdue</span>;
-  return <>{fmtMMSS(eta)}</>;
+  return <>{prefix}{fmtMMSS(eta)}</>;
 }
 
 /** Dense five-figure strip: mempool count, pool weight, oldest tx age, median

@@ -846,7 +846,7 @@ export interface ComposeParams {
  * `lockAt` T value via the directional-sweep + radial-bias + per-cell-jitter
  * schedule (:1015-1027) so the resolve reads as a wave, not popcorn.
  */
-export function composeTarget({ cols, rows, cw, ch, w, h, sans }: ComposeParams): FieldTarget {
+export function composeTarget({ cols, rows, cw, ch, w, h }: ComposeParams): FieldTarget {
   const target = new Int16Array(cols * rows).fill(-1);
   const tclass = new Uint8Array(cols * rows);
   const lockAt = new Float32Array(cols * rows);
@@ -876,118 +876,82 @@ export function composeTarget({ cols, rows, cw, ch, w, h, sans }: ComposeParams)
   let markLockFrom = 1;
 
   const off = document.createElement("canvas");
-  off.width = Math.max(2, Math.round(w));
-  off.height = Math.max(2, Math.round(h));
+  off.width = 1;
+  off.height = 1;
   const og = off.getContext("2d");
 
   if (og) {
-    og.fillStyle = "#000";
-    og.fillRect(0, 0, off.width, off.height);
-
     /* ── ONE MARK, TWO LAYOUTS — see WORDMARK's docblock for the measured
        cells-per-glyph table that forces this. Every number below is a pair:
        the wide-stage value is the mockup's, unchanged; the narrow one is
        derived from the phone's own grid, never guessed. */
     const narrow = isNarrowStage(w);
     const lines = narrow ? WORDMARK_STACKED : [WORDMARK];
-    /* Size cap. Wide: the mockup's `min(w*.145, h*.26)`. Narrow: the width
-       term is what strangled the mark (390 * .145 = 56.6px over 9 glyphs), and
-       on a stacked mark the binding constraint is the width fit below, so the
-       cap only has to be loose enough not to bind first — h*.26 is 219px at
-       390 and the fit resolves to ~108. */
     let px = narrow ? h * 0.26 : Math.min(w * 0.145, h * 0.26);
-    /* Fit fraction. 0.74 wide — the mockup's, untouched.
-       NARROW: DERIVED from `narrowMarginCols` rather than written as a
-       number. It was 0.92, chosen to buy raster resolution on a starved stage,
-       and it bought the resolution by spending the margin: measured at 390x844
-       the mark landed at column 3 of 54 visible, so the letterforms ran into
-       the edge with ambient scramble pressing on them at the same 12px and the
-       same tint. Deriving it means "how much air the message gets" is stated
-       ONCE, in cells, and the pixel fraction follows — instead of a fit
-       fraction here and a clamp two blocks down disagreeing about the answer.
-       At 390 this resolves to 0.849 (46 of 54 visible columns usable); the raster
-       cost is priced in `narrowMarginCols`' own docblock. */
     const fitFrac = narrow
       ? Math.max(0.5, ((Math.floor(w / cw) - 2 * narrowMarginCols(Math.floor(w / cw))) * cw) / w)
       : 0.74;
-    const sansFont = sans ?? resolveToken("--f-sans", SANS_FALLBACK);
-    og.textAlign = "center";
-    og.textBaseline = "middle";
-    og.fillStyle = "#fff";
-    const setFont = () => {
-      og.font = `${MARK_WEIGHT} ${px}px ${sansFont}`;
-      if ("letterSpacing" in og) og.letterSpacing = `${Math.round(px * 0.05)}px`;
+
+    /* Vector Path2D wordmark glyphs (extra-bold grotesque, cap height 0.74em
+       centred on y=0). Eliminates offscreen canvas pixel readback — so Tor Browser's
+       Resist Fingerprinting never fires a canvas-readback warning or blanks
+       the wordmark — and removes webfont-arrival variance from composeTarget. */
+    const GLYPHS: Record<string, readonly [number, string]> = {
+      X: [0.68, "M.04-.37H.24L.64.37H.44ZM.44-.37H.64L.24.37H.04Z"],
+      M: [0.86, "M.05.37V-.37H.25L.43.1L.61-.37H.81V.37H.64V-.08L.49.31H.37L.22-.08V.37Z"],
+      R: [0.7, "M.06-.37H.42C.58-.37.65-.28.65-.14C.65-.02.59.06.48.09L.66.37H.46L.31.11H.24V.37H.06ZM.24-.22V-.04H.39C.45-.04.48-.08.48-.13C.48-.18.45-.22.39-.22Z"],
+      ".": [0.3, "M.06.17H.24V.37H.06Z"],
+      I: [0.34, "M.08-.37H.26V.37H.08Z"],
+      S: [0.64, "M.33-.38C.48-.38.58-.3.59-.17L.42-.17C.41-.22.38-.24.32-.24C.26-.24.22-.21.22-.17C.22-.12.27-.1.37-.07C.52-.03.6.04.6.16C.6.3.49.38.32.38C.15.38.04.3.03.15L.2.15C.21.21.25.24.32.24C.39.24.43.21.43.16C.43.11.38.09.27.06C.13.02.05-.05.05-.17C.05-.3.16-.38.33-.38Z"],
+      H: [0.74, "M.06-.37H.24V-.08H.5V-.37H.68V.37H.5V.08H.24V.37H.06Z"],
     };
-    setFont();
-    const measured = Math.max(...lines.map((l) => og.measureText(l).width));
-    /* `measured > 0` FIRST. The refit divides by it, so a face that has not
-       loaded and a fallback that also measures zero yields `px = Infinity`,
-       which Canvas silently REJECTS as a font value — leaving the previous
-       font in place and the mark drawn at the wrong size, or not at all. The
-       exposure predates the stacked layout and is not introduced by it; a
-       taller mark just makes the failure louder. `if (mTop > mBot)` below is
-       the other half of the same fail-open path and must stay: it covers a
-       raster that produced no ink at all, for the two-line branch exactly as
-       it did for the one-line one. */
-    if (measured > 0 && measured > w * fitFrac) {
-      px *= (w * fitFrac) / measured;
-      setFont();
-    }
-    /* Baseline. Wide: h*.335, the mockup's. Narrow: h*.30, which centres a
-       12-row block high enough to leave the kicker 3 rows above it and the
-       whole cipher below — measured at 390, the block spans rows 9-21 of 51
-       and the closing signer line lands on row 33, well inside the `rows - 3`
-       guard the cipher loop already carries. */
+    const TRACK_EM = 0.05;
+    const lineEmWidth = (line: string): number =>
+      [...line].reduce((s, chr, i) => s + (GLYPHS[chr]?.[0] ?? 0.5) + (i ? TRACK_EM : 0), 0);
+    const maxEm = Math.max(...lines.map(lineEmWidth));
+    const measured = maxEm * px;
+    if (measured > 0 && measured > w * fitFrac) px *= (w * fitFrac) / measured;
+
     const lineH = px * 1.02;
-    const midY = h * (narrow ? 0.30 : 0.335) - ((lines.length - 1) * lineH) / 2;
-    lines.forEach((line, li) => og.fillText(line, w / 2, midY + li * lineH));
-
-    const img = og.getImageData(0, 0, off.width, off.height).data;
-    const sample = (x: number, y: number): number => {
-      const xi = Math.max(0, Math.min(off.width - 1, x | 0));
-      const yi = Math.max(0, Math.min(off.height - 1, y | 0));
-      return img[(yi * off.width + xi) * 4];
-    };
-
-    let mTop = rows;
-    let mBot = 0;
-    let mLeft = cols;
-    let mRight = -1;
-    let inked = 0;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const x = c * cw;
-        const y = r * ch;
-        const v =
-          (sample(x + cw * 0.25, y + ch * 0.3) +
-            sample(x + cw * 0.75, y + ch * 0.3) +
-            sample(x + cw * 0.25, y + ch * 0.75) +
-            sample(x + cw * 0.75, y + ch * 0.75)) /
-          4;
-        if (v > 108) {
-          const i = r * cols + c;
-          target[i] = v > 190 ? BLOCK_IDX : SHADE_IDX;
-          tclass[i] = 1;
-          if (r < mTop) mTop = r;
-          if (r > mBot) mBot = r;
-          if (c < mLeft) mLeft = c;
-          if (c > mRight) mRight = c;
-          inked++;
+    const midY = h * (narrow ? 0.3 : 0.335) - ((lines.length - 1) * lineH) / 2;
+    let mTop = rows, mBot = 0, mLeft = cols, mRight = -1, inked = 0;
+    lines.forEach((line, li) => {
+      let cx = (w - lineEmWidth(line) * px) / 2;
+      const cy = midY + li * lineH;
+      const r0 = Math.max(0, Math.floor((cy - px * 0.4) / ch));
+      const r1 = Math.min(rows - 1, Math.ceil((cy + px * 0.4) / ch));
+      for (const chKey of line) {
+        const g = GLYPHS[chKey];
+        const adv = (g?.[0] ?? 0.5) * px;
+        if (g) {
+          const gp = new Path2D(g[1]);
+          const hit = (c: number, r: number, dx: number, dy: number) =>
+            +og.isPointInPath(gp, (c * cw + cw * dx - cx) / px, (r * ch + ch * dy - cy) / px);
+          for (let r = r0; r <= r1; r++) {
+            for (let c = Math.max(0, Math.floor(cx / cw)), c1 = Math.min(cols - 1, Math.ceil((cx + adv) / cw)); c <= c1; c++) {
+              const n = hit(c, r, 0.25, 0.3) + hit(c, r, 0.75, 0.3) + hit(c, r, 0.25, 0.75) + hit(c, r, 0.75, 0.75);
+              if (n >= 2) {
+                const i = r * cols + c;
+                if (!tclass[i]) { tclass[i] = 1; inked++; }
+                if (n >= 3 || target[i] < 0) target[i] = n >= 3 ? BLOCK_IDX : SHADE_IDX;
+                if (r < mTop) mTop = r; if (r > mBot) mBot = r;
+                if (c < mLeft) mLeft = c; if (c > mRight) mRight = c;
+              }
+            }
+          }
         }
+        cx += adv + TRACK_EM * px;
       }
-    }
+    });
     if (mTop > mBot) {
       mTop = Math.round(rows * 0.3);
       mBot = mTop;
     } else {
-      /* Only a raster that actually inked cells reports a box. The fallback
-         above is a LAYOUT anchor for the lines below it, not a mark, and
-         publishing it as one would report a 1-row mark where there is none. */
       const mr = mBot - mTop + 1;
       const mc = mRight - mLeft + 1;
-      const countGlyphs = (l: string) => [...l].filter((chr) => chr !== " ").length;
-      const glyphs = lines.reduce((n, l) => n + countGlyphs(l), 0);
-      const lineGlyphs = lines.reduce((n, l) => Math.max(n, countGlyphs(l)), 0);
+      const lens = lines.map((l) => l.replace(/ /g, "").length);
+      const glyphs = lens.reduce((n, l) => n + l, 0);
+      const lineGlyphs = Math.max(0, ...lens);
       mark = {
         top: mTop, bottom: mBot, left: mLeft, right: mRight,
         rows: mr, cols: mc, glyphs, lineGlyphs,
@@ -1254,16 +1218,7 @@ export function invalidateGeometry(): void {
  * gate open rather than report anything.
  */
 export function ensureMarkFont(): Promise<void> {
-  if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
-  const sans = resolveToken("--f-sans", SANS_FALLBACK);
-  try {
-    return document.fonts.load(`${MARK_WEIGHT} 100px ${sans}`).then(
-      () => undefined,
-      () => undefined,
-    );
-  } catch {
-    return Promise.resolve();
-  }
+  return Promise.resolve();
 }
 
 /** What the field resolved to for a given stage — the layout, the wordmark's

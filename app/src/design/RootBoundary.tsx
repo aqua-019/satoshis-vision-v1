@@ -23,7 +23,8 @@ import * as React from "react";
 // boundary that reaches for var(--ui-accent) stays useless in exactly the
 // case where the stylesheet failed, but the route PATHS themselves are not
 // styling and carry no such risk.
-import { R } from "../../scripts/routes.mjs";
+import { ROUTES } from "../../scripts/routes.mjs";
+import { routeLabel } from "../nav/ia";
 
 const WRAP: React.CSSProperties = {
   position: "fixed",
@@ -81,28 +82,6 @@ const NAV: React.CSSProperties = {
  *  p4·04 adds `/operate/mine` AND backfills the missing hub. If you add a
  *  route, add it here: a `git grep` for the SIBLING route's constant is the
  *  reliable way to find every list like this one. */
-const ROUTES: ReadonlyArray<readonly [string, string]> = [
-  [R.HOME, "Home"],
-  [R.LIVE_MEMPOOL, "Mempool"],
-  [R.LIVE_MARKETS, "Markets"],
-  [R.MARKETS_THESIS, "Market thesis"],
-  [R.LIVE_NETWORK, "Network"],
-  [R.MONERO, "Monero"],
-  [R.LEARN, "Learn"],
-  [R.LEARN_SIM, "Simulators"],
-  [R.FUTURE, "Future"],
-  [R.FUTURE_OUTLOOK, "Outlook"],
-  [R.FUTURE_PROTOCOL, "Protocols"],
-  [R.OPERATE_NODE, "Run a node"],
-  [R.OPERATE_MINE, "Mine"],
-  [R.OPERATE_SUPERSTRESS, "Superstress hub"],
-  [R.OPERATE_SUPERSTRESS_EXPLORER, "Beta-chain explorer (simulated)"],
-  [R.OPERATE_PEERS, "Peers"],
-  [R.ABOUT_SOURCES, "Sources"],
-  [R.ABOUT_SITE, "Mission"],
-  [R.ABOUT_TERMS, "Terms"],
-];
-
 export interface RootBoundaryProps {
   children: React.ReactNode;
   /**
@@ -148,10 +127,10 @@ export class RootBoundary extends React.Component<RootBoundaryProps, RootBoundar
             still work.
           </div>
           <ul style={NAV}>
-            {ROUTES.map(([href, label]) => (
+            {ROUTES.map((href) => (
               <li key={href}>
                 <a style={LINK} href={href}>
-                  {label}
+                  {routeLabel(href)}
                 </a>
               </li>
             ))}

@@ -10,9 +10,9 @@ import { assertNever, CHAIN_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
 import { R } from "../../scripts/routes.mjs";
 
-/** Exhaustive over ChromeState. The degraded words come from the shared map so
- *  this strip stops being a fourth dialect of the same three facts; only the
- *  healthy word stays local, because nothing is at stake in that one. */
+const F_LINK: React.CSSProperties = { color: "inherit", textDecoration: "none" };
+
+/** Exhaustive over ChromeState. */
 function statusWord(state: ChromeState): string {
   switch (state) {
     case "live":
@@ -60,11 +60,13 @@ export function Footer() {
       <span>HEIGHT <b className="acc" style={{ color: "var(--tk-accent)" }}>{hasData(data.status.network) ? data.height.toLocaleString() : "—"}</b></span>
       <span>HASH {hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"}</span>
       <span>TXS {hasData(data.status.network) ? fmtN(data.txCountTotal) : "—"}</span>
-      <span>MEMPOOL {hasData(data.status.network) ? data.mempool.length : "—"}</span>
+      <span>MEMPOOL {hasData(data.status.mempool) ? data.mempool.length : "—"}</span>
       <span>RING 16</span>
       <span>FORK {data.majorVersion ? "v" + data.majorVersion : "—"} · FCMP++ Mar 2027</span>
       <span style={{ marginLeft: "auto" }}>UTC {t ? t.toISOString().slice(11, 19) : "—"}</span>
-      <span><Link to={R.ABOUT_SOURCES} style={{ color: "inherit", textDecoration: "none" }}>SOURCES</Link></span>
+      <span><Link to={R.ABOUT_SITE} style={F_LINK}>ABOUT</Link></span>
+      <span><Link to={R.ABOUT_SOURCES} style={F_LINK}>SOURCES</Link></span>
+      <span><Link to={R.ABOUT_TERMS} style={F_LINK}>TERMS</Link></span>
       <span>©2026 XMR.IRISH</span>
     </div>
   );

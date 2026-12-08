@@ -137,45 +137,28 @@ const SECTION_COUNT = NAV_DESTINATIONS.filter((d) => d.kind === "section").lengt
 const LEAF_COUNT = NAV_DESTINATIONS.filter((d) => d.kind === "leaf").length;
 const HOME_COUNT = NAV_DESTINATIONS.filter((d) => d.kind === "home").length;
 
-const THEME_ACTIONS: ReadonlyArray<{ label: string; theme: ThemeKey }> = [
-  { label: "Switch theme — Classic", theme: "classic" },
-  { label: "Switch theme — Indigo", theme: "indigo" },
-  { label: "Switch theme — Phosphor", theme: "phosphor" },
-];
-const AMBIENT_ACTIONS: ReadonlyArray<{ label: string; ambient: AmbientKey }> = [
-  { label: "Switch ambient — Calm", ambient: "calm" },
-  { label: "Switch ambient — Busy", ambient: "busy" },
-  { label: "Switch ambient — Chaotic", ambient: "chaotic" },
-];
-/** Static regardless of render — used for the data-cmdk-* breakdown below
- *  without needing a mounted component (see verify-palette.mjs, which
- *  cross-checks this number against its own offline count from nav/ia.ts). */
-const ACTION_COUNT = THEME_ACTIONS.length + AMBIENT_ACTIONS.length + 1; // +1 = copy-link
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+const mkAct = (l: string, ic: string, run: () => void): ActionDestination => ({
+  l, p: "action", sec: "Actions", kind: "action", ic, run,
+});
 
-/** Best-effort only, matching design/VisualContext.tsx's `writePref` — a
- *  clipboard write that fails (denied permission, unsupported context)
- *  should not throw into the palette's click handler. */
 function copyCurrentUrl(): void {
   try {
     void navigator.clipboard?.writeText(window.location.href);
-  } catch {
-    /* best effort only */
-  }
+  } catch { /* best effort */ }
 }
 
 function useActionRows(): ActionDestination[] {
   const { setTheme, setAmbient } = useVisual();
   return React.useMemo<ActionDestination[]>(
     () => [
-      ...THEME_ACTIONS.map((a) => ({
-        l: a.label, p: "action" as const, sec: "Actions" as const, kind: "action" as const,
-        ic: "◧", run: () => setTheme(a.theme),
-      })),
-      ...AMBIENT_ACTIONS.map((a) => ({
-        l: a.label, p: "action" as const, sec: "Actions" as const, kind: "action" as const,
-        ic: "◔", run: () => setAmbient(a.ambient),
-      })),
-      { l: "Copy link to this page", p: "action" as const, sec: "Actions" as const, kind: "action" as const, ic: "⧉", run: copyCurrentUrl },
+      ...(["classic", "indigo", "phosphor"] as ThemeKey[]).map((t) =>
+        mkAct(`Switch theme — ${cap(t)}`, "◧", () => setTheme(t)),
+      ),
+      ...(["calm", "busy", "chaotic"] as AmbientKey[]).map((a) =>
+        mkAct(`Switch ambient — ${cap(a)}`, "◔", () => setAmbient(a)),
+      ),
+      mkAct("Copy link to this page", "⧉", copyCurrentUrl),
     ],
     [setTheme, setAmbient],
   );
@@ -228,7 +211,22 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const vtNavigate = useViewTransitionNavigate();
   const actionRows = useActionRows();
   const allRows = React.useMemo<PaletteRow[]>(() => [...NAV_DESTINATIONS, ...actionRows], [actionRows]);
-  const results = React.useMemo(() => rankDestinations(query, allRows), [query, allRows]);
+  const results = React.useMemo<RankedResult<PaletteRow>[]>(() => {
+    const ranked = rankDestinations(query, allRows);
+    const t = query.trim();
+    const mk = (l: string, p: string, note: string): RankedResult<PaletteRow> => ({
+      l, p, sec: "Explorer Lookup", kind: "leaf", note, score: 9999, idx: [],
+    });
+    if (/^[0-9a-f]{64}$/i.test(t)) {
+      return [mk(`Inspect transaction ${t.slice(0, 10)}…${t.slice(-6)}`, `${R.LIVE_MEMPOOL}?tx=${t}`, "64-hex hash"), ...ranked];
+    }
+    const digits = t.replace(/^#\s*/, "").replace(/,/g, "");
+    if (/^\d{1,8}$/.test(digits)) {
+      const h = Number(digits);
+      return [mk(`Inspect block #${h.toLocaleString()}`, `${R.LIVE_MEMPOOL}?block=${h}`, "mainnet height"), ...ranked];
+    }
+    return ranked;
+  }, [query, allRows]);
 
   // Opening resets the query and focuses the input — every time `open`
   // transitions to true, not just on first mount. This effect belongs to
@@ -271,16 +269,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   };
 
   const onRowKeyDown = (i: number) => (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") {
+    const k = e.key;
+    if (k === "ArrowDown" || k === "ArrowUp") {
       e.preventDefault();
-      const next = Math.min(i + 1, results.length - 1);
+      const next = k === "ArrowDown" ? Math.min(i + 1, results.length - 1) : Math.max(i - 1, 0);
       setSel(next);
       focusRow(next);
-    } else if (e.key === "ArrowUp") {
+    } else if (k === "Backspace" || (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== " ")) {
       e.preventDefault();
-      const prev = Math.max(i - 1, 0);
-      setSel(prev);
-      focusRow(prev);
+      setQuery((q) => (k === "Backspace" ? q.slice(0, -1) : q + k));
+      setSel(0);
+      inputRef.current?.focus();
     }
   };
 
@@ -333,45 +332,28 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
               const isSel = i === sel;
               const icon = iconFor(row);
               const label = highlightLabel(row.l, row.idx);
-              const className = "cmdk-row" + (isSel ? " is-sel" : "");
-              const rowKey = `${row.kind}|${row.p}|${row.l}`;
+              const isAct = row.kind === "action";
+              const props: Record<string, unknown> = {
+                ref: (el: HTMLElement | null) => { rowRefs.current[i] = el; },
+                className: "cmdk-row" + (isSel ? " is-sel" : ""),
+                "data-cmdk-kind": row.kind,
+                "data-cmdk-path": isAct ? "action" : row.p,
+                onFocus: () => setSel(i),
+                onKeyDown: onRowKeyDown(i),
+                onClick: isAct
+                  ? () => activate(row)
+                  : (e: React.MouseEvent) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      activate(row);
+                    },
+              };
+              if (isAct) props.type = "button";
+              else props.href = row.p;
               return (
-                <React.Fragment key={rowKey}>
+                <React.Fragment key={`${row.kind}|${row.p}|${row.l}`}>
                   {showHeader ? <div className="cmdk-grp" role="presentation">{row.sec}</div> : null}
-                  {row.kind === "action" ? (
-                    <button
-                      type="button"
-                      ref={(el) => { rowRefs.current[i] = el; }}
-                      className={className}
-                      data-cmdk-kind={row.kind}
-                      data-cmdk-path="action"
-                      onFocus={() => setSel(i)}
-                      onKeyDown={onRowKeyDown(i)}
-                      onClick={() => activate(row)}
-                    >
-                      <RowContent row={row} icon={icon} label={label} />
-                    </button>
-                  ) : (
-                    <a
-                      href={row.p}
-                      ref={(el) => { rowRefs.current[i] = el; }}
-                      className={className}
-                      data-cmdk-kind={row.kind}
-                      data-cmdk-path={row.p}
-                      onFocus={() => setSel(i)}
-                      onKeyDown={onRowKeyDown(i)}
-                      onClick={(e) => {
-                        // Modified/non-primary clicks keep native behaviour
-                        // (open in new tab, etc.) — only a plain click routes
-                        // through the app's own view-transition navigate.
-                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                        e.preventDefault();
-                        activate(row);
-                      }}
-                    >
-                      <RowContent row={row} icon={icon} label={label} />
-                    </a>
-                  )}
+                  {React.createElement(isAct ? "button" : "a", props, <RowContent row={row} icon={icon} label={label} />)}
                 </React.Fragment>
               );
             })

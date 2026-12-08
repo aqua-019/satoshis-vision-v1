@@ -41,104 +41,34 @@ import { startVt } from "./viewTransition";
 // see that file's header. ROUTE_TABLE and ROUTE_ORDER below are built from
 // it rather than retyping path literals, the same discipline App.tsx and
 // nav/ia.ts follow.
-import { R } from "../../scripts/routes.mjs";
+import { R, ROUTES } from "../../scripts/routes.mjs";
 
-const resolved = new Set<string>();
+const resolved = new Set<string>([R.HOME]);
 
-// HomePage is EAGER (App.tsx keeps it off React.lazy — it is the LCP route),
-// so its real content is synchronously available on every render; there is
-// no "fallback capture" risk to guard against for it. Seeding it here rather
-// than special-casing `path === "/"` in navigate() below keeps exactly ONE
-// mechanism ("is this chunk's real content in the Set") instead of two.
-resolved.add("home");
-
-/** Called once from each `React.lazy(() => import(...))`'s own `.then()` in
- *  App.tsx, at the moment that route's chunk has actually finished
- *  downloading and evaluating — not at declaration time. */
 export function markChunkResolved(chunk: string): void {
   resolved.add(chunk);
 }
 
-/** Test/debug seam only — no production caller. Lets verify-motion.mjs (or a
- *  future unit test) exercise the "never visited" branch deterministically
- *  without needing a real chunk load to *not* have happened yet. */
 export function resetResolvedChunksForTests(): void {
   resolved.clear();
-  resolved.add("home");
+  resolved.add(R.HOME);
 }
 
-// Mirrors App.tsx's <Routes> table. Order does not affect matching —
-// `matchRoutes()` ranks by specificity itself (static segments outrank a
-// `:param`), so this does not hand-roll that precedence — but keeping it in
-// the same order as App.tsx makes the two easy to diff by eye.
-//
-// `handle` is react-router's own arbitrary-per-route-data extension point
-// (the same field `useMatches()` reads); a string handle here is that
-// route's key into the `resolved` Set above, and must agree with the key
-// each lazy import's own `markChunkResolved(...)` call in App.tsx uses — a
-// mismatch here silently disables transitions for that route (see this
-// file's header). `handle: null` means "this route has no lazy chunk of its
-// own to gate on" — the eager Home page (see the seed above) and the
-// `/monero/future` redirect (generated from scripts/routes.mjs's REDIRECTS,
-// same as the other 12 — it never renders a chunk of its own; it
-// immediately re-routes via RedirectTo, not through this hook). Without this
-// entry "/monero/future" would fall through to the `${R.MONERO}/:tab` match
-// below and be treated as the Monero chunk, which is wrong: it is a redirect
-// source, not a real MoneroPage load.
 const ROUTE_TABLE: RouteObject[] = [
-  { path: R.HOME, handle: "home" },
-  { path: R.LIVE_MEMPOOL, handle: "mempool" },
-  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: "mempool-tx" },
-  { path: R.LIVE_MARKETS, handle: "markets" },
-  { path: R.MARKETS_THESIS, handle: "markets-thesis" },
-  { path: R.LIVE_NETWORK, handle: "network" },
-  { path: R.LEARN, handle: "education" },
-  { path: `${R.LEARN}/:tab`, handle: "education" },
-  { path: R.LEARN_SIM, handle: "simulate" },
-  { path: R.MONERO, handle: "monero" },
+  ...ROUTES.map((path) => ({ path, handle: path })),
+  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: `${R.LIVE_MEMPOOL}/tx/:txid` },
+  { path: `${R.LEARN}/:tab`, handle: R.LEARN },
   { path: "/monero/future", handle: null },
-  { path: `${R.MONERO}/:tab`, handle: "monero" },
-  { path: R.FUTURE, handle: "future" },
-  { path: R.FUTURE_OUTLOOK, handle: "outlook" },
-  // p4·06 — the `?p=` surface needs NO row of its own: chunkKeyFor strips the
-  // query before matching, so all five protocol URLs resolve through this one
-  // path. The handle must equal App.tsx's markChunkResolved key, which p4·04
-  // recorded the hard way when a missing row made a page's transition wait on
-  // the 404 chunk.
-  { path: R.FUTURE_PROTOCOL, handle: "protocol" },
-  { path: R.OPERATE_NODE, handle: "node" },
-  { path: R.OPERATE_MINE, handle: "mine" },
-  // p4·04 — BACKFILL, not a new registration. `/operate/superstress` shipped
-  // in p3·16 with no row here, so `matchRoutes` fell through to the `*` row
-  // below and `chunkKeyFor("/operate/superstress")` answered "notfound" —
-  // while App.tsx registers that page's chunk under the key "superstress".
-  // The hub's transition was therefore gated on whether the 404 page's chunk
-  // had loaded: a true answer to the wrong question, which is exactly what
-  // this table's own header warns a mismatched handle does.
-  { path: R.OPERATE_SUPERSTRESS, handle: "superstress" },
-  { path: R.OPERATE_SUPERSTRESS_EXPLORER, handle: "superstress-explorer" },
-  { path: R.OPERATE_PEERS, handle: "peers" },
-  { path: R.ABOUT_SOURCES, handle: "sources" },
-  { path: R.ABOUT_SITE, handle: "site" },
-  { path: R.ABOUT_TERMS, handle: "terms" },
-  { path: "*", handle: "notfound" },
+  { path: `${R.MONERO}/:tab`, handle: R.MONERO },
+  { path: "*", handle: "*" },
 ];
 
-// Direction for the slide, in the new nav order (nav/ia.ts's IA section
-// order: Live → Monero → Learn → Future → Operate → About), not R's own
-// declaration order in scripts/routes.mjs — Monero sits right after the
-// three Live surfaces here, ahead of Learn. Purely cosmetic: an unranked
-// pathname (a deep link like a mempool txid, or the `/monero/future`
-// redirect) just always reads as "forward" rather than picking a direction
-// that means nothing.
 const ROUTE_ORDER = [
-  R.HOME,
-  R.LIVE_MEMPOOL, R.LIVE_MARKETS, R.MARKETS_THESIS, R.LIVE_NETWORK,
+  ...ROUTES.slice(0, 5),
   R.MONERO,
-  R.LEARN, R.LEARN_SIM,
-  R.FUTURE, R.FUTURE_OUTLOOK, R.FUTURE_PROTOCOL,
-  R.OPERATE_NODE, R.OPERATE_MINE, R.OPERATE_SUPERSTRESS, R.OPERATE_SUPERSTRESS_EXPLORER, R.OPERATE_PEERS,
-  R.ABOUT_SOURCES, R.ABOUT_SITE, R.ABOUT_TERMS,
+  R.LEARN,
+  R.LEARN_SIM,
+  ...ROUTES.slice(8),
 ];
 
 function directionFor(fromPath: string, toPath: string): "fwd" | "back" {
@@ -148,7 +78,7 @@ function directionFor(fromPath: string, toPath: string): "fwd" | "back" {
   return toIdx >= fromIdx ? "fwd" : "back";
 }
 
-function chunkKeyFor(pathname: string): string | null {
+export function chunkKeyFor(pathname: string): string | null {
   const matches = matchRoutes(ROUTE_TABLE, pathname);
   if (!matches || matches.length === 0) return null;
   const handle = matches[matches.length - 1].route.handle;

@@ -60,46 +60,52 @@
 import * as React from "react";
 
 import { getDeviceTier, prefersReducedMotion } from "@/design/deviceTier";
+import { chunkKeyFor, markChunkResolved } from "@/design/useViewTransitionNavigate";
 import { IA } from "./ia";
 
-/** `navigator.connection` is not in lib.dom for this repo's pinned TS
- *  version (see deviceTier.ts's own PerfNavigator) — same narrow, optional
- *  shape rather than an `any` cast. */
 interface PerfNavigator extends Navigator {
   connection?: { saveData?: boolean };
 }
 
 const fetched = new Set<string>();
 
-/** Test/debug seam only — no production caller. Mirrors
- *  useViewTransitionNavigate.ts's resetResolvedChunksForTests. */
+const LOADERS: Record<string, () => Promise<unknown>> = {};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyRoute<M>(
+  key: string,
+  fn: () => Promise<M>,
+  pick?: keyof M,
+): React.LazyExoticComponent<React.ComponentType<any>> {
+  LOADERS[key] = fn;
+  return React.lazy(() =>
+    fn().then((m) => (
+      markChunkResolved(key),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      { default: (pick ? m[pick] : (m as any).default) as React.ComponentType<any> }
+    )),
+  );
+}
+
 export function resetPrefetchedForTests(): void {
   fetched.clear();
 }
 
-function prefersSaveData(): boolean {
+export function preloadRoutePath(targetPath: string): void {
   try {
-    return (navigator as PerfNavigator).connection?.saveData === true;
-  } catch {
-    return false;
-  }
+    if ((navigator as PerfNavigator).connection?.saveData === true) return;
+  } catch { /* ignore */ }
+  if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
+  const key = chunkKeyFor(targetPath.split(/[?#]/)[0] || "");
+  const fn = key ? LOADERS[key] : undefined;
+  if (!key || !fn || fetched.has(key)) return;
+  fetched.add(key);
+  fn().catch(() => fetched.delete(key));
 }
 
-/** Returns a stable callback — `prefetchSection(sectionKey)` — for a caller
- *  to invoke exactly where a dropdown transitions from closed to open. */
 export function usePrefetch(): (sectionKey: string) => void {
   return React.useCallback((sectionKey: string) => {
-    if (prefersSaveData()) return;
-    // See file header: this is deliberately NOT `getDeviceTier() === "low"`.
-    if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
-
-    const section = IA.find((s) => s.key === sectionKey);
-    const url = section?.cols[0]?.items[0]?.p;
-    if (!url || fetched.has(url)) return;
-    fetched.add(url);
-
-    fetch(url, { mode: "same-origin", credentials: "same-origin" }).catch(() => {
-      // A failed prefetch is not a failed navigation — see file header.
-    });
+    const url = IA.find((s) => s.key === sectionKey)?.cols[0]?.items[0]?.p;
+    if (url) preloadRoutePath(url);
   }, []);
 }

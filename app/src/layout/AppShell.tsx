@@ -45,21 +45,18 @@ export interface AppShellProps {
   /** Remove main column padding & scroll (e.g. for view-only pages). */
   fluid?: boolean;
   scan?: boolean;
+  inert?: boolean;
   bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
   children: React.ReactNode;
 }
 
-export function AppShell({ hideRail, fluid, scan, bg, children }: AppShellProps) {
-  // Scroll restoration + post-navigation focus. AppShell remounts per page
-  // (it renders inside each page, below <Routes>), so its effects see the new
-  // main.main — which is exactly what this hook needs and what App.tsx, above
-  // <Suspense>, could never give it.
-  useRouteChrome();
+export function AppShell({ hideRail, fluid, scan, inert, bg, children }: AppShellProps) {
+  useRouteChrome(inert);
 
   return (
     <div className={"art " + (scan ? "scan-on" : "")} style={{ position: "relative" }}>
       <ArtBackground intensity={bg?.intensity || "calm"} scan={scan ?? bg?.scan} />
-      <div className="art-stage" style={{ height: "100%" }}>
+      <div className={inert ? "art-stage-load" : "art-stage"} style={{ height: "100%" }}>
         {/* First focusable element on the page, ahead of NavTop's links. */}
         <a className="skip-link" href="#main">Skip to content</a>
         <NavTop />
@@ -71,7 +68,12 @@ export function AppShell({ hideRail, fluid, scan, bg, children }: AppShellProps)
               reader. Out of flow, so zero CLS. */}
           <ChromeStatus />
           {hideRail ? null : <NetRail />}
-          <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (fluid ? " main--fluid" : "")}>
+          <main
+            id="main"
+            tabIndex={-1}
+            {...(inert ? { "aria-label": "Loading" } : { "aria-labelledby": "page-title" })}
+            className={"main" + (fluid ? " main--fluid" : "")}
+          >
             {children}
           </main>
         </div>

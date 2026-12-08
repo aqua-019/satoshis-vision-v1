@@ -59,94 +59,116 @@ export function detailPhase(s: TxDetailResult["status"]): FeedPhase {
 }
 
 const TXID_RE = /^[0-9a-f]{64}$/i;
-/** Fallback re-poll cadence while a tracked tx is still pending (a tip update missed). */
 const PENDING_POLL_MS = 15_000;
+const MAX_POLL_BACKOFF_MS = 45_000;
+const MAX_CONFIRMED_CACHE = 32;
 
 interface TxRawState {
   raw: ApiTxDetail | null;
   status: "loading" | "ready" | "error";
 }
 
-/**
- * Shared fetch state machine for /api/xmr/tx/<txid>. Fetch ONCE, then RE-FETCH while
- * the tx is still unconfirmed:
- *   • immediately when the chain tip advances (a new block may have mined it), and
- *   • on a ~15s fallback timer (covers a tx mined into a block we already saw, or a
- *     node that briefly lags the tip we observe).
- * STOP permanently once raw.confirmed === true — a confirmed tx's block height is
- * fixed (Monero reorgs are negligible), and confOf then recomputes the live count
- * every render with no further fetch. Both useLiveTx (detail) and useTrackedTxHeight
- * (ribbon) consume this, so the two surfaces resolve the SAME node-reported height.
- */
+interface SharedTxEntry {
+  state: TxRawState;
+  inFlight: boolean;
+  misses: number;
+  lastTip: number;
+  timer: ReturnType<typeof setTimeout> | null;
+  offVis: (() => void) | null;
+  subs: Set<(s: TxRawState) => void>;
+}
+
+const txStore = new Map<string, SharedTxEntry>();
+const LOADING: TxRawState = { raw: null, status: "loading" };
+const ERROR: TxRawState = { raw: null, status: "error" };
+const isPending = (s: TxRawState) => s.status !== "ready" || s.raw?.confirmed !== true;
+const stopTimer = (e: SharedTxEntry) => { if (e.timer !== null) { clearTimeout(e.timer); e.timer = null; } };
+const notify = (e: SharedTxEntry) => { for (const fn of e.subs) fn(e.state); };
+
+function schedulePoll(key: string, e: SharedTxEntry): void {
+  stopTimer(e);
+  if (!e.subs.size || !isPending(e.state) || !isPageActive()) return;
+  const delay = Math.min(MAX_POLL_BACKOFF_MS, PENDING_POLL_MS * Math.pow(1.5, Math.min(e.misses, 3)));
+  e.timer = setTimeout(() => { e.timer = null; fetchSharedTx(key, false); }, delay);
+}
+
+function fetchSharedTx(key: string, initial: boolean): void {
+  const e = txStore.get(key);
+  if (!e || e.inFlight) return;
+  e.inFlight = true;
+  const onFail = () => {
+    e.inFlight = false;
+    e.misses++;
+    if (initial && !e.state.raw) { e.state = ERROR; notify(e); }
+    else schedulePoll(key, e);
+  };
+  getJSON<ApiTxDetail>(`/api/xmr/tx/${key}`).then((r) => {
+    if (r?.txid) {
+      e.inFlight = false;
+      e.misses = 0;
+      e.state = { raw: r, status: "ready" };
+      notify(e);
+      if (isPending(e.state)) schedulePoll(key, e); else stopTimer(e);
+    } else onFail();
+  }).catch(onFail);
+}
+
 function useTxRaw(txid: string, data: MoneroLive): TxRawState {
-  const [state, setState] = React.useState<TxRawState>({ raw: null, status: "loading" });
-
-  // Still pending? Drives whether the tip-advance / interval effects fetch at all.
-  const pending = state.status !== "ready" || state.raw?.confirmed !== true;
-  // The tip PRIMITIVE — NOT `data`. A fresh MoneroLive lands every ~2.5s poll, but the
-  // tip only changes when a block is mined, which is exactly when to re-fetch a pending tx.
+  const key = txid.trim().toLowerCase();
+  const valid = TXID_RE.test(key);
   const tip = chainTip(data);
+  const [state, setState] = React.useState<TxRawState>(() =>
+    valid ? (txStore.get(key)?.state ?? LOADING) : ERROR,
+  );
 
-  // (A) Reset + initial fetch — keyed on txid ONLY. Only this effect sets error / wipes
-  //     the last-good raw (re-polls below keep last-good on a transient miss).
   React.useEffect(() => {
-    let alive = true;
-    setState({ raw: null, status: "loading" });
-    if (!TXID_RE.test(txid)) {
-      setState({ raw: null, status: "error" });
-      return;
+    if (!valid) { setState(txid ? ERROR : LOADING); return; }
+    let e = txStore.get(key);
+    const isNew = !e;
+    if (!e) {
+      e = { state: LOADING, inFlight: false, misses: 0, lastTip: tip, timer: null, offVis: null, subs: new Set() };
+      txStore.set(key, e);
+      if (txStore.size > MAX_CONFIRMED_CACHE) {
+        for (const [k, v] of txStore) {
+          if (!v.subs.size) { stopTimer(v); v.offVis?.(); txStore.delete(k); if (txStore.size <= MAX_CONFIRMED_CACHE) break; }
+        }
+      }
     }
-    getJSON<ApiTxDetail>(`/api/xmr/tx/${txid}`).then((r) => {
-      if (!alive) return;
-      if (r && r.txid) setState({ raw: r, status: "ready" });
-      else setState({ raw: null, status: "error" });
-    });
-    return () => { alive = false; };
-  }, [txid]);
-
-  // (B) Re-fetch when the tip ADVANCES while pending. The tipAtMount ref makes this a
-  //     pure "tip changed" trigger, so it never duplicates (A)'s initial fetch on mount.
-  const tipAtMount = React.useRef(tip);
-  React.useEffect(() => {
-    if (tip === tipAtMount.current) return; // first run / no advance → leave to (A)
-    tipAtMount.current = tip;
-    if (!pending || !TXID_RE.test(txid)) return;
-    let alive = true;
-    getJSON<ApiTxDetail>(`/api/xmr/tx/${txid}`).then((r) => {
-      if (!alive || !r || !r.txid) return; // transient miss → keep last-good
-      setState({ raw: r, status: "ready" });
-    });
-    return () => { alive = false; };
-  }, [txid, tip, pending]);
-
-  // (C) Fallback interval while pending. `tip` is deliberately NOT a dep — including it
-  //     would re-arm the timer on every 2.5s poll so it could never fire.
-  React.useEffect(() => {
-    if (!pending || !TXID_RE.test(txid)) return;
-    let alive = true;
-    let id: ReturnType<typeof setInterval> | null = null;
-
-    const fetchOnce = () => {
-      getJSON<ApiTxDetail>(`/api/xmr/tx/${txid}`).then((r) => {
-        if (!alive || !r || !r.txid) return; // transient miss → keep last-good
-        setState({ raw: r, status: "ready" });
+    const target = e;
+    target.subs.add(setState);
+    if (!target.offVis) {
+      target.offVis = onPageActiveChange((active) => {
+        if (!target.subs.size) return;
+        if (active && isPending(target.state) && target.state.status !== "error") fetchSharedTx(key, false);
+        else stopTimer(target);
       });
+    }
+    if (isNew || target.state.status === "error") {
+      target.state = LOADING;
+      setState(LOADING);
+      fetchSharedTx(key, true);
+    } else {
+      setState(target.state);
+      if (isPending(target.state)) schedulePoll(key, target);
+    }
+    return () => {
+      target.subs.delete(setState);
+      if (!target.subs.size) {
+        stopTimer(target);
+        target.offVis?.();
+        target.offVis = null;
+        if (isPending(target.state)) txStore.delete(key);
+      }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, valid]);
 
-    const start = () => { if (!id) id = setInterval(fetchOnce, PENDING_POLL_MS); };
-    const stop = () => { if (id) { clearInterval(id); id = null; } };
-
-    // v6.0.8: nobody is watching an unconfirmed tx in a hidden tab. Suspend
-    // the 15s poll and fetch once on return — a tx that confirmed while the
-    // tab was away must show as confirmed immediately, not up to 15s later.
-    if (isPageActive()) start();
-    const offVisibility = onPageActiveChange((active) => {
-      if (!alive) return;
-      if (active) { fetchOnce(); start(); } else stop();
-    });
-
-    return () => { alive = false; offVisibility(); stop(); };
-  }, [txid, pending]);
+  React.useEffect(() => {
+    const e = valid ? txStore.get(key) : undefined;
+    if (!e || tip === e.lastTip) return;
+    e.lastTip = tip;
+    if (isPending(e.state) && e.state.status !== "error") fetchSharedTx(key, false);
+  }, [key, valid, tip]);
 
   return state;
 }
@@ -195,28 +217,20 @@ export function useLiveBlock(height: number, data: MoneroLive): BlockDetailResul
   React.useEffect(() => {
     let alive = true;
     setRaw(null);
-    if (!Number.isFinite(height) || height < 0) {
-      setStatus("error");
-      return;
-    }
+    if (!Number.isFinite(height) || height < 0) { setStatus("error"); return; }
     setStatus("loading");
     getJSON<ApiBlockDetail>(`/api/xmr/block/${height}`).then((r) => {
       if (!alive) return;
-      if (r && r.hash) {
-        setRaw(r);
-        setStatus("ready");
-      } else {
-        setStatus("error");
-      }
+      if (r?.hash) { setRaw(r); setStatus("ready"); } else setStatus("error");
     });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [height]);
 
   const known = raw ? data.blocks.find((b) => b.height === raw.height) : undefined;
-  const block = raw ? mapBlockDetail(raw, confOf(raw.height, data), known ? known.reward : null) : null;
-  return { status, block };
+  const enriched = raw && raw.block_weight_limit == null && raw.height === chainTip(data) && data.blockWeightLimit > 0
+    ? { ...raw, block_weight_limit: data.blockWeightLimit }
+    : raw;
+  return { status, block: enriched ? mapBlockDetail(enriched, confOf(enriched.height, data), known?.reward ?? null) : null };
 }
 
 export interface DecoysResult {
@@ -225,33 +239,25 @@ export interface DecoysResult {
   inputs: DecoyInputView[] | null;
 }
 
-/**
- * Real ring-decoy ages via /api/xmr/decoys/<txid> (resolves each ring member's
- * on-chain block height through a batched /get_outs). Lazy: only fetches when
- * `enabled` (e.g. the Inputs section is expanded), since it costs an extra RPC.
- */
+const emptyDecoys = (status: DecoysResult["status"]): DecoysResult => ({ status, tipHeight: null, inputs: null });
+
 export function useLiveDecoys(txid: string, enabled: boolean): DecoysResult {
-  const [state, setState] = React.useState<DecoysResult>({ status: "idle", tipHeight: null, inputs: null });
+  const [state, setState] = React.useState<DecoysResult>(() => emptyDecoys("idle"));
 
   React.useEffect(() => {
     if (!enabled) return;
-    if (!/^[0-9a-f]{64}$/i.test(txid)) {
-      setState({ status: "error", tipHeight: null, inputs: null });
-      return;
-    }
+    if (!TXID_RE.test(txid)) { setState(emptyDecoys("error")); return; }
     let alive = true;
-    setState({ status: "loading", tipHeight: null, inputs: null });
+    setState(emptyDecoys("loading"));
     getJSON<ApiDecoys>(`/api/xmr/decoys/${txid}`).then((r) => {
       if (!alive) return;
-      if (r && Array.isArray(r.inputs)) {
-        setState({ status: "ready", tipHeight: r.tip_height ?? null, inputs: mapDecoys(r) });
-      } else {
-        setState({ status: "error", tipHeight: null, inputs: null });
-      }
+      setState(
+        r && Array.isArray(r.inputs)
+          ? { status: "ready", tipHeight: r.tip_height ?? null, inputs: mapDecoys(r) }
+          : emptyDecoys("error"),
+      );
     });
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [txid, enabled]);
 
   return state;

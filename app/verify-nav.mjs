@@ -298,7 +298,7 @@ R.group('── §3a · main.main (the desktop scroller) at 1440 ─────
   const parked = await scrollTops(page);
   R.ok(Math.abs((parked.main ?? -1) - 400) <= TOL, `parked main.main at 400 (got ${parked.main})`);
 
-  await keyActivate(page, '.tabstrip button', 'legality');
+  await keyActivate(page, '.tabstrip a, .tabstrip button', 'legality');
   await soft(page.waitForFunction(() => location.pathname === '/monero/legality', null, { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
   const afterTab = await scrollTops(page);
@@ -377,7 +377,7 @@ R.group('── §3c · document.scrollingElement at 390 (dual-target) ───
   const parked = await scrollTops(page);
   R.ok(Math.abs((parked.doc ?? -1) - 400) <= TOL, `parked document at 400 (got ${parked.doc})`);
 
-  await keyActivate(page, '.tabstrip button', 'legality');
+  await keyActivate(page, '.tabstrip a, .tabstrip button', 'legality');
   await soft(page.waitForFunction(() => location.pathname === '/monero/legality', null, { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
   const afterTab = await scrollTops(page);

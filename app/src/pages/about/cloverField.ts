@@ -268,8 +268,8 @@ export function composeClover(layout: CloverLayout): CloverTarget {
   const freeAt = new Float32Array(cols * rows);
 
   const c = document.createElement("canvas");
-  c.width = cols;
-  c.height = rows;
+  c.width = 1;
+  c.height = 1;
   const g = c.getContext("2d");
   let filled = 0;
   if (g) {
@@ -313,14 +313,14 @@ export function composeClover(layout: CloverLayout): CloverTarget {
       new Path2D(STEM_PATH),
       new DOMMatrix().translate(cx, cy).scale(sx * LEAF_SCALE, sy * LEAF_SCALE),
     );
-    g.fillStyle = "#fff";
-    g.fill(clover);
-
-    const px = g.getImageData(0, 0, cols, rows).data;
+    // Vector coverage test (4 sub-cell taps, threshold ≥2 ≈ >35% coverage).
+    // Avoids canvas pixel readback completely so Tor Browser's Resist Fingerprinting
+    // never raises a canvas-extraction permission dialog or corrupts the mask.
     for (let y = 0; y < rows; y++) {
       for (let x = 0; x < cols; x++) {
+        const pt = (dx: number, dy: number) => +g.isPointInPath(clover, x + dx, y + dy);
+        if (pt(0.25, 0.25) + pt(0.75, 0.25) + pt(0.25, 0.75) + pt(0.75, 0.75) < 2) continue;
         const i = y * cols + x;
-        if (px[i * 4 + 3] <= 90) continue;
         inside[i] = 1;
         filled++;
         // Formation sweeps outward from the centre, so the clover grows

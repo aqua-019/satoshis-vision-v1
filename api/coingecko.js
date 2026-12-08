@@ -64,6 +64,15 @@ const staleTtlMs = (path) =>
     SPOT_RX.test(path) ? 5 * 60 * 1000
     : TICKERS_RX.test(path) ? 15 * 60 * 1000
     : 30 * 60 * 1000; // market_chart / ohlc
+const MAX_CACHE_ENTRIES = 64;
+const ALLOWED_PARAMS = new Set([
+    'ids',
+    'vs_currencies',
+    'vs_currency',
+    'include_24hr_change',
+    'days',
+    'precision',
+]);
 const lastGoodCache = new Map();
 
 export default async function handler(req, res) {
@@ -73,9 +82,11 @@ export default async function handler(req, res) {
     }
 
     const url = new URL(`https://${CG_TIER.host}/api/v3/` + path);
-    for (const [k, v] of Object.entries(req.query)) {
-        if (k === 'path') continue;
-        url.searchParams.set(k, Array.isArray(v) ? v.join(',') : v);
+    for (const k of Object.keys(req.query).sort()) {
+        if (k === 'path' || !ALLOWED_PARAMS.has(k)) continue;
+        const v = req.query[k];
+        const str = String(Array.isArray(v) ? v.join(',') : (v ?? '')).slice(0, 128);
+        if (str) url.searchParams.set(k, str);
     }
 
     const cacheKey = url.toString();
@@ -129,6 +140,10 @@ export default async function handler(req, res) {
             });
         }
         const data = await upstream.json();
+        if (!lastGoodCache.has(cacheKey) && lastGoodCache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = lastGoodCache.keys().next().value;
+            if (oldestKey !== undefined) lastGoodCache.delete(oldestKey);
+        }
         lastGoodCache.set(cacheKey, { data, at: Date.now() });
         // Edge cache — CoinGecko free-tier rate limits are tight. History is
         // slow-moving so it caches harder; tickers sit in between; spot stays fresh.
@@ -158,7 +173,6 @@ export default async function handler(req, res) {
         if (serveStale('fetch-error')) return;
         return res.status(502).json({
             error: 'fetch failed',
-            detail: err && err.message ? err.message : String(err),
         });
     }
 }

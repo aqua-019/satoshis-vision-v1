@@ -61,7 +61,7 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeReporter } from './verify-reporter.mjs';
 
@@ -76,7 +76,7 @@ let JSON_REDIRECTS = null;
 
 R.group('§1 · both lists load');
 try {
-  const mod = await import(join(APP, 'scripts', 'routes.mjs'));
+  const mod = await import(pathToFileURL(join(APP, 'scripts', 'routes.mjs')).href);
   ROUTES = Array.isArray(mod.ROUTES) ? mod.ROUTES : [];
   REDIRECTS = Array.isArray(mod.REDIRECTS) ? mod.REDIRECTS : null;
   R.ok(REDIRECTS !== null,
@@ -167,7 +167,7 @@ if (comparable) {
    * then moved. Same rule produces it — a path that once served content never
    * 404s — but folding it into "the map's 9" would be false, and this file
    * already records that "12 of 9" is the wrong way to say it. */
-  R.ok(canon.length === 13, `the canonical map has 13 rows (9 map-derived + 3 completeness + 1 relocation), got ${canon.length}`,
+  R.ok(canon.length === 16, `the canonical map has 16 rows (9 map-derived + 3 completeness + 1 relocation + 3 section roots), got ${canon.length}`,
     '/pro is deliberately NOT among them — it never existed as a live route');
   R.ok(drift === 0 && matched === canon.length && matched === json.length,
     `${matched} matched / ${drift} drift`,

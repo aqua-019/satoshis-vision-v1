@@ -28,6 +28,9 @@ export interface ApiTxDetail {
   status: "confirmed" | "mempool";
   confirmed: boolean;
   in_pool: boolean;
+  is_coinbase?: boolean;
+  gen_height?: number | null;
+  miner_reward?: number | null; // piconero (coinbase only)
   block_height: number | null;
   block_hash: string | null;
   block_timestamp: number | null;
@@ -53,9 +56,10 @@ export interface ApiBlockDetail {
   hash: string;
   prev_hash: string;
   timestamp: number;
+  reward?: number | null; // piconero from get_block block_header
   difficulty: number;
   block_weight: number;
-  block_weight_limit?: number;
+  block_weight_limit?: number | null;
   long_term_weight: number;
   tx_count: number;
   nonce: number;
@@ -82,6 +86,9 @@ export interface ApiDecoys {
 export interface RealTxView {
   id: string;
   inMempool: boolean;
+  isCoinbase: boolean;
+  genHeight: number | null;
+  minerReward: number | null; // XMR (coinbase only; RingCT user txs remain null)
   blockHeight: number | null;
   blockHash: string | null;
   blockTimestamp: number | null;
@@ -121,7 +128,7 @@ export interface RealBlockView {
   txCount: number;
   weightBytes: number;
   longTermWeight: number;
-  weightLimit: number;
+  weightLimit: number | null;
   fullnessPct: number | null;
   reward: number | null;
   confirmations: number;
@@ -143,9 +150,9 @@ export interface DecoyInputView {
 
 /* ── label helpers ── */
 
-export function rctTypeLabel(t: number): string {
+export function rctTypeLabel(t: number, isCoinbase = true): string {
   switch (t) {
-    case 0: return "non-RingCT (coinbase)";
+    case 0: return isCoinbase ? "non-RingCT (coinbase)" : "non-RingCT (pre-2017 v1)";
     case 1: return "RingCT (Full)";
     case 2: return "RingCT (Simple)";
     case 3: return "Bulletproof";
@@ -180,6 +187,13 @@ export function txBlockHeight(api: ApiTxDetail): number | null {
  */
 export function mapTxDetail(api: ApiTxDetail, confirmations: number): RealTxView {
   const inMempool = !api.confirmed || api.in_pool === true;
+  const isCoinbase = api.is_coinbase !== undefined
+    ? Boolean(api.is_coinbase)
+    : (api.rct_type === 0 && (api.input_count ?? 0) === 0);
+  const genHeight = typeof api.gen_height === "number" ? api.gen_height : null;
+  const minerReward = isCoinbase && api.miner_reward != null && Number.isFinite(api.miner_reward)
+    ? api.miner_reward / PICO
+    : null;
   const blockHeight = txBlockHeight(api);
   const fee = api.fee != null && Number.isFinite(api.fee) ? api.fee / PICO : null;
   const feePerB = api.fee_rate != null && Number.isFinite(api.fee_rate) ? api.fee_rate : null;
@@ -192,6 +206,9 @@ export function mapTxDetail(api: ApiTxDetail, confirmations: number): RealTxView
   return {
     id: api.txid,
     inMempool,
+    isCoinbase,
+    genHeight,
+    minerReward,
     blockHeight,
     blockHash: api.block_hash ?? null,
     blockTimestamp: api.block_timestamp ?? null,
@@ -200,9 +217,9 @@ export function mapTxDetail(api: ApiTxDetail, confirmations: number): RealTxView
     sizeBytes: api.blob_size != null && Number.isFinite(api.blob_size) ? api.blob_size : null,
     fee,
     feePerB,
-    ringSize: api.ring_size || (api.inputs[0]?.ring_member_count ?? 16),
+    ringSize: isCoinbase ? 0 : (api.ring_size ?? api.inputs[0]?.ring_member_count ?? 16),
     rctType: api.rct_type,
-    rctTypeLabel: rctTypeLabel(api.rct_type),
+    rctTypeLabel: rctTypeLabel(api.rct_type, isCoinbase),
     version: api.version,
     unlockTime: api.unlock_time || 0,
     hasViewTags: !!api.has_view_tags,
@@ -224,7 +241,9 @@ export function mapTxDetail(api: ApiTxDetail, confirmations: number): RealTxView
  * the recent-blocks window (the block-detail RPC omits reward) and passed in.
  */
 export function mapBlockDetail(api: ApiBlockDetail, confirmations: number, reward: number | null): RealBlockView {
-  const weightLimit = api.block_weight_limit || 600000;
+  const weightLimit = api.block_weight_limit != null && api.block_weight_limit > 0 ? api.block_weight_limit : null;
+  const headerReward = api.reward != null && Number.isFinite(api.reward) ? api.reward / PICO : null;
+  const resolvedReward = reward ?? headerReward;
   return {
     height: api.height,
     hash: api.hash,
@@ -244,7 +263,7 @@ export function mapBlockDetail(api: ApiBlockDetail, confirmations: number, rewar
     longTermWeight: api.long_term_weight,
     weightLimit,
     fullnessPct: api.block_weight && weightLimit ? +((api.block_weight / weightLimit) * 100).toFixed(1) : null,
-    reward,
+    reward: resolvedReward,
     confirmations,
     txHashes: Array.isArray(api.tx_hashes) ? api.tx_hashes : [],
     coinbaseTxHash: api.miner_tx_hash,

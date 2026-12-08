@@ -133,29 +133,15 @@ function scrollTargets(): (Element | null)[] {
 }
 
 function readSnap(): Snap {
-  const t = scrollTargets();
-  return [t[0] ? t[0].scrollTop : 0, t[1] ? t[1].scrollTop : 0, t[2] ? t[2].scrollTop : 0];
+  return scrollTargets().map((e) => (e ? e.scrollTop : 0)) as Snap;
 }
 
 function applySnap(snap: Snap): void {
-  const t = scrollTargets();
-  for (let i = 0; i < t.length; i++) {
-    const el = t[i];
-    if (!el) continue;
-    if (el.scrollTop !== snap[i]) el.scrollTop = snap[i];
-  }
+  scrollTargets().forEach((el, i) => { if (el && el.scrollTop !== snap[i]) el.scrollTop = snap[i]; });
 }
 
-/** Every present target within 1px of its target offset. A missing target is
- *  vacuously satisfied — it cannot be scrolled and is not evidence of failure. */
 function snapReached(snap: Snap): boolean {
-  const t = scrollTargets();
-  for (let i = 0; i < t.length; i++) {
-    const el = t[i];
-    if (!el) continue;
-    if (Math.abs(el.scrollTop - snap[i]) > 1) return false;
-  }
-  return true;
+  return scrollTargets().every((el, i) => !el || Math.abs(el.scrollTop - snap[i]) <= 1);
 }
 
 /** Apply `snap`, then keep re-applying for up to RESTORE_FRAMES frames or
@@ -199,13 +185,13 @@ function restoreSnap(snap: Snap): () => void {
  * this hook made ("restore" | "hash" | "top" | "keep") so verify-nav.mjs can
  * assert the PRECEDENCE, not just its visible side effect.
  */
-export function useRouteChrome(): void {
+export function useRouteChrome(skip = false): void {
   const location = useLocation();
   const key = location.key;
 
   // ── history.scrollRestoration, once per document ────────────────────────
   React.useEffect(() => {
-    if (scrollRestorationPinned) return;
+    if (skip || scrollRestorationPinned) return;
     if (typeof window === "undefined" || !window.history) return;
     if (!("scrollRestoration" in window.history)) return;
     try {
@@ -219,6 +205,7 @@ export function useRouteChrome(): void {
 
   // ── restore / reset, synchronously, before the VT snapshot ──────────────
   useIsoLayoutEffect(() => {
+    if (skip) return;
     const saved = positions.get(key);
     let decision: string;
     let cancel: (() => void) | undefined;
@@ -252,6 +239,7 @@ export function useRouteChrome(): void {
 
   // ── save, one capturing document listener, rAF-coalesced ────────────────
   React.useEffect(() => {
+    if (skip) return;
     let raf = 0;
     let pending: Snap | null = null;
 
@@ -293,6 +281,7 @@ export function useRouteChrome(): void {
   // browser announces that one itself, and a page that steals focus on load
   // breaks "start reading from the top".
   React.useEffect(() => {
+    if (skip) return;
     const path = location.pathname;
     if (focusedPathname === null) {
       focusedPathname = path;
@@ -306,5 +295,5 @@ export function useRouteChrome(): void {
     // preventScroll: the scroll position was already decided above, and
     // focus() would otherwise scroll <main> back into view and undo a restore.
     main.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, [location.pathname, skip]);
 }

@@ -20,11 +20,19 @@ import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 export const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
 
 function findChrome() {
+  if (process.env.CHROME_PATH && existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH;
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(root)) return undefined;
-  for (const d of readdirSync(root).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
-    const p = root + '/' + d + '/chrome-linux/chrome';
-    if (existsSync(p)) return p;
+  if (existsSync(root)) {
+    for (const d of readdirSync(root).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
+      const p = root + '/' + d + '/chrome-linux/chrome';
+      if (existsSync(p)) return p;
+    }
+  }
+  for (const winPath of [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ]) {
+    if (existsSync(winPath)) return winPath;
   }
   return undefined;
 }

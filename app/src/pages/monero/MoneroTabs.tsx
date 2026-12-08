@@ -6,41 +6,47 @@
  */
 
 import * as React from "react";
+import { Link } from "react-router-dom";
 import { MONERO_TABS } from "./tabs";
 
 export interface MoneroTabsProps {
   active: string;
-  onChange: (id: string) => void;
+  onChange?: (id: string) => void;
 }
 
-export function MoneroTabs({ active, onChange }: MoneroTabsProps) {
+const TAB_BASE: React.CSSProperties = {
+  display: "inline-block",
+  textDecoration: "none",
+  background: "transparent",
+  cursor: "pointer",
+  border: 0,
+  padding: "10px 16px",
+  fontFamily: "var(--f-mono)",
+  fontSize: "var(--fs-label)",
+  letterSpacing: "0.12em",
+  textTransform: "uppercase",
+  marginBottom: -1,
+};
+
+export function MoneroTabs({ active }: MoneroTabsProps) {
   return (
-    <div className="tabstrip">
+    <div className="tabstrip" role="navigation" aria-label="Monero sections">
       {MONERO_TABS.map((t) => {
         const on = t.id === active;
         return (
-          <button
+          <Link
             key={t.id}
-            type="button"
-            onClick={() => onChange(t.id)}
+            to={t.id === "overview" ? "/monero" : `/monero/${t.id}`}
+            aria-current={on ? "page" : undefined}
             style={{
-              appearance: "none",
-              background: "transparent",
-              cursor: "pointer",
-              border: 0,
+              ...TAB_BASE,
               borderBottom: "2px solid " + (on ? "var(--tk-accent)" : "transparent"),
               color: on ? "var(--tk-accent)" : "var(--ink-60)",
-              padding: "10px 16px",
-              fontFamily: "var(--f-mono)",
-              fontSize: "var(--fs-label)",
-              letterSpacing: "0.12em",
-              textTransform: "uppercase",
               textShadow: on ? "var(--glow-1)" : "none",
-              marginBottom: -1,
             }}
           >
             {t.label}
-          </button>
+          </Link>
         );
       })}
     </div>
