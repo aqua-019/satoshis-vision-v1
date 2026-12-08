@@ -6,7 +6,7 @@
    requires relay.xmr.irish once it is deployed.
    ═══════════════════════════════════════════════════════════════ */
 
-const { nodesFor, markNodeDown, markNodeUp } = require('./_nodes.js');
+const { nodesFor, markNodeDown, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
 
 /* Resolve the cascade PER CALL, never at module scope: _nodes.js sorts
    cold-marked nodes to the back, and a module-scope snapshot would freeze the
@@ -266,22 +266,166 @@ function cacheControlFor(sub, data) {
   return null;
 }
 
+/* ── empty-pool cascade memory ──────────────────────────────────────────────
+   Some public monerod nodes answer /get_transaction_pool with HTTP 200 and an
+   empty/absent `transactions` list while /get_transaction_pool_stats reports a
+   non-empty pool (hundreds of KB). Never call markNodeDown() for this — those
+   nodes are still healthy for get_info/get_block/get_fee_estimate, and another
+   RPC in the same Promise.all would immediately markNodeUp() them. Track them
+   separately for /get_transaction_pool only: fail over to the next cascade
+   node immediately, demote offending nodes to the back of the pool cascade for
+   a cooldown window (never dropping them), warn in server logs, and expose
+   public-default offenders in `empty_pool_nodes` without leaking env-supplied
+   operator hostnames. */
+const EMPTY_POOL_COOLDOWN_MS = 5 * 60_000;
+function newEmptyPoolState() { return new Map(); }
+const EMPTY_POOL = newEmptyPoolState();
+
+function nodeHostPort(url) {
+  try {
+    const u = new URL(url);
+    return u.port ? `${u.hostname}:${u.port}` : u.hostname;
+  } catch (_) {
+    return null;
+  }
+}
+const PUBLIC_MAINNET_HOSTS = new Set(REFERENCE_MAINNET.map(nodeHostPort).filter(Boolean));
+function safeNodeLabel(url) {
+  const hp = nodeHostPort(url);
+  return hp && PUBLIC_MAINNET_HOSTS.has(hp) ? hp : 'configured-node';
+}
+
+function poolStatsNonEmpty(stats) {
+  const ps = stats?.pool_stats;
+  if (!ps || typeof ps !== 'object') return false;
+  return Number(ps.txs_total) > 0 || Number(ps.bytes_total) > 0;
+}
+
+function hasPoolTxs(pool) {
+  return Array.isArray(pool?.transactions) && pool.transactions.length > 0;
+}
+
+function poolNodeOrder(list, emptyState, now = Date.now()) {
+  const fresh = [];
+  const demoted = [];
+  for (const n of list) {
+    const rec = emptyState.get(n);
+    if (rec && now < rec.until) demoted.push(n);
+    else {
+      if (rec && now >= rec.until) emptyState.delete(n);
+      fresh.push(n);
+    }
+  }
+  return fresh.concat(demoted);
+}
+
+function recordEmptyPoolNode(emptyState, url, stats, now = Date.now(), warnImpl = console.warn) {
+  const prev = emptyState.get(url);
+  const count = (prev?.count || 0) + 1;
+  emptyState.set(url, { count, lastAt: now, until: now + EMPTY_POOL_COOLDOWN_MS });
+  warnImpl('[api/xmr] empty mempool list despite non-empty pool_stats:', {
+    node: safeNodeLabel(url),
+    txs_total: stats?.pool_stats?.txs_total ?? null,
+    bytes_total: stats?.pool_stats?.bytes_total ?? null,
+    count,
+  });
+}
+
+function listEmptyPoolNodes(emptyState, now = Date.now()) {
+  const out = [];
+  const seen = new Set();
+  for (const [url, rec] of emptyState.entries()) {
+    if (now >= rec.until) { emptyState.delete(url); continue; }
+    const label = safeNodeLabel(url);
+    if (!seen.has(label)) { seen.add(label); out.push(label); }
+  }
+  return out;
+}
+
+async function fetchPoolJson(node, deadline, fetchImpl, markDown, markUp) {
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
+    const res = await fetchImpl(`${node}/get_transaction_pool`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) { markDown(node); return null; }
+    markUp(node);
+    return await res.json();
+  } catch (_) {
+    markDown(node);
+    return null;
+  }
+}
+
 // ── Route handlers ────────────────────────────────────────────────────────
 
-async function handleMempool() {
-  const [info, pool, stats, feeEst] = await Promise.all([
-    rpc('get_info'),
-    rpcHttp('/get_transaction_pool'),
-    rpcHttp('/get_transaction_pool_stats'),
-    rpc('get_fee_estimate'),   // p4·M9a: the tier vocabulary is the node's, fetched beside the pool it classifies
+async function handleMempool(deps = {}) {
+  const rpcImpl = deps.rpc || rpc;
+  const rpcHttpImpl = deps.rpcHttp || rpcHttp;
+  const nodesImpl = deps.nodes || nodes;
+  const fetchImpl = deps.fetch || fetch;
+  const markDown = deps.markNodeDown || markNodeDown;
+  const markUp = deps.markNodeUp || markNodeUp;
+  const emptyState = deps.emptyPoolState || EMPTY_POOL;
+  const firstSeenState = deps.firstSeenState || FIRST_SEEN;
+  const warnImpl = deps.warn || console.warn;
+  const nowMs = deps.now ?? Date.now();
+
+  const ordered = poolNodeOrder(nodesImpl(), emptyState, nowMs);
+  const deadline = Date.now() + CASCADE_BUDGET_MS;
+
+  const firstPoolAttempt = (async () => {
+    for (let i = 0; i < ordered.length; i++) {
+      if (Date.now() >= deadline) break;
+      const node = ordered[i];
+      const data = await fetchPoolJson(node, deadline, fetchImpl, markDown, markUp);
+      if (data !== null) return { data, node, nextIdx: i + 1 };
+    }
+    return null;
+  })();
+
+  const [info, firstPool, stats, feeEst] = await Promise.all([
+    rpcImpl('get_info'),
+    firstPoolAttempt,
+    rpcHttpImpl('/get_transaction_pool_stats'),
+    rpcImpl('get_fee_estimate'),   // p4·M9a: the tier vocabulary is the node's, fetched beside the pool it classifies
   ]);
+
+  let pool = firstPool?.data ?? null;
+  const statsNonEmpty = poolStatsNonEmpty(stats);
+
+  if (firstPool) {
+    if (hasPoolTxs(pool)) {
+      emptyState.delete(firstPool.node);
+    } else if (statsNonEmpty) {
+      recordEmptyPoolNode(emptyState, firstPool.node, stats, nowMs, warnImpl);
+      pool = null;
+      for (let i = firstPool.nextIdx; i < ordered.length; i++) {
+        if (Date.now() >= deadline) break;
+        const node = ordered[i];
+        const nextData = await fetchPoolJson(node, deadline, fetchImpl, markDown, markUp);
+        if (nextData === null) continue;
+        if (hasPoolTxs(nextData)) {
+          emptyState.delete(node);
+          pool = nextData;
+          break;
+        }
+        recordEmptyPoolNode(emptyState, node, stats, nowMs, warnImpl);
+      }
+    }
+  }
 
   const poolStats = stats?.pool_stats || {};
   const tiers = Array.isArray(feeEst?.fees) && feeEst.fees.length === 4 ? feeEst.fees : null;
-  const nowS = Math.floor(Date.now() / 1000);
+  const nowS = Math.floor(nowMs / 1000);
   const rawTxs = Array.isArray(pool?.transactions) ? pool.transactions : null;
-  if (rawTxs) noteFirstSightings(FIRST_SEEN, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
-  const txs = (rawTxs || []).map(t => poolTxRow(t, tiers, FIRST_SEEN.seen.get(t.id_hash) ?? null));
+  if (rawTxs) noteFirstSightings(firstSeenState, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
+  const txs = (rawTxs || []).map(t => poolTxRow(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null));
 
   // Fee histogram — one bucket per NODE tier, or null when the node gave no
   // tiers (a histogram over a vocabulary nobody published is a fabrication).
@@ -350,7 +494,10 @@ async function handleMempool() {
     /* when this instance began watching the pool (unix s); a row whose
        first_seen_here is null was already present then, or the poll that would
        have stamped it has not happened */
-    first_seen_since: FIRST_SEEN.since,
+    first_seen_since: firstSeenState.since,
+    /* public-default cascade nodes currently recorded as returning an empty
+       /get_transaction_pool list despite non-empty pool_stats */
+    empty_pool_nodes: listEmptyPoolNodes(emptyState, nowMs),
   };
 }
 
@@ -1219,6 +1366,12 @@ module.exports.feeTierIndex = feeTierIndex;
 module.exports.FEE_TIER_LABELS = FEE_TIER_LABELS;
 module.exports.noteFirstSightings = noteFirstSightings;
 module.exports.newFirstSeenState = newFirstSeenState;
+module.exports.handleMempool = handleMempool;
+module.exports.newEmptyPoolState = newEmptyPoolState;
+module.exports.poolStatsNonEmpty = poolStatsNonEmpty;
+module.exports.poolNodeOrder = poolNodeOrder;
+module.exports.listEmptyPoolNodes = listEmptyPoolNodes;
+module.exports.EMPTY_POOL_COOLDOWN_MS = EMPTY_POOL_COOLDOWN_MS;
 
 /* Exported for api/verify-history.mjs (S1-CONTRACT.md D1-D7). Pure helpers
    plus the two RPC-calling handlers, which accept an injectable rpcImpl so

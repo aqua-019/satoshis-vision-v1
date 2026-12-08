@@ -126,6 +126,8 @@ export function NavTop() {
 
   // ── D1542 hover-intent open/close ─────────────────────────────────────
   const [openKey, setOpenKey] = React.useState<string | null>(null);
+  const openKeyRef = React.useRef<string | null>(null);
+  openKeyRef.current = openKey;
   const lastOpenRef = React.useRef<string | null>(null);
   if (openKey) lastOpenRef.current = openKey;
   const renderedKey = lastOpenRef.current;
@@ -292,7 +294,7 @@ export function NavTop() {
     recomputePill();
   }, [recomputePill, location.pathname]);
   React.useEffect(() => {
-    const onResize = () => { recomputePill(); if (openKey) positionPanel(openKey); };
+    const onResize = () => { recomputePill(); if (openKeyRef.current) positionPanel(openKeyRef.current); };
     window.addEventListener("resize", onResize);
     const navEl = navRef.current;
     navEl?.addEventListener("scroll", recomputePill, { passive: true });
@@ -303,7 +305,7 @@ export function NavTop() {
       navEl?.removeEventListener("scroll", recomputePill);
       ro?.disconnect();
     };
-  }, [recomputePill, openKey]);
+  }, [recomputePill]);
 
   const onItemClick = (section: IaSection) => (e: React.MouseEvent<HTMLButtonElement>) => {
     if (e.detail > 0 && isTouch.current && openKey !== section.key) {

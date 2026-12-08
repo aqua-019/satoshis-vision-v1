@@ -1741,7 +1741,14 @@ const ROUTE_BUDGET_GZ = {
                                      //  wrong. Three digits in the comment correcting the
                                      //  digits, which is the argument for pasting a measured
                                      //  table rather than retyping one.
-  '/live/markets/thesis':    96_000, //  87,434 — new: split out of the old /monero/markets tab
+  /* XMRIRISH-20261208-02 RAISED 96,000 -> 97,000, matching p4·M12's exact
+     eager-growth recalibration of /future/outlook below. Nothing on this route
+     changed (MarketsThesisPage chunk is byte-identical): untouched main
+     (62fba83) already measured 95,974 B (26 B margin, 99.97%), so the eager
+     chunk-load retry+reload guard (+186 B gzip across all 19 routes, 89,254 ->
+     89,440) crossed it. 97,000 restores 841 B margin without touching
+     eagerJsGz or totalJsRaw. */
+  '/live/markets/thesis':    97_000, //  96,159 — +186 B EAGER chunk-retry helper (0 B own-chunk change)
   '/live/network':          117_000, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
                                      //  the margin absorbed it — recorded so the next PR sizes
@@ -1874,7 +1881,13 @@ const ROUTE_BUDGET_GZ = {
   //   and `/operate/peers` at 106,000 with 1,587 B. Both are tight and neither
   //   was crossed — p4·06 left `/future` at 497 B on exactly this reasoning
   //   and named it instead. That is where the next touch to either reds.
-  '/operate/node':           92_000, //  83,305
+  /* XMRIRISH-20261208-02 RAISED 92,000 -> 93,000, same eager-growth cause as
+     /live/markets/thesis above (NodePage chunk byte-identical): untouched main
+     (62fba83) measured 91,825 B (175 B margin, 99.81%), so the eager
+     chunk-load retry+reload guard (+186 B gzip across all 19 routes) crossed
+     it by 10 B. 93,000 restores 990 B margin. Note: /about/sources holds
+     under 98,000 (97,934 B, 66 B margin) and is deliberately NOT raised while green. */
+  '/operate/node':           93_000, //  92,010 — +186 B EAGER chunk-retry helper (0 B own-chunk change)
   // p4·04: NEW ROW — the 15th route. Built 97,918 on the FINAL tree, margin
   //  3,082. Set from measurement, never by eye, for the reason the row below
   //  states: a first budget chosen by eye is a ceiling nobody can later argue

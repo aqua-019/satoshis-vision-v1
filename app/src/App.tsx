@@ -12,7 +12,7 @@ import { DataProvider } from "@/data/DataContext";
 import { VisualProvider } from "@/design/VisualContext";
 import { AmbientField } from "@/design/AmbientField";
 import { RootBoundary } from "@/design/RootBoundary";
-import { lazyRoute } from "@/nav/usePrefetch";
+import { lazyRoute, lazyWithRetry } from "@/nav/usePrefetch";
 import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
@@ -66,7 +66,7 @@ const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/Simul
 // prerendering (renderToString, which never awaits a lazy import) resolve to
 // "nothing here" for this boundary rather than a "loading…"-shaped string
 // that would trip the prerenderer's own SUSPENDED_RE resolution loop.
-const ColdBoot = React.lazy(() => import("@/coldboot/ColdBoot").then((m) => ({ default: m.ColdBoot })));
+const ColdBoot = lazyWithRetry("ColdBoot", () => import("@/coldboot/ColdBoot"), "ColdBoot");
 
 // The orb is mounted as its OWN sibling, deliberately NOT inside <ColdBoot>.
 // A ColdBoot-owned orb would unmount the instant ColdBoot reaches phase
@@ -76,7 +76,7 @@ const ColdBoot = React.lazy(() => import("@/coldboot/ColdBoot").then((m) => ({ d
 // survives the collapse" true by construction: nothing has to remember not
 // to unmount it, because nothing is in a position to. The rect flows the
 // other way, via ColdBoot's exported useColdBootOrbState().
-const Orb = React.lazy(() => import("@/coldboot/Orb.tsx").then((m) => ({ default: m.Orb })));
+const Orb = lazyWithRetry("Orb", () => import("@/coldboot/Orb.tsx"), "Orb");
 
 const PAD40: React.CSSProperties = { padding: 40 };
 

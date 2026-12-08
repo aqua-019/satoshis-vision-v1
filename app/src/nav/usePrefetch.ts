@@ -70,6 +70,58 @@ const fetched = new Set<string>();
 
 const LOADERS: Record<string, () => Promise<unknown>> = {};
 
+const RELOAD_KEY = "xmrirish.chunkReload";
+
+/** Retry a failed dynamic import once; if it still fails, reload the page once
+ *  per path (guarded by sessionStorage so persistent failures or blocked
+ *  storage can never loop, and keyed so sibling chunk successes cannot clear
+ *  the guard before the failing chunk settles). */
+function retryImport<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const win = typeof window !== "undefined";
+  const run = (): Promise<T> =>
+    fn().then((m) => {
+      if (win) try {
+        const s = sessionStorage;
+        if (s.getItem(RELOAD_KEY) === `${location.pathname}|${key}`) s.removeItem(RELOAD_KEY);
+      } catch { /* ignore */ }
+      return m;
+    });
+  return run().catch(() =>
+    new Promise<T>((res, rej) => {
+      const retry = () =>
+        run().then(res, (err) => {
+          if (win) {
+            let done = true;
+            try {
+              const s = sessionStorage;
+              const p = `${location.pathname}|`;
+              done = !!s.getItem(RELOAD_KEY)?.startsWith(p);
+              if (!done) s.setItem(RELOAD_KEY, p + key);
+            } catch { /* storage blocked: never loop */ }
+            if (!done) { location.reload(); return; }
+          }
+          rej(err);
+        });
+      if (win) setTimeout(retry, 150);
+      else retry();
+    }),
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyWithRetry<M extends Record<string, any>>(
+  key: string,
+  fn: () => Promise<M>,
+  pick?: keyof M,
+): React.LazyExoticComponent<React.ComponentType<any>> {
+  return React.lazy(() =>
+    retryImport(key, fn).then((m) => ({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      default: (pick ? m[pick] : (m.default ?? Object.values(m).find((v) => typeof v === "function"))) as React.ComponentType<any>,
+    })),
+  );
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyRoute(
   key: string,
@@ -77,13 +129,7 @@ export function lazyRoute(
   fn: () => Promise<Record<string, any>>,
 ): React.LazyExoticComponent<React.ComponentType<any>> {
   LOADERS[key] = fn;
-  return React.lazy(() =>
-    fn().then((m) => (
-      markChunkResolved(key),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      { default: (m.default ?? Object.values(m).find((v) => typeof v === "function")) as React.ComponentType<any> }
-    )),
-  );
+  return lazyWithRetry(key, () => fn().then((m) => (markChunkResolved(key), m)));
 }
 
 export function preloadRoutePath(targetPath: string): void {
