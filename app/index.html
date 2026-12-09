@@ -70,9 +70,9 @@
       // hard reload. design/VisualContext.tsx's <VisualProvider> makes this
       // same `documentElement` write once React mounts (and keeps it in
       // sync with in-session changes); this just gets there first, before
-      // any bundled CSS paints. CSP note: vercel.json sets
-      // `script-src 'self' 'unsafe-inline'`, so this inline script needs no
-      // hash or nonce. localStorage throws in some hardened/.onion browser
+      // any bundled CSS paints. CSP note: vercel.json pins the sha256 hashes of
+      // the inline scripts in `script-src` (no `'unsafe-inline'`), gated by
+      // `app/verify-csp.mjs`. localStorage throws in some hardened/.onion browser
       // configurations (storage disabled, private mode) — default to
       // classic on ANY failure, same default VisualContext's safe context
       // value falls back to. A stored value that is neither "indigo" nor

@@ -459,7 +459,6 @@ module.exports = async (req, res) => {
   const src = String(req.query?.src || "getmonero").toLowerCase();
   const n = Math.min(Math.max(parseInt(req.query?.n, 10) || 5, 1), 20);
 
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 
   try {

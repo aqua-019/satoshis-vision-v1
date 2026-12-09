@@ -532,7 +532,6 @@ export default async function handler(req, res) {
     const deadlineAt = start + DEADLINE_MS;
     const days = parseDays(req.query?.days);
 
-    res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
     /* The module cache is gated by the SAME quality rule as the CDN: a warm

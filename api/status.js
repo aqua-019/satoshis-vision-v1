@@ -116,13 +116,10 @@ const ENDPOINTS = [
 ];
 
 module.exports = async function handler(req, res) {
-  // CORS + Cache-Control set IN-HANDLER, mirroring api/xmr.js:579-582 — this
-  // route needs its own headers because vercel.json declares no `Cache-Control`
-  // header rule for any `/api/*` path, and the `functions` block is optional
-  // (api/coingecko.js has no entry there either).
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  // Cache-Control set IN-HANDLER, mirroring api/xmr.js (same-origin only — no
+  // CORS headers) — this route needs its own headers because vercel.json
+  // declares no `Cache-Control` header rule for any `/api/*` path, and the
+  // `functions` block is optional (api/coingecko.js has no entry there either).
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
