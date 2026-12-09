@@ -128,7 +128,7 @@ OUT (non-goals):
 - [x] `.gitattributes` present; `git ls-files --eol app/index.html` shows `eol=lf`
 - [x] Zero `Access-Control-Allow-*` in vercel.json and `api/**` (comments stripped);
       `api/_tests/verify-cors.mjs` exits 0 and its control goes red
-- [x] All offline gates and every `api/_tests` suite exit 0; `npm run verify:static` exits 0, now including verify-csp
+- [x] All offline gates and every `api/_tests` suite exit 0; `npm run verify:static` exits 0 (now 24 gates, including verify-csp and ../api/_tests/verify-cors)
 - [x] Full `verify:e2e` (now 42) plus fit, mobile, perf-runtime, tracking and memstats. Any Windows-only red
       is paired against `0fb4704` (port swap for vitals)
 - [x] One local commit on `fix/csp-hashes-cors`, NOT pushed
@@ -164,7 +164,7 @@ pr:
 commits: (recorded in git log on `fix/csp-hashes-cors`; single local commit off `0fb4704`)
 deps added: none (`app/package-lock.json` and `dependencies`/`devDependencies` untouched)
 deviations from spec:
-- `§4 CONSTRAINTS` lists `app/package*.json` under Do not touch, while `§3 SCOPE` items 3–4 and `§5 DONE-CRITERIA` require wiring `verify-csp.mjs` into `verify:static` and the browser CSP gate (`verify-csp-dom.mjs`) into `verify:e2e` (now 42 gates) directly after `verify-origins.mjs`. Only those two script strings on lines 14–15 of `app/package.json` were modified; `dependencies`, `devDependencies`, and `app/package-lock.json` are completely untouched.
+- `§4 CONSTRAINTS` lists `app/package*.json` under Do not touch, while `§3 SCOPE` items 3–4 and `§5 DONE-CRITERIA` require wiring `verify-csp.mjs` (plus `../api/_tests/verify-cors.mjs` so CI runs it without editing `ci.yml`) into `verify:static` (now 24 gates) and the browser CSP gate (`verify-csp-dom.mjs`) into `verify:e2e` (now 42 gates) directly after `verify-origins.mjs`. Only those two script strings on lines 14–15 of `app/package.json` were modified; `dependencies`, `devDependencies`, and `app/package-lock.json` are completely untouched.
 - In `.github/workflows/ci.yml`, `hardening gates` runs `npm run verify:static` BEFORE `npm run build` (`dist/` does not exist yet at step 5). `app/verify-csp.mjs` therefore audits `vercel.json` + `app/index.html` + all planted controls always, walks every `dist/**/*.html` whenever `dist/` exists (and enforces `requireDist` if `--require-dist` is passed), and records the `dist/` walk as fixtured only when `dist/` is absent pre-build; `app/verify-csp-dom.mjs` §0 (inside `verify:e2e`, after `Build`) always runs the full `dist/**/*.html` audit with a `>= 29` HTML floor, so CI always enforces both source and built `dist/**/*.html`.
 scope sweep: 14 files total (9 modified + 5 added), all strictly inside §3 IN:
 - Modified (9): `vercel.json`, `app/index.html`, `app/package.json` (`verify:static` & `verify:e2e` scripts only), `api/xmr.js`, `api/nodes.js`, `api/status.js`, `api/feeds.js`, `api/markets.js`, `api/releases.js`.
@@ -195,7 +195,7 @@ verification log (exact counts on `fix/csp-hashes-cors`, Playwright 1.60 bundled
   - `node ../api/_tests/verify-cors.mjs`: EXIT 0 (`17 passed · 0 failed`, 3 planted controls verified)
   - `node ../api/_tests/verify-feeds.mjs`, `verify-history.mjs`, `verify-markets.mjs`, `verify-nodehealth.mjs` (24), `verify-nodes.mjs` (`100 passed · 12 fixtured · 1 skipped · 0 failed`), `verify-releases-pipe.mjs` (`79/0`), `verify-status.mjs` (`28 passed · 6 fixtured · 0 failed`), `verify-tx-parse.mjs` (106): all 8 EXIT 0
   - `node verify-stale.mjs`, `verify-confirmations.mjs`, `verify-txdetail.mjs`, `verify-feedcache.mjs`: all 4 EXIT 0
-  - `npm run verify:static` (all 23 static gates including `verify-csp.mjs`): EXIT 0
+  - `npm run verify:static` (all 24 static gates including `verify-csp.mjs` and `../api/_tests/verify-cors.mjs`): EXIT 0
 - Full 42 `verify:e2e` + 5 standalone browser hardening gates (`47` total, Chromium `148.0.7778.96` against `scripts/serve-dist.mjs`):
   - `42/47` EXIT 0 (`verify-coldboot-live` 22/0, `verify-palette` 50/0, `verify-charts`, `verify-memviews`, `verify-memdetail`, `verify-glide`, `verify-memphone` 451/0, `verify-markets-dom`, `verify-nodes-dom` 22/0, `verify-degraded`, `verify-nojs`, `verify-origins`, `verify-csp-dom` 17/0 [position 13/42: 38 route×width loads 0 violations, pre-paint theme & cb-pending both polarities proven, positive control red], `verify-tor`, `verify-future`, `verify-peers` 72/0, `verify-superstress` 90/0, `verify-explorer` 82/0, `verify-mine` 64/0, `verify-site` 81/0, `verify-terms` 67/0, `verify-thesis` 62/0, `verify-legality` 69/0, `verify-contrast` 32/0, `verify-roles` 72/0, `verify-ground` 43/0, `verify-motion` 25/0, `verify-nav` 129/0, `verify-discrete`, `verify-govern` 50/0, `verify-reduce` 31/0, `verify-allreal-dom`, `verify-tiers-dom`, `verify-cls` 20/0, `verify-failure` 18/0, `verify-resilience-dom` 29/0, `verify-orb` 222/0 [2 skipped], `verify-stream` 17/0, `verify-fit`, `verify-perf`, `verify-tracking` 184/0, `verify-memstats` 80/0).
   - `5/47` Windows-only / machine-calibrated / intermittent failures, ALL FIVE paired against an isolated `0fb4704` worktree build (byte-identical `index-ByCZIVXq.js`) on Chromium 148:
