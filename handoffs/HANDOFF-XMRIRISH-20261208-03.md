@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261208-03
 branch: fix/restricted-mempool-rpc
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: carbon
 owner: carbon
 ---
@@ -123,10 +123,10 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress (committed locally; awaiting push go-ahead)
-archived-closed:
-pr:
-commits: (pending local commit SHA — recorded in git log on `fix/restricted-mempool-rpc`)
+status: done
+archived-closed: 2026-12-09
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/219
+commits: 1bf1db5, d811944 (merged into main as c0a0fd9; PR #219 CI Run #353 green on both jobs)
 deps added: none (`app/package.json` and `app/package-lock.json` untouched)
 deviations from spec:
 - No binary epee `.bin` fallback added because 100% of reachable nodes probed on Vercel `iad1` (2026-12-08, 2 readings) answered clean JSON on `/get_transaction_pool_hashes`.
@@ -161,12 +161,20 @@ verification log (exact commands and counts on `fix/restricted-mempool-rpc`, Pla
     - `verify-mobile.mjs`: HEAD `74 passed · 1 skipped · 2 failed` (320px) vs BASE `74 passed · 1 skipped · 2 failed` (identical).
     - `verify-vitals.mjs` (port-swapped `:4173` ↔ `:4174`): Round 1 (`HEAD :4173` 11/6skip/2fail vs `BASE :4174` 12/4skip/3fail — `/` 3036/401 vs 3804/1156, `/live/mempool` 4408/275 vs 6276/958); Round 2 swapped (`BASE :4173` 15/0skip/4fail vs `HEAD :4174` 16/0skip/3fail — `/` 3280/426 vs 3092/348, `/live/mempool` 4384/246 vs 4288/252 GREEN, `/live/markets` 4860/398 vs 5020/472, `/learn/sim` 5224/356 vs 5264/342). Zero regression across ports.
     - Plus `verify-releases-dom.mjs` §10 intermittent timing race paired across 5 runs on each tree: HEAD 3/5 `74/0` (`CLS 0.00000`) + 2/5 `73/1` (`CLS 0.15190`) vs BASE `37fa9c4` 3/5 `74/0` (`CLS 0.00000`) + 2/5 `73/1` (`CLS 0.15190` / `0.15129`).
-- Explicitly NOT run:
+- Production verification (post-merge on `c0a0fd9`):
+  - Production serves `"v6 · #219"` (`main` `c0a0fd9`).
+  - `/api/status`: `primaryConfigured: false`, 6 `referenceHosts` = `opennode.xmr-tw.org:18089`, `xmr-node.cakewallet.com:18081`, `mainnet.xmr.kernal.eu:18089`, `xmr.privacygateway.io`, `anstee.dev:18081`, `node.chaoswg.dev`.
+  - `/api/xmr/mempool`: 12/12 samples returned real txs (`tx_count` `98→123`, `0.35–1.35 s`) after merge; 4/4 on `2026-12-09 ~14:37Z` (`tx_count` `37`, `0.1–1.1 s`). Before the fix: `2/8`.
+  - Every sample: `pool_source: "pool"`, `receive_time_source: "first_seen"`, `empty_pool_nodes: []`, `restricted_pool_nodes: [xmr-tw, cakewallet, kernal.eu]` (`opennode.xmr-tw.org:18089`, `xmr-node.cakewallet.com:18081`, `mainnet.xmr.kernal.eu:18089`) — `404` is now a per-endpoint cooldown, not a `markNodeDown`.
+- Explicitly NOT run locally (superseded by CI Run `#353` and production verification above):
   - `npm ci` (existing clean `node_modules` already installed matching lockfile; `package.json`/`package-lock.json` untouched).
-  - Live `ubuntu-24.04` GitHub Actions CI run (branch not pushed yet per go-ahead rule).
-  - Live post-deploy production probe of `/api/xmr/mempool` (deferred until after push, CI green, merge, and Vercel deploy).
 notes for ARCHITECTURE.md patch: none required (`UNSUPPORTED_ENDPOINTS` is warm-Lambda-only like `_nodes.js`, `EMPTY_POOL`, and `FIRST_SEEN`; `restricted_pool_nodes` honors `status.js`'s public-host-only redaction rule).
-open questions: none — ready for push go-ahead; once PR `#219` opens, bump `SITE_PR = 219` alongside `handoffs/LOG.md` `#219` in one commit per M11.
+open questions: none — PR `#219` merged as `c0a0fd9` (`v6 · #219` live and verified on xmr.irish); notes and backlog carried forward in §8 below.
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
 - 2026-12-08: Slot 1 (`http://opennode.xmr-tw.org:18089`) stays plain HTTP for latency (`224–345ms` direct `/get_transaction_pool` from `iad1`, vs `1181–1461ms` for the fastest HTTPS direct-pool node) until `MONERO_PRIMARY_NODE` is set.
+- 2026-12-09 (post-merge production verification on `v6 · #219` / `c0a0fd9`):
+  - `opennode.xmr-tw.org` served the full pool from `iad1` on `2026-12-08` but `404`s `/get_transaction_pool` on `2026-12-09` (still answers `get_info` and blocks). Volunteer nodes change daily; no code change now — the per-endpoint `404` cooldown handles it.
+  - Slot 1 is still plain HTTP. `MONERO_PRIMARY_NODE` (Aqua's decision) fixes speed and integrity.
+  - Open: Aqua to delete probe preview `dpl_CqvoUKpgCVCVojJyRvUXMpqmEkP6`.
+  - Backlog carried forward: CSP hashes for the 3 inline scripts, CORS origin restriction, desktop reduced-motion double tables, v7 persistent layout route (loading shell, `#pill`).
