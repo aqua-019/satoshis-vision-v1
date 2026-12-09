@@ -80,7 +80,6 @@ const CACHE_CONTROL_DEGRADED = 's-maxage=30';
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Access-Control-Allow-Origin', '*');
 
   const src = String(req.query?.src || SOURCE).toLowerCase();
 

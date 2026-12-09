@@ -303,10 +303,7 @@ function _resetCache() {
    ───────────────────────────────────────────────────────────────── */
 
 module.exports = async function handler(req, res) {
-  // CORS + Cache-Control set IN-HANDLER
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  // Cache-Control set IN-HANDLER (same-origin only — no CORS headers)
 
   if (req.method === 'OPTIONS') {
     res.status(200).end();
