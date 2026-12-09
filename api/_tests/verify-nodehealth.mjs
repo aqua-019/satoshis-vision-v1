@@ -30,12 +30,12 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const T0 = 1_750_000_000_000;
 
 const HISTORICAL = [
-  'http://node.moneroworld.com:18089',
-  'http://nodes.hashvault.pro:18081',
-  'http://node.community.rino.io:18081',
   'http://opennode.xmr-tw.org:18089',
-  'https://node.sethforprivacy.com:18089',
   'https://xmr-node.cakewallet.com:18081',
+  'https://mainnet.xmr.kernal.eu:18089',
+  'https://xmr.privacygateway.io',
+  'https://anstee.dev:18081',
+  'https://node.chaoswg.dev',
 ];
 
 // Keep a pristine env; several sections mutate it.

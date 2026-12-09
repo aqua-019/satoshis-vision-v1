@@ -29,14 +29,15 @@
        on it surviving a cold start. */
 
 const REFERENCE_MAINNET = [
-  // proven working set — xmr.js's live order, DO NOT reorder:
-  'http://node.moneroworld.com:18089',
-  'http://nodes.hashvault.pro:18081',
-  'http://node.community.rino.io:18081',
+  // Verified 2026-12-08 with two readings from Vercel iad1 (see HANDOFF-XMRIRISH-20261208-03.md).
+  // 3 direct /get_transaction_pool hosts + 3 restricted (hashes+txs) hosts; DO NOT reorder
+  // without updating verify-nodehealth.mjs, verify-tx-parse.mjs, and app/verify-fixtures.mjs:
   'http://opennode.xmr-tw.org:18089',
-  // additional proven fallbacks (previously isolated in api/monero.js, deleted in v6.1.7):
-  'https://node.sethforprivacy.com:18089',
   'https://xmr-node.cakewallet.com:18081',
+  'https://mainnet.xmr.kernal.eu:18089',
+  'https://xmr.privacygateway.io',
+  'https://anstee.dev:18081',
+  'https://node.chaoswg.dev',
 ];
 
 const csv = (v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
