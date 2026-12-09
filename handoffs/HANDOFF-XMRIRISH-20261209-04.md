@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261209-04
 branch: fix/csp-hashes-cors
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: claude
 owner: neon
 ---
@@ -158,13 +158,14 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress (one local commit on `fix/csp-hashes-cors`; awaiting push go-ahead)
-archived-closed:
-pr:
-commits: (recorded in git log on `fix/csp-hashes-cors`; single local commit off `0fb4704`)
+status: done
+archived-closed: 2026-12-09
+pr: #221 (https://github.com/aqua-019/satoshis-vision-v1/pull/221)
+commits: 67a509e, 44e2441, 48a8fd6 (merged as 2067ee5; PR #221 CI Run #359 green on both jobs: `typecheck + build + offline gates` 57s, `hardening gates` 32m44s)
 deps added: none (`app/package-lock.json` and `dependencies`/`devDependencies` untouched)
 deviations from spec:
-- `§4 CONSTRAINTS` lists `app/package*.json` under Do not touch, while `§3 SCOPE` items 3–4 and `§5 DONE-CRITERIA` require wiring `verify-csp.mjs` (plus `../api/_tests/verify-cors.mjs` so CI runs it without editing `ci.yml`) into `verify:static` (now 24 gates) and the browser CSP gate (`verify-csp-dom.mjs`) into `verify:e2e` (now 42 gates) directly after `verify-origins.mjs`. Only those two script strings on lines 14–15 of `app/package.json` were modified; `dependencies`, `devDependencies`, and `app/package-lock.json` are completely untouched.
+- `§4 CONSTRAINTS` lists `app/package*.json` under Do not touch, while `§3 SCOPE` items 3–4 and `§5 DONE-CRITERIA` require wiring `verify-csp.mjs` into `verify:static` and the browser CSP gate (`verify-csp-dom.mjs`) into `verify:e2e` (now 42 gates) directly after `verify-origins.mjs`. Only those two script strings on lines 14–15 of `app/package.json` were modified; `dependencies`, `devDependencies`, and `app/package-lock.json` are completely untouched.
+- **CI-wiring fixup (`48a8fd6`, `verify:static` 23 → 24):** `§3` item 6 assumed an `api/_tests` loop in CI, whereas `.github/workflows/ci.yml` job 1 lists API tests by name so `api/_tests/verify-cors.mjs` initially ran nowhere in CI. Without touching `ci.yml`, `&& node ../api/_tests/verify-cors.mjs` was appended to `app/package.json` `verify:static` (23 → 24 gates), verified 24/24 locally and green in CI Run `#359`.
 - In `.github/workflows/ci.yml`, `hardening gates` runs `npm run verify:static` BEFORE `npm run build` (`dist/` does not exist yet at step 5). `app/verify-csp.mjs` therefore audits `vercel.json` + `app/index.html` + all planted controls always, walks every `dist/**/*.html` whenever `dist/` exists (and enforces `requireDist` if `--require-dist` is passed), and records the `dist/` walk as fixtured only when `dist/` is absent pre-build; `app/verify-csp-dom.mjs` §0 (inside `verify:e2e`, after `Build`) always runs the full `dist/**/*.html` audit with a `>= 29` HTML floor, so CI always enforces both source and built `dist/**/*.html`.
 scope sweep: 14 files total (9 modified + 5 added), all strictly inside §3 IN:
 - Modified (9): `vercel.json`, `app/index.html`, `app/package.json` (`verify:static` & `verify:e2e` scripts only), `api/xmr.js`, `api/nodes.js`, `api/status.js`, `api/feeds.js`, `api/markets.js`, `api/releases.js`.
@@ -204,9 +205,14 @@ verification log (exact counts on `fix/csp-hashes-cors`, Playwright 1.60 bundled
     - `verify-mobile.mjs`: HEAD `74 passed · 1 skipped · 2 failed` (320px) vs `0fb4704` `74 passed · 1 skipped · 2 failed` (identical).
     - `verify-releases-dom.mjs` §10 intermittent CLS race paired over 5 runs each: HEAD `3/5` `74/0` (`CLS 0.00000`) + `2/5` `73/1` (`CLS 0.15190`) vs `0fb4704` `3/5` `74/0` (`CLS 0.00000`) + `2/5` `73/1` (`CLS 0.15190`/`0.15129`).
     - `verify-vitals.mjs` (port-swapped `:4173` ↔ `:4174`): Round 1 (`HEAD :4173` 14/2skip/3fail, `/live/mempool` `4308/228` GREEN vs `0fb4704 :4174` 13/4skip/2fail); Round 2 swapped (`0fb4704 :4173` 13/0skip/6fail vs `HEAD :4174` 14/2skip/3fail). Zero regression across ports.
-- Explicitly NOT run: `npm ci` (`package-lock.json` untouched), GitHub Actions Linux CI (branch unpushed), live production verification (deferred until post-merge per §8).
+- Production verification (`2026-12-09 ~19:40Z`, post-merge on `main` `2067ee5`):
+  - Production serves `"v6 · #221"`. The CSP header pins exactly `oTrM…`/`U3O2…`/`YjFj…` and `script-src` has no `'unsafe-inline'`. Every other directive is unchanged.
+  - The inline scripts in served HTML on `/`, `/live/mempool`, `/learn/sim`, `/about/terms`, `/monero/thesis` and `/operate/node` hash to exactly the 3 pins.
+  - Chromium against production, 6 routes × 1440/390 = 12 loads: 0 `securitypolicyviolation` events, 0 console CSP errors, and the pre-paint theme stamp applied (`data-theme="indigo"`) on all 12.
+  - With `Origin: https://evil.example`, `/api/status`, `/api/xmr/mempool`, `/api/nodes`, `/api/feeds`, `/api/releases` and `/api/markets` return 200 with no `access-control-*` headers; `Cache-Control` is intact. The same-origin mempool still works (57 txs).
+- Explicitly NOT run locally (superseded by CI Run `#359` and production verification above): `npm ci` (`package-lock.json` untouched).
 notes for ARCHITECTURE.md patch: none required (CSP hash pinning and same-origin-only `/api/*` tighten existing `vercel.json` and `api/` security contracts with zero architectural change).
-open questions: none — ready for push go-ahead; once PR `#221` opens, stamp `SITE_PR = 221` and append `handoffs/LOG.md` `#221` in one commit per M11.
+open questions: none — PR `#221` merged as `2067ee5` (`v6 · #221` live and verified on xmr.irish); follow-ups and carried backlog recorded in §8 below.
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
 - 2026-12-09 (claude): post-merge production check for #221:
@@ -216,6 +222,7 @@ open questions: none — ready for push go-ahead; once PR `#221` opens, stamp `S
   (3) Load / and /live/mempool with the console open: zero CSP errors, and the theme persists across a
       hard reload.
   Rollback: Vercel instant rollback to the #220 deployment, then revert the PR.
-- Follow-ups, not in this PR: frame-ancestors 'none', form-action 'self', CSP reporting, drop the
-  deprecated X-XSS-Protection, serve-dist sending the production CSP to every e2e gate,
-  style-src without 'unsafe-inline'.
+- 2026-12-09 (post-merge closure on `v6 · #221` / `2067ee5`): all three checks above verified green in production (details in §7).
+- Follow-ups carried forward (not in this PR):
+  - Security / CSP hardening: `frame-ancestors 'none'`, `form-action 'self'`, CSP reporting, drop the deprecated `X-XSS-Protection`, `serve-dist` sending the production CSP to every e2e gate, and `style-src` without `'unsafe-inline'`.
+  - Carried site backlog: desktop reduced-motion double tables and the v7 persistent layout route (loading shell, `#pill`).
