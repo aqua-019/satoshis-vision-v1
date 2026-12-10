@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261210-06
 branch: fix/reduced-classic-table
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: claude
 owner: neon
 ---
@@ -179,10 +179,10 @@ vercel inspect dpl_CqvoUKpgCVCVojJyRvUXMpqmEkP6 --scope aquatic-17b9f112
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress (local commit ready on fix/reduced-classic-table; unpushed, awaiting Aqua go-ahead)
-archived-closed: pending merge & post-merge write-back PR
-pr: TBD (expected #225; SITE_PR stays 223 and handoffs/LOG.md untouched until PR opens per M11)
-commits: 1 local commit on fix/reduced-classic-table off ec15e5e (unpushed; hash reported on hand-off)
+status: done
+archived-closed: 2026-12-10
+pr: #225 (https://github.com/aqua-019/satoshis-vision-v1/pull/225)
+commits: 7da3765, 3758f04 (merged as 6d80f5d); CI Run #369 (https://github.com/aqua-019/satoshis-vision-v1/actions/runs/48647391902) green on both jobs (typecheck + build + offline gates, hardening gates)
 deps added: none
 deviations from spec:
 - Option A amendment (approved by Aqua after STOP finding): hiding `.mem-table` unconditionally on Classic desktop reduce would hide the ONLY visible pending-tx track marker (`.mem-tbl__r.is-tracked[data-track-idiom="classic"]`) because `ClassicView` unmounts `ClassicLanding`/`ClassicTxFeed` while tracking (`classic.tsx:297`). Scoped the CSS rule to `[data-mem-view="classic"]:has(.classic-txfeed) .mem-table { display: none; }` and added the pending-tx tracking + non-`:has` planted control to `verify-memviews.mjs` Scenario 3 (`verify-tracking.mjs` untouched).
@@ -261,6 +261,10 @@ gates paired against ec15e5e:
   5. `verify-vitals.mjs` (port-swapped `:4173` ↔ `:4174`):
      - Round 1: HEAD `:4173` `16 passed · 3 failed` (`/live/mempool` LCP `4340ms` ✅, blocking `241ms` ✅; `/` LCP `3048ms`, `/live/markets` LCP `4976ms`, blocking `410ms`) vs `ec15e5e` `:4174` `15 passed · 4 failed` (`/` LCP `3160ms`, blocking `424ms`, `/live/markets` LCP `4936ms`, blocking `421ms`).
      - Round 2 (swapped): `ec15e5e` `:4173` `14 passed · 5 failed` (`/live/mempool` LCP `4408ms` ❌, blocking `308ms` ❌) vs HEAD `:4174` `17 passed · 2 failed` (`/live/mempool` LCP `4216ms` ✅, blocking `179ms` ✅; `/` LCP `3004ms`, `/live/markets` LCP `4868ms`).
+production verification (2026-12-10 ~21:45Z, Chromium, live xmr.irish, "v6 · #225"):
+- Classic under reduce: `1440` untracked → fallback hidden, feed visible (`1` table); `769` → feed only; `768` and `390` → fallback only; `1440` no-preference → feed only.
+- `1440` under reduce, tracking a real pending tx (`1790b334…`): feed unmounted, fallback visible, the tracked row `.mem-tbl__r.is-tracked[data-track-idiom="classic"]` visibly marked (`6` visible cells); `1` visible table.
+- `0` CSP violations; CSP unchanged with no `report-uri`/`report-to`; mempool API healthy.
 open questions: none
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
