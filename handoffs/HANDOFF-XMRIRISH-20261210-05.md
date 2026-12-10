@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261210-05
 branch: fix/csp-hardening-2
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: claude
 owner: neon
 ---
@@ -165,13 +165,14 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: in_progress (one local commit on `fix/csp-hardening-2`; awaiting push go-ahead)
-archived-closed:
-pr:
-commits: (recorded in git log on `fix/csp-hardening-2`; single local commit off `a8bd1a6`)
+status: done
+archived-closed: 2026-12-10
+pr: #223 (https://github.com/aqua-019/satoshis-vision-v1/pull/223)
+commits: 5a6dbc6, 1aa89c4 (merged as 4d6d6f8; CI Run #364 green on both jobs: `typecheck + build + offline gates` 54s, `hardening gates` 33m48s)
 deps added: none (`app/package.json` and `app/package-lock.json` untouched; `serve-dist.mjs` uses `node:` built-ins only)
 deviations from spec:
 - In `app/verify-csp-dom.mjs` §4 (`frame-ancestors 'none'`), framing `http://localhost:4173/` (`Loopback` IP address space) from `about:blank` (`Unknown` IP address space) is pre-blocked in Chromium 148 by `net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS` before `frame-ancestors` or `X-Frame-Options` is evaluated (zero CSP console error, vacuous block). §4 therefore serves the cross-origin outer page from an ephemeral loopback server (`http://127.0.0.1:<port>/` — cross-origin by host and port, same Loopback IP address space) so Chromium genuinely fetches `serve-dist`, fails with `net::ERR_BLOCKED_BY_RESPONSE`, and emits the exact `frame-ancestors 'none'` console refusal (and explicitly asserts no `LOCAL_NETWORK_ACCESS` pre-block).
+- PR-creation note: GitHub returned transient HTTP 500s on both GraphQL (`gh pr create`) and REST (`POST /pulls`) immediately after pushing `5a6dbc6` (GitHub incident, resolved ~28 min later); per M11, the `SITE_PR = 223` + `handoffs/LOG.md` stamp (`1aa89c4`) waited until GitHub confirmed PR `#223`.
 scope sweep: 7 files total (6 modified + 1 added), all strictly inside §3 IN:
 - Modified (6): `vercel.json`, `README.md`, `app/scripts/serve-dist.mjs`, `app/verify-csp.mjs`, `app/verify-csp-dom.mjs`, `app/verify-discrete.mjs` (classification `(a)` fix in `armNextFrameProbe` only).
 - Added (1): `handoffs/HANDOFF-XMRIRISH-20261210-05.md`.
@@ -209,9 +210,15 @@ verification log (exact counts on `fix/csp-hardening-2`, Playwright 1.60 bundled
     - `verify-mobile.mjs`: HEAD `74 passed · 1 skipped · 2 failed` (320px) vs `a8bd1a6` `74 passed · 1 skipped · 2 failed` (identical).
     - `verify-coldboot.mjs`: HEAD `217 passed · 1 failed` (`390` at 10x CPU) vs `a8bd1a6` `217 passed · 1 failed` (identical).
     - `verify-vitals.mjs` (port-swapped `:4173` ↔ `:4174`): Round 1 (`HEAD :4173` `12/0/7` vs `BASE :4174` `17/0/2`); Round 2 swapped (`BASE :4173` `16/0/3` [`/` 3012/348, `/live/mempool` 4480/280, `/live/markets` 4804/374, `/learn/sim` 5124/318] vs `HEAD :4174` `16/0/3` [`/` 3056/371, `/live/mempool` 4416/271, `/live/markets` 4812/392, `/learn/sim` 5204/291]). Identical 16/3 tally in swapped round; zero regression.
-- Explicitly NOT run: `npm ci` (`package-lock.json` untouched), GitHub Actions Linux CI (branch unpushed), live production verification (deferred until post-merge per §8).
+- Production verification (`2026-12-10 ~18:20Z`, post-merge on `main` `4d6d6f8`):
+  - Production serves `"v6 · #223"`. The CSP ends `"base-uri 'self'; frame-ancestors 'none'; form-action 'self';"` with the same 3 pins; `X-XSS-Protection` is absent; `X-Frame-Options: DENY` and every other header are unchanged.
+  - Chromium against production, 5 routes × 1440/390 = 10 loads: 0 CSP violations, 0 console CSP errors, and the pre-paint theme applied on all 10.
+  - A cross-origin page iframing `https://www.xmr.irish/` gets `net::ERR_BLOCKED_BY_RESPONSE`, and the `frame-ancestors` refusal is logged.
+  - An off-site form submit on `/live/mempool` raises a `form-action` violation and the URL is unchanged.
+  - `/api/xmr/mempool` with `Origin: https://evil.example`: 200, no `access-control-*`, 48 txs.
+- Explicitly NOT run locally (superseded by CI Run `#364` and production verification above): `npm ci` (`package-lock.json` untouched).
 notes for ARCHITECTURE.md patch: none required (extending `vercel.json` headers and mirroring them in `serve-dist.mjs` aligns test harness fidelity with production without altering runtime architecture).
-open questions: see §8 on CSP violation reporting (privacy decision for Aqua); ready for push go-ahead (stamp `SITE_PR = 223` + `handoffs/LOG.md` `#223` once PR opens per M11; standing rule: never merge code PRs).
+open questions: see §8 on CSP violation reporting (privacy decision for Aqua); PR `#223` merged as `4d6d6f8` (`v6 · #223` live and verified on xmr.irish).
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
 - 2026-12-10 (claude): post-merge production check for #223:
@@ -221,7 +228,7 @@ open questions: see §8 on CSP violation reporting (privacy decision for Aqua); 
   (3) Load /, /live/mempool and /learn/sim with the console open: zero CSP errors, and the mempool
       search still works.
   Rollback: Vercel instant rollback to the #222 deployment, then revert.
-- Open question for Aqua: CSP violation reporting. It would catch real-world breakage, but it sends page
-  URLs to a collector; it should only go to a first-party, no-logging endpoint, if at all.
-- Remaining follow-ups: style-src without 'unsafe-inline'; desktop reduced-motion double tables; v7
-  persistent layout route.
+- 2026-12-10 (post-merge closure on `v6 · #223` / `4d6d6f8`): all checks above verified green in production (details in §7).
+- Carried forward:
+  - Open question for Aqua: CSP violation reporting (privacy — sends page URLs to a collector; only go to a first-party, no-logging endpoint, if at all).
+  - Remaining follow-ups: `style-src` without `'unsafe-inline'`; desktop reduced-motion double tables; v7 persistent layout route (loading shell, `#pill`).
