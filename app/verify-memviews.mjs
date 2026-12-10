@@ -352,28 +352,91 @@ const EXPECT_MEMSTAT = {
 
 function advanceBlocks(n) { head += n; }
 
-/* ── Scenario 3 · item 10: reduced motion → the table, no canvas ───────── */
+/* ── Scenario 3 · item 10: reduced motion → visibility-checked tables, no canvas ── */
 {
   console.log('\n— scenario 3: prefers-reduced-motion —');
+
+  // Shared visibility instrument used across all 10 views, Classic boundary
+  // widths, Classic pending-tx tracking, and both planted controls.
+  // NOTE: `.mem-tbl__r` uses `display: contents`, so its own BoundingClientRect
+  // is 0×0 even when rendered — row visibility therefore checks both the
+  // `.mem-table` container AND a rendered `.mem-tbl__c` cell box inside the row.
+  const measureReduced = (page) => page.evaluate(() => {
+    const isBoxVisible = (el) => {
+      if (!el) return false;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    };
+    const isFallbackRowVisible = (row, fallbackVisible) => {
+      if (!fallbackVisible || !row) return false;
+      const cs = getComputedStyle(row);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      const cells = [...row.querySelectorAll('.mem-tbl__c')];
+      return cells.some((c) => isBoxVisible(c));
+    };
+
+    const memTable = document.querySelector('.mem-table');
+    const fallbackVisible = isBoxVisible(memTable);
+    const fallbackRows = [...document.querySelectorAll('.mem-table .mem-tbl__r:not(.mem-tbl__h)')];
+    const visibleFallbackRows = fallbackRows.filter((row) => isFallbackRowVisible(row, fallbackVisible)).length;
+    const trackedIdiomRows = [...document.querySelectorAll('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="classic"]')];
+    const visibleTrackedIdiomRows = trackedIdiomRows.filter((row) => isFallbackRowVisible(row, fallbackVisible)).length;
+
+    const feed = document.querySelector('.classic-txfeed');
+    const feedVisible = isBoxVisible(feed);
+    const feedRows = [...document.querySelectorAll('.classic-txfeed [role="button"].mp-txgrid')];
+    const visibleFeedRows = feedVisible ? feedRows.filter((row) => isBoxVisible(row)).length : 0;
+
+    return {
+      canvases: document.querySelectorAll('canvas.mem-canvas').length,
+      fallbackPresent: !!memTable,
+      fallbackVisible,
+      rows: document.querySelectorAll('.mem-table .mem-tbl__r').length,
+      visibleFallbackRows,
+      feedPresent: !!feed,
+      feedVisible,
+      visibleFeedRows,
+      visibleTableCount: (fallbackVisible ? 1 : 0) + (feedVisible ? 1 : 0),
+      visibleTrackedIdiomRows,
+      cols: (document.querySelector('.mem-table .mem-tbl')?.style.gridTemplateColumns || '').split(/\s+/).filter(Boolean).length,
+      strip: document.querySelector('[data-memstat="mempool"]')?.getAttribute('data-memstat-value'),
+      stripCount: document.querySelectorAll('[data-memstat]').length,
+      stripKeys: [...document.querySelectorAll('[data-memstat]')]
+        .map((e) => e.getAttribute('data-memstat')).sort(),
+    };
+  });
+
   const p = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   watchErrors(p, 'scenario 3');
   await p.route('**/api/**', fulfil);
   for (const id of VIEWS) {
     try {
       await open(p, id);
-      const r = await p.evaluate(() => ({
-        canvases: document.querySelectorAll('canvas.mem-canvas').length,
-        rows: document.querySelectorAll('.mem-table .mem-tbl__r').length,
-        cols: (document.querySelector('.mem-table .mem-tbl')?.style.gridTemplateColumns || '').split(/\s+/).filter(Boolean).length,
-        strip: document.querySelector('[data-memstat="mempool"]')?.getAttribute('data-memstat-value'),
-        stripCount: document.querySelectorAll('[data-memstat]').length,
-        stripKeys: [...document.querySelectorAll('[data-memstat]')]
-          .map((e) => e.getAttribute('data-memstat')).sort(),
-      }));
+      const r = await measureReduced(p);
       // absent, not merely paused: MemViewShell never calls children() under
       // reduced motion, so the canvas component is never mounted at all
       ok(r.canvases === 0, `item 10 [${id}]: no canvas mounted under reduced motion (${r.canvases})`);
-      ok(r.rows >= 5, `item 10 [${id}]: table fallback carries the data (${r.rows} rows)`);
+      if (id === 'classic') {
+        ok(!r.fallbackVisible && r.visibleFallbackRows === 0,
+          `item 10 [classic @1440]: fallback .mem-table is HIDDEN while ClassicTxFeed is mounted (visible=${r.fallbackVisible}, visibleFallbackRows=${r.visibleFallbackRows})`);
+        ok(r.feedVisible && r.visibleFeedRows >= 5,
+          `item 10 [classic @1440]: .classic-txfeed is VISIBLE with ≥5 rows (visible=${r.feedVisible}, visibleFeedRows=${r.visibleFeedRows})`);
+        ok(r.visibleTableCount === 1,
+          `item 10 [classic @1440]: exactly 1 visible tx table (got ${r.visibleTableCount})`);
+
+        // Planted control A: forcing Classic's .mem-table back to display:block
+        // at 1440 untracked MUST trip the exact same measurement instrument.
+        const styleEl = await p.addStyleTag({ content: '[data-mem-view="classic"] .mem-table { display: block !important; }' });
+        const ctrl = await measureReduced(p);
+        await styleEl.evaluate((el) => el.remove());
+        ok(ctrl.fallbackVisible && ctrl.visibleFallbackRows >= 5 && ctrl.visibleTableCount === 2,
+          `item 10 [classic @1440 CONTROL]: forcing .mem-table display:block goes RED (fallbackVisible=${ctrl.fallbackVisible}, visibleFallbackRows=${ctrl.visibleFallbackRows}, visibleTableCount=${ctrl.visibleTableCount})`);
+      } else {
+        ok(r.fallbackVisible && r.visibleFallbackRows >= 5,
+          `item 10 [${id}]: fallback .mem-table is VISIBLE with ≥5 rows (visible=${r.fallbackVisible}, visibleFallbackRows=${r.visibleFallbackRows})`);
+      }
       ok(r.cols >= 5, `item 10 [${id}]: table has ≥5 columns (${r.cols})`);
       ok(r.strip && r.strip !== '—', `item 10 [${id}]: the stat strip still reports (${r.strip})`);
       // v2·4: stripCount was already COLLECTED three lines above and thrown
@@ -411,6 +474,84 @@ function advanceBlocks(n) { head += n; }
     }
   }
   await p.close();
+
+  // Classic at 1440 under reduce while tracking a PENDING tx (Option A):
+  // ClassicView unmounts ClassicLanding/ClassicTxFeed whenever tracking is set,
+  // so `:has(.classic-txfeed)` stops matching and `.mem-table` stays visible as
+  // the sole tabular reading and the only visible pending-tx marker.
+  {
+    const pt = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    watchErrors(pt, 'scenario 3 [classic pending track]');
+    await pt.route('**/api/**', (route) => {
+      if (route.request().url().includes('/api/xmr/tx/')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            txid: TRACKED_TX, block_height: null, confirmed: false, status: 'pending', in_pool: true,
+            fee: 30_720_000, blob_size: 1538, ring_size: 16, unlock_time: 0, rct_type: 6,
+            inputs: [{ key_offsets: [1, 2, 3], key_image: hex('f') }],
+            outputs: [{ stealth_address: hex('9'), view_tag: 'ab' }],
+          }),
+        });
+      }
+      return fulfil(route);
+    });
+    try {
+      await pt.goto(`${base}/live/mempool?v=classic&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await pt.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 9000 });
+      await pt.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 9000 });
+      await pt.waitForSelector('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="classic"]', { timeout: 9000 });
+      const r = await measureReduced(pt);
+      ok(!r.feedPresent && !r.feedVisible,
+        `item 10 [classic @1440 pending-track]: .classic-txfeed is unmounted while tracking (present=${r.feedPresent})`);
+      ok(r.fallbackVisible && r.visibleFallbackRows >= 5,
+        `item 10 [classic @1440 pending-track]: .mem-table is VISIBLE with ≥5 rows (visible=${r.fallbackVisible}, visibleFallbackRows=${r.visibleFallbackRows})`);
+      ok(r.visibleTableCount === 1,
+        `item 10 [classic @1440 pending-track]: exactly 1 visible tx table (got ${r.visibleTableCount})`);
+      ok(r.visibleTrackedIdiomRows >= 1,
+        `item 10 [classic @1440 pending-track]: .mem-tbl__r.is-tracked[data-track-idiom="classic"] is VISIBLY marked (${r.visibleTrackedIdiomRows})`);
+
+      // Planted control B: injecting the plain (non-:has) rule MUST hide the
+      // fallback and drop the visible pending-tx marker to 0 (RED).
+      const plainRule = await pt.addStyleTag({
+        content: '@media (prefers-reduced-motion: reduce) and (min-width: 769px) { [data-mem-view="classic"] .mem-table { display: none !important; } }',
+      });
+      const ctrl = await measureReduced(pt);
+      await plainRule.evaluate((el) => el.remove());
+      ok(!ctrl.fallbackVisible && ctrl.visibleTrackedIdiomRows === 0,
+        `item 10 [classic @1440 pending-track CONTROL]: plain non-:has rule hides fallback and loses tracked marker (fallbackVisible=${ctrl.fallbackVisible}, visibleTrackedIdiomRows=${ctrl.visibleTrackedIdiomRows})`);
+    } catch (e) {
+      ok(false, `item 10 [classic @1440 pending-track]: ${String(e).split('\n')[0]}`);
+    }
+    await pt.close();
+  }
+
+  // Classic boundary widths under reduce (769, 768, 390) — exact complement,
+  // zero band showing both or neither.
+  for (const [w, h, wantFeed, wantFallback] of [
+    [769, 900, true, false],
+    [768, 900, false, true],
+    [390, 844, false, true],
+  ]) {
+    const pw = await b.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+    watchErrors(pw, `scenario 3 [classic @${w}]`);
+    await pw.route('**/api/**', fulfil);
+    try {
+      await open(pw, 'classic');
+      const r = await measureReduced(pw);
+      ok(r.feedVisible === wantFeed && r.fallbackVisible === wantFallback && r.visibleTableCount === 1,
+        `item 10 [classic @${w}]: feedVisible=${r.feedVisible} (want ${wantFeed}, rows=${r.visibleFeedRows}), fallbackVisible=${r.fallbackVisible} (want ${wantFallback}, rows=${r.visibleFallbackRows}), visibleTables=${r.visibleTableCount}`);
+      if (wantFeed) {
+        ok(r.visibleFeedRows >= 5, `item 10 [classic @${w}]: feed shows ≥5 visible rows (${r.visibleFeedRows})`);
+      } else {
+        ok(r.visibleFallbackRows >= 5, `item 10 [classic @${w}]: fallback shows ≥5 visible rows (${r.visibleFallbackRows})`);
+      }
+    } catch (e) {
+      ok(false, `item 10 [classic @${w}]: ${String(e).split('\n')[0]}`);
+    }
+    await pw.close();
+  }
 }
 
 /* ── Scenario 4 · item 9: 390px ───────────────────────────────────────── */

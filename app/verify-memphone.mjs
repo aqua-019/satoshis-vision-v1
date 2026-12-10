@@ -380,7 +380,7 @@ R.info(`engine: ${engine}`);
 R.info(`base:   ${BASE}`);
 R.info(`stages: ${STAGES.length} (${WIDTHS.length} widths × ${DPRS.length} device pixel ratios)`);
 
-const open = async (stage, extra = {}) => {
+const open = async (stage, extra = {}, view = 'classic') => {
   const ctx = await browser.newContext({
     viewport: { width: stage.w, height: stage.h },
     deviceScaleFactor: stage.dpr,
@@ -391,9 +391,14 @@ const open = async (stage, extra = {}) => {
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.route('**/api/**', fulfil);
-  await p.goto(URL_CLASSIC, { waitUntil: 'networkidle' });
-  await p.waitForSelector('[data-mem-view="classic"]', { timeout: 20000 });
-  await p.waitForSelector('[data-mem-ladder] .mp-block', { timeout: 20000 });
+  const url = view === 'classic' ? URL_CLASSIC : `${BASE}/live/mempool?v=${view}`;
+  await p.goto(url, { waitUntil: 'networkidle' });
+  await p.waitForSelector(`[data-mem-view="${view}"]`, { timeout: 20000 });
+  if (view === 'classic') {
+    await p.waitForSelector('[data-mem-ladder] .mp-block', { timeout: 20000 });
+  } else {
+    await p.waitForSelector('.mem-table .mem-tbl__r:not(.mem-tbl__h)', { timeout: 20000 });
+  }
   await p.waitForTimeout(700);
   return { ctx, p, errs };
 };
@@ -474,16 +479,19 @@ for (const stage of STAGES) {
 }
 // The OTHER state this component renders in, and the reason the defect was not
 // a phone bug: `.mem-table` is display:block under prefers-reduced-motion at
-// ANY width. Measured transposed at 1440 before the fix — 2,008px tall with the
-// labels stacked in a 1,154px column.
+// desktop widths on views that do not duplicate it with ClassicTxFeed (and on
+// Classic itself while tracking). Under XMRIRISH-20261210-06, untracked Classic
+// hides `.mem-table` at >=769px via `:has(.classic-txfeed)`, so we measure the
+// shared `.mem-tbl` desktop-reduce layout here on `orbital` (measured transposed
+// at 1440 before p4·M8 — 2,008px tall with the labels stacked in a 1,154px column).
 {
-  const { ctx, p } = await open({ w: 1440, h: 900, dpr: 1, tag: '1440×900@1 reduce' }, { reducedMotion: 'reduce' });
+  const { ctx, p } = await open({ w: 1440, h: 900, dpr: 1, tag: '1440×900@1 reduce' }, { reducedMotion: 'reduce' }, 'orbital');
   const m = await p.evaluate(READ);
   const t = m.table;
-  R.ok(t && t.headerYs === 1 && t.headerXs === t.headerVisible,
-    `1h [1440×900@1 reduce] · the reduced-motion table lays out as rows too (${t ? t.headerXs : '?'} x on ${t ? t.headerYs : '?'} y) — this state is not a phone and was equally broken`);
+  R.ok(t && t.headerVisible >= 5 && t.headerYs === 1 && t.headerXs === t.headerVisible,
+    `1h [1440×900@1 reduce · orbital] · the reduced-motion table lays out as rows too (${t ? t.headerXs : '?'} x on ${t ? t.headerYs : '?'} y, ${t ? t.headerVisible : 0} visible headers) — this state is not a phone and was equally broken`);
   R.ok(t && t.cols.length >= 5,
-    `1i [1440×900@1 reduce] · and it keeps the FULL column set above 720 (${t ? t.cols.length : 0} columns) — the phone subset is a viewport decision, not a reduced-motion one`);
+    `1i [1440×900@1 reduce · orbital] · and it keeps the FULL column set above 720 (${t ? t.cols.length : 0} columns) — the phone subset is a viewport decision, not a reduced-motion one`);
   await ctx.close();
 }
 

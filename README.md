@@ -151,7 +151,9 @@ injection routes. `frame-ancestors 'none'` stops the site from being framed by
 another origin (agreeing with `X-Frame-Options: DENY` for older browsers).
 `form-action 'self'` prevents forms from posting off-site. `Permissions-Policy`
 denies camera, microphone, geolocation and payment outright rather than leaving
-them to default.
+them to default. There is deliberately no CSP violation reporting
+(`report-uri`/`report-to`), because violation reports would send visitors' page
+URLs to a collector.
 
 To verify the live site rather than this file:
 

@@ -3612,11 +3612,19 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
    complement of `.mem-table { display: block }` at :3049 — above 768 the feed
    shows and the table is hidden; at 768 and below the table shows and the feed
    is hidden. Setting it at 720 would leave a 721-768 band rendering BOTH, which
-   is the duplication this rule exists to remove. Reduced motion at desktop is
-   untouched: `.mem-table` shows there via :1768 and the feed shows too, which
-   is correct at 1538px and is the state verify-memviews scenario 3 measures. */
+   is the duplication this rule exists to remove. At desktop (≥769px) under
+   `prefers-reduced-motion: reduce`, `:has(.classic-txfeed)` hides `.mem-table`
+   ONLY while the feed duplicates it (untracked state; motion-desktop parity;
+   measured 100% overlap). While tracking, `ClassicView` unmounts
+   `ClassicLanding`/`ClassicTxFeed`, so `:has(.classic-txfeed)` stops matching
+   and `.mem-table` remains visible as the only tabular reading AND the only
+   visible pending-tx marker (`.mem-tbl__r.is-tracked`). Engines without `:has()`
+   drop the rule cleanly and show both (a duplicate, never an information loss). */
 @media (max-width: 768px) {
   [data-mem-view="classic"] .classic-txfeed { display: none; }
+}
+@media (prefers-reduced-motion: reduce) and (min-width: 769px) {
+  [data-mem-view="classic"]:has(.classic-txfeed) .mem-table { display: none; }
 }
 
 @media (max-width: 720px) {
