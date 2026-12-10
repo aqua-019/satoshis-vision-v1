@@ -116,22 +116,32 @@ export function readVercelCsp(vercelPath = VERCEL_PATH) {
 /**
  * Audit vercel.json security-header invariants beyond the inline-script hash check:
  *   - No `X-XSS-Protection` header anywhere in `headers[]`.
+ *   - No `Report-To` or `Reporting-Endpoints` header anywhere in `headers[]` (no CSP reporting).
  *   - `X-Frame-Options` in `/(.*)` is `'DENY'`.
  *   - `frame-ancestors` in `/(.*)` CSP is `"'none'"` (agrees with `DENY`).
  *   - `form-action` in `/(.*)` CSP is `"'self'"`.
+ *   - No `report-uri` or `report-to` directive in `/(.*)` CSP.
  */
 export function auditVercelSecurityHeaders(rules) {
   const errors = [];
   const xssHits = [];
+  const reportHeaderHits = [];
   for (const rule of Array.isArray(rules) ? rules : []) {
     for (const h of Array.isArray(rule?.headers) ? rule.headers : []) {
-      if (String(h?.key || '').toLowerCase() === 'x-xss-protection') {
+      const k = String(h?.key || '').toLowerCase();
+      if (k === 'x-xss-protection') {
         xssHits.push(`${rule.source}: ${h.key}=${h.value}`);
+      }
+      if (k === 'report-to' || k === 'reporting-endpoints') {
+        reportHeaderHits.push(`${rule.source}: ${h.key}=${h.value}`);
       }
     }
   }
   if (xssHits.length) {
     errors.push(`deprecated X-XSS-Protection header present: ${xssHits.join('; ')}`);
+  }
+  if (reportHeaderHits.length) {
+    errors.push(`CSP reporting header present (forbidden by privacy decision): ${reportHeaderHits.join('; ')}`);
   }
 
   const rootRule = (Array.isArray(rules) ? rules : []).find((r) => r && r.source === '/(.*)');
@@ -146,6 +156,9 @@ export function auditVercelSecurityHeaders(rules) {
   const { directives } = parseCsp(csp?.value || '');
   const frameAncestors = directives.get('frame-ancestors') ?? null;
   const formAction = directives.get('form-action') ?? null;
+  const reportDirectiveHits = [];
+  if (directives.has('report-uri')) reportDirectiveHits.push(`report-uri ${directives.get('report-uri')}`);
+  if (directives.has('report-to')) reportDirectiveHits.push(`report-to ${directives.get('report-to')}`);
 
   if (frameAncestors !== "'none'") {
     errors.push(`CSP frame-ancestors must be "'none'" (agreeing with X-Frame-Options: DENY), got ${frameAncestors === null ? '(missing)' : `"${frameAncestors}"`}`);
@@ -153,11 +166,16 @@ export function auditVercelSecurityHeaders(rules) {
   if (formAction !== "'self'") {
     errors.push(`CSP form-action must be "'self'", got ${formAction === null ? '(missing)' : `"${formAction}"`}`);
   }
+  if (reportDirectiveHits.length) {
+    errors.push(`CSP reporting directive present (forbidden by privacy decision): ${reportDirectiveHits.join('; ')}`);
+  }
 
   return {
     ok: errors.length === 0,
     errors,
     xssHits,
+    reportHeaderHits,
+    reportDirectiveHits,
     xFrameOptions: xfoVal,
     frameAncestors,
     formAction,
@@ -525,6 +543,12 @@ export function runStaticCspGate({ requireDist = false } = {}) {
   R.ok(hdrAudit.frameAgreement,
     "frame-ancestors is 'none' and agrees with X-Frame-Options: DENY",
     hdrAudit.errors.join('; '));
+  R.ok(hdrAudit.reportDirectiveHits.length === 0,
+    'vercel.json CSP declares no report-uri or report-to directive (Aqua decision: no CSP reporting)',
+    hdrAudit.reportDirectiveHits.join('; '));
+  R.ok(hdrAudit.reportHeaderHits.length === 0,
+    'vercel.json declares no Report-To or Reporting-Endpoints header',
+    hdrAudit.reportHeaderHits.join('; '));
 
   // ── §1b · README.md Security headers parity with vercel.json ───────────
   R.group('§1b · README.md "Security headers" block matches vercel.json');
@@ -678,6 +702,40 @@ export function runStaticCspGate({ requireDist = false } = {}) {
     R.ok(!c7.ok && c7.errors.some((e) => e.includes('form-action')),
       'CONTROL 7: README CSP differing by one directive goes RED',
       c7.errors.join(' | '));
+
+    // Control 8: adding report-uri or report-to directive to CSP -> RED
+    const withReportUriCsp = `${cspRaw} report-uri /api/csp-report;`;
+    const withReportToCsp = `${cspRaw} report-to csp-endpoint;`;
+    const c8UriDoc = auditCspDocuments(withReportUriCsp, [{ name: baseName, html: baseHtml }]);
+    const c8ToDoc = auditCspDocuments(withReportToCsp, [{ name: baseName, html: baseHtml }]);
+    const c8UriHdr = auditVercelSecurityHeaders(rules.map((r) =>
+      r.source !== '/(.*)' ? r : {
+        ...r,
+        headers: r.headers.map((h) =>
+          String(h.key).toLowerCase() === 'content-security-policy' ? { ...h, value: withReportUriCsp } : h),
+      }));
+    const c8ToHdr = auditVercelSecurityHeaders(rules.map((r) =>
+      r.source !== '/(.*)' ? r : {
+        ...r,
+        headers: r.headers.map((h) =>
+          String(h.key).toLowerCase() === 'content-security-policy' ? { ...h, value: withReportToCsp } : h),
+      }));
+    R.ok(!c8UriDoc.ok && !c8ToDoc.ok && !c8UriHdr.ok && c8UriHdr.reportDirectiveHits.length === 1 && !c8ToHdr.ok && c8ToHdr.reportDirectiveHits.length === 1,
+      'CONTROL 8: adding report-uri or report-to to CSP goes RED in both directive and header audits');
+
+    // Control 9: adding Report-To or Reporting-Endpoints header to vercel.json -> RED
+    const c9ReportTo = auditVercelSecurityHeaders(rules.map((r) =>
+      r.source !== '/(.*)' ? r : {
+        ...r,
+        headers: [...r.headers, { key: 'Report-To', value: '{"group":"csp","max_age":10886400,"endpoints":[{"url":"https://xmr.irish/api/csp"}]}' }],
+      }));
+    const c9Endpoints = auditVercelSecurityHeaders(rules.map((r) =>
+      r.source !== '/(.*)' ? r : {
+        ...r,
+        headers: [...r.headers, { key: 'Reporting-Endpoints', value: 'csp="https://xmr.irish/api/csp"' }],
+      }));
+    R.ok(!c9ReportTo.ok && c9ReportTo.reportHeaderHits.length === 1 && !c9Endpoints.ok && c9Endpoints.reportHeaderHits.length === 1,
+      'CONTROL 9: adding Report-To or Reporting-Endpoints header to vercel.json goes RED');
   }
 
   return R.finish();
