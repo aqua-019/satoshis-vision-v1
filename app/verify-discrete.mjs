@@ -78,15 +78,15 @@ const group = (t) => console.log(`\n${t}`);
  *  is a coin flip on a loaded machine; this arms the probe first and lets the
  *  page itself sample the frame. */
 async function armNextFrameProbe(page, expr) {
-  await page.evaluate((src) => {
-    window.__probe = null;
+  // Compile the probe through CDP (page.evaluate with a STRING), which CSP does
+  // not govern. A `new Function` inside the page would run later in the page's
+  // own realm, where production's script-src (no 'unsafe-eval') refuses it.
+  await page.evaluate(`window.__probeFn = () => (${expr}); window.__probe = null;`);
+  await page.evaluate(() => {
     document.addEventListener('keydown', () => {
-      requestAnimationFrame(() => {
-        // eslint-disable-next-line no-new-func
-        window.__probe = new Function('return (' + src + ')')();
-      });
+      requestAnimationFrame(() => { window.__probe = window.__probeFn(); });
     }, { once: true });
-  }, expr);
+  });
 }
 async function readProbe(page) {
   await page.waitForFunction(() => window.__probe !== null, null, { timeout: 5000 });

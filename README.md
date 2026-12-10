@@ -127,22 +127,31 @@ Served on every path, from `vercel.json`. The policy is quoted in full because
 paraphrasing it would cost you the ability to check it.
 
 ```
-Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline';
+Content-Security-Policy: default-src 'self';
+  script-src 'self'
+    'sha256-oTrM0KhgKUwfZitx2kbwO+wUjkw+tJu/KjHO8ZWX4kg='
+    'sha256-U3O2skDv9kUT3nchtlr36zU1I20QAFHVq8R5ZrUBjic='
+    'sha256-YjFjEA8U0RKj72gIOQkEiwtm9bDTKhkYxauIiQiQfTk=';
   style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';
   font-src 'self'; object-src 'none'; base-uri 'self';
+  frame-ancestors 'none'; form-action 'self';
 
 Referrer-Policy:            no-referrer
 X-Frame-Options:            DENY
 X-Content-Type-Options:     nosniff
 Strict-Transport-Security:  max-age=31536000; includeSubDomains; preload
 Permissions-Policy:         camera=(), microphone=(), geolocation=(), payment=()
-X-XSS-Protection:           1; mode=block
 ```
 
-`connect-src 'self'` is the load-bearing line. `object-src 'none'` and
-`base-uri 'self'` close the plugin and base-tag injection routes.
-`Permissions-Policy` denies camera, microphone, geolocation and payment
-outright rather than leaving them to default.
+`connect-src 'self'` is the load-bearing line. `script-src` drops
+`'unsafe-inline'` in favour of the three inline script hashes above, which
+`app/verify-csp.mjs` derives from built HTML and pins on every build.
+`object-src 'none'` and `base-uri 'self'` close the plugin and base-tag
+injection routes. `frame-ancestors 'none'` stops the site from being framed by
+another origin (agreeing with `X-Frame-Options: DENY` for older browsers).
+`form-action 'self'` prevents forms from posting off-site. `Permissions-Policy`
+denies camera, microphone, geolocation and payment outright rather than leaving
+them to default.
 
 To verify the live site rather than this file:
 
