@@ -26,7 +26,7 @@ export function MarketsThesisPage() {
   const navigate = useNavigate();
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs items={["xmr.irish", "live", "markets", "thesis"]} />
       <MarketsThesisTab data={data} navigate={navigate} />
     </PageShell>

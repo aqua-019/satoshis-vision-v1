@@ -23,8 +23,7 @@
  */
 
 import * as React from "react";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
 import { Stat, PanelFrame, Crumbs, Provenance, NodeProvenance, DataLegend } from "@/design/primitives";
 import { ProvNote, type ProvFreshness } from "@/design/provenance";
@@ -484,7 +483,7 @@ export function MarketsPage() {
   const maxVenueVol = venues.length ? venues[0].volUsd : 1;
 
   return (
-    <PageShell width="standard" rail bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.LIVE_MARKETS} status={<NodeProvenance source="coingecko" keys={["market"]} status={data.status} />} />
       <DataLegend sources={["coingecko"]} />
       <PageHeader

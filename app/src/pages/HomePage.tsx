@@ -118,7 +118,7 @@ export function HomePage() {
   const topBlock = data.blocks[0];
 
   return (
-    <PageShell width="wide" className="home-hero" bg={{ intensity: "busy" }}>
+    <PageShell width="wide" className="home-hero">
 
       <Crumbs path={R.HOME} status="Network nominal" />
 

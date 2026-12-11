@@ -25,7 +25,7 @@ export function OutlookPage() {
   const navigate = useNavigate();
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs items={["xmr.irish", "future", "outlook"]} />
       <OutlookTab data={data} navigate={navigate} />
     </PageShell>

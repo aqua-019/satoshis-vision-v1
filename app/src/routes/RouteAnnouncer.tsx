@@ -11,10 +11,8 @@
  * mounted once in App.tsx as a sibling of <Suspense>, above <Routes>, and
  * never unmounts.
  *
- * That is also precisely why it cannot live in AppShell. AppShell is rendered
- * *inside* each page (below <Routes>), so it remounts on every route change —
- * a live region there would be destroyed and recreated on exactly the event it
- * exists to report.
+ * Keeping it above `<Routes>` (a sibling of the layout and redirect routes)
+ * ensures it is always mounted before any announcement, even across redirects.
  *
  * ─── WHY IT IS SILENT ON FIRST RENDER ───────────────────────────────────────
  * `msg` starts as "" and the first location is deliberately skipped. Two
@@ -29,8 +27,8 @@
  *      wrapper and nothing else.
  *
  * ─── WHAT IT SAYS, AND WHY IT IS NOT A DUPLICATE ────────────────────────────
- * The message names the route. The focus move that accompanies it (AppShell
- * sends focus to `<main id="main" tabIndex={-1} aria-labelledby="page-title">`)
+ * The message names the route. The focus move that accompanies it (SiteLayout's
+ * RouteChrome sends focus to `<main id="main" tabIndex={-1} aria-labelledby="page-title">`)
  * says where you now are, in landmark terms. Those are different facts — "a
  * navigation completed" vs "you are in the main content of X" — and a screen
  * reader user needs both; only the second one survives if you skip the region,

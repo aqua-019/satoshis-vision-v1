@@ -53,8 +53,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Crumbs, Pill } from "@/design/primitives";
 import { useUrlState } from "@/routes/useUrlState";
 import { FUTURE_PROTOCOLS } from "./data";
@@ -78,7 +77,7 @@ export function ProtocolPage() {
   const active = isKnown ? FUTURE_PROTOCOLS.find((p) => p.id === requested) ?? null : null;
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       {/* `status` is carried on every state EXCEPT the index, and that is the
           p3·16 duplicate-label rule rather than a whim: on the index the header
           Pill already says "5 protocols", so both slots said the same thing

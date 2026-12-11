@@ -70,8 +70,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { R } from "../../../scripts/routes.mjs";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Stat } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
 import { useReducedMotion } from "@/design/useReducedMotion";

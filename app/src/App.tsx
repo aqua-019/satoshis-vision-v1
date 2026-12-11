@@ -16,6 +16,7 @@ import { lazyRoute, lazyWithRetry } from "@/nav/usePrefetch";
 import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
+import { SiteLayout } from "@/layout/SiteLayout";
 // R (named route constants) + REDIRECTS (the 13 old->new pairs) are the
 // single authority scripts/routes.mjs declares — see that file's header.
 // Every <Route path> below reads through R rather than restating a path
@@ -140,106 +141,96 @@ export function App({ useFeed }: AppProps = {}) {
             <Orb />
           </React.Suspense>
         </HomeOnly>
-        {/* D0745 — the route announcer is a SIBLING of <Suspense>, not a
+        {/* D0745 — the route announcer is a SIBLING of <Routes>, not a
             descendant of any page. A live region has to be in the DOM BEFORE
             the text it announces changes; one that is created in the same
-            commit as its content is not reliably read out. AppShell (which
-            remounts per route) is therefore the one place it could not go. */}
+            commit as its content is not reliably read out. Keeping it mounted
+            here above <Routes> ensures it is always present before any
+            navigation (even across redirects). */}
         <RouteAnnouncer />
-        {/* ONE boundary for the whole router rather than one per route. With a
-            single lazy route the per-route <Suspense> was fine; at eleven it is
-            eleven copies of the same fallback. Placing it outside <Routes> also
-            means a navigation between two lazy routes shows the fallback once,
-            in one place, instead of unmounting and remounting a boundary.
-
-            DELIBERATELY UNRESERVED, measured rather than assumed. v6.1.5 PR B
-            set out to give this fallback and /simulate's a reserved box, on the
-            theory that a ~100px fallback replacing a full-viewport route must
-            shift layout. It does not, on either path:
-
-              cold load  — React 18 keeps the prerendered HTML for a boundary
-                           that suspends during hydration, so the fallback is
-                           never painted. All six routes in verify-cls read
-                           0.0000-0.0012 behind these unreserved fallbacks.
-              client nav — measured directly (verify-cls only ever cold-loads,
-                           so no committed gate covers this): 0.0001 with and
-                           without a `min-height` reserve, 3 runs each, to both
-                           /markets and /simulate.
-
-            And the null result is not vacuous — the treatment demonstrably
-            engaged. The probe captured "loading…", "loading simulators…" and
-            "loading simulator…" actually rendering, with `main` swinging
-            0..4786px across the swap. A route change REPLACES nodes rather than
-            moving them, and layout-shift scores moved elements, so the swap
-            produces no entries to score.
-
-            If you add a reserve here, measure first. */}
-        <React.Suspense fallback={<div className="mono dim" style={PAD40}>loading…</div>}>
+        {/* D0721 — SiteLayout owns the single persistent `<React.Suspense>`
+            boundary inside `#main` so lazy page chunks load inside the
+            mounted chrome. `main.tsx` uses `createRoot`, not `hydrateRoot`,
+            so the prerendered HTML is discarded on boot and nothing hydrates
+            (an earlier comment here claiming React 18 keeps prerendered HTML
+            during hydration was inaccurate). Previously, this outer
+            `fallback={null}` kept `<Footer>` out of the DOM until a lazy page
+            resolved; now that persistent chrome mounts eagerly on boot, both
+            `<Suspense>` fallbacks (SiteLayout and `/learn/sim` below) carry
+            `.route-loading` (`min-height: 100vh`/`100dvh` at `<=768px`) to
+            keep `<Footer>` below the fold with zero CLS. This outer boundary
+            stays as an unreachable safety net (SiteLayout, RedirectTo, and
+            HomePage are all eager) and never emits fallback text into SSR
+            prerenders. */}
+        <React.Suspense fallback={null}>
         <Routes>
-          {/* ── Live ─────────────────────────────────────────────── */}
-          <Route path={R.HOME}                            element={<HomePage />} />
-          <Route path={R.LIVE_MEMPOOL}                     element={<MempoolPage />} />
-          <Route path={`${R.LIVE_MEMPOOL}/tx/:txid`}       element={<MempoolTxPage />} />
-          <Route path={R.LIVE_MARKETS}                     element={<MarketsPage />} />
-          <Route path={R.MARKETS_THESIS}                   element={<MarketsThesisPage />} />
-          <Route path={R.LIVE_NETWORK}                     element={<NetworkPage />} />
+          <Route element={<SiteLayout />}>
+            {/* ── Live ─────────────────────────────────────────────── */}
+            <Route path={R.HOME}                            element={<HomePage />} />
+            <Route path={R.LIVE_MEMPOOL}                     element={<MempoolPage />} />
+            <Route path={`${R.LIVE_MEMPOOL}/tx/:txid`}       element={<MempoolTxPage />} />
+            <Route path={R.LIVE_MARKETS}                     element={<MarketsPage />} />
+            <Route path={R.MARKETS_THESIS}                   element={<MarketsThesisPage />} />
+            <Route path={R.LIVE_NETWORK}                     element={<NetworkPage />} />
 
-          {/* ── Learn ────────────────────────────────────────────── */}
-          <Route path={R.LEARN}                            element={<EducationPage />} />
-          <Route path={`${R.LEARN}/:tab`}                  element={<EducationPage />} />
-          {/* v6.0.7: the lazy chunk needs an error boundary, not just Suspense.
-              Suspense handles "still loading"; it does NOT handle "the fetch
-              failed" — that throw propagated uncaught and blanked the whole app.
-              A dropped chunk is a routine Tor outcome, so this degrades to an
-              inline message and leaves every other route working. */}
-          <Route path={R.LEARN_SIM}  element={
-            <RootBoundary inline={() => (
-              <div className="mono dim" style={PAD40}>
-                the simulators failed to load — this is usually a blocked or dropped
-                request. <a href={R.LEARN_SIM}>Retry</a>, or carry on with the rest of the site.
-              </div>
-            )}>
-              <React.Suspense fallback={<div className="mono dim" style={PAD40}>loading simulators…</div>}><SimulatePage /></React.Suspense>
-            </RootBoundary>
-          } />
+            {/* ── Learn ────────────────────────────────────────────── */}
+            <Route path={R.LEARN}                            element={<EducationPage />} />
+            <Route path={`${R.LEARN}/:tab`}                  element={<EducationPage />} />
+            {/* v6.0.7: the lazy chunk needs an error boundary, not just Suspense.
+                Suspense handles "still loading"; it does NOT handle "the fetch
+                failed" — that throw propagated uncaught and blanked the whole app.
+                A dropped chunk is a routine Tor outcome, so this degrades to an
+                inline message inside #main (with persistent chrome intact) and
+                leaves every other route working. */}
+            <Route path={R.LEARN_SIM}  element={
+              <RootBoundary inline={() => (
+                <div className="mono dim" style={PAD40}>
+                  the simulators failed to load — this is usually a blocked or dropped
+                  request. <a href={R.LEARN_SIM}>Retry</a>, or carry on with the rest of the site.
+                </div>
+              )}>
+                <React.Suspense fallback={<div className="mono dim route-loading">loading simulators…</div>}><SimulatePage /></React.Suspense>
+              </RootBoundary>
+            } />
 
-          {/* ── Monero ───────────────────────────────────────────── */}
-          <Route path={R.MONERO}                           element={<MoneroPage />} />
-          <Route path={`${R.MONERO}/:tab`}                 element={<MoneroPage />} />
+            {/* ── Monero ───────────────────────────────────────────── */}
+            <Route path={R.MONERO}                           element={<MoneroPage />} />
+            <Route path={`${R.MONERO}/:tab`}                 element={<MoneroPage />} />
 
-          {/* ── Future ───────────────────────────────────────────── */}
-          <Route path={R.FUTURE}                           element={<FuturePage />} />
-          <Route path={R.FUTURE_OUTLOOK}                   element={<OutlookPage />} />
-          {/* ONE route for five destinations. `?p=` is read inside the
-              component (useUrlState), exactly as {R.LEARN_SIM} does above —
-              a query is not a path segment, so there is nothing here to
-              enumerate and nothing extra to prerender. */}
-          <Route path={R.FUTURE_PROTOCOL}                  element={<ProtocolPage />} />
+            {/* ── Future ───────────────────────────────────────────── */}
+            <Route path={R.FUTURE}                           element={<FuturePage />} />
+            <Route path={R.FUTURE_OUTLOOK}                   element={<OutlookPage />} />
+            {/* ONE route for five destinations. `?p=` is read inside the
+                component (useUrlState), exactly as {R.LEARN_SIM} does above —
+                a query is not a path segment, so there is nothing here to
+                enumerate and nothing extra to prerender. */}
+            <Route path={R.FUTURE_PROTOCOL}                  element={<ProtocolPage />} />
 
-          {/* ── Operate ──────────────────────────────────────────── */}
-          <Route path={R.OPERATE_NODE}                     element={<NodePage />} />
-          <Route path={R.OPERATE_MINE}                     element={<MinePage />} />
-          <Route path={R.OPERATE_SUPERSTRESS}              element={<SuperstressPage />} />
-          <Route path={R.OPERATE_SUPERSTRESS_EXPLORER}     element={<StressnetExplorerPage />} />
-          <Route path={R.OPERATE_PEERS}                    element={<TrustedPeersPage />} />
+            {/* ── Operate ──────────────────────────────────────────── */}
+            <Route path={R.OPERATE_NODE}                     element={<NodePage />} />
+            <Route path={R.OPERATE_MINE}                     element={<MinePage />} />
+            <Route path={R.OPERATE_SUPERSTRESS}              element={<SuperstressPage />} />
+            <Route path={R.OPERATE_SUPERSTRESS_EXPLORER}     element={<StressnetExplorerPage />} />
+            <Route path={R.OPERATE_PEERS}                    element={<TrustedPeersPage />} />
 
-          {/* ── About ────────────────────────────────────────────── */}
-          <Route path={R.ABOUT_SOURCES}                    element={<SourcesPage />} />
-          <Route path={R.ABOUT_SITE}                       element={<SitePage />} />
-          <Route path={R.ABOUT_TERMS}                      element={<TermsPage />} />
+            {/* ── About ────────────────────────────────────────────── */}
+            <Route path={R.ABOUT_SOURCES}                    element={<SourcesPage />} />
+            <Route path={R.ABOUT_SITE}                       element={<SitePage />} />
+            <Route path={R.ABOUT_TERMS}                      element={<TermsPage />} />
+
+            <Route path="*"          element={<NotFoundPage />} />
+          </Route>
 
           {/* ── Redirects · the 13 old paths, generated from REDIRECTS ──
-              (scripts/routes.mjs — vercel.json's server 301s mirrored 1:1).
-              Static segments outrank a `:param` in react-router v6 by
-              specificity, not declaration order, so e.g. /monero/future
-              (in this list) wins over /monero/:tab (above) regardless of
-              where either is written. RedirectTo owns :param substitution
-              and search/hash preservation — see that file's header. */}
+              Siblings OUTSIDE `<Route element={<SiteLayout />}>` so a redirect
+              never briefly paints site chrome before navigating to its target.
+              Static segments outrank `:param` and `*` in react-router v6 by
+              specificity, not declaration order, so e.g. /monero/future wins
+              over /monero/:tab regardless of nesting. RedirectTo owns :param
+              substitution and search/hash preservation — see that file's header. */}
           {REDIRECTS.map(({ from, to }) => (
             <Route key={from} path={from} element={<RedirectTo to={to} />} />
           ))}
-
-          <Route path="*"          element={<NotFoundPage />} />
         </Routes>
         </React.Suspense>
       </DataProvider>

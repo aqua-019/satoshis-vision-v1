@@ -104,7 +104,7 @@ export function MoneroPage() {
   // the `scrollTo(0, 0)` effect that lived here; it is now useRouteChrome's rule 3,
   // which is the first version of this claim that is actually TRUE on desktop.
   return (
-    <PageShell width={active === "bottomline" || active === "thesis" ? "reading" : "standard"} bg={{ intensity: "calm" }}>
+    <PageShell width={active === "bottomline" || active === "thesis" ? "reading" : "standard"}>
       <Crumbs path={active === "overview" ? R.MONERO : `${R.MONERO}/${active}`} />
       <MoneroTabs active={active} onChange={onChange} />
       {content}

@@ -26,8 +26,7 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
 import { startVt } from "@/design/viewTransition";
 import { FUTURE_PROTOCOLS, ECOSYSTEM, ROADMAP, AUTOMATION_ROWS, DEV_LAB_PULSES, roadmapStatus, type FutureProtocol } from "./future/data";
@@ -196,7 +195,7 @@ export function FuturePage() {
   }, []);
 
   return (
-    <PageShell width="wide" bg={{ intensity: "busy" }}>
+    <PageShell width="wide">
       <Crumbs path={R.FUTURE} status="FCMP++ stressnet live" />
       <PageHeader
         kicker="Roadmap · what is landing, what runs today, what comes after"

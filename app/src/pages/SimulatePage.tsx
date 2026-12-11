@@ -57,7 +57,7 @@ export function SimulatePage() {
   const activeId = notFound ? null : meta.id;
 
   return (
-    <PageShell width="fluid" bg={{ intensity: "calm" }}>
+    <PageShell width="fluid">
       <div style={{ height: "100%", display: "grid", gridTemplateRows: "auto 1fr" }}>
         {/* D0744 — the simulator surface's visible title is ProtoArtboard's
             `<div class="title">`, rendered by 21 protocol modules; promoting

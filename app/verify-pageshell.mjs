@@ -165,7 +165,14 @@ const strays = new Set();
 /** Boot a route to its (skeleton) layout state. Never networkidle — see header. */
 async function visit(route) {
   await p.goto(base + route, { waitUntil: 'domcontentloaded' });
-  await p.waitForSelector('.art-stage', { state: 'attached' });
+  // D0721: SiteLayout renders `.art-stage` eagerly before lazy page chunks
+  // resolve, so wait until the route's own page content (`#page-title` and no
+  // Suspense loading fallback inside `#main`) has committed.
+  await p.waitForFunction(() => {
+    const main = document.getElementById('main');
+    if (!main || !document.getElementById('page-title')) return false;
+    return !/loading(\s+[a-z]+)?…/i.test(main.textContent || '');
+  }, null, { timeout: 25000 });
   await p.waitForTimeout(300); // settle: fonts + first paint of the skeleton
   const want = route.split('?')[0];
   const at = await p.evaluate(() => location.pathname);

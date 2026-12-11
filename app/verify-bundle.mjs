@@ -751,7 +751,8 @@ const BUDGETS = {
      The sum-of-the-two-real-budgets reconciliation this row's own comment
      describes stays lapsed, as it has since #174, and is still not this PR's
      to restore. */
-  totalJsRaw: 1_329_000,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // D0721 persistent layout: raised 1_329_000 -> 1_329_500 (+500 B raw; built 1,329,375, margin 125 B: +628 index, +179 vendor, +202 ColdBoot, -442 across 19 lazy pages = +567 net vs dfa14bb's 1,328,808)
+  totalJsRaw: 1_329_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -2054,7 +2055,7 @@ const ROUTE_BUDGET_GZ = {
   // that reason. `CHUNK_COUNT` is unchanged at 69: the new leaf minted NO
   // chunk, it inlined into the entry group, because NavTop is eager and a
   // module the entry imports lands in the entry.
-  '/about/sources':          98_000, //  95,027
+  '/about/sources':          98_250, // D0721 persistent layout: raised 98_000 -> 98_250 (+250 B gz; built 98,137, margin 113 B: +163 index, +45 vendor, -12 own, +7 shared = +203 net vs dfa14bb's 97,934)
   /* p4·05: NEW ROW — the 16th route. Built 96,154 gzip on the FINAL tree,
      margin 2,846. Set from measurement, never by eye.
      A FOUR-chunk closure — entry + vendor + SitePage + canvasColor — which is

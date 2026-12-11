@@ -25,8 +25,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Provenance, NodeProvenance } from "@/design/primitives";
 import type { ProvSource } from "@/design/primitives";
 import { Swap, SkeletonRows } from "@/design/Skeleton";
@@ -146,7 +145,7 @@ export function SourcesPage() {
   }, [hash]);
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.ABOUT_SOURCES} />
 
       <PageHeader

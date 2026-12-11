@@ -129,8 +129,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill, Stat, NodeProvenance } from "@/design/primitives";
 import { Disclosure } from "@/design/Disclosure";
 import { useMoneroLive } from "@/data/DataContext";
@@ -412,7 +411,7 @@ export function MinePage() {
   const cmd = (id: string, c: string) => <Cmd id={id} cmd={c} copied={copied} setCopied={setCopied} />;
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.OPERATE_MINE} />
       <PageHeader
         kicker="randomx · cpu-first · four platforms"

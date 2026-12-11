@@ -15,7 +15,7 @@ export function MempoolTxPage() {
   // useTxRaw) resolves the REAL block height from the node and flips pending →
   // confirmed on its own. The block is never guessed from the txid hash.
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       {/* D0744 — this page's visible heading is the transaction hash inside
           LiveTxDetail, which is not an <h1> and should not become one (it is
           rendered by a component the /mempool views also embed inline). The

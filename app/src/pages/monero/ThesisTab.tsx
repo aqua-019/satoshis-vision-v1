@@ -49,7 +49,7 @@
  */
 
 import * as React from "react";
-import { PageHeader } from "@/layout/AppShell";
+import { PageHeader } from "@/layout/PageShell";
 import { V6Modal } from "@/pages/future/V6Modal";
 import type { MoneroTabProps } from "./tabs";
 import {

@@ -3,8 +3,7 @@
  */
 
 import * as React from "react";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Stat } from "@/design/primitives";
 import { ProtoStep } from "@/design/ProtoArtboard";
 import { useMoneroLive } from "@/data/DataContext";
@@ -36,7 +35,7 @@ export function NodePage() {
   const [copied, setCopied] = React.useState<string | null>(null);
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.OPERATE_NODE} />
       <PageHeader
         kicker="monerod · five paths · pick one"

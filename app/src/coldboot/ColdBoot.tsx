@@ -33,12 +33,12 @@
  *   otherwise                                    → phase "splash",
  *     `skipDecrypt = sessionStorage flag set OR prefers-reduced-motion`
  *
- * This is a ONE-SHOT read of `window.location.pathname`, deliberately not
- * `useLocation()`. `ColdBoot` lives outside `<Routes>` and is never unmounted
- * by navigation, so its own React state already satisfies "mounts once,
- * never re-arms" — the only way to violate that would be to make the
- * decision REACTIVE to a later route match, which `useLocation()` would do
- * and a one-shot read cannot.
+ * The initial arming decision is a ONE-SHOT read of `window.location.pathname`
+ * so `ColdBoot` mounts once and never re-arms when a visitor later returns to
+ * `/`. It still observes `useLocation().pathname` solely to cancel an active
+ * splash/handoff and clear `#main`'s inline handoff styles if the visitor
+ * navigates away from `/` mid-sequence (with D0721's persistent `#main`, any
+ * leftover `opacity`/`transform`/`filter` would otherwise persist site-wide).
  *
  * ── THE TWO CLOCKS ──────────────────────────────────────────────────────
  * `T` (decrypt) is `./schedule`'s existing pure function — this file only
@@ -157,6 +157,7 @@
  */
 
 import * as React from "react";
+import { useLocation } from "react-router-dom";
 import { drawField, fieldReport, isNarrowStage } from "./field";
 import { T, E, seg, clamp01, lerp, EFFECTIVE_MS, EFFECTIVE_NARROW_MS, WALL_CEIL_FACTOR } from "./schedule";
 import { ColdBootConsole } from "./ColdBootConsole";
@@ -513,6 +514,7 @@ function consoleWrapStyle(visible: boolean): React.CSSProperties {
 
 export function ColdBoot(): React.JSX.Element | null {
   const reduced = useReducedMotion();
+  const { pathname } = useLocation();
 
   // Decided ONCE — see the file header's "MOUNT POLICY" section for why this
   // is a ref-guarded render-time read rather than an effect.
@@ -639,6 +641,19 @@ export function ColdBoot(): React.JSX.Element | null {
   React.useEffect(() => {
     patchOrbState({ live: phase === "splash" || phase === "handoff" });
   }, [phase]);
+
+  // D0721: `#main` is now persistent across client navigations. If a visitor
+  // navigates away from `/` while ColdBoot is still in splash or handoff,
+  // tear down the overlay immediately and clear every inline style ColdBoot
+  // wrote onto `#main` so nothing leaks onto the destination route.
+  React.useEffect(() => {
+    if (pathname === R.HOME) return;
+    if (phase === "splash" || phase === "handoff") {
+      clearHandoffStyles(stageRef.current, document.getElementById("main"));
+      patchOrbState({ active: false, live: false, travelling: false });
+      setPhase("done");
+    }
+  }, [pathname, phase]);
 
   // ── decrypt: the T ramp + canvas, or the "already resolved" immediate
   //    reveal (revisit / reduced motion). Runs while phase === "splash". ──
@@ -902,6 +917,7 @@ export function ColdBoot(): React.JSX.Element | null {
     return () => {
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
+      clearHandoffStyles(stageEl, mainEl);
     };
   }, [phase, reduced]);
 

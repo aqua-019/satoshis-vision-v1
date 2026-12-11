@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { PageHeader } from "@/layout/AppShell";
+import { PageHeader } from "@/layout/PageShell";
 import { Card } from "@/design/primitives";
 import { PROTOCOL_PRIMITIVES_META, PROTOCOL_METAPHORS_META, type ProtocolMetaBase } from "@/views/protocol-meta";
 import { R } from "../../../scripts/routes.mjs";

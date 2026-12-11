@@ -58,8 +58,7 @@ import * as React from "react";
 // on a site whose whole point is that the live tiers keep running.
 import { Link } from "react-router-dom";
 
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
 import { Disclosure } from "@/design/Disclosure";
 import {
@@ -295,7 +294,7 @@ export function SuperstressPage() {
     });
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       {/* NO `status` on the crumbs, and that is a fix rather than an omission.
           It first read `${SUPERBRAIN_APPS.length} apps` — the SAME words as
           the header pill three lines below, so the page said "5 APPS" twice
