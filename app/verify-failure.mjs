@@ -216,7 +216,7 @@ R.group('A · killing ONE endpoint degrades exactly the panels it feeds');
   await mock(ctx, []);                       // everything healthy first
   const page = await ctx.newPage();
   await page.goto(base + '/live/network', { waitUntil: 'load' });
-  await page.waitForFunction((h) => document.body.innerText.includes(h),
+  await page.waitForFunction((h) => (document.querySelector('main#main')?.innerText || '').includes(h),
     H.toLocaleString('en-US'), { timeout: 15000 }).catch(() => {});
 
   const healthy = await panelsByKey(page);
@@ -405,7 +405,7 @@ R.group('B · the mirror image — a different endpoint degrades a different set
   await mock(ctx, []);
   const page = await ctx.newPage();
   await page.goto(base + '/live/network', { waitUntil: 'load' });
-  await page.waitForFunction((h) => document.body.innerText.includes(h),
+  await page.waitForFunction((h) => (document.querySelector('main#main')?.innerText || '').includes(h),
     H.toLocaleString('en-US'), { timeout: 15000 }).catch(() => {});
 
   await ctx.unroute('**/api/xmr/**');

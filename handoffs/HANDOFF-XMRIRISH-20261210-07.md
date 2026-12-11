@@ -228,7 +228,7 @@ npm run verify:memstats
 status: ready_for_push
 archived-closed: pending
 pr: #227
-commits: 0bca427 (feature) + stamp commit (SITE_PR = 227, handoffs/LOG.md, Linux verify-vitals notes)
+commits: 0bca427 (feature) + cea1dec (stamp SITE_PR = 227, handoffs/LOG.md, Linux verify-vitals notes) + verify-failure (a) fixup commit
 deps added: none
 deviations from spec:
   1. Approved verify-bundle.mjs raises (after reverting all 5 temporary code size-trim files — app/src/routes/shell.ts, app/src/layout/SiteLayout.tsx, app/src/App.tsx, app/src/layout/PageShell.tsx, app/src/coldboot/ColdBoot.tsx — so no code bends to fit a budget):
@@ -237,7 +237,8 @@ deviations from spec:
   2. Approved Option 1A Footer CLS (b) fix: added `.route-loading { padding: 40px; }` and `@media (max-width: 768px) { .route-loading { min-height: 100vh; min-height: 100dvh; } }` in app/src/styles.css (+78 B raw / +22 B gz CSS), applied to both `<React.Suspense>` fallbacks (SiteLayout.tsx and `/learn/sim` in App.tsx). Desktop layout and all loaded pages at 1440/390 are pixel-identical; phones keep `<Footer>` below the fold during lazy-chunk load because `main.tsx` uses `createRoot` (not `hydrateRoot`) and discards SSR HTML on boot. Corrected App.tsx's outdated hydration comment to state this plainly.
   3. Approved (a) fix in app/verify-pageshell.mjs: updated ONLY `visit()` to wait for `#main`, `#page-title`, and no `/loading(\s+[a-z]+)?…/i` fallback inside `#main` (instead of `.art-stage`, which eager SiteLayout now paints on frame 0). `ROUTES` and all assertions are byte-identical.
   4. Approved (a) fix in app/verify-motion.mjs: changed `sel` to `#nav-dd-panel.on a[href="${href}"]` and waited for `location.pathname === '/'` after `clickNavLink(page, '/')` (persistent `#main` never unmounts, and persistent NavTop keeps `.dd` mounted during its 140 ms opacity fade-out). Note: a closing `.dd` already has `pointer-events: none` (styles.css:595), so the fade-out cannot swallow real clicks — this is a gate fix only.
-  5. AppShell.tsx deleted (no gate imports it); `PageHeader` moved into PageShell.tsx so `CHUNK_COUNT` stays 80 within `76±4`. Outer `<React.Suspense fallback={null}>` kept in App.tsx as an unreachable safety net (SiteLayout, RedirectTo, HomePage are eager; never emits fallback text into SSR).
+  5. Approved (a) fix in app/verify-failure.mjs (lines 219 and 408 only; caught in CI Run #374): scoped the `/live/network` height wait from `document.body.innerText.includes(h)` to `(document.querySelector('main#main')?.innerText || '').includes(h)` because eager SiteLayout mounts `<NetRail />` for `/live/network` (`rail: true`) before `NetworkPage-*.js` commits, so the mocked height rendered in `<NetRail />` 98 ms before `[data-panel-key]` panels mounted.
+  6. AppShell.tsx deleted (no gate imports it); `PageHeader` moved into PageShell.tsx so `CHUNK_COUNT` stays 80 within `76±4`. Outer `<React.Suspense fallback={null}>` kept in App.tsx as an unreachable safety net (SiteLayout, RedirectTo, HomePage are eager; never emits fallback text into SSR).
 scope sweep (every file touched, and why):
   - app/src/routes/shell.ts (new): route table `SHELL_ROUTES` + `shellFor(pathname)` via `matchPath` covering all 29 prerendered routes, `:tab`, `/live/mempool/tx/:txid`, and `*` NotFound.
   - app/src/layout/SiteLayout.tsx (new): persistent chrome (`ArtBackground` with `data-intensity`, skip link, `NavTop`, `ChromeStatus`, `NetRail` when `rail`, `main#main` with `main--fluid` when `fluid`, `<React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}><Outlet /><RouteChrome /></React.Suspense>`, `Footer`) + reactive `gridTemplateColumns: "1fr"` rail ratchet.
@@ -252,6 +253,7 @@ scope sweep (every file touched, and why):
   - app/verify-shell.mjs (new) + app/package.json (1 line in `verify:e2e` right after `verify-nav.mjs`, 42 -> 43): D0721 gate §0–§7 + controls.
   - app/verify-pageshell.mjs: (a) `visit()` wait fix only.
   - app/verify-motion.mjs: (a) `#nav-dd-panel.on` + `pathname === '/'` wait fix only.
+  - app/verify-failure.mjs: (a) lines 219 & 408 height wait scoped to `main#main` only.
   - app/verify-bundle.mjs: 2 approved ceiling raises with D0721 one-line comments.
   - handoffs/HANDOFF-XMRIRISH-20261210-07.md: this handoff.
 route table (route → rail/fluid/intensity) and verify-pageshell parity:
@@ -299,6 +301,7 @@ gates red under the change, (a)/(b) and fix:
   - `verify-releases-dom.mjs §10` (`CLS 0.11256` <= 0.005): **(b)** — identical `95/844` Footer shift at 390x844. Fixed with Option 1A; re-run **74/74 PASS** (`CLS 0.00000`) in full chain and 4/5 parity with `dfa14bb` (1/5 pre-existing `t≈77ms` SSR topbar webfont wrap `0.15190` before `createRoot`).
   - `verify-pageshell.mjs` (3 routes found 0 `.page-shell` at 1920): **(a)** — `visit()` waited on `.art-stage`, now painted on frame 0 by eager SiteLayout before lazy page chunks commit. Fixed `visit()` only; re-run **EXIT 0**.
   - `verify-motion.mjs §3` (deterministic timeout clicking `#nav-dd-panel a[href="/live/mempool"]`): **(a)** — persistent NavTop keeps `.dd` mounted during its 140 ms fade-out (`pointer-events: none` already prevents click swallowing at `styles.css:595`, but bare `state: 'visible'` matched the fading-out panel before `visibility: hidden`). Fixed selector to `#nav-dd-panel.on` and waited for `pathname === '/'`; re-run **25/25 PASS** (3/3 runs).
+  - `verify-failure.mjs §A` (CI Run #374: `0 tagged` panels 98 ms before `NetworkPage` mounted): **(a)** — eager SiteLayout mounted `<NetRail />` (`rail: true`) before `NetworkPage` resolved, satisfying `document.body.innerText.includes(height)` early. Scoped lines 219 & 408 height wait to `main#main`; re-run **18/18 PASS**.
   - `verify-shell.mjs §0b` (new gate bug): `SUSPENDED_RE` scanned full HTML instead of `#root`, matching `"loading nothing."` in `app/index.html` `<head>` comment. Scoped to `<div id="root">...</body>`; re-run **89/89 PASS**.
 gates paired against dfa14bb:
   - Full 49-gate browser chain under serve-dist real headers (Chromium 148): **45/49 EXIT 0** (`verify-csp` 39/0, `verify-cors` 17/0, `verify:static` 24/24, `api/_tests` 9/9, `verify-shell` 89/0, `verify-cls` 20/0, `verify-releases-dom` 74/0, `verify-motion` 25/0, `verify-nav` 129/0, `verify-orb` 222/0, `verify-pageshell` EXIT 0, `verify-memphone` 451/0, `verify-tracking` 184/0, `verify-memstats` 80/0, `verify-fit` EXIT 0, `verify-perf` EXIT 0). Only the 4 known Windows-only/intermittent gates exited non-zero; all paired against an isolated `dfa14bb` worktree:
