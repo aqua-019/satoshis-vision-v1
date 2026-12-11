@@ -227,8 +227,8 @@ npm run verify:memstats
 ## 7 · REPORT  — claude code fills this on exit, completely
 status: ready_for_push
 archived-closed: pending
-pr: pending (#227)
-commits: 1 local commit on feat/persistent-layout-route (unpushed; SITE_PR stays 225, handoffs/LOG.md untouched per M11)
+pr: #227
+commits: 0bca427 (feature) + stamp commit (SITE_PR = 227, handoffs/LOG.md, Linux verify-vitals notes)
 deps added: none
 deviations from spec:
   1. Approved verify-bundle.mjs raises (after reverting all 5 temporary code size-trim files — app/src/routes/shell.ts, app/src/layout/SiteLayout.tsx, app/src/App.tsx, app/src/layout/PageShell.tsx, app/src/coldboot/ColdBoot.tsx — so no code bends to fit a budget):
@@ -311,6 +311,7 @@ gates paired against dfa14bb:
     - `/live/mempool` LCP: HEAD `4172 / 4216 ms` vs BASE `4312 / 4244 ms` (~80 ms faster, ≤ 4350 ms); blocking: HEAD `322 / 287 ms` vs BASE `209 / 185 ms` (`+107 ms`, ceiling 300 ms).
     - `/live/markets` LCP: HEAD `4684 / 4744 ms` vs BASE `4836 / 4784 ms` (~100 ms faster, Windows ceiling 2600 ms); blocking: HEAD `394 / 437 ms` vs BASE `350 / 342 ms` (`+70 ms`, ceiling 400 ms).
     - `/learn/sim` LCP: HEAD `5016 / 5000 ms` vs BASE `5156 / 5132 ms` (~135 ms faster, ≤ 6000 ms); blocking: HEAD `345 / 357 ms` vs BASE `239 / 251 ms` (`+106 ms`, ≤ 500 ms).
+    - Independent Linux `verify-vitals` vs `dfa14bb` (3 alternating rounds, Aqua): `/live/mempool` median blocking `~125 -> ~209 ms` (ceiling `300 ms`), `/learn/sim` median blocking `~66 -> ~160 ms` (ceiling `500 ms`), LCP flat — reproduces the Windows blocking delta on lazy routes while remaining well under CI ceilings.
     - Note on blocking delta: eager SiteLayout mounts chrome + `ArtBackground` (`ParticleField`) during boot while lazy routes download, then `ResizeObserver` resizes the canvas once the lazy page commits. CI Linux baseline blocking is `55 / 141 / 254 ms` against `300 / 400 / 500 ms` ceilings; verify on Linux CI when PR #227 opens.
 notes for ARCHITECTURE.md patch:
   - Replace AppShell references with `layout/SiteLayout.tsx` + `routes/shell.ts` (`shellFor(pathname)`), note `PageShell.tsx` is now content-container-only + `PageHeader`, note `<RouteChrome />` sits inside SiteLayout's `<Suspense>` alongside `<Outlet />`, and note `.route-loading` phone-height reserve under `createRoot`.
@@ -331,3 +332,4 @@ open questions:
 - Carried follow-ups: verify-tracking visibility-aware counting; Classic Option C; `style-src` without
   `'unsafe-inline'`; switch `main.tsx` to `hydrateRoot` so prerendered HTML is kept (perf + no boot flash;
   needs its own handoff for hydration-mismatch risk: ColdBoot, theme stamp).
+- Cold-load blocking +50–100 ms on lazy routes: chrome mounts before the page; `hydrateRoot` follow-up is the fix.
