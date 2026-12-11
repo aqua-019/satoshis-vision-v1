@@ -3,7 +3,9 @@
  * has to happen to the page CHROME on a navigation: where the scroll goes, and
  * where the keyboard goes.
  *
- * Called once from layout/AppShell.tsx, which every routed page renders.
+ * Called once from layout/SiteLayout.tsx's `<RouteChrome />` sibling inside
+ * the layout `<Suspense>` boundary, so its effects commit together with the
+ * resolved page rather than prematurely while a slow lazy chunk is in flight.
  *
  * ─── WHY THE OLD `window.scrollTo(0, 0)` NEVER WORKED ───────────────────────
  * EducationPage and MoneroPage each ran `window.scrollTo(0, 0)` on tab change.
@@ -88,10 +90,8 @@ type Snap = [number, number, number];
 const positions = new Map<string, Snap>();
 const MAX_POSITIONS = 200;
 
-/** The pathname of the last location this hook processed. Module scope, NOT a
- *  ref: AppShell is rendered *inside* each page, so it remounts on a route
- *  change and any ref would be reinitialised on exactly the transition we
- *  need to compare across. */
+/** The pathname of the last location this hook processed. Module scope so it
+ *  survives any layout remount across sessions/error boundaries. */
 let lastPathname: string | null = null;
 
 /** `null` until the first navigation completes — the initial page load must
@@ -193,7 +193,7 @@ function restoreSnap(snap: Snap): () => void {
 }
 
 /**
- * Per-navigation chrome. Call once, from AppShell.
+ * Per-navigation chrome. Call once, from SiteLayout's `<RouteChrome />`.
  *
  * Test seam: `window.__XMR_NAV_DEBUG__` is populated with the last decision
  * this hook made ("restore" | "hash" | "top" | "keep") so verify-nav.mjs can

@@ -51,7 +51,7 @@ export function EducationPage() {
   }
 
   return (
-    <PageShell width="reading" bg={{ intensity: "calm" }}>
+    <PageShell width="reading">
       <Crumbs
         path={active === "journey" ? R.LEARN : `${R.LEARN}/${active}`}
         tail={EDU_TABS.find((t) => t.id === active)?.label ?? active}

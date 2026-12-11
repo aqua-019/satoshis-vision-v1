@@ -721,6 +721,13 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 /* full-bleed main (AppShell `fluid` prop) — was an inline style; classed so a
    media query can win on mobile. Reproduces the old inline values exactly. */
 .main--fluid { padding: 0; overflow: hidden; }
+/* D0721 — Suspense fallback inside persistent #main. Desktop's .art is
+   height: 100dvh with .main scrolling internally, so Footer is already
+   pinned; phones (<=768px) flow naturally, so the <=768px layer below
+   reserves 100vh/100dvh to keep Footer below the fold while a lazy chunk
+   loads (main.tsx uses createRoot, so cold loads mount chrome before the
+   lazy route resolves). */
+.route-loading { padding: 40px; }
 
 /* ── page container · layout/PageShell.tsx ─────────────────────────
    v6.0.4 — ONE container for every routed page, replacing eight hand-rolled
@@ -2866,6 +2873,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
     padding: 14px 16px;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
+  .route-loading { min-height: 100vh; min-height: 100dvh; }
 
   /* ── collapse shell, hide telemetry rail ──────────────────────── */
   .shell { grid-template-columns: 1fr; }

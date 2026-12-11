@@ -18,7 +18,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
-import { PageHeader } from "@/layout/AppShell";
+import { PageHeader } from "@/layout/PageShell";
 import type { MoneroLive } from "@/data/types";
 import { TL_CAT, TL_ERAS, type TlCat, type TlEvent } from "@/data/timeline";
 

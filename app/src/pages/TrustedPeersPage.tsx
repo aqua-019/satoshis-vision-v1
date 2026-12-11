@@ -72,8 +72,7 @@
 
 import * as React from "react";
 
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
 import { ECOSYSTEM } from "./future/data";
 import { EcoPopup } from "./future/EcoPopup";
@@ -121,7 +120,7 @@ export function TrustedPeersPage() {
   const shownE = openE ?? lastE.current;
 
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.OPERATE_PEERS} status={partners.length + " collaborators"} />
       <PageHeader
         kicker="Trusted peers · the surfaces around the protocol"

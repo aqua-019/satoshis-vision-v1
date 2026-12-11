@@ -69,8 +69,7 @@
  */
 import * as React from "react";
 import { R } from "../../scripts/routes.mjs";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs } from "@/design/primitives";
 
 /** Written once, rendered twice. See the header: no runtime date, ever. */
@@ -159,7 +158,7 @@ function B({ children }: { children: React.ReactNode }) {
 
 export function TermsPage() {
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       <Crumbs path={R.ABOUT_TERMS} />
       <PageHeader
         kicker="non-profit · educational · non-custodial"

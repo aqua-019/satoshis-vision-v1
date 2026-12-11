@@ -111,8 +111,7 @@
 import * as React from "react";
 import { R } from "../../scripts/routes.mjs";
 import { Link } from "react-router-dom";
-import { PageShell } from "@/layout/PageShell";
-import { PageHeader } from "@/layout/AppShell";
+import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
 import { IA } from "@/nav/ia";
 import { CloverOverlay } from "./about/CloverOverlay";
@@ -244,7 +243,7 @@ function CloverMark({ size = 30 }: { size?: number }) {
 
 export function SitePage() {
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       {/* Laid OVER everything below, out of the document flow, so its CLS
           contribution is zero by construction. Under reduced motion it
           returns null before a canvas or a rAF exists. */}

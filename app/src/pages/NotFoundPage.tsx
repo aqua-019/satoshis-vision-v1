@@ -9,7 +9,7 @@ import { PageShell } from "@/layout/PageShell";
 export function NotFoundPage() {
   const navigate = useNavigate();
   return (
-    <PageShell width="standard" bg={{ intensity: "calm" }}>
+    <PageShell width="standard">
       {/* .page-shell is align-items:stretch, so the 404's centring lives on an
           inner wrapper rather than as a one-off prop on the shared container. */}
       {/* data-route-404 is the MACHINE-READABLE "this is the fallback" marker.

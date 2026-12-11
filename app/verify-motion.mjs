@@ -35,7 +35,11 @@ import { launch, makeReporter, BASE, coldBootOffBrowser, assertColdBootBypassed 
  *  deliberately not a click target here. */
 async function clickNavLink(page, href) {
   if (href === '/') { await page.click('a.brand'); return; }
-  const sel = `#nav-dd-panel a[href="${href}"]`;
+  // `.on` is required with persistent NavTop (D0721): a closing `.dd` already
+  // carries `pointer-events: none` (styles.css:595) so it cannot swallow real
+  // clicks, but stays `visibility: visible` during its 140 ms opacity fade-out,
+  // which would otherwise satisfy Playwright's bare `state: 'visible'`.
+  const sel = `#nav-dd-panel.on a[href="${href}"]`;
   // Visibility, NOT count(). The panel keeps rendering the LAST opened
   // section's content while it fades out (NavTop keeps `renderedKey` after
   // close, so the closing transition doesn't play over an empty box), so the
@@ -187,6 +191,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
 
   await resetCalls(page);
   await clickNavLink(page, '/');
+  await page.waitForFunction(() => location.pathname === '/');
   await page.waitForSelector('main.main');
   const homeCalls = await callCount(page);
 
@@ -216,6 +221,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
     await clickNavLink(page, '/live/mempool'); // resolve the chunk (no transition expected)
     await page.waitForSelector('.mp-shell', { timeout: 15000 });
     await clickNavLink(page, '/');
+    await page.waitForFunction(() => location.pathname === '/');
     await page.waitForSelector('main.main');
 
     await resetCalls(page);

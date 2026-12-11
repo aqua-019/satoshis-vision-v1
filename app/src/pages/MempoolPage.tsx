@@ -1,10 +1,10 @@
 /**
  * pages/MempoolPage.tsx — flagship surface with 5 switchable views.
  *
- * The PAGE owns the chrome: <PageShell> renders NavTop + the left NetRail
- * telemetry rail + Footer, and we render the breadcrumb + a floating view
- * switcher over the content. Each view renders ONLY its content (a single
- * scroll container), so no ancestor overflow clips the view's overlays.
+ * SiteLayout owns the persistent chrome (NavTop, left NetRail, Footer) via
+ * routes/shell.ts; we render the breadcrumb + a floating view switcher over
+ * the content. Each view renders ONLY its content (a single scroll container),
+ * so no ancestor overflow clips the view's overlays.
  *
  * `width="fluid"` renders no centred container and makes <main> full-bleed
  * (padding:0, non-scrolling); the active view supplies its own scroll region.
@@ -110,7 +110,7 @@ export function MempoolPage() {
   }, [open]);
 
   return (
-    <PageShell width="fluid" rail bg={{ intensity: "calm" }}>
+    <PageShell width="fluid">
       <div className="mp-shell">
         {/* D0744 — /mempool renders no visible <h1>: the surface IS the
             visualisation, and promoting a breadcrumb or a view label to a

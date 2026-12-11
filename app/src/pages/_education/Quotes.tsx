@@ -3,7 +3,7 @@
 // categorized and weighted toward privacy / Monero-predictive language.
 
 import * as React from "react";
-import { PageHeader } from "@/layout/AppShell";
+import { PageHeader } from "@/layout/PageShell";
 
 const Q_CATS = ["all", "privacy", "philosophy", "technical", "economics", "security", "farewell"] as const;
 type QCat = typeof Q_CATS[number];

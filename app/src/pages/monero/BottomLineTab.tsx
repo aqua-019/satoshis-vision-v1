@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { PageHeader } from "@/layout/AppShell";
+import { PageHeader } from "@/layout/PageShell";
 import { Card } from "@/design/primitives";
 import { EduChapter } from "@/pages/_education/EduAtoms";
 import type { MoneroTabProps } from "./tabs";
