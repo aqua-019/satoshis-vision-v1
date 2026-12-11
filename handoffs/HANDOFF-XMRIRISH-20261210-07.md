@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261210-07
 branch: feat/persistent-layout-route
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: claude
 owner: neon
 ---
@@ -225,10 +225,11 @@ npm run verify:memstats
 ```
 
 ## 7 · REPORT  — claude code fills this on exit, completely
-status: ready_for_push
-archived-closed: pending
+status: done
+archived-closed: 2026-12-11
 pr: #227
-commits: 0bca427 (feature) + cea1dec (stamp SITE_PR = 227, handoffs/LOG.md, Linux verify-vitals notes) + verify-failure (a) fixup commit
+commits: 0bca427, cea1dec, 1857199 (merged as 403e4d2)
+ci: Run #375 (https://github.com/aqua-019/satoshis-vision-v1/actions/runs/48844561997) green on both jobs — `typecheck + build + offline gates` PASS (41s), `hardening gates` PASS (32m 53s; `verify-failure` 18/0, `verify-resilience-dom` 29/0, `verify-coldboot` 220/0, `verify-orb` 222/0 [2 skipped], `verify-stream` 17/0, `verify-shell` 89/0, `verify-cls` 20/0, `verify-motion` 25/0, `verify-vitals` 19/0 — median blocking `/` 82 ms, `/live/mempool` 65 ms, `/live/markets` 91 ms, `/learn/sim` 52 ms; median LCP 2212 / 3500 / 2328 / 2588 ms).
 deps added: none
 deviations from spec:
   1. Approved verify-bundle.mjs raises (after reverting all 5 temporary code size-trim files — app/src/routes/shell.ts, app/src/layout/SiteLayout.tsx, app/src/App.tsx, app/src/layout/PageShell.tsx, app/src/coldboot/ColdBoot.tsx — so no code bends to fit a budget):
@@ -236,9 +237,10 @@ deviations from spec:
      - ROUTE_BUDGET['/about/sources']: 98_000 -> 98_250 (+250 B gz; built 98,137 B, margin 113 B).
   2. Approved Option 1A Footer CLS (b) fix: added `.route-loading { padding: 40px; }` and `@media (max-width: 768px) { .route-loading { min-height: 100vh; min-height: 100dvh; } }` in app/src/styles.css (+78 B raw / +22 B gz CSS), applied to both `<React.Suspense>` fallbacks (SiteLayout.tsx and `/learn/sim` in App.tsx). Desktop layout and all loaded pages at 1440/390 are pixel-identical; phones keep `<Footer>` below the fold during lazy-chunk load because `main.tsx` uses `createRoot` (not `hydrateRoot`) and discards SSR HTML on boot. Corrected App.tsx's outdated hydration comment to state this plainly.
   3. Approved (a) fix in app/verify-pageshell.mjs: updated ONLY `visit()` to wait for `#main`, `#page-title`, and no `/loading(\s+[a-z]+)?…/i` fallback inside `#main` (instead of `.art-stage`, which eager SiteLayout now paints on frame 0). `ROUTES` and all assertions are byte-identical.
-  4. Approved (a) fix in app/verify-motion.mjs: changed `sel` to `#nav-dd-panel.on a[href="${href}"]` and waited for `location.pathname === '/'` after `clickNavLink(page, '/')` (persistent `#main` never unmounts, and persistent NavTop keeps `.dd` mounted during its 140 ms opacity fade-out). Note: a closing `.dd` already has `pointer-events: none` (styles.css:595), so the fade-out cannot swallow real clicks — this is a gate fix only.
-  5. Approved (a) fix in app/verify-failure.mjs (lines 219 and 408 only; caught in CI Run #374): scoped the `/live/network` height wait from `document.body.innerText.includes(h)` to `(document.querySelector('main#main')?.innerText || '').includes(h)` because eager SiteLayout mounts `<NetRail />` for `/live/network` (`rail: true`) before `NetworkPage-*.js` commits, so the mocked height rendered in `<NetRail />` 98 ms before `[data-panel-key]` panels mounted.
-  6. AppShell.tsx deleted (no gate imports it); `PageHeader` moved into PageShell.tsx so `CHUNK_COUNT` stays 80 within `76±4`. Outer `<React.Suspense fallback={null}>` kept in App.tsx as an unreachable safety net (SiteLayout, RedirectTo, HomePage are eager; never emits fallback text into SSR).
+  4. Approved `verify-shell.mjs §0` scope fix: scoped `SUSPENDED_RE` in `auditPrerenderHtml` to `<div id="root">...</body>` (matching `prerender.mjs`, avoiding false matches on `app/index.html`'s `<head>` comment `"loading nothing."`), with `0c` and `0d` controls going red strictly on their own planted chrome defects (`main#main=2`; `.rail=0`) and `0e` red on `SUSPENDED_RE`.
+  5. Approved (a) fix in app/verify-motion.mjs: changed `sel` to `#nav-dd-panel.on a[href="${href}"]` and waited for `location.pathname === '/'` after `clickNavLink(page, '/')` (persistent `#main` never unmounts, and persistent NavTop keeps `.dd` mounted during its 140 ms opacity fade-out). Note: a closing `.dd` already has `pointer-events: none` (styles.css:595), so the fade-out cannot swallow real clicks — this is a gate fix only.
+  6. Approved (a) fix in app/verify-failure.mjs (lines 219 and 408 only; caught in CI Run #374): scoped the `/live/network` height wait from `document.body.innerText.includes(h)` to `(document.querySelector('main#main')?.innerText || '').includes(h)` because eager SiteLayout mounts `<NetRail />` for `/live/network` (`rail: true`) before `NetworkPage-*.js` commits, so the mocked height rendered in `<NetRail />` 98 ms before `[data-panel-key]` panels mounted.
+  7. AppShell.tsx deleted (no gate imports it); `PageHeader` moved into PageShell.tsx so `CHUNK_COUNT` stays 80 within `76±4`. Outer `<React.Suspense fallback={null}>` kept in App.tsx as an unreachable safety net (SiteLayout, RedirectTo, HomePage are eager; never emits fallback text into SSR).
 scope sweep (every file touched, and why):
   - app/src/routes/shell.ts (new): route table `SHELL_ROUTES` + `shellFor(pathname)` via `matchPath` covering all 29 prerendered routes, `:tab`, `/live/mempool/tx/:txid`, and `*` NotFound.
   - app/src/layout/SiteLayout.tsx (new): persistent chrome (`ArtBackground` with `data-intensity`, skip link, `NavTop`, `ChromeStatus`, `NetRail` when `rail`, `main#main` with `main--fluid` when `fluid`, `<React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}><Outlet /><RouteChrome /></React.Suspense>`, `Footer`) + reactive `gridTemplateColumns: "1fr"` rail ratchet.
@@ -316,10 +318,15 @@ gates paired against dfa14bb:
     - `/learn/sim` LCP: HEAD `5016 / 5000 ms` vs BASE `5156 / 5132 ms` (~135 ms faster, ≤ 6000 ms); blocking: HEAD `345 / 357 ms` vs BASE `239 / 251 ms` (`+106 ms`, ≤ 500 ms).
     - Independent Linux `verify-vitals` vs `dfa14bb` (3 alternating rounds, Aqua): `/live/mempool` median blocking `~125 -> ~209 ms` (ceiling `300 ms`), `/learn/sim` median blocking `~66 -> ~160 ms` (ceiling `500 ms`), LCP flat — reproduces the Windows blocking delta on lazy routes while remaining well under CI ceilings.
     - Note on blocking delta: eager SiteLayout mounts chrome + `ArtBackground` (`ParticleField`) during boot while lazy routes download, then `ResizeObserver` resizes the canvas once the lazy page commits. CI Linux baseline blocking is `55 / 141 / 254 ms` against `300 / 400 / 500 ms` ceilings; verify on Linux CI when PR #227 opens.
+production verification (2026-12-11 ~18:50Z, Chromium, live xmr.irish, "v6 · #227"):
+  - 5 client hops `/` -> `/live/mempool` -> `/live/markets` -> `/learn` -> `/future` -> `/live/network` at 1440 and 390: `.topbar`, `.footer-tele`, `.art`, `#main`, and `#pill` are the SAME nodes after every hop; exactly 1 nav and 1 footer throughout.
+  - The rail is present exactly on mempool/markets/network; `main--fluid` only on mempool; `data-intensity` `busy` on `/future`, `calm` elsewhere.
+  - `#pill` runs a `transform` transition on every section change at 1440 (none between mempool and markets, same section; hidden at 390 as designed).
+  - Back from `/future` to `/learn` restored `main.main` scroll to 600 px (`decision: restore`); focus on `#main`.
+  - 0 CSP violations; `/api/xmr/mempool` 90 txs.
 notes for ARCHITECTURE.md patch:
   - Replace AppShell references with `layout/SiteLayout.tsx` + `routes/shell.ts` (`shellFor(pathname)`), note `PageShell.tsx` is now content-container-only + `PageHeader`, note `<RouteChrome />` sits inside SiteLayout's `<Suspense>` alongside `<Outlet />`, and note `.route-loading` phone-height reserve under `createRoot`.
-open questions:
-  - Confirm Linux CI `verify-vitals` blocking headroom on `/live/mempool` and `/live/markets` once PR #227 opens.
+open questions: none (CI Run #375 confirmed `verify-vitals` blocking headroom on all 4 routes).
 
 ## 8 · LOOP FEEDBACK  — the ledger, and L2's answer to it
 - 2026-12-10 (claude): post-merge production check for #227:
