@@ -200,4 +200,3 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 - **Next (-11, V7-03 part 2):** fold `/future/outlook` into `/future`, fold `/operate/superstress/explorer` into `/operate/superstress`, add the three redirects (incl. `/live/markets/thesis` → `/monero/thesis` — removing `/live/markets/thesis` from `Live` in `ia.ts`), and X8 (`404`, `security.txt`, `www→apex`).
 - **Bundle headroom after -10:** `totalJsRaw` has `38 B` headroom (`1,332,962 / 1,333,000`), `lazyJsRaw` has `78 B` (`1,064,922 / 1,065,000`), and `/operate/node` has `37 B` (`92,963 / 93,000`). Any next code change will need a planned raise.
 - **Carried from -08/-09:** Windows-only ESM `pathToFileURL` fix in `verify-explorer.mjs`, `verify-terms.mjs`, `verify-protocol.mjs`; per-route `<link rel="modulepreload">` in prerendered HTML; thin Linux LCP headroom on `/` and `/live/markets`; Reactor `cutIndex === null` `QUEUED` label window.
-
