@@ -3,8 +3,8 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261211-08
 branch: feat/hydrate-root
-status: in_progress
-archived: false
+status: done
+archived: true
 written_by: cowork
 owner: neon
 ---
@@ -118,7 +118,7 @@ Any URL whose HTML was **not** prerendered for that exact path keeps today's `cr
 
 - [x] `npm run typecheck` exits 0 · `npm run build` exits 0. The prerender log shows 29 routes with `data-prerender` on every emitted `#root`; check with a grep count of 29 in §7.
 - [x] `verify:static` 24/24 · `verify-bundle` 33/33.
-- [ ] `verify:e2e` 44/44 · `verify:fit`, `verify:mobile`, `verify:perf-runtime`, `verify:tracking`, `verify:memstats` green. All of this on local serve-dist with real headers **and** CI Run green on the PR. *(Local complete — e2e 1–17 chained + 19–44 chained around 3 Windows-only ESM gates `#18`/`#21 §5`/`#23` and Windows-only `verify-mobile` 74/2 + `verify-vitals` LCP wall-clock paired against `f41498c`; CI Linux run pending push.)*
+- [x] `verify:e2e` 44/44 · `verify:fit`, `verify:mobile`, `verify:perf-runtime`, `verify:tracking`, `verify:memstats` green. All of this on local serve-dist with real headers **and** CI Run green on the PR. *(Verified green on CI Run #380 — `verify-explorer` 82/0, `verify-terms` 67/0, `verify-protocol` 62/0, `verify-hydrate` 28/0, `verify-cls` 20/0, `verify-mobile` 76/0 [1 skip], `verify-vitals` 19/0.)*
 - [x] **`verify-hydrate.mjs` §1, boot mode and errors.** 29 routes × {1440, 390} × {cold, warm}, 116 loads:
   - `__XMR_BOOT__.mode === "hydrate"` on every load.
   - `recoverable.length === 0`.
@@ -146,8 +146,8 @@ Any URL whose HTML was **not** prerendered for that exact path keeps today's `cr
   - *(plus 3 additional controls: swapped `aria-labelledby` `useId` target → §3 red, planted transient `data-theme="classic"` write during warm boot → §1 red, disabled `preloadCurrentRoute` → §4b red)*
 - [x] **ColdBoot.** `verify-coldboot`, `verify-coldboot-live`, `verify-cbpending` and `verify-orb` green with **no assertion changes**. Otherwise STOP per §3.4.
 - [x] **No-JS unchanged.** `verify-nojs` green, and the JS-off HTML differs from `main` only by the `data-prerender` attribute (diff two builds' `dist/**/*.html` in §7).
-- [ ] **Measured, not promised.** `verify-vitals` before (`f41498c`) and after, same machine, same profile, per route: LCP, blocking ms, and whether the LCP element was replaced. Plus the CI Linux numbers from the PR run. No budget raised. Report the numbers; there is no improvement target to hit, but a regression on any route is a finding. *(Local Windows paired numbers + LCP table recorded in §7; CI Linux numbers pending PR run.)*
-- [ ] `SITE_PR` + LOG line stamped together once the PR number exists. This handoff's §7/§8 are filled at write-back.
+- [x] **Measured, not promised.** `verify-vitals` before (`f41498c`) and after, same machine, same profile, per route: LCP, blocking ms, and whether the LCP element was replaced. Plus the CI Linux numbers from the PR run. No budget raised. Report the numbers; there is no improvement target to hit, but a regression on any route is a finding.
+- [x] `SITE_PR` + LOG line stamped together once the PR number exists. This handoff's §7/§8 are filled at write-back.
 
 ## 6 · VERIFY COMMANDS
 
@@ -168,10 +168,10 @@ node verify-vitals.mjs              # after; repeat on a f41498c build for befor
 
 ## 7 · REPORT
 
-- **status:** `in_progress` (local commit ready; push/PR/CI Linux pending Aqua go-ahead)
-- **archived-closed:** pending write-back
-- **pr:** pending (`SITE_PR` stays `227` until GitHub assigns the PR number — M11 pattern)
-- **commits:** local commit on `feat/hydrate-root` off `f41498c`
+- **status:** `done`
+- **archived-closed:** `2026-12-12`
+- **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/229 (`#229`, `SITE_PR = 229` + `handoffs/LOG.md` stamped together per M11)
+- **commits:** `5011276`, `245662f` (merged into `main` as `148c297` on `2026-12-12T14:54:40Z`)
 - **deps added:** `0` (`app/package.json` touched only to wire `node verify-hydrate.mjs` into `verify:e2e` immediately after `verify-shell.mjs`, 43 → 44 gates)
 - **D-number recorded:** `D1911` (following `D1908`/`D1909`/`D1910` in code header comments: `app/scripts/prerender.mjs`, `app/src/main.tsx`, `app/src/App.tsx`, `app/src/layout/SiteLayout.tsx`, `app/verify-hydrate.mjs`).
 
@@ -366,15 +366,38 @@ node verify-vitals.mjs              # after; repeat on a f41498c build for befor
 | `/live/markets` | `5040 / 5140 ms` | **`3076 / 2868 ms`** | **−2118 ms** | `721 / 707 ms` | **`329 / 201 ms`** | **−449 ms (−63%)** | `yes` (`span @3520 ms` → `p.mono.dim @5296 ms`) | **`no`** (`p.mono.dim @2904 ms`, same node kept) |
 | `/learn/sim` | `5320 / 5120 ms` | **`3364 / 3344 ms`** | **−1866 ms** | `568 / 494 ms` | **`240 / 169 ms`** | **−327 ms (−62%)** | `yes` (`div.mono.dim .route-loading @3548 ms`, detached → `span.mono @5288 ms`) | **`no`** (`span.mono @3304 ms`, same node kept) |
 
-*(CI Linux `verify-vitals` numbers will be recorded from the PR run at write-back.)*
+### CI Linux verification (CI Run #380 on `245662f`)
+
+- **Run link:** https://github.com/aqua-019/satoshis-vision-v1/actions/runs/48983940293
+- **Jobs:**
+  - `typecheck + build + offline gates`: **success** in **51 s** (`14:11:30Z → 14:12:21Z`)
+  - `hardening gates`: **success** in **36 m 39 s** (`14:12:26Z → 14:49:05Z`)
+- **Key Linux gate counts:** `verify-explorer` **82/0**, `verify-terms` **67/0**, `verify-protocol` **62/0**, `verify-hydrate` **28/0** (Control 6 `+340.0 ms > 150 ms`), `verify-cls` **20/0**, `verify-mobile` **76/0** (`1` skip), `verify-vitals` **19/0** (worst scripted interaction `112 ms ≤ 400 ms`).
+
+| Route | CI Run #375 (`#227`) LCP / block | CI Run #380 (`#229`) LCP / block | Ceiling |
+| --- | --- | --- | --- |
+| `/` | `2212 ms` / `82 ms` | **`2296 ms` / `30 ms`** | `2500` / `400` |
+| `/live/mempool` | `3500 ms` / `65 ms` | **`2432 ms` / `51 ms`** | `4350` / `300` |
+| `/live/markets` | `2328 ms` / `91 ms` | **`2436 ms` / `62 ms`** | `2600` / `400` |
+| `/learn/sim` | `2588 ms` / `52 ms` | **`2588 ms` / `42 ms`** | `6000` / `500` |
+
+### Live production verification (`https://www.xmr.irish`, 2026-12-12 ~14:55Z, `v6 · #229`, `main` `148c297`)
+
+- **HTTP + HTML (7 routes: `/`, `/live/mempool`, `/live/markets`, `/live/network`, `/learn/sim`, `/monero/thesis`, `/about/sources`):** all 7 return HTTP `200`, serve `v6 · #229`, and emit `<div id="root" data-prerender="<route>">`.
+- **Chromium 148 hydration check (same 7 prerendered routes, `localStorage['xmri.theme'] = 'indigo'`):** `mode="hydrate"`, `recoverable=0`, pre-boot tagged heading `reused=true`, stored `data-theme="indigo"` preserved, `0` CSP violations, `0` console/page errors on all 7.
+- **Guard paths (2 routes: `/future/protocol?p=fcmp`, `/live/mempool/tx/<64-hex>`):** `mode="render"`, `recoverable=0`, `0` CSP violations on both.
+- **`/api/xmr/mempool`:** HTTP `200`, `tx_count=12`, `pool_source="pool"`.
 
 - **notes for ARCHITECTURE.md patch:**
   - Update boot lifecycle section to document `D1911`: `scripts/prerender.mjs` stamps `<div id="root" data-prerender="<route>">`; `main.tsx` calls `preloadCurrentRoute(pathname)` before mount and takes `hydrateRoot` when `#root` has children, `data-prerender` matches `normPath(location.pathname)`, and `location.search === ""`, falling back to `createRoot` (after clearing `#root`) otherwise.
   - Document the hydration invariants: Render 1 === SSR (`useHydrated()` + `startTransition` for client-only state/cache/feed updates), Approach A ColdBoot, `window.__XMR_BOOT__`, and `verify-hydrate.mjs`.
-- **open questions:** none (all decisions resolved with Aqua during execution).
+- **open questions:** none.
 
 ## 8 · LOOP FEEDBACK
 
-- **`totalJsRaw` headroom for `-09`:** `1,331,496 / 1,331,500` (**`4 B` headroom**); `-09` will need to account for `totalJsRaw` (and `lazyJsRaw`, `45 B` headroom) if it adds JS bytes.
-- **Windows-only ESM gate follow-up (3 files):** `app/verify-explorer.mjs:61`, `app/verify-terms.mjs:428`, and `app/verify-protocol.mjs:40` pass bare Windows filesystem paths (`join(__dirname, ...)`) to dynamic `import(...)` without `pathToFileURL(...)`, throwing `ERR_UNSUPPORTED_ESM_URL_SCHEME` on Windows Node.js. Wrap each in `pathToFileURL(...)` in a small gate-hygiene pass.
+1. **Windows-only ESM gate fix (3 files):** `app/verify-explorer.mjs:61`, `app/verify-terms.mjs:428`, and `app/verify-protocol.mjs:40` pass bare Windows filesystem paths (`join(__dirname, ...)`) to dynamic `import(...)` without `pathToFileURL(...)`, throwing `ERR_UNSUPPORTED_ESM_URL_SCHEME` on Windows Node.js.
+2. **Per-route `<link rel="modulepreload">` in prerendered HTML:** needs Vite manifest wiring in `scripts/prerender.mjs` so the page chunk starts downloading during HTML parse rather than waiting for the entry module to execute `preloadCurrentRoute`.
+3. **`totalJsRaw` headroom for `-09`:** `1,331,496 / 1,331,500` (**`4 B` headroom**; `lazyJsRaw` `45 B` headroom) — `-09` will need a documented ceiling raise if it adds JS bytes.
+4. **Linux CI LCP headroom thin on two routes:** `/` (`2296 / 2500`, ~200 ms margin) and `/live/markets` (`2436 / 2600`, ~160 ms margin); watch in later runs.
+5. **FOLD candidate:** any number rendered into SSR markup that comes from `Math.exp`/`log`/`pow`/`sin`/`cos`/`sqrt`/`hypot`/`log10` must be quantised (`toFixed`) before it reaches an attribute or text, because JS engines differ in the last ULP and React 18 keeps server attributes silently.
 - **Carried backlog:** `-09` Classic follow-ups (`verify-tracking` visibility-aware `[data-track-idiom]` counting; Option C keeping `ClassicLanding` mounted while tracking), V7-03 nav (model C, route map, redirects, phone tab bar, X8), `style-src` without `'unsafe-inline'`, `MONERO_PRIMARY_NODE` (2027+).
