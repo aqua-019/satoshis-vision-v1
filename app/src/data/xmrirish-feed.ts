@@ -193,12 +193,14 @@ export function useXmrIrishFeed(): MoneroLive {
    * to live.
    */
   const note = React.useCallback((key: FeedKey, ok: boolean, reason: FailReason = "http") => {
-    setObs((o) => {
-      const prev = o[key];
-      if (ok) {
-        return { ...o, [key]: { okAt: Date.now(), fails: 0, reason: null } };
-      }
-      return { ...o, [key]: { okAt: prev.okAt, fails: prev.fails + 1, reason } };
+    React.startTransition(() => {
+      setObs((o) => {
+        const prev = o[key];
+        if (ok) {
+          return { ...o, [key]: { okAt: Date.now(), fails: 0, reason: null } };
+        }
+        return { ...o, [key]: { okAt: prev.okAt, fails: prev.fails + 1, reason } };
+      });
     });
   }, []);
 
@@ -212,9 +214,11 @@ export function useXmrIrishFeed(): MoneroLive {
 
   /** Fold a successful tier result into the snapshot. */
   const commit = React.useCallback((src: SnapshotSources, opts: { pushHash?: boolean }) => {
-    setSnap((s) =>
-      mapToMoneroLive(s, src, s.source === "ws" ? "ws" : "rpc", { pushHash: opts.pushHash }),
-    );
+    React.startTransition(() => {
+      setSnap((s) =>
+        mapToMoneroLive(s, src, s.source === "ws" ? "ws" : "rpc", { pushHash: opts.pushHash }),
+      );
+    });
   }, []);
 
   // ── FAST tier (3s): mempool + fee estimate ──────────────────────────────
@@ -342,15 +346,15 @@ export function useXmrIrishFeed(): MoneroLive {
         if (!alive || !m || !m.type) return;
         switch (m.type) {
           case "block":
-            setSnap((s) => applyWsBlock(s, m.data as never));
+            React.startTransition(() => setSnap((s) => applyWsBlock(s, m.data as never)));
             note("blocks", true);
             break;
           case "mempool-update":
-            setSnap((s) => applyWsMempool(s, m.data as never));
+            React.startTransition(() => setSnap((s) => applyWsMempool(s, m.data as never)));
             note("mempool", true);
             break;
           case "network-update":
-            setSnap((s) => applyWsNetwork(s, m.data as never));
+            React.startTransition(() => setSnap((s) => applyWsNetwork(s, m.data as never)));
             note("network", true);
             break;
           // hello / fee-update / pong / tx-confirmed: no MoneroLive field to map
@@ -363,10 +367,10 @@ export function useXmrIrishFeed(): MoneroLive {
       };
       ws.onclose = () => {
         // Socket gone → hand the chain tiers back to polling.
-        if (alive) setWsLive(false);
+        if (alive) React.startTransition(() => setWsLive(false));
       };
     } catch {
-      setWsLive(false);
+      React.startTransition(() => setWsLive(false));
     }
 
     return () => {

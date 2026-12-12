@@ -13,11 +13,14 @@
 // vercel.json change needed, and the catch-all still handles everything else
 // (deep links, the dynamic /mempool/tx/:txid route, 404s).
 //
-// The prerendered markup goes inside #root. main.tsx still uses createRoot,
-// which DISCARDS it and re-renders on boot — deliberately, not an oversight:
-// hydrateRoot would reuse it but raises mismatch errors on any server/client
-// divergence, and this app renders time- and feed-dependent UI. Discarding
-// costs one extra render and cannot produce a mismatch bug.
+// D1911 — The prerendered markup goes inside `#root` stamped with
+// `data-prerender="<route>"`. `main.tsx` boots exact-match prerendered routes
+// with `hydrateRoot`, adopting the server HTML instead of discarding it and
+// keeping dehydrated Suspense boundaries visible while lazy page chunks load.
+// This reverses the earlier createRoot-only rationale by fixing first-render
+// server/client divergences rather than avoiding them. Non-prerendered paths
+// (dynamic `/live/mempool/tx/:txid`, 404s, query-string URLs) still clear
+// `#root` and mount via `createRoot`.
 //
 // Live numbers render as "—" because DataProvider has no data server-side and
 // the app never invents figures (the v5.0.14 all-real-data rule). That is the
@@ -95,7 +98,7 @@ for (const route of PRERENDER_TARGETS) {
     continue;
   }
 
-  const page = shell.replace(ROOT_RE, `$1${html}$2`);
+  const page = shell.replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
   const outDir = route === "/" ? dist : join(dist, route.slice(1));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "index.html"), page, "utf8");

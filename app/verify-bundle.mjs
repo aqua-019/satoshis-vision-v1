@@ -751,8 +751,9 @@ const BUDGETS = {
      The sum-of-the-two-real-budgets reconciliation this row's own comment
      describes stays lapsed, as it has since #174, and is still not this PR's
      to restore. */
-  // D0721 persistent layout: raised 1_329_000 -> 1_329_500 (+500 B raw; built 1,329,375, margin 125 B: +628 index, +179 vendor, +202 ColdBoot, -442 across 19 lazy pages = +567 net vs dfa14bb's 1,328,808)
-  totalJsRaw: 1_329_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
+  // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
+  totalJsRaw: 1_331_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1796,12 +1797,12 @@ const ROUTE_BUDGET_GZ = {
                                      //  re-baseline inside a defect fix. But a comment that
                                      //  reports staleness has to not BE stale, which is why the
                                      //  numbers above were re-run rather than left standing.
-  '/learn':                 108_000, //  97,870
+  '/learn':                 108_250, // -08 (hydrateRoot / D1911): raised 108_000 -> 108_250 (measured 108,013 B gz via eager entry)
   '/learn/sim':              94_000, //  85,723 — v6.1.5 PR B: was 133,676/148,000 when this
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
                                      //           only the default sim's chunk.
-  '/monero':                115_000, // 104,154 — 7 tab modules now (was 9: markets and outlook
+  '/monero':                115_500, // -08 (hydrateRoot / D1911): raised 115_000 -> 115_500 (measured 115,296 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
   /* p4·M3 RAISE, 107,000 -> 112,000. Built 108,502 gzip post-merge
      (margin 3,498), red at `❌ /future first load 108512 B gzip ≤ 107000`.
@@ -1863,12 +1864,12 @@ const ROUTE_BUDGET_GZ = {
      is real and the row is recalibrated rather than the registration trimmed.
      93,000 against a built 92,030 leaves 970 B, which at ~123 B of eager gzip
      per new route is about seven more routes before this row speaks again. */
-  '/future/outlook':         93_000, //  92,030 — see the note above: +123 B of EAGER growth, not its own
+  '/future/outlook':         93_250, // -08 (preloadCurrentRoute): raised 93_000 -> 93_250 (measured 93,108 B gz, +128 B eager entry delta)
   //   p4·06 · NEW ROW. A four-chunk closure: entry + vendor + ProtocolPage +
   //   ProtocolDetail. It is the cheapest new route in the Phase 4 series
   //   because it mints almost no markup of its own — the body is a component
   //   that already existed and the data is FUTURE_PROTOCOLS unchanged.
-  '/future/protocol':       109_000, // p4·M5: built 105,718, margin 3,282 (3.01%).
+  '/future/protocol':       109_500, // -08 (hydrateRoot / D1911): raised 109_000 -> 109_500 (measured 109,345 B gz via eager entry)
   //   RAISED WHILE GREEN, and the reason is the same one p4·02 gave for cssGz.
   //   The audit finding and Carrot's re-derivation land in ProtocolDetail and
   //   in data.ts's chunk, both of which this route carries, and they took the
@@ -2055,7 +2056,7 @@ const ROUTE_BUDGET_GZ = {
   // that reason. `CHUNK_COUNT` is unchanged at 69: the new leaf minted NO
   // chunk, it inlined into the entry group, because NavTop is eager and a
   // module the entry imports lands in the entry.
-  '/about/sources':          98_250, // D0721 persistent layout: raised 98_000 -> 98_250 (+250 B gz; built 98,137, margin 113 B: +163 index, +45 vendor, -12 own, +7 shared = +203 net vs dfa14bb's 97,934)
+  '/about/sources':          98_750, // -08 (hydrateRoot / D1911): raised 98_250 -> 98_750 (measured 98,566 B gz via eager entry)
   /* p4·05: NEW ROW — the 16th route. Built 96,154 gzip on the FINAL tree,
      margin 2,846. Set from measurement, never by eye.
      A FOUR-chunk closure — entry + vendor + SitePage + canvasColor — which is

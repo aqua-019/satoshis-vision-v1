@@ -1,0 +1,1233 @@
+#!/usr/bin/env node
+/**
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 29 prerendered routes.
+ *
+ * Run against serve-dist (default real headers on :4173):
+ *   node verify-hydrate.mjs
+ *
+ * Sections:
+ *   §1 · Boot mode & zero recoverable errors — 29 routes × {1440, 390} × {cold, warm} = 116 loads
+ *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 29 routes
+ *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 29 routes
+ *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
+ *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
+ *   §5 · Guard paths — tx/:txid, 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
+ */
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeReporter, launchChromium, BASE, coldBootOff, throttle, PHONE } from './verify-lib.mjs';
+import { STATUS_FIXTURE } from './verify-fixtures.mjs';
+import { R as RT } from './scripts/routes.mjs';
+
+const APP_DIR = dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = join(APP_DIR, 'dist');
+const GRAPH_PATH = join(APP_DIR, '.perf', 'bundle-graph.json');
+const R = makeReporter('verify-hydrate');
+
+const HYDRATION_ERR_RE = /Hydration|#41[89]|#42[1-5]|did not match|server-rendered HTML/i;
+const FIXED_TIME_ISO = '2026-12-11T12:00:00.000Z';
+const FIXED_TIME_MS = Date.parse(FIXED_TIME_ISO);
+
+function walkIndexHtml(dir, out = []) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walkIndexHtml(p, out);
+    else if (e.name === 'index.html') out.push(p);
+  }
+  return out;
+}
+
+function routeFromHtmlPath(absPath) {
+  const rel = relative(DIST_DIR, absPath).replace(/\\/g, '/');
+  if (rel === 'index.html') return '/';
+  return '/' + rel.replace(/\/index\.html$/, '');
+}
+
+const PRERENDER_ROUTES = existsSync(DIST_DIR)
+  ? walkIndexHtml(DIST_DIR).map(routeFromHtmlPath).sort((a, b) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b)))
+  : [];
+
+R.group('── 0 · preconditions ──');
+R.ok(
+  PRERENDER_ROUTES.length === 29 && PRERENDER_ROUTES.includes(RT.HOME),
+  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 29)`,
+);
+
+const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
+R.ok(bundleGraph !== null, 'bundle-graph.json present for chunk resolution');
+
+function chunkFileFor(moduleId) {
+  if (!bundleGraph) return null;
+  const hit = bundleGraph.chunks.find((c) => c.facadeModuleId === moduleId);
+  if (hit) return hit.fileName;
+  const base = moduleId.split('/').pop().replace(/\.tsx?$/, '');
+  return bundleGraph.chunks.find((c) => c.isDynamicEntry && c.name === base)?.fileName ?? null;
+}
+
+/* ── deterministic /api/** fixtures (zero wall-clock dependence) ─────────── */
+const HEX = (c) => c.repeat(64);
+const API_FIXTURES = {
+  tip: { height: 3_700_123 },
+  network: {
+    height: 3_700_124,
+    difficulty: 412_000_000_000,
+    hashrate: 3_433_333_333,
+    nettype: 'mainnet',
+    version: '0.18.4.1',
+    synchronized: true,
+    tx_count: 42_000_000,
+    top_block_hash: HEX('b'),
+    alt_blocks_count: 0,
+    database_size: 95_000_000_000,
+    adjusted_time: 1_796_990_400,
+    block_weight_limit: 600_000,
+    block_weight_median: 300_000,
+  },
+  blocks: {
+    blocks: Array.from({ length: 10 }, (_, i) => ({
+      height: 3_700_123 - i,
+      timestamp: 1_796_990_400 - i * 120,
+      size: 22_000,
+      txs: 12,
+      hash: HEX(String(i)),
+      reward: 600_000_000_000,
+      difficulty: 412_000_000_000,
+    })),
+  },
+  mempool: {
+    txs: Array.from({ length: 12 }, (_, i) => ({
+      id: HEX((i % 10).toString(16)),
+      fee: 3_400 + i * 100,
+      size: 1_500 + i * 50,
+      receive_time: 1_796_990_300 - i * 10,
+    })),
+    count: 12,
+    bytes: 21_300,
+  },
+  fees: { fees: [20_000, 80_000, 320_000, 4_000_000] },
+  nodes: {
+    v: 1,
+    at: FIXED_TIME_ISO,
+    source: 'monero.fail',
+    sampledAt: FIXED_TIME_ISO,
+    status: 'live',
+    quality: 'full',
+    reason: null,
+    partial: false,
+    counts: { seen: 420, reachable: 380, excluded: 40, unknownHeight: 2 },
+    split: { clear: 280, tor: 80, i2p: 20, total: 380 },
+    availability: [
+      { from: 0.8, to: 0.9, count: 40 },
+      { from: 0.9, to: 1.0, count: 340 },
+    ],
+    height: {
+      mode: 3_700_124,
+      clusters: [{ height: 3_700_124, count: 378, lag: 0 }],
+      lagging: { count: 0, clusters: [] },
+    },
+  },
+  ledger: {
+    rev: 1,
+    source: 'ledger',
+    repo: 'aqua-019/satoshis-vision-v1',
+    fetchedAt: FIXED_TIME_ISO,
+    polledAt: FIXED_TIME_ISO,
+    store: 'live',
+    bodyCap: 2000,
+    pulls: [],
+    commits: [],
+  },
+  markets: {
+    v: 1,
+    days: 30,
+    fetchedAt: FIXED_TIME_ISO,
+    partial: false,
+    meta: { status: 'live', ath: 542.33, athDate: '2018-01-09T00:00:00Z', atl: 0.216, atlDate: '2015-01-14T00:00:00Z' },
+    rankings: {
+      peers: { status: 'live', at: FIXED_TIME_MS, source: 'coingecko', members: [] },
+      majors: { status: 'live', at: FIXED_TIME_MS, source: 'coingecko', members: [] },
+    },
+    series: { peers: [], majors: [] },
+  },
+  status: { ...STATUS_FIXTURE, at: FIXED_TIME_ISO },
+};
+
+async function installApiMocks(target) {
+  await target.route('**/api/**', (route) => {
+    const u = new URL(route.request().url());
+    const p = u.pathname;
+    const json = (obj) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(obj) });
+    if (p.startsWith('/api/status')) return json(API_FIXTURES.status);
+    if (p.startsWith('/api/nodes')) return json(API_FIXTURES.nodes);
+    if (p.startsWith('/api/releases')) return json(API_FIXTURES.ledger);
+    if (p.startsWith('/api/markets')) return json(API_FIXTURES.markets);
+    if (p.startsWith('/api/feeds')) {
+      const src = u.searchParams.get('src');
+      if (src === 'ghrepo') {
+        return json({ stars: 9500, pushed: '2026-12-01T00:00:00Z', issues: 400, issueAt: '2026-12-05T00:00:00Z' });
+      }
+      return json({ items: [] });
+    }
+    if (p.startsWith('/api/coingecko')) {
+      const cgPath = u.searchParams.get('path') || '';
+      if (cgPath.includes('simple/price')) {
+        return json({ monero: { usd: 164.2, usd_24h_change: 1.4 }, bitcoin: { usd: 61000, usd_24h_change: -0.3 } });
+      }
+      if (cgPath.includes('tickers')) return json({ tickers: [] });
+      if (cgPath.includes('ohlc')) return json([]);
+      return json({ prices: [], total_volumes: [] });
+    }
+    if (p.startsWith('/api/xmr/')) {
+      const seg = u.searchParams.get('_p') || p.replace(/^\/api\/xmr\//, '');
+      if (seg.includes('tip')) return json(API_FIXTURES.tip);
+      if (seg.includes('network')) return json(API_FIXTURES.network);
+      if (seg.includes('blocks')) return json(API_FIXTURES.blocks);
+      if (seg.includes('mempool')) return json(API_FIXTURES.mempool);
+      if (seg.includes('fees')) return json(API_FIXTURES.fees);
+      if (seg.includes('tx')) return json({ tx: { tx_hash: HEX('a'), in_pool: true, fee: 3400, size: 1500, first_seen: 1_796_990_300 } });
+      return json({});
+    }
+    return json({});
+  });
+}
+
+function attachErrorCollector(page) {
+  const consoleErrors = [];
+  const pageErrors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      const txt = msg.text();
+      if (HYDRATION_ERR_RE.test(txt)) consoleErrors.push(txt);
+    }
+  });
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+  return { consoleErrors, pageErrors };
+}
+
+async function waitBootSettled(page, route, { waitDecided = false } = {}) {
+  await page.waitForFunction(
+    () => Boolean(window.__XMR_BOOT__) && document.documentElement.dataset.boot === 'ok',
+    { timeout: 15_000 },
+  );
+  await page.waitForFunction(
+    () => !document.querySelector('main#main .route-loading') && Boolean(document.querySelector('#page-title')),
+    { timeout: 15_000 },
+  );
+  if (waitDecided || route === '/') {
+    await page.waitForSelector('[data-coldboot-decided]', { state: 'attached', timeout: 15_000 });
+  }
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await page.waitForTimeout(80);
+}
+
+/* ── #root DOM serializer for §3 (tags, sorted attributes, text; skips comments).
+ *    React 18 useId() tokens structurally differ between hydrateRoot (:R…:)
+ *    and createRoot (:r…:). We apply a 2-pass document-order ORDINAL REMAP
+ *    (not a wildcard):
+ *      Pass 1: walk every `id` attribute in document order; assign each distinct
+ *              useId token → id0, id1, id2… in definition order.
+ *      Pass 2: rewrite every attribute (id, for, name, aria-*, href, url(#…),
+ *              etc.) via that map; any referenced useId not defined on any `id`
+ *              maps to unref0, unref1… so dangling or cross-wired references
+ *              still fail §3. ────────────────────────────────────────────── */
+async function serializeRoot(page) {
+  return page.evaluate(() => {
+    const root = document.getElementById('root');
+    if (!root) return null;
+
+    const USE_ID_RE =
+      /:[Rr][0-9a-zA-Z]+:|\b(?:spark|bar|brg-scope|term-fee|term-hash|ml|area-grad|th-ah)-[Rr][0-9a-zA-Z]+\b/g;
+
+    // Pass 1: assign ordinal ids (id0, id1, …) in document definition order
+    const defMap = new Map();
+    const unrefMap = new Map();
+    const collectIds = (node) => {
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      const idAttr = node.getAttribute('id');
+      if (idAttr) {
+        const matches = idAttr.match(USE_ID_RE);
+        if (matches) {
+          for (const tok of matches) {
+            if (!defMap.has(tok)) defMap.set(tok, `id${defMap.size}`);
+          }
+        }
+      }
+      for (const ch of node.childNodes) collectIds(ch);
+    };
+    collectIds(root);
+
+    const remapUseId = (val) =>
+      val.replace(USE_ID_RE, (tok) => {
+        if (defMap.has(tok)) return defMap.get(tok);
+        if (!unrefMap.has(tok)) unrefMap.set(tok, `unref${unrefMap.size}`);
+        return unrefMap.get(tok);
+      });
+
+    // Canonicalize an inline `style` via CSSOM (`el.style.cssText`) with
+    // top-level `;`-separated declarations sorted:
+    //  - renderToString emits unspaced CSS ("position:relative") that hydrateRoot
+    //    preserves verbatim, while createRoot writes via CSSOM ("position: relative;").
+    //  - Mixing shorthand + longhand (e.g. `border: 0` + `borderBottom: ...`) puts
+    //    the longhand at the end of cssText when parsed from HTML vs in-place when
+    //    set via CSSOM. Sorting declarations makes semantically identical inline
+    //    styles compare equal while any property/value difference still fails.
+    const canonStyle = (el, fallback) => {
+      const css = el.style && typeof el.style.cssText === 'string' ? el.style.cssText : fallback;
+      const decls = [];
+      let cur = '';
+      let depth = 0;
+      let quote = '';
+      for (let i = 0; i < css.length; i++) {
+        const ch = css[i];
+        if (quote) {
+          cur += ch;
+          if (ch === quote && css[i - 1] !== '\\') quote = '';
+        } else if (ch === '"' || ch === "'") {
+          quote = ch;
+          cur += ch;
+        } else if (ch === '(') {
+          depth++;
+          cur += ch;
+        } else if (ch === ')') {
+          if (depth > 0) depth--;
+          cur += ch;
+        } else if (ch === ';' && depth === 0) {
+          const t = cur.trim();
+          if (t) decls.push(t);
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      const tail = cur.trim();
+      if (tail) decls.push(tail);
+      return decls.sort().join('; ');
+    };
+
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.nodeValue ?? '';
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return null;
+      const el = node;
+      const tag = el.tagName.toLowerCase();
+      const attrs = Array.from(el.attributes)
+        // Ignored attributes (documented in handoff §7):
+        //  - data-prerender: SSR hydration marker on #root (absent on forced createRoot).
+        //  - data-stream-renders: useRef render-count diagnostic on StreamPanel (for
+        //    verify-stream.mjs); naturally differs by 1 render pass between hydrate + mount.
+        .filter((a) => a.name !== 'data-prerender' && a.name !== 'data-stream-renders')
+        .map((a) => {
+          const val = a.name === 'style' ? canonStyle(el, a.value) : a.value;
+          return [a.name, remapUseId(val)];
+        })
+        .sort((a, b) => a[0].localeCompare(b[0]));
+      const children = [];
+      for (const ch of el.childNodes) {
+        const s = walk(ch);
+        if (s === null || s === '') continue;
+        if (typeof s === 'string' && typeof children[children.length - 1] === 'string') {
+          children[children.length - 1] += s;
+        } else {
+          children.push(s);
+        }
+      }
+      return { t: tag, a: attrs, c: children };
+    };
+
+    return JSON.stringify(walk(root));
+  });
+}
+
+function firstDiff(aStr, bStr) {
+  if (aStr === bStr) return '';
+  let i = 0;
+  const n = Math.min(aStr.length, bStr.length);
+  while (i < n && aStr[i] === bStr[i]) i++;
+  const lo = Math.max(0, i - 60);
+  return `diff at char ${i}:\n  hydrate: ${aStr.slice(lo, i + 120)}\n  render : ${bStr.slice(lo, i + 120)}`;
+}
+
+/* Warm-state init script — exact keys/values documented in handoff §7 */
+function warmInitScript(nowMs) {
+  try {
+    localStorage.setItem('xmri.theme', 'indigo');
+    localStorage.setItem('xmri.ambient', 'calm');
+    localStorage.setItem(
+      'xmri.feed.gh.v2.monero-project/monero',
+      JSON.stringify({ at: nowMs, data: { stars: 9500, pushed: '2026-12-01T00:00:00Z', issues: 400, issueAt: '2026-12-05T00:00:00Z' } }),
+    );
+    localStorage.setItem(
+      'xmri.feed.mrl.issues.6',
+      JSON.stringify({ at: nowMs, data: [{ n: 101, t: 'FCMP++ review', u: 'mrl', url: 'https://github.com/monero-project/research-lab/issues/101', c: 5 }] }),
+    );
+    localStorage.setItem(
+      'xmri.feed.getmonero.blog.5',
+      JSON.stringify({ at: nowMs, data: [{ title: 'Release', url: 'https://www.getmonero.org/', date: '2026-12-01' }] }),
+    );
+    localStorage.setItem(
+      'xmri.feed.ledger.v1',
+      JSON.stringify({
+        at: nowMs,
+        data: {
+          rev: 1,
+          source: 'ledger',
+          repo: 'aqua-019/satoshis-vision-v1',
+          fetchedAt: '2026-12-10T00:00:00Z',
+          polledAt: '2026-12-10T00:00:00Z',
+          store: 'live',
+          bodyCap: 2000,
+          pulls: [],
+          commits: [],
+        },
+      }),
+    );
+    localStorage.setItem(
+      'mh:v1:tickers|monero|usd|0',
+      JSON.stringify({ at: nowMs, data: [{ venue: 'Kraken', id: 'kraken', pair: 'XMR/USD', volUsd: 5000000, spreadPct: 0.05, trust: 'green', anomalous: false }] }),
+    );
+    localStorage.setItem(
+      'mh:v1:meta|monero|usd|0',
+      JSON.stringify({ at: nowMs, data: { ath: 542.33, athDate: '2018-01-09T00:00:00Z', atl: 0.216, atlDate: '2015-01-14T00:00:00Z' } }),
+    );
+    sessionStorage.setItem('xmrirish.coldboot', '1');
+  } catch {
+    /* ignore */
+  }
+  const log = [];
+  window.__XMR_THEME_LOG__ = log;
+  window.__XMR_THEME_RAF__ = null;
+  const record = (v) => {
+    if (v !== null && v !== undefined) log.push(v);
+  };
+  let attached = false;
+  const attach = () => {
+    if (attached || !document.documentElement) return;
+    attached = true;
+    const html = document.documentElement;
+    new MutationObserver((recs) => {
+      // Positional exclusion only (never by value): scripts/prerender.mjs emits
+      // `<html lang="en" data-theme="classic">` in static HTML before <head>'s
+      // pre-paint script stamps "indigo". Skipping recs[0].oldValue ignores only
+      // that pre-script static attribute; for i >= 1, recs[i].oldValue is the
+      // value written by recs[i - 1], and html.getAttribute('data-theme') is
+      // the value written by recs[recs.length - 1] — capturing every JS write
+      // (including any later "classic" or same-tick transient flicker).
+      for (let i = 1; i < recs.length; i++) record(recs[i].oldValue);
+      record(html.getAttribute('data-theme'));
+    }).observe(html, { attributes: true, attributeFilter: ['data-theme'], attributeOldValue: true });
+  };
+  attach();
+  if (!attached) {
+    new MutationObserver(() => attach()).observe(document, { childList: true });
+  }
+  requestAnimationFrame(() => {
+    window.__XMR_THEME_RAF__ = document.documentElement?.getAttribute('data-theme') ?? null;
+  });
+}
+
+const { browser } = await launchChromium();
+
+try {
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §1 · Boot mode & zero recoverable errors — 29 × {1440, 390} × {cold, warm} = 116 loads
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 1 · boot mode & zero recoverable errors (29 × 2 widths × cold/warm = 116 loads) ──');
+  {
+    const widths = [
+      { label: '1440', viewport: { width: 1440, height: 900 } },
+      { label: '390', viewport: { width: 390, height: 844 } },
+    ];
+    const modes = ['cold', 'warm'];
+    let totalLoads = 0;
+    let warmThemeChecked = 0;
+    const failures = [];
+    const themeFailures = [];
+
+    for (const w of widths) {
+      for (const m of modes) {
+        const ctx = await browser.newContext({
+          viewport: w.viewport,
+          reducedMotion: m === 'warm' ? 'reduce' : 'no-preference',
+        });
+        await installApiMocks(ctx);
+        if (m === 'warm') {
+          await ctx.addInitScript(warmInitScript, Date.now());
+        } else {
+          await ctx.addInitScript(() => {
+            try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+          });
+        }
+        const page = await ctx.newPage();
+        const errs = attachErrorCollector(page);
+
+        for (const route of PRERENDER_ROUTES) {
+          errs.consoleErrors.length = 0;
+          errs.pageErrors.length = 0;
+          await page.goto(BASE + route, { waitUntil: 'load' });
+          await waitBootSettled(page, route, { waitDecided: route === '/' });
+          const snap = await page.evaluate(() => ({
+            boot: window.__XMR_BOOT__,
+            themeLog: Array.isArray(window.__XMR_THEME_LOG__) ? [...window.__XMR_THEME_LOG__] : [],
+            firstRafTheme: window.__XMR_THEME_RAF__,
+            currentTheme: document.documentElement.getAttribute('data-theme'),
+          }));
+          const boot = snap.boot;
+          totalLoads++;
+          const bad = [];
+          if (!boot || boot.mode !== 'hydrate') bad.push(`mode=${boot?.mode}`);
+          if (!boot || boot.recoverable.length !== 0) bad.push(`recoverable=${boot?.recoverable?.length}: ${JSON.stringify(boot?.recoverable?.slice(0, 2))}`);
+          if (errs.consoleErrors.length) bad.push(`console=${errs.consoleErrors[0].slice(0, 140)}`);
+          if (errs.pageErrors.length) bad.push(`pageerror=${errs.pageErrors[0].slice(0, 140)}`);
+          if (bad.length) failures.push(`${route} [${w.label}/${m}]: ${bad.join('; ')}`);
+          if (m === 'warm') {
+            warmThemeChecked++;
+            const seen = snap.themeLog;
+            const okTheme =
+              seen.length >= 1 &&
+              seen.every((v) => v === 'indigo') &&
+              snap.firstRafTheme === 'indigo' &&
+              snap.currentTheme === 'indigo';
+            if (!okTheme) {
+              themeFailures.push(
+                `${route} [${w.label}/warm]: current=${snap.currentTheme} raf=${snap.firstRafTheme} log=${JSON.stringify(seen)}`,
+              );
+            }
+          }
+        }
+        await ctx.close();
+      }
+    }
+
+    R.ok(
+      totalLoads === 116 && failures.length === 0,
+      `all ${totalLoads} loads (29 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
+      failures.length ? failures.slice(0, 10).join('\n  ') : '',
+    );
+
+    R.ok(
+      warmThemeChecked === 58 && themeFailures.length === 0,
+      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/58 warm loads`,
+      themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
+    );
+
+    // §1b · Explicit ColdBoot active-phase check on cold `/` at 1440 (motion allowed,
+    //       storage empty, non-low tier) — proves the splash actually played under hydrateRoot.
+    {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: 'no-preference',
+      });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+      });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(BASE + RT.HOME, { waitUntil: 'load' });
+      await page.waitForSelector('[data-coldboot]', { state: 'attached', timeout: 15_000 });
+      await page.waitForFunction(
+        () =>
+          Boolean(window.__XMR_BOOT__) &&
+          Boolean(document.documentElement.dataset.tier) &&
+          document.documentElement.dataset.tier !== 'low',
+        { timeout: 10_000 },
+      );
+      const snap = await page.evaluate(() => {
+        const cb = document.querySelector('[data-coldboot]');
+        return {
+          phase: cb?.getAttribute('data-coldboot') ?? null,
+          tier: document.documentElement.dataset.tier ?? null,
+          boot: window.__XMR_BOOT__,
+        };
+      });
+      await ctx.close();
+      const activePhase = ['decrypt', 'resolved', 'handoff'].includes(snap.phase);
+      const ok =
+        activePhase &&
+        Boolean(snap.tier) &&
+        snap.tier !== 'low' &&
+        snap.boot?.mode === 'hydrate' &&
+        snap.boot?.recoverable?.length === 0 &&
+        errs.consoleErrors.length === 0 &&
+        errs.pageErrors.length === 0;
+      R.ok(
+        ok,
+        `cold / at 1440 (motion allowed, empty storage, tier=${snap.tier}) reached active ColdBoot phase="${snap.phase}" under mode="${snap.boot?.mode}" with 0 recoverable errors`,
+        ok ? '' : JSON.stringify({ snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
+      );
+    }
+
+    // §1c · Live post-hydration UI theme toggle + Ambient knob + reload persistence
+    //       + `?tier=mid` override check (proves VisualContext's mount effect +
+    //       setTheme/setAmbient work cleanly with the redundant [theme]/[tier] effects removed).
+    {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: 'no-preference',
+      });
+      await installApiMocks(ctx);
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      await page.evaluate(() => {
+        localStorage.setItem('xmri.theme', 'indigo');
+        localStorage.setItem('xmri.ambient', 'calm');
+      });
+      await page.reload({ waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      const before = await page.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
+        theme: document.documentElement.getAttribute('data-theme'),
+      }));
+      await page.locator('[data-testid="design-panel-trigger"]').click();
+      await page.locator('[data-testid="theme-toggle"] input[id$="-phosphor"]').click();
+      await page.locator('#design-panel-ambient-busy').click();
+      const afterToggle = await page.evaluate(() => ({
+        theme: document.documentElement.getAttribute('data-theme'),
+        lsTheme: localStorage.getItem('xmri.theme'),
+        lsAmbient: localStorage.getItem('xmri.ambient'),
+      }));
+      await page.reload({ waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      await page.locator('[data-testid="design-panel-trigger"]').click();
+      const afterReload = await page.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
+        theme: document.documentElement.getAttribute('data-theme'),
+        themeChecked: Boolean(document.querySelector('[data-testid="theme-toggle"] input[id$="-phosphor"]:checked')),
+        ambientChecked: Boolean(document.querySelector('#design-panel-ambient-busy:checked')),
+      }));
+      await ctx.close();
+
+      // Also verify ?tier=mid override stamps <html data-tier="mid"> cleanly
+      const ctxTier = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await installApiMocks(ctxTier);
+      const pageTier = await ctxTier.newPage();
+      await pageTier.goto(`${BASE}${RT.ABOUT_TERMS}?tier=mid`, { waitUntil: 'load' });
+      await waitBootSettled(pageTier, RT.ABOUT_TERMS);
+      const tierRes = await pageTier.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        tier: document.documentElement.getAttribute('data-tier'),
+      }));
+      await ctxTier.close();
+
+      const okUi =
+        before.mode === 'hydrate' &&
+        before.rec === 0 &&
+        before.theme === 'indigo' &&
+        afterToggle.theme === 'phosphor' &&
+        afterToggle.lsTheme === 'phosphor' &&
+        afterToggle.lsAmbient === 'busy' &&
+        afterReload.mode === 'hydrate' &&
+        afterReload.rec === 0 &&
+        afterReload.theme === 'phosphor' &&
+        afterReload.themeChecked &&
+        afterReload.ambientChecked &&
+        tierRes.mode === 'render' &&
+        tierRes.tier === 'mid' &&
+        errs.consoleErrors.length === 0 &&
+        errs.pageErrors.length === 0;
+      R.ok(
+        okUi,
+        `post-hydration UI theme toggle (indigo→phosphor) + Ambient knob (calm→busy) persist across reload, and ?tier=mid stamps data-tier="mid"`,
+        okUi ? '' : JSON.stringify({ before, afterToggle, afterReload, tierRes, errs }),
+      );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §2 · Node reuse — pre-boot tagged heading stays the exact same DOM node
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 2 · node reuse (all 29 routes at 1440) ──');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await installApiMocks(ctx);
+    await ctx.addInitScript(() => {
+      window.__XMR_H1_TAGGED__ = false;
+      window.__XMR_H1_BEFORE_BOOT__ = false;
+      const tag = () => {
+        if (window.__XMR_H1_TAGGED__) return;
+        const h = document.querySelector('main#main h1, main#main h2');
+        if (h) {
+          h.__xmrHydrateTag = 'prerendered';
+          window.__XMR_H1_TAGGED__ = true;
+          window.__XMR_H1_BEFORE_BOOT__ = !window.__XMR_BOOT__;
+        }
+      };
+      const mo = new MutationObserver(tag);
+      mo.observe(document, { childList: true, subtree: true });
+      document.addEventListener('readystatechange', tag);
+      document.addEventListener('DOMContentLoaded', tag);
+    });
+    const page = await ctx.newPage();
+    const failures = [];
+    for (const route of PRERENDER_ROUTES) {
+      await page.goto(BASE + route, { waitUntil: 'load' });
+      await waitBootSettled(page, route, { waitDecided: route === '/' });
+      const res = await page.evaluate(() => {
+        const h = document.querySelector('main#main h1, main#main h2');
+        return {
+          mode: window.__XMR_BOOT__?.mode,
+          tagged: window.__XMR_H1_TAGGED__,
+          beforeBoot: window.__XMR_H1_BEFORE_BOOT__,
+          survived: h?.__xmrHydrateTag === 'prerendered',
+        };
+      });
+      if (res.mode !== 'hydrate' || !res.tagged || !res.beforeBoot || !res.survived) {
+        failures.push(`${route}: ${JSON.stringify(res)}`);
+      }
+    }
+    await ctx.close();
+    R.ok(
+      failures.length === 0,
+      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/29 routes`,
+      failures.length ? failures.slice(0, 10).join('\n  ') : '',
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 29 routes)
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (29 routes at 1440) ──');
+
+  async function measureDomPair(route, { tamperAttr = false, swapAriaRef = false } = {}) {
+    const loadOne = async (forceRender) => {
+      const ctx = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        reducedMotion: 'reduce',
+      });
+      await coldBootOff(ctx);
+      await installApiMocks(ctx);
+      // Pin polling intervals to 10 min so both hydrate and render complete
+      // exactly ONE initial tick (never 0 vs 1 or 1 vs 2 on /live/network).
+      await ctx.addInitScript(() => {
+        window.__XMR_TIER_MS__ = { fast: 600_000, chain: 600_000, market: 600_000 };
+      });
+      if (tamperAttr && !forceRender) {
+        await ctx.addInitScript(() => {
+          const tamper = () => {
+            const h = document.querySelector('#page-title');
+            if (h && !h.hasAttribute('data-tampered')) h.setAttribute('data-tampered', '1');
+          };
+          new MutationObserver(tamper).observe(document, { childList: true, subtree: true });
+          document.addEventListener('readystatechange', tamper);
+        });
+      }
+      if (swapAriaRef && !forceRender) {
+        await ctx.addInitScript(() => {
+          window.__XMR_SWAPPED_REF__ = false;
+          const swap = () => {
+            if (window.__XMR_SWAPPED_REF__) return;
+            const els = Array.from(document.querySelectorAll('[aria-labelledby]')).filter((el) =>
+              /^:[Rr][0-9a-zA-Z]+:$/.test(el.getAttribute('aria-labelledby') || ''),
+            );
+            if (els.length >= 2) {
+              const a = els[0].getAttribute('aria-labelledby');
+              const b = els[1].getAttribute('aria-labelledby');
+              if (a && b && a !== b) {
+                els[0].setAttribute('aria-labelledby', b);
+                window.__XMR_SWAPPED_REF__ = true;
+              }
+            }
+          };
+          new MutationObserver(swap).observe(document, { childList: true, subtree: true });
+          document.addEventListener('readystatechange', swap);
+        });
+      }
+      const page = await ctx.newPage();
+      await page.clock.setFixedTime(new Date(FIXED_TIME_ISO));
+      if (forceRender) {
+        await page.route((u) => u.origin === BASE && u.pathname === route, async (r) => {
+          const resp = await r.fetch();
+          let body = await resp.text();
+          body = body.replace(
+            /<div id="root" data-prerender="[^"]*">[\s\S]*?<\/div>(\s*<!-- D0723)/,
+            '<div id="root"></div>$1',
+          );
+          await r.fulfill({ response: resp, body });
+        });
+      }
+      const gotMempool = page.waitForResponse((r) => r.url().includes('/api/xmr/mempool'), { timeout: 5_000 }).catch(() => null);
+      const gotNetwork = page.waitForResponse((r) => r.url().includes('/api/xmr/network'), { timeout: 5_000 }).catch(() => null);
+      await page.goto(BASE + route, { waitUntil: 'load' });
+      await Promise.all([gotMempool, gotNetwork]);
+      await waitBootSettled(page, route, { waitDecided: true });
+      await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
+      await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
+      if (route === RT.LIVE_NETWORK) {
+        try {
+          await page.waitForFunction(
+            () => /Mempool size · session · 1 sample/.test(document.getElementById('root')?.textContent || ''),
+            { timeout: 5_000 },
+          );
+        } catch (err) {
+          const msg = `timeout waiting for /Mempool size · session · 1 sample/ (${forceRender ? 'render' : 'hydrate'}): ${err.message}`;
+          await ctx.close();
+          return { mode: null, recoverable: -1, swappedRef: false, error: msg, tree: null };
+        }
+      }
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const meta = await page.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        recoverable: window.__XMR_BOOT__?.recoverable?.length ?? -1,
+        swappedRef: Boolean(window.__XMR_SWAPPED_REF__),
+      }));
+      const tree = await serializeRoot(page);
+      await ctx.close();
+      return { ...meta, error: null, tree };
+    };
+
+    const hydrated = await loadOne(false);
+    const rendered = await loadOne(true);
+    return {
+      hydrated,
+      rendered,
+      equal: !hydrated.error && !rendered.error && hydrated.tree !== null && hydrated.tree === rendered.tree,
+    };
+  }
+
+  {
+    const mismatches = [];
+    for (const route of PRERENDER_ROUTES) {
+      const pair = await measureDomPair(route);
+      if (pair.hydrated.mode !== 'hydrate' || pair.rendered.mode !== 'render' || !pair.equal) {
+        const errNote = pair.hydrated.error || pair.rendered.error;
+        mismatches.push(
+          `${route} (hyd=${pair.hydrated.mode}, ren=${pair.rendered.mode}): ${errNote || firstDiff(pair.hydrated.tree || '', pair.rendered.tree || '')}`,
+        );
+      }
+    }
+    R.ok(
+      mismatches.length === 0,
+      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/29 routes`,
+      mismatches.length ? mismatches.slice(0, 5).join('\n') : '',
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §4 · #421 race — 3s lazy chunk delay + immediate feed on 3 lazy routes
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 4 · #421 race: 3s lazy chunk delay + immediate feed ──');
+  {
+    const targets = [
+      {
+        route: RT.LIVE_MEMPOOL,
+        moduleId: 'src/pages/MempoolPage.tsx',
+        checkInteractive: async (page) => {
+          await page.locator('.mp-switcher__trigger').click();
+          const btn = page.locator('.mp-switcher__item').filter({ hasText: /Orbital/i }).first();
+          await btn.click();
+          await page.waitForFunction(() => location.search.includes('v=orbital'), { timeout: 5_000 });
+          return true;
+        },
+      },
+      {
+        route: RT.FUTURE,
+        moduleId: 'src/pages/FuturePage.tsx',
+        checkVisibleHeading: true,
+        checkInteractive: async (page) => {
+          const card = page.locator('.v6-future-card').first();
+          await card.click();
+          await page.waitForSelector('[role="dialog"]', { timeout: 5_000 });
+          await page.keyboard.press('Escape');
+          return true;
+        },
+      },
+      {
+        route: RT.LEARN_SIM,
+        moduleId: 'src/pages/SimulatePage.tsx',
+        checkInteractive: async (page) => {
+          const btn = page.locator('button').filter({ hasText: /Dandelion\+\+/i }).first();
+          await btn.click();
+          await page.waitForFunction(
+            () => (document.querySelector('#page-title')?.textContent || '').includes('Dandelion'),
+            { timeout: 5_000 },
+          );
+          return true;
+        },
+      },
+    ];
+
+    for (const t of targets) {
+      const chunkFile = chunkFileFor(t.moduleId);
+      R.ok(Boolean(chunkFile), `${t.route}: resolved lazy chunk (${chunkFile})`);
+      if (!chunkFile) continue;
+
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      let apiHitsDuringDelay = 0;
+      let chunkReleased = false;
+      await ctx.route('**/api/**', (route) => {
+        if (!chunkReleased) apiHitsDuringDelay++;
+        const u = new URL(route.request().url());
+        const p = u.pathname;
+        const json = (obj) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(obj) });
+        if (p.startsWith('/api/status')) return json(API_FIXTURES.status);
+        if (p.startsWith('/api/nodes')) return json(API_FIXTURES.nodes);
+        if (p.startsWith('/api/releases')) return json(API_FIXTURES.ledger);
+        if (p.startsWith('/api/markets')) return json(API_FIXTURES.markets);
+        if (p.startsWith('/api/feeds')) return json({ stars: 9500, pushed: '2026-12-01T00:00:00Z', issues: 400, issueAt: '2026-12-05T00:00:00Z', items: [] });
+        if (p.startsWith('/api/coingecko')) return json({ monero: { usd: 164.2, usd_24h_change: 1.4 }, bitcoin: { usd: 61000, usd_24h_change: -0.3 } });
+        if (p.startsWith('/api/xmr/')) {
+          const seg = u.searchParams.get('_p') || p.replace(/^\/api\/xmr\//, '');
+          if (seg.includes('tip')) return json(API_FIXTURES.tip);
+          if (seg.includes('network')) return json(API_FIXTURES.network);
+          if (seg.includes('blocks')) return json(API_FIXTURES.blocks);
+          if (seg.includes('mempool')) return json(API_FIXTURES.mempool);
+          if (seg.includes('fees')) return json(API_FIXTURES.fees);
+        }
+        return json({});
+      });
+
+      const delayMs = 3_000;
+      let chunkIntercepted = false;
+      await ctx.route(`**/${chunkFile}`, async (route) => {
+        chunkIntercepted = true;
+        await new Promise((r) => setTimeout(r, delayMs));
+        chunkReleased = true;
+        await route.continue();
+      });
+
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(BASE + t.route, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => Boolean(window.__XMR_BOOT__), { timeout: 10_000 });
+
+      let sawLoading = false;
+      let headingLost = false;
+      let headingHidden = false;
+      let recoverableDuring = 0;
+
+      // Sample across the 3s delay while the feed answers immediately
+      for (const wait of [500, 900, 900]) {
+        await page.waitForTimeout(wait);
+        const snap = await page.evaluate((wantVis) => {
+          const main = document.getElementById('main');
+          const h = document.getElementById('page-title');
+          const box = h ? h.getBoundingClientRect() : null;
+          return {
+            hasLoading: Boolean(main?.querySelector('.route-loading')) || (main?.textContent || '').includes('loading…'),
+            hasHeading: Boolean(h && (h.textContent || '').trim().length > 0),
+            headingVisible: !wantVis || Boolean(box && box.width > 0 && box.height > 0),
+            recCount: window.__XMR_BOOT__?.recoverable?.length ?? -1,
+          };
+        }, Boolean(t.checkVisibleHeading));
+        if (snap.hasLoading) sawLoading = true;
+        if (!snap.hasHeading) headingLost = true;
+        if (!snap.headingVisible) headingHidden = true;
+        if (snap.recCount > recoverableDuring) recoverableDuring = snap.recCount;
+      }
+
+      // Wait for delayed chunk to land and settle
+      await page.waitForFunction(() => true);
+      await page.waitForTimeout(1500);
+      await waitBootSettled(page, t.route);
+
+      const interactive = await t.checkInteractive(page).catch((e) => `err: ${e.message}`);
+      const boot = await page.evaluate(() => window.__XMR_BOOT__);
+      await ctx.close();
+
+      const ok =
+        chunkIntercepted &&
+        apiHitsDuringDelay > 0 &&
+        boot?.mode === 'hydrate' &&
+        boot?.recoverable?.length === 0 &&
+        recoverableDuring === 0 &&
+        !sawLoading &&
+        !headingLost &&
+        !headingHidden &&
+        errs.consoleErrors.length === 0 &&
+        interactive === true;
+
+      R.ok(
+        ok,
+        `${t.route}: 3s delay (intercepted=${chunkIntercepted}, apiDuring=${apiHitsDuringDelay}) — 0 recoverable, no loading…, heading kept, interactive=${interactive}`,
+        ok ? '' : JSON.stringify({ chunkIntercepted, apiHitsDuringDelay, boot, sawLoading, headingLost, headingHidden, consoleErrors: errs.consoleErrors, interactive }),
+      );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §4b · Preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at)
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 4b · chunk preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at) ──');
+
+  async function measureChunkPreload(route, moduleIds, { disablePreload = false } = {}) {
+    const chunkFiles = moduleIds.map((m) => ({ moduleId: m, file: chunkFileFor(m) }));
+    const missing = chunkFiles.filter((c) => !c.file);
+    if (missing.length) {
+      return { route, error: `unresolved chunk(s): ${missing.map((m) => m.moduleId).join(', ')}`, entries: [] };
+    }
+    const ctx = await browser.newContext({ viewport: PHONE, reducedMotion: 'reduce' });
+    await coldBootOff(ctx);
+    await installApiMocks(ctx);
+    if (disablePreload) {
+      await ctx.addInitScript(() => {
+        window.__XMR_NO_PRELOAD__ = true;
+      });
+    }
+    const page = await ctx.newPage();
+    await throttle(ctx, page);
+    const errs = attachErrorCollector(page);
+    await page.goto(BASE + route, { waitUntil: 'load', timeout: 60_000 });
+    await waitBootSettled(page, route);
+    const files = chunkFiles.map((c) => c.file);
+    await page.waitForFunction(
+      (expected) => {
+        const res = performance.getEntriesByType('resource');
+        return expected.every((f) => res.some((e) => e.name.endsWith('/' + f) || e.name.endsWith(f)));
+      },
+      files,
+      { timeout: 25_000 },
+    );
+    const snap = await page.evaluate((expected) => {
+      const boot = window.__XMR_BOOT__;
+      const res = performance.getEntriesByType('resource');
+      const entries = expected.map((f) => {
+        const hit = res.find((e) => e.name.endsWith('/' + f) || e.name.endsWith(f));
+        const startTime = hit ? hit.startTime : null;
+        const delta = hit && boot && typeof boot.at === 'number' ? startTime - boot.at : null;
+        return { file: f, startTime, delta };
+      });
+      return {
+        mode: boot?.mode ?? null,
+        at: boot?.at ?? null,
+        recoverable: boot?.recoverable?.length ?? -1,
+        entries,
+      };
+    }, files);
+    await ctx.close();
+    return {
+      route,
+      ...snap,
+      consoleErrors: errs.consoleErrors,
+      pageErrors: errs.pageErrors,
+    };
+  }
+
+  {
+    const preloadTargets = [
+      { route: RT.LIVE_NETWORK, modules: ['src/pages/NetworkPage.tsx'] },
+      { route: `${RT.MONERO}/thesis`, modules: ['src/pages/MoneroPage.tsx', 'src/pages/monero/ThesisTab.tsx'] },
+      { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
+      { route: RT.FUTURE, modules: ['src/pages/FuturePage.tsx'] },
+    ];
+    for (const t of preloadTargets) {
+      const res = await measureChunkPreload(t.route, t.modules);
+      const allFast =
+        !res.error &&
+        res.mode === 'hydrate' &&
+        res.recoverable === 0 &&
+        typeof res.at === 'number' &&
+        res.at > 0 &&
+        res.consoleErrors.length === 0 &&
+        res.pageErrors.length === 0 &&
+        res.entries.length === t.modules.length &&
+        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= 150);
+      const summary = res.entries
+        .map((e) => `${e.file.replace(/^assets\//, '')} ${e.delta === null ? 'null' : `${e.delta >= 0 ? '+' : ''}${e.delta.toFixed(1)}ms`}`)
+        .join(', ');
+      R.ok(
+        allFast,
+        `${t.route}: chunk fetch started ≤150 ms of __XMR_BOOT__.at (${summary})`,
+        allFast ? '' : JSON.stringify(res),
+      );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §5 · Guard paths — createRoot vs trailing-slash hydrateRoot
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 5 · guard paths (tx/:txid, 404, ?p=, trailing slash) ──');
+  {
+    const cases = [
+      {
+        label: '/live/mempool/tx/<64-hex> takes createRoot',
+        url: `${RT.LIVE_MEMPOOL}/tx/${'a'.repeat(64)}`,
+        expectMode: 'render',
+        checkContent: async (page) =>
+          page.evaluate(() => (document.querySelector('main#main')?.textContent || '').includes('aaaa')),
+      },
+      {
+        label: '404 path takes createRoot',
+        url: '/this-route-does-not-exist-hydrate-guard',
+        expectMode: 'render',
+        checkContent: async (page) =>
+          page.evaluate(() => /404|not found/i.test(document.querySelector('main#main')?.textContent || '')),
+      },
+      {
+        label: '/future/protocol?p=fcmp takes createRoot',
+        url: `${RT.FUTURE_PROTOCOL}?p=fcmp`,
+        expectMode: 'render',
+        checkContent: async (page) =>
+          page.evaluate(() => /FCMP/i.test(document.querySelector('#page-title')?.textContent || '')),
+      },
+      {
+        label: '/live/mempool/ (trailing slash) hydrates when serve-dist serves dist/live/mempool/index.html',
+        url: `${RT.LIVE_MEMPOOL}/`,
+        expectMode: 'hydrate',
+        checkContent: async (page) =>
+          page.evaluate(() => /mempool/i.test(document.querySelector('#page-title')?.textContent || '')),
+      },
+    ];
+
+    for (const c of cases) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await installApiMocks(ctx);
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(BASE + c.url, { waitUntil: 'load' });
+      await waitBootSettled(page, c.url);
+      const boot = await page.evaluate(() => window.__XMR_BOOT__);
+      const contentOk = await c.checkContent(page);
+      await ctx.close();
+      const pass =
+        boot?.mode === c.expectMode &&
+        boot?.recoverable?.length === 0 &&
+        errs.consoleErrors.length === 0 &&
+        errs.pageErrors.length === 0 &&
+        contentOk;
+      R.ok(
+        pass,
+        `${c.label} (mode=${boot?.mode}, recoverable=${boot?.recoverable?.length}, contentOk=${contentOk})`,
+        pass ? '' : JSON.stringify({ boot, contentOk, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
+      );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §6 · Planted controls — all 6 must fail red through the same instruments
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 6 · planted controls (each must be caught) ──');
+  {
+    // Control 1: pre-boot heading text mutation → recoverable.length >= 1
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        const mutate = () => {
+          const h = document.getElementById('page-title');
+          if (h && !h.dataset.mutated) {
+            h.dataset.mutated = '1';
+            h.textContent = 'PLANTED MISMATCH TEXT';
+          }
+        };
+        new MutationObserver(mutate).observe(document, { childList: true, subtree: true });
+        document.addEventListener('readystatechange', mutate);
+      });
+      const page = await ctx.newPage();
+      await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      const boot = await page.evaluate(() => window.__XMR_BOOT__);
+      await ctx.close();
+      R.ok(
+        boot?.mode === 'hydrate' && (boot?.recoverable?.length ?? 0) >= 1,
+        `CONTROL 1: pre-boot heading text mutation triggers recoverable hydration error (count=${boot?.recoverable?.length})`,
+        `got ${JSON.stringify(boot)}`,
+      );
+    }
+
+    // Control 2: wrong data-prerender attribute → mode === "render" (caught where "hydrate" expected)
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await installApiMocks(ctx);
+      const page = await ctx.newPage();
+      await page.route((u) => u.origin === BASE && u.pathname === RT.ABOUT_TERMS, async (r) => {
+        const resp = await r.fetch();
+        const body = (await resp.text()).replace('data-prerender="/about/terms"', 'data-prerender="/wrong-route"');
+        await r.fulfill({ response: resp, body });
+      });
+      await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      const boot = await page.evaluate(() => window.__XMR_BOOT__);
+      await ctx.close();
+      R.ok(
+        boot?.mode === 'render',
+        `CONTROL 2: wrong data-prerender forces mode="render" (caught by hydrate assertion, got mode=${boot?.mode})`,
+        `got ${JSON.stringify(boot)}`,
+      );
+    }
+
+    // Control 3: forced pre-boot attribute change → §3 DOM equality catches it (even if React 18 doesn't report)
+    {
+      const pair = await measureDomPair(RT.ABOUT_TERMS, { tamperAttr: true });
+      R.ok(
+        pair.hydrated.mode === 'hydrate' && pair.rendered.mode === 'render' && !pair.equal,
+        `CONTROL 3: pre-boot attribute tamper caught by §3 DOM equality (equal=${pair.equal})`,
+        `hydrated=${pair.hydrated.mode} rendered=${pair.rendered.mode} equal=${pair.equal}`,
+      );
+    }
+
+    // Control 4: swap one aria-labelledby target to another REAL useId() in the same doc
+    //            before boot → React 18 ignores it (recoverable=0), wildcard would miss it,
+    //            but ordinal remap catches the mis-pointed reference (§3 goes RED).
+    {
+      const pair = await measureDomPair(RT.OPERATE_MINE, { swapAriaRef: true });
+      R.ok(
+        pair.hydrated.swappedRef &&
+          pair.hydrated.mode === 'hydrate' &&
+          pair.hydrated.recoverable === 0 &&
+          pair.rendered.mode === 'render' &&
+          !pair.equal,
+        `CONTROL 4: pre-boot swapped aria-labelledby useId target caught by §3 ordinal remap (swapped=${pair.hydrated.swappedRef}, recoverable=${pair.hydrated.recoverable}, equal=${pair.equal})`,
+        `hydrated=${JSON.stringify({ mode: pair.hydrated.mode, rec: pair.hydrated.recoverable, swapped: pair.hydrated.swappedRef })} rendered=${pair.rendered.mode} equal=${pair.equal}`,
+      );
+    }
+
+    // Control 5: force a write of data-theme="classic" during a warm ("indigo") boot →
+    //            the warm-pass MutationObserver catches the transient clobber (goes RED).
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(warmInitScript, Date.now());
+      await ctx.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.setAttribute('data-theme', 'classic');
+          document.documentElement.setAttribute('data-theme', 'indigo');
+        });
+      });
+      const page = await ctx.newPage();
+      await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
+      await waitBootSettled(page, RT.ABOUT_TERMS);
+      const snap = await page.evaluate(() => ({
+        themeLog: Array.isArray(window.__XMR_THEME_LOG__) ? [...window.__XMR_THEME_LOG__] : [],
+        currentTheme: document.documentElement.getAttribute('data-theme'),
+      }));
+      await ctx.close();
+      const caught = snap.themeLog.includes('classic') && !snap.themeLog.every((v) => v === 'indigo');
+      R.ok(
+        caught,
+        `CONTROL 5: planted transient data-theme="classic" write during warm boot caught by MutationObserver (log=${JSON.stringify(snap.themeLog)})`,
+        `got ${JSON.stringify(snap)}`,
+      );
+    }
+
+    // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /live/network
+    //            under Slow-4G + 6× CPU → NetworkPage chunk start exceeds 150 ms (§4b goes RED).
+    {
+      const res = await measureChunkPreload(RT.LIVE_NETWORK, ['src/pages/NetworkPage.tsx'], { disablePreload: true });
+      const delta = res.entries?.[0]?.delta ?? null;
+      const caught =
+        !res.error &&
+        res.mode === 'hydrate' &&
+        delta !== null &&
+        delta > 150;
+      R.ok(
+        caught,
+        `CONTROL 6: disabling preloadCurrentRoute delays NetworkPage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
+        `got ${JSON.stringify(res)}`,
+      );
+    }
+  }
+} finally {
+  await browser.close();
+}
+
+process.exit(R.finish());

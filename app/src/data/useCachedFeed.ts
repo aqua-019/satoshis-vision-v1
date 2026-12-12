@@ -96,28 +96,30 @@ export function useCachedFeed<T>(
   fetcher: () => Promise<T | null>,
   deps: React.DependencyList = [],
 ): FeedResult<T> {
-  const [result, setResult] = React.useState<FeedResult<T>>(() => {
-    if (id === null) return { data: null, at: null, state: "load" };
-    const hit = readFeedCache<T>(id);
-    return hit ? { data: hit.data, at: hit.at, state: "cached" } : { data: null, at: null, state: "load" };
-  });
+  // D1911 — match SSR's empty/loading state on first client render; localStorage
+  // is read right after hydration inside the effect below via startTransition.
+  const [result, setResult] = React.useState<FeedResult<T>>({ data: null, at: null, state: "load" });
 
   React.useEffect(() => {
     if (id === null) {
-      setResult((prev) => (prev.data === null && prev.at === null && prev.state === "load" ? prev : { data: null, at: null, state: "load" }));
+      React.startTransition(() =>
+        setResult((prev) => (prev.data === null && prev.at === null && prev.state === "load" ? prev : { data: null, at: null, state: "load" })),
+      );
       return;
     }
 
     let alive = true;
 
-    // Re-read (id may have just changed) — a fresh hit needs no fetch at all.
+    // Read localStorage cache after hydration (or when id changes) — a fresh hit needs no fetch.
     const hit = readFeedCache<T>(id);
     if (hit) {
-      setResult({ data: hit.data, at: hit.at, state: "cached" });
+      React.startTransition(() => setResult({ data: hit.data, at: hit.at, state: "cached" }));
       return;
     }
 
-    setResult((prev) => (prev.state === "load" ? prev : { data: null, at: null, state: "load" }));
+    React.startTransition(() =>
+      setResult((prev) => (prev.state === "load" ? prev : { data: null, at: null, state: "load" })),
+    );
 
     // "fail" fallback: keep whatever is genuinely cached, else null. Bound to
     // the `then`'s *onRejected* argument (below) rather than a chained
@@ -128,7 +130,9 @@ export function useCachedFeed<T>(
     const fail = () => {
       if (!alive) return;
       const fallback = readFeedCache<T>(id);
-      setResult(fallback ? { data: fallback.data, at: fallback.at, state: "fail" } : { data: null, at: null, state: "fail" });
+      React.startTransition(() =>
+        setResult(fallback ? { data: fallback.data, at: fallback.at, state: "fail" } : { data: null, at: null, state: "fail" }),
+      );
     };
 
     fetchOnce(id, fetcher).then((data) => {
@@ -141,7 +145,7 @@ export function useCachedFeed<T>(
       }
       const now = Date.now();
       writeFeedCache(id, data, now);
-      setResult({ data, at: now, state: "live" });
+      React.startTransition(() => setResult({ data, at: now, state: "live" }));
     }, fail);
 
     return () => { alive = false; };
@@ -320,19 +324,28 @@ export function isOurLedger(r: unknown): r is Ledger {
  * all — which is precisely what the store-backed design bought.
  */
 export function useReleaseLedger(): { ledger: Ledger | null; at: number | null; state: LedgerState } {
-  const [result, setResult] = React.useState<{ ledger: Ledger | null; at: number | null; state: LedgerState }>(() => {
-    // Any age — this is last-good, not a freshness decision.
-    const hit = readCache<Ledger>(safeStore(), feedCacheKey(LEDGER_CACHE_ID), Date.now(), Infinity);
-    return hit ? { ledger: hit.data, at: hit.at, state: "cached" } : { ledger: null, at: null, state: "load" };
+  // D1911 — match SSR on first client render; hydrate cached ledger in the effect below.
+  const [result, setResult] = React.useState<{ ledger: Ledger | null; at: number | null; state: LedgerState }>({
+    ledger: null,
+    at: null,
+    state: "load",
   });
 
   React.useEffect(() => {
     let alive = true;
 
+    // Any age — this is last-good, not a freshness decision.
+    const cached = readCache<Ledger>(safeStore(), feedCacheKey(LEDGER_CACHE_ID), Date.now(), Infinity);
+    if (cached) {
+      React.startTransition(() => setResult({ ledger: cached.data, at: cached.at, state: "cached" }));
+    }
+
     const keepLastGood = (state: LedgerState) => {
       if (!alive) return;
       const fallback = readCache<Ledger>(safeStore(), feedCacheKey(LEDGER_CACHE_ID), Date.now(), Infinity);
-      setResult(fallback ? { ledger: fallback.data, at: fallback.at, state } : { ledger: null, at: null, state });
+      React.startTransition(() =>
+        setResult(fallback ? { ledger: fallback.data, at: fallback.at, state } : { ledger: null, at: null, state }),
+      );
     };
 
     getJSON<unknown>(LEDGER_ENDPOINT).then((raw) => {
@@ -346,7 +359,7 @@ export function useReleaseLedger(): { ledger: Ledger | null; at: number | null; 
       }
       const now = Date.now();
       writeFeedCache(LEDGER_CACHE_ID, raw, now);
-      setResult({ ledger: raw, at: now, state: "live" });
+      React.startTransition(() => setResult({ ledger: raw, at: now, state: "live" }));
     }, () => keepLastGood("fail"));
 
     return () => { alive = false; };

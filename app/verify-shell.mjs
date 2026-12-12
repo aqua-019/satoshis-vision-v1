@@ -62,7 +62,7 @@ function routeFromHtmlPath(absPath) {
 }
 
 function auditPrerenderHtml(route, html) {
-  const rootStart = html.indexOf('<div id="root">');
+  const rootStart = html.indexOf('<div id="root"');
   const bodyEnd = html.indexOf('</body>');
   const rootHtml = rootStart >= 0 && bodyEnd > rootStart ? html.slice(rootStart, bodyEnd) : html;
   const mains = (html.match(/<main\b[^>]*\bid="main"/g) || []).length;

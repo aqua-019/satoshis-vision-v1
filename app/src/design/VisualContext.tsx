@@ -118,44 +118,42 @@ export function useVisual(): VisualState {
 }
 
 export function VisualProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = React.useState<ThemeKey>(() => readPref(THEME_KEY, isThemeKey) ?? "classic");
-  const [ambient, setAmbientState] = React.useState<AmbientKey | null>(() => readPref(AMBIENT_KEY, isAmbientKey));
+  // D1911 — first client render must match SSR defaults ("classic", null,
+  // "low") so AmbientField and ArtBackground hydrate with zero mismatch.
+  // At boot the <html data-theme> stamped by index.html's pre-paint script IS
+  // the truth: nothing writes data-theme from placeholder React state. The
+  // mount effect reads stored prefs and device tier, reconciles attributes
+  // only if needed, and syncs React state in a transition (preventing React
+  // #421 on dehydrated lazy route boundaries).
+  const [theme, setThemeState] = React.useState<ThemeKey>("classic");
+  const [ambient, setAmbientState] = React.useState<AmbientKey | null>(null);
+  const [tier, setTier] = React.useState<Tier>("low");
 
-  // Derived, not state: getDeviceTier() memoizes for the page's lifetime, so
-  // this is stable across every render and never triggers one.
-  const tier = getDeviceTier();
-
-  // The app's FIRST `documentElement` write. index.html's pre-paint inline
-  // script stamps this same attribute before first paint (so a hard reload
-  // never flashes the wrong palette); this effect keeps it in sync with
-  // in-session changes and is the only thing that ever moves it afterward.
   React.useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
-
-  // Same contract for `data-tier`. index.html's inline script runs a
-  // deliberately smaller heuristic (it has no module graph to reach into), so
-  // this re-stamp is what reconciles the two — including the `?tier=` override,
-  // which the inline version does honour, and the viewport-area signal, which
-  // it does not. Re-stamping an identical value is a no-op in every engine.
-  React.useEffect(() => {
-    document.documentElement.setAttribute("data-tier", tier);
-  }, [tier]);
+    const nextTheme = readPref(THEME_KEY, isThemeKey) ?? "classic";
+    const nextAmbient = readPref(AMBIENT_KEY, isAmbientKey);
+    const nextTier = getDeviceTier();
+    if (document.documentElement.getAttribute("data-theme") !== nextTheme) {
+      document.documentElement.setAttribute("data-theme", nextTheme);
+    }
+    if (document.documentElement.getAttribute("data-tier") !== nextTier) {
+      document.documentElement.setAttribute("data-tier", nextTier);
+    }
+    React.startTransition(() => {
+      setThemeState(nextTheme);
+      setAmbientState(nextAmbient);
+      setTier(nextTier);
+    });
+  }, []);
 
   // D0737 theme crossfade. `data-theme` is written IMPERATIVELY here, inside
-  // the transition's update callback, rather than left to the `useEffect`
-  // below — the browser needs the attribute change to land as part of the
-  // same synchronous DOM update whose before/after it is snapshotting.
-  // `flushSync` forces React's state catch-up (`setThemeState`) to commit in
-  // that same synchronous pass, so anything reading `theme` from context
-  // (ThemeToggle's active radio, etc.) is correct in both snapshots too.
-  // The `useEffect` at line ~130 that also stamps `data-theme` is NOT
-  // changed to `useLayoutEffect` to compensate — React 18 does not
-  // guarantee passive effects flush inside `flushSync`, and swapping it
-  // would additionally raise the SSR "useLayoutEffect does nothing on the
-  // server" warning during scripts/prerender.mjs (VisualProvider renders
-  // under SSR). Left as a passive effect, it now just re-stamps a value
-  // that is already correct — an intentional no-op, not an oversight.
+  // the transition's update callback — the browser needs the attribute change
+  // to land as part of the same synchronous DOM update whose before/after it
+  // is snapshotting. `flushSync` forces React's state catch-up (`setThemeState`)
+  // to commit in that same synchronous pass, so anything reading `theme` from
+  // context (ThemeToggle's active radio, etc.) is correct in both snapshots too.
+  // D1911 removed the separate `[theme]` passive effect so placeholder Render-1
+  // state can never clobber the pre-paint `<html data-theme>` stamp.
   const setTheme = React.useCallback((t: ThemeKey) => {
     writePref(THEME_KEY, t);
     startVt("theme", undefined, () => {

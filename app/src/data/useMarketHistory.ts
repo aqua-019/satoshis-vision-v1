@@ -313,16 +313,27 @@ function recall<T>(key: string): T | null {
   return hit ? hit.data : null;
 }
 
+let suppressCacheRead = false;
+let cacheReadHits = 0;
+
 /** Same lookup as recall(), but also returns the honest arrival time of the
  *  value it serves — the in-memory keep() time if this session set it, else
  *  the localStorage cached WRITE time (never the moment it's being recalled,
  *  which is the whole point: a cache hit reports when the data actually
  *  arrived, not now). null when nothing is known at all. */
 function recallAt<T>(key: string): { at: number; data: T } | null {
+  if (suppressCacheRead) return null;
   const mem = lastGood.get(key);
-  if (mem) return { at: mem.at, data: mem.data as T };
+  if (mem) {
+    cacheReadHits++;
+    return { at: mem.at, data: mem.data as T };
+  }
   const hit = readCache<T>(safeStore(), key);
-  return hit ? { at: hit.at, data: hit.data } : null;
+  if (hit) {
+    cacheReadHits++;
+    return { at: hit.at, data: hit.data };
+  }
+  return null;
 }
 
 /* ── p3·12 · the persisted schema, and why it is still v1 ─────────────
@@ -693,6 +704,15 @@ function hydrateSamples(coin: string, vs: string, days: number): SeriesResult<Pr
     : emptySamples();
 }
 
+function emptyHistory(days: number): MarketHistory {
+  suppressCacheRead = true;
+  try {
+    return initialHistory(days);
+  } finally {
+    suppressCacheRead = false;
+  }
+}
+
 function initialHistory(days: number): MarketHistory {
   const gl = granLabel(days);
   return {
@@ -732,8 +752,11 @@ const RETRY_MS = 45_000;
  * same family as every other stale self-count in this repo's history.)
  */
 export function useMarketHistory(days: number, wantDeep = false): MarketHistory {
-  const [state, setState] = React.useState<MarketHistory>(() => initialHistory(days));
+  // D1911 — match SSR's empty/loading state on first client render; any cached
+  // localStorage series is merged post-hydration inside the base effect below.
+  const [state, setState] = React.useState<MarketHistory>(() => emptyHistory(days));
   const [retryNonce, setRetryNonce] = React.useState(0);
+  const cacheSeededRef = React.useRef(false);
   /* `state` read through a ref so the sample loaders below can merge into a
      PairBases without listing `state` in their effect's deps — which would
      re-fire the whole base fetch on every arrival. Assigned during render, so
@@ -759,8 +782,16 @@ export function useMarketHistory(days: number, wantDeep = false): MarketHistory 
     // Retire the keys this rewrite stopped reading. Cheap, idempotent, and it
     // runs BEFORE the fetches so a quota-bound store has room for the new base.
     pruneLegacyCache(safeStore());
+    if (!cacheSeededRef.current) {
+      cacheSeededRef.current = true;
+      const before = cacheReadHits;
+      const seeded = initialHistory(lastDaysRef.current);
+      if (cacheReadHits > before) {
+        React.startTransition(() => setState(seeded));
+      }
+    }
     const set = (patch: Partial<MarketHistory>) => {
-      if (alive) setState((s) => ({ ...s, ...patch }));
+      if (alive) React.startTransition(() => setState((s) => ({ ...s, ...patch })));
     };
 
     // FINE — CoinGecko's own 4h OHLC. Deliberately NOT awaited alongside the
@@ -825,7 +856,7 @@ export function useMarketHistory(days: number, wantDeep = false): MarketHistory 
     const gl = granLabel(days);
     if (lastDaysRef.current !== days) lastDaysRef.current = days;
     const set = (patch: Partial<MarketHistory>) => {
-      if (alive) setState((s) => ({ ...s, ...patch }));
+      if (alive) React.startTransition(() => setState((s) => ({ ...s, ...patch })));
     };
     fetchMarkets(days)
       .then((env) => set({
@@ -840,7 +871,7 @@ export function useMarketHistory(days: number, wantDeep = false): MarketHistory 
         meta: metaFromCache(gl),
         days,
       }))
-      .then(() => { if (alive) setState((s) => ({ ...s, loading: false })); });
+      .then(() => { if (alive) React.startTransition(() => setState((s) => ({ ...s, loading: false }))); });
     return () => { alive = false; };
   }, [days, retryNonce]);
 

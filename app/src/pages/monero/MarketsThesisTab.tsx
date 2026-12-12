@@ -160,7 +160,7 @@ function CycleHighsChart() {
   const yMin = 30, yMax = 950;
 
   const xOf = (yf: number) => padL + ((yf - xMin) / (xMax - xMin)) * innerW;
-  const py = (v: number) => padT + innerH - (Math.log10(v / yMin) / Math.log10(yMax / yMin)) * innerH;
+  const py = (v: number) => +(padT + innerH - (Math.log10(v / yMin) / Math.log10(yMax / yMin)) * innerH).toFixed(3);
 
   const yTicks = logTicks(yMin, yMax);
   const xTicks: number[] = [];

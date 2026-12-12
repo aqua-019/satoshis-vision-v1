@@ -19,24 +19,28 @@
 // (unlike useTick, which freezes itself) — a call site must pass
 // `enabled: !reduced`. See mempool/constellation.tsx:68 for the correct shape.
 //
-// SSR-safe: the lazy useState initializer guards `window`/`matchMedia`
-// so evaluating this module before either exists (or in an environment
-// that never defines them) doesn't throw — it just resolves to `false`
-// (motion on) until the effect can confirm otherwise client-side.
+// D1911 / SSR-safe: `useReducedMotion()` starts at `false` (matching SSR) so
+// hydrated first render never diverges from server HTML, then syncs the live
+// media query in a post-hydration effect wrapped in `startTransition`. Callers
+// that need a one-shot pre-paint check inside a layout effect (e.g. ColdBoot)
+// can import `readReducedMotion()` from this single owner.
 
 import * as React from "react";
 
-export function useReducedMotion(): boolean {
-  const [reduce, setReduce] = React.useState(
-    () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+export function readReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
+}
+
+export function useReducedMotion(): boolean {
+  const [reduce, setReduce] = React.useState(false);
   React.useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const on = () => setReduce(mq.matches);
+    const on = () => React.startTransition(() => setReduce(mq.matches));
     on();
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);

@@ -293,7 +293,7 @@ function buildField(): Field {
     for (let k = 1; k < pts.length; k++) {
       const dx = pts[k].x - pts[k - 1].x;
       const dy = pts[k].y - pts[k - 1].y;
-      cum.push(cum[k - 1] + Math.hypot(dx, dy));
+      cum.push(cum[k - 1] + +Math.hypot(dx, dy).toFixed(3));
     }
     paths.push({ pts, cum, total: cum[cum.length - 1], off: h3(p, 23, FIELD_SEED) });
   }

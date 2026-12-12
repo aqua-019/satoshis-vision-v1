@@ -20,8 +20,8 @@
  * post-navigation focus in the same commit as the resolved page — never
  * prematurely while a slow lazy chunk is still in flight. `.route-loading`
  * reserves `100vh`/`100dvh` at `<=768px` so `<Footer>` stays below the fold
- * while a lazy route chunk loads (`main.tsx` uses `createRoot`, not
- * `hydrateRoot`, so cold loads mount chrome before the lazy route resolves).
+ * during client-side navigations and `createRoot` fallback loads (D1911
+ * hydrates exact-match prerendered routes directly in place).
  */
 
 import * as React from "react";
