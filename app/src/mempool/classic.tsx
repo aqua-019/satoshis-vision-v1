@@ -294,13 +294,11 @@ export function ClassicView({ data, focusBlock, onClearFocus }: ViewProps) {
       <div className="classic-shell" style={{ padding: "var(--sp-3) 20px 0" }}>
         <MemViewShell id="classic" table={<MemTxTable data={data} tracking={tracking} viewId="classic" columns={["txid", "perB", "tier", "size", "age", "inout"]} onPickTx={(id) => onSearch({ kind: "tx", id })} />} data={data} tracking={tracking} onSearch={onSearch} onClearTracking={clear}>
           <ClassicRibbon data={data} tracking={tracking} onSelectBlock={(h: number) => onSearch({ kind: "block", height: h })} />
-          {!tracking ? (
-            <ClassicLanding
-              data={data}
-              onPickTx={(id: string) => onSearch({ kind: "tx", id, blockHeight: null })}
-              trackedTxId={null}
-            />
-          ) : null}
+          <ClassicLanding
+            data={data}
+            onPickTx={(id: string) => onSearch({ kind: "tx", id, blockHeight: null })}
+            trackedTxId={tracking?.kind === "tx" ? tracking.id : null}
+          />
         </MemViewShell>
       </div>
     </div>
@@ -610,6 +608,11 @@ const FEED_ROW: React.CSSProperties = {
   fontSize: "var(--fs-mono)", padding: "var(--sp-2)", borderBottom: "1px solid var(--line-d)",
   cursor: "pointer", transition: "background var(--d-2) var(--e-standard)", fontFamily: "var(--f-mono)",
 };
+const TRACKED_ROW: React.CSSProperties = {
+  ...FEED_ROW,
+  background: "color-mix(in srgb, var(--tk-accent) 10%, transparent)",
+  boxShadow: "inset 2px 0 0 var(--tk-accent)",
+};
 const FEED_HEAD: React.CSSProperties = {
   fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase",
   color: "var(--ink-40)", padding: "var(--sp-1) var(--sp-2)", borderBottom: "1px solid var(--rule)",
@@ -634,7 +637,12 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
   }, [mempool, tiers, tierFilter, sortBy]);
 
   const DEFAULT_CAP = 14;
-  const rows = showAll ? filtered : filtered.slice(0, DEFAULT_CAP);
+  const trackedId = trackedTxId?.toLowerCase();
+  const base = showAll ? filtered : filtered.slice(0, DEFAULT_CAP);
+  const pinned = trackedId && !base.some((t) => t.id.toLowerCase() === trackedId)
+    ? mempool.find((t) => t.id.toLowerCase() === trackedId)
+    : undefined;
+  const rows = pinned ? [pinned, ...base] : base;
   const phase = status.mempool.phase;
   const [statusLedColor, statusLabel] = PHASE_VIEW[phase] ?? ["var(--ink-40)", "connecting…"];
 
@@ -698,22 +706,25 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
       <div>
         {rows.length > 0 ? rows.map((t: Tx) => {
           const tier = classicTierOf(t, tiers);
-          const entering = !reduceMotion && newIds.has(t.id);
+          const isTracked = t.id.toLowerCase() === trackedId;
+          const entering = !reduceMotion && !isTracked && newIds.has(t.id);
           return (
             <div
               key={t.id}
               role="button"
               tabIndex={0}
-              aria-label={`Inspect transaction ${ShortHash(t.id)}, ${Math.round(t.perB)} piconero per byte`}
+              aria-current={isTracked ? "true" : undefined}
+              aria-label={`Inspect${isTracked ? " tracked" : ""} transaction ${ShortHash(t.id)}, ${Math.round(t.perB)} piconero per byte`}
               onClick={() => onPickTx(t.id)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPickTx(t.id); } }}
-              data-tracked-tx={trackedTxId && trackedTxId === t.id ? t.id : undefined}
-              className={"mp-txgrid" + (entering ? " classic-tx-enter" : "")}
+              data-tracked-tx={isTracked ? t.id : undefined}
+              data-track-idiom={isTracked ? "classic" : undefined}
+              className={"mp-txgrid" + (isTracked ? " is-tracked" : "") + (entering ? " classic-tx-enter" : "")}
               onAnimationEnd={(e) => e.currentTarget.classList.remove("classic-tx-enter")}
-              style={FEED_ROW}
-              onMouseEnter={(e) => e.currentTarget.style.background = "var(--line-d)"}
-              onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
-              <span style={{ color: "var(--c-50)" }}>{ShortHash(t.id)}</span>
+              style={isTracked ? TRACKED_ROW : FEED_ROW}
+              onMouseEnter={(e) => { if (!isTracked) e.currentTarget.style.background = "var(--line-d)"; }}
+              onMouseLeave={(e) => { if (!isTracked) e.currentTarget.style.background = ""; }}>
+              <span style={{ color: isTracked ? "var(--tk-accent)" : "var(--c-50)" }}>{ShortHash(t.id)}</span>
               <span style={{ color: "var(--ink-80)" }}>{fmtBytes(t.size)}</span>
               <span style={{ color: "var(--tk-accent)" }}>{t.fee.toFixed(7)}</span>
               <span style={{ color: "var(--ink-80)" }}>{Math.round(t.perB).toLocaleString()}</span>

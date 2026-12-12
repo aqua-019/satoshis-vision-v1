@@ -388,6 +388,8 @@ function advanceBlocks(n) { head += n; }
     const feedVisible = isBoxVisible(feed);
     const feedRows = [...document.querySelectorAll('.classic-txfeed [role="button"].mp-txgrid')];
     const visibleFeedRows = feedVisible ? feedRows.filter((row) => isBoxVisible(row)).length : 0;
+    const feedTrackedIdiomRows = [...document.querySelectorAll('.classic-txfeed [role="button"].mp-txgrid[data-track-idiom="classic"]')];
+    const visibleFeedTrackedIdiomRows = feedVisible ? feedTrackedIdiomRows.filter((row) => isBoxVisible(row)).length : 0;
 
     return {
       canvases: document.querySelectorAll('canvas.mem-canvas').length,
@@ -400,6 +402,7 @@ function advanceBlocks(n) { head += n; }
       visibleFeedRows,
       visibleTableCount: (fallbackVisible ? 1 : 0) + (feedVisible ? 1 : 0),
       visibleTrackedIdiomRows,
+      visibleFeedTrackedIdiomRows,
       cols: (document.querySelector('.mem-table .mem-tbl')?.style.gridTemplateColumns || '').split(/\s+/).filter(Boolean).length,
       strip: document.querySelector('[data-memstat="mempool"]')?.getAttribute('data-memstat-value'),
       stripCount: document.querySelectorAll('[data-memstat]').length,
@@ -475,10 +478,10 @@ function advanceBlocks(n) { head += n; }
   }
   await p.close();
 
-  // Classic at 1440 under reduce while tracking a PENDING tx (Option A):
-  // ClassicView unmounts ClassicLanding/ClassicTxFeed whenever tracking is set,
-  // so `:has(.classic-txfeed)` stops matching and `.mem-table` stays visible as
-  // the sole tabular reading and the only visible pending-tx marker.
+  // Classic at 1440 under reduce while tracking a PENDING tx (-09 Option C):
+  // ClassicLanding/ClassicTxFeed stays mounted while tracking and marks the
+  // pending tracked tx visibly, so `:has(.classic-txfeed)` keeps `.mem-table`
+  // hidden and the feed is the sole visible tx table and pending-tx marker.
   {
     const pt = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     watchErrors(pt, 'scenario 3 [classic pending track]');
@@ -501,26 +504,43 @@ function advanceBlocks(n) { head += n; }
       await pt.goto(`${base}/live/mempool?v=classic&tx=${TRACKED_TX}`, { waitUntil: 'load' });
       await pt.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 9000 });
       await pt.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 9000 });
-      await pt.waitForSelector('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="classic"]', { timeout: 9000 });
+      await pt.waitForSelector('.classic-txfeed [data-track-idiom="classic"]', { timeout: 9000 });
       const r = await measureReduced(pt);
-      ok(!r.feedPresent && !r.feedVisible,
-        `item 10 [classic @1440 pending-track]: .classic-txfeed is unmounted while tracking (present=${r.feedPresent})`);
-      ok(r.fallbackVisible && r.visibleFallbackRows >= 5,
-        `item 10 [classic @1440 pending-track]: .mem-table is VISIBLE with ≥5 rows (visible=${r.fallbackVisible}, visibleFallbackRows=${r.visibleFallbackRows})`);
+      ok(r.feedPresent && r.feedVisible && r.visibleFeedRows >= 5,
+        `item 10 [classic @1440 pending-track]: .classic-txfeed stays mounted and VISIBLE with ≥5 rows (present=${r.feedPresent}, visible=${r.feedVisible}, visibleFeedRows=${r.visibleFeedRows})`);
+      ok(!r.fallbackVisible && r.visibleFallbackRows === 0,
+        `item 10 [classic @1440 pending-track]: .mem-table stays HIDDEN via :has(.classic-txfeed) (visible=${r.fallbackVisible}, visibleFallbackRows=${r.visibleFallbackRows})`);
       ok(r.visibleTableCount === 1,
         `item 10 [classic @1440 pending-track]: exactly 1 visible tx table (got ${r.visibleTableCount})`);
-      ok(r.visibleTrackedIdiomRows >= 1,
-        `item 10 [classic @1440 pending-track]: .mem-tbl__r.is-tracked[data-track-idiom="classic"] is VISIBLY marked (${r.visibleTrackedIdiomRows})`);
+      ok(r.visibleFeedTrackedIdiomRows === 1 && r.visibleTrackedIdiomRows === 0,
+        `item 10 [classic @1440 pending-track]: .classic-txfeed carries the sole visible [data-track-idiom="classic"] row (feed=${r.visibleFeedTrackedIdiomRows}, fallback=${r.visibleTrackedIdiomRows})`);
 
-      // Planted control B: injecting the plain (non-:has) rule MUST hide the
-      // fallback and drop the visible pending-tx marker to 0 (RED).
+      // Planted control B (adapted for Option C): if .classic-txfeed is absent
+      // (detached), the shipping `:has(.classic-txfeed)` rule gracefully reveals
+      // `.mem-table` with its tracked marker; injecting the plain (non-:has) rule
+      // MUST then hide `.mem-table` too and drop visible tables & markers to 0 (RED).
+      await pt.evaluate(() => {
+        const feed = document.querySelector('.classic-txfeed');
+        if (!feed) return;
+        window.__xmrCtrlFeed = { feed, parent: feed.parentNode, next: feed.nextSibling };
+        feed.remove();
+      });
+      const graceful = await measureReduced(pt);
+      ok(!graceful.feedVisible && graceful.fallbackVisible && graceful.visibleTableCount === 1 && graceful.visibleTrackedIdiomRows >= 1,
+        `item 10 [classic @1440 pending-track CONTROL-graceful]: detaching .classic-txfeed lets :has() reveal .mem-table with its tracked marker (fallbackVisible=${graceful.fallbackVisible}, visibleTableCount=${graceful.visibleTableCount}, visibleTrackedIdiomRows=${graceful.visibleTrackedIdiomRows})`);
+
       const plainRule = await pt.addStyleTag({
         content: '@media (prefers-reduced-motion: reduce) and (min-width: 769px) { [data-mem-view="classic"] .mem-table { display: none !important; } }',
       });
       const ctrl = await measureReduced(pt);
       await plainRule.evaluate((el) => el.remove());
-      ok(!ctrl.fallbackVisible && ctrl.visibleTrackedIdiomRows === 0,
-        `item 10 [classic @1440 pending-track CONTROL]: plain non-:has rule hides fallback and loses tracked marker (fallbackVisible=${ctrl.fallbackVisible}, visibleTrackedIdiomRows=${ctrl.visibleTrackedIdiomRows})`);
+      await pt.evaluate(() => {
+        const saved = window.__xmrCtrlFeed;
+        if (saved && saved.parent) saved.parent.insertBefore(saved.feed, saved.next);
+        delete window.__xmrCtrlFeed;
+      });
+      ok(!ctrl.fallbackVisible && ctrl.visibleTableCount === 0 && ctrl.visibleFeedTrackedIdiomRows === 0 && ctrl.visibleTrackedIdiomRows === 0,
+        `item 10 [classic @1440 pending-track CONTROL]: plain non-:has rule with feed absent drops visible tables & tracked markers to 0 (fallbackVisible=${ctrl.fallbackVisible}, visibleTableCount=${ctrl.visibleTableCount}, feedTracked=${ctrl.visibleFeedTrackedIdiomRows}, fallbackTracked=${ctrl.visibleTrackedIdiomRows})`);
     } catch (e) {
       ok(false, `item 10 [classic @1440 pending-track]: ${String(e).split('\n')[0]}`);
     }

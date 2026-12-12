@@ -753,7 +753,8 @@ const BUDGETS = {
      to restore. */
   // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
-  totalJsRaw: 1_331_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
+  totalJsRaw: 1_332_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1477,7 +1478,8 @@ const BUDGETS = {
      77 of 79 slots SIZE-IDENTICAL, `TermsPage` 0 -> 19,837 MINTED, and the
      eager entry 102,820 -> 103,211. lazyJsRaw moved 1,040,645 -> 1,060,482,
      which is +19,837 — the new chunk, exactly, and nothing else. */
-  lazyJsRaw: 1_064_000,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
+  // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_064_000 -> 1_065_000 (measured 1,064,940 B raw, +985 B vs c489819)
+  lazyJsRaw: 1_065_000,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
   //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
