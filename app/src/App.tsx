@@ -12,7 +12,7 @@ import { DataProvider } from "@/data/DataContext";
 import { VisualProvider } from "@/design/VisualContext";
 import { AmbientField } from "@/design/AmbientField";
 import { RootBoundary } from "@/design/RootBoundary";
-import { lazyRoute, lazyWithRetry } from "@/nav/usePrefetch";
+import { lazyRoute, lazyWithRetry, registerLoader } from "@/nav/usePrefetch";
 import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
@@ -61,6 +61,11 @@ const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/Site
 const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"));
 const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"));
 const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/SimulatePage"));
+
+// D1911: preload nested lazy tab chunks alongside the parent page chunk on cold boot.
+// (/learn/sim is already in LOADERS above; all /learn/:tab tabs are static in
+// EducationPage and the other 7 /monero/:tab tabs are static in MoneroPage.)
+registerLoader(`${R.MONERO}/thesis`, () => import("@/pages/monero/ThesisTab"));
 
 // v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
 // HomePage's eager entry chunk nothing; `fallback={null}` is also what makes
@@ -148,20 +153,20 @@ export function App({ useFeed }: AppProps = {}) {
             here above <Routes> ensures it is always present before any
             navigation (even across redirects). */}
         <RouteAnnouncer />
-        {/* D0721 — SiteLayout owns the single persistent `<React.Suspense>`
+        {/* D0721 / D1911 — SiteLayout owns the single persistent `<React.Suspense>`
             boundary inside `#main` so lazy page chunks load inside the
-            mounted chrome. `main.tsx` uses `createRoot`, not `hydrateRoot`,
-            so the prerendered HTML is discarded on boot and nothing hydrates
-            (an earlier comment here claiming React 18 keeps prerendered HTML
-            during hydration was inaccurate). Previously, this outer
-            `fallback={null}` kept `<Footer>` out of the DOM until a lazy page
-            resolved; now that persistent chrome mounts eagerly on boot, both
-            `<Suspense>` fallbacks (SiteLayout and `/learn/sim` below) carry
-            `.route-loading` (`min-height: 100vh`/`100dvh` at `<=768px`) to
-            keep `<Footer>` below the fold with zero CLS. This outer boundary
-            stays as an unreachable safety net (SiteLayout, RedirectTo, and
-            HomePage are all eager) and never emits fallback text into SSR
-            prerenders. */}
+            mounted chrome. On exact-match prerendered routes `main.tsx` boots
+            with `hydrateRoot` (D1911), so React adopts `#root` and leaves the
+            prerendered HTML visible inside a dehydrated boundary until the
+            lazy page chunk arrives (provider updates above it use
+            `startTransition` so they never force a #421 client-render bailout).
+            On client-side navigations and `createRoot` fallback paths (query
+            strings, `/live/mempool/tx/:txid`, 404s), both `<Suspense>`
+            fallbacks (SiteLayout and `/learn/sim` below) carry `.route-loading`
+            (`min-height: 100vh`/`100dvh` at `<=768px`) to keep `<Footer>` below
+            the fold with zero CLS. This outer boundary stays as an unreachable
+            safety net (SiteLayout, RedirectTo, and HomePage are all eager) and
+            never emits fallback text into SSR prerenders. */}
         <React.Suspense fallback={null}>
         <Routes>
           <Route element={<SiteLayout />}>

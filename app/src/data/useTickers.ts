@@ -81,13 +81,16 @@ function mapTickers(raw: unknown): Ticker[] {
 }
 
 export function useTickers(): TickersResult {
-  const [result, setResult] = React.useState<TickersResult>(() => {
-    const hit = readCache<Ticker[]>(safeStore(), KEY);
-    return hit ? { data: hit.data, status: "stale", at: hit.at } : { data: [], status: "loading", at: 0 };
-  });
+  // D1911 — match SSR on first client render; hydrate localStorage cache in the
+  // effect below via startTransition.
+  const [result, setResult] = React.useState<TickersResult>({ data: [], status: "loading", at: 0 });
 
   React.useEffect(() => {
     let alive = true;
+    const cached = readCache<Ticker[]>(safeStore(), KEY);
+    if (cached) {
+      React.startTransition(() => setResult({ data: cached.data, status: "stale", at: cached.at }));
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     // What the next wait would have been, when a hide cut it short.
     let pendingDelay: number | null = null;
@@ -103,14 +106,16 @@ export function useTickers(): TickersResult {
         if (data.length === 0) throw new Error("empty tickers");
         const now = Date.now();
         writeCache(safeStore(), KEY, data, now);
-        if (alive) setResult({ data, status: "live", at: now });
+        if (alive) React.startTransition(() => setResult({ data, status: "live", at: now }));
       } catch {
         nextDelay = RETRY_MS;
         if (alive) {
-          setResult((prev) => {
-            if (prev.data.length) return { data: prev.data, status: "stale", at: prev.at };
-            const hit = readCache<Ticker[]>(safeStore(), KEY);
-            return hit ? { data: hit.data, status: "stale", at: hit.at } : { data: [], status: "loading", at: 0 };
+          React.startTransition(() => {
+            setResult((prev) => {
+              if (prev.data.length) return { data: prev.data, status: "stale", at: prev.at };
+              const hit = readCache<Ticker[]>(safeStore(), KEY);
+              return hit ? { data: hit.data, status: "stale", at: hit.at } : { data: [], status: "loading", at: 0 };
+            });
           });
         }
       }

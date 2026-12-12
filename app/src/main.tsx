@@ -8,11 +8,12 @@
  */
 
 import * as React from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
 import { RootBoundary } from "./design/RootBoundary";
+import { preloadCurrentRoute } from "./nav/usePrefetch";
 
 // v6.0.2 visual system — import order is load-bearing:
 //   base      · the v5 terminal-dense identity, unchanged
@@ -47,6 +48,20 @@ const bootFallback = () => document.getElementById("boot-fallback");
  *  flash the floor exists to prevent. */
 const releaseColdBootFloor = () => document.documentElement.classList.remove("cb-pending");
 
+interface BootRecoverableError {
+  message: string;
+  digest?: string;
+  componentStack?: string;
+}
+
+interface XmrBootState {
+  mode: "hydrate" | "render";
+  at: number;
+  recoverable: BootRecoverableError[];
+}
+
+const normPath = (p: string): string => (p.length > 1 && p.endsWith("/") ? p.slice(0, -1) : p);
+
 const root = document.getElementById("root");
 
 if (!root) {
@@ -57,7 +72,7 @@ if (!root) {
   bootFallback()?.removeAttribute("hidden");
 } else {
   try {
-    createRoot(root).render(
+    const tree = (
       <React.StrictMode>
         <RootBoundary>
           <BrowserRouter>
@@ -66,6 +81,46 @@ if (!root) {
         </RootBoundary>
       </React.StrictMode>
     );
+
+    // D1911 — hydrate exact-match prerendered HTML instead of discarding it.
+    // Every other URL (SPA catch-all, /live/mempool/tx/:txid, 404s, or any
+    // query-string variant) clears #root and takes createRoot unchanged.
+    const pathname = normPath(window.location.pathname);
+    const canHydrate =
+      root.childElementCount > 0 &&
+      root.getAttribute("data-prerender") === pathname &&
+      window.location.search === "";
+
+    const boot: XmrBootState = {
+      mode: canHydrate ? "hydrate" : "render",
+      at: performance.now(),
+      recoverable: [],
+    };
+    (window as unknown as { __XMR_BOOT__: XmrBootState }).__XMR_BOOT__ = boot;
+
+    // D1911: start fetching the current route's lazy page (+ nested tab) chunks
+    // immediately on BOTH boot paths before hydrateRoot/createRoot so React 18
+    // selective hydration of eager chrome never delays chunk fetch on Slow-4G.
+    preloadCurrentRoute(pathname);
+
+    if (canHydrate) {
+      hydrateRoot(root, tree, {
+        onRecoverableError(error, errorInfo) {
+          const e = error as { message?: unknown; digest?: unknown } | null | undefined;
+          const entry: BootRecoverableError = {
+            message: e && typeof e.message === "string" ? e.message : String(error),
+          };
+          if (e && typeof e.digest === "string") entry.digest = e.digest;
+          if (errorInfo && typeof errorInfo.componentStack === "string") entry.componentStack = errorInfo.componentStack;
+          boot.recoverable.push(entry);
+          console.error(error, errorInfo);
+        },
+      });
+    } else {
+      root.textContent = "";
+      createRoot(root).render(tree);
+    }
+
     // Proof that the MODULE bundle executed, which is a different claim from
     // "scripting is enabled". styles.css hides `.nav-noscript` on this flag:
     // NavTop's six section triggers are <button>s and the dropdown holding the
@@ -76,10 +131,13 @@ if (!root) {
     // runs even when the module is blocked, which is exactly the case covered.
     document.documentElement.dataset.boot = "ok";
 
-    // createRoot's initial commit is synchronous, so reaching this line means
-    // we really did paint. Cancel the watchdog. (On a very slow boot the
-    // watchdog may have already shown the fallback — hiding it here is what
-    // makes that self-healing rather than sticky.)
+    // D1911 — React 18 concurrent roots (`hydrateRoot` and `createRoot`)
+    // schedule their initial commit asynchronously rather than committing
+    // synchronously inside this call. Reaching this line proves the entry
+    // bundle executed and handed off to React (with RootBoundary active), so
+    // cancel the static boot watchdog here. (On a very slow boot the watchdog
+    // may have already shown the fallback — hiding it here keeps that
+    // self-healing rather than sticky.)
     bootFallback()?.setAttribute("hidden", "");
   } catch (err) {
     // A synchronous throw out of render() — the boundary above never got to

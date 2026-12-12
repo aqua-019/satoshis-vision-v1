@@ -266,9 +266,9 @@ export function NetworkPage() {
   // Keyed on the MEMPOOL endpoint: a sample is appended when pool data
   // actually arrives, not when any tier happens to commit.
   const mempoolBuf = useSessionSeries(data.mempool.length, freshAt(data.status.mempool));
-  // If this page mounted before the first snapshot, the buffer's mount-time seed
+  // If this page mounted before the first mempool snapshot, the buffer's mount-time seed
   // was a placeholder zero, not a reading — drop it rather than chart it.
-  const seededPreReady = React.useRef(!ready);
+  const seededPreReady = React.useRef(!poolReady);
   // Gated on the MEMPOOL endpoint: this series counts data.mempool, so a cold
   // /api/xmr/network used to blank a chart whose data was arriving fine.
   const mempoolSeries = poolReady ? (seededPreReady.current ? mempoolBuf.slice(1) : mempoolBuf) : [];

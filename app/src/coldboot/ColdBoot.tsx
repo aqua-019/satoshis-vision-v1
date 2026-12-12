@@ -161,7 +161,7 @@ import { useLocation } from "react-router-dom";
 import { drawField, fieldReport, isNarrowStage } from "./field";
 import { T, E, seg, clamp01, lerp, EFFECTIVE_MS, EFFECTIVE_NARROW_MS, WALL_CEIL_FACTOR } from "./schedule";
 import { ColdBootConsole } from "./ColdBootConsole";
-import { useReducedMotion } from "@/design/useReducedMotion";
+import { readReducedMotion, useReducedMotion } from "@/design/useReducedMotion";
 import { R } from "../../scripts/routes.mjs";
 import {
   CB_FLOOR, CB_HOLD_GLOBAL, CB_HOLD_MS, CB_PENDING_CLASS, CB_T0_GLOBAL,
@@ -512,17 +512,35 @@ function consoleWrapStyle(visible: boolean): React.CSSProperties {
  * component
  * ══════════════════════════════════════════════════════════════════════════ */
 
+const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+interface BootDecision {
+  readonly decided: boolean;
+  readonly phase: Phase;
+  readonly skipDecrypt: boolean;
+}
+
 export function ColdBoot(): React.JSX.Element | null {
   const reduced = useReducedMotion();
   const { pathname } = useLocation();
 
-  // Decided ONCE — see the file header's "MOUNT POLICY" section for why this
-  // is a ref-guarded render-time read rather than an effect.
-  const initRef = React.useRef<Initial | null>(null);
-  if (initRef.current === null) initRef.current = computeInitial(reduced);
-  const { skipDecrypt } = initRef.current;
+  // D1911 (Approach A): first client render returns `null` to match SSR's
+  // resolved-empty boundary, then a pre-paint layout effect computes the
+  // mount decision synchronously before the browser paints (while `cb-pending`
+  // holds #root hidden on `/`).
+  const [boot, setBoot] = React.useState<BootDecision>({
+    decided: false,
+    phase: "off",
+    skipDecrypt: false,
+  });
+  const { decided, phase, skipDecrypt } = boot;
 
-  const [phase, setPhase] = React.useState<Phase>(initRef.current.phase);
+  const setPhase = React.useCallback((next: Phase | ((prev: Phase) => Phase)) => {
+    setBoot((b) => {
+      const p = typeof next === "function" ? next(b.phase) : next;
+      return p === b.phase ? b : { ...b, phase: p };
+    });
+  }, []);
 
   /* ── hand frame zero over to frame one ───────────────────────────────────
    * `index.html`'s pre-paint script stamps `cb-pending` on <html>, which hides
@@ -541,16 +559,32 @@ export function ColdBoot(): React.JSX.Element | null {
    * disagree, releasing the floor is the safe direction and keeping it is a
    * permanently blank page. `index.html`'s boot watchdog is the second remover,
    * for when this component never mounts at all. */
-  /* `floorLifted` starts TRUE whenever the floor was never raised — the bypass
-   * path, a non-Home route, or a browser where the pre-paint script threw. Only
-   * a load that actually painted frame zero waits. */
-  const [floorLifted, setFloorLifted] = React.useState<boolean>(
-    () => typeof document === "undefined" ||
-      !document.documentElement.classList.contains(CB_PENDING_CLASS),
-  );
+  const [floorLifted, setFloorLifted] = React.useState<boolean>(false);
+  const [decryptResolved, setDecryptResolved] = React.useState<boolean>(false);
 
-  React.useLayoutEffect(() => {
-    if (floorLifted) return;
+  const phaseRef = React.useRef<Phase>(phase);
+  const resolvedRef = React.useRef(false);
+  const consoleRectRef = React.useRef<Rect | null>(null);
+  // 1 whenever there is no decrypt in play (already-resolved revisit,
+  // reduced motion) — set in the pre-paint decision effect below.
+  const assembleRef = React.useRef(0);
+
+  useIsoLayoutEffect(() => {
+    if (decided) return;
+    const init = computeInitial(readReducedMotion());
+    // Set phaseRef synchronously before Render 2 mounts ColdBootConsole:
+    // child mount effects run before parent effects, so handleConsoleOrbRect
+    // needs phaseRef.current === "splash" on its very first call.
+    phaseRef.current = init.phase;
+    assembleRef.current = init.skipDecrypt ? 1 : 0;
+    const lifted = !document.documentElement.classList.contains(CB_PENDING_CLASS);
+    setBoot({ decided: true, phase: init.phase, skipDecrypt: init.skipDecrypt });
+    setDecryptResolved(init.skipDecrypt);
+    setFloorLifted(lifted);
+  }, [decided]);
+
+  useIsoLayoutEffect(() => {
+    if (!decided || floorLifted) return;
     const w = window as unknown as Record<string, number | undefined>;
     const hold = w[CB_HOLD_GLOBAL] ?? CB_HOLD_MS;
     const t0 = w[CB_T0_GLOBAL] ?? 0;
@@ -565,26 +599,10 @@ export function ColdBoot(): React.JSX.Element | null {
     if (remaining === 0) { lift(); return; }
     const id = window.setTimeout(lift, remaining);
     return () => window.clearTimeout(id);
-  }, [floorLifted]);
-  const phaseRef = React.useRef<Phase>(phase);
-  React.useEffect(() => {
+  }, [decided, floorLifted]);
+  useIsoLayoutEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
-
-  // Drives `data-coldboot`'s VALUE (see the render below). Initialised from
-  // `skipDecrypt` — already correct on the very first render for a flagged
-  // revisit or reduced motion, so there is no frame where the root mounts
-  // with the wrong phase and corrects itself a tick later. Flips to `true`
-  // exactly once, in the same T>=1 branch that already writes the session
-  // flag — a `ref` mutation there would be invisible to JSX; this is state
-  // specifically so that one flip re-renders the attribute.
-  const [decryptResolved, setDecryptResolved] = React.useState(skipDecrypt);
-
-  const resolvedRef = React.useRef(false);
-  const consoleRectRef = React.useRef<Rect | null>(null);
-  // 1 whenever there is no decrypt in play (already-resolved revisit,
-  // reduced motion) — the T-loop overwrites this every frame otherwise.
-  const assembleRef = React.useRef(skipDecrypt ? 1 : 0);
 
   const stageRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -639,8 +657,9 @@ export function ColdBoot(): React.JSX.Element | null {
      {rect:null, active:false, live:false}, which the seed is what eliminates.
      Collapsing the seed into this effect would put that state back. */
   React.useEffect(() => {
+    if (!decided) return;
     patchOrbState({ live: phase === "splash" || phase === "handoff" });
-  }, [phase]);
+  }, [decided, phase]);
 
   // D0721: `#main` is now persistent across client navigations. If a visitor
   // navigates away from `/` while ColdBoot is still in splash or handoff,
@@ -855,7 +874,7 @@ export function ColdBoot(): React.JSX.Element | null {
     // fire-once guard), so the orb is already fully formed the instant a
     // handoff can begin — assemble is 1 for the whole phase, literal rather
     // than assembleRef, since reaching "handoff" already proves it.
-    if (reduced) {
+    if (reduced || readReducedMotion()) {
       clearHandoffStyles(stageEl, mainEl);
       const homeRect = readHmOrbRect();
       patchOrbState({ rect: homeRect ?? startRect, active: false, assemble: 1, travelling: false });
@@ -921,20 +940,9 @@ export function ColdBoot(): React.JSX.Element | null {
     };
   }, [phase, reduced]);
 
-  if (phase === "off" || phase === "done") {
-    // SSR renders NOTHING here, not the marker either — `computeInitial`
-    // already forces phase "off" under `typeof window === "undefined"", but
-    // that alone does not keep the marker out of `dist/index.html`:
-    // scripts/prerender.mjs's resolution loop DOES let this lazy boundary's
-    // real component run once the dynamic import settles in Node, so without
-    // this second, explicit check the marker was measured landing in every
-    // prerendered route's HTML — caught by grepping dist/index.html for
-    // `data-coldboot`, not by inspection. The marker's entire job is to give
-    // a BROWSER-based gate something to wait on for a CLIENT decision; a
-    // static prerender never makes one, so it must never carry either
-    // attribute — a JS-off/crawler visitor's HTML stays exactly Main Home.
-    if (typeof window === "undefined") return null;
+  if (!decided) return null;
 
+  if (phase === "off" || phase === "done") {
     // The mount decision resolved to "no splash" — session flag set, the
     // `__XMR_COLDBOOT__` bypass, the wrong route, or the handoff finishing.
     // A gate proving "the splash correctly did not render" (verify-coldboot
@@ -945,10 +953,8 @@ export function ColdBoot(): React.JSX.Element | null {
     // hasn't resolved yet" without a SEPARATE, always-present signal that
     // fires the instant the decision is known either way. This marker is
     // that signal: present in EVERY decided CLIENT state (this branch
-    // included), absent for the brief window before the chunk resolves and
-    // a decision exists at all (there is no client render of this component
-    // before `phase` is computed, so there is no render in which the marker
-    // could leak early). `display:none` — zero layout box, so it cannot be
+    // included), absent during SSR and before the client layout effect runs
+    // its mount decision. `display:none` — zero layout box, so it cannot be
     // the thing that regresses `/`'s 0.0006 CLS baseline; no tabIndex, so it
     // cannot enter focus order; `aria-hidden` + no pointer surface, so it is
     // inert to both assistive tech and hit-testing.

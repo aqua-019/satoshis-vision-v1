@@ -8,6 +8,7 @@ import { useMoneroLive } from "@/data/DataContext";
 import { fmtN } from "@/data/types";
 import { assertNever, CHAIN_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
+import { useHydrated } from "@/design/useHydrated";
 import { R } from "../../scripts/routes.mjs";
 
 const F_LINK: React.CSSProperties = { color: "inherit", textDecoration: "none" };
@@ -47,15 +48,14 @@ export function Footer() {
    * inventing one, and the only one no gate looked at — verify-nojs proves
    * the live figures render as em-dashes and never checked this.
    *
-   * main.tsx uses createRoot, which DISCARDS prerendered markup and
-   * re-renders, so there is no hydration to mismatch: server renders the
-   * em-dash, the client renders the real clock on its first pass.
+   * D1911: `main.tsx` hydrates exact-match prerendered routes with
+   * `hydrateRoot`, so the first client render must match SSR's em-dash and
+   * reveal the live UTC clock only after hydration settles (`useHydrated`).
    *
-   * Side effect worth having: dist/ is now byte-reproducible. Two builds of
-   * one tree previously differed in exactly thirteen files — every prerendered
-   * index.html, on this one string — which is noise the new build-stamp guards
-   * would otherwise have had to tolerate. */
-  const t = typeof window === "undefined" ? null : new Date();
+   * Side effect worth having: dist/ stays byte-reproducible — two builds of
+   * one tree emit identical Footer markup across all 29 routes. */
+  const hydrated = useHydrated();
+  const t = hydrated ? new Date() : null;
   return (
     <div className="footer-tele">
       <span title={chromeDetail(chromeState, data.status, CHAIN_CHROME_KEYS) ?? undefined}><span className="blink">●</span> {statusWord(chromeState)}</span>

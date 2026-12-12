@@ -84,8 +84,8 @@ function EmissionCurve() {
   const maxSupply = pts[pts.length - 1].supply;
   const maxEmit = Math.max(...pts.map((p) => p.emit));
   const xOf = (i: number): number => padL + (i / (years - 1)) * innerW;
-  const yOfS = (v: number): number => padT + innerH - (v / maxSupply) * innerH;
-  const yOfE = (v: number): number => padT + innerH - (Math.log10(v + 1) / Math.log10(maxEmit + 1)) * innerH;
+  const yOfS = (v: number): number => +(padT + innerH - (v / maxSupply) * innerH).toFixed(3);
+  const yOfE = (v: number): number => +(padT + innerH - (Math.log10(v + 1) / Math.log10(maxEmit + 1)) * innerH).toFixed(3);
   const supplyPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfS(p.supply)}`).join(" L ");
   const emitPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfE(p.emit)}`).join(" L ");
   const supplyTicks = niceTicks(0, maxSupply, 5);

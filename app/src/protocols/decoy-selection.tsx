@@ -13,6 +13,7 @@ import { Footer } from "@/layout/Footer";
 import { useMoneroLive } from "@/data/DataContext";
 import { fmtN, fmtFee, fmtBytes, shortHash as ShortHash } from "@/data/types";
 import { randHex } from "@/protocols/sim-random";
+import { mulberry32 } from "@/design/prng";
 import { useChartMetrics, estTextW } from "@/design/useChartMetrics";
 import type { MoneroLive } from "@/data/types";
 import { R } from "../../scripts/routes.mjs";
@@ -29,12 +30,14 @@ interface ViewProps {
 
 export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
   const tick = useTick(60);
-  // Generate stable outputs across an age axis (0 → 365 days)
+  // Generate stable outputs across an age axis (0 → 365 days).
+  // D1911: seeded PRNG so SSR prerender and client hydration produce identical SVG geometry.
   const outputs = React.useMemo(() => {
-    return Array.from({ length: total }, (_, i) => {
+    const rnd = mulberry32(0xdec07001);
+    return Array.from({ length: total }, () => {
       // Outputs are denser at recent ages (Monero's UTXO age distribution)
-      const u = Math.pow(Math.random(), 2.5);
-      return { age: u * 365, y: Math.random() };
+      const u = Math.pow(rnd(), 2.5);
+      return { age: u * 365, y: rnd() };
     });
   }, [total]);
 
@@ -49,13 +52,14 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
 
   // Pick 16 ring members deterministically from sampling distribution
   const ring = React.useMemo(() => {
+    const rnd = mulberry32(0xdec07002);
     const picks = [];
     // 1 real spender at age=trueAge
     picks.push({ age: trueAge, real: true });
     for (let i = 0; i < ringSize - 1; i++) {
       // Sample via inverse-CDF approximation of that shape
-      const u = Math.random();
-      const z = Math.sqrt(-2 * Math.log(u || 0.001)) * Math.cos(2 * Math.PI * Math.random());
+      const u = rnd();
+      const z = Math.sqrt(-2 * Math.log(u || 0.001)) * Math.cos(2 * Math.PI * rnd());
       const days = Math.exp(1.7 + z * 0.85);
       picks.push({ age: Math.min(360, days), real: false });
     }
@@ -66,15 +70,18 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
   const padL = 56, padR = 32, padT = 30, padB = 60;
   const innerW = W - padL - padR, innerH = H - padT - padB;
   const ageMax = 90; // show first 90 days; older outputs compressed in tail
-  const xOf = (age: number) => padL + (Math.min(age, ageMax) / ageMax) * innerW;
+  // D1911: quantise transcendental-derived coords/alpha so Node 22 SSR and
+  // Chrome/Safari/Firefox hydration emit byte-identical SVG attributes.
+  const q = (n: number) => +n.toFixed(3);
+  const xOf = (age: number) => q(padL + (Math.min(age, ageMax) / ageMax) * innerW);
+  const yOf = (age: number) => q(padT + innerH - lognormPdf(age + 0.1) * 1400);
 
   // Wave curve samples
   const wavePts = [];
   const sample = 200;
   for (let i = 0; i <= sample; i++) {
     const age = (i / sample) * ageMax;
-    const p = lognormPdf(age + 0.1);
-    wavePts.push([xOf(age), padT + innerH - p * 1400]);
+    wavePts.push([xOf(age), yOf(age)]);
   }
   const wavePath = "M " + wavePts.map((p) => p.join(",")).join(" L ");
   const ref = React.useRef<HTMLDivElement>(null);
@@ -121,7 +128,7 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
 
       {/* depth grid */}
       {Array.from({ length: 10 }).map((_, i) => {
-        const x = padL + (i / 9) * innerW;
+        const x = q(padL + (i / 9) * innerW);
         const days = ((i / 9) * ageMax).toFixed(0);
         return (
           <g key={i}>
@@ -142,8 +149,8 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
       {/* depth ruler — outputs in the "sea" below the wave */}
       {outputs.map((o, i) => {
         const x = xOf(o.age);
-        const y = padT + innerH * 0.6 + o.y * (innerH * 0.36);
-        const dim = Math.max(0.06, 0.25 - o.age / 360 * 0.18);
+        const y = q(padT + innerH * 0.6 + o.y * (innerH * 0.36));
+        const dim = Math.max(0.06, 0.25 - o.age / 360 * 0.18).toFixed(4);
         return <circle key={i} cx={x} cy={y} r="0.9" fill={`rgba(255,200,140,${dim})`} />;
       })}
 
@@ -156,22 +163,21 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
       {/* ring members surface as buoys */}
       {ring.map((r: any, i: number) => {
         const x = xOf(r.age);
-        const p = lognormPdf(r.age + 0.1);
-        const yWave = padT + innerH - p * 1400;
-        const bob = Math.sin((tick + i * 12) * 0.06) * 3;
+        const yWave = yOf(r.age);
+        const y = q(yWave + Math.sin((tick + i * 12) * 0.06) * 3);
         return (
           <g key={i}>
             {/* tether line down to sea floor */}
             <line x1={x} y1={yWave} x2={x} y2={padT + innerH} stroke="rgba(255,122,26,0.18)" strokeDasharray="2 3" />
             {/* buoy */}
-            <circle cx={x} cy={yWave + bob} r={r.real ? 14 : 8} fill={r.real ? "url(#buoyReal)" : "none"} opacity={r.real ? 0.7 : 0} />
-            <circle cx={x} cy={yWave + bob} r={r.real ? 5 : 4}
+            <circle cx={x} cy={y} r={r.real ? 14 : 8} fill={r.real ? "url(#buoyReal)" : "none"} opacity={r.real ? 0.7 : 0} />
+            <circle cx={x} cy={y} r={r.real ? 5 : 4}
               fill={r.real ? "#ffce8a" : "rgba(255,180,80,0.95)"}
               stroke={r.real ? "#ffd9a0" : "rgba(255,200,120,0.4)"} strokeWidth="1"
               style={{ filter: r.real ? "drop-shadow(0 0 4px var(--accent-data))" : "drop-shadow(0 0 4px rgba(255,122,26,0.8))" }} />
             {/* label — skipped where too close to the previous one to avoid collision */}
             {showBuoyLabel[i] ? (
-              <text x={x} y={yWave + bob - 12} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)}
+              <text x={x} y={q(y - 12)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)}
                 fill={r.real ? "#ffce8a" : "rgba(255,200,140,0.7)"}
                 opacity={r.real ? 1 : 0.6}>
                 #{i.toString().padStart(2, "0")}
@@ -186,14 +192,14 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
         const realIdx = ring.findIndex((r) => r.real);
         const r = ring[realIdx];
         const x = xOf(r.age);
-        const yWave = padT + innerH - lognormPdf(r.age + 0.1) * 1400;
+        const yWave = yOf(r.age);
         return (
           <g>
             <text x={x} y={padT - 8} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)} fill="#ffd400"
               style={{ filter: "drop-shadow(0 0 4px #ffd400)" }}>
               ↓ TRUE SPENDER
             </text>
-            <line x1={x} y1={padT - 4} x2={x} y2={yWave - 10} stroke="#ffd400" strokeDasharray="2 2" opacity="0.6" />
+            <line x1={x} y1={padT - 4} x2={x} y2={q(yWave - 10)} stroke="#ffd400" strokeDasharray="2 2" opacity="0.6" />
           </g>
         );
       })()}
@@ -232,14 +238,21 @@ export function DecoySelectionView({ data, bg }: ViewProps) {
   const [ringSize] = React.useState(16);
   const [trueAge] = React.useState(7);
   const ring = React.useMemo(() => {
+    const rnd = mulberry32(0xdec07003);
     const picks = [{ age: trueAge, real: true }];
     for (let i = 0; i < ringSize - 1; i++) {
-      const u = Math.random() || 0.001;
-      const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+      const u = rnd() || 0.001;
+      const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd());
       const days = Math.exp(1.7 + z * 0.85);
       picks.push({ age: Math.min(360, days), real: false });
     }
-    return picks.sort(() => Math.random() - 0.5);
+    for (let i = picks.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const tmp = picks[i];
+      picks[i] = picks[j];
+      picks[j] = tmp;
+    }
+    return picks;
   }, [ringSize, trueAge]);
 
   return (

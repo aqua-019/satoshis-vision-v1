@@ -70,7 +70,7 @@ export interface Model {
  *  under prefers-reduced-motion. */
 export function model(intensity: number): Model {
   const u = intensity / 100;
-  const demandKB = 55 + Math.pow(u, 1.5) * 2400;
+  const demandKB = +(55 + Math.pow(u, 1.5) * 2400).toFixed(3);
   const medianKB = Math.max(FLOOR_KB, Math.min(demandKB, Math.round(1.7 * LTM_KB)));
   const blockKB = Math.min(demandKB, CAP_KB);
   const over = blockKB / medianKB;

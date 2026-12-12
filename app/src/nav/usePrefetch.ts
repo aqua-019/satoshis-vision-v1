@@ -132,14 +132,32 @@ export function lazyRoute(
   return lazyWithRetry(key, () => fn().then((m) => (markChunkResolved(key), m)));
 }
 
+function kick(key: string | null): void {
+  const fn = key ? LOADERS[key] : undefined;
+  if (!key || !fn || fetched.has(key)) return;
+  fetched.add(key);
+  fn().catch(() => fetched.delete(key));
+}
+
+export function registerLoader(key: string, fn: () => Promise<unknown>): void {
+  LOADERS[key] = fn;
+}
+
+/** D1911: start fetching the current route's lazy page (+ nested tab) chunks on
+ *  boot, skipping saveData and low-tier guards because the visitor is already
+ *  on this route. Each call attaches its own .catch() so lazyWithRetry keeps
+ *  the real retry/reload path. */
+export function preloadCurrentRoute(pathname: string): void {
+  if ((window as { __XMR_NO_PRELOAD__?: boolean }).__XMR_NO_PRELOAD__) return;
+  const clean = (pathname.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  kick(chunkKeyFor(clean));
+  kick(clean);
+}
+
 export function preloadRoutePath(targetPath: string): void {
   try {
     if ((navigator as PerfNavigator).connection?.saveData === true) return;
   } catch { /* ignore */ }
   if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
-  const key = chunkKeyFor(targetPath.split(/[?#]/)[0] || "");
-  const fn = key ? LOADERS[key] : undefined;
-  if (!key || !fn || fetched.has(key)) return;
-  fetched.add(key);
-  fn().catch(() => fetched.delete(key));
+  kick(chunkKeyFor(targetPath.split(/[?#]/)[0] || ""));
 }

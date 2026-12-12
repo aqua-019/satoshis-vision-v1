@@ -76,10 +76,13 @@ export function isPageActive(): boolean {
  * self-defeating.
  */
 export function usePageActive(): boolean {
-  const [active, setActive] = React.useState(readPageActive);
+  // D1911 — match SSR's `true` on first client render; sync real visibility
+  // post-hydration in a transition.
+  const [active, setActive] = React.useState<boolean>(true);
   React.useEffect(() => {
-    setActive(readPageActive());
-    return onPageActiveChange(setActive);
+    const sync = (next: boolean) => React.startTransition(() => setActive(next));
+    sync(readPageActive());
+    return onPageActiveChange(sync);
   }, []);
   return active;
 }
