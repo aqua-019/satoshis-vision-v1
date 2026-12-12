@@ -89,7 +89,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { makeReporter } from './verify-reporter.mjs';
 
 const R = makeReporter('verify-tracking');
-const base = 'http://localhost:4173';
+const base = process.env.VERIFY_BASE || 'http://localhost:4173';
 
 /** Derived above from usePolling.ts's TIER_MS. Do not lower without redoing it. */
 const CONF_WAIT_MS = 45_000;
@@ -130,6 +130,10 @@ const TRACKED_TX = hex('a');
 const TX2 = hex('7');
 /** Well-formed and answered 404, so it reaches the not-found panel. */
 const UNKNOWN_TX = hex('d');
+/** Oldest, lowest-fee pending tx in the fixtured mempool — age-ranked beyond
+ *  Classic's 14-row cap, in the slow fee tier (excluded by the fastest filter),
+ *  and outside Reactor's nextBlockCut when the block weight ceiling binds. */
+const LATE_SLOW_TX = hex('5');
 const now = () => Math.floor(Date.now() / 1000);
 
 let head = H;                 // chain tip, advanced by the scenarios
@@ -154,6 +158,10 @@ const mkMempool = () => ({
       receive_time: now() - (5 + (i * 13) % 1750),
       ring_size: 16, input_count: 1 + (i % 3), output_count: 2,
     })),
+    ...(txConfirmed ? [] : [{
+      txid: LATE_SLOW_TX, blob_size: 1538, fee: 15_380_000, fee_rate: 10_000,
+      receive_time: now() - 1760, ring_size: 16, input_count: 2, output_count: 2,
+    }]),
   ],
   fee_histogram: [{ tx_count: POOL_N, bytes: 400000 }],
 });
@@ -206,6 +214,7 @@ function fulfil(route) {
     const id = url.split('/api/xmr/tx/')[1].split(/[?#/]/)[0].toLowerCase();
     if (id === TRACKED_TX) return json(mkTx());
     if (id === TX2) return json(mkPendingTx(TX2));
+    if (id === LATE_SLOW_TX) return json(mkPendingTx(LATE_SLOW_TX));
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Transaction not found' }) });
   }
   if (url.includes('/api/xmr/block/')) return route.abort();
@@ -242,10 +251,61 @@ console.log(`confirmation-wait bound: ${CONF_WAIT_MS} ms (derived — see header
 R.group('0 · the registry parse is non-vacuous');
 R.ok(VIEWS.length > 0, `${VIEWS.length} views parsed from src/views/mempool-meta.ts`);
 
-const chipPhase = (p) => p.$eval('[data-mem-track-phase]', (e) => e.getAttribute('data-mem-track-phase'));
-const chipConf = (p) => p.$eval('[data-mem-track-phase]', (e) => +e.getAttribute('data-mem-track-conf'));
-const chipText = (p) => p.$eval('[data-mem-track-phase]', (e) => (e.textContent || '').replace(/\s+/g, ' ').trim());
-const chipCount = (p) => p.evaluate(() => document.querySelectorAll('[data-mem-track-phase]').length);
+/* ── visibility helper (§3.1) ─────────────────────────────────────────────
+   Counts only elements a visitor can actually see:
+     1. getComputedStyle(cur).display !== 'none' for el and every ancestor
+     2. getComputedStyle(cur).visibility !== 'hidden' (and !== 'collapse')
+     3. non-zero getBoundingClientRect() width and height — with CSS
+        `display: contents` (used by `.mem-tbl__r` at styles.css:1814)
+        generating no box of its own, so a `display: contents` element counts
+        iff its ancestors pass (1)-(2) and at least one descendant renders a
+        visible non-zero box. */
+function installVisibilityHelpers() {
+  const isBoxVisible = (el) => {
+    if (!el || !el.isConnected) return false;
+    for (let cur = el; cur; cur = cur.parentElement) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return false;
+    }
+    if (getComputedStyle(el).display === 'contents') {
+      for (const child of el.querySelectorAll('*')) {
+        let ok = true;
+        for (let c = child; c && c !== el; c = c.parentElement) {
+          const ccs = getComputedStyle(c);
+          if (ccs.display === 'none' || ccs.visibility === 'hidden' || ccs.visibility === 'collapse') {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+        if (getComputedStyle(child).display === 'contents') continue;
+        const cr = child.getBoundingClientRect();
+        if (cr.width > 0 && cr.height > 0) return true;
+      }
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  window.__xmrIsVisible = isBoxVisible;
+  window.__xmrVisibleEls = (sel) => [...document.querySelectorAll(sel)].filter(isBoxVisible);
+  window.__xmrVisibleCount = (sel) => window.__xmrVisibleEls(sel).length;
+}
+
+const newTrackedPage = async (opts = { viewport: { width: 1440, height: 900 } }) => {
+  const p = await b.newPage(opts);
+  await p.addInitScript(installVisibilityHelpers);
+  return p;
+};
+
+const visibleCount = (p, sel) => p.evaluate((s) => window.__xmrVisibleCount(s), sel);
+const chipPhase = (p) => p.evaluate(() => window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.getAttribute('data-mem-track-phase') ?? null);
+const chipConf = (p) => p.evaluate(() => {
+  const el = window.__xmrVisibleEls('[data-mem-track-phase]')[0];
+  return el ? +el.getAttribute('data-mem-track-conf') : NaN;
+});
+const chipText = (p) => p.evaluate(() => (window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.textContent || '').replace(/\s+/g, ' ').trim());
+const chipCount = (p) => visibleCount(p, '[data-mem-track-phase]');
 /** The rendered chip opens with shortHash(id), i.e. the txid's first eight. */
 const SHORT = (id) => id.slice(0, 8);
 const readQ = async (p) => new URLSearchParams(await p.evaluate(() => location.search));
@@ -256,7 +316,7 @@ const urlHas = (p, key, val) => p.waitForFunction(
 ).catch(() => {});
 /** Wait for the chip to name `id` (first eight), so a re-target is observed, not assumed. */
 const chipFor = (p, id) => p.waitForFunction(
-  (pre) => (document.querySelector('[data-mem-track-phase]')?.textContent || '').trim().startsWith(pre),
+  (pre) => (window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.textContent || '').trim().startsWith(pre),
   SHORT(id), { timeout: 10000 },
 ).catch(() => {});
 const search = async (p, text) => {
@@ -264,6 +324,8 @@ const search = async (p, text) => {
   await p.press('.mem-view input[type="text"]', 'Enter');
 };
 const CLEAR_BTN = '[data-mem-track-phase] button[aria-label="Clear tracked"]';
+
+const visTable = [];
 
 for (const id of VIEWS) {
   R.group(`— ${id} —`);
@@ -273,7 +335,7 @@ for (const id of VIEWS) {
   txConfirmed = false;
   trackHeight = null;
 
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
   await p.route('**/api/**', fulfil);
   try {
     await p.goto(`${base}/live/mempool?v=${id}`, { waitUntil: 'load' });
@@ -291,12 +353,15 @@ for (const id of VIEWS) {
        highlight" from "this selector matches something the view always
        renders". */
     const before = await p.evaluate((v) => ({
-      idiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
-      marked: document.querySelectorAll('[data-tracked-tx]').length,
-      chips: document.querySelectorAll('[data-mem-track-phase]').length,
+      idiom: window.__xmrVisibleCount(`[data-track-idiom="${v}"]`),
+      marked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      chips: window.__xmrVisibleCount('[data-mem-track-phase]'),
+      rawIdiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
+      rawMarked: document.querySelectorAll('[data-tracked-tx]').length,
+      rawChips: document.querySelectorAll('[data-mem-track-phase]').length,
     }), id);
     R.ok(before.idiom === 0 && before.marked === 0 && before.chips === 0,
-      `[${id}] §1 nothing is marked before the search (idiom ${before.idiom}, tracked ${before.marked}, chips ${before.chips})`);
+      `[${id}] §1 nothing is visibly marked before the search (idiom ${before.idiom}, tracked ${before.marked}, chips ${before.chips})`);
 
     /* §2 · SEARCH — and the chip must report the MEMPOOL phase, not a
        confirmed one. This is the state verify-memviews' fixture cannot
@@ -319,18 +384,21 @@ for (const id of VIEWS) {
     R.ok(phase0 === 'mempool' && conf0 === 0,
       `[${id}] §2 the chip opens IN MEMPOOL at depth 0 (phase "${phase0}", conf ${conf0})`);
 
-    /* §3 · THE VIEW'S OWN IDIOM. The shell never draws a per-view highlight,
-       so `data-track-idiom` can only have come from the view (MemTxTable
-       stamps it for the canvas-only views, which is the documented fallback). */
+    /* §3 · THE VIEW'S OWN IDIOM. Counts ONLY visible markers so a hidden
+       fallback table row can never mask a view that draws no visible marker. */
     const marked = await p.evaluate((v) => ({
-      idiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
-      tracked: [...document.querySelectorAll('[data-tracked-tx]')].map((e) => e.getAttribute('data-tracked-tx')),
+      idiom: window.__xmrVisibleCount(`[data-track-idiom="${v}"]`),
+      tracked: window.__xmrVisibleEls('[data-tracked-tx]').map((e) => e.getAttribute('data-tracked-tx')),
+      chips: window.__xmrVisibleCount('[data-mem-track-phase]'),
+      rawIdiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
+      rawTracked: document.querySelectorAll('[data-tracked-tx]').length,
+      rawChips: document.querySelectorAll('[data-mem-track-phase]').length,
     }), id);
     R.ok(marked.idiom > 0 || marked.tracked.length > 0,
-      `[${id}] §3 the view marks it in its own idiom (idiom ${marked.idiom}, data-tracked-tx ${marked.tracked.length}) — was 0/0 before`);
+      `[${id}] §3 the view visibly marks it in its own idiom (visible idiom ${marked.idiom} [raw ${marked.rawIdiom}], visible data-tracked-tx ${marked.tracked.length} [raw ${marked.rawTracked}]) — was 0/0 before`);
     if (marked.tracked.length) {
       R.ok(marked.tracked.every((t) => t && TRACKED_TX.startsWith(t.slice(0, 8))),
-        `[${id}] §3 every data-tracked-tx names the SEARCHED txid, not just some tx`);
+        `[${id}] §3 every visible data-tracked-tx names the SEARCHED txid, not just some tx`);
     }
 
     /* §4 · THE MEMPOOL -> BLOCK TRANSITION. Flip the fixture and move the tip;
@@ -340,12 +408,26 @@ for (const id of VIEWS) {
     head += 1;
     trackHeight = head;
     await p.waitForFunction(
-      () => document.querySelector('[data-mem-track-phase]')?.getAttribute('data-mem-track-phase') === 'confirmed',
+      () => window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.getAttribute('data-mem-track-phase') === 'confirmed',
       { timeout: CONF_WAIT_MS },
     );
     const phase1 = await chipPhase(p);
     const conf1 = await chipConf(p);
     const idAfter = (await chipText(p)).slice(0, 12);
+    const confirmedCounts = await p.evaluate((v) => ({
+      idiom: window.__xmrVisibleCount(`[data-track-idiom="${v}"]`),
+      tracked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      chips: window.__xmrVisibleCount('[data-mem-track-phase]'),
+      rawIdiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
+      rawTracked: document.querySelectorAll('[data-tracked-tx]').length,
+      rawChips: document.querySelectorAll('[data-mem-track-phase]').length,
+    }), id);
+    visTable.push({
+      id,
+      untracked: before,
+      pending: { idiom: marked.idiom, tracked: marked.tracked.length, chips: marked.chips, rawIdiom: marked.rawIdiom, rawTracked: marked.rawTracked, rawChips: marked.rawChips },
+      confirmed: confirmedCounts,
+    });
     R.ok(phase1 === 'confirmed' && conf1 >= 1,
       `[${id}] §4 survives mempool -> block: phase "${phase0}" -> "${phase1}", conf ${conf0} -> ${conf1}`);
     R.ok(idAfter === idBefore,
@@ -356,7 +438,7 @@ for (const id of VIEWS) {
        including the UNLOCK boundary — which a 2-block advance never reaches. */
     head += CONF_UNLOCK - 1;
     await p.waitForFunction(
-      (n) => +document.querySelector('[data-mem-track-phase]')?.getAttribute('data-mem-track-conf') >= n,
+      (n) => +window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.getAttribute('data-mem-track-conf') >= n,
       CONF_UNLOCK, { timeout: CONF_WAIT_MS },
     );
     const conf2 = await chipConf(p);
@@ -392,16 +474,18 @@ for (const id of VIEWS) {
     R.ok(coldPhase === 'mempool' && coldConf === 0,
       `[${id}] §7 and reads IN MEMPOOL at depth 0, as the typed search did (phase "${coldPhase}", conf ${coldConf})`);
     await p.waitForFunction(
-      (v) => document.querySelectorAll(`[data-track-idiom="${v}"]`).length > 0
-        || document.querySelectorAll('[data-tracked-tx]').length > 0,
+      (v) => window.__xmrVisibleCount(`[data-track-idiom="${v}"]`) > 0
+        || window.__xmrVisibleCount('[data-tracked-tx]') > 0,
       id, { timeout: 15000 },
     ).catch(() => {});
     const coldMarked = await p.evaluate((v) => ({
-      idiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
-      tracked: document.querySelectorAll('[data-tracked-tx]').length,
+      idiom: window.__xmrVisibleCount(`[data-track-idiom="${v}"]`),
+      tracked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      rawIdiom: document.querySelectorAll(`[data-track-idiom="${v}"]`).length,
+      rawTracked: document.querySelectorAll('[data-tracked-tx]').length,
     }), id);
     R.ok(coldMarked.idiom > 0 || coldMarked.tracked > 0,
-      `[${id}] §7 the view marks it in its own idiom from the URL alone (idiom ${coldMarked.idiom}, tracked ${coldMarked.tracked})`);
+      `[${id}] §7 the view visibly marks it in its own idiom from the URL alone (visible idiom ${coldMarked.idiom} [raw ${coldMarked.rawIdiom}], visible tracked ${coldMarked.tracked} [raw ${coldMarked.rawTracked}])`);
     const lenBefore = await p.evaluate(() => history.length);
     await p.click(CLEAR_BTN);
     await urlHas(p, 'tx', null);
@@ -419,6 +503,13 @@ for (const id of VIEWS) {
   await p.close();
 }
 
+console.log('\n— per-view visibility table (1440×900, no-preference) —');
+console.log('view           | untracked vis (raw) i/t/c | pending vis (raw) i/t/c | confirmed vis (raw) i/t/c');
+for (const row of visTable) {
+  const fmt = (s) => `${s.idiom}/${s.tracked ?? s.marked}/${s.chips} (${s.rawIdiom}/${s.rawTracked ?? s.rawMarked}/${s.rawChips})`;
+  console.log(`${row.id.padEnd(14)} | ${fmt(row.untracked).padEnd(25)} | ${fmt(row.pending).padEnd(23)} | ${fmt(row.confirmed)}`);
+}
+
 /* ── §8 · p4·M10 — the address's semantics, once, on classic ──────────────
    Each scenario gets a FRESH page so `history.length` and the URL start from
    a known state, and every page records `pageerror` so "degrades" can be told
@@ -429,7 +520,7 @@ txConfirmed = false;
 trackHeight = null;
 
 async function fresh(url) {
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
   const errors = [];
   p.on('pageerror', (e) => errors.push(String(e).split('\n')[0]));
   await p.route('**/api/**', fulfil);
@@ -455,8 +546,8 @@ try {
     const { p, errors } = await fresh(`${base}/live/mempool?v=classic&tx=${bad}`);
     await p.waitForTimeout(1000);
     const s = await p.evaluate(() => ({
-      chips: document.querySelectorAll('[data-mem-track-phase]').length,
-      detail: document.querySelectorAll('[data-mem-detail]').length,
+      chips: window.__xmrVisibleCount('[data-mem-track-phase]'),
+      detail: window.__xmrVisibleCount('[data-mem-detail]'),
       body: !!document.querySelector('[data-mem-body]'),
       notReturned: /Not returned by the node/.test(document.body.innerText),
       search: location.search,
@@ -483,7 +574,7 @@ try {
       null, { timeout: 15000 },
     ).catch(() => {});
     const s = await p.evaluate(() => ({
-      chip: (document.querySelector('[data-mem-track-phase]')?.textContent || '').trim(),
+      chip: (window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.textContent || '').trim(),
       panel: document.querySelector('[data-mem-detail="tx"]')?.textContent || '',
     }));
     R.ok(s.chip.startsWith(SHORT(UNKNOWN_TX)),
@@ -508,9 +599,9 @@ try {
     await p.waitForSelector('[data-mem-track-phase]', { timeout: 15000 });
     await p.waitForTimeout(1500);
     const s = await p.evaluate(() => ({
-      phase: document.querySelector('[data-mem-track-phase]')?.getAttribute('data-mem-track-phase'),
-      chip: (document.querySelector('[data-mem-track-phase]')?.textContent || '').trim(),
-      detail: document.querySelector('[data-mem-detail]')?.getAttribute('data-mem-detail') ?? 'none',
+      phase: window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.getAttribute('data-mem-track-phase'),
+      chip: (window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.textContent || '').trim(),
+      detail: window.__xmrVisibleEls('[data-mem-detail]')[0]?.getAttribute('data-mem-detail') ?? 'none',
     }));
     R.ok(s.phase !== 'block' && s.detail === 'tx' && s.chip.startsWith(SHORT(TRACKED_TX)),
       `§8c ${label}: the TRANSACTION wins (phase "${s.phase}", panel "${s.detail}", chip "${s.chip.slice(0, 12)}")`);
@@ -569,7 +660,7 @@ try {
 
     await p.goBack();
     await urlHas(p, 'tx', null);
-    await p.waitForFunction(() => document.querySelectorAll('[data-mem-track-phase]').length === 0, null, { timeout: 10000 }).catch(() => {});
+    await p.waitForFunction(() => window.__xmrVisibleCount('[data-mem-track-phase]') === 0, null, { timeout: 10000 }).catch(() => {});
     const b2 = { q: await readQ(p), chips: await chipCount(p) };
     R.ok(!b2.q.has('tx') && b2.q.get('v') === 'classic' && b2.chips === 0,
       `§8e Back again: the plain mempool, no tx= and no chip (?${b2.q}, chips ${b2.chips})`);
@@ -605,7 +696,7 @@ try {
     await p.waitForSelector('.mem-view[data-mem-view="terminal"]', { timeout: 15000 });
     await p.waitForSelector('.mem-view[data-mem-view="terminal"] [data-mem-track-phase]', { timeout: 15000 }).catch(() => {});
     const q = await readQ(p);
-    const chip = await p.evaluate(() => (document.querySelector('.mem-view[data-mem-view="terminal"] [data-mem-track-phase]')?.textContent || '').trim());
+    const chip = await p.evaluate(() => (window.__xmrVisibleEls('.mem-view[data-mem-view="terminal"] [data-mem-track-phase]')[0]?.textContent || '').trim());
     R.ok(q.get('tx') === TRACKED_TX && q.get('v') === 'terminal',
       `§8f a view switch keeps tx= (?${q})`);
     R.ok(chip.startsWith(SHORT(TRACKED_TX)),
@@ -624,7 +715,7 @@ try {
     await chipFor(p, TRACKED_TX);
     const len1 = await p.evaluate(() => history.length);
     await search(p, String(H));
-    await p.waitForFunction(() => document.querySelector('[data-mem-track-phase]')?.getAttribute('data-mem-track-phase') === 'block', null, { timeout: 10000 }).catch(() => {});
+    await p.waitForFunction(() => window.__xmrVisibleEls('[data-mem-track-phase]')[0]?.getAttribute('data-mem-track-phase') === 'block', null, { timeout: 10000 }).catch(() => {});
     await urlHas(p, 'tx', null);
     const g = { q: await readQ(p), len: await p.evaluate(() => history.length), phase: await chipPhase(p) };
     R.ok(g.phase === 'block' && !g.q.has('tx') && g.q.get('v') === 'classic',
@@ -641,6 +732,331 @@ try {
   }
 } catch (e) {
   R.ok(false, '§8 the address scenarios threw', String(e).split('\n')[0]);
+}
+
+/* ── §9 · §3.1 planted visibility control ──────────────────────────────────
+   Force the marker's container to display:none after searching a pending tx
+   and verify the visibility-aware predicate turns RED (0 visible) where the
+   old raw querySelectorAll count would have stayed GREEN (>0 in DOM). */
+R.group('— §9 · planted visibility control (display:none container goes RED) —');
+head = H;
+txConfirmed = false;
+trackHeight = null;
+{
+  const ctrlView = 'abyss';
+  const pc = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+  await pc.route('**/api/**', fulfil);
+  try {
+    await pc.goto(`${base}/live/mempool?v=${ctrlView}`, { waitUntil: 'load' });
+    await pc.waitForSelector(`.mem-view[data-mem-view="${ctrlView}"]`, { timeout: 15000 });
+    await search(pc, TRACKED_TX);
+    await pc.waitForSelector('[data-mem-track-phase]', { timeout: 15000 });
+    await pc.waitForFunction(
+      (v) => window.__xmrVisibleCount(`[data-track-idiom="${v}"]`) > 0
+        && window.__xmrVisibleCount('[data-tracked-tx]') > 0,
+      ctrlView, { timeout: 15000 },
+    );
+
+    const readBoth = (v) => pc.evaluate((id) => ({
+      visIdiom: window.__xmrVisibleCount(`[data-track-idiom="${id}"]`),
+      visTracked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      rawIdiom: document.querySelectorAll(`[data-track-idiom="${id}"]`).length,
+      rawTracked: document.querySelectorAll('[data-tracked-tx]').length,
+    }), v);
+
+    const beforeHide = await readBoth(ctrlView);
+    R.ok(beforeHide.visIdiom > 0 && beforeHide.visTracked > 0,
+      `§9 [${ctrlView}] control baseline: markers are visibly rendered before hiding (vis ${beforeHide.visIdiom}/${beforeHide.visTracked}, raw ${beforeHide.rawIdiom}/${beforeHide.rawTracked})`);
+
+    const hideTag = await pc.addStyleTag({
+      content: `[data-mem-view="${ctrlView}"] [data-mem-body] { display: none !important; }`,
+    });
+    const hidden = await readBoth(ctrlView);
+    const oldPredicate = hidden.rawIdiom > 0 || hidden.rawTracked > 0;
+    const newPredicate = hidden.visIdiom > 0 || hidden.visTracked > 0;
+    R.ok(oldPredicate && !newPredicate,
+      `§9 [${ctrlView}] planted control: container display:none makes visibility check RED (vis ${hidden.visIdiom}/${hidden.visTracked} -> ${newPredicate}) where raw querySelectorAll stayed GREEN (raw ${hidden.rawIdiom}/${hidden.rawTracked} -> ${oldPredicate})`);
+
+    await hideTag.evaluate((el) => el.remove());
+    const restored = await readBoth(ctrlView);
+    R.ok(restored.visIdiom > 0 && restored.visTracked > 0,
+      `§9 [${ctrlView}] control restored: removing display:none restores visible markers (vis ${restored.visIdiom}/${restored.visTracked})`);
+  } catch (e) {
+    R.ok(false, '§9 planted visibility control threw', String(e).split('\n')[0]);
+  }
+  await pc.close();
+}
+
+/* ── §10 · Classic Option C: 1440 a11y, 1440 reduce, 390 fallback & pinning ─
+   Covers §3.3, §3.4, and §5 ("Pin case" + "Accessibility"):
+     10a: 1440 no-preference — exactly 1 visible marker in .classic-txfeed,
+          carrying aria-current="true" and "tracked" in its aria-label.
+     10b: 1440 reduce — exactly 1 visible tx table (.classic-txfeed visible,
+          .mem-table hidden via :has(.classic-txfeed)) and 1 visible pending
+          marker in the feed.
+     10c: 390 — .classic-txfeed hidden, .mem-table visible, 1 visible pending
+          marker in .mem-table (+ planted display:none control).
+     10d: Pinning — a pending tx ranked beyond Classic's 14-row cap AND
+          excluded by the active tier filter ("fastest") is pinned as the
+          first visible feed row, visibly marked. */
+R.group('— §10 · Classic Option C: 1440 reduce, 390 fallback, pinning & a11y —');
+head = H;
+txConfirmed = false;
+trackHeight = null;
+{
+  const readClassicState = (page) => page.evaluate(() => {
+    const feed = document.querySelector('.classic-txfeed');
+    const tbl = document.querySelector('.mem-table');
+    const feedVis = window.__xmrIsVisible(feed);
+    const tblVis = window.__xmrIsVisible(tbl);
+    const feedRows = window.__xmrVisibleEls('.classic-txfeed [role="button"].mp-txgrid');
+    const firstRow = feedRows[0] || null;
+    const feedMarker = window.__xmrVisibleEls('.classic-txfeed [data-track-idiom="classic"]')[0] || null;
+    return {
+      feedVis,
+      tblVis,
+      visibleTables: (feedVis ? 1 : 0) + (tblVis ? 1 : 0),
+      visIdiom: window.__xmrVisibleCount('[data-track-idiom="classic"]'),
+      visTracked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      feedIdiom: window.__xmrVisibleCount('.classic-txfeed [data-track-idiom="classic"]'),
+      tableIdiom: window.__xmrVisibleCount('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="classic"]'),
+      feedRowCount: feedRows.length,
+      ariaCurrent: feedMarker?.getAttribute('aria-current') ?? null,
+      ariaLabel: feedMarker?.getAttribute('aria-label') ?? null,
+      firstRowIdiom: firstRow?.getAttribute('data-track-idiom') ?? null,
+      firstRowTx: firstRow?.getAttribute('data-tracked-tx') ?? null,
+      firstRowAriaCurrent: firstRow?.getAttribute('aria-current') ?? null,
+      firstRowAriaLabel: firstRow?.getAttribute('aria-label') ?? null,
+    };
+  });
+
+  // §10a · 1440 no-preference: single visible feed marker + accessibility
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+    await p.route('**/api/**', fulfil);
+    try {
+      await p.goto(`${base}/live/mempool?v=classic&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.classic-txfeed [role="button"].mp-txgrid') >= 5, null, { timeout: 15000 }).catch(() => {});
+      const s = await readClassicState(p);
+      R.ok(s.feedVis && !s.tblVis && s.visibleTables === 1 && s.visIdiom === 1 && s.feedIdiom === 1 && s.tableIdiom === 0 && s.visTracked === 1,
+        `§10a [classic @1440 no-preference] exactly 1 visible table and 1 visible pending marker in .classic-txfeed (tables ${s.visibleTables}, idiom ${s.visIdiom} [feed ${s.feedIdiom}, tbl ${s.tableIdiom}], tracked ${s.visTracked})`);
+      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
+        `§10a [classic @1440 no-preference] tracked feed row announces aria-current="true" and "tracked" in aria-label (aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
+    } catch (e) {
+      R.ok(false, '§10a classic 1440 no-preference check threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §10b · 1440 reduce: exactly 1 visible tx table (.classic-txfeed) + 1 visible pending marker
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await p.route('**/api/**', fulfil);
+    try {
+      await p.goto(`${base}/live/mempool?v=classic&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.classic-txfeed [role="button"].mp-txgrid') >= 5, null, { timeout: 15000 }).catch(() => {});
+      const s = await readClassicState(p);
+      R.ok(s.feedVis && !s.tblVis && s.visibleTables === 1,
+        `§10b [classic @1440 reduce] exactly 1 visible tx table: feed visible (${s.feedVis}), .mem-table hidden (${!s.tblVis})`);
+      R.ok(s.visIdiom === 1 && s.feedIdiom === 1 && s.tableIdiom === 0 && s.visTracked === 1,
+        `§10b [classic @1440 reduce] exactly 1 visible pending marker, in .classic-txfeed (idiom ${s.visIdiom} [feed ${s.feedIdiom}, tbl ${s.tableIdiom}], tracked ${s.visTracked})`);
+      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
+        `§10b [classic @1440 reduce] tracked feed row keeps aria-current and "tracked" label (aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
+    } catch (e) {
+      R.ok(false, '§10b classic 1440 reduce pass threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §10c · 390 fallback: feed hidden, .mem-table visible, marker in .mem-table (+ planted control)
+  {
+    const p = await newTrackedPage({ viewport: { width: 390, height: 844 } });
+    await p.route('**/api/**', fulfil);
+    try {
+      await p.goto(`${base}/live/mempool?v=classic&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-detail="tx"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="classic"]') >= 1, null, { timeout: 15000 }).catch(() => {});
+      const s = await readClassicState(p);
+      R.ok(!s.feedVis && s.tblVis && s.visibleTables === 1,
+        `§10c [classic @390] feed hidden (${!s.feedVis}), .mem-table visible (${s.tblVis}), exactly 1 visible tx table (${s.visibleTables})`);
+      R.ok(s.visIdiom === 1 && s.tableIdiom === 1 && s.feedIdiom === 0,
+        `§10c [classic @390] exactly 1 visible pending marker, inside .mem-table (idiom ${s.visIdiom} [tbl ${s.tableIdiom}, feed ${s.feedIdiom}])`);
+
+      // Planted fail-side control for §10c: hiding .mem-table at 390 drops visible marker to 0.
+      const hideTbl = await p.addStyleTag({ content: '[data-mem-view="classic"] .mem-table { display: none !important; }' });
+      const ctrl = await readClassicState(p);
+      await hideTbl.evaluate((el) => el.remove());
+      R.ok(ctrl.visIdiom === 0 && ctrl.tableIdiom === 0,
+        `§10c [classic @390 CONTROL] hiding .mem-table drops visible marker to 0 (idiom ${ctrl.visIdiom}, tbl ${ctrl.tableIdiom})`);
+    } catch (e) {
+      R.ok(false, '§10c classic 390 pass threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §10d · Pinning: ranked beyond row 14 AND excluded by active tier filter ("fastest")
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+    await p.route('**/api/**', fulfil);
+    try {
+      await p.goto(`${base}/live/mempool?v=classic&tx=${LATE_SLOW_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.classic-txfeed [role="button"].mp-txgrid') >= 14, null, { timeout: 15000 }).catch(() => {});
+      const pinCap = await readClassicState(p);
+      R.ok(pinCap.firstRowTx === LATE_SLOW_TX && pinCap.firstRowIdiom === 'classic' && pinCap.visIdiom === 1,
+        `§10d [classic pin beyond row 14] oldest tx (${SHORT(LATE_SLOW_TX)}, age rank > 14) is pinned as first feed row and visibly marked (firstTx=${pinCap.firstRowTx?.slice(0, 8)}, firstIdiom=${pinCap.firstRowIdiom}, rows=${pinCap.feedRowCount}, visIdiom=${pinCap.visIdiom})`);
+      R.ok(pinCap.firstRowAriaCurrent === 'true' && /\btracked\b/i.test(pinCap.firstRowAriaLabel || ''),
+        `§10d [classic pin beyond row 14] pinned row has aria-current="true" and "tracked" in aria-label (aria-current="${pinCap.firstRowAriaCurrent}", aria-label="${pinCap.firstRowAriaLabel}")`);
+
+      await p.click('[aria-label="Filter by fee tier"] button:has-text("fastest")');
+      await p.waitForFunction(
+        () => document.querySelector('[aria-label="Filter by fee tier"] button[aria-pressed="true"]')?.textContent?.trim().toLowerCase() === 'fastest',
+        null, { timeout: 10000 },
+      );
+      const pinTier = await readClassicState(p);
+      R.ok(pinTier.firstRowTx === LATE_SLOW_TX && pinTier.firstRowIdiom === 'classic' && pinTier.visIdiom === 1,
+        `§10d [classic pin excluded by tier filter] slow-tier tx stays pinned as first feed row under "fastest" filter (firstTx=${pinTier.firstRowTx?.slice(0, 8)}, firstIdiom=${pinTier.firstRowIdiom}, rows=${pinTier.feedRowCount}, visIdiom=${pinTier.visIdiom})`);
+    } catch (e) {
+      R.ok(false, '§10d classic pinning pass threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+}
+
+/* ── §11 · Reactor pending marker (§3.7 ruling) ────────────────────────────
+   Uses nextBlockCut's existing ceiling: when block_weight_median binds
+   (40,000 B against ~140 KB pool), a high-fee pending tx marks NEXT and a
+   low-fee pending tx outside the cut marks QUEUED, with aria-current and
+   "tracked" in its accessible name. A pending tx not in the mempool marks
+   neither placeholder. Also checks 390 and records where Reactor's visible
+   markers live. */
+R.group('— §11 · Reactor pending marker (§3.7 ruling): NEXT vs QUEUED, dropped, a11y & 390 —');
+head = H;
+txConfirmed = false;
+trackHeight = null;
+{
+  const fulfilTightBlock = (route) => {
+    const url = route.request().url();
+    if (url.includes('/api/xmr/network')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mkNetwork(), block_weight_median: 40_000, block_weight_limit: 60_000 }),
+      });
+    }
+    return fulfil(route);
+  };
+
+  const readReactorCards = (page) => page.evaluate(() => {
+    const cards = window.__xmrVisibleEls('.mem-body .mblock.q');
+    const markedCards = cards.filter((el) => el.getAttribute('data-track-idiom') === 'reactor');
+    const labels = markedCards.map((el) => (el.querySelector('.nm')?.textContent || '').trim());
+    const card = markedCards[0] || null;
+    return {
+      cardCount: cards.length,
+      bodyIdiom: window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]'),
+      tableIdiom: window.__xmrVisibleCount('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="reactor"]'),
+      visIdiom: window.__xmrVisibleCount('[data-track-idiom="reactor"]'),
+      visTracked: window.__xmrVisibleCount('[data-tracked-tx]'),
+      markedLabels: labels,
+      trackedTx: card?.getAttribute('data-tracked-tx') ?? null,
+      ariaCurrent: card?.getAttribute('aria-current') ?? null,
+      ariaLabel: card?.getAttribute('aria-label') ?? null,
+      role: card?.getAttribute('role') ?? null,
+    };
+  });
+
+  // §11a · inside nextBlockCut -> marks NEXT
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+    await p.route('**/api/**', fulfilTightBlock);
+    try {
+      await p.goto(`${base}/live/mempool?v=reactor&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
+      const s = await readReactorCards(p);
+      R.ok(s.visIdiom === 1 && s.bodyIdiom === 1 && s.visTracked === 1 && s.markedLabels.length === 1 && s.markedLabels[0] === 'NEXT' && s.trackedTx === TRACKED_TX,
+        `§11a [reactor NEXT] high-fee pending tx inside nextBlockCut marks NEXT card only (labels=[${s.markedLabels.join(',')}], visIdiom=${s.visIdiom}, visTracked=${s.visTracked}, tx=${s.trackedTx?.slice(0, 8)})`);
+      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
+        `§11a [reactor NEXT] marked card announces aria-current="true" and "tracked" in aria-label (role="${s.role}", aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
+    } catch (e) {
+      R.ok(false, '§11a reactor NEXT case threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §11b · outside nextBlockCut -> marks QUEUED
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+    await p.route('**/api/**', fulfilTightBlock);
+    try {
+      await p.goto(`${base}/live/mempool?v=reactor&tx=${LATE_SLOW_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
+      const s = await readReactorCards(p);
+      R.ok(s.visIdiom === 1 && s.bodyIdiom === 1 && s.visTracked === 1 && s.markedLabels.length === 1 && s.markedLabels[0] === 'QUEUED' && s.trackedTx === LATE_SLOW_TX,
+        `§11b [reactor QUEUED] low-fee pending tx outside nextBlockCut marks QUEUED card only (labels=[${s.markedLabels.join(',')}], visIdiom=${s.visIdiom}, visTracked=${s.visTracked}, tx=${s.trackedTx?.slice(0, 8)})`);
+      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
+        `§11b [reactor QUEUED] marked card announces aria-current="true" and "tracked" in aria-label (role="${s.role}", aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
+    } catch (e) {
+      R.ok(false, '§11b reactor QUEUED case threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §11c · pending tx absent from mempool without blockHeight -> neither placeholder marked
+  {
+    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
+    await p.route('**/api/**', fulfilTightBlock);
+    try {
+      await p.goto(`${base}/live/mempool?v=reactor&tx=${UNKNOWN_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-track-phase]', { timeout: 15000 });
+      await p.waitForTimeout(400);
+      const s = await readReactorCards(p);
+      R.ok(s.visIdiom === 0 && s.visTracked === 0 && s.markedLabels.length === 0,
+        `§11c [reactor dropped/not-in-pool] tx absent from mempool without blockHeight marks neither placeholder (visIdiom=${s.visIdiom}, visTracked=${s.visTracked})`);
+
+      // Planted fail-side control for §11c: stamping data-track-idiom on a placeholder trips the check.
+      const ctrl = await p.evaluate(() => {
+        const q = document.querySelector('.mem-body .mblock.q');
+        if (q) q.setAttribute('data-track-idiom', 'reactor');
+        const vis = window.__xmrVisibleCount('[data-track-idiom="reactor"]');
+        if (q) q.removeAttribute('data-track-idiom');
+        return vis;
+      });
+      R.ok(ctrl === 1, `§11c [reactor dropped CONTROL] stamping placeholder trips count to ${ctrl} (falsifiable)`);
+    } catch (e) {
+      R.ok(false, '§11c reactor dropped-tx case threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
+
+  // §11d · Reactor 390 pass — record where visible marker(s) appear
+  {
+    const p = await newTrackedPage({ viewport: { width: 390, height: 844 } });
+    await p.route('**/api/**', fulfil);
+    try {
+      await p.goto(`${base}/live/mempool?v=reactor&tx=${TRACKED_TX}`, { waitUntil: 'load' });
+      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
+      await p.waitForSelector('[data-mem-detail="tx"]', { timeout: 15000 });
+      await p.waitForFunction(() => window.__xmrVisibleCount('[data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
+      const s = await readReactorCards(p);
+      R.ok(s.bodyIdiom === 1 && s.tableIdiom === 1 && s.visIdiom === 2 && s.visTracked === 1 && s.markedLabels[0] === 'NEXT',
+        `§11d [reactor @390] visible pending markers: Block stream ${s.markedLabels[0] || 'none'} card (bodyIdiom=${s.bodyIdiom}, visTracked=${s.visTracked}) + mobile .mem-table row (tableIdiom=${s.tableIdiom}, total visIdiom=${s.visIdiom})`);
+    } catch (e) {
+      R.ok(false, '§11d reactor 390 pass threw', String(e).split('\n')[0]);
+    }
+    await p.close();
+  }
 }
 
 await b.close();

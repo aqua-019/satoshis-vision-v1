@@ -269,12 +269,14 @@ function StreamPanelImpl({ stream, view, status }: StreamPanelProps) {
   const { meta, phase, seededAt, rejected } = stream;
   const { xs, ys, from, to, windowLabel, band } = view;
 
-  /** Published so a gate can assert the render count tracks COMMITS and not
-   *  wall-clock. A ref, incremented in render: the value must reflect this
-   *  render, which a state update or an effect could not do without causing
-   *  the very re-render being counted. */
-  const renders = React.useRef(0);
-  renders.current += 1;
+  /** Published so verify-stream can assert the panel's commit count tracks
+   *  chain-tier full pulls and not wall-clock or replayed startTransition
+   *  render passes (-09 §3.6). */
+  const commits = React.useRef(0);
+  const hostRef = React.useRef<HTMLDivElement>(null);
+  (typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect)(() => {
+    hostRef.current?.setAttribute("data-stream-renders", String(++commits.current));
+  });
 
   /* FRESHNESS: the endpoint this panel names, never the seed. */
   const stale = isStale(status.blocks);
@@ -296,7 +298,7 @@ function StreamPanelImpl({ stream, view, status }: StreamPanelProps) {
         />
       }
     >
-      <div data-stream-renders={renders.current} data-stream-points={ys.length}>
+      <div ref={hostRef} data-stream-renders={commits.current} data-stream-points={ys.length}>
         <PanelBoundary
           keys={KEYS_BLOCKS}
           also={HISTORY_PATH}

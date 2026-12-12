@@ -401,6 +401,12 @@ function RingSigFan() {
    FullTxDetail / FullBlockDetail inspectors from tx-detail.
    ────────────────────────────────────────────────────────────── */
 
+const TRACKED_CARD: React.CSSProperties = {
+  boxShadow: "0 0 14px color-mix(in srgb, var(--status-warn) 55%, transparent)",
+  outline: "1.5px solid var(--y-50)",
+  outlineOffset: -1,
+};
+
 export function ReactorView({ data, focusBlock, onClearFocus }: ViewProps) {
   // Shared tracking — the SAME hook + detail as every other view; confOf everywhere.
   const { tracking, onSearch, clearTracking } = useMempoolTracking(data);
@@ -472,6 +478,23 @@ export function ReactorView({ data, focusBlock, onClearFocus }: ViewProps) {
     return { sorted, cutIndex, cumAtCut: cum, limit };
   }, [data.mempool, data.blockWeightMedian, data.blockWeightLimit]);
 
+  const rawTrackedId = trackedTxIdFor(tracking);
+  const pendingIdx = trackedHeight == null && rawTrackedId
+    ? nextBlockCut.sorted.findIndex((t) => t.id.toLowerCase() === rawTrackedId.toLowerCase())
+    : -1;
+  const pendingSlot = pendingIdx < 0
+    ? null
+    : nextBlockCut.cutIndex != null && pendingIdx < nextBlockCut.cutIndex ? "next" : "queued";
+  const pendingCard = (slot: "next" | "queued", label: string, base: React.CSSProperties) =>
+    pendingSlot === slot && rawTrackedId ? {
+      role: "group" as const,
+      "aria-current": "true" as const,
+      "aria-label": `${label} ~#${(data.height + (slot === "next" ? 1 : 2)).toLocaleString()}, tracked transaction ${ShortHash(rawTrackedId)}`,
+      "data-track-idiom": "reactor",
+      "data-tracked-tx": rawTrackedId,
+      style: { ...base, ...TRACKED_CARD },
+    } : { style: base };
+
   return (
     <div className="main" style={{ overflow: "auto", padding: 0, width: ARTBOARD_W, boxSizing: "border-box" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", padding: "var(--sp-4) var(--sp-4) var(--sp-6)", boxSizing: "border-box" }}>
@@ -540,7 +563,12 @@ export function ReactorView({ data, focusBlock, onClearFocus }: ViewProps) {
                 }}
               >
                 {/* queued + next placeholders */}
-                <div className="mblock q" style={{ width: 70, minHeight: 120, flexShrink: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                <div
+                  className="mblock q"
+                  {...pendingCard("queued", "Queued block", {
+                    width: 70, minHeight: 120, flexShrink: 0, display: "flex", flexDirection: "column", justifyContent: "space-between",
+                  })}
+                >
                   <div>
                     <div className="hh">~#{(data.height + 2).toLocaleString()}</div>
                     {/* TYPE-SCALE DECISION, stated rather than left as a literal.
@@ -557,7 +585,10 @@ export function ReactorView({ data, focusBlock, onClearFocus }: ViewProps) {
                   {/* real: the block after next, from the node's own target */}
                   <div className="sz">{data.mempool.length} tx<br />in <BlockEta data={data} offsetSec={data.blockTarget || 120} /></div>
                 </div>
-                <div className="mblock q" style={{ width: 78, minHeight: 132, flexShrink: 0 }}>
+                <div
+                  className="mblock q"
+                  {...pendingCard("next", "Next block", { width: 78, minHeight: 132, flexShrink: 0 })}
+                >
                   <div className="hh">~#{(data.height + 1).toLocaleString()}</div>
                   <div className="nm">NEXT</div>
                   <div className="sz">{Math.min(data.mempool.length, 22)} tx<br />in <BlockEta data={data} /></div>
@@ -573,8 +604,7 @@ export function ReactorView({ data, focusBlock, onClearFocus }: ViewProps) {
                       data-tracked-tx={isTracked ? trackedTxIdFor(tracking) ?? undefined : undefined}
                       className="mblock glide-block" onClick={() => onSelectBlock(b.height)}
                       style={{ width: 84, minHeight: h, flexShrink: 0, display: "flex", flexDirection: "column", justifyContent: "space-between", opacity: 1 - i * 0.04, cursor: "pointer",
-                        boxShadow: isTracked ? "0 0 14px color-mix(in srgb, var(--status-warn) 55%, transparent)" : undefined,
-                        outline: isTracked ? "1.5px solid var(--y-50)" : undefined, outlineOffset: -1 }}>
+                        ...(isTracked ? TRACKED_CARD : undefined) }}>
                       <div>
                         <div className="hh">#{b.height.toLocaleString()}</div>
                         <div className="hh" style={{ fontSize: "var(--fs-label)" }}>{b.conf} CONF</div>
