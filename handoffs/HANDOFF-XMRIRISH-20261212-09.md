@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261212-09
 branch: fix/classic-tracking
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-12
 written_by: cowork
 owner: neon
 ---
@@ -167,10 +168,10 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 7 · REPORT
 
-- **status:** `in_progress` (local commit ready on `fix/classic-tracking`; awaiting push go-ahead)
-- **archived-closed:** `—`
-- **pr:** pending (`SITE_PR = 229` and `handoffs/LOG.md` held until PR number exists, per M11)
-- **commits:** 1 local commit on `fix/classic-tracking` (see `git log -1`)
+- **status:** `done`
+- **archived-closed:** `2026-12-12`
+- **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/231 (`#231`, `SITE_PR = 231` + `handoffs/LOG.md` stamped together per M11)
+- **commits:** `16fc39e`, `9c1f939` (merged into `main` as `d8d4db9` / `d8d4db95fd4eb7aacccbb7adfbfb1636126cc702` on `2026-12-12T20:42:05Z`)
 - **base SHA:** `c48981930da8f21c090ac5e37dde31a38ef578b3` (`origin/main`, includes `#229` `148c297` and `#230` `c489819`)
 - **node version(s):** `v22.24.0` (CI parity) + Playwright Chromium `148.0.7778.96`
 - **deps added:** `0`
@@ -191,7 +192,8 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
   - `app/verify-memviews.mjs` (§3.5 planned Scenario 3.2 Option C assertion update + adapted non-`:has` control)
   - `app/verify-bundle.mjs` (approved `lazyJsRaw` and `totalJsRaw` next-250 B ceiling raises)
   - `handoffs/HANDOFF-XMRIRISH-20261212-09.md`
-- **Confirmed untouched:** `app/src/data/siteVersion.ts` (`SITE_PR = 229`), `handoffs/LOG.md`, `app/index.html` (3 sha256 CSP pins), `vercel.json`, `api/**`, `app/verify-stream.mjs`, and all 4 ColdBoot gates (`verify-cbpending.mjs`, `verify-coldboot-live.mjs`, `verify-coldboot.mjs`, `verify-orb.mjs`).
+- **M11 release stamp (`9c1f939`):** `app/src/data/siteVersion.ts` (`SITE_PR = 231`) and `handoffs/LOG.md` (`#231` entry) stamped together after GitHub assigned `#231` (held at `229` on `16fc39e` per M11).
+- **Confirmed untouched:** `app/index.html` (3 sha256 CSP pins), `vercel.json`, `api/**`, `app/verify-stream.mjs`, and all 4 ColdBoot gates (`verify-cbpending.mjs`, `verify-coldboot-live.mjs`, `verify-coldboot.mjs`, `verify-orb.mjs`).
 - **Prerender parity:** `app/dist/live/mempool/index.html` is byte-identical (`75,344 B`) to `c489819` modulo 8-char hashed asset filenames; `0` `suppressHydrationWarning` occurrences across `app/src/`.
 
 ### Per-view visibility table on `main` (`c489819`, `1440×900`, `no-preference`, `vis i/t/c (raw i/t/c)`)
@@ -265,6 +267,25 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 - **Standalone suites:** `verify:fit` **PASS** (Reactor & all views green) · `verify:perf-runtime` **PASS** · `verify:memstats` **80/0 PASS** · `verify:mobile` **74/2** (only the exact 2 pre-existing Windows-only `320 px` `.keep-cols` font-metric checks `div right=326 > 320` on 18 routes + `/live/network` `2 ≤ 0`, identical to `-08`; `76/0` on CI Linux).
 - **`api/_tests`:** **9/9 PASS** (`verify-cors` 17/0, `verify-feeds`, `verify-history`, `verify-markets`, `verify-nodehealth`, `verify-nodes`, `verify-releases-pipe`, `verify-status`, `verify-tx-parse`).
 
+### CI Linux verification (CI Run #385 / `49017026841` on `9c1f939`)
+
+- **Run link:** https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49017026841
+- **Jobs:**
+  - `typecheck + build + offline gates`: **success** in **56 s** (`19:35:23Z → 19:36:19Z`)
+  - `hardening gates`: **success** in **36 m 17 s** (`19:36:21Z → 20:12:38Z`)
+- **Key Linux gate counts:** `verify-tracking` **207/0**, `verify-explorer` **82/0**, `verify-terms` **67/0**, `verify-protocol` **62/0**, `verify-hydrate` **28/0**, `verify-cls` **20/0**, `verify-stream` **17/0**, `verify-mobile` **76/0** (`1` skip), `verify-memstats` **80/0**, `verify-vitals` **19/0** (worst scripted interaction `112 ms ≤ 400 ms`).
+
+| Route | CI Run #385 (`#231`) LCP / blocking | Ceiling |
+| --- | --- | --- |
+| `/` | **`2280 ms` / `20 ms`** | `2500` / `400` |
+| `/live/mempool` | **`2436 ms` / `36 ms`** | `4350` / `300` |
+| `/live/markets` | **`2428 ms` / `46 ms`** | `2600` / `400` |
+| `/learn/sim` | **`2568 ms` / `30 ms`** | `6000` / `500` |
+
+### Live production verification (`https://www.xmr.irish`, 2026-12-12, `v6 · #231`, `main` `d8d4db9`)
+
+- Verified in production: Classic pending tracked transaction pinned and visibly marked (`1` visible marker), Reactor `NEXT` placeholder card visibly marked (`1` visible marker), `0` errors.
+
 ### Notes for `ARCHITECTURE.md` patch
 
 - **Classic mempool view (`app/src/mempool/classic.tsx`):** `<ClassicLanding>` / `<ClassicTxFeed>` stays mounted during tracking (Option C); pending tracked transactions carry `data-track-idiom="classic"`, `data-tracked-tx`, `.is-tracked` token highlight, `aria-current="true"`, and `"tracked"` in `aria-label`, pinning as row 0 when outside `DEFAULT_CAP = 14` or excluded by the active tier filter (`≤768 px` continues to hide the feed and mark inside `.mem-table`).
@@ -278,7 +299,11 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 8 · LOOP FEEDBACK
 
-- `§3.2` visibility tightening on `main` (`c489819`) surfaced `reactor` alongside `classic` (same hidden-`.mem-table` false green); folded into `-09` as `§3.7` per Aqua's ruling.
-- `.mem-tbl__r` uses `display: contents` (`app/src/styles.css:1814`) and `.mempool-search-bar .pill` hides at `≤720 px` (`app/src/styles.css:3862`); visibility helpers in gates must resolve `display: contents` via descendant boxes and wait on `[data-mem-detail="tx"]` below `720 px`.
-- Slimming `-09` (`TRACKED_CARD` + `pendingCard` in `reactor.tsx`, single `TRACKED_ROW` in `classic.tsx`, inline SSR-safe `useLayoutEffect` in `StreamPanel.tsx`) reduced raw JS growth from `+1,634 B` to `+985 B` (`lazyJsRaw` `60 B` margin, `totalJsRaw` `19 B` margin) with zero feature cuts; next JS change will again need a documented ceiling raise.
-- Carry-forward backlog unchanged: Windows ESM `pathToFileURL` fix for `verify-explorer.mjs`, `verify-terms.mjs`, `verify-protocol.mjs` remains queued for its dedicated follow-up.
+1. **Reactor pre-weights window (`cutIndex == null`):** before the node reports block weights (`cutIndex` is `null`), a pending tracked transaction falls into the `QUEUED` branch and is labelled `"Queued block"`, which asserts a block-placement projection that cannot be made yet. Consider marking the pending transaction without the `NEXT`/`QUEUED` projection claim during that window.
+2. **Bundle headroom:** `totalJsRaw` sits at `1,332,481 / 1,332,500` (**`19 B` headroom**) and `lazyJsRaw` at `1,064,940 / 1,065,000` (**`60 B` headroom**). The next code change will need a planned ceiling raise.
+3. **Carried from `-08`:**
+   - Windows-only ESM gate fix (3 files: `app/verify-explorer.mjs:61`, `app/verify-terms.mjs:428`, and `app/verify-protocol.mjs:40` missing `pathToFileURL(...)` on dynamic `import()`).
+   - Per-route `<link rel="modulepreload">` in prerendered HTML (`scripts/prerender.mjs` + Vite manifest).
+   - Thin Linux CI LCP headroom on `/` (`2280 / 2500 ms`, `220 ms` margin) and `/live/markets` (`2428 / 2600 ms`, `172 ms` margin).
+4. **Tooling:** shared memory setup (the Antigravity side and seed) pending Aqua after `-09`; duplicate memory-server entry in `~/.claude.json` (cosmetic).
+- **Execution notes from `-09`:** `§3.2` visibility tightening on `main` (`c489819`) surfaced `reactor` alongside `classic` (folded as `§3.7`); gate visibility helpers must resolve `.mem-tbl__r` (`display: contents`, `styles.css:1814`) via descendant boxes and wait on `[data-mem-detail="tx"]` below `720 px` where `.mempool-search-bar .pill` hides (`styles.css:3862`).
