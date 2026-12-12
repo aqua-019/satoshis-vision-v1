@@ -73,7 +73,7 @@
  * Home entry in the Live section's Mempool column below.
  */
 
-import { R } from "../../scripts/routes.mjs";
+import { R, ROUTES } from "../../scripts/routes.mjs";
 import {
   MONERO_TABS,
   EDU_TABS,
@@ -92,12 +92,17 @@ export interface IaCol {
   h: string;
   items: IaItem[];
 }
+export type IaNavPlacement = "tab" | "direct" | "footer";
 export interface IaSection {
   key: string;
   label: string;
   path: string;
   blurb: string;
   cols: IaCol[];
+  /** Top-nav / phone-bar placement: `"tab"` (default, opens menu), `"direct"`
+   *  (direct link to `path`, no menu), or `"footer"` (omitted from top nav &
+   *  phone bar; stays in `IA` for Footer, ⌘K, SitePage, breadcrumbs & no-JS). */
+  nav?: IaNavPlacement;
 }
 
 const liveMarketsCol: IaCol = {
@@ -140,26 +145,16 @@ const FUTURE_PROTOCOL_META: readonly { id: string; label: string }[] = [
   { id: "cuprate", label: "Cuprate" },
 ];
 
-// ── Live ───────────────────────────────────────────────────────────────
-const liveMempoolCol: IaCol = {
-  // The count is DERIVED, never typed. It was the second of the two literals
-  // that hid `orbital`: even with the list fixed by hand, a stale "6" here
-  // would have contradicted the six entries beside it. See the header.
+// ── Mempool views (⌘K & registry check; Mempool tab itself is a direct link) ─
+export const MEMPOOL_VIEW_COL: IaCol = {
+  // The count is DERIVED, never typed. Kept exported for CommandPalette (⌘K),
+  // Main Home's derived view count, and verify-ia §7b's bidirectional check
+  // against views/mempool-meta.ts, while top-nav/phone menus keep Mempool direct.
   h: `Mempool · ${MEMPOOL_VIEW_META.length} views`,
-  items: [
-    // "/live/mempool?v=classic" does not satisfy the bare "/live/mempool"
-    // route ("?" is not "/") — this bare item is what makes that route
-    // findable as a leaf in its own right, not just via a view variant.
-    //
-    // Home is deliberately NOT here. It was, briefly, because verify-ia §7
-    // required every route to be an IA leaf and `/` had nowhere to sit — and
-    // since a section navigates to `cols[0].items[0].p`, a Home leaf in this
-    // first slot made clicking "Live" go to Home. `/` is owned by the brand
-    // mark and by the palette's own canonical Home row; §7 now exempts it.
-    { l: "Mempool", p: R.LIVE_MEMPOOL },
-    ...MEMPOOL_VIEW_META.map((v) => ({ l: v.label, p: `${R.LIVE_MEMPOOL}?v=${v.id}` })),
-  ],
+  items: MEMPOOL_VIEW_META.map((v) => ({ l: v.label, p: `${R.LIVE_MEMPOOL}?v=${v.id}` })),
 };
+
+// ── Live ───────────────────────────────────────────────────────────────
 const liveNetworkCol: IaCol = {
   h: "Network",
   items: [{ l: "Chain telemetry", p: R.LIVE_NETWORK }],
@@ -192,20 +187,22 @@ const simCol = (sub: string, list: readonly { id: string; label: string }[]): Ia
 const learnPrimitivesCol = simCol("privacy primitives", PROTOCOL_PRIMITIVES_META);
 const learnFutureCol = simCol("future protocols", PROTOCOL_FUTURE_META);
 const learnMetaphorsCol = simCol("metaphors", PROTOCOL_METAPHORS_META);
+const learnProtocolsCol: IaCol = {
+  h: "Protocols",
+  items: [
+    { l: "Protocols", p: R.FUTURE_PROTOCOL, note: "all five, one page each" },
+    // p4·06 — REAL DESTINATIONS, kept in their own column (separate from
+    // /learn/sim?p=*) so verify-ia §7c isolates /future/protocol?p= ids cleanly.
+    ...FUTURE_PROTOCOL_META.map((m) => ({ l: m.label, p: `${R.FUTURE_PROTOCOL}?p=${m.id}` })),
+  ],
+};
 
-// ── Future ─────────────────────────────────────────────────────────────
-const futureCol: IaCol = {
-  h: "Future",
+// ── Updates ────────────────────────────────────────────────────────────
+const updatesCol: IaCol = {
+  h: "Updates",
   items: [
     { l: "Roadmap rail", p: R.FUTURE },
     { l: "Outlook", p: R.FUTURE_OUTLOOK, note: "moved from /monero" },
-    { l: "Protocols", p: R.FUTURE_PROTOCOL, note: "all five, one page each" },
-    // p4·06 — REAL DESTINATIONS. These five were `${R.FUTURE}#${m.id}`, and
-    // the operateCol comment below has said since p3·16 that #184 measured
-    // /future as rendering no panel any of them can scroll to: every one was
-    // hollow. They now key the `?p=` page, which is the same shape the
-    // Learn column's simulator rows already use.
-    ...FUTURE_PROTOCOL_META.map((m) => ({ l: m.label, p: `${R.FUTURE_PROTOCOL}?p=${m.id}` })),
   ],
 };
 
@@ -269,32 +266,33 @@ const aboutCol: IaCol = {
 
 export const IA: readonly IaSection[] = [
   {
+    key: "mempool",
+    label: "Mempool",
+    path: R.LIVE_MEMPOOL,
+    blurb: "Live unconfirmed pool and recent blocks, read from public nodes.",
+    nav: "direct",
+    cols: [],
+  },
+  {
     key: "live",
     label: "Live",
     path: "/live",
-    blurb: "The three surfaces that move. Read from public nodes, never fabricated.",
-    cols: [liveMempoolCol, liveNetworkCol, liveMarketsCol],
-  },
-  {
-    key: "monero",
-    label: "Monero",
-    path: R.MONERO,
-    blurb: "The argument, in eight chapters.",
-    cols: [moneroCol],
+    blurb: "Chain telemetry and market structure, read from public nodes and feeds.",
+    cols: [liveNetworkCol, liveMarketsCol],
   },
   {
     key: "learn",
     label: "Learn",
     path: R.LEARN,
-    blurb: "Run it, don't read it — education and the simulators, together.",
-    cols: [learnEducationCol, learnPrimitivesCol, learnFutureCol, learnMetaphorsCol],
+    blurb: "Eight chapters, interactive simulators, and upcoming protocols.",
+    cols: [moneroCol, learnEducationCol, learnPrimitivesCol, learnFutureCol, learnMetaphorsCol, learnProtocolsCol],
   },
   {
-    key: "future",
-    label: "Future",
+    key: "updates",
+    label: "Updates",
     path: R.FUTURE,
-    blurb: "What lands next, and what you can already run.",
-    cols: [futureCol],
+    blurb: "What lands next on Monero — FCMP++ readiness, roadmap and outlook.",
+    cols: [updatesCol],
   },
   {
     key: "operate",
@@ -308,17 +306,53 @@ export const IA: readonly IaSection[] = [
     label: "About",
     path: "/about",
     blurb: "Where every number comes from.",
+    nav: "footer",
     cols: [aboutCol],
   },
 ];
 
+/** The five top-level tabs rendered by NavTop and BottomTabBar (model C). */
+export const NAV_IA: readonly IaSection[] = IA.filter((s) => s.nav !== "footer");
+
+/** Canonical landing route when activating a section root (desktop button,
+ *  JS-off phone tab, or ⌘K section row). Real section routes win over cols[0]. */
+export function sectionLandingPath(section: IaSection): string {
+  if (ROUTES.includes(section.path)) return section.path;
+  return section.cols[0]?.items[0]?.p ?? section.path;
+}
+
+function stripQueryHash(p: string): string {
+  const i = p.search(/[?#]/);
+  return i === -1 ? p : p.slice(0, i);
+}
+
+function matchPrefixLen(pathname: string, candidate: string): number {
+  if (!candidate || candidate === "/") return -1;
+  return pathname === candidate || pathname.startsWith(candidate + "/") ? candidate.length : -1;
+}
+
 /**
  * Which section (if any) a pathname belongs to — LONGEST PREFIX WITH A
- * SEGMENT BOUNDARY, not a bare `startsWith` (see file header). Exact match
- * counts too, so a hypothetical direct link to a section's own `path`
- * (never a real route for Live/Operate/About, but Monero/Learn/Future's
- * `path` IS one) still resolves.
+ * SEGMENT BOUNDARY across section paths and leaf paths. By default searches
+ * only top-level nav tabs (`NAV_IA`), so `/` and `/about/*` highlight no tab.
+ * Pass `includeFooter = true` (e.g. breadcrumbs) to also match footer sections.
  */
-export function sectionForPath(pathname: string): IaSection | undefined {
-  return IA.find((s) => pathname === s.path || pathname.startsWith(s.path + "/"));
+export function sectionForPath(pathname: string, includeFooter = false): IaSection | undefined {
+  const clean = stripQueryHash(pathname);
+  let best: IaSection | undefined;
+  let bestLen = -1;
+  for (const s of includeFooter ? IA : NAV_IA) {
+    let len = matchPrefixLen(clean, s.path);
+    for (const c of s.cols) {
+      for (const it of c.items) {
+        const l = matchPrefixLen(clean, stripQueryHash(it.p));
+        if (l > len) len = l;
+      }
+    }
+    if (len > bestLen) {
+      bestLen = len;
+      best = s;
+    }
+  }
+  return best;
 }

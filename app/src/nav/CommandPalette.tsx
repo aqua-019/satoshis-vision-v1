@@ -80,7 +80,7 @@
 import * as React from "react";
 
 import { V6Modal } from "../pages/future/V6Modal";
-import { IA, type IaSection } from "./ia";
+import { IA, MEMPOOL_VIEW_COL, sectionLandingPath } from "./ia";
 import { rankDestinations, type FuzzyRankable, type RankedResult } from "./fuzzy";
 import { useVisual, type ThemeKey, type AmbientKey } from "../design/VisualContext";
 import { useViewTransitionNavigate } from "../design/useViewTransitionNavigate";
@@ -107,24 +107,14 @@ interface ActionDestination extends FuzzyRankable {
 
 type PaletteRow = NavDestination | ActionDestination;
 
-/** First leaf path in a section that is NOT Home — see the file header's
- *  second premise-mismatch note. A no-op for five of the six sections. */
-function sectionRootPath(section: IaSection): string {
-  for (const col of section.cols) {
-    for (const item of col.items) {
-      if (item.p !== R.HOME) return item.p;
-    }
-  }
-  return section.path;
-}
-
 function buildNavDestinations(): NavDestination[] {
   const rows: NavDestination[] = [{ l: "Home", p: R.HOME, sec: "Home", kind: "home" }];
   for (const section of IA) {
-    rows.push({ l: section.label, p: sectionRootPath(section), sec: section.label, kind: "section" });
-    for (const col of section.cols) {
+    rows.push({ l: section.label, p: sectionLandingPath(section), sec: section.label, kind: "section" });
+    const cols = section.key === "mempool" ? [MEMPOOL_VIEW_COL] : section.cols;
+    for (const col of cols) {
       for (const item of col.items) {
-        if (item.p === R.HOME) continue; // see file header — Home has its own row above
+        if (item.p === R.HOME) continue;
         rows.push({ l: item.l, p: item.p, sec: `${section.label} · ${col.h}`, kind: "leaf", note: item.note });
       }
     }

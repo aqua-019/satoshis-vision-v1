@@ -362,9 +362,13 @@ try {
      * section reports or silently evaporates. */
     R.ok(false, `§7 could not run — ia.ts exports IA as ${typeof iaModule.IA}, expected an array`);
   } else {
-    // Extract all leaf paths from section → col → item.p
+    // Extract all leaf paths from section → col → item.p, plus direct-link
+    // section.path when a top-level section intentionally has no menu columns
+    // (Model C: Mempool is a direct link to /live/mempool with cols: []).
     for (const section of iaModule.IA) {
-      if (section.cols && Array.isArray(section.cols)) {
+      if (Array.isArray(section.cols) && section.cols.length === 0 && section.path) {
+        iaLeafPaths.push(section.path);
+      } else if (section.cols && Array.isArray(section.cols)) {
         for (const col of section.cols) {
           if (col.items && Array.isArray(col.items)) {
             for (const item of col.items) {
@@ -376,6 +380,59 @@ try {
         }
       }
     }
+
+    // Model C five-tab shell shape & sectionForPath coverage across all 29
+    // prerendered routes plus /live/mempool/tx/:txid.
+    const navIa = Array.isArray(iaModule.NAV_IA) ? iaModule.NAV_IA : [];
+    const expectedTabs = [
+      ['mempool', 'Mempool'],
+      ['live', 'Live'],
+      ['learn', 'Learn'],
+      ['updates', 'Updates'],
+      ['operate', 'Operate'],
+    ];
+    R.ok(
+      navIa.length === expectedTabs.length &&
+      expectedTabs.every(([k, l], i) => navIa[i]?.key === k && navIa[i]?.label === l),
+      `NAV_IA declares exact 5 Model C tabs in order (${navIa.map((s) => `${s.key}:${s.label}`).join(', ')})`,
+    );
+    const mempoolSec = navIa.find((s) => s.key === 'mempool');
+    R.ok(
+      !!mempoolSec && mempoolSec.nav === 'direct' && mempoolSec.path === '/live/mempool' &&
+      Array.isArray(mempoolSec.cols) && mempoolSec.cols.length === 0,
+      'Mempool is a direct-link section (nav="direct", path="/live/mempool", cols=[])',
+    );
+    const aboutSec = iaModule.IA.find((s) => s.key === 'about');
+    R.ok(
+      !!aboutSec && aboutSec.nav === 'footer' && !navIa.some((s) => s.key === 'about'),
+      'About stays declared in IA with nav="footer" and is excluded from NAV_IA',
+    );
+
+    const regModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
+    const all29PlusTx = [
+      ...routes,
+      ...regModule.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+      ...regModule.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+      '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    ];
+    const wantTabFor = (p) => {
+      if (p === '/' || p.startsWith('/about/')) return null;
+      if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'mempool';
+      if (p.startsWith('/live/')) return 'live';
+      if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'learn';
+      if (p === '/future' || p === '/future/outlook') return 'updates';
+      if (p.startsWith('/operate/')) return 'operate';
+      return '__unknown__';
+    };
+    const badTab = [];
+    for (const p of all29PlusTx) {
+      const got = iaModule.sectionForPath(p)?.key ?? null;
+      const want = wantTabFor(p);
+      if (got !== want) badTab.push(`${p}: got=${got} want=${want}`);
+    }
+    R.ok(badTab.length === 0 && all29PlusTx.length === 30,
+      `sectionForPath maps all 29 prerendered routes + tx route to exact Model C tabs (About/Home -> null)`,
+      badTab.join('; '));
 
     /* Every ROUTES entry appears as an IA leaf, or is the parent of one.
      *
@@ -497,20 +554,22 @@ try {
   const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
 
-  /* Find the column that carries the view links rather than assuming it is
-   * cols[0] — a reordering of the Live section must not silently retarget
-   * this section at a column with no `?v=` items, which would make every
-   * assertion below vacuous in the other direction. */
-  const viewCols = IA.flatMap((s) => s.cols || [])
+  /* Under Model C, Mempool is a direct link with no dropdown columns — the 10
+   * ?v= view leaves moved out of IA dropdown menus into MEMPOOL_VIEW_COL for
+   * ⌘K and this registry check. Assert both halves: zero ?v= dropdown columns
+   * remain in IA, and MEMPOOL_VIEW_COL agrees with views/mempool-meta.ts. */
+  const menuViewCols = IA.flatMap((s) => s.cols || [])
     .filter((c) => (c.items || []).some((i) => i.p && i.p.includes('?v=')));
+  R.ok(menuViewCols.length === 0,
+    menuViewCols.length === 0
+      ? 'zero top-nav/sheet dropdown columns carry ?v= mempool leaves (Mempool is direct)'
+      : `expected 0 dropdown columns with ?v= links, found ${menuViewCols.length}`);
 
-  R.ok(viewCols.length === 1,
-    viewCols.length === 1
-      ? `exactly one IA column carries ?v= links (header: "${viewCols[0].h}")`
-      : `expected exactly 1 IA column with ?v= links, found ${viewCols.length}`);
+  const col = iaModule.MEMPOOL_VIEW_COL;
+  R.ok(!!col && Array.isArray(col.items) && col.items.length > 0,
+    col ? `MEMPOOL_VIEW_COL exported for ⌘K (header: "${col.h}")` : 'MEMPOOL_VIEW_COL missing from nav/ia.ts');
 
-  if (viewCols.length === 1 && registryIds.length > 0) {
-    const col = viewCols[0];
+  if (col && Array.isArray(col.items) && registryIds.length > 0) {
     const iaIds = (col.items || [])
       .map((i) => (i.p.match(/\?v=([a-z]+)/) || [])[1])
       .filter(Boolean);

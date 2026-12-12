@@ -486,7 +486,7 @@ export function SitePage() {
                 {section.blurb}
               </div>
               <ul style={{ listStyle: "none", margin: "2px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 5 }}>
-                {section.cols.flatMap((col) => col.items).map((item) => (
+                {(section.cols.length ? section.cols.flatMap((col) => col.items) : [{ l: section.label, p: section.path }]).map((item) => (
                   <li key={item.p + item.l}>
                     <Link
                       to={item.p}

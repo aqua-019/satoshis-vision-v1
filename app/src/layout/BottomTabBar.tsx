@@ -33,7 +33,7 @@
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { IA, sectionForPath } from "@/nav/ia";
+import { NAV_IA, sectionForPath, sectionLandingPath } from "@/nav/ia";
 import type { IaSection } from "@/nav/ia";
 
 /* p4·M9b — the sheet is LAZY, and for the reason NavTop's own
@@ -59,18 +59,20 @@ function itemCount(section: IaSection): number {
   return section.cols.reduce((n, c) => n + c.items.length, 0);
 }
 
-/** Minimal line icons, one per section. Stroke-only, 20x20, no emoji. */
+/** Minimal line icons, one per tab. Stroke-only, 20x20, no emoji. */
 function sectionIcon(key: string): React.ReactElement {
   switch (key) {
-    case "live":
-      return <path d="M2 11h4l2-6 4 12 2-6h4" />;
-    case "monero":
+    case "mempool":
       return (
         <>
-          <circle cx="10" cy="10" r="7" />
-          <circle cx="10" cy="10" r="2.5" />
+          <rect x="3" y="3" width="6" height="6" rx="1" />
+          <rect x="11" y="3" width="6" height="6" rx="1" />
+          <rect x="3" y="11" width="6" height="6" rx="1" />
+          <circle cx="14" cy="14" r="2.5" />
         </>
       );
+    case "live":
+      return <path d="M2 11h4l2-6 4 12 2-6h4" />;
     case "learn":
       return (
         <>
@@ -78,7 +80,7 @@ function sectionIcon(key: string): React.ReactElement {
           <path d="M10 5.5v10" />
         </>
       );
-    case "future":
+    case "updates":
       return (
         <>
           <path d="M3 10h13" />
@@ -86,19 +88,11 @@ function sectionIcon(key: string): React.ReactElement {
         </>
       );
     case "operate":
+    default:
       return (
         <>
           <rect x="3" y="4" width="14" height="12" rx="1" />
           <path d="M6 8h1.6M6 12h6" />
-        </>
-      );
-    case "about":
-    default:
-      return (
-        <>
-          <circle cx="10" cy="10" r="7" />
-          <path d="M10 9.2v4.3" />
-          <circle cx="10" cy="6.5" r="0.9" fill="currentColor" stroke="none" />
         </>
       );
   }
@@ -124,16 +118,16 @@ export function BottomTabBar() {
   }, []);
   const closeSheet = React.useCallback(() => setOpen(false), []);
   const sheetSection = React.useMemo(
-    () => IA.find((s) => s.key === sheetKey) ?? null,
+    () => NAV_IA.find((s) => s.key === sheetKey) ?? null,
     [sheetKey],
   );
 
   return (
     <div className="tabbar-anchor" aria-hidden={false}>
       <nav className="tabbar" aria-label="Sections">
-        {IA.map((section) => {
+        {NAV_IA.map((section) => {
           const isActive = section.key === activeKey;
-          const target = section.cols[0].items[0].p;
+          const target = sectionLandingPath(section);
           const opensSheet = itemCount(section) > 1;
           return (
             /* STILL AN ANCHOR, and that is load-bearing twice over.

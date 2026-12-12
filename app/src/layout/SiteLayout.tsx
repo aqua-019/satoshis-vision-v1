@@ -27,6 +27,7 @@
 import * as React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { NavTop } from "./NavTop";
+import { BottomTabBar } from "./BottomTabBar";
 import { NetRail } from "./NetRail";
 import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
@@ -41,7 +42,7 @@ function RouteChrome(): null {
 
 export function SiteLayout() {
   const { pathname } = useLocation();
-  const { rail, fluid, bg, scan } = shellFor(pathname);
+  const { rail, fluid, bg, scan, phoneBar } = shellFor(pathname);
 
   return (
     <div
@@ -54,6 +55,7 @@ export function SiteLayout() {
         {/* First focusable element on the page, ahead of NavTop's links. */}
         <a className="skip-link" href="#main">Skip to content</a>
         <NavTop />
+        {phoneBar !== "page" ? <BottomTabBar /> : null}
         <div className="shell" style={rail ? undefined : { gridTemplateColumns: "1fr" }}>
           {/* D0888/D0870: absolutely positioned against `.shell`, whose top edge
               IS the topbar's bottom edge by construction — so no offset constant

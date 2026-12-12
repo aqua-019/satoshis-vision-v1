@@ -21,7 +21,7 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   BASE,
   launchChromium,
@@ -141,12 +141,12 @@ R.info(`base:   ${BASE}`);
 const soft = (p) => p.catch(() => null);
 
 const SECTION_FOR_HREF = (href) => {
+  if (href === Routes.LIVE_MEMPOOL) return 'Mempool';
   if (href.startsWith('/live/')) return 'Live';
-  if (href.startsWith('/monero')) return 'Monero';
-  if (href.startsWith('/learn')) return 'Learn';
-  if (href.startsWith('/future')) return 'Future';
+  if (href.startsWith('/monero') || href.startsWith('/learn') || href.startsWith('/future/protocol')) return 'Learn';
+  if (href === Routes.FUTURE || href.startsWith('/future/outlook')) return 'Updates';
   if (href.startsWith('/operate/')) return 'Operate';
-  if (href.startsWith('/about/')) return 'About';
+  if (href.startsWith('/about/')) return 'Footer';
   return null;
 };
 
@@ -171,9 +171,31 @@ async function clickNavLink(page, width, href) {
     await page.evaluate(() => document.getElementById('__shell-test-link')?.remove());
     return;
   }
+  if (section === 'Footer') {
+    // About pages live in the persistent .footer-tele strip; focus with
+    // preventScroll + Enter so Playwright never scrolls document.scrollingElement
+    // at 390px before navigation (preserving parked scroll positions in §4).
+    const focused = await page.evaluate((to) => {
+      const a = document.querySelector(`.footer-tele a[href="${to}"]`);
+      if (!a) return false;
+      a.focus({ preventScroll: true });
+      return document.activeElement === a;
+    }, href);
+    if (!focused) throw new Error(`clickNavLink: missing .footer-tele link for ${href}`);
+    await page.keyboard.press('Enter');
+    return;
+  }
+  if (section === 'Mempool') {
+    if (width > 720) {
+      await page.locator(`nav.nav-main a.navitem[href="${href}"]`).first().click();
+    } else {
+      await page.locator(`a.tabbar-item[href="${href}"]`).first().click();
+    }
+    return;
+  }
 
   if (width > 720) {
-    const sel = `#nav-dd-panel a[href="${href}"]`;
+    const sel = `#nav-dd-panel.on a[href="${href}"]`;
     const isVis = () => page.locator(sel).first().waitFor({ state: 'visible', timeout: 800 }).then(() => true, () => false);
     if (!(await isVis())) {
       const btn = page.locator('nav.nav-main button.navitem', { hasText: new RegExp(`^${section}`, 'i') }).first();
@@ -532,7 +554,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     window.__PILL_NODE__ = pill;
     return pill ? { left: pill.getBoundingClientRect().left, width: pill.getBoundingClientRect().width } : null;
   });
-  R.ok(before !== null && before.width > 20, `5a [${reducedMotion}] · #pill initialised on Live (width=${before?.width?.toFixed(1)}px)`);
+  R.ok(before !== null && before.width > 20, `5a [${reducedMotion}] · #pill initialised on Mempool (width=${before?.width?.toFixed(1)}px)`);
 
   // Click top-level "Learn" nav button directly (navigates to /learn via NavTop)
   await page.locator('nav.nav-main button.navitem', { hasText: /^Learn/i }).first().click();
@@ -559,7 +581,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   await page.waitForTimeout(550);
   const after = await page.evaluate(() => {
     const pill = document.getElementById('pill');
-    const active = document.querySelector('nav.nav-main button.navitem[aria-current="page"]');
+    const active = document.querySelector('nav.nav-main .navitem[aria-current="page"]');
     const pr = pill?.getBoundingClientRect();
     const ar = active?.getBoundingClientRect();
     return {
@@ -727,6 +749,48 @@ R.group('§7 · REDIRECTS never paint chrome on the redirect source route');
       `7c [${vp.tag}] · zero React chrome painted while pathname was ${pair.from} (observed paths: ${[...new Set(res.chromePaths)].join(', ')})`);
     await ctx.close();
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * §8 · phoneBar switch contract (-10 §3.4: all current routes default "site")
+ * ═══════════════════════════════════════════════════════════════════════════ */
+R.group('§8 · phoneBar switch contract (all current routes are "site")');
+{
+  const shellMod = await import(pathToFileURL(join(APP_DIR, 'src', 'routes', 'shell.ts')).href);
+  const { DEFAULT_SHELL, shellFor } = shellMod;
+  R.ok(DEFAULT_SHELL?.phoneBar === 'site',
+    `8a · DEFAULT_SHELL.phoneBar defaults to "site" (got ${JSON.stringify(DEFAULT_SHELL?.phoneBar)})`);
+
+  const allRoutes = [
+    ...(existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).map(routeFromHtmlPath).sort() : []),
+    '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    '/__nope__',
+  ];
+  const auditPhoneBars = (list, lookup) => {
+    const bad = [];
+    for (const r of list) {
+      const pb = lookup(r)?.phoneBar;
+      if (pb !== 'site') bad.push(`${r}=${pb}`);
+    }
+    return { ok: bad.length === 0, bad };
+  };
+  const liveAudit = auditPhoneBars(allRoutes, shellFor);
+  R.ok(liveAudit.ok && allRoutes.length === 31,
+    `8b · all 29 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
+    liveAudit.bad.join(', '));
+
+  // Planted fail-side control: switching one route to "page" trips the exact same auditor
+  const ctrl = auditPhoneBars(allRoutes, (r) => (r === Routes.LIVE_MEMPOOL ? { ...shellFor(r), phoneBar: 'page' } : shellFor(r)));
+  R.ok(!ctrl.ok && ctrl.bad.includes(`${Routes.LIVE_MEMPOOL}=page`),
+    `8c CONTROL · a "page" phoneBar route trips the auditor RED (${ctrl.bad.join(', ')})`);
+
+  const shellSrc = readFileSync(join(APP_DIR, 'src', 'routes', 'shell.ts'), 'utf8');
+  R.ok(/phoneBar:\s*PhoneBarKind|"site"\s*\|\s*"page"/.test(shellSrc) && /"page"[\s\S]{0,200}Home/i.test(shellSrc),
+    '8d · routes/shell.ts documents the "page" phoneBar contract (must render its own bottom bar with a visible Home control)');
+
+  const layoutSrc = readFileSync(join(APP_DIR, 'src', 'layout', 'SiteLayout.tsx'), 'utf8');
+  R.ok(/phoneBar\s*!==\s*["']page["'][\s\S]{0,40}<BottomTabBar/.test(layoutSrc),
+    '8e · SiteLayout hides <BottomTabBar /> only for phoneBar === "page"');
 }
 
 await browser.close();

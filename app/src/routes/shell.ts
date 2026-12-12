@@ -12,12 +12,17 @@ import { matchPath } from "react-router-dom";
 import { R } from "../../scripts/routes.mjs";
 
 export type ShellIntensity = "calm" | "busy" | "chaotic";
+export type PhoneBarKind = "site" | "page";
 
 export interface RouteShell {
   readonly rail: boolean;
   readonly fluid: boolean;
   readonly bg: { readonly intensity: ShellIntensity };
   readonly scan: boolean;
+  /** Which bottom bar owns <=720px on this route. Defaults to `"site"`
+   *  (BottomTabBar). Contract: a `"page"` route hides the site bottom bar
+   *  and must render its own bottom bar with a visible Home control. */
+  readonly phoneBar: PhoneBarKind;
 }
 
 export const DEFAULT_SHELL: RouteShell = {
@@ -25,35 +30,13 @@ export const DEFAULT_SHELL: RouteShell = {
   fluid: false,
   bg: { intensity: "calm" },
   scan: false,
+  phoneBar: "site",
 };
 
-const BUSY_SHELL: RouteShell = {
-  rail: false,
-  fluid: false,
-  bg: { intensity: "busy" },
-  scan: false,
-};
-
-const RAIL_SHELL: RouteShell = {
-  rail: true,
-  fluid: false,
-  bg: { intensity: "calm" },
-  scan: false,
-};
-
-const RAIL_FLUID_SHELL: RouteShell = {
-  rail: true,
-  fluid: true,
-  bg: { intensity: "calm" },
-  scan: false,
-};
-
-const FLUID_SHELL: RouteShell = {
-  rail: false,
-  fluid: true,
-  bg: { intensity: "calm" },
-  scan: false,
-};
+const BUSY_SHELL: RouteShell = { ...DEFAULT_SHELL, bg: { intensity: "busy" } };
+const RAIL_SHELL: RouteShell = { ...DEFAULT_SHELL, rail: true };
+const RAIL_FLUID_SHELL: RouteShell = { ...DEFAULT_SHELL, rail: true, fluid: true };
+const FLUID_SHELL: RouteShell = { ...DEFAULT_SHELL, fluid: true };
 
 const SHELL_ROUTES: readonly { readonly path: string; readonly shell: RouteShell }[] = [
   { path: R.HOME, shell: BUSY_SHELL },

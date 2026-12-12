@@ -573,7 +573,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   position: relative; flex: none;
   font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.11em; text-transform: uppercase;
   color: var(--ink-60); background: none; border: 1px solid transparent; border-radius: 2px;
-  padding: 9px 13px; cursor: pointer; white-space: nowrap;
+  padding: 9px 13px; cursor: pointer; white-space: nowrap; text-decoration: none; line-height: normal;
   transition: color var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard);
 }
 .navitem:hover, .navitem[aria-expanded="true"] { color: var(--ui-accent-text); border-color: var(--line); }
