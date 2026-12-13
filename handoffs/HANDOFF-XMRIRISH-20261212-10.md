@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261212-10
 branch: feat/nav-shell-c
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-12
 written_by: cowork
 owner: neon
 ---
@@ -125,10 +126,10 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 7 · REPORT
 
-- **status:** `in_progress` (local commit ready for review; awaiting Aqua go-ahead to push; `SITE_PR = 231` and `handoffs/LOG.md` held per M11)
-- **archived-closed:** *(pending PR merge + write-back)*
-- **pr:** *(pending push)*
-- **commits:** *(1 local commit on `feat/nav-shell-c`; see git log)*
+- **status:** `done`
+- **archived-closed:** `2026-12-12`
+- **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/233 (`#233`, `SITE_PR = 233` + `handoffs/LOG.md` stamped together per M11)
+- **commits:** `d8a3de3`, `340cc24` (merged into `main` as `47376ac` / `47376ace91f2092644eb3f2d490a0a848ae72f00` on `2026-12-13T00:06:53Z`)
 - **base SHA:** `e7fa7701489a7edbbfb3b67c14789203236b470d` (`main`, after `#232` `-09` write-back merge)
 - **node version(s):** Node `v22.24.0` (CI-matching build + full gate sweep) + Playwright Chromium `148` (`chromium-1223`); host default Node `v24.13.0`
 - **deps added:** none
@@ -187,16 +188,17 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 - **Pre-existing Windows-only / CI-Linux gates:** `#18 verify-explorer`, `#21 verify-terms`, `#23 verify-protocol` (`ERR_UNSUPPORTED_ESM_URL_SCHEME`, covered by CI Linux); `#44 verify-vitals` (Windows local runner CPU contention, probe `198 ms`, `/live/markets` `34.7%` spread declined; `/live/mempool` `3160 ms ≤ 4350 ms`, `/learn/sim` `3244 ms ≤ 6000 ms`, worst scripted interaction `160 ms ≤ 400 ms` — covered by CI Linux).
 - **Standalone suites:** `verify:fit` PASS · `verify:perf-runtime` PASS · `verify:tracking` **207/0 PASS** · `verify:memstats` **80/0 PASS** · `verify:mobile` **82/2** (only the 2 pre-existing Windows-only 320 px `⌘ DESIGN` `right=326 > 320` checks identical to `-08`/`-09`; 0 overflow at 390 px, all 5-tab and 29-route ≤2-tap checks PASS).
 - **`api/_tests`:** **9/9 PASS**.
+- **CI (`v5 CI` run `49040362935` on `340cc24`):** https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49040362935 — **PASS** on both jobs (`typecheck + build + offline gates` 55s; `hardening gates` 35m21s, including Linux `verify-explorer`, `verify-terms`, `verify-protocol`, `verify-mobile` 84/0, `verify-vitals`, and `verify-stream`).
 
 ### Notes for `ARCHITECTURE.md` patch
 - **Five-tab Model C navigation (`app/src/nav/ia.ts`):** `NAV_IA` exposes `Mempool · Live · Learn · Updates · Operate` (with `Mempool` as `nav: "direct"`, `cols: []` and `About` as `nav: "footer"`). `MEMPOOL_VIEW_COL` keeps the 10 `?v=` mempool views derived for ⌘K and `verify-ia` §7b. `sectionForPath(pathname, includeFooter = false)` performs longest segment-boundary prefix matching across section paths and leaf paths (`/` and `/about/*` highlight no tab; `Crumbs` passes `includeFooter = true`).
 - **Phone-bar switch (`app/src/routes/shell.ts` + `app/src/layout/SiteLayout.tsx`):** `RouteShell.phoneBar` (`"site" | "page"`, default `"site"`) controls `<BottomTabBar />` mounting in `SiteLayout`; any future `"page"` route (V7 MoneroMempool) must render its own bottom bar with an always-visible Home control and intentionally update `verify-shell.mjs` §8.
 
 ### Open questions
-- None.
+- none
 
 ## 8 · LOOP FEEDBACK
 
-- **Next (-11, V7-03 part 2):** fold `/future/outlook` into `/future`, fold `/operate/superstress/explorer` into `/operate/superstress`, add the three redirects (incl. `/live/markets/thesis` → `/monero/thesis` — removing `/live/markets/thesis` from `Live` in `ia.ts`), and X8 (`404`, `security.txt`, `www→apex`).
-- **Bundle headroom after -10:** `totalJsRaw` has `38 B` headroom (`1,332,962 / 1,333,000`), `lazyJsRaw` has `78 B` (`1,064,922 / 1,065,000`), and `/operate/node` has `37 B` (`92,963 / 93,000`). Any next code change will need a planned raise.
-- **Carried from -08/-09:** Windows-only ESM `pathToFileURL` fix in `verify-explorer.mjs`, `verify-terms.mjs`, `verify-protocol.mjs`; per-route `<link rel="modulepreload">` in prerendered HTML; thin Linux LCP headroom on `/` and `/live/markets`; Reactor `cutIndex === null` `QUEUED` label window.
+1. **Bundle headroom after -10:** `totalJsRaw` sits at `1,332,962 / 1,333,000` (`38 B` headroom; `lazyJsRaw` `78 B`, `/operate/node` `43 B` gz after `#233` stamp) — the next code change needs a planned raise.
+2. **Windows-only `verify-mobile` 320 px checks:** 2 local Windows font-metric checks (`⌘ DESIGN` / `29ch` pill `right=326 > 320`) fail on Windows and pass `84/0` on Linux CI (alongside the 3 Windows-only ESM `pathToFileURL` gates).
+3. **Next (-11, V7-03 part 2):** fold `/future/outlook` into `/future` and `/operate/superstress/explorer` into `/operate/superstress`, add the 3 redirects (incl. `/live/markets/thesis` → `/monero/thesis`), and ship X8 (real 404s, `security.txt`, `www→apex`).
