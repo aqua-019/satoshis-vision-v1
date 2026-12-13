@@ -32,36 +32,26 @@
  * every `?p=` leaf in the Future section IS a protocol. The card says so.
  */
 
-import { IA } from "@/nav/ia";
+import { IA, MEMPOOL_VIEW_COL } from "@/nav/ia";
 import { R } from "../../../scripts/routes.mjs";
 
-function itemsOf(key: string): readonly { p: string }[] {
-  const s = IA.find((sec) => sec.key === key);
-  return s ? s.cols.flatMap((c) => c.items) : [];
-}
+const ALL_IA_COLS = IA.flatMap((s) => s.cols);
 
-/** Mempool view links carry `?v=`; the bare `/live/mempool` entry does not. */
-const MEMPOOL_VIEWS = itemsOf("live").filter((i) => i.p.includes("?v=")).length;
+/** Mempool view links live in MEMPOOL_VIEW_COL (derived from MEMPOOL_VIEW_META). */
+const MEMPOOL_VIEWS = MEMPOOL_VIEW_COL.items.length;
 
 /** Every Learn col whose header starts "Simulators" is a simulator group. */
-const LEARN_SIMULATORS = (() => {
-  const learn = IA.find((s) => s.key === "learn");
-  if (!learn) return 0;
-  return learn.cols
-    .filter((c) => c.h.startsWith("Simulators"))
-    .reduce((n, c) => n + c.items.length, 0);
-})();
+const LEARN_SIMULATORS = ALL_IA_COLS
+  .filter((c) => c.h.startsWith("Simulators"))
+  .reduce((n, c) => n + c.items.length, 0);
 
-/** One Monero nav item per tab/chapter. */
-const MONERO_CHAPTERS = (() => {
-  const monero = IA.find((s) => s.key === "monero");
-  return monero ? monero.cols[0].items.length : 0;
-})();
+/** One Monero chapter leaf per tab in the Chapters column. */
+const MONERO_CHAPTERS = ALL_IA_COLS.find((c) => c.h === "Chapters")?.items.length ?? 0;
 
-/** Future PROTOCOL links carry `?p=`; the rail and outlook entries do not —
- *  the same shape-based discriminator MEMPOOL_VIEWS uses above. Since p4·06
- *  there are no ecosystem leaves in this section to fold in. */
-const FUTURE_PROTOCOLS_N = itemsOf("future").filter((i) => i.p.includes("?p=")).length;
+/** Future protocol links carry `/future/protocol?p=`. */
+const FUTURE_PROTOCOLS_N = ALL_IA_COLS
+  .flatMap((c) => c.items)
+  .filter((i) => i.p.includes("/future/protocol?p=")).length;
 
 export interface HomeSection {
   to: string;

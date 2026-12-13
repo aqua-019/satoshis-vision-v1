@@ -52,11 +52,10 @@ import { useReducedMotion } from "@/design/useReducedMotion";
 import { SITE_VERSION } from "@/data/siteVersion";
 import { CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
-import { IA, sectionForPath, type IaSection } from "@/nav/ia";
+import { IA, NAV_IA, sectionForPath, sectionLandingPath, type IaSection } from "@/nav/ia";
 import { usePaletteHotkey } from "@/nav/usePaletteHotkey";
 import { preloadRoutePath } from "@/nav/usePrefetch";
 import { R, ROUTES } from "../../scripts/routes.mjs";
-import { BottomTabBar } from "./BottomTabBar";
 
 // CommandPalette.tsx is React.lazy and imported ONLY here, on first ⌘K — see
 // nav/usePaletteHotkey.ts's header for why the hook that triggers it is
@@ -81,7 +80,10 @@ const HOVER_CLOSE_MS = 220;
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 function noscriptLabel(p: string): string {
-  for (const s of IA) for (const c of s.cols) for (const i of c.items) if (i.p === p) return `${s.label} · ${i.l}`;
+  for (const s of IA) {
+    if (s.cols.length === 0 && s.path === p) return s.label;
+    for (const c of s.cols) for (const i of c.items) if (i.p === p) return `${s.label} · ${i.l}`;
+  }
   return p === R.HOME ? "Home" : p.slice(1);
 }
 
@@ -122,7 +124,7 @@ export function NavTop() {
   const navRef = React.useRef<HTMLElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
   const pillRef = React.useRef<HTMLSpanElement>(null);
-  const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
+  const itemRefs = React.useRef<Map<string, HTMLElement>>(new Map());
 
   // ── D1542 hover-intent open/close ─────────────────────────────────────
   const [openKey, setOpenKey] = React.useState<string | null>(null);
@@ -132,7 +134,7 @@ export function NavTop() {
   if (openKey) lastOpenRef.current = openKey;
   const renderedKey = lastOpenRef.current;
   const renderedSection: IaSection | undefined = renderedKey
-    ? IA.find((s) => s.key === renderedKey)
+    ? NAV_IA.find((s) => s.key === renderedKey && s.cols.length > 0)
     : undefined;
 
   const tIn = React.useRef<number | undefined>(undefined);
@@ -157,8 +159,8 @@ export function NavTop() {
   // header for why a fetch() exists here at all alongside index.html's
   // speculation-rules block.
   React.useEffect(() => {
-    const url = openKey && IA.find((s) => s.key === openKey)?.cols[0]?.items[0]?.p;
-    if (url) preloadRoutePath(url);
+    const s = openKey ? NAV_IA.find((sec) => sec.key === openKey) : undefined;
+    if (s) preloadRoutePath(sectionLandingPath(s));
   }, [openKey]);
 
   const focusPanelOnOpen = React.useRef(false);
@@ -190,15 +192,22 @@ export function NavTop() {
 
   const escapeClose = (key: string | null) => { closeDD(); if (key) itemRefs.current.get(key)?.focus(); };
 
-  const onItemKeyDown = (key: string) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  const onItemKeyDown = (section: IaSection) => (e: React.KeyboardEvent<HTMLElement>) => {
     const k = e.key;
-    if (k === "ArrowDown") {
-      e.preventDefault(); clearTimers(); focusPanelOnOpen.current = true; openDD(key);
+    if (k === "ArrowDown" && section.cols.length > 0) {
+      e.preventDefault(); clearTimers(); focusPanelOnOpen.current = true; openDD(section.key);
     } else if (k === "ArrowRight" || k === "ArrowLeft") {
       e.preventDefault();
-      const idx = IA.findIndex((s) => s.key === key);
-      const nextKey = IA[(idx + (k === "ArrowRight" ? 1 : IA.length - 1)) % IA.length]?.key;
-      if (nextKey) { itemRefs.current.get(nextKey)?.focus(); if (openKey) { clearTimers(); openDD(nextKey); } }
+      const idx = NAV_IA.findIndex((s) => s.key === section.key);
+      const next = NAV_IA[(idx + (k === "ArrowRight" ? 1 : NAV_IA.length - 1)) % NAV_IA.length];
+      if (next) {
+        itemRefs.current.get(next.key)?.focus();
+        if (openKey) {
+          clearTimers();
+          if (next.cols.length > 0) openDD(next.key);
+          else closeDD();
+        }
+      }
     } else if (k === "Escape" && openKey) {
       e.preventDefault(); escapeClose(openKey);
     }
@@ -315,7 +324,7 @@ export function NavTop() {
       return;
     }
     isTouch.current = false;
-    navigate(section.cols[0].items[0].p);
+    navigate(sectionLandingPath(section));
     closeDD();
   };
 
@@ -345,18 +354,39 @@ export function NavTop() {
         </div>
 
         <nav ref={navRef} className="nav-main" aria-label="Primary" onBlur={onRegionBlur}>
-          {IA.map((section) => {
+          {NAV_IA.map((section) => {
+            const isActive = section.key === activeKey;
+            const setRef = (el: HTMLElement | null) => {
+              if (el) itemRefs.current.set(section.key, el);
+              else itemRefs.current.delete(section.key);
+            };
+            if (section.cols.length === 0) {
+              return (
+                <Link
+                  key={section.key}
+                  to={section.path}
+                  ref={setRef}
+                  className="navitem"
+                  aria-current={isActive ? "page" : undefined}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType === "touch") return;
+                    clearTimers();
+                    if (openKey) closeDD();
+                  }}
+                  onKeyDown={onItemKeyDown(section)}
+                  onClick={closeDD}
+                >
+                  {section.label}
+                </Link>
+              );
+            }
             const count = section.cols.reduce((n, c) => n + c.items.length, 0);
             const isOpen = openKey === section.key;
-            const isActive = section.key === activeKey;
             return (
               <button
                 key={section.key}
                 type="button"
-                ref={(el) => {
-                  if (el) itemRefs.current.set(section.key, el);
-                  else itemRefs.current.delete(section.key);
-                }}
+                ref={setRef}
                 className="navitem"
                 aria-expanded={isOpen}
                 aria-haspopup="true"
@@ -365,7 +395,7 @@ export function NavTop() {
                 onPointerDown={onItemPointerDown}
                 onPointerEnter={onItemPointerEnter(section.key)}
                 onPointerLeave={onItemPointerLeave}
-                onKeyDown={onItemKeyDown(section.key)}
+                onKeyDown={onItemKeyDown(section)}
                 onClick={onItemClick(section)}
               >
                 {section.label}
@@ -483,7 +513,7 @@ export function NavTop() {
             <>
               <div
                 className="dd-grid"
-                style={{ gridTemplateColumns: `repeat(${renderedSection.cols.length}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${renderedSection.cols.length > 4 ? 3 : renderedSection.cols.length}, minmax(0, 1fr))` }}
               >
                 {renderedSection.cols.map((col) => (
                   <div className="dd-col" key={col.h}>
@@ -515,8 +545,6 @@ export function NavTop() {
         </div>
       </div>
       </div>
-
-      <BottomTabBar />
 
       {/* Not requested until the first ⌘K/click — see LazyCommandPalette's
           own comment above. `fallback={null}` is safe: the chunk is tiny

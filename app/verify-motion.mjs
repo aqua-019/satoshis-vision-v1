@@ -35,6 +35,8 @@ import { launch, makeReporter, BASE, coldBootOffBrowser, assertColdBootBypassed 
  *  deliberately not a click target here. */
 async function clickNavLink(page, href) {
   if (href === '/') { await page.click('a.brand'); return; }
+  const direct = page.locator(`nav.nav-main a.navitem[href="${href}"]`);
+  if ((await direct.count()) > 0) { await direct.first().click(); return; }
   // `.on` is required with persistent NavTop (D0721): a closing `.dd` already
   // carries `pointer-events: none` (styles.css:595) so it cannot swallow real
   // clicks, but stays `visibility: visible` during its 140 ms opacity fade-out,

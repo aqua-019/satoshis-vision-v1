@@ -289,7 +289,7 @@ R.group('§2 · horizontal overflow at 390px');
 }
 
 // ═══ §3 · BottomTabBar ═════════════════════════════════════════════════════
-R.group('§3 · BottomTabBar — present on every route, six targets, each ≥40×40');
+R.group('§3 · BottomTabBar — present on every route, five targets, each ≥40×40');
 {
   let bad = [];
   let smallest = Infinity;
@@ -311,12 +311,12 @@ R.group('§3 · BottomTabBar — present on every route, six targets, each ≥40
       };
     }, TAB_MIN);
     if (!t.present || !t.visible) { bad.push(`${route}: tab bar ${t.present ? 'hidden' : 'absent'}`); continue; }
-    if (t.n !== 6) bad.push(`${route}: ${t.n} items, expected 6`);
+    if (t.n !== 5) bad.push(`${route}: ${t.n} items, expected 5`);
     if (t.small.length) bad.push(`${route}: ${t.small.length} target(s) under ${TAB_MIN}px — ${t.small.map((s) => `${s.label} ${s.w}×${s.h}`).join(', ')}`);
     if (t.min != null) smallest = Math.min(smallest, t.min);
   }
   R.ok(bad.length === 0,
-    `.tabbar is visible with 6 targets ≥${TAB_MIN}×${TAB_MIN} on all ${ROUTES.length} routes (smallest side measured: ${smallest === Infinity ? 'n/a' : smallest + 'px'})`,
+    `.tabbar is visible with 5 targets ≥${TAB_MIN}×${TAB_MIN} on all ${ROUTES.length} routes (smallest side measured: ${smallest === Infinity ? 'n/a' : smallest + 'px'})`,
     bad.slice(0, 6).join('\n     '));
 }
 
@@ -509,10 +509,10 @@ R.group(`§8 · ${NARROW.width}×${NARROW.height} — the narrowest phone`);
     const w = await np.evaluate(WALK_WIDE, 2);
     if (w.length) wide320.push({ route, n: w.length, sample: w[0] });
     const n = await np.evaluate(() => { const b = document.querySelector('.tabbar'); return b ? b.querySelectorAll('a,button').length : -1; });
-    if (n !== 6) tab320.push(`${route}: ${n}`);
+    if (n !== 5) tab320.push(`${route}: ${n}`);
   }
   R.ok(floor320 === 0, `no visible text below ${FLOOR}px at ${NARROW.width}px (${floor320})`);
-  R.ok(tab320.length === 0, `six tab targets at ${NARROW.width}px`, tab320.join(', '));
+  R.ok(tab320.length === 0, `five tab targets at ${NARROW.width}px`, tab320.join(', '));
 
   const unexpected = wide320.filter((o) => o.route !== KNOWN_320_ROUTE);
   R.ok(unexpected.length === 0,
@@ -658,36 +658,84 @@ R.group(`§9 · /operate/peers — the "our brief" control is a real ${TAP_MIN}�
  * WHAT IT DOES NOT ASSERT: that two taps is the RIGHT number, or that the
  * sheet is well composed. It asserts reachability, which is the property that
  * was silently false. */
-R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps');
+R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
 {
   const iaMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
+  const regMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
   const IA = iaMod.IA;
-  R.ok(Array.isArray(IA) && IA.length === 6,
-    `10a · ia.ts exports 6 sections (got ${Array.isArray(IA) ? IA.length : typeof IA}) — the floor, so nothing below can pass over an empty list`);
+  const NAV_IA = iaMod.NAV_IA;
+  R.ok(Array.isArray(NAV_IA) && NAV_IA.length === 5 && Array.isArray(IA) && IA.length === 6,
+    `10a · ia.ts exports 5 NAV_IA tabs and 6 IA sections incl. footer About (got NAV_IA=${NAV_IA?.length}, IA=${IA?.length})`);
 
-  const items = IA.flatMap((sec, si) =>
-    sec.cols.flatMap((c) => c.items.map((it) => ({ sec: sec.key, si, label: it.l, p: it.p }))));
-  R.ok(items.length >= 60,
-    `10b · the IA declares ${items.length} leaf items across all columns — a sheet listing only cols[0] would collapse this`);
+  const tabItems = NAV_IA.flatMap((sec, si) =>
+    sec.cols.length === 0
+      ? [{ sec: sec.key, si, label: sec.label, p: sec.path, direct: true }]
+      : sec.cols.flatMap((c) => c.items.map((it) => ({ sec: sec.key, si, label: it.l, p: it.p, direct: false }))));
+  R.ok(tabItems.length >= 50,
+    `10b · NAV_IA declares ${tabItems.length} tab-bar destinations across all columns`);
+
+  const allPrerendered = [
+    ...ROUTES,
+    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+  ];
+
+  // Known multi-column menu tab for sheet tap-floor + reduced-motion checks (Learn, index 2)
+  const sheetIdx = NAV_IA.findIndex((s) => s.key === 'learn');
+  const learnRows = NAV_IA[sheetIdx].cols.reduce((n, c) => n + c.items.length, 0);
 
   for (const vp of [PHONE, NARROW]) {
     const tag = `${vp.width}×${vp.height}`;
     const { ctx, page: p } = await phone(vp);
     await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
-    /* networkidle, NOT domcontentloaded. Measured while writing this: at DCL
-     * `a.tabbar-item` matches 0 and at idle it matches 6, so a probe that read
-     * the landings at DCL classified all 68 items unreachable and printed a
-     * plausible, entirely false "27". An empty result is evidence only once
-     * its scope is verified. */
     await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
 
     const tabs = await p.locator('a.tabbar-item').count();
-    R.ok(tabs === 6, `10c [${tag}] · six tab targets (got ${tabs})`);
+    R.ok(tabs === 5, `10c [${tag}] · five tab targets (got ${tabs})`);
 
     const rows = [];
-    for (let si = 0; si < IA.length; si++) {
-      const mine = items.filter((it) => it.si === si);
-      // tap 1
+    const reachablePaths = new Set();
+
+    // 1-tap brand (/) and persistent footer (/about/sources, /about/site, /about/terms)
+    const chromeLinks = await p.evaluate(() => {
+      const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+      const brand = document.querySelector('a.brand');
+      const footer = [...document.querySelectorAll('.footer-tele a[href]')]
+        .filter(vis)
+        .map((a) => a.getAttribute('href'));
+      return {
+        brandHref: brand && vis(brand) ? brand.getAttribute('href') : null,
+        footer,
+      };
+    });
+    if (chromeLinks.brandHref) reachablePaths.add(chromeLinks.brandHref);
+    for (const fh of chromeLinks.footer) reachablePaths.add(fh);
+    for (const aboutPath of ['/about/sources', '/about/site', '/about/terms']) {
+      R.ok(chromeLinks.footer.includes(aboutPath),
+        `10c2 [${tag}] · persistent footer offers visible 1-tap anchor to ${aboutPath}`);
+    }
+
+    for (let si = 0; si < NAV_IA.length; si++) {
+      const sec = NAV_IA[si];
+      const mine = tabItems.filter((it) => it.si === si);
+      if (sec.cols.length === 0) {
+        // Direct link tab (Mempool): start from `/` and verify 1-tap navigation with no sheet
+        await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+        await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
+        await p.locator('a.tabbar-item').nth(si).click();
+        await p.waitForFunction((want) => location.pathname === want, sec.path, { timeout: 8000 }).catch(() => {});
+        const state = await p.evaluate(() => ({
+          path: location.pathname,
+          dialogs: document.querySelectorAll('[role="dialog"]').length,
+        }));
+        const okDirect = state.path === sec.path && state.dialogs === 0;
+        for (const it of mine) {
+          rows.push({ ...it, taps: okDirect ? 1 : null, why: okDirect ? 'direct' : `landed ${state.path}, dialogs=${state.dialogs}` });
+          if (okDirect) reachablePaths.add(it.p);
+        }
+        continue;
+      }
+      // Menu tab: tap 1 opens SectionSheet, tap 2 reaches any leaf
       await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
       await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
       await p.locator('a.tabbar-item').nth(si).click();
@@ -697,33 +745,29 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
         for (const it of mine) rows.push({ ...it, taps: null, why: 'no sheet' });
         continue;
       }
-      // every item the sheet offers, by its href — one tap each from here
       const offered = await p.evaluate(() =>
         [...document.querySelectorAll('[role="dialog"] .sheet-item')]
           .filter((a) => { const b = a.getBoundingClientRect(); return b.width > 0 && b.height > 0; })
           .map((a) => a.getAttribute('href')));
-      for (const it of mine) rows.push({ ...it, taps: offered.includes(it.p) ? 2 : null, why: 'not in sheet' });
+      for (const it of mine) {
+        const hit = offered.includes(it.p);
+        rows.push({ ...it, taps: hit ? 2 : null, why: 'not in sheet' });
+        if (hit) reachablePaths.add(it.p.split('?')[0].split('#')[0]);
+      }
     }
 
     const unreachable = rows.filter((r) => r.taps === null);
     R.ok(unreachable.length === 0,
-      `10d [${tag}] · all ${rows.length} IA items reachable in ≤2 taps (${unreachable.length} not: ${unreachable.slice(0, 12).map((u) => u.label).join(', ') || 'none'})`,
+      `10d [${tag}] · all ${rows.length} tab-bar IA items reachable in ≤2 taps (${unreachable.length} not: ${unreachable.slice(0, 12).map((u) => u.label).join(', ') || 'none'})`,
       rows.map((r) => `${r.taps ?? 'UNREACHABLE'}  ${r.label}  ${r.p}`).join('\n'));
 
-    /* p4·M9b — THE SHEET'S OWN TAP FLOOR, and it exists because a break test
-       refused to fire. Shrinking a row to 40px left all 67 assertions green:
-       reachability says a destination is OFFERED, and says nothing about
-       whether a thumb can land on it. §3 above measures the six tab items and
-       verify-memphone §6 is scoped to the classic view, so the rows this
-       release adds were governed by nothing. Measured at ship: 44px exactly,
-       0 under, at both widths. Floored so it cannot pass over an empty match —
-       a sheet that rendered no rows would otherwise satisfy "none is short". */
-    // Open a KNOWN section rather than measuring whatever the loop above left
-    // on screen — that would make the floor depend on which section happens to
-    // be last in the IA, and on how many items it happens to carry.
+    const missingPrerendered = allPrerendered.filter((r) => !reachablePaths.has(r));
+    R.ok(missingPrerendered.length === 0 && allPrerendered.length === 29,
+      `10d2 [${tag}] · all 29 prerendered routes reachable in ≤2 taps (${missingPrerendered.length} missing: ${missingPrerendered.join(', ') || 'none'})`);
+
     await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
     await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-    await p.locator('a.tabbar-item').nth(0).click();
+    await p.locator('a.tabbar-item').nth(sheetIdx).click();
     await p.waitForSelector('[role="dialog"] .sheet-item', { timeout: 6000 });
     const sheetRows = await p.evaluate((min) => {
       const rows = [...document.querySelectorAll('[role="dialog"] .sheet-item')];
@@ -739,10 +783,6 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
     R.ok(sheetRows.n >= 3 && sheetRows.short === 0,
       `10g [${tag}] · every sheet row is at least ${TAP_MIN}px tall (${sheetRows.short} under; smallest ${sheetRows.smallest}px)`);
 
-    /* PLANTED POSITIVE CONTROL. Every assertion above is satisfied by a sheet
-     * that lists everything; none of them can tell that apart from a gate
-     * reading the wrong DOM. Ask for a destination the IA does NOT contain and
-     * require the same machinery to answer NO. */
     const ghost = rows.some((r) => r.p === '/there/is/no/such/route');
     R.ok(ghost === false,
       `10e [${tag}] · the same reader reports a route the IA does not declare as absent — so 10d is reading the sheet, not passing vacuously`);
@@ -750,19 +790,6 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
     await ctx.close();
   }
 
-  /* p4·M9b — REDUCED MOTION, BOTH POLARITIES, and it needed no rule of its own.
-     The sheet carries `.v6-modal-veil` / `.v6-modal` alongside its variant
-     classes, so styles.css's existing D0666 reduce block reaches it, and
-     V6Modal's unmount delay is READ from the element's own computed
-     transition-duration rather than hardcoded — a preference that zeroes the
-     duration therefore unmounts on the next tick with no branch in either file.
-     Asserted HERE rather than by adding a 28th entry to verify-reduce's MEM
-     array: that array is a hand copy its own comment forbids extending by hand
-     (verify-reduce.mjs:70), and this gate already has the sheet open.
-     THE SECOND HALF IS THE POINT — "no motion" is satisfied by a sheet that
-     renders nothing, so the row count and the text length must MATCH the
-     animated build. Measured: 18 rows and 278 chars in both. */
-  const liveRows = IA[0].cols.reduce((n, c) => n + c.items.length, 0);
   for (const [pref, wantRunning] of [['reduce', 0], ['no-preference', null]]) {
     const ctx = await browser.newContext({
       viewport: PHONE, hasTouch: true,
@@ -772,7 +799,7 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
     const p = await ctx.newPage();
     await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
     await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-    await p.locator('a.tabbar-item').nth(0).click();
+    await p.locator('a.tabbar-item').nth(sheetIdx).click();
     await p.waitForSelector('[role="dialog"] .sheet-item', { timeout: 6000 });
     const m = await p.evaluate(() => {
       const veil = document.querySelector('.v6-modal-veil');
@@ -789,8 +816,8 @@ R.group('§10 · every IA destination is reachable from the tab bar in ≤2 taps
       R.ok(m.running === 0 && m.smil === 0,
         `10h · under prefers-reduced-motion the sheet runs no animation and renders no SMIL (${m.running} running, ${m.smil} SMIL)`);
     }
-    R.ok(m.rows === liveRows && m.chars > 200,
-      `10i [${pref}] · and it still offers the whole section (${m.rows} rows === ${liveRows}, ${m.chars} chars) — "no motion" must not be satisfied by rendering nothing`);
+    R.ok(m.rows === learnRows && m.chars > 200,
+      `10i [${pref}] · and it still offers the whole section (${m.rows} rows === ${learnRows}, ${m.chars} chars) — "no motion" must not be satisfied by rendering nothing`);
     await ctx.close();
   }
 }

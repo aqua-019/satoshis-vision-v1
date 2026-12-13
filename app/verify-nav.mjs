@@ -47,7 +47,8 @@
 // unscrollable element would pass forever and prove nothing.
 
 import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
-import { R as Routes } from './scripts/routes.mjs';
+import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
+import { MONERO_TABS, EDU_TABS } from './src/nav/registries.mjs';
 // §6 derives the mempool view count from the registry rather than hardcoding it.
 import { readFileSync } from 'node:fs';
 
@@ -661,45 +662,109 @@ R.group('── §6 · D0661 · mempool switcher stagger ───────�
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// §7 · navigation layout: 6 top-level items, no wrap at ≥360px
+// §7 · navigation layout: 5 top-level Model C items, no wrap, exact destinations
 // ─────────────────────────────────────────────────────────────────────────────
-R.group('── §7 · 6 top-level items, no wrap at widths ≥360px ──────────');
+R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px ──');
 {
+  const EXPECTED_TABS = ['Mempool', 'Live', 'Learn', 'Updates', 'Operate'];
   const widths = [360, 390, 480, 720, 725, 900, 1200, 1440];
   for (const w of widths) {
     const page = await (await browser.newContext({ viewport: { width: w, height: 900 } })).newPage();
     await open(page, Routes.HOME);
     await page.waitForTimeout(SETTLE);
 
-    // Get all 6 navitem buttons and their Y coordinates
     const items = await page.evaluate(() => {
-      const buttons = document.querySelectorAll('button.navitem');
-      if (buttons.length === 0) return { count: 0, items: [] };
+      const els = document.querySelectorAll('nav.nav-main .navitem');
       return {
-        count: buttons.length,
-        items: Array.from(buttons).map((b) => {
-          const r = b.getBoundingClientRect();
-          return { top: r.top, display: getComputedStyle(b).display };
+        count: els.length,
+        items: Array.from(els).map((el) => {
+          const r = el.getBoundingClientRect();
+          const label = Array.from(el.childNodes)
+            .filter((n) => n.nodeType === Node.TEXT_NODE)
+            .map((n) => n.textContent || '')
+            .join('')
+            .trim();
+          return {
+            tag: el.tagName,
+            label,
+            href: el.getAttribute('href'),
+            haspopup: el.getAttribute('aria-haspopup'),
+            top: r.top,
+            display: getComputedStyle(el).display,
+          };
         }),
       };
     });
 
-    R.ok(items.count === 6, `${w}px: exactly 6 navitem buttons (got ${items.count})`);
+    R.ok(items.count === 5, `${w}px: exactly 5 navitems (got ${items.count})`);
+    if (w === 1440) {
+      const labels = items.items.map((it) => it.label);
+      R.ok(
+        labels.join(',') === EXPECTED_TABS.join(','),
+        `1440px: exact tab order Mempool · Live · Learn · Updates · Operate (got ${labels.join(' · ')})`,
+      );
+      R.ok(
+        items.items[0]?.tag === 'A' && items.items[0]?.href === Routes.LIVE_MEMPOOL && !items.items[0]?.haspopup,
+        `1440px: Mempool is a direct <a href="/live/mempool"> with no menu`,
+      );
+      R.ok(
+        items.items.slice(1).every((it) => it.tag === 'BUTTON' && it.haspopup === 'true'),
+        '1440px: Live · Learn · Updates · Operate are menu <button> triggers',
+      );
+      R.ok(!labels.includes('About'), '1440px: About is absent from top nav');
+
+      const footerHrefs = await page.evaluate(() =>
+        [...document.querySelectorAll('.footer-tele a[href]')].map((a) => a.getAttribute('href')));
+      for (const aboutPath of [Routes.ABOUT_SOURCES, Routes.ABOUT_SITE, Routes.ABOUT_TERMS]) {
+        R.ok(footerHrefs.includes(aboutPath), `1440px: persistent footer links ${aboutPath}`);
+      }
+
+      // Check every menu dropdown's destinations against Model C §1
+      const menuExpected = [
+        ['Live', [Routes.LIVE_NETWORK, Routes.LIVE_MARKETS, Routes.MARKETS_THESIS]],
+        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.LEARN, Routes.LEARN_SIM, Routes.FUTURE_PROTOCOL]],
+        ['Updates', [Routes.FUTURE, Routes.FUTURE_OUTLOOK]],
+        ['Operate', [Routes.OPERATE_NODE, Routes.OPERATE_MINE, Routes.OPERATE_SUPERSTRESS, Routes.OPERATE_SUPERSTRESS_EXPLORER, Routes.OPERATE_PEERS]],
+      ];
+      for (let mi = 0; mi < menuExpected.length; mi++) {
+        const [secLabel, required] = menuExpected[mi];
+        const btn = page.locator('nav.nav-main button.navitem').nth(mi);
+        await btn.focus();
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(100);
+        const hrefs = await page.evaluate(() =>
+          [...document.querySelectorAll('#nav-dd-panel.on a[href]')].map((a) => a.getAttribute('href')));
+        const missing = required.filter((p) => !hrefs.includes(p));
+        R.ok(missing.length === 0,
+          `1440px: ${secLabel} menu lists required destinations (${hrefs.length} links; missing: ${missing.join(', ') || 'none'})`);
+        await page.keyboard.press('Escape');
+      }
+
+      // Clicking Mempool goes straight to /live/mempool with no dropdown
+      await page.locator('nav.nav-main a.navitem').first().click();
+      await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MEMPOOL, null, { timeout: 10000 }));
+      const directLand = await page.evaluate(() => ({
+        path: location.pathname,
+        panelOpen: document.querySelectorAll('#nav-dd-panel.on').length,
+      }));
+      R.ok(directLand.path === Routes.LIVE_MEMPOOL && directLand.panelOpen === 0,
+        `1440px: clicking Mempool goes straight to /live/mempool with no menu (path=${directLand.path}, open=${directLand.panelOpen})`);
+    }
 
     // At ≤720px, navitems should be hidden (display:none due to container query)
     if (w <= 720) {
       const allHidden = items.items.every((it) => it.display === 'none');
       R.ok(allHidden, `${w}px (mobile): all navitems are display:none`);
     } else {
-      // Above 720px, all 6 should be visible and on the same row (same top coordinate)
+      // Above 720px, all 5 should be visible and on the same row (same top coordinate)
       const visible = items.items.filter((it) => it.display !== 'none');
-      const allVisible = visible.length === 6;
-      R.ok(allVisible, `${w}px (desktop): all 6 navitems are visible`);
+      const allVisible = visible.length === 5;
+      R.ok(allVisible, `${w}px (desktop): all 5 navitems are visible`);
 
-      if (visible.length === 6) {
+      if (visible.length === 5) {
         const tops = visible.map((it) => it.top);
         const sameRow = tops.every((t) => Math.abs(t - tops[0]) <= 1);
-        R.ok(sameRow, `${w}px: all 6 navitems on same row (tops: ${tops.join(', ')})`);
+        R.ok(sameRow, `${w}px: all 5 navitems on same row (tops: ${tops.join(', ')})`);
       }
     }
 
@@ -708,13 +773,23 @@ R.group('── §7 · 6 top-level items, no wrap at widths ≥360px ───�
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// §8 · hover intent: 150ms to open, 220ms to close
+// §8 · hover intent: 150ms to open, 220ms to close (+ Mempool opens no panel)
 // ─────────────────────────────────────────────────────────────────────────────
 R.group('── §8 · hover-intent timing (150ms open / 220ms close) ────────');
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await open(page, Routes.HOME);
   await page.waitForTimeout(SETTLE);
+
+  // Direct link (Mempool) must never open the dropdown panel on hover
+  const directBox = await page.locator('nav.nav-main a.navitem').first().boundingBox();
+  if (directBox) {
+    await page.mouse.move(directBox.x + directBox.width / 2, directBox.y + directBox.height / 2);
+    await page.waitForTimeout(220);
+    const directPanel = await page.locator('#nav-dd-panel.on').count();
+    R.ok(directPanel === 0, 'hovering direct Mempool link (220ms) opens no dropdown panel');
+    await page.mouse.move(0, 0);
+  }
 
   const navitem = page.locator('button.navitem').first();
   const navitemBox = await navitem.boundingBox();
@@ -810,7 +885,11 @@ R.group('── §9 · mobile bottom tab bar (≤720px) ────────
     };
   });
 
-  R.ok(tabs.count === 6, `exactly 6 tabbar-items (got ${tabs.count})`);
+  R.ok(tabs.count === 5, `exactly 5 tabbar-items (got ${tabs.count})`);
+  R.ok(
+    tabs.items.map((t) => t.text).join(',') === 'Mempool,Live,Learn,Updates,Operate',
+    `phone bar tabs in exact order Mempool · Live · Learn · Updates · Operate (got ${tabs.items.map((t) => t.text).join(' · ')})`,
+  );
 
   const hasActive = tabs.items.filter((t) => t.current === 'page').length;
   R.ok(hasActive === 1, `exactly 1 item has aria-current="page" (got ${hasActive})`);
@@ -846,18 +925,19 @@ R.group('── §9 · mobile bottom tab bar (≤720px) ────────
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// §10 · morphing pill: width and x-offset track active navitem ±2px
+// §10 · morphing pill (±2px) + active-state sweep across all 29 routes + tx
 // ─────────────────────────────────────────────────────────────────────────────
-R.group('── §10 · morphing pill tracking ±2px ──────────────────────');
+R.group('── §10 · morphing pill tracking ±2px & full 30-route active state ──');
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
-  // Navigate through several routes (skip HOME since it has no active section pill)
+  // One representative route per active tab
   const testRoutes = [
-    { route: Routes.LIVE_MEMPOOL, label: 'Live/Mempool' },
-    { route: Routes.MONERO, label: 'Monero' },
-    { route: Routes.ABOUT_SOURCES, label: 'About/Sources' },
-    { route: Routes.FUTURE, label: 'Future' },
+    { route: Routes.LIVE_MEMPOOL, label: 'Mempool' },
+    { route: Routes.LIVE_NETWORK, label: 'Live' },
+    { route: Routes.MONERO, label: 'Learn' },
+    { route: Routes.FUTURE, label: 'Updates' },
+    { route: Routes.OPERATE_NODE, label: 'Operate' },
   ];
 
   for (const { route, label } of testRoutes) {
@@ -867,7 +947,7 @@ R.group('── §10 · morphing pill tracking ±2px ─────────
 
     const pillAlignment = await page.evaluate(() => {
       const pill = document.querySelector('#pill');
-      const activeItem = document.querySelector('button.navitem[aria-current="page"]');
+      const activeItem = document.querySelector('nav.nav-main .navitem[aria-current="page"]');
 
       if (!pill || !activeItem) {
         return { error: 'missing pill or active item' };
@@ -901,7 +981,64 @@ R.group('── §10 · morphing pill tracking ±2px ─────────
     R.ok(xDiff <= TOL, `${label}: pill x-offset ±${TOL}px (pill ${pillAlignment.pillX}, item ${pillAlignment.itemX}, diff ${xDiff})`);
   }
 
+  // Sweep all 29 prerendered routes + /live/mempool/tx/<64-hex> on desktop (1440) and phone (390)
+  const ALL_30 = [
+    ...PRIMARY_ROUTES,
+    ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+    '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  ];
+  const wantLabel = (p) => {
+    if (p === '/' || p.startsWith('/about/')) return null;
+    if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'Mempool';
+    if (p.startsWith('/live/')) return 'Live';
+    if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'Learn';
+    if (p === '/future' || p === '/future/outlook') return 'Updates';
+    if (p.startsWith('/operate/')) return 'Operate';
+    return '__unknown__';
+  };
+
+  const deskBad = [];
+  for (const route of ALL_30) {
+    await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
+    await soft(page.waitForSelector('.art-stage', { timeout: 15000 }));
+    await page.waitForTimeout(120);
+    const res = await page.evaluate(() => {
+      const actives = [...document.querySelectorAll('nav.nav-main .navitem[aria-current="page"]')].map((el) =>
+        Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent || '').join('').trim());
+      const pill = document.querySelector('#pill');
+      const pillW = pill ? parseFloat(pill.style.width) || 0 : -1;
+      return { actives, pillW };
+    });
+    const want = wantLabel(route);
+    const got = res.actives.length === 1 ? res.actives[0] : (res.actives.length === 0 ? null : res.actives.join('+'));
+    if (got !== want || (want === null && res.pillW !== 0)) {
+      deskBad.push(`${route}: got=${got} want=${want} pillW=${res.pillW}`);
+    }
+  }
+  R.ok(deskBad.length === 0 && ALL_30.length === 30,
+    `1440px: active tab (aria-current="page") exact on all 29 prerendered routes + tx route (About/Home highlight none)`,
+    deskBad.join('; '));
+
   await page.context().close();
+
+  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phonePage = await phoneCtx.newPage();
+  const phoneBad = [];
+  for (const route of ALL_30) {
+    await phonePage.goto(BASE + route, { waitUntil: 'domcontentloaded' });
+    await soft(phonePage.waitForSelector('.art-stage', { timeout: 15000 }));
+    await phonePage.waitForTimeout(120);
+    const actives = await phonePage.evaluate(() =>
+      [...document.querySelectorAll('a.tabbar-item[aria-current="page"]')].map((el) => (el.textContent || '').trim()));
+    const want = wantLabel(route);
+    const got = actives.length === 1 ? actives[0] : (actives.length === 0 ? null : actives.join('+'));
+    if (got !== want) phoneBad.push(`${route}: got=${got} want=${want}`);
+  }
+  R.ok(phoneBad.length === 0 && ALL_30.length === 30,
+    `390px: phone bar active tab (aria-current="page") exact on all 29 prerendered routes + tx route (About/Home highlight none)`,
+    phoneBad.join('; '));
+  await phoneCtx.close();
 }
 
 R.group('── §11 · RedirectTo: the client mirror, at runtime ───────────');

@@ -154,9 +154,13 @@ try {
    * six open in turn and the hrefs accumulate. Hover, never click — the
    * section button's onClick NAVIGATES. */
   await page.goto(`${BASE}/future`, { waitUntil: 'networkidle' });
-  const sectionKeys = await page.evaluate(() =>
-    [...document.querySelectorAll('button.navitem')].map((b) => b.textContent.trim()));
-  R.ok(sectionKeys.length >= 5, `${sectionKeys.length} nav sections to open: ${sectionKeys.join(', ')}`);
+  const navShape = await page.evaluate(() => ({
+    direct: [...document.querySelectorAll('nav.nav-main a.navitem')].map((a) => a.textContent.trim()),
+    menus: [...document.querySelectorAll('nav.nav-main button.navitem')].map((b) => b.textContent.trim()),
+  }));
+  const sectionKeys = navShape.menus;
+  R.ok(navShape.direct.length === 1 && sectionKeys.length === 4,
+    `5 top-level nav items (1 direct: ${navShape.direct.join(', ')}; ${sectionKeys.length} dropdown sections to open: ${sectionKeys.join(', ')})`);
 
   const navHrefs = [];
   for (let i = 0; i < sectionKeys.length; i++) {

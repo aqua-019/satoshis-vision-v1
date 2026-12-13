@@ -754,7 +754,8 @@ const BUDGETS = {
   // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
   // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
-  totalJsRaw: 1_332_500,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // -10 (nav shell C): raised 1_332_500 -> 1_333_000 (measured 1,332,962 B raw, +481 B vs e7fa770)
+  totalJsRaw: 1_333_000,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1752,7 +1753,7 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes, 89,254 ->
      89,440) crossed it. 97,000 restores 841 B margin without touching
      eagerJsGz or totalJsRaw. */
-  '/live/markets/thesis':    97_000, //  96,159 — +186 B EAGER chunk-retry helper (0 B own-chunk change)
+  '/live/markets/thesis':    97_250, // -10 (nav shell C): raised 97_000 -> 97_250 (measured 97,119 B gz via eager entry)
   '/live/network':          117_000, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
                                      //  the margin absorbed it — recorded so the next PR sizes
@@ -1799,12 +1800,12 @@ const ROUTE_BUDGET_GZ = {
                                      //  re-baseline inside a defect fix. But a comment that
                                      //  reports staleness has to not BE stale, which is why the
                                      //  numbers above were re-run rather than left standing.
-  '/learn':                 108_250, // -08 (hydrateRoot / D1911): raised 108_000 -> 108_250 (measured 108,013 B gz via eager entry)
-  '/learn/sim':              94_000, //  85,723 — v6.1.5 PR B: was 133,676/148,000 when this
+  '/learn':                 108_500, // -10 (nav shell C): raised 108_250 -> 108_500 (measured 108,337 B gz via eager entry)
+  '/learn/sim':              94_250, // -10 (nav shell C): raised 94_000 -> 94_250 (measured 94,129 B gz via eager entry)
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
                                      //           only the default sim's chunk.
-  '/monero':                115_500, // -08 (hydrateRoot / D1911): raised 115_000 -> 115_500 (measured 115,296 B gz via eager entry)
+  '/monero':                115_750, // -10 (nav shell C): raised 115_500 -> 115_750 (measured 115,641 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
   /* p4·M3 RAISE, 107,000 -> 112,000. Built 108,502 gzip post-merge
      (margin 3,498), red at `❌ /future first load 108512 B gzip ≤ 107000`.
@@ -1866,12 +1867,12 @@ const ROUTE_BUDGET_GZ = {
      is real and the row is recalibrated rather than the registration trimmed.
      93,000 against a built 92,030 leaves 970 B, which at ~123 B of eager gzip
      per new route is about seven more routes before this row speaks again. */
-  '/future/outlook':         93_250, // -08 (preloadCurrentRoute): raised 93_000 -> 93_250 (measured 93,108 B gz, +128 B eager entry delta)
+  '/future/outlook':         93_500, // -10 (nav shell C): raised 93_250 -> 93_500 (measured 93,307 B gz via eager entry)
   //   p4·06 · NEW ROW. A four-chunk closure: entry + vendor + ProtocolPage +
   //   ProtocolDetail. It is the cheapest new route in the Phase 4 series
   //   because it mints almost no markup of its own — the body is a component
   //   that already existed and the data is FUTURE_PROTOCOLS unchanged.
-  '/future/protocol':       109_500, // -08 (hydrateRoot / D1911): raised 109_000 -> 109_500 (measured 109,345 B gz via eager entry)
+  '/future/protocol':       109_750, // -10 (nav shell C): raised 109_500 -> 109_750 (measured 109,666 B gz via eager entry)
   //   RAISED WHILE GREEN, and the reason is the same one p4·02 gave for cssGz.
   //   The audit finding and Carrot's re-derivation land in ProtocolDetail and
   //   in data.ts's chunk, both of which this route carries, and they took the
@@ -2058,7 +2059,7 @@ const ROUTE_BUDGET_GZ = {
   // that reason. `CHUNK_COUNT` is unchanged at 69: the new leaf minted NO
   // chunk, it inlined into the entry group, because NavTop is eager and a
   // module the entry imports lands in the entry.
-  '/about/sources':          98_750, // -08 (hydrateRoot / D1911): raised 98_250 -> 98_750 (measured 98,566 B gz via eager entry)
+  '/about/sources':          99_000, // -10 (nav shell C): raised 98_750 -> 99_000 (measured 98,898 B gz via eager entry)
   /* p4·05: NEW ROW — the 16th route. Built 96,154 gzip on the FINAL tree,
      margin 2,846. Set from measurement, never by eye.
      A FOUR-chunk closure — entry + vendor + SitePage + canvasColor — which is

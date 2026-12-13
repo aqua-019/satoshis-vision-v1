@@ -465,7 +465,7 @@ function buildDerivedTrail(path: string): CrumbEntry[] {
   const pathOnly = stripQueryHash(path);
   const crumbs: CrumbEntry[] = [{ label: "xmr.irish", to: pathOnly === R.HOME ? undefined : R.HOME }];
 
-  const section = sectionForPath(pathOnly);
+  const section = sectionForPath(pathOnly, true);
   if (!section) return crumbs;
 
   const sectionIsRoute = (ROUTES as readonly string[]).includes(section.path);
