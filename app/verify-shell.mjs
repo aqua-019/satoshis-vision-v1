@@ -89,12 +89,12 @@ function auditPrerenderHtml(route, html) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * §0 · static prerender audit (29 dist/<route>/index.html files + controls)
+ * §0 · static prerender audit (27 dist/<route>/index.html files + 404.html + controls)
  * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§0 · prerendered HTML chrome parity (static, 29 routes)');
+R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
 {
   const files = existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).sort() : [];
-  R.ok(files.length === 29, `0a · found ${files.length} prerendered dist/**/index.html files (expected 29)`);
+  R.ok(files.length === 27, `0a · found ${files.length} prerendered dist/**/index.html files (expected 27)`);
 
   const bad = [];
   const sampleHtml = new Map();
@@ -110,6 +110,20 @@ R.group('§0 · prerendered HTML chrome parity (static, 29 routes)');
   R.ok(bad.length === 0,
     `0b · all ${files.length} prerendered routes have 1 main#main, 1 .topbar, 1 .footer-tele, exact rail/fluid/intensity, and 0 suspended text`,
     bad.slice(0, 6).join(' | '));
+
+  // X8: audit prerendered dist/404.html (must have chrome, data-route-404, 0 suspended, NO data-prerender)
+  const html404Path = join(DIST_DIR, '404.html');
+  const has404File = existsSync(html404Path);
+  R.ok(has404File, '0b2 · dist/404.html exists');
+  if (has404File) {
+    const html404 = readFileSync(html404Path, 'utf8');
+    const res404 = auditPrerenderHtml('/404', html404);
+    const has404Attr = /data-route-404/.test(html404);
+    const noPrerender = !/<div id="root"[^>]*data-prerender=/.test(html404);
+    R.ok(res404.ok && has404Attr && noPrerender,
+      `0b3 · dist/404.html has valid chrome, data-route-404=${has404Attr}, no data-prerender=${noPrerender}`,
+      res404.reasons.join(', '));
+  }
 
   // Planted controls through the exact same instrument
   const homeHtml = sampleHtml.get(Routes.HOME) || '';
@@ -142,9 +156,10 @@ const soft = (p) => p.catch(() => null);
 
 const SECTION_FOR_HREF = (href) => {
   if (href === Routes.LIVE_MEMPOOL) return 'Mempool';
+  if (href === Routes.MARKETS_THESIS) return 'Learn';
   if (href.startsWith('/live/')) return 'Live';
   if (href.startsWith('/monero') || href.startsWith('/learn') || href.startsWith('/future/protocol')) return 'Learn';
-  if (href === Routes.FUTURE || href.startsWith('/future/outlook')) return 'Updates';
+  if (href === Routes.FUTURE) return 'Updates';
   if (href.startsWith('/operate/')) return 'Operate';
   if (href.startsWith('/about/')) return 'Footer';
   return null;
@@ -727,6 +742,13 @@ R.group('§7 · REDIRECTS never paint chrome on the redirect source route');
       mo.observe(document, { childList: true, subtree: true });
     });
     const page = await ctx.newPage();
+    // X8: serve-dist now mirrors vercel.json's HTTP 301 for /mempool, which
+    // would redirect before React loads and leave client <RedirectTo> untested.
+    // Fulfill dist/index.html on this single request so §7 still exercises the
+    // client-side <RedirectTo> route directly outside <SiteLayout>.
+    const indexShell = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
+    await page.route(BASE + pair.from, (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: indexShell }));
     await page.goto(BASE + pair.from, { waitUntil: 'domcontentloaded' });
     await waitRouteReady(page, pair.to, 15000);
 
@@ -775,8 +797,8 @@ R.group('§8 · phoneBar switch contract (all current routes are "site")');
     return { ok: bad.length === 0, bad };
   };
   const liveAudit = auditPhoneBars(allRoutes, shellFor);
-  R.ok(liveAudit.ok && allRoutes.length === 31,
-    `8b · all 29 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
+  R.ok(liveAudit.ok && allRoutes.length === 29,
+    `8b · all 27 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
     liveAudit.bad.join(', '));
 
   // Planted fail-side control: switching one route to "page" trips the exact same auditor

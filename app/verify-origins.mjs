@@ -229,7 +229,7 @@ await coldBootOffBrowser(b);
      with no popup to open first, unlike /operate/peers or /monero/thesis. */
   for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/monero', '/learn',
                        '/about/site', '/about/terms', '/future/protocol', '/operate/peers',
-                       '/operate/superstress/explorer', '/monero/thesis']) {
+                       '/operate/superstress', '/monero/thesis']) {
     await p.goto(base + route, { waitUntil: 'load' }).catch(() => {});
     // v6.1.8 PRECONDITION — Home only. This gate counts OFF-ORIGIN REQUESTS;
     // if the splash covered Home and issued none, the zero would be the

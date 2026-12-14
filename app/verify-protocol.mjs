@@ -139,8 +139,13 @@ try {
   // ══ §4 · the hollow anchors are gone from the RENDERED nav ═════════════
   /* verify-ia §7c asserts this over the exported IA object. This asserts it
    * over what a reader can actually click, which is a different subject: a
-   * nav that renders a link the IA does not contain is invisible to §7c. */
-  R.group('§4 · no rendered nav link is a /future# fragment');
+   * nav that renders a link the IA does not contain is invisible to §7c.
+   *
+   * -11 folded Outlook into /future as a real `<section id="outlook">`, so a
+   * `/future#<id>` nav link is hollow only when /future has no element with
+   * that id — verified against the live ids collected from /future once here,
+   * paired with a `/future#nope` planted control. */
+  R.group('§4 · no rendered nav link is a hollow /future# fragment (every /future#<id> resolves on /future)');
 
   /* THE DROPDOWN MUST BE OPENED, AND EVERY SECTION'S, and the first run of
    * this section is why. Read off a freshly-loaded page the sweep found 55
@@ -154,6 +159,9 @@ try {
    * six open in turn and the hrefs accumulate. Hover, never click — the
    * section button's onClick NAVIGATES. */
   await page.goto(`${BASE}/future`, { waitUntil: 'networkidle' });
+  const futureIds = new Set(await page.evaluate(() =>
+    [...document.querySelectorAll('[id]')].map((el) => el.id).filter(Boolean)));
+  R.ok(futureIds.size > 0, `collected ${futureIds.size} element id(s) on /future (floor: empty set would misclassify every fragment)`);
   const navShape = await page.evaluate(() => ({
     direct: [...document.querySelectorAll('nav.nav-main a.navitem')].map((a) => a.textContent.trim()),
     menus: [...document.querySelectorAll('nav.nav-main button.navitem')].map((b) => b.textContent.trim()),
@@ -183,11 +191,20 @@ try {
       [...document.querySelectorAll('#nav-dd-panel a[href]')].map((a) => a.getAttribute('href'))));
   }
   R.ok(navHrefs.length > 0, `${navHrefs.length} rendered dropdown anchors across ${sectionKeys.length} sections (floor: a closed nav would pass vacuously)`);
-  const hollow = navHrefs.filter((h) => h && h.includes('/future#'));
+  const findHollowFutureAnchors = (hrefs, idSet) => hrefs.filter((h) => {
+    if (!h || !h.includes('/future#')) return false;
+    const frag = h.split('#')[1] || '';
+    return !frag || !idSet.has(frag);
+  });
+  const futureFrags = navHrefs.filter((h) => h && h.includes('/future#'));
+  const hollow = findHollowFutureAnchors(navHrefs, futureIds);
   R.ok(hollow.length === 0,
     hollow.length === 0
-      ? 'zero rendered /future# anchors — the #184 hollow anchors are gone'
-      : `${hollow.length} hollow anchor(s) rendered: ${hollow.join(', ')}`);
+      ? `zero hollow /future# anchors rendered (${futureFrags.length} /future# link(s) resolved on /future: ${futureFrags.join(', ') || 'none'})`
+      : `${hollow.length} hollow anchor(s) rendered (no matching id on /future): ${hollow.join(', ')}`);
+  const ctrlHollow = findHollowFutureAnchors([...navHrefs, '/future#nope'], futureIds);
+  R.ok(ctrlHollow.length === 1 && ctrlHollow[0] === '/future#nope',
+    `CONTROL · injected /future#nope (id absent on /future) goes RED through the same hollow-anchor check (got: ${ctrlHollow.join(', ') || 'none'})`);
   const protoHrefs = navHrefs.filter((h) => h && h.includes('/future/protocol?p='));
   R.ok(protoHrefs.length >= IDS.length,
     `the protocol destinations render as real anchors (${protoHrefs.length} found) — the positive half, so the absence above cannot pass on a page with no links at all`);

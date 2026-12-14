@@ -790,7 +790,7 @@ export const ECOSYSTEM: readonly EcoEntry[] = [
     // affordance. "SIMULATED" leads the label because the reader decides what
     // to expect when they read the button, not when the page they land on
     // tells them.
-    ctaLink: R.OPERATE_SUPERSTRESS_EXPLORER,
+    ctaLink: `${R.OPERATE_SUPERSTRESS}#explorer`,
     ctaLabel: "OPEN THE SIMULATED BETA-CHAIN EXPLORER",
     // p4·M5 — ONE RESERVATION IS SATISFIED AND THE OTHER IS RETIRED, under one
     // rule rather than two special cases: a screenshot slot with an image

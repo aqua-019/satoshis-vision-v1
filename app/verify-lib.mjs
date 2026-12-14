@@ -222,13 +222,7 @@ export const ROUTES = [
      rendered. Leaving it out would mean the site's newest page were the one
      page none of them walked. */
   '/operate/superstress',
-  /* p4·07 — the 18th route, and ONE entry rather than two. p4·06 added two
-     for `/future/protocol` because its bare path and its `?p=` path are two
-     genuinely different renderings (an index of five, and a detail page).
-     This route has one state at load: the block detail only appears after a
-     click, which no ROUTES-walking gate performs, so a second entry would
-     screenshot the same layout twice. 52 -> 53. */
-  '/operate/superstress/explorer',
+  // -11: /operate/superstress/explorer folded into /operate/superstress#explorer (removed).
   /* p4·04 — the SECOND top-level route added since the restructure, on the
      same argument p3·16 makes directly above: this page's layout (a
      four-row disclosure accordion over a seeded SVG field) is rendered by no
@@ -269,7 +263,7 @@ export const ROUTES = [
      comment, count it, per this file's own header. */
   '/about/terms',
   '/future',
-  '/future/outlook',
+  // -11: /future/outlook folded into /future#outlook (removed).
   ...['journey', 'timeline', 'quotes', 'simulators'].map((t) => `/learn/${t}`),
   /* p4·M11 adds 'thesis'. This list is HAND-COPIED from pages/monero/tabs.ts
      and nothing derives it — the convention here is total (all seven tabs were

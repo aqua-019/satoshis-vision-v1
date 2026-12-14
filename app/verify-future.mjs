@@ -771,7 +771,7 @@ console.log('engine:', engine, '\n');
   await waitCount(page, 'G · nine repo pulses resolve before the page is measured', '[data-pulse="live"]', 9);
 
   /* ── G1 · SECTION ORDER, read in document order ── */
-  const EXPECTED = ['rail', 'next', 'live', 'live-protocols', 'horizon', 'news', 'automation'];
+  const EXPECTED = ['rail', 'next', 'live', 'live-protocols', 'horizon', 'outlook', 'news', 'automation'];
   const order = await page.evaluate(() =>
     [...document.querySelectorAll('[data-future-section]')].map((e) => e.getAttribute('data-future-section')));
   // NON-VACUITY FIRST. An empty NodeList would make a join comparison read
@@ -781,6 +781,13 @@ console.log('engine:', engine, '\n');
     `G1 · every section carries a data-future-section marker (${order.length} of ${EXPECTED.length}: ${order.join(' → ')})`);
   ok(order.join(',') === EXPECTED.join(','),
     `G1 · they render in the shipped order (${order.join(' → ')})`);
+  const outlookMeta = await page.evaluate(() => ({
+    hasId: Boolean(document.querySelector('#outlook[data-future-section="outlook"]')),
+    hasDemand: /Privacy demand is structural/i.test(document.querySelector('#outlook')?.textContent || ''),
+    h1Count: document.querySelectorAll('#page-title').length,
+  }));
+  ok(outlookMeta.hasId && outlookMeta.hasDemand && outlookMeta.h1Count === 1,
+    `G1 · folded #outlook section renders Outlook content with exactly 1 #page-title (h1=${outlookMeta.h1Count})`);
   // The two the reorg actually turned on, named individually so a red says
   // WHICH half moved rather than printing a seven-item diff.
   ok(order.indexOf('next') < order.indexOf('live'),

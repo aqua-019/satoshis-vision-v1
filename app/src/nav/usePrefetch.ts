@@ -140,7 +140,8 @@ function kick(key: string | null): void {
 }
 
 export function registerLoader(key: string, fn: () => Promise<unknown>): void {
-  LOADERS[key] = fn;
+  const prev = LOADERS[key];
+  LOADERS[key] = prev ? () => Promise.all([prev(), fn()]) : fn;
 }
 
 /** D1911: start fetching the current route's lazy page (+ nested tab) chunks on

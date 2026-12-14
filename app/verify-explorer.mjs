@@ -48,9 +48,9 @@
 // `pathname === R.HOME`, and this gate never visits `/`. Adding a bypass would
 // red verify-coldboot-live §0, which audits the set of gates that install one.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 
@@ -58,8 +58,9 @@ const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-explorer');
 
-const { R: ROUTE } = await import(join(__dirname, 'scripts', 'routes.mjs'));
-const EXPLORER = ROUTE.OPERATE_SUPERSTRESS_EXPLORER;
+const { R: ROUTE } = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
+const HUB = ROUTE.OPERATE_SUPERSTRESS;
+const EXPLORER = `${HUB}#explorer`;
 
 /* SOURCE READS NEVER THROW AT MODULE LOAD, and that is p4·01's #186 fix
  * applied on the way in rather than after the fact. A bare `readFileSync` at
@@ -77,7 +78,8 @@ const src = (...p) => {
     return '';
   }
 };
-const PAGE_SRC = src('src', 'pages', 'operate', 'StressnetExplorerPage.tsx');
+const PAGE_SRC = src('src', 'pages', 'operate', 'StressnetExplorerSection.tsx');
+const HUB_SRC = src('src', 'pages', 'SuperstressPage.tsx');
 const CHAIN_SRC = src('src', 'protocols', 'stressnet-chain.ts');
 const MODEL_SRC = src('src', 'protocols', 'stressnet-model.ts');
 const DATA_SRC = src('src', 'pages', 'future', 'data.ts');
@@ -126,6 +128,8 @@ function stripComments(s) {
 
 const CHAIN_CODE = stripComments(CHAIN_SRC);
 const MODEL_CODE = stripComments(MODEL_SRC);
+const PAGE_CODE = stripComments(PAGE_SRC);
+const HUB_CODE = stripComments(HUB_SRC);
 
 /* The betanet accent, PARSED out of the page rather than typed here. The
  * p3·19 rule on the hub says the banner ships "in an accent used nowhere
@@ -138,23 +142,27 @@ const { browser } = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await ctx.newPage();
 
-/* `main.main` is the scroller above 768px — `.art` is `height:100vh;
- * overflow:hidden` (styles.css:347-359), so `window.scrollTo` is a NO-OP on
- * desktop. CLAUDE.md records that trap twice; two pages shipped a
- * `window.scrollTo(0,0)` that never ran. Drive BOTH and report which moved,
- * so a future layout change cannot make this gate silently measure an
- * unscrolled page. */
-const scrollTo = async (where) => {
-  return page.evaluate((w) => {
+/* Scroll the active scroller (`main.main` above 768px, `document.scrollingElement`
+ * on phone) to the start or end of `[data-explorer-root]` (`#explorer`). */
+const scrollSection = async (p, where) => {
+  return p.evaluate((w) => {
+    const sec = document.querySelector('[data-explorer-root]');
+    if (!sec) return { mainTop: -1, docTop: -1, mainH: -1, secTop: -1, secBottom: -1 };
+    sec.scrollIntoView({ block: w === 'start' ? 'start' : 'end', behavior: 'instant' });
     const el = document.querySelector('main.main');
     const doc = document.scrollingElement || document.documentElement;
-    const set = (n) => (w === 'top' ? 0 : n.scrollHeight);
-    if (el) el.scrollTop = set(el);
-    if (doc) doc.scrollTop = set(doc);
-    return { mainTop: el ? el.scrollTop : -1, docTop: doc ? doc.scrollTop : -1,
-             mainH: el ? el.scrollHeight : -1 };
+    const r = sec.getBoundingClientRect();
+    return {
+      mainTop: el ? Math.round(el.scrollTop) : -1,
+      docTop: doc ? Math.round(doc.scrollTop) : -1,
+      mainH: el ? el.scrollHeight : -1,
+      secTop: Math.round(r.top),
+      secBottom: Math.round(r.bottom),
+      secInViewport: r.bottom > 0 && r.top < window.innerHeight,
+    };
   }, where);
 };
+const scrollTo = (where) => scrollSection(page, where === 'top' ? 'start' : 'end');
 
 try {
   // ══ §0 · instrument floor ═══════════════════════════════════════════════
@@ -167,36 +175,42 @@ try {
     READ_ERRORS.length === 0
       ? 'every source file this gate reads was found on disk'
       : `source read failed — ${READ_ERRORS.join(' | ')}`);
-  R.ok(PAGE_SRC.length > 0 && CHAIN_SRC.length > 0 && MODEL_SRC.length > 0,
-    `read page/chain/model sources (${PAGE_SRC.length}/${CHAIN_SRC.length}/${MODEL_SRC.length} chars)`);
+  R.ok(PAGE_SRC.length > 0 && HUB_SRC.length > 0 && CHAIN_SRC.length > 0 && MODEL_SRC.length > 0,
+    `read section/hub/chain/model sources (${PAGE_SRC.length}/${HUB_SRC.length}/${CHAIN_SRC.length}/${MODEL_SRC.length} chars)`);
 
-  R.ok(typeof EXPLORER === 'string' && EXPLORER.length > 0,
-    `routes.mjs exports OPERATE_SUPERSTRESS_EXPLORER: ${EXPLORER}`);
+  R.ok(typeof HUB === 'string' && HUB.length > 0,
+    `routes.mjs exports OPERATE_SUPERSTRESS: ${HUB} (explorer section at ${EXPLORER})`);
 
   const resp = await page.goto(BASE + EXPLORER, { waitUntil: 'networkidle' });
   R.ok(resp && resp.status() === 200, `GET ${EXPLORER} → ${resp ? resp.status() : 'no response'}`);
 
-  const rootCount = await page.locator('[data-explorer-root]').count();
-  R.ok(rootCount === 1, `the explorer root renders exactly once (found ${rootCount})`);
+  await page.waitForSelector('[data-explorer-root]#explorer', { timeout: 10000 });
+  const rootCount = await page.locator('[data-explorer-root]#explorer').count();
+  R.ok(rootCount === 1, `the explorer section #explorer[data-explorer-root] renders exactly once (found ${rootCount})`);
 
-  const bodyText = await page.locator('main.main').innerText();
-  R.ok(bodyText.length > 800, `the page carries ${bodyText.length} chars of rendered text (floor)`);
+  const landed = await page.evaluate(() => {
+    const sec = document.querySelector('[data-explorer-root]#explorer');
+    const r = sec ? sec.getBoundingClientRect() : null;
+    return r ? { top: Math.round(r.top), inView: r.top < window.innerHeight && r.bottom > 0 } : null;
+  });
+  R.ok(landed && landed.inView, `deep link ${EXPLORER} lands with #explorer in the viewport (top=${landed && landed.top})`);
+
+  const bodyText = await page.locator('[data-explorer-root]').innerText();
+  R.ok(bodyText.length > 800, `the explorer section carries ${bodyText.length} chars of rendered text (floor)`);
 
   const h1 = await page.locator('#page-title').count();
-  R.ok(h1 === 1, `exactly one #page-title h1 (found ${h1})`);
+  R.ok(h1 === 1, `exactly one #page-title h1 on /operate/superstress (found ${h1})`);
 
   // ══ §1 · THE BANNER IS PERSISTENT ═══════════════════════════════════════
-  /* The headline assertion of the whole release. Two scroll extremes, and at
-   * each one both halves: the element EXISTS, and its box is actually inside
-   * the viewport. Existence alone is satisfied by a banner that has scrolled
-   * 3000px off the top, which is precisely the defect. */
-  R.group('§1 · the BETANET banner is persistent at both scroll extremes');
+  /* Re-scoped to #explorer: the banner must stay visible inside the viewport
+   * at both scroll extremes of the explorer section (top and bottom). */
+  R.group('§1 · the BETANET banner is persistent at both scroll extremes of #explorer');
 
-  const banner = page.locator('[data-betanet-banner]');
-  R.ok(await banner.count() === 1, 'exactly one [data-betanet-banner]');
+  const banner = page.locator('[data-explorer-root] [data-betanet-banner]');
+  R.ok(await banner.count() === 1, 'exactly one [data-betanet-banner] inside #explorer');
 
   const bannerState = async () => page.evaluate(() => {
-    const el = document.querySelector('[data-betanet-banner]');
+    const el = document.querySelector('[data-explorer-root] [data-betanet-banner]');
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -212,22 +226,36 @@ try {
 
   const atTop = await scrollTo('top');
   const bTop = await bannerState();
-  R.ok(bTop !== null, 'the banner is in the DOM at the top of the page');
-  R.ok(bTop && bTop.inViewport, `at scrollTop=0 the banner is inside the viewport (top=${bTop && bTop.top}, h=${bTop && bTop.h})`);
+  R.ok(bTop !== null, 'the banner is in the DOM at the top of #explorer');
+  R.ok(bTop && bTop.position === 'sticky', `the banner uses position:sticky (got ${bTop && bTop.position})`);
+  R.ok(bTop && bTop.inViewport, `at the top of #explorer the banner is inside the viewport (top=${bTop && bTop.top}, h=${bTop && bTop.h})`);
   R.ok(bTop && bTop.visible, 'and it is actually visible (not display:none / visibility:hidden / opacity:0)');
 
   const atBottom = await scrollTo('bottom');
-  /* Positive control on the SCROLL ITSELF. Without it, a page shorter than the
-   * viewport — or a scroller this helper failed to find — makes the bottom
-   * assertion identical to the top one, and the pair proves nothing. */
-  R.ok(atBottom.mainTop > 200 || atBottom.docTop > 200,
-    `the page actually scrolled (main.scrollTop=${atBottom.mainTop}, doc.scrollTop=${atBottom.docTop}, mainScrollH=${atBottom.mainH})`);
+  const deltaMain = atBottom.mainTop - atTop.mainTop;
+  const deltaDoc = atBottom.docTop - atTop.docTop;
+  R.ok(deltaMain > 400 || deltaDoc > 400,
+    `the section actually scrolled across its height (Δmain=${deltaMain}px, Δdoc=${deltaDoc}px, mainTop=${atBottom.mainTop})`);
 
   const bBot = await bannerState();
   R.ok(bBot && bBot.inViewport,
-    `at the BOTTOM of the page the banner is STILL inside the viewport (top=${bBot && bBot.top}, h=${bBot && bBot.h})`);
+    `at the BOTTOM of #explorer the banner is STILL inside the viewport (top=${bBot && bBot.top}, h=${bBot && bBot.h})`);
   R.ok(bBot && bBot.visible, 'and still visible there');
   R.ok(bBot && bBot.h > 0 && bBot.w > 0, `and still has a box (${bBot && bBot.w}×${bBot && bBot.h})`);
+
+  // Planted control: breaking position:sticky to static at the bottom of #explorer must lose viewport visibility
+  const staticCtrl = await page.evaluate(() => {
+    const el = document.querySelector('[data-explorer-root] [data-betanet-banner]');
+    if (!el) return null;
+    const prev = el.style.position;
+    el.style.position = 'static';
+    const r = el.getBoundingClientRect();
+    const inViewport = r.bottom > 0 && r.top < window.innerHeight && r.height > 0;
+    el.style.position = prev;
+    return { inViewport, top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  });
+  R.ok(staticCtrl !== null && !staticCtrl.inViewport,
+    `§1 CONTROL: mutating banner to position:static at bottom of #explorer scrolls it out of view (bottom=${staticCtrl && staticCtrl.bottom})`);
 
   // ══ §2 · IT SAYS WHAT IT IS ═════════════════════════════════════════════
   R.group('§2 · the banner carries the #188 rule\'s words, and SIMULATED');
@@ -295,13 +323,36 @@ try {
    * MempoolHeartbeat unconditionally — "LIVE · updated Ns ago" — which is why
    * this page rebuilds the classic IDIOM rather than importing the shell. */
   R.ok(!/updated \d+s ago/i.test(pageText),
-    'the live-feed heartbeat ("updated Ns ago") does not appear on this page');
+    'the live-feed heartbeat ("updated Ns ago") does not appear inside #explorer');
+
+  /* Clause 4 · never shares a panel or page with mainnet numbers.
+   * Neither SuperstressPage nor StressnetExplorerSection imports/calls MoneroLive,
+   * and zero live-chain provenance badges render anywhere inside .page-shell. */
+  R.ok(!/\buseMoneroLive\b|\bMoneroLive\b|\/api\/xmr/.test(HUB_CODE),
+    'Clause 4 · SuperstressPage.tsx reads no MoneroLive feed or /api/xmr endpoint');
+  R.ok(!/\buseMoneroLive\b|\bMoneroLive\b|\/api\/xmr/.test(PAGE_CODE),
+    'Clause 4 · StressnetExplorerSection.tsx reads no MoneroLive feed or /api/xmr endpoint');
+  const pageLiveProv = await page.evaluate(() => {
+    const shell = document.querySelector('.page-shell');
+    const all = shell ? [...shell.querySelectorAll('[class*="prov--"]')] : [];
+    const bad = [];
+    for (const el of all) {
+      for (const c of el.classList) {
+        if (['prov--node', 'prov--network', 'prov--coingecko', 'prov--session'].includes(c)) bad.push(c);
+      }
+    }
+    return bad;
+  });
+  R.ok(pageLiveProv.length === 0,
+    pageLiveProv.length === 0
+      ? 'Clause 4 · zero mainnet/live provenance badges anywhere on /operate/superstress'
+      : `Clause 4 breach · live provenance badge(s) on host page: ${pageLiveProv.join(', ')}`);
 
   // ══ §4 · EVERY TXID IS PATENTLY SYNTHETIC ═══════════════════════════════
   R.group('§4 · no transaction id on this page could be mistaken for a real one');
 
   const txids = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-sim-txid]')]
+    [...document.querySelectorAll('[data-explorer-root] [data-sim-txid]')]
       .map((e) => (e.getAttribute('data-sim-txid') || '').trim()));
 
   R.ok(txids.length >= 8,
@@ -317,7 +368,7 @@ try {
    * rendered text. A page that stamps sim: on an attribute and prints a bare
    * 64-hex string is exactly a screenshot that circulates as real. */
   const shownIds = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-sim-txid]')].map((e) => e.innerText.trim()));
+    [...document.querySelectorAll('[data-explorer-root] [data-sim-txid]')].map((e) => e.innerText.trim()));
   const shownUnmarked = shownIds.filter((t) => t.length > 0 && !/sim:/i.test(t));
   R.ok(shownUnmarked.length === 0,
     shownUnmarked.length === 0
@@ -404,20 +455,36 @@ try {
     `parsed BETANET_ACCENT out of the page source: ${ACCENT || '(none — the constant moved or was renamed)'}`);
 
   if (ACCENT) {
-    const { execSync } = await import('node:child_process');
-    const hits = execSync(
-      `grep -rniE "${ACCENT.slice(1)}" src/ *.css 2>/dev/null | grep -v "StressnetExplorerPage" || true`,
-      { cwd: __dirname, encoding: 'utf8' }).trim();
-    const other = hits ? hits.split('\n').filter(Boolean) : [];
+    const needle = ACCENT.slice(1).toLowerCase();
+    const walkFiles = (dir, out = []) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        const st = statSync(full);
+        if (st.isDirectory()) walkFiles(full, out);
+        else if (/\.(ts|tsx|css)$/i.test(name)) out.push(full);
+      }
+      return out;
+    };
+    const candidates = [
+      ...walkFiles(join(__dirname, 'src')),
+      ...readdirSync(__dirname).filter((n) => n.endsWith('.css')).map((n) => join(__dirname, n)),
+    ];
+    const other = [];
+    for (const file of candidates) {
+      if (file.endsWith('StressnetExplorerSection.tsx')) continue;
+      if (readFileSync(file, 'utf8').toLowerCase().includes(needle)) {
+        other.push(file.slice(__dirname.length + 1).replace(/\\/g, '/'));
+      }
+    }
     R.ok(other.length === 0,
       other.length === 0
-        ? `${ACCENT} appears in no other file — it is this page's alone`
+        ? `${ACCENT} appears in no other file (${candidates.length} checked) — it is this section's alone`
         : `${ACCENT} is shared with: ${other.slice(0, 3).join(' | ')}`);
 
     /* Positive control: the accent must actually REACH the banner, or the
      * uniqueness sweep above is a true fact about an unused constant. */
     const bannerUsesAccent = await page.evaluate((hex) => {
-      const el = document.querySelector('[data-betanet-banner]');
+      const el = document.querySelector('[data-explorer-root] [data-betanet-banner]');
       if (!el) return false;
       const want = hex.toLowerCase().replace('#', '');
       const rgb = (s) => {
@@ -520,23 +587,27 @@ try {
      says SIMULATED before they click. Checked within a window around the route
      constant so the label may sit on either side of it — a `links[]` tuple
      puts it before, a `ctaLink`/`ctaLabel` pair puts it after. */
-  const explorerAt = DATA_SRC.indexOf('R.OPERATE_SUPERSTRESS_EXPLORER');
-  R.ok(explorerAt !== -1, 'data.ts points at this route from the stressnet entry');
+  const explorerAt = DATA_SRC.indexOf('`${R.OPERATE_SUPERSTRESS}#explorer`');
+  R.ok(explorerAt !== -1, 'data.ts points at `${R.OPERATE_SUPERSTRESS}#explorer` from the stressnet entry');
   const near = explorerAt === -1 ? '' : DATA_SRC.slice(Math.max(0, explorerAt - 220), explorerAt + 220);
   R.ok(/simulated/i.test(near) && /explorer/i.test(near),
     'and the label a reader sees says SIMULATED before the destination',
     `window around the route constant: ${JSON.stringify(near.replace(/\s+/g, ' ').slice(0, 150))}`);
 
-  await page.goto(BASE + ROUTE.OPERATE_SUPERSTRESS, { waitUntil: 'networkidle' });
+  await page.goto(BASE + HUB, { waitUntil: 'networkidle' });
   const hubLinks = await page.evaluate(() =>
     [...document.querySelectorAll('[data-crosslinks] a')].map((a) => ({
-      href: new URL(a.href).pathname, text: a.innerText.replace(/\s+/g, ' ').trim() })));
+      href: a.getAttribute('href') || '',
+      hash: new URL(a.href).hash,
+      pathname: new URL(a.href).pathname,
+      text: a.innerText.replace(/\s+/g, ' ').trim(),
+    })));
   R.ok(hubLinks.length >= 4, `the hub renders ${hubLinks.length} crosslinks (control)`);
-  const toExplorer = hubLinks.filter((l) => l.href === EXPLORER);
+  const toExplorer = hubLinks.filter((l) => l.pathname === HUB && l.hash === '#explorer');
   R.ok(toExplorer.length === 1,
     toExplorer.length === 1
-      ? `the hub links to the explorer: "${toExplorer[0].text}"`
-      : `the hub has ${toExplorer.length} links to ${EXPLORER}`);
+      ? `the hub anchors in-page to ${EXPLORER}: "${toExplorer[0].text}"`
+      : `the hub has ${toExplorer.length} in-page links to #explorer`);
   R.ok(toExplorer.length === 1 && /simulated/i.test(toExplorer[0].text),
     'and that link says "simulated" on its face, so the hub never sends a reader to it expecting a chain reading');
 
@@ -627,37 +698,35 @@ try {
     'the chain module imports the shared seeded generator rather than growing its own');
 
   // ══ §12 · 390px ═════════════════════════════════════════════════════════
-  /* verify-mobile sweeps this route automatically (it imports ROUTES), so this
-   * section does NOT restate the type floor or the overflow sweep. What it
-   * does check is the one property that is specific to this page and that a
-   * site-wide sweep cannot know: the banner survives the phone. */
-  R.group('§12 · the banner survives 390px, at both scroll extremes');
+  /* verify-mobile sweeps /operate/superstress automatically (it imports ROUTES),
+   * so this section checks the section-specific guarantee: the banner stays
+   * pinned across both extremes of #explorer on a 390px phone viewport. */
+  R.group('§12 · the banner survives 390px, at both scroll extremes of #explorer');
 
   const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const mp = await mob.newPage();
   await mp.goto(BASE + EXPLORER, { waitUntil: 'networkidle' });
+  await mp.waitForSelector('[data-explorer-root]#explorer', { timeout: 10000 });
 
   const mobBanner = async () => mp.evaluate(() => {
-    const el = document.querySelector('[data-betanet-banner]');
+    const el = document.querySelector('[data-explorer-root] [data-betanet-banner]');
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { inViewport: r.bottom > 0 && r.top < window.innerHeight && r.height > 0,
              right: Math.round(r.right), clipped: el.scrollWidth > el.clientWidth + 1 };
   });
 
+  const mStart = await scrollSection(mp, 'start');
   const mTop = await mobBanner();
-  R.ok(mTop && mTop.inViewport, 'at 390 the banner is in the viewport at the top');
+  R.ok(mTop && mTop.inViewport, 'at 390 the banner is in the viewport at the top of #explorer');
   R.ok(mTop && mTop.right <= 391, `and does not overflow the 390px viewport (right=${mTop && mTop.right})`);
   R.ok(mTop && !mTop.clipped, 'and its own text is not clipped inside it');
 
-  await mp.evaluate(() => {
-    const el = document.querySelector('main.main');
-    const doc = document.scrollingElement || document.documentElement;
-    if (el) el.scrollTop = el.scrollHeight;
-    if (doc) doc.scrollTop = doc.scrollHeight;
-  });
+  const mEnd = await scrollSection(mp, 'end');
+  const mDelta = Math.max(mEnd.mainTop - mStart.mainTop, mEnd.docTop - mStart.docTop);
+  R.ok(mDelta > 400, `at 390 the explorer section actually scrolled (Δ=${mDelta}px)`);
   const mBot = await mobBanner();
-  R.ok(mBot && mBot.inViewport, 'and it is STILL in the viewport at the bottom of the page on a phone');
+  R.ok(mBot && mBot.inViewport, 'and the banner is STILL in the viewport at the bottom of #explorer on a phone');
 
   await mob.close();
 

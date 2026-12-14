@@ -1,78 +1,38 @@
 /**
- * verify-redirects.mjs — the redirect map has exactly ONE authority. v6.1.6.
+ * verify-redirects.mjs — redirect map agreement + X8 wire gate (404, 301, security.txt, www->apex).
  *
- * Run from app/, offline, no browser, no dist, ~50ms:
- *   node verify-redirects.mjs
- *
- * ── IF AN OLD PATH EVER APPEARS HERE, DO NOT SWEEP IT ────────────────────
- * As written, this file contains NO pre-restructure path literal — every
- * path it compares is read from REDIRECTS or from vercel.json at runtime.
- * The banner used to claim the opposite, and additionally named ITSELF as
- * both of the two exclusions ("this file and verify-redirects.mjs") while
- * never naming verify-ia.mjs, which is the other one. Both corrected in
- * v6.1.6's review. The rule it states still applies the day someone needs a
- * literal here:
- *
- * an old path written here would be a redirect SOURCE, i.e. the thing under
- * test. A sweep that 'modernised' it to its destination would delete the
- * assertion while leaving it looking green — the gate would then prove that
- * /live/mempool redirects to /live/mempool. This file and verify-ia.mjs are
- * the two deliberate exclusions from the v6.1.6 route-literal sweep.
- *
- * ── WHY THIS FILE EXISTS ──────────────────────────────────────────────────
- * The old→new redirect map is written down twice, and it has to be:
- *
- *   scripts/routes.mjs  exports REDIRECTS — the canonical list. App.tsx maps
- *                       over it to generate its client mirrors, so the runtime
- *                       side genuinely has one source.
- *   vercel.json         restates the same pairs as static JSON, because JSON
- *                       cannot import anything. There is no way around this:
- *                       Vercel reads a file, not a module.
- *
- * A second hand-maintained list is exactly what this release exists to delete
- * everywhere else, and the prompt's own Verify section forbids it. Since the
- * duplication is structurally unavoidable here, the honest answer is not to
- * pretend it is single-sourced but to make drift between the two a build
- * failure. That is this gate's whole job.
- *
- * ── WHAT IT CANNOT DO ─────────────────────────────────────────────────────
- * It cannot observe an HTTP 301. Nothing offline can: scripts/serve-dist.mjs
- * models Vercel's exact-file → directory-index → SPA-catch-all order and emits
- * no 3xx of any kind, deliberately. So the status codes are asserted as
- * CONFIGURATION and reported with R.fixture(), never R.ok(). A gate that
- * counted those as passes would be claiming to have checked a response it
- * never made — the failure this repo has shipped three times.
- *
- * It also cannot confirm that Vercel forwards query strings through a redirect.
- * The docs specify `statusCode` but say nothing about query forwarding for
- * vercel.json redirects; the only documented `--preserve-query-params` flag
- * belongs to the CLI bulk-redirects product, which is a different system. That
- * is reported as an explicit unknown, because `/mempool?v=reactor` losing its
- * view would break precisely the shared link requirement 1 protects, and the
- * client mirror cannot compensate — in production the 301 fires before the SPA
- * ever loads. Verify it on a preview deploy.
+ * Run from app/:
+ *   node verify-redirects.mjs         (static checks + auto-runs wire checks if serve-dist is up)
+ *   node verify-redirects.mjs --live  (static + MANDATORY live wire checks against serve-dist; wired in verify:e2e)
  *
  * ── SECTIONS ──────────────────────────────────────────────────────────────
- *   §1 both lists load
- *   §2 vercel.json ⊆ REDIRECTS   (no extra rows invented in JSON)
- *   §3 REDIRECTS ⊆ vercel.json   (no rows silently dropped from JSON)
- *   §4 shape: every row 301, no /api/ source, no source shadowing a real route
- *   §5 the tally, printed — matched / drift, never a bare pass
+ *   §1 both lists load (scripts/routes.mjs REDIRECTS + vercel.json)
+ *   §2 vercel.json path redirects ⊆ REDIRECTS (no extra path rows invented in JSON)
+ *   §3 REDIRECTS ⊆ vercel.json path redirects (no canonical rows dropped)
+ *   §4 row shape (all 301, no /api/ source, no route shadow, 1 www->apex host rule, explicit rewrites / no catch-all)
+ *   §5 tally (18 path redirects matched / 0 drift + 1 www host redirect)
+ *   §6 security.txt static RFC 9116 audit (+ planted fail-side controls)
+ *   §7 live HTTP wire verification against serve-dist (404, 27 prerendered 200s, tx & tab-alias 200s,
+ *      18 path 301s, www->apex host 301, security.txt 200 text/plain)
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeReporter } from './verify-reporter.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
+const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
+const REQUIRE_LIVE = process.argv.includes('--live');
 const R = makeReporter('verify-redirects');
 
-/** Canonical map + route list. Absent until scripts/routes.mjs exports them. */
 let REDIRECTS = null;
 let ROUTES = [];
-/** vercel.json's restatement. */
-let JSON_REDIRECTS = null;
+let ALL_JSON_REDIRECTS = null;
+let PATH_JSON_REDIRECTS = [];
+let HOST_JSON_REDIRECTS = [];
+let JSON_REWRITES = null;
 
 R.group('§1 · both lists load');
 try {
@@ -82,39 +42,42 @@ try {
   R.ok(REDIRECTS !== null,
     'scripts/routes.mjs exports REDIRECTS (the canonical map)',
     'export a REDIRECTS array of { from, to } — App.tsx and this gate both read it');
-  R.ok(ROUTES.length > 0, `scripts/routes.mjs exports ${ROUTES.length} ROUTES`);
+  R.ok(ROUTES.length === 17, `scripts/routes.mjs exports ${ROUTES.length} ROUTES (expected 17)`);
 } catch (e) {
   R.ok(false, `scripts/routes.mjs failed to import: ${e.message}`);
 }
 
 try {
   const v = JSON.parse(readFileSync(join(APP, '..', 'vercel.json'), 'utf8'));
-  JSON_REDIRECTS = Array.isArray(v.redirects) ? v.redirects : null;
-  R.ok(JSON_REDIRECTS !== null,
+  ALL_JSON_REDIRECTS = Array.isArray(v.redirects) ? v.redirects : null;
+  JSON_REWRITES = Array.isArray(v.rewrites) ? v.rewrites : null;
+  R.ok(ALL_JSON_REDIRECTS !== null,
     'vercel.json has a redirects array',
-    'vercel.json currently has no `redirects` key — add one before the rewrites block');
+    'vercel.json currently has no `redirects` key');
+  R.ok(JSON_REWRITES !== null, 'vercel.json has a rewrites array');
+  if (ALL_JSON_REDIRECTS) {
+    HOST_JSON_REDIRECTS = ALL_JSON_REDIRECTS.filter((r) => Array.isArray(r.has) && r.has.length > 0);
+    PATH_JSON_REDIRECTS = ALL_JSON_REDIRECTS.filter((r) => !Array.isArray(r.has) || r.has.length === 0);
+  }
 } catch (e) {
   R.ok(false, `vercel.json failed to parse: ${e.message}`);
 }
 
-/* Both halves are required for any comparison below to mean anything. Without
- * this guard the set maths would run over two empty arrays and report perfect
- * agreement — a vacuous pass, which is the specific way a drift gate lies. */
-const comparable = REDIRECTS !== null && JSON_REDIRECTS !== null
-  && REDIRECTS.length > 0 && JSON_REDIRECTS.length > 0;
+const comparable = REDIRECTS !== null && ALL_JSON_REDIRECTS !== null
+  && REDIRECTS.length > 0 && PATH_JSON_REDIRECTS.length > 0;
 
 const key = (from, to) => `${from} -> ${to}`;
 const canon = comparable ? REDIRECTS.map((r) => key(r.from, r.to)) : [];
-const json = comparable ? JSON_REDIRECTS.map((r) => key(r.source, r.destination)) : [];
+const json = comparable ? PATH_JSON_REDIRECTS.map((r) => key(r.source, r.destination)) : [];
 
-R.group('§2 · vercel.json invents nothing — every JSON row is in the canonical map');
+R.group('§2 · vercel.json invents nothing — every path redirect is in the canonical map');
 if (!comparable) {
-  R.skip('vercel.json vs REDIRECTS', `canonical: ${REDIRECTS?.length ?? 'absent'}, json: ${JSON_REDIRECTS?.length ?? 'absent'} — both required`);
+  R.skip('vercel.json vs REDIRECTS', `canonical: ${REDIRECTS?.length ?? 'absent'}, json: ${PATH_JSON_REDIRECTS.length} — both required`);
 } else {
   const extra = json.filter((k) => !canon.includes(k));
   R.ok(extra.length === 0,
     extra.length === 0
-      ? `no extra rows (${json.length} checked)`
+      ? `no extra path rows (${json.length} checked)`
       : `${extra.length} row(s) in vercel.json absent from REDIRECTS: ${extra.join(' | ')}`);
 }
 
@@ -129,46 +92,63 @@ if (!comparable) {
       : `${missing.length} canonical row(s) absent from vercel.json: ${missing.join(' | ')}`);
 }
 
-R.group('§4 · row shape');
-if (!JSON_REDIRECTS || JSON_REDIRECTS.length === 0) {
+R.group('§4 · row shape, www->apex host rule, and X8 explicit rewrites');
+if (!ALL_JSON_REDIRECTS || ALL_JSON_REDIRECTS.length === 0) {
   R.skip('row shape', 'vercel.json has no redirects to inspect');
 } else {
-  const notPermanent = JSON_REDIRECTS.filter((r) => r.statusCode !== 301);
+  const notPermanent = ALL_JSON_REDIRECTS.filter((r) => r.statusCode !== 301);
   R.ok(notPermanent.length === 0,
     notPermanent.length === 0
-      ? `all ${JSON_REDIRECTS.length} rows declare statusCode 301`
+      ? `all ${ALL_JSON_REDIRECTS.length} redirects declare statusCode 301`
       : `${notPermanent.length} row(s) not 301: ${notPermanent.map((r) => r.source).join(', ')}`,
-    'the mockup specifies 301; Vercel\'s `permanent: true` emits 308, so statusCode must be explicit');
+    'Vercel permanent:true emits 308, so statusCode: 301 must be explicit');
 
-  const apiSrc = JSON_REDIRECTS.filter((r) => String(r.source).startsWith('/api/'));
+  const apiSrc = PATH_JSON_REDIRECTS.filter((r) => String(r.source).startsWith('/api/'));
   R.ok(apiSrc.length === 0,
     apiSrc.length === 0 ? 'no row redirects an /api/ path' : `${apiSrc.length} row(s) shadow /api/`);
 
-  /* Vercel applies redirects BEFORE the filesystem lookup, so a source equal to
-   * a real route would shadow its prerendered page permanently — the page would
-   * become unreachable at its own URL with nothing failing loudly. */
-  const shadow = JSON_REDIRECTS.filter((r) => ROUTES.includes(r.source));
+  const shadow = PATH_JSON_REDIRECTS.filter((r) => ROUTES.includes(r.source));
   R.ok(shadow.length === 0,
     shadow.length === 0
-      ? 'no row shadows a prerendered route'
+      ? 'no path redirect shadows a prerendered route'
       : `${shadow.length} row(s) shadow a real route: ${shadow.map((r) => r.source).join(', ')}`);
+
+  // X8 · www -> apex host redirect
+  const wwwRule = HOST_JSON_REDIRECTS.find((r) =>
+    r.source === '/:path*' &&
+    r.destination === 'https://xmr.irish/:path*' &&
+    r.statusCode === 301 &&
+    r.has.some((h) => h.type === 'host' && h.value === 'www.xmr.irish')
+  );
+  R.ok(HOST_JSON_REDIRECTS.length === 1 && Boolean(wwwRule),
+    'vercel.json declares www.xmr.irish -> https://xmr.irish/:path* (301, has host condition)',
+    `host redirects found: ${JSON.stringify(HOST_JSON_REDIRECTS)}`);
+
+  // X8 · no catch-all rewrite, explicit tx + /api/xmr + default-tab rewrites
+  const rewrites = JSON_REWRITES || [];
+  const catchAll = rewrites.find((r) => r.source === '/((?!api/).*)' || r.source === '/(.*)');
+  R.ok(!catchAll, 'vercel.json has no SPA catch-all rewrite (X8 real 404s)');
+  R.ok(rewrites.some((r) => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'),
+    'vercel.json declares explicit /live/mempool/tx/:txid -> /index.html rewrite');
+  R.ok(rewrites.some((r) => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'),
+    'vercel.json preserves /api/xmr/:path* rewrite');
+  R.ok(rewrites.some((r) => r.source === '/learn/journey' && r.destination === '/learn/index.html') &&
+       rewrites.some((r) => r.source === '/monero/overview' && r.destination === '/monero/index.html'),
+    'vercel.json declares default-tab alias rewrites (/learn/journey, /monero/overview)');
 }
 
 R.group('§5 · tally');
 if (comparable) {
   const matched = canon.filter((k) => json.includes(k)).length;
   const drift = (canon.length - matched) + json.filter((k) => !canon.includes(k)).length;
-  R.info(`canonical ${canon.length} · vercel.json ${json.length} · matched ${matched} · drift ${drift}`);
-  /* p4·06 · 12 -> 13. THE THIRTEENTH IS NEITHER OF THE TWO EXISTING KINDS,
-   * so the breakdown gains a term rather than incrementing one: 9 rows fall
-   * out of the v6.1.6 old->new path map, 3 more were added for completeness
-   * (`/education/:tab`, `/mempool/tx/:txid`, `/monero/future`), and
-   * `/about/peers -> /operate/peers` is a route THIS repo minted in v6.1.6 and
-   * then moved. Same rule produces it — a path that once served content never
-   * 404s — but folding it into "the map's 9" would be false, and this file
-   * already records that "12 of 9" is the wrong way to say it. */
-  R.ok(canon.length === 16, `the canonical map has 16 rows (9 map-derived + 3 completeness + 1 relocation + 3 section roots), got ${canon.length}`,
+  R.info(`canonical ${canon.length} · vercel.json path ${json.length} · host ${HOST_JSON_REDIRECTS.length} · matched ${matched} · drift ${drift}`);
+  R.ok(canon.length === 18,
+    `the canonical map has 18 path rows (16 prior + /future/outlook + /operate/superstress/explorer), got ${canon.length}`,
     '/pro is deliberately NOT among them — it never existed as a live route');
+  R.ok(canon.includes('/future/outlook -> /future#outlook'),
+    'folded /future/outlook -> /future#outlook is present in both maps');
+  R.ok(canon.includes('/operate/superstress/explorer -> /operate/superstress#explorer'),
+    'folded /operate/superstress/explorer -> /operate/superstress#explorer is present in both maps');
   R.ok(drift === 0 && matched === canon.length && matched === json.length,
     `${matched} matched / ${drift} drift`,
     'the two lists must agree exactly, in both directions');
@@ -176,12 +156,171 @@ if (comparable) {
   R.skip('tally', 'one or both lists unavailable — nothing to count');
 }
 
-/* Configuration is asserted above; the wire is not, and cannot be. */
-R.fixture('HTTP 301 responses',
-  'not observable offline — serve-dist.mjs emits no 3xx by design. Status codes are asserted as configuration only.');
-R.fixture('query-string forwarding through a 301',
-  'undocumented for vercel.json redirects (the --preserve-query-params flag belongs to CLI bulk redirects). Unknown until a preview deploy; the client mirror cannot compensate because the 301 fires before the SPA loads.');
+// ── §6 · X8 security.txt static audit (+ planted fail-side controls) ────────
+const EXPECTED_SECURITY_FIELDS = [
+  'Contact: https://github.com/aqua-019/satoshis-vision-v1/security/advisories/new',
+  'Expires: 2027-12-12T00:00:00Z',
+  'Preferred-Languages: en',
+  'Canonical: https://xmr.irish/.well-known/security.txt',
+];
 
-R.info('2 hash rows (#markets-thesis, #outlook) are absent from vercel.json BY CONSTRUCTION — a URL fragment is never transmitted to a server. They are client-only and verified in verify-ia.mjs §8.');
+function auditSecurityTxt(body) {
+  const reasons = [];
+  if (/\r/.test(body)) reasons.push('contains CR byte');
+  const lines = body.split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const reqLine of EXPECTED_SECURITY_FIELDS) {
+    if (!lines.includes(reqLine)) reasons.push(`missing "${reqLine}"`);
+  }
+  if (/mailto:|@/i.test(body)) reasons.push('contains email address (privacy invariant)');
+  return { ok: reasons.length === 0, reasons, lines };
+}
+
+R.group('§6 · X8 app/public/.well-known/security.txt (RFC 9116, no email)');
+{
+  const secPath = join(APP, 'public', '.well-known', 'security.txt');
+  const exists = existsSync(secPath);
+  R.ok(exists, 'app/public/.well-known/security.txt exists');
+  if (exists) {
+    const raw = readFileSync(secPath, 'utf8');
+    const res = auditSecurityTxt(raw);
+    R.ok(res.ok, 'security.txt carries all 4 required RFC 9116 fields, 0 CR bytes, no email', res.reasons.join('; '));
+
+    // Planted fail-side controls through the exact same auditor
+    const ctrlMissing = auditSecurityTxt(raw.replace(/Expires:.*\n?/, ''));
+    R.ok(!ctrlMissing.ok && ctrlMissing.reasons.some((r) => r.includes('Expires:')),
+      'CONTROL · dropping Expires trips the security.txt auditor RED');
+    const ctrlEmail = auditSecurityTxt(raw + 'Contact: mailto:security@example.com\n');
+    R.ok(!ctrlEmail.ok && ctrlEmail.reasons.some((r) => r.includes('email')),
+      'CONTROL · adding an email address trips the security.txt auditor RED');
+  }
+}
+
+// ── §7 · live HTTP wire checks against serve-dist ──────────────────────────
+function wireGet(pathWithQuery, extraHeaders = {}, timeoutMs = 4000) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(BASE);
+    const req = httpRequest(
+      {
+        hostname: u.hostname,
+        port: Number(u.port || 80),
+        path: pathWithQuery,
+        method: 'GET',
+        headers: extraHeaders,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      },
+    );
+    req.on('timeout', () => { req.destroy(new Error('timeout')); });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+let serverUp = false;
+try {
+  const probe = await wireGet('/', {}, 600);
+  serverUp = probe.status > 0;
+} catch {
+  serverUp = false;
+}
+
+if (!serverUp) {
+  if (REQUIRE_LIVE) {
+    R.group('§7 · live HTTP wire checks (--live)');
+    R.ok(false, `serve-dist unreachable at ${BASE} (--live requires a running server)`);
+  } else {
+    R.fixture('live HTTP wire checks (404, 301s, security.txt, www->apex)',
+      `serve-dist not running at ${BASE} during offline pass — enforced against serve-dist in verify:e2e via --live`);
+  }
+} else {
+  R.group('§7 · live HTTP wire checks against serve-dist (X8: 404, 27 routes 200, tx 200, 18+1 301s, security.txt)');
+
+  // 7a · Unknown paths -> real HTTP 404 with prerendered NotFoundPage (data-route-404, no data-prerender)
+  for (const badPath of ['/does-not-exist', '/pro', '/learn/nonexistent-tab', '/monero/nonexistent-tab']) {
+    const res = await wireGet(badPath);
+    const has404Marker = /data-route-404/.test(res.body);
+    const hasPrerenderAttr = /<div id="root"[^>]*data-prerender=/.test(res.body);
+    R.ok(res.status === 404 && has404Marker && !hasPrerenderAttr,
+      `404 wire: ${badPath} -> HTTP ${res.status}, data-route-404=${has404Marker}, no data-prerender=${!hasPrerenderAttr}`);
+  }
+
+  // 7b · All 27 prerendered routes -> HTTP 200 with exact data-prerender
+  const regMod = await import(pathToFileURL(join(APP, 'src', 'nav', 'registries.mjs')).href);
+  const all27 = [
+    ...ROUTES,
+    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+  ];
+  const bad200 = [];
+  for (const r of all27) {
+    const res = await wireGet(r);
+    if (res.status !== 200 || !res.body.includes(`data-prerender="${r}"`)) {
+      bad200.push(`${r} (HTTP ${res.status})`);
+    }
+  }
+  R.ok(all27.length === 27 && bad200.length === 0,
+    `all ${all27.length} prerendered routes return HTTP 200 with matching data-prerender`,
+    bad200.join(', '));
+
+  // 7c · Dynamic tx rewrite + default-tab alias rewrites -> HTTP 200
+  const txPath = `/live/mempool/tx/${'a'.repeat(64)}`;
+  const txRes = await wireGet(txPath);
+  R.ok(txRes.status === 200 && txRes.body.includes('<div id="root"'),
+    `dynamic tx route ${txPath} -> HTTP ${txRes.status} with app shell`);
+  for (const alias of ['/learn/journey', '/monero/overview']) {
+    const aRes = await wireGet(alias);
+    R.ok(aRes.status === 200 && aRes.body.includes('<div id="root"'),
+      `default-tab rewrite ${alias} -> HTTP ${aRes.status} with prerendered tab HTML`);
+  }
+
+  // 7d · Every one of the 18 path redirects -> HTTP 301 to its exact target
+  const SAMPLE_PARAMS = { tab: 'timeline', id: 'decoy', txid: 'abc123' };
+  const materialize = (tpl) => tpl.replace(/:([a-z]+)/gi, (_m, k) => SAMPLE_PARAMS[k] || 'sample');
+  const bad301 = [];
+  for (const row of REDIRECTS || []) {
+    const reqPath = materialize(row.from);
+    const wantLoc = materialize(row.to);
+    const res = await wireGet(reqPath);
+    if (res.status !== 301 || res.headers.location !== wantLoc) {
+      bad301.push(`${reqPath}: got ${res.status} -> ${res.headers.location} (want 301 -> ${wantLoc})`);
+    }
+  }
+  R.ok(bad301.length === 0 && (REDIRECTS || []).length === 18,
+    `all ${(REDIRECTS || []).length} path redirects return HTTP 301 to exact Location`,
+    bad301.join('; '));
+
+  // Query-string preservation through 301 (e.g. /mempool?v=reactor -> /live/mempool?v=reactor)
+  const qRes = await wireGet('/mempool?v=reactor');
+  R.ok(qRes.status === 301 && qRes.headers.location === '/live/mempool?v=reactor',
+    `/mempool?v=reactor -> HTTP ${qRes.status} Location: ${qRes.headers.location}`);
+
+  // 7e · Host redirect www.xmr.irish -> https://xmr.irish/:path* (preserving path & query)
+  const wwwRoot = await wireGet('/', { Host: 'www.xmr.irish' });
+  R.ok(wwwRoot.status === 301 && wwwRoot.headers.location === 'https://xmr.irish/',
+    `Host: www.xmr.irish / -> HTTP ${wwwRoot.status} Location: ${wwwRoot.headers.location}`);
+  const wwwDeep = await wireGet('/live/markets?range=90D', { Host: 'www.xmr.irish' });
+  R.ok(wwwDeep.status === 301 && wwwDeep.headers.location === 'https://xmr.irish/live/markets?range=90D',
+    `Host: www.xmr.irish /live/markets?range=90D -> HTTP ${wwwDeep.status} Location: ${wwwDeep.headers.location}`);
+
+  // 7f · /.well-known/security.txt -> HTTP 200 text/plain with all 4 RFC 9116 fields
+  const secRes = await wireGet('/.well-known/security.txt');
+  const secCt = String(secRes.headers['content-type'] || '');
+  const secAudit = auditSecurityTxt(secRes.body);
+  R.ok(secRes.status === 200 && secCt.toLowerCase().startsWith('text/plain') && secAudit.ok,
+    `/.well-known/security.txt -> HTTP ${secRes.status}, content-type="${secCt}", all 4 RFC 9116 fields valid`,
+    secAudit.reasons.join('; '));
+}
+
+R.info('2 hash rows (#markets-thesis, #outlook) are absent from vercel.json BY CONSTRUCTION — a URL fragment is never transmitted to a server. Verified in verify-ia.mjs §8.');
 
 process.exit(R.finish());

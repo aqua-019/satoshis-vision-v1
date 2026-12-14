@@ -61,6 +61,7 @@ import { Link } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
 import { Disclosure } from "@/design/Disclosure";
+import { lazyWithRetry } from "@/nav/usePrefetch";
 import {
   ECOSYSTEM,
   FUTURE_PROTOCOLS,
@@ -88,6 +89,11 @@ const INSTALL = STORE?.blocks?.find((b) => b.ordered);
 const MINER_CMD = STORE?.blocks?.find((b) => !b.ordered && b.lines.length === 1)?.lines[0];
 
 const SUPERBRAIN_REPO = "https://github.com/brainchainz/Monero-Superbrain";
+const StressnetExplorerSection = lazyWithRetry(
+  "StressnetExplorer",
+  () => import("@/pages/operate/StressnetExplorerSection"),
+  "StressnetExplorerSection",
+);
 
 interface AppDetail {
   /** Longer explanation, in paragraphs. EMPTY where none may be asserted. */
@@ -579,10 +585,10 @@ export function SuperstressPage() {
               across onto it is the exact colour bleed the rule exists to stop.
               `--y-50` is already what this page paints betanet-adjacent
               warnings in (the rule paragraph itself, a few sections down). */}
-          <Link className="v6-res" to={R.OPERATE_SUPERSTRESS_EXPLORER}>
+          <a className="v6-res" href="#explorer">
             <span className="led" style={{ background: "var(--y-50)", boxShadow: "0 0 6px var(--y-50)" }} />
             Beta-chain explorer · simulated →
-          </Link>
+          </a>
           <Link className="v6-res" to={R.FUTURE}>
             <span className="led" style={{ background: "var(--tk-accent)", boxShadow: "0 0 6px var(--tk-accent)" }} />
             {FCMP?.tag} on the roadmap →
@@ -673,6 +679,11 @@ export function SuperstressPage() {
           </p>
         </div>
       </Card>
+
+      {/* ── 6 · simulated beta-chain explorer (lazy section, -11) ─────── */}
+      <React.Suspense fallback={<div id="explorer" className="mono dim" style={{ padding: 24, minHeight: 760 }}>loading explorer…</div>}>
+        <StressnetExplorerSection />
+      </React.Suspense>
     </PageShell>
   );
 }

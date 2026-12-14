@@ -762,8 +762,8 @@ R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
       rows.map((r) => `${r.taps ?? 'UNREACHABLE'}  ${r.label}  ${r.p}`).join('\n'));
 
     const missingPrerendered = allPrerendered.filter((r) => !reachablePaths.has(r));
-    R.ok(missingPrerendered.length === 0 && allPrerendered.length === 29,
-      `10d2 [${tag}] · all 29 prerendered routes reachable in ≤2 taps (${missingPrerendered.length} missing: ${missingPrerendered.join(', ') || 'none'})`);
+    R.ok(missingPrerendered.length === 0 && allPrerendered.length === 27,
+      `10d2 [${tag}] · all 27 prerendered routes reachable in ≤2 taps (${missingPrerendered.length} missing: ${missingPrerendered.join(', ') || 'none'})`);
 
     await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
     await p.waitForSelector('a.tabbar-item', { timeout: 15000 });

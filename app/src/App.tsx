@@ -49,23 +49,22 @@ const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/Ne
 const EducationPage         = lazyRoute(R.LEARN, () => import("@/pages/EducationPage"));
 const MoneroPage            = lazyRoute(R.MONERO, () => import("@/pages/MoneroPage"));
 const FuturePage            = lazyRoute(R.FUTURE, () => import("@/pages/FuturePage"));
-const OutlookPage           = lazyRoute(R.FUTURE_OUTLOOK, () => import("@/pages/future/OutlookPage"));
 const TrustedPeersPage      = lazyRoute(R.OPERATE_PEERS, () => import("@/pages/TrustedPeersPage"));
 const ProtocolPage          = lazyRoute(R.FUTURE_PROTOCOL, () => import("@/pages/future/ProtocolPage"));
 const NodePage              = lazyRoute(R.OPERATE_NODE, () => import("@/pages/NodePage"));
 const MinePage              = lazyRoute(R.OPERATE_MINE, () => import("@/pages/MinePage"));
 const SuperstressPage       = lazyRoute(R.OPERATE_SUPERSTRESS, () => import("@/pages/SuperstressPage"));
-const StressnetExplorerPage = lazyRoute(R.OPERATE_SUPERSTRESS_EXPLORER, () => import("@/pages/operate/StressnetExplorerPage"));
 const SourcesPage           = lazyRoute(R.ABOUT_SOURCES, () => import("@/pages/SourcesPage"));
 const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/SitePage"));
 const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"));
 const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"));
 const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/SimulatePage"));
 
-// D1911: preload nested lazy tab chunks alongside the parent page chunk on cold boot.
+// D1911: preload nested lazy chunks alongside their parent page chunk on cold boot.
 // (/learn/sim is already in LOADERS above; all /learn/:tab tabs are static in
 // EducationPage and the other 7 /monero/:tab tabs are static in MoneroPage.)
 registerLoader(`${R.MONERO}/thesis`, () => import("@/pages/monero/ThesisTab"));
+registerLoader(R.OPERATE_SUPERSTRESS, () => import("@/pages/operate/StressnetExplorerSection"));
 
 // v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
 // HomePage's eager entry chunk nothing; `fallback={null}` is also what makes
@@ -204,7 +203,6 @@ export function App({ useFeed }: AppProps = {}) {
 
             {/* ── Future ───────────────────────────────────────────── */}
             <Route path={R.FUTURE}                           element={<FuturePage />} />
-            <Route path={R.FUTURE_OUTLOOK}                   element={<OutlookPage />} />
             {/* ONE route for five destinations. `?p=` is read inside the
                 component (useUrlState), exactly as {R.LEARN_SIM} does above —
                 a query is not a path segment, so there is nothing here to
@@ -215,7 +213,6 @@ export function App({ useFeed }: AppProps = {}) {
             <Route path={R.OPERATE_NODE}                     element={<NodePage />} />
             <Route path={R.OPERATE_MINE}                     element={<MinePage />} />
             <Route path={R.OPERATE_SUPERSTRESS}              element={<SuperstressPage />} />
-            <Route path={R.OPERATE_SUPERSTRESS_EXPLORER}     element={<StressnetExplorerPage />} />
             <Route path={R.OPERATE_PEERS}                    element={<TrustedPeersPage />} />
 
             {/* ── About ────────────────────────────────────────────── */}

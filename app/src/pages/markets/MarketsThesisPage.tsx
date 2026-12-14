@@ -20,6 +20,7 @@ import { PageShell } from "@/layout/PageShell";
 import { Crumbs } from "@/design/primitives";
 import { useMoneroLive } from "@/data/DataContext";
 import { MarketsThesisTab } from "@/pages/monero/MarketsThesisTab";
+import { R } from "../../../scripts/routes.mjs";
 
 export function MarketsThesisPage() {
   const data = useMoneroLive();
@@ -27,7 +28,7 @@ export function MarketsThesisPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs items={["xmr.irish", "live", "markets", "thesis"]} />
+      <Crumbs path={R.MARKETS_THESIS} />
       <MarketsThesisTab data={data} navigate={navigate} />
     </PageShell>
   );
