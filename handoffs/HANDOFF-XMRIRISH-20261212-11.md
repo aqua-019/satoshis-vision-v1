@@ -227,6 +227,7 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 | `verify-mobile.mjs` | `allPrerendered.length === 29` | `allPrerendered.length === 27` |
 | `verify-nojs.mjs` | Checked 19 routes in `.nav-noscript` | Checks 17 primary routes in `.nav-noscript`, plus verifies JS-off `/future` prerenders `#outlook` and `/operate/superstress` prerenders `#explorer` + `a[href="#explorer"]` (6/6 distinct) |
 | `verify-lib.mjs` / `verify-pageshell.mjs` / `verify-origins.mjs` | Listed deleted `/future/outlook` and `/operate/superstress/explorer` | Removed deleted routes; `verify-origins.mjs` swaps `/operate/superstress/explorer` → `/operate/superstress` |
+| `verify-protocol.mjs` | §4 banned any `/future#` rendered nav anchor | §4 fails only `/future#<id>` nav anchors whose target `id` is absent on `/future` (collects live `[id]` set on `/future`, verifies `/future#outlook` resolves, keeps positive control, adds `/future#nope` planted control) |
 
 ### Bundle before/after and raises (Node `v22.24.0`, `gzip -9`)
 
