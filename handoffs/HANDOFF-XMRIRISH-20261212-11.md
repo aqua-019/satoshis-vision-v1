@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261212-11
 branch: feat/route-fold-x8
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-14
 written_by: cowork
 owner: neon
 ---
@@ -177,10 +178,10 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 7 · REPORT
 
-- **status:** `in_progress` *(local commit ready on `feat/route-fold-x8`; awaiting Aqua's go-ahead to push; M11 `SITE_PR` + `LOG.md` stamp deferred until PR exists)*
-- **archived-closed:**
-- **pr:** *(pending Aqua push go-ahead)*
-- **commits:** *(1 local commit on `feat/route-fold-x8`; SHA recorded in push/write-back)*
+- **status:** `done`
+- **archived-closed:** `2026-12-14`
+- **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/235 (`#235`, `SITE_PR = 235` + `handoffs/LOG.md` stamped together per M11)
+- **commits:** `46885fb`, `a5dea85`, `c307626` (merged into `main` as `43db245` / `43db2455bac60faf45c428d99aed252d49b307f3`)
 - **base SHA:** `a7e9520df1ade5f08ecc559298e2b5f833a0cd20`
 - **node version(s):** Node `v22.24.0` + Playwright Chromium `148` (`chromium-1223`)
 - **deps added:** none
@@ -249,6 +250,8 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 - **Windows-only / CI-Linux gates:** `#22 verify-terms` & `#24 verify-protocol` (known Windows `ERR_UNSUPPORTED_ESM_URL_SCHEME`, covered by CI Linux); `#45 verify-vitals` (Windows local CPU contention: `/` LCP 2652 ms / blocking 486 ms, `/live/mempool` blocking 422 ms, `/live/markets` LCP 2888 ms / blocking 504 ms, `/learn/sim` 3048 ms PASS, worst scripted interaction 216 ms PASS — covered by CI Linux).
 - **Standalone suites:** `verify:fit` PASS · `verify:perf-runtime` PASS · `verify:tracking` **207/0 PASS** · `verify:memstats` **80/0 PASS** · `verify:mobile` **78/2** (1 skipped; only the 2 pre-existing Windows-only 320 px font-metric checks identical to `-08`/`-09`/`-10`; all 390 px and 27-route ≤2-tap checks PASS).
 - **`api/_tests`:** **9/9 PASS** (`verify-cors` 17/0, `verify-feeds`, `verify-history`, `verify-markets`, `verify-nodehealth`, `verify-nodes` 100/0, `verify-releases-pipe` 79/0, `verify-status` 28/0, `verify-tx-parse`).
+- **CI (`v5 CI` run `49371690940` on `c307626`):** https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49371690940 — **PASS** on both jobs (`typecheck + build + offline gates` 53s; `hardening gates` 35m39s, including Linux `verify-protocol` with updated §4 anchor check, `verify-terms`, `verify-explorer`, `verify-mobile`, `verify-vitals`, and `verify-stream`).
+- **Production verification (after `#235` merge):** 17 routes + 12 sub-tabs `200`, unknown paths `404`, both new `301`s (`/future/outlook` → `/future#outlook`, `/operate/superstress/explorer` → `/operate/superstress#explorer`), `www → apex` `301` with path/query kept, `/.well-known/security.txt` live, and `#outlook` and `#explorer` present.
 
 - **rollback note:** If production shows a real page returning 404 after merge, revert the `vercel.json` `rewrites` change to restore `{ "source": "/((?!api/).*)", "destination": "/index.html" }` (the SPA catch-all).
 - **notes for ARCHITECTURE.md patch:**
@@ -259,10 +262,7 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
   - none
 
 ## 8 · LOOP FEEDBACK
-- done: §3.1 Outlook, files touched: app/src/pages/monero/OutlookTab.tsx, app/src/pages/FuturePage.tsx, app/src/pages/future/OutlookPage.tsx (deleted), app/src/pages/home/passages.ts, app/scripts/routes.mjs, app/scripts/routes.d.mts, vercel.json, app/src/App.tsx, app/src/nav/ia.ts, app/src/design/RootBoundary.tsx, app/index.html, app/verify-future.mjs, gates run: typecheck PASS, verify-hero 24/0 PASS
-- done: §3.2 explorer, files touched: app/src/pages/operate/StressnetExplorerSection.tsx (added), app/src/pages/operate/StressnetExplorerPage.tsx (deleted), app/src/pages/SuperstressPage.tsx, app/src/nav/usePrefetch.ts, app/src/App.tsx, app/scripts/routes.mjs, app/scripts/routes.d.mts, vercel.json, app/src/nav/ia.ts, app/src/pages/future/data.ts, app/src/design/RootBoundary.tsx, app/index.html, app/verify-explorer.mjs, gates run: typecheck PASS
-- done: §3.3 markets thesis nav, files touched: app/src/nav/ia.ts, app/src/pages/home/sections.ts, app/src/pages/markets/MarketsThesisPage.tsx, gates run: typecheck PASS, sectionForPath('/live/markets/thesis') === 'learn' PASS
-- done: §3.5 security.txt, files touched: app/public/.well-known/security.txt, gates run: static content verified (RFC 9116, 4 fields, no email)
-- done: §3.6 www rule, files touched: vercel.json, gates run: JSON valid (host=www.xmr.irish 301 -> https://xmr.irish/:path*)
-- done: §3.4 real 404s + §3.7 gates, files touched: vercel.json, app/scripts/prerender.mjs, app/scripts/serve-dist.mjs, app/package.json, app/verify-ia.mjs, app/verify-redirects.mjs, app/verify-bundle.mjs, app/verify-nav.mjs, app/verify-shell.mjs, app/verify-hydrate.mjs, app/verify-csp.mjs, app/verify-csp-dom.mjs, app/verify-mobile.mjs, app/verify-nojs.mjs, app/verify-lib.mjs, app/verify-pageshell.mjs, app/verify-origins.mjs, gates run: Node v22.24.0 build (27 routes + 404.html + security.txt + 17 sitemap) PASS; verify:static 24/24 PASS; verify:bundle 31/31 PASS (Aqua-approved raises); 12/12 targeted gates PASS (verify-redirects --live 35/0, verify-future, verify-superstress 90/0, verify-explorer 89/0, verify-nojs, verify-csp-dom 35/0, verify-nav 151/0, verify-shell 96/0, verify-hydrate 29/0, verify-cls 20/0, verify-roles 72/0, verify-contrast 32/0); verify:e2e 42/43 Windows-runnable PASS (21/21 Seg A + 21/22 Seg B incl. verify-coldboot 220/0 standalone, only Windows CPU-contended verify-vitals + Windows ESM verify-terms/verify-protocol deferred to CI Linux); fit/perf-runtime/tracking (207/0)/memstats (80/0) PASS; mobile 78/2 (only 2 pre-existing Windows 320px checks); api/_tests 9/9 PASS.
-- follow-up: Outlook could be a lazy section on /future (like the explorer) to bring /future first-load back under 115 KB gz.
+
+1. **`verify-protocol` §4 rule change:** `/future#<id>` nav anchors must resolve to a live `id` on `/future` rather than being blanket-banned (guarded by a `/future#nope` planted control).
+2. **Lazy Outlook on `/future`:** Outlook could be a lazy section on `/future` (like `#explorer` on `/operate/superstress`) to bring `/future` first-load back under `115 KB` gz.
+3. **Windows-only ESM gates:** fixing the Windows `ERR_UNSUPPORTED_ESM_URL_SCHEME` imports (`verify-terms.mjs` and `verify-protocol.mjs` remain unfixed; `verify-explorer.mjs` got `pathToFileURL` in `-11`) is now worth doing because `verify-protocol` being unrunnable on bare Windows hid a real `-11` problem from local runs.
