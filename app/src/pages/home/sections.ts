@@ -45,8 +45,10 @@ const LEARN_SIMULATORS = ALL_IA_COLS
   .filter((c) => c.h.startsWith("Simulators"))
   .reduce((n, c) => n + c.items.length, 0);
 
-/** One Monero chapter leaf per tab in the Chapters column. */
-const MONERO_CHAPTERS = ALL_IA_COLS.find((c) => c.h === "Chapters")?.items.length ?? 0;
+/** One Monero chapter leaf per tab in the Chapters column (excluding Market thesis). */
+const MONERO_CHAPTERS = (ALL_IA_COLS.find((c) => c.h === "Chapters")?.items ?? [])
+  .filter((i) => i.p === R.MONERO || i.p.startsWith(`${R.MONERO}/`))
+  .length;
 
 /** Future protocol links carry `/future/protocol?p=`. */
 const FUTURE_PROTOCOLS_N = ALL_IA_COLS

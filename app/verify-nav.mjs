@@ -719,12 +719,13 @@ R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px �
         R.ok(footerHrefs.includes(aboutPath), `1440px: persistent footer links ${aboutPath}`);
       }
 
-      // Check every menu dropdown's destinations against Model C §1
+      // Check every menu dropdown's destinations against Model C §1 (-11: Market thesis in Learn,
+      // Outlook folded to /future#outlook, Explorer folded to /operate/superstress#explorer)
       const menuExpected = [
-        ['Live', [Routes.LIVE_NETWORK, Routes.LIVE_MARKETS, Routes.MARKETS_THESIS]],
-        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.LEARN, Routes.LEARN_SIM, Routes.FUTURE_PROTOCOL]],
-        ['Updates', [Routes.FUTURE, Routes.FUTURE_OUTLOOK]],
-        ['Operate', [Routes.OPERATE_NODE, Routes.OPERATE_MINE, Routes.OPERATE_SUPERSTRESS, Routes.OPERATE_SUPERSTRESS_EXPLORER, Routes.OPERATE_PEERS]],
+        ['Live', [Routes.LIVE_NETWORK, Routes.LIVE_MARKETS]],
+        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.MARKETS_THESIS, Routes.LEARN, Routes.LEARN_SIM, Routes.FUTURE_PROTOCOL]],
+        ['Updates', [Routes.FUTURE, `${Routes.FUTURE}#outlook`]],
+        ['Operate', [Routes.OPERATE_NODE, Routes.OPERATE_MINE, Routes.OPERATE_SUPERSTRESS, `${Routes.OPERATE_SUPERSTRESS}#explorer`, Routes.OPERATE_PEERS]],
       ];
       for (let mi = 0; mi < menuExpected.length; mi++) {
         const [secLabel, required] = menuExpected[mi];
@@ -732,11 +733,25 @@ R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px �
         await btn.focus();
         await page.keyboard.press('ArrowDown');
         await page.waitForTimeout(100);
-        const hrefs = await page.evaluate(() =>
-          [...document.querySelectorAll('#nav-dd-panel.on a[href]')].map((a) => a.getAttribute('href')));
+        const linkMeta = await page.evaluate(() =>
+          [...document.querySelectorAll('#nav-dd-panel.on a[href]')].map((a) => ({
+            href: a.getAttribute('href'),
+            label: (a.querySelector('.dd-l')?.textContent || a.textContent || '').trim(),
+          })));
+        const hrefs = linkMeta.map((l) => l.href);
         const missing = required.filter((p) => !hrefs.includes(p));
         R.ok(missing.length === 0,
           `1440px: ${secLabel} menu lists required destinations (${hrefs.length} links; missing: ${missing.join(', ') || 'none'})`);
+        if (secLabel === 'Live') {
+          R.ok(!hrefs.includes(Routes.MARKETS_THESIS),
+            '1440px: Live menu no longer lists /live/markets/thesis (moved to Learn)');
+        }
+        if (secLabel === 'Learn') {
+          const moneroThesis = linkMeta.find((l) => l.href === '/monero/thesis');
+          const marketThesis = linkMeta.find((l) => l.href === Routes.MARKETS_THESIS);
+          R.ok(Boolean(moneroThesis && marketThesis && moneroThesis.label !== marketThesis.label),
+            `1440px: Learn menu distinguishes /monero/thesis ("${moneroThesis?.label}") from /live/markets/thesis ("${marketThesis?.label}")`);
+        }
         await page.keyboard.press('Escape');
       }
 
@@ -925,9 +940,9 @@ R.group('── §9 · mobile bottom tab bar (≤720px) ────────
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// §10 · morphing pill (±2px) + active-state sweep across all 29 routes + tx
+// §10 · morphing pill (±2px) + active-state sweep across all 27 routes + tx
 // ─────────────────────────────────────────────────────────────────────────────
-R.group('── §10 · morphing pill tracking ±2px & full 30-route active state ──');
+R.group('── §10 · morphing pill tracking ±2px & full 28-route active state ──');
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
@@ -981,8 +996,8 @@ R.group('── §10 · morphing pill tracking ±2px & full 30-route active stat
     R.ok(xDiff <= TOL, `${label}: pill x-offset ±${TOL}px (pill ${pillAlignment.pillX}, item ${pillAlignment.itemX}, diff ${xDiff})`);
   }
 
-  // Sweep all 29 prerendered routes + /live/mempool/tx/<64-hex> on desktop (1440) and phone (390)
-  const ALL_30 = [
+  // Sweep all 27 prerendered routes + /live/mempool/tx/<64-hex> on desktop (1440) and phone (390)
+  const ALL_28 = [
     ...PRIMARY_ROUTES,
     ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
     ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
@@ -991,15 +1006,16 @@ R.group('── §10 · morphing pill tracking ±2px & full 30-route active stat
   const wantLabel = (p) => {
     if (p === '/' || p.startsWith('/about/')) return null;
     if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'Mempool';
+    if (p === Routes.MARKETS_THESIS) return 'Learn';
     if (p.startsWith('/live/')) return 'Live';
     if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'Learn';
-    if (p === '/future' || p === '/future/outlook') return 'Updates';
+    if (p === '/future') return 'Updates';
     if (p.startsWith('/operate/')) return 'Operate';
     return '__unknown__';
   };
 
   const deskBad = [];
-  for (const route of ALL_30) {
+  for (const route of ALL_28) {
     await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
     await soft(page.waitForSelector('.art-stage', { timeout: 15000 }));
     await page.waitForTimeout(120);
@@ -1016,8 +1032,8 @@ R.group('── §10 · morphing pill tracking ±2px & full 30-route active stat
       deskBad.push(`${route}: got=${got} want=${want} pillW=${res.pillW}`);
     }
   }
-  R.ok(deskBad.length === 0 && ALL_30.length === 30,
-    `1440px: active tab (aria-current="page") exact on all 29 prerendered routes + tx route (About/Home highlight none)`,
+  R.ok(deskBad.length === 0 && ALL_28.length === 28,
+    `1440px: active tab (aria-current="page") exact on all 27 prerendered routes + tx route (Market thesis -> Learn, About/Home -> none)`,
     deskBad.join('; '));
 
   await page.context().close();
@@ -1025,7 +1041,7 @@ R.group('── §10 · morphing pill tracking ±2px & full 30-route active stat
   const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const phonePage = await phoneCtx.newPage();
   const phoneBad = [];
-  for (const route of ALL_30) {
+  for (const route of ALL_28) {
     await phonePage.goto(BASE + route, { waitUntil: 'domcontentloaded' });
     await soft(phonePage.waitForSelector('.art-stage', { timeout: 15000 }));
     await phonePage.waitForTimeout(120);
@@ -1035,8 +1051,8 @@ R.group('── §10 · morphing pill tracking ±2px & full 30-route active stat
     const got = actives.length === 1 ? actives[0] : (actives.length === 0 ? null : actives.join('+'));
     if (got !== want) phoneBad.push(`${route}: got=${got} want=${want}`);
   }
-  R.ok(phoneBad.length === 0 && ALL_30.length === 30,
-    `390px: phone bar active tab (aria-current="page") exact on all 29 prerendered routes + tx route (About/Home highlight none)`,
+  R.ok(phoneBad.length === 0 && ALL_28.length === 28,
+    `390px: phone bar active tab (aria-current="page") exact on all 27 prerendered routes + tx route (Market thesis -> Learn, About/Home -> none)`,
     phoneBad.join('; '));
   await phoneCtx.close();
 }
@@ -1074,6 +1090,8 @@ R.group('── §11 · RedirectTo: the client mirror, at runtime ────�
     ['/mempool/tx/abc123', '/live/mempool/tx/abc123', ':txid substitutes into the path'],
     ['/monero/future', '/future', 'plain redirect, nothing to carry'],
     ['/sources#release-notes', '/about/sources#release-notes', 'fragment survives'],
+    ['/future/outlook', '/future#outlook', 'folded Outlook 301s to #outlook'],
+    ['/operate/superstress/explorer', '/operate/superstress#explorer', 'folded explorer 301s to #explorer'],
   ];
 
   for (const [from, want, why] of CASES) {

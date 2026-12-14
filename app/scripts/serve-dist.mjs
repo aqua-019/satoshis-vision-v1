@@ -8,11 +8,12 @@
 // file. Testing against `vite preview` would therefore prove nothing about
 // prerendering, and would keep passing if prerendering broke entirely.
 //
-// This mirrors Vercel's order: exact file → directory index → SPA fallback,
+// This mirrors Vercel's order:
+//   redirects[] → exact file → /api/* (501) → directory index → rewrites[] → 404.html (HTTP 404)
 // AND applies every matching `headers[]` rule from `../vercel.json` to every
-// response (including the 501 /api answer), so all browser gates run under
-// the real production security headers. Set `SERVE_DIST_NO_HEADERS=1` for
-// local debugging only (prints a loud startup warning; CI gates reject it).
+// response (including 301, 404, and 501 /api), so all browser gates run under
+// the real production routing and security headers. Set `SERVE_DIST_NO_HEADERS=1`
+// for local debugging only (prints a loud startup warning; CI gates reject it).
 // Dependency-free, same reasoning as scripts/wait-preview.mjs.
 //
 // Run from app/: `node scripts/serve-dist.mjs [port]`
@@ -42,6 +43,7 @@ const MIME = {
   ".txt": "text/plain; charset=utf-8",
   ".map": "application/json",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
 
@@ -104,6 +106,82 @@ export function headersForPath(rawPath, rules) {
   return out;
 }
 
+/**
+ * Compile a vercel.json `redirects[].source` or `rewrites[].source` path
+ * pattern into a matcher supporting exact segments, `:param`, and `:param*`.
+ */
+export function compileVercelRoutePattern(source) {
+  if (typeof source !== "string" || !source.startsWith("/")) {
+    throw new Error(`serve-dist: invalid vercel.json route source "${source}"`);
+  }
+  const paramNames = [];
+  const escaped = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Match :name* (greedy rest-of-path) and :name (single segment)
+  const regexBody = escaped.replace(/:([A-Za-z_][A-Za-z0-9_]*)(\\\*)?/g, (_m, name, star) => {
+    paramNames.push({ name, star: Boolean(star) });
+    return star ? "(.*)" : "([^/]+)";
+  });
+  return {
+    source,
+    paramNames,
+    regex: new RegExp(`^${regexBody}$`),
+  };
+}
+
+function matchVercelHas(hasList, req) {
+  if (!Array.isArray(hasList) || hasList.length === 0) return true;
+  const hostHeader = String(req.headers.host || "").split(":")[0].toLowerCase();
+  for (const cond of hasList) {
+    if (cond.type === "host") {
+      if (hostHeader !== String(cond.value || "").toLowerCase()) return false;
+    } else {
+      throw new Error(`serve-dist: unsupported vercel.json "has" condition type "${cond.type}"`);
+    }
+  }
+  return true;
+}
+
+function resolveDestination(template, params, incomingSearch) {
+  let out = template;
+  for (const [name, value] of Object.entries(params)) {
+    out = out.replaceAll(`:${name}*`, value).replaceAll(`:${name}`, value);
+  }
+  const hashIdx = out.indexOf("#");
+  const beforeHash = hashIdx === -1 ? out : out.slice(0, hashIdx);
+  const hashPart = hashIdx === -1 ? "" : out.slice(hashIdx);
+  const qIdx = beforeHash.indexOf("?");
+  const basePath = qIdx === -1 ? beforeHash : beforeHash.slice(0, qIdx);
+  const destSearch = qIdx === -1 ? "" : beforeHash.slice(qIdx + 1);
+
+  const merged = new URLSearchParams(destSearch);
+  if (incomingSearch) {
+    for (const [k, v] of new URLSearchParams(incomingSearch).entries()) {
+      if (!merged.has(k)) merged.append(k, v);
+    }
+  }
+  const qs = merged.toString();
+  return `${basePath}${qs ? `?${qs}` : ""}${hashPart}`;
+}
+
+/** Load compiled `redirects[]` and non-/api `rewrites[]` from `vercel.json`. */
+export function loadVercelRouteRules(vercelPath = defaultVercelPath) {
+  const cfg = JSON.parse(readFileSync(vercelPath, "utf8"));
+  const redirects = (Array.isArray(cfg.redirects) ? cfg.redirects : []).map((rule) => ({
+    ...compileVercelRoutePattern(rule.source),
+    has: Array.isArray(rule.has) ? rule.has : [],
+    destination: String(rule.destination),
+    statusCode: Number(rule.statusCode) || 301,
+  }));
+  const rewrites = (Array.isArray(cfg.rewrites) ? cfg.rewrites : [])
+    .filter((rule) => !String(rule.source).startsWith("/api/") && !String(rule.destination).startsWith("/api/"))
+    .map((rule) => ({
+      ...compileVercelRoutePattern(rule.source),
+      has: Array.isArray(rule.has) ? rule.has : [],
+      destination: String(rule.destination),
+    }));
+  return { redirects, rewrites };
+}
+
 /** Build the HTTP server (exported for direct programmatic checks if needed). */
 export function createDistServer({
   distDir = dist,
@@ -118,15 +196,31 @@ export function createDistServer({
   } else {
     headerRules = loadVercelHeaderRules(vercelPath);
   }
+  const { redirects: redirectRules, rewrites: rewriteRules } = loadVercelRouteRules(vercelPath);
 
-  const send = (res, rawPath, status, body, type) => {
+  const send = (res, rawPath, status, body, type, extraHeaders = {}) => {
     const matched = headerRules.length ? headersForPath(rawPath, headerRules) : {};
     res.writeHead(status, {
       ...matched,
+      ...extraHeaders,
       "content-type": type,
       "content-length": Buffer.byteLength(body),
     });
     res.end(body);
+  };
+
+  const tryMatch = (rules, rawPath, req) => {
+    for (const rule of rules) {
+      if (!matchVercelHas(rule.has, req)) continue;
+      const m = rule.regex.exec(rawPath);
+      if (!m) continue;
+      const params = {};
+      rule.paramNames.forEach((p, idx) => {
+        params[p.name] = m[idx + 1] ?? "";
+      });
+      return { rule, params };
+    }
+    return null;
   };
 
   return createServer((req, res) => {
@@ -136,29 +230,20 @@ export function createDistServer({
     const target = join(distDir, pathname);
     if (!target.startsWith(distDir)) return send(res, rawPath, 403, "forbidden", "text/plain");
 
-    // 1 · an exact file
+    // 0 · redirects[] from vercel.json (evaluated before filesystem on Vercel)
+    const redirHit = tryMatch(redirectRules, rawPath, req);
+    if (redirHit) {
+      const location = resolveDestination(redirHit.rule.destination, redirHit.params, url.search);
+      return send(res, rawPath, redirHit.rule.statusCode, "", "text/plain; charset=utf-8", {
+        location,
+      });
+    }
+
+    // 1 · an exact file (includes /.well-known/security.txt, /assets/*, /sitemap.xml, etc.)
     if (existsSync(target) && statSync(target).isFile()) {
       return send(res, rawPath, 200, readFileSync(target), MIME[extname(target)] ?? "application/octet-stream");
     }
     // 1b · /api/* has no serverless runtime here. Say so, loudly.
-    //
-    // Vercel's filesystem lookup never resolves /api/* to dist/index.html — those
-    // paths are functions, and vercel.json's catch-all rewrite explicitly excludes
-    // them (`/((?!api/).*)`). This mirror did not model that: an unmatched
-    // /api/whatever fell through to branch 3 and returned the SPA shell with
-    // **HTTP 200 and text/html**.
-    //
-    // That is the worst possible answer. A gate's fetch RESOLVES, `res.ok` is
-    // true, and the failure only surfaces as a JSON parse error deep in a
-    // component — or, if the client only checks `res.ok`, does not surface at
-    // all and reads as a healthy response. v6.1.4 found /api/status doing exactly
-    // this on /sources, and it is why ten gates in verify:e2e have been measuring
-    // a totally degraded feed without reporting it.
-    //
-    // 501 + JSON is honest: the path exists in production, this harness cannot
-    // serve it, and a gate that wanted it answered must route it with
-    // verify-lib.mjs's mockStatus() (or its own ctx.route) rather than silently
-    // parsing HTML.
     if (rawPath === "/api" || rawPath.startsWith("/api/")) {
       return send(res, rawPath, 501, JSON.stringify({
         error: "no serverless runtime in serve-dist",
@@ -172,8 +257,29 @@ export function createDistServer({
     if (existsSync(asIndex)) {
       return send(res, rawPath, 200, readFileSync(asIndex), MIME[".html"]);
     }
-    // 3 · SPA fallback, exactly as vercel.json's catch-all rewrite does
-    return send(res, rawPath, 200, readFileSync(join(distDir, "index.html")), MIME[".html"]);
+
+    // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /index.html)
+    const rewriteHit = tryMatch(rewriteRules, rawPath, req);
+    if (rewriteHit) {
+      const destPath = resolveDestination(rewriteHit.rule.destination, rewriteHit.params, "").split("?")[0].split("#")[0];
+      const destTarget = join(distDir, normalize(destPath));
+      if (destTarget.startsWith(distDir)) {
+        if (existsSync(destTarget) && statSync(destTarget).isFile()) {
+          return send(res, rawPath, 200, readFileSync(destTarget), MIME[extname(destTarget)] ?? MIME[".html"]);
+        }
+        const destIndex = join(destTarget, "index.html");
+        if (existsSync(destIndex)) {
+          return send(res, rawPath, 200, readFileSync(destIndex), MIME[".html"]);
+        }
+      }
+    }
+
+    // 4 · real HTTP 404 serving dist/404.html (mirrors Vercel's 404.html fallback)
+    const notFoundPath = join(distDir, "404.html");
+    if (existsSync(notFoundPath) && statSync(notFoundPath).isFile()) {
+      return send(res, rawPath, 404, readFileSync(notFoundPath), MIME[".html"]);
+    }
+    return send(res, rawPath, 404, "404 Not Found", "text/plain; charset=utf-8");
   });
 }
 

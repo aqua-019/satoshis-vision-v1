@@ -172,11 +172,9 @@ const PAGE_MODULE = {
   '/learn/sim': 'src/pages/SimulatePage.tsx',
   '/monero': 'src/pages/MoneroPage.tsx',
   '/future': 'src/pages/FuturePage.tsx',
-  '/future/outlook': 'src/pages/future/OutlookPage.tsx',
   '/operate/node': 'src/pages/NodePage.tsx',
   '/operate/mine': 'src/pages/MinePage.tsx',
   '/operate/superstress': 'src/pages/SuperstressPage.tsx',
-  '/operate/superstress/explorer': 'src/pages/operate/StressnetExplorerPage.tsx',
   '/future/protocol': 'src/pages/future/ProtocolPage.tsx',
   '/operate/peers': 'src/pages/TrustedPeersPage.tsx',
   '/about/sources': 'src/pages/SourcesPage.tsx',
@@ -754,8 +752,8 @@ const BUDGETS = {
   // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
   // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
-  // -10 (nav shell C): raised 1_332_500 -> 1_333_000 (measured 1,332,962 B raw, +481 B vs e7fa770)
-  totalJsRaw: 1_333_000,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
+  totalJsRaw: 1_334_250,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1479,8 +1477,8 @@ const BUDGETS = {
      77 of 79 slots SIZE-IDENTICAL, `TermsPage` 0 -> 19,837 MINTED, and the
      eager entry 102,820 -> 103,211. lazyJsRaw moved 1,040,645 -> 1,060,482,
      which is +19,837 — the new chunk, exactly, and nothing else. */
-  // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_064_000 -> 1_065_000 (measured 1,064,940 B raw, +985 B vs c489819)
-  lazyJsRaw: 1_065_000,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
+  // -11 (route fold + X8): raised 1_065_000 -> 1_066_250 (measured 1,066,196 B raw, +1,274 B vs a7e9520; Aqua approved)
+  lazyJsRaw: 1_066_250,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
   //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
@@ -1828,7 +1826,7 @@ const ROUTE_BUDGET_GZ = {
      handoff), and splitting a file mid-flight under another author is how a
      clean merge becomes a bad one. Raised, measured, and ledgered so the split
      can be taken deliberately in a change that owns the file. */
-  '/future':                115_000, // p4·M6c: built 112,326, margin 2,674.
+  '/future':                117_250, // -11 (route fold + X8): raised 115_000 -> 117_250 (measured 117,053 B gz; OutlookTab folded into FuturePage; Aqua approved)
   //   THE BRIEF FOR THIS RELEASE NAMED TWO ROWS TO RAISE. A MEASUREMENT FINDS
   //   THREE, and this is the third — an enumeration is a hypothesis and a
   //   build is the measurement, which is this repo's own standing rule
@@ -1867,7 +1865,7 @@ const ROUTE_BUDGET_GZ = {
      is real and the row is recalibrated rather than the registration trimmed.
      93,000 against a built 92,030 leaves 970 B, which at ~123 B of eager gzip
      per new route is about seven more routes before this row speaks again. */
-  '/future/outlook':         93_500, // -10 (nav shell C): raised 93_250 -> 93_500 (measured 93,307 B gz via eager entry)
+  // -11 (route fold + X8): /future/outlook folded into /future#outlook (row removed).
   //   p4·06 · NEW ROW. A four-chunk closure: entry + vendor + ProtocolPage +
   //   ProtocolDetail. It is the cheapest new route in the Phase 4 series
   //   because it mints almost no markup of its own — the body is a component
@@ -1965,7 +1963,7 @@ const ROUTE_BUDGET_GZ = {
      104,635 and /operate/mine 98,149 — because the chain is arithmetic rather
      than content: 12 blocks and 33 pool rows are GENERATED from a seeded hash
      at render time, where the hub and the mining page ship their prose. */
-  '/operate/superstress/explorer': 98_000, //  94,719
+  // -11 (route fold + X8): /operate/superstress/explorer folded into /operate/superstress#explorer (row removed).
   // p3·15: 100,100 measured, margin 2,900. The comment previously read 91,082
   // and was stale by 6,437 — the table-wide staleness the /live/mempool note
   // above already records; only this row is re-baselined here, because

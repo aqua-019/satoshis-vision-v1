@@ -102,7 +102,7 @@ function stripStrings(src) {
 // ============================================================================
 // §1 · routes.mjs canonical list
 // ============================================================================
-R.group('§1 · routes.mjs exports exactly 19 ROUTES in specified order');
+R.group('§1 · routes.mjs exports exactly 17 ROUTES in specified order');
 
 try {
   const routesModule = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
@@ -136,13 +136,16 @@ try {
     // p4·M12 · 18 -> 19, all THREE literals, exactly as the note above says
     // to count them. The nineteenth is /about/terms, appended LAST so the
     // About column's own header destination (cols[0].items[0].p) is unmoved.
-    R.ok(routes.length === 19, `ROUTES length: ${routes.length} (expected 19)`);
+    // -11 (V7-03 part 2): 19 -> 17. /future/outlook folded into /future#outlook
+    // and /operate/superstress/explorer folded into /operate/superstress#explorer;
+    // both keep 301 redirects. All THREE literals (group title, length, expected).
+    R.ok(routes.length === 17, `ROUTES length: ${routes.length} (expected 17)`);
 
     const expected = [
       '/', '/live/mempool', '/live/markets', '/live/markets/thesis',
       '/live/network', '/learn', '/learn/sim', '/monero', '/future',
-      '/future/outlook', '/future/protocol', '/operate/node', '/operate/mine',
-      '/operate/superstress', '/operate/superstress/explorer',
+      '/future/protocol', '/operate/node', '/operate/mine',
+      '/operate/superstress',
       '/operate/peers', '/about/sources', '/about/site', '/about/terms',
     ];
 
@@ -155,41 +158,64 @@ try {
 }
 
 // ============================================================================
-// §2 · vercel.json structure: 16 redirects + SPA catch-all in rewrites
+// §2 · vercel.json structure: 18 path redirects + 1 www host redirect + explicit rewrites (X8)
 // ============================================================================
-R.group('§2 · vercel.json: 16 redirects (statusCode 301, no /api/ sources) + SPA catch-all in rewrites');
+R.group('§2 · vercel.json: 18 path redirects + 1 www host redirect (all 301, no /api/) + explicit rewrites (no catch-all)');
 
 let vercelJsonContent;
 try {
   const vercelPath = join(__dirname, '..', 'vercel.json');
   vercelJsonContent = JSON.parse(readFileSync(vercelPath, 'utf8'));
 
-  // Check redirects array (destination-based nav redirects, 16 entries expected)
+  // Check redirects array (18 path redirects + 1 www->apex host redirect = 19 entries)
   if (!Array.isArray(vercelJsonContent.redirects)) {
-    R.ok(false, `redirects is ${typeof vercelJsonContent.redirects} (expected array of 16)`);
+    R.ok(false, `redirects is ${typeof vercelJsonContent.redirects} (expected array of 19)`);
   } else {
-    R.ok(vercelJsonContent.redirects.length === 16, `redirects.length: ${vercelJsonContent.redirects.length} (expected 16)`);
+    const hostRedirects = vercelJsonContent.redirects.filter(r => Array.isArray(r.has) && r.has.length > 0);
+    const pathRedirects = vercelJsonContent.redirects.filter(r => !Array.isArray(r.has) || r.has.length === 0);
+
+    R.ok(pathRedirects.length === 18, `path redirects.length: ${pathRedirects.length} (expected 18)`);
+    const wwwRule = hostRedirects.find(
+      r => r.source === '/:path*' &&
+           r.destination === 'https://xmr.irish/:path*' &&
+           r.statusCode === 301 &&
+           r.has.some(h => h.type === 'host' && h.value === 'www.xmr.irish')
+    );
+    R.ok(hostRedirects.length === 1 && wwwRule !== undefined,
+      wwwRule ? 'host redirect www.xmr.irish/:path* -> https://xmr.irish/:path* (301) exists' : `expected 1 www->apex host redirect, got ${hostRedirects.length}`);
 
     if (vercelJsonContent.redirects.length > 0) {
       const all301 = vercelJsonContent.redirects.every(r => r.statusCode === 301);
-      R.ok(all301, all301 ? `All ${vercelJsonContent.redirects.length} have statusCode 301` : 'Some redirects lack statusCode 301');
+      R.ok(all301, all301 ? `All ${vercelJsonContent.redirects.length} redirects have statusCode 301` : 'Some redirects lack statusCode 301');
 
       const hasApiSource = vercelJsonContent.redirects.some(r => r.source.startsWith('/api/'));
       R.ok(!hasApiSource, hasApiSource ? 'Found /api/ sources in redirects' : 'No /api/ sources');
 
-      vecelRedirects = vercelJsonContent.redirects.map(r => ({ source: r.source, destination: r.destination }));
+      vecelRedirects = pathRedirects.map(r => ({ source: r.source, destination: r.destination }));
     }
   }
 
-  // Check rewrites array (must contain SPA catch-all + /api/xmr rewrite)
+  // Check rewrites array (X8: NO SPA catch-all; explicit /api/xmr + /live/mempool/tx/:txid + default-tab aliases)
   if (!Array.isArray(vercelJsonContent.rewrites)) {
-    R.ok(false, `rewrites is ${typeof vercelJsonContent.rewrites} (expected array with SPA catch-all)`);
+    R.ok(false, `rewrites is ${typeof vercelJsonContent.rewrites} (expected array)`);
   } else {
-    // SPA catch-all: source '/((?!api).*)', destination '/index.html' (no trailing slash on source)
-    const spaRewrite = vercelJsonContent.rewrites.find(
-      r => r.source === '/((?!api/).*)'  && r.destination === '/index.html'
+    const spaCatchAll = vercelJsonContent.rewrites.find(
+      r => r.source === '/((?!api/).*)' || r.source === '/(.*)'
     );
-    R.ok(spaRewrite !== undefined, spaRewrite ? 'SPA catch-all /((?!api/).*) → /index.html exists' : 'SPA catch-all missing or mismatched');
+    R.ok(spaCatchAll === undefined,
+      spaCatchAll === undefined ? 'no SPA catch-all rewrite (X8 real 404s active)' : `SPA catch-all still present: ${spaCatchAll.source}`);
+
+    const txRewrite = vercelJsonContent.rewrites.find(
+      r => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'
+    );
+    R.ok(txRewrite !== undefined,
+      txRewrite ? 'explicit dynamic tx rewrite /live/mempool/tx/:txid -> /index.html exists' : 'missing /live/mempool/tx/:txid -> /index.html rewrite');
+
+    const apiRewrite = vercelJsonContent.rewrites.find(
+      r => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'
+    );
+    R.ok(apiRewrite !== undefined,
+      apiRewrite ? 'explicit /api/xmr/:path* rewrite exists' : 'missing /api/xmr/:path* rewrite');
   }
 
   R.info('Vercel evaluates rewrites and redirects before filesystem lookup — array position does not determine evaluation order.');
@@ -308,8 +334,8 @@ if (vecelRedirects.length === 0 || routes.length === 0) {
   const unresolved = [];
 
   for (const redirect of vecelRedirects) {
-    // Strip query string for resolution check
-    const destWithoutQuery = redirect.destination.split('?')[0];
+    // Strip query string and fragment for resolution check
+    const destWithoutQuery = redirect.destination.split('?')[0].split('#')[0];
 
     // Extract static prefix: stop at first :
     // /learn/sim?p=:id → /learn/sim, /live/mempool/tx/:txid → /live/mempool
@@ -409,7 +435,7 @@ try {
     );
 
     const regModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
-    const all29PlusTx = [
+    const all27PlusTx = [
       ...routes,
       ...regModule.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
       ...regModule.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
@@ -418,20 +444,21 @@ try {
     const wantTabFor = (p) => {
       if (p === '/' || p.startsWith('/about/')) return null;
       if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'mempool';
+      if (p === '/live/markets/thesis') return 'learn';
       if (p.startsWith('/live/')) return 'live';
       if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'learn';
-      if (p === '/future' || p === '/future/outlook') return 'updates';
+      if (p === '/future') return 'updates';
       if (p.startsWith('/operate/')) return 'operate';
       return '__unknown__';
     };
     const badTab = [];
-    for (const p of all29PlusTx) {
+    for (const p of all27PlusTx) {
       const got = iaModule.sectionForPath(p)?.key ?? null;
       const want = wantTabFor(p);
       if (got !== want) badTab.push(`${p}: got=${got} want=${want}`);
     }
-    R.ok(badTab.length === 0 && all29PlusTx.length === 30,
-      `sectionForPath maps all 29 prerendered routes + tx route to exact Model C tabs (About/Home -> null)`,
+    R.ok(badTab.length === 0 && all27PlusTx.length === 28,
+      `sectionForPath maps all 27 prerendered routes + tx route to exact Model C tabs (Market thesis -> learn, About/Home -> null)`,
       badTab.join('; '));
 
     /* Every ROUTES entry appears as an IA leaf, or is the parent of one.
@@ -727,13 +754,17 @@ try {
       : 'IA exposes NO leaves — the absence assertions below would pass vacuously');
 
   /* THE HOLLOW-ANCHOR ABSENCE. #184 measured that /future renders no panel any
-   * `/future#<id>` can scroll to; p4·06 removed all ten. This is the assertion
-   * that stops one coming back. Scoped to `/future#` and NOT to "#" in general,
-   * because `/about/sources#release-notes` is a REAL anchor that resolves. */
-  const hollow = allLeaves.filter((i) => typeof i.p === 'string' && i.p.includes('/future#'));
+   * protocol/ecosystem `/future#<id>` can scroll to; p4·06 removed all ten.
+   * -11 folded Outlook into /future as a REAL `<section id="outlook">`, so
+   * `/future#outlook` is the sole permitted /future# fragment — and we assert
+   * `id="outlook"` exists in FuturePage.tsx so it can never become hollow. */
+  const futurePageSrc = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'FuturePage.tsx'), 'utf8'));
+  const hasOutlookAnchor = /\bid="outlook"/.test(futurePageSrc);
+  R.ok(hasOutlookAnchor, 'FuturePage.tsx defines id="outlook" (so /future#outlook is a real anchor, not hollow)');
+  const hollow = allLeaves.filter((i) => typeof i.p === 'string' && i.p.includes('/future#') && i.p !== '/future#outlook');
   R.ok(hollow.length === 0,
     hollow.length === 0
-      ? 'no IA leaf is a /future# fragment (the #184 hollow anchors are gone)'
+      ? 'no IA leaf is a hollow /future# fragment (/future#outlook verified real)'
       : `${hollow.length} hollow /future# leaf/leaves are back: ${hollow.map((i) => i.p).join(', ')}`);
 
   /* THE ECOSYSTEM ABSENCE — what replaces the deleted hand-copy. If anyone
@@ -829,8 +860,8 @@ R.group('§8 · the 2 fragment redirects are real, and derived from HASH_REDIREC
   R.ok(hashes.length === 2, `HASH_REDIRECTS declares 2 fragment rows, got ${hashes.length}`);
   R.ok(hashes.some((h) => h.hash === 'markets-thesis' && h.to === '/live/markets/thesis'),
     '#markets-thesis -> /live/markets/thesis');
-  R.ok(hashes.some((h) => h.hash === 'outlook' && h.to === '/future/outlook'),
-    '#outlook -> /future/outlook');
+  R.ok(hashes.some((h) => h.hash === 'outlook' && h.to === '/future#outlook'),
+    '#outlook -> /future#outlook');
 
   try {
     const src = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'MoneroPage.tsx'), 'utf8'));

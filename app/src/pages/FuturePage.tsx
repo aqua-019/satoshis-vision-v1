@@ -25,6 +25,7 @@
 
 import * as React from "react";
 import { flushSync } from "react-dom";
+import { useLocation } from "react-router-dom";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Card, Crumbs, Pill } from "@/design/primitives";
@@ -33,7 +34,10 @@ import { FUTURE_PROTOCOLS, ECOSYSTEM, ROADMAP, AUTOMATION_ROWS, DEV_LAB_PULSES, 
 import { ProtocolCard, DevLabPulseCard, MoneroNewsCard } from "./future/cards";
 import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
+import { OutlookTab } from "./monero/OutlookTab";
 import { R } from "../../scripts/routes.mjs";
+
+const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 /**
  * p4·M5 — THE THREE BANDS, DERIVED RATHER THAN LISTED.
@@ -110,7 +114,13 @@ function ProtocolBand({ items, kicker, note, section, start, onOpen, morph, popu
 }
 
 export function FuturePage() {
+  const { hash } = useLocation();
   const [popup, setPopup] = React.useState<string | null>(null); // protocol id
+  useIsoLayoutEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el) el.scrollIntoView({ block: "start" });
+  }, [hash]);
   const [eco, setEco] = React.useState<string | null>(null); // ecosystem id
   // §6 shared-element morph (design/viewTransition.ts's contract). Names the
   // ONE protocol id, if any, currently morphing between its card <h3> and
@@ -287,6 +297,11 @@ export function FuturePage() {
         section="horizon" start={bandStart.horizon} items={bands.horizon} onOpen={openProtocol} morph={morph} popup={popup}
         kicker="Further out · later forks"
       />
+
+      {/* BAND 4 · 2026-2030 forward outlook (folded from /future/outlook). */}
+      <section id="outlook" data-future-section="outlook">
+        <OutlookTab />
+      </section>
 
       {/* Trusted peers live on their own page (/peers) */}
 

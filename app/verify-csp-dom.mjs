@@ -66,8 +66,8 @@ if (!cspHeader) process.exit(R.finish());
 R.group('§0a · post-build dist/**/*.html hash parity');
 {
   const distFiles = walkDistHtml();
-  R.ok(distFiles.length >= 29,
-    `post-build dist/**/*.html floor: ${distFiles.length} HTML files (>= 29)`);
+  R.ok(distFiles.length >= 28,
+    `post-build dist/**/*.html floor: ${distFiles.length} HTML files (>= 28: 27 routes + 404.html)`);
   const docs = distFiles.map((f) => ({
     name: relative(APP_DIR, f).replace(/\\/g, '/'),
     html: readFileSync(f, 'utf8'),

@@ -175,7 +175,7 @@ export const PASSAGES: Passage[] = [
     who: "Full-Chain Membership Proofs",
     meta: "Mid-2026 (tentative)",
     where: "Future · Outlook",
-    href: R.FUTURE_OUTLOOK,
+    href: `${R.FUTURE}#outlook`,
     // SUBSTRING: a mid-sentence clause, not the quoted literal's start or
     // whole. Source file sits under pages/monero/ even though the tab moved
     // to /future/outlook — that is correct, not a stray import.

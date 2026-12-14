@@ -158,10 +158,10 @@ const routes = await p.evaluate(() =>
 // would have been the one route whose no-JS anchor nobody measured, which is
 // the same shape as the `/` gap v6.1.8 recorded a few lines above.
 for (const r of ['/', '/live/mempool', '/live/markets', '/live/markets/thesis', '/live/network',
-                  '/monero', '/learn', '/learn/sim', '/future', '/future/outlook',
+                  '/monero', '/learn', '/learn/sim', '/future',
                   '/future/protocol',
                   '/operate/node', '/operate/mine', '/operate/superstress',
-                  '/operate/superstress/explorer', '/operate/peers',
+                  '/operate/peers',
                   '/about/sources', '/about/site', '/about/terms']) {
   ok(routes.includes(r), `no-JS: ${r} is a real anchor in the prerendered nav`);
 }
@@ -172,10 +172,22 @@ for (const r of ['/', '/live/mempool', '/live/markets', '/live/markets/thesis', 
 // whole site collapsed to one page — the links navigated and changed nothing.
 // Distinct, substantial bodies are the proof that is fixed.
 const bodies = new Map();
-for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future']) {
+for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future', '/operate/superstress']) {
   await p.goto(base + r, { waitUntil: 'load' });
-  const text = await p.evaluate(() => document.getElementById('root')?.innerText ?? '');
-  bodies.set(r, text.replace(/\s+/g, ' ').trim());
+  const snap = await p.evaluate(() => ({
+    text: document.getElementById('root')?.innerText ?? '',
+    hasOutlook: Boolean(document.getElementById('outlook')),
+    hasExplorer: Boolean(document.getElementById('explorer')),
+    hasExplorerLink: Boolean(document.querySelector('a[href="#explorer"]')),
+  }));
+  bodies.set(r, snap.text.replace(/\s+/g, ' ').trim());
+  if (r === '/future') {
+    ok(snap.hasOutlook, 'no-JS: /future prerenders the folded #outlook section');
+  }
+  if (r === '/operate/superstress') {
+    ok(snap.hasExplorer && snap.hasExplorerLink,
+      'no-JS: /operate/superstress prerenders the folded #explorer section and its in-page anchor');
+  }
 }
 for (const [r, text] of bodies) {
   ok(text.length > 500, `no-JS: ${r} serves substantial prerendered content (${text.length} chars)`);

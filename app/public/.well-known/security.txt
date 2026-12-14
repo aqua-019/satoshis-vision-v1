@@ -1,0 +1,4 @@
+Contact: https://github.com/aqua-019/satoshis-vision-v1/security/advisories/new
+Expires: 2027-12-12T00:00:00Z
+Preferred-Languages: en
+Canonical: https://xmr.irish/.well-known/security.txt

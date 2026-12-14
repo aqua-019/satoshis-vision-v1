@@ -604,8 +604,8 @@ export function runStaticCspGate({ requireDist = false } = {}) {
     R.fixture('dist/**/*.html walk',
       'pre-build static pass — dist/ absent before `npm run build` (enforced post-build in verify-csp-dom.mjs and post-build `node verify-csp.mjs`)');
   } else {
-    R.ok(distFiles.length >= 29,
-      `dist/**/*.html floor: found ${distFiles.length} built HTML files (>= 29 expected)`);
+    R.ok(distFiles.length >= 28,
+      `dist/**/*.html floor: found ${distFiles.length} built HTML files (>= 28 expected: 27 routes + 404.html)`);
     const distDocs = distFiles.map((f) => ({
       name: relative(APP_DIR, f).replace(/\\/g, '/'),
       html: readFileSync(f, 'utf8'),

@@ -20,6 +20,7 @@
   "functions": { "api/xmr.js": { "maxDuration": 30 }, "api/feeds.js": { "maxDuration": 15 }, "api/markets.js": { "maxDuration": 30 }, "api/releases.js": { "maxDuration": 10 }, "api/cron/releases.js": { "maxDuration": 60 } },
   "crons": [ { "path": "/api/cron/releases", "schedule": "*/10 * * * *" } ],
   "redirects": [
+    { "source": "/:path*", "has": [{ "type": "host", "value": "www.xmr.irish" }], "destination": "https://xmr.irish/:path*", "statusCode": 301 },
     { "source": "/mempool", "destination": "/live/mempool", "statusCode": 301 },
     { "source": "/network", "destination": "/live/network", "statusCode": 301 },
     { "source": "/markets", "destination": "/live/markets", "statusCode": 301 },
@@ -35,10 +36,14 @@
     { "source": "/about/peers", "destination": "/operate/peers", "statusCode": 301 },
     { "source": "/live", "destination": "/live/mempool", "statusCode": 301 },
     { "source": "/operate", "destination": "/operate/node", "statusCode": 301 },
-    { "source": "/about", "destination": "/about/sources", "statusCode": 301 }
+    { "source": "/about", "destination": "/about/sources", "statusCode": 301 },
+    { "source": "/future/outlook", "destination": "/future#outlook", "statusCode": 301 },
+    { "source": "/operate/superstress/explorer", "destination": "/operate/superstress#explorer", "statusCode": 301 }
   ],
   "rewrites": [
     { "source": "/api/xmr/:path*", "destination": "/api/xmr?_p=:path*" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/live/mempool/tx/:txid", "destination": "/index.html" },
+    { "source": "/learn/journey", "destination": "/learn/index.html" },
+    { "source": "/monero/overview", "destination": "/monero/index.html" }
   ]
 }

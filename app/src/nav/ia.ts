@@ -109,7 +109,6 @@ const liveMarketsCol: IaCol = {
   h: "Markets",
   items: [
     { l: "Price & candles", p: R.LIVE_MARKETS },
-    { l: "Market thesis", p: R.MARKETS_THESIS, note: "moved from /monero" },
   ],
 };
 
@@ -163,10 +162,20 @@ const liveNetworkCol: IaCol = {
 // ── Monero ─────────────────────────────────────────────────────────────
 const moneroCol: IaCol = {
   h: "Chapters",
-  items: MONERO_TABS.map((t) => ({
-    l: t.label,
-    p: t.id === "overview" ? R.MONERO : `${R.MONERO}/${t.id}`,
-  })),
+  items: MONERO_TABS.flatMap((t): IaItem[] => {
+    const base: IaItem = {
+      l: t.label,
+      p: t.id === "overview" ? R.MONERO : `${R.MONERO}/${t.id}`,
+      ...(t.id === "thesis" ? { note: "seven demand pressures" } : {}),
+    };
+    if (t.id === "thesis") {
+      return [
+        base,
+        { l: "Market thesis", p: R.MARKETS_THESIS, note: "market structure & liquidity" },
+      ];
+    }
+    return [base];
+  }),
 };
 
 // ── Learn ──────────────────────────────────────────────────────────────
@@ -202,7 +211,7 @@ const updatesCol: IaCol = {
   h: "Updates",
   items: [
     { l: "Roadmap rail", p: R.FUTURE },
-    { l: "Outlook", p: R.FUTURE_OUTLOOK, note: "moved from /monero" },
+    { l: "Outlook", p: `${R.FUTURE}#outlook`, note: "2026–2030 forward outlook" },
   ],
 };
 
@@ -233,7 +242,7 @@ const operateCol: IaCol = {
     // SIMULATED because a nav leaf is the one place a reader decides whether
     // to expect a chain reading, and by the time the banner tells them it is
     // simulated they have already clicked.
-    { l: "Beta-chain explorer", p: R.OPERATE_SUPERSTRESS_EXPLORER, note: "simulated · the wind tunnel as an explorer" },
+    { l: "Beta-chain explorer", p: `${R.OPERATE_SUPERSTRESS}#explorer`, note: "simulated · the wind tunnel as an explorer" },
     // p4·06 — MOVED here from the About column, and appended rather than
     // inserted for the reason the two comments above already give twice: the
     // section header navigates to `cols[0].items[0].p`, so only a leaf placed

@@ -52,8 +52,8 @@ const PRERENDER_ROUTES = existsSync(DIST_DIR)
 
 R.group('── 0 · preconditions ──');
 R.ok(
-  PRERENDER_ROUTES.length === 29 && PRERENDER_ROUTES.includes(RT.HOME),
-  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 29)`,
+  PRERENDER_ROUTES.length === 27 && PRERENDER_ROUTES.includes(RT.HOME),
+  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 27)`,
 );
 
 const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
@@ -435,9 +435,9 @@ const { browser } = await launchChromium();
 
 try {
   /* ═══════════════════════════════════════════════════════════════════════
-   * §1 · Boot mode & zero recoverable errors — 29 × {1440, 390} × {cold, warm} = 116 loads
+   * §1 · Boot mode & zero recoverable errors — 27 × {1440, 390} × {cold, warm} = 108 loads
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 1 · boot mode & zero recoverable errors (29 × 2 widths × cold/warm = 116 loads) ──');
+  R.group('── 1 · boot mode & zero recoverable errors (27 × 2 widths × cold/warm = 108 loads) ──');
   {
     const widths = [
       { label: '1440', viewport: { width: 1440, height: 900 } },
@@ -505,14 +505,14 @@ try {
     }
 
     R.ok(
-      totalLoads === 116 && failures.length === 0,
-      `all ${totalLoads} loads (29 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
+      totalLoads === 108 && failures.length === 0,
+      `all ${totalLoads} loads (27 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
 
     R.ok(
-      warmThemeChecked === 58 && themeFailures.length === 0,
-      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/58 warm loads`,
+      warmThemeChecked === 54 && themeFailures.length === 0,
+      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/54 warm loads`,
       themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
     );
 
@@ -646,7 +646,7 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §2 · Node reuse — pre-boot tagged heading stays the exact same DOM node
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 2 · node reuse (all 29 routes at 1440) ──');
+  R.group('── 2 · node reuse (all 27 routes at 1440) ──');
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await installApiMocks(ctx);
@@ -688,15 +688,15 @@ try {
     await ctx.close();
     R.ok(
       failures.length === 0,
-      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/29 routes`,
+      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/27 routes`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 29 routes)
+   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 27 routes)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (29 routes at 1440) ──');
+  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (27 routes at 1440) ──');
 
   async function measureDomPair(route, { tamperAttr = false, swapAriaRef = false } = {}) {
     const loadOne = async (forceRender) => {
@@ -807,7 +807,7 @@ try {
     }
     R.ok(
       mismatches.length === 0,
-      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/29 routes`,
+      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/27 routes`,
       mismatches.length ? mismatches.slice(0, 5).join('\n') : '',
     );
   }
@@ -1016,6 +1016,7 @@ try {
     const preloadTargets = [
       { route: RT.LIVE_NETWORK, modules: ['src/pages/NetworkPage.tsx'] },
       { route: `${RT.MONERO}/thesis`, modules: ['src/pages/MoneroPage.tsx', 'src/pages/monero/ThesisTab.tsx'] },
+      { route: RT.OPERATE_SUPERSTRESS, modules: ['src/pages/SuperstressPage.tsx', 'src/pages/operate/StressnetExplorerSection.tsx'] },
       { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
       { route: RT.FUTURE, modules: ['src/pages/FuturePage.tsx'] },
     ];

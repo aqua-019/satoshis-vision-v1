@@ -105,11 +105,36 @@ for (const route of PRERENDER_TARGETS) {
   console.log(`  ${route.padEnd(12)} ${(html.length / 1024).toFixed(1).padStart(6)} KB`);
 }
 
+// X8: prerender NotFoundPage to dist/404.html so Vercel serves real HTTP 404
+// responses for unmatched paths without a SPA catch-all rewrite. Omit
+// `data-prerender` so main.tsx always takes the createRoot path (0 hydration
+// errors on any unknown URL, including `/404`).
+let html404;
+try {
+  html404 = await render("/__xmr_404_prerender__");
+} catch (e) {
+  console.error(`❌ 404.html: ${e.message}`);
+  failed++;
+}
+if (html404 !== undefined) {
+  if (SUSPENDED_RE.test(html404)) {
+    console.error("❌ 404.html: still suspended after render passes");
+    failed++;
+  } else if (!/data-route-404/.test(html404)) {
+    console.error("❌ 404.html: rendered markup is missing data-route-404");
+    failed++;
+  } else {
+    const page404 = shell.replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
+    writeFileSync(join(dist, "404.html"), page404, "utf8");
+    console.log(`  ${"404.html".padEnd(12)} ${(html404.length / 1024).toFixed(1).padStart(6)} KB`);
+  }
+}
+
 if (failed) {
   console.error(`\n❌ prerender: ${failed} route(s) failed`);
   process.exit(1);
 }
-console.log(`\n✅ prerendered ${PRERENDER_TARGETS.length} routes (${ROUTES.length} primary + ${SUB_TAB_ROUTES.length} sub-tabs)`);
+console.log(`\n✅ prerendered ${PRERENDER_TARGETS.length} routes (${ROUTES.length} primary + ${SUB_TAB_ROUTES.length} sub-tabs) + 404.html`);
 
 /* ── D1908 · stamp the SHA this dist was built from ───────────────────────
  *

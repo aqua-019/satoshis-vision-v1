@@ -5,14 +5,11 @@
  */
 
 import * as React from "react";
-import { PageHeader } from "@/layout/PageShell";
 import { Card } from "@/design/primitives";
 import { EduChapter, EduMilestone } from "@/pages/_education/EduAtoms";
-import type { MoneroTabProps } from "./tabs";
 
 /* ══ 2027+ OUTLOOK TAB ══════════════════════════════════════ */
-export function OutlookTab({ data }: MoneroTabProps) {
-  void data; // data not needed by this static editorial tab; satisfies the shared props contract
+export function OutlookTab() {
   const FUTURE: { d: string; t: string; c: string; b: string }[] = [
     { d: "July 2027 (expected)", t: "EU AMLR Full Enforcement", c: "var(--y-50)", b: "The EU Anti-Money-Laundering Regulation becomes fully effective. CASPs are prohibited from offering privacy coins — but self-custody wallets and peer-to-peer trading remain accessible. The rules target service providers, not the technology." },
     { d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)", b: "Full-Chain Membership Proofs replace ring signatures with anonymity sets of 150M+ outputs — every transaction hiding among the entire history of the chain. Bundled with CARROT addressing; backward compatible with 95-character addresses." },
@@ -21,9 +18,15 @@ export function OutlookTab({ data }: MoneroTabProps) {
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
-      <PageHeader kicker="2026 – 2030 · forward outlook"
-        title='The road <em style="color:var(--p-50);text-shadow:var(--glow-p);font-style:normal">ahead</em>'
-        sub="Where the two monetary paths go next — surveillance frameworks tightening on one side, the largest privacy upgrade in Monero's history landing on the other." />
+      <div>
+        <div className="kicker">2026 – 2030 · forward outlook</div>
+        <h2 className="serif" style={{ margin: "4px 0 0", fontSize: "var(--fs-h2)", fontWeight: 400, color: "var(--ink-100)" }}>
+          The road <em style={{ color: "var(--p-50)", textShadow: "var(--glow-soft-p)", fontStyle: "normal" }}>ahead</em>.
+        </h2>
+        <p className="mono dim" style={{ margin: "6px 0 0", fontSize: "var(--fs-body)" }}>
+          Where the two monetary paths go next — surveillance frameworks tightening on one side, the largest privacy upgrade in Monero&apos;s history landing on the other.
+        </p>
+      </div>
 
       <Card style={{ padding: 26 }}>
         <div className="kicker">The demand thesis</div>
