@@ -28,7 +28,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 
@@ -37,7 +37,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-protocol');
 
 const DATA = readFileSync(join(__dirname, 'src', 'pages', 'future', 'data.ts'), 'utf8');
-const { R: ROUTE, REDIRECTS } = await import(join(__dirname, 'scripts', 'routes.mjs'));
+const { R: ROUTE, REDIRECTS } = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
 
 /* The five ids, PARSED from data.ts rather than typed here. A hardcoded list
  * would make this gate agree with itself instead of with the app — the

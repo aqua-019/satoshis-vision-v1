@@ -34,8 +34,14 @@ import { FUTURE_PROTOCOLS, ECOSYSTEM, ROADMAP, AUTOMATION_ROWS, DEV_LAB_PULSES, 
 import { ProtocolCard, DevLabPulseCard, MoneroNewsCard } from "./future/cards";
 import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
-import { OutlookTab } from "./monero/OutlookTab";
+import { lazyWithRetry } from "@/nav/usePrefetch";
 import { R } from "../../scripts/routes.mjs";
+
+const OutlookTab = lazyWithRetry(
+  "OutlookTab",
+  () => import("@/pages/monero/OutlookTab"),
+  "OutlookTab",
+);
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
@@ -298,9 +304,11 @@ export function FuturePage() {
         kicker="Further out · later forks"
       />
 
-      {/* BAND 4 · 2026-2030 forward outlook (folded from /future/outlook). */}
+      {/* BAND 4 · 2026-2030 forward outlook (folded from /future/outlook, lazy -12). */}
       <section id="outlook" data-future-section="outlook">
-        <OutlookTab />
+        <React.Suspense fallback={<div className="mono dim" style={{ padding: 24, minHeight: 960 }}>loading outlook…</div>}>
+          <OutlookTab />
+        </React.Suspense>
       </section>
 
       {/* Trusted peers live on their own page (/peers) */}

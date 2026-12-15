@@ -70,7 +70,7 @@
 
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES, R as ROUTE_MAP } from './scripts/routes.mjs';
@@ -425,7 +425,7 @@ R.group('§4 · the fifteen sections render, in the shipped order');
 /* ══ §5 · nav and IA integrity ══════════════════════════════════════════ */
 R.group('§5 · the About column gained a leaf without moving its own header');
 {
-  const iaModule = await import(join(__dirname, 'src', 'nav', 'ia.ts'));
+  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const about = Array.isArray(iaModule.IA) ? iaModule.IA.find((s) => s.key === 'about') : null;
   R.ok(about != null, '5 · the About section resolves in nav/ia.ts');
 
