@@ -108,6 +108,18 @@ try {
   R.ok(state.statusCode === 405, 'POST → 405');
   R.ok(state.body?.error === 'GET only', 'POST error message is "GET only"');
 }
+/* ── 2b) X4 unknown query key rejection (before any upstream fetch) ── */
+{
+  const beforeCalls = UNSTUBBED_FETCH_CALLS;
+  const { res, state } = makeRes();
+  await nodesMod({ method: 'GET', query: { foo: '1' }, url: '/api/nodes?foo=1' }, res);
+  R.ok(state.statusCode === 400 && state.body?.error === 'unknown parameter',
+    'GET /api/nodes?foo=1 → 400 { error: "unknown parameter" }');
+  R.ok(!JSON.stringify(state.body || {}).includes('foo'),
+    'unknown parameter 400 echoes no input');
+  R.ok(UNSTUBBED_FETCH_CALLS === beforeCalls,
+    'unknown parameter 400 makes 0 upstream fetches');
+}
 {
   /* Stubbed deliberately: an unstubbed GET here reached the real upstream. */
   const originalFetch = globalThis.fetch;

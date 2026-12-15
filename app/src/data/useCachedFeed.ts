@@ -159,8 +159,29 @@ export function useCachedFeed<T>(
 
 /* ── /api/feeds consumers ───────────────────────────────────────────── */
 
-interface GhRepoResponse { stars?: number; pushed?: string; issues?: number; issueAt?: string | null }
-interface FeedItemsResponse<I> { items?: I[] }
+interface GhRepoResponse { status?: string; stars?: number; pushed?: string; issues?: number; issueAt?: string | null }
+interface FeedItemsResponse<I> { status?: string; items?: I[] }
+
+/** Pure normalizers rejecting degraded-200 (`status: "unavailable"`) envelopes so
+ *  useCachedFeed routes them to `fail()` without clobbering 24h last-good cache. */
+export function parseRepoPulseResponse(raw: unknown): RepoPulse | null {
+  const r = raw as GhRepoResponse | null;
+  if (!r || typeof r !== "object" || r.status === "unavailable") return null;
+  return typeof r.stars === "number" && typeof r.pushed === "string" && typeof r.issues === "number"
+    // `issueAt` is deliberately NOT part of the guard above. It is
+    // normalized, not required: a visitor holding a cache entry written
+    // before this field existed still has good stars/pushed/issues, and
+    // failing the whole guard would throw that away for up to 24h to
+    // punish a missing optional. Absent/malformed → null → renders "—".
+    ? { stars: r.stars, pushed: r.pushed, issues: r.issues, issueAt: typeof r.issueAt === "string" ? r.issueAt : null }
+    : null;
+}
+
+export function parseFeedItemsResponse<I>(raw: unknown): I[] | null {
+  const r = raw as FeedItemsResponse<I> | null;
+  if (!r || typeof r !== "object" || r.status === "unavailable" || !Array.isArray(r.items)) return null;
+  return r.items;
+}
 
 /**
  * `pushed` and `issueAt` are two independent signals and must stay that way.
@@ -197,16 +218,7 @@ export function useRepoPulse(repo: string): { pulse: RepoPulse | null; at: numbe
   // sweeper is more code and more failure modes than ~1 KB justifies.
   const id = repo ? `gh.v2.${repo}` : null;
   const { data, at, state } = useCachedFeed<RepoPulse>(id, () =>
-    getJSON<GhRepoResponse>(`${FEED_PROXY}?src=ghrepo&repo=${encodeURIComponent(repo)}`).then((r) =>
-      r && typeof r.stars === "number" && typeof r.pushed === "string" && typeof r.issues === "number"
-        // `issueAt` is deliberately NOT part of the guard above. It is
-        // normalized, not required: a visitor holding a cache entry written
-        // before this field existed still has good stars/pushed/issues, and
-        // failing the whole guard would throw that away for up to 24h to
-        // punish a missing optional. Absent/malformed → null → renders "—".
-        ? { stars: r.stars, pushed: r.pushed, issues: r.issues, issueAt: typeof r.issueAt === "string" ? r.issueAt : null }
-        : null,
-    ),
+    getJSON<GhRepoResponse>(`${FEED_PROXY}?src=ghrepo&repo=${encodeURIComponent(repo)}`).then(parseRepoPulseResponse),
   );
   return { pulse: data, at, state };
 }
@@ -225,9 +237,7 @@ export function useMrlIssues(n = 6): { issues: MrlIssue[] | null; at: number | n
   // switches `n` hit a cache entry sized for a different `n` and silently
   // render the wrong item count for up to 24h.
   const { data, at, state } = useCachedFeed<MrlIssue[]>(`mrl.issues.${n}`, () =>
-    getJSON<FeedItemsResponse<MrlIssue>>(`${FEED_PROXY}?src=mrl&n=${n}`).then((r) =>
-      Array.isArray(r?.items) ? r.items : null,
-    ),
+    getJSON<FeedItemsResponse<MrlIssue>>(`${FEED_PROXY}?src=mrl&n=${n}`).then(parseFeedItemsResponse<MrlIssue>),
   );
   return { issues: data, at, state };
 }
@@ -237,9 +247,7 @@ export interface BlogPost { title: string; url: string; date: string }
 export function useMoneroBlog(n = 5): { posts: BlogPost[] | null; at: number | null; state: FeedState } {
   // Same reasoning as useMrlIssues: `n` is folded into the id.
   const { data, at, state } = useCachedFeed<BlogPost[]>(`getmonero.blog.${n}`, () =>
-    getJSON<FeedItemsResponse<BlogPost>>(`${FEED_PROXY}?src=getmonero&n=${n}`).then((r) =>
-      Array.isArray(r?.items) ? r.items : null,
-    ),
+    getJSON<FeedItemsResponse<BlogPost>>(`${FEED_PROXY}?src=getmonero&n=${n}`).then(parseFeedItemsResponse<BlogPost>),
   );
   return { posts: data, at, state };
 }
@@ -383,9 +391,7 @@ export function useReleaseNotes(n = 12): { releases: ReleaseNote[] | null; at: n
   // p3·12 applied when it pruned the three dead `mh:v1:` kinds rather than
   // bumping the whole schema.
   const { data, at, state } = useCachedFeed<ReleaseNote[]>(`pulls.releases.${n}`, () =>
-    getJSON<FeedItemsResponse<ReleaseNote>>(`${FEED_PROXY}?src=pulls&n=${n}`).then((r) =>
-      Array.isArray(r?.items) ? r.items : null,
-    ),
+    getJSON<FeedItemsResponse<ReleaseNote>>(`${FEED_PROXY}?src=pulls&n=${n}`).then(parseFeedItemsResponse<ReleaseNote>),
   );
   return { releases: data, at, state };
 }

@@ -57,6 +57,8 @@ const {
   buildEnvelope,
   storeRead,
 } = require('./_releases-core.js');
+const { hasUnknownKey } = require('./_query.js');
+const RELEASES_ALLOWED_KEYS = new Set(['src']);
 
 /* The store IS the cache, so the edge TTL is short on purpose: it exists to
    collapse a burst of visitors into one store read, not to hold data. A long
@@ -79,7 +81,23 @@ const CACHE_CONTROL = 's-maxage=300';
 const CACHE_CONTROL_DEGRADED = 's-maxage=30';
 
 module.exports = async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 200;
+    return res.end();
+  }
+  if (req.method !== 'GET') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.statusCode = 405;
+    return res.end(JSON.stringify({ error: 'GET only' }));
+  }
+
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+
+  if (hasUnknownKey(req, RELEASES_ALLOWED_KEYS)) {
+    res.statusCode = 400;
+    res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);
+    return res.end(JSON.stringify({ error: 'unknown parameter' }));
+  }
 
   const src = String(req.query?.src || SOURCE).toLowerCase();
 
@@ -93,7 +111,7 @@ module.exports = async (req, res) => {
     res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);
     return res.end(
       JSON.stringify({
-        ...buildEnvelope({ store: 'error', note: `unknown src "${src}"` }),
+        ...buildEnvelope({ store: 'error', note: 'unknown src' }),
         source: src,
         error: 'unknown src',
         allowed: [SOURCE],
@@ -139,7 +157,7 @@ module.exports = async (req, res) => {
       ? 'the store holds no ledger yet — /api/cron/releases has not written one'
       : hit.state === 'unconfigured'
         ? 'this deployment has no store credentials (KV_REST_API_URL / KV_REST_API_TOKEN)'
-        : `the store did not answer usefully: ${hit.detail || 'unknown'}`;
+        : 'the store did not answer usefully';
 
   res.statusCode = 200;
   res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);

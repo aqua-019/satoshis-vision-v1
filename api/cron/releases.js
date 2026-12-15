@@ -98,8 +98,8 @@ module.exports = async (req, res) => {
   const commits = commitsR.status === 'fulfilled' ? mapAllCommits(commitsR.value, COMMITS_CAP) : null;
 
   const errors = [];
-  if (pullsR.status === 'rejected') errors.push(`pulls: ${String(pullsR.reason?.message || pullsR.reason)}`);
-  if (commitsR.status === 'rejected') errors.push(`commits: ${String(commitsR.reason?.message || commitsR.reason)}`);
+  if (pullsR.status === 'rejected') errors.push('pulls fetch failed');
+  if (commitsR.status === 'rejected') errors.push('commits fetch failed');
 
   /* Nothing recovered — do not touch the store. The previous blob, however
      old, is strictly better than an empty one, and `polledAt` will show its
@@ -136,7 +136,7 @@ module.exports = async (req, res) => {
   const w = await storeWrite(blob);
   if (!w.ok) {
     res.statusCode = 500;
-    return res.end(JSON.stringify({ ok: false, startedAt, errors: errors.concat(`store: ${w.detail}`) }));
+    return res.end(JSON.stringify({ ok: false, startedAt, errors: errors.concat('store write failed') }));
   }
 
   res.statusCode = 200;

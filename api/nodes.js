@@ -22,6 +22,8 @@
    ═══════════════════════════════════════════════════════════════ */
 
 const { boundedJson, MAX_UPSTREAM_BYTES } = require('./_bounded.js');
+const { hasUnknownKey } = require('./_query.js');
+const ALLOWED_KEYS = new Set();
 
 const GRACE_MS = 30 * 60 * 1000; // 30 minutes
 
@@ -314,6 +316,11 @@ module.exports = async function handler(req, res) {
 
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'GET only' });
+    return;
+  }
+
+  if (hasUnknownKey(req, ALLOWED_KEYS)) {
+    res.status(400).json({ error: 'unknown parameter' });
     return;
   }
 

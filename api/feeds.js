@@ -57,12 +57,36 @@
 
 const { boundedJson, boundedText, MAX_UPSTREAM_BYTES } = require("./_bounded.js");
 const { storeRead, mapAllCommits } = require("./_releases-core.js");
+const { hasUnknownKey } = require("./_query.js");
+
+const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle"]);
+const FEEDS_SRC_KEYS = {
+  getmonero: new Set(["src", "n"]),
+  mrl: new Set(["src", "n"]),
+  commits: new Set(["src", "n"]),
+  pulls: new Set(["src", "n"]),
+  ghrepo: new Set(["src", "repo"]),
+  x: new Set(["src", "handle", "n"]),
+};
+const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
 const FEEDS = {
   getmonero: "https://www.getmonero.org/feed.xml",
 };
 
-const X_HANDLES = { monero: "monero", moneroresearchl: "MoneroResearchL" };
+const X_HANDLES = Object.freeze(
+  Object.assign(Object.create(null), { monero: "monero", moneroresearchl: "MoneroResearchL" }),
+);
+
+/** Only emit links with an explicit https: scheme (X4 / L4). */
+function isHttpsUrl(u) {
+  if (typeof u !== "string" || !u) return false;
+  try {
+    return new URL(u).protocol === "https:";
+  } catch (_) {
+    return false;
+  }
+}
 
 const DAY = 86400; // seconds
 
@@ -119,12 +143,13 @@ const GH_ALLOWED = [
 function parseAtom(xml, n) {
   const items = [];
   const entries = xml.split("<entry>").slice(1);
-  for (const e of entries.slice(0, n)) {
+  for (const e of entries) {
+    if (items.length >= n) break;
     const title = (e.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1] || "";
     const url = (e.match(/<link[^>]*href="([^"]+)"/) || [])[1] || "";
     const date = (e.match(/<published>([^<]+)<\/published>/) || [])[1]
       || (e.match(/<updated>([^<]+)<\/updated>/) || [])[1] || "";
-    if (!title || !url) continue;
+    if (!title || !isHttpsUrl(url)) continue;
     items.push({ title: decodeEntities(title.trim()), url, date });
   }
   return items;
@@ -188,7 +213,7 @@ function mapRepo(json) {
 function mapIssues(json) {
   const arr = Array.isArray(json) ? json : [];
   return arr
-    .filter((i) => i && !("pull_request" in i))
+    .filter((i) => i && !("pull_request" in i) && isHttpsUrl(i.html_url))
     .map((i) => ({
       n: i.number,
       t: i.title,
@@ -293,11 +318,14 @@ function mapPulls(json, cap) {
     const title = decodeEntities(String(p?.title || "")).trim();
     if (!title) continue; // a titleless release note is not a release note
 
+    const url = typeof p?.html_url === "string" ? p.html_url : "";
+    if (!isHttpsUrl(url)) continue;
+
     items.push({
       v,
       note: title,
       date: mergedAt.slice(0, 10),
-      url: typeof p?.html_url === "string" ? p.html_url : "",
+      url,
     });
   }
 
@@ -348,7 +376,8 @@ function mapLedgerCommits(entries, cap = RELEASES_CAP) {
     if (items.length >= limit) break;
     const sha = typeof c?.sha === "string" ? c.sha : "";
     const rawNote = typeof c?.note === "string" ? c.note.trim() : "";
-    if (!sha || !rawNote) continue;
+    const url = typeof c?.url === "string" ? c.url : "";
+    if (!sha || !rawNote || !isHttpsUrl(url)) continue;
     const short = typeof c?.short === "string" && c.short ? c.short : sha.slice(0, 7);
     const parsed = parseCommitVersion(rawNote);
     items.push({
@@ -356,7 +385,7 @@ function mapLedgerCommits(entries, cap = RELEASES_CAP) {
       note: parsed ? parsed.note : rawNote,
       date: typeof c?.date === "string" ? c.date.slice(0, 10) : "",
       sha,
-      url: typeof c?.url === "string" ? c.url : "",
+      url,
     });
   }
   return items;
@@ -465,10 +494,7 @@ async function getSelfCommitsFallback(cap) {
 async function getXPosts(handle, n) {
   const token = process.env.X_BEARER_TOKEN;
   if (!token) {
-    const err = new Error("X_BEARER_TOKEN not configured");
-    err.code = 501;
-    err.hint = "X has no unauthenticated read API. Set X_BEARER_TOKEN (paid tier) to enable, or leave the Future tab's X accounts as link-outs.";
-    throw err;
+    throw new Error("x_unconfigured");
   }
   const auth = { Authorization: "Bearer " + token };
   const u = await fetchBoundedJson(`https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}`, {
@@ -483,18 +509,53 @@ async function getXPosts(handle, n) {
     `https://api.x.com/2/users/${uid}/tweets?max_results=${Math.max(5, n)}&tweet.fields=created_at&exclude=retweets,replies`,
     { headers: auth, timeoutMs: 8000, label: "X timeline" }
   );
-  return (d.data || []).slice(0, n).map((tw) => ({
-    title: tw.text.length > 140 ? tw.text.slice(0, 137) + "…" : tw.text,
-    url: `https://x.com/${handle}/status/${tw.id}`,
-    date: tw.created_at || "",
-  }));
+  const out = [];
+  for (const tw of d.data || []) {
+    if (out.length >= n) break;
+    const id = String(tw?.id || "");
+    if (!/^[0-9]+$/.test(id)) continue;
+    const url = `https://x.com/${handle}/status/${id}`;
+    if (!isHttpsUrl(url)) continue;
+    const text = String(tw?.text || "");
+    out.push({
+      title: text.length > 140 ? text.slice(0, 137) + "…" : text,
+      url,
+      date: tw?.created_at || "",
+    });
+  }
+  return out;
 }
 
 module.exports = async (req, res) => {
-  const src = String(req.query?.src || "getmonero").toLowerCase();
-  const n = Math.min(Math.max(parseInt(req.query?.n, 10) || 5, 1), 20);
+  if (req.method === "OPTIONS") {
+    res.statusCode = 200;
+    return res.end();
+  }
+  if (req.method !== "GET") {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.statusCode = 405;
+    return res.end(JSON.stringify({ error: "GET only" }));
+  }
 
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+
+  if (hasUnknownKey(req, FEEDS_ALLOWED_KEYS)) {
+    res.statusCode = 400;
+    return res.end(JSON.stringify({ error: "unknown parameter" }));
+  }
+
+  const src = String(req.query?.src || "getmonero").toLowerCase();
+  if (!Object.hasOwn(FEEDS_SRC_KEYS, src)) {
+    res.statusCode = 400;
+    return res.end(JSON.stringify({ error: "unknown src" }));
+  }
+  if (hasUnknownKey(req, FEEDS_SRC_KEYS[src])) {
+    res.statusCode = 400;
+    return res.end(JSON.stringify({ error: "unknown parameter" }));
+  }
+
+  const n = Math.min(Math.max(parseInt(req.query?.n, 10) || 5, 1), 20);
+  let canonicalForError = null;
 
   try {
     if (src === "ghrepo") {
@@ -504,19 +565,14 @@ module.exports = async (req, res) => {
       const parsed = parseRepoParam(repoParam);
       if (!parsed) {
         res.statusCode = 400;
-        return res.end(JSON.stringify({
-          error: "invalid repo",
-          hint: "repo must look like owner/name (letters, digits, ., _, - only; max 100 chars; exactly one slash; no \"..\")",
-        }));
+        return res.end(JSON.stringify({ error: "invalid repo" }));
       }
       const canonical = canonicalRepo(parsed);
       if (!canonical) {
         res.statusCode = 400;
-        return res.end(JSON.stringify({
-          error: "invalid repo",
-          hint: "repo is not in the allowlist: " + GH_ALLOWED.join(", "),
-        }));
+        return res.end(JSON.stringify({ error: "invalid repo" }));
       }
+      canonicalForError = canonical;
       const { fields, issuesDegraded } = await getGhRepo(canonical);
       // A transiently issue-less payload gets the short negative TTL instead
       // of 24h, so one blipped upstream can't blank a repo's issue age for a
@@ -604,17 +660,14 @@ module.exports = async (req, res) => {
       items = await getMoneroBlog(n);
     } else if (src === "mrl") {
       items = await getMrlIssues(n);
-    } else if (src === "x") {
+    } else {
       const raw = String(req.query?.handle || "monero").toLowerCase();
-      const handle = X_HANDLES[raw];
+      const handle = Object.hasOwn(X_HANDLES, raw) ? X_HANDLES[raw] : null;
       if (!handle) {
         res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "unknown handle", allowed: Object.keys(X_HANDLES) }));
+        return res.end(JSON.stringify({ error: "unknown handle" }));
       }
       items = await getXPosts(handle, n);
-    } else {
-      res.statusCode = 400;
-      return res.end(JSON.stringify({ error: "unknown src", allowed: ["getmonero", "mrl", "ghrepo", "x", "commits", "pulls"] }));
     }
 
     // Cache at the edge for 24h; serve stale for another 24h while
@@ -622,14 +675,40 @@ module.exports = async (req, res) => {
     res.setHeader("Cache-Control", `s-maxage=${DAY}, stale-while-revalidate=${DAY}`);
     res.statusCode = 200;
     return res.end(JSON.stringify({ source: src, fetchedAt: new Date().toISOString(), items }));
-  } catch (e) {
-    res.statusCode = e.code === 501 ? 501 : 502;
-    // Short negative cache — don't hammer a broken upstream, don't sit on
-    // a stale error for a full day either.
-    res.setHeader("Cache-Control", "s-maxage=300");
-    return res.end(JSON.stringify({ error: String(e.message || e), hint: e.hint || null }));
+  } catch (_) {
+    // Degraded 200 (X4 / H3): Vercel never caches 5xx/501 responses, so upstream
+    // failures answer 200 with status: "unavailable" and s-maxage=30, keeping
+    // the endpoint's existing envelope and leaking no exception detail.
+    res.setHeader("Cache-Control", "s-maxage=30");
+    res.statusCode = 200;
+    if (src === "ghrepo") {
+      return res.end(JSON.stringify({
+        source: src,
+        status: "unavailable",
+        fetchedAt: new Date().toISOString(),
+        repo: canonicalForError,
+      }));
+    }
+    if (src === "pulls" || src === "commits") {
+      return res.end(JSON.stringify({
+        source: src,
+        status: "unavailable",
+        fetchedAt: new Date().toISOString(),
+        repo: SELF_REPO,
+        items: [],
+      }));
+    }
+    return res.end(JSON.stringify({
+      source: src,
+      status: "unavailable",
+      fetchedAt: new Date().toISOString(),
+      items: [],
+    }));
   }
 };
+
+module.exports.isHttpsUrl = isHttpsUrl;
+module.exports.VALID_SRCS = VALID_SRCS;
 
 module.exports.parseAtom = parseAtom;
 module.exports.decodeEntities = decodeEntities;

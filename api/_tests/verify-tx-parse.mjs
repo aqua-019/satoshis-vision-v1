@@ -6,6 +6,7 @@
 
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
+const xmrHandler = require('../xmr.js');
 const {
   parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex,
   FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState,
@@ -15,7 +16,8 @@ const {
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
   newUnsupportedEndpointsState, isEndpointUnsupported, endpointNodeOrder,
   listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
-} = require('../xmr.js');
+  handlePools, POOLS_CACHE_TTL_MS, _resetPoolsCache,
+} = xmrHandler;
 const { REFERENCE_MAINNET } = require('../_nodes.js');
 const { MAX_UPSTREAM_BYTES, boundedJson } = require('../_bounded.js');
 
@@ -945,6 +947,296 @@ console.log('\n— mempool failed-list honesty & degraded cache —');
     mpEmptyOk.tx_count === 0 && Array.isArray(mpEmptyOk.recent_txs) && mpEmptyOk.recent_txs.length === 0 &&
     mpEmptyOk.pool_list === 'ok' && mpEmptyOk.tx_count_reported === 0 &&
     cacheControlFor('mempool', mpEmptyOk) === 's-maxage=3, stale-while-revalidate=10');
+}
+
+/* ── X4 · /api/xmr query key strictness, fixed 404, & mining/pools cache ── */
+console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
+{
+  const makeMockRes = () => {
+    const headers = {};
+    const state = { status: null, body: null, ended: false };
+    const res = {
+      setHeader(k, v) { headers[k] = v; return res; },
+      status(c) { state.status = c; return res; },
+      json(b) { state.body = b; state.ended = true; return res; },
+      end() { state.ended = true; return res; },
+    };
+    return { res, headers, state };
+  };
+  const origFetch = globalThis.fetch;
+  let strayFetches = 0;
+  globalThis.fetch = async () => { strayFetches++; throw new Error('unexpected network fetch'); };
+  try {
+    // Unknown global key
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'mempool', rogue: '1' }, url: '/api/xmr/mempool?rogue=1' }, res);
+      check('xmr unknown global query key → 400 { error: "unknown parameter" } without echoing input',
+        state.status === 400 && state.body?.error === 'unknown parameter' && !JSON.stringify(state.body).includes('rogue'));
+    }
+    // Valid global key used on wrong subroute (e.g. ?page=1 on mempool, ?range=1d on blocks)
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'mempool', page: '1' }, url: '/api/xmr/mempool?page=1' }, res);
+      check('xmr disallowed per-subroute key (?page=1 on mempool) → 400 { error: "unknown parameter" }',
+        state.status === 400 && state.body?.error === 'unknown parameter');
+    }
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'blocks', limit: '10', range: '1d' }, url: '/api/xmr/blocks?limit=10&range=1d' }, res);
+      check('xmr disallowed per-subroute key (?range=1d on blocks) → 400 { error: "unknown parameter" }',
+        state.status === 400 && state.body?.error === 'unknown parameter');
+    }
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'network/difficulty', range: '1d', limit: '5' }, url: '/api/xmr/network/difficulty?range=1d&limit=5' }, res);
+      check('xmr disallowed per-subroute key (?limit=5 on network/difficulty) → 400 { error: "unknown parameter" }',
+        state.status === 400 && state.body?.error === 'unknown parameter');
+    }
+    // _p rewrite param stays allowed and routes into subroute validation
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid' }, url: '/api/xmr?_p=tx/not-a-txid' }, res);
+      check('xmr _p rewrite param stays accepted and reaches txid validation (400 Invalid txid)',
+        state.status === 400 && state.body?.error === 'Invalid txid' && !JSON.stringify(state.body).includes('not-a-txid'));
+    }
+    // Unknown subroute → fixed 404 with no echoed sub-path
+    {
+      const { res, state } = makeMockRes();
+      await xmrHandler({ method: 'GET', query: { _p: 'secret-probe-path' }, url: '/api/xmr?_p=secret-probe-path' }, res);
+      check('xmr unknown subroute → fixed 404 { error: "Unknown endpoint" } echoing no path',
+        state.status === 404 && state.body?.error === 'Unknown endpoint' && !JSON.stringify(state.body).includes('secret-probe-path'));
+    }
+    check('all xmr rejection checks made 0 upstream fetch calls', strayFetches === 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // -14 fix round 1: Vercel rewrite `/api/xmr/:path*` -> `/api/xmr?_p=:path*` also
+  // passes `:path*` as `path` in the query string alongside `_p`.
+  {
+    const savedFetch = globalThis.fetch;
+    let echoFetchCalls = 0;
+    const isUnknownParam400 = (st) => st.status === 400 && st.body?.error === 'unknown parameter';
+    globalThis.fetch = async (url, opts) => {
+      echoFetchCalls++;
+      if (String(url).endsWith('/get_transaction_pool_stats')) {
+        return { ok: true, status: 200, json: async () => ({ pool_stats: { txs_total: 0, bytes_total: 0 } }) };
+      }
+      if (String(url).endsWith('/get_transaction_pool')) {
+        return { ok: true, status: 200, json: async () => ({ status: 'OK', transactions: [] }) };
+      }
+      const method = opts?.body ? JSON.parse(opts.body).method : '';
+      if (method === 'get_info') {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828632, target: 120, difficulty: 450000000000, block_weight_limit: 600000 } }) };
+      }
+      if (method === 'get_fee_estimate') {
+        return { ok: true, status: 200, json: async () => ({ result: { fees: NODE_TIERS } }) };
+      }
+      if (method === 'get_block_headers_range') {
+        return { ok: true, status: 200, json: async () => ({ result: { headers: [{ height: 3828631, hash: 'a'.repeat(64), timestamp: 1750000000, difficulty: 450000000000, block_weight: 50000, reward: 600000000000, num_txes: 2 }] } }) };
+      }
+      if (method === 'get_block') {
+        return { ok: true, status: 200, json: async () => ({ result: { block_header: { height: 3828631, hash: 'a'.repeat(64), timestamp: 1750000000, difficulty: 450000000000, block_weight: 50000, reward: 600000000000, num_txes: 0 }, miner_tx_hash: 'b'.repeat(64), tx_hashes: [], json: JSON.stringify({ miner_tx: { extra: [1] } }) } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: {} }) };
+    };
+    try {
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr/tip' }, res);
+        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not unknown-parameter 400)',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool' }, url: '/api/xmr/mempool' }, res);
+        check('xmr rewrite echo {_p:"mempool", path:"mempool"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'blocks', path: 'blocks', limit: '100' }, url: '/api/xmr/blocks?limit=100' }, res);
+        check('xmr rewrite echo {_p:"blocks", path:"blocks", limit:"100"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: 'block/3828631/txs', page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        check('xmr rewrite echo {_p:"block/3828631/txs", path:"block/3828631/txs", page:"1", limit:"25"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"] passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'network/hashrate', path: 'network/hashrate', range: '1d' }, url: '/api/xmr/network/hashrate?range=1d' }, res);
+        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid', path: 'tx/not-a-txid' }, url: '/api/xmr/tx/not-a-txid' }, res);
+        check('xmr rewrite echo {_p:"tx/not-a-txid", path:"tx/not-a-txid"} reaches txid validation (400 Invalid txid)',
+          state.status === 400 && state.body?.error === 'Invalid txid' && echoFetchCalls === beforeCalls);
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr?_p=tip&path=tip' }, res);
+        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip', rogue: '1' }, url: '/api/xmr?_p=tip&path=tip&rogue=1' }, res);
+        check('xmr rewrite echo + rogue key → still 400 { error: "unknown parameter" } echoing no "rogue" (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown parameter' &&
+          !JSON.stringify(state.body).includes('rogue') && echoFetchCalls === beforeCalls);
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool', page: '1' }, url: '/api/xmr?_p=mempool&path=mempool&page=1' }, res);
+        check('xmr rewrite echo + disallowed per-sub-route key (?page=1 on mempool) → still 400 (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown parameter' && echoFetchCalls === beforeCalls);
+      }
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  }
+
+  // mining/pools module-scope cache keyed on tip height, TTL 300 s
+  check('POOLS_CACHE_TTL_MS === 300_000 (300 s)', POOLS_CACHE_TTL_MS === 300_000);
+  _resetPoolsCache();
+
+  const makeHeaders = (tip, count = 1000) => {
+    const start = tip - count;
+    return Array.from({ length: count }, (_, i) => ({ height: start + i }));
+  };
+  const makeMinerBlock = (tagHex) => {
+    const bytes = [];
+    for (let i = 0; i < tagHex.length; i += 2) bytes.push(parseInt(tagHex.slice(i, i + 2), 16));
+    return { json: JSON.stringify({ miner_tx: { extra: bytes } }) };
+  };
+  const P2POOL_EXTRA = Buffer.from('p2pool').toString('hex');
+
+  let tipCalls = 0;
+  let headerCalls = 0;
+  let blockCalls = 0;
+  const mockTip = (h) => async () => { tipCalls++; return { height: h, nettype: 'mainnet', synchronized: true }; };
+  const mockRpc = (tip, { headerCount = 1000, failBlockIdx = -1 } = {}) => {
+    let seenBlocks = 0;
+    return async (method) => {
+      if (method === 'get_block_headers_range') {
+        headerCalls++;
+        return { headers: makeHeaders(tip, headerCount) };
+      }
+      if (method === 'get_block') {
+        const idx = seenBlocks++;
+        blockCalls++;
+        if (idx === failBlockIdx) return null;
+        return makeMinerBlock(P2POOL_EXTRA);
+      }
+      return null;
+    };
+  };
+
+  // Cold miss at height 3828500
+  const p1 = await handlePools({
+    now: T0_MS,
+    knownTipHeight: 3828500,
+    tipInfoFn: mockTip(3828500),
+    rpcFn: mockRpc(3828500),
+  });
+  check('handlePools cold miss computes 1000-block sample (1 tip + 1 headers + 100 get_block)',
+    p1.period_blocks === 1000 && p1.pools.length === 1 && p1.pools[0].name === 'P2Pool' &&
+    tipCalls === 1 && headerCalls === 1 && blockCalls === 100);
+
+  // Warm repeat inside TTL at same tip height -> 0 RPC calls!
+  tipCalls = headerCalls = blockCalls = 0;
+  const p2 = await handlePools({
+    now: T0_MS + 60_000,
+    knownTipHeight: 3828500,
+    tipInfoFn: mockTip(3828500),
+    rpcFn: mockRpc(3828500),
+  });
+  check('handlePools warm repeat inside 300s TTL makes 0 RPC calls and returns cached data',
+    tipCalls === 0 && headerCalls === 0 && blockCalls === 0 &&
+    JSON.stringify(p2) === JSON.stringify(p1));
+
+  // Tip height advances -> invalidates and recomputes
+  tipCalls = headerCalls = blockCalls = 0;
+  const p3 = await handlePools({
+    now: T0_MS + 65_000,
+    knownTipHeight: 3828501,
+    tipInfoFn: mockTip(3828501),
+    rpcFn: mockRpc(3828501),
+  });
+  check('handlePools recomputes when tip height advances',
+    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 && p3.period_blocks === 1000);
+
+  // TTL expires -> recomputes even at same tip height
+  tipCalls = headerCalls = blockCalls = 0;
+  const p4 = await handlePools({
+    now: T0_MS + 65_000 + POOLS_CACHE_TTL_MS + 1,
+    knownTipHeight: 3828501,
+    tipInfoFn: mockTip(3828501),
+    rpcFn: mockRpc(3828501),
+  });
+  check('handlePools recomputes after 300s TTL expires',
+    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 && p4.period_blocks === 1000);
+
+  // Failed / partial results are NEVER cached as good
+  _resetPoolsCache();
+  tipCalls = headerCalls = blockCalls = 0;
+  const pNull = await handlePools({
+    now: T0_MS,
+    knownTipHeight: 3828500,
+    tipInfoFn: async () => { tipCalls++; return null; },
+    rpcFn: mockRpc(3828500),
+  });
+  check('handlePools failed tip returns empty and does NOT populate cache',
+    pNull.period_blocks === 0 && pNull.pools.length === 0 && tipCalls === 1 &&
+    cacheControlFor('mining/pools', pNull) === 's-maxage=30');
+
+  // Partial headers (< expected 1000) -> NOT cached
+  tipCalls = headerCalls = blockCalls = 0;
+  const pPartialHeaders = await handlePools({
+    now: T0_MS + 1000,
+    knownTipHeight: 3828500,
+    tipInfoFn: mockTip(3828500),
+    rpcFn: mockRpc(3828500, { headerCount: 500 }),
+  });
+  tipCalls = headerCalls = blockCalls = 0;
+  await handlePools({
+    now: T0_MS + 2000,
+    knownTipHeight: 3828500,
+    tipInfoFn: mockTip(3828500),
+    rpcFn: mockRpc(3828500, { failBlockIdx: 3 }),
+  });
+  check('handlePools partial headers are NOT cached (subsequent call retries)',
+    pPartialHeaders.period_blocks === 500 && tipCalls === 1 && headerCalls === 1);
+
+  // Partial sample (1 failed get_block out of 100) -> NOT cached
+  tipCalls = headerCalls = blockCalls = 0;
+  const pGoodAfterPartial = await handlePools({
+    now: T0_MS + 3000,
+    knownTipHeight: 3828500,
+    tipInfoFn: mockTip(3828500),
+    rpcFn: mockRpc(3828500),
+  });
+  check('handlePools partial sample failure is NOT cached (subsequent call retries and succeeds)',
+    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 &&
+    pGoodAfterPartial.period_blocks === 1000 &&
+    cacheControlFor('mining/pools', pGoodAfterPartial) === 's-maxage=300, stale-while-revalidate=600');
+
+  _resetPoolsCache();
 }
 
 if (failed > 0) {

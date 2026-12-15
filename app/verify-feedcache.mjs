@@ -31,7 +31,12 @@ const RESOLVE_TS_FALLBACK = `
 register(`data:text/javascript,${encodeURIComponent(RESOLVE_TS_FALLBACK)}`, import.meta.url);
 
 const f = await import('./src/data/useCachedFeed.ts');
-const { feedCacheKey, readFeedCache, writeFeedCache, agoStr, isStale, FEED_TTL, FEED_PREFIX } = f;
+const {
+  feedCacheKey, readFeedCache, writeFeedCache, agoStr, isStale, FEED_TTL, FEED_PREFIX,
+  parseRepoPulseResponse, parseFeedItemsResponse,
+} = f;
+const { parseSpotMarket } = await import('./src/data/map.ts');
+const { parseTickersResponse } = await import('./src/data/useTickers.ts');
 
 let fail = false;
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
@@ -138,6 +143,58 @@ ok(agoStr('garbage', t0) === '—', 'agoStr: garbage → "—"');
      'useRepoPulse returns { pulse, at, state } like its three siblings');
   ok(/export const repoPulseEndpoint/.test(body),
      'the repo-pulse endpoint is exported so a failing surface can name it');
+}
+
+// 8) X4 degraded-200 readers: every client reader of /api/feeds and /api/coingecko
+//    MUST treat HTTP 200 { status: "unavailable", ... } identically to a failed
+//    fetch — returning null so hooks keep last-good cache / em-dash and NEVER
+//    render 0 or an empty list as live.
+{
+  // /api/feeds?src=ghrepo (useRepoPulse)
+  ok(parseRepoPulseResponse({ status: 'unavailable', stars: 0, pushed: '', issues: 0 }) === null,
+    'parseRepoPulseResponse rejects degraded-200 { status: "unavailable" } → null');
+  ok(parseRepoPulseResponse({ status: 'unavailable' }) === null,
+    'parseRepoPulseResponse rejects minimal degraded-200 → null');
+  const livePulse = parseRepoPulseResponse({ stars: 9200, pushed: '2026-12-15T00:00:00Z', issues: 412, issueAt: '2026-12-14T12:00:00Z' });
+  ok(livePulse !== null && livePulse.stars === 9200 && livePulse.issues === 412,
+    'parseRepoPulseResponse accepts valid live repo pulse');
+
+  // /api/feeds?src=mrl|getmonero|pulls (useMrlIssues, useMoneroBlog, useReleaseNotes)
+  ok(parseFeedItemsResponse({ source: 'mrl', status: 'unavailable', items: [] }) === null,
+    'parseFeedItemsResponse rejects degraded-200 { status: "unavailable", items: [] } → null (never empty list)');
+  ok(parseFeedItemsResponse({ source: 'getmonero', status: 'unavailable', items: [{ title: 'x' }] }) === null,
+    'parseFeedItemsResponse rejects degraded-200 even if items is non-empty → null');
+  const liveItems = parseFeedItemsResponse({ source: 'mrl', items: [{ title: 'FCMP++', url: 'https://github.com/monero-project/research-lab/issues/1' }] });
+  ok(Array.isArray(liveItems) && liveItems.length === 1,
+    'parseFeedItemsResponse accepts valid live items array');
+
+  // /api/coingecko?path=simple/price (xmrirish-feed marketTick)
+  ok(parseSpotMarket({ status: 'unavailable', monero: { usd: 0 } }) === null,
+    'parseSpotMarket rejects degraded-200 { status: "unavailable" } → null (never 0)');
+  ok(parseSpotMarket({ monero: { usd: 0 } }) === null,
+    'parseSpotMarket rejects zero-price spot payload → null');
+  const liveSpot = parseSpotMarket({ monero: { usd: 215.4, usd_24h_change: 1.8 }, bitcoin: { usd: 98000, usd_24h_change: 0.4 } });
+  ok(liveSpot !== null && liveSpot.monero?.usd === 215.4,
+    'parseSpotMarket accepts valid live spot payload');
+
+  // /api/coingecko?path=coins/monero/tickers (useTickers)
+  ok(parseTickersResponse({ status: 'unavailable', tickers: [] }) === null,
+    'parseTickersResponse rejects degraded-200 { status: "unavailable", tickers: [] } → null (never empty list)');
+  ok(parseTickersResponse({ tickers: [] }) === null,
+    'parseTickersResponse rejects empty tickers list → null');
+  const liveTickers = parseTickersResponse({
+    tickers: [{
+      base: 'XMR', target: 'USDT',
+      market: { name: 'Kraken', identifier: 'kraken' },
+      converted_volume: { usd: 12_500_000 },
+      bid_ask_spread_percentage: 0.08,
+      trust_score: 'green',
+      is_anomaly: false,
+      is_stale: false,
+    }],
+  });
+  ok(Array.isArray(liveTickers) && liveTickers.length === 1 && liveTickers[0].venue === 'Kraken',
+    'parseTickersResponse accepts valid live tickers payload');
 }
 
 console.log(fail ? '\n❌ verify-feedcache FAILED' : '\n✅ verify-feedcache: all assertions passed');

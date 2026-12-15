@@ -62,6 +62,8 @@
    infer it. */
 
 const { referenceNodes, primaryNode, REFERENCE_MAINNET } = require('./_nodes.js');
+const { hasUnknownKey } = require('./_query.js');
+const ALLOWED_KEYS = new Set();
 
 /* Strip credentials and scheme, keep host:port. Reference hosts drawn from
    the PUBLIC default array are safe to name (already in git, see
@@ -124,6 +126,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'GET') { res.status(405).json({ error: 'GET only' }); return; }
+  if (hasUnknownKey(req, ALLOWED_KEYS)) { res.status(400).json({ error: 'unknown parameter' }); return; }
 
   const mainnetRef = referenceNodes('mainnet');
 

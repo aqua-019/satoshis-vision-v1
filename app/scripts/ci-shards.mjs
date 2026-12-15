@@ -1,0 +1,95 @@
+/**
+ * app/scripts/ci-shards.mjs — single source of truth for CI hardening shards (V7-00b).
+ *
+ * Balances all 50 browser hardening gates (45 from `verify:e2e` plus the 5
+ * standalone gates `verify-fit`, `verify-mobile`, `verify-perf`,
+ * `verify-tracking`, `verify-memstats`) across 5 parallel shards so each
+ * shard finishes in ~7m50s–8m20s on ubuntu-24.04 (including ~73s setup),
+ * cutting the hardening wall clock from ~35m2s (run 49558857800) to ~9–11m.
+ *
+ * Placement invariants (asserted by app/verify-shards.mjs):
+ *   - Every gate in `verify:e2e` + the 5 standalone gates appears exactly once,
+ *     with arguments intact (`node verify-redirects.mjs --live`).
+ *   - `verify:static` runs once, in STATIC_SHARD (shard 1).
+ *   - `verify-vitals.mjs` and `verify-perf.mjs` run together in VITALS_SHARD
+ *     (shard 5), with `verify-vitals.mjs` last; only shard 5 uploads
+ *     `vitals-measurements` from `app/.perf/`.
+ *   - The heaviest gates (`memviews` 206s, `tracking` 186s, `memphone` 170s,
+ *     `hydrate` 169s, `coldboot` 105s, `vitals` 101s, `mobile` 95s, `nav` 87s
+ *     in run 49558857800) are spread across distinct shards.
+ */
+
+export const STATIC_SHARD = 1;
+export const VITALS_SHARD = 5;
+
+export const CI_SHARDS = Object.freeze([
+  // Shard 1 (~393s gates + ~4s verify:static = ~397s; anchor: verify-memviews 206s)
+  Object.freeze([
+    'node verify-coldboot-live.mjs',
+    'node verify-palette.mjs',
+    'node verify-charts.mjs',
+    'node verify-memviews.mjs',
+    'node verify-glide.mjs',
+    'node verify-fit.mjs',
+    'node verify-memstats.mjs',
+    'node verify-peers.mjs',
+    'node verify-superstress.mjs',
+    'node verify-explorer.mjs',
+    'node verify-mine.mjs',
+    'node verify-site.mjs',
+    'node verify-terms.mjs',
+    'node verify-thesis.mjs',
+  ]),
+
+  // Shard 2 (~401s gates; anchor: verify-tracking 186s)
+  Object.freeze([
+    'node verify-memdetail.mjs',
+    'node verify-tor.mjs',
+    'node verify-future.mjs',
+    'node verify-protocol.mjs',
+    'node verify-releases-dom.mjs',
+    'node verify-legality.mjs',
+    'node verify-tracking.mjs',
+    'node verify-contrast.mjs',
+    'node verify-roles.mjs',
+    'node verify-nojs.mjs',
+    'node verify-redirects.mjs --live',
+    'node verify-allreal-dom.mjs',
+  ]),
+
+  // Shard 3 (~401s gates; anchors: verify-memphone 170s, verify-nav 87s)
+  Object.freeze([
+    'node verify-memphone.mjs',
+    'node verify-nav.mjs',
+    'node verify-shell.mjs',
+    'node verify-markets-dom.mjs',
+    'node verify-nodes-dom.mjs',
+    'node verify-ground.mjs',
+    'node verify-motion.mjs',
+    'node verify-failure.mjs',
+  ]),
+
+  // Shard 4 (~416s gates; anchors: verify-hydrate 169s, verify-mobile 95s)
+  Object.freeze([
+    'node verify-hydrate.mjs',
+    'node verify-mobile.mjs',
+    'node verify-degraded.mjs',
+    'node verify-origins.mjs',
+    'node verify-csp-dom.mjs',
+    'node verify-discrete.mjs',
+    'node verify-govern.mjs',
+    'node verify-reduce.mjs',
+    'node verify-resilience-dom.mjs',
+    'node verify-stream.mjs',
+  ]),
+
+  // Shard 5 (~409s gates; anchors: verify-coldboot 105s, verify-vitals 101s + verify-perf 44s; uploads .perf/)
+  Object.freeze([
+    'node verify-coldboot.mjs',
+    'node verify-orb.mjs',
+    'node verify-tiers-dom.mjs',
+    'node verify-cls.mjs',
+    'node verify-perf.mjs',
+    'node verify-vitals.mjs',
+  ]),
+]);

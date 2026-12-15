@@ -49,9 +49,9 @@ function mkRes() {
   };
 }
 
-async function callReleases(query = {}) {
+async function callReleases(query = {}, method = 'GET') {
   const res = mkRes();
-  await releases({ query, headers: {} }, res);
+  await releases({ method, query, headers: {} }, res);
   let json = null;
   try { json = JSON.parse(res.rec.body); } catch { /* leave null — asserted */ }
   return { ...res.rec, json };
@@ -434,6 +434,36 @@ R.group('11 · rev');
   R.ok(core.SOURCE === 'ledger', `SOURCE is the served src (${core.SOURCE})`);
   R.ok(core.STORE_KEY.includes(':v'), `the store key is versioned (${core.STORE_KEY})`);
   R.ok(core.BODY_CAP === 2000, `BODY_CAP is the advertised cap (${core.BODY_CAP})`);
+}
+
+/* ══ 12 · V7-00b strictness: methods, unknown keys, fixed error strings ══ */
+R.group('12 · V7-00b strictness (OPTIONS/405, unknown param, no exception leak)');
+{
+  process.env.KV_REST_API_URL = 'https://stub.upstash.io';
+  process.env.KV_REST_API_TOKEN = 'stub-token';
+  fetchCalls = [];
+  stubFetch([['/get/', () => { throw new Error('SENSITIVE_UPSTASH_INTERNAL_ERR'); }]]);
+
+  const opt = await callReleases({}, 'OPTIONS');
+  R.ok(opt.statusCode === 200 && opt.body === '' && fetchCalls.length === 0,
+    'OPTIONS -> 200 empty with 0 store calls');
+
+  const post = await callReleases({ src: 'ledger' }, 'POST');
+  R.ok(post.statusCode === 405 && post.json?.error === 'GET only' && fetchCalls.length === 0,
+    'POST -> 405 { error: "GET only" } with 0 store calls');
+
+  const badParam = await callReleases({ src: 'ledger', foo: '1' }, 'GET');
+  R.ok(badParam.statusCode === 400 && badParam.json?.error === 'unknown parameter' && fetchCalls.length === 0,
+    'unknown query key -> 400 { error: "unknown parameter" } with 0 store calls');
+
+  const thrown = await callReleases({ src: 'ledger' }, 'GET');
+  R.ok(thrown.statusCode === 200 && thrown.json?.store === 'error' &&
+    !thrown.body.includes('SENSITIVE_UPSTASH_INTERNAL_ERR'),
+    'store throw -> fixed note with zero exception message leaked to response body');
+
+  restoreFetch();
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
 }
 
 process.exit(R.finish());

@@ -11,6 +11,7 @@ import * as mh from './src/data/useMarketHistory.ts';
 const {
   cacheKey, readCache, writeCache, groupStatus, LS_PREFIX, LS_MAX_AGE_MS,
   seriesColor, PEER_PALETTE, MAJOR_PALETTE, XMR_COLOR, pruneLegacyCache, attachVolume,
+  unwrapCgBody, unwrapMarketsEnvelope,
 } = mh;
 
 let fail = false;
@@ -194,6 +195,53 @@ const peerColors1to5 = [1, 2, 3, 4, 5].map((i) => seriesColor('peers', i));
 ok(new Set(peerColors1to5).size === 5, 'seriesColor("peers", 1..5) are 5 distinct colours');
 const majorColors1to5 = [1, 2, 3, 4, 5].map((i) => seriesColor('majors', i));
 ok(new Set(majorColors1to5).size === 5, 'seriesColor("majors", 1..5) are 5 distinct colours');
+
+// 11) X4 degraded-200 rejection: /api/coingecko and /api/markets envelopes with
+//     status: "unavailable" MUST throw so cached() evicts the promise and the
+//     hook falls back to last-good cache ("stale") instead of rendering 0 / empty.
+{
+  let cgThrew = false;
+  try { unwrapCgBody({ status: 'unavailable', error: 'upstream unavailable' }); } catch { cgThrew = true; }
+  ok(cgThrew, 'unwrapCgBody throws on degraded-200 { status: "unavailable" }');
+
+  let cgChartThrew = false;
+  try { unwrapCgBody({ status: 'unavailable', prices: [], total_volumes: [] }); } catch { cgChartThrew = true; }
+  ok(cgChartThrew, 'unwrapCgBody throws on degraded-200 market_chart envelope');
+
+  const validOhlc = [[1750000000000, 300, 310, 295, 305]];
+  ok(unwrapCgBody(validOhlc) === validOhlc, 'unwrapCgBody passes valid OHLC array through');
+  const validChart = { prices: [[1750000000000, 300]], total_volumes: [[1750000000000, 50000]] };
+  ok(unwrapCgBody(validChart) === validChart, 'unwrapCgBody passes valid market_chart object through');
+
+  const degradedMarkets = {
+    v: 1,
+    days: 30,
+    fetchedAt: '2026-12-15T00:00:00Z',
+    partial: true,
+    status: 'unavailable',
+    meta: { status: 'unavailable', ath: null, athDate: null, atl: null, atlDate: null },
+    rankings: { peers: { status: 'unavailable', members: [] }, majors: { status: 'unavailable', members: [] } },
+    series: { peers: [], majors: [] },
+  };
+  let mktThrew = false;
+  try { unwrapMarketsEnvelope(degradedMarkets); } catch { mktThrew = true; }
+  ok(mktThrew, 'unwrapMarketsEnvelope throws on degraded-200 { status: "unavailable" }');
+
+  let mktBadThrew = false;
+  try { unwrapMarketsEnvelope(null); } catch { mktBadThrew = true; }
+  ok(mktBadThrew, 'unwrapMarketsEnvelope throws on null/malformed body');
+
+  const liveMarkets = {
+    v: 1,
+    days: 30,
+    fetchedAt: '2026-12-15T00:00:00Z',
+    partial: false,
+    meta: { status: 'live', ath: 517.62, athDate: '2021-05-07', atl: 0.21, atlDate: '2015-01-14' },
+    rankings: { peers: { status: 'live', members: [] }, majors: { status: 'live', members: [] } },
+    series: { peers: [], majors: [] },
+  };
+  ok(unwrapMarketsEnvelope(liveMarkets) === liveMarkets, 'unwrapMarketsEnvelope passes valid live envelope through');
+}
 
 console.log(fail ? '\n❌ verify-stale FAILED' : '\n✅ verify-stale: all assertions passed');
 process.exit(fail ? 1 : 0);

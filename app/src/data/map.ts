@@ -329,6 +329,14 @@ export function mapBlocks(arr: XmrBlock[], prev: MoneroLive): Partial<MoneroLive
   return { blocks: sorted.slice(0, BLOCKS_CAP).map((b) => toBlock(b, tip)) };
 }
 
+/** Reject degraded-200 (`status: "unavailable"`) or malformed spot bodies so
+ *  the market tier treats them identically to a failed fetch (never 0 / live). */
+export function parseSpotMarket(raw: unknown): CgPrice | null {
+  if (!raw || typeof raw !== "object" || (raw as { status?: unknown }).status === "unavailable") return null;
+  const xmr = (raw as CgPrice).monero?.usd;
+  return typeof xmr === "number" && Number.isFinite(xmr) && xmr > 0 ? (raw as CgPrice) : null;
+}
+
 /** /api/coingecko (simple/price) → market fields + appended priceSeries. */
 export function mapMarket(cg: CgPrice, prev: MoneroLive): Partial<MoneroLive> {
   const xmr = cg.monero?.usd;

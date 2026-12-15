@@ -63,6 +63,7 @@ import {
   applyWsMempool,
   applyWsNetwork,
   mapToMoneroLive,
+  parseSpotMarket,
   type SnapshotSources,
 } from "./map";
 
@@ -296,9 +297,9 @@ export function useXmrIrishFeed(): MoneroLive {
     return true;
   };
 
-  // ── MARKET tier (60s): CoinGecko spot ───────────────────────────────────
+  // ── MARKET tier (300s): CoinGecko spot ──────────────────────────────────
   const marketTick = async (signal: AbortSignal): Promise<boolean> => {
-    const market = await getJSON(COINGECKO, { signal });
+    const market = parseSpotMarket(await getJSON(COINGECKO, { signal }));
     /* v6.1.4: a market failure is now RECORDED. It still never marks the chain
        feed stale (feedDegraded excludes `market` — CoinGecko failing says
        nothing about node health), but it used to return here with no state
