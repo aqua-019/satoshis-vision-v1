@@ -398,10 +398,19 @@ function cached<T>(key: string, run: () => Promise<T>): Promise<T> {
 /* ── fetch helpers (no AbortSignal: the promise is shared via CACHE, so
    we guard React state with an `alive` flag instead of aborting it) ─── */
 
+/** Throw on a degraded-200 (`status: "unavailable"`) CoinGecko body so
+ *  `cached()` evicts the promise and callers follow the exact stale/retry path. */
+export function unwrapCgBody(j: unknown): unknown {
+  if (j && typeof j === "object" && !Array.isArray(j) && (j as { status?: unknown }).status === "unavailable") {
+    throw new Error("CG unavailable");
+  }
+  return j;
+}
+
 async function getJson(qs: string): Promise<unknown> {
   const r = await fetch(`/api/coingecko?${qs}`);
   if (!r.ok) throw new Error(`CG ${r.status}`);
-  return r.json();
+  return unwrapCgBody(await r.json());
 }
 
 /* The bases, as `days` values. Not a range set — see candle-data.ts: these are
@@ -572,12 +581,20 @@ interface MarketsEnvelope {
 
 interface CachedLine { data: number[]; t?: number[] }
 
+/** Throw on a degraded-200 (`status: "unavailable"`) or malformed /api/markets
+ *  envelope so callers drop to the last-good manifest/cache instead of caching an outage. */
+export function unwrapMarketsEnvelope(j: unknown): MarketsEnvelope {
+  const env = j as (MarketsEnvelope & { status?: unknown }) | null;
+  if (!env || typeof env !== "object" || env.status === "unavailable" || !env.rankings || !env.series) {
+    throw new Error("unavailable markets envelope");
+  }
+  return env;
+}
+
 async function getMarketsJson(days: number): Promise<MarketsEnvelope> {
   const r = await fetch(`/api/markets?days=${days}`);
   if (!r.ok) throw new Error(`markets ${r.status}`);
-  const j = (await r.json()) as MarketsEnvelope | null;
-  if (!j || typeof j !== "object" || !j.rankings || !j.series) throw new Error("malformed markets envelope");
-  return j;
+  return unwrapMarketsEnvelope(await r.json());
 }
 
 function fetchMarkets(days: number): Promise<MarketsEnvelope> {

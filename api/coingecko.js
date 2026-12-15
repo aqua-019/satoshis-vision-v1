@@ -4,19 +4,13 @@
    api.coingecko.com directly. Browser hits /api/coingecko?path=...
    and this function relays to the upstream CoinGecko v3 API.
 
-   Allowed upstream paths are pinned to what the site actually uses:
-     - simple/price                      (spot price + 24h change)
-     - coins/<id>/market_chart           (price line + total_volumes, any coin)
-     - coins/<id>/ohlc                   (real OHLC candles, any coin)
-     - coins/<id>/tickers                (real per-exchange volume/spread)
-   The <id> is restricted to [a-z0-9-]+ (no slashes), so the proxy can only
-   reach /coins/<id>/{market_chart,ohlc,tickers} — no arbitrary upstream traversal.
-
-   Usage:
-     /api/coingecko?path=simple/price&ids=bitcoin,monero&vs_currencies=usd
-     /api/coingecko?path=coins/monero/market_chart&vs_currency=usd&days=30
-     /api/coingecko?path=coins/monero/ohlc&vs_currency=usd&days=30
-     /api/coingecko?path=coins/monero/tickers
+   X3 (V7-00b): answers ONLY the five exact queries the site makes,
+   with canonical sorted parameter order and zero pass-through:
+     1. simple/price · ids=monero,bitcoin · vs_currencies=usd · include_24hr_change=true
+     2. coins/monero/ohlc · vs_currency=usd · days=30
+     3. coins/monero/market_chart · vs_currency=usd · days=90|365
+     4. coins/monero/market_chart · vs_currency=btc · days=90|365
+     5. coins/monero/tickers (no other params)
 
    ENV: COINGECKO_API_KEY (optional) — a free CoinGecko *demo* key, sent
    as 'x-cg-demo-api-key'. Shared with api/markets.js: both hit the same
@@ -25,14 +19,64 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import bounded from './_bounded.js';
+import queryUtils from './_query.js';
 const { boundedJson, MAX_UPSTREAM_BYTES } = bounded;
+const { hasUnknownKey, collectSingleParams } = queryUtils;
 
-const ALLOWED = [
-    /^simple\/price$/,
-    /^coins\/[a-z0-9-]+\/market_chart$/,  // any coin id, vs_currency=usd|btc
-    /^coins\/[a-z0-9-]+\/ohlc$/,          // real OHLC candles
-    /^coins\/[a-z0-9-]+\/tickers$/,       // real per-exchange volume/spread
-];
+export const NAMED_QUERIES = Object.freeze([
+    Object.freeze({
+        name: 'spot',
+        tier: 'spot',
+        path: 'simple/price',
+        params: Object.freeze({
+            ids: Object.freeze(['monero,bitcoin']),
+            vs_currencies: Object.freeze(['usd']),
+            include_24hr_change: Object.freeze(['true']),
+        }),
+    }),
+    Object.freeze({
+        name: 'ohlc',
+        tier: 'history',
+        path: 'coins/monero/ohlc',
+        params: Object.freeze({
+            vs_currency: Object.freeze(['usd']),
+            days: Object.freeze(['30']),
+        }),
+    }),
+    Object.freeze({
+        name: 'usd-chart',
+        tier: 'history',
+        path: 'coins/monero/market_chart',
+        params: Object.freeze({
+            vs_currency: Object.freeze(['usd']),
+            days: Object.freeze(['90', '365']),
+        }),
+    }),
+    Object.freeze({
+        name: 'btc-chart',
+        tier: 'history',
+        path: 'coins/monero/market_chart',
+        params: Object.freeze({
+            vs_currency: Object.freeze(['btc']),
+            days: Object.freeze(['90', '365']),
+        }),
+    }),
+    Object.freeze({
+        name: 'tickers',
+        tier: 'tickers',
+        path: 'coins/monero/tickers',
+        params: Object.freeze({}),
+    }),
+]);
+
+const ALLOWED_KEYS = new Set([
+    'path',
+    'ids',
+    'vs_currencies',
+    'include_24hr_change',
+    'vs_currency',
+    'days',
+]);
 
 /* ── the upstream's own budget, written down where the TTLs are chosen ──
    A free CoinGecko *demo* key allows 10,000 calls/month at 100 calls/minute
@@ -53,53 +97,85 @@ const CG_TIER = Object.freeze({
     host: 'api.coingecko.com',
 });
 
-// History endpoints are slow-moving → cache far harder than spot.
-const HISTORY_RX = /^coins\/[a-z0-9-]+\/(market_chart|ohlc)$/;
-const SPOT_RX = /^simple\/price$/;
-const TICKERS_RX = /^coins\/[a-z0-9-]+\/tickers$/;
-
 // Last-known-good cache. CoinGecko's free tier 429s on shared IPs under load; when
 // that happens we serve the most recent good response (within a per-class TTL) as a
 // 200 so the UI never blanks — the client renders it with a STALE badge. Module
-// scope survives within a warm serverless instance; keyed by the full upstream URL
-// so ids/vs_currencies variants don't collide.
-const staleTtlMs = (path) =>
-    SPOT_RX.test(path) ? 5 * 60 * 1000
-    : TICKERS_RX.test(path) ? 15 * 60 * 1000
+// scope survives within a warm serverless instance; keyed by the full canonical
+// upstream URL so key-order variants share one cache entry.
+const staleTtlMs = (tier) =>
+    tier === 'spot' ? 5 * 60 * 1000
+    : tier === 'tickers' ? 15 * 60 * 1000
     : 30 * 60 * 1000; // market_chart / ohlc
 const MAX_CACHE_ENTRIES = 64;
-const ALLOWED_PARAMS = new Set([
-    'ids',
-    'vs_currencies',
-    'vs_currency',
-    'include_24hr_change',
-    'days',
-    'precision',
-]);
 const lastGoodCache = new Map();
 
+export function _resetCache() {
+    lastGoodCache.clear();
+}
+
+export function resolveNamedQuery(paramMap) {
+    if (!paramMap || typeof paramMap.get !== 'function') return null;
+    const path = paramMap.get('path');
+    if (typeof path !== 'string' || !path) return null;
+
+    for (const q of NAMED_QUERIES) {
+        if (q.path !== path) continue;
+        const expectedKeys = Object.keys(q.params);
+        if (paramMap.size !== expectedKeys.length + 1) continue;
+
+        let ok = true;
+        for (const k of expectedKeys) {
+            if (!paramMap.has(k) || !q.params[k].includes(paramMap.get(k))) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok) continue;
+
+        const url = new URL(`https://${CG_TIER.host}/api/v3/` + q.path);
+        for (const k of expectedKeys.slice().sort()) {
+            url.searchParams.set(k, paramMap.get(k));
+        }
+        return { name: q.name, tier: q.tier, path: q.path, url: url.toString() };
+    }
+    return null;
+}
+
+function degradedEnvelope(path) {
+    if (path === 'coins/monero/tickers') return { status: 'unavailable', tickers: [] };
+    if (path === 'coins/monero/market_chart') return { status: 'unavailable', prices: [], total_volumes: [] };
+    return { status: 'unavailable' };
+}
+
 export default async function handler(req, res) {
-    const path = (req.query.path || '').toString();
-    if (!ALLOWED.some(rx => rx.test(path))) {
-        return res.status(400).json({ error: 'path not allowed', path });
+    if (req.method === 'OPTIONS') {
+        res.status(200).end();
+        return;
+    }
+    if (req.method !== 'GET') {
+        res.status(405).json({ error: 'GET only' });
+        return;
     }
 
-    const url = new URL(`https://${CG_TIER.host}/api/v3/` + path);
-    for (const k of Object.keys(req.query).sort()) {
-        if (k === 'path' || !ALLOWED_PARAMS.has(k)) continue;
-        const v = req.query[k];
-        const str = String(Array.isArray(v) ? v.join(',') : (v ?? '')).slice(0, 128);
-        if (str) url.searchParams.set(k, str);
+    if (hasUnknownKey(req, ALLOWED_KEYS)) {
+        return res.status(400).json({ error: 'unknown parameter' });
     }
 
-    const cacheKey = url.toString();
+    const params = collectSingleParams(req);
+    const matched = resolveNamedQuery(params);
+    if (!matched) {
+        return res.status(400).json({ error: 'unsupported query' });
+    }
+
+    const { path, tier, url: upstreamUrl } = matched;
+    const cacheKey = upstreamUrl;
 
     // Serve the last-known-good response (within the path-class TTL) with a 200
     // instead of an error, so a throttle/outage never blanks any series. Returns
     // true if it responded.
     const serveStale = (reason) => {
         const hit = lastGoodCache.get(cacheKey);
-        if (hit && Date.now() - hit.at < staleTtlMs(path)) {
+        if (hit && Date.now() - hit.at < staleTtlMs(tier)) {
             res.setHeader('X-Cache', 'stale');
             res.setHeader('X-Cache-Reason', reason);
             res.setHeader('Cache-Control', 'public, max-age=15');
@@ -107,6 +183,11 @@ export default async function handler(req, res) {
             return true;
         }
         return false;
+    };
+
+    const serveUnavailable = () => {
+        res.setHeader('Cache-Control', 's-maxage=30');
+        return res.status(200).json(degradedEnvelope(path));
     };
 
     // A single upstream attempt. CoinGecko's free tier 429s on shared IPs under load.
@@ -124,7 +205,7 @@ export default async function handler(req, res) {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
-            const upstream = await fetch(url.toString(), {
+            const upstream = await fetch(upstreamUrl, {
                 headers: cgHeaders(),
                 signal: ctrl.signal,
             });
@@ -155,12 +236,9 @@ export default async function handler(req, res) {
                 }
             }
             if (!active.upstream.ok) {
-                // Still throttled/erroring → fall back to the last-known-good body.
+                // Still throttled/erroring → fall back to the last-known-good body, else degraded 200.
                 if (serveStale('upstream-' + active.upstream.status)) return;
-                return res.status(active.upstream.status).json({
-                    error: 'upstream',
-                    status: active.upstream.status,
-                });
+                return serveUnavailable();
             }
             data = await boundedJson(active.upstream, { maxBytes: MAX_UPSTREAM_BYTES, signal: active.ctrl.signal });
         } finally {
@@ -173,7 +251,7 @@ export default async function handler(req, res) {
         lastGoodCache.set(cacheKey, { data, at: Date.now() });
         // Edge cache — CoinGecko free-tier rate limits are tight. History is
         // slow-moving so it caches harder; tickers sit in between; spot stays fresh.
-        if (HISTORY_RX.test(path)) {
+        if (tier === 'history') {
             /* p3·12: 300 -> 3600 at the edge. A CLOSED candle never changes —
                the only part of a market_chart/ohlc response that moves is its
                final, still-open bucket, and the client draws that bucket from
@@ -189,16 +267,14 @@ export default async function handler(req, res) {
                how long it may be BELIEVED, and the refresh happens off the
                critical path. */
             res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400, max-age=120');
-        } else if (TICKERS_RX.test(path)) {
+        } else if (tier === 'tickers') {
             res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=1800, max-age=120');
         } else {
             res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600, max-age=60');
         }
         return res.status(200).json(data);
-    } catch (err) {
+    } catch (_) {
         if (serveStale('fetch-error')) return;
-        return res.status(502).json({
-            error: 'fetch failed',
-        });
+        return serveUnavailable();
     }
 }

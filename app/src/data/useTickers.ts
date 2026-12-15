@@ -80,6 +80,14 @@ function mapTickers(raw: unknown): Ticker[] {
     .sort((a, b) => b.volUsd - a.volUsd);
 }
 
+/** Reject degraded-200 (`status: "unavailable"`) or empty ticker payloads so
+ *  useTickers keeps last-good cache ("stale") or retries instead of rendering empty. */
+export function parseTickersResponse(raw: unknown): Ticker[] | null {
+  if (!raw || typeof raw !== "object" || (raw as { status?: unknown }).status === "unavailable") return null;
+  const data = mapTickers(raw);
+  return data.length > 0 ? data : null;
+}
+
 export function useTickers(): TickersResult {
   // D1911 — match SSR on first client render; hydrate localStorage cache in the
   // effect below via startTransition.
@@ -102,8 +110,8 @@ export function useTickers(): TickersResult {
       try {
         const r = await fetch("/api/coingecko?path=coins/monero/tickers");
         if (!r.ok) throw new Error(`CG ${r.status}`);
-        const data = mapTickers(await r.json());
-        if (data.length === 0) throw new Error("empty tickers");
+        const data = parseTickersResponse(await r.json());
+        if (!data) throw new Error("empty tickers");
         const now = Date.now();
         writeCache(safeStore(), KEY, data, now);
         if (alive) React.startTransition(() => setResult({ data, status: "live", at: now }));

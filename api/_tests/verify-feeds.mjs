@@ -393,11 +393,12 @@ ok(!/GH_ALLOWED/.test(
     };
   }
 
-  async function callCommits(query = { src: 'commits' }) {
+  async function callFeeds(query = { src: 'commits' }, method = 'GET') {
     const res = mkRes();
-    await feedsHandler({ query, headers: {} }, res);
-    return { ...res.rec, json: JSON.parse(res.rec.body) };
+    await feedsHandler({ method, query, headers: {} }, res);
+    return { ...res.rec, json: res.rec.body ? JSON.parse(res.rec.body) : null };
   }
+  const callCommits = (query = { src: 'commits' }) => callFeeds(query, 'GET');
 
   try {
     process.env.KV_REST_API_URL = 'https://stub.upstash.io';
@@ -467,6 +468,91 @@ ok(!/GH_ALLOWED/.test(
        rUnavail.json.status === 'unavailable' &&
        rUnavail.headers['cache-control'] === 's-maxage=30',
       `src=commits KV+GitHub both down returns items:[] + status:"unavailable" + s-maxage=30 (got status=${rUnavail.json.status}, cc=${rUnavail.headers['cache-control']})`);
+
+    // 4) V7-00b: methods (OPTIONS/405), unknown query keys, own-property X handles, https-only links, degraded 200 & fixed error strings
+    let netCalls = 0;
+    globalThis.fetch = async () => { netCalls++; throw new Error('SECRET_FEEDS_UPSTREAM_MSG'); };
+
+    const rOpt = await callFeeds({}, 'OPTIONS');
+    ok(rOpt.statusCode === 200 && rOpt.body === '' && netCalls === 0, 'feeds OPTIONS -> 200 empty, 0 fetches');
+    const rPost = await callFeeds({ src: 'commits' }, 'POST');
+    ok(rPost.statusCode === 405 && rPost.json?.error === 'GET only' && netCalls === 0, 'feeds POST -> 405 GET only, 0 fetches');
+
+    const rUnknown = await callFeeds({ src: 'commits', foo: '1' });
+    ok(rUnknown.statusCode === 400 && rUnknown.json?.error === 'unknown parameter' && netCalls === 0,
+      'feeds ?src=commits&foo=1 -> 400 unknown parameter, 0 fetches');
+    const rCrossKey = await callFeeds({ src: 'commits', repo: 'monero-project/monero' });
+    ok(rCrossKey.statusCode === 400 && rCrossKey.json?.error === 'unknown parameter' && netCalls === 0,
+      'feeds ?src=commits&repo=... -> 400 unknown parameter, 0 fetches');
+
+    for (const protoKey of ['toString', 'constructor', '__proto__', 'valueOf']) {
+      const rProto = await callFeeds({ src: 'x', handle: protoKey });
+      ok(rProto.statusCode === 400 && rProto.json?.error === 'unknown handle' && netCalls === 0,
+        `feeds ?src=x&handle=${protoKey} rejected via own-property check -> 400 unknown handle, 0 fetches`);
+    }
+
+    const rBadRepo = await callFeeds({ src: 'ghrepo', repo: 'evil/not-allowed' });
+    ok(rBadRepo.statusCode === 400 && rBadRepo.json?.error === 'invalid repo' && !('hint' in rBadRepo.json) && netCalls === 0,
+      'feeds invalid repo returns fixed {"error":"invalid repo"} with no hint');
+
+    // https-only link filtering (L4): http:, javascript:, data:, relative URLs are dropped across Atom, MRL, pulls, ledger commits
+    const badAtom = `<feed>
+      <entry><title>Good</title><link href="https://www.getmonero.org/ok"/><published>2026-12-01T00:00:00Z</published></entry>
+      <entry><title>Http</title><link href="http://www.getmonero.org/bad"/><published>2026-12-01T00:00:00Z</published></entry>
+      <entry><title>Js</title><link href="javascript:alert(1)"/><published>2026-12-01T00:00:00Z</published></entry>
+      <entry><title>Rel</title><link href="/relative/path"/><published>2026-12-01T00:00:00Z</published></entry>
+    </feed>`;
+    const atomFiltered = parseAtom(badAtom, 5);
+    ok(atomFiltered.length === 1 && atomFiltered[0].url === 'https://www.getmonero.org/ok',
+      `parseAtom drops non-https links (kept ${atomFiltered.length})`);
+
+    const issuesFiltered = mapIssues([
+      { number: 1, title: 'ok', updated_at: '2026-12-01T00:00:00Z', html_url: 'https://github.com/monero-project/research-lab/issues/1', comments: 0 },
+      { number: 2, title: 'http', updated_at: '2026-12-01T00:00:00Z', html_url: 'http://example.com/2', comments: 0 },
+      { number: 3, title: 'js', updated_at: '2026-12-01T00:00:00Z', html_url: 'javascript:alert(1)', comments: 0 },
+    ]);
+    ok(issuesFiltered.length === 1 && issuesFiltered[0].n === 1,
+      `mapIssues drops non-https links (kept ${issuesFiltered.length})`);
+
+    const pullsFiltered = mapPulls([
+      { number: 10, title: 'ok', merged_at: '2026-12-01T00:00:00Z', html_url: 'https://github.com/a/b/pull/10' },
+      { number: 11, title: 'http', merged_at: '2026-12-01T00:00:00Z', html_url: 'http://github.com/a/b/pull/11' },
+      { number: 12, title: 'js', merged_at: '2026-12-01T00:00:00Z', html_url: 'javascript:void(0)' },
+    ]);
+    ok(pullsFiltered.length === 1 && pullsFiltered[0].v === '#10',
+      `mapPulls drops non-https links (kept ${pullsFiltered.length})`);
+
+    const ledgerFiltered = mapLedgerCommits([
+      { sha: '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', short: '1111111', note: 'good', date: '2026-12-01', url: 'https://github.com/a/b/commit/1111111' },
+      { sha: '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', short: '2222222', note: 'http', date: '2026-12-01', url: 'http://github.com/a/b/commit/2222222' },
+      { sha: '3333333ccccccccccccccccccccccccccccccccc', short: '3333333', note: 'js', date: '2026-12-01', url: 'javascript:alert(1)' },
+    ]);
+    ok(ledgerFiltered.length === 1 && ledgerFiltered[0].v === '1111111',
+      `mapLedgerCommits drops non-https links (kept ${ledgerFiltered.length})`);
+
+    // Degraded 200 on upstream failure / unconfigured X token — s-maxage=30, status:"unavailable", zero err.message/hint leaked
+    const savedXTok = process.env.X_BEARER_TOKEN;
+    delete process.env.X_BEARER_TOKEN;
+    try {
+      for (const [label, q] of [
+        ['getmonero', { src: 'getmonero', n: '5' }],
+        ['mrl', { src: 'mrl', n: '5' }],
+        ['pulls', { src: 'pulls', n: '5' }],
+        ['ghrepo', { src: 'ghrepo', repo: 'monero-project/monero' }],
+        ['x (no token)', { src: 'x', handle: 'monero', n: '5' }],
+      ]) {
+        const rDeg = await callFeeds(q);
+        const bodyStr = JSON.stringify(rDeg.json);
+        ok(rDeg.statusCode === 200 &&
+          rDeg.json?.status === 'unavailable' &&
+          rDeg.headers['cache-control'] === 's-maxage=30' &&
+          !bodyStr.includes('SECRET_FEEDS_UPSTREAM_MSG') &&
+          !('hint' in (rDeg.json || {})),
+          `feeds ${label} failure -> degraded 200 status:"unavailable", s-maxage=30, no err.message/hint leaked`);
+      }
+    } finally {
+      if (savedXTok === undefined) delete process.env.X_BEARER_TOKEN; else process.env.X_BEARER_TOKEN = savedXTok;
+    }
   } finally {
     globalThis.fetch = realFetch;
     if (savedUrl === undefined) delete process.env.KV_REST_API_URL; else process.env.KV_REST_API_URL = savedUrl;

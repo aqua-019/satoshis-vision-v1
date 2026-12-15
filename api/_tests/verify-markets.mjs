@@ -10,7 +10,7 @@
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
-import {
+import marketsHandler, {
   isPegged,
   isDerivative,
   selectMembers,
@@ -23,8 +23,9 @@ import {
   backoffDelays,
   cgHeaders,
   DEGRADED_S_MAXAGE,
+  _resetCache as resetMarketsCache,
 } from '../markets.js';
-import coingeckoHandler from '../coingecko.js';
+import coingeckoHandler, { _resetCache as resetCgCache } from '../coingecko.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -252,7 +253,7 @@ ok(cgHeaders({}).Accept === 'application/json', 'cgHeaders: Accept always set');
 ok(cgHeaders({})['x-cg-demo-api-key'] === undefined, 'cgHeaders: no key env -> no key header (anonymous tier still works)');
 ok(cgHeaders({ COINGECKO_API_KEY: 'CG-test' })['x-cg-demo-api-key'] === 'CG-test', 'cgHeaders: key env -> x-cg-demo-api-key header');
 
-console.log('\n-- coingecko cache TTLs & failure logging --');
+console.log('\n-- coingecko X3 named queries, cache TTLs, failure logging & degraded 200 --');
 {
   const realFetch = globalThis.fetch;
   const realWarn = console.warn;
@@ -266,51 +267,145 @@ console.log('\n-- coingecko cache TTLs & failure logging --');
       setHeader(k, v) { headers[k] = v; return res; },
       status(code) { state.statusCode = code; return res; },
       json(obj) { state.body = obj; return res; },
+      end(chunk) { if (chunk !== undefined) state.body = chunk; return res; },
     };
     return { res, headers, state };
   }
 
   try {
-    globalThis.fetch = async () => ({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ monero: { usd: 210 } }),
-    });
+    resetCgCache();
+    let fetchCount = 0;
+    const fetchedUrls = [];
+    globalThis.fetch = async (u) => {
+      fetchCount++;
+      fetchedUrls.push(String(u));
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ monero: { usd: 210, usd_24h_change: 1.2 }, bitcoin: { usd: 90000, usd_24h_change: 0.4 } }),
+      };
+    };
 
+    // 1) All 5 named queries pass with their exact TTLs
     const spot = mkRes();
-    await coingeckoHandler({ query: { path: 'simple/price', ids: 'monero', vs_currencies: 'usd' } }, spot.res);
+    await coingeckoHandler({
+      method: 'GET',
+      query: { path: 'simple/price', ids: 'monero,bitcoin', vs_currencies: 'usd', include_24hr_change: 'true' },
+    }, spot.res);
     ok(spot.state.statusCode === 200 &&
       spot.headers['Cache-Control'] === 'public, s-maxage=300, stale-while-revalidate=600, max-age=60',
-      `coingecko spot Cache-Control === s-maxage=300/swr=600/max-age=60 (got ${spot.headers['Cache-Control']})`);
+      `coingecko spot named query passes with s-maxage=300/swr=600/max-age=60 (got ${spot.headers['Cache-Control']})`);
 
     const tickers = mkRes();
-    await coingeckoHandler({ query: { path: 'coins/monero/tickers' } }, tickers.res);
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/tickers' } }, tickers.res);
     ok(tickers.state.statusCode === 200 &&
       tickers.headers['Cache-Control'] === 'public, s-maxage=900, stale-while-revalidate=1800, max-age=120',
-      `coingecko tickers Cache-Control === s-maxage=900/swr=1800/max-age=120 (got ${tickers.headers['Cache-Control']})`);
+      `coingecko tickers named query passes with s-maxage=900/swr=1800/max-age=120 (got ${tickers.headers['Cache-Control']})`);
 
-    const hist = mkRes();
-    await coingeckoHandler({ query: { path: 'coins/monero/market_chart', vs_currency: 'usd', days: '30' } }, hist.res);
-    ok(hist.state.statusCode === 200 &&
-      hist.headers['Cache-Control'] === 'public, s-maxage=3600, stale-while-revalidate=86400, max-age=120',
-      `coingecko history Cache-Control stays s-maxage=3600/swr=86400/max-age=120 (got ${hist.headers['Cache-Control']})`);
+    const histUsd90 = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'usd', days: '90' } }, histUsd90.res);
+    ok(histUsd90.state.statusCode === 200 &&
+      histUsd90.headers['Cache-Control'] === 'public, s-maxage=3600, stale-while-revalidate=86400, max-age=120',
+      `coingecko USD 90d chart named query passes with s-maxage=3600/swr=86400/max-age=120`);
+
+    const histUsd365 = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'usd', days: '365' } }, histUsd365.res);
+    ok(histUsd365.state.statusCode === 200, 'coingecko USD 365d chart named query passes');
+
+    const histBtc90 = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'btc', days: '90' } }, histBtc90.res);
+    ok(histBtc90.state.statusCode === 200, 'coingecko BTC 90d chart named query passes');
+
+    const histBtc365 = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'btc', days: '365' } }, histBtc365.res);
+    ok(histBtc365.state.statusCode === 200, 'coingecko BTC 365d chart named query passes');
+
+    // Reversed key order normalises to the exact same upstream URL & cache key
+    const beforeReordered = fetchedUrls.length;
+    const ohlcA = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { days: '30', vs_currency: 'usd', path: 'coins/monero/ohlc' } }, ohlcA.res);
+    const ohlcB = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '30' } }, ohlcB.res);
+    ok(ohlcA.state.statusCode === 200 && ohlcB.state.statusCode === 200 &&
+      fetchedUrls[beforeReordered] === fetchedUrls[beforeReordered + 1],
+      `coingecko OHLC named query passes and normalises key order (${fetchedUrls[beforeReordered]})`);
 
     ok(warns.length === 0, `coingecko logs nothing on 200 OK (saw ${warns.length})`);
 
-    // Upstream 503 emits one compact `[coingecko] upstream` line with no query strings
+    // 2) Rejections: extra key, wrong value, duplicate key, non-monero coin -> 400 with 0 fetches and no input echo
+    const beforeBad = fetchCount;
+    const badCases = [
+      ['spot + extra unknown key', { method: 'GET', query: { path: 'simple/price', ids: 'monero,bitcoin', vs_currencies: 'usd', include_24hr_change: 'true', foo: '1' } }, 'unknown parameter', 'foo'],
+      ['spot + precision (dropped param)', { method: 'GET', query: { path: 'simple/price', ids: 'monero,bitcoin', vs_currencies: 'usd', include_24hr_change: 'true', precision: '2' } }, 'unknown parameter', 'precision'],
+      ['spot + extra known key (days)', { method: 'GET', query: { path: 'simple/price', ids: 'monero,bitcoin', vs_currencies: 'usd', include_24hr_change: 'true', days: '30' } }, 'unsupported query', 'days'],
+      ['spot + wrong ids', { method: 'GET', query: { path: 'simple/price', ids: 'bitcoin', vs_currencies: 'usd', include_24hr_change: 'true' } }, 'unsupported query', 'bitcoin'],
+      ['ohlc + wrong days (7)', { method: 'GET', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '7' } }, 'unsupported query', 'ohlc'],
+      ['ohlc + extra key', { method: 'GET', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '30', ids: 'monero' } }, 'unsupported query', 'ids'],
+      ['non-monero coin (bitcoin ohlc)', { method: 'GET', query: { path: 'coins/bitcoin/ohlc', vs_currency: 'usd', days: '30' } }, 'unsupported query', 'bitcoin'],
+      ['usd chart + wrong days (30)', { method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'usd', days: '30' } }, 'unsupported query', 'market_chart'],
+      ['btc chart + wrong currency (eur)', { method: 'GET', query: { path: 'coins/monero/market_chart', vs_currency: 'eur', days: '90' } }, 'unsupported query', 'eur'],
+      ['tickers + extra key', { method: 'GET', query: { path: 'coins/monero/tickers', days: '30' } }, 'unsupported query', 'tickers'],
+      ['duplicate key in req.query', { method: 'GET', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: ['30', '30'] } }, 'unsupported query', 'ohlc'],
+      ['duplicate key in req.url', { method: 'GET', url: '/api/coingecko?path=coins/monero/ohlc&vs_currency=usd&days=30&days=30', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '30' } }, 'unsupported query', 'ohlc'],
+    ];
+    for (const [label, reqObj, expectedErr, sentinel] of badCases) {
+      const out = mkRes();
+      await coingeckoHandler(reqObj, out.res);
+      const serialized = JSON.stringify(out.state.body);
+      ok(out.state.statusCode === 400 && out.state.body?.error === expectedErr && !serialized.includes(sentinel),
+        `coingecko rejects ${label} -> 400 {"error":"${expectedErr}"} echoing no input (got ${out.state.statusCode} ${serialized})`);
+    }
+    ok(fetchCount === beforeBad, `coingecko made 0 upstream fetches across all ${badCases.length} rejected 400 queries (saw ${fetchCount - beforeBad})`);
+
+    // 3) Cold upstream 503 -> degraded 200 { status: "unavailable" } + s-maxage=30 + compact [coingecko] upstream log
+    resetCgCache();
     globalThis.fetch = async () => ({ ok: false, status: 503, text: async () => '' });
     const errRes = mkRes();
-    await coingeckoHandler({ query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '7' } }, errRes.res);
-    ok(errRes.state.statusCode === 503 &&
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '30' } }, errRes.res);
+    ok(errRes.state.statusCode === 200 &&
+      errRes.state.body?.status === 'unavailable' &&
+      errRes.headers['Cache-Control'] === 's-maxage=30' &&
       warns.length === 1 &&
       warns[0][0] === '[coingecko] upstream' &&
       warns[0][1] === 503 &&
       warns[0][2] === 'coins/monero/ohlc' &&
       !JSON.stringify(warns[0]).includes('?'),
-      `coingecko 503 logs compact [coingecko] upstream line without query strings (got ${JSON.stringify(warns[0])})`);
+      `coingecko cold 503 -> degraded 200 status:"unavailable", s-maxage=30, compact log (got ${errRes.state.statusCode} ${JSON.stringify(errRes.state.body)})`);
+
+    // 4) Thrown error message never reaches coingecko response body
+    globalThis.fetch = async () => { throw new Error('SENSITIVE_CG_SECRET_DETAIL'); };
+    const throwRes = mkRes();
+    await coingeckoHandler({ method: 'GET', query: { path: 'coins/monero/tickers' } }, throwRes.res);
+    ok(throwRes.state.statusCode === 200 &&
+      throwRes.state.body?.status === 'unavailable' &&
+      Array.isArray(throwRes.state.body?.tickers) &&
+      throwRes.headers['Cache-Control'] === 's-maxage=30' &&
+      !JSON.stringify(throwRes.state.body).includes('SENSITIVE_CG_SECRET_DETAIL'),
+      'coingecko thrown error -> degraded 200 status:"unavailable" with zero exception message leaked');
+
+    // 5) api/markets.js: unknown query key -> 400 (0 fetches); total upstream outage -> degraded 200 (s-maxage=30, no err.message)
+    resetMarketsCache();
+    const beforeMkt = fetchCount;
+    const badMkt = mkRes();
+    await marketsHandler({ method: 'GET', query: { days: '30', bogus: '1' } }, badMkt.res);
+    ok(badMkt.state.statusCode === 400 && badMkt.state.body?.error === 'unknown parameter' && fetchCount === beforeMkt,
+      `markets rejects unknown query key -> 400 {"error":"unknown parameter"} with 0 fetches`);
+
+    globalThis.fetch = async () => { throw new Error('SENSITIVE_MARKETS_ERR_MSG'); };
+    const downMkt = mkRes();
+    await marketsHandler({ method: 'GET', query: { days: '30' } }, downMkt.res);
+    const downMktStr = JSON.stringify(downMkt.state.body);
+    ok(downMkt.state.statusCode === 200 &&
+      downMkt.state.body?.status === 'unavailable' &&
+      downMkt.headers['Cache-Control'] === 's-maxage=30' &&
+      !downMktStr.includes('SENSITIVE_MARKETS_ERR_MSG') &&
+      !('detail' in (downMkt.state.body || {})),
+      `markets total outage -> degraded 200 status:"unavailable", s-maxage=30, no detail/err.message leaked`);
   } finally {
     globalThis.fetch = realFetch;
     console.warn = realWarn;
+    resetCgCache();
+    resetMarketsCache();
   }
 }
 

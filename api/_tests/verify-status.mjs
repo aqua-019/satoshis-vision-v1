@@ -102,6 +102,23 @@ try {
   await statusMod(makeReq('GET'), res);
   R.ok(state.statusCode === 200, 'GET → 200');
 }
+/* ── 2b) X4 unknown query key rejection (before any work/upstream) ── */
+{
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (...args) => { calls++; return originalFetch(...args); };
+  try {
+    const { res, state } = makeRes();
+    await statusMod({ method: 'GET', query: { foo: '1' }, url: '/api/status?foo=1' }, res);
+    R.ok(state.statusCode === 400 && state.body?.error === 'unknown parameter',
+      'GET /api/status?foo=1 → 400 { error: "unknown parameter" }');
+    R.ok(!JSON.stringify(state.body || {}).includes('foo'),
+      'unknown parameter 400 echoes no input');
+    R.ok(calls === 0, 'unknown parameter 400 makes 0 upstream fetches');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
 
 /* ── 3) Cache-Control + JSON content type on the GET path ── */
 {

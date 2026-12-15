@@ -25,6 +25,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from '../../app/verify-reporter.mjs';
+import coingeckoHandler from '../coingecko.js';
+import marketsHandler from '../markets.js';
 
 const require = createRequire(import.meta.url);
 const TESTS_DIR = dirname(fileURLToPath(import.meta.url));
@@ -67,6 +69,8 @@ function makeMockRes() {
   const headers = {};
   const state = { statusCode: 200, body: undefined, ended: false };
   const res = {
+    get statusCode() { return state.statusCode; },
+    set statusCode(v) { state.statusCode = v; },
     setHeader(k, v) { headers[k] = v; return res; },
     getHeader(k) { return headers[k]; },
     status(code) { state.statusCode = code; return res; },
@@ -122,22 +126,37 @@ R.group('§2 · runtime handler responses omit Access-Control-Allow-* for cross-
     'api/status.js emits zero Access-Control-Allow-* response headers',
     corsKeys.join(', '));
 
-  // Verify OPTIONS and 405 on status.js, nodes.js, xmr.js remain intact with zero CORS headers
-  for (const [label, relPath] of [
-    ['api/status.js', '../status.js'],
-    ['api/nodes.js', '../nodes.js'],
-    ['api/xmr.js', '../xmr.js'],
-  ]) {
-    const h = require(relPath);
-    const opt = makeMockRes();
-    await h({ method: 'OPTIONS', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, opt.res);
-    R.ok(opt.state.statusCode === 200 && findCorsResponseHeaders(opt.headers).length === 0,
-      `${label} OPTIONS → 200 with zero Access-Control-Allow-* headers`);
+  // Verify OPTIONS -> 200 (empty, 0 upstream calls) and POST -> 405 { error: "GET only" }
+  // with zero Access-Control-Allow-* headers across ALL seven public handlers (V7-00b §3.2).
+  const realFetch = globalThis.fetch;
+  let upstreamCalls = 0;
+  globalThis.fetch = async () => { upstreamCalls++; throw new Error('unexpected upstream call'); };
+  try {
+    const handlers = [
+      ['api/status.js', require('../status.js')],
+      ['api/nodes.js', require('../nodes.js')],
+      ['api/xmr.js', require('../xmr.js')],
+      ['api/feeds.js', require('../feeds.js')],
+      ['api/releases.js', require('../releases.js')],
+      ['api/coingecko.js', coingeckoHandler],
+      ['api/markets.js', marketsHandler],
+    ];
+    for (const [label, h] of handlers) {
+      const before = upstreamCalls;
+      const opt = makeMockRes();
+      await h({ method: 'OPTIONS', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, opt.res);
+      R.ok(opt.state.statusCode === 200 && findCorsResponseHeaders(opt.headers).length === 0 && upstreamCalls === before,
+        `${label} OPTIONS → 200 empty with zero CORS headers and 0 upstream calls`);
 
-    const post = makeMockRes();
-    await h({ method: 'POST', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, post.res);
-    R.ok(post.state.statusCode === 405 && findCorsResponseHeaders(post.headers).length === 0,
-      `${label} POST → 405 with zero Access-Control-Allow-* headers`);
+      const post = makeMockRes();
+      await h({ method: 'POST', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, post.res);
+      const parsedPost = typeof post.state.body === 'string' ? JSON.parse(post.state.body) : post.state.body;
+      R.ok(post.state.statusCode === 405 && parsedPost?.error === 'GET only' &&
+           findCorsResponseHeaders(post.headers).length === 0 && upstreamCalls === before,
+        `${label} POST → 405 { error: "GET only" } with zero CORS headers and 0 upstream calls`);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
   }
 
   // Offline 400 path on api/releases.js (touches zero network)
@@ -147,7 +166,7 @@ R.group('§2 · runtime handler responses omit Access-Control-Allow-* for cross-
     { method: 'GET', url: '/api/releases?src=invalid', query: { src: 'invalid' }, headers: { origin: 'https://evil.example' } },
     rel.res,
   );
-  R.ok(rel.res.statusCode === 400 && findCorsResponseHeaders(rel.headers).length === 0,
+  R.ok(rel.state.statusCode === 400 && findCorsResponseHeaders(rel.headers).length === 0,
     'api/releases.js emits zero Access-Control-Allow-* headers');
 }
 

@@ -754,7 +754,8 @@ const BUDGETS = {
   // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
   // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_334_250 -> 1_335_000 (measured 1,334,910 B raw, +741 B vs 506b102; Aqua approved)
-  totalJsRaw: 1_335_000,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  totalJsRaw: 1_335_750,  // -14 (V7-00b degraded-200 readers): raised 1_335_000 -> 1_335_750 (measured 1,335,496 B raw; Aqua approved)
+  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1480,7 +1481,8 @@ const BUDGETS = {
      which is +19,837 — the new chunk, exactly, and nothing else. */
   // -11 (route fold + X8): raised 1_065_000 -> 1_066_250 (measured 1,066,196 B raw, +1,274 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_066_250 -> 1_067_000 (measured 1,066,822 B raw, +626 B vs 506b102; Aqua approved)
-  lazyJsRaw: 1_067_000,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
+  lazyJsRaw: 1_067_250,  // -14 (V7-00b degraded-200 readers): raised 1_067_000 -> 1_067_250 (measured 1,067,051 B raw; Aqua approved)
+  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
   //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
@@ -1753,7 +1755,7 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes, 89,254 ->
      89,440) crossed it. 97,000 restores 841 B margin without touching
      eagerJsGz or totalJsRaw. */
-  '/live/markets/thesis':    97_250, // -10 (nav shell C): raised 97_000 -> 97_250 (measured 97,119 B gz via eager entry)
+  '/live/markets/thesis':    97_500, // -14 (V7-00b degraded-200 readers): raised 97_250 -> 97_500 (measured 97,274 B gz via eager entry)
   '/live/network':          117_000, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
                                      //  the margin absorbed it — recorded so the next PR sizes
@@ -1801,11 +1803,11 @@ const ROUTE_BUDGET_GZ = {
                                      //  reports staleness has to not BE stale, which is why the
                                      //  numbers above were re-run rather than left standing.
   '/learn':                 108_500, // -10 (nav shell C): raised 108_250 -> 108_500 (measured 108,337 B gz via eager entry)
-  '/learn/sim':              94_250, // -10 (nav shell C): raised 94_000 -> 94_250 (measured 94,129 B gz via eager entry)
+  '/learn/sim':              94_500, // -14 (V7-00b degraded-200 readers): raised 94_250 -> 94_500 (measured 94,284 B gz via eager entry)
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
                                      //           only the default sim's chunk.
-  '/monero':                115_750, // -10 (nav shell C): raised 115_500 -> 115_750 (measured 115,641 B gz via eager entry)
+  '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
   /* p4·M3 RAISE, 107,000 -> 112,000. Built 108,502 gzip post-merge
      (margin 3,498), red at `❌ /future first load 108512 B gzip ≤ 107000`.
@@ -1828,7 +1830,7 @@ const ROUTE_BUDGET_GZ = {
      handoff), and splitting a file mid-flight under another author is how a
      clean merge becomes a bad one. Raised, measured, and ledgered so the split
      can be taken deliberately in a change that owns the file. */
-  '/future':                115_000, // -12 (follow-ups): lowered 117_250 -> 115_000 (measured 114,886 B gz; OutlookTab lazy-loaded)
+  '/future':                115_250, // -14 (V7-00b degraded-200 readers): raised 115_000 -> 115_250 (measured 115,015 B gz via eager entry)
   //   THE BRIEF FOR THIS RELEASE NAMED TWO ROWS TO RAISE. A MEASUREMENT FINDS
   //   THREE, and this is the third — an enumeration is a hypothesis and a
   //   build is the measurement, which is this repo's own standing rule
@@ -1872,7 +1874,7 @@ const ROUTE_BUDGET_GZ = {
   //   ProtocolDetail. It is the cheapest new route in the Phase 4 series
   //   because it mints almost no markup of its own — the body is a component
   //   that already existed and the data is FUTURE_PROTOCOLS unchanged.
-  '/future/protocol':       109_750, // -10 (nav shell C): raised 109_500 -> 109_750 (measured 109,666 B gz via eager entry)
+  '/future/protocol':       110_000, // -14 (V7-00b degraded-200 readers): raised 109_750 -> 110_000 (measured 109,867 B gz via eager entry)
   //   RAISED WHILE GREEN, and the reason is the same one p4·02 gave for cssGz.
   //   The audit finding and Carrot's re-derivation land in ProtocolDetail and
   //   in data.ts's chunk, both of which this route carries, and they took the
@@ -2005,7 +2007,8 @@ const ROUTE_BUDGET_GZ = {
      target and the screenshot figure are both inline styles on pages whose
      idiom is inline styles, which was the constraint rather than the
      outcome. */
-  '/operate/peers':         109_000, // p4·M6c: built 106,687, margin 2,313.
+  '/operate/peers':         109_250, // -14 (V7-00b degraded-200 readers): raised 109_000 -> 109_250 (measured 109,026 B gz via eager entry)
+  // p4·M6c: built 106,687, margin 2,313.
   //   THE COMMENT HERE READ "103,330 post-merge" AND WAS STALE BY TWO
   //   RELEASES TOO — measured 105,513 on the untouched base, i.e. a real
   //   margin of 487 where 657 was last recorded and 2,670 was implied here.
@@ -2059,7 +2062,7 @@ const ROUTE_BUDGET_GZ = {
   // that reason. `CHUNK_COUNT` is unchanged at 69: the new leaf minted NO
   // chunk, it inlined into the entry group, because NavTop is eager and a
   // module the entry imports lands in the entry.
-  '/about/sources':          99_000, // -10 (nav shell C): raised 98_750 -> 99_000 (measured 98,898 B gz via eager entry)
+  '/about/sources':          99_250, // -14 (V7-00b degraded-200 readers): raised 99_000 -> 99_250 (measured 99,086 B gz via eager entry)
   /* p4·05: NEW ROW — the 16th route. Built 96,154 gzip on the FINAL tree,
      margin 2,846. Set from measurement, never by eye.
      A FOUR-chunk closure — entry + vendor + SitePage + canvasColor — which is

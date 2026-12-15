@@ -8,6 +8,45 @@
 
 const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
 const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
+const { hasUnknownKey } = require('./_query.js');
+
+const XMR_GLOBAL_KEYS = new Set(['_p', 'limit', 'page', 'range']);
+const XMR_PATH_ONLY_KEYS = new Set(['_p']);
+const XMR_BLOCKS_KEYS = new Set(['_p', 'limit']);
+const XMR_BLOCK_TXS_KEYS = new Set(['_p', 'page', 'limit']);
+const XMR_HISTORY_KEYS = new Set(['_p', 'range']);
+
+function xmrAllowedKeysForSub(sub) {
+  if (sub === 'blocks') return XMR_BLOCKS_KEYS;
+  if (sub.startsWith('block/') && sub.endsWith('/txs')) return XMR_BLOCK_TXS_KEYS;
+  if (sub === 'network/hashrate' || sub === 'network/difficulty') return XMR_HISTORY_KEYS;
+  return XMR_PATH_ONLY_KEYS;
+}
+
+const POOLS_CACHE_TTL_MS = 300_000;
+const POOLS_CACHE_MAX_HEIGHTS = 8;
+let lastObservedTipHeight = null;
+const poolsCache = {
+  height: null,
+  at: 0,
+  data: null,
+  byHeight: new Map(),
+};
+
+function _resetPoolsCache() {
+  poolsCache.height = null;
+  poolsCache.at = 0;
+  poolsCache.data = null;
+  poolsCache.byHeight.clear();
+  lastObservedTipHeight = null;
+}
+
+function recordObservedTip(info, deps) {
+  if (!deps?.fetch && info && typeof info.height === 'number' && info.height > 0) {
+    lastObservedTipHeight = info.height;
+  }
+  return info;
+}
 
 /* Resolve the cascade PER CALL, never at module scope: _nodes.js sorts
    cold-marked nodes to the back, and a module-scope snapshot would freeze the
@@ -191,12 +230,12 @@ async function getVerifiedTipInfo(deps = {}) {
         `${safeNodeLabel(primaryNode)}=${h1}`,
         `${safeNodeLabel(secondNode)}=${h2}`,
       );
-      return h2 > h1 ? secondOut.result : primaryInfo;
+      return recordObservedTip(h2 > h1 ? secondOut.result : primaryInfo, deps);
     }
-    return primaryInfo;
+    return recordObservedTip(primaryInfo, deps);
   }
 
-  return primaryInfo;
+  return recordObservedTip(primaryInfo, deps);
 }
 
 async function getVerifiedTipInfoRetry(deps = {}, attempts = 3) {
@@ -491,6 +530,9 @@ function cacheControlFor(sub, data) {
   }
   if ((sub === 'network/hashrate' || sub === 'network/difficulty') && data && data.ok === false) {
     return `s-maxage=${DEGRADED_HISTORY_S_MAXAGE}, stale-while-revalidate=${DEGRADED_HISTORY_S_MAXAGE}`;
+  }
+  if (sub === 'mining/pools' && (!data || !data.period_blocks || !Array.isArray(data.pools) || data.pools.length === 0)) {
+    return 's-maxage=30';
   }
   if (Object.prototype.hasOwnProperty.call(CACHE_CONTROL, sub)) return CACHE_CONTROL[sub];
   if (sub.startsWith('tx/')) return 's-maxage=5, stale-while-revalidate=15';
@@ -1521,34 +1563,69 @@ async function handleDifficulty(range, rpcImpl = rpc) {
   }));
 }
 
-async function handlePools() {
-  const info = await getVerifiedTipInfo();
-  if (!info) return { period_blocks: 0, pools: [] };
+async function handlePools(deps = {}) {
+  const nowMs = typeof deps.now === 'number' ? deps.now : Date.now();
+  const tipInfoFn = deps.tipInfoFn || getVerifiedTipInfo;
+  const rpcFn = deps.rpcFn || rpc;
+  const knownHeight = typeof deps.knownTipHeight === 'number' ? deps.knownTipHeight : lastObservedTipHeight;
+
+  // Fast warm-instance cache hit: inside TTL and tip height unchanged → 0 RPC calls.
+  if (
+    poolsCache.data &&
+    poolsCache.height != null &&
+    nowMs - poolsCache.at < POOLS_CACHE_TTL_MS &&
+    (knownHeight == null || knownHeight === poolsCache.height)
+  ) {
+    return poolsCache.data;
+  }
+
+  const info = await tipInfoFn();
+  if (!info || !info.height) return { period_blocks: 0, pools: [] };
   const now = info.height;
+
+  const heightHit = poolsCache.byHeight.get(now);
+  if (heightHit && nowMs - heightHit.at < POOLS_CACHE_TTL_MS) {
+    poolsCache.height = now;
+    poolsCache.at = heightHit.at;
+    poolsCache.data = heightHit.data;
+    return heightHit.data;
+  }
+
   const start = Math.max(0, now - 1000);
-  const res = await rpc('get_block_headers_range', { start_height: start, end_height: now - 1 });
-  const headers = res?.headers || [];
+  const expectedHeaders = now - start;
+  const res = await rpcFn('get_block_headers_range', { start_height: start, end_height: now - 1 });
+  const headers = Array.isArray(res?.headers) ? res.headers : [];
+  if (!headers.length) return { period_blocks: 0, pools: [] };
 
   // For each block, we'd need to call get_block to read miner_tx.extra
   // That's 1000 calls — too slow. Sample 100 blocks with bounded 10-way
   // concurrency so we don't blast a single public restricted node with 100
   // simultaneous sockets (which trips upstream rate limits and cold-marks it).
-  const sample = headers.filter((_,i) => i % 10 === 0);
+  const sample = headers.filter((_, i) => i % 10 === 0);
   const poolCounts = {};
   const POOL_CONCURRENCY = 10;
   let cursor = 0;
+  let sampleFailures = 0;
   const workers = Array.from({ length: Math.min(POOL_CONCURRENCY, sample.length) }, async () => {
     while (cursor < sample.length) {
       const h = sample[cursor++];
-      const b = await rpc('get_block', { height: h.height });
-      if (!b) continue;
+      const b = await rpcFn('get_block', { height: h.height });
+      if (!b) {
+        sampleFailures++;
+        continue;
+      }
       let extra = '';
       try {
-        const bj = typeof b.json === 'string' ? JSON.parse(b.json) : {};
-        extra = Array.isArray(bj.miner_tx?.extra)
-          ? Buffer.from(bj.miner_tx.extra).toString('hex')
-          : '';
-      } catch (_) {}
+        const bj = typeof b.json === 'string' ? JSON.parse(b.json) : null;
+        if (!bj || !Array.isArray(bj.miner_tx?.extra)) {
+          sampleFailures++;
+          continue;
+        }
+        extra = Buffer.from(bj.miner_tx.extra).toString('hex');
+      } catch (_) {
+        sampleFailures++;
+        continue;
+      }
       const pool = identifyPool(extra);
       poolCounts[pool.name] = poolCounts[pool.name] || { ...pool, block_count: 0, last_block_height: 0 };
       poolCounts[pool.name].block_count += 10; // each sample represents ~10 blocks
@@ -1559,12 +1636,27 @@ async function handlePools() {
   });
   await Promise.all(workers);
 
-  const total = Object.values(poolCounts).reduce((s,p) => s + p.block_count, 0) || 1;
+  const total = Object.values(poolCounts).reduce((s, p) => s + p.block_count, 0) || 1;
   const pools = Object.values(poolCounts)
-    .sort((a,b) => b.block_count - a.block_count)
-    .map(p => ({ ...p, percentage: Math.round((p.block_count/total)*1000)/10 }));
+    .sort((a, b) => b.block_count - a.block_count)
+    .map(p => ({ ...p, percentage: Math.round((p.block_count / total) * 1000) / 10 }));
 
-  return { period_blocks: headers.length, pools };
+  const result = { period_blocks: headers.length, pools };
+
+  // Never cache a failed or partial result as good.
+  const complete = headers.length >= expectedHeaders && sample.length > 0 && sampleFailures === 0 && pools.length > 0;
+  if (complete) {
+    if (!poolsCache.byHeight.has(now) && poolsCache.byHeight.size >= POOLS_CACHE_MAX_HEIGHTS) {
+      const oldest = poolsCache.byHeight.keys().next().value;
+      if (oldest !== undefined) poolsCache.byHeight.delete(oldest);
+    }
+    poolsCache.height = now;
+    poolsCache.at = nowMs;
+    poolsCache.data = result;
+    poolsCache.byHeight.set(now, { at: nowMs, data: result });
+  }
+
+  return result;
 }
 
 function handleEmission(currentHeight) {
@@ -1615,6 +1707,11 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'GET')     { res.status(405).json({ error: 'GET only' }); return; }
 
+  if (hasUnknownKey(req, XMR_GLOBAL_KEYS)) {
+    res.status(400).json({ error: 'unknown parameter' });
+    return;
+  }
+
   // Parse sub-path — Vercel passes it as ?_p= from the rewrite rule,
   // with req.url as a safety fallback.
   const url = req.url || '';
@@ -1623,6 +1720,11 @@ module.exports = async function handler(req, res) {
     ? (Array.isArray(req.query._p) ? req.query._p.join('/') : String(req.query._p))
     : urlSub).replace(/^\//, '');
   const qs = req.query || {};
+
+  if (hasUnknownKey(req, xmrAllowedKeysForSub(sub))) {
+    res.status(400).json({ error: 'unknown parameter' });
+    return;
+  }
 
   try {
     let data;
@@ -1998,7 +2100,7 @@ module.exports = async function handler(req, res) {
       data = { ok: !!info, height: info?.height ?? null };
 
     } else {
-      res.status(404).json({ error: `Unknown endpoint: /api/xmr/${sub}` }); return;
+      res.status(404).json({ error: 'Unknown endpoint' }); return;
     }
 
     const cc = cacheControlFor(sub, data);
@@ -2057,3 +2159,6 @@ module.exports.HISTORY_RANGES = HISTORY_RANGES;
 module.exports.HISTORY_DEFAULT = HISTORY_DEFAULT;
 module.exports.RESTRICTED_HEADER_SPAN = RESTRICTED_HEADER_SPAN;
 module.exports.DEGRADED_HISTORY_S_MAXAGE = DEGRADED_HISTORY_S_MAXAGE;
+module.exports.handlePools = handlePools;
+module.exports.POOLS_CACHE_TTL_MS = POOLS_CACHE_TTL_MS;
+module.exports._resetPoolsCache = _resetPoolsCache;

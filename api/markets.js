@@ -40,7 +40,11 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import bounded from './_bounded.js';
+import queryUtils from './_query.js';
 const { boundedJson, MAX_UPSTREAM_BYTES } = bounded;
+const { hasUnknownKey } = queryUtils;
+
+const MARKETS_ALLOWED_KEYS = new Set(['days']);
 
 const BASE_URL = 'https://api.coingecko.com/api/v3/';
 
@@ -553,7 +557,50 @@ async function buildPayload(days, deadlineAt) {
     };
 }
 
+export function _resetCache() {
+    rankCache.clear();
+    chartCache.clear();
+    metaCache.clear();
+    payloadCache.clear();
+}
+
+function isTotallyUnavailable(body) {
+    if (!body || typeof body !== 'object') return true;
+    return body.rankings?.peers?.status === 'unavailable'
+        && body.rankings?.majors?.status === 'unavailable'
+        && body.meta?.status === 'unavailable';
+}
+
+function unavailableEnvelope(days) {
+    return {
+        v: 1,
+        days,
+        status: 'unavailable',
+        fetchedAt: new Date().toISOString(),
+        partial: true,
+        meta: { status: 'unavailable', ath: null, athDate: null, atl: null, atlDate: null },
+        rankings: {
+            peers: { status: 'unavailable', at: null, source: GROUPS.peers.source, members: [], excluded: [] },
+            majors: { status: 'unavailable', at: null, source: GROUPS.majors.source, members: [], excluded: [] },
+        },
+        series: { peers: [], majors: [] },
+    };
+}
+
 export default async function handler(req, res) {
+    if (req.method === 'OPTIONS') {
+        res.status(200).end();
+        return;
+    }
+    if (req.method !== 'GET') {
+        res.status(405).json({ error: 'GET only' });
+        return;
+    }
+    if (hasUnknownKey(req, MARKETS_ALLOWED_KEYS)) {
+        res.status(400).json({ error: 'unknown parameter' });
+        return;
+    }
+
     const start = Date.now();
     const deadlineAt = start + DEADLINE_MS;
     const days = parseDays(req.query?.days);
@@ -576,6 +623,13 @@ export default async function handler(req, res) {
 
     try {
         const body = await buildPayload(days, deadlineAt);
+        if (isTotallyUnavailable(body)) {
+            const degraded = { ...body, status: 'unavailable' };
+            res.setHeader('Cache-Control', 's-maxage=30');
+            res.setHeader('X-Cache', 'miss');
+            res.setHeader('X-Markets-Quality', 'degraded');
+            return res.status(200).json(degraded);
+        }
         const quality = payloadQuality(body);
         const { sMaxAge, swr } = cacheHeadersFor(days, quality);
         payloadCache.set(days, { body, at: Date.now(), quality });
@@ -583,11 +637,10 @@ export default async function handler(req, res) {
         res.setHeader('X-Cache', 'miss');
         res.setHeader('X-Markets-Quality', quality);
         return res.status(200).json(body);
-    } catch (err) {
-        res.setHeader('Cache-Control', 'public, s-maxage=300');
-        return res.status(502).json({
-            error: 'markets aggregation failed',
-            detail: err && err.message ? err.message : String(err),
-        });
+    } catch (_) {
+        console.warn('[coingecko] upstream', 'error', 'markets');
+        res.setHeader('Cache-Control', 's-maxage=30');
+        res.setHeader('X-Markets-Quality', 'degraded');
+        return res.status(200).json(unavailableEnvelope(days));
     }
 }
