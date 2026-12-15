@@ -159,10 +159,10 @@ git grep -n "relay" -- . ':!handoffs' ':!docs'
 
 ## 7 · REPORT
 
-status: in_progress (local commit ready on chore/v7-00a-data-hygiene; awaiting push go-ahead, PR creation, and M11 stamp)
+status: in_progress (PR #238 open on chore/v7-00a-data-hygiene; M11 stamped; awaiting CI and Aqua merge)
 archived-closed: pending
-pr: pending
-commits: local commit on chore/v7-00a-data-hygiene (not pushed; M11 SITE_PR=237 and handoffs/LOG.md untouched until PR number exists)
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/238
+commits: 37cbcb7 (+ M11 stamp follow-up for SITE_PR=238 and handoffs/LOG.md)
 base SHA: 2076affe1bcc8046d3b2e506ede0af35ee9cb5a0 (2076aff, Merge PR #237 chore/followups-12; merged directly without a separate -12 write-back PR)
 node version(s): v22.24.0 (CI parity: typecheck, build, verify:static 25/25, verify:bundle 31/31, all 10 api/_tests, 6 offline app gates, full 50-gate browser suite on Chromium 148) + v24.13.0 (system Node: all 10 api/_tests + verify-tiers)
 re-audit table (item → before / here / verified, file:line):
