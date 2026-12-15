@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261214-12
 branch: chore/followups-12
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-15
 written_by: cowork
 owner: neon
 ---
@@ -103,10 +104,12 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 7 · REPORT
 
-- **status:** `in_progress` *(PR #237 open on `chore/followups-12`; M11 `SITE_PR = 237` + `LOG.md` stamped; awaiting CI + Aqua's merge)*
-- **archived-closed:**
+- **status:** `done`
+- **archived-closed:** `2026-12-15`
 - **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/237 (`#237`, `SITE_PR = 237` + `handoffs/LOG.md` stamped together per M11)
-- **commits:** `8419c65` (+ M11 stamp commit on `chore/followups-12`)
+- **commits:** `8419c65`, `77f2da8` (merged into `main` as `2076aff` / `2076affe1bcc8046d3b2e506ede0af35ee9cb5a0`)
+- **CI:** `v5 CI` on `77f2da8` — https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49455969903 (`typecheck + build + offline gates`: success [50s], `hardening gates`: success [34m11s])
+- **Production verification (Claude, after the #237 merge, 2026-12-15):** `v6 · #237` live; `OutlookTab` ships as its own lazy chunk; `/future` first load `114,881 B` gz, under `115,000`; unknown paths return real `404`s; `/future/outlook` `301` → `/future#outlook`.
 - **base SHA:** `506b10228acc84c135ad36752f16c55f38d78352` (`main` after PR `#236` `-11` write-back merged; `v5 CI` run `49380648012` green)
 - **node version(s):** Node `v22.24.0` + Playwright Chromium `148` (`chromium-1223`); local host Node `v24.13.0` (`verify:static` 25/25, `verify-terms` 67/0, `verify-protocol` 63/1); independently verified on Linux (`verify-protocol` 64/0, `verify-terms` 67/0, `verify-hydrate` 29/0, identical bundle numbers)
 - **deps added:** none
@@ -181,6 +184,6 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 8 · LOOP FEEDBACK
 
-1. **Chunk count at upper edge (`80` of `76±4`):** splitting `OutlookTab` took chunk count from `79 → 80`; the next minted chunk will require re-centring `CHUNK_COUNT` (`76 → 77` or `78`) in `verify-bundle.mjs`.
-2. **Windows `320 px` `"⌘ DESIGN"` topbar pill (`right = 325.9 > 320`):** surfaced in `verify-protocol.mjs` §6 as well as `verify-mobile.mjs` once `verify-protocol.mjs` became Windows-runnable; accepted as Windows-only baseline for `-12` (Linux CI `64/0` is the check) and deferred to V7-01's topbar redesign.
-3. **`/future/protocol` thin margin (`12 B` gz pre-M11):** `109,738 / 109,750` after `registerLoader(R.FUTURE, ...)` in `App.tsx` (pre-approved to `110_000` if M11 stamp crosses it).
+1. **Chunk count at upper edge (`80` of `76±4`):** splitting `OutlookTab` took chunk count from `79 → 80`; the next minted chunk will require re-centring `CHUNK_COUNT` (`76 → 77` or `78`) in `verify-bundle.mjs`. → **Status:** still open: re-centre on the next new chunk.
+2. **Windows `320 px` `"⌘ DESIGN"` topbar pill (`right = 325.9 > 320`):** surfaced in `verify-protocol.mjs` §6 as well as `verify-mobile.mjs` once `verify-protocol.mjs` became Windows-runnable; accepted as Windows-only baseline for `-12` (Linux CI `64/0` is the check) and deferred to V7-01's topbar redesign. → **Status:** still open, Windows-only; Linux CI is the check; the topbar is redone in V7-01.
+3. **`/future/protocol` thin margin (`12 B` gz pre-M11):** `109,738 / 109,750` after `registerLoader(R.FUTURE, ...)` in `App.tsx` (pre-approved to `110_000` if M11 stamp crosses it). → **Status:** still open: 14 B gz (109,736 / 109,750) after #238.

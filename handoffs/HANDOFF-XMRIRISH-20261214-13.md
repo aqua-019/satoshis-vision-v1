@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261214-13
 branch: chore/v7-00a-data-hygiene
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-15
 written_by: cowork
 owner: neon
 ---
@@ -159,10 +160,18 @@ git grep -n "relay" -- . ':!handoffs' ':!docs'
 
 ## 7 · REPORT
 
-status: in_progress (PR #238 open on chore/v7-00a-data-hygiene; M11 stamped; awaiting CI and Aqua merge)
-archived-closed: pending
+status: done
+archived-closed: 2026-12-15
 pr: https://github.com/aqua-019/satoshis-vision-v1/pull/238
-commits: 37cbcb7 (+ M11 stamp follow-up for SITE_PR=238 and handoffs/LOG.md)
+commits: 37cbcb7, 164e894 (merged into main as f6bcfd7 / f6bcfd7af8f4ec5184a4ed6b2ab2857ca63b581d)
+CI: v5 CI on 164e894 — https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49558857800 (typecheck + build + offline gates: success [46s], hardening gates: success [35m2s])
+Independent verification (Claude, 2026-12-15, Linux, Node 22.23.5 + Chromium 158): 37cbcb7's tree byte-identical to the verified tree; typecheck, build (27 routes + 404.html), verify:static 25/25, verify:bundle with a 0 B delta; all 10 api/_tests and 6 offline app gates pass; 50/50 browser gates (verify-markets-dom and verify-vitals failed once on timing and passed on re-run; verify-protocol 64/0 and verify-mobile 80/0 on Linux). Preview: /api/coingecko, /api/markets, /api/status, /api/xmr/tip, /api/xmr/mempool, /api/nodes and /api/feeds?src=commits all 200 on Vercel's nodejs24.x runtime.
+Production verification (Claude, 2026-12-15, about 14:48 UTC):
+  - /api/status referenceHosts: the five HTTPS hosts, then opennode.xmr-tw.org:18089.
+  - /api/xmr/mempool, 10 samples at 6 s: tx_count 117–124, equal to tx_count_reported, pool_list "ok", never 0.
+  - Spot price: two GETs 5 s apart → MISS, then HIT (age 5 s, then 10 s).
+  - /api/feeds?src=commits: source "ledger", 12 items, newest 77f2da8 = /api/releases commits[0].sha.
+  - Runtime logs: "[node] <host> /get_transaction_pool unsupported-404" in the specified format, with no query strings or client data.
 base SHA: 2076affe1bcc8046d3b2e506ede0af35ee9cb5a0 (2076aff, Merge PR #237 chore/followups-12; merged directly without a separate -12 write-back PR)
 node version(s): v22.24.0 (CI parity: typecheck, build, verify:static 25/25, verify:bundle 31/31, all 10 api/_tests, 6 offline app gates, full 50-gate browser suite on Chromium 148) + v24.13.0 (system Node: all 10 api/_tests + verify-tiers)
 re-audit table (item → before / here / verified, file:line):
@@ -213,3 +222,5 @@ open questions: none.
 - `http://opennode.xmr-tw.org:18089` was intermittently flapping (`monero.fail` `27/38`, `last_height: 3826981`, timed out locally) on 2026-12-15; moved to last fallback slot 6 behind the 5 `38/38` HTTPS nodes and guarded by X2 sync/height cross-checks. Consider replacing slot 6 with a 6th HTTPS node in a future pass if `opennode` stays degraded.
 - `CLAUDE.md:21,28` still mentions the now-deleted `relay/` directory; left untouched per governance rule (fold on next approved `CLAUDE.md` update).
 - Next queued after this merges: V7-00b (X3 named CoinGecko queries + X4 API strictness).
+- §6's spot-cache probe uses `curl -sI`, which sends HEAD, and Vercel never serves HEAD from cache (MISS every time). Future briefs should probe with GET: `curl -s -D - -o /dev/null <url>`.
+- Cold-start mempool cost: a cold function's first mempool read waits for two 404s (cakewallet, then kernal; about 0.34 s each from iad1) before privacygateway serves the full pool. Putting privacygateway and anstee first among the HTTPS hosts would remove it; that changes node-order assertions, so it needs Aqua's approval.
