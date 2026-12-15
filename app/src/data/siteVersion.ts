@@ -25,68 +25,68 @@
  * code is not actually in the bundle the visitor is running. The release
  * LIST may be live; the LABEL may not.
  *
- * ── WHAT "A RELEASE" IS HERE, AND WHY IT CHANGED ────────────────────────
- * This site shipped `vX.Y.Z` stamps through v6.1.9 and then stopped. Measured
- * at `bda0491`: `git tag` is EMPTY, and zero of the last 60 commit subjects
- * parse as a version. PRs #164–#185 — twenty-two of them — shipped with no
- * version identity at all, so "what version is this?" had no true answer in
- * any convention the repo still practises. The topbar answered `v6.0.5`
- * anyway, for twenty-two releases, because nothing watched it.
+ * ── WHY `r` (`SITE_REL`): A RELEASE COUNTER THE REPO OWNS ───────────────
+ * After `v6.1.9`, tags stopped and twenty-two PRs (#164–#185) shipped with
+ * a frozen `v6.0.5` label. The repo first fixed that by keying the build
+ * label to GitHub's pull request number (`SITE_PR`, rendered `v6 · #NNN`),
+ * checked against PR URLs in `handoffs/LOG.md`. That cured staleness, but
+ * left the site's version identity tied to an external counter — every
+ * chore or track merge on GitHub advanced the public version number, and
+ * `main` vs `v7` track PRs shared one GitHub PR sequence.
  *
- * Three candidates were considered and the reasoning is recorded here rather
- * than in a PR body, because a PR body is not where the next person looks:
+ * `SITE_REL` replaces that with a release counter the repo itself owns,
+ * rendered as `r<k>` (e.g. `v6 · r0`, `v7 · r1`). The authority is the
+ * committed release lines in `handoffs/LOG.md` matching:
  *
- *   (a) PARSE MERGE COMMITS. REJECTED — not buildable. Every merge since #164
- *       is `Merge pull request #NNN from aqua-019/<branch>`, and measured with
- *       `git log -1 --format=%B`, that ONE LINE is the entire message: there is
- *       no body, and the branch half is a random slug
- *       (`claude/prompt-attached-8fdjhd`). A merge-commit parser yields
- *       "#185 — claude/prompt-attached-8fdjhd" — noise rendered as a release
- *       note. The PR TITLE is not in the git object at all.
+ *   `- XMRIRISH-YYYYMMDD-NN · done · r<k> — ...`
  *
- *   (b) RESUME `vX.Y.Z — subject` STAMPS. REJECTED — it rots the same way. It
- *       asks a human to remember something on every PR, which is exactly the
- *       convention twenty-two PRs already declined to follow. Nothing
- *       structural produces it, so nothing structural preserves it.
+ * Only deliberate releases into `main` carry `· done · r<k> —` and advance
+ * the counter; intermediate track handoffs on `v7` fold into the release
+ * without burning numbers. Because `handoffs/LOG.md` is a committed file,
+ * CI can verify it under shallow `actions/checkout@v4` (fetch-depth 1)
+ * without needing git history or any network call.
  *
- *   (c) DECLARE THE FEED DORMANT. Adopted only as the FLOOR, not the answer —
- *       see `SourcesPage`'s release section, which now says so honestly when
- *       the automatic feed yields nothing. A tombstone is what you ship when
- *       the surface cannot work; this one can.
+ * ── ZERO STATE ON `v7`, AND THE V7 RELEASE INTO `main` ──────────────────
+ * While `v7` is under active development, `SITE_REL` sits at `0` (`r0`)
+ * and `SITE_ERA` stays `"v6"` (`v6 · r0` on `v7` previews; production is
+ * untouched because `v7` is not deployed to production). No line in
+ * `handoffs/LOG.md` carries a `· done · r<k> —` token yet.
  *
- *   (d) PR-KEYED IDENTITY — TAKEN. A pull request is what this project
- *       actually ships: GitHub assigns the number, the operator writes the
- *       title, and `handoffs/LOG.md` records one line per task naming it. The
- *       numbers are produced by the workflow itself, so the convention cannot
- *       be forgotten. Titles come from the pulls API (`/api/feeds?src=pulls`),
- *       which returns number + title + merged_at + html_url in ONE request —
- *       strictly cheaper than the commits path's up-to-three pages, and real
- *       prose rather than a slug.
+ * When the V7 release lands into `main`, that release:
+ *   1. Writes the first release line (`r1`) in `handoffs/LOG.md`.
+ *   2. Bumps `SITE_REL` from `0` to `1` (and flips `SITE_ERA` if chosen).
+ *   3. Retires `SITE_PR` from this file.
  *
- * ── THE STALENESS GATE, AND WHY EQUALITY WOULD NOT HAVE WORKED ──────────
- * `verify-releases.mjs` asserts `SITE_PR` against `handoffs/LOG.md`. The
- * shape of that assertion is the load-bearing part:
+ * ── WHY LINES 95–100 STAY UNTOUCHED ON `v7` ─────────────────────────────
+ * Until the V7 release retires `SITE_PR`, `main` still bumps `SITE_PR` on
+ * line 99 in every `main` handoff. Leaving lines 95–100 (the blank
+ * separator, the `SITE_PR` docblock, `export const SITE_PR`, and the
+ * trailing blank line) byte-for-byte untouched on `v7` keeps every merge
+ * of `main` into `v7` conflict-free.
  *
- *   AN EQUALITY GATE BETWEEN TWO HAND-MAINTAINED CONSTANTS DETECTS
- *   DISAGREEMENT, NOT STALENESS — AND STALENESS IS THE DEFECT.
+ * ── THE STALENESS GATE (`verify-releases.mjs` §8) ───────────────────────
+ * An equality check between two hand-maintained constants detects
+ * disagreement, not staleness — both sides can sit still together. The
+ * authority has to move whenever a release ships: `handoffs/LOG.md`.
  *
- * Pinning `SITE_VERSION` to, say, `package.json`'s `version` would have gone
- * green for all twenty-two releases this rotted through: both sides simply sit
- * still together. The authority has to MOVE ON ITS OWN. `handoffs/LOG.md`
- * gains one line per completed task carrying its PR URL, so it moves every
- * time the site does.
+ * `verify-releases.mjs` audits `handoffs/LOG.md` against `SITE_REL` with
+ * five rules:
+ *   1. At least 60 handoff lines (`- XMRIRISH-YYYYMMDD-NN · `) exist, so
+ *      a truncated or reshaped log cannot pass silently.
+ *   2. Zero state (`SITE_REL === 0`): zero release lines exist in the log
+ *      and the post-zero rules do not run. Once any `r<k>` line lands,
+ *      `SITE_REL === 0` fails immediately ("label sits still").
+ *   3. Armed (`SITE_REL > 0`): release lines must number `1, 2, 3 …` up
+ *      to `SITE_REL` strictly in file order — catching gaps, duplicates,
+ *      out-of-order numbers, starting above 1, or a label moved ahead of
+ *      the log.
+ *   4. Armed (`SITE_REL > 0`): the last handoff line in `handoffs/LOG.md`
+ *      must itself be a release line (folded track lines come before it).
+ *   5. Armed (`SITE_REL > 0`): `SITE_REL` must equal that last release
+ *      number — catching a shipped release whose label sat still.
  *
- * It also has to be a committed FILE rather than git history: `.github/
- * workflows/ci.yml` uses `actions/checkout@v4` with no `fetch-depth`, which
- * defaults to depth 1, so a `git log`-derived authority is unreadable in CI.
- *
- * The invariant is `logMax <= SITE_PR <= logMax + 1` — the label may LEAD by
- * one (you set it for the PR you are opening, before its own LOG line is
- * written at write-back) but may never LAG. Plain equality would red for most
- * of every PR's life, and this repo has already recorded where that leads:
- * "a red a re-run clears is a red people learn to click through". The `+ 1`
- * upper bound is what stops the loophole in the other direction — without it,
- * `SITE_PR = 99999` would satisfy "never behind" forever.
+ * The gate reads `SITE_REL` directly rather than parsing `SITE_VERSION`, so
+ * display formatting and gate logic never drift apart.
  */
 
 /** The product era. The app has been the v6 SPA since v6.1.0 deleted the v4
@@ -98,11 +98,16 @@ export const SITE_ERA = "v6";
  *  records a newer one, which is the staleness detector described above. */
 export const SITE_PR = 240;
 
-/** The rendered topbar label (`NavTop.tsx`), linking to
- *  `/about/sources#release-notes`.
+/** The repo-owned release number (`r<k>`). Stays `0` on `v7` until the V7
+ *  release into `main` writes the `r1` release line in `handoffs/LOG.md`,
+ *  bumps this constant to `1`, and retires `SITE_PR`. */
+export const SITE_REL = 0;
+
+/** The rendered version label (`NavTop.tsx`, linking to
+ *  `/about/sources#release-notes`, and `ColdBootConsole.tsx`).
  *
  *  DERIVED, never typed twice: the label and the number cannot disagree,
- *  because there is only one number. The gate reads `SITE_PR` directly rather
+ *  because there is only one number. The gate reads `SITE_REL` directly rather
  *  than regexing this string — a parser over a display label is a defect class
  *  this repo has paid for more than once, and it is avoidable here for free. */
-export const SITE_VERSION = `${SITE_ERA} · #${SITE_PR}`;
+export const SITE_VERSION = `${SITE_ERA} · r${SITE_REL}`;

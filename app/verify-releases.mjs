@@ -48,7 +48,7 @@ if (!r || !ver) {
 }
 
 const { CURATED, mergeReleases, isPrKeyed, prReleaseId, eraSeamIndex } = r;
-const { SITE_VERSION, SITE_ERA, SITE_PR } = ver;
+const { SITE_VERSION, SITE_ERA, SITE_REL } = ver;
 
 // 1) auto null/empty ⇒ CURATED verbatim (the GitHub-unreachable fallback —
 //    the page must render exactly what it rendered before this feed existed).
@@ -106,21 +106,21 @@ ok(deepEq(mergeReleases([]), CURATED), 'mergeReleases([]) deep-equals CURATED');
   ok(merged.length === 1 && merged[0].note === 'first', 'first occurrence wins on a duplicate v in auto');
 }
 
-// 6) SITE_VERSION shape — PR-KEYED since p3·17.
+// 6) SITE_VERSION shape — RELEASE-NUMBER-KEYED (`vN · rK`) since XMRIRISH-20261215-15.
 //
 //    This assertion used to read /^v\d+\.\d+\.\d+$/ and it passed, every day,
 //    for the twenty-two releases the label was WRONG. That is the whole lesson
 //    of this section: a shape check proves the label is well-formed and says
 //    nothing at all about whether it is TRUE. Section 8 is the one with content.
-ok(/^v\d+ · #\d+$/.test(SITE_VERSION), `SITE_VERSION "${SITE_VERSION}" matches "vN · #NNN"`);
-ok(SITE_VERSION === `${SITE_ERA} · #${SITE_PR}`,
-  'SITE_VERSION is DERIVED from SITE_ERA/SITE_PR, so the label and the number cannot disagree');
-ok(Number.isInteger(SITE_PR) && SITE_PR > 0, `SITE_PR is a positive integer (got ${SITE_PR})`);
+ok(/^v\d+ · r\d+$/.test(SITE_VERSION), `SITE_VERSION "${SITE_VERSION}" matches "vN · rK"`);
+ok(SITE_VERSION === `${SITE_ERA} · r${SITE_REL}`,
+  'SITE_VERSION is DERIVED from SITE_ERA/SITE_REL, so the label and the number cannot disagree');
+ok(Number.isInteger(SITE_REL) && SITE_REL >= 0, `SITE_REL is a non-negative integer (got ${SITE_REL})`);
 
 // 6b) the era predicate and the id builder agree with each other and with the
 //     two shapes actually in the list. One definition, three consumers (the
 //     server transform, the render's seam, this gate).
-ok(isPrKeyed(prReleaseId(SITE_PR)), 'prReleaseId output is recognised by isPrKeyed');
+ok(isPrKeyed(prReleaseId(186)), 'prReleaseId output is recognised by isPrKeyed');
 ok(isPrKeyed('#185') && !isPrKeyed('v5.0.20') && !isPrKeyed('#') && !isPrKeyed('185'),
   'isPrKeyed accepts "#185" and rejects "v5.0.20", "#" and a bare number');
 ok(CURATED.every((c) => !isPrKeyed(c.v)),
@@ -225,42 +225,151 @@ ok(eraSeamIndex(mergeReleases([{ v: '#186', note: 'x', date: '2026-08-16' }])) =
 // NOT STALENESS. Pinning SITE_VERSION to package.json's `version` would have
 // been green for all twenty-two of those releases — both sides simply sit
 // still together. So the authority has to move on its own, and `handoffs/LOG.md`
-// does: one line per completed task, each carrying its PR URL.
+// does: one line per completed task, with each release carrying `done · r<k> — `.
 //
 // It also has to be a committed FILE, not git history: ci.yml uses
 // actions/checkout@v4 with no fetch-depth, which defaults to depth 1, so a
 // `git log`-derived authority is unreadable in CI.
 {
+  const HANDOFF_LINE_RX = /^- XMRIRISH-\d{8}-\S+ · /;
+  const RELEASE_LINE_RX = /^- XMRIRISH-\d{8}-\S+ · done · r(\d+) — /;
+
+  // Pure helper enforcing all 5 rules of XMRIRISH-20261215-15 §3.2 so the real
+  // `handoffs/LOG.md` and every inline fixture run through the exact same code.
+  function auditReleaseLog(logText, siteRel) {
+    const lines = logText.split(/\r?\n/);
+    const handoffLines = lines.filter((line) => HANDOFF_LINE_RX.test(line));
+    const releases = [];
+    for (const line of handoffLines) {
+      const m = RELEASE_LINE_RX.exec(line);
+      if (m) releases.push(Number(m[1]));
+    }
+    const lastHandoff = handoffLines.length > 0 ? handoffLines[handoffLines.length - 1] : null;
+    const lastIsRelease = lastHandoff !== null && RELEASE_LINE_RX.test(lastHandoff);
+    const lastRelease = releases.length > 0 ? releases[releases.length - 1] : null;
+    const reasons = [];
+
+    // Rule 1: non-vacuity floor — at least 60 handoff lines must be readable.
+    if (handoffLines.length < 60) {
+      reasons.push('The log is unreadable or its shape changed');
+      return {
+        ok: false,
+        handoffCount: handoffLines.length,
+        releases,
+        lastIsRelease,
+        lastRelease,
+        postZeroRulesRan: false,
+        reasons,
+      };
+    }
+
+    // Rule 2: zero state — SITE_REL === 0 permits no release line and skips Rules 3–5.
+    if (siteRel === 0) {
+      if (releases.length > 0) {
+        reasons.push('A release shipped and the label sits still');
+      }
+      return {
+        ok: reasons.length === 0,
+        handoffCount: handoffLines.length,
+        releases,
+        lastIsRelease,
+        lastRelease,
+        postZeroRulesRan: false,
+        reasons,
+      };
+    }
+
+    // Rules 3–5: armed state (SITE_REL > 0).
+    const isSequentialFrom1 = releases.every((n, i) => n === i + 1);
+    if (releases.length === 0) {
+      reasons.push('the label moved with no release line');
+    } else if (isSequentialFrom1 && releases.length < siteRel) {
+      reasons.push('the label is ahead of the log');
+    } else if (!isSequentialFrom1 || releases.length !== siteRel) {
+      reasons.push('Not 1, 2, 3 … in order');
+    }
+
+    if (!lastIsRelease) {
+      reasons.push('The last line carries no release number');
+    }
+
+    if (lastRelease !== null && siteRel < lastRelease) {
+      reasons.push('A release shipped and the label sits still');
+    } else if (lastRelease !== null && siteRel > lastRelease && !reasons.includes('the label is ahead of the log')) {
+      reasons.push('the label is ahead of the log');
+    }
+
+    return {
+      ok: reasons.length === 0,
+      handoffCount: handoffLines.length,
+      releases,
+      lastIsRelease,
+      lastRelease,
+      postZeroRulesRan: true,
+      reasons,
+    };
+  }
+
+  // Real `handoffs/LOG.md` audited against the shipped `SITE_REL`.
   const log = readFileSync(new URL('../handoffs/LOG.md', import.meta.url), 'utf8');
-  // Scoped to THIS repo's PR URLs. An unscoped /pull\/(\d+)/ would also match a
-  // link to any other repository's pull request, and the max of that set is not
-  // this site's release number.
-  const prs = [...log.matchAll(/github\.com\/aqua-019\/satoshis-vision-v1\/pull\/(\d+)/g)]
-    .map((m) => Number(m[1]));
+  const real = auditReleaseLog(log, SITE_REL);
+  ok(real.handoffCount >= 60,
+    `handoffs/LOG.md yields ${real.handoffCount} handoff lines (floor 60) — Rule 1: the log is readable`);
+  if (SITE_REL === 0) {
+    ok(real.releases.length === 0 && !real.postZeroRulesRan && real.ok,
+      `Rule 2 (zero state, SITE_REL=0): handoffs/LOG.md carries ${real.releases.length} release lines and post-zero rules did not run`
+      + (real.reasons.length ? ` — ${real.reasons.join('; ')}` : ''));
+  } else {
+    const seqOk = real.releases.length === SITE_REL && real.releases.every((n, i) => n === i + 1);
+    ok(seqOk,
+      `Rule 3: handoffs/LOG.md release numbers read 1..${SITE_REL} in order (got [${real.releases.join(', ')}])`);
+    ok(real.lastIsRelease,
+      'Rule 4: the last handoff line in handoffs/LOG.md is a release line');
+    ok(real.lastRelease === SITE_REL,
+      `Rule 5: SITE_REL r${SITE_REL} equals the last release number r${real.lastRelease}`);
+  }
 
-  // NON-VACUITY FLOOR, FIRST. Without it a wrong path or a changed URL shape
-  // yields an empty set, Math.max() returns -Infinity, and the comparison below
-  // becomes an assertion about nothing. This must fail LOUDLY, not skip.
-  ok(prs.length >= 20,
-    `handoffs/LOG.md yields ${prs.length} PR references (floor 20) — the authority is readable`);
+  // Inline fixtures — every case prepends 60 plain handoff lines so the exact
+  // same 60-line Rule 1 floor runs unaltered across all 12 §3.2 cases.
+  const plainLine = (n) => `- XMRIRISH-20260801-${String(n).padStart(2, '0')} · done — plain task ${n}`;
+  const releaseLine = (n, rel) => `- XMRIRISH-20261215-${String(n).padStart(2, '0')} · done · r${rel} — release ${rel}`;
+  const PREFIX_60 = Array.from({ length: 60 }, (_, i) => plainLine(i + 1));
 
-  const logMax = Math.max(...prs);
-  ok(Number.isFinite(logMax), `newest PR recorded in handoffs/LOG.md is #${logMax}`);
+  const FIXTURES = [
+    { name: 'Not armed', tail: [], siteRel: 0, expectOk: true },
+    { name: 'Not armed, label moved', tail: [], siteRel: 1, expectOk: false, expectReason: 'the label moved with no release line' },
+    { name: 'First release', tail: [releaseLine(61, 1)], siteRel: 1, expectOk: true },
+    { name: 'Release shipped, label still', tail: [releaseLine(61, 1)], siteRel: 0, expectOk: false, expectReason: 'A release shipped and the label sits still' },
+    { name: 'Label ahead', tail: [releaseLine(61, 1)], siteRel: 2, expectOk: false, expectReason: 'the label is ahead of the log' },
+    { name: 'Second release', tail: [releaseLine(61, 1), releaseLine(62, 2)], siteRel: 2, expectOk: true },
+    { name: 'Gap', tail: [releaseLine(61, 1), releaseLine(62, 3)], siteRel: 3, expectOk: false, expectReason: 'Not 1, 2, 3 … in order' },
+    { name: 'Duplicate', tail: [releaseLine(61, 1), releaseLine(62, 1)], siteRel: 1, expectOk: false, expectReason: 'Not 1, 2, 3 … in order' },
+    { name: 'Out of order', tail: [releaseLine(61, 2), releaseLine(62, 1)], siteRel: 1, expectOk: false, expectReason: 'Not 1, 2, 3 … in order' },
+    { name: 'Starts above 1', tail: [releaseLine(61, 2)], siteRel: 2, expectOk: false, expectReason: 'Not 1, 2, 3 … in order' },
+    { name: 'A plain line last', tail: [releaseLine(61, 1), plainLine(62)], siteRel: 1, expectOk: false, expectReason: 'The last line carries no release number' },
+    { name: 'Folded track lines, then a release', tail: [releaseLine(61, 1), plainLine(62), plainLine(63), releaseLine(64, 2)], siteRel: 2, expectOk: true },
+  ];
 
-  // THE INVARIANT: the label may LEAD by one, never LAG.
-  //
-  // Lead-by-one is deliberate. You bump SITE_PR in the commit that opens the
-  // PR, before that PR's own LOG line exists (it is written at write-back), so
-  // plain equality would be red for most of every PR's life — and this repo has
-  // already recorded where that leads: "a red a re-run clears is a red people
-  // learn to click through".
-  //
-  // The upper bound is what closes the loophole in the other direction. Without
-  // it, "never behind" is satisfied forever by SITE_PR = 99999.
-  ok(SITE_PR >= logMax,
-    `SITE_PR #${SITE_PR} is not BEHIND the newest LOG entry #${logMax} — the staleness check`);
-  ok(SITE_PR <= logMax + 1,
-    `SITE_PR #${SITE_PR} is at most one ahead of #${logMax} — the label names the PR being shipped, not an arbitrary future one`);
+  for (const c of FIXTURES) {
+    const res = auditReleaseLog([...PREFIX_60, ...c.tail].join('\n'), c.siteRel);
+    const zeroModeOk = c.siteRel === 0 ? !res.postZeroRulesRan : res.postZeroRulesRan;
+    if (c.expectOk) {
+      ok(res.ok && zeroModeOk,
+        `fixture [${c.name}] (SITE_REL=${c.siteRel}): passes`
+        + (res.reasons.length ? ` — unexpected failure: ${res.reasons.join('; ')}` : ''));
+    } else {
+      ok(!res.ok && zeroModeOk && res.reasons.includes(c.expectReason),
+        `fixture [${c.name}] (SITE_REL=${c.siteRel}): fails with "${c.expectReason}"`
+        + (res.ok ? ' (unexpectedly passed)' : ` (got: ${res.reasons.join('; ')})`));
+    }
+  }
+
+  // Explicit Rule-1 fail-polarity fixture (< 60 handoff lines).
+  const shortRes = auditReleaseLog(PREFIX_60.slice(0, 59).join('\n'), 0);
+  const shortReason = 'The log is unreadable or its shape changed';
+  ok(!shortRes.ok && !shortRes.postZeroRulesRan && shortRes.reasons.includes(shortReason),
+    `fixture [Below 60-line floor] (59 handoff lines): fails with "${shortReason}"`
+    + (shortRes.ok ? ' (unexpectedly passed)' : ` (got: ${shortRes.reasons.join('; ')})`));
 }
 
 // 7) CURATED shape — the moved-verbatim five rows.

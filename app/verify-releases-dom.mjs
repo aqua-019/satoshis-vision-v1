@@ -296,14 +296,22 @@ R.info(`engine: ${engine}`);
     return a ? { text: a.textContent.trim(), href: a.getAttribute('href') } : null;
   });
   R.ok(label !== null, '§5 · the topbar version label renders and links to #release-notes');
-  R.ok(label !== null && /^v\d+ · #\d+$/.test(label.text),
-    `§5 · the label is PR-keyed, not a stale semver (got "${label?.text}")`);
+  R.ok(label !== null && /^v\d+ · r\d+$/.test(label.text),
+    `§5 · the label is release-numbered (v<n> · r<n>), not a stale semver or PR number (got "${label?.text}")`);
   // The two-stale-versions defect was that these two surfaces disagreed. Assert
   // they agree, by reading BOTH from the DOM rather than either from source.
-  const s = await readSection(page);
-  const labelPr = label ? label.text.replace(/^.*#/, '') : '';
-  R.ok(s.ids.includes(`#${labelPr}`) || Number(labelPr) >= Number((s.ids[0] || '#0').slice(1)),
-    `§5 · the label's PR (#${labelPr}) is not behind the newest release the page lists (${s.ids[0]})`);
+  const newestTitle = await page.evaluate(() => {
+    const row = document.querySelector('#release-notes [data-disclosure], #release-notes [data-release-row]');
+    const title = row?.querySelector('button.disc-row span.mono.dim') ?? row?.querySelector('span.mono.dim');
+    const text = title ? title.textContent.replace(/\s+/g, ' ').trim() : '';
+    return text || null;
+  });
+  const labelMatch = label ? /^v\d+ · r(\d+)$/.exec(label.text) : null;
+  const labelRel = labelMatch ? Number(labelMatch[1]) : NaN;
+  const noteMatch = newestTitle ? /\br(\d+)\b/.exec(newestTitle) : null;
+  const noteRel = newestTitle ? (noteMatch ? Number(noteMatch[1]) : 0) : NaN;
+  R.ok(Boolean(newestTitle) && Number.isInteger(labelRel) && Number.isInteger(noteRel) && labelRel >= noteRel,
+    `§5 · the label's release number (r${labelRel}) is not behind the newest release note (r${noteRel}: "${newestTitle}")`);
   await ctx.close();
 }
 

@@ -1016,20 +1016,20 @@ R.group('── 9 · the phone band: panes do not overprint (360/390/430) ──
   /* ── §9d · the version stamp is DERIVED, and cannot rot ────────────────
    * The console header and the first boot-log line stamped a frozen `v6.1.8`
    * for ~24 releases — it rendered on a #194 site. The site's doctrine is that
-   * release identity lives in SITE_PR (data/siteVersion.ts), so the stamp now
-   * reads `SITE_VERSION`. This gate parses SITE_ERA/SITE_PR out of that source
+   * release identity lives in SITE_REL (data/siteVersion.ts), so the stamp now
+   * reads `SITE_VERSION`. This gate parses SITE_ERA/SITE_REL out of that source
    * — the §8 idiom, a copied number is a second definition kept in step by
    * nothing — builds the expected string, and asserts the splash renders it and
    * carries NO frozen `v6.1.<n>` literal. Break either half and this reds. */
   {
     const SV = readFileSync(new URL('./src/data/siteVersion.ts', import.meta.url), 'utf8');
     const era = (/export const SITE_ERA\s*=\s*"([^"]+)"/.exec(SV) || [])[1];
-    const pr = (/export const SITE_PR\s*=\s*(\d+)/.exec(SV) || [])[1];
-    const parsed = Boolean(era && pr);
-    R.ok(parsed, `390 version: precondition — parsed SITE_ERA "${era}" and SITE_PR ${pr} from siteVersion.ts`,
+    const rel = (/export const SITE_REL\s*=\s*(\d+)/.exec(SV) || [])[1];
+    const parsed = Boolean(era && rel !== undefined);
+    R.ok(parsed, `390 version: precondition — parsed SITE_ERA "${era}" and SITE_REL ${rel} from siteVersion.ts`,
       parsed ? '' : 'could not read the version constants; the assertion below would have no expected value');
     if (parsed) {
-      const expected = `${era} · #${pr}`;
+      const expected = `${era} · r${rel}`;
       const { ctx, page } = await cold({ viewport: { width: PHONE.width, height: PHONE.height } });
       await page.goto(BASE + '/', { waitUntil: 'load' });
       await page.waitForSelector('[data-coldboot-console="ready"]', { timeout: 25_000 });
