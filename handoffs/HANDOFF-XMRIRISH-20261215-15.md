@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261215-15
 branch: chore/v7-release-number
 target: v7
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-15
 written_by: cowork
 owner: neon
 ---
@@ -158,10 +159,17 @@ The full browser suite runs in the pull request's CI (5 shards + `hardening gate
 
 ## 7 · REPORT
 
-status: in_progress (ONE local commit ready on `chore/v7-release-number`, awaiting Aqua's push go-ahead for PR into `v7`)
-archived-closed:
-pr (into v7): pending Aqua push go-ahead (target: `v7`, never `main`)
-commits: local commit on `chore/v7-release-number` (see `git log -1` on this branch; no push yet)
+status: done
+archived-closed: 2026-12-15
+pr (into v7): https://github.com/aqua-019/satoshis-vision-v1/pull/241
+commits: b70c580; merged into v7 as 41a6caf (41a6caf64c04f777bcec99cc1a3cf076a1b4352e)
+CI: PR #241 run 49624224653 on b70c580 (pull_request into v7): success, 9m27s. v7 push run 49626281393 on 41a6caf: success, 14m09s. Both prove the new v7 triggers.
+Independent verification (Claude, 2026-12-15, Linux, Node 22.23.5 + Chromium 158), b70c580 on top of aa4a489:
+  - Scope: 6 files, parent aa4a489, 0 CR; siteVersion.ts lines 95–100 untouched and no imports; ci.yml adds only `v7` to the two branch lists; NavTop, ColdBootConsole, LOG.md, CLAUDE.md untouched; every removed assertion sits in verify-releases §6/§8, verify-releases-dom §5 or verify-coldboot §9d.
+  - Gates: typecheck, build, verify:static 26/26 (verify-releases: the 12 named cases plus the 59-line Rule 1 fixture), verify:bundle 31/31 (−2 B raw), all 10 api tests, the 6 offline gates, verify-releases-dom 74/0, verify-coldboot 220/0, verify-allreal-dom, verify-degraded.
+  - Mutation probes on verify-releases: SITE_REL=1 with no release line → fails (Rules 3–5); an r1 release line with SITE_REL=0 → fails (Rule 2); both together → passes.
+  - PR preview: the label code builds `v6 · r0`; /api/xmr/tip, /api/xmr/mempool and /api/feeds?src=commits → 200.
+After merge (Claude): v7 = 41a6caf with a tree identical to the verified one; the v7 preview serves the same bundle (index-TeAH0Jab.js, `v6 · r0`) and /api/xmr/tip → 200; production untouched (aa4a489, `v6 · #240`).
 base SHA (v7): `aa4a4892d707255441ef6045ff80f211406968f9` (`origin/v7 == origin/main == aa4a489`, #240 merge)
 node version(s): Node `v22.24.0` + Playwright Chromium 148 (all local gates run explicitly under Node 22 + Chromium 148)
 rules → fixture case names:
@@ -206,3 +214,4 @@ open questions: none
 - Per Aqua's clarification on §3.3 (`verify-releases-dom.mjs` §5): kept inline `PULLS` untouched and passed `{ items: PULLS }` directly; re-pointed the agreement check to read `r(\d+)` from the newest note's title (`0` when absent, non-vacuous if the row is missing) and assert `labelRel >= noteRel` (`0 >= 0` at `r0`).
 - Local `verify:bundle` confirmed `-2 B` raw (`totalJsRaw` 1,335,494 / 1,335,750, `lazyJsRaw` 1,067,051 / 1,067,250) with 0 ceiling raises; `eagerJsGz` rose `+7 B` (`90,544 -> 90,551`, 5,449 B headroom under 96,000) from gzip encoding of `r0` vs `#240`.
 - Remember: after push, PR targets **`v7`** (never `main`), and if no CI run appears on the PR after push, STOP and report per §4.
+- §7 was filled before the push, so this handoff needed a follow-up close PR. From -16 on, handoffs close themselves: §7 is final in the handoff's own PR (on main, in the M11 stamp commit), and post-merge facts go into the next brief.
