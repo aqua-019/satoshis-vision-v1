@@ -14,7 +14,8 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
 const require = createRequire(import.meta.url);
-const { parseAtom, parseRepoParam, mapRepo, mapIssues, latestIssueAt, GH_ALLOWED, canonicalRepo, SELF_REPO, parseCommitVersion, mapCommits, mapPulls } = require('../feeds.js');
+const feedsHandler = require('../feeds.js');
+const { parseAtom, parseRepoParam, mapRepo, mapIssues, latestIssueAt, GH_ALLOWED, canonicalRepo, SELF_REPO, parseCommitVersion, mapCommits, mapLedgerCommits, mapPulls } = feedsHandler;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -373,6 +374,106 @@ ok(!/GH_ALLOWED/.test(
   readFileSync(new URL('../feeds.js', import.meta.url), 'utf8')
     .split('if (src === "pulls")')[1].split('let items;')[0]),
   'the src=pulls branch never consults GH_ALLOWED');
+
+/* ── src=commits ledger-backed handler (p5·00 §5) ──────────────────── */
+{
+  const realFetch = globalThis.fetch;
+  const savedUrl = process.env.KV_REST_API_URL;
+  const savedTok = process.env.KV_REST_API_TOKEN;
+  const savedRo = process.env.KV_REST_API_READ_ONLY_TOKEN;
+
+  function mkRes() {
+    const rec = { statusCode: 200, headers: {}, body: '' };
+    return {
+      rec,
+      setHeader(k, v) { rec.headers[String(k).toLowerCase()] = v; },
+      get statusCode() { return rec.statusCode; },
+      set statusCode(v) { rec.statusCode = v; },
+      end(b) { rec.body = b == null ? '' : String(b); return rec; },
+    };
+  }
+
+  async function callCommits(query = { src: 'commits' }) {
+    const res = mkRes();
+    await feedsHandler({ query, headers: {} }, res);
+    return { ...res.rec, json: JSON.parse(res.rec.body) };
+  }
+
+  try {
+    process.env.KV_REST_API_URL = 'https://stub.upstash.io';
+    process.env.KV_REST_API_TOKEN = 'stub-token';
+    delete process.env.KV_REST_API_READ_ONLY_TOKEN;
+
+    // 1) 3-commit ledger (including 1 versioned subject) -> 3 items, source: 'ledger', polledAt echoed, 0 GitHub calls
+    const ledgerBlob = {
+      polledAt: '2026-12-15T12:00:00Z',
+      pulls: [],
+      commits: [
+        { sha: '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', short: '1111111', note: 'feat: data hygiene pass', date: '2026-12-15', url: 'https://github.com/aqua-019/satoshis-vision-v1/commit/1111111' },
+        { sha: '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', short: '2222222', note: 'v6.1.9 — versioned release note', date: '2026-12-14', url: 'https://github.com/aqua-019/satoshis-vision-v1/commit/2222222' },
+        { sha: '3333333ccccccccccccccccccccccccccccccccc', short: '3333333', note: 'chore: windows esm fix', date: '2026-12-13', url: 'https://github.com/aqua-019/satoshis-vision-v1/commit/3333333' },
+      ],
+    };
+    const calls1 = [];
+    globalThis.fetch = async (url) => {
+      calls1.push(String(url));
+      if (String(url).includes('/get/')) {
+        return { ok: true, status: 200, json: async () => ({ result: JSON.stringify(ledgerBlob) }) };
+      }
+      throw new Error('unexpected fetch: ' + url);
+    };
+    const rLedger = await callCommits({ src: 'commits' });
+    ok(rLedger.statusCode === 200 && rLedger.json.source === 'ledger' && rLedger.json.polledAt === '2026-12-15T12:00:00Z',
+      `src=commits ledger hit returns source="ledger" + polledAt (got ${rLedger.json.source})`);
+    ok(rLedger.json.items.length === 3 && calls1.every((u) => !u.includes('api.github.com')),
+      `src=commits 3-commit ledger returns 3 items with 0 GitHub calls (got ${rLedger.json.items.length})`);
+    ok(rLedger.json.items[0].v === '1111111' && rLedger.json.items[0].note === 'feat: data hygiene pass' &&
+       rLedger.json.items[0].sha === '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' &&
+       rLedger.json.items[0].date === '2026-12-15',
+      'src=commits maps standard ledger commits with v = short (7-char SHA)');
+    ok(rLedger.json.items[1].v === 'v6.1.9' && rLedger.json.items[1].note === 'versioned release note',
+      'src=commits preserves parsed v and note for versioned "vX.Y.Z — note" subjects');
+    ok(mapLedgerCommits(ledgerBlob.commits, 2).length === 2, 'mapLedgerCommits respects cap');
+
+    // 2) KV down -> single GitHub call, source: 'github-fallback'
+    const calls2 = [];
+    globalThis.fetch = async (url) => {
+      calls2.push(String(url));
+      if (String(url).includes('/get/')) return { ok: false, status: 500, json: async () => ({}) };
+      if (String(url).includes('api.github.com/repos/aqua-019/satoshis-vision-v1/commits')) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify([
+            { sha: 'aaaaaaa111111111111111111111111111111111', html_url: 'https://github.com/x/y/commit/aaaaaaa', parents: [{ sha: 'p' }], commit: { message: 'fix: fallback commit', author: { date: '2026-12-15T10:00:00Z' } } },
+            { sha: 'bbbbbbb222222222222222222222222222222222', html_url: 'https://github.com/x/y/commit/bbbbbbb', parents: [{ sha: 'p' }], commit: { message: 'v7.0.0 — tagged fallback', author: { date: '2026-12-14T10:00:00Z' } } },
+          ]),
+        };
+      }
+      throw new Error('unexpected fetch: ' + url);
+    };
+    const rFallback = await callCommits({ src: 'commits', n: '5' });
+    const ghCalls2 = calls2.filter((u) => u.includes('api.github.com')).length;
+    ok(rFallback.statusCode === 200 && rFallback.json.source === 'github-fallback' && ghCalls2 === 1,
+      `src=commits KV down falls back to 1 GitHub call with source="github-fallback" (ghCalls=${ghCalls2})`);
+    ok(rFallback.json.items.length === 2 && rFallback.json.items[0].v === 'aaaaaaa' && rFallback.json.items[1].v === 'v7.0.0',
+      'src=commits github-fallback maps both ordinary and versioned subjects');
+
+    // 3) KV and GitHub both down -> items: [], status: 'unavailable', short degraded cache
+    globalThis.fetch = async () => ({ ok: false, status: 503, text: async () => '' });
+    const rUnavail = await callCommits({ src: 'commits' });
+    ok(rUnavail.statusCode === 200 &&
+       Array.isArray(rUnavail.json.items) && rUnavail.json.items.length === 0 &&
+       rUnavail.json.status === 'unavailable' &&
+       rUnavail.headers['cache-control'] === 's-maxage=30',
+      `src=commits KV+GitHub both down returns items:[] + status:"unavailable" + s-maxage=30 (got status=${rUnavail.json.status}, cc=${rUnavail.headers['cache-control']})`);
+  } finally {
+    globalThis.fetch = realFetch;
+    if (savedUrl === undefined) delete process.env.KV_REST_API_URL; else process.env.KV_REST_API_URL = savedUrl;
+    if (savedTok === undefined) delete process.env.KV_REST_API_TOKEN; else process.env.KV_REST_API_TOKEN = savedTok;
+    if (savedRo === undefined) delete process.env.KV_REST_API_READ_ONLY_TOKEN; else process.env.KV_REST_API_READ_ONLY_TOKEN = savedRo;
+  }
+}
 
 if (failed > 0) {
   console.log(`\n${failed} check(s) FAILED`);

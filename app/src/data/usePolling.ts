@@ -39,12 +39,13 @@ export type TierName = "fast" | "chain" | "market";
  *  • fast   — mempool + fee estimate. Measurably changes at this rate.
  *  • chain  — tip watch. The block target is 120s, so 15s catches a new block
  *             within ~12% of a block while costing 4 calls/min, not 24.
- *  • market — CoinGecko. Rate-limited upstream; unchanged from prior behaviour.
+ *  • market — CoinGecko. Rate-limited upstream (10,000/mo Demo); 300s matches
+ *             the proxy's spot s-maxage=300.
  */
 export const TIER_MS: Record<TierName, number> = {
   fast: 3_000,
   chain: 15_000,
-  market: 60_000,
+  market: 300_000,
 };
 
 /** Ceiling for failure backoff. A struggling node is retried at most this slowly. */

@@ -50,7 +50,7 @@ const count = (src, rx) => (src.match(rx) || []).length;
 // 1) the three tiers, declared once, at the documented cadence
 ok(TIER_MS.fast === 3_000, `fast tier is 3s (${TIER_MS.fast}ms)`);
 ok(TIER_MS.chain === 15_000, `chain tier is 15s (${TIER_MS.chain}ms)`);
-ok(TIER_MS.market === 60_000, `market tier is 60s (${TIER_MS.market}ms)`);
+ok(TIER_MS.market === 300_000, `market tier is 300s (${TIER_MS.market}ms)`);
 ok(TIER_MS.fast < TIER_MS.chain && TIER_MS.chain < TIER_MS.market,
    'tiers are strictly ordered fast < chain < market');
 ok(count(pollingRaw, /^export const TIER_MS/gm) === 1,
@@ -61,10 +61,10 @@ ok(backoffMs(3_000, 0) === 3_000, 'no failures ⇒ the tier polls at its base ra
 ok(backoffMs(3_000, 1) === 6_000, '1 failure ⇒ 2× base');
 ok(backoffMs(3_000, 2) === 10_000, '2 failures ⇒ capped at 10s, not 12s');
 ok(backoffMs(3_000, 20) === BACKOFF_CAP_MS, 'runaway failures stay at the 10s cap');
-/* The load-bearing one: a naive min(cap, base·2ⁿ) would make the 60s market tier
-   "back off" to 10s and hammer a rate-limited upstream 6× FASTER while failing. */
-ok(backoffMs(60_000, 5) === 60_000,
-   'backoff never polls a tier faster than its base interval (market stays 60s)');
+/* The load-bearing one: a naive min(cap, base·2ⁿ) would make the 300s market tier
+   "back off" to 10s and hammer a rate-limited upstream 30× FASTER while failing. */
+ok(backoffMs(300_000, 5) === 300_000,
+   'backoff never polls a tier faster than its base interval (market stays 300s)');
 ok(backoffMs(15_000, 3) === 15_000, 'chain tier likewise never drops below 15s');
 
 // 3) visibility pausing is wired to the real browser signal
@@ -172,7 +172,7 @@ ok(!/genTx|randHex/.test(feed) && !/genTx|randHex/.test(map),
     for (let seq = 0; seq <= 200; seq++) {
       const f = jitterFrac(seq, seed);
       if (f < 0 || f >= 1) everAbove = true;
-      for (const base of [3_000, 15_000, 60_000]) {
+      for (const base of [3_000, 15_000, 300_000]) {
         const j = jitterMs(base, seq, seed);
         if (j < base) everBelow = true;
         if (j > Math.round(base * (1 + JITTER_RATIO))) everAbove = true;
@@ -197,7 +197,7 @@ ok(!/genTx|randHex/.test(feed) && !/genTx|randHex/.test(map),
   for (let i = 1; i < xs.length; i++) maxGap = Math.max(maxGap, xs[i] - xs[i - 1]);
   ok(maxGap < 3 / 64, `64 consecutive waits spread evenly (largest gap ${maxGap.toFixed(4)} < ${(3 / 64).toFixed(4)})`);
 
-  ok(backoffMs(3_000, 1) === 6_000 && backoffMs(60_000, 5) === 60_000,
+  ok(backoffMs(3_000, 1) === 6_000 && backoffMs(300_000, 5) === 300_000,
      'backoffMs itself is untouched by the jitter work — composition happens at the call site');
 
   /* The twin sweep. useMarketHistory.ts cannot import usePolling.ts (bare-Node
