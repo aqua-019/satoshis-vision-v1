@@ -298,6 +298,10 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [verify_shard]
     if: always()
+    # this job has no checkout, so app/ doesn't exist; run from the workspace root.
+    defaults:
+      run:
+        working-directory: .
     steps:
       - name: Require all hardening shards green
         run: |
