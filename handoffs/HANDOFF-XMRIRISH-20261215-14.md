@@ -3,8 +3,9 @@ handoff: v2
 project: XMR.IRISH
 task_id: XMRIRISH-20261215-14
 branch: chore/v7-00b-api-strictness
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-15
 written_by: cowork
 owner: neon
 ---
@@ -153,10 +154,20 @@ git grep -n "message" -- api
 
 ## 7 · REPORT
 
-status: in_progress (PR #240 open, awaiting CI & Aqua's merge)
-archived-closed:
+status: done
+archived-closed: 2026-12-15
 pr: https://github.com/aqua-019/satoshis-vision-v1/pull/240
-commits: d8075e9 (+ M11 stamp follow-up)
+commits: d8075e9, 40167d1 (M11 stamp, SITE_PR = 240), 2e6b274 (fix round 1), d015378 (fix round 2); merged into main as aa4a489 (aa4a4892d707255441ef6045ff80f211406968f9)
+CI: https://github.com/aqua-019/satoshis-vision-v1/actions/runs/49614355429 on d015378 — typecheck + build + offline gates, hardening shard 1–5, and hardening gates: all success.
+Independent verification (Claude, 2026-12-15, Linux, Node 22.23.5 + Chromium 158):
+  - d8075e9: typecheck, build, verify:static 26/26, verify:bundle 31/31 (raises match Aqua's ruling exactly), all 10 api tests and the 6 offline gates pass. The preview probe on 40167d1 found the class (b) STOP: every path-style /api/xmr call returned 400 (fix round 1).
+  - 2e6b274: the 10 new rewrite-echo cases pass, and 8 of them fail against the pre-fix api/xmr.js, so the test catches the bug. Preview: /api/xmr tip, mempool, fees, network, blocks?limit=100, block/<height>, network/hashrate?range=1d and mining/pools (second call HIT) → 200; /api/xmr/tip?rogue=1 and /api/xmr/mempool?page=1 → 400.
+  - d015378: the ci.yml change is only the job-level `defaults.run.working-directory: .` override in `hardening gates`.
+Production verification (Claude, 2026-12-15, about 18:35 UTC; main's tree == d015378's tree):
+  - The label reads `v6 · #240`.
+  - /api/xmr: tip, mempool, fees, network, blocks?limit=100, block/3828640, network/hashrate?range=1d, mining/pools → 200; mining/pools served HIT on two calls; tip?rogue=1 and mempool?page=1 → 400.
+  - CoinGecko: the bitcoin ohlc query → 400; the five named queries → 200.
+  - /api/feeds?src=commits&foo=1 → 400; /api/feeds?src=commits → 200 (source "ledger"); /api/markets and /api/nodes → 200; POST /api/markets → 405; OPTIONS /api/markets → 200.
 base SHA: abef6066109b5c9b1a1e95786dbb1fa01c38c18f
 node version(s): v22.24.0 (typecheck, build, verify:static 26/26, verify:bundle, all 10 api/_tests, all 6 offline app gates, all 5 browser shards w/ Playwright Chromium 148) + v24.13.0 (all 10 api/_tests)
 re-audit table (item → before / here / verified, file:line):
@@ -203,7 +214,7 @@ shard map (shard → gates → local time, Node v22.24.0 + Playwright Chromium 1
   - Shard 3 (CI est. ~401s) → `memphone`, `nav`, `shell`, `markets-dom`, `nodes-dom`, `ground`, `motion`, `failure` (8 gates) → **464.5s (8/8 PASS)**
   - Shard 4 (CI est. ~416s) → `hydrate`, `mobile`, `degraded`, `origins`, `csp-dom`, `discrete`, `govern`, `reduce`, `resilience-dom`, `stream` (10 gates) → **481.8s (8/10 in shard + `verify-hydrate.mjs` passed 29/29 on standalone rerun after 1-off +11.6ms §4b `/operate/superstress` laptop timing overshoot → 9/10 PASS; sole Windows red: `verify-mobile.mjs` 78/2 known Windows 320 px DirectWrite `"⌘ DESIGN"` pill baseline)**
   - Shard 5 (CI est. ~409s; uploads `vitals-measurements` from `app/.perf/`) → `coldboot`, `orb`, `tiers-dom`, `cls`, `perf`, `vitals` (6 gates) → **459.4s (4/6 in shard + `verify-orb.mjs` passed 222/222 on standalone rerun after 1-off 55-px topbar capture diff → 5/6 PASS; sole Windows red: `verify-vitals.mjs` 13/6 local laptop CPU timing `cpu probe 219–232 ms`; `app/.perf/vitals.json` written and 0 `.perf` files in `app/dist/`)**
-CI wall-clock (run 49558857800 35m2s → this PR's run): pending PR CI run
+CI wall-clock: run 49558857800 (one job) 35m2s → run 49611415392 on 2e6b274: 9m50s (build 0:50; shards 7:37 / 8:24 / 8:32 / 8:49 / 8:10, all green; the summary job failed to start, fixed in round 2) → run 49614355429 on d015378: 9m22s, all 7 checks green.
 bundle before/after (`abef606` → current build, Node v22.24.0; `verify-bundle.mjs` 31/31 PASS with Aqua-approved raises):
   - `eagerJsRaw`: `268,088` → `268,445` (+357 B, ≤ `280,000` PASS) — `VisualContext.tsx:37` pulls `useMarketHistory.ts` into `assets/index-*.js` alongside `map.ts`, so `parseSpotMarket` + `unwrapCgBody` + `unwrapMarketsEnvelope` landed in the eager entry (+126 B gzip across all 17 routes)
   - `eagerJsGz`: `90,434` → `90,560` (+126 B, ≤ `96,000` PASS)
@@ -228,3 +239,9 @@ open questions: none
 3. **Local Windows shard run:** `run-shard.mjs` proved continue-past-red + `::error::` annotations locally; all 5 shards balanced tightly (`433s–482s`, ~7m13s–8m02s each locally).
 4. **Fix round 1 (class (b) preview STOP — rewrite `path` echo on `/api/xmr`):** Claude's preview check on `#240` (`40167d1`) caught every path-style chain call (`/api/xmr/tip`, `/api/xmr/mempool`, `/api/xmr/blocks?limit=3`, `/api/xmr/mining/pools`) returning `400 {"error":"unknown parameter"}` while `/api/xmr?_p=tip` returned `200`. Cause: `vercel.json:44` rewrites `/api/xmr/:path*` → `/api/xmr?_p=:path*`, and Vercel also forwards the named `:path*` capture as `path` in the query string alongside `_p` — missed by offline tests (`{ _p }` only) and fixture-based `serve-dist`. Fixed in `api/xmr.js` only by adding `REWRITE_ECHO_KEY = 'path'` (allowed and ignored; routing remains strictly on `_p`) to `XMR_GLOBAL_KEYS` and all 4 per-sub-route key sets (`XMR_PATH_ONLY_KEYS`, `XMR_BLOCKS_KEYS`, `XMR_BLOCK_TXS_KEYS`, `XMR_HISTORY_KEYS`), plus a 10-case Vercel `{ _p, path }` test block in `api/_tests/verify-tx-parse.mjs` (covering scalar/array `path`, raw-URL `?_p=tip&path=tip`, routing isolation on `tx/not-a-txid`, and continued 400 rejection of `rogue` and disallowed per-sub-route keys). `siteVersion.ts` and `handoffs/LOG.md` untouched.
 5. **Fix round 2 (CI wiring — `hardening gates` summary job working directory):** On CI run `49611415392` (`2e6b274`, total wall-clock `09:50` vs `35m2s` on `49558857800`), `typecheck + build + offline gates` (`00:50`) and all five `hardening shard 1..5` jobs succeeded (`07:37`, `08:24`, `08:32`, `08:49`, `08:10`), while the checkout-less `verify` (`hardening gates`) summary job failed to start `/usr/bin/bash` in `00:02` because workflow-level `defaults.run.working-directory: app` (`.github/workflows/ci.yml:55`) points to `app/`, which does not exist without a checkout step. Fixed in `.github/workflows/ci.yml` with a job-level `defaults.run.working-directory: .` override directly under `if: always()` in `verify` (keeping job id, exact `hardening gates` name, `needs: [verify_shard]`, `if: always()`, and script unchanged). `verify:static` (`26/26`, `verify-shards` `24/0`) green under Node `v22.24.0`. `siteVersion.ts` and `handoffs/LOG.md` untouched.
+6. Offline handler tests can't see Vercel's routing. Vercel passes a rewrite's named parameter (`:path*` in vercel.json) into the query string as `path`, next to `_p`; only the preview probe caught it. From -15 on, Claude checks the pull request's preview before merge.
+7. Only a real CI run proves a ci.yml change. The workflow-level `defaults.run.working-directory: app` breaks any job without a checkout, and `verify-shards` can't see that.
+8. Pre-existing, not from -14 (production on #238 returned the identical body): /api/xmr/mining/pools reports all 1000 blocks as "Solo/Unknown", and its last_block_height trails the tip (3828631 vs 3828640 at check time). Follow-up: pool identification.
+9. The commits feed lags merges until the ledger cron runs (newest was 05ec688 right after the #240 merge). Expected, not a defect.
+10. CI annotation: "Node.js 20 is deprecated" on the v4 actions (checkout, setup-node, upload-artifact). Follow-up: bump them.
+11. Follow-up (#49 on the roadmap): move `safeStore` to a leaf module so `useMarketHistory.ts` leaves the eager entry (item 1's Leaf Lesson).
