@@ -35,17 +35,16 @@
 //     → 501 + { error, hint } when the token is absent — an honest empty
 //       state beats a silent one.
 //   GET /api/feeds?src=commits&n=12
-//     → { source, fetchedAt, repo, items: [{ v, note, date, sha, url, also? }] }
-//     → this repo has zero git tags and zero GitHub releases, so "release
-//       notes" are parsed from versioned commit subjects ("vX.Y.Z — note")
-//       in this repo's own commit history. No caller-supplied repo param —
+//     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
+//     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
+//       (same store read as /api/releases), mapping each commit newest-first up
+//       to `n` (default 12). Versioned subjects ("vX.Y.Z — note") retain their
+//       parsed `v` and `note`; all other commits use `v = short` (7-char SHA).
+//       Reports `source: "ledger"` + `polledAt` on a KV hit, falls back to a
+//       single GitHub commits request (`source: "github-fallback"`) when KV is
+//       unavailable, and returns `items: []` with `status: "unavailable"` when
+//       both fail (never a silent empty list). No caller-supplied repo param —
 //       SELF_REPO is a fixed module constant, so GH_ALLOWED does not apply.
-//     → DORMANT since July 2026, and kept deliberately. Measured at bda0491:
-//       zero of the last 60 commit subjects parse, so this path returns [].
-//       It is not dead code — it is the path that lights up again if the repo
-//       ever resumes `vX.Y.Z — subject` stamps, its transform is still unit-
-//       gated in verify-feeds.mjs, and deleting it would throw away a working
-//       parser for a convention that may return. The SITE consumes src=pulls.
 //   GET /api/feeds?src=pulls&n=12
 //     → { source, fetchedAt, repo, items: [{ v, note, date, url }] }
 //     → p3·17: PR-KEYED release notes — `v` is "#186", `note` is the pull
@@ -55,6 +54,9 @@
 //       slug). ONE upstream request, versus up to MAX_PAGES for src=commits.
 //       No caller-supplied repo param — SELF_REPO again, so GH_ALLOWED does
 //       not apply here either.
+
+const { boundedJson, boundedText, MAX_UPSTREAM_BYTES } = require("./_bounded.js");
+const { storeRead, mapAllCommits } = require("./_releases-core.js");
 
 const FEEDS = {
   getmonero: "https://www.getmonero.org/feed.xml",
@@ -302,6 +304,64 @@ function mapPulls(json, cap) {
   return items;
 }
 
+async function fetchBoundedJson(url, { headers, timeoutMs = 8000, label = "upstream" } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { headers, signal: ctrl.signal });
+    if (!r.ok) {
+      const err = new Error(`${label} HTTP ${r.status}`);
+      err.httpStatus = r.status;
+      throw err;
+    }
+    return await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchBoundedText(url, { headers, timeoutMs = 8000, label = "upstream" } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { headers, signal: ctrl.signal });
+    if (!r.ok) {
+      const err = new Error(`${label} HTTP ${r.status}`);
+      err.httpStatus = r.status;
+      throw err;
+    }
+    return await boundedText(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Pure transform: release-ledger commits (`{ sha, short, note, date, url }`)
+   → the `/api/feeds?src=commits` contract (`{ v, note, date, sha, url }`).
+   Keeps parsed `v` and `note` when a subject matches `vX.Y.Z — note`;
+   otherwise sets `v = short` (7-char SHA). Newest-first, capped by `cap`. */
+function mapLedgerCommits(entries, cap = RELEASES_CAP) {
+  const arr = Array.isArray(entries) ? entries : [];
+  const limit = Number.isInteger(cap) && cap > 0 ? cap : RELEASES_CAP;
+  const items = [];
+  for (const c of arr) {
+    if (items.length >= limit) break;
+    const sha = typeof c?.sha === "string" ? c.sha : "";
+    const rawNote = typeof c?.note === "string" ? c.note.trim() : "";
+    if (!sha || !rawNote) continue;
+    const short = typeof c?.short === "string" && c.short ? c.short : sha.slice(0, 7);
+    const parsed = parseCommitVersion(rawNote);
+    items.push({
+      v: parsed ? parsed.v : short,
+      note: parsed ? parsed.note : rawNote,
+      date: typeof c?.date === "string" ? c.date.slice(0, 10) : "",
+      sha,
+      url: typeof c?.url === "string" ? c.url : "",
+    });
+  }
+  return items;
+}
+
 /* Self-repo merged pull requests → release-note items. ONE upstream call:
    per_page=100 against a cap of at most 20 means page 1 always satisfies it,
    so unlike getSelfCommits there is no pagination loop to bound. Sorted by
@@ -309,21 +369,19 @@ function mapPulls(json, cap) {
    page 1 by 100 newer open ones. */
 async function getSelfPulls(cap) {
   const limit = Number.isInteger(cap) && cap > 0 ? cap : RELEASES_CAP;
-  const r = await fetch(
+  const json = await fetchBoundedJson(
     `https://api.github.com/repos/${SELF_REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=100`,
-    { headers: GH_HEADERS, signal: AbortSignal.timeout(8000) }
+    { headers: GH_HEADERS, timeoutMs: 8000, label: "github pulls" }
   );
-  if (!r.ok) throw new Error("github pulls HTTP " + r.status);
-  return mapPulls(await r.json(), limit);
+  return mapPulls(json, limit);
 }
 
 async function getMoneroBlog(n) {
-  const r = await fetch(FEEDS.getmonero, {
+  const xml = await fetchBoundedText(FEEDS.getmonero, {
     headers: { "User-Agent": "xmr.irish/6.0 (+https://xmr.irish)" },
-    signal: AbortSignal.timeout(8000),
+    timeoutMs: 8000,
+    label: "getmonero.org feed",
   });
-  if (!r.ok) throw new Error("getmonero.org feed HTTP " + r.status);
-  const xml = await r.text();
   const items = parseAtom(xml, n);
   if (!items.length) throw new Error("getmonero.org feed parsed to 0 items — format may have changed");
   return items;
@@ -331,12 +389,10 @@ async function getMoneroBlog(n) {
 
 /* research-lab open issues, newest-updated first. */
 async function getMrlIssues(n) {
-  const r = await fetch(
+  const json = await fetchBoundedJson(
     `https://api.github.com/repos/monero-project/research-lab/issues?state=open&sort=updated&per_page=${n}`,
-    { headers: GH_HEADERS, signal: AbortSignal.timeout(8000) }
+    { headers: GH_HEADERS, timeoutMs: 8000, label: "github issues" }
   );
-  if (!r.ok) throw new Error("github issues HTTP " + r.status);
-  const json = await r.json();
   return mapIssues(json);
 }
 
@@ -362,63 +418,44 @@ async function getMrlIssues(n) {
    caches normally. The flag is never serialized to the browser. */
 async function getGhRepo(repoCanonical) {
   const [repoRes, issuesRes] = await Promise.allSettled([
-    fetch(`https://api.github.com/repos/${repoCanonical}`, {
+    fetchBoundedJson(`https://api.github.com/repos/${repoCanonical}`, {
       headers: GH_HEADERS,
-      signal: AbortSignal.timeout(8000),
+      timeoutMs: 8000,
+      label: "github repo",
     }),
     // state=all: an update to a CLOSED issue is still issue activity.
-    fetch(
+    fetchBoundedJson(
       `https://api.github.com/repos/${repoCanonical}/issues?state=all&sort=updated&direction=desc&per_page=30`,
-      { headers: GH_HEADERS, signal: AbortSignal.timeout(8000) }
+      { headers: GH_HEADERS, timeoutMs: 8000, label: "github issues" }
     ),
   ]);
 
   if (repoRes.status !== "fulfilled") throw repoRes.reason;
-  if (!repoRes.value.ok) throw new Error("github repo HTTP " + repoRes.value.status);
-  const json = await repoRes.value.json();
+  const json = repoRes.value;
 
   let issueAt = null;
   let issuesDegraded = false;
-  if (issuesRes.status === "fulfilled" && issuesRes.value.ok) {
-    try {
-      issueAt = latestIssueAt(await issuesRes.value.json());
-    } catch {
-      issueAt = null; // unparseable body is "unknown", not a value to invent
-      issuesDegraded = true;
-    }
-  } else if (issuesRes.status === "fulfilled") {
-    // 404/410 = no issue tracker on this repo. A stable fact; cache it.
-    issuesDegraded = issuesRes.value.status !== 404 && issuesRes.value.status !== 410;
+  if (issuesRes.status === "fulfilled") {
+    issueAt = latestIssueAt(issuesRes.value);
   } else {
-    issuesDegraded = true; // transport failure / timeout
+    const st = issuesRes.reason?.httpStatus;
+    // 404/410 = no issue tracker on this repo. A stable fact; cache it.
+    issuesDegraded = st !== 404 && st !== 410;
   }
 
   return { fields: { ...mapRepo(json), issueAt }, issuesDegraded };
 }
 
-/* Self-repo commit history → release-note items. No sha=/branch param on
-   the upstream URL — origin/HEAD is unset locally and the deploy branch may
-   change, so this deliberately lets GitHub use the repo default. Paginates
-   only as far as needed to satisfy `cap` parsed releases (MAX_PAGES is a
-   pure backstop); with 24 versioned commits in the last 100, page 1 alone
-   satisfies the default cap of 12, so steady state is one upstream call. */
-async function getSelfCommits(cap) {
+/* Single-request GitHub fallback for src=commits when the KV ledger is
+   unavailable. Uses the same non-merge mapping as the ledger cron and maps
+   into `{ v, note, date, sha, url }`. */
+async function getSelfCommitsFallback(cap) {
   const limit = Number.isInteger(cap) && cap > 0 ? cap : RELEASES_CAP;
-  let all = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const r = await fetch(
-      `https://api.github.com/repos/${SELF_REPO}/commits?per_page=100&page=${page}`,
-      { headers: GH_HEADERS, signal: AbortSignal.timeout(8000) }
-    );
-    if (!r.ok) throw new Error("github commits HTTP " + r.status);
-    const batch = await r.json();
-    const batchArr = Array.isArray(batch) ? batch : [];
-    all = all.concat(batchArr);
-
-    if (mapCommits(all, limit).length >= limit) break;
-    if (batchArr.length < 100) break; // upstream exhausted, no point paging further
-  }
-  return mapCommits(all, limit);
+  const batch = await fetchBoundedJson(
+    `https://api.github.com/repos/${SELF_REPO}/commits?per_page=100`,
+    { headers: GH_HEADERS, timeoutMs: 8000, label: "github commits" }
+  );
+  return mapLedgerCommits(mapAllCommits(batch, limit), limit);
 }
 
 /* ── X / Twitter ──────────────────────────────────────────────────
@@ -434,20 +471,18 @@ async function getXPosts(handle, n) {
     throw err;
   }
   const auth = { Authorization: "Bearer " + token };
-  const u = await fetch(`https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}`, {
+  const u = await fetchBoundedJson(`https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}`, {
     headers: auth,
-    signal: AbortSignal.timeout(8000),
+    timeoutMs: 8000,
+    label: "X user lookup",
   });
-  if (!u.ok) throw new Error("X user lookup HTTP " + u.status);
-  const uid = (await u.json())?.data?.id;
+  const uid = u?.data?.id;
   if (!uid) throw new Error("X user lookup returned no id");
 
-  const t = await fetch(
+  const d = await fetchBoundedJson(
     `https://api.x.com/2/users/${uid}/tweets?max_results=${Math.max(5, n)}&tweet.fields=created_at&exclude=retweets,replies`,
-    { headers: auth, signal: AbortSignal.timeout(8000) }
+    { headers: auth, timeoutMs: 8000, label: "X timeline" }
   );
-  if (!t.ok) throw new Error("X timeline HTTP " + t.status);
-  const d = await t.json();
   return (d.data || []).slice(0, n).map((tw) => ({
     title: tw.text.length > 140 ? tw.text.slice(0, 137) + "…" : tw.text,
     url: `https://x.com/${handle}/status/${tw.id}`,
@@ -501,19 +536,49 @@ module.exports = async (req, res) => {
     }
 
     if (src === "commits") {
-      // Single-object-plus-repo response, like ghrepo — not the generic
-      // { source, fetchedAt, items } envelope below. No caller-supplied
-      // repo param to validate: SELF_REPO is a fixed module constant.
+      // Single-object-plus-repo response backed by the KV release ledger,
+      // falling back to a single GitHub call when KV is down and to a stated
+      // unavailable absence when both fail. SELF_REPO is a fixed constant.
       const rawN = parseInt(req.query?.n, 10);
       const cap = Number.isFinite(rawN) ? Math.min(Math.max(rawN, 1), 20) : RELEASES_CAP;
-      const items = await getSelfCommits(cap);
-      res.setHeader("Cache-Control", `s-maxage=${DAY}, stale-while-revalidate=${DAY}`);
+      const hit = await storeRead();
+      if (hit.state === "live" && Array.isArray(hit.value?.commits)) {
+        const items = mapLedgerCommits(hit.value.commits, cap);
+        if (items.length > 0) {
+          res.setHeader("Cache-Control", "s-maxage=300");
+          res.statusCode = 200;
+          return res.end(JSON.stringify({
+            source: "ledger",
+            polledAt: typeof hit.value.polledAt === "string" ? hit.value.polledAt : null,
+            fetchedAt: new Date().toISOString(),
+            repo: SELF_REPO,
+            items,
+          }));
+        }
+      }
+      try {
+        const items = await getSelfCommitsFallback(cap);
+        if (items.length > 0) {
+          res.setHeader("Cache-Control", "s-maxage=300");
+          res.statusCode = 200;
+          return res.end(JSON.stringify({
+            source: "github-fallback",
+            fetchedAt: new Date().toISOString(),
+            repo: SELF_REPO,
+            items,
+          }));
+        }
+      } catch (_) {
+        // Fall through to honest unavailable state below.
+      }
+      res.setHeader("Cache-Control", "s-maxage=30");
       res.statusCode = 200;
       return res.end(JSON.stringify({
-        source: src,
+        source: "commits",
+        status: "unavailable",
         fetchedAt: new Date().toISOString(),
         repo: SELF_REPO,
-        items,
+        items: [],
       }));
     }
 
@@ -577,4 +642,5 @@ module.exports.canonicalRepo = canonicalRepo;
 module.exports.SELF_REPO = SELF_REPO;
 module.exports.parseCommitVersion = parseCommitVersion;
 module.exports.mapCommits = mapCommits;
+module.exports.mapLedgerCommits = mapLedgerCommits;
 module.exports.mapPulls = mapPulls;

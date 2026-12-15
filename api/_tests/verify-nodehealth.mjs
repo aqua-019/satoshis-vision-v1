@@ -17,8 +17,9 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const nodes = require('../_nodes.js');
 const {
-  nodesFor, markNodeDown, markNodeUp, isNodeCold,
-  _resetHealth, COOLDOWN_BASE_MS, COOLDOWN_MAX_MS,
+  nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, isNodeCold,
+  _resetHealth, COOLDOWN_BASE_MS, COOLDOWN_MAX_MS, UNTRUSTED_COOLDOWN_MS,
+  REFERENCE_MAINNET,
 } = nodes;
 
 let fail = false;
@@ -29,13 +30,14 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* Deterministic clock. Never Date.now(). */
 const T0 = 1_750_000_000_000;
 
+// Reordered 2026-12-15 (V7-00a / X2, audit H1): HTTPS hosts first, plain-HTTP last.
 const HISTORICAL = [
-  'http://opennode.xmr-tw.org:18089',
   'https://xmr-node.cakewallet.com:18081',
   'https://mainnet.xmr.kernal.eu:18089',
   'https://xmr.privacygateway.io',
   'https://anstee.dev:18081',
   'https://node.chaoswg.dev',
+  'http://opennode.xmr-tw.org:18089',
 ];
 
 // Keep a pristine env; several sections mutate it.
@@ -52,11 +54,14 @@ const restoreEnv = () => {
 delete process.env.MONERO_PRIMARY_NODE;
 delete process.env.MONERO_REFERENCE_MAINNET;
 
-// 1) default order invariant — the whole point of the "DO NOT reorder" comment
+// 1) default order invariant — HTTPS hosts lead, plain-HTTP fallback last
 _resetHealth();
 ok(eq(nodesFor('mainnet', T0), HISTORICAL),
-   'no failures ⇒ historical cascade order is byte-identical');
+   'no failures ⇒ HTTPS-first cascade order is byte-identical');
 ok(nodesFor('mainnet', T0).length === 6, 'default cascade has 6 nodes');
+ok(REFERENCE_MAINNET.slice(0, 5).every((u) => u.startsWith('https://')) &&
+   REFERENCE_MAINNET[5].startsWith('http://'),
+   'X2 order invariant: slots 0..4 are https:// and slot 5 is the plain http:// fallback');
 
 // 2) a failed node moves to the BACK and is never dropped
 _resetHealth();
@@ -138,6 +143,26 @@ ok(coldPrimary.length === 4, 'cold primary is still present (3 pool + 1 primary)
 _resetHealth();
 ok(eq(nodesFor('stagenet', T0), []),
    'stagenet with no env var returns [] (no mainnet leakage)');
+
+restoreEnv();
+delete process.env.MONERO_PRIMARY_NODE;
+delete process.env.MONERO_REFERENCE_MAINNET;
+
+// 8) X2 short trust cooldown (markNodeUntrusted: 5 min, never 1 hour)
+_resetHealth();
+ok(UNTRUSTED_COOLDOWN_MS === 5 * 60_000,
+   `UNTRUSTED_COOLDOWN_MS is 5 min (${UNTRUSTED_COOLDOWN_MS}ms)`);
+markNodeUntrusted(HISTORICAL[0], T0);
+ok(isNodeCold(HISTORICAL[0], T0 + 1), 'untrusted node is demoted immediately');
+ok(nodesFor('mainnet', T0 + 1)[5] === HISTORICAL[0],
+   'untrusted node sorts to the back without being dropped');
+ok(isNodeCold(HISTORICAL[0], T0 + UNTRUSTED_COOLDOWN_MS - 1),
+   'untrusted node stays demoted inside the 5-min window');
+ok(!isNodeCold(HISTORICAL[0], T0 + UNTRUSTED_COOLDOWN_MS + 1),
+   'untrusted mark expires after 5 min (not an hour)');
+markNodeUntrusted(HISTORICAL[0], T0);
+markNodeUp(HISTORICAL[0]);
+ok(!isNodeCold(HISTORICAL[0], T0 + 1), 'markNodeUp clears an untrusted mark immediately');
 
 restoreEnv();
 _resetHealth();

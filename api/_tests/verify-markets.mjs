@@ -24,6 +24,7 @@ import {
   cgHeaders,
   DEGRADED_S_MAXAGE,
 } from '../markets.js';
+import coingeckoHandler from '../coingecko.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -243,17 +244,75 @@ ok(cacheHeadersFor(30, 'full').swr === 86400, 'cacheHeadersFor(30,full) keeps th
 
 console.log('\n-- backoff --');
 const delays = backoffDelays();
-ok(delays.length >= 3, `backoffDelays: at least 3 retries (got ${delays.length})`);
-ok(delays.every((d, i) => i === 0 || d > delays[i - 1]), 'backoffDelays: strictly increasing');
-// Must be able to cross a per-minute rate-limit window; the old single
-// 300-700ms retry could not, which is why every history call came back dead.
-ok(delays.reduce((a, b) => a + b, 0) >= 10_000, `backoffDelays: spans >=10s of wall clock (got ${delays.reduce((a, b) => a + b, 0)}ms)`);
-ok(delays[0] >= 1000, 'backoffDelays: first retry waits >=1s, not sub-second');
+ok(Array.isArray(delays) && delays.length === 1 && delays[0] === 2000,
+  `backoffDelays: single 2000ms retry so 429s do not multiply against the minute window (got ${JSON.stringify(delays)})`);
 
 console.log('\n-- api key --');
 ok(cgHeaders({}).Accept === 'application/json', 'cgHeaders: Accept always set');
 ok(cgHeaders({})['x-cg-demo-api-key'] === undefined, 'cgHeaders: no key env -> no key header (anonymous tier still works)');
 ok(cgHeaders({ COINGECKO_API_KEY: 'CG-test' })['x-cg-demo-api-key'] === 'CG-test', 'cgHeaders: key env -> x-cg-demo-api-key header');
+
+console.log('\n-- coingecko cache TTLs & failure logging --');
+{
+  const realFetch = globalThis.fetch;
+  const realWarn = console.warn;
+  const warns = [];
+  console.warn = (...args) => warns.push(args);
+
+  function mkRes() {
+    const headers = {};
+    const state = { statusCode: 200, body: null };
+    const res = {
+      setHeader(k, v) { headers[k] = v; return res; },
+      status(code) { state.statusCode = code; return res; },
+      json(obj) { state.body = obj; return res; },
+    };
+    return { res, headers, state };
+  }
+
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ monero: { usd: 210 } }),
+    });
+
+    const spot = mkRes();
+    await coingeckoHandler({ query: { path: 'simple/price', ids: 'monero', vs_currencies: 'usd' } }, spot.res);
+    ok(spot.state.statusCode === 200 &&
+      spot.headers['Cache-Control'] === 'public, s-maxage=300, stale-while-revalidate=600, max-age=60',
+      `coingecko spot Cache-Control === s-maxage=300/swr=600/max-age=60 (got ${spot.headers['Cache-Control']})`);
+
+    const tickers = mkRes();
+    await coingeckoHandler({ query: { path: 'coins/monero/tickers' } }, tickers.res);
+    ok(tickers.state.statusCode === 200 &&
+      tickers.headers['Cache-Control'] === 'public, s-maxage=900, stale-while-revalidate=1800, max-age=120',
+      `coingecko tickers Cache-Control === s-maxage=900/swr=1800/max-age=120 (got ${tickers.headers['Cache-Control']})`);
+
+    const hist = mkRes();
+    await coingeckoHandler({ query: { path: 'coins/monero/market_chart', vs_currency: 'usd', days: '30' } }, hist.res);
+    ok(hist.state.statusCode === 200 &&
+      hist.headers['Cache-Control'] === 'public, s-maxage=3600, stale-while-revalidate=86400, max-age=120',
+      `coingecko history Cache-Control stays s-maxage=3600/swr=86400/max-age=120 (got ${hist.headers['Cache-Control']})`);
+
+    ok(warns.length === 0, `coingecko logs nothing on 200 OK (saw ${warns.length})`);
+
+    // Upstream 503 emits one compact `[coingecko] upstream` line with no query strings
+    globalThis.fetch = async () => ({ ok: false, status: 503, text: async () => '' });
+    const errRes = mkRes();
+    await coingeckoHandler({ query: { path: 'coins/monero/ohlc', vs_currency: 'usd', days: '7' } }, errRes.res);
+    ok(errRes.state.statusCode === 503 &&
+      warns.length === 1 &&
+      warns[0][0] === '[coingecko] upstream' &&
+      warns[0][1] === 503 &&
+      warns[0][2] === 'coins/monero/ohlc' &&
+      !JSON.stringify(warns[0]).includes('?'),
+      `coingecko 503 logs compact [coingecko] upstream line without query strings (got ${JSON.stringify(warns[0])})`);
+  } finally {
+    globalThis.fetch = realFetch;
+    console.warn = realWarn;
+  }
+}
 
 if (failed > 0) {
   console.log(`\n${failed} check(s) FAILED`);

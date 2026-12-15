@@ -24,6 +24,9 @@
    benefit. Unset = anonymous public tier (current behaviour, no crash).
    ═══════════════════════════════════════════════════════════════ */
 
+import bounded from './_bounded.js';
+const { boundedJson, MAX_UPSTREAM_BYTES } = bounded;
+
 const ALLOWED = [
     /^simple\/price$/,
     /^coins\/[a-z0-9-]+\/market_chart$/,  // any coin id, vs_currency=usd|btc
@@ -32,19 +35,19 @@ const ALLOWED = [
 ];
 
 /* ── the upstream's own budget, written down where the TTLs are chosen ──
-   A free CoinGecko *demo* key allows ~30 calls/minute and 10,000 calls/month
+   A free CoinGecko *demo* key allows 10,000 calls/month at 100 calls/minute
    from one key; the anonymous public tier is lower and shared with every other
    tenant on the egress IP. Both numbers are here rather than in a comment three
-   files away because they are the only reason the history TTL below is an hour:
-   10,000 a month is ~13 an hour for the WHOLE SITE, and this proxy and
-   /api/markets spend from the same pocket.
+   files away because they are the only reason the cache tiers below are sized
+   aggressively: 10,000 a month is ~13 an hour for the WHOLE SITE, and this
+   proxy and /api/markets spend from the same pocket.
 
    Not enforced in code, deliberately — a client-side counter on a serverless
    function with no shared state would be a number that looks like a limit and
    isn't. It is a budget the CACHE TIERS are sized against. */
 const CG_TIER = Object.freeze({
     name: 'demo',
-    callsPerMinute: 30,
+    callsPerMinute: 100,
     callsPerMonth: 10_000,
     keyHeader: 'x-cg-demo-api-key',
     host: 'api.coingecko.com',
@@ -117,29 +120,52 @@ export default async function handler(req, res) {
         if (process.env.COINGECKO_API_KEY) headers[CG_TIER.keyHeader] = process.env.COINGECKO_API_KEY;
         return headers;
     };
-    const attempt = (timeoutMs) => fetch(url.toString(), {
-        headers: cgHeaders(),
-        signal: AbortSignal.timeout(timeoutMs),
-    });
+    const startAttempt = async (timeoutMs) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+            const upstream = await fetch(url.toString(), {
+                headers: cgHeaders(),
+                signal: ctrl.signal,
+            });
+            return { upstream, ctrl, timer };
+        } catch (err) {
+            clearTimeout(timer);
+            throw err;
+        }
+    };
 
     try {
-        let upstream = await attempt(12000);
-        // One jittered backoff-retry, only on 429: a transient throttle usually clears
-        // within a second, so a single retry turns it into real fresh data instead of a
-        // degraded render — most valuable on a cold cache with no last-good to serve.
-        if (upstream.status === 429) {
-            await new Promise((r) => setTimeout(r, 300 + Math.floor(Math.random() * 400)));
-            upstream = await attempt(8000);
+        let active = await startAttempt(12000);
+        let data;
+        try {
+            if (active.upstream.status === 429 || active.upstream.status >= 500) {
+                console.warn('[coingecko] upstream', active.upstream.status, path);
+            }
+            // One jittered backoff-retry, only on 429: a transient throttle usually clears
+            // within a second, so a single retry turns it into real fresh data instead of a
+            // degraded render — most valuable on a cold cache with no last-good to serve.
+            if (active.upstream.status === 429) {
+                clearTimeout(active.timer);
+                active = null;
+                await new Promise((r) => setTimeout(r, 300 + Math.floor(Math.random() * 400)));
+                active = await startAttempt(8000);
+                if (active.upstream.status === 429 || active.upstream.status >= 500) {
+                    console.warn('[coingecko] upstream', active.upstream.status, path);
+                }
+            }
+            if (!active.upstream.ok) {
+                // Still throttled/erroring → fall back to the last-known-good body.
+                if (serveStale('upstream-' + active.upstream.status)) return;
+                return res.status(active.upstream.status).json({
+                    error: 'upstream',
+                    status: active.upstream.status,
+                });
+            }
+            data = await boundedJson(active.upstream, { maxBytes: MAX_UPSTREAM_BYTES, signal: active.ctrl.signal });
+        } finally {
+            if (active) clearTimeout(active.timer);
         }
-        if (!upstream.ok) {
-            // Still throttled/erroring → fall back to the last-known-good body.
-            if (serveStale('upstream-' + upstream.status)) return;
-            return res.status(upstream.status).json({
-                error: 'upstream',
-                status: upstream.status,
-            });
-        }
-        const data = await upstream.json();
         if (!lastGoodCache.has(cacheKey) && lastGoodCache.size >= MAX_CACHE_ENTRIES) {
             const oldestKey = lastGoodCache.keys().next().value;
             if (oldestKey !== undefined) lastGoodCache.delete(oldestKey);
@@ -164,9 +190,9 @@ export default async function handler(req, res) {
                critical path. */
             res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400, max-age=120');
         } else if (TICKERS_RX.test(path)) {
-            res.setHeader('Cache-Control', 'public, s-maxage=120, max-age=60');
+            res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=1800, max-age=120');
         } else {
-            res.setHeader('Cache-Control', 'public, s-maxage=60, max-age=30');
+            res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600, max-age=60');
         }
         return res.status(200).json(data);
     } catch (err) {

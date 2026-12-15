@@ -29,15 +29,17 @@
        on it surviving a cold start. */
 
 const REFERENCE_MAINNET = [
-  // Verified 2026-12-08 with two readings from Vercel iad1 (see HANDOFF-XMRIRISH-20261208-03.md).
-  // 3 direct /get_transaction_pool hosts + 3 restricted (hashes+txs) hosts; DO NOT reorder
-  // without updating verify-nodehealth.mjs, verify-tx-parse.mjs, and app/verify-fixtures.mjs:
-  'http://opennode.xmr-tw.org:18089',
+  // Reordered 2026-12-15 (V7-00a / X2, audit H1): all five HTTPS hosts first so
+  // active traffic stays over TLS, with plain-HTTP opennode.xmr-tw.org moved to
+  // the last fallback slot. Verified 2026-12-08 (iad1) and re-probed 2026-12-15
+  // (see HANDOFF-XMRIRISH-20261214-13.md). DO NOT reorder without updating
+  // verify-nodehealth.mjs, verify-tx-parse.mjs, and app/verify-fixtures.mjs:
   'https://xmr-node.cakewallet.com:18081',
   'https://mainnet.xmr.kernal.eu:18089',
   'https://xmr.privacygateway.io',
   'https://anstee.dev:18081',
   'https://node.chaoswg.dev',
+  'http://opennode.xmr-tw.org:18089',
 ];
 
 const csv = (v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
@@ -51,6 +53,10 @@ const health = new Map();
 const COOLDOWN_BASE_MS = 30_000;
 /** Ceiling, so a node that recovers is retried within a few minutes. */
 const COOLDOWN_MAX_MS = 5 * 60_000;
+/** Short cooldown for chain-trust rejections (wrong nettype or unsynced).
+ *  Never cold-marks a node for an hour — demotes it for 5 min so it is
+ *  retried promptly once it finishes syncing. */
+const UNTRUSTED_COOLDOWN_MS = 5 * 60_000;
 
 /** Record a TRANSPORT failure (timeout, refused, non-2xx). Callers must NOT use
  *  this for an RPC-level `{error:{...}}` reply — a node that answers with a
@@ -60,6 +66,15 @@ function markNodeDown(url, now = Date.now()) {
   // 30s, 60s, 120s, 240s, 300s (capped)
   const cooldown = Math.min(COOLDOWN_MAX_MS, COOLDOWN_BASE_MS * Math.pow(2, failures - 1));
   health.set(url, { failures, until: now + cooldown });
+}
+
+/** Short-mark a node whose get_info answer failed chain-trust validation
+ *  (nettype !== 'mainnet' or synchronized !== true). Demotes to the cold
+ *  partition for 5 minutes without escalating a transport failure streak. */
+function markNodeUntrusted(url, now = Date.now(), ttlMs = UNTRUSTED_COOLDOWN_MS) {
+  const prev = health.get(url);
+  const until = Math.max(prev?.until || 0, now + ttlMs);
+  health.set(url, { failures: prev?.failures || 1, until, untrusted: true });
 }
 
 /** Record a success — clears any cooldown and the failure streak immediately. */
@@ -143,11 +158,13 @@ module.exports = {
   primaryNode,
   referenceNodes,
   markNodeDown,
+  markNodeUntrusted,
   markNodeUp,
   isNodeCold,
   _resetHealth,
   _healthSnapshot,
   COOLDOWN_BASE_MS,
   COOLDOWN_MAX_MS,
+  UNTRUSTED_COOLDOWN_MS,
   REFERENCE_MAINNET,
 };

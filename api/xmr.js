@@ -6,7 +6,8 @@
    requires relay.xmr.irish once it is deployed.
    ═══════════════════════════════════════════════════════════════ */
 
-const { nodesFor, markNodeDown, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
+const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
+const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
 
 /* Resolve the cascade PER CALL, never at module scope: _nodes.js sorts
    cold-marked nodes to the back, and a module-scope snapshot would freeze the
@@ -44,32 +45,169 @@ function identifyPool(extraHex) {
   return POOL_TAGS[POOL_TAGS.length - 1];
 }
 
-async function rpc(method, params = {}) {
+function classifyFetchError(err) {
+  if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) return 'timeout';
+  if (err && err.code === 'BODY_TOO_LARGE') return 'body-too-large';
+  if (err instanceof SyntaxError) return 'invalid-json';
+  return 'network-error';
+}
+
+function warnNode(warnImpl, nodeUrl, path, reason) {
+  warnImpl('[node]', safeNodeLabel(nodeUrl), path, reason);
+}
+
+/** X2 chain-trust check for monerod `get_info` replies.
+ *  Rejects any node reporting a non-mainnet nettype or `synchronized !== true`
+ *  so a misconfigured or lagging node is skipped with a short 5-min mark. */
+function validateGetInfo(info) {
+  if (!info || typeof info !== 'object') {
+    return { ok: false, untrusted: false, reason: 'bad-shape' };
+  }
+  if (info.nettype !== 'mainnet') {
+    return { ok: false, untrusted: true, reason: 'wrong-nettype' };
+  }
+  if (info.synchronized !== true) {
+    return { ok: false, untrusted: true, reason: 'unsynced' };
+  }
+  if (!Number.isInteger(info.height) || info.height <= 0) {
+    return { ok: false, untrusted: false, reason: 'bad-shape' };
+  }
+  return { ok: true, untrusted: false, reason: null };
+}
+
+async function fetchOneNodeRpc(node, method, params, timeoutMs, deps = {}) {
+  const fetchImpl = deps.fetch || fetch;
+  const markDown = deps.markNodeDown || markNodeDown;
+  const markUntrusted = deps.markNodeUntrusted || markNodeUntrusted;
+  const markUp = deps.markNodeUp || markNodeUp;
+  const warnImpl = deps.warn || console.warn;
+  const nowMs = deps.now ?? Date.now();
+  const maxBytes = deps.maxBytes ?? MAX_UPSTREAM_BYTES;
+  const path = `/json_rpc:${method}`;
   const body = JSON.stringify({ jsonrpc: '2.0', id: '0', method, params });
-  const deadline = Date.now() + CASCADE_BUDGET_MS;
-  for (const node of nodes()) {
-    if (Date.now() >= deadline) break;
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(6000, deadline - Date.now()));
-      const res = await fetch(`${node}/json_rpc`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        signal: ctrl.signal,
-      });
-      clearTimeout(timer);
-      if (!res.ok) { markNodeDown(node); continue; }
-      const json = await res.json();
-      /* The node answered, so it is HEALTHY — even if monerod replied with a
-         JSON-RPC error (e.g. a restricted-RPC "Method not found"). Marking it
-         down here would evict good nodes for admin-only methods. */
-      markNodeUp(node);
-      if (json?.result) return json.result;
-    } catch (_) {
-      /* transport-level: timeout, refused, DNS, TLS */
-      markNodeDown(node);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), Math.max(1, timeoutMs));
+  try {
+    const res = await fetchImpl(`${node}/json_rpc`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      markDown(node, nowMs);
+      warnNode(warnImpl, node, path, `http-${res.status}`);
+      return { ok: false, result: null };
     }
+    const json = await boundedJson(res, { maxBytes, signal: ctrl.signal });
+    const hasResult = Boolean(json && typeof json === 'object' && json.result && typeof json.result === 'object');
+    const hasError = Boolean(json && typeof json === 'object' && json.error && typeof json.error === 'object');
+    if (!hasResult && !hasError) {
+      markDown(node, nowMs);
+      warnNode(warnImpl, node, path, 'bad-shape');
+      return { ok: false, result: null };
+    }
+    if (method === 'get_info' && hasResult) {
+      const trust = validateGetInfo(json.result);
+      if (!trust.ok) {
+        if (trust.untrusted) markUntrusted(node, nowMs);
+        else markDown(node, nowMs);
+        warnNode(warnImpl, node, path, trust.reason);
+        return { ok: false, result: null };
+      }
+    }
+    /* The node answered with a validly parsed JSON-RPC envelope (and passed
+       mainnet + synchronized checks for get_info), so it is HEALTHY — even if
+       monerod replied with a JSON-RPC error (e.g. a restricted-RPC "Method not
+       found"). Marking it down here would evict good nodes for admin-only
+       methods. */
+    markUp(node);
+    return { ok: true, result: hasResult ? json.result : null };
+  } catch (err) {
+    /* transport-level: timeout, over-cap body, invalid JSON, refused, DNS, TLS */
+    markDown(node, nowMs);
+    warnNode(warnImpl, node, path, classifyFetchError(err));
+    return { ok: false, result: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function rpc(method, params = {}, deps = {}) {
+  const nodesImpl = deps.nodes || nodes;
+  const deadline = Date.now() + CASCADE_BUDGET_MS;
+  for (const node of nodesImpl()) {
+    if (Date.now() >= deadline) break;
+    const out = await fetchOneNodeRpc(
+      node, method, params, Math.min(6000, Math.max(1, deadline - Date.now())), deps,
+    );
+    if (out.result) return out.result;
+  }
+  return null;
+}
+
+/** X2 tip-height cross-check: fetch `get_info` from the first trusted mainnet
+ *  node, then cross-check `height` against the next healthy trusted node.
+ *  If the two validated nodes differ by > 2 blocks, log one `[node] height-mismatch`
+ *  line and prefer the higher validated height. */
+async function getVerifiedTipInfo(deps = {}) {
+  const nodesImpl = deps.nodes || nodes;
+  const warnImpl = deps.warn || console.warn;
+  const ordered = nodesImpl();
+  const deadline = Date.now() + CASCADE_BUDGET_MS;
+
+  let primaryNode = null;
+  let primaryInfo = null;
+  let nextIdx = 0;
+
+  for (let i = 0; i < ordered.length; i++) {
+    if (Date.now() >= deadline) break;
+    const node = ordered[i];
+    const out = await fetchOneNodeRpc(
+      node, 'get_info', {}, Math.min(6000, Math.max(1, deadline - Date.now())), deps,
+    );
+    if (out.result) {
+      primaryNode = node;
+      primaryInfo = out.result;
+      nextIdx = i + 1;
+      break;
+    }
+  }
+  if (!primaryInfo) return null;
+
+  for (let i = nextIdx; i < ordered.length; i++) {
+    if (Date.now() >= deadline) break;
+    const secondNode = ordered[i];
+    const secondOut = await fetchOneNodeRpc(
+      secondNode, 'get_info', {}, Math.min(6000, Math.max(1, deadline - Date.now())), deps,
+    );
+    if (!secondOut.result) continue;
+    const h1 = primaryInfo.height;
+    const h2 = secondOut.result.height;
+    if (Math.abs(h1 - h2) > 2) {
+      warnImpl(
+        '[node]',
+        'height-mismatch',
+        `${safeNodeLabel(primaryNode)}=${h1}`,
+        `${safeNodeLabel(secondNode)}=${h2}`,
+      );
+      return h2 > h1 ? secondOut.result : primaryInfo;
+    }
+    return primaryInfo;
+  }
+
+  return primaryInfo;
+}
+
+async function getVerifiedTipInfoRetry(deps = {}, attempts = 3) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const result = await getVerifiedTipInfo(deps);
+      if (result != null) return result;
+    } catch (err) {
+      if (i === attempts - 1) throw err;
+    }
+    await new Promise(r => setTimeout(r, 100 * (1 + i * 2)));
   }
   return null;
 }
@@ -102,13 +240,7 @@ function recordUnsupportedEndpoint(state, url, path, now = Date.now(), warnImpl 
   const prev = state.get(key);
   const count = (prev?.count || 0) + 1;
   state.set(key, { url, path, count, lastAt: now, until: now + UNSUPPORTED_ENDPOINT_COOLDOWN_MS });
-  if (!prev) {
-    warnImpl('[api/xmr] endpoint unsupported (HTTP 404) on node:', {
-      node: safeNodeLabel(url),
-      endpoint: path,
-      count,
-    });
-  }
+  warnNode(warnImpl, url, path, 'unsupported-404');
 }
 
 function clearUnsupportedEndpoint(state, url, path) {
@@ -145,31 +277,44 @@ async function rpcHttp(path, payload, deps = {}) {
   const unsupportedState = deps.unsupportedState || UNSUPPORTED_ENDPOINTS;
   const warnImpl = deps.warn || console.warn;
   const nowMs = deps.now ?? Date.now();
+  const maxBytes = deps.maxBytes ?? MAX_UPSTREAM_BYTES;
   const ordered = endpointNodeOrder(nodesImpl(), path, unsupportedState, nowMs);
   const deadline = Date.now() + CASCADE_BUDGET_MS;
   for (const node of ordered) {
     if (Date.now() >= deadline) break;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
       const res = await fetchImpl(`${node}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body,
         signal: ctrl.signal,
       });
-      clearTimeout(timer);
       if (res.status === 404) {
         recordUnsupportedEndpoint(unsupportedState, node, path, deps.now ?? Date.now(), warnImpl);
         markUp(node);
         continue;
       }
-      if (!res.ok) { markDown(node); continue; }
+      if (!res.ok) {
+        markDown(node);
+        warnNode(warnImpl, node, path, `http-${res.status}`);
+        continue;
+      }
+      const json = await boundedJson(res, { maxBytes, signal: ctrl.signal });
+      if (!json || typeof json !== 'object' || typeof json.status !== 'string') {
+        markDown(node);
+        warnNode(warnImpl, node, path, 'bad-shape');
+        continue;
+      }
       clearUnsupportedEndpoint(unsupportedState, node, path);
       markUp(node);
-      return await res.json();
-    } catch (_) {
+      return json;
+    } catch (err) {
       markDown(node);
+      warnNode(warnImpl, node, path, classifyFetchError(err));
+    } finally {
+      clearTimeout(timer);
     }
   }
   return null;
@@ -338,6 +483,12 @@ const DEGRADED_HISTORY_S_MAXAGE = 30;
  *  history routes get a per-RESPONSE override ahead of the table lookup
  *  whenever their own envelope reports ok:false. */
 function cacheControlFor(sub, data) {
+  if ((sub === '' || sub === 'mempool') && (!data || data.pool_list === 'unavailable' || data.tx_count === null)) {
+    return 's-maxage=1';
+  }
+  if ((sub === 'mempool/recent' || sub === 'mempool/projected') && data === null) {
+    return 's-maxage=1';
+  }
   if ((sub === 'network/hashrate' || sub === 'network/difficulty') && data && data.ok === false) {
     return `s-maxage=${DEGRADED_HISTORY_S_MAXAGE}, stale-while-revalidate=${DEGRADED_HISTORY_S_MAXAGE}`;
   }
@@ -487,16 +638,15 @@ async function fetchPoolJson(
   nowMs = Date.now(),
   warnImpl = console.warn,
 ) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
     const res = await fetchImpl(`${node}/get_transaction_pool`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
       signal: ctrl.signal,
     });
-    clearTimeout(timer);
     if (res.status === 404) {
       /* 404 on /get_transaction_pool means restricted RPC — remember per
          (node, '/get_transaction_pool') and NEVER call markNodeDown(). */
@@ -504,13 +654,26 @@ async function fetchPoolJson(
       markUp(node);
       return { data: null, status: 404 };
     }
-    if (!res.ok) { markDown(node); return { data: null, status: res.status }; }
+    if (!res.ok) {
+      markDown(node);
+      warnNode(warnImpl, node, '/get_transaction_pool', `http-${res.status}`);
+      return { data: null, status: res.status };
+    }
+    const data = await boundedJson(res, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+    if (!data || typeof data !== 'object' || typeof data.status !== 'string') {
+      markDown(node);
+      warnNode(warnImpl, node, '/get_transaction_pool', 'bad-shape');
+      return { data: null, status: res.status };
+    }
     clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool');
     markUp(node);
-    return { data: await res.json(), status: res.status };
-  } catch (_) {
+    return { data, status: res.status };
+  } catch (err) {
     markDown(node);
+    warnNode(warnImpl, node, '/get_transaction_pool', classifyFetchError(err));
     return { data: null, status: null };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -524,36 +687,47 @@ async function fetchPoolHashesJson(
   nowMs,
   warnImpl,
 ) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
   try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
     const res = await fetchImpl(`${node}/get_transaction_pool_hashes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
       signal: ctrl.signal,
     });
-    clearTimeout(timer);
     if (res.status === 404) {
       recordUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes', nowMs, warnImpl);
       markUp(node);
       return { hashes: null, status: 404 };
     }
-    if (!res.ok) { markDown(node); return { hashes: null, status: res.status }; }
-    clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes');
-    markUp(node);
-    let j;
-    try { j = await res.json(); } catch (_) { return { hashes: null, status: res.status }; }
+    if (!res.ok) {
+      markDown(node);
+      warnNode(warnImpl, node, '/get_transaction_pool_hashes', `http-${res.status}`);
+      return { hashes: null, status: res.status };
+    }
+    const j = await boundedJson(res, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
     if (Array.isArray(j?.tx_hashes)) {
+      clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes');
+      markUp(node);
       const hashes = j.tx_hashes.filter(h => typeof h === 'string' && /^[0-9a-f]{64}$/i.test(h));
       return { hashes, status: res.status };
     }
     /* monerod omits `tx_hashes` when the pool is genuinely empty and status is OK. */
-    if (j && j.status === 'OK') return { hashes: [], status: res.status };
-    return { hashes: null, status: res.status };
-  } catch (_) {
+    if (j && j.status === 'OK') {
+      clearUnsupportedEndpoint(unsupportedState, node, '/get_transaction_pool_hashes');
+      markUp(node);
+      return { hashes: [], status: res.status };
+    }
     markDown(node);
+    warnNode(warnImpl, node, '/get_transaction_pool_hashes', 'bad-shape');
+    return { hashes: null, status: res.status };
+  } catch (err) {
+    markDown(node);
+    warnNode(warnImpl, node, '/get_transaction_pool_hashes', classifyFetchError(err));
     return { hashes: null, status: null };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -581,28 +755,34 @@ async function hydratePoolHashes(
 
     for (const node of ordered) {
       if (Date.now() >= deadline) break;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
         const res = await fetchImpl(`${node}/get_transactions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ txs_hashes: chunk, decode_as_json: true }),
           signal: ctrl.signal,
         });
-        clearTimeout(timer);
         if (res.status === 404) {
           recordUnsupportedEndpoint(unsupportedState, node, '/get_transactions', nowMs, warnImpl);
           markUp(node);
           continue;
         }
-        if (!res.ok) { markDown(node); continue; }
+        if (!res.ok) {
+          markDown(node);
+          warnNode(warnImpl, node, '/get_transactions', `http-${res.status}`);
+          continue;
+        }
+        const j = await boundedJson(res, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+        const list = Array.isArray(j?.txs) ? j.txs : null;
+        if (!list) {
+          markDown(node);
+          warnNode(warnImpl, node, '/get_transactions', 'bad-shape');
+          continue;
+        }
         clearUnsupportedEndpoint(unsupportedState, node, '/get_transactions');
         markUp(node);
-        let j;
-        try { j = await res.json(); } catch (_) { continue; }
-        const list = Array.isArray(j?.txs) ? j.txs : null;
-        if (!list) continue;
         for (let k = 0; k < list.length; k++) {
           const raw = list[k];
           if (!raw || typeof raw !== 'object') continue;
@@ -618,8 +798,11 @@ async function hydratePoolHashes(
         chunksSucceeded++;
         chunkDone = true;
         break;
-      } catch (_) {
+      } catch (err) {
         markDown(node);
+        warnNode(warnImpl, node, '/get_transactions', classifyFetchError(err));
+      } finally {
+        clearTimeout(timer);
       }
     }
 
@@ -807,11 +990,23 @@ async function handleMempool(deps = {}) {
   }
 
   const poolStats = stats?.pool_stats || {};
+  const reportedTxCount = typeof poolStats.txs_total === 'number' && Number.isFinite(poolStats.txs_total)
+    ? poolStats.txs_total
+    : null;
+  const reportedBytes = typeof poolStats.bytes_total === 'number' && Number.isFinite(poolStats.bytes_total)
+    ? poolStats.bytes_total
+    : null;
+  const reportedFees = typeof poolStats.fee_total === 'number' && Number.isFinite(poolStats.fee_total)
+    ? poolStats.fee_total
+    : null;
   const tiers = Array.isArray(feeEst?.fees) && feeEst.fees.length === 4 ? feeEst.fees : null;
   const nowS = Math.floor(nowMs / 1000);
   const rawTxs = Array.isArray(pool?.transactions) ? pool.transactions : null;
+  const listAvailable = rawTxs !== null;
   if (rawTxs) noteFirstSightings(firstSeenState, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
-  const txs = (rawTxs || []).map(t => poolTxRow(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null));
+  const txs = listAvailable
+    ? rawTxs.map(t => poolTxRow(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null))
+    : [];
 
   /* Provenance for arrival times:
      • 'hashes+txs' never receives node receive_time (restricted /get_transactions
@@ -827,11 +1022,12 @@ async function handleMempool(deps = {}) {
   }
 
   // Fee histogram — one bucket per NODE tier, or null when the node gave no
-  // tiers (a histogram over a vocabulary nobody published is a fabrication).
+  // tiers or when the tx list failed (never publish all-zero buckets for an
+  // unavailable list).
   const buckets = { slow:[], normal:[], fast:[], fastest:[] };
   let untiered = 0;
   txs.forEach(t => { if (t.fee_tier) buckets[t.fee_tier].push(t); else untiered++; });
-  const feeHistogram = tiers ? FEE_TIER_LABELS.map((key, k) => ({
+  const feeHistogram = listAvailable && tiers ? FEE_TIER_LABELS.map((key, k) => ({
     fee_rate_min: k === 0 ? 0 : tiers[k],
     fee_rate_max: k === 3 ? null : tiers[k + 1],
     tx_count: buckets[key].length,
@@ -843,47 +1039,54 @@ async function handleMempool(deps = {}) {
   // Projected block. `reportedLimit` is null when the node didn't tell us the
   // dynamic block weight limit; the packing loop still needs a bound, so it uses
   // the 600 KB protocol floor, but we never PUBLISH that floor as if the node had
-  // reported it — bytes_limit / fill_pct go null instead.
-  const reportedLimit = info?.block_weight_limit ?? null;
-  const blockLimit = reportedLimit || 600000;
-  const sorted = [...txs].sort((a,b) => b.fee_rate - a.fee_rate);
-  const inBlock = []; let projBytes = 0;
-  const tierBytes = { slow:0, normal:0, fast:0, fastest:0 };
-  for (const t of sorted) {
-    if (projBytes + t.blob_size > blockLimit) break;
-    inBlock.push(t);
-    projBytes += t.blob_size;
-    if (t.fee_tier) tierBytes[t.fee_tier] += t.blob_size;
+  // reported it — bytes_limit / fill_pct go null instead. When the pool list
+  // itself failed, projected_block is null (never 0 txs).
+  let projectedBlock = null;
+  if (listAvailable) {
+    const reportedLimit = info?.block_weight_limit ?? null;
+    const blockLimit = reportedLimit || 600000;
+    const sorted = [...txs].sort((a,b) => b.fee_rate - a.fee_rate);
+    const inBlock = []; let projBytes = 0;
+    const tierBytes = { slow:0, normal:0, fast:0, fastest:0 };
+    for (const t of sorted) {
+      if (projBytes + t.blob_size > blockLimit) break;
+      inBlock.push(t);
+      projBytes += t.blob_size;
+      if (t.fee_tier) tierBytes[t.fee_tier] += t.blob_size;
+    }
+    const projFees = inBlock.reduce((s,t) => s + t.fee, 0);
+    const rates = inBlock.map(t => t.fee_rate).sort((a,b) => a-b);
+    const medRate = rates[Math.floor(rates.length/2)] || 0;
+
+    projectedBlock = {
+      tx_count: inBlock.length,
+      bytes: projBytes,
+      bytes_limit: reportedLimit,
+      fill_pct: reportedLimit ? Math.round((projBytes/reportedLimit)*100) : null,
+      total_fees: projFees,
+      median_fee_rate: medRate,
+      fee_tiers: tiers ? tierBytes : null,
+    };
   }
-  const projFees = inBlock.reduce((s,t) => s + t.fee, 0);
-  const rates = inBlock.map(t => t.fee_rate).sort((a,b) => a-b);
-  const medRate = rates[Math.floor(rates.length/2)] || 0;
 
-  const projectedBlock = {
-    tx_count: inBlock.length,
-    bytes: projBytes,
-    bytes_limit: reportedLimit,
-    fill_pct: reportedLimit ? Math.round((projBytes/reportedLimit)*100) : null,
-    total_fees: projFees,
-    median_fee_rate: medRate,
-    fee_tiers: tiers ? tierBytes : null,
-  };
-
-  const allRates = txs.map(t => t.fee_rate).sort((a,b) => a-b);
-  const medianFeeRate = allRates[Math.floor(allRates.length/2)] || 0;
-  const p98FeeRate = allRates[Math.floor(allRates.length*0.98)] || 0;
+  const allRates = listAvailable ? txs.map(t => t.fee_rate).sort((a,b) => a-b) : [];
+  const medianFeeRate = listAvailable ? (allRates[Math.floor(allRates.length/2)] || 0) : null;
+  const p98FeeRate = listAvailable ? (allRates[Math.floor(allRates.length*0.98)] || 0) : null;
 
   return {
-    tx_count: txs.length,
-    bytes_total: poolStats.bytes_total || txs.reduce((s,t) => s+t.blob_size, 0),
-    fees_total: poolStats.fee_total || txs.reduce((s,t) => s+t.fee, 0),
+    /* Null when the pool list failed (never 0 — 0 means a genuinely empty pool). */
+    tx_count: listAvailable ? txs.length : null,
+    tx_count_reported: reportedTxCount,
+    pool_list: listAvailable ? 'ok' : 'unavailable',
+    bytes_total: reportedBytes ?? (listAvailable ? txs.reduce((s,t) => s+t.blob_size, 0) : null),
+    fees_total: reportedFees ?? (listAvailable ? txs.reduce((s,t) => s+t.fee, 0) : null),
     fee_histogram: feeHistogram,
     /* the node's own tier floors, pcn/B, slow → fastest — the vocabulary every
        `fee_tier` above and every bucket in `fee_histogram` is keyed on */
     fee_tiers: tiers,
     /* txs no tier could classify because the node gave no estimate */
-    untiered_tx_count: untiered,
-    recent_txs: txs.slice(0,100),
+    untiered_tx_count: listAvailable ? untiered : null,
+    recent_txs: listAvailable ? txs.slice(0,100) : null,
     projected_block: projectedBlock,
     median_fee_rate: medianFeeRate,
     p98_fee_rate: p98FeeRate,
@@ -943,7 +1146,7 @@ async function rpcRetry(method, params, attempts = 3) {
 
 async function handleBlocks(limit) {
   const want = Math.max(1, Math.min(100, parseInt(limit, 10) || 22));
-  const info = await rpcRetry('get_info');
+  const info = await getVerifiedTipInfoRetry();
   if (!info?.height) return [];
   const tip = info.height - 1;
   const range = await rpcRetry('get_block_headers_range',
@@ -1100,30 +1303,44 @@ async function handleTx(txid) {
     const deadline = Date.now() + CASCADE_BUDGET_MS;
     for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
       if (Date.now() >= deadline) break;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
       try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
         const r = await fetch(`${node}/get_transactions`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ txs_hashes: [txid], decode_as_json: true }),
           signal: ctrl.signal,
         });
-        clearTimeout(timer);
         if (r.status === 404) {
           recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
           markNodeUp(node);
           continue;
         }
-        if (!r.ok) { markNodeDown(node); continue; }
-        /* Answered ⇒ healthy. An empty list just means this node doesn't have
-           the tx (unindexed / already mined out of its pool), not a fault. */
+        if (!r.ok) {
+          markNodeDown(node);
+          warnNode(console.warn, node, '/get_transactions', `http-${r.status}`);
+          continue;
+        }
+        const data = await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+        if (!data || typeof data !== 'object' || (!Array.isArray(data.txs) && !Array.isArray(data.txs_as_json) && typeof data.status !== 'string')) {
+          markNodeDown(node);
+          warnNode(console.warn, node, '/get_transactions', 'bad-shape');
+          continue;
+        }
+        /* Answered with validly parsed payload ⇒ healthy. An empty list just
+           means this node doesn't have the tx (unindexed / already mined out
+           of its pool), not a fault. */
         clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
         markNodeUp(node);
-        const data = await r.json();
-        const list = data?.txs || data?.txs_as_json || [];
+        const list = data.txs || data.txs_as_json || [];
         if (list.length > 0) return data;
-      } catch (_) { markNodeDown(node); }
+      } catch (err) {
+        markNodeDown(node);
+        warnNode(console.warn, node, '/get_transactions', classifyFetchError(err));
+      } finally {
+        clearTimeout(timer);
+      }
     }
     return null;
   })();
@@ -1135,7 +1352,7 @@ async function handleTx(txid) {
 
 async function handleNetwork() {
   const [info, feeEst, minerData, hardFork] = await Promise.all([
-    rpc('get_info'),
+    getVerifiedTipInfo(),
     rpc('get_fee_estimate'),
     rpc('get_miner_data'),
     rpc('hard_fork_info'),
@@ -1240,7 +1457,7 @@ function sampleHeaders(headers) {
    default and never passes it. */
 async function historyHeaders(requestedRange, rpcImpl = rpc) {
   const { requested, range, blocks } = resolveHistoryRange(requestedRange);
-  const info = await rpcImpl('get_info');
+  const info = rpcImpl === rpc ? await getVerifiedTipInfo() : await rpcImpl('get_info');
   /* target_seconds is NODE-REPORTED, never a literal (D7) — `info.target`
      is the same field handleNetwork and the `tip` handler above already
      read. A node that doesn't report it yields null, never a fabricated
@@ -1305,7 +1522,7 @@ async function handleDifficulty(range, rpcImpl = rpc) {
 }
 
 async function handlePools() {
-  const info = await rpc('get_info');
+  const info = await getVerifiedTipInfo();
   if (!info) return { period_blocks: 0, pools: [] };
   const now = info.height;
   const start = Math.max(0, now - 1000);
@@ -1428,14 +1645,14 @@ module.exports = async function handler(req, res) {
       data = await handleBlocks(qs.limit);
 
     } else if (sub === 'blocks/tip') {
-      const info = await rpc('get_info');
+      const info = await getVerifiedTipInfo();
       data = info ? { height: info.height, hash: info.top_block_hash } : {};
 
     } else if (sub === 'tip') {
       /* Lightweight tip-watch endpoint. One RPC call vs handleBlocks's 22+.
          Frontend polls this every 15s; only triggers a full blocks fetch
          when the observed tip advances. */
-      const info = await rpcRetry('get_info');
+      const info = await getVerifiedTipInfoRetry();
       data = {
         height: info?.height ? info.height - 1 : 0,   /* tip = info.height - 1 */
         target: info?.target || 120,
@@ -1448,7 +1665,7 @@ module.exports = async function handler(req, res) {
          (parade strip) is too noisy for a Poisson process. One get_block_headers_range
          RPC call returns all 100 headers in a single round trip. Edge-cached
          for 60s — block intervals don't change fast enough to need fresher data. */
-      const info = await rpcRetry('get_info');
+      const info = await getVerifiedTipInfoRetry();
       if (!info?.height) {
         res.status(503).json({ error: 'no info' });
         return;
@@ -1532,27 +1749,40 @@ module.exports = async function handler(req, res) {
         const deadline = Date.now() + CASCADE_BUDGET_MS;
         for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
           if (Date.now() >= deadline) break;
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
           try {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
             const r = await fetch(`${node}/get_transactions`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ txs_hashes: [decTxid], decode_as_json: true }),
               signal: ctrl.signal,
             });
-            clearTimeout(timer);
             if (r.status === 404) {
               recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
               markNodeUp(node);
               continue;
             }
-            if (!r.ok) { markNodeDown(node); continue; }
+            if (!r.ok) {
+              markNodeDown(node);
+              warnNode(console.warn, node, '/get_transactions', `http-${r.status}`);
+              continue;
+            }
+            const j = await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+            if (!j || typeof j !== 'object' || (!Array.isArray(j.txs) && !Array.isArray(j.txs_as_json) && typeof j.status !== 'string')) {
+              markNodeDown(node);
+              warnNode(console.warn, node, '/get_transactions', 'bad-shape');
+              continue;
+            }
             clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
             markNodeUp(node);
-            const j = await r.json();
             if (j?.txs?.length || j?.txs_as_json?.length) return j;
-          } catch (_) { markNodeDown(node); }
+          } catch (err) {
+            markNodeDown(node);
+            warnNode(console.warn, node, '/get_transactions', classifyFetchError(err));
+          } finally {
+            clearTimeout(timer);
+          }
         }
         return null;
       })();
@@ -1585,7 +1815,7 @@ module.exports = async function handler(req, res) {
         });
         const outs = outsRes?.outs || [];
 
-        const tipInfo = await rpcRetry('get_info');
+        const tipInfo = await getVerifiedTipInfoRetry();
         const tipHeight = tipInfo?.height ? tipInfo.height - 1 : null;
 
         const inputsResult = decInputs.map((_, i) => ({ inputIdx: i, ring: [] }));
@@ -1622,16 +1852,27 @@ module.exports = async function handler(req, res) {
       data = await handlePools();
 
     } else if (sub === 'mining/pools/live') {
-      // Fetch live pool stats from public pool APIs in parallel
+      // Fetch live pool stats from public pool APIs in parallel with end-to-end
+      // abort + 2 MB size bounds covering both headers and body parse.
+      const fetchPoolStatsBounded = async (statsUrl) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
+        try {
+          const r = await fetch(statsUrl, {
+            headers: { 'accept': 'application/json' },
+            signal: ctrl.signal,
+          });
+          if (!r.ok) return null;
+          return await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+        } catch (_) {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
       const [p2poolData, moData] = await Promise.allSettled([
-        fetch('https://p2pool.io/api/stats', {
-          headers: { 'accept': 'application/json' },
-          signal: AbortSignal.timeout(8000)
-        }).then(r => r.ok ? r.json() : null),
-        fetch('https://moneroocean.stream/api/pool/stats', {
-          headers: { 'accept': 'application/json' },
-          signal: AbortSignal.timeout(8000)
-        }).then(r => r.ok ? r.json() : null),
+        fetchPoolStatsBounded('https://p2pool.io/api/stats'),
+        fetchPoolStatsBounded('https://moneroocean.stream/api/pool/stats'),
       ]);
 
       const p2 = p2poolData.status === 'fulfilled' ? p2poolData.value : null;
@@ -1738,7 +1979,7 @@ module.exports = async function handler(req, res) {
       };
 
     } else if (sub === 'emission') {
-      const info = await rpc('get_info');
+      const info = await getVerifiedTipInfo();
       /* The whole emission curve is annotated off the live height, so a fabricated
          height (the old `|| 3200000`) would produce a wrong-but-plausible supply
          figure. Fail loudly instead and let the client keep its last-good values. */
@@ -1749,7 +1990,7 @@ module.exports = async function handler(req, res) {
       data = await handleStale();
 
     } else if (sub === 'health') {
-      const info = await rpc('get_info');
+      const info = await getVerifiedTipInfo();
       /* No `peers` field. Restricted public RPC reports every peer counter as 0,
          and publishing "0 peers" for a healthy network is worse than publishing
          nothing — see the paused peer panel on /network. Peer data returns only
@@ -1783,6 +2024,9 @@ module.exports.FEE_TIER_LABELS = FEE_TIER_LABELS;
 module.exports.noteFirstSightings = noteFirstSightings;
 module.exports.newFirstSeenState = newFirstSeenState;
 module.exports.handleMempool = handleMempool;
+module.exports.rpc = rpc;
+module.exports.getVerifiedTipInfo = getVerifiedTipInfo;
+module.exports.validateGetInfo = validateGetInfo;
 module.exports.rpcHttp = rpcHttp;
 module.exports.fetchPoolJson = fetchPoolJson;
 module.exports.hydratedTxToPoolEntry = hydratedTxToPoolEntry;

@@ -39,6 +39,9 @@
    turned a transient 429 into permanently "stale" charts in v6.0.5.
    ═══════════════════════════════════════════════════════════════ */
 
+import bounded from './_bounded.js';
+const { boundedJson, MAX_UPSTREAM_BYTES } = bounded;
+
 const BASE_URL = 'https://api.coingecko.com/api/v3/';
 
 const GROUPS = {
@@ -320,13 +323,12 @@ export async function pool(items, n, fn) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* Base retry delays in ms. CoinGecko's rate-limit window is per MINUTE, so the
-   old single 300-700ms retry just re-hit the same wall and the series came back
-   unavailable — the root of the v6.0.5 "permanently stale" charts. These span
-   ~15s of wall clock, which is enough to clear a burst without blowing the
-   20s DEADLINE_MS budget. Exported so the gate can assert the shape. */
+/* Single retry delay in ms (p5·00 §3). Every 429 counts against CoinGecko's
+   per-minute window, so a 3-retry ladder multiplied quota burn under throttling;
+   one jittered 2s retry recovers a brief blip without amplifying 429s.
+   Exported so the gate can assert the shape. */
 export function backoffDelays() {
-    return [1000, 4000, 10000];
+    return [2000];
 }
 
 /* Full jitter (AWS-style): random in [0, base]. Prevents a fan-out of 14
@@ -347,27 +349,51 @@ export function cgHeaders(env = process.env) {
     return headers;
 }
 
-/* Single upstream call with jittered backoff on 429/5xx, sized to CoinGecko's
-   per-minute limit window. */
+/* Single upstream call with bounded body read and single jittered retry on
+   429/5xx. Logs compact `[coingecko] upstream` lines on 429/5xx only, with
+   query strings stripped. */
 async function fetchUpstream(path) {
     const url = BASE_URL + path;
-    const attempt = (timeoutMs) => fetch(url, {
-        headers: cgHeaders(),
-        signal: AbortSignal.timeout(timeoutMs),
-    });
+    const cleanPath = String(path).split('?')[0];
+    const startAttempt = async (timeoutMs) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+            const res = await fetch(url, {
+                headers: cgHeaders(),
+                signal: ctrl.signal,
+            });
+            return { res, ctrl, timer };
+        } catch (err) {
+            clearTimeout(timer);
+            throw err;
+        }
+    };
 
-    let res = await attempt(12000);
-    for (const base of backoffDelays()) {
-        if (res.status !== 429 && res.status < 500) break;
-        await sleep(jitter(base));
-        res = await attempt(8000);
+    let active = await startAttempt(12000);
+    try {
+        if (active.res.status === 429 || active.res.status >= 500) {
+            console.warn('[coingecko] upstream', active.res.status, cleanPath);
+        }
+        for (const base of backoffDelays()) {
+            if (active.res.status !== 429 && active.res.status < 500) break;
+            clearTimeout(active.timer);
+            active = null;
+            await sleep(jitter(base));
+            active = await startAttempt(8000);
+            if (active.res.status === 429 || active.res.status >= 500) {
+                console.warn('[coingecko] upstream', active.res.status, cleanPath);
+            }
+        }
+        if (!active.res.ok) {
+            const err = new Error(`upstream ${active.res.status} for ${cleanPath}`);
+            err.status = active.res.status;
+            throw err;
+        }
+        return await boundedJson(active.res, { maxBytes: MAX_UPSTREAM_BYTES, signal: active.ctrl.signal });
+    } finally {
+        if (active) clearTimeout(active.timer);
     }
-    if (!res.ok) {
-        const err = new Error(`upstream ${res.status} for ${path}`);
-        err.status = res.status;
-        throw err;
-    }
-    return res.json();
 }
 
 /* Generic module-cache-backed fetch: fresh cache hit -> 'live' (no

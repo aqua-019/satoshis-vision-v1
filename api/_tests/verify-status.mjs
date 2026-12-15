@@ -281,6 +281,20 @@ try {
     orderMismatches.join('; '));
 }
 
+/* ── 11) referenceHosts parity & X2 HTTPS-first order ── */
+{
+  const { res, state } = makeRes();
+  await statusMod(makeReq('GET'), res);
+  const hosts = state.body?.cascade?.referenceHosts || [];
+  R.ok(JSON.stringify(hosts) === JSON.stringify(STATUS_FIXTURE.cascade.referenceHosts),
+    'handler referenceHosts matches STATUS_FIXTURE in HTTPS-first order',
+    `handler=${JSON.stringify(hosts)}`);
+  const { REFERENCE_MAINNET } = require('../_nodes.js');
+  R.ok(REFERENCE_MAINNET.slice(0, 5).every((u) => u.startsWith('https://')) &&
+       REFERENCE_MAINNET[5].startsWith('http://'),
+    'REFERENCE_MAINNET puts all 5 HTTPS nodes ahead of the plain HTTP fallback');
+}
+
 /* ── fixtures — one per reachability question this sandbox cannot answer ── */
 {
   const { REFERENCE_MAINNET } = require('../_nodes.js');

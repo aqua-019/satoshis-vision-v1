@@ -64,13 +64,14 @@ export const STATUS_FIXTURE = {
   cascade: {
     primaryConfigured: false,
     referenceCount: 6,
+    // Reordered 2026-12-15 (V7-00a / X2): HTTPS hosts first, plain-HTTP fallback last.
     referenceHosts: [
-      'opennode.xmr-tw.org:18089',
       'xmr-node.cakewallet.com:18081',
       'mainnet.xmr.kernal.eu:18089',
       'xmr.privacygateway.io',
       'anstee.dev:18081',
       'node.chaoswg.dev',
+      'opennode.xmr-tw.org:18089',
     ],
     networks: { mainnet: 6, stagenet: 0, testnet: 0, betanet: 0 },
   },

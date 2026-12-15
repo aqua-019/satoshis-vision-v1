@@ -21,6 +21,8 @@
    (see api/markets.js:541-560, the warm-lambda grace precedent).
    ═══════════════════════════════════════════════════════════════ */
 
+const { boundedJson, MAX_UPSTREAM_BYTES } = require('./_bounded.js');
+
 const GRACE_MS = 30 * 60 * 1000; // 30 minutes
 
 /* ── module-scope cache ──────────────────────────────────────────
@@ -363,9 +365,9 @@ module.exports = async function handler(req, res) {
       upstreamReason = 'upstream-status';
     } else {
       try {
-        json = await response.json();
+        json = await boundedJson(response, { maxBytes: MAX_UPSTREAM_BYTES, signal: controller.signal });
       } catch (e) {
-        upstreamReason = 'upstream-malformed';
+        upstreamReason = e && e.name === 'AbortError' ? 'upstream-timeout' : 'upstream-malformed';
       }
     }
   } catch (err) {

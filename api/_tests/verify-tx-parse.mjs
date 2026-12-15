@@ -9,12 +9,15 @@ const require = createRequire(import.meta.url);
 const {
   parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex,
   FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState,
-  handleMempool, rpcHttp, fetchPoolJson, hydratedTxToPoolEntry, TX_BATCH_SIZE,
+  handleMempool, rpc, getVerifiedTipInfo, validateGetInfo, cacheControlFor,
+  rpcHttp, fetchPoolJson, hydratedTxToPoolEntry, TX_BATCH_SIZE,
   newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
   newUnsupportedEndpointsState, isEndpointUnsupported, endpointNodeOrder,
   listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
 } = require('../xmr.js');
+const { REFERENCE_MAINNET } = require('../_nodes.js');
+const { MAX_UPSTREAM_BYTES, boundedJson } = require('../_bounded.js');
 
 let failed = 0;
 function check(label, cond) {
@@ -259,12 +262,17 @@ check('emission tail slope 4M -> 5M is 0.6 XMR/block (+600,000 XMR)', pt4m && pt
        or warn logs (redacted to "configured-node"). */
 console.log('\n— empty mempool list failover —');
 const T0_MS = 1_750_000_000_000;
+// Public mainnet hosts used in offline failover fixtures. Reordered 2026-12-15
+// in api/_nodes.js (V7-00a / X2): HTTPS hosts lead slots 0..4, plain-HTTP
+// opennode.xmr-tw.org is slot 5 (checked explicitly below).
 const PUB_A = 'http://opennode.xmr-tw.org:18089';
 const PUB_B = 'https://xmr-node.cakewallet.com:18081';
 const PUB_C = 'https://mainnet.xmr.kernal.eu:18089';
 const PUB_D = 'https://xmr.privacygateway.io';
 const PUB_E = 'https://anstee.dev:18081';
 const PUB_F = 'https://node.chaoswg.dev';
+check('REFERENCE_MAINNET puts all 5 HTTPS hosts before the plain-HTTP fallback',
+  JSON.stringify(REFERENCE_MAINNET) === JSON.stringify([PUB_B, PUB_C, PUB_D, PUB_E, PUB_F, PUB_A]));
 const SAMPLE_POOL_TX = { ...poolEntry, id_hash: 'd1'.repeat(32) };
 
 {
@@ -724,6 +732,219 @@ console.log('\n— restricted-RPC mempool hydration —');
     !JSON.stringify(warns).includes(SENTINEL_RESTRICTED) &&
     seenState.seen.get('tx-seen') === 1003 &&
     listUnsupportedNodes(unsupported, '/get_transaction_pool', T0_MS + UNSUPPORTED_ENDPOINT_COOLDOWN_MS + 1).length === 0);
+}
+
+/* ── X2 · node trust (wrong-network, unsynced, height cross-check) ────── */
+console.log('\n— X2 node trust & height cross-check —');
+{
+  // 1) Wrong-network get_info rejected with short mark (NOT markNodeDown), fails over to mainnet node
+  const down = [];
+  const untrusted = [];
+  const up = [];
+  const warns = [];
+  const info = await rpc('get_info', {}, {
+    now: T0_MS,
+    nodes: () => [PUB_B, PUB_C],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'stagenet', synchronized: true, height: 2272000 } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+    },
+    markNodeDown: (n) => down.push(n),
+    markNodeUntrusted: (n) => untrusted.push(n),
+    markNodeUp: (n) => up.push(n),
+    warn: (...a) => warns.push(a),
+  });
+  check('wrong-network node rejected and fails over to mainnet node',
+    info && info.nettype === 'mainnet' && info.height === 3828493);
+  check('wrong-network node gets short untrusted mark (not markNodeDown) and emits [node] warn',
+    untrusted.includes(PUB_B) && !down.includes(PUB_B) && !up.includes(PUB_B) && up.includes(PUB_C) &&
+    warns.length === 1 && warns[0][0] === '[node]' && warns[0][1] === 'xmr-node.cakewallet.com:18081' &&
+    warns[0][2] === '/json_rpc:get_info' && warns[0][3] === 'wrong-nettype');
+
+  // 2) Unsynced get_info rejected with short mark (NOT markNodeDown), fails over to synced node
+  const down2 = [];
+  const untrusted2 = [];
+  const up2 = [];
+  const warns2 = [];
+  const info2 = await rpc('get_info', {}, {
+    now: T0_MS,
+    nodes: () => [PUB_B, PUB_C],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: false, height: 3828490 } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+    },
+    markNodeDown: (n) => down2.push(n),
+    markNodeUntrusted: (n) => untrusted2.push(n),
+    markNodeUp: (n) => up2.push(n),
+    warn: (...a) => warns2.push(a),
+  });
+  check('unsynced node rejected and fails over to synced node',
+    info2 && info2.synchronized === true && info2.height === 3828493);
+  check('unsynced node gets short untrusted mark (not markNodeDown) and emits [node] warn',
+    untrusted2.includes(PUB_B) && !down2.includes(PUB_B) && !up2.includes(PUB_B) && up2.includes(PUB_C) &&
+    warns2.length === 1 && warns2[0][0] === '[node]' && warns2[0][3] === 'unsynced');
+
+  // 3) Height cross-check: agreement within 2 blocks -> no warn, returns primary
+  const warnsAgree = [];
+  const agreed = await getVerifiedTipInfo({
+    now: T0_MS,
+    nodes: () => [PUB_B, PUB_C],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828495 } }) };
+    },
+    markNodeDown: () => {},
+    markNodeUntrusted: () => {},
+    markNodeUp: () => {},
+    warn: (...a) => warnsAgree.push(a),
+  });
+  check('height cross-check within 2 blocks returns primary with 0 warnings',
+    agreed && agreed.height === 3828493 && warnsAgree.length === 0);
+
+  // 4) Height mismatch (> 2 blocks, both trusted): prefers higher height and logs one [node] height-mismatch line
+  const warnsMismatch = [];
+  const mismatched = await getVerifiedTipInfo({
+    now: T0_MS,
+    nodes: () => [PUB_B, PUB_C],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828400 } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+    },
+    markNodeDown: () => {},
+    markNodeUntrusted: () => {},
+    markNodeUp: () => {},
+    warn: (...a) => warnsMismatch.push(a),
+  });
+  check('height mismatch (> 2 blocks, both trusted) prefers higher height and logs [node] height-mismatch',
+    mismatched && mismatched.height === 3828493 &&
+    warnsMismatch.length === 1 && warnsMismatch[0][0] === '[node]' && warnsMismatch[0][1] === 'height-mismatch');
+
+  // 5) Adversarial higher-height node with wrong nettype or unsynced is NEVER preferred over validated primary
+  const warnsAdv = [];
+  const untrustedAdv = [];
+  const adv = await getVerifiedTipInfo({
+    now: T0_MS,
+    nodes: () => [PUB_B, PUB_C, PUB_D],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+      }
+      if (url.startsWith(PUB_C)) {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'testnet', synchronized: true, height: 9999999 } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828493 } }) };
+    },
+    markNodeDown: () => {},
+    markNodeUntrusted: (n) => untrustedAdv.push(n),
+    markNodeUp: () => {},
+    warn: (...a) => warnsAdv.push(a),
+  });
+  check('higher-height wrong-network node is rejected and never overrides validated mainnet height',
+    adv && adv.height === 3828493 && untrustedAdv.includes(PUB_C) &&
+    warnsAdv.some((w) => w[0] === '[node]' && w[3] === 'wrong-nettype') &&
+    !warnsAdv.some((w) => w[1] === 'height-mismatch'));
+  check('validateGetInfo rejects missing/invalid fields cleanly',
+    !validateGetInfo(null).ok && !validateGetInfo({ nettype: 'mainnet', synchronized: true, height: 0 }).ok);
+}
+
+/* ── X5 · bounded reads & markNodeUp strictly after valid parse ──────── */
+console.log('\n— X5 bounded reads & markNodeUp discipline —');
+{
+  const down = [];
+  const up = [];
+  const warns = [];
+  const res = await rpc('get_fee_estimate', {}, {
+    now: T0_MS,
+    maxBytes: 128,
+    nodes: () => [PUB_B, PUB_C, PUB_D],
+    fetch: async (url) => {
+      if (url.startsWith(PUB_B)) {
+        return { ok: true, status: 200, text: async () => '{corrupt json' };
+      }
+      if (url.startsWith(PUB_C)) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ result: { pad: 'x'.repeat(300) } }) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify({ result: { fees: NODE_TIERS } }) };
+    },
+    markNodeDown: (n) => down.push(n),
+    markNodeUntrusted: () => {},
+    markNodeUp: (n) => up.push(n),
+    warn: (...a) => warns.push(a),
+  });
+  check('rpc recovers past invalid JSON and over-cap body without calling markNodeUp on bad nodes',
+    res && Array.isArray(res.fees) &&
+    down.includes(PUB_B) && down.includes(PUB_C) &&
+    !up.includes(PUB_B) && !up.includes(PUB_C) && up.includes(PUB_D) &&
+    warns.some((w) => w[0] === '[node]' && w[3] === 'invalid-json') &&
+    warns.some((w) => w[0] === '[node]' && w[3] === 'body-too-large'));
+
+  // boundedJson core sanity under CI build job too (valid + over-cap + invalid JSON + mid-body timeout)
+  const enc = new TextEncoder();
+  const validObj = await boundedJson({
+    body: new ReadableStream({ start(c) { c.enqueue(enc.encode('{"ok":true}')); c.close(); } }),
+  }, { maxBytes: MAX_UPSTREAM_BYTES });
+  check('boundedJson parses valid stream', validObj.ok === true);
+
+  let overCapErr = null;
+  try {
+    await boundedJson({
+      body: new ReadableStream({ start(c) { c.enqueue(enc.encode('{"x":"' + 'a'.repeat(100) + '"}')); c.close(); } }),
+    }, { maxBytes: 32 });
+  } catch (e) { overCapErr = e; }
+  check('boundedJson rejects over-cap stream with BODY_TOO_LARGE', overCapErr?.code === 'BODY_TOO_LARGE');
+}
+
+/* ── §3.7 · failed mempool list honesty (null, never 0) & degraded cache ─ */
+console.log('\n— mempool failed-list honesty & degraded cache —');
+{
+  const mpFail = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: newEmptyPoolState(),
+    unsupportedState: newUnsupportedEndpointsState(),
+    firstSeenState: newFirstSeenState(),
+    nodes: () => [PUB_B],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 42, bytes_total: 98000, fee_total: 120000000 } }),
+    fetch: async () => ({ ok: false, status: 503 }),
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('failed pool list reports tx_count:null and recent_txs:null (never 0 / []) with pool_list:"unavailable"',
+    mpFail.tx_count === null && mpFail.recent_txs === null &&
+    mpFail.pool_list === 'unavailable' && mpFail.tx_count_reported === 42 &&
+    mpFail.bytes_total === 98000 && mpFail.fee_histogram === null && mpFail.projected_block === null);
+  check('degraded mempool response carries Cache-Control: s-maxage=1 (and mempool/recent, mempool/projected)',
+    cacheControlFor('mempool', mpFail) === 's-maxage=1' &&
+    cacheControlFor('', mpFail) === 's-maxage=1' &&
+    cacheControlFor('mempool/recent', mpFail.recent_txs) === 's-maxage=1' &&
+    cacheControlFor('mempool/projected', mpFail.projected_block) === 's-maxage=1');
+
+  const mpEmptyOk = await handleMempool({
+    now: T0_MS,
+    emptyPoolState: newEmptyPoolState(),
+    unsupportedState: newUnsupportedEndpointsState(),
+    firstSeenState: newFirstSeenState(),
+    nodes: () => [PUB_D],
+    rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: 0, bytes_total: 0 } }),
+    fetch: async () => ({ ok: true, status: 200, json: async () => ({ status: 'OK', transactions: [] }) }),
+    markNodeDown: () => {},
+    markNodeUp: () => {},
+    warn: () => {},
+  });
+  check('genuinely empty mempool keeps tx_count:0, pool_list:"ok", and s-maxage=3',
+    mpEmptyOk.tx_count === 0 && Array.isArray(mpEmptyOk.recent_txs) && mpEmptyOk.recent_txs.length === 0 &&
+    mpEmptyOk.pool_list === 'ok' && mpEmptyOk.tx_count_reported === 0 &&
+    cacheControlFor('mempool', mpEmptyOk) === 's-maxage=3, stale-while-revalidate=10');
 }
 
 if (failed > 0) {
