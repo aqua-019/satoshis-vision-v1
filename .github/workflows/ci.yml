@@ -45,9 +45,11 @@ on:
     branches:
       - main
       - v5-migration
+      - v7
   push:
     branches:
       - main
+      - v7
 
 permissions:
   contents: read
