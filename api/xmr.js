@@ -10,11 +10,14 @@ const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, REFERENCE_MAINNET
 const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
 const { hasUnknownKey } = require('./_query.js');
 
-const XMR_GLOBAL_KEYS = new Set(['_p', 'limit', 'page', 'range']);
-const XMR_PATH_ONLY_KEYS = new Set(['_p']);
-const XMR_BLOCKS_KEYS = new Set(['_p', 'limit']);
-const XMR_BLOCK_TXS_KEYS = new Set(['_p', 'page', 'limit']);
-const XMR_HISTORY_KEYS = new Set(['_p', 'range']);
+// Vercel passes the rewrite's named parameter (`:path*` in vercel.json) as
+// `path` in the query string, next to `_p`; it is allowed and ignored.
+const REWRITE_ECHO_KEY = 'path';
+const XMR_GLOBAL_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit', 'page', 'range']);
+const XMR_PATH_ONLY_KEYS = new Set(['_p', REWRITE_ECHO_KEY]);
+const XMR_BLOCKS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit']);
+const XMR_BLOCK_TXS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'page', 'limit']);
+const XMR_HISTORY_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'range']);
 
 function xmrAllowedKeysForSub(sub) {
   if (sub === 'blocks') return XMR_BLOCKS_KEYS;

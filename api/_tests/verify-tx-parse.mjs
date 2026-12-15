@@ -1012,6 +1012,105 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     globalThis.fetch = origFetch;
   }
 
+  // -14 fix round 1: Vercel rewrite `/api/xmr/:path*` -> `/api/xmr?_p=:path*` also
+  // passes `:path*` as `path` in the query string alongside `_p`.
+  {
+    const savedFetch = globalThis.fetch;
+    let echoFetchCalls = 0;
+    const isUnknownParam400 = (st) => st.status === 400 && st.body?.error === 'unknown parameter';
+    globalThis.fetch = async (url, opts) => {
+      echoFetchCalls++;
+      if (String(url).endsWith('/get_transaction_pool_stats')) {
+        return { ok: true, status: 200, json: async () => ({ pool_stats: { txs_total: 0, bytes_total: 0 } }) };
+      }
+      if (String(url).endsWith('/get_transaction_pool')) {
+        return { ok: true, status: 200, json: async () => ({ status: 'OK', transactions: [] }) };
+      }
+      const method = opts?.body ? JSON.parse(opts.body).method : '';
+      if (method === 'get_info') {
+        return { ok: true, status: 200, json: async () => ({ result: { nettype: 'mainnet', synchronized: true, height: 3828632, target: 120, difficulty: 450000000000, block_weight_limit: 600000 } }) };
+      }
+      if (method === 'get_fee_estimate') {
+        return { ok: true, status: 200, json: async () => ({ result: { fees: NODE_TIERS } }) };
+      }
+      if (method === 'get_block_headers_range') {
+        return { ok: true, status: 200, json: async () => ({ result: { headers: [{ height: 3828631, hash: 'a'.repeat(64), timestamp: 1750000000, difficulty: 450000000000, block_weight: 50000, reward: 600000000000, num_txes: 2 }] } }) };
+      }
+      if (method === 'get_block') {
+        return { ok: true, status: 200, json: async () => ({ result: { block_header: { height: 3828631, hash: 'a'.repeat(64), timestamp: 1750000000, difficulty: 450000000000, block_weight: 50000, reward: 600000000000, num_txes: 0 }, miner_tx_hash: 'b'.repeat(64), tx_hashes: [], json: JSON.stringify({ miner_tx: { extra: [1] } }) } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ result: {} }) };
+    };
+    try {
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr/tip' }, res);
+        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not unknown-parameter 400)',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool' }, url: '/api/xmr/mempool' }, res);
+        check('xmr rewrite echo {_p:"mempool", path:"mempool"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'blocks', path: 'blocks', limit: '100' }, url: '/api/xmr/blocks?limit=100' }, res);
+        check('xmr rewrite echo {_p:"blocks", path:"blocks", limit:"100"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: 'block/3828631/txs', page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        check('xmr rewrite echo {_p:"block/3828631/txs", path:"block/3828631/txs", page:"1", limit:"25"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"] passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'network/hashrate', path: 'network/hashrate', range: '1d' }, url: '/api/xmr/network/hashrate?range=1d' }, res);
+        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid', path: 'tx/not-a-txid' }, url: '/api/xmr/tx/not-a-txid' }, res);
+        check('xmr rewrite echo {_p:"tx/not-a-txid", path:"tx/not-a-txid"} reaches txid validation (400 Invalid txid)',
+          state.status === 400 && state.body?.error === 'Invalid txid' && echoFetchCalls === beforeCalls);
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr?_p=tip&path=tip' }, res);
+        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" passes query-key check',
+          !isUnknownParam400(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip', rogue: '1' }, url: '/api/xmr?_p=tip&path=tip&rogue=1' }, res);
+        check('xmr rewrite echo + rogue key → still 400 { error: "unknown parameter" } echoing no "rogue" (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown parameter' &&
+          !JSON.stringify(state.body).includes('rogue') && echoFetchCalls === beforeCalls);
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool', page: '1' }, url: '/api/xmr?_p=mempool&path=mempool&page=1' }, res);
+        check('xmr rewrite echo + disallowed per-sub-route key (?page=1 on mempool) → still 400 (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown parameter' && echoFetchCalls === beforeCalls);
+      }
+    } finally {
+      globalThis.fetch = savedFetch;
+    }
+  }
+
   // mining/pools module-scope cache keyed on tip height, TTL 300 s
   check('POOLS_CACHE_TTL_MS === 300_000 (300 s)', POOLS_CACHE_TTL_MS === 300_000);
   _resetPoolsCache();
