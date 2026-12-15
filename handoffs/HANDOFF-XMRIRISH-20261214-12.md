@@ -103,10 +103,10 @@ npm run verify:fit && npm run verify:mobile && npm run verify:perf-runtime && np
 
 ## 7 · REPORT
 
-- **status:** `in_progress` *(Aqua rulings applied; pushing `chore/followups-12` and opening PR; M11 `SITE_PR` + `LOG.md` stamped in separate follow-up commit once PR number exists)*
+- **status:** `in_progress` *(PR #237 open on `chore/followups-12`; M11 `SITE_PR = 237` + `LOG.md` stamped; awaiting CI + Aqua's merge)*
 - **archived-closed:**
-- **pr:** *(pending PR creation)*
-- **commits:** *(1 implementation commit + 1 M11 stamp commit on `chore/followups-12`)*
+- **pr:** https://github.com/aqua-019/satoshis-vision-v1/pull/237 (`#237`, `SITE_PR = 237` + `handoffs/LOG.md` stamped together per M11)
+- **commits:** `8419c65` (+ M11 stamp commit on `chore/followups-12`)
 - **base SHA:** `506b10228acc84c135ad36752f16c55f38d78352` (`main` after PR `#236` `-11` write-back merged; `v5 CI` run `49380648012` green)
 - **node version(s):** Node `v22.24.0` + Playwright Chromium `148` (`chromium-1223`); local host Node `v24.13.0` (`verify:static` 25/25, `verify-terms` 67/0, `verify-protocol` 63/1); independently verified on Linux (`verify-protocol` 64/0, `verify-terms` 67/0, `verify-hydrate` 29/0, identical bundle numbers)
 - **deps added:** none
