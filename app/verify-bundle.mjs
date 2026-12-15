@@ -753,7 +753,8 @@ const BUDGETS = {
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
   // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
   // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
-  totalJsRaw: 1_334_250,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
+  // -12 (follow-ups): raised 1_334_250 -> 1_335_000 (measured 1,334,910 B raw, +741 B vs 506b102; Aqua approved)
+  totalJsRaw: 1_335_000,  // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
   //   quietly broken. eager +736 (the entry alone; its lazy sibling in the
@@ -1478,7 +1479,8 @@ const BUDGETS = {
      eager entry 102,820 -> 103,211. lazyJsRaw moved 1,040,645 -> 1,060,482,
      which is +19,837 — the new chunk, exactly, and nothing else. */
   // -11 (route fold + X8): raised 1_065_000 -> 1_066_250 (measured 1,066,196 B raw, +1,274 B vs a7e9520; Aqua approved)
-  lazyJsRaw: 1_066_250,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
+  // -12 (follow-ups): raised 1_066_250 -> 1_067_000 (measured 1,066,822 B raw, +626 B vs 506b102; Aqua approved)
+  lazyJsRaw: 1_067_000,  // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
   //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
@@ -1826,7 +1828,7 @@ const ROUTE_BUDGET_GZ = {
      handoff), and splitting a file mid-flight under another author is how a
      clean merge becomes a bad one. Raised, measured, and ledgered so the split
      can be taken deliberately in a change that owns the file. */
-  '/future':                117_250, // -11 (route fold + X8): raised 115_000 -> 117_250 (measured 117,053 B gz; OutlookTab folded into FuturePage; Aqua approved)
+  '/future':                115_000, // -12 (follow-ups): lowered 117_250 -> 115_000 (measured 114,886 B gz; OutlookTab lazy-loaded)
   //   THE BRIEF FOR THIS RELEASE NAMED TWO ROWS TO RAISE. A MEASUREMENT FINDS
   //   THREE, and this is the third — an enumeration is a hypothesis and a
   //   build is the measurement, which is this repo's own standing rule
@@ -1890,7 +1892,7 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes) crossed
      it by 10 B. 93,000 restores 990 B margin. Note: /about/sources holds
      under 98,000 (97,934 B, 66 B margin) and is deliberately NOT raised while green. */
-  '/operate/node':           93_000, //  92,010 — +186 B EAGER chunk-retry helper (0 B own-chunk change)
+  '/operate/node':           93_250, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
   // p4·04: NEW ROW — the 15th route. Built 97,918 on the FINAL tree, margin
   //  3,082. Set from measurement, never by eye, for the reason the row below
   //  states: a first budget chosen by eye is a ceiling nobody can later argue
