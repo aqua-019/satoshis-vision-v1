@@ -153,10 +153,10 @@ git grep -n "message" -- api
 
 ## 7 · REPORT
 
-status: in_progress (bundle ruling applied, ready for PR & CI)
+status: in_progress (PR #240 open, awaiting CI & Aqua's merge)
 archived-closed:
-pr:
-commits: (initial commit + M11 stamp once PR exists)
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/240
+commits: d8075e9 (+ M11 stamp follow-up)
 base SHA: abef6066109b5c9b1a1e95786dbb1fa01c38c18f
 node version(s): v22.24.0 (typecheck, build, verify:static 26/26, verify:bundle, all 10 api/_tests, all 6 offline app gates, all 5 browser shards w/ Playwright Chromium 148) + v24.13.0 (all 10 api/_tests)
 re-audit table (item → before / here / verified, file:line):
