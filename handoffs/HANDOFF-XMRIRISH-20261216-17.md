@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261216-17
 branch: feat/u1-codebase-feed-server
 target: main
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-16
 written_by: cowork
 owner: neon
 ---
@@ -87,7 +88,7 @@ Base: `main` at `32a8272` (`32a82725a8955b08e34b2efc9466fe9ce0225273`, the #244 
 - [x] Stressnet never labelled mainnet; no percentage field anywhere.
 - [x] `verify-codebase.mjs` covers every case in §3.6 by name (plus empty-200 non-blanking cases, `39/0`); `vercel.json` and `ci.yml` gain exactly their entries; `_releases-core.js` gains only the export.
 - [x] **Gates (Node 22):** `typecheck` · `build` (27 + 404.html, 17 sitemap URLs) · `verify:static` (26/26) · `verify:bundle` (31/31, 0 B delta) · all 12 `api/_tests` (`verify-codebase` 39/0, `verify-nodes` 105/12/1/0, `verify-bounded` 12/12, `verify-cors` 25/0, `verify-releases-pipe` 83/0, `verify-x` 73/0, `verify-status` 33/6/0, `verify-feeds`/`verify-history`/`verify-markets`/`verify-nodehealth`/`verify-tx-parse` pass) · all 6 offline app gates. No browser gate is touched; the PR's CI runs the full suite.
-- [ ] §7 filled. ONE local commit; after the PR number exists, ONE stamp-and-close commit.
+- [x] §7 filled. ONE local commit; after the PR number exists, ONE stamp-and-close commit.
 
 ## 6 · VERIFY COMMANDS
 
@@ -105,10 +106,10 @@ git diff --stat origin/main
 
 ## 7 · REPORT
 
-status: in_progress (ONE local commit ready on `feat/u1-codebase-feed-server`, awaiting Aqua's push go-ahead for PR into `main`)
-archived-closed:
-pr: pending push go-ahead (target: `main`)
-commits: local commit on `feat/u1-codebase-feed-server` (followed by ONE self-closing M11 stamp-and-close commit once PR number exists)
+status: done
+archived-closed: 2026-12-16
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/245
+commits: `12e6adc` (`12e6adc06bb8281c3fa754569e131dc9d885dec6`, implementation) + stamp-and-close commit (`SITE_PR = 245`, `handoffs/LOG.md` line, handoff close)
 base SHA: `32a82725a8955b08e34b2efc9466fe9ce0225273` (`origin/main`, #244 merge)
 node version(s): Node `v22.24.0` (all §6 gates run explicitly under Node 22)
 cases → test names (§3.6, `api/_tests/verify-codebase.mjs`: `39 passed · 0 fixtured · 0 skipped · 0 failed`):
@@ -130,7 +131,7 @@ bundle before/after (`verify-bundle.mjs` 31/31 PASS, **0 B delta** across all me
 files touched:
   - Added (4): `api/_codebase-core.js`, `api/cron/codebase.js`, `api/_tests/verify-codebase.mjs`, `handoffs/HANDOFF-XMRIRISH-20261216-17.md`
   - Modified (5): `api/_releases-core.js`, `api/feeds.js`, `api/_tests/verify-nodes.mjs`, `vercel.json`, `.github/workflows/ci.yml`
-  - Confirmed untouched: `app/src/**`, `app/src/data/siteVersion.ts` (`SITE_PR = 244`), `handoffs/LOG.md`, `CLAUDE.md`, and all other `verify-*.mjs` files.
+  - Confirmed untouched in `12e6adc`: `app/src/**`, `app/src/data/siteVersion.ts` (stamped `SITE_PR = 245` in the follow-up commit), `handoffs/LOG.md` (stamped in the follow-up commit), `CLAUDE.md`, and all other `verify-*.mjs` files.
 GitHub calls per run and per hour (with the releases cron):
   - `/api/cron/codebase` (`17 * * * *`, 1 run/hr): `<= 4` GitHub calls/run (`2` `/releases?per_page=10`, `1` `/milestones?state=all&per_page=100`, `1` `/issues?milestone=<n>&state=closed&sort=updated&direction=desc&per_page=50`, or `3` when no milestone number is available) = **`<= 4` calls/hour**.
   - `/api/feeds?src=codebase`: **`0`** GitHub calls (store-only read of `xmri:codebase:v1`).
