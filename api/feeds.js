@@ -6,8 +6,8 @@
 //
 //   getmonero.org/feed.xml   200 OK, real Atom feed, but sends NO
 //                            Access-Control-Allow-Origin → fetch() blocked.
-//   api.x.com                401 without a bearer token. No unauthenticated
-//                            public API exists at any tier.
+//   x.com                    served from Upstash KV populated by the X poll
+//                            cron; this handler never calls X upstream.
 //
 // api.github.com DOES send ACAO:*, but this site's own CSP is
 // `connect-src 'self'` (vercel.json), so the browser blocks cross-origin
@@ -30,10 +30,16 @@
 //       (monero-project/research-lab is exactly that). `issueAt` is null
 //       when the repo has no issue activity, or when that one upstream
 //       call failed — the row still renders either way.
-//   GET /api/feeds?src=x&handle=monero&n=5      (only if X_BEARER_TOKEN set)
-//     → { source, fetchedAt, items: [{ title, url, date }] }
-//     → 501 + { error, hint } when the token is absent — an honest empty
-//       state beats a silent one.
+//   GET /api/feeds?src=x&handle=monero&n=10
+//     → { source: "x", status: "live", polledAt, accounts: [{ username, name, avatar }], items: [{ id, username, created_at, text, entities, url }] }
+//     → store-backed (Upstash KV via api/_x-core.js); optional `handle` filters
+//       to one allowlisted account, `n` caps items (1–30, default 10).
+//       Returns 200 + { source: "x", status: "unavailable", polledAt: null, items: [] }
+//       with s-maxage=30 when the store is empty or unreachable.
+//   GET /api/feeds?src=xavatar&handle=<username>
+//     → cached profile avatar bytes from KV (Content-Type: image/jpeg,
+//       image/png, or image/webp; s-maxage=86400, stale-while-revalidate=604800).
+//       Returns 400 JSON on unknown handle and 404 JSON (s-maxage=60) when absent.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -58,6 +64,16 @@
 const { boundedJson, boundedText, MAX_UPSTREAM_BYTES } = require("./_bounded.js");
 const { storeRead, mapAllCommits } = require("./_releases-core.js");
 const { hasUnknownKey } = require("./_query.js");
+const {
+  X_ACCOUNTS,
+  X_FEED_KEY,
+  DISPLAY_MAX,
+  AVATAR_TYPES,
+  AVATAR_MAX_BYTES,
+  avatarStoreKey,
+  resolveXHandle,
+  comparePostIdsDesc,
+} = require("./_x-core.js");
 
 const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle"]);
 const FEEDS_SRC_KEYS = {
@@ -67,6 +83,7 @@ const FEEDS_SRC_KEYS = {
   pulls: new Set(["src", "n"]),
   ghrepo: new Set(["src", "repo"]),
   x: new Set(["src", "handle", "n"]),
+  xavatar: new Set(["src", "handle"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -74,9 +91,15 @@ const FEEDS = {
   getmonero: "https://www.getmonero.org/feed.xml",
 };
 
-const X_HANDLES = Object.freeze(
-  Object.assign(Object.create(null), { monero: "monero", moneroresearchl: "MoneroResearchL" }),
-);
+/** True if `req.url` carries `key` in its raw query string. */
+function hasRawQueryKey(req, key) {
+  const url = typeof req?.url === "string" ? req.url : "";
+  const qIdx = url.indexOf("?");
+  if (qIdx === -1) return false;
+  const raw = url.slice(qIdx + 1).split("#", 1)[0];
+  if (!raw) return false;
+  return new URLSearchParams(raw).has(key);
+}
 
 /** Only emit links with an explicit https: scheme (X4 / L4). */
 function isHttpsUrl(u) {
@@ -487,45 +510,6 @@ async function getSelfCommitsFallback(cap) {
   return mapLedgerCommits(mapAllCommits(batch, limit), limit);
 }
 
-/* ── X / Twitter ──────────────────────────────────────────────────
-   Requires X_BEARER_TOKEN in the Vercel project env. Without it this
-   returns 501 rather than pretending. Note X's free tier does not
-   include tweet reads — a paid tier is required for this to work. */
-async function getXPosts(handle, n) {
-  const token = process.env.X_BEARER_TOKEN;
-  if (!token) {
-    throw new Error("x_unconfigured");
-  }
-  const auth = { Authorization: "Bearer " + token };
-  const u = await fetchBoundedJson(`https://api.x.com/2/users/by/username/${encodeURIComponent(handle)}`, {
-    headers: auth,
-    timeoutMs: 8000,
-    label: "X user lookup",
-  });
-  const uid = u?.data?.id;
-  if (!uid) throw new Error("X user lookup returned no id");
-
-  const d = await fetchBoundedJson(
-    `https://api.x.com/2/users/${uid}/tweets?max_results=${Math.max(5, n)}&tweet.fields=created_at&exclude=retweets,replies`,
-    { headers: auth, timeoutMs: 8000, label: "X timeline" }
-  );
-  const out = [];
-  for (const tw of d.data || []) {
-    if (out.length >= n) break;
-    const id = String(tw?.id || "");
-    if (!/^[0-9]+$/.test(id)) continue;
-    const url = `https://x.com/${handle}/status/${id}`;
-    if (!isHttpsUrl(url)) continue;
-    const text = String(tw?.text || "");
-    out.push({
-      title: text.length > 140 ? text.slice(0, 137) + "…" : text,
-      url,
-      date: tw?.created_at || "",
-    });
-  }
-  return out;
-}
-
 module.exports = async (req, res) => {
   if (req.method === "OPTIONS") {
     res.statusCode = 200;
@@ -589,6 +573,111 @@ module.exports = async (req, res) => {
         repo: canonical,
         ...fields,
       }));
+    }
+
+    if (src === "x") {
+      const hasHandle =
+        (req.query && Object.hasOwn(req.query, "handle") && req.query.handle !== undefined) ||
+        hasRawQueryKey(req, "handle");
+      let canonicalHandle = null;
+      if (hasHandle) {
+        canonicalHandle = resolveXHandle(typeof req.query?.handle === "string" ? req.query.handle : "");
+        if (!canonicalHandle) {
+          res.statusCode = 400;
+          return res.end(JSON.stringify({ error: "unknown handle" }));
+        }
+      }
+      const rawN = parseInt(req.query?.n, 10);
+      const xLimit = Number.isFinite(rawN) ? Math.min(Math.max(rawN, 1), DISPLAY_MAX) : 10;
+      const hit = await storeRead(X_FEED_KEY);
+      if (hit.state !== "live" || !hit.value || typeof hit.value !== "object" || !Array.isArray(hit.value.posts)) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify({
+          source: "x",
+          status: "unavailable",
+          polledAt: null,
+          items: [],
+        }));
+      }
+      const storedAccounts =
+        hit.value.accounts && typeof hit.value.accounts === "object" ? hit.value.accounts : {};
+      const storedKeys = Object.keys(storedAccounts);
+      const targetAccounts = canonicalHandle ? [canonicalHandle] : X_ACCOUNTS;
+      const accounts = targetAccounts.map((acct) => {
+        let storedAcc = null;
+        if (Object.hasOwn(storedAccounts, acct)) {
+          storedAcc = storedAccounts[acct];
+        } else {
+          const lower = acct.toLowerCase();
+          const matchKey = storedKeys.find((k) => k.toLowerCase() === lower);
+          if (matchKey && Object.hasOwn(storedAccounts, matchKey)) {
+            storedAcc = storedAccounts[matchKey];
+          }
+        }
+        const username = acct;
+        const name = typeof storedAcc?.name === "string" && storedAcc.name ? storedAcc.name : username;
+        return {
+          username,
+          name,
+          avatar: `/api/feeds?src=xavatar&handle=${username.toLowerCase()}`,
+        };
+      });
+      const canonicalLower = canonicalHandle ? canonicalHandle.toLowerCase() : null;
+      const items = hit.value.posts
+        .filter((p) => {
+          if (!p || typeof p.id !== "string" || !/^[0-9]+$/.test(p.id)) return false;
+          if (!isHttpsUrl(p.url)) return false;
+          if (canonicalLower && String(p.username || "").toLowerCase() !== canonicalLower) return false;
+          return true;
+        })
+        .sort((a, b) => comparePostIdsDesc(a.id, b.id))
+        .slice(0, xLimit)
+        .map((p) => ({
+          id: p.id,
+          username: p.username,
+          created_at: p.created_at || "",
+          text: p.text,
+          entities: p.entities ?? null,
+          url: p.url,
+        }));
+      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=600");
+      res.statusCode = 200;
+      return res.end(JSON.stringify({
+        source: "x",
+        status: "live",
+        polledAt: typeof hit.value.polledAt === "string" ? hit.value.polledAt : null,
+        accounts,
+        items,
+      }));
+    }
+
+    if (src === "xavatar") {
+      const canonicalHandle = resolveXHandle(typeof req.query?.handle === "string" ? req.query.handle : "");
+      if (!canonicalHandle) {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ error: "unknown handle" }));
+      }
+      const hit = await storeRead(avatarStoreKey(canonicalHandle));
+      if (
+        hit.state === "live" &&
+        typeof hit.value?.mime === "string" &&
+        AVATAR_TYPES.includes(hit.value.mime) &&
+        typeof hit.value?.b64 === "string" &&
+        hit.value.b64.length > 0
+      ) {
+        const buf = Buffer.from(hit.value.b64, "base64");
+        if (buf.byteLength > 0 && buf.byteLength <= AVATAR_MAX_BYTES) {
+          res.setHeader("Content-Type", hit.value.mime);
+          res.setHeader("Cache-Control", "s-maxage=86400, stale-while-revalidate=604800");
+          res.statusCode = 200;
+          return res.end(buf);
+        }
+      }
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "s-maxage=60");
+      res.statusCode = 404;
+      return res.end(JSON.stringify({ error: "not found" }));
     }
 
     if (src === "commits") {
@@ -658,16 +747,8 @@ module.exports = async (req, res) => {
     let items;
     if (src === "getmonero") {
       items = await getMoneroBlog(n);
-    } else if (src === "mrl") {
-      items = await getMrlIssues(n);
     } else {
-      const raw = String(req.query?.handle || "monero").toLowerCase();
-      const handle = Object.hasOwn(X_HANDLES, raw) ? X_HANDLES[raw] : null;
-      if (!handle) {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "unknown handle" }));
-      }
-      items = await getXPosts(handle, n);
+      items = await getMrlIssues(n);
     }
 
     // Cache at the edge for 24h; serve stale for another 24h while

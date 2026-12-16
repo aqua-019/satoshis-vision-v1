@@ -773,8 +773,9 @@ try {
      `api/cron/releases.js` is the project's first function in a SUBDIRECTORY
      of api/, and a `functions` key naming a path Vercel does not resolve is a
      hard BUILD error rather than a gate failure. */
-  R.ok(Object.keys(functions).length === 5,
-    `vercel.json functions declares exactly 5 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
+  /* U3 -16: 5 -> 6 for api/cron/x.js */
+  R.ok(Object.keys(functions).length === 6,
+    `vercel.json functions declares exactly 6 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
   for (const key of Object.keys(functions)) {
     R.ok(existsSync(join(API_DIR, '..', key)),
       `vercel.json functions key "${key}" exists on disk (no stale keys)`);

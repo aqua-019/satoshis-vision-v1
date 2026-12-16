@@ -530,17 +530,26 @@ ok(!/GH_ALLOWED/.test(
     ok(ledgerFiltered.length === 1 && ledgerFiltered[0].v === '1111111',
       `mapLedgerCommits drops non-https links (kept ${ledgerFiltered.length})`);
 
-    // Degraded 200 on upstream failure / unconfigured X token — s-maxage=30, status:"unavailable", zero err.message/hint leaked
-    const savedXTok = process.env.X_BEARER_TOKEN;
-    delete process.env.X_BEARER_TOKEN;
+    // Degraded 200 on upstream failure / empty X store — s-maxage=30, status:"unavailable", zero err.message/hint leaked
+    const prevFetch = globalThis.fetch;
     try {
       for (const [label, q] of [
         ['getmonero', { src: 'getmonero', n: '5' }],
         ['mrl', { src: 'mrl', n: '5' }],
         ['pulls', { src: 'pulls', n: '5' }],
         ['ghrepo', { src: 'ghrepo', repo: 'monero-project/monero' }],
-        ['x (no token)', { src: 'x', handle: 'monero', n: '5' }],
+        ['x (empty store)', { src: 'x', handle: 'monero', n: '5' }],
       ]) {
+        if (q.src === 'x') {
+          globalThis.fetch = async (url) => {
+            if (String(url).includes('/get/')) {
+              return { ok: true, status: 200, json: async () => ({ result: null }) };
+            }
+            throw new Error('SECRET_FEEDS_UPSTREAM_MSG');
+          };
+        } else {
+          globalThis.fetch = prevFetch;
+        }
         const rDeg = await callFeeds(q);
         const bodyStr = JSON.stringify(rDeg.json);
         ok(rDeg.statusCode === 200 &&
@@ -551,7 +560,7 @@ ok(!/GH_ALLOWED/.test(
           `feeds ${label} failure -> degraded 200 status:"unavailable", s-maxage=30, no err.message/hint leaked`);
       }
     } finally {
-      if (savedXTok === undefined) delete process.env.X_BEARER_TOKEN; else process.env.X_BEARER_TOKEN = savedXTok;
+      globalThis.fetch = prevFetch;
     }
   } finally {
     globalThis.fetch = realFetch;
