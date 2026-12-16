@@ -40,6 +40,12 @@
 //     → cached profile avatar bytes from KV (Content-Type: image/jpeg,
 //       image/png, or image/webp; s-maxage=86400, stale-while-revalidate=604800).
 //       Returns 400 JSON on unknown handle and 404 JSON (s-maxage=60) when absent.
+//   GET /api/feeds?src=codebase
+//     → { source: "codebase", status: "live", polledAt, releases, milestone, merged }
+//     → store-only (Upstash KV key `xmri:codebase:v1` via api/_codebase-core.js),
+//       zero GitHub calls; Cache-Control: s-maxage=300, stale-while-revalidate=3600.
+//       Returns 200 + { source: "codebase", status: "unavailable", polledAt: null }
+//       with s-maxage=30 when the store is empty, unconfigured, or unreachable.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -74,6 +80,7 @@ const {
   resolveXHandle,
   comparePostIdsDesc,
 } = require("./_x-core.js");
+const { CODEBASE_KEY } = require("./_codebase-core.js");
 
 const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle"]);
 const FEEDS_SRC_KEYS = {
@@ -84,6 +91,7 @@ const FEEDS_SRC_KEYS = {
   ghrepo: new Set(["src", "repo"]),
   x: new Set(["src", "handle", "n"]),
   xavatar: new Set(["src", "handle"]),
+  codebase: new Set(["src"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -680,6 +688,99 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify({ error: "not found" }));
     }
 
+    if (src === "codebase") {
+      const hit = await storeRead(CODEBASE_KEY);
+      if (
+        hit.state !== "live" ||
+        !hit.value ||
+        typeof hit.value !== "object" ||
+        !hit.value.releases ||
+        typeof hit.value.releases !== "object" ||
+        !Array.isArray(hit.value.releases.mainnet) ||
+        !Array.isArray(hit.value.releases.stressnet) ||
+        !Array.isArray(hit.value.merged)
+      ) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify({
+          source: "codebase",
+          status: "unavailable",
+          polledAt: null,
+        }));
+      }
+
+      const sanitizeReleases = (arr, channel) =>
+        arr
+          .filter((r) => r && typeof r === "object" && typeof r.tag === "string" && r.tag && isHttpsUrl(r.url))
+          .map((r) => ({
+            tag: r.tag,
+            name: typeof r.name === "string" && r.name ? r.name : r.tag,
+            publishedAt: typeof r.publishedAt === "string" && r.publishedAt ? r.publishedAt : null,
+            url: r.url,
+            prerelease: Boolean(r.prerelease),
+            channel,
+          }));
+
+      const mainnet = sanitizeReleases(hit.value.releases.mainnet, "mainnet");
+      const stressnet = sanitizeReleases(hit.value.releases.stressnet, "stressnet");
+
+      const rawMs = hit.value.milestone;
+      const milestone =
+        rawMs &&
+        typeof rawMs === "object" &&
+        Number.isInteger(rawMs.number) &&
+        rawMs.number > 0 &&
+        typeof rawMs.title === "string" &&
+        rawMs.title.length > 0 &&
+        Number.isInteger(rawMs.openItems) &&
+        rawMs.openItems >= 0 &&
+        Number.isInteger(rawMs.closedItems) &&
+        rawMs.closedItems >= 0 &&
+        isHttpsUrl(rawMs.url)
+          ? {
+              number: rawMs.number,
+              title: rawMs.title,
+              openItems: rawMs.openItems,
+              closedItems: rawMs.closedItems,
+              updatedAt: typeof rawMs.updatedAt === "string" && rawMs.updatedAt ? rawMs.updatedAt : null,
+              dueOn: typeof rawMs.dueOn === "string" && rawMs.dueOn ? rawMs.dueOn : null,
+              url: rawMs.url,
+            }
+          : null;
+
+      const merged = hit.value.merged
+        .filter(
+          (p) =>
+            p &&
+            typeof p === "object" &&
+            Number.isInteger(p.number) &&
+            p.number > 0 &&
+            typeof p.title === "string" &&
+            p.title.length > 0 &&
+            typeof p.mergedAt === "string" &&
+            p.mergedAt.length > 0 &&
+            isHttpsUrl(p.url)
+        )
+        .map((p) => ({
+          number: p.number,
+          title: p.title,
+          mergedAt: p.mergedAt,
+          url: p.url,
+          author: typeof p.author === "string" ? p.author : "",
+        }));
+
+      res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=3600");
+      res.statusCode = 200;
+      return res.end(JSON.stringify({
+        source: "codebase",
+        status: "live",
+        polledAt: typeof hit.value.polledAt === "string" ? hit.value.polledAt : null,
+        releases: { mainnet, stressnet },
+        milestone,
+        merged,
+      }));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -777,6 +878,13 @@ module.exports = async (req, res) => {
         fetchedAt: new Date().toISOString(),
         repo: SELF_REPO,
         items: [],
+      }));
+    }
+    if (src === "codebase") {
+      return res.end(JSON.stringify({
+        source: "codebase",
+        status: "unavailable",
+        polledAt: null,
       }));
     }
     return res.end(JSON.stringify({

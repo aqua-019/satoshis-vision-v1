@@ -774,8 +774,9 @@ try {
      of api/, and a `functions` key naming a path Vercel does not resolve is a
      hard BUILD error rather than a gate failure. */
   /* U3 -16: 5 -> 6 for api/cron/x.js */
-  R.ok(Object.keys(functions).length === 6,
-    `vercel.json functions declares exactly 6 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
+  /* U1 -17: 6 -> 7 for api/cron/codebase.js */
+  R.ok(Object.keys(functions).length === 7,
+    `vercel.json functions declares exactly 7 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
   for (const key of Object.keys(functions)) {
     R.ok(existsSync(join(API_DIR, '..', key)),
       `vercel.json functions key "${key}" exists on disk (no stale keys)`);
