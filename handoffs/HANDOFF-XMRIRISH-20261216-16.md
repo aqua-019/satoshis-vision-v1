@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261216-16
 branch: feat/u3-x-feed-server
 target: main
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-16
 written_by: cowork
 owner: neon
 ---
@@ -107,7 +108,7 @@ Base: `main` at `df4571e` (`df4571eecae35420c5d109182b0ea03855bfb5c4`, the #242 
 - [x] `verify-x.mjs` covers every case in §3.5 by name (plus `boundedBuffer` §13 and the 3 brief corrections, `73/0`); `verify-feeds.mjs` changes only the `x (no token)` → `x (empty store)` case.
 - [x] `vercel.json` gains exactly the cron and the function entry; `ci.yml` gains exactly the three steps.
 - [x] **Gates (Node 22):** `typecheck` · `build` (27 + 404.html, 17 sitemap URLs) · `verify:static` (26/26) · `verify:bundle` (31/31, 0 B delta) · all 11 `api/_tests` (`verify-x` 73/0, `verify-nodes` 104/12/1/0, `verify-bounded` 12/12, `verify-cors` 25/0, `verify-releases-pipe` 83/0, `verify-status` 33/6/0, `verify-feeds`/`verify-history`/`verify-markets`/`verify-nodehealth`/`verify-tx-parse` pass) · all 6 offline app gates. No browser gate is touched, so none runs locally; the PR's CI runs the full suite (5 shards + `hardening gates`).
-- [ ] §7 filled. ONE local commit ready on `feat/u3-x-feed-server`; after the PR number exists, ONE stamp-and-close commit (sets `SITE_PR`, adds `LOG.md` line, and closes this file).
+- [x] §7 filled. ONE local commit ready on `feat/u3-x-feed-server`; after the PR number exists, ONE stamp-and-close commit (sets `SITE_PR`, adds `LOG.md` line, and closes this file).
 
 ## 6 · VERIFY COMMANDS
 
@@ -130,10 +131,10 @@ git diff --stat origin/main
 
 ## 7 · REPORT
 
-status: in_progress (ONE local commit ready on `feat/u3-x-feed-server`, awaiting Aqua's push go-ahead for PR into `main`)
-archived-closed:
-pr: pending push go-ahead (target: `main`)
-commits: local commit on `feat/u3-x-feed-server` (followed by ONE self-closing M11 stamp commit once PR number exists)
+status: done
+archived-closed: 2026-12-16
+pr: https://github.com/aqua-019/satoshis-vision-v1/pull/244
+commits: `af31d89` (`af31d89243c9d07a29071b632b98db456303104e`, implementation) + stamp-and-close commit (`SITE_PR = 244`, `handoffs/LOG.md` line, handoff close)
 base SHA: `df4571eecae35420c5d109182b0ea03855bfb5c4` (`origin/main`, #242 merge)
 node version(s): Node `v22.24.0` (all §6 gates run explicitly under Node 22)
 deviations from spec:
@@ -166,7 +167,7 @@ bundle before/after (`verify-bundle.mjs` 31/31 PASS, **0 B delta** across all me
 files touched:
   - Added (4): `api/_x-core.js`, `api/cron/x.js`, `api/_tests/verify-x.mjs`, `handoffs/HANDOFF-XMRIRISH-20261216-16.md`
   - Modified (6): `api/_bounded.js`, `api/feeds.js`, `api/_tests/verify-feeds.mjs`, `api/_tests/verify-nodes.mjs`, `vercel.json`, `.github/workflows/ci.yml`
-  - Confirmed untouched: `app/src/**`, `app/src/data/siteVersion.ts` (`SITE_PR = 240`), `api/_tests/verify-bounded.mjs`, `handoffs/LOG.md`, `CLAUDE.md`.
+  - Confirmed untouched in `af31d89`: `app/src/**`, `app/src/data/siteVersion.ts` (stamped `SITE_PR = 244` in the follow-up commit), `api/_tests/verify-bounded.mjs`, `handoffs/LOG.md` (stamped in the follow-up commit), `CLAUDE.md`.
 X calls per run, as designed (first run / steady state / daily re-read):
   - Config: `X_ACCOUNTS = ["monero", "MoneroResearchL"]` (2 accounts), cron `*/15 * * * *` (96 runs/day), `FIRST_RUN_MAX = 5`, `PER_CALL_MAX = 20`, `DISPLAY_MAX = 30`, `DAY_POST_CAP = 150`, `DAY_PROFILE_CAP = 4`, `PROFILE_REFRESH_MS = 7d`; X pay-per-use `$0.005/post`, `$0.010/profile`, same-UTC-day dedupe soft guarantee, `pbs.twimg.com` avatars unbilled.
   - **First run:** `3` X API calls (`1` `/2/users/by` [2 profiles] + `2` `/2/users/:id/tweets` with `max_results=5`, no `since_id`, `0` `/2/tweets`) + `2` unbilled `pbs.twimg.com` avatar fetches → ≤ `2` profiles + ≤ `10` posts (≤ `$0.070`).
