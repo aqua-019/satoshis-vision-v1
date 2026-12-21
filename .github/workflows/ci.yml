@@ -176,6 +176,10 @@ jobs:
         if: always()
         run: node ../api/_tests/verify-record.mjs
 
+      - name: "Gate: mempool queue model"
+        if: always()
+        run: node ../api/_tests/verify-queue.mjs
+
       # Offline unit gate for the release-ledger pipe (api/_releases-core.js,
       # api/releases.js, api/cron/releases.js). Every upstream and store call is
       # stubbed by replacing globalThis.fetch, and an unstubbed URL THROWS, so
