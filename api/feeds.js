@@ -46,6 +46,25 @@
 //       zero GitHub calls; Cache-Control: s-maxage=300, stale-while-revalidate=3600.
 //       Returns 200 + { source: "codebase", status: "unavailable", polledAt: null }
 //       with s-maxage=30 when the store is empty, unconfigured, or unreachable.
+//   GET /api/feeds?src=poolrecord&res=1m|10m
+//     → { source: "poolrecord", status: "live", res, updatedAt, rule, fields: [14 names], samples: [[t, height, b0..b3, n0..n3, r0..r3]] }
+//     → store-only (Upstash KV keys `xmri:record:pool:1m:v1` / `xmri:record:pool:10m:v1`
+//       via api/_record-core.js, written ONLY by api/cron/record.js), zero node calls and
+//       zero GitHub calls. `res` is optional and defaults to "1m"; any other value → 400
+//       { error: "unknown res" } (nothing echoed). A minute the node could not list is
+//       absent from `samples`, never a zero. Cache-Control: s-maxage=30,
+//       stale-while-revalidate=120 for 1m; s-maxage=300, stale-while-revalidate=1200 for 10m.
+//       Returns 200 + { source: "poolrecord", status: "unavailable", res, updatedAt: null, rule, fields, samples: [] }
+//       with s-maxage=30 when the store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
+//   GET /api/feeds?src=chainrecord
+//     → { source: "chainrecord", status: "live", updatedAt, target, rule,
+//         hourly: { fields, samples }, daily: { fields, samples }, seed: { step, complete, fields, points } }
+//     → store-only (Upstash KV key `xmri:record:chain:v1` via api/_record-core.js, written ONLY by
+//       api/cron/record.js), zero node calls and zero GitHub calls. `target` is the node-reported
+//       block target or null, never a literal 120. Cache-Control: s-maxage=600,
+//       stale-while-revalidate=3600. Returns 200 + { source: "chainrecord", status: "unavailable",
+//       updatedAt: null, target: null, rule, hourly, daily, seed } with empty series and s-maxage=30
+//       when the store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -81,8 +100,17 @@ const {
   comparePostIdsDesc,
 } = require("./_x-core.js");
 const { CODEBASE_KEY } = require("./_codebase-core.js");
+const {
+  POOL_1M_KEY,
+  POOL_10M_KEY,
+  CHAIN_KEY,
+  poolEnvelope,
+  poolDegraded,
+  chainEnvelope,
+  chainDegraded,
+} = require("./_record-core.js");
 
-const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle"]);
+const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle", "res"]);
 const FEEDS_SRC_KEYS = {
   getmonero: new Set(["src", "n"]),
   mrl: new Set(["src", "n"]),
@@ -92,6 +120,8 @@ const FEEDS_SRC_KEYS = {
   x: new Set(["src", "handle", "n"]),
   xavatar: new Set(["src", "handle"]),
   codebase: new Set(["src"]),
+  poolrecord: new Set(["src", "res"]),
+  chainrecord: new Set(["src"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -548,6 +578,7 @@ module.exports = async (req, res) => {
 
   const n = Math.min(Math.max(parseInt(req.query?.n, 10) || 5, 1), 20);
   let canonicalForError = null;
+  let poolResolution = "1m";
 
   try {
     if (src === "ghrepo") {
@@ -781,6 +812,52 @@ module.exports = async (req, res) => {
       }));
     }
 
+    if (src === "poolrecord") {
+      /* Store-only: `res` is an allowlist of two values. Anything else —
+         an empty string, an array, "1M", "2m" — is a fixed 400 that echoes
+         nothing. The query value is `resolution`; `res` is the response. */
+      const rawRes = req.query?.res;
+      let resolution;
+      if (rawRes === undefined) {
+        resolution = "1m";
+      } else if (rawRes === "1m" || rawRes === "10m") {
+        resolution = rawRes;
+      } else {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ error: "unknown res" }));
+      }
+      poolResolution = resolution;
+
+      const hit = await storeRead(resolution === "10m" ? POOL_10M_KEY : POOL_1M_KEY);
+      const env = hit.state === "live" ? poolEnvelope(hit.value, resolution) : null;
+      if (env === null) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(poolDegraded(resolution)));
+      }
+      res.setHeader(
+        "Cache-Control",
+        resolution === "10m"
+          ? "s-maxage=300, stale-while-revalidate=1200"
+          : "s-maxage=30, stale-while-revalidate=120"
+      );
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env));
+    }
+
+    if (src === "chainrecord") {
+      const hit = await storeRead(CHAIN_KEY);
+      const env = hit.state === "live" ? chainEnvelope(hit.value) : null;
+      if (env === null) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(chainDegraded()));
+      }
+      res.setHeader("Cache-Control", "s-maxage=600, stale-while-revalidate=3600");
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -886,6 +963,12 @@ module.exports = async (req, res) => {
         status: "unavailable",
         polledAt: null,
       }));
+    }
+    if (src === "poolrecord") {
+      return res.end(JSON.stringify(poolDegraded(poolResolution)));
+    }
+    if (src === "chainrecord") {
+      return res.end(JSON.stringify(chainDegraded()));
     }
     return res.end(JSON.stringify({
       source: src,
