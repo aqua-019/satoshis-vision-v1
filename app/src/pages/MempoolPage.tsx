@@ -26,10 +26,26 @@ import { MEMPOOL_VIEWS } from "@/views";
 import { R } from "../../scripts/routes.mjs";
 import { MempoolHeartbeat, readTxParam } from "@/mempool/mempool-shared";
 import { useDragPan } from "@/mempool/useDragPan";
+import { CONF_UNLOCK } from "@/mempool/conf";
 
 /** The registry holds exactly one view since V7-02 (views/mempool-meta.ts). */
 const [meta] = MEMPOOL_VIEWS;
 const View = meta.Component;
+
+/**
+ * MM-1 (XMRIRISH-20261221-24) — the V7 MoneroMempool page, behind a door.
+ *
+ * `?mm=1` and ONLY that value renders it, from its own lazy chunk; no key, or
+ * any other value, renders Classic exactly as before. Nothing links to the
+ * key: not the nav, not ⌘K, not the no-JS list, not the sitemap, not the route
+ * table. Behind the door `?block=` and `?tx=` are not read.
+ *
+ * Hydration: main.tsx hydrates only a URL with an empty query string, so any
+ * `?mm=` URL boots with createRoot and the prerendered Classic markup is
+ * replaced, never hydrated against; and the prerender has no query, so the
+ * markup it emits for this route is Classic's, unchanged.
+ */
+const MoneroMempool = React.lazy(() => import("@/moneromempool/mm"));
 
 export function MempoolPage() {
   const data = useMoneroLive();
@@ -71,6 +87,12 @@ export function MempoolPage() {
 
   // Drag-to-pan the canvas (P4); scrollbar is hidden in CSS, wheel still scrolls.
   const panRef = useDragPan<HTMLDivElement>();
+
+  // The door. The page brings its own PageShell and sr-only <h1>, and
+  // suspends to the route's own boundary while its chunk loads: every byte
+  // here is paid by Classic's chunk, and `lazyJsRaw` had 351 B of room at MM-1's
+  // base.
+  if (params.get("mm") === "1") return <MoneroMempool unlock={CONF_UNLOCK} />;
 
   return (
     <PageShell width="fluid">
