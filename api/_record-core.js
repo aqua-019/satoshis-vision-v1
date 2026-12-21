@@ -75,6 +75,9 @@ const BLOCKS_PER_RUN = 3;
    record holds, oldest first); an older part of a longer gap is simply absent. */
 const FEES_PER_RUN = 2;
 
+/* The most transaction ids one block may claim before the fees part refuses it (20 batches while TX_BATCH_SIZE is 100); a block above it gets no row, never part of one. */
+const FEES_MAX_TXS = 2000;
+
 /* The audit snapshot: a transaction is kept as the first ID_PREFIX_HEX hex
    characters of its id (64 bits: a chance collision across a pool of a few
    thousand is ~1e-13). SNAP_IDS_MAX bounds the stored list; SNAP_MAX_AGE_S is
@@ -1101,6 +1104,7 @@ module.exports = {
   FEES_MAX,
   BLOCKS_PER_RUN,
   FEES_PER_RUN,
+  FEES_MAX_TXS,
   SNAP_IDS_MAX,
   SNAP_MAX_AGE_S,
   ID_PREFIX_HEX,

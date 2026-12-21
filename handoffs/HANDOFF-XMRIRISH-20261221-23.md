@@ -152,3 +152,18 @@ open questions:
 ## 8 · LOOP FEEDBACK
 
 <entries, dated, minimal context>
+
+- 2026-12-21 · **fix round 1** (one commit, after `3363484`) · source: `security-auditor` on `e8279b9`, 0 Critical / 0 High / 2 Medium / 1 Low / 7 Info, every finding executed on a stubbed store and stubbed nodes (the real `rpc`/`rpcHttp` cascades with a stubbed fetch for the hostile-node cases). Fingerprints and dispositions:
+  - F1 · `api/cron/record.js` fees part · Medium · no cap on the ids one `get_block` may claim, and the fees part shared the 44 s `CHAIN_DEADLINE_MS`. One consistent hostile node claimed 31,296 ids in a 2 MiB answer, the part issued 626 `/get_transactions` (~205 MB), and at 100 ms a batch every run reached 44 s, so the chain part's 40 s start gate failed every minute. FIXED: `FEES_MAX_TXS = 2000` (`api/_record-core.js`): a block claiming more ids gets no row and costs no `/get_transactions`. Also `FEES_END_MS = 30_000`: the fees part's node calls race it through `race(thunk, limitMs)`, and its two loop checks use it. Block and chain calls keep 44 s by the default argument, and N2(b) asserts that.
+  - F2 · `api/cron/record.js` fees part · Medium · a `meta.lastFees` at or above `meta.lastBlock` was trusted for a skip with no store read. The documented operator reset (delete the fees key) therefore did nothing while the hint sat ahead, and a fees row far above the block record wedged the part silently. FIXED by mirroring the block part's guard with `BLOCK_AHEAD_MAX` (30):
+    - a hint more than 30 above `meta.lastBlock` is read through the blob, and an empty blob restarts the fees record at the newest block;
+    - a fees blob whose newest valid row is more than 30 above `meta.lastBlock` answers `fees=failed`, 500 `block tip refused`, with no node call and nothing written;
+    - the 500 text says `block tip refused` only when every failed part failed by refusal, and is otherwise unchanged;
+    - the header runbook is rewritten.
+  - F3 · run time · Low · up to +44 s on fast-block paths, with 10 profiles newly over 60 s. Addressed by F1's `FEES_END_MS`; the re-audit measures the 30 s choice against the auditor's own 36 s proposal.
+  - I1–I7 · Info · recorded in §7, no change.
+  - P1–P5 · pre-existing, outside the diff · recorded in §7, no change.
+  - Preflight rulings, backend-api: F2's refusal is chained as `if (refused) … else if (heights.length === 0)` so the ~75-line block is not re-indented (CORRECTED from the worker's plan). The block part's own 44 s exposure is pre-existing and its guards are out of scope (DEFERRED, see §7).
+  - Preflight rulings, test-engineer: the 2,000-tx row in N1 is asserted whole, from hand arithmetic (CORRECTED from a validity-only check). The virtual-time patch honours `clearTimeout` and is restored in a `finally`.
+  - Two existing reds caused by the fix, both on purpose: M10's `NEWEST + 1000` iteration asserted the F2 defect, and became `NEWEST + 30`, the bound. K18's seed defaulted `meta.lastFees` to its ahead block hint, so `fees: NEWEST` was added to its two seeds and its assertions are byte-identical.
+  - Gate: `verify-record` 111 → 117 (E11, N1–N5 new). Test-engineer: 11 required mutants (m1–m11) plus m3a/b, m4a/b and m12–m16, each red; m4b redded nothing until N2(c) was added, which closed an inert gap. Lead: 12 mutants of different shapes on a separate isolated copy (R1–R11 with R7 anchored twice, R8 the identity mutant), every one red on its target case and R8 reading NONE, with controls green before and after and each restore `cmp`-identical to the working tree.
