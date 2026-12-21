@@ -144,7 +144,17 @@ const open = async (view) => {
   await p.addInitScript((t) => { window.__XMR_TIER_MS__ = t; }, TIERS);
   await p.route('**/api/**', fulfil);
   await p.goto(`${base}/live/mempool?v=${view}`, { waitUntil: 'load' });
-  await p.waitForTimeout(2600);
+  // Wait for the reading, not for a guess at how long it takes: a fixed 2,600 ms
+  // read {} on a CI runner whose first cold load stalled (PR #253, shard 2), and the
+  // base missed it too under a 10x slower CPU. The pool count is the element waited
+  // on because the other pool stats render with it, while `eta` comes from another
+  // feed. BOUNDED, and a timeout carries on: with no stats the assertions below
+  // still fail, by name.
+  await p.waitForFunction(
+    () => [...document.querySelectorAll('[data-memstat="mempool"]')].some((n) => n.getAttribute('data-memstat-value')),
+    null,
+    { timeout: 15_000 },
+  ).catch(() => {});
   return p;
 };
 

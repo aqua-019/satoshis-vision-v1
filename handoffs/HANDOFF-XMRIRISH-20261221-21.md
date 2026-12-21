@@ -5,7 +5,8 @@ task_id: XMRIRISH-20261221-21
 branch: claude/epic-albattani-wc1cei
 target: v7
 status: done
-archived: false
+archived: true
+archived-closed: 2026-12-21
 written_by: cowork
 owner: claude-code
 ---
@@ -184,8 +185,8 @@ cd .. && git diff --stat origin/v7
 ## 7 · REPORT
 
 status: done
-archived-closed: — (set when a later handoff archives this file, after the merge)
-pr (into v7): PREDICTED #250, a draft pull request from `claude/epic-albattani-wc1cei` into `v7`. The real number is stated in the session's final message.
+archived-closed: 2026-12-21
+pr (into v7): #250 (https://github.com/aqua-019/satoshis-vision-v1/pull/250), merged into `v7` as merge commit `659ab8b` (`659ab8b033b0b7719db13011627d4eb8f10f46f3`); CI green at merge, seen by L2. (Predicted #250 at write-back; got #250.)
 branch (the session's): `claude/epic-albattani-wc1cei`
 commits:
   - `9e47b1d` merge: `origin/main` (#249, the recorder) into `v7` (Part A)

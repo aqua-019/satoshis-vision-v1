@@ -2408,6 +2408,58 @@ const ROUTE_BUDGET_GZ = {
 const CHUNK_COUNT = 66;
 const CHUNK_BAND = 4;
 
+/* ── MM-1 (XMRIRISH-20261221-24) · THE MONEROMEMPOOL WORKSHOP IS CARVED OUT ──
+ * `/live/mempool?mm=1` renders the V7 MoneroMempool page from ONE lazy chunk
+ * with ONE stylesheet of its own. The handoff forbids raising any existing
+ * ceiling and gives the new chunk its own, at its measured size plus 15%;
+ * measured on the base, the aggregates had ~350 B (lazyJsRaw), ~1,679 B
+ * (totalJsRaw) and ~400 B (cssGz) of room against a chunk of ~27 kB raw and a
+ * sheet of ~3 kB gzip. So the workshop's files are taken OUT of totalJsRaw,
+ * lazyJsRaw and cssGz and held to their own three ceilings below — and only
+ * after asserting that they are exactly one JS chunk and one sheet, that the
+ * chunk is a dynamic entry outside the eager closure and outside every
+ * route's static closure, and that no prerendered page links the sheet. A
+ * file that fails any of those is NOT carved out: it stays in the aggregates,
+ * where it reds them. The chunk count is NOT carved: the chunk is real.
+ *
+ * Measured on the final MM-1 tree (Node 22, gzip -9):
+ *   assets/mm-*.js    raw 29,064 · gzip 9,794
+ *   assets/mm-*.css   gzip 3,204
+ * and each ceiling is that × 1.15, rounded up. */
+const MM_FACADE = 'src/moneromempool/mm.tsx';
+const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
+const MM_BUDGET = {
+  jsRaw: 33_424,
+  jsGz: 11_264,
+  cssGz: 3_685,
+};
+const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
+  && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));
+const mmCssFiles = cssFiles.filter((f) => MM_CSS_RX.test(f));
+const mmJsFile = mmJsChunks.length === 1 ? mmJsChunks[0].fileName : null;
+const mmRouteHits = [];
+for (const [route, mod] of Object.entries(PAGE_MODULE)) {
+  if (!mod || !mmJsFile) continue;
+  for (const c of chunksFor(mod)) if (staticClosure(c.fileName).has(mmJsFile)) mmRouteHits.push(route);
+}
+const mmLinked = (() => {
+  const hits = [];
+  (function walk(dir) {
+    for (const d of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, d.name);
+      if (d.isDirectory()) walk(p);
+      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(p);
+    }
+  })(DIST);
+  return hits;
+})();
+const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.length === 0;
+const mmCssOk = mmCssFiles.length === 1 && mmLinked.length === 0;
+const MM_JS = new Set(mmJsOk ? [mmJsFile] : []);
+const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
+const siteJs = jsFiles.filter((f) => !MM_JS.has(f));
+const siteCss = cssFiles.filter((f) => !MM_CSS.has(f));
+
 const kb = (n) => (n / 1024).toFixed(2).padStart(8);
 const pct = (m, b) => `${((m / b) * 100).toFixed(0)}%`.padStart(5);
 
@@ -2419,27 +2471,36 @@ if (INFLATE) {
 }
 R.info('class            measured(KB)  budget(KB)   used   brotli(KB)');
 
-const totalJsRaw = sum(jsFiles, 'raw') + INFLATE;
+const totalJsRaw = sum(siteJs, 'raw') + INFLATE;
 const eagerGz = sum(eagerJs, 'gz') + INFLATE;
-const cssGz = sum(cssFiles, 'gz');
-const cssRaw = sum(cssFiles, 'raw');
+const cssGz = sum(siteCss, 'gz');
+const cssRaw = sum(siteCss, 'raw');
 const eagerBr = sum(eagerJs, 'br');
 /* THE SPLIT (v2·3). totalJsRaw counts one population and its docstring
  * describes another. These two are disjoint and sum to it, so each can be
  * budgeted against what it actually costs a reader. */
 const eagerRaw = sum(eagerJs, 'raw') + INFLATE;
-const lazyRaw = sum(jsFiles.filter((f) => !EAGER.has(f)), 'raw') + INFLATE;
+const lazyRaw = sum(siteJs.filter((f) => !EAGER.has(f)), 'raw') + INFLATE;
+/* MM-1: the workshop's own three readings, each with `+ INFLATE` for the same
+ * reason as the three above. */
+const mmJsRaw = sum([...MM_JS], 'raw') + INFLATE;
+const mmJsGz = sum([...MM_JS], 'gz') + INFLATE;
+const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
 /* `+ INFLATE` on all three readings, deliberately. Each is an independent
  * measurement, so the hook must be able to redden each one on its own — a new
  * budget the break-test hook cannot reach is a budget nobody can prove goes
  * red, which is the vacuity this file's §7 self-test exists to prevent. */
 
 R.info(`eagerJsGz      ${kb(eagerGz)}    ${kb(BUDGETS.eagerJsGz)}   ${pct(eagerGz, BUDGETS.eagerJsGz)}   ${kb(eagerBr)}`);
-R.info(`cssGz          ${kb(cssGz)}    ${kb(BUDGETS.cssGz)}   ${pct(cssGz, BUDGETS.cssGz)}   ${kb(sum(cssFiles, 'br'))}`);
+R.info(`cssGz          ${kb(cssGz)}    ${kb(BUDGETS.cssGz)}   ${pct(cssGz, BUDGETS.cssGz)}   ${kb(sum(siteCss, 'br'))}`);
 R.info(`totalJsRaw     ${kb(totalJsRaw)}    ${kb(BUDGETS.totalJsRaw)}   ${pct(totalJsRaw, BUDGETS.totalJsRaw)}`);
 R.info(`eagerJsRaw     ${kb(eagerRaw)}    ${kb(BUDGETS.eagerJsRaw)}   ${pct(eagerRaw, BUDGETS.eagerJsRaw)}`);
 R.info(`lazyJsRaw      ${kb(lazyRaw)}    ${kb(BUDGETS.lazyJsRaw)}   ${pct(lazyRaw, BUDGETS.lazyJsRaw)}`);
 R.info(`  eager chunks: ${eagerJs.join(', ')}`);
+R.info(`  MM-1 workshop, carved out of the three rows above: ${[...MM_JS, ...MM_CSS].join(', ') || 'none'}`);
+R.info(`mmJsRaw        ${kb(mmJsRaw)}    ${kb(MM_BUDGET.jsRaw)}   ${pct(mmJsRaw, MM_BUDGET.jsRaw)}`);
+R.info(`mmJsGz         ${kb(mmJsGz)}    ${kb(MM_BUDGET.jsGz)}   ${pct(mmJsGz, MM_BUDGET.jsGz)}`);
+R.info(`mmCssGz        ${kb(mmCssGz)}    ${kb(MM_BUDGET.cssGz)}   ${pct(mmCssGz, MM_BUDGET.cssGz)}`);
 // 254,399 = `wc -c` over the five sheets main.tsx:26-30 imports. The old
 // literal here said 203,896 and was ~50 kB stale — the worst placement such a
 // figure can have, since this line PRINTS two measured numbers beside one
@@ -2497,6 +2558,32 @@ R.ok(lazyRaw <= BUDGETS.lazyJsRaw,
 R.ok(totalJsRaw <= BUDGETS.totalJsRaw,
   `total JS ${totalJsRaw} B raw ≤ ${BUDGETS.totalJsRaw} (backstop, not a calibration check)`,
   'lazy code still ships; this is the drift detector for code nobody has opened yet');
+
+R.group('3b · MM-1 · the MoneroMempool workshop chunk, carved out of the rows above');
+R.ok(mmJsChunks.length === 1,
+  `exactly one chunk has ${MM_FACADE} as its facade (${mmJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+  'the carve-out names ONE chunk by its facade module; none or several means the door no longer has a chunk of its own');
+R.ok(mmJsChunks.length === 1 && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile),
+  'that chunk is a dynamic entry and outside the eager closure',
+  'a workshop chunk in the eager closure would be paid by every visitor on every route');
+R.ok(mmJsFile !== null && mmRouteHits.length === 0,
+  'no route\'s static closure contains it (it loads only behind ?mm=1)',
+  `statically reached from: ${mmRouteHits.join(', ')}`);
+R.ok(mmCssFiles.length === 1,
+  `exactly one stylesheet is the workshop's own (${mmCssFiles.join(', ') || 'none'})`,
+  'its page CSS ships with its chunk; none means it leaked into the site sheet, several means it split');
+R.ok(mmCssFiles.length === 1 && mmLinked.length === 0,
+  'no prerendered page links that stylesheet (it is not render-blocking anywhere)',
+  `linked from: ${mmLinked.join(', ')}`);
+R.ok(mmJsOk && mmJsRaw <= MM_BUDGET.jsRaw,
+  `MoneroMempool JS ${mmJsRaw} B raw ≤ ${MM_BUDGET.jsRaw}`,
+  'its own ceiling, the measured size + 15% (handoff XMRIRISH-20261221-24); raising it is a deliberate commit, never this one');
+R.ok(mmJsOk && mmJsGz <= MM_BUDGET.jsGz,
+  `MoneroMempool JS ${mmJsGz} B gzip ≤ ${MM_BUDGET.jsGz}`,
+  'its own ceiling, the measured size + 15%');
+R.ok(mmCssOk && mmCssGz <= MM_BUDGET.cssGz,
+  `MoneroMempool CSS ${mmCssGz} B gzip ≤ ${MM_BUDGET.cssGz}`,
+  'its own ceiling, the measured size + 15%');
 
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];
 R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,

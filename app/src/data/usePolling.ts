@@ -31,7 +31,7 @@
 
 import * as React from "react";
 
-export type TierName = "fast" | "chain" | "market";
+export type TierName = "fast" | "chain" | "market" | "record";
 
 /**
  * Default cadence per tier, in ms.
@@ -41,11 +41,15 @@ export type TierName = "fast" | "chain" | "market";
  *             within ~12% of a block while costing 4 calls/min, not 24.
  *  • market — CoinGecko. Rate-limited upstream (10,000/mo Demo); 300s matches
  *             the proxy's spot s-maxage=300.
+ *  • record — the block record and fee rows (`/api/feeds?src=blockrecord|
+ *             blockfees`), read only by the MoneroMempool page. 60s matches
+ *             their s-maxage=60; the recorder writes once a minute at most.
  */
 export const TIER_MS: Record<TierName, number> = {
   fast: 3_000,
   chain: 15_000,
   market: 300_000,
+  record: 60_000,
 };
 
 /** Ceiling for failure backoff. A struggling node is retried at most this slowly. */
