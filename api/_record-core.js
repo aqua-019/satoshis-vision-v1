@@ -1,7 +1,7 @@
 /* api/_record-core.js — shared constants and pure transforms for the scheduled
-   recorder (`api/cron/record.js`) and the three store-backed feeds in
+   recorder (`api/cron/record.js`) and the store-backed feeds in
    `api/feeds.js` (`?src=poolrecord`, `?src=chainrecord`, `?src=blockrecord`,
-   `?src=blockfees`).
+   `?src=blockfees`, `?src=blockattr`).
 
    Underscore-prefixed so Vercel excludes it from serverless routing.
    CommonJS with a literal object export so CommonJS handlers and ESM tests load cleanly.
@@ -40,15 +40,16 @@
    (six nulls); a partial snapshot says nothing about what lay deeper
    (`pulled` and `unseen` null).
 
-   THE BLOCK FEES (XMRIRISH-20261221-23). One row per recorded block, in a ring
-   beside the block rows and keyed by the same block `height`: what the block's
-   transactions paid in total, their bytes, how many transactions and bytes fall
-   in each of the node's four fee tiers, and the lowest, median and highest fee
-   rate. A fee row is COMPLETE OR ABSENT: `feeRow` is `null` unless every
-   transaction of the block was read and every number from it passed a range
-   check, so a row is never built from part of a block, never estimated, never
-   carried forward. Sizes are blob bytes (a node does not report a mined
-   transaction's weight); the tier floors used are carried in the row. */
+   THE BLOCK FEES (XMRIRISH-20261221-23). One row per height from the recorder's
+   fees cursor up to the newest recorded block, in a ring beside the block rows
+   and keyed by the same block `height`: what the block's transactions paid in
+   total, their bytes, how many transactions and bytes fall in each of the node's
+   four fee tiers, and the lowest, median and highest fee rate. A fee row is
+   COMPLETE OR ABSENT: `feeRow` is `null` unless every transaction of the block
+   was read and every number from it passed a range check, so a row is never
+   built from part of a block, never estimated, never carried forward. Sizes are
+   blob bytes (a node does not report a mined transaction's weight); the tier
+   floors used are carried in the row. */
 
 /* ── keys, caps, cadences ─────────────────────────────────────────────── */
 
@@ -58,6 +59,7 @@ const CHAIN_KEY = 'xmri:record:chain:v1';
 const BLOCKS_KEY = 'xmri:record:blocks:v1';
 const BLOCKDAYS_KEY = 'xmri:record:blockdays:v1';
 const BLOCKFEES_KEY = 'xmri:record:blockfees:v1';
+const BLOCKATTR_KEY = 'xmri:record:blockattr:v1';
 
 const POOL_1M_MAX = 360;
 const POOL_10M_MAX = 1008;
@@ -66,14 +68,21 @@ const CHAIN_DAILY_MAX = 3650;
 const BLOCKS_MAX = 720; // ~1 day of blocks at the 2-minute target
 const BLOCKDAYS_MAX = 3650; // ~10 years of UTC days
 const FEES_MAX = 240; // ~8 hours of blocks at the 2-minute target
+const ATTR_MAX = 240; // ~8 hours of blocks; a named constant so a later handoff can raise it to 720
+const ATTR_TAGS_MAX = 8; // the most tags of the extra field's order one attribution row keeps: the FIRST ones (nonce and mm stay whole-field facts)
 
 /* At most this many new blocks are recorded in one run (the newest, oldest
    first); an older part of a longer gap is simply absent, never invented. */
 const BLOCKS_PER_RUN = 3;
 
-/* At most this many fee rows are built in one run (the newest of the blocks the
-   record holds, oldest first); an older part of a longer gap is simply absent. */
+/* At most this many fee rows are built in one run, OLDEST first, from the heights
+   after the fee cursor (never below the block record's oldest row). */
 const FEES_PER_RUN = 2;
+
+/* A height the node failed to answer is tried again on the next run, and is passed
+   (given up on, no row) once it is more than this many blocks below the block
+   record's newest height. */
+const FEES_RETRY_BLOCKS = 30;
 
 /* The most transaction ids one block may claim before the fees part refuses it (20 batches while TX_BATCH_SIZE is 100); a block above it gets no row, never part of one. */
 const FEES_MAX_TXS = 2000;
@@ -118,6 +127,7 @@ const FEE_FIELDS = Object.freeze([
   'height', 'txs', 'fees', 'bytes', 'n0', 'n1', 'n2', 'n3', 'b0', 'b1', 'b2', 'b3',
   'rate_min', 'rate_median', 'rate_max', 'r0', 'r1', 'r2', 'r3',
 ]);
+const ATTR_FIELDS = Object.freeze(['height', 'pool', 'evidence', 'wallet', 'outputs', 'tags', 'nonce', 'mm', 'rv']);
 
 const POOL_RULE =
   "t is this job's clock (unix s); height is get_info.height as /api/xmr/network reports it (the block count; null when the node gave none); b0..b3 pending bytes and n0..n3 transaction counts per node fee tier, slow to fastest, from the node's own pool list; r0..r3 the node's four fee-tier floors (get_fee_estimate); a minute the node could not list is absent, never zero; nothing interpolated or carried forward.";
@@ -139,6 +149,14 @@ const FEE_RULE = Object.freeze([
   "rates are fee ÷ bytes in piconero per byte, floored to an integer; rate_median is the element at floor(n ÷ 2) of the ascending list of the block's rates; the three rates are null for a block with no transactions.",
   "n0..n3 and b0..b3 are the transactions and bytes in each node fee tier, slow to fastest, classified by the exact fee ÷ bytes with the same comparisons as /api/xmr; r0..r3 are the node's four fee-tier floors at the time the row was made, carried in the row.",
   "height is the block's own height, the key that joins a row to src=blockrecord; a row exists only for a block whose every transaction was read — never part of a block, never an estimate.",
+]);
+
+/* Four one-line statements for the attribution rows. Frozen. */
+const ATTR_RULE = Object.freeze([
+  "A pool is named only when the block itself proves it. viewkey: the coinbase output re-derives from the pool's published address and view key, and the pool took the whole reward or pays its miners inside the coinbase. shape: more than one output with tx_extra tags exactly 1·2·3, the form P2Pool builds; inferred, not proven.",
+  'pool: null means nothing on the block proves a pool. It is not a solo block and not one pool. A pool that publishes no view key is never named here.',
+  'rv is the registry version that judged the row. Rows are never re-judged. A height with no row was not examined.',
+  "tags, nonce and mm describe the miner transaction's extra field: the tag order, the extra-nonce length in bytes, and the number of merge-mining tags; at most the first 8 tags are kept.",
 ]);
 
 /* ── scalar helpers ───────────────────────────────────────────────────── */
@@ -381,7 +399,7 @@ function new1m() {
     v: 1,
     updatedAt: null,
     samples: [],
-    meta: { last10m: null, lastChain: null, lastBlock: null, lastFees: null },
+    meta: { last10m: null, lastChain: null, lastBlock: null, lastFees: null, lastAttr: null, firstBlock: null },
     snap: null,
   };
 }
@@ -1088,6 +1106,212 @@ function feeDegraded() {
   };
 }
 
+/* ── the block attribution: which pool a block was proven to be paid to ── */
+
+const ATTR_POOL_RX = /^[a-z][A-Za-z0-9]{0,31}$/;
+const ATTR_TAGS_RX = /^(?:[0-4](?:\.[0-4]){0,7})?$/; // 0 to ATTR_TAGS_MAX (8) tags, each 0..4, dot-joined: a stored row never holds a 9th
+
+/**
+ * One attribution row, ATTR_FIELDS order, or null:
+ * `[height, pool, evidence, wallet, outputs, tags, nonce, mm, rv]`.
+ * `proof` is `proveCoinbase(...)`'s result (api/_viewkey.js); `rv` the registry
+ * version that judged it. Nothing else is repaired or defaulted: the row is built
+ * from the proof's own columns and is null unless `attrRowValid` accepts it, so an
+ * unreadable miner transaction (a null proof) gives no row, and a readable
+ * coinbase gets one, except a coinbase of more than MAX_PAYOUT_OUTPUTS (256)
+ * outputs that is not P2Pool-shaped, which `proveCoinbase` does not examine (a
+ * null proof). The one transformation: a tag order longer than
+ * ATTR_TAGS_MAX is CUT to its first ATTR_TAGS_MAX tags (`split('.', ATTR_TAGS_MAX)`,
+ * so the work is bounded however long the proof's string is); `nonce` and `mm`
+ * stay the facts of the WHOLE extra field, exactly as the proof gives them.
+ */
+function attrRow(height, proof, rv) {
+  try {
+    if (!isObj(proof)) return null;
+    const tags = typeof proof.tags === 'string' ? proof.tags.split('.', ATTR_TAGS_MAX).join('.') : proof.tags;
+    const row = [height, proof.pool, proof.evidence, proof.wallet, proof.outputs, tags, proof.nonce, proof.mm, rv];
+    return attrRowValid(row) ? row : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * A stored attribution row is used only if it is exactly the shape `attrRow`
+ * writes. All of: 9 columns; `height` a count; `evidence` null, 'viewkey' or
+ * 'shape'; evidence null → pool and wallet null; 'shape' → pool 'p2pool', wallet
+ * null, more than one output, tags exactly '1.2.3'; 'viewkey' → pool a registry-id
+ * shaped string other than 'p2pool', wallet a count, a '1' (public key) tag among
+ * the tags; `outputs` a safe integer of 1 or more; `tags` 0 to 8 tags each 0..4
+ * (a 9th tag in a stored row is invalid); `nonce` null exactly when there is no
+ * '2' tag, else an integer 0..127; `mm` a count equal to the number of '3' tags;
+ * `rv` a safe integer of 1 or more.
+ * WHEN THE ORDER MAY HAVE BEEN CUT (`full`: exactly ATTR_TAGS_MAX tags listed),
+ * `tags` is only the first tags of a longer order, so three facts may sit beyond
+ * it: a numeric `nonce` is valid without a '2' in the list, `mm` may EXCEED the
+ * '3' tags listed (never fall short of them), and a 'viewkey' row is valid
+ * without a '1' in the list. `nonce` null still means no '2' in the list. With
+ * fewer than ATTR_TAGS_MAX tags the list is the whole order and every check is
+ * exact.
+ */
+function attrRowValid(x) {
+  try {
+    if (!Array.isArray(x) || x.length !== 9) return false;
+    const [height, pool, evidence, wallet, outputs, tags, nonce, mm, rv] = x;
+    if (!isCount(height)) return false;
+    if (!(evidence === null || evidence === 'viewkey' || evidence === 'shape')) return false;
+    if (!Number.isSafeInteger(outputs) || outputs < 1) return false;
+    if (typeof tags !== 'string' || !ATTR_TAGS_RX.test(tags)) return false;
+    const list = tags === '' ? [] : tags.split('.');
+    if (list.length > ATTR_TAGS_MAX) return false;
+    const full = list.length === ATTR_TAGS_MAX; // the order may have been cut: a '1', '2' or '3' may lie beyond it
+    if (nonce === null) {
+      if (list.includes('2')) return false;
+    } else {
+      if (!Number.isSafeInteger(nonce) || nonce < 0 || nonce > 127) return false;
+      if (!list.includes('2') && !full) return false;
+    }
+    if (!isCount(mm)) return false;
+    const listed3 = list.filter((t) => t === '3').length;
+    if (!(mm === listed3 || (full && mm > listed3))) return false;
+    if (!Number.isSafeInteger(rv) || rv < 1) return false;
+
+    if (evidence === null) return pool === null && wallet === null;
+    if (evidence === 'shape') return pool === 'p2pool' && wallet === null && outputs > 1 && tags === '1.2.3';
+    return (
+      typeof pool === 'string' &&
+      ATTR_POOL_RX.test(pool) &&
+      pool !== 'p2pool' &&
+      isCount(wallet) &&
+      (list.includes('1') || full)
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+function validAttr(v) {
+  return isObj(v) && v.v === 1 && Array.isArray(v.rows);
+}
+
+function newAttr() {
+  return { v: 1, updatedAt: null, rows: [] };
+}
+
+/** NEW array: each attribution row whose height is strictly above the newest stored height is appended; front-drop past `cap`. */
+function appendAttrRows(rows, newRows, cap) {
+  return appendKeyed(rows, newRows, cap, rowHeight, -1);
+}
+
+/**
+ * `{ from, to, blocks, byPool, unattributed, mergeMined }` over the rows that pass
+ * `attrRowValid`. `from`/`to` are the lowest and highest height (null when there
+ * is none); `byPool` is a NULL-PROTOTYPE object with a key only for a pool id that
+ * occurs, each `{ viewkey, shape }` counts, so `constructor` and `__proto__` can
+ * never collide with an inherited name; `unattributed` counts rows with `pool: null`
+ * and `mergeMined` rows with `mm > 0`. A non-array is the empty summary.
+ */
+function attrSummary(rows) {
+  const out = { from: null, to: null, blocks: 0, byPool: Object.create(null), unattributed: 0, mergeMined: 0 };
+  try {
+    if (!Array.isArray(rows)) return out;
+    for (const r of rows) {
+      if (!attrRowValid(r)) continue;
+      const h = r[0];
+      if (out.from === null || h < out.from) out.from = h;
+      if (out.to === null || h > out.to) out.to = h;
+      out.blocks += 1;
+      if (r[1] === null) {
+        out.unattributed += 1;
+      } else {
+        if (out.byPool[r[1]] === undefined) out.byPool[r[1]] = { viewkey: 0, shape: 0 };
+        out.byPool[r[1]][r[2]] += 1;
+      }
+      if (r[7] > 0) out.mergeMined += 1;
+    }
+    return out;
+  } catch (_) {
+    return { from: null, to: null, blocks: 0, byPool: Object.create(null), unattributed: 0, mergeMined: 0 };
+  }
+}
+
+const strOrNull = (x) => (typeof x === 'string' ? x : null);
+
+/**
+ * The PUBLIC registry: `[{ id, name, site, address, coinbasePayouts, enabled,
+ * source, checked, version }]`, one per object entry, `address` the FIRST wallet's
+ * address (null when there is none). Built field by field — it never copies
+ * `viewKey` and never copies `wallets`. A non-array is `[]`.
+ */
+function attrRegistry(entries, version) {
+  try {
+    if (!Array.isArray(entries)) return [];
+    const out = [];
+    for (const e of entries) {
+      if (!isObj(e)) continue;
+      const w0 = Array.isArray(e.wallets) && isObj(e.wallets[0]) ? e.wallets[0] : null;
+      out.push({
+        id: strOrNull(e.id),
+        name: strOrNull(e.name),
+        site: strOrNull(e.site),
+        address: w0 === null ? null : strOrNull(w0.address),
+        coinbasePayouts: e.coinbasePayouts === true,
+        enabled: e.enabled === true,
+        source: strOrNull(e.source),
+        checked: strOrNull(e.checked),
+        version: Number.isSafeInteger(version) ? version : null,
+      });
+    }
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+/* The envelope projects a registry again, keeping only the nine public keys of
+   an object entry: handed raw pool entries it would still carry no view key. */
+const ATTR_REGISTRY_KEYS = Object.freeze(['id', 'name', 'site', 'address', 'coinbasePayouts', 'enabled', 'source', 'checked', 'version']);
+function publicRegistry(registry) {
+  if (!Array.isArray(registry)) return [];
+  const out = [];
+  for (const e of registry) {
+    if (!isObj(e)) continue;
+    const o = {};
+    for (const k of ATTR_REGISTRY_KEYS) if (Object.hasOwn(e, k)) o[k] = e[k];
+    out.push(o);
+  }
+  return out;
+}
+
+/** The `blockattr` live envelope, or null when the stored blob is not the right shape. */
+function attrEnvelope(blob, registry) {
+  if (!validAttr(blob)) return null;
+  const rows = blob.rows.filter(attrRowValid);
+  return {
+    source: 'blockattr',
+    status: 'live',
+    updatedAt: typeof blob.updatedAt === 'string' ? blob.updatedAt : null,
+    rule: [...ATTR_RULE],
+    fields: [...ATTR_FIELDS],
+    rows,
+    registry: publicRegistry(registry),
+    summary: attrSummary(rows),
+  };
+}
+
+function attrDegraded(registry) {
+  return {
+    source: 'blockattr',
+    status: 'unavailable',
+    updatedAt: null,
+    rule: [...ATTR_RULE],
+    fields: [...ATTR_FIELDS],
+    rows: [],
+    registry: publicRegistry(registry),
+    summary: attrSummary([]),
+  };
+}
+
 module.exports = {
   POOL_1M_KEY,
   POOL_10M_KEY,
@@ -1095,6 +1319,7 @@ module.exports = {
   BLOCKS_KEY,
   BLOCKDAYS_KEY,
   BLOCKFEES_KEY,
+  BLOCKATTR_KEY,
   POOL_1M_MAX,
   POOL_10M_MAX,
   CHAIN_HOURLY_MAX,
@@ -1102,6 +1327,9 @@ module.exports = {
   BLOCKS_MAX,
   BLOCKDAYS_MAX,
   FEES_MAX,
+  ATTR_MAX,
+  ATTR_TAGS_MAX,
+  FEES_RETRY_BLOCKS,
   BLOCKS_PER_RUN,
   FEES_PER_RUN,
   FEES_MAX_TXS,
@@ -1111,8 +1339,10 @@ module.exports = {
   BLOCK_FIELDS,
   DAY_FIELDS,
   FEE_FIELDS,
+  ATTR_FIELDS,
   BLOCK_RULE,
   FEE_RULE,
+  ATTR_RULE,
   SEED_STEP,
   SEED_PER_RUN,
   RESTRICTED_HEADER_SPAN,
@@ -1187,4 +1417,13 @@ module.exports = {
   appendFeeRows,
   feeEnvelope,
   feeDegraded,
+  attrRow,
+  attrRowValid,
+  validAttr,
+  newAttr,
+  appendAttrRows,
+  attrSummary,
+  attrRegistry,
+  attrEnvelope,
+  attrDegraded,
 };
