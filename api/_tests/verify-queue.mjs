@@ -305,6 +305,13 @@ await runCase('Q5 order · an unknown receive time sorts after every known one',
      which is earlier here): those two ascend, then the unknowns, by txid */
   c.eq(ids(Q.orderPool([unknown, preGenesis, firstSeen, known])), [firstSeen.txid, known.txid, unknown.txid, preGenesis.txid],
     'known times ascending (first-seen 1.75e9 before node 1.8e9), then unknown, unknowns by txid');
+  /* §3 item 3's precedence: "the node's when present, else the site's first sighting". A row
+     carrying BOTH clocks is placed by the node's (1.8e9 + 500), not by its earlier first sighting
+     (1.75e9), so it follows a node-only row at 1.8e9; its smaller id cannot rescue it. */
+  const both = qrow(0, { id: '2'.repeat(64), rt: 1800000500, fs: T0_S });
+  const nodeOnly = qrow(0, { id: '3'.repeat(64), rt: 1800000000 });
+  c.eq(ids(Q.orderPool([both, nodeOnly])), [nodeOnly.txid, both.txid],
+    "a row with both clocks is placed by the node's, not by its first sighting");
 });
 
 /* ── Q6–Q10 · the fill ─────────────────────────────────────────────────── */
@@ -323,6 +330,18 @@ await runCase('Q6 under the median · every row in block 1, no penalty, over_med
   const at = Q.projectQueue(baseFill(), { median: MEDIAN });
   c.t(at.blocks[0].weight === MEDIAN && at.blocks[0].penalty === 0n && at.blocks[0].over_median === false,
     `exactly at the median: weight ${at.blocks[0].weight}, penalty ${at.blocks[0].penalty}`);
+  /* …and as the route serves them. Block 1 holds all 40 rows: weight 40×2000 + 10×(0+…+39) = 87,800,
+     so fill_pct = round(87800 ÷ 300000 × 1000) ÷ 10 = 29.3; each row pays exactly 20000+i per byte of
+     weight, so the floor is 20000 and the median (element floor(40 ÷ 2) = 20 of the ascending list) is
+     20020. */
+  const r1 = shapeQueue(fakeRead(rows)).blocks[0];
+  c.eq({ tx_count: r1.tx_count, weight: r1.weight, fill_pct: r1.fill_pct, fee_rate_floor: r1.fee_rate_floor,
+    fee_rate_median: r1.fee_rate_median, over_median: r1.over_median, penalty: r1.penalty },
+  { tx_count: 40, weight: 87800, fill_pct: 29.3, fee_rate_floor: 20000, fee_rate_median: 20020, over_median: false, penalty: 0 },
+  'route block 1: fill_pct, fee_rate_floor, fee_rate_median, over_median and penalty');
+  const r2 = shapeQueue(fakeRead(baseFill())).blocks[0];
+  c.t(r2.fill_pct === 100 && r2.over_median === false && r2.penalty === 0,
+    `route, exactly at the median: fill_pct ${r2.fill_pct}, over_median ${r2.over_median}, penalty ${r2.penalty}`);
 });
 
 /* Past the median, after the base fill (W − M = 0):
@@ -344,6 +363,13 @@ await runCase('Q7 past the median · a row whose fee exceeds the penalty it caus
   c.t(BigInt(A.fee) > pen, `fixture: A's fee ${A.fee} exceeds the penalty it causes ${pen}`);
   c.t(A.block === 1, `A lands in block 1 (got ${A.block})`);
   c.t(p.blocks[0].over_median === true && p.blocks[0].penalty > 0n, `block 1 is over the median and pays a penalty (${p.blocks[0].penalty})`);
+  /* …and as the route serves it. Block 1 = the base fill + A + C = 307,200 (Bx is skipped), so
+     fill_pct 102.4 and the penalty is B − reward(307200), a JSON number, not rounded. */
+  const r1 = shapeQueue(fakeRead(pastMedian())).blocks[0];
+  const pen307 = B - Q.reward(307200, MEDIAN, B);
+  c.eq({ weight: r1.weight, fill_pct: r1.fill_pct, over_median: r1.over_median, penalty: r1.penalty },
+    { weight: 307200, fill_pct: 102.4, over_median: true, penalty: Number(pen307) },
+    'route block 1: weight, fill_pct, over_median and penalty past the median');
 });
 
 await runCase('Q8 past the median · a row whose fee does not exceed the penalty it causes is skipped', async (c) => {
@@ -563,15 +589,18 @@ await runCase('Q17 routes · an unavailable pool → nulls and the degraded cach
 
 await runCase('Q18 routes · no reported limit → model: null (never a 300 kB stand-in)', async (c) => {
   FAKE.pool = [poolEntry(1, { rate: 30000 }), poolEntry(2, { rate: 20000 })]; FAKE.poolStatus = 200; FAKE.limit = null;
-  const r = await route('/api/xmr?_p=mempool/queue');
-  const b = r.body;
-  c.t(b.pool_list === 'ok' && b.model === null, `model null (got ${show(b.model)})`);
-  c.t(b.blocks === null && b.beyond === null && b.tiers === null, 'blocks, beyond and tiers null');
-  c.t(b.txs.length === 2 && b.txs.every((t) => t.block === null), 'rows still listed in seat order, each block null');
-  c.eq(b.txs.map((t) => t.txid), [hex64(1), hex64(2)], 'seat order does not need a median');
-  const s = await route(`/api/xmr?_p=mempool/seat/${hex64(2)}`);
-  FAKE.limit = LIMIT;
-  c.t(s.body.seat === 2 && s.body.block === null && s.body.median_weight === null, `seat 2, block null, median_weight null — ${show(s.body)}`);
+  try {   // a throw here must not leave the fake node without a limit for the cases after it
+    const r = await route('/api/xmr?_p=mempool/queue');
+    const b = r.body;
+    c.t(b.pool_list === 'ok' && b.model === null, `model null (got ${show(b.model)})`);
+    c.t(b.blocks === null && b.beyond === null && b.tiers === null, 'blocks, beyond and tiers null');
+    c.t(b.txs.length === 2 && b.txs.every((t) => t.block === null), 'rows still listed in seat order, each block null');
+    c.eq(b.txs.map((t) => t.txid), [hex64(1), hex64(2)], 'seat order does not need a median');
+    const s = await route(`/api/xmr?_p=mempool/seat/${hex64(2)}`);
+    c.t(s.body.seat === 2 && s.body.block === null && s.body.median_weight === null, `seat 2, block null, median_weight null — ${show(s.body)}`);
+  } finally {
+    FAKE.limit = LIMIT;
+  }
 });
 
 await runCase('Q19 routes · truncated at 1,501 rows, with blocks exact over all of them', async (c) => {
