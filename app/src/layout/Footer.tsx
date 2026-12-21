@@ -64,7 +64,7 @@ export function Footer() {
       <span>TXS {hasData(data.status.network) ? fmtN(data.txCountTotal) : "—"}</span>
       <span>MEMPOOL {hasData(data.status.mempool) ? data.mempool.length : "—"}</span>
       <span>RING 16</span>
-      <span>FORK {data.majorVersion ? "v" + data.majorVersion : "—"} · FCMP++ Mar 2027</span>
+      <span>FORK {data.majorVersion ? "v" + data.majorVersion : "—"} · FCMP++ no date set</span>
       <span style={{ marginLeft: "auto" }}>UTC {t ? t.toISOString().slice(11, 19) : "—"}</span>
       <span><Link to={R.ABOUT_SITE} style={F_LINK}>ABOUT</Link></span>
       <span><Link to={R.ABOUT_SOURCES} style={F_LINK}>SOURCES</Link></span>

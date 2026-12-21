@@ -65,6 +65,27 @@
 //       stale-while-revalidate=3600. Returns 200 + { source: "chainrecord", status: "unavailable",
 //       updatedAt: null, target: null, rule, hourly, daily, seed } with empty series and s-maxage=30
 //       when the store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
+//   GET /api/feeds?src=blockrecord
+//     → { source: "blockrecord", status: "live", updatedAt, rule: [4 one-line strings],
+//         fields: [14 names], rows: [[height, timestamp, seen, weight, txs, reward, difficulty,
+//         payouts, projected, matched, left_out, pulled, unseen, age]],
+//         day: { fields: [15 names], current: [..15..] | null },
+//         days: { fields: [15 names], rows: [[date, blocks, txs, weight, reward, first_timestamp,
+//         last_timestamp, first_seen, last_seen, audited, projected, matched, left_out, pulled, unseen]] } }
+//     → store-only (Upstash KV keys `xmri:record:blocks:v1` / `xmri:record:blockdays:v1` via
+//       api/_record-core.js, written ONLY by api/cron/record.js, read with the read-only token),
+//       zero node calls and zero GitHub calls. `src` is the only key; any other → 400
+//       { error: "unknown parameter" }. One row per mined block (the block's own height; `seen`
+//       is the recorder's clock, `timestamp` the miner's); the six audit columns are null for a
+//       block the recorder held no fresh projection for, never a zero. `day.current` is the UTC
+//       day still being built, `days.rows` the finished ones; an unreadable days blob alone
+//       leaves `days.rows` empty and the rest live. Cache-Control: s-maxage=60,
+//       stale-while-revalidate=300 — but s-maxage=30 (no stale-while-revalidate) when the days
+//       blob read is unusable (error, unconfigured, or wrong shape; an EMPTY days key is not),
+//       because a degraded payload is never cached at the full TTL. Returns 200 + { source: "blockrecord", status: "unavailable",
+//       updatedAt: null, rule, fields, rows: [], day: { fields, current: null },
+//       days: { fields, rows: [] } } with s-maxage=30 when the blocks blob is empty,
+//       unconfigured, unreachable, or wrong-shape (the days blob is not read then).
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -104,10 +125,16 @@ const {
   POOL_1M_KEY,
   POOL_10M_KEY,
   CHAIN_KEY,
+  BLOCKS_KEY,
+  BLOCKDAYS_KEY,
   poolEnvelope,
   poolDegraded,
   chainEnvelope,
   chainDegraded,
+  validBlocks,
+  validDays,
+  blockEnvelope,
+  blockDegraded,
 } = require("./_record-core.js");
 
 const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle", "res"]);
@@ -122,6 +149,7 @@ const FEEDS_SRC_KEYS = {
   codebase: new Set(["src"]),
   poolrecord: new Set(["src", "res"]),
   chainrecord: new Set(["src"]),
+  blockrecord: new Set(["src"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -858,6 +886,35 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify(env));
     }
 
+    if (src === "blockrecord") {
+      /* Store-only, two keys. The blocks blob decides live or degraded; the
+         days blob is read only once it is live, and an unreadable one alone
+         leaves `days.rows` empty — the block rows stay live. */
+      const hit = await storeRead(BLOCKS_KEY);
+      if (hit.state !== "live" || !validBlocks(hit.value)) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(blockDegraded()));
+      }
+      const d = await storeRead(BLOCKDAYS_KEY);
+      const env = blockEnvelope(hit.value, d.state === "live" ? d.value : null);
+      if (env === null) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(blockDegraded()));
+      }
+      /* An EMPTY days key is a clean "no day has finished yet"; an unreadable or
+         wrong-shape one is a degraded part, and a degraded payload is never
+         cached at the full TTL. */
+      const daysUsable = d.state === "empty" || (d.state === "live" && validDays(d.value));
+      res.setHeader(
+        "Cache-Control",
+        daysUsable ? "s-maxage=60, stale-while-revalidate=300" : "s-maxage=30",
+      );
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -969,6 +1026,9 @@ module.exports = async (req, res) => {
     }
     if (src === "chainrecord") {
       return res.end(JSON.stringify(chainDegraded()));
+    }
+    if (src === "blockrecord") {
+      return res.end(JSON.stringify(blockDegraded()));
     }
     return res.end(JSON.stringify({
       source: src,

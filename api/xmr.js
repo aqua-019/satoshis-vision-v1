@@ -9,6 +9,7 @@
 const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
 const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
 const { hasUnknownKey } = require('./_query.js');
+const queueModel = require('./_queue.js');
 
 // Vercel passes the rewrite's named parameter (`:path*` in vercel.json) as
 // `path` in the query string, next to `_p`; it is allowed and ignored.
@@ -20,6 +21,8 @@ const XMR_BLOCK_TXS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'page', 'limit']);
 const XMR_HISTORY_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'range']);
 
 function xmrAllowedKeysForSub(sub) {
+  /* D5: the queue model takes no parameter; the seat's txid is a path segment. */
+  if (sub === 'mempool/queue' || sub === 'mempool/seat' || sub.startsWith('mempool/seat/')) return XMR_PATH_ONLY_KEYS;
   if (sub === 'blocks') return XMR_BLOCKS_KEYS;
   if (sub.startsWith('block/') && sub.endsWith('/txs')) return XMR_BLOCK_TXS_KEYS;
   if (sub === 'network/hashrate' || sub === 'network/difficulty') return XMR_HISTORY_KEYS;
@@ -432,6 +435,15 @@ function noteFirstSightings(state, txids, nowS) {
    sighting (or null). `weight` stays null unless the node supplied a finite
    number (never fabricated from blob_size). */
 function poolTxRow(t, tiers, firstSeenHere) {
+  return poolTxParts(t, tiers, firstSeenHere).row;
+}
+
+/* poolTxRow's row, plus the input and output counts AS PARSED — null when
+   the entry carried no vin / vout array. The row's own input_count and
+   output_count keep their long-standing 1 and 2 fallbacks (handleMempool's
+   payload is unchanged by D5); the queue model reads these instead, so it
+   never publishes a count the node did not give. One parse serves both. */
+function poolTxParts(t, tiers, firstSeenHere) {
   const blobSize = typeof t.blob_size === 'number' && Number.isFinite(t.blob_size) ? t.blob_size : 0;
   const weight = typeof t.weight === 'number' && Number.isFinite(t.weight) ? t.weight : null;
   const rate = blobSize > 0 ? t.fee / blobSize : 0;
@@ -445,7 +457,7 @@ function poolTxRow(t, tiers, firstSeenHere) {
      rings have been 16 by consensus since v15 — for every row, by
      construction. The 16 fallback is that consensus rule, not a guess. */
   const ring = Array.isArray(vin[0]?.key?.key_offsets) ? vin[0].key.key_offsets.length : 16;
-  return {
+  const row = {
     txid: t.id_hash,
     blob_size: blobSize,
     weight,
@@ -467,6 +479,11 @@ function poolTxRow(t, tiers, firstSeenHere) {
     output_count: vout.length || 2,
     input_count: vin.length || 1,
     fee_tier: feeTier(rate, tiers),
+  };
+  return {
+    row,
+    inputs: Array.isArray(txJson.vin) ? txJson.vin.length : null,
+    outputs: Array.isArray(txJson.vout) ? txJson.vout.length : null,
   };
 }
 
@@ -492,6 +509,8 @@ const CACHE_CONTROL = {
   'mempool':             's-maxage=3, stale-while-revalidate=10',   // fast tier
   'mempool/recent':      's-maxage=3, stale-while-revalidate=10',
   'mempool/projected':   's-maxage=3, stale-while-revalidate=10',
+  'mempool/queue':       's-maxage=3, stale-while-revalidate=10',   // fast tier (D5)
+  'mempool/seat':        's-maxage=3, stale-while-revalidate=10',   // fast tier (D5) — every mempool/seat/<txid>
   'fees':                's-maxage=3, stale-while-revalidate=10',   // fast tier
   'mempool/fees':        's-maxage=3, stale-while-revalidate=10',
   'tip':                 's-maxage=10, stale-while-revalidate=30',  // chain tier watch
@@ -531,6 +550,13 @@ function cacheControlFor(sub, data) {
   if ((sub === 'mempool/recent' || sub === 'mempool/projected') && data === null) {
     return 's-maxage=1';
   }
+  /* D5: the queue model shares /mempool's read, so it shares its degraded
+     rule — a failed pool list is never cached for the fast tier's window. */
+  const isSeat = sub.startsWith('mempool/seat/');
+  if ((sub === 'mempool/queue' || isSeat) && (!data || data.pool_list === 'unavailable')) {
+    return 's-maxage=1';
+  }
+  if (isSeat) return CACHE_CONTROL['mempool/seat'];
   if ((sub === 'network/hashrate' || sub === 'network/difficulty') && data && data.ok === false) {
     return `s-maxage=${DEGRADED_HISTORY_S_MAXAGE}, stale-while-revalidate=${DEGRADED_HISTORY_S_MAXAGE}`;
   }
@@ -791,6 +817,11 @@ async function hydratePoolHashes(
   const out = [];
   const seen = new Set();
   let chunksSucceeded = 0;
+  /* D5: how many of `hashes` a chunk that answered actually covered. Below
+     hashes.length when the cap, the deadline or a failed later chunk left
+     part of the pool unread — the queue model reports that as
+     pool_complete: false rather than projecting a partial pool as whole. */
+  let covered = 0;
 
   for (let offset = 0; offset < capped.length; offset += TX_BATCH_SIZE) {
     if (Date.now() >= deadline) break;
@@ -841,6 +872,7 @@ async function hydratePoolHashes(
           out.push(entry);
         }
         chunksSucceeded++;
+        covered += chunk.length;
         chunkDone = true;
         break;
       } catch (err) {
@@ -854,7 +886,7 @@ async function hydratePoolHashes(
     if (!chunkDone && chunksSucceeded === 0) return null;
   }
 
-  return chunksSucceeded > 0 ? out : null;
+  return chunksSucceeded > 0 ? { entries: out, covered } : null;
 }
 
 async function fetchRestrictedPool(
@@ -877,15 +909,16 @@ async function fetchRestrictedPool(
     if (hashes === null) continue;
     if (hashes.length === 0) {
       if (statsNonEmpty) continue;
-      return { transactions: [], node, source: 'hashes+txs' };
+      return { transactions: [], node, source: 'hashes+txs', hashes_total: 0, hashes_read: 0 };
     }
     const hydrateOrder = [node, ...candidateNodes.filter(n => n !== node)];
-    const entries = await hydratePoolHashes(
+    const hydrated = await hydratePoolHashes(
       hashes, hydrateOrder, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
     );
-    if (entries === null) continue;
+    if (hydrated === null) continue;
+    const entries = hydrated.entries;
     if (entries.length === 0 && statsNonEmpty) continue;
-    return { transactions: entries, node, source: 'hashes+txs' };
+    return { transactions: entries, node, source: 'hashes+txs', hashes_total: hashes.length, hashes_read: hydrated.covered };
   }
   return null;
 }
@@ -901,7 +934,13 @@ function dedupeNodes(list) {
 
 // ── Route handlers ────────────────────────────────────────────────────────
 
-async function handleMempool(deps = {}) {
+/* ONE pool read, several shapes (D5). readPool runs the cascade exactly as
+   handleMempool always has — get_info, the pool list (direct or restricted),
+   pool stats and the fee estimate, all in one Promise.all — and builds the
+   rows. shapeMempool turns that into /api/xmr/mempool's payload, unchanged;
+   shapeQueue and shapeSeat (below) turn the SAME read into the queue model's.
+   Nothing here adds an upstream call. */
+async function readPool(deps = {}) {
   const rpcImpl = deps.rpc || rpc;
   const rpcHttpImpl = deps.rpcHttp || rpcHttp;
   const nodesImpl = deps.nodes || nodes;
@@ -1049,9 +1088,10 @@ async function handleMempool(deps = {}) {
   const rawTxs = Array.isArray(pool?.transactions) ? pool.transactions : null;
   const listAvailable = rawTxs !== null;
   if (rawTxs) noteFirstSightings(firstSeenState, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
-  const txs = listAvailable
-    ? rawTxs.map(t => poolTxRow(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null))
+  const parts = listAvailable
+    ? rawTxs.map(t => poolTxParts(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null))
     : [];
+  const txs = parts.map(p => p.row);
 
   /* Provenance for arrival times:
      • 'hashes+txs' never receives node receive_time (restricted /get_transactions
@@ -1065,6 +1105,35 @@ async function handleMempool(deps = {}) {
     const hasNodeTime = txs.some(t => typeof t.receive_time === 'number' && t.receive_time >= MONERO_GENESIS_S);
     receiveTimeSource = hasNodeTime ? 'node' : (txs.length > 0 ? 'first_seen' : null);
   }
+
+  /* Did the read cover the whole pool? A direct /get_transaction_pool answer
+     is the whole list. The restricted path hydrates at most
+     MAX_RESTRICTED_HYDRATE_TXS hashes inside CASCADE_BUDGET_MS, so it can
+     answer with part of the pool; null when no list was read at all. */
+  let poolComplete = null;
+  if (poolSource === 'pool') poolComplete = true;
+  else if (poolSource === 'hashes+txs') {
+    poolComplete = typeof pool?.hashes_total === 'number' && typeof pool?.hashes_read === 'number'
+      ? pool.hashes_read >= pool.hashes_total
+      : null;
+  }
+
+  return {
+    info, stats, poolStats, tiers, nowMs, nowS,
+    rawTxs, parts, txs, listAvailable, poolSource, receiveTimeSource, poolComplete,
+    reportedTxCount, reportedBytes, reportedFees,
+    emptyState, unsupportedState, firstSeenState,
+  };
+}
+
+/* /api/xmr/mempool's payload from one read. Byte-for-byte the shape
+   handleMempool returned before D5 split the read out of it;
+   api/_tests/verify-queue.mjs pins it deep-equal on golden fixtures. */
+function shapeMempool(read) {
+  const {
+    info, poolStats, tiers, nowMs, nowS, txs, listAvailable, poolSource, receiveTimeSource,
+    reportedTxCount, reportedBytes, reportedFees, emptyState, unsupportedState, firstSeenState,
+  } = read;
 
   // Fee histogram — one bucket per NODE tier, or null when the node gave no
   // tiers or when the tx list failed (never publish all-zero buckets for an
@@ -1156,6 +1225,273 @@ async function handleMempool(deps = {}) {
   };
 }
 
+async function handleMempool(deps = {}) {
+  return shapeMempool(await readPool(deps));
+}
+
+/* ── The mempool queue model (D5, XMRIRISH-20261221-21) ────────────────────
+
+   Two routes, read from the SAME pool read as /api/xmr/mempool (readPool):
+   no upstream call is added. The model itself is api/_queue.js — pure, and
+   a PROJECTION under stated assumptions; nothing below is the node's own
+   statement, and the node-reported fields beside it are passed through
+   untouched.
+
+   GET /api/xmr/mempool/queue            query keys: the path only
+     { pool_list,            'ok' | 'unavailable'
+       pool_source,          'pool' | 'hashes+txs' | null   (as /mempool)
+       receive_time_source,  'node' | 'first_seen' | null   (as /mempool)
+       pool_complete,        true when the read covered the whole pool; false
+                             when the restricted path hydrated only part of
+                             it (MAX_RESTRICTED_HYDRATE_TXS, the deadline);
+                             null when no list was read
+       model: {              null when the node reported no block_weight_limit
+         rule, source_ref,   what the projection is, and where the rule is
+         median_weight,      the node's block_weight_limit ÷ 2
+         max_weight,         2 × median_weight − 600
+         base_reward,        piconero; the one constant (tail emission)
+         ref_weight,         the phantom transaction `tiers` places, bytes
+         weight_source,      'node' | 'blob_size' | 'mixed' — where the seated
+                             rows' weights came from (null: no seated row)
+         tiebreak,           'node' | 'first_seen' | 'txid' — the weakest
+                             source any seated row's tie-break fell to: 'txid'
+                             when at least one row had no receive time at all
+         assumptions: [...] },
+       txs_total,            every row the read returned, left-out rows included
+       txs_listed,           rows in `txs`
+       truncated,            more seated rows than QUEUE_LIST_MAX
+       excluded_double_spend, rows flagged double_spend_seen: in no block, no seat
+       excluded_incomplete,  rows with no usable weight or fee: in no block, no
+                             seat (0 on every node measured)
+       txs: [                seat order — index + 1 IS the seat; at most
+                             QUEUE_LIST_MAX rows. The model always runs over
+                             every row, so blocks / beyond / tiers stay exact
+                             when `truncated` is true.
+         { txid,
+           weight,           the node's weight, else its blob_size
+           fee,              piconero
+           fee_rate,         fee ÷ weight — the ordering key (NOT /mempool's
+                             fee ÷ blob_size, which differs where weight does)
+           fee_tier,         that rate against the node's four floors, or null
+           inputs, outputs,  as parsed; null when the node gave no vin / vout
+           seen,             unix s used for the tie-break: the node's
+                             receive_time, else this instance's first sighting,
+                             else null
+           block } ],        1..8, or null past the eighth / when model is null
+       blocks: [             always eight; null when model is null
+         { index, tx_count, weight,
+           fees,             piconero (a JSON number below 2^53)
+           fee_rate_floor,   lowest fee ÷ weight in the block; null if empty
+           fee_rate_median,  element floor(n/2) of the ascending rates, the
+                             convention projected_block already publishes
+           fill_pct,         weight ÷ median_weight × 100, one decimal
+           over_median,      weight > median_weight
+           penalty } ],      base_reward − reward(weight), piconero
+       beyond: { tx_count, weight },   seated rows past the eighth block
+       tiers: [              null when the node gave no usable fee estimate
+         { tier, rate,       slow · normal · fast · fastest, the node's floor
+           weight_ahead,     seated weight paying that rate or more
+           block } ] }       where a REF_WEIGHT tx at exactly that rate lands
+     A failed pool list: pool_list 'unavailable' and every derived field null —
+     never an empty list. Identity on every answered read:
+       Σ blocks.tx_count + beyond.tx_count + excluded_double_spend
+         + excluded_incomplete === txs_total.
+
+   GET /api/xmr/mempool/seat/<txid>      64 hex characters, else 400
+     { txid, pool_list, pool_complete,
+       in_pool,              true · false · null (not found in a read that
+                             covered only part of the pool: unknown)
+       seat, block,          as in /queue; null when not seated
+       weight_ahead,         seated weight ahead of it in the order
+       txs_total,
+       excluded,             'double_spend_seen' | 'incomplete' | null — why a
+                             pending tx holds no seat
+       median_weight }       null when the node reported no limit, which is
+                             also why `block` is null then
+
+   Both routes cache on the fast tier, as /mempool; a failed read takes the
+   same degraded s-maxage=1 (cacheControlFor). */
+const QUEUE_LIST_MAX = 1500;
+const QUEUE_RULE = 'monerod fill_block_template (block version 5+): order by fee ÷ weight '
+  + '(highest first), then receive time (earliest first), then txid; walk the order and accept a '
+  + 'transaction only if the block stays within 2 × median − 600 and the coinbase (block reward + '
+  + 'fees) does not fall below the best so far; a skipped transaction is tried again in the next block';
+const QUEUE_SOURCE_REF = 'monero-project/monero release-v0.18 (v0.18.5.5): '
+  + 'src/cryptonote_core/tx_pool.cpp tx_memory_pool::fill_block_template; '
+  + 'src/cryptonote_basic/cryptonote_basic_impl.cpp get_block_reward; '
+  + 'src/cryptonote_core/blockchain.cpp create_block_template (median = block_weight_limit ÷ 2). '
+  + 'base_reward: tail emission, FINAL_SUBSIDY_PER_MINUTE × the 2-minute target (src/cryptonote_config.h)';
+const QUEUE_ASSUMPTIONS = Object.freeze([
+  'The median block weight does not move across the eight projected blocks.',
+  'No transaction arrives in the pool while the eight blocks are built.',
+  'Readiness (relay state, unlock time, missing outputs) and key-image conflicts are unknown beyond '
+    + 'double_spend_seen; every other pending transaction is projected as ready to mine.',
+]);
+
+/* BigInt piconero → JSON. Below 2^53 (every block fee and penalty a real
+   pool produces) a plain number; never a rounded one. */
+function pcnJson(b) {
+  const n = Number(b);
+  return Number.isSafeInteger(n) ? n : String(b);
+}
+
+function usableTiers(tiers) {
+  return Array.isArray(tiers) && tiers.length === 4 && tiers.every(t => Number.isSafeInteger(t) && t >= 0)
+    ? tiers
+    : null;
+}
+
+/* The projection both routes read: the node's limit halved, or null. */
+function projectRead(read) {
+  const limit = read.info?.block_weight_limit;
+  const medianWeight = Number.isSafeInteger(limit) && limit > 0 ? Math.floor(limit / 2) : null;
+  const proj = queueModel.projectQueue(read.txs, { median: medianWeight });
+  return { medianWeight, ...proj };
+}
+
+function shapeQueue(read) {
+  if (!read.listAvailable) {
+    return {
+      pool_list: 'unavailable',
+      pool_source: read.poolSource,
+      receive_time_source: read.receiveTimeSource,
+      pool_complete: null,
+      model: null,
+      txs_total: null,
+      txs_listed: null,
+      truncated: null,
+      excluded_double_spend: null,
+      excluded_incomplete: null,
+      txs: null,
+      blocks: null,
+      beyond: null,
+      tiers: null,
+    };
+  }
+
+  const proj = projectRead(read);
+  const { medianWeight, ordered } = proj;
+  const partsByRow = new Map(read.parts.map(p => [p.row, p]));
+
+  let model = null;
+  let tiers = null;
+  if (medianWeight !== null) {
+    let fromNode = 0;
+    let noSeen = 0;
+    let firstSeen = 0;
+    for (const e of ordered) {
+      if (e.weightFrom === 'node') fromNode++;
+      if (e.seen === null) noSeen++;
+      else if (e.seenFrom === 'first_seen') firstSeen++;
+    }
+    const n = ordered.length;
+    model = {
+      rule: QUEUE_RULE,
+      source_ref: QUEUE_SOURCE_REF,
+      median_weight: medianWeight,
+      max_weight: 2 * medianWeight - queueModel.COINBASE_RESERVED,
+      base_reward: pcnJson(queueModel.BASE_REWARD_PCN),
+      ref_weight: queueModel.REF_WEIGHT,
+      weight_source: n === 0 ? null : fromNode === n ? 'node' : fromNode === 0 ? 'blob_size' : 'mixed',
+      tiebreak: n === 0 ? null : noSeen > 0 ? 'txid' : firstSeen > 0 ? 'first_seen' : 'node',
+      assumptions: [...QUEUE_ASSUMPTIONS],
+    };
+    const t = usableTiers(read.tiers);
+    tiers = t
+      ? queueModel.tierPositionsOrdered(ordered, t, { median: medianWeight, labels: FEE_TIER_LABELS })
+      : null;
+  }
+
+  const listed = ordered.slice(0, QUEUE_LIST_MAX).map(e => {
+    const p = partsByRow.get(e.row);
+    return {
+      txid: e.txid,
+      weight: e.weight,
+      fee: e.fee,
+      fee_rate: e.rate,
+      fee_tier: feeTier(e.rate, read.tiers),
+      inputs: p ? p.inputs : null,
+      outputs: p ? p.outputs : null,
+      seen: e.seen,
+      block: e.block,
+    };
+  });
+
+  return {
+    pool_list: 'ok',
+    pool_source: read.poolSource,
+    receive_time_source: read.receiveTimeSource,
+    pool_complete: read.poolComplete,
+    model,
+    txs_total: read.txs.length,
+    txs_listed: listed.length,
+    truncated: ordered.length > QUEUE_LIST_MAX,
+    excluded_double_spend: proj.excluded_double_spend,
+    excluded_incomplete: proj.excluded_incomplete,
+    txs: listed,
+    blocks: proj.blocks === null ? null : proj.blocks.map(b => ({
+      index: b.index,
+      tx_count: b.tx_count,
+      weight: b.weight,
+      fees: pcnJson(b.fees),
+      fee_rate_floor: b.fee_rate_floor,
+      fee_rate_median: b.fee_rate_median,
+      fill_pct: Math.round((b.weight / medianWeight) * 1000) / 10,
+      over_median: b.over_median,
+      penalty: pcnJson(b.penalty),
+    })),
+    beyond: proj.beyond === null ? null : { tx_count: proj.beyond.tx_count, weight: proj.beyond.weight },
+    tiers,
+  };
+}
+
+/* `txid` arrives validated and lower-cased by the router. */
+function shapeSeat(read, txid) {
+  const out = {
+    txid,
+    pool_list: read.listAvailable ? 'ok' : 'unavailable',
+    pool_complete: read.listAvailable ? read.poolComplete : null,
+    in_pool: null,
+    seat: null,
+    block: null,
+    weight_ahead: null,
+    txs_total: null,
+    excluded: null,
+    median_weight: null,
+  };
+  if (!read.listAvailable) return out;
+
+  const proj = projectRead(read);
+  out.txs_total = read.txs.length;
+  out.median_weight = proj.medianWeight;
+  const e = proj.ordered.find(x => x.key === txid);
+  if (e) {
+    out.in_pool = true;
+    out.seat = e.seat;
+    out.block = e.block;
+    out.weight_ahead = e.weightAhead;
+    return out;
+  }
+  const row = read.txs.find(r => typeof r.txid === 'string' && r.txid.toLowerCase() === txid);
+  if (row) {
+    out.in_pool = true;
+    out.excluded = row.double_spend_seen === true ? 'double_spend_seen' : 'incomplete';
+    return out;
+  }
+  /* Not in what was read. Only a read that covered the whole pool can say
+     "not pending"; a partial one cannot say either way. */
+  out.in_pool = read.poolComplete === true ? false : null;
+  return out;
+}
+
+async function handleMempoolQueue(deps = {}) {
+  return shapeQueue(await readPool(deps));
+}
+
+async function handleMempoolSeat(txid, deps = {}) {
+  return shapeSeat(await readPool(deps), txid);
+}
+
 async function handleFees() {
   const feeEst = await rpc('get_fee_estimate');
   /* No invented tiers. The old `|| [20000, 80000, 320000, 4000000]` fallback
@@ -1206,7 +1542,9 @@ async function handleBlocks(limit) {
     timestamp: bh.timestamp, reward: bh.reward, difficulty: bh.difficulty,
     block_weight: bh.block_weight || bh.block_size,
     tx_count: bh.num_txes, pool_name: 'Unknown', pool_type: 'solo',
-    orphan: bh.orphan_status || false,
+    /* the node's boolean, or null when it sent none — never a `false`
+       nobody reported (XMRIRISH-20261221-21 §3 item 11) */
+    orphan: typeof bh.orphan_status === 'boolean' ? bh.orphan_status : null,
   }));
 }
 
@@ -1235,11 +1573,15 @@ async function handleBlockDetail(hashOrHeight) {
     height: bh.height, hash: bh.hash, prev_hash: bh.prev_hash,
     timestamp: bh.timestamp, reward: bh.reward, difficulty: bh.difficulty,
     block_weight: bh.block_weight || bh.block_size,
-    block_weight_limit: bh.block_weight_limit ?? null, long_term_weight: bh.long_term_weight || 0,
+    block_weight_limit: bh.block_weight_limit ?? null,
+    /* The node's number, or null. `|| 0` published a zero no node reported
+       and the block panel printed it as a reading (XMRIRISH-20261221-21
+       §3 item 11); the panel prints an em-dash for null. */
+    long_term_weight: typeof bh.long_term_weight === 'number' ? bh.long_term_weight : null,
     tx_count: bh.num_txes, nonce: bh.nonce,
     major_version: bh.major_version, minor_version: bh.minor_version,
     miner_tx_hash: bh.miner_tx_hash, pool_name: pool.name,
-    pool_type: pool.type, orphan: bh.orphan_status || false,
+    pool_type: pool.type, orphan: typeof bh.orphan_status === 'boolean' ? bh.orphan_status : null,
     tx_hashes: res.tx_hashes || [],
   };
 }
@@ -1746,6 +2088,16 @@ module.exports = async function handler(req, res) {
       const m = await handleMempool();
       data = m.projected_block;
 
+    } else if (sub === 'mempool/queue') {
+      data = await handleMempoolQueue();
+
+    } else if (sub === 'mempool/seat' || sub.startsWith('mempool/seat/')) {
+      const txid = sub.slice('mempool/seat/'.length);
+      if (!/^[0-9a-f]{64}$/i.test(txid)) {
+        res.status(400).json({ error: 'invalid txid' }); return;
+      }
+      data = await handleMempoolSeat(txid.toLowerCase());
+
     } else if (sub === 'blocks') {
       data = await handleBlocks(qs.limit);
 
@@ -1760,7 +2112,10 @@ module.exports = async function handler(req, res) {
       const info = await getVerifiedTipInfoRetry();
       data = {
         height: info?.height ? info.height - 1 : 0,   /* tip = info.height - 1 */
-        target: info?.target || 120,
+        /* The node's target, or null — never a 120 stand-in. The one reader
+           of this route (xmrirish-feed.ts chainTick) reads `height` only
+           (XMRIRISH-20261221-21 §3 item 11). */
+        target: typeof info?.target === 'number' && info.target > 0 ? info.target : null,
         difficulty: info?.difficulty || 0,
       };
 
@@ -2129,6 +2484,16 @@ module.exports.FEE_TIER_LABELS = FEE_TIER_LABELS;
 module.exports.noteFirstSightings = noteFirstSightings;
 module.exports.newFirstSeenState = newFirstSeenState;
 module.exports.handleMempool = handleMempool;
+/* D5 — the queue model's two routes and their shared read, for
+   api/_tests/verify-queue.mjs. */
+module.exports.readPool = readPool;
+module.exports.shapeMempool = shapeMempool;
+module.exports.shapeQueue = shapeQueue;
+module.exports.shapeSeat = shapeSeat;
+module.exports.handleMempoolQueue = handleMempoolQueue;
+module.exports.handleMempoolSeat = handleMempoolSeat;
+module.exports.QUEUE_LIST_MAX = QUEUE_LIST_MAX;
+module.exports.QUEUE_ASSUMPTIONS = QUEUE_ASSUMPTIONS;
 module.exports.rpc = rpc;
 module.exports.getVerifiedTipInfo = getVerifiedTipInfo;
 module.exports.validateGetInfo = validateGetInfo;
