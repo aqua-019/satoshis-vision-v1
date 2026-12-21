@@ -516,6 +516,14 @@ export const UNAVAILABLE_WORDS: Record<"loading" | "unlisted" | "failed" | "expi
   expired: "no pool list for over 150 s",
 };
 
+/** `pool_complete` in words: false, the read missed part of the pool; null, nobody can say. */
+const PARTIAL_WORDS: Record<string, string> = { true: "", false: "read in part", null: "may be in part" };
+
+/** Rows the read returned that the model seats nowhere (a double-spend flag, no usable weight or fee). */
+export function leftOutOfModel(a: QueueAnswer): number {
+  return a.blocks && a.beyond ? a.total - a.blocks.reduce((s, b) => s + b.txCount, a.beyond.txCount) : 0;
+}
+
 /** Pending weight: the model's own sums (its eight blocks and what lies beyond them), which cover a cut
  *  list too; with no model, every listed row's weight, or null when the list is cut or a weight is missing. */
 export function pendingWeight(a: QueueAnswer): number | null {
@@ -609,8 +617,10 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
 
   const peers: StripCell = { key: "peers", label: "peers", src: "network", value: DASH, unit: "", na: true, sub: "restricted RPC" };
 
-  if (qs.kind === "stale") {
-    const note = `${fAge(qs.age)} old`;
+  // A partial read makes every figure taken from it partial, the count included:
+  // `txs_total` is the rows the read RETURNED.
+  const note = a ? [qs.kind === "stale" ? `${fAge(qs.age)} old` : "", PARTIAL_WORDS[String(a.complete)]].filter(Boolean).join(" · ") : "";
+  if (note) {
     mempool.note = note;
     fee.note = note;
     fill.note = note;
@@ -632,7 +642,9 @@ export function queueNote(qs: QueueStatus): string {
     parts.push(`pool list ${fAge(qs.age)} old`);
   }
   if (qs.answer.truncated) parts.push(`first ${fI(qs.answer.rows.length)} of ${fI(qs.answer.total)} listed`);
-  if (qs.answer.complete !== true) parts.push("pool list incomplete");
+  if (qs.answer.complete !== true) parts.push(`pool list: ${PARTIAL_WORDS[String(qs.answer.complete)]}`);
+  const out = leftOutOfModel(qs.answer);
+  if (out > 0) parts.push(`${fI(out)} of ${fI(qs.answer.total)} tx not in the model`);
   return parts.join(" · ");
 }
 

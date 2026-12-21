@@ -218,6 +218,11 @@ R.group('5 · `model: null` and `truncated`');
   const ts2 = strip(t);
   R.ok(ts2.mempool.sub === 'first 12 of 4,200' && ts2.mempool.value === '4,200', `a cut list says "first n of N" ("${ts2.mempool.sub}")`);
   R.ok(ts2.fee.value === DASH && ts2.fill.value === '138', 'a cut list has no median fee (an em-dash, never a partial one); BLOCK FILL uses the model\'s own sums, which cover the whole pool');
+  const partQ = (complete, over = {}) => buildPage(input({ queue: { last: { answer: { ...okQ(rawQueue({ complete })), ...over }, at: T0 }, outcome: 'ok' } }));
+  const half = partQ(false);
+  R.ok(['mempool', 'fee', 'fill'].every((k) => strip(half)[k].note === 'read in part') && half.note === 'pool list: read in part' && strip(partQ(null)).fill.note === 'may be in part' && strip(partQ(true)).fill.note === undefined,
+    '`pool_complete` false marks the count, the fee and the fill as read in part; null says they may be');
+  R.ok(partQ(true, { total: 15 }).note === '3 of 15 tx not in the model' && partQ(true).note === '', 'rows the model seats nowhere are counted in the chain cell');
   const bare = okQ(rawQueue({ model: false }));
   R.ok(pendingWeight(bare) === 415_000 && pendingWeight({ ...bare, truncated: true }) === null, 'with no model the pending weight is the listed rows\' own, and a cut list then has none');
   R.ok(t.note.includes('first 12 of 4,200 listed'), 'the chain cell names the cut');
