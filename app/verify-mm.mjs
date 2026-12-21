@@ -104,7 +104,7 @@ const feeRowOf = (h) => {
 const mkFees = (w) => ({ source: 'blockfees', status: 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: heights(w, 40).map(feeRowOf) });
 const PRICE = { monero: { usd: 321.45, usd_24h_change: 1.23 }, bitcoin: { usd: 97_000, usd_24h_change: -0.4 } };
 
-const world = (over = {}) => ({ head: H, t: T0, queue: 'ok', blockReads: [], api: [], ...over });
+const world = (over = {}) => ({ head: H, t: T0, queue: 'ok', chain: 'ok', blockDelay: 0, blockReads: [], api: [], ...over });
 
 function handler(w) {
   return (route) => {
@@ -115,6 +115,8 @@ function handler(w) {
     if (p === '/api/xmr/mempool/queue') return json(mkQueue(w));
     if (p === '/api/xmr/mempool') return json(mkMempool());
     if (p === '/api/xmr/fees') return json({ tiers: TIERS });
+    // a failing chain read: `null` is what the feed sees, without the console noise of a 5xx
+    if (w.chain === 'down' && ['/api/xmr/tip', '/api/xmr/network', '/api/xmr/blocks'].includes(p)) return json(null);
     if (p === '/api/xmr/tip') return json({ height: w.head });
     if (p === '/api/xmr/network') return json(mkNetwork(w));
     if (p === '/api/xmr/blocks') return json(mkBlocks(w));
@@ -122,6 +124,7 @@ function handler(w) {
     if (bm) {
       const h = Number(bm[1]);
       w.blockReads.push(h);
+      if (w.blockDelay) return void setTimeout(() => json({ height: h, hash: hex('d'), tx_count: MINED_IDS.length, tx_hashes: MINED_IDS, timestamp: tsOf(h) }).catch(() => {}), w.blockDelay);
       return json({ height: h, hash: hex('d'), tx_count: MINED_IDS.length, tx_hashes: MINED_IDS, timestamp: tsOf(h) });
     }
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockrecord') return json(mkRecord(w));
@@ -336,6 +339,14 @@ await sect(async () => {
   })));
   R.ok(ctl.every((c) => c.tag === 'DIV' && c.tab === null && c.role === 'listitem' && c.cur !== 'pointer' && c.inner === 0 && c.label && c.label.length > 6),
     'slabs are not controls: no button, no tab stop, no pointer, and each has an accessible label', JSON.stringify(ctl.filter((c) => !(c.tag === 'DIV' && c.tab === null && c.cur !== 'pointer')).slice(0, 2)));
+  const rib = await S.page.evaluate(() => { const e = document.querySelector('.mm-rib'); e.focus(); return { tab: e.tabIndex, on: document.activeElement === e, scrolls: e.scrollWidth > e.clientWidth, name: e.getAttribute('aria-label') }; });
+  const x0 = await S.page.$eval('.mm-rib', (e) => e.scrollLeft);
+  await S.page.keyboard.press('ArrowRight');
+  await S.page.waitForTimeout(400);
+  R.ok(rib.tab === 0 && rib.on && rib.scrolls && !!rib.name && await S.page.$eval('.mm-rib', (e) => e.scrollLeft) > x0, 'the ribbon scrolls from the keyboard, so the oldest blocks are reachable without a pointer');
+  await S.page.$eval('.mm-rib', (e) => { e.scrollLeft = 0; e.blur(); });
+  R.ok(rb.find((x) => x.key === String(H)).label.includes('by fee tier 1 fastest') && await S.page.$eval(`[data-key="${MISSING}"] .mm-slab`, (e) => e.dataset.heat) === 'none' && await S.page.$eval(`[data-key="${H}"] .mm-slab`, (e) => e.dataset.heat) === 'ok',
+    'the band is in the label in words, and a slab with no fee row carries no heat');
   const chips = await S.page.$$eval('.mm-srcs .mm-pv', (els) => els.map((e) => e.textContent.trim()));
   R.ok(chips.join() === 'node,network,model,recorded,session', `the cell header names every source as a chip (${chips.join(' ')})`);
   const bases = await S.page.$eval('[data-mm-bases]', (e) => e.textContent);
@@ -429,6 +440,25 @@ await sect(async () => {
   await ctx.close();
 });
 
+await sect(async () => {
+  // the next block lands while this one's transaction list is still being read
+  const w = world({ blockDelay: 2500 });
+  const { ctx, page } = await open(w);
+  await ready(page);
+  await page.waitForTimeout(1200);
+  await page.clock.setFixedTime((T0 + SP) * 1000);
+  w.head = H + 1;
+  await page.waitForFunction(() => document.querySelector('.mm-rib')?.dataset.strokes === '1', null, { timeout: 8000 });
+  await page.waitForTimeout(900);
+  w.head = H + 2;
+  await page.waitForFunction(() => document.querySelector('.mm-rib')?.dataset.strokes === '2', null, { timeout: 8000 });
+  await page.waitForTimeout(3500);
+  const rb = await readRibbon(page);
+  R.ok(w.blockReads.join() === `${H + 1},${H + 2}` && [H + 1, H + 2].every((h) => rb.find((x) => x.key === String(h))?.audit === 'session'),
+    `two blocks in quick succession each keep their session audit (reads ${w.blockReads.join(', ')})`, rb.slice(3, 6).map((x) => `${x.key}:${x.audit}`).join(' '));
+  await ctx.close();
+});
+
 /* ══ §7 · reduced motion ══════════════════════════════════════════════════ */
 R.group('§7 · reduced motion — nothing is ever transformed');
 await sect(async () => {
@@ -495,18 +525,34 @@ await sect(async () => {
   const { ctx, page } = await open(w);
   await ready(page);
   w.queue = 'malformed';
+  await page.waitForFunction(() => document.querySelector('.mm-hd [data-mm-note]')?.textContent === 'the pool read failed · pool list 0 s old', null, { timeout: 6000 }).catch(() => {});
+  R.ok(await page.$eval('.mm-hd [data-mm-note]', (e) => e.textContent).catch(() => '') === 'the pool read failed · pool list 0 s old' && (await readStrip(page)).find((c) => c.key === 'mempool').value === '12' && (await readRibbon(page)).find((x) => x.kind === 'projected').state === 'ok',
+    'one failed read keeps the last good answer, and says at once that the read failed and how old the list is');
   await page.clock.setFixedTime((T0 + 45) * 1000);
-  await page.waitForFunction(() => document.querySelector('[data-mm-root]')?.dataset.queue === 'stale' && document.querySelector('[data-mm-fig="fill"] [data-mm-note]'), null, { timeout: 8000 });
+  await page.waitForFunction(() => document.querySelector('[data-mm-root]')?.dataset.queue === 'stale' && /45 s/.test(document.querySelector('[data-mm-fig="fill"] [data-mm-note]')?.textContent ?? ''), null, { timeout: 8000 });
   const st = await readStrip(page);
   const notes = Object.fromEntries(st.map((c) => [c.key, c.note]));
   const chain = await page.$eval('[data-mm-note]:not([data-mm-fig] *)', (e) => e.textContent).catch(() => '');
   R.ok(notes.mempool === ' · 45 s old' && notes.fee === ' · 45 s old' && notes.fill === ' · 45 s old' && notes.height === null && st.find((c) => c.key === 'mempool').value === '12',
     `stale: the last good answer stays, marked "45 s old" on the three figures it feeds (${JSON.stringify(notes)})`);
-  R.ok(chain === 'pool list 45 s old' && (await readRibbon(page)).find((x) => x.kind === 'projected').state === 'ok', `stale: the chain cell says so ("${chain}") and the projection still shows`);
+  R.ok(chain === 'the pool read failed · pool list 45 s old' && (await readRibbon(page)).find((x) => x.kind === 'projected').state === 'ok', `stale: the chain cell says so ("${chain}") and the projection still shows`);
   await page.clock.setFixedTime((T0 + 160) * 1000);
   await page.waitForFunction(() => document.querySelector('[data-mm-root]')?.dataset.queue === 'unavailable', null, { timeout: 8000 });
   await page.waitForTimeout(300);
   await unavailable(page, 'no pool list for over 150 s', 'expired');
+  await ctx.close();
+});
+
+await sect(async () => {
+  const w = world();
+  const { ctx, page } = await open(w);
+  await ready(page);
+  w.chain = 'down';
+  await page.clock.setFixedTime((T0 + 70) * 1000);
+  await page.waitForFunction(() => document.querySelector('[data-mm-fig="weight"] [data-mm-note]') && document.querySelector('[data-mm-fig="height"] [data-mm-note]'), null, { timeout: 8000 }).catch(() => {});
+  const n = Object.fromEntries((await readStrip(page)).map((c) => [c.key, c.note]));
+  R.ok(['height', 'next', 'hashrate', 'weight'].every((k) => n[k] === ' · 1 m old') && n.mempool === null && /block list 1 m old/.test(await page.$eval('.mm-hd [data-mm-note]', (e) => e.textContent).catch(() => '')),
+    `a failing chain feed marks HEIGHT, NEXT BLOCK, HASHRATE and WEIGHT with their age (${JSON.stringify(n)})`);
   await ctx.close();
 });
 
@@ -622,6 +668,35 @@ for (const vp of [{ width: 1440, height: 900, dpr: 1 }, { width: PHONE.width, he
   R.ok(lg.clash.length === 0, `${vp.width}px: no two of ${lg.n} text rows overlap`, lg.clash.slice(0, 5).join(' '));
   R.ok(lg.med === 0.5 && lg.lines === 12 && lg.struck.length === 0, `${vp.width}px: the dashed median line is at median ÷ limit (${lg.med}) on ${lg.lines} slabs and runs through no figure`, lg.struck.slice(0, 5).join(' '));
   if (process.env.MM_SHOT_DIR) await page.screenshot({ path: join(process.env.MM_SHOT_DIR, `mm-${vp.width}.png`), fullPage: true });
+  // Contrast at the encodings' worst case: every slab full and at heat 1, every forecast cell at the median.
+  const ct = await page.evaluate(() => {
+    const root = document.querySelector('[data-mm-root]');
+    for (const s of root.querySelectorAll('.mm-slab')) { s.style.setProperty('--fill', '1'); s.style.setProperty('--heat', '1'); }
+    for (const c of root.querySelectorAll('.mm-fc > div')) c.style.setProperty('--w', '1');
+    const cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const paint = (layers) => { cv.clearRect(0, 0, 1, 1); for (const l of layers) { cv.fillStyle = l; cv.fillRect(0, 0, 1, 1); } return [...cv.getImageData(0, 0, 1, 1).data]; };
+    const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const bg = getComputedStyle(root).backgroundColor;
+    const low = [];
+    let n = 0, min = 99;
+    const test = (e, ground) => {
+      const a = lum(paint([...ground, getComputedStyle(e).color])), b = lum(paint(ground));
+      const c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      n++; min = Math.min(min, c);
+      if (c < 4.5) low.push(`${e.className || e.tagName}"${e.textContent.trim().slice(0, 16)}" ${c.toFixed(2)}`);
+    };
+    const texts = (r) => [...r.querySelectorAll('*')].filter((e) => [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim()));
+    for (const f of root.querySelectorAll('.mm-face')) {
+      const s = f.closest('.mm-slab');
+      const tint = getComputedStyle(f, s.classList.contains('mm-slab--proj') ? '::after' : '::before');
+      const g = [bg, getComputedStyle(f).backgroundColor, ...(tint.display === 'none' || tint.content === 'none' ? [] : [tint.backgroundColor])];
+      for (const e of texts(f)) test(e, g);
+    }
+    for (const c of root.querySelectorAll('.mm-fc > div')) for (const e of texts(c)) test(e, [bg, getComputedStyle(c).backgroundColor]);
+    for (const e of [...root.querySelectorAll('.mm-vt, .mm-chr, .mm-hd, .mm-gl, .mm-h, .mm-asm')].flatMap((r) => [r, ...texts(r)]).filter((e) => [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim()) && e.tagName !== 'S')) test(e, [bg, e.closest('.mm-vt') ? getComputedStyle(root.querySelector('.mm-vit')).backgroundColor : 'transparent']);
+    return { n, min: min.toFixed(2), low };
+  });
+  R.ok(ct.n > 100 && ct.low.length === 0, `${vp.width}px: ${ct.n} texts are at least 4.5:1 with every slab full and at its hottest (lowest ${ct.min})`, ct.low.slice(0, 6).join(' · '));
   await ctx.close();
 });
 

@@ -113,6 +113,16 @@ export function useMmReads(newest: number | null): MmReads {
   // The session audit: one block read per arrival, and only for a block this
   // session holds a projection for.
   const seenNewest = React.useRef<number | null>(null);
+  // Aborted on unmount only: a block that lands while the last one's list is still
+  // being read must not cost that block its audit.
+  const inFlight = React.useRef(new Set<AbortController>());
+  React.useEffect(() => {
+    const set = inFlight.current;
+    return () => {
+      for (const c of set) c.abort();
+      set.clear();
+    };
+  }, []);
   React.useEffect(() => {
     const prev = seenNewest.current;
     seenNewest.current = newest;
@@ -121,10 +131,12 @@ export function useMmReads(newest: number | null): MmReads {
     const t0 = nowS();
     if (!projections.current.some((p) => p.height === H && t0 - p.t <= QUEUE_MAX_AGE_S)) return;
     const ctrl = new AbortController();
+    inFlight.current.add(ctrl);
     void (async () => {
       const raw = await getJSON<{ height?: unknown; tx_count?: unknown; tx_hashes?: unknown }>(`/api/xmr/block/${H}`, {
         signal: ctrl.signal,
       });
+      inFlight.current.delete(ctrl);
       if (ctrl.signal.aborted || raw === null || typeof raw !== "object") return;
       // The list must be the block's whole list: an absent `tx_hashes` reads
       // as [] on the wire, so its length is checked against the header count
@@ -145,7 +157,6 @@ export function useMmReads(newest: number | null): MmReads {
         return next;
       });
     })();
-    return () => ctrl.abort();
   }, [newest]);
 
   return { queue, record, fees, sessionAudits };

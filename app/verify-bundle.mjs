@@ -2423,15 +2423,15 @@ const CHUNK_BAND = 4;
  * where it reds them. The chunk count is NOT carved: the chunk is real.
  *
  * Measured on the final MM-1 tree (Node 22, gzip -9):
- *   assets/mm-*.js    raw 27,762 · gzip 9,335
- *   assets/mm-*.css   gzip 3,182
+ *   assets/mm-*.js    raw 28,736 · gzip 9,675
+ *   assets/mm-*.css   gzip 3,204
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 31_927,
-  jsGz: 10_736,
-  cssGz: 3_660,
+  jsRaw: 33_047,
+  jsGz: 11_127,
+  cssGz: 3_685,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));

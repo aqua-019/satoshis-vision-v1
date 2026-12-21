@@ -195,13 +195,14 @@ function BandView({ band }: { band: Band | null }) {
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 
 function Mined({ s, agg, unlock }: { s: MinedSlab; agg: Agg; unlock: number }) {
-  const style: CSSVars = { "--fill": s.fill === null ? 0 : s.fill.toFixed(3), "--heat": s.heat.toFixed(3) };
+  const style: CSSVars = { "--fill": s.fill === null ? 0 : s.fill.toFixed(3), "--heat": (s.heat ?? 0).toFixed(3) };
   return (
     <div
       className="mm-slab"
       data-conf={Math.min(s.conf, unlock)}
       data-c6={s.conf >= 6 && !s.unlocked ? 1 : 0}
       data-fill={s.fill === null ? "none" : "ok"}
+      data-heat={s.heat === null ? "none" : "ok"}
       style={style}
     >
       <span className="mm-top" />
@@ -396,6 +397,7 @@ function Ribbon({
       ref={ref}
       role="list"
       aria-label="Block ribbon: queued, projected, then the last eleven mined blocks"
+      tabIndex={0}
       data-strokes="0"
       data-median={medianAt === null ? "none" : "ok"}
       style={medianAt === null ? undefined : ({ "--med": medianAt.toFixed(4) } as CSSVars)}
@@ -478,6 +480,10 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const [agg, setAgg] = React.useState<Agg>("median");
   const assumptionsId = React.useId();
 
+  const { blocks: sb, network: sn } = data.status;
+  const blocksStaleAt = sb.phase === "stale" ? sb.at / 1000 : null;
+  const networkStaleAt = sn.phase === "stale" ? sn.at / 1000 : null;
+
   const page = React.useMemo(
     () =>
       buildPage({
@@ -492,6 +498,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         fees: freshFeed(reads.fees, now),
         sessionAudits: reads.sessionAudits,
         agg,
+        blocksStaleAt,
+        networkStaleAt,
         unlock,
       }),
     [
@@ -506,6 +514,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
       reads.fees,
       reads.sessionAudits,
       agg,
+      blocksStaleAt,
+      networkStaleAt,
       unlock,
     ],
   );

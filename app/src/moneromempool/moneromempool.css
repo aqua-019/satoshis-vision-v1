@@ -274,6 +274,10 @@
   scrollbar-width: thin;
   scrollbar-color: var(--i20) transparent;
 }
+.mm .mm-rib:focus-visible {
+  outline: 2px solid var(--fo);
+  outline-offset: -2px;
+}
 .mm .mm-it {
   flex: 0 0 auto;
 }
@@ -308,6 +312,10 @@
 }
 .mm .mm-slab[data-fill="none"] .mm-face::before {
   display: none;
+}
+/* no fee row: the fill is known, the heat is not, so it is drawn in ink */
+.mm .mm-slab[data-heat="none"] .mm-face::before {
+  background: rgba(var(--ink), 0.08);
 }
 /* The mockup's skewX(-40deg) top and skewY(-50deg) side, as clipped boxes:
    tan 40° × 0.192 = 0.161 and tan 50° × 0.16 = 0.1907 of --size. */
@@ -361,17 +369,18 @@
   font-weight: 500;
   line-height: 1.1;
 }
+/* Every row on a face is full ink: on a full, hot slab anything fainter falls
+   under 4.5:1. Size and weight carry the order instead. */
 .mm .mm-sz small {
   font-size: 12px;
-  color: var(--i60);
+  color: var(--tx);
   margin-left: 2px;
 }
 .mm .mm-fee {
   font-size: 12px;
-  color: var(--i60);
+  color: var(--tx);
   margin-top: 3px;
 }
-/* Ink, not orange: a hot, full slab puts an orange tint behind this row. */
 .mm .mm-med {
   margin-top: auto;
   font-size: 12px;
@@ -382,11 +391,11 @@
 }
 .mm .mm-txs {
   font-size: 12px;
-  color: var(--i85);
+  color: var(--tx);
 }
 .mm .mm-age {
   font-size: 12px;
-  color: var(--i50);
+  color: var(--tx);
 }
 .mm .mm-voice {
   font-family: var(--fv);
@@ -439,6 +448,9 @@
 .mm .mm-h > span {
   display: block;
   color: var(--i35);
+}
+.mm .mm-dt {
+  white-space: nowrap;
 }
 .mm .mm-dt b {
   color: var(--ac);
@@ -623,7 +635,7 @@
   font-weight: 500;
 }
 .mm .mm-fc span {
-  color: var(--i35);
+  color: var(--i50);
 }
 .mm .mm-fc-words {
   font: 12px/1.5 var(--fm);

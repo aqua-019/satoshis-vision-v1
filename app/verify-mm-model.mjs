@@ -20,7 +20,7 @@ import {
   DASH, QUEUE_STALE_S, QUEUE_MAX_AGE_S, MEAN_MIN_ROWS, RIBBON_MINED, RECORD_MAX_AGE_S,
   BLOCK_FIELDS, FEE_FIELDS,
   parseQueue, parseBlockRecord, parseBlockFees, freshFeed, meanInterval,
-  projectionOf, auditSession, pickProjection, queueStatus, buildPage,
+  projectionOf, auditSession, pickProjection, pendingWeight, queueStatus, buildPage,
   fI, fKB, fXMR, fAge, fClk, heatOf, tierRank,
 } from './src/moneromempool/model.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
@@ -106,7 +106,7 @@ const input = (over = {}) => ({
   now: T0, blocks: chain, difficulty: 7.7e11, target: 120, weightLimit: 600_000, weightMedian: 300_000,
   queue: { last: { answer: okQ(), at: T0 - 3 }, outcome: 'ok' },
   record: parseBlockRecord(rawRecord(recRows)), fees: parseBlockFees(rawFees(feeRows)),
-  sessionAudits: new Map(), agg: 'median', unlock: CONF_UNLOCK, ...over,
+  sessionAudits: new Map(), agg: 'median', blocksStaleAt: null, networkStaleAt: null, unlock: CONF_UNLOCK, ...over,
 });
 const strip = (p) => Object.fromEntries(p.strip.map((c) => [c.key, c]));
 const mined = (p) => p.ribbon.filter((x) => x.kind === 'mined');
@@ -170,6 +170,9 @@ R.group('3 · item 6 — live, stale with its age, unavailable');
   R.ok(q(QUEUE_STALE_S).kind === 'live', `an answer ${QUEUE_STALE_S} s old is live`);
   R.ok(q(QUEUE_STALE_S + 1).kind === 'stale' && q(QUEUE_STALE_S + 1).age === QUEUE_STALE_S + 1, `an answer ${QUEUE_STALE_S + 1} s old is stale and carries its age`);
   R.ok(q(QUEUE_MAX_AGE_S, 'failed').kind === 'stale', `a failed read keeps the last good answer up to ${QUEUE_MAX_AGE_S} s`);
+  const held = buildPage(input({ queue: { last: { answer: a, at: T0 - 5 }, outcome: 'failed' } }));
+  R.ok(q(5, 'failed').kind === 'stale' && q(5, 'unlisted').cause === 'unlisted' && held.note === 'the pool read failed · pool list 5 s old' && strip(held).fill.note === '5 s old',
+    `a held answer is never passed off as current: the newest read's failure is named at once ("${held.note}")`);
   R.ok(q(QUEUE_MAX_AGE_S + 1).kind === 'unavailable' && q(QUEUE_MAX_AGE_S + 1).reason === 'expired', `past ${QUEUE_MAX_AGE_S} s it is unavailable`);
   R.ok(queueStatus({ last: null, outcome: 'unlisted' }, T0).reason === 'unlisted'
     && queueStatus({ last: null, outcome: 'failed' }, T0).reason === 'failed'
@@ -179,6 +182,10 @@ R.group('3 · item 6 — live, stale with its age, unavailable');
   const s = strip(st);
   R.ok(s.mempool.note === '45 s old' && s.fee.note === '45 s old' && s.fill.note === '45 s old' && s.height.note === undefined,
     'a stale answer marks the three figures it feeds with "45 s old", and no other');
+  const down = buildPage(input({ blocksStaleAt: T0 - 90, networkStaleAt: T0 - 200 }));
+  const d = strip(down);
+  R.ok(d.height.note === '1 m old' && d.next.note === '1 m old' && d.hashrate.note === '3 m old' && d.weight.note === '3 m old' && d.mempool.note === undefined && down.note === 'block list 1 m old',
+    'a failing block list or network read marks the figures it feeds with their age');
   R.ok(st.note.includes('pool list 45 s old'), `the chain cell says how old the pool list is ("${st.note}")`);
 }
 
@@ -210,7 +217,9 @@ R.group('5 · `model: null` and `truncated`');
   const t = buildPage(input({ queue: { last: { answer: okQ(rawQueue({ truncated: true })), at: T0 }, outcome: 'ok' } }));
   const ts2 = strip(t);
   R.ok(ts2.mempool.sub === 'first 12 of 4,200' && ts2.mempool.value === '4,200', `a cut list says "first n of N" ("${ts2.mempool.sub}")`);
-  R.ok(ts2.fill.value === DASH && ts2.fee.value === DASH, 'a cut list leaves pending weight and median fee as em-dashes, never a partial sum');
+  R.ok(ts2.fee.value === DASH && ts2.fill.value === '138', 'a cut list has no median fee (an em-dash, never a partial one); BLOCK FILL uses the model\'s own sums, which cover the whole pool');
+  const bare = okQ(rawQueue({ model: false }));
+  R.ok(pendingWeight(bare) === 415_000 && pendingWeight({ ...bare, truncated: true }) === null, 'with no model the pending weight is the listed rows\' own, and a cut list then has none');
   R.ok(t.note.includes('first 12 of 4,200 listed'), 'the chain cell names the cut');
 }
 
@@ -263,6 +272,7 @@ R.group('7 · the ribbon — queued, projected, now, eleven mined, the unlock li
   R.ok(few.count === 29 && meanInterval(few) === null && kindOf(buildPage(input({ record: few })), 'projected').eta === '~2:00 target'
     && meanInterval(enough) !== null && MEAN_MIN_ROWS === 30,
     'with 29 timed rows there is no mean and the target is named; with 30 there is a mean');
+  R.ok(kindOf(buildPage(input({ record: null, target: 0 })), 'projected').eta === DASH, 'with neither a mean nor a target the wait is an em-dash, never a default');
   const pm = kindOf(buildPage(input({ agg: 'mean' })), 'projected');
   R.ok(pm.rate === fI(Math.floor(okQ().blocks[0].fees / 255_000)), `MEAN prints fees ÷ weight on the projected slab (${pm.rate})`);
   const q = kindOf(p, 'queued');
@@ -291,7 +301,8 @@ R.group('8 · mined slabs — node figures, fee rows, never a neighbour\'s value
   R.ok(m1.payouts === '717 payouts' && m0.payouts === '1 payout', 'payouts come from the block record');
   R.ok(m0.band.ranks.join('') === '00123' && m0.band.total === 5,
     `mined bands come from n3..n0, highest tier first (${m0.band.ranks.join('')})`);
-  R.ok(m0.heat > 0 && m0.heat === heatOf(40_000) && byH(p, H - 2).heat === 0, `heat is from the fee row's median rate (${m0.heat.toFixed(3)}), and 0 with no row`);
+  R.ok(m0.heat > 0 && m0.heat === heatOf(40_000) && byH(p, H - 2).heat === null, `heat is from the fee row's median rate (${m0.heat.toFixed(3)}), and none with no row`);
+  R.ok(m0.label.endsWith('by fee tier 2 fastest, 1 fast, 1 normal, 1 slow') && !m2.label.includes('tier'), 'the band is in the slab\'s label in words, and absent with no fee row');
   const qOff = buildPage(input({ queue: { last: null, outcome: 'failed' } }));
   const fOff = buildPage(input({ fees: null }));
   R.ok(byH(qOff, H).rate === m0.rate && byH(qOff, H).fees === m0.fees && kindOf(fOff, 'projected').rate === kindOf(p, 'projected').rate
@@ -370,7 +381,7 @@ R.group('11 · pickProjection — the block that directly follows the projection
 /* ══ 12 · formatting and the forecast ═════════════════════════════════════ */
 R.group('12 · formatters and the forecast');
 {
-  R.ok(fI(1234567) === '1,234,567' && fI(999) === '999' && fKB(287_654) === '287.7' && fXMR(1_234_567_890) === '0.0012'
+  R.ok(fI(1234567) === '1,234,567' && fI(999) === '999' && fKB(287_654) === '287.7' && fXMR(1_234_567_890) === '0.0012' && fXMR(30_000_000) === '<0.0001' && fXMR(50_000_000) === '0.0001' && fXMR(0) === '0.0000'
     && fAge(41) === '41 s' && fAge(240) === '4 m' && fAge(7300) === '2 h' && fClk(122) === '2:02',
     'fI · fKB · fXMR · fAge · fClk port the mockup\'s arithmetic');
   const f = buildPage(input()).forecast;

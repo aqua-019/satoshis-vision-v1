@@ -411,7 +411,8 @@ export function pickProjection(cands: readonly Projection[], blockHeight: number
 export const fI = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 /** Kilobytes of 1,000 bytes, one decimal (the mockup's `fKB`). */
 export const fKB = (b: number): string => (b / 1000).toFixed(1);
-export const fXMR = (p: number): string => (p / 1e12).toFixed(4);
+/** XMR to four decimals; a fee too small for them reads "<0.0001", never "0.0000". */
+export const fXMR = (p: number): string => (p > 0 && p < 5e7 ? "<0.0001" : (p / 1e12).toFixed(4));
 /** "12 s", "4 m", "2 h" — the mockup's `fAgeS`. */
 export const fAge = (s: number): string => {
   const v = Math.max(0, Math.round(s));
@@ -455,6 +456,9 @@ export interface PageInput {
   fees: RecordFeed<FeeRow> | null;
   sessionAudits: ReadonlyMap<number, Audit>;
   agg: Agg;
+  /** Unix s of the last good block list / network read when that endpoint is failing now, else null. */
+  blocksStaleAt: number | null;
+  networkStaleAt: number | null;
   /** The confirmations at which an output unlocks: `CONF_UNLOCK` from
    *  mempool/conf.ts, handed in by the door (pages/MempoolPage.tsx) so this
    *  chunk does not depend on the chunk that module lands in. */
@@ -472,26 +476,32 @@ export interface StripCell {
   sub: string;
   /** The value reads as missing (dimmed). */
   na: boolean;
-  /** "45 s old" when the figure comes from a queue answer past QUEUE_STALE_S. */
+  /** "45 s old" when the read the figure comes from is failing or past its stale limit. */
   note?: string;
 }
 
 export type QueueStatus =
   | { kind: "live"; age: number; answer: QueueAnswer }
-  | { kind: "stale"; age: number; answer: QueueAnswer }
+  /** Past QUEUE_STALE_S, or held over a newer read that gave no list (`cause` says which). */
+  | { kind: "stale"; age: number; answer: QueueAnswer; cause: "unlisted" | "failed" | null }
   | { kind: "unavailable"; reason: "loading" | "unlisted" | "failed" | "expired" };
 
 /**
  * Item 6. The last answer whose pool list was read is used while it is no older
  * than QUEUE_MAX_AGE_S, and is marked with its age past QUEUE_STALE_S; a read
  * that failed or an answer with no pool list never replaces it, so one dropped
- * poll does not blank the page. With no such answer, or one past the limit,
- * the page is in the unavailable state and says why.
+ * poll does not blank the page — but the answer it leaves standing is no longer
+ * the newest word, so it is marked with its age AT ONCE and the cause is named.
+ * With no such answer, or one past the limit, the page is in the unavailable
+ * state and says why.
  */
 export function queueStatus(q: QueueHeld, now: number): QueueStatus {
   if (q.last) {
     const age = Math.max(0, now - q.last.at);
-    if (age <= QUEUE_MAX_AGE_S) return { kind: age > QUEUE_STALE_S ? "stale" : "live", age, answer: q.last.answer };
+    const cause = q.outcome === "failed" || q.outcome === "unlisted" ? q.outcome : null;
+    if (age <= QUEUE_MAX_AGE_S) {
+      return age > QUEUE_STALE_S || cause ? { kind: "stale", age, answer: q.last.answer, cause } : { kind: "live", age, answer: q.last.answer };
+    }
     return { kind: "unavailable", reason: "expired" };
   }
   if (q.outcome === "unlisted") return { kind: "unavailable", reason: "unlisted" };
@@ -506,8 +516,10 @@ export const UNAVAILABLE_WORDS: Record<"loading" | "unlisted" | "failed" | "expi
   expired: "no pool list for over 150 s",
 };
 
-/** Pending weight: every listed row's weight, or null when the list is cut or a weight is missing. */
+/** Pending weight: the model's own sums (its eight blocks and what lies beyond them), which cover a cut
+ *  list too; with no model, every listed row's weight, or null when the list is cut or a weight is missing. */
 export function pendingWeight(a: QueueAnswer): number | null {
+  if (a.blocks && a.beyond) return a.blocks.reduce((s, b) => s + b.weight, a.beyond.weight);
   if (a.truncated) return null;
   let w = 0;
   for (const r of a.rows) {
@@ -603,6 +615,11 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
     fee.note = note;
     fill.note = note;
   }
+  const mark = (at: number | null, ...cells: StripCell[]) => {
+    if (at !== null) for (const c of cells) if (!c.na) c.note = `${fAge(i.now - at)} old`;
+  };
+  mark(i.blocksStaleAt, height, next);
+  mark(i.networkStaleAt, hashrate, weight);
   return [height, mempool, fee, next, hashrate, weight, fill, peers];
 }
 
@@ -610,7 +627,10 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
 export function queueNote(qs: QueueStatus): string {
   if (qs.kind === "unavailable") return UNAVAILABLE_WORDS[qs.reason];
   const parts: string[] = [];
-  if (qs.kind === "stale") parts.push(`pool list ${fAge(qs.age)} old`);
+  if (qs.kind === "stale") {
+    if (qs.cause) parts.push(UNAVAILABLE_WORDS[qs.cause]);
+    parts.push(`pool list ${fAge(qs.age)} old`);
+  }
   if (qs.answer.truncated) parts.push(`first ${fI(qs.answer.rows.length)} of ${fI(qs.answer.total)} listed`);
   if (qs.answer.complete !== true) parts.push("pool list incomplete");
   return parts.join(" · ");
@@ -635,7 +655,8 @@ export interface MinedSlab {
   unlocked: boolean;
   /** 0..1, weight ÷ the limit; null when either is unknown. */
   fill: number | null;
-  heat: number;
+  /** 0..1 from the fee row's median rate; null (no tint) with no fee row. */
+  heat: number | null;
   size: string;
   fees: string;
   rate: string;
@@ -723,6 +744,14 @@ function feeBand(f: FeeRow): Band {
   return { ranks, total: f.txs };
 }
 
+/** The band as words, for the slab's label: the canvas itself is hidden from assistive technology. */
+function bandWords(b: Band | null): string {
+  if (!b || !b.total) return "";
+  const n = [0, 0, 0, 0];
+  for (const r of b.ranks) n[r]++;
+  return `; by fee tier ${n.map((x, r) => `${fI(x)} ${TIER_LABELS[3 - r]}`).join(", ")}`;
+}
+
 function auditTitle(src: "session" | "recorded", a: Audit, height: number): string {
   const v = (x: number | null) => (x === null ? DASH : fI(x));
   return `Block ${fI(height)} audit (${src === "session" ? "this session" : "recorded"}): projected ${v(a.projected)} · matched ${v(a.matched)} · left out ${v(a.leftOut)} · pulled ${v(a.pulled)} · unseen ${v(a.unseen)} · projection ${fAge(a.age)} old`;
@@ -767,7 +796,7 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
   }
 
   /* projected: blocks[0] */
-  const eta = mean !== null ? `~${fClk(mean)} mean` : `~${fClk(i.target > 0 ? i.target : 120)} target`;
+  const eta = mean !== null ? `~${fClk(mean)} mean` : i.target > 0 ? `~${fClk(i.target)} target` : DASH;
   let projected: ProjectedSlab;
   const pBase = { kind: "projected" as const, key: pKey, height: newest === null ? null : newest + 1 };
   if (!a) {
@@ -785,13 +814,14 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
     let acc = 0;
     const stops = tot > 0 ? (byRank.map((x) => { acc += x; return Math.round((acc / tot) * 1000) / 10; }) as [number, number, number, number]) : null;
     const rate = b.txCount === 0 ? "empty" : i.agg === "mean" ? fI(Math.floor(b.fees / b.weight)) : b.median === null ? DASH : fI(b.median);
+    const band = rowsBand(rows1, b.txCount);
     projected = {
       ...pBase, state: "ok", words: "projected · model",
       fill: limit === null ? null : Math.min(1, b.weight / limit),
       stops,
       size: fKB(b.weight), fees: fXMR(b.fees), rate, txs: `${fI(b.txCount)} tx`, eta,
-      band: rowsBand(rows1, b.txCount),
-      label: `Projected next block${pBase.height === null ? "" : ` ${fI(pBase.height)}`}: ${fKB(b.weight)} KB, ${fI(b.txCount)} transactions (model)`,
+      band,
+      label: `Projected next block${pBase.height === null ? "" : ` ${fI(pBase.height)}`}: ${fKB(b.weight)} KB, ${fI(b.txCount)} transactions (model)${bandWords(band)}`,
       title: [`Projected by the queue model${qs.kind === "stale" ? ` · answer ${fAge(qs.age)} old` : ""}.`, m.rule, "Assumptions:", ...m.assumptions.map((x) => `· ${x}`)].filter(Boolean).join("\n"),
     };
   }
@@ -810,6 +840,7 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
     const rec = i.record?.rows.get(blk.height);
     const rate = !f ? DASH : f.txs === 0 ? "empty" : i.agg === "mean" ? (f.bytes > 0 ? fI(Math.floor(f.fees / f.bytes)) : DASH) : f.rateMedian === null ? DASH : fI(f.rateMedian);
     const payouts = rec && rec.payouts !== null ? `${fI(rec.payouts)} payout${rec.payouts === 1 ? "" : "s"}` : null;
+    const band = f ? feeBand(f) : null;
     items.push({
       kind: "mined",
       key: String(blk.height),
@@ -817,7 +848,7 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
       conf,
       unlocked: conf >= i.unlock,
       fill: weight === null || limit === null ? null : Math.min(1, weight / limit),
-      heat: f && f.rateMedian !== null ? heatOf(f.rateMedian) : 0,
+      heat: f ? (f.rateMedian === null ? 0 : heatOf(f.rateMedian)) : null,
       size: weight === null ? DASH : fKB(weight),
       fees: f ? fXMR(f.fees) : DASH,
       rate,
@@ -826,8 +857,8 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
       delta: dt !== null && dt > 0 ? fClk(dt) : DASH,
       payouts,
       audit: auditMark(blk.height, i.sessionAudits.get(blk.height), rec),
-      band: f ? feeBand(f) : null,
-      label: `Block ${fI(blk.height)}, ${conf} confirmation${conf === 1 ? "" : "s"}, ${weight === null ? DASH : fKB(weight)} KB, ${fI(blk.txs)} transactions`,
+      band,
+      label: `Block ${fI(blk.height)}, ${conf} confirmation${conf === 1 ? "" : "s"}, ${weight === null ? DASH : fKB(weight)} KB, ${fI(blk.txs)} transactions${bandWords(band)}`,
     });
   }
   return items;
@@ -864,6 +895,6 @@ export function buildPage(i: PageInput): Page {
     medianAt: i.weightMedian > 0 && i.weightLimit > 0 ? Math.min(1, i.weightMedian / i.weightLimit) : null,
     assumptions: m ? m.assumptions : null,
     rule: m ? m.rule : null,
-    note: queueNote(qs),
+    note: [queueNote(qs), i.blocksStaleAt === null ? "" : `block list ${fAge(i.now - i.blocksStaleAt)} old`].filter(Boolean).join(" · "),
   };
 }
