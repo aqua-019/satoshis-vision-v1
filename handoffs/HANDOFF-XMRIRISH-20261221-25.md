@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261221-25
 branch: claude/dreamy-volta-1ase5h
 target: main
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-21
 written_by: cowork
 owner: claude-code
 ---
@@ -172,15 +173,15 @@ Measured by L2 on `main` at `17b4690` and on production on 21 Dec. Re-measure li
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-viewkey.mjs` passes every case in item 8 by name, each shown failing once on a broken subject.
-- [ ] `verify-record.mjs` passes every case in item 9 by name, each shown failing once on a broken subject; its earlier cases are green or changed on purpose and listed in §7.
-- [ ] `git diff origin/main HEAD -- api/xmr.js api/_queue.js vercel.json` prints nothing.
-- [ ] `git diff --name-only origin/main HEAD` lists only: `api/_viewkey.js`, `api/_pool-keys.js`, `api/_record-core.js`, `api/cron/record.js`, `api/feeds.js`, `api/_tests/verify-viewkey.mjs`, `api/_tests/verify-record.mjs`, `.github/workflows/ci.yml`, `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and this handoff.
-- [ ] `grep -rn` for each of the five view keys finds it only in `api/_pool-keys.js`, the test fixtures and this handoff.
-- [ ] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 B delta), every `api/_tests/verify-*.mjs` and the six offline app gates: green.
-- [ ] `security-auditor` returned no open finding of Medium or higher, and the gate re-judgment is recorded.
-- [ ] §7 complete, including which entries are enabled and where each source is.
-- [ ] Pushed, the draft pull request into `main` open, the stamp commit pushed, CI green on the latest commit.
+- [x] `verify-viewkey.mjs` passes every case in item 8 by name, each shown failing once on a broken subject.
+- [x] `verify-record.mjs` passes every case in item 9 by name, each shown failing once on a broken subject; its earlier cases are green or changed on purpose and listed in §7.
+- [x] `git diff origin/main HEAD -- api/xmr.js api/_queue.js vercel.json` prints nothing.
+- [x] `git diff --name-only origin/main HEAD` lists only: `api/_viewkey.js`, `api/_pool-keys.js`, `api/_record-core.js`, `api/cron/record.js`, `api/feeds.js`, `api/_tests/verify-viewkey.mjs`, `api/_tests/verify-record.mjs`, `.github/workflows/ci.yml`, `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and this handoff.
+- [x] `grep -rn` for each of the five view keys finds it only in `api/_pool-keys.js`, the test fixtures and this handoff.
+- [x] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 B delta), every `api/_tests/verify-*.mjs` and the six offline app gates: green.
+- [x] `security-auditor` returned no open finding of Medium or higher, and the gate re-judgment is recorded.
+- [x] §7 complete, including which entries are enabled and where each source is.
+- [ ] Pushed, the draft pull request into `main` open, the stamp commit pushed, CI green on the latest commit. — *Pushed, draft PR #254 open and stamp commit pushed: done. CI is judged on this stamp commit itself, after it is pushed, so it cannot be ticked in it; the result is reported on the pull request.*
 
 ## 6 · VERIFY COMMANDS
 
@@ -199,31 +200,216 @@ cd .. && git diff --name-only origin/main HEAD && git diff --stat origin/main
 
 ## 7 · REPORT
 
-status:
-archived-closed:
-pr (into main):
-branch (the session's):
+status: done
+archived-closed: 2026-12-21
+pr (into main): #254 · https://github.com/aqua-019/satoshis-vision-v1/pull/254 (draft)
+branch (the session's): claude/dreamy-volta-1ase5h
 commits:
-base SHA (main):
-node version(s):
+- `e8ad1ca` docs(handoffs): open XMRIRISH-20261221-25
+- `183b1aa` feat(api): the view-key prover and the pool registry (Part A)
+- `d4f7ac0` feat(api): record who mined each block, and let fee rows catch up (Parts B and C, one commit because both live in `api/cron/record.js`)
+- `a3bb9e2` test(api): gate the view-key prover, the attribution ring and the fees catch-up (Part D)
+- then this stamp commit
+base SHA (main): `17b46908116ed76c537a21f3519c0911802c64f7`. Re-fetched before the push and before this commit: unchanged.
+node version(s): v22.23.5 locally. CI uses the workflow's `22`.
 files added or changed:
-registry (id · enabled · source · checked · a·G==A):
-sources (id · found or not · what was tried) and any entry disabled (id · why):
-cases in verify-viewkey (name · the probe that failed it):
-cases in verify-record (name · the probe that failed it):
-assertions changed (gate · check · why):
-why fees=skipped on a slow run (the condition, with the line):
-security-auditor result:
-gate re-judgment (who · verdict):
+- `api/_viewkey.js` (new, 1,004 lines): the prover. Own Keccak-256, Ed25519 arithmetic, Monero base58 decoder and extra-field reader, plus `checkRegistry` and `proveCoinbase`. No import, no store, no network, no log line.
+- `api/_pool-keys.js` (new, 129 lines): `POOL_KEYS_VERSION = 1` and the five entries, deeply frozen.
+- `api/_record-core.js`: the attribution ring (key, caps, `ATTR_FIELDS`, `ATTR_RULE`, `attrRow`, `attrRowValid`, `appendAttrRows`, `attrSummary`, `attrRegistry`, the live and degraded envelopes); `FEES_RETRY_BLOCKS` 30; `new1m().meta` gains `lastAttr` and `firstBlock`.
+- `api/cron/record.js`: the attr part between the block and fees parts, `attr=` on the log line and `attr` in the response, the fees catch-up, and the header.
+- `api/feeds.js`: `src=blockattr`.
+- `api/_tests/verify-viewkey.mjs` (new, 15 cases) and its step `Gate: view-key prover` in `.github/workflows/ci.yml`.
+- `api/_tests/verify-record.mjs`: 118 → 148 cases.
+- Stamp commit: `app/src/data/siteVersion.ts`, `handoffs/LOG.md`, this file.
+registry (id · enabled · source · checked · a·G==A), all at version 1:
+- `supportxmr` · enabled · null · null · yes
+- `hashvault` · enabled · null · null · yes
+- `moneroocean` · enabled · null · null · yes
+- `xmrpoolEu` · enabled · null · null · yes
+- `ownblock` · enabled · null · null · yes
+sources (id · found or not · what was tried) and any entry disabled (id · why): none found, none disabled. The session's network policy refused all five pool sites (HTTP 403 from the proxy, not from the pools), and its GitHub access covers this repository only, so no pool repository could be read either. No link was guessed: `source` and `checked` are null everywhere, for L2 to add in a later registry version.
+cases in verify-viewkey (name · the probe that failed it): 15, all green. 163 mutants on isolated copies: 157 red where expected, 6 that nothing can turn red (§8). Probes per case, one or two of several:
+- V0 registry data (extra) · a name, a flag or the version changed; `deepFreeze` freezing nothing
+- V1 Keccak-256 · padding byte `0x01` → `0x06` (SHA3)
+- V2 Ed25519 · the base-point product reduced mod ℓ+1
+- V3 address decoding · network byte 42 accepted; the checksum compared on 3 bytes
+- V4 registry gate · the `a·G == A` compare removed; one key digit flipped
+- V5 real blocks 3,832,930 / 932 / 907 / 971 · cofactor 4 instead of 8; the spend key not added
+- V6 block 3,832,929 proves to nobody · neither the key nor the view tag compared
+- V7 block 3,832,926 is `p2pool` / `shape` · the shape reported as `viewkey`
+- V8 1,000 seeded cases, view tag against full derivation · the view tag not compared; varint 128 encoded in one byte
+- V9 malformed input · `y >= p` accepted; a length byte of `0x80` accepted
+- V10 a P2Pool-shaped coinbase holding a proving output is `shape` only · the shape branch removed; the authorship rule removed
+- V11 two outputs name only a `coinbasePayouts` pool · two outputs treated like one; `coinbasePayouts` ignored
+- V12 enabled flag and wallet windows · disabled entries name blocks; `until` made inclusive
+- V13 no view key in any proof · the key added to a proof
+- V14 cost under 60 ms a block · 25 extra derivations per wallet (mean 108.78 ms)
+cases in verify-record (name · the probe that failed it): 148, all green. 127 mutants and an unmutated control: 125 red, 2 that nothing can turn red (§8). New cases:
+- AT1 row order and values from six real proofs · `nonce` and `mm` swapped; `ATTR_MAX` 241
+- AT2 `attrRowValid` refuses each broken column · a null wallet on a `viewkey` row; a `shape` row with one output
+- AT3 append only, capped at the front · a cap at the back; an equal height allowed
+- AT4 summary · invalid rows counted; `byPool` a plain object
+- AT5 one block, one row, `attr=1`, written before the 1-minute blob · written after it; judged with the run's clock
+- AT6 a `pool: null` row and a `shape` row · the 8-tag cut removed; the last eight tags kept
+- AT7 an unreadable miner transaction gives no row, `attr=skipped` · a guessed `pool: null` row
+- AT8 zero node calls, only `blockAnswers` heights · the part asks the node
+- AT9 never re-judged · a stored row replaced; `rv` always 1
+- AT10 a wrong-shape or unreadable blob is `failed`, 500, never overwritten; pool minute and block rows still written · the blob treated as empty
+- AT11 a failed write answers 500 and the hint stays · the hint advanced anyway
+- AT12 a minute with no new block costs one read and one write · the part always reads the store
+- AT13 refused tip, a record ahead of the blocks, the 40 s start limit · the refusal removed; the limit removed
+- AT14 the log line, and no view key anywhere · `attr=` missing
+- AT15 production's store from before this change runs cleanly · `meta.lastAttr` never stored
+- AT16 the live feed · each rule line edited, one at a time; the write token used; `stale-while-revalidate` dropped
+- AT17 the degraded feed, and unknown keys → 400 · the degraded body cached at 60 s; an extra key accepted
+- AT18 no view key or wallet list in the feed's bytes · `viewKey` left in the registry projection
+- Q1 three silent runs, then oldest first, two a run, no gap · the old newest-first window; `17b4690`'s job
+- Q2 a node failure on the oldest height stops the part there · counted as a pass; the part goes on to the next height
+- Q3 asked again at 30 blocks below, passed at 31 · limit 29; limit 31
+- Q4 a block that cannot give a row is passed at once · a pass treated as a retry; the cursor set to the last row written
+- Q5 a pruned, partial or in-pool answer is asked again, never half a row · counted as a pass
+- Q6 nothing below the block record's oldest row is read · the floor ignored; an unknown floor read as 0
+- Q7 at most two rows a run, no blob write on a run that only passed, no call after 30 s · three a run; the end check removed
+- Q8 after an operator's reset no height is lost · the fees hint kept; the attr hint kept
+- Q9 an old second height cut by the run's time limit is not passed · the first-height condition removed
+- Q10 a failed first try with no cursor is asked again · no cursor kept; the cursor on the failed height itself
+- Q11 a record started over is re-anchored by whichever run finds it · the "no hint at all" condition dropped; the "below the hint" condition dropped
+- Q12 a damaged newest fee row holds the cursor, and a refused tip re-anchors nothing · `meta.lastBlock` not corrected; re-anchored on a refused tip
+assertions changed (gate · check · why): all in `verify-record`. No check was loosened. 26 of the 118 earlier cases changed, as listed; the other 92 are byte-identical.
+- The new token and hints, on every shape that lists them: X3 (`new1m().meta`), K5 (`meta`), J5, K1, K7, K8, K11, M10 (the response gains `attr`), J8, K10, M11 (the log line ends `attr=`), and J5, K1, K8, K11, M1 (the attr key among the store reads).
+- Oldest first, by Part C:
+  - K2, K17: the fees part's own `get_block` calls now follow the block part's.
+  - M2 (renamed): the OLDEST two pending heights, also at 3, 9 and 150 behind. A damaged newest fee row 7 above the block record now reads `notdue` with no node call, where it read `skipped`.
+  - M14, N2: the deadline cases name the oldest height.
+- Pass at once, by Part C: N1. A block claiming 2,001 ids now moves `meta.lastFees` past it, where the cursor used to stay.
+- The floor, by Part C: M8. With no known floor the first quiet minute is `fees=skipped`, and the next new block starts the record; it used to be `fees=1` at once.
+- Fixture only, same expectations: K15 and K18 gain a matching newest fee row; M4, M10, M13, M14, N2, N3, N5 and N6 gain a floor.
+why fees=skipped on a slow run (the condition, with the line): at `17b4690`, `api/cron/record.js:729-730`: `if (written.length === 0) { fees = 'skipped'; // nothing built (or nothing new)`.
+- The part had started and read its blob, but its first pending height gave no row, so the loop stopped with nothing to write. A node call may take 6 s, and 12 s across the cascade, so a run of 5.6 to 13.1 s is one where `get_block` or `/get_transactions` came late, short or not at all.
+- The other branches do not fit those eight runs. `:618` (no fee floors) cannot happen beside an appended pool sample. `:620` (the 25 s start limit) needs a run that was already 25 s old. `:614` (a refused tip) comes with `blocks=failed` and a 500.
+- The five runs with no pool list kept the initial value at `:425`: the part needs the pool read's fee floors.
+- The skip itself was right, because a row is complete or absent, and it was not loosened. The loss came from -23's newest-two window, which never went back. The same line is now `:1128`, and a height skipped there is asked again on the next run.
+security-auditor result: no finding of Medium or higher in any round, so none is open.
+- Full audit of `_viewkey.js`, the attr part, the feed and Part C: 0 Critical, 0 High, 0 Medium, 10 Low, 5 Info (F1–F15).
+- Re-check after the first corrections: one Low, fixed.
+- Re-check of the final code: two Low, two Info. Every disposition is in §8.
+- Beside the audit, the lead sent four adversarial reviewers at the same code. They rated two findings Medium: an operator's reset could lose up to 31 fee rows (FD-1), and a slow minute could lose rows from a deep backlog (FEES-1). A sceptic reproduced both and rated them Low. Both were fixed before the first code commit (Q8, Q9).
+gate re-judgment (who · verdict): the lead, in place of `director-quality` (flat mode, no director was spawned). PASS.
+- The lead read both gates in full, checked §2's proofs and the registry with a separate script, and ran 56 mutants of its own on isolated copies beside a green control: 54 red, 2 that nothing can turn red (§8).
+- Four assertions were added because the lead's first mutants survived: the block's timestamp against the run's clock, a pass after the last row, the literal rule lines, and `attrRegistry` itself.
+- Every new or changed assertion was seen to fail once. For four of them (Q11 a, b, c and Q12 g, each a check of the test's own setup) the broken subject was the setup, not the code. Commit `a3bb9e2`'s message says "the code it judges" for all; this is the exact version.
 budget (CPU per block measured · store commands · blob size at the cap):
-gates (name · result):
-bundle (before → after):
-deps added:
+- CPU for five entries, on the one-output vector that proves to nobody (every entry is tried): 3.8 to 4.6 ms a block once warm, and 25 to 36 ms for the first block of a fresh process, where the compiler and the registry check are included. The limit is 60 ms. The gate's V14 read 3.6 to 4.9 ms on a quiet machine and 7.0 ms on a busy one.
+- Many outputs: only `coinbasePayouts` pools are judged there, and the view tag rules most outputs out. 40 outputs cost about 2 ms and 256 about 5 ms. A made-up block of 256 outputs WITHOUT view tags costs 54 to 104 ms, once. That one is over 60 ms, but the chain has required view tags since 2022, so only a lying node could serve it. More than 256 outputs are not examined.
+- Store: +1 GET and +1 SET on a run with a new block, about 43,200 commands per 30 days. The recorder's total is about 226,000. A minute with no new block and no fee height pending still costs one GET and one SET; a pending fee height adds one GET a minute.
+- Blob: 10,908 bytes at 240 rows, about 471 MB of store traffic per 30 days.
+- Node: the attr part makes no call. A caught-up fee row costs one extra `get_block`. A height the node never answers is asked for about an hour: about 120 calls for an ordinary block, at most about 1,260 for one of 2,000 transactions.
+gates (name · result), on `a3bb9e2`'s tree and again with this stamp in place:
+- `typecheck` 0 · `build` 0 · `verify:static` 0 · `verify:bundle` 31/31.
+- `api/_tests` (15): bounded ✅ · codebase 39/0 · cors 25/0 · feeds ✅ · history ✅ · markets ✅ · nodehealth ✅ · nodes 106/12 fixtured/1 skipped/0 · queue 30/0 · record 148/0 · releases-pipe 83/0 · status 33/6 fixtured/0 · tx-parse ✅ · viewkey 15/0 · x 73/0.
+- Offline app gates (6): tiers ✅ · cbpending 27/0 · stale ✅ · confirmations ✅ · txdetail ✅ · feedcache ✅.
+- CI on `a3bb9e2`: all eight checks green. On the stamp commit: see the pull request.
+bundle (before → after): 0 B from the code. Before the stamp, all 213 files of `app/dist` were byte-identical to a build of `origin/main`.
+- The stamp changes the version label only, 252 → 254. Every raw size stays the same (1,335,577 B of JS) and `verify:bundle` is 31/31.
+- Compressed sizes move by −1 to +16 B a route, because the new label renames the hashed files. `/learn` is now 15 B under its ceiling, so a later stamp could turn that gate red with no code change at all.
+deps added: none.
 deviations from spec:
-scope sweep:
+- `meta.firstBlock` is a new hint in the 1-minute blob. Part C needs the block record's oldest row as its floor, and reading the blocks blob for it every minute would break the one-read quiet minute. Until a run has read the blocks blob the floor is unknown and the fees part answers `skipped`; production is in that state until the first new block after the deployment.
+- `meta.lastFees` is now a cursor. It may sit above the newest fee row, because a passed height moves it without a row.
+- A height is passed for age only when a run BEGAN with it. The spec says "once it is more than 30 blocks below". Taken literally, every second height of a deep backlog was passed on a slow node, although no call for it had failed.
+- The re-anchor rule. When a run finds the block record started over (a first start, an operator's reset, a 1-minute blob with no hint), it sets the fees cursor just below the oldest recorded block and clears `lastAttr`. Without it a reset could cost up to 31 fee rows. Only a run whose tip is not refused does this, so a node's answers alone cannot trigger it.
+- With no cursor yet, a failed first try leaves the cursor just below that block, so it is asked again. -23 moved on and lost it.
+- The newest stored fee row's height is the cursor whether or not the row is valid, because the append rule compares with that height. Otherwise one damaged row made the part read the same two blocks every minute for ever.
+- `tags` is cut to the first eight instead of refusing the row, because a readable coinbase must get a row. Rule line 4 ends "at most the first 8 tags are kept."
+- A coinbase of more than 256 outputs that is not P2Pool-shaped gets no row. It bounds the work of a hostile answer.
+- An answer over the byte limit cannot be told from a node failure without an edit to `api/xmr.js`. Such a block is asked again for 30 blocks and then passed, so later fee rows wait about an hour behind it.
+- Fix rounds: there is no fix commit. All corrections were made in review, before the first code commit, in three rounds. L2 may count them differently, since §4 allows two.
+scope sweep: `git diff origin/main HEAD -- api/xmr.js api/_queue.js vercel.json` prints nothing. Only the eleven allowed files changed. Each view key is found in `api/_pool-keys.js` and this handoff only; the gates import the registry.
 NOTES (for the block-detail handoff and for the V7 page: what each will read):
-open questions:
+- Both read `/api/feeds?src=blockattr`. `rows` are arrays in the order of `fields`: height, pool, evidence, wallet, outputs, tags, nonce, mm, rv. Join to `src=blockrecord` and `src=blockfees` on height.
+- For a block older than the ring (about 8 hours) the block-detail route can call `proveCoinbase(minerTx, headerTimestamp, POOL_KEYS)` itself. It needs only the `get_block` answer it already has. Allow about 4 ms, and 25 to 36 ms on a cold start.
+- `pool: null` means "not proven", never "solo". `p2pool` with evidence `shape` is inferred from the form of the block, not proven by a key, so its wording must differ from `viewkey`.
+- `registry` gives name, site and address by id. `source` is null for now: show nothing, not a guess. `summary` covers only the rows in the ring.
+- A block row can exist with no attribution row (an unreadable miner transaction, or a failed attr write). Show no attribution for it.
+- A fee row that was caught up late is sorted into tiers by the node's fee floors at the moment the row was made (`r0`..`r3`), not at the block's own time. A page that compares tiers over time must read `r0`..`r3` with the row.
+- When `source` is set one day, render it only if it is an https link: the feed does not check its form.
+- The proof is as honest as the node's `get_block` answer, which is not checked against the block's hash. Because the keys are public, a lying node could serve a made-up block that "proves" any listed pool. That belongs to the tip-verification handoff.
+- After an outage the fee ring can hold heights the block record does not have, because the block part records only the newest three. Expect either side of a join to be missing.
+- The fee ring can hold gaps by design: a block of more than 2,000 transactions, or one the node never served in full.
+open questions (none blocks the merge):
+- After a long outage the fees part walks the whole gap, oldest first, two heights a run. That is the letter of Part C, and it keeps the newest fee row behind for a while: in simulation an 800-block outage took 532 minutes to catch up, and rows older than the ring are built only to be dropped. Starting no lower than `lastBlock - 239` would bound that to about 2 h 40 min. Change it?
+- Anyone can add a dust output to a `coinbasePayouts` pool's address and be named as that pool, or pad the extra field so that a P2Pool block is not P2Pool-shaped. Both follow from the authorship rule as ruled. Accept it for `ownblock`, or require the largest output?
+- Two Low findings on the fees cursor are deferred, each with a suggested fix (§8, Sec-F2 and Sim-F2). One of them is new with this change. Fold them into the tip-verification handoff?
+- The links for `source`, once somebody with open network access has checked the pairs.
 
 ## 8 · LOOP FEEDBACK
 
-<entries, dated, minimal context>
+2026-12-21, revolution 1. No `QUESTION:` was returned and nothing was blocked.
+
+**Fix rounds.** No fix commit. Every correction came out of review, before the first code commit. Counts by round:
+- Round 1 · the security audit · 15 findings (10 Low, 5 Info) · 3 fixed, the rest accepted or deferred. The lead's own reading added four assertions.
+- Round 2 · four adversarial reviewers, and two sceptics who tried to refute them · 8 findings (2 Medium by the finder, re-rated Low by the sceptic; 6 Low) · all fixed.
+- Round 3 · the re-audit and a simulation of round 2's fixes · 12 findings (4 Low, 7 Info, 1 found while fixing) · 11 fixed, 1 left to L2.
+- Final check of round 3's code · 7 findings on behaviour (4 Low, 3 Info) and 12 comments that did not match the code · no change to behaviour, the comments corrected.
+
+**The final check was not clean in the strict sense.** It returned no user-visible finding, but its four Lows have fixes that would change how the job behaves, and the cap of three rounds was reached. They are accepted or deferred below, not fixed. A further round would probably find more rare double faults in a damaged or reset store. On a healthy store, and after a single failed read, write or node call, no lost row was found. A store that hands back an older copy of the fees blob can lose one (Sim-F2).
+
+**Briefs that were wrong or thin (the lead's).**
+- The recorder brief said "more than 8 tags: no row". The handoff gives every readable coinbase a row. CORRECTED: the first 8 are kept.
+- The test brief reused ids the audit cases already had. CORRECTED: the new cases are AT1–AT18.
+- The test brief did not ask for the rule lines to be pinned as literals, so an edited sentence passed. CORRECTED: pinned.
+
+**Where the handoff was silent** (each settled as §7 "deviations" says).
+- How a quiet minute knows the block record's oldest row without a second store read.
+- What a first run does when its one height fails, or when its fees part never gets to run.
+- What the hints do when the block record is started over, and when the resetting run's own last write is lost.
+- Which height is the cursor when the newest stored fee row is damaged.
+- Whether a height cut by the run's own time limit counts as "the node cannot answer". Read as: only if the run began with it. One case stays with the letter of the spec: a FIRST height more than 30 blocks old that a run cannot finish before 30 s is passed.
+
+**Assumptions returned by the workers.** ACCEPTED, except the tag rule and the four surviving mutants (both CORRECTED, above and in §7). Pinned by the gate although the handoff does not say it: the first transaction key and the first extra nonce win; `enabled` and `coinbasePayouts` count only as the boolean `true`; more than 100,000 outputs is unreadable even for the shape form.
+
+**Round 1 · the security audit** (`api/_viewkey.js`, `api/_record-core.js`, `api/cron/record.js`, `api/feeds.js`).
+- F1 · Low · a dust output to a `coinbasePayouts` address names that pool, and a padded tag order evades the shape rule · DEFERRED to L2, open question in §7.
+- F2 · Low · a coinbase of nine or more tags gave no row · FIXED, the first 8 are kept.
+- F3, F4 · Low · the feed does not re-check `updatedAt` or the row count of a damaged blob · DEFERRED, the older pattern of every ring.
+- F5 · Low · a damaged newest row that still has a number for its height stops new rows until the chain passes that number, with a 200 · DEFERRED for the attribution ring, the same older pattern. Round 3 settled the fee ring.
+- F6 · Low · an attribution row can exist where the block row was refused or not written · ACCEPTED, the spec judges the answers the block part fetched.
+- F7 · Info · a failed attr write is not filled in later · ACCEPTED, by the spec (no back-fill).
+- F8 · Low · the header did not say how retries multiply node calls · FIXED.
+- F9 · Low · the walk after a very long outage · DEFERRED to L2, open question in §7.
+- F10 · Low · the attr part may start until 40 s · ACCEPTED, the block part has the same exposure.
+- F11 · Low · an entry the registry gate drops gives `null` rows without an alarm · ACCEPTED, CI reds first (V4).
+- F12 · Info · `miner_tx.vin[0].gen.height` is not compared with the height · DEFERRED to the tip-verification handoff.
+- F13 · Info · an odd node answer can pass a height for good · FIXED in the header.
+- F14 · Info · the cost of a hostile 256-output coinbase · ACCEPTED, figures in §7.
+- F15 · Info · older than this change, except that `source` is not checked for https · carried to §7's NOTES.
+
+**Round 2 · the adversarial review.**
+- The prover: 29,670 primitive and 3,000 decision comparisons against an independent Python reference, no difference. The attr part: 27,660 runs side by side with `17b4690`, no difference in the other parts.
+- FD-1 · `api/cron/record.js` fees cursor · Medium, re-rated Low · an operator's reset could lose up to 31 fee rows, because the old hint outlived the record · FIXED, Q8.
+- FEES-1 · `api/cron/record.js` age rule · Medium, re-rated Low · every second height of a deep backlog was passed on a slow node · FIXED, Q9.
+- FEES-2 · `api/cron/record.js` first run · Low · a failed first try lost its height; `17b4690` did the same · FIXED, Q10.
+- FD-2 to FD-5 · `api/cron/record.js` header · Low · sentences that did not match the code · FIXED.
+- FD-6 · `api/_viewkey.js` header · Low · the steps were not listed in the order the code runs them · FIXED.
+
+**Round 3 · the re-check of those fixes** (all in `api/cron/record.js`).
+- Sec-F1 · Low · one damaged newest fee row above the cursor made the part read the same two blocks every minute · FIXED, Q12.
+- S2-1 · Low · a reset whose own 1-minute write was lost could still lose rows · FIXED by the re-anchor rule, Q11.
+- S2-2 · Low · a first start or reset whose fees part did not run lost its first rows · FIXED, Q11.
+- Found while fixing · a first start whose fees part was skipped AND whose 1-minute write was lost · FIXED, Q11.
+- S2-3 · Low · the walk after a long outage · left as the spec says, open question in §7.
+- S2-4 to S2-10 · Info · header sentences · FIXED.
+
+**Final check of that code.** Security: re-read and attacked again. Simulation: 10,000 random histories, 449,818 runs of the job against an independent model, no disagreement; 14 broken copies of the job were all noticed. 108,592 single runs side by side with `17b4690`: the pool, chain, block and day records are the same, except that a wrong `meta.lastBlock` is now corrected.
+- Sec-F1b · Low · with three separate damages at once, `meta.lastFees` can be stored negative; it reads back as "none", heals by itself, and no feed serves it · ACCEPTED.
+- Sec-F2, the same as Sim-F3 · Low · a newest fee row whose own height is damaged, together with a lost hint: heights are read again and stored twice · DEFERRED to L2. Suggested fix, untested: the cursor is the highest of that row's key, the newest VALID row and a trusted hint, with the refusal still on the row's key.
+- Sim-F1 · Low · a reset, its 1-minute write lost, and an old hint up to 30 above the next tip: some fee rows are lost for good. `17b4690` loses more in the same case · ACCEPTED, the header now says so.
+- Sim-F2 · Low · if the store hands back an older copy of the fees blob, one fee row is lost. **`17b4690` read that height again, so this is new with the cursor** · DEFERRED to L2. It needs a copy at least a minute old. Suggested fix, untested: keep the newest written height in `meta`, and do not write over a blob that ends below it unless the record was reset.
+- Sim-F4 · Info · a reset while the hint is 1 to 30 above the tip, then a lying node with a low tip · ACCEPTED, `17b4690` loses more, and the header says to reset only once the tip is honest again.
+- Sec-I1, Sec-I2 · Info · what a store with lasting damage does: bounded, and as documented · ACCEPTED.
+- The 12 comments (11 in `api/cron/record.js`, 1 in `api/_record-core.js`) were corrected, and the change was proven to be comments only by comparing the minified code before and after.
+- The earlier simulator had flagged 49 histories with a missing fee row. Each was traced to its end: 27 begin from an artificial hint above the chain; 15 lose nothing; 1 loses nothing from its reset (its later gaps are the floor rule under the tracer's fast chain); 1 is the first-run rule for a store with block rows and neither a hint nor a fee row; 1 is Sim-F1's class and 4 are Sim-F4's.
+
+**Mutants that nothing can turn red.** Prover gate: the special case for multiplying by zero; the 95-character check, the 69-byte check, and both together (the block table and the checksum still refuse); a `typeof` check that `isSafeInteger` repeats; a comment-only control. Record gate: `firstBlock` preferred over the floor just read (equal by then); the "no usable row" condition when null compares as 0. Lead: "the attr part judges a height it already has" (the append rule refuses it too), and a negative cursor at height 0 (not reachable on this chain).
+
+**UNVERIFIED.** The new parts against a live node, the live store, and the two new modules inside a deployed function. The preview shows only the last of these, and only through the feed. The node behaviours the recorder relies on were taken from the handoff, not from monerod's source.
