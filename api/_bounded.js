@@ -51,6 +51,86 @@ function raceWithSignal(promise, signal, onAbort) {
   });
 }
 
+async function readStreamBounded(body, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) {
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  let onAbort = null;
+  let abortPromise = null;
+
+  if (signal) {
+    abortPromise = new Promise((_, reject) => {
+      onAbort = () => {
+        reject(makeAbortError(signal));
+        try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (_) {}
+      };
+      if (signal.aborted) onAbort();
+      else signal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  try {
+    while (true) {
+      const step = abortPromise
+        ? await Promise.race([reader.read(), abortPromise])
+        : await reader.read();
+      if (signal && signal.aborted) throw makeAbortError(signal);
+      if (step.done) break;
+      const val = step.value;
+      const buf = Buffer.isBuffer(val)
+        ? val
+        : (typeof val === 'string'
+          ? Buffer.from(val, 'utf8')
+          : (val == null ? Buffer.alloc(0) : Buffer.from(val)));
+      total += buf.byteLength;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch (_) {}
+        throw makeTooLargeError(maxBytes, total);
+      }
+      chunks.push(buf);
+    }
+    if (signal && signal.aborted) throw makeAbortError(signal);
+  } finally {
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+    try { reader.releaseLock(); } catch (_) {}
+  }
+
+  return Buffer.concat(chunks, total);
+}
+
+/**
+ * Read a Response body as a Buffer while enforcing both `maxBytes` and `signal`.
+ * Streams via `res.body.getReader()` when available so an over-cap body is cancelled
+ * mid-flight instead of buffered in full. Falls back to `res.arrayBuffer()` then `res.text()`.
+ */
+async function boundedBuffer(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) {
+  if (signal && signal.aborted) throw makeAbortError(signal);
+
+  if (res && res.body && typeof res.body.getReader === 'function') {
+    return readStreamBounded(res.body, { maxBytes, signal });
+  }
+
+  if (res && typeof res.arrayBuffer === 'function') {
+    const ab = await raceWithSignal(Promise.resolve().then(() => res.arrayBuffer()), signal);
+    const buf = Buffer.isBuffer(ab)
+      ? ab
+      : (ArrayBuffer.isView(ab)
+        ? Buffer.from(ab.buffer, ab.byteOffset, ab.byteLength)
+        : Buffer.from(ab));
+    if (buf.byteLength > maxBytes) throw makeTooLargeError(maxBytes, buf.byteLength);
+    return buf;
+  }
+
+  if (res && typeof res.text === 'function') {
+    const text = await raceWithSignal(Promise.resolve().then(() => res.text()), signal);
+    const buf = Buffer.from(String(text), 'utf8');
+    if (buf.byteLength > maxBytes) throw makeTooLargeError(maxBytes, buf.byteLength);
+    return buf;
+  }
+
+  throw new TypeError('Response has neither stream body, arrayBuffer(), nor text()');
+}
+
 /**
  * Read a Response body as UTF-8 text while enforcing both `maxBytes` and `signal`.
  * Streams via `res.body.getReader()` when available so an over-cap body is cancelled
@@ -60,48 +140,8 @@ async function boundedText(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) 
   if (signal && signal.aborted) throw makeAbortError(signal);
 
   if (res && res.body && typeof res.body.getReader === 'function') {
-    const reader = res.body.getReader();
-    const chunks = [];
-    let total = 0;
-    let onAbort = null;
-    let abortPromise = null;
-
-    if (signal) {
-      abortPromise = new Promise((_, reject) => {
-        onAbort = () => {
-          reject(makeAbortError(signal));
-          try { Promise.resolve(reader.cancel()).catch(() => {}); } catch (_) {}
-        };
-        if (signal.aborted) onAbort();
-        else signal.addEventListener('abort', onAbort, { once: true });
-      });
-    }
-
-    try {
-      while (true) {
-        const step = abortPromise
-          ? await Promise.race([reader.read(), abortPromise])
-          : await reader.read();
-        if (signal && signal.aborted) throw makeAbortError(signal);
-        if (step.done) break;
-        const val = step.value;
-        const buf = Buffer.isBuffer(val)
-          ? val
-          : (typeof val === 'string' ? Buffer.from(val, 'utf8') : Buffer.from(val));
-        total += buf.byteLength;
-        if (total > maxBytes) {
-          try { await reader.cancel(); } catch (_) {}
-          throw makeTooLargeError(maxBytes, total);
-        }
-        chunks.push(buf);
-      }
-      if (signal && signal.aborted) throw makeAbortError(signal);
-    } finally {
-      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
-      try { reader.releaseLock(); } catch (_) {}
-    }
-
-    return Buffer.concat(chunks, total).toString('utf8');
+    const buf = await readStreamBounded(res.body, { maxBytes, signal });
+    return buf.toString('utf8');
   }
 
   if (res && typeof res.text === 'function') {
@@ -137,6 +177,7 @@ async function boundedJson(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) 
 
 module.exports = {
   MAX_UPSTREAM_BYTES,
+  boundedBuffer,
   boundedText,
   boundedJson,
 };

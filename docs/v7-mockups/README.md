@@ -1,0 +1,73 @@
+# v7 design mockups — the five final pictures V7 builds against
+
+Status: added by XMRIRISH-20261220-18 (V7-01, housekeeping on `v7`; no `app/`, `api/` or
+`relay/` change).
+
+All five were made in the XMR.IRSH project and ruled final by Aqua (Boot and Home, and the
+Tree, on 20 Dec 2026). They used to exist only as artifacts, so every handoff that built
+against one needed it attached by hand. Committing them turns "see attached" into "read this
+path at this line", which is the whole purpose of this directory. `docs/v6-mockups/` is the
+precedent.
+
+## The five files
+
+Each file is the artifact's page source, saved unchanged from the version named in the table.
+Bytes are the size the artifact server reported for that version, and the saved file matches
+it exactly. SHA-256 is of the committed file.
+
+| File | Artifact | Version | Bytes | SHA-256 | Authoritative for |
+|---|---|---|---|---|---|
+| `boot-home.html` | https://claude.ai/artifact/Jc2y9YV2hfzYjZdStz553v | `1797824486-05b2` | 129,610 | `d928283d1ec6b5eff987778c02808545027cdc63046bd115c207ec8966638339` | The boot and Home |
+| `moneromempool.html` | https://claude.ai/artifact/PKf4YuWxaRE6X7hodvVGFo | `1795890379-f232` | 240,004 | `f10dcf9183415d3c0532ae84272b3c619e966174b517126423a21aa547978944` | MoneroMempool, desktop |
+| `moneromempool-phone.html` | https://claude.ai/artifact/RChw8NouU8fn7wwMS6oFpH | `1797096595-d954` | 268,331 | `df4554d2e69f6f972b731a753668287f34cd39eb430ff9f950ffcdfcf68bba94` | MoneroMempool, phone (release 7.1, not 7.0) |
+| `updates.html` | https://claude.ai/artifact/8kuhoxj9VL9esuFTBPHR3H | `1797094348-8a6e` | 158,520 | `f7486a1d950e91f21e7873a5fd00f6c5543391271f6f7f759f66dc07dd400bc5` | The Updates page, which lands at `/future` |
+| `tree.html` | https://claude.ai/artifact/DFWpPSBaDiZ81LfEFL87BE | `1797266156-2691` | 747,540 | `966bbd14767acdd0e81591c801d8a1c52c4064b32dfa9d9a3f5bfd753026104a` | The Tree, a new route under Updates (name not yet ruled) |
+
+To check a file against this table: `sha256sum docs/v7-mockups/*.html` and `wc -c`. The
+artifact may have moved on since; this table pins what was ruled final, not what the link
+serves today.
+
+## What ships, and what is real in each
+
+**Boot and Home ships as:** the Console landing, ring console on, 1.6 million dots,
+7.5 seconds, camera on. The mock bar and the other three landings (Signal, Chain, Ledger) are
+not built. They are in `boot-home.html` as alternatives, not as scope.
+
+**What is real in `boot-home.html`:** its numbers are one snapshot of the site's own API
+(16 Dec 2026, 16:09 UTC). Ring verification is a model, and says so. The live tail is a
+replay of that snapshot. The X posts are layout only.
+
+**Refresh:** when built, the live tail follows the site's 3-second fast tier, not the
+mockup's replay.
+
+**The doors:** the Tree door keeps the data in the mockup. It does not follow the daily
+checks.
+
+**Phone:** every phone layout belongs to 7.1, in every file here, not only in
+`moneromempool-phone.html`. None of them is 7.0 scope.
+
+The ruling records what is real and what is a placeholder for `boot-home.html` only. For the
+other four, read the file itself before you treat any figure in it as real. The site's rule
+still holds when you build from any of them: a live number is real or it is an em-dash.
+
+## These are pictures, not code to copy
+
+Nothing under `docs/v7-mockups/` is imported, bundled, typechecked, routed or served. Treat
+every file as a picture of an intended surface, not as an implementation to copy.
+
+- **Do not edit a mockup**, to tidy it or to match an implementation. These are the design
+  record. A mockup rewritten to agree with the code it specified has stopped being a spec.
+- **They are not subject to the site's CSP, and unlike the v6 set they DO make a request.**
+  Each of the five loads a stylesheet from `fonts.googleapis.com` when opened in a browser
+  (one `<link rel="stylesheet">` each; `boot-home.html` also preconnects). The site itself
+  self-hosts every font and makes zero third-party browser requests. That rule governs
+  what is served, which these are not. So do not copy a mockup's `<head>` into the app, and
+  do not "fix" the mockups to match app conventions.
+- **Docs only.** Do not add them to a build, an entry-point list, a route table or a lint
+  scope. Nothing in `vite`, `vercel.json`, the prerenderer or the sitemap generator sees
+  this directory.
+
+One gate reads the files here: `app/verify-future.mjs` §15 walks the whole repo for `.md` and
+`.html` and fails on an unproven lineage claim about MoneroSpace (`LINEAGE_RX`). All six
+files in this directory were tested against it before they were committed, and none
+matches. Any file added here later must pass the same test.

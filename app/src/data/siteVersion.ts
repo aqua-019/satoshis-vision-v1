@@ -96,7 +96,7 @@ export const SITE_ERA = "v6";
 /** The pull request this build ships. Bump it in the SAME commit that opens
  *  the PR — `verify-releases.mjs` fails the build once `handoffs/LOG.md`
  *  records a newer one, which is the staleness detector described above. */
-export const SITE_PR = 240;
+export const SITE_PR = 245;
 
 /** The repo-owned release number (`r<k>`). Stays `0` on `v7` until the V7
  *  release into `main` writes the `r1` release line in `handoffs/LOG.md`,
