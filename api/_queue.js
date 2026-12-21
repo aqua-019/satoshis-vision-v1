@@ -169,6 +169,15 @@ function fillBlock(ordered, median, base = BASE_REWARD_PCN) {
     const r = reward(next, median, B);
     if (r === null) { skipped.push(e); continue; }   // monerod: get_block_reward false → continue
     const coinbase = r + F + e.feeBig;
+    /* Exact, as the handoff specifies (XMRIRISH-20261221-21 §2, §4). monerod
+       v0.18 compares against template_accept_threshold(best) = best × a
+       float 1.0f, i.e. best ROUNDED TO FLOAT32 (tx_pool.cpp: ACCEPT_THRESHOLD,
+       template_accept_threshold, fill_block_template). The rounding goes
+       either way by at most half a float32 step — 32,768 piconero while best
+       lies between 2^39 and 2^40 — so a row whose coinbase lands that close
+       to best can be placed one block apart here and there. Recorded for an
+       L2 ruling in -21 §8; not mirrored, because §4 rules out floating point
+       in every coinbase comparison. */
     if (coinbase < best) { skipped.push(e); continue; }
     accepted.push(e);
     W = next;
