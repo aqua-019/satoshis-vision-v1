@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261220-18
 branch: chore/v7-sync-main-and-mockups
 target: v7
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-20
 written_by: cowork
 owner: claude-code
 ---
@@ -143,9 +144,9 @@ If Chromium is available in the session, also run `verify-releases-dom`, `verify
 
 ## 7 · REPORT
 
-status: local commits complete (merge, mockups, this handoff); held for Aqua's go-ahead to push. Not pushed, no PR open, no CI run yet. Front-matter stays `in_progress` until the PR's own CI is green (see §8, item 4).
-archived-closed:
-pr (into v7): PREDICTED #246 (highest issue or PR number at write-back, 21 Dec: #245). Not opened.
+status: done
+archived-closed: 2026-12-20
+pr (into v7): #246 (https://github.com/aqua-019/satoshis-vision-v1/pull/246), merged into `v7` as merge commit `99702ce` (`99702ce75b4f263839dcd97f87a30ba2f44edc78`); ran on the branch `claude/eager-meitner-5x8z2o`; CI green, per Aqua. (Predicted #246 at write-back; got #246.)
 commits: 1 · `8428d6d` merge of `origin/main` (`6a0d53a`) into `v7` (`6b7cf3f`), `--no-ff` · 2 · `854dc85` the five mockups + README · 3 · this handoff (the commit that carries this file)
 base SHAs (v7, main, merge base): `origin/v7` `6b7cf3f57cf2244bf3afd2ef9cf743b98fee3886` (as briefed) · `origin/main` `6a0d53a542c23264630d667d57a947e73ea33b0c` (as briefed; had not moved) · merge base `aa4a4892d707255441ef6045ff80f211406968f9` (as briefed)
 node version(s): Node `v22.23.5`, npm from `npm ci` (lockfile untouched). Browser gates: Chrome for Testing `158.0.8127.88`.
