@@ -4,8 +4,10 @@
 // instant flip, and one grid gained a stagger cascade. All three are easy to
 // half-break in ways nothing else in this repo would notice:
 //
-//   1. The mempool view switcher (styles.css, `.mp-switcher__list`) now
-//      transitions `display` with `allow-discrete`. The asymmetry is the
+//   1. RETIRED IN V7-02 with the mempool view switcher it measured. Kept
+//      below as the record of what §1/§2 proved. The view switcher
+//      (styles.css, `.mp-switcher__list`) transitioned `display` with
+//      `allow-discrete`. The asymmetry is the
 //      whole point — per css-transitions-2 a discrete `display` transition
 //      flips at 0% when the TO value is not `none` and at 100% when it is —
 //      so OPENING must stay instant while CLOSING is held for the duration.
@@ -93,58 +95,8 @@ async function readProbe(page) {
   return page.evaluate(() => window.__probe);
 }
 
-/** Every element this gate touches on /mempool is in the PRERENDERED HTML,
- *  so `waitForSelector` proves the markup arrived and nothing else — a click
- *  landing before hydration hits a button whose onClick does not exist yet
- *  and silently does nothing (measured: aria-expanded stayed "false"). This
- *  is not a network wait (see the networkidle note at the top); it is a wait
- *  for the control being measured to become interactive. Retry the toggle
- *  until React answers, then put the list back to closed and let its exit
- *  finish, so the measurement below starts from a genuinely closed list. */
-async function hydrateSwitcher(page) {
-  await page.waitForFunction(() => {
-    const t = document.querySelector('.mp-switcher__trigger');
-    if (!t) return false;
-    if (t.getAttribute('aria-expanded') === 'true') return true;
-    t.click();
-    return false;
-  }, null, { timeout: 20000, polling: 120 });
-  await page.evaluate(() => document.querySelector('.mp-switcher__trigger').click());
-  await page.waitForFunction(
-    () => getComputedStyle(document.querySelector('#mp-view-list')).display === 'none',
-    null, { timeout: 5000 });
-}
-
-/** Toggle the switcher and sample `display` at the exact moment React's
- *  commit lands, plus one frame later.
- *
- *  WHY A MutationObserver AND NOT A PLAIN SYNCHRONOUS READ AFTER .click():
- *  React 18 schedules even discrete-event updates on the SyncLane and flushes
- *  them from a microtask, not inside dispatchEvent — measured here: after
- *  `trigger.click()` returns, `aria-expanded` is still "false" and the class
- *  has not landed. A synchronous getComputedStyle on the next line therefore
- *  measures REACT'S SCHEDULER, not the CSS, and would report "not instant"
- *  for a perfectly correct stylesheet (and "instant" for a broken one, if
- *  the read happened to be late). A MutationObserver callback runs as a
- *  microtask right after the class attribute changes — the first observable
- *  moment the CSS could possibly have applied — so `atCommit` below is the
- *  honest answer to "did display flip at 0% or at 100%". */
-const TOGGLE_PROBE = `new Promise((res) => {
-  const list = document.querySelector('#mp-view-list');
-  const obs = new MutationObserver(() => {
-    obs.disconnect();
-    const atCommit = getComputedStyle(list).display;
-    const openNow = list.classList.contains('is-open');
-    requestAnimationFrame(() => {
-      const cs = getComputedStyle(list);
-      res({ atCommit, openNow, nextFrame: cs.display, opacity: cs.opacity,
-            anims: list.getAnimations().map((a) => a.transitionProperty || '?') });
-    });
-  });
-  obs.observe(list, { attributes: true, attributeFilter: ['class'] });
-  document.querySelector('.mp-switcher__trigger').click();
-  setTimeout(() => { obs.disconnect(); res(null); }, 4000);
-})`;
+/* V7-02: hydrateSwitcher() and TOGGLE_PROBE — the switcher's hydration wait and
+ * its commit-moment display probe — went with §1/§2, their only callers. */
 
 const executablePath = findChrome();
 const browser = await chromium.launch(executablePath ? { executablePath } : {});
@@ -167,7 +119,6 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   // in a 466-line gate to satisfy a helper's parameter name.
   await assertColdBootBypassed(page, { ok }, '/');
   const sup = await page.evaluate(() => ({
-    behavior: CSS.supports('transition-behavior', 'allow-discrete'),
     // @starting-style has no CSS.supports() surface, so detect it by
     // BEHAVIOUR: a rule inside the block must win the first-frame style.
     starting: (() => {
@@ -184,110 +135,21 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
       return o < 0.5;
     })(),
   }));
-  ok(sup.behavior, '0 · engine supports transition-behavior: allow-discrete');
+  // V7-02: the `transition-behavior: allow-discrete` support check went with
+  // §1/§2. It was the precondition for measuring the switcher's discrete
+  // `display` transition, and no rule in the stylesheet uses allow-discrete
+  // any more (the switcher list was its only user).
   ok(sup.starting, '0 · engine honours @starting-style (probe element starts at opacity 0)');
   await page.close();
 }
 
-/* ── 1 · switcher: instant open, held-open exit (motion allowed) ─────────── */
-{
-  group('── 1 · mempool view switcher · motion allowed ───────────────────');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/live/mempool', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.mp-switcher__trigger', { timeout: 15000 });
-  await hydrateSwitcher(page);
-
-  // The declaration parsed at all. `transition-behavior` computes to one
-  // entry per transitioned property, so allow-discrete appearing here proves
-  // the shorthand was accepted rather than dropped whole.
-  const behavior = await page.evaluate(
-    () => getComputedStyle(document.querySelector('#mp-view-list')).transitionBehavior);
-  ok(/allow-discrete/.test(behavior),
-    `1 · #mp-view-list declares allow-discrete (transition-behavior: "${behavior}")`);
-
-  // OPEN — the display flip must be at 0%, i.e. already flex on the commit
-  // that added .is-open. Anything later is a delayed open, which is what
-  // would break verify-memviews.mjs scenario 5.
-  const opened = await page.evaluate(`(${TOGGLE_PROBE})`);
-  ok(!!opened && opened.openNow === true, '1 · the trigger toggled .is-open on (React responded)');
-  ok(opened && opened.atCommit === 'flex',
-    `1 · opening is INSTANT — display is "${opened && opened.atCommit}" on the very commit that opened it (expected flex)`);
-  ok(opened && opened.nextFrame === 'flex',
-    `1 · …and still flex one frame later (got "${opened && opened.nextFrame}")`);
-  info(`opacity one frame into the entrance: ${opened && opened.opacity}`);
-  ok(opened && parseFloat(opened.opacity) < 1,
-    `1 · the entrance is genuinely TWEENING — opacity ${opened && opened.opacity} one frame in, not already 1`);
-  info(`transitions running on entry: [${(opened ? opened.anims : []).join(', ')}]`);
-  ok(opened && opened.anims.includes('opacity'),
-    '1 · an opacity transition is running on entry — @starting-style supplied a from-value');
-
-  // The exact idiom verify-memviews.mjs:389-394 uses: open and pick a view
-  // button in ONE evaluate. This is the gate that would break first if the
-  // open direction ever acquired a delay, so replicate it here rather than
-  // relying on a downstream gate to notice.
-  const sameTask = await page.evaluate(() => {
-    const list = document.querySelector('#mp-view-list');
-    const btns = [...list.querySelectorAll('button')];
-    return { count: btns.length, hasClassic: btns.some((b) => /classic/i.test(b.textContent || '')) };
-  });
-  ok(sameTask.count > 0 && sameTask.hasClassic,
-    `1 · verify-memviews' same-evaluate idiom still finds view buttons (${sameTask.count}, classic present: ${sameTask.hasClassic})`);
-
-  // CLOSE — on the commit that removes .is-open, and on the frame after,
-  // display must still be flex: the box is held for the exit, not removed.
-  const closing = await page.evaluate(`(${TOGGLE_PROBE})`);
-  ok(!!closing && closing.openNow === false, '1 · the trigger toggled .is-open off (the class really did come off)');
-  ok(closing && closing.atCommit === 'flex',
-    `1 · closing is DELAYED — display is still "${closing && closing.atCommit}" on the closing commit (expected flex)`);
-  ok(closing && closing.nextFrame === 'flex',
-    `1 · …and still "${closing && closing.nextFrame}" one frame later — it is EXITING, not gone`);
-  info(`opacity one frame into the exit: ${closing && closing.opacity}`);
-
-  // …and it does finish. A held-open list that never closes is a worse bug
-  // than no transition at all.
-  let settled = true;
-  try {
-    await page.waitForFunction(
-      () => getComputedStyle(document.querySelector('#mp-view-list')).display === 'none',
-      null, { timeout: 3000 });
-  } catch { settled = false; }
-  ok(settled, '1 · the exit completes — display reaches none within 3s (no permanently-open list)');
-
-  await ctx.close();
-}
-
-/* ── 2 · switcher under reduce: instant BOTH ways, content intact ────────── */
-{
-  group('── 2 · mempool view switcher · prefers-reduced-motion: reduce ────');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/live/mempool', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.mp-switcher__trigger', { timeout: 15000 });
-  await hydrateSwitcher(page);
-
-  const opened = await page.evaluate(`(${TOGGLE_PROBE})`);
-  ok(opened && opened.atCommit === 'flex',
-    `2 · opening is still instant under reduce ("${opened && opened.atCommit}")`);
-  ok(opened && parseFloat(opened.opacity) === 1,
-    `2 · and fully opaque on the next frame — no fade to sit through (opacity ${opened && opened.opacity})`);
-  ok(opened && opened.anims.length === 0,
-    `2 · zero transitions ran on the entrance (got ${opened && opened.anims.length})`);
-
-  const labels = await page.evaluate(() =>
-    [...document.querySelectorAll('#mp-view-list button')].map((b) => (b.textContent || '').trim()).filter(Boolean));
-  info(`views listed under reduce: ${labels.length}`);
-  ok(labels.length > 0,
-    `2 · reduced motion suppressed the ANIMATION, not the CONTENT — ${labels.length} views still listed`);
-
-  const closing = await page.evaluate(`(${TOGGLE_PROBE})`);
-  ok(closing && closing.atCommit === 'none',
-    `2 · closing is instant under reduce — display is "${closing && closing.atCommit}" on the closing commit (expected none)`);
-  ok(closing && closing.nextFrame === 'none',
-    `2 · …and still none one frame later (got "${closing && closing.nextFrame}") — no held exit`);
-
-  await ctx.close();
-}
+/* ── 1, 2 · RETIRED IN V7-02 ────────────────────────────────────────────────
+ * Seventeen assertions on the mempool view switcher's list: allow-discrete
+ * declared, instant open, a real opacity tween on entry, the same-evaluate
+ * button lookup verify-memviews used, a held-open exit that completes (§1),
+ * and the reduced-motion twins — instant both ways, no fade, the views still
+ * listed (§2). The switcher is gone with the nine views it chose between;
+ * the dialog's entry/exit (§3/§4) and the card cascade (§5) remain. */
 
 /* ── 3 · V6Modal exit frame ──────────────────────────────────────────────── */
 {
@@ -446,13 +308,10 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   // directions. Split them into two declarations and the fallback engine
   // would keep the opacity/transform half while `display` flips instantly:
   // the list would vanish on the first frame and then fade an invisible box.
-  const decl = /\.mp-switcher__list\s*\{[^}]*?transition:\s*([^;]*?);/s.exec(css);
-  ok(!!decl, '6 · .mp-switcher__list declares a transition shorthand');
-  if (decl) {
-    const body = decl[1].replace(/\s+/g, ' ');
-    ok(/allow-discrete/.test(body) && /opacity/.test(body) && /transform/.test(body),
-      `6 · allow-discrete shares ONE declaration with the opacity + transform tweens ("${body.trim()}")`);
-  }
+  //
+  // V7-02: the two assertions that checked this on `.mp-switcher__list` — the
+  // only rule that ever used allow-discrete — went with the switcher. The
+  // longhand ban below still guards the property for any future use.
   ok(!/transition-behavior\s*:/.test(css),
     '6 · no standalone `transition-behavior:` longhand — that would survive independently and split the fallback');
 
@@ -460,9 +319,14 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   // declared: an engine that skips the block would then have no value at all.
   const startBlocks = css.match(/@starting-style\s*\{/g) || [];
   info(`@starting-style blocks in styles.css: ${startBlocks.length}`);
-  ok(startBlocks.length >= 2, `6 · both surfaces carry a @starting-style block (${startBlocks.length})`);
-  ok(/\.mp-switcher__list\.is-open\s*\{[^}]*display:\s*flex/s.test(css),
-    '6 · the OPEN state declares display:flex outside @starting-style, so a fallback engine still opens the list');
+  // V7-02: this read "both surfaces carry a @starting-style block (≥2)"; one
+  // surface (the switcher list) is gone, and so is its OPEN-state
+  // display:flex check. What remains is the dialog's: its first-frame rule
+  // must live in a @starting-style block, which is what the veil check
+  // below needs to mean anything.
+  const ssBodies = [...css.matchAll(/@starting-style\s*\{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+  ok(ssBodies.some((b) => /\.v6-modal-veil\.is-open\s*\{[^}]*opacity:\s*0/.test(b)),
+    `6 · the dialog surface carries its @starting-style block — the veil's first frame is opacity 0 there (${startBlocks.length} block(s))`);
   ok(/\.v6-modal-veil\.is-open\s*\{[^}]*opacity:\s*1/s.test(css),
     '6 · the OPEN veil declares opacity:1 outside @starting-style, so a fallback engine still shows the dialog');
 }

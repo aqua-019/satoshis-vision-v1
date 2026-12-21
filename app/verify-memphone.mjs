@@ -380,7 +380,10 @@ R.info(`engine: ${engine}`);
 R.info(`base:   ${BASE}`);
 R.info(`stages: ${STAGES.length} (${WIDTHS.length} widths × ${DPRS.length} device pixel ratios)`);
 
-const open = async (stage, extra = {}, view = 'classic') => {
+// V7-02: open() took a `view` argument so §1h/§1i could measure the shared
+// table on `orbital`. The nine non-Classic views are gone, so it opens Classic
+// only; see §1h for where those two checks measure now.
+const open = async (stage, extra = {}) => {
   const ctx = await browser.newContext({
     viewport: { width: stage.w, height: stage.h },
     deviceScaleFactor: stage.dpr,
@@ -391,14 +394,9 @@ const open = async (stage, extra = {}, view = 'classic') => {
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   await p.route('**/api/**', fulfil);
-  const url = view === 'classic' ? URL_CLASSIC : `${BASE}/live/mempool?v=${view}`;
-  await p.goto(url, { waitUntil: 'networkidle' });
-  await p.waitForSelector(`[data-mem-view="${view}"]`, { timeout: 20000 });
-  if (view === 'classic') {
-    await p.waitForSelector('[data-mem-ladder] .mp-block', { timeout: 20000 });
-  } else {
-    await p.waitForSelector('.mem-table .mem-tbl__r:not(.mem-tbl__h)', { timeout: 20000 });
-  }
+  await p.goto(URL_CLASSIC, { waitUntil: 'networkidle' });
+  await p.waitForSelector('[data-mem-view="classic"]', { timeout: 20000 });
+  await p.waitForSelector('[data-mem-ladder] .mp-block', { timeout: 20000 });
   await p.waitForTimeout(700);
   return { ctx, p, errs };
 };
@@ -481,17 +479,26 @@ for (const stage of STAGES) {
 // a phone bug: `.mem-table` is display:block under prefers-reduced-motion at
 // desktop widths on views that do not duplicate it with ClassicTxFeed (and on
 // Classic itself while tracking). Under XMRIRISH-20261210-06, untracked Classic
-// hides `.mem-table` at >=769px via `:has(.classic-txfeed)`, so we measure the
-// shared `.mem-tbl` desktop-reduce layout here on `orbital` (measured transposed
+// hides `.mem-table` at >=769px via `:has(.classic-txfeed)`, so this measured
+// the shared `.mem-tbl` desktop-reduce layout on `orbital` (measured transposed
 // at 1440 before p4·M8 — 2,008px tall with the labels stacked in a 1,154px column).
+// V7-02 removed orbital, and with it the last view that rendered the shared
+// table at 1440 under reduce. Classic does not, on the V7-02 base or after it:
+// `:has(.classic-txfeed)` hides `.mem-table` at >=769px and the feed has stayed
+// mounted while tracking since 16fc39e (measured on both trees: display none,
+// untracked AND tracked). The CSS comment saying tracking unmounts the feed is
+// stale. So the two claims move to the one non-phone band where the shared
+// table renders: 721-768, above the 720 phone subset and inside the <=768 rule
+// that shows `.mem-table`. At 760 under reduce, measured on both trees: 6
+// visible headers on 6 x and 1 y, the full six-column set.
 {
-  const { ctx, p } = await open({ w: 1440, h: 900, dpr: 1, tag: '1440×900@1 reduce' }, { reducedMotion: 'reduce' }, 'orbital');
+  const { ctx, p } = await open({ w: 760, h: 1024, dpr: 1, tag: '760×1024@1 reduce' }, { reducedMotion: 'reduce' });
   const m = await p.evaluate(READ);
   const t = m.table;
   R.ok(t && t.headerVisible >= 5 && t.headerYs === 1 && t.headerXs === t.headerVisible,
-    `1h [1440×900@1 reduce · orbital] · the reduced-motion table lays out as rows too (${t ? t.headerXs : '?'} x on ${t ? t.headerYs : '?'} y, ${t ? t.headerVisible : 0} visible headers) — this state is not a phone and was equally broken`);
+    `1h [760×1024@1 reduce · classic] · the reduced-motion table lays out as rows too (${t ? t.headerXs : '?'} x on ${t ? t.headerYs : '?'} y, ${t ? t.headerVisible : 0} visible headers) — this state is not a phone (above 720) and was equally broken`);
   R.ok(t && t.cols.length >= 5,
-    `1i [1440×900@1 reduce · orbital] · and it keeps the FULL column set above 720 (${t ? t.cols.length : 0} columns) — the phone subset is a viewport decision, not a reduced-motion one`);
+    `1i [760×1024@1 reduce · classic] · and it keeps the FULL column set above 720 (${t ? t.cols.length : 0} columns) — the phone subset is a viewport decision, not a reduced-motion one`);
   await ctx.close();
 }
 

@@ -21,8 +21,9 @@ const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, '..');
 const R = makeReporter('verify-shards');
 
+// V7-02: `verify:fit` left this list with verify-fit.mjs, retired with the
+// fit-to-view wrapper it measured.
 const EXTRA_SCRIPTS = [
-  'verify:fit',
   'verify:mobile',
   'verify:perf-runtime',
   'verify:tracking',
@@ -121,16 +122,18 @@ export function auditShards({ shards, expectedInvocations, appDir, vitalsShard =
   };
 }
 
-// ── §1 · shard inventory equals verify:e2e + 5 standalone gates ──────────
-R.group('§1 · shard lists cover verify:e2e + 5 standalone gates with exact args');
+// ── §1 · shard inventory equals verify:e2e + 4 standalone gates ──────────
+R.group('§1 · shard lists cover verify:e2e + 4 standalone gates with exact args');
 const pkg = JSON.parse(readFileSync(join(APP_DIR, 'package.json'), 'utf8'));
 const expected = expectedInvocationsFromPkg(pkg);
 const res = auditShards({ shards: CI_SHARDS, expectedInvocations: expected, appDir: APP_DIR, vitalsShard: VITALS_SHARD });
 
 R.ok(CI_SHARDS.length >= 4 && CI_SHARDS.length <= 5,
   `shard count is 4 or 5 (got ${CI_SHARDS.length})`);
-R.ok(expected.length >= 50,
-  `expected hardening gate floor >= 50 (got ${expected.length}: ${expected.length - 5} e2e + 5 standalone)`);
+// V7-02: 50 → 49, the one gate retired (verify-fit); the floor still sits ON
+// the measured inventory, so losing any further gate without a recount reds.
+R.ok(expected.length >= 49,
+  `expected hardening gate floor >= 49 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
 R.ok(res.emptyShards.length === 0,
   'every shard is non-empty',
   res.emptyShards.join(', '));

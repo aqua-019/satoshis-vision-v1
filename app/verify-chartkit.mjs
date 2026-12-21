@@ -74,6 +74,34 @@ assert(
   `found ${chartsCursorCopies}`,
 );
 
+/* V7-02 — BarSeries's forced-final-label guard (#167), locked statically.
+ * Its runtime coverage rode on Sediment's "Stratigraphy log" BarSeries in
+ * verify-memviews scenario 6: an overlap sweep, made non-vacuous by a stride
+ * >= 2 precondition. V7-02 removed Sediment — the VEHICLE. The guarded path is
+ * still live: /live/network renders two labelled BarSeries (ivHist, feeHist),
+ * and no running gate scans their x-labels. Until a runtime probe re-homes
+ * there (deferred in the V7-02 handoff's §8), these two lines hold the fix:
+ * the final label is forced only when it clears the last strided one, and that
+ * predicate is computed from the two labels' gap rather than written as a
+ * constant. Comments are stripped first, so the source comment that quotes
+ * the old unguarded clause cannot satisfy or trip either check. */
+{
+  const at = charts ? charts.indexOf("function BarSeriesImpl(") : -1;
+  const rest = at >= 0 ? charts.slice(at + 1) : "";
+  const end = rest.search(/\n(?:export\s+)?function\s/);
+  const bar = at >= 0 ? (end > 0 ? rest.slice(0, end) : rest) : "";
+  assert(
+    "V7-02 · BarSeries forces its final x-label only when it clears the last strided one (#167 guard, no unguarded `|| i === n - 1`)",
+    /i % xStep === 0 \|\| \(i === n - 1 && !finalLabelCollides\)/.test(bar) && !/\|\|\s*i === n - 1(?!\s*&&)/.test(bar),
+    bar ? "the guarded clause is missing or an unguarded `|| i === n - 1` is back" : "BarSeriesImpl not found in charts.tsx",
+  );
+  assert(
+    "V7-02 · BarSeries computes finalLabelCollides from the two labels' gap, not a constant",
+    /const finalLabelCollides = !!\(/.test(bar) && /gapActual < gapNeeded/.test(bar),
+    bar ? "finalLabelCollides is no longer derived from gapActual < gapNeeded" : "BarSeriesImpl not found in charts.tsx",
+  );
+}
+
 // Repo-wide: only chart-kit may convert client px to viewBox units.
 const cursorOffenders = ALL
   .filter(([r, s]) => r !== "src/design/chart-kit.tsx" && cursorMath.test(s))
@@ -168,17 +196,20 @@ assert(
   !!prims && /length\s*<=\s*1|n\s*<=\s*1|length\s*===\s*1/.test(prims),
 );
 
-/* ── 5 · mempool shared layer adopted by all six views ───────────── */
+/* ── 5 · mempool shared layer adopted by the view ───────────────── */
 
-const VIEWS = ["reactor", "bridge", "sediment", "constellation", "terminal", "classic"];
+// V7-02: this read six views. The mempool has ONE view now (Classic), so the
+// fifteen assertions on reactor, bridge, sediment, constellation and terminal
+// went with those files; Classic's three stay.
+const VIEWS = ["classic"];
 for (const v of VIEWS) {
   const s = src(`src/mempool/${v}.tsx`);
   assert(`${v} uses MemViewShell`, !!s && s.includes("MemViewShell"));
   assert(`${v} marks a tracked tx (data-tracked-tx)`, !!s && s.includes("data-tracked-tx"));
 }
 
-// Every view must surface the shared stats — via the strip, or (Terminal)
-// by carrying the hooks itself.
+// Every view must surface the shared stats — via the strip, or (as Terminal
+// did) by carrying the hooks itself.
 for (const v of VIEWS) {
   const s = src(`src/mempool/${v}.tsx`) || "";
   const viaStrip = s.includes("MemViewShell") && !/stats=\{false\}/.test(s);
@@ -224,7 +255,10 @@ assert(
 
 // Frame-count integration runs faster on high-refresh displays. Every rAF
 // loop should derive a delta.
-const LOOPS = ["src/design/ArtBackground.tsx", "src/protocols/sim-fx.tsx", "src/mempool/bridge.tsx"];
+// V7-02: `src/mempool/bridge.tsx` was the third entry and is deleted. It
+// printed nothing on the V7-02 base either — it ran no rAF loop by then, so
+// the `continue` below skipped it — so no assertion is lost with it.
+const LOOPS = ["src/design/ArtBackground.tsx", "src/protocols/sim-fx.tsx"];
 for (const f of LOOPS) {
   const s = src(f);
   if (!s || !s.includes("requestAnimationFrame")) continue;

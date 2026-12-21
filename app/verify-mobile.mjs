@@ -445,15 +445,16 @@ R.group('§6 · SVG text in rendered space');
 /* Kept verbatim in intent from the pre-p4·02 file: it is the only assertion in
  * the suite that the DEFAULT mempool view reflows on a phone while a
  * fixed-size view still pans. Both halves matter and they point opposite ways,
- * which is why neither can stand alone. */
-R.group('§7 · mempool canvas — pan where designed, reflow where default');
+ * which is why neither can stand alone.
+ *
+ * V7-02: the fixed-size half ("Terminal pans") went with Terminal, the last
+ * view that pinned a width and panned. No view pans ON A PHONE now: Classic
+ * reflows here, so the reflow half stands alone. Classic still overflows
+ * horizontally at 1440 (natural width ~1608px in a ~1180px canvas, ~428px of
+ * pan), which verify-memviews scenario 9 reports but nothing asserts — the
+ * desktop pan path is unasserted (pre-existing; V7-02 handoff, §8). */
+R.group('§7 · mempool canvas — reflow where default');
 {
-  await page.goto(BASE + '/live/mempool?v=terminal', { waitUntil: 'networkidle' });
-  await page.waitForSelector('.mp-canvas-scroll');
-  const m = await page.$eval('.mp-canvas-scroll', (el) => { el.scrollLeft = 400; return { clientW: el.clientWidth, scrollW: el.scrollWidth, left: el.scrollLeft }; });
-  R.ok(m.clientW <= 420 && m.scrollW >= 850 && m.left > 50,
-    `Terminal pans (client ${m.clientW}, scroll ${m.scrollW}, scrolled to ${m.left})`);
-
   await page.goto(BASE + '/live/mempool', { waitUntil: 'networkidle' });
   await page.waitForSelector('.mp-canvas-scroll');
   const c = await page.$eval('.mp-canvas-scroll', (el) => ({

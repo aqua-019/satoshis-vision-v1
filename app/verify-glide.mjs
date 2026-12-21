@@ -11,7 +11,8 @@
 //   • animationstart for `glide-enter-kf`                               → head enter
 // captured on document, so the assertions don't depend on catching a single frame.
 //
-// Scenarios (classic + reactor):
+// Scenarios (Classic only since V7-02 — /live/mempool has one view; the Reactor instances
+// of scenarios 1-3 and 5 were retired with it):
 //   1. blocks-only advance  — head H→H+1 with get_info height UNCHANGED. The glide
 //      MUST fire. This is the load-bearing discriminator: pre-fix the dep was
 //      data.height (unchanged here) so the effect never ran and the block popped
@@ -191,8 +192,8 @@ async function newPage(opts) {
 }
 const POLL = 1400; // > 3× the compressed chain tier, so a mutation is always picked up
 
-/* ── Scenarios 1–3: glide trigger discrimination, per view ── */
-for (const v of ['classic', 'reactor']) {
+/* ── Scenarios 1–3: glide trigger discrimination, per view (Classic only since V7-02) ── */
+for (const v of ['classic']) {
   resetFix();
   const p = await newPage({ viewport: { width: 1440, height: 900 } });
   await p.route('**/api/**', fulfil);
@@ -258,8 +259,8 @@ for (const v of ['classic', 'reactor']) {
   await p.close();
 }
 
-/* ── Scenario 5: tracked ▲ rides along (search a confirmed txid, then advance) ── */
-for (const v of ['classic', 'reactor']) {
+/* ── Scenario 5: tracked ▲ rides along (search a confirmed txid, then advance; Classic only since V7-02) ── */
+for (const v of ['classic']) {
   resetFix();
   const p = await newPage({ viewport: { width: 1440, height: 900 } });
   await p.route('**/api/**', fulfil);

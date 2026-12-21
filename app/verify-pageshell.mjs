@@ -277,13 +277,16 @@ for (const w of WIDTHS) {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// 5. NESTED RAIL SURVIVES — mempool/terminal.tsx renders its OWN <aside
+// 5. NESTED RAIL SURVIVES — mempool/terminal.tsx rendered its OWN <aside
 //    class="rail"> inside the pan canvas. The 769-1279 collapse uses the CHILD
 //    combinator (`.shell > .rail`) precisely so this one is not swept up.
+//    V7-02 removed Terminal, so the nested-rail assertion went with it. The
+//    shell-level half stays: the NetRail is still collapsed at 1024 on the
+//    mempool route, now measured on Classic.
 // ════════════════════════════════════════════════════════════════════════
-console.log('\n──────── nested rail · /live/mempool?v=terminal@1024 ────────');
+console.log('\n──────── shell rail · /live/mempool@1024 ────────');
 await p.setViewportSize({ width: 1024, height: 1000 });
-await visit('/live/mempool?v=terminal');
+await visit('/live/mempool');
 await p.waitForSelector('.mp-canvas-scroll');
 const rails = await p.evaluate(() =>
   Array.from(document.querySelectorAll('.rail')).map((el) => ({
@@ -292,28 +295,13 @@ const rails = await p.evaluate(() =>
     w: Math.round(el.getBoundingClientRect().width),
   })));
 console.log('   rails:', JSON.stringify(rails));
-// MESSAGE CORRECTED IN v2·3, because this assertion went red and its own
-// wording sent the reader to the one rule that was correct.
-//
-// It used to read "(.shell > .rail did not over-reach)". When it failed on
-// 260c99f, `.shell > .rail` was behaving exactly as designed — the child
-// combinator at styles.css:2157 has never matched Terminal's nested rail, and
-// its comment says in as many words that this is why it is scoped. The actual
-// over-reach was a SECOND, unscoped `.rail { display: none }` in an
-// overlapping 769-1199 band, which the message did not mention.
-//
-// So the gate was right to red and wrong about why: the predicate names one
-// rule and the defect was in another. That is the assertion-names-the-wrong-
-// subject shape living in a FAILURE MESSAGE rather than in a predicate, and it
-// is worse there — a wrong predicate is caught by the next person who reads
-// it, while a wrong message is only read by someone already debugging, at the
-// moment they are most likely to trust it.
-//
-// The message now names the property rather than a suspect rule.
-ok(rails.some((r) => !r.shellChild && r.display !== 'none' && r.w > 0),
-  "/live/mempool?v=terminal@1024: Terminal's nested .rail is still VISIBLE — no `.rail` rule in a band covering 1024 may hide it unscoped (styles.css:2157 is child-scoped ON PURPOSE; check for a second, unscoped rule before suspecting that one)");
+// V7-02 retired "Terminal's nested .rail is still VISIBLE" here — its subject,
+// Terminal's own <aside class="rail">, is gone. Its history (a failure message
+// that named the wrong rule, corrected in v2·3) is in git at 99702ce.
+ok(rails.some((r) => r.shellChild),
+  `/live/mempool@1024: the shell-level NetRail is in the DOM (${rails.length} .rail found) — the collapse check below is not asserting over an empty set`);
 ok(rails.every((r) => !r.shellChild || r.display === 'none'),
-  '/live/mempool?v=terminal@1024: the shell-level NetRail is still collapsed at 1024');
+  '/live/mempool@1024: the shell-level NetRail is still collapsed at 1024');
 
 // ════════════════════════════════════════════════════════════════════════
 // 6. TAB STRIPS — wrap on wide desktop, scroll (nowrap) below 1280.
@@ -332,7 +320,8 @@ for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
 
 // ════════════════════════════════════════════════════════════════════════
 // 7. CLASSIC REFLOW — Classic (the DEFAULT view) reflows on phones instead of
-//    panning; Terminal deliberately KEEPS the 900px pin and still pans.
+//    panning. (Terminal, which deliberately kept the 900px pin and panned,
+//    was removed in V7-02 with its two assertions.)
 // ════════════════════════════════════════════════════════════════════════
 console.log('\n──────── classic reflow @390 ────────');
 await p.setViewportSize({ width: 390, height: 844 });
@@ -353,16 +342,6 @@ ok(classic.view, '/live/mempool@390: .mp-view--reflow exists');
 ok(classic.scrollW - classic.clientW <= TOL,
   `/live/mempool@390: Classic does NOT pan (scrollW ${classic.scrollW} - clientW ${classic.clientW} = ${classic.scrollW - classic.clientW})`);
 
-await visit('/live/mempool?v=terminal');
-await p.waitForSelector('.mp-canvas-scroll');
-const term = await p.evaluate(() => {
-  const el = document.querySelector('.mp-canvas-scroll');
-  el.scrollLeft = 400;
-  return { reflow: !!document.querySelector('.mp-canvas-scroll--reflow'), scrollW: el.scrollWidth, clientW: el.clientWidth, left: el.scrollLeft };
-});
-console.log('   terminal:', JSON.stringify(term));
-ok(!term.reflow, '/live/mempool?v=terminal@390: Terminal did NOT opt into reflow');
-ok(term.scrollW >= 850, `/live/mempool?v=terminal@390: Terminal still pans (scrollW ${term.scrollW} >= 850)`);
 
 // ════════════════════════════════════════════════════════════════════════
 // 8. COPY SPOT-CHECK — the migration is chrome-only; the Bottom Line page's

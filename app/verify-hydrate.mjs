@@ -821,11 +821,23 @@ try {
       {
         route: RT.LIVE_MEMPOOL,
         moduleId: 'src/pages/MempoolPage.tsx',
+        // V7-02: this opened the view switcher and picked Orbital, waiting for
+        // `?v=orbital`. The switcher and Orbital are gone. The claim is the
+        // same — after the late chunk lands, input reaches React, changes state
+        // and writes the address — on Classic's search form: a block height
+        // submitted there runs onSearch({ kind: "block" }), which writes
+        // `?block=`. NOT a ladder tile: this harness serves no feed data (the
+        // API is held, then 501s), so every tile is a placeholder with no
+        // handler. The form is the one control that works with or without
+        // data. Before hydration a native submit of this unnamed input would
+        // navigate to a bare `?`, never to `?block=`, so the wait below cannot
+        // pass on a page React has not taken over.
         checkInteractive: async (page) => {
-          await page.locator('.mp-switcher__trigger').click();
-          const btn = page.locator('.mp-switcher__item').filter({ hasText: /Orbital/i }).first();
-          await btn.click();
-          await page.waitForFunction(() => location.search.includes('v=orbital'), { timeout: 5_000 });
+          await page.locator('main input[aria-label^="Search transaction"]').first().fill('3000000');
+          await page.locator('main button.proto-btn[type="submit"]').first().click();
+          // `null` is the page-function argument; without it the options object
+          // is taken AS the argument and the 5s bound is silently the default.
+          await page.waitForFunction(() => new URLSearchParams(location.search).get('block') === '3000000', null, { timeout: 5_000 });
           return true;
         },
       },

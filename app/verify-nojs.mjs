@@ -195,6 +195,50 @@ for (const [r, text] of bodies) {
 ok(new Set([...bodies.values()]).size === bodies.size,
    `no-JS: every route serves DISTINCT content (${new Set([...bodies.values()]).size}/${bodies.size} unique)`);
 
+// V7-02 · the mempool has ONE view, and the no-JS document says so.
+// The prerendered /live/mempool used to carry the whole view switcher — its
+// trigger, its list and ten `.mp-switcher__item` buttons naming every view —
+// so a JS-off reader met nine views it could not open. V7-02 removed the nine
+// views and the switcher. This is the no-JS half of "no per-view entry
+// anywhere": the ⌘K half is verify-palette §5b, the menus half verify-ia §7b.
+// The control comes first, because every other line here is an absence and an
+// absence is satisfied by a page that prerendered nothing.
+{
+  const REMOVED = ['reactor', 'ops bridge', 'bridge', 'sediment', 'constellation',
+                   'orbital', 'abyss', 'pulse', 'circuit', 'terminal'];
+  await p.goto(base + '/live/mempool', { waitUntil: 'load' });
+  const m = await p.evaluate((removed) => {
+    const vis = (sel) => document.querySelectorAll(sel).length;
+    // A control's label is often one span among several (the switcher's items
+    // were label + subtitle in one button), so a control matches if IT or ANY
+    // element inside it has text exactly equal to a removed view's label. The
+    // first draft compared the whole control's text and passed on the base
+    // build, which carries ten such buttons — caught by running it there.
+    const norm = (e) => (e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const named = [...document.querySelectorAll('a, button, [role="button"], [role="option"], [role="menuitem"], li')]
+      .flatMap((c) => [c, ...c.querySelectorAll('*')].map(norm).filter((t) => removed.includes(t)));
+    const vLinks = [...document.querySelectorAll('a[href]')]
+      .map((a) => a.getAttribute('href') || '')
+      .filter((h) => { try { return new URL(h, location.href).searchParams.has('v'); } catch { return false; } });
+    return {
+      chrome: vis('.mp-chrome'), crumb: vis('.mp-chrome [aria-label="Breadcrumb"]'),
+      classic: vis('[data-mem-view="classic"]'),
+      text: (document.getElementById('root')?.innerText || '').trim().length,
+      chromeEls: [...document.querySelectorAll('.mp-switcher, .mp-switcher__trigger, .mp-switcher__list, .mp-switcher__item, #mp-view-list, .mp-zoom, .mp-zoom__btn, .mp-fit, .mp-view--fit')]
+        .map((e) => e.tagName.toLowerCase() + '.' + String(e.className).split(/\s+/)[0]),
+      named, vLinks,
+    };
+  }, REMOVED);
+  ok(m.chrome === 1 && m.crumb === 1 && m.classic === 1 && m.text > 500,
+    `no-JS · V7-02 control: /live/mempool prerenders its chrome, breadcrumb and the classic view (chrome ${m.chrome}, crumb ${m.crumb}, classic ${m.classic}, ${m.text} chars)`);
+  ok(m.chromeEls.length === 0,
+    `no-JS · V7-02: /live/mempool prerenders no view switcher, zoom control or fit wrapper (${m.chromeEls.length}${m.chromeEls.length ? ': ' + [...new Set(m.chromeEls)].join(', ') : ''})`);
+  ok(m.named.length === 0,
+    `no-JS · V7-02: no link, button or list item names a removed view (${m.named.length}${m.named.length ? ': ' + m.named.join(', ') : ''})`);
+  ok(m.vLinks.length === 0,
+    `no-JS · V7-02: no anchor in the /live/mempool document carries a ?v= (${m.vLinks.length}${m.vLinks.length ? ': ' + m.vLinks.slice(0, 4).join(', ') : ''})`);
+}
+
 await p.goto(base + '/', { waitUntil: 'load' });
 // (v6.1.8: no cold-boot assertion here — same JS-off context as above, so
 //  it would restate a claim already made and still could not fail.)

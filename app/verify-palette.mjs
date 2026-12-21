@@ -37,7 +37,7 @@
 // explicit selector wait.
 
 import { BASE, launch, makeReporter, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
-import { IA, MEMPOOL_VIEW_COL, sectionLandingPath } from './src/nav/ia.ts';
+import { IA, sectionLandingPath } from './src/nav/ia.ts';
 import { R } from './scripts/routes.mjs';
 
 const REPORT = makeReporter('verify-palette');
@@ -72,7 +72,7 @@ const waitDialogHidden = (page) => soft(dialog(page).waitFor({ state: 'hidden', 
 //      buildNavDestinations(), NOT scraped from the DOM (the palette caps
 //      rendered rows at 40 with a query / 12 empty, so no DOM state ever
 //      shows all of them at once — see §12 for how the two are cross-checked
-//      without the DOM needing to render all 70+ rows simultaneously).
+//      without the DOM needing to render all of them simultaneously).
 // ═════════════════════════════════════════════════════════════════════════
 REPORT.group('── §0 · offline destination breakdown (from nav/ia.ts) ─────────');
 
@@ -80,8 +80,10 @@ function buildNavDestinations() {
   const rows = [{ l: 'Home', p: R.HOME, sec: 'Home', kind: 'home' }];
   for (const section of IA) {
     rows.push({ l: section.label, p: sectionLandingPath(section), sec: section.label, kind: 'section' });
-    const cols = section.key === 'mempool' ? [MEMPOOL_VIEW_COL] : section.cols;
-    for (const col of cols) {
+    // V7-02: the Mempool section used to contribute MEMPOOL_VIEW_COL (ten
+    // `?v=` leaves); that column is gone with the nine views, so every
+    // section contributes its own cols — exactly what CommandPalette.tsx does.
+    for (const col of section.cols) {
       for (const item of col.items) {
         if (item.p === R.HOME) continue; // Home has its own row above — see file header
         rows.push({ l: item.l, p: item.p, sec: `${section.label} · ${col.h}`, kind: 'leaf' });
@@ -102,7 +104,12 @@ const ACTION_COUNT = 3 + 3 + 1;
 const TOTAL = SECTION_COUNT + LEAF_COUNT + HOME_COUNT + ACTION_COUNT;
 
 REPORT.info(`sections ${SECTION_COUNT} · leaves ${LEAF_COUNT} · home ${HOME_COUNT} · actions ${ACTION_COUNT} = ${TOTAL}`);
-REPORT.ok(TOTAL >= 70, `TOTAL ${TOTAL} >= 70 destinations reachable by typing`);
+/* V7-02 — 70 → 69, BY EXACTLY THE TEN ROWS WHOSE SUBJECT WENT. The floor read
+ * ≥70 against a measured 79 (sections 6 · leaves 65 · home 1 · actions 7); the
+ * ten mempool-view leaves (`/live/mempool?v=<id>`) left the palette with the
+ * nine views, so the same count now measures 69 (leaves 55). The floor stays ON
+ * the measured inventory, so losing any further row without a recount reds. */
+REPORT.ok(TOTAL >= 69, `TOTAL ${TOTAL} >= 69 destinations reachable by typing`);
 
 // ═════════════════════════════════════════════════════════════════════════
 // §1 · ⌘K opens and toggles
@@ -222,29 +229,87 @@ REPORT.group('── §4 · Enter navigates the selection ───────�
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-// §5 · "sim" ranks Simulators above Sediment (the word-start prefix bonus)
+// §5 · "sur" ranks Attacks survived above Superstress hub (the word-start
+//      prefix bonus)
 // ═════════════════════════════════════════════════════════════════════════
-REPORT.group('── §5 · "sim" ranks Simulators above Sediment ────────────────────');
+/* V7-02 — THE SUBJECT STAYS, THE VEHICLE MOVED. This section proves the
+ * word-start prefix bonus (nav/fuzzy.ts) is wired into the shipped palette,
+ * and it did that with "sim": Simulators (a word starting "sim") above
+ * Sediment (s·i·m scattered through one word). Sediment left the palette with
+ * the sediment view, and no remaining label scatters "sim", so the pair was
+ * re-chosen by computing, over the 62 IA rows, every query where a label with
+ * a word-start hit ranks ABOVE a label without one only because of the bonus.
+ * "sur" is the cleanest: without the bonus "Superstress hub" (s·u·r with a
+ * boundary start) scores 27 and "Attacks survived" 15, so the scattered match
+ * would win; with it, 135 against 27. Same three assertions, same claim. */
+REPORT.group('── §5 · "sur" ranks Attacks survived above Superstress hub ──────');
 {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await open(page, '/');
   await page.click('.nav-kbd');
   await waitDialogVisible(page);
-  await page.keyboard.type('sim');
+  await page.keyboard.type('sur');
   await soft(page.waitForFunction(
     () => document.querySelector('.cmdk-list')?.getAttribute('data-cmdk-result-count') !== '0',
     null, { timeout: 5000 },
   ));
 
   const labels = await page.$$eval('.cmdk-row .cmdk-lb', (els) => els.map((el) => el.textContent?.trim() ?? ''));
-  const simIdx = labels.indexOf('Simulators');
-  const sedIdx = labels.indexOf('Sediment');
-  REPORT.info(`ranked labels for "sim": ${labels.join(' | ')}`);
-  REPORT.ok(simIdx !== -1, `"Simulators" appears in the results for "sim" (index ${simIdx})`);
-  REPORT.ok(sedIdx !== -1, `"Sediment" appears in the results for "sim" (index ${sedIdx})`);
-  REPORT.ok(simIdx !== -1 && sedIdx !== -1 && simIdx < sedIdx,
-    `Simulators (index ${simIdx}) ranks ABOVE Sediment (index ${sedIdx})`);
+  const hitIdx = labels.indexOf('Attacks survived');
+  const scatIdx = labels.indexOf('Superstress hub');
+  REPORT.info(`ranked labels for "sur": ${labels.join(' | ')}`);
+  REPORT.ok(hitIdx !== -1, `"Attacks survived" appears in the results for "sur" (index ${hitIdx})`);
+  REPORT.ok(scatIdx !== -1, `"Superstress hub" appears in the results for "sur" (index ${scatIdx})`);
+  REPORT.ok(hitIdx !== -1 && scatIdx !== -1 && hitIdx < scatIdx,
+    `Attacks survived (index ${hitIdx}) ranks ABOVE Superstress hub (index ${scatIdx})`);
 
+  await page.context().close();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// §5b · V7-02 — the palette carries no per-view mempool entry
+// ═════════════════════════════════════════════════════════════════════════
+/* The ⌘K half of "no per-view entries in ⌘K, menus or the no-JS list"
+ * (verify-ia §7b holds the IA/menu half statically; verify-nojs the no-JS
+ * document). Each of the nine removed views' names is TYPED into the running
+ * palette, because a query is what would surface a per-view row: the palette
+ * renders at most 40 rows for a query, and only a query reaches them all. A
+ * row is a per-view entry if its path carries `?v=` or its label is a removed
+ * view's name. Non-vacuous by a positive control first: the same input, typed
+ * "Simulators", must return the Simulators row — so an input that stopped
+ * filtering, or a palette that rendered nothing, cannot pass as "absent". */
+REPORT.group('── §5b · V7-02 · no per-view mempool row in ⌘K ──────────────────');
+{
+  // Bridge shipped labelled 'Ops Bridge' (base mempool-meta.ts); the label
+  // match below is exact, so both spellings are typed and matched.
+  const REMOVED = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await open(page, '/');
+  await page.click('.nav-kbd');
+  await waitDialogVisible(page);
+  const input = page.locator('[role="dialog"] input').first();
+  const rowsFor = async (q) => {
+    await input.fill('');
+    await input.fill(q);
+    await page.waitForTimeout(SETTLE);
+    return page.$$eval('.cmdk-row', (els) => els.map((el) => ({
+      l: el.querySelector('.cmdk-lb')?.textContent?.trim() ?? '',
+      p: el.getAttribute('data-cmdk-path') ?? '',
+    })));
+  };
+  const ctrl = await rowsFor('Simulators');
+  REPORT.ok(ctrl.some((r) => r.l === 'Simulators'),
+    `V7-02 · control: typing "Simulators" returns the Simulators row (${ctrl.length} rows) — the input filters, so an absence below is a measurement`);
+  const found = [];
+  for (const name of REMOVED) {
+    for (const r of await rowsFor(name)) {
+      if (/[?&]v=/.test(r.p) || REMOVED.includes(r.l)) found.push(`${name} → "${r.l}" ${r.p}`);
+    }
+  }
+  REPORT.ok(found.length === 0,
+    found.length === 0
+      ? `V7-02 · none of the ${REMOVED.length} removed view labels (nine views; Bridge shipped as "Ops Bridge") surfaces a per-view row (no ?v= path, no view-named label)`
+      : `V7-02 · per-view rows still in ⌘K: ${found.join('; ')}`);
   await page.context().close();
 }
 
@@ -261,13 +326,18 @@ REPORT.group('── §6 · keyboard-only reachable end to end ─────�
   await waitDialogVisible(page);
   REPORT.ok((await dialog(page).count()) === 1, 'Control+K opens the palette with no mouse involved');
 
-  await page.keyboard.type('mempool'); // several results — proves arrow selection actually moves it
+  /* V7-02: this typed 'mempool', whose several results were the Mempool
+   * section plus its ten `?v=` view rows; with the views gone it returns one
+   * row, and a one-row list cannot show an arrow moving the selection. 'sur'
+   * returns several rows with distinct paths (§5 ranks its first two), so the
+   * three assertions below keep their exact claims. */
+  await page.keyboard.type('sur'); // several results — proves arrow selection actually moves it
   await soft(page.waitForFunction(
     () => Number(document.querySelector('.cmdk-list')?.getAttribute('data-cmdk-result-count') || 0) > 1,
     null, { timeout: 5000 },
   ));
   const before = await page.$$eval('.cmdk-row', (els) => els.map((el) => el.getAttribute('data-cmdk-path')));
-  REPORT.ok(before.length > 1, `"mempool" returns more than one result (got ${before.length})`);
+  REPORT.ok(before.length > 1 && new Set(before).size > 1, `"sur" returns more than one result, with distinct paths (got ${before.length})`);
 
   await page.keyboard.press('ArrowDown'); // input -> first result
   await page.keyboard.press('ArrowDown'); // first -> second result
@@ -400,7 +470,7 @@ REPORT.group(`── §11 · every one of ${NAV_DESTINATIONS.length} navigable d
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   let bad = 0;
   /* PROVE THE DISCRIMINATOR FIRST. This sweep's whole claim is "none of these
-   * 70 destinations is the 404 page", so if the 404 test stops recognising a
+   * destinations is the 404 page", so if the 404 test stops recognising a
    * 404 the sweep passes unconditionally and says the opposite of nothing.
    * It used to test `/This page is not in the mempool\./` against body text —
    * one copy string, with `hasHeading` contributing nothing beside it because

@@ -1,7 +1,8 @@
 // verify-memshell.mjs — static-source gate for the shared mempool shell (v6.0.11).
 //
 // Covers the source-checkable half of the §5 checklist:
-//   item 1  — the five new view files exist, one view each, registered
+//   item 1  — V7-02: the registry holds exactly ONE view, `classic`, and the
+//             loader table binds exactly that one (the nine others were cut)
 //   item 2  — MemViewShell / TrackChip / MemLegendDot resolve from the shared
 //             module, and NO view defines its own shell
 //   item 3  — every view's line count sits inside the shipped band (REPORTED
@@ -9,16 +10,13 @@
 //   item 6  — zero Math.random / randHex anywhere in src/mempool
 //   item 7  — zero useTick on any view (one named allowlist entry)
 //   item 12 — every registered view id has a file behind it
-// plus two perf contracts §4d mandates but no other gate catches:
-//   • no ctx.shadowBlur in src/mempool (use the cached glow sprites)
-//   • .mem-canvas declares width AND height (a <canvas> is a replaced element,
-//     so inset:0 alone never stretches it — the documented particles-in-the-
-//     corner bug, fixed once for .art-canvas and trivially re-introducible)
+// plus the perf contract §4d mandates but no other gate catches:
+//   • no ctx.shadowBlur in src/mempool (cache a glow as a sprite instead)
 //
-// Assertions the five NEW views own are marked { owned: false } until they land,
-// so this gate is green on PR1 (shell + retrofit) and tightens by itself as
-// PR2/PR3 add views. That is the verify-sediment.mjs convention for "another
-// stream's contract".
+// V7-02 retired three things here with their subjects: the `.mem-canvas`
+// sizing contract (the canvas views and their stylesheet rule are gone), the
+// "MempoolPage derives the view count" check (the switcher that printed the
+// count is gone), and the owned:false NEW-view bookkeeping (no view is coming).
 //
 // Run: node verify-memshell.mjs
 
@@ -80,28 +78,15 @@ function stripComments(src) {
 }
 
 // ── the eleven ───────────────────────────────────────────────────────────────
-// p2·9 — orbital and abyss MOVED from NEW to SHIPPED. They landed in #174 and
-// #176 and had been sitting in NEW ever since, which meant every check below
-// that consults `owned` ran on them as a WARNING rather than as an assertion:
-// their line-count bands, in particular, could have drifted past the ceiling
-// without reddening anything. NEW means "not yet in the tree"; leaving a
-// shipped view there is a green earned outside the claim, which is the exact
-// reason this file's own header gives for taking the abyss split.
-//
-// `pulse` STAYS in NEW for this PR and moves on the next one, for the same
-// reason: promoting a view in the PR that introduces it would make its own band
-// check owned by a number nobody has reviewed yet.
-//
-// p2·10 — `pulse` MOVED, exactly as that paragraph says it should, and the
-// convention it started is now standing: a view is promoted by the PR AFTER the
-// one that introduces it, so its band is owned by a figure that has been
-// through review. `circuit` takes pulse's place in NEW and moves next.
-// `relay` stays until it thaws.
-const SHIPPED = ["reactor", "bridge", "sediment", "constellation", "orbital", "abyss", "pulse", "terminal", "classic"];
-const NEW = ["relay", "circuit"];
-const ALL = [...SHIPPED, ...NEW];
+// V7-02 — the mempool cut: ONE view ships. The nine others (reactor, bridge,
+// sediment, constellation, orbital, abyss, pulse, circuit, terminal) were
+// deleted with their files, and `relay` — parked in NEW since p2·10 — has no
+// place in a one-view registry, so NEW is gone with the owned:false
+// bookkeeping it carried.
+const SHIPPED = ["classic"];
+const ALL = [...SHIPPED];
 
-// The band comes from the six that shipped, measured — NOT from the prompt's
+// The band comes from the six that shipped first, measured — NOT from the prompt's
 // stale 312–1084 table (real range at v6.0.2 was 354–608). A new view below the
 // floor is a sketch; far above the ceiling is a file that should have been split.
 const BAND_LO = 200;
@@ -127,20 +112,28 @@ for (const id of registered) {
     "a registered id with no file is a deep link that 404s into the classic fallback",
   );
 }
-for (const id of NEW) {
+
+// V7-02 · THE REGISTRY HOLDS EXACTLY ONE VIEW, AND IT IS CLASSIC. Both halves
+// of the registry are read: the id list (mempool-meta.ts) and the loader table
+// (index.tsx's VIEW_COMPONENTS, whose keys are typed by that list — but a gate
+// should not lean on the compiler for a claim it can read). A second entry in
+// either, or any id other than `classic`, reds here.
+assert(
+  "V7-02 · views/mempool-meta.ts registers exactly one view, and its id is \"classic\"",
+  registered.length === 1 && registered[0] === "classic",
+  `ids: [${registered.join(", ")}]`,
+);
+{
+  const IDX_SRC = read("src/views/index.tsx") || "";
+  const body = (IDX_SRC.match(/const\s+VIEW_COMPONENTS\b[^=]*=\s*\{([\s\S]*?)\n\};/) || [])[1];
+  const keys = body == null ? null
+    : [...stripComments(body).matchAll(/^\s*([a-z]+)\s*:\s*lazyView\(/gm)].map((m) => m[1]);
   assert(
-    `[new view] src/mempool/${id}.tsx exists and is registered`,
-    existsSync(join(appDir, `src/mempool/${id}.tsx`)) && registered.includes(id),
-    "lands in PR2/PR3",
-    { owned: false },
+    "V7-02 · views/index.tsx's VIEW_COMPONENTS binds exactly one view, \"classic\"",
+    !!keys && keys.length === 1 && keys[0] === "classic",
+    keys == null ? "could not find the VIEW_COMPONENTS object literal" : `keys: [${keys.join(", ")}]`,
   );
 }
-assert(
-  "[new views] all eleven registered",
-  ALL.every((id) => registered.includes(id)),
-  `registered ${registered.length}/11`,
-  { owned: false },
-);
 
 // ── item 2a: the shell primitives resolve from the shared module ────────────
 // A re-export counts. The contract is ONE import surface for every view, not
@@ -196,7 +189,6 @@ for (const [id, n] of counts) {
     `${id}.tsx line count ${n} is inside the ${BAND_LO}–${BAND_HI} band`,
     n >= BAND_LO && n <= BAND_HI,
     n < BAND_LO ? "below the floor — a sketch, not a view" : n > BAND_HI ? "over the ceiling — split it" : "",
-    { owned: NEW.includes(id) ? false : true },
   );
 }
 
@@ -219,7 +211,9 @@ assert("src/mempool is free of Math.random / randHex", !checks.some((c) => c.lab
 // useTick is a bare setInterval that forces a full React reconciliation.
 // constellation.tsx ran it at 50ms — twenty re-renders a second of a 460px SVG,
 // ungated in a background tab. Canvas work belongs in useMemCanvas, which paints
-// pixels and stops when hidden or scrolled away.
+// pixels and stops when hidden or scrolled away. (V7-02: no canvas view ships
+// any more, and useMemCanvas went with them; the rule still holds for any
+// file under src/mempool.)
 //
 // ONE allowlisted exemption, named so it stays visible rather than being a
 // silent hole in a regex:
@@ -246,7 +240,7 @@ for (const file of walk("src/mempool", ".tsx")) {
   assert(
     `${file} does not drive a CANVAS with useTick`,
     !isCanvas,
-    isCanvas ? `${hits.join(", ")} — canvas work belongs in useMemCanvas` : "",
+    isCanvas ? `${hits.join(", ")} — canvas work belongs in a requestAnimationFrame loop` : "",
   );
   if (!isCanvas) {
     checks.push({
@@ -267,19 +261,7 @@ for (const file of walk("src/mempool", ".tsx").concat(walk("src/mempool", ".ts")
   assert(
     `${file} uses cached glow sprites, not ctx.shadowBlur`,
     hits.length === 0,
-    hits.length ? `${hits.join(", ")} — use glowSprite()/blitGlow()` : "",
-  );
-}
-
-// ── §4d: the .mem-canvas sizing contract ───────────────────────────────────
-{
-  const css = read("src/styles.css") || "";
-  const m = css.match(/\.mem-canvas\s*\{([^}]*)\}/);
-  const body = m ? m[1] : "";
-  assert(
-    ".mem-canvas declares BOTH width and height",
-    /width\s*:\s*100%/.test(body) && /height\s*:\s*100%/.test(body),
-    m ? `declares: ${body.trim()}` : ".mem-canvas rule not found — a <canvas> is a replaced element; inset:0 alone leaves it 300×150 in the top-left corner",
+    hits.length ? `${hits.join(", ")} — rasterise the glow once and blit it` : "",
   );
 }
 
@@ -325,16 +307,6 @@ for (const file of walk("src/mempool", ".tsx").concat(walk("src/mempool", ".ts")
   });
 }
 
-// ── the switcher count is derived, not a literal ───────────────────────────
-{
-  const page = read("src/pages/MempoolPage.tsx") || "";
-  assert(
-    "MempoolPage derives the view count instead of hardcoding it",
-    /MEMPOOL_VIEWS\.length\}\s*views/.test(page) && !/·\s*\d+\s*views/.test(page),
-    'the string "Mempool view · 6 views" was a literal that would silently lie at eleven',
-  );
-}
-
 // ── report ──────────────────────────────────────────────────────────────────
 console.log("verify-memshell — static assertions\n");
 for (const c of checks) {
@@ -343,7 +315,7 @@ for (const c of checks) {
   console.log(`${mark} ${c.label}${tag}${c.detail ? " — " + c.detail : ""}`);
 }
 
-console.log("\n§5 item 3 — line counts (the shipped six set the band):");
+console.log("\n§5 item 3 — line counts (the band was set by the first six views to ship):");
 console.log("  view            lines   band");
 for (const [id, n] of counts) {
   const state = n == null ? "—       not yet written"

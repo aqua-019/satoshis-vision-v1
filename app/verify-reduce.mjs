@@ -2,8 +2,9 @@
 //
 // Run from app/: `npm run build && (node scripts/serve-dist.mjs &) && node verify-reduce.mjs`
 //
-// The 27 surfaces are the 21 registered simulators (`/simulate?p=<id>`) and the
-// 6 mempool views (`/mempool?v=<id>`). CLAUDE.md's standing rule is that "every
+// The 27 surfaces were the 21 registered simulators (`/simulate?p=<id>`) and
+// 6 mempool views (`/mempool?v=<id>`). V7-02 cut the mempool to ONE view, so
+// it is 22 now: the 21 simulators and `/live/mempool` itself (Classic). CLAUDE.md's standing rule is that "every
 // animation ships a `prefers-reduced-motion` path that loses no information."
 // Until v6.1.3 that rule was enforced nowhere: the reduced-motion audit for
 // this change hand-drove all 27 and found FIVE files where motion simply never
@@ -66,27 +67,20 @@ const SIMS = [
   'skyline', 'bloodhound', 'balance',
 ];
 
-/** SIX of the TEN registered mempool views.
+/** The mempool's ONE view since V7-02.
  *
- *  THE PATH IN THIS COMMENT WAS STALE FOR SIX MERGES AND THAT IS THE TELL. It
- *  read "mempool/views.tsx's registry"; `find app -name 'views.tsx'` returns
- *  NOTHING. The real registry is `src/views/mempool-meta.ts`, and it carries
- *  TEN ids — so orbital, abyss, pulse and circuit, every canvas view added
- *  since v6.1.3, are not driven by this gate at all.
- *
- *  DO NOT "FIX" THIS BY EDITING THE LITERAL TO TEN. A hand copy corrected by
- *  hand is still a hand copy, and the eleventh view lands this same finding.
- *  SIMS above is the proof: it diffs IDENTICAL against protocols.tsx's ids
- *  today, and that is luck rather than structure — `withComponents()` couples
- *  the two REGISTRIES to each other, and nothing couples either array here to
- *  either registry. The fix is to derive both from the registries, which needs
- *  its own break tests because widening this gate adds four surfaces to a check
- *  that has found real running-animation defects before. */
-const MEM = ['reactor', 'bridge', 'sediment', 'constellation', 'terminal', 'classic'];
+ *  This list was SIX of the TEN registered views and its docblock recorded
+ *  that four canvas views were never driven here. V7-02 removed nine views
+ *  (and `?v=`, which the page no longer reads), so the hand copy and the
+ *  registry now agree by having one entry each: `views/mempool-meta.ts`
+ *  registers `classic` alone, and `verify-memshell` fails the build if a
+ *  second registration appears. The five rows that went (reactor, bridge,
+ *  sediment, constellation, terminal) measured views that no longer exist. */
+const MEM = ['classic'];
 
 const SURFACES = [
   ...SIMS.map((p) => ({ name: `simulate?p=${p}`, url: `${BASE}/learn/sim?p=${p}` })),
-  ...MEM.map((v) => ({ name: `mempool?v=${v}`, url: `${BASE}/live/mempool?v=${v}` })),
+  ...MEM.map((v) => ({ name: `mempool (${v})`, url: `${BASE}/live/mempool` })),
 ];
 
 /** Long enough for entrance transitions to settle and for a 1.2s-3.5s ambient
@@ -193,7 +187,11 @@ const motionCtx = await browser.newContext({
   // (deviceTier.ts folds low-core/small-viewport into it) cannot silently
   // suppress the very motion this control is looking for.
 });
-for (const probe of [`${BASE}/learn/sim?p=dandelion&tier=high`, `${BASE}/live/mempool?v=sediment&tier=high`]) {
+// V7-02: the mempool probe was `?v=sediment`; that view is gone and `?v=` is
+// no longer read, so it is Classic now. Measured on the V7-02 build before the
+// change: Classic runs 8 CSS animations with motion allowed and 0 under
+// reduce, so the control still separates a live page from a blank one.
+for (const probe of [`${BASE}/learn/sim?p=dandelion&tier=high`, `${BASE}/live/mempool?tier=high`]) {
   const { css, smil } = await census(motionCtx, probe);
   R.ok(css.length + smil.length > 0,
     `2 · ${probe.replace(BASE, '')} · animates when motion is allowed (css ${css.length}, smil ${smil.length}) — proves §1 measured a live page`);

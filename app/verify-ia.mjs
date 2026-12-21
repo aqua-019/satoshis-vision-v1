@@ -560,7 +560,7 @@ try {
  * first, which those six do not all do — this file's own prose names view ids
  * in exactly the shape the regex matches.
  */
-R.group('§7b · ia.ts mempool views ↔ views/mempool-meta.ts (both directions)');
+R.group('§7b · the mempool view registry: bound, and named by no nav leaf (V7-02)');
 
 try {
   const metaSrc = stripComments(
@@ -592,50 +592,31 @@ try {
       ? 'zero top-nav/sheet dropdown columns carry ?v= mempool leaves (Mempool is direct)'
       : `expected 0 dropdown columns with ?v= links, found ${menuViewCols.length}`);
 
-  const col = iaModule.MEMPOOL_VIEW_COL;
-  R.ok(!!col && Array.isArray(col.items) && col.items.length > 0,
-    col ? `MEMPOOL_VIEW_COL exported for ⌘K (header: "${col.h}")` : 'MEMPOOL_VIEW_COL missing from nav/ia.ts');
-
-  if (col && Array.isArray(col.items) && registryIds.length > 0) {
-    const iaIds = (col.items || [])
-      .map((i) => (i.p.match(/\?v=([a-z]+)/) || [])[1])
-      .filter(Boolean);
-
-    // → direction: every registered view is reachable from the nav.
-    const missing = registryIds.filter((id) => !iaIds.includes(id));
-    R.ok(missing.length === 0,
-      missing.length === 0
-        ? `all ${registryIds.length} registered views appear in the IA column`
-        : `${missing.length} registered view(s) MISSING from the nav: ${missing.join(', ')} — this is the #174 defect`);
-
-    // ← direction: the nav invents nothing. Both directions are asserted
-    // because a RENAME is an add plus a drop, and either half alone would
-    // stay green through one: a renamed view would look "present" to the
-    // forward check under its old id if the count happened to match.
-    const unknown = iaIds.filter((id) => !registryIds.includes(id));
-    R.ok(unknown.length === 0,
-      unknown.length === 0
-        ? `all ${iaIds.length} IA view links name a registered view`
-        : `${unknown.length} IA link(s) name no registered view: ${unknown.join(', ')}`);
-
-    // Exactly once each — a duplicated leaf would satisfy both set checks.
-    const dupes = registryIds.filter((id) => iaIds.filter((x) => x === id).length !== 1);
-    R.ok(dupes.length === 0,
-      dupes.length === 0
-        ? 'each registered view appears exactly once (no duplicate leaves)'
-        : `not-exactly-once: ${dupes.join(', ')}`);
-
-    /* The header count, asserted against the REGISTRY's number and not against
-     * ia's own derived length. `h` is a template literal reading
-     * MEMPOOL_VIEW_META.length today, so checking it against that same length
-     * would be a tautology; checking it against the parsed source text is what
-     * still fails the day someone types the number back in. */
-    const declared = (col.h.match(/(\d+)\s*views?/) || [])[1];
-    R.ok(declared !== undefined && Number(declared) === registryIds.length,
-      declared === undefined
-        ? `column header "${col.h}" states no view count`
-        : `column header states ${declared} views, registry has ${registryIds.length}`);
-  }
+  /* V7-02 — THE COLUMN THIS SECTION USED TO CHECK IS GONE, WITH ITS SUBJECT.
+   * Five assertions compared MEMPOOL_VIEW_COL (the ⌘K column of `?v=` leaves)
+   * against the registry: exported, every view present, no unknown link, each
+   * exactly once, header count = registry count. The mempool now has one view
+   * and nothing to choose between, so the column was deleted and those five
+   * were retired with it. What stays true, and is asserted instead, is the
+   * absence: no IA leaf anywhere — the source NavTop's menus, the mobile
+   * sheet and the ⌘K palette all read — links a `?v=` or carries the label of
+   * a removed view. (verify-palette asserts the same absence in the running
+   * palette; verify-nojs in the no-JS document.) The nine views' labels are a
+   * literal here on purpose: the registry no longer knows them. Bridge's shipped
+   * label was 'Ops Bridge' (base mempool-meta.ts), so both spellings are listed
+   * — the match is exact, and a leftover "Ops Bridge" leaf must not pass. */
+  const REMOVED_VIEW_LABELS = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
+  const allLeaves = IA.flatMap((s) => (s.cols || []).flatMap((c) => (c.items || []).map((i) => ({ ...i, h: c.h, sec: s.key }))));
+  const viewLeaves = allLeaves.filter((i) =>
+    (i.p && /^\/live\/mempool(\/)?\?(.*&)?v=/.test(i.p)) || REMOVED_VIEW_LABELS.includes(String(i.l).trim()));
+  R.ok(allLeaves.length > 0 && viewLeaves.length === 0,
+    viewLeaves.length === 0
+      ? `V7-02 · none of the ${allLeaves.length} IA leaves links /live/mempool?v= or is labelled with a removed view`
+      : `V7-02 · ${viewLeaves.length} per-view IA leaf/leaves remain: ${viewLeaves.map((i) => `${i.sec}/${i.h}: "${i.l}" → ${i.p}`).join('; ')}`);
+  R.ok(!('MEMPOOL_VIEW_COL' in iaModule),
+    'MEMPOOL_VIEW_COL' in iaModule
+      ? 'V7-02 · nav/ia.ts still exports MEMPOOL_VIEW_COL — the per-view ⌘K column is back'
+      : 'V7-02 · nav/ia.ts exports no MEMPOOL_VIEW_COL — ⌘K has no per-view column to read');
 
   /* The third leg: the component binding. mempool-meta.ts declares WHICH views
    * exist; views/index.tsx binds a lazy component to each. TypeScript already

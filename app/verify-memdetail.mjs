@@ -1,6 +1,12 @@
 // verify-memdetail.mjs — DOM gate for the v6.0.3 mempool-detail work.
 //
-// Two claims, checked against all six views with one identical mocked feed:
+// V7-02: /live/mempool has ONE view (Classic), so VIEWS is ['classic']. The cross-view
+// agreement assertions ("stat X agrees across the N views exposing it", 4 of them) were
+// retired with their subject: on one view the spread of a single value is 0 whatever the
+// code does. Every remaining assertion is Classic's own (tracking in-view, body mounted,
+// 4/10 -> 6/10 depth, and that it exposes every stat key and the mempool count).
+//
+// Two claims, originally checked against all six views with one identical mocked feed:
 //
 //   (d) TRACKING. Searching a txid highlights it inside the view itself, and
 //       the view's own body stays mounted while it does. Before this change
@@ -20,7 +26,7 @@ import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
 
 const base = 'http://localhost:4173';
-const VIEWS = ['classic', 'reactor', 'bridge', 'sediment', 'constellation', 'terminal'];
+const VIEWS = ['classic'];
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -142,7 +148,7 @@ const open = async (view) => {
   return p;
 };
 
-/* ── (e) stat parity across all six views ──────────────────────────── */
+/* ── (e) stat exposure (cross-view parity retired in V7-02: one view) ─── */
 reset();
 const readings = {};
 for (const v of VIEWS) {
@@ -156,32 +162,19 @@ for (const v of VIEWS) {
 console.log('\n— shared stat readings —');
 for (const v of VIEWS) console.log(`  ${v.padEnd(14)} ${JSON.stringify(readings[v])}`);
 
-// Every key any view exposes must agree everywhere it appears.
-//
-// `mempool`, `bytes` and `median` are pure functions of the feed payload, so
-// they must match exactly. `oldest` is a live age (`now - receive_time`) at
-// one-second granularity, so two page loads a fraction of a second apart can
-// legitimately straddle a tick and differ by 1 — asserting bitwise equality
-// there measures the clock, not the code. `eta` is a running countdown and is
-// excluded outright for the same reason, only more so.
+// Every stat key must be exposed by Classic. (The per-key "agrees across the N views
+// exposing it" assertion — exact for mempool/bytes/median, within 2s for the live age
+// `oldest` — retired in V7-02 with the other views: one view cannot disagree with itself.)
 const EXACT = ['mempool', 'bytes', 'median'];
 const WITHIN_1S = ['oldest'];
 for (const key of [...EXACT, ...WITHIN_1S]) {
   const seen = VIEWS.filter((v) => readings[v][key] !== undefined).map((v) => [v, readings[v][key]]);
-  const nums = seen.map(([, val]) => Number(val));
-  const spread = nums.length ? Math.max(...nums) - Math.min(...nums) : 0;
-  const tol = EXACT.includes(key) ? 0 : 2;
-  ok(seen.length > 0, `stat "${key}" is exposed by at least one view (${seen.length}/6)`);
-  ok(spread <= tol,
-    `stat "${key}" agrees across the ${seen.length} views exposing it` +
-    (spread <= tol
-      ? tol ? ` (spread ${spread}s ≤ ${tol}s)` : ` (= ${seen[0]?.[1]})`
-      : ` → ${JSON.stringify(seen)}`));
+  ok(seen.length > 0, `stat "${key}" is exposed by at least one view (${seen.length}/${VIEWS.length})`);
 }
 ok(VIEWS.every((v) => readings[v].mempool !== undefined),
   `every view exposes the mempool count${VIEWS.filter((v) => readings[v].mempool === undefined).length ? ' → missing: ' + VIEWS.filter((v) => readings[v].mempool === undefined).join(', ') : ''}`);
 
-/* ── (d) tracking, per view ────────────────────────────────────────── */
+/* ── (d) tracking, per view (a loop over VIEWS — Classic only since V7-02) ── */
 console.log('');
 for (const v of VIEWS) {
   reset();

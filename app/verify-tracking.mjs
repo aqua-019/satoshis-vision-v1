@@ -1,5 +1,13 @@
 // verify-tracking.mjs — the tracked transaction, on EVERY registered view.
 //
+// V7-02: the registry now holds ONE view (Classic), so the per-view sweep below runs
+// once. The loop is kept view-generic on purpose — it widens again the day a view
+// registers. The view-specific idiom sections for removed views (Reactor's NEXT /
+// QUEUED markers, §11) and the view-switch scenario (§8f) were retired with their
+// subjects; §9's planted visibility control now drives Classic.
+// The page no longer reads or writes `?v=`; every URL here ARRIVES carrying `?v=classic`,
+// so the "keeps v=" assertions now prove the URL updater preserves a key it did not write.
+//
 // Required by docs/v6-mempool-views-spec.md:148-149:
 //   "search a txid, assert the view highlights it, the chip persists across the
 //    mempool → block transition, and depth counts 0→10."
@@ -77,8 +85,7 @@
 // order (precedence is one expression in MempoolPage.tsx, not an effect race)
 // and a clear then drops BOTH keys; a typed track PUSHES exactly one history
 // entry; Back/Forward walk the tracked transactions in order and re-target the
-// chip each step; a view switch keeps `tx=` and the arriving view opens the
-// chip; and a block search while a transaction is tracked drops the tx claim
+// chip each step; and a block search while a transaction is tracked drops the tx claim
 // by a PUSH, so Back returns to the transaction.
 //
 // The `tx=` value the gate reads back is compared as a STRING against the txid
@@ -132,7 +139,7 @@ const TX2 = hex('7');
 const UNKNOWN_TX = hex('d');
 /** Oldest, lowest-fee pending tx in the fixtured mempool — age-ranked beyond
  *  Classic's 14-row cap, in the slow fee tier (excluded by the fastest filter),
- *  and outside Reactor's nextBlockCut when the block weight ceiling binds. */
+ *  (formerly also outside Reactor's nextBlockCut; that view is gone). */
 const LATE_SLOW_TX = hex('5');
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -514,7 +521,7 @@ for (const row of visTable) {
    Each scenario gets a FRESH page so `history.length` and the URL start from
    a known state, and every page records `pageerror` so "degrades" can be told
    apart from "threw and happened to render". */
-R.group('— §8 · the address: malformed, unknown, precedence, history, view switch, block —');
+R.group('— §8 · the address: malformed, unknown, precedence, history, block —');
 head = H;
 txConfirmed = false;
 trackHeight = null;
@@ -682,27 +689,8 @@ try {
     await p.close();
   }
 
-  /* §8f · A VIEW SWITCH KEEPS IT. `?v=` writes through useUrlState's functional
-     form, so `tx=` survives by construction — asserted rather than assumed,
-     with the arriving view's own hook opening the chip from the URL. */
-  {
-    const { p } = await fresh(`${base}/live/mempool?v=classic`);
-    await search(p, TRACKED_TX);
-    await urlHas(p, 'tx', TRACKED_TX);
-    await p.click('.mp-switcher__trigger');
-    await p.waitForSelector('.mp-switcher__list.is-open', { timeout: 10000 }).catch(() => {});
-    await p.click('.mp-switcher__list button:has-text("Terminal")');
-    await urlHas(p, 'v', 'terminal');
-    await p.waitForSelector('.mem-view[data-mem-view="terminal"]', { timeout: 15000 });
-    await p.waitForSelector('.mem-view[data-mem-view="terminal"] [data-mem-track-phase]', { timeout: 15000 }).catch(() => {});
-    const q = await readQ(p);
-    const chip = await p.evaluate(() => (window.__xmrVisibleEls('.mem-view[data-mem-view="terminal"] [data-mem-track-phase]')[0]?.textContent || '').trim());
-    R.ok(q.get('tx') === TRACKED_TX && q.get('v') === 'terminal',
-      `§8f a view switch keeps tx= (?${q})`);
-    R.ok(chip.startsWith(SHORT(TRACKED_TX)),
-      `§8f and the arriving view opens the chip from the URL ("${chip.slice(0, 12)}")`);
-    await p.close();
-  }
+  // §8f (a view switch keeps tx=, and the arriving view opens the chip) retired in
+  // V7-02: the subject was the view switcher, and Classic is the only view.
 
   /* §8g · A BLOCK SEARCH DROPS THE TX CLAIM, BY A PUSH. The slot is a block
      now, so `tx=` must go (a URL claiming a transaction not on screen is the
@@ -743,7 +731,7 @@ head = H;
 txConfirmed = false;
 trackHeight = null;
 {
-  const ctrlView = 'abyss';
+  const ctrlView = 'classic';
   const pc = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
   await pc.route('**/api/**', fulfil);
   try {
@@ -929,135 +917,8 @@ trackHeight = null;
   }
 }
 
-/* ── §11 · Reactor pending marker (§3.7 ruling) ────────────────────────────
-   Uses nextBlockCut's existing ceiling: when block_weight_median binds
-   (40,000 B against ~140 KB pool), a high-fee pending tx marks NEXT and a
-   low-fee pending tx outside the cut marks QUEUED, with aria-current and
-   "tracked" in its accessible name. A pending tx not in the mempool marks
-   neither placeholder. Also checks 390 and records where Reactor's visible
-   markers live. */
-R.group('— §11 · Reactor pending marker (§3.7 ruling): NEXT vs QUEUED, dropped, a11y & 390 —');
-head = H;
-txConfirmed = false;
-trackHeight = null;
-{
-  const fulfilTightBlock = (route) => {
-    const url = route.request().url();
-    if (url.includes('/api/xmr/network')) {
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...mkNetwork(), block_weight_median: 40_000, block_weight_limit: 60_000 }),
-      });
-    }
-    return fulfil(route);
-  };
-
-  const readReactorCards = (page) => page.evaluate(() => {
-    const cards = window.__xmrVisibleEls('.mem-body .mblock.q');
-    const markedCards = cards.filter((el) => el.getAttribute('data-track-idiom') === 'reactor');
-    const labels = markedCards.map((el) => (el.querySelector('.nm')?.textContent || '').trim());
-    const card = markedCards[0] || null;
-    return {
-      cardCount: cards.length,
-      bodyIdiom: window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]'),
-      tableIdiom: window.__xmrVisibleCount('.mem-table .mem-tbl__r.is-tracked[data-track-idiom="reactor"]'),
-      visIdiom: window.__xmrVisibleCount('[data-track-idiom="reactor"]'),
-      visTracked: window.__xmrVisibleCount('[data-tracked-tx]'),
-      markedLabels: labels,
-      trackedTx: card?.getAttribute('data-tracked-tx') ?? null,
-      ariaCurrent: card?.getAttribute('aria-current') ?? null,
-      ariaLabel: card?.getAttribute('aria-label') ?? null,
-      role: card?.getAttribute('role') ?? null,
-    };
-  });
-
-  // §11a · inside nextBlockCut -> marks NEXT
-  {
-    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
-    await p.route('**/api/**', fulfilTightBlock);
-    try {
-      await p.goto(`${base}/live/mempool?v=reactor&tx=${TRACKED_TX}`, { waitUntil: 'load' });
-      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
-      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
-      await p.waitForFunction(() => window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
-      const s = await readReactorCards(p);
-      R.ok(s.visIdiom === 1 && s.bodyIdiom === 1 && s.visTracked === 1 && s.markedLabels.length === 1 && s.markedLabels[0] === 'NEXT' && s.trackedTx === TRACKED_TX,
-        `§11a [reactor NEXT] high-fee pending tx inside nextBlockCut marks NEXT card only (labels=[${s.markedLabels.join(',')}], visIdiom=${s.visIdiom}, visTracked=${s.visTracked}, tx=${s.trackedTx?.slice(0, 8)})`);
-      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
-        `§11a [reactor NEXT] marked card announces aria-current="true" and "tracked" in aria-label (role="${s.role}", aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
-    } catch (e) {
-      R.ok(false, '§11a reactor NEXT case threw', String(e).split('\n')[0]);
-    }
-    await p.close();
-  }
-
-  // §11b · outside nextBlockCut -> marks QUEUED
-  {
-    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
-    await p.route('**/api/**', fulfilTightBlock);
-    try {
-      await p.goto(`${base}/live/mempool?v=reactor&tx=${LATE_SLOW_TX}`, { waitUntil: 'load' });
-      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
-      await p.waitForSelector('[data-mem-track-phase="mempool"]', { timeout: 15000 });
-      await p.waitForFunction(() => window.__xmrVisibleCount('.mem-body [data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
-      const s = await readReactorCards(p);
-      R.ok(s.visIdiom === 1 && s.bodyIdiom === 1 && s.visTracked === 1 && s.markedLabels.length === 1 && s.markedLabels[0] === 'QUEUED' && s.trackedTx === LATE_SLOW_TX,
-        `§11b [reactor QUEUED] low-fee pending tx outside nextBlockCut marks QUEUED card only (labels=[${s.markedLabels.join(',')}], visIdiom=${s.visIdiom}, visTracked=${s.visTracked}, tx=${s.trackedTx?.slice(0, 8)})`);
-      R.ok(s.ariaCurrent === 'true' && /\btracked\b/i.test(s.ariaLabel || ''),
-        `§11b [reactor QUEUED] marked card announces aria-current="true" and "tracked" in aria-label (role="${s.role}", aria-current="${s.ariaCurrent}", aria-label="${s.ariaLabel}")`);
-    } catch (e) {
-      R.ok(false, '§11b reactor QUEUED case threw', String(e).split('\n')[0]);
-    }
-    await p.close();
-  }
-
-  // §11c · pending tx absent from mempool without blockHeight -> neither placeholder marked
-  {
-    const p = await newTrackedPage({ viewport: { width: 1440, height: 900 } });
-    await p.route('**/api/**', fulfilTightBlock);
-    try {
-      await p.goto(`${base}/live/mempool?v=reactor&tx=${UNKNOWN_TX}`, { waitUntil: 'load' });
-      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
-      await p.waitForSelector('[data-mem-track-phase]', { timeout: 15000 });
-      await p.waitForTimeout(400);
-      const s = await readReactorCards(p);
-      R.ok(s.visIdiom === 0 && s.visTracked === 0 && s.markedLabels.length === 0,
-        `§11c [reactor dropped/not-in-pool] tx absent from mempool without blockHeight marks neither placeholder (visIdiom=${s.visIdiom}, visTracked=${s.visTracked})`);
-
-      // Planted fail-side control for §11c: stamping data-track-idiom on a placeholder trips the check.
-      const ctrl = await p.evaluate(() => {
-        const q = document.querySelector('.mem-body .mblock.q');
-        if (q) q.setAttribute('data-track-idiom', 'reactor');
-        const vis = window.__xmrVisibleCount('[data-track-idiom="reactor"]');
-        if (q) q.removeAttribute('data-track-idiom');
-        return vis;
-      });
-      R.ok(ctrl === 1, `§11c [reactor dropped CONTROL] stamping placeholder trips count to ${ctrl} (falsifiable)`);
-    } catch (e) {
-      R.ok(false, '§11c reactor dropped-tx case threw', String(e).split('\n')[0]);
-    }
-    await p.close();
-  }
-
-  // §11d · Reactor 390 pass — record where visible marker(s) appear
-  {
-    const p = await newTrackedPage({ viewport: { width: 390, height: 844 } });
-    await p.route('**/api/**', fulfil);
-    try {
-      await p.goto(`${base}/live/mempool?v=reactor&tx=${TRACKED_TX}`, { waitUntil: 'load' });
-      await p.waitForSelector('.mem-view[data-mem-view="reactor"]', { timeout: 15000 });
-      await p.waitForSelector('[data-mem-detail="tx"]', { timeout: 15000 });
-      await p.waitForFunction(() => window.__xmrVisibleCount('[data-track-idiom="reactor"]') >= 1, null, { timeout: 15000 }).catch(() => {});
-      const s = await readReactorCards(p);
-      R.ok(s.bodyIdiom === 1 && s.tableIdiom === 1 && s.visIdiom === 2 && s.visTracked === 1 && s.markedLabels[0] === 'NEXT',
-        `§11d [reactor @390] visible pending markers: Block stream ${s.markedLabels[0] || 'none'} card (bodyIdiom=${s.bodyIdiom}, visTracked=${s.visTracked}) + mobile .mem-table row (tableIdiom=${s.tableIdiom}, total visIdiom=${s.visIdiom})`);
-    } catch (e) {
-      R.ok(false, '§11d reactor 390 pass threw', String(e).split('\n')[0]);
-    }
-    await p.close();
-  }
-}
+// §11 (Reactor's pending marker: NEXT / QUEUED / dropped / 390) retired in V7-02:
+// the subject was Reactor's own idiom, and the view no longer exists.
 
 await b.close();
 head = H;

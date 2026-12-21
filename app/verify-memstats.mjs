@@ -1,5 +1,15 @@
 // verify-memstats.mjs — the same feed yields the same numbers on every view.
 //
+// V7-02: the registry now holds ONE view (Classic). The sweep stays view-generic, but the
+// assertions whose whole subject was AGREEMENT BETWEEN VIEWS — the "identical across N
+// views" parity lines in §3 and §5, and §6c's second-view witness — were retired with it: on
+// one view they are tautologies that cannot evaluate false. What remains is the part that never
+// depended on a second view: every rendered figure is a real number, both directions of the
+// declared-key universe, anchoring to the gate's own arithmetic, tracking the feed, and §6's
+// absence-not-epoch checks. Terminal (the one view that emitted a subset of keys) is gone, so
+// `./src/mempool/terminal.tsx` left EMITTERS and §6a's "does not emit oldest" escape hatch
+// went with it: Classic must emit `oldest`.
+//
 // Required by docs/v6-mempool-views-spec.md:150:
 //   "assert its MemStatStrip numbers match every other view for the same feed."
 //
@@ -69,7 +79,7 @@ const VIEWS = [...REG.matchAll(/\{\s*id:\s*"([a-z]+)"/g)].map((m) => m[1]);
    `data-memstat="x"` in TSX compiles to the attribute verbatim, so the literal
    IS the contract. Parsed rather than restated — the same reason verify-orb
    parses ORB_RADIUS_FRAC instead of copying it. */
-const EMITTERS = ['./src/mempool/mem-stats.tsx', './src/mempool/terminal.tsx'];
+const EMITTERS = ['./src/mempool/mem-stats.tsx'];
 const DECLARED = new Set();
 for (const f of EMITTERS) {
   for (const m of src(f).matchAll(/data-memstat=["{]?"?([a-z]+)"/g)) DECLARED.add(m[1]);
@@ -192,7 +202,7 @@ try {
 console.log('verify-memstats — one feed, one set of numbers, every view');
 console.log(`engine: ${engine}`);
 console.log(`views under test (${VIEWS.length}): ${VIEWS.join(', ')}`);
-console.log(`declared data-memstat keys, parsed from ${EMITTERS.length} emitters: ${[...DECLARED].sort().join(', ')}\n`);
+console.log(`declared data-memstat keys, parsed from ${EMITTERS.length} emitter(s): ${[...DECLARED].sort().join(', ')}\n`);
 
 /* NON-VACUITY FLOOR — and this gate is the one that least needs it, which is
    worth saying rather than implying. On the measured counterfactual (registry
@@ -312,18 +322,16 @@ for (const k of DECLARED) {
   R.ok(who.length > 0, `declared key "${k}" is rendered by at least one view (${who.join(', ') || 'NOBODY'}) — a dead key is a rename nobody noticed`);
 }
 
-R.group('3 · parity — the same key reads the same on every view that shows it');
+R.group('3 · every rendered key reads a real number (cross-view identity retired in V7-02: one view)');
 const exp = expected();
 for (const k of [...DECLARED].sort()) {
   const vals = VIEWS.filter((id) => k in readings[id]).map((id) => [id, readings[id][k]]);
   if (!vals.length) continue;
-  const distinct = [...new Set(vals.map(([, v]) => v))];
   // VACUITY GUARD, and it is the load-bearing half of this section: `"" === ""`
   // is perfect agreement and means the sweep measured an un-hydrated page.
   const real = vals.every(([, v]) => v !== null && v !== '' && Number.isFinite(Number(v)));
   R.ok(real, `[${k}] every view reports a real number, not an empty attribute (${vals.map(([i, v]) => `${i}=${v === '' ? '<empty>' : v}`).join(' ')})`);
-  R.ok(distinct.length === 1,
-    `[${k}] identical across ${vals.length} view(s): ${distinct.length === 1 ? distinct[0] : vals.map(([i, v]) => `${i}=${v}`).join(' ≠ ')}`);
+  // "identical across N view(s)" retired in V7-02 — with one view it cannot be false.
 }
 
 R.group('4 · anchored to arithmetic, not to consensus');
@@ -363,11 +371,8 @@ R.ok(Number(after[VIEWS[0]].mempool) === exp2.mempool && exp2.mempool !== exp.me
   `the count followed the feed (${beforeChange.mempool} -> ${after[VIEWS[0]].mempool}, expected ${exp2.mempool})`);
 R.ok(Number(after[VIEWS[0]].bytes) === exp2.bytes,
   `the byte sum followed the feed (${beforeChange.bytes} -> ${after[VIEWS[0]].bytes}, expected ${exp2.bytes})`);
-for (const k of ['mempool', 'bytes', 'median']) {
-  const vals = VIEWS.filter((id) => k in after[id]).map((id) => after[id][k]);
-  const distinct = [...new Set(vals)];
-  R.ok(distinct.length === 1, `[${k}] still identical across ${vals.length} view(s) after the feed changed (${distinct.join(' ≠ ')})`);
-}
+// "[k] still identical across N view(s) after the feed changed" (mempool, bytes, median)
+// retired in V7-02 — the subject was cross-view agreement, and one view cannot disagree.
 
 /* ══ §6 · a clock nobody reported is an absence, never an epoch (p4·M9a) ═══
    Production answered `receive_time: 0` on every pool tx on 2026-09-01, and
@@ -425,16 +430,10 @@ for (const id of VIEWS) {
   catch (e) { R.ok(false, `6 [${id}] could not be read`, String(e).split('\n')[0]); continue; }
   R.ok(Number(r.mempool) === POOL_N,
     `6a [${id}] · the pool still counts ${POOL_N} (got ${r.mempool}) — the zero is an absence, not a dropped tx`);
-  // Terminal never emits `oldest` as a data-memstat (its oldest is a row in
-  // the percentiles panel, "—" when unknown) — §2 requires each key to be
-  // rendered by SOME view, not every view. A non-emitter is covered by 6b's
-  // sweep of its rendered text; asserting an attribute it never had would be
-  // a red about the gate.
-  if ('oldest' in r) {
-    R.ok(r.oldest === '', `6a [${id}] · OLDEST is EMPTY when no tx carries an age (got "${r.oldest}")`);
-  } else {
-    R.info(`6a [${id}] · does not emit data-memstat="oldest" — its rendered text is swept by 6b`);
-  }
+  // V7-02: Terminal was the one view that never emitted `oldest`, and this line
+  // carried an `else` for it. It is gone, so the assertion is unconditional: a view
+  // that stops emitting `oldest` reads `undefined` here and reds.
+  R.ok(r.oldest === '', `6a [${id}] · OLDEST is EMPTY when no tx carries an age (got "${r.oldest}")`);
   const over = durationsIn(a.text).filter((f) => f.sec > CHAIN_AGE_S);
   R.ok(over.length === 0,
     `6b [${id}] · no rendered duration exceeds the chain's age (${over.length} do${over.length ? ': ' + over.slice(0, 3).map((f) => f.raw).join(', ') : ''})`);
@@ -457,17 +456,8 @@ AGE_MODE = 'site';
     `6c [classic] · the label reads "seen", not "age" ("${a.oldestText}")`);
   const over = durationsIn(a.text).filter((f) => f.sec > CHAIN_AGE_S);
   R.ok(over.length === 0, `6c [classic] · still no rendered duration past the chain's age (${over.length})`);
-  // A second witness, from the other branch of the strip where there is one:
-  // the first view in registry order (other than classic) that emits `oldest`.
-  const second = VIEWS.find((id) => id !== 'classic' && 'oldest' in readings[id]);
-  if (!second) {
-    R.ok(false, '6c · no second view emits data-memstat="oldest" — the parity claim has one witness');
-  } else {
-    const rc = await readView(p, second);
-    const ac = await readAges(p);
-    R.ok(Number(rc.oldest) === siteOldest && ac.basis === 'site' && /seen/i.test(ac.oldestText),
-      `6c [${second}] · a second view agrees: ${rc.oldest}s, basis "${ac.basis}", "${ac.oldestText}"`);
-  }
+  // The "second view agrees" witness (6c) retired in V7-02: it compared Classic with
+  // another view's strip, and there is no other view.
 }
 AGE_MODE = 'node';
 

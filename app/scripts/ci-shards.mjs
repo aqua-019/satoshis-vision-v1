@@ -1,14 +1,14 @@
 /**
  * app/scripts/ci-shards.mjs — single source of truth for CI hardening shards (V7-00b).
  *
- * Balances all 50 browser hardening gates (45 from `verify:e2e` plus the 5
- * standalone gates `verify-fit`, `verify-mobile`, `verify-perf`,
- * `verify-tracking`, `verify-memstats`) across 5 parallel shards so each
+ * Balances all 49 browser hardening gates (45 from `verify:e2e` plus the 4
+ * standalone gates `verify-mobile`, `verify-perf`, `verify-tracking`,
+ * `verify-memstats`) across 5 parallel shards so each
  * shard finishes in ~7m50s–8m20s on ubuntu-24.04 (including ~73s setup),
  * cutting the hardening wall clock from ~35m2s (run 49558857800) to ~9–11m.
  *
  * Placement invariants (asserted by app/verify-shards.mjs):
- *   - Every gate in `verify:e2e` + the 5 standalone gates appears exactly once,
+ *   - Every gate in `verify:e2e` + the 4 standalone gates appears exactly once,
  *     with arguments intact (`node verify-redirects.mjs --live`).
  *   - `verify:static` runs once, in STATIC_SHARD (shard 1).
  *   - `verify-vitals.mjs` and `verify-perf.mjs` run together in VITALS_SHARD
@@ -23,14 +23,14 @@ export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
 
 export const CI_SHARDS = Object.freeze([
-  // Shard 1 (~393s gates + ~4s verify:static = ~397s; anchor: verify-memviews 206s)
+  // Shard 1 (~393s gates + ~4s verify:static = ~397s in run 49558857800, before
+  // V7-02 retired verify-fit (~19s) here; anchor: verify-memviews 206s)
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
     'node verify-charts.mjs',
     'node verify-memviews.mjs',
     'node verify-glide.mjs',
-    'node verify-fit.mjs',
     'node verify-memstats.mjs',
     'node verify-peers.mjs',
     'node verify-superstress.mjs',
