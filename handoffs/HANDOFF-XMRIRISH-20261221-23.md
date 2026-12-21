@@ -167,3 +167,28 @@ open questions:
   - Preflight rulings, test-engineer: the 2,000-tx row in N1 is asserted whole, from hand arithmetic (CORRECTED from a validity-only check). The virtual-time patch honours `clearTimeout` and is restored in a `finally`.
   - Two existing reds caused by the fix, both on purpose: M10's `NEWEST + 1000` iteration asserted the F2 defect, and became `NEWEST + 30`, the bound. K18's seed defaulted `meta.lastFees` to its ahead block hint, so `fees: NEWEST` was added to its two seeds and its assertions are byte-identical.
   - Gate: `verify-record` 111 → 117 (E11, N1–N5 new). Test-engineer: 11 required mutants (m1–m11) plus m3a/b, m4a/b and m12–m16, each red; m4b redded nothing until N2(c) was added, which closed an inert gap. Lead: 12 mutants of different shapes on a separate isolated copy (R1–R11 with R7 anchored twice, R8 the identity mutant), every one red on its target case and R8 reading NONE, with controls green before and after and each restore `cmp`-identical to the working tree.
+- 2026-12-21 · **fix round 2** (one commit, after `967dc60`) · source: the same `security-auditor`'s re-audit of round 1. F1, F2 and F3 are CLOSED by its own harnesses:
+  - F1: 0 `/get_transactions` against 31,296 claimed ids, and the chain part `appended` under the hostile node.
+  - F2: the documented reset works end to end, and a fees record at 9e15 now answers a loud 500 every minute.
+  - F3: `FEES_END_MS` measured at 30 s against the auditor's own 36 s on the same 864-profile grid:
+    - fast-block subset max: 57.2 s at 30 s, 63.1 s at 36 s, 71.3 s as shipped;
+    - profiles newly over 60 s against `cea680b`: 0 at 30 s, 2 at 36 s, 10 as shipped;
+    - fee rows on the 192 honest profiles: 52, 52 and 52;
+    - so the 30 s choice is measured, not asserted.
+  - Result: 0 Medium.
+  - New, and fingerprinted:
+    - N4 · `api/cron/record.js` fees part entry · Low · present since `e8279b9`. The fees part ran on `meta.lastBlock` in a run whose block part had just refused the tip. An honest node got 1 fees GET and 1 hopeless `get_block` a minute; a lying node got a fabricated row written at the inflated height, with `meta.lastFees` following it. FIXED: `if (poolRan && tipRefused) { fees = 'skipped'; } else if (poolRan) { … }`. A refused run computes no tiers and makes no fees read, no node call and no write. The two-guards header says so, and its parenthetical is trimmed back to "a coarse or chain part also failed".
+    - The F1 residual (a node holding exactly 2,000 ids can still spend up to 30 s a minute) is CHANGED to Low and DEFERRED, with a back-off as the option.
+    - I8 Info: a fees-only refusal reads `block tip refused` while `blocks` is healthy. ACCEPTED, because the body's part fields tell them apart.
+    - I9 and I10 Info: a real block over 2,000 ids gets no row and is retried while it is in the window, and the 42-call worst case counts cascade fetches. Both recorded in §7.
+  - Preflight rulings:
+    - backend-api: CORRECTED a redundant ternary to the `poolRan && tipRefused` guard.
+    - test-engineer: CORRECTED N6 route (b)'s seed to two heights behind, so that the mutant removing the guard shows reads, node calls and a write, and not only a changed label.
+  - Re-check: the auditor confirmed N4 CLOSED on its D1/D2 harness. Both routes give 0 fees reads, 0 node calls and no row, with the 500 still loud. No new finding at Low or above. One Info: C5, a refused tip beside a wrong-shape fees blob, now reads `block tip refused`, because the fees part no longer reads; the blob is checked again once the tip is honest.
+  - Gate: `verify-record` 117 → 118 (N6 new). These existing assertions changed on purpose:
+    - M9's "refused tip AND unreadable fees blob" now expects `[500, failed, skipped, block tip refused]` and zero fees reads or writes;
+    - M9's guard-only control now expects fees `skipped`, not `notdue`;
+    - N5(c), "tip refused + fees refused", is unreachable and is replaced by "a refused tip skips the fees part even with a fees record far above".
+  - Mutants, test-engineer: n1 and n2 red M9, N5 and N6. m1–m16 were re-run and each is still red, except m12 (the `feesByRefusal` term dropped). m12 is now an EQUIVALENT mutant, reasoned: that term differs only when a non-refusal fees failure coexists with a refusal, and on a tip-refused run fees is held at `skipped`.
+  - Mutants, lead, on a separate isolated copy: S1 (a guard that cannot fire), S2 (`notdue` for `skipped`) and S4 (the jump guard no longer flagging `tipRefused`) each red. S4 reds K17 and N6, which proves N6 route (b) rides the jump guard. S3, the identity mutant, reads NONE, and controls are green before and after.
+  - Convergence: round 1 → 2 Medium + 1 Low; round 2 → 0 Medium + 1 Low (fixed) + Info; re-check → 0 findings at Low or above. Stopped clean inside the two-round cap.

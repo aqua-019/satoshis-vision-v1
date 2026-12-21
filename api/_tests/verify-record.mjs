@@ -3314,9 +3314,10 @@ await runCase('M9 job · a wrong-shape fees blob → failed, 500, never overwrit
   c.eq([e.router.gets(KFEES).length, e.router.attempts(KFEES).length, e.router.stored(K1M)?.samples?.length, e.stubs.txCalls().length], [1, 0, 6, 0], 'it was read, nothing is written to it, the pool minute is, and no transaction was asked for');
   /* the error text names the failed read even when a block-tip guard tripped in the same run */
   const both = await runJob({ stubs: stubsFor({}), seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], fees: NEWEST, extra: { [KFEES]: { v: 2, rows: [] } } }) });
-  c.eq([both.status, both.json?.blocks, both.json?.fees, both.json?.error], [500, 'failed', 'failed', 'store read failed'], 'a refused block tip AND an unreadable fees blob: "store read failed" (the fees failure is the one a write cannot fix)');
+  c.eq([both.status, both.json?.blocks, both.json?.fees, both.json?.error], [500, 'failed', 'skipped', 'block tip refused'], 'a refused block tip holds the fees part: no fees read, \'block tip refused\'');
+  c.eq([both.router.gets(KFEES).length, both.router.attempts(KFEES).length], [0, 0], 'a refused block tip holds the fees part: the fees key is neither read nor written');
   const guardOnly = await runJob({ stubs: stubsFor({}), seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], fees: NEWEST + 31 }) });
-  c.eq([guardOnly.status, guardOnly.json?.blocks, guardOnly.json?.fees, guardOnly.json?.error], [500, 'failed', 'notdue', 'block tip refused'], 'control: the same refusal alone still says "block tip refused"');
+  c.eq([guardOnly.status, guardOnly.json?.blocks, guardOnly.json?.fees, guardOnly.json?.error], [500, 'failed', 'skipped', 'block tip refused'], 'control: the same refusal alone still says "block tip refused"');
   /* a failed fees WRITE */
   const w = await runJob({ routerOpts: { setFail: (k) => k === KFEES }, stubs: stubsFor({ [NEWEST]: 3 }), seed: feeSeed({ last: NEWEST - 1, fees: NEWEST - 1 }) });
   c.eq([w.status, w.json?.error, w.json?.fees], [500, 'store write failed', 'failed'], 'a fees SET failure → 500 "store write failed", fees=failed');
@@ -3709,12 +3710,35 @@ await runCase('N5 job · the 500 text names a refusal only when every failure is
   const b = await runJob({ stubs: stubsFor({ [NEWEST]: 3 }), seed: sb });
   c.eq([b.status, b.json?.blocks, b.json?.fees, b.json?.error], [500, 'failed', 'failed', 'store read failed'], '(b) fees refused + blocks failed by a wrong-shape blob: "store read failed"');
   c.eq([b.router.gets(KFEES).length, b.stubs.txCalls().length, b.router.attempts(KFEES).length], [1, 0, 0], '(b) the fees key WAS read (the refusal is what failed fees), no node call, nothing written');
-  /* (c) both refused */
+  /* (c) a refused block tip skips the fees part even with a fees record far above (the part never reaches its own guard) */
   const c3 = await runJob({ stubs: stubsFor({}), seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], fees: NEWEST + 10, extra: feesAhead(NEWEST + 62) }) });
-  c.eq([c3.status, c3.json?.blocks, c3.json?.fees, c3.json?.error], [500, 'failed', 'failed', 'block tip refused'], '(c) block tip refused + fees refused: "block tip refused"');
-  c.eq([c3.router.gets(KFEES).length, c3.stubs.rpcCalls.length + c3.stubs.httpCalls.length], [1, 0], '(c) the fees key WAS read and there was no node call');
-  /* (d) a fees READ failure alone is M9's ("a KV read error on the fees key": 500, 'store read failed', fees=failed), and
-     M9's `both` pins a refused block tip + an unreadable fees blob at "store read failed". Not duplicated here. */
+  c.eq([c3.status, c3.json?.blocks, c3.json?.fees, c3.json?.error], [500, 'failed', 'skipped', 'block tip refused'], '(c) a refused block tip skips the fees part even with a fees record far above: 500 "block tip refused", fees=skipped');
+  c.eq([c3.router.gets(KFEES).length, c3.stubs.rpcCalls.length + c3.stubs.httpCalls.length], [0, 0], '(c) the fees key was not read and there was no node call');
+  /* (d) a fees READ failure alone is M9's ("a KV read error on the fees key": 500, 'store read failed', fees=failed).
+     A fees failure beside a refused block tip can no longer happen: the refusal holds the fees part at skipped (c, N6). */
+});
+
+await runCase('N6 job · a run whose block part refused the tip does not run the fees part', async (c) => {
+  /* a LYING node: get_block and /get_transactions answer for every height the test names, so a fees part that ran WOULD build rows */
+  const lying = (hs) => stubsFor(Object.fromEntries(hs.map((h) => [h, 3])));
+  const route = async (name, seedR, heights) => {
+    const before = JSON.stringify(seedR[KFEES]);
+    const r = await runJob({ stubs: lying(heights), seed: seedR });
+    const hintBefore = seedR[K1M].meta.lastFees;
+    c.eq([r.status, r.json?.error, r.json?.blocks, r.json?.fees], [500, 'block tip refused', 'failed', 'skipped'], `${name}: 500 "block tip refused", blocks=failed (the refusal was observed), fees=skipped`);
+    c.eq([r.router.gets(KFEES).length, r.router.attempts(KFEES).length], [0, 0], `${name}: the fees key is neither read nor written`);
+    c.eq([r.stubs.txCalls().length, r.stubs.rpcCalls.length, r.stubs.httpCalls.length], [0, 0, 0], `${name}: no /get_transactions, no get_block for any height, no node call at all`);
+    c.eq([JSON.stringify(r.router.stored(KFEES)) === before, r.router.stored(K1M)?.meta?.lastFees], [true, hintBefore], `${name}: the fees blob is byte-identical and meta.lastFees is untouched`);
+    c.eq([r.router.attempts(K1M).length, r.router.stored(K1M)?.samples?.length], [1, 6], `${name}: the pool minute is still written`);
+  };
+  /* (a) the stored block record more than 30 above the tip; the fees hint and row are two behind that record, so a fees part that ran would ask for two heights */
+  await route('(a) stored record above the tip', blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], fees: NEWEST + 29, extra: { [KFEES]: mkFees([refRow(NEWEST + 29, 3)]) } }), [NEWEST + 30, NEWEST + 31]);
+  /* (b) the jump guard: the tip is far above the newest stored row; fees is TWO behind it (not level with it, which would be notdue with no read) */
+  await route('(b) jump guard', blockSeed({ last: NEWEST - 200, rows: [storedRow(NEWEST - 200, NOW_S - 60)], fees: NEWEST - 202, extra: { [KFEES]: mkFees([refRow(NEWEST - 202, 3)]) } }), [NEWEST - 201, NEWEST - 200]);
+  /* control: the same fees setup (a blob two behind the block record) with no refusal: the part reads its key and writes the rows */
+  const ctl = await runJob({ stubs: lying([NEWEST - 1, NEWEST]), seed: feeSeed({ last: NEWEST, fees: NEWEST - 2, rows: [refRow(NEWEST - 2, 3)] }) });
+  c.eq([ctl.status, ctl.json?.fees, ctl.router.gets(KFEES).length, ctl.router.attempts(KFEES).length], [200, 2, 1, 1], 'control: no refusal, the fees part reads its key and writes (2 rows)');
+  c.eq(ctl.router.stored(KFEES)?.rows?.map((r) => r[0]), [NEWEST - 2, NEWEST - 1, NEWEST], 'control: the rows are the old one plus the two new heights');
 });
 
 /* ═════════════════════════════════════════════════════════════════════════

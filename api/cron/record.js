@@ -66,9 +66,9 @@
  * below), or a tip more than `BLOCK_AHEAD_MAX` plus one block per
  * `BLOCK_RATE_S` (30 s) elapsed since the newest stored row was seen ABOVE
  * that row, answers `failed`: 500 with `error: "block tip refused"` (unless a
- * coarse, chain or fees part also failed otherwise than by refusal, which keeps
- * `store read failed`), so the alarm is loud; no `get_block`; nothing written
- * for blocks or days. A
+ * coarse or chain part also failed, which keeps `store read failed`), so the
+ * alarm is loud; no `get_block`; nothing written for blocks or days; and the
+ * fees part is held at `skipped` for that run. A
  * `meta.lastBlock` ahead of the tip is never trusted for a skip: the blob
  * decides. Operator reset: delete `xmri:record:blocks:v1`; the next run records
  * only the newest block. Delete `xmri:record:blockfees:v1` with it: otherwise
@@ -138,10 +138,11 @@
  * fetched (the normal case: no second `get_block`); only a height the block part
  * did not fetch costs one.
  *
- * The fees part runs only on a run whose pool part ran, whose pool read gave the
- * node's four fee-tier floors (the same floors the pool sample stores as r0..r3),
- * and while under `FEES_START_BUDGET_MS` (25 s) of the run have elapsed;
- * otherwise `skipped` and it reads nothing. Write order: the fees blob is
+ * The fees part runs only on a run whose pool part ran, whose block part did not
+ * refuse the tip, whose pool read gave the node's four fee-tier floors (the same
+ * floors the pool sample stores as r0..r3), and while under
+ * `FEES_START_BUDGET_MS` (25 s) of the run have elapsed; otherwise `skipped` and
+ * it reads nothing. Write order: the fees blob is
  * written inside the part, after the block part and before the snapshot, the
  * coarse and chain parts and the 1-minute blob; `meta.lastFees` advances only to
  * the last height whose row was written, and only in the 1-minute blob that is
@@ -609,7 +610,9 @@ async function runCronRecord(
     /* ── fees part: one fee row per recorded block, from the block's own
        transactions (runs only when the pool part ran; a minute with no new block
        reads nothing). Complete or absent: see the header. ── */
-    if (poolRan) {
+    if (poolRan && tipRefused) {
+      fees = 'skipped'; // the block part refused the tip this run: no read, no node call, nothing written
+    } else if (poolRan) {
       const tiers = feeTiersOf(mv);
       if (tiers === null) {
         fees = 'skipped'; // no four floors this run: nothing read, due again next run
