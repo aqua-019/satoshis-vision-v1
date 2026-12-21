@@ -263,4 +263,8 @@ r.group('8 · the ±1σ provenance clause is true of every series that bands');
     `every band-less tile carries a noBandReason (${nullBands} null, ${reasons} reasons)`);
 }
 
-r.finish();
+/* makeReporter().finish() RETURNS the exit code; it does not exit. A bare
+   `r.finish();` printed "❌ FAILURES" and exited 0, so CI's verify:static
+   chain read this gate green whatever it found (XMRIRISH-20261221-21 §3
+   item 10). */
+process.exit(r.finish());
