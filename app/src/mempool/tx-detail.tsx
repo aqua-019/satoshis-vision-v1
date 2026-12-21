@@ -658,7 +658,8 @@ export function FullBlockDetail({ block, data, blockStatus, onBack, onPickTx, on
             ["Fullness", block.fullnessPct != null ? block.fullnessPct + "%" : "—", block.weightLimit ? "vs " + (block.weightLimit / 1024).toFixed(0) + "KB limit" : "limit unreported"],
             ["Reward", block.reward != null ? block.reward.toFixed(4) : "—", "XMR"],
             ["Difficulty", (block.difficulty / 1e9).toFixed(2), "G"],
-            ["Long-term wt", (block.longTermWeight / 1024).toFixed(1), "KB"],
+            /* null when the node reported no long-term weight: an em-dash, never "NaN" or a 0 (XMRIRISH-20261221-21 §3 item 11) */
+            ["Long-term wt", typeof block.longTermWeight === "number" && Number.isFinite(block.longTermWeight) ? (block.longTermWeight / 1024).toFixed(1) : "—", "KB"],
           ] as [string, React.ReactNode, string?, "acc"?][]).map(([k, v, sub, tone]) => (
             <Stat key={k} k={k} v={v} sub={sub} tone={tone} />
           ))}

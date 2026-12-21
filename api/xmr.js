@@ -1542,7 +1542,9 @@ async function handleBlocks(limit) {
     timestamp: bh.timestamp, reward: bh.reward, difficulty: bh.difficulty,
     block_weight: bh.block_weight || bh.block_size,
     tx_count: bh.num_txes, pool_name: 'Unknown', pool_type: 'solo',
-    orphan: bh.orphan_status || false,
+    /* the node's boolean, or null when it sent none — never a `false`
+       nobody reported (XMRIRISH-20261221-21 §3 item 11) */
+    orphan: typeof bh.orphan_status === 'boolean' ? bh.orphan_status : null,
   }));
 }
 
@@ -1571,11 +1573,15 @@ async function handleBlockDetail(hashOrHeight) {
     height: bh.height, hash: bh.hash, prev_hash: bh.prev_hash,
     timestamp: bh.timestamp, reward: bh.reward, difficulty: bh.difficulty,
     block_weight: bh.block_weight || bh.block_size,
-    block_weight_limit: bh.block_weight_limit ?? null, long_term_weight: bh.long_term_weight || 0,
+    block_weight_limit: bh.block_weight_limit ?? null,
+    /* The node's number, or null. `|| 0` published a zero no node reported
+       and the block panel printed it as a reading (XMRIRISH-20261221-21
+       §3 item 11); the panel prints an em-dash for null. */
+    long_term_weight: typeof bh.long_term_weight === 'number' ? bh.long_term_weight : null,
     tx_count: bh.num_txes, nonce: bh.nonce,
     major_version: bh.major_version, minor_version: bh.minor_version,
     miner_tx_hash: bh.miner_tx_hash, pool_name: pool.name,
-    pool_type: pool.type, orphan: bh.orphan_status || false,
+    pool_type: pool.type, orphan: typeof bh.orphan_status === 'boolean' ? bh.orphan_status : null,
     tx_hashes: res.tx_hashes || [],
   };
 }
@@ -2106,7 +2112,10 @@ module.exports = async function handler(req, res) {
       const info = await getVerifiedTipInfoRetry();
       data = {
         height: info?.height ? info.height - 1 : 0,   /* tip = info.height - 1 */
-        target: info?.target || 120,
+        /* The node's target, or null — never a 120 stand-in. The one reader
+           of this route (xmrirish-feed.ts chainTick) reads `height` only
+           (XMRIRISH-20261221-21 §3 item 11). */
+        target: typeof info?.target === 'number' && info.target > 0 ? info.target : null,
         difficulty: info?.difficulty || 0,
       };
 
