@@ -4,8 +4,9 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261221-20
 branch: claude/cool-bohr-wvu5op
 target: main
-status: in_progress
-archived: false
+status: done
+archived: true
+archived-closed: 2026-12-21
 written_by: cowork
 owner: claude-code
 ---
@@ -113,14 +114,14 @@ Measured by L2 on `main` at `6a0d53a` from raw files. Re-measure before relying 
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `/api/cron/record` refuses without the secret, appends at most one pool sample a minute, and never writes a zero for a failed read.
-- [ ] `src=poolrecord` and `src=chainrecord` read the store only, with zero node and zero GitHub calls asserted.
-- [ ] `verify-record.mjs` covers every case in §3.5 by name, each shown failing once on a broken subject.
-- [ ] `vercel.json`, `ci.yml` and `verify-nodes.mjs` gain exactly their entries. `git diff --name-only origin/main HEAD` lists only: the three new files under `api/`, `api/feeds.js`, `vercel.json`, `.github/workflows/ci.yml`, `api/_tests/verify-nodes.mjs`, any existing test that pinned the `src` list, `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and this handoff.
-- [ ] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 B delta), every `api/_tests/verify-*.mjs` and the six offline app gates: green.
-- [ ] `security-auditor` returned no open finding; the gate re-judgment is recorded.
-- [ ] §7 complete, including the budget arithmetic and `NOTES:` for the page that will read these feeds. This file's `status:` is `done`.
-- [ ] Pushed, the draft pull request into `main` open, the stamp commit pushed, and CI green on the latest commit.
+- [x] `/api/cron/record` refuses without the secret, appends at most one pool sample a minute, and never writes a zero for a failed read.
+- [x] `src=poolrecord` and `src=chainrecord` read the store only, with zero node and zero GitHub calls asserted.
+- [x] `verify-record.mjs` covers every case in §3.5 by name, each shown failing once on a broken subject.
+- [x] `vercel.json`, `ci.yml` and `verify-nodes.mjs` gain exactly their entries. `git diff --name-only origin/main HEAD` lists only: the three new files under `api/`, `api/feeds.js`, `vercel.json`, `.github/workflows/ci.yml`, `api/_tests/verify-nodes.mjs`, any existing test that pinned the `src` list, `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and this handoff.
+- [x] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 B delta), every `api/_tests/verify-*.mjs` and the six offline app gates: green.
+- [x] `security-auditor` returned no open finding; the gate re-judgment is recorded.
+- [x] §7 complete, including the budget arithmetic and `NOTES:` for the page that will read these feeds. This file's `status:` is `done`.
+- [ ] Pushed, the draft pull request into `main` open, the stamp commit pushed, and CI green on the latest commit. — *Pushed, draft PR #249 open and stamp commit pushed: done. CI is judged on this stamp commit itself, after it is pushed, so it cannot be ticked in it; the result is reported on the pull request.*
 
 ## 6 · VERIFY COMMANDS
 
@@ -141,26 +142,222 @@ No browser gate is touched; the pull request's CI runs the full suite.
 
 ## 7 · REPORT
 
-status:
-archived-closed:
-pr (into main):
-branch (the session's):
+status: done
+archived-closed: 2026-12-21
+pr (into main): https://github.com/aqua-019/satoshis-vision-v1/pull/249 (draft)
+branch (the session's): `claude/cool-bohr-wvu5op`
 commits:
-base SHA (main):
-node version(s):
+- `1500241` feat(api): record pool and chain history with a per-minute cron job
+- the stamp commit (this file closed, `SITE_PR = 249`, the LOG line)
+base SHA (main): `6a0d53a542c23264630d667d57a947e73ea33b0c`, checked at the start and again just before the first commit.
+node version(s): v22.23.5, local. CI uses its own.
 files added or changed:
-gates (name · result):
-cases in verify-record (name · the probe that failed it):
-security-auditor result:
-gate re-judgment (who · verdict):
+- new: `api/_record-core.js`, `api/cron/record.js`, `api/_tests/verify-record.mjs`
+- changed: `api/feeds.js`, `vercel.json`, `.github/workflows/ci.yml`, `api/_tests/verify-nodes.mjs`
+- stamp: `app/src/data/siteVersion.ts`, `handoffs/LOG.md`, and this file
+- no existing test pinned the `src` list, so none changed.
+
+gates (name · result), run on the final tree:
+- `npm ci` · exit 0
+- `typecheck` · exit 0
+- `build` · exit 0
+- `verify:static` · exit 0
+- `verify:bundle` · 31 passed, 0 failed. **0 B delta**: all 81 built js and css assets have identical content-hashed names and sizes against an untouched build of `6a0d53a` (1,443,619 B on both sides), and `dist/index.html` is identical. The stamp changes `SITE_PR` 245 → 249, the same length; it was re-measured after the stamp (see §8).
+- `api/_tests/` (13 files, every one exit 0):
+  - `verify-record` 40/0
+  - `verify-nodes` 106 passed, 12 fixtured, 1 skipped, 0 failed
+  - `verify-codebase` 39/0
+  - `verify-cors` 25/0
+  - `verify-x` 73/0
+  - `verify-releases-pipe` 83/0
+  - `verify-status` 33 passed, 6 fixtured
+  - `verify-bounded`, `verify-feeds`, `verify-history`, `verify-markets`, `verify-nodehealth`, `verify-tx-parse` · all assertions passed
+- the six offline app gates · exit 0 each:
+  - `verify-tiers`
+  - `verify-cbpending` 27/0
+  - `verify-stale`
+  - `verify-confirmations`
+  - `verify-txdetail`
+  - `verify-feedcache`
+
+cases in verify-record (name · the probe that failed it). Each probe is one mutation on an isolated copy of `api/` and was red on the case named. Every restore was byte-compared against the repo, and both gates were green before and after the run.
+
+N0 and X:
+- N0 harness · the router returns a 404 instead of throwing on a non-KV URL
+- X1 · `RESTRICTED_HEADER_SPAN` 1000 → 999 in the core
+- X2 · `POOL_10M_MAX` 1008 → 1007
+
+P · poolSample:
+- P1 · tier order swapped (b1 ↔ b2)
+- P2 · the `pool_list === "ok"` check removed
+- P3 · null `fee_tiers` defaulted to zeros; null `fee_histogram` defaulted to zeros
+- P4 · NaN or Infinity accepted for a tier; `tx_count` unchecked; `nowS` unchecked
+- P5 · an empty pool treated as a failure
+
+R · rings and due rules:
+- R1 · the cap drops the newest; the cap is off by one
+- R2 · an older sample is appended out of order
+- R3 · the 30 s guard removed
+- R4 · the coarse boundary changed from `>=` to `>`
+- R5 · the `chainDue` boundary changed from `>=` to `>`; the same for `dailyDue`
+
+C · chainSample:
+- C1 · the first sample gets zeros instead of nulls; also red when the audit fix is reverted (a malformed stored prev row used raw)
+- C2 · `sd` summed wrong; `nb` off by one; the header range ends at `top.height` (the height convention); also red when the audit fix is reverted (the stored target copied unvalidated)
+- C3 · the sample span cap off by one; the `chainSpan` cap off by one
+- C4 · heights not checked against the span; extra headers tolerated; a non-integer or negative difficulty accepted
+- C5 · the daily point lands one second late
+
+S · seed:
+- S1 · 9 heights per run
+- S2 · a failed height does not stop the run; a failed height advances `next`
+- S3 · the plan goes one past the top; the job plans against the block COUNT
+- S4 · `complete` never true; the envelope derives `complete` from the count
+
+J · the job:
+- J1 · fail-open with no secret set
+- J2 · any Bearer accepted
+- J3 · a read error treated as an empty store
+- J4 · the shape check removed for the 1m blob, for the 10m blob, and for the chain blob
+- J5 · the meta hint ignored for the chain part; the same for the 10m part
+- J6 · a failed pool read becomes a zero sample
+- J7 · a failed 1m write swallowed; the same for a failed 10m write
+- J8 · the log key renamed
+- J9 · a node error message logged; an rpc error message logged; the pool body logged
+- J10 · the 40 s budget boundary changed from `>=` to `>`
+- J11 · with no tip the chain key is still read; the tip is not refetched for the chain part
+- J12 · the catch-all echoes the error; the catch-all rethrows
+
+V · serving:
+- V1 · `poolrecord` makes a GitHub call; `chainrecord` makes a node call; malformed pool rows served; a null stored target served as 120
+- V2 · the degraded pool response cached at `s-maxage=300`; a degraded pool served with the live cache headers
+- V3 · `chainrecord` accepts `res`
+- V4 · any string accepted as `res`; the 400 echoes its input
+- V5 · `res=10m` reads the 1m key
+- V6 · `chainrecord` dropped from the src list
+
+§13a: red with the `api/cron/record.js` entry removed from `vercel.json`, and red with the count reverted to 7 against the 8-entry config.
+
+Totals: 70 mutations, 70 red on their target case. (Round 1 was 68 probes: 66 red, 1 harness find-string error and 1 miss. See §8.)
+
+security-auditor result: no Critical, High or Medium finding. All four mandated checks pass, each executed against stubbed fetch:
+1. The secret guard. It is the same string as the releases, codebase and X jobs: 401 with 0 fetches for no secret, an empty secret, a wrong value, a prefix, lowercase `bearer`, and other methods.
+2. No leak. Markers planted in node bodies, node errors, store bodies, store errors and the tokens never appeared in a response, a log line or a stored blob.
+3. No caller input reaches a store key or a URL. Keys are constants; `res` is an allowlist; the job's options are not reachable from the caller.
+4. The token split. The job writes with the write token; every feeds GET uses the read-only token.
+
+Eight Low or Info items were returned. **Finding 3 (Low, new code) is fixed in this PR**: the job now uses the stored newest hourly row only if `hourlyRow` accepts it, and it keeps a stored `target` only if it is a positive finite number. The fix is pinned by sub-checks in C1, C2 and V1, which went red on the revert. The other seven are dispositioned in §8. None is open against this change.
+
+gate re-judgment (who · verdict): **the lead, against execution transcripts**. `director-quality` was not spawned; this is flat mode, and the lead is the named re-judgment home for this gate-tooling change. Verdict: PASS.
+- Every one of the 40 named cases is non-vacuous; each was shown red at least once on a broken subject (70 of 70).
+- The §13a change was shown red in both directions.
+- The harness controls (N0, the J9 detector self-check, and the positive controls beside each absence assertion) were read and judged.
+
 budget (node calls per run and per hour · store commands per day · beside the other jobs):
-blob sizes (measured on fixtures at the caps):
-deps added:
+- node, per minute: about 6. That is `handleMempool` (≥ 4: `get_info`, pool stats, fee estimate, pool list, plus hydration batches on a restricted node) and 2 `get_info` from `getVerifiedTipInfo`.
+- node, per hour: 1 `get_block_headers_range` (about 30 blocks) plus up to 8 `get_block_header_by_height` while the seed is incomplete. Total ≈ 60 × 6 + 1 + 8 = **369 an hour**.
+- GitHub: **0** from this job, so the shared budget stays ≤ 28 of 60 an hour (releases ≤ 24, codebase ≤ 4).
+- store, each GET and SET:
+  - 1m: 2 a minute, 2,880 a day
+  - 10m: 288 a day
+  - chain: 48 a day
+  - total **≈ 3,216 a day, ≈ 96,480 per 30 days**
+- beside the other jobs: releases 144-288 a day, codebase 48 a day, X 1 GET + 1 SET per run while its token is set.
+- Vercel invocations: 1,440 a day, 43,200 per 30 days.
+- run time: the chain part starts only under 40 s elapsed, and every chain node call is raced against 44 s. The worst case is about 60 s, and only if the store hangs on every call at its 5 s and 8 s timeouts (`maxDuration` 60).
+
+blob sizes (measured on fixtures at the caps, `JSON.stringify` bytes):
+- stored 1m (360 samples): 30.0 KB
+- stored 10m (1,008 samples): 83.7 KB
+- stored chain (720 hourly, 3,650 daily, 220 seed points to height 3.3M): 168.6 KB
+- served: `poolrecord` 1m 30.5 KB, 10m 84.3 KB; `chainrecord` 169.3 KB
+- the auditor's hostile worst case (1.79e308 in every field) is 311 KB, under the store's 1 MB request limit.
+
+deps added: none. `git diff --name-only origin/main HEAD -- '**/package*.json'` is empty. The new files require only relative modules.
+
 deviations from spec:
-scope sweep:
+1. **Height convention.** §3.1 says `nb` counts blocks in `(prev.height, top.height]`, and that `height` is the tip "as `/api/xmr/network` reports it", which is `get_info.height`, the block COUNT. Read literally with count values, that range would ask for block `top.height`, which does not exist yet. Ruled: heights are counts, as §3.1 states. The header range is `[prev.height, top.height - 1]` (the `historyHeaders` idiom), `nb = top.height - prev.height`, which is the same number, and seed points are real headers in block-height space up to `top.height - 1`. Pinned by C2 and S3, and stated in both file headers and in the chain `rule` string.
+2. **A 10-minute or chain blob that cannot be read or has the wrong shape.** That blob is never written, its part reports `failed`, and the run answers 500. The pool minute already sampled is still written to the 1-minute blob, with `meta` not advanced for the failed part. §3.2 states "→ 500, no write" for the 1-minute blob, and the job does exactly that there. For the other two, the lead read "stops the run" as stopping that blob, because a pool minute cannot be rebuilt later. Pinned by J4. Listed under open questions.
+3. **Additions beyond §3.5's list**, all from statements elsewhere in this spec: N0 (harness control), X1 (the core's span equals `xmr.js`'s export), X2 (literals), R5 (the due-rule boundaries), J10 (the 40 s budget), J11 (tip unavailable at chain time), J12 (the catch-all), and V6 (the src list stays intact).
+4. **Envelope extensions.** Degraded envelopes carry `rule`, `fields` and the empty-series shapes (and `res` or `target: null`) beside `source`, `status` and `updatedAt: null`, so a reader parses one shape in both states.
+5. **The audit fix** (finding 3) validates stored values the job uses. It is within the owned files and is not in §3.
+
+scope sweep: `git diff --name-only origin/main HEAD` lists exactly the §5 set:
+- `.github/workflows/ci.yml`
+- `api/_record-core.js`
+- `api/_tests/verify-nodes.mjs`
+- `api/_tests/verify-record.mjs`
+- `api/cron/record.js`
+- `api/feeds.js`
+- `app/src/data/siteVersion.ts`
+- `handoffs/HANDOFF-XMRIRISH-20261221-20.md`
+- `handoffs/LOG.md`
+- `vercel.json`
+
+Not touched: `api/xmr.js`, `CLAUDE.md`, `.claude/`, `handoffs/_TEMPLATE.md`, and `v7`.
+
 NOTES (for the page that will read these feeds):
+- **Height is the block count.** In every pool and hourly or daily row, `height` is `get_info.height`, so the newest block is `height - 1`. Seed points `[height, timestamp, difficulty]` are real block headers in block-height space.
+- **A missing minute is absent, not zero.** A minute the node could not list leaves a gap in `t`. Detect it by spacing (about 60 s expected; cron jitter of a few seconds is normal) and never interpolate across it. A sample of zeros is a real empty pool.
+- **Pool `height` can be `null`.** It is null when the pool was listed but the tip was not available; the row still counts.
+- **`dt`, `nb` and `sd` are all null or all numbers, never partly null.** They are null on the first hourly sample, after a gap of more than 1,000 blocks, or when the headers did not cover the span. Do not draw a rate across a null.
+- **Use `dt`, not 3,600.** `dt` is measured by the job's own clock and absorbs cron jitter. Hashrate ≈ `sd / dt`. Mean block time = `dt / nb` when `nb > 0`; `nb` can be 0, and then `sd` is 0.
+- **Seed point 0.** The point at height 0 carries timestamp 0, which is the genesis header's own. Skip it or label it on a time axis.
+- **`seed.complete`** is derived from the newest hourly row's height − 1. With no hourly row it is `false`, however far `next` has reached. While it is false, the seed is still growing (up to 8 points an hour).
+- **`target`** is the node-reported block target or `null`. Never assume 120.
+- **`daily`** is one `[t, height, difficulty]` per ≥ 86,400 s, repeated from an hourly run.
+- **`res=10m`** samples have the same 14-number tuple as 1m, at ≥ 600 s spacing.
+- **Served rows are filtered by row validators.** A malformed stored row is dropped from the response but kept in the store.
+- **States:** `status: "live"` or `"unavailable"`. When unavailable, the series are empty, `updatedAt` is `null`, and the cache is 30 s. When live, `poolrecord` 1m caches 30 s, 10m caches 300 s, and `chainrecord` caches 600 s.
+- **Every envelope carries `rule`**, a one-line description of how the fields are made. Show it beside the chart as provenance.
+
 open questions:
+1. Deviation 2: should an unreadable 10-minute or chain blob also stop the 1-minute write? The cost is losing that pool minute for good.
+2. Audit finding 2: should the job refuse to persist samples answered by the plain-HTTP last cascade slot, or bound new samples against the previous one? This is design-level and is not in this PR.
+3. The auditor did not verify that `KV_REST_API_READ_ONLY_TOKEN` is set in production; it did not read environment values. If it is unset, `storeRead` falls back to the write token for every store-backed feed, which is existing behaviour.
 
 ## 8 · LOOP FEEDBACK
 
-<entries, dated, minimal context>
+**2026-12-21 · lead (flat mode; no directors spawned).** Workers:
+- backend-api ×2: the build, then the audit fix and the header comment fix, the last two as resumes of one agent;
+- test-engineer ×1, resumed once;
+- security-auditor ×1.
+
+Assumptions and rulings:
+
+- backend-api, build: 8 assumptions, all ACCEPTED.
+  1. `appendRing` with a non-array sample returns an unchanged copy.
+  2. `res` is normalised to 1m or 10m.
+  3. A non-safe-integer `n` gives nulls.
+  4. Any read state other than live or empty is a failure.
+  5. A null `chainSample` gives `skipped`; this is unreachable.
+  6. `normMeta` stays local.
+  7. A stored target is kept and re-validated by the envelope. Later tightened by the audit fix.
+  8. The parameter is named `tipH`.
+- backend-api, NOTICED: it counted 3 `get_info` calls per minute. The ≥ 4 for `handleMempool` already includes its own `get_info`, so the figure of about 6 a minute stands. ACCEPTED as noted.
+- test-engineer, A1: "`xmr.js` does not export `RESTRICTED_HEADER_SPAN`." **CORRECTED.** It is exported at `api/xmr.js:2163`. The lead removed the source-text fallback and the unused `readFileSync` import, so X1 now requires the export. A claim about file state from a worker was UNVERIFIED until checked against disk, and the check refuted it.
+- test-engineer, A2-A4: ACCEPTED. These are one `R.ok` per named case, the extra cases, and the extra contract assertions.
+- security-auditor findings:
+  1. Low, cache-key variance via `src` case and key order: **DEFERRED**. It is the pre-existing pattern of every store-backed source; a firewall rate limit is a platform decision.
+  2. Low, samples persisted from one untrusted node, with the last cascade slot on plain HTTP: **DEFERRED**. Design-level; carried to open question 2.
+  3. Low, stored prev row and target used raw by the job: **CORRECTED**. Fixed in this PR and pinned in C1, C2 and V1.
+  4. Info, abort paths log nothing: **DEFERRED**. The 500 body carries a fixed word, and a second log line would change the one-line contract §3.2 sets.
+  5. Info, `[node]` warn volume from a once-a-minute caller: **DEFERRED**. The content is pre-existing and safe; the volume follows from the cadence Aqua decides at merge.
+  6. Info, the 401 text reveals whether `CRON_SECRET` is set: **DEFERRED**. It is the same in all four jobs; change them together or not at all.
+  7. Info, call rate against volunteer nodes: ACCEPTED, no action.
+  8. Info, duplicate cron delivery is idempotent: ACCEPTED, no action.
+- backend-api, audit fix: the diff baseline was rebuilt by reversing its edits because the file was untracked. ACCEPTED. NOTICED that `seed.points` is not filtered by the job: ACCEPTED, no action, because the job only appends to it and the serving path filters it with `seedRow`.
+- backend-api, header comment: re-wrapping neighbouring comment lines. ACCEPTED. It finished both edits just before a stand-down message reached it; the lead had not edited the file, so nothing overlapped.
+- test-engineer, follow-up: the fail side of the new sub-checks could not be captured because the code fix landed first. Closed by the lead's mutation harness (probes FXp, FXt and V1d).
+
+Ledger:
+- QUESTION: none. INFERRED: none; no PREFLIGHT round was used.
+- SPEC-WAS-AMBIGUOUS: "`nb` blocks in `(prev.height, top.height]`" against "height as `/api/xmr/network` reports it", which is the block count. The lead resolved it in the contract before the build (§7 deviation 1).
+- **Unwritten in the brief:** the treatment of an unreadable 10m or chain blob (§7 deviation 2, open question 1).
+
+Break-test rounds, by the lead on an isolated copy:
+- **Round 1:** 68 probes. 66 red. 1 harness error: a find-string occurred twice, because `} catch (_) {` also appears deeper in the job; the probe was re-anchored. 1 MISS: serving a null stored target as the literal 120 passed, because every live fixture stored 120. Closed by a V1 sub-check over null, "120", −5 and 0.
+- **The lead's own harness had a defect:** the probe copy lacked `app/src/data/useNodePopulation.ts`, which `verify-nodes` reads, so its baseline crashed before any probe. Fixed by copying the file. That was a harness fault, not a gate red.
+- **Round 2** (final tree, after the audit fix): 70 probes, 70 red, restores byte-verified, both gates green before and after.
+
+CI fix rounds: none at the time of the stamp commit. Any later round is appended below.
