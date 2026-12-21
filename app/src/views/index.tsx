@@ -50,11 +50,12 @@ export interface MempoolViewMeta extends MempoolViewMetaBase {
  * count is prose that goes stale the next time a view lands. It said "six"
  * through the whole of #174, which shipped a seventh.)
  *
- * MempoolPage mounts exactly ONE of these (selected by `?v=`, default
+ * MempoolPage mounted exactly ONE of these (selected by `?v=`, default
  * `classic`) but statically importing them all meant every visitor to any
  * route downloaded `reactor` (457 lines), `bridge` (493), `classic` (608),
  * `constellation`, `orbital`, `sediment` and `terminal` whether they opened
- * /mempool or not.
+ * /mempool or not. Since V7-02 there is one view and the page no longer reads
+ * `?v=`; Classic stays lazy, so the entry chunk still carries none of it.
  *
  * `Component` is a lazy reference, NOT a call — reading `meta.Component` to
  * build the switcher's button list is a plain property read and does not
@@ -83,15 +84,8 @@ export const lazyView = (load: () => Promise<{ [k: string]: unknown }>, name: st
  * one glob chunk and undo v6.0.8's code-splitting.
  */
 const VIEW_COMPONENTS: Record<MempoolViewId, ViewComponent> = {
-  reactor: lazyView(() => import("@/mempool/reactor"), "ReactorView"),
-  bridge: lazyView(() => import("@/mempool/bridge"), "BridgeView"),
-  sediment: lazyView(() => import("@/mempool/sediment"), "SedimentView"),
-  constellation: lazyView(() => import("@/mempool/constellation"), "ConstellationView"),
-  orbital: lazyView(() => import("@/mempool/orbital"), "OrbitalView"),
-  abyss: lazyView(() => import("@/mempool/abyss"), "AbyssView"),
-  pulse: lazyView(() => import("@/mempool/pulse"), "PulseView"),
-  circuit: lazyView(() => import("@/mempool/circuit"), "CircuitView"),
-  terminal: lazyView(() => import("@/mempool/terminal"), "TerminalHubView"),
+  // V7-02: Classic is the only view. The nine other engines and their chunks
+  // are gone; see mempool-meta.ts.
   classic: lazyView(() => import("@/mempool/classic"), "ClassicView"),
 };
 

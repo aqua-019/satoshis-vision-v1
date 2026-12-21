@@ -13,7 +13,7 @@
  *
  * ── PATHS COME FROM `R`, NEVER A LITERAL ────────────────────────────────
  * `R` (scripts/routes.mjs) is the single authority for the 13 real route
- * paths; every leaf below is built from it (`${R.LIVE_MEMPOOL}?v=${id}`,
+ * paths; every leaf below is built from it (`${R.LEARN_SIM}?p=${id}`,
  * `${R.MONERO}/${tab.id}`, …) rather than retyping a path string. The three
  * SECTION-level `path` fields for Live/Operate/About are the one deliberate
  * exception: those three were never real routes (see IA below and
@@ -24,8 +24,15 @@
  * Every leaf here corresponds to something that actually exists in this
  * repo. Most registries are IMPORTED (via ./registries.mjs, a small re-export
  * shim — see its header for why a direct import doesn't work under bare
- * Node) rather than retyped: MONERO_TABS, EDU_TABS, the three protocol-meta
- * arrays (21 simulators), and MEMPOOL_VIEW_META (the mempool views).
+ * Node) rather than retyped: MONERO_TABS, EDU_TABS and the three
+ * protocol-meta arrays (21 simulators).
+ *
+ * ── V7-02: THE MEMPOOL HAS ONE VIEW, SO IT HAS NO VIEW LEAVES ─────────────
+ * Mempool is one direct entry everywhere — top nav, phone menus, ⌘K, the
+ * no-JS list — and has no per-view column. The per-view column this file
+ * used to export for ⌘K and Main Home went with the nine removed views; the
+ * history below is kept because the defect class it records is still live
+ * for every list this file DOES derive.
  *
  * ── THE MEMPOOL VIEW LIST USED TO BE HAND-COPIED, AND IT DRIFTED ─────────
  * The wall was real: views/index.tsx is a .tsx file, and Node's native TS
@@ -44,8 +51,7 @@
  * The fix was to remove the wall rather than to add a seventh entry: p2·7b
  * split the component-free half of the registry into views/mempool-meta.ts,
  * which imports nothing and so loads fine under bare Node. Both the list and
- * the count below are derived from it. verify-ia.mjs §7b asserts the two
- * agree in BOTH directions, so a rename cannot hide as an add plus a drop.
+ * the count were derived from it until V7-02 removed the column altogether.
  *
  * ── ONE HAND-COPY REMAINS, DELIBERATELY ─────────────────────────────────
  *   - the 5 future-protocol + 5 ecosystem ids/labels (pages/future/data.ts
@@ -77,7 +83,6 @@ import { R, ROUTES } from "../../scripts/routes.mjs";
 import {
   MONERO_TABS,
   EDU_TABS,
-  MEMPOOL_VIEW_META,
   PROTOCOL_PRIMITIVES_META,
   PROTOCOL_FUTURE_META,
   PROTOCOL_METAPHORS_META,
@@ -143,15 +148,6 @@ const FUTURE_PROTOCOL_META: readonly { id: string; label: string }[] = [
   { id: "carrot", label: "Carrot" },
   { id: "cuprate", label: "Cuprate" },
 ];
-
-// ── Mempool views (⌘K & registry check; Mempool tab itself is a direct link) ─
-export const MEMPOOL_VIEW_COL: IaCol = {
-  // The count is DERIVED, never typed. Kept exported for CommandPalette (⌘K),
-  // Main Home's derived view count, and verify-ia §7b's bidirectional check
-  // against views/mempool-meta.ts, while top-nav/phone menus keep Mempool direct.
-  h: `Mempool · ${MEMPOOL_VIEW_META.length} views`,
-  items: MEMPOOL_VIEW_META.map((v) => ({ l: v.label, p: `${R.LIVE_MEMPOOL}?v=${v.id}` })),
-};
 
 // ── Live ───────────────────────────────────────────────────────────────
 const liveNetworkCol: IaCol = {

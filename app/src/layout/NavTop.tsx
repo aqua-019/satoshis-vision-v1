@@ -23,8 +23,8 @@
  * `.topbar` is the `container-type: inline-size; container-name: navshell`
  * root (styles.css). `.dd` (the shared dropdown panel) is nested inside it so
  * `top: 100%` and its left-clamp read the SAME box the container query does —
- * no hardcoded topbar-height constant (compare the `.mp-switcher { top: 60px
- * }` trap CLAUDE.md documents). BottomTabBar registers a SECOND `navshell`
+ * no hardcoded topbar-height constant (compare the mempool view switcher's old
+ * `top: 60px` trap CLAUDE.md documents). BottomTabBar registers a SECOND `navshell`
  * container of its own (`.tabbar-anchor`) for a reason specific to it — see
  * that file's header — and container-query rule blocks in styles.css target
  * both by name, not by DOM nesting.

@@ -415,10 +415,10 @@ export function MiniBar({
 // level down, scoped to the resolved section's columns.
 //
 // `path` should be the page's current pathname, optionally WITH a query
-// string when that's what distinguishes the real destination (a mempool
-// view, a specific simulator) — an exact `item.p` match (query included)
-// always wins over the path-only boundary match, so `/live/mempool?v=reactor`
-// resolves to the Reactor leaf, not the bare Mempool one. A page whose
+// string when that's what distinguishes the real destination (a specific
+// simulator) — an exact `item.p` match (query included) always wins over the
+// path-only boundary match, so `/learn/sim?p=<id>` resolves to that
+// simulator's leaf, not the bare simulator page. A page whose
 // dynamic state has no IA leaf at all (a tx hash, a "not found" id) passes
 // `tail` instead — the escape hatch: it appends after the derived trail and
 // becomes the new current (last) crumb, demoting the derived leaf to a link.
