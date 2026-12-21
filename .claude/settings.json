@@ -1,8 +1,64 @@
 {
-  "model": "claude-opus-5-5",
+  "model": "claude-opus-5-6",
   "effortLevel": "xhigh",
+  "fallbackModel": [
+    "claude-sonnet-5-6",
+    "claude-opus-5-6"
+  ],
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"
+  },
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *merge*)",
+      "Bash(git * --hard*)",
+      "Bash(git clean *)",
+      "Bash(git restore *)",
+      "Bash(git checkout -- *)",
+      "Bash(git stash drop *)",
+      "Bash(git stash clear *)",
+      "Bash(vercel --prod*)",
+      "Bash(vercel * --prod*)",
+      "Bash(vercel promote *)",
+      "PowerShell(gh pr merge *)",
+      "PowerShell(gh api *merge*)",
+      "PowerShell(git * --hard*)",
+      "PowerShell(git clean *)",
+      "PowerShell(git restore *)",
+      "PowerShell(git checkout -- *)",
+      "PowerShell(git stash drop *)",
+      "PowerShell(git stash clear *)",
+      "PowerShell(vercel --prod*)",
+      "PowerShell(vercel * --prod*)",
+      "PowerShell(vercel promote *)",
+      "mcp__*__merge_pull_request",
+      "mcp__*__request_promote",
+      "mcp__*__approve_rolling_release_stage",
+      "mcp__*__complete_rolling_release",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(!.env.sample)",
+      "Read(!.env.template)",
+      "Edit(**/.claude/hooks/**)",
+      "Edit(**/.claude/settings*.json)",
+      "Edit(**/.claude/agents/**)",
+      "Edit(**/scripts/check.sh)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-gate.sh\"",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }
