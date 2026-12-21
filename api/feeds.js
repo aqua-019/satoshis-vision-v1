@@ -86,6 +86,23 @@
 //       updatedAt: null, rule, fields, rows: [], day: { fields, current: null },
 //       days: { fields, rows: [] } } with s-maxage=30 when the blocks blob is empty,
 //       unconfigured, unreachable, or wrong-shape (the days blob is not read then).
+//   GET /api/feeds?src=blockfees
+//     → { source: "blockfees", status: "live", updatedAt, rule: [4 one-line strings],
+//         fields: [19 names], rows: [[height, txs, fees, bytes, n0, n1, n2, n3, b0, b1, b2, b3,
+//         rate_min, rate_median, rate_max, r0, r1, r2, r3]] }
+//     → store-only (Upstash KV key `xmri:record:blockfees:v1` via api/_record-core.js, written ONLY
+//       by api/cron/record.js, read with the read-only token), zero node calls and zero GitHub
+//       calls. `src` is the only key; any other → 400 { error: "unknown parameter" }. One row per
+//       recorded block, complete or absent: a block whose every transaction could not be read has
+//       no row. `fees` is piconero, `bytes` blob bytes (a node does not report a mined
+//       transaction's weight), the three rates piconero per byte floored (null for a block with no
+//       transactions), n0..n3 / b0..b3 the transactions and bytes in each node fee tier and r0..r3
+//       the four tier floors the row was classified against. Rows join `src=blockrecord` by
+//       `height` (the block's own height); the two rings are independent, so a height in one need
+//       not be in the other. Cache-Control: s-maxage=60, stale-while-revalidate=300. Returns 200 +
+//       { source: "blockfees", status: "unavailable", updatedAt: null, rule, fields, rows: [] }
+//       with s-maxage=30 when the store is empty, unconfigured, unreachable, or holds a
+//       wrong-shape blob.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -127,6 +144,7 @@ const {
   CHAIN_KEY,
   BLOCKS_KEY,
   BLOCKDAYS_KEY,
+  BLOCKFEES_KEY,
   poolEnvelope,
   poolDegraded,
   chainEnvelope,
@@ -135,6 +153,8 @@ const {
   validDays,
   blockEnvelope,
   blockDegraded,
+  feeEnvelope,
+  feeDegraded,
 } = require("./_record-core.js");
 
 const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle", "res"]);
@@ -150,6 +170,7 @@ const FEEDS_SRC_KEYS = {
   poolrecord: new Set(["src", "res"]),
   chainrecord: new Set(["src"]),
   blockrecord: new Set(["src"]),
+  blockfees: new Set(["src"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -915,6 +936,21 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify(env));
     }
 
+    if (src === "blockfees") {
+      /* Store-only, one key, the read-only token. An empty, unreadable or
+         wrong-shape blob is a degraded payload, never cached at the full TTL. */
+      const hit = await storeRead(BLOCKFEES_KEY);
+      const env = hit.state === "live" ? feeEnvelope(hit.value) : null;
+      if (env === null) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(feeDegraded()));
+      }
+      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -1029,6 +1065,9 @@ module.exports = async (req, res) => {
     }
     if (src === "blockrecord") {
       return res.end(JSON.stringify(blockDegraded()));
+    }
+    if (src === "blockfees") {
+      return res.end(JSON.stringify(feeDegraded()));
     }
     return res.end(JSON.stringify({
       source: src,

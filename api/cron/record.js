@@ -2,15 +2,16 @@
  * api/cron/record.js — `/api/cron/record`, the sole writer of the pool,
  * chain and block history the V7 visuals read: one pool sample a minute, one
  * chain sample an hour, one long-term chain point a day, a few seed headers an
- * hour until the chain's whole history is covered at 15,000-block spacing, and
- * one row per mined block with one row per UTC day built from those rows.
+ * hour until the chain's whole history is covered at 15,000-block spacing,
+ * one row per mined block with one row per UTC day built from those rows, and
+ * one fee row per recorded block (what its transactions paid).
  *
  * Scheduled sampler guarded by `CRON_SECRET` (fail-closed). It calls the node
  * cascade that `api/xmr.js` already owns (`readPool` + `shapeMempool`,
- * `getVerifiedTipInfo`, `rpc`) and writes five versioned blobs to the store;
- * `api/feeds.js` (`?src=poolrecord`, `?src=chainrecord`, `?src=blockrecord`)
- * serves them with ZERO node calls and zero GitHub calls. This job makes no
- * GitHub call at all.
+ * `getVerifiedTipInfo`, `rpc`, `rpcHttp`) and writes six versioned blobs to the
+ * store; `api/feeds.js` (`?src=poolrecord`, `?src=chainrecord`,
+ * `?src=blockrecord`, `?src=blockfees`) serves them with ZERO node calls and
+ * zero GitHub calls. This job makes no GitHub call at all.
  *
  * ── A ZERO AND A FAILURE ARE DIFFERENT ────────────────────────────────────
  * A pool the node listed and found empty is a real zero and is recorded. A pool
@@ -69,7 +70,10 @@
  * alarm is loud; no `get_block`; nothing written for blocks or days. A
  * `meta.lastBlock` ahead of the tip is never trusted for a skip: the blob
  * decides. Operator reset: delete `xmri:record:blocks:v1`; the next run records
- * only the newest block. Reset only once the verified tip is honest again: a
+ * only the newest block. Delete `xmri:record:blockfees:v1` with it: fee rows
+ * keyed above the honest chain would otherwise hold the fees part at `notdue`
+ * until the chain passes them, and only newer heights are ever appended.
+ * Reset only once the verified tip is honest again: a
  * reset taken while a lying node answers re-anchors on its tip. Residual: the
  * very first run (empty blob, no hint) has no anchor and accepts the verified
  * tip as given, and a node that stays the tip source can still lead the record
@@ -88,6 +92,53 @@
  * at most `SNAP_MAX_AGE_S` (150) seconds old: `projected` (block 1's size),
  * `matched`, `left_out`, `pulled` (mined, but placed deeper or nowhere),
  * `unseen` (mined, not in the projection), `age`. Otherwise all six are null.
+ *
+ * ── THE BLOCK FEES (XMRIRISH-20261221-23) ─────────────────────────────────
+ * What is recorded. One row per recorded block, `FEE_FIELDS` order: the block's
+ * own height (the key that joins a row to `src=blockrecord`), its transaction
+ * count, the fees those transactions paid in total (piconero), their blob bytes,
+ * the transactions and bytes in each of the node's four fee tiers, the lowest,
+ * median and highest fee rate (piconero per byte, floored), and the four tier
+ * floors the row was classified against. `api/feeds.js?src=blockfees` serves them.
+ *
+ * COMPLETE OR ABSENT. A row is built only from a block whose EVERY transaction
+ * was read: the transaction ids come from the block's own `get_block` (the
+ * answer must hold exactly the header's `num_txes` of them, each a 64-character
+ * lower-case hex id, no id twice), each batch of `TX_BATCH_SIZE` (100) is one
+ * `/get_transactions` with `decode_as_json`, and the answer must hold exactly
+ * as many entries as were asked, each one of the ids asked, none twice, none
+ * still in the pool, none from another block, each with a fee that is a
+ * non-negative integer and a blob size that is a positive integer. Anything
+ * else — a short answer, a stranger, a missing fee, a lost race with the
+ * deadline — gives that height no row, ends the part, and the height is tried
+ * again next run (while it is still among the newest `FEES_PER_RUN`). A row is
+ * never built from part of a block, never estimated, never carried forward.
+ *
+ * The gap rule. The fees part follows the block part: it works from the newest
+ * height the block record holds AFTER this run's block part (`meta.lastBlock`).
+ * With no fee row yet, only that block is done. Otherwise the heights in
+ * `(last, lastBlock]` are done, the NEWEST `FEES_PER_RUN` (2) of them, oldest
+ * first; an older part of a longer gap is absent, never back-filled. `last` is
+ * the newest row in the fees blob (authoritative) and falls back to
+ * `meta.lastFees` (a hint; absent in a blob written before this part, which
+ * reads as null) only when the blob's newest row is unusable. A minute with no
+ * new block reads nothing and writes nothing extra: `meta.lastFees` is at or
+ * above `meta.lastBlock` and the part answers `notdue` before any store read.
+ * The part reuses the block part's own `get_block` answer for a height it just
+ * fetched (the normal case: no second `get_block`); only a height the block part
+ * did not fetch costs one.
+ *
+ * The fees part runs only on a run whose pool part ran, whose pool read gave the
+ * node's four fee-tier floors (the same floors the pool sample stores as r0..r3),
+ * and while under `FEES_START_BUDGET_MS` (25 s) of the run have elapsed;
+ * otherwise `skipped` and it reads nothing. Write order: the fees blob is
+ * written inside the part, after the block part and before the snapshot, the
+ * coarse and chain parts and the 1-minute blob; `meta.lastFees` advances only to
+ * the last height whose row was written, and only in the 1-minute blob that is
+ * written last. An unreadable or wrong-shape fees blob is never overwritten: the
+ * part reports `failed` and the run answers 500, while the pool minute and the
+ * block rows are still written. A run where nothing could be built (no complete
+ * block) writes nothing and is not a failure.
  *
  * ── HEIGHT CONVENTION ─────────────────────────────────────────────────────
  * `height` in every pool and chain sample is `get_info.height` exactly as
@@ -117,6 +168,11 @@
  *     new block -> ~720 a day at the 2-minute target (<= BLOCKS_PER_RUN = 3 a
  *     run). The pool read is the SAME read as before (`readPool` once, then
  *     `shapeMempool`): the block record adds no pool call.
+ *   fees part: per recorded block, 0 extra `get_block` when the block part
+ *     fetched it in the same run (the normal case), else 1; plus
+ *     ceil(txs / 100) `/get_transactions` (1 for a block of <= 100 txs, 2 for
+ *     101-200); <= FEES_PER_RUN = 2 blocks a run; none on a minute with no new
+ *     block. Roughly 1-2 node calls per block, ~720 blocks a day.
  *   GitHub: ZERO calls from this job. The GitHub budget stays <= 28 of 60 per
  *   hour (releases <= 24 + codebase <= 4); X is untouched.
  * Store commands (Upstash REST: GET and SET only, no lists, no expiry, no SDK):
@@ -127,7 +183,10 @@
  *     blob (~720 runs a day) -> ~1,440/day = ~43,200 per 30 days; a minute
  *     with no new block adds none
  *   days blob: a UTC date change adds 1 GET + 1 SET -> 2/day
- *   total ~= 3,216 + 1,442 = ~4,658/day ~= 139,700 per 30 days.
+ *   fees blob: a run with a fee row adds 1 GET + 1 SET of the fees blob (~720
+ *     runs a day) -> ~1,440/day = ~43,200 per 30 days; a minute with nothing to
+ *     do adds none (`meta.lastFees` is the hint)
+ *   total ~= 3,216 + 1,442 + 1,440 = ~6,098/day ~= 183,000 per 30 days.
  *   (The snapshot rides in the 1-minute blob that is already written every
  *   minute: no extra command.)
  *   beside it: the releases cron writes 1 SET per run (+1 GET only on a partial
@@ -143,7 +202,10 @@
  * run have elapsed (CHAIN_START_BUDGET_MS) and every chain node call is raced
  * against a 44 s deadline (CHAIN_DEADLINE_MS): losing that race is a failure
  * (null), never a partial number, and leaves the remaining store writes inside
- * the platform limit.
+ * the platform limit. The fees part starts only while less than 25 s have
+ * elapsed (FEES_START_BUDGET_MS) and every node call in it is raced against the
+ * same 44 s deadline: losing that race means no row for that height, never a
+ * partial one.
  *
  * Nothing in a response or a log line carries a hostname, a transaction id, an
  * upstream body, a store `detail` string or an exception message: status words
@@ -154,7 +216,7 @@
  */
 
 const { storeRead, storeWrite } = require('../_releases-core.js');
-const { readPool, shapeMempool, getVerifiedTipInfo, rpc } = require('../xmr.js');
+const { readPool, shapeMempool, getVerifiedTipInfo, rpc, rpcHttp, TX_BATCH_SIZE } = require('../xmr.js');
 const { projectQueue } = require('../_queue.js');
 const {
   POOL_1M_KEY,
@@ -162,16 +224,20 @@ const {
   CHAIN_KEY,
   BLOCKS_KEY,
   BLOCKDAYS_KEY,
+  BLOCKFEES_KEY,
   POOL_1M_MAX,
   POOL_10M_MAX,
   CHAIN_HOURLY_MAX,
   CHAIN_DAILY_MAX,
   BLOCKS_MAX,
   BLOCKDAYS_MAX,
+  FEES_MAX,
   BLOCKS_PER_RUN,
+  FEES_PER_RUN,
   SEED_STEP,
   isFiniteNum,
   isCount,
+  isTxid,
   tipHeight,
   newestT,
   poolSample,
@@ -206,10 +272,17 @@ const {
   newDays,
   appendRows,
   appendDays,
+  txFeeFacts,
+  feeRow,
+  feeRowValid,
+  validFees,
+  newFees,
+  appendFeeRows,
 } = require('../_record-core.js');
 
 const CHAIN_START_BUDGET_MS = 40_000; // chain part starts only while elapsed < this
 const CHAIN_DEADLINE_MS = 44_000; // every chain node call is raced against this; losing the race = a failure
+const FEES_START_BUDGET_MS = 25_000; // the fees part starts only while elapsed < this
 const BLOCK_AHEAD_MAX = 30; // blocks the stored record may sit above the verified tip (reorg, lagging node)
 const BLOCK_RATE_S = 30; // the fastest plausible sustained block rate: one per 30 s (4x the 120 s target)
 
@@ -224,20 +297,33 @@ function readUsable(r) {
 }
 
 /** `meta` is a hint: keep each time only when it is a finite number, and
- *  `lastBlock` only when it is a block height (a non-negative integer). A blob
- *  written before the block record has no `lastBlock`: that reads as null. */
+ *  `lastBlock` and `lastFees` only when they are block heights (non-negative
+ *  integers). A blob written before the block record has no `lastBlock`, and one
+ *  written before the fees part has no `lastFees`: each reads as null. */
 function normMeta(meta) {
   const m = meta != null && typeof meta === 'object' ? meta : {};
   return {
     last10m: isFiniteNum(m.last10m) ? m.last10m : null,
     lastChain: isFiniteNum(m.lastChain) ? m.lastChain : null,
     lastBlock: isCount(m.lastBlock) ? m.lastBlock : null,
+    lastFees: isCount(m.lastFees) ? m.lastFees : null,
   };
 }
 
 /** Run `fn` so a synchronous throw and a rejection both become one rejected promise. */
 async function call(fn) {
   return fn();
+}
+
+/** The node's four fee-tier floors from the run's shaped pool, or null: the SAME
+ *  four numbers the pool sample stores as r0..r3, read regardless of `pool_list`. */
+function feeTiersOf(mv) {
+  const t = mv != null && typeof mv === 'object' ? mv.fee_tiers : undefined;
+  if (!Array.isArray(t) || t.length !== 4) return null;
+  for (let k = 0; k < 4; k++) {
+    if (!isFiniteNum(t[k])) return null;
+  }
+  return t.slice();
 }
 
 async function runCronRecord(
@@ -250,6 +336,7 @@ async function runCronRecord(
     shapeMempool: shapeFn = (read) => shapeMempool(read),
     tipInfo = () => getVerifiedTipInfo(),
     rpc: rpcFn = (method, params) => rpc(method, params),
+    rpcHttp: rpcHttpFn = (path, payload) => rpcHttp(path, payload),
   } = {},
 ) {
   const startMs = clock();
@@ -316,6 +403,7 @@ async function runCronRecord(
     let coarse = 'notdue';
     let chain = 'notdue';
     let blocks = 'notdue';
+    let fees = 'skipped';
     let auditCount = 0;
     let tipRefused = false; // a block-part guard tripped: the verified tip and the stored record disagree
     let seedAdded = 0;
@@ -326,6 +414,10 @@ async function runCronRecord(
     let sample = null;
     let poolRan = false;
     let read = null;
+    let mv = null; // the shaped pool: the histogram sample and the fee tiers both come from it
+    /* The raw `get_block` answers the block part fetched and accepted this run,
+       by height: the fees part reuses them rather than asking the node again. */
+    const blockAnswers = new Map();
 
     /* ── pool part ── */
     if (poolDue(blob1m, nowS)) {
@@ -337,7 +429,6 @@ async function runCronRecord(
 
       /* ONE pool read, two shapes: the histogram sample here, the queue
          snapshot below. A shaping failure is a minute the node could not list. */
-      let mv = null;
       if (read) {
         try {
           mv = shapeFn(read);
@@ -427,8 +518,10 @@ async function runCronRecord(
                   const rows = [];
                   for (const h of heights) {
                     if (clock() - startMs >= CHAIN_DEADLINE_MS) break;
-                    const f = blockFacts(await race(() => rpcFn('get_block', { height: h })), h);
+                    const got = await race(() => rpcFn('get_block', { height: h }));
+                    const f = blockFacts(got, h);
                     if (f === null) break;
+                    blockAnswers.set(h, got);
                     const audit = Array.isArray(f.minedIds) ? auditBlock(snapIn, h, f.minedIds, nowS) : null;
                     const row = blockRow(f.header, f.payouts, audit, nowS);
                     if (row === null) break;
@@ -486,6 +579,131 @@ async function runCronRecord(
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /* ── fees part: one fee row per recorded block, from the block's own
+       transactions (runs only when the pool part ran; a minute with no new block
+       reads nothing). Complete or absent: see the header. ── */
+    if (poolRan) {
+      const tiers = feeTiersOf(mv);
+      if (tiers === null) {
+        fees = 'skipped'; // no four floors this run: nothing read, due again next run
+      } else if (clock() - startMs >= FEES_START_BUDGET_MS) {
+        fees = 'skipped';
+      } else {
+        const lastBlock = meta.lastBlock; // the block record's newest height AFTER this run's block part
+        const hint = meta.lastFees;
+        if (lastBlock === null || (hint !== null && lastBlock <= hint)) {
+          fees = 'notdue'; // the normal minute: no store read, no node call
+        } else {
+          const rf = await storeRead(BLOCKFEES_KEY);
+          let blobF = null;
+          if (readUsable(rf)) {
+            if (rf.state === 'empty') {
+              blobF = newFees();
+            } else if (validFees(rf.value)) {
+              blobF = {
+                v: 1,
+                updatedAt: typeof rf.value.updatedAt === 'string' ? rf.value.updatedAt : null,
+                rows: rf.value.rows,
+              };
+            }
+          }
+          if (blobF === null) {
+            fees = 'failed'; // unreadable or wrong shape: never overwrite
+          } else {
+            /* The blob is authoritative, `meta` a hint. */
+            const newestRow = blobF.rows.length > 0 ? blobF.rows[blobF.rows.length - 1] : null;
+            const lastRow = newestRow !== null && feeRowValid(newestRow) ? newestRow : null;
+            const last = lastRow !== null ? lastRow[0] : hint;
+            const heights = [];
+            if (last === null) {
+              heights.push(lastBlock);
+            } else {
+              for (let h = Math.max(last + 1, lastBlock - FEES_PER_RUN + 1); h <= lastBlock; h++) heights.push(h);
+            }
+
+            if (heights.length === 0) {
+              fees = 'notdue';
+              if (meta.lastFees !== last) {
+                meta.lastFees = last;
+                dirty1m = true;
+              }
+            } else {
+              const rows = [];
+              for (const h of heights) {
+                if (clock() - startMs >= CHAIN_DEADLINE_MS) break;
+                const got = blockAnswers.has(h)
+                  ? blockAnswers.get(h)
+                  : await race(() => rpcFn('get_block', { height: h }));
+                const f = blockFacts(got, h);
+                if (f === null || f.minedIds === null) break;
+                const asked = f.minedIds; // exactly the header's num_txes ids (blockFacts)
+                if (!asked.every(isTxid) || new Set(asked).size !== asked.length) break;
+
+                const txs = [];
+                const seen = new Set();
+                let incomplete = false;
+                for (let offset = 0; offset < asked.length && !incomplete; offset += TX_BATCH_SIZE) {
+                  if (clock() - startMs >= CHAIN_DEADLINE_MS) {
+                    incomplete = true;
+                    break;
+                  }
+                  const chunk = asked.slice(offset, offset + TX_BATCH_SIZE);
+                  const chunkSet = new Set(chunk);
+                  const j = await race(() =>
+                    rpcHttpFn('/get_transactions', { txs_hashes: chunk, decode_as_json: true }),
+                  );
+                  const list = j != null && typeof j === 'object' && Array.isArray(j.txs) ? j.txs : null;
+                  if (list === null || list.length !== chunk.length) {
+                    incomplete = true;
+                    break;
+                  }
+                  for (const entry of list) {
+                    const t = txFeeFacts(entry);
+                    if (
+                      t === null ||
+                      t.hash === null ||
+                      !chunkSet.has(t.hash) ||
+                      seen.has(t.hash) ||
+                      t.inPool !== false ||
+                      !(t.blockHeight === null || t.blockHeight === h)
+                    ) {
+                      incomplete = true;
+                      break;
+                    }
+                    seen.add(t.hash);
+                    txs.push({ fee: t.fee, size: t.size });
+                  }
+                }
+                if (incomplete || txs.length !== asked.length || txs.length !== f.header.num_txes) break;
+
+                const row = feeRow(h, txs, tiers);
+                if (row === null) break;
+                rows.push(row);
+              }
+
+              const stored = appendFeeRows(blobF.rows, rows, FEES_MAX);
+              const written = rows.filter((r) => stored.includes(r));
+              if (written.length === 0) {
+                fees = 'skipped'; // nothing built (or nothing new): nothing written, due again next run
+              } else {
+                blobF.rows = stored;
+                blobF.updatedAt = new Date(nowMs).toISOString();
+                const w = await storeWrite(blobF, BLOCKFEES_KEY);
+                if (!w || !w.ok) {
+                  fees = 'failed';
+                  writeFailed = true;
+                } else {
+                  fees = written.length;
+                  meta.lastFees = written[written.length - 1][0];
+                  dirty1m = true;
                 }
               }
             }
@@ -677,10 +895,11 @@ async function runCronRecord(
     }
 
     console.log(
-      `[record] pool=${pool} coarse=${coarse} chain=${chain} seed=${seedAdded} ms=${clock() - startMs} blocks=${blocks} audit=${auditCount}`,
+      `[record] pool=${pool} coarse=${coarse} chain=${chain} seed=${seedAdded} ms=${clock() - startMs} blocks=${blocks} audit=${auditCount} fees=${fees}`,
     );
 
-    const failed = writeFailed || coarse === 'failed' || chain === 'failed' || blocks === 'failed';
+    const failed =
+      writeFailed || coarse === 'failed' || chain === 'failed' || blocks === 'failed' || fees === 'failed';
     if (!failed) {
       return sendJson(res, 200, {
         ok: true,
@@ -690,13 +909,14 @@ async function runCronRecord(
         seed: seedAdded,
         blocks,
         audit: auditCount,
+        fees,
       });
     }
     return sendJson(res, 500, {
       ok: false,
       error: writeFailed
         ? 'store write failed'
-        : tipRefused && coarse !== 'failed' && chain !== 'failed'
+        : tipRefused && coarse !== 'failed' && chain !== 'failed' && fees !== 'failed'
           ? 'block tip refused'
           : 'store read failed',
       pool,
@@ -705,6 +925,7 @@ async function runCronRecord(
       seed: seedAdded,
       blocks,
       audit: auditCount,
+      fees,
     });
   } catch (_) {
     /* Nothing from the exception — no message, no stack — reaches the response. */
