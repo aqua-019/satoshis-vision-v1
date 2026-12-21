@@ -1,0 +1,1405 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>V7 boot and Home 4</title>
+<meta name="claude:search" content="Design mockup of the XMR.IRISH version 7 boot sequence and Home page. A silent 7.5 second particle boot resolves into a dark Home with four landing layouts, live Monero network numbers from a snapshot, three animated 3D doors to the mempool, updates and code tree pages, and a Learn section with an upgrade timeline. A bar at the top replays the boot and switches options.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --ground:#0b0a09; --ground-2:#110f0d; --panel:#15120f; --line:#2a251f; --line-2:#3b342b;
+  --ink:#f3ede3; --ink-2:#c6beb0; --ink-3:#978f82;
+  --orange:#ff6600; --ember:#ffb066; --hot:#fff1dc; --brown:#9e4a14; --green:#35c477;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bar:44px; --nav:52px; --ease:cubic-bezier(.32,.72,0,1);
+  --gl:max(16px,env(safe-area-inset-left,0px)); --gr:max(16px,env(safe-area-inset-right,0px));
+  --reveal:1; --heat:0;
+}
+*{box-sizing:border-box}
+html{background:var(--ground)}
+body{background:var(--ground);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html.booting,html.booting body{overflow:hidden}
+html.booting #site,html.booting #mock{border-right:var(--sbw,0px) solid transparent}
+a{color:inherit}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.mono{font-family:var(--mono)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 6px;border:1px solid var(--line-2);border-radius:3px;color:var(--ink-2)}
+.tag.model{border-color:#6b4a1f;color:var(--ember)}
+.tag.real{border-color:#24513a;color:#7fdcaa}
+.eyebrow{font:500 12px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+
+/* ---------- the canvas and the mockup's own control bar ---------- */
+#gl{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:0;display:block}
+#mock{position:fixed;inset:0 0 auto;z-index:60;padding-top:env(safe-area-inset-top,0px);background:#191613;border-bottom:1px solid var(--line-2)}
+#mock .row{height:var(--bar);display:flex;align-items:center;gap:10px;padding-left:var(--gl);padding-right:var(--gr);overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#mock .row::-webkit-scrollbar{display:none}
+#mock .grp{display:inline-flex;align-items:center;gap:10px;flex:none}
+@media(min-width:761px){#mock .row{height:auto;min-height:44px;flex-wrap:wrap;row-gap:6px;padding-top:6px;padding-bottom:6px;overflow:visible}}
+#mock .name{font:500 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ember);margin-right:4px}
+#mock label{font:500 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.06em;text-transform:uppercase}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:6px;overflow:hidden;flex:none}
+.seg button,.mbtn{background:transparent;border:0;padding:0 11px;height:30px;font:500 12.5px/1 var(--mono);color:var(--ink-2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line-2)}
+.seg button[aria-pressed="true"]{background:var(--orange);color:#160b02}
+.mbtn{border:1px solid var(--line-2);border-radius:6px;flex:none}
+.mbtn[aria-pressed="true"]{border-color:var(--orange);color:var(--ember)}
+.mbtn:disabled{opacity:.4;cursor:default}
+#scrub{width:130px;accent-color:var(--orange);flex:none}
+
+/* ---------- boot heads-up text ---------- */
+#boot{position:fixed;inset:0;z-index:40;pointer-events:none;opacity:0;padding:calc(var(--bar) + env(safe-area-inset-top,0px) + 22px) var(--gr) 22px var(--gl)}
+#boot .b-id{font:500 12.5px/1 var(--mono);letter-spacing:.22em;color:var(--ink-2)}
+#boot .b-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#boot .b-caps{position:absolute;left:var(--gl);right:var(--gr);bottom:calc(84px + env(safe-area-inset-bottom,0px));height:80px}
+#boot .b-caps p{position:absolute;inset:0;margin:0;display:grid;place-items:center;text-align:center;opacity:0;font:400 clamp(20px,2.3vw,31px)/1.25 var(--serif);color:var(--ink);text-shadow:0 0 18px #0b0a09,0 0 6px #0b0a09}
+#boot .b-caps b{font-weight:500;color:var(--ember)}
+#boot ol{list-style:none;margin:14px 0 0;padding:0;font:400 13px/1.9 var(--mono);color:var(--ink-3);max-width:620px}
+#boot li{opacity:0;transform:translateY(4px);transition:opacity .25s var(--ease),transform .25s var(--ease)}
+#boot li.on{opacity:1;transform:none}
+#boot li b{font-weight:500;color:var(--ink)}
+#boot li i{font-style:normal;color:var(--ember)}
+#boot .b-foot{position:absolute;left:var(--gl);right:var(--gr);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:16px}
+#boot .b-bar{flex:1;height:2px;background:var(--line);position:relative;overflow:hidden}
+#boot .b-bar i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--brown),var(--orange) 70%,var(--hot))}
+#boot .b-skip{pointer-events:auto;display:grid;place-items:center;width:44px;background:transparent;border:1px solid var(--line-2);border-radius:6px;height:32px;padding:0;font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);cursor:pointer}
+#boot .b-beat{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);min-width:74px}
+
+/* ---------- site frame ---------- */
+#site{position:relative;z-index:1;padding-top:calc(var(--bar) + env(safe-area-inset-top,0px))}
+#site{will-change:opacity}
+.nav{position:sticky;top:calc(var(--bar) + env(safe-area-inset-top,0px));z-index:30;height:var(--nav);display:flex;align-items:center;gap:18px;padding-left:var(--gl);padding-right:var(--gr);border-bottom:1px solid var(--line);background:rgba(11,10,9,.94)}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;font:600 14px/1 var(--mono);letter-spacing:.18em}
+.clover{width:20px;height:20px;flex:none}
+.tabs{display:flex;gap:2px;margin-left:10px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{text-decoration:none;font:500 13.5px/1 var(--sans);color:var(--ink-2);padding:9px 11px;border-radius:6px;white-space:nowrap}
+.tabs a:hover{color:var(--ink);background:#1c1814}
+.tabs a sup{font:500 12px/1 var(--mono);color:var(--ink-3);margin-left:3px}
+.nav .sp{flex:1}
+.kbd{flex:none;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-2);border-radius:6px;height:32px;padding:0 10px;font:500 12.5px/1 var(--mono);color:var(--ink-2);background:transparent}
+.ver{font:500 12px/1 var(--mono);color:var(--ink-3);letter-spacing:.06em;white-space:nowrap}
+
+.hero{position:relative;min-height:calc(100vh - var(--bar) - var(--nav));min-height:calc(100svh - var(--bar) - var(--nav));padding:28px var(--gr) 54px var(--gl);display:flex;flex-direction:column}
+.land{flex:1;min-height:0;display:grid}
+.land[hidden]{display:none!important}
+.wm{position:relative;font-family:var(--serif);font-weight:500;letter-spacing:.06em;line-height:.92;margin:0;color:var(--ink)}
+.wm em{font-style:normal;color:var(--orange)}
+.wm .hot{position:absolute;inset:0;color:var(--hot);text-shadow:0 0 30px rgba(255,122,20,.95),0 0 96px rgba(255,70,0,.6);opacity:0;pointer-events:none;will-change:opacity}
+.wm .hot em{color:var(--hot)}
+.say{font-family:var(--serif);font-size:clamp(19px,1.7vw,24px);line-height:1.35;color:var(--ink-2);max-width:34ch;margin:0}
+.cue{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);text-decoration:none;display:flex;align-items:center;gap:8px}
+.cue::after{content:"";width:1px;height:18px;background:linear-gradient(var(--ink-3),transparent)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats>div{padding:12px 14px 12px 0;min-width:0}
+.stats>div+div{padding-left:14px;border-left:1px solid var(--line)}
+.stats dt{font:500 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 0 6px}
+.stats dd{margin:0;font:500 clamp(17px,1.5vw,22px)/1.1 var(--mono);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats dd small{font:400 12px/1 var(--mono);color:var(--ink-3);margin-left:5px}
+.orb-slot{position:relative;min-width:0;min-height:0}
+.census{font:400 12.5px/1.6 var(--mono);color:var(--ink-3)}
+.census b{font-weight:500;color:var(--ink-2)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+.go{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:8px;text-decoration:none;font:600 14px/1 var(--sans);background:var(--orange);color:#170b02;white-space:nowrap}
+.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line-2)}
+.go svg{width:14px;height:14px}
+
+/* landing A: console */
+.land[data-v="console"]{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,1.12fr);gap:16px;align-items:stretch}
+.pane{border:1px solid var(--line);border-radius:10px;background:rgba(17,15,13,.78);padding:16px;display:flex;flex-direction:column;min-width:0;min-height:0}
+.pane.clear{background:transparent}
+.pane h3{display:flex;align-items:center;gap:10px;margin:0 0 12px;font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.pane h3 .tag{margin-left:auto}
+.p-left{gap:10px;justify-content:space-between}
+.p-left .mod{min-width:0;flex:none}
+.p-left .mod+.mod{border-top:1px solid var(--line);padding-top:10px}
+.pane.p-left h3{margin-bottom:10px}
+.ringrow{display:grid;grid-template-columns:108px minmax(0,1fr);gap:16px;align-items:center}
+.ringbox svg{display:block;width:108px;height:108px}
+.ringread{display:flex;flex-direction:column;min-width:0}
+.ringread>b{font:500 26px/1 var(--mono);color:var(--ink)}
+.ringread>span{font:400 12.5px/1.4 var(--mono);color:var(--ink-3);margin-top:4px}
+.fees{width:100%;border-collapse:collapse;font:400 12.5px/1.2 var(--mono)}
+.fees th,.fees td{text-align:right;padding:4px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.fees th:first-child{text-align:left}
+.fees thead th{font-weight:500;font-size:12px;color:var(--ink-3)}
+.fees tbody th{font-weight:500;color:var(--ink)}
+.fees tbody th i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px}
+.fees td{color:var(--ink-2)}
+.tierbar{display:flex;gap:2px;height:8px;margin:10px 0 8px}
+.tierbar i{display:block;height:100%;border-radius:2px;min-width:3px}
+.hosts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1px 14px;font:400 12px/1.6 var(--mono);color:var(--ink-2)}
+.hosts li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-left .vitals{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.p-left .bars{height:46px;gap:3px}
+.p-left .cap{margin-top:6px}
+.p-left.noring .vitals{grid-template-columns:1fr}
+.p-left.noring .bars{height:92px}
+.tail u{text-decoration:none;color:var(--ink-2)}
+.tail li.new{animation:tailin 1.1s var(--ease)}
+@keyframes tailin{from{color:#fff1dc;background:rgba(255,102,0,.10)}to{color:var(--ink-3);background:transparent}}
+.checks{list-style:none;margin:8px 0 0;padding:0;font:400 12.5px/1.5 var(--mono);color:var(--ink-3)}
+.checks li{display:flex;gap:10px;align-items:baseline}
+.checks li::before{content:"";width:8px;height:8px;border:1px solid var(--line-2);border-radius:2px;flex:none;transform:translateY(1px)}
+.checks li.ok{color:var(--ink-2)}
+.checks li.ok::before{background:var(--orange);border-color:var(--orange)}
+.fineprint{font:400 12.5px/1.45 var(--sans);color:var(--ink-3);margin:8px 0 0}
+.fineprint a{color:var(--ember)}
+.vitals{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+.bars{display:flex;align-items:flex-end;gap:5px;height:104px;border-bottom:1px solid var(--line-2);position:relative}
+.bars i{flex:1;min-width:3px;background:linear-gradient(var(--orange),var(--brown));border-radius:2px 2px 0 0}
+.bars .lip{position:absolute;left:0;right:0;border-top:1px dashed var(--ink-3);font:400 12px/1 var(--mono);color:var(--ink-3)}
+.bars .lip span{position:absolute;right:0;top:-16px;background:var(--panel);padding-left:6px}
+.cap{font:400 12.5px/1.5 var(--mono);color:var(--ink-3);margin:0}
+.cap b{color:var(--ink-2);font-weight:500}
+.mast{display:flex;align-items:center;gap:14px;margin:4px 0 4px}
+.mast .clover{width:38px;height:38px}
+.mast .wm{font-size:clamp(34px,3.6vw,56px)}
+.rule{height:1px;background:linear-gradient(90deg,var(--orange),transparent);margin:12px 0}
+.tail{flex:1 1 0;min-height:120px;margin:12px 0;padding:0;list-style:none;font:400 13px/1.85 var(--mono);color:var(--ink-3);overflow:hidden}
+.tail li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tail b{font-weight:500;color:var(--ink)}
+.tail i{font-style:normal;color:var(--ember)}
+.tail li:last-child::after{content:"";display:inline-block;width:7px;height:14px;background:var(--orange);margin-left:6px;transform:translateY(2px);animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.land[data-v="console"] .orb-slot{flex:1;min-height:260px}
+#ringpane[hidden],#vitalpane[hidden]{display:none}
+.p-mid .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.p-mid .stats>div:nth-child(3){border-left:0;padding-left:0}
+.p-mid .stats>div:nth-child(n+3){border-top:1px solid var(--line)}
+.p-mid .tail{display:flex;flex-direction:column;justify-content:flex-end}
+
+/* landing B: signal */
+.land[data-v="signal"]{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:24px;align-items:center}
+.land[data-v="signal"] .txt{display:flex;flex-direction:column;gap:22px;min-width:0}
+.land[data-v="signal"] .wm{font-size:clamp(54px,8.6vw,138px)}
+.land[data-v="signal"] .orb-slot{align-self:stretch;min-height:min(72vh,720px)}
+.doors-inline{display:flex;flex-wrap:wrap;gap:10px}
+
+/* landing C: chain */
+.land[data-v="chain"]{grid-template-rows:auto 1fr auto;gap:18px}
+.land[data-v="chain"] .top{display:grid;grid-template-columns:minmax(0,1fr) clamp(110px,10vw,140px);gap:20px;align-items:center}
+.land[data-v="chain"] .wm{font-size:clamp(40px,5.4vw,84px)}
+.land[data-v="chain"] .orb-slot{aspect-ratio:1}
+.chainwrap{display:flex;flex-direction:column;justify-content:center;min-height:0}
+.chain-slot{position:relative;height:clamp(170px,24vh,270px)}
+.chain-slot .lipl{position:absolute;left:0;top:50%;transform:translateY(-140%);font:400 12px/1 var(--mono);color:var(--ink-3)}
+.labels{position:relative;height:108px;margin-top:8px}
+.labels div{position:absolute;top:0;font:400 12px/1.45 var(--mono);color:var(--ink-3);white-space:nowrap;overflow:hidden}
+.labels b{display:block;font-weight:500;color:var(--ink)}
+.labels .proj b{color:var(--ember)}
+.labels .over{color:var(--hot)}
+.land[data-v="chain"] .foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.land[data-v="chain"] .foot .cap{flex:1 1 420px;min-width:0}
+
+/* landing D: ledger */
+.land[data-v="ledger"]{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:36px;align-items:start;position:relative}
+.land[data-v="ledger"] .wm{font-size:clamp(44px,6vw,96px);letter-spacing:0;line-height:1}
+.ledger{width:100%;border-collapse:collapse;margin-top:22px}
+.ledger th,.ledger td{text-align:left;padding:11px 12px 11px 0;border-top:1px solid var(--line);vertical-align:baseline}
+.ledger th{font:400 14px/1.3 var(--sans);color:var(--ink-2);width:34%}
+.ledger td.v{font:500 17px/1.2 var(--mono);color:var(--ink);white-space:nowrap}
+.ledger td.s{font:400 12.5px/1.3 var(--mono);color:var(--ink-3)}
+.news{list-style:none;margin:10px 0 0;padding:0}
+.news li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.news time{font:500 12.5px/1.5 var(--mono);color:var(--ink-3)}
+.news a{text-decoration:none;font:500 15px/1.4 var(--sans);color:var(--ink)}
+.news a:hover{color:var(--ember)}
+.news p{margin:2px 0 0;font:400 13px/1.45 var(--sans);color:var(--ink-3)}
+.land[data-v="ledger"] .orb-slot{height:clamp(190px,30vh,300px);margin-top:14px}
+.land[data-v="ledger"] .doors-inline{margin-top:26px}
+
+/* ---------- home body ---------- */
+.home{position:relative;background:var(--ground);border-top:1px solid var(--line)}
+.wrap{max-width:1360px;margin:0 auto;padding-left:var(--gl);padding-right:var(--gr)}
+.sec{padding-block:56px 8px;scroll-margin-top:112px}
+.door{scroll-margin-top:112px}
+.sec h2{font:500 clamp(26px,2.6vw,36px)/1.1 var(--serif);margin:6px 0 22px;letter-spacing:.005em}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;background:var(--ground-2)}
+.strip>div{padding:16px;min-width:0}
+.strip>div+div{border-left:1px solid var(--line)}
+.strip dt{font:500 12px/1.2 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
+.strip dd{margin:0;font:500 20px/1.1 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip dd small{display:block;margin-top:6px;font:400 12px/1.3 var(--mono);color:var(--ink-3);white-space:normal}
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.door{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--ground-2);text-decoration:none;overflow:hidden;transition:border-color .2s var(--ease),transform .2s var(--ease)}
+.door:hover{border-color:var(--orange);transform:translateY(-2px)}
+.door .art{position:relative;height:250px;background:#0b0a09;border-bottom:1px solid var(--line);overflow:hidden}
+.door .art canvas{display:block;width:100%;height:100%}
+.art .lab{position:absolute;font:500 12px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #0b0a09,0 0 2px #0b0a09}
+.art .lab b{font-weight:500;color:var(--ink-2)}
+.art .tl{left:12px;top:11px}.art .tr{right:12px;top:11px}.art .bl{left:12px;bottom:11px}.art .br{right:12px;bottom:11px}
+.art .sw{display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 6px 0 12px}
+.art .yr{font-size:22px;letter-spacing:.04em;color:var(--ink)}
+.art .sw.ring{background:transparent;border:1px solid #fff1dc}
+html:not(.doors-gl) .art .lab{display:none}
+.door .in{padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px}
+.door h3{margin:0;font:500 24px/1.1 var(--serif)}
+.door p{margin:0;font:400 14px/1.5 var(--sans);color:var(--ink-2)}
+.door .meta{font:400 12.5px/1.5 var(--mono);color:var(--ink-3)}
+.door .meta b{font-weight:500;color:var(--ember)}
+.door .to{margin-top:4px;font:600 13.5px/1 var(--sans);color:var(--orange);display:inline-flex;gap:8px;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.col{border:1px solid var(--line);border-radius:12px;background:var(--ground-2);padding:16px;min-width:0}
+.col h3{display:flex;align-items:center;gap:10px;margin:0 0 4px;font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
+.col h3 .tag{margin-left:auto}
+.item{display:block;padding:12px 0;border-top:1px solid var(--line);text-decoration:none}
+.item:first-of-type{border-top:0}
+.item .k{font:500 12px/1.3 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ember)}
+.item .t{display:block;margin-top:3px;font:500 15px/1.4 var(--sans);color:var(--ink);overflow-wrap:anywhere}
+.item .d{display:block;margin-top:2px;font:400 12.5px/1.4 var(--mono);color:var(--ink-3)}
+a.item:hover .t{color:var(--ember)}
+.mile{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}
+.mile i{display:block;height:100%;background:var(--orange)}
+.post{padding:12px 0;border-top:1px solid var(--line)}
+.post:first-of-type{border-top:0}
+.post .who{display:flex;align-items:center;gap:10px}
+.post .av{width:34px;height:34px;border-radius:50%;border:1px solid var(--line-2);display:grid;place-items:center;font:500 13px/1 var(--mono);color:var(--ink-2);flex:none}
+.post .nm{font:600 14px/1.2 var(--sans)}
+.post .hd{font:400 12.5px/1.2 var(--mono);color:var(--ink-3);text-decoration:none}
+.post .body{margin:10px 0 8px;display:grid;gap:6px}
+.post .body i{display:block;height:9px;border-radius:2px;background:#221d18}
+.post .body em{font:400 12.5px/1.4 var(--sans);font-style:normal;color:var(--ink-3)}
+.post .ft{display:flex;gap:14px;font:400 12.5px/1 var(--mono);color:var(--ink-3)}
+.post .ft a{color:var(--ink-2)}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#learn .quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tline{position:relative;height:226px;margin:4px 0 26px}
+.tline .ax{position:absolute;left:0;right:0;top:50%;height:1px;background:repeating-linear-gradient(90deg,var(--ink-3) 0 4px,transparent 4px 9px)}
+.tline .ax .past{position:absolute;left:0;top:-1px;height:3px;background:linear-gradient(90deg,var(--brown),var(--orange));border-radius:2px}
+.tline .tk{position:absolute;top:-3px;width:1px;height:7px;background:var(--line-2)}
+.tline .tk.maj{top:-5px;height:11px}
+.tline .now{position:absolute;top:-5px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(53,196,119,.18)}
+.tline .now em{position:absolute;top:18px;left:50%;transform:translateX(-50%);font:500 12px/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:#7fdcaa}
+.tline .ms{position:absolute;width:176px;display:flex;flex-direction:column;gap:3px;padding-left:12px;border-left:1px solid var(--orange);text-decoration:none}
+.tline .ms.up{bottom:50%;padding-bottom:16px}
+.tline .ms.dn{top:50%;padding-top:16px}
+.tline .ms::before{content:"";position:absolute;left:-5px;width:9px;height:9px;border-radius:50%;background:var(--orange)}
+.tline .ms.up::before{bottom:-5px}
+.tline .ms.dn::before{top:-5px}
+.tline .ms .d{font:500 12px/1.2 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ember)}
+.tline .ms b{font:500 20px/1.12 var(--serif);color:var(--ink)}
+.tline .ms .x{font:400 13px/1.4 var(--sans);color:var(--ink-3)}
+.tline .ms:hover b{color:var(--orange)}
+.tline .ms.next{border-left:0;border-right:1px dashed var(--ink-3);padding-left:0;padding-right:12px;text-align:right;transform:translateX(-100%)}
+.tline .ms.next::before{left:auto;right:-5px;background:var(--ground);border:1px solid var(--ink-3)}
+.lgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.lcard{display:flex;flex-direction:column;gap:8px;min-height:196px;border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--ground-2);text-decoration:none;transition:border-color .2s var(--ease)}
+.lcard:hover{border-color:var(--orange)}
+.lcard span{font:400 14px/1.5 var(--sans);color:var(--ink-2)}
+.lcard .k{font:500 12px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ember)}
+.lcard b{font:500 22px/1.15 var(--serif);color:var(--ink)}
+.lcard .to{margin-top:auto;padding-top:6px;font:600 13.5px/1 var(--sans);color:var(--orange);display:inline-flex;gap:8px;align-items:center}
+.lcard .to svg{width:14px;height:14px}
+.quick a{display:block;border:1px solid var(--line);border-radius:10px;padding:16px;text-decoration:none;background:var(--ground-2)}
+.quick a:hover{border-color:var(--line-2)}
+.quick b{display:block;font:500 19px/1.2 var(--serif)}
+.quick span{display:block;margin-top:4px;font:400 13px/1.45 var(--sans);color:var(--ink-3)}
+.foot{margin-top:64px;border-top:1px solid var(--line);padding-block:26px calc(40px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline;font:400 13px/1.6 var(--sans);color:var(--ink-3)}
+.foot a{color:var(--ink-2);text-decoration:none}
+.foot .sp{flex:1}
+
+/* ---------- notes drawer ---------- */
+#notes{position:fixed;top:calc(var(--bar) + env(safe-area-inset-top,0px));right:0;bottom:0;width:min(440px,100vw);z-index:55;background:#14110f;border-left:1px solid var(--line-2);padding:20px max(18px,env(safe-area-inset-right,0px)) 28px 18px;overflow:auto;transform:translateX(102%);transition:transform .35s var(--ease)}
+#notes.open{transform:none}
+#notes h2{font:500 22px/1.2 var(--serif);margin:0 0 6px}
+#notes h3{font:500 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ember);margin:22px 0 8px}
+#notes p,#notes li{font:400 14px/1.55 var(--sans);color:var(--ink-2)}
+#notes ul{margin:0;padding-left:18px}
+#notes code{font:400 12.5px/1 var(--mono);color:var(--ink)}
+
+@media (max-width:1040px){
+  .land[data-v="console"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .land[data-v="console"] .p-orb{grid-column:1/-1;order:-1}
+  .land[data-v="console"] .orb-slot{min-height:300px}
+  .strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .strip>div:nth-child(4){border-left:0}
+  .strip>div:nth-child(n+4){border-top:1px solid var(--line)}
+  .quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  :root{--nav:48px}
+  .ver,.kbd span{display:none}
+  .hero{padding-top:18px}
+  .land[data-v="console"],.land[data-v="signal"],.land[data-v="ledger"]{grid-template-columns:minmax(0,1fr)}
+  .land[data-v="signal"] .orb-slot{min-height:300px;order:-1}
+  .land[data-v="chain"] .top{grid-template-columns:minmax(0,1fr) 110px}
+  .labels div:nth-child(n+5){display:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats>div:nth-child(3){border-left:0;padding-left:0}
+  .stats>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .strip>div:nth-child(odd){border-left:0}
+  .strip>div:nth-child(4){border-left:1px solid var(--line)}
+  .strip>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .doors,.cols{grid-template-columns:minmax(0,1fr)}
+  .ledger td.s{display:none}
+  .sec{padding-block:40px 4px}
+}
+@media (prefers-reduced-motion:reduce){
+  .tail li:last-child::after{animation:none}
+  .door,#notes,#boot li{transition:none}
+}
+html.rm .tail li:last-child::after{animation:none}
+
+@media(max-width:1000px){
+  .lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tline{height:auto;display:grid;gap:16px;margin-bottom:22px;padding-left:5px}
+  .tline .ax{display:none}
+  .tline .ms.up,.tline .ms.dn,.tline .ms.next{position:relative;left:auto!important;top:auto;bottom:auto;transform:none;width:auto;padding:0 0 0 14px;border-left:1px solid var(--orange);border-right:0;text-align:left}
+  .tline .ms.next{border-left:1px dashed var(--ink-3)}
+  .tline .ms.up::before,.tline .ms.dn::before,.tline .ms.next::before{top:4px;bottom:auto;left:-5px;right:auto}
+}
+@media(max-width:760px){
+  .lgrid,#learn .quick{grid-template-columns:minmax(0,1fr)}
+  .lcard{min-height:0}
+  .door .art{height:230px}
+  .art .opt{display:none}
+  .labels{height:108px;overflow:hidden}
+}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="clover" viewBox="0 0 40 40">
+    <g fill="none" stroke="#35c477" stroke-width="2" stroke-linejoin="round">
+      <path d="M20 18c-5-9-15-5-11 2 2 3 7 2 11-2z"/><path d="M22 20c9-5 5-15-2-11-3 2-2 7 2 11z"/>
+      <path d="M20 22c5 9 15 5 11-2-2-3-7-2-11 2z"/><path d="M18 20c-9 5-5 15 2 11 3-2 2-7-2-11z"/>
+    </g>
+    <path d="M21 23c1 6 3 10 7 13" fill="none" stroke="#35c477" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="20" cy="20" r="2.6" fill="#ff6600"/>
+  </symbol>
+  <symbol id="arr" viewBox="0 0 14 14"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<div id="mock" role="region" aria-label="Mockup controls (not part of the design)">
+  <div class="row">
+    <span class="name">Boot · Home 4</span>
+    <span class="num" id="fps" style="font:500 12px/1 var(--mono);color:var(--ink-3);min-width:92px">— fps</span>
+    <button class="mbtn" id="replay" type="button">Replay boot</button>
+    <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Scrub the boot sequence">
+    <label for="scrub" id="scrubv" class="num">0.0 s</label>
+    <span class="grp"><label>Landing</label>
+    <div class="seg" id="vseg" role="group" aria-label="Landing design">
+      <button type="button" data-v="console">Console</button>
+      <button type="button" data-v="signal">Signal</button>
+      <button type="button" data-v="chain">Chain</button>
+      <button type="button" data-v="ledger">Ledger</button>
+    </div></span>
+    <button class="mbtn" id="ringt" type="button" aria-pressed="true">Ring console: on</button>
+    <span class="grp"><label>Storm</label>
+    <div class="seg" id="sseg" role="group" aria-label="Dots in the boot storm">
+      <button type="button" data-n="400000">0.4 M</button>
+      <button type="button" data-n="1600000">1.6 M</button>
+      <button type="button" data-n="3200000">3.2 M</button>
+    </div></span>
+    <span class="grp"><label>Length</label>
+    <div class="seg" id="dseg" role="group" aria-label="Boot length">
+      <button type="button" data-d="6">6 s</button>
+      <button type="button" data-d="7.5">7.5 s</button>
+      <button type="button" data-d="9">9 s</button>
+    </div></span>
+    <button class="mbtn" id="camt" type="button" aria-pressed="true">Camera: on</button>
+    <button class="mbtn" id="rmt" type="button" aria-pressed="false">Reduced motion</button>
+    <button class="mbtn" id="notesb" type="button" aria-pressed="false" aria-controls="notes">Notes</button>
+  </div>
+</div>
+
+<div id="boot" aria-hidden="true">
+  <div class="b-foot">
+    <div class="b-bar"><i></i></div>
+    <button class="b-skip" id="skip" type="button" tabindex="-1" aria-label="Skip the boot sequence"><svg width="14" height="14" aria-hidden="true"><use href="#arr"/></svg></button>
+  </div>
+</div>
+
+<div id="site">
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="XMR.IRISH home"><svg class="clover"><use href="#clover"/></svg>XMR.IRISH</a>
+    <nav class="tabs" aria-label="Site">
+      <a href="#door-mempool">Mempool</a>
+      <a href="#live">Live<sup>2</sup></a>
+      <a href="#learn">Learn<sup>14</sup></a>
+      <a href="#newest">Updates<sup>4</sup></a>
+      <a href="#learn">Operate<sup>5</sup></a>
+    </nav>
+    <span class="sp"></span>
+    <span class="ver">v7 · r1</span>
+    <button class="kbd" type="button" aria-label="Search"><span>Search</span> ⌘K</button>
+  </header>
+
+  <section class="hero" id="top">
+
+    <!-- A · Console: the V6 landing, redrawn -->
+    <div class="land" data-v="console">
+      <div class="pane p-left">
+        <div id="ringpane" class="mod">
+          <h3>Ring verification <span class="tag model">Model</span></h3>
+          <div class="ringrow">
+            <div class="ringbox"><svg id="ring" viewBox="0 0 300 300" role="img" aria-label="A ring of sixteen members being checked, as a model"></svg></div>
+            <div class="ringread"><b id="rcount">0 / 16</b><span id="rstate">members checked</span>
+              <ul class="checks" id="checks">
+                <li>ring of 16 found on chain</li>
+                <li>key image not seen before</li>
+                <li>CLSAG signature valid</li>
+                <li>Bulletproofs+ range valid</li>
+              </ul>
+            </div>
+          </div>
+          <p class="fineprint">One of sixteen signed; the check never learns which. <a href="#door-updates">After FCMP++</a> the ring is the whole chain.</p>
+        </div>
+        <div id="feepane" class="mod">
+          <h3>Fees right now <span class="tag real">Snapshot</span></h3>
+          <table class="fees"><thead><tr><th scope="col">Tier</th><th scope="col">pcn / byte</th><th scope="col">A transfer costs</th><th scope="col">Waiting</th></tr></thead><tbody id="feerows"></tbody></table>
+          <div class="tierbar" id="tierbar" role="img" aria-label="The next block's bytes by fee tier"></div>
+          <p class="cap">Transfer: 1 in, 2 out, about <b>1,540</b> bytes.</p>
+        </div>
+        <div id="vitalpane" class="mod">
+          <h3>Chain vitals <span class="tag real">Snapshot</span></h3>
+          <div class="vitals">
+            <div>
+              <div class="bars" id="wbars"><div class="lip" style="bottom:50%"><span>median 300 kB</span></div></div>
+              <p class="cap">Weight · last <b>22</b> blocks</p>
+            </div>
+            <div>
+              <div class="bars" id="ibars"></div>
+              <p class="cap">Block gap · avg <b data-f="avgint">—</b></p>
+            </div>
+          </div>
+        </div>
+        <div id="srcpane" class="mod">
+          <h3>Read from <span class="tag real"><span data-f="refs">—</span> public nodes</span></h3>
+          <ul class="hosts" id="hosts"></ul>
+        </div>
+      </div>
+      <div class="pane p-mid">
+        <div class="mast"><svg class="clover"><use href="#clover"/></svg><h1 class="wm">XMR<em>.</em>IRISH</h1></div>
+        <p class="say">Monero, live. Read from public nodes, checked on this screen.</p>
+        <div class="rule"></div>
+        <h3>Live tail <span class="tag real" title="The snapshot, replayed: its last 12 blocks, then the 65 waiting transactions, a few every 3 seconds">Replay</span></h3>
+        <ul class="tail" id="tail"></ul>
+        <dl class="stats">
+          <div><dt>Height</dt><dd data-f="height">—</dd></div>
+          <div><dt>Pool</dt><dd><span data-f="pooln">—</span><small>tx</small></dd></div>
+          <div><dt>Fee, normal tier</dt><dd><span data-f="feen">—</span><small>pcn/B</small></dd></div>
+          <div><dt>Hashrate</dt><dd><span data-f="hash">—</span><small>GH/s</small></dd></div>
+        </dl>
+      </div>
+      <div class="pane clear p-orb">
+        <h3>Network <span class="tag real">monero.fail census</span></h3>
+        <div class="orb-slot" data-slot="console"></div>
+        <p class="census"><span class="dot" style="background:#ff6600"></span><b data-f="clear">—</b> clearnet &nbsp; <span class="dot" style="background:#ffd89b"></span><b data-f="tor">—</b> Tor &nbsp; <b data-f="reach">—</b> of <b data-f="seen">—</b> reachable<br>Each light is one reachable node; positions are not geographic. The belt is the pool and the last blocks, one grain per 100 bytes.</p>
+      </div>
+    </div>
+
+    <!-- B · Signal -->
+    <div class="land" data-v="signal" hidden>
+      <div class="txt">
+        <span class="eyebrow">A Monero explorer and school · non-profit · no trackers</span>
+        <h1 class="wm">XMR<em>.</em><br>IRISH</h1>
+        <p class="say">The chain, the pool and the protocol's next step, drawn from live data.</p>
+        <dl class="stats">
+          <div><dt>Height</dt><dd data-f="height">—</dd></div>
+          <div><dt>Pool</dt><dd><span data-f="pooln">—</span><small>tx</small></dd></div>
+          <div><dt>Last block</dt><dd><span data-f="tipage">—</span><small>ago</small></dd></div>
+          <div><dt>Nodes</dt><dd><span data-f="reach">—</span><small>up</small></dd></div>
+        </dl>
+        <div class="doors-inline">
+          <a class="go" href="#door-mempool">Mempool <svg><use href="#arr"/></svg></a>
+          <a class="go ghost" href="#door-updates">Updates</a>
+          <a class="go ghost" href="#door-tree">The Tree</a>
+        </div>
+      </div>
+      <div class="orb-slot" data-slot="signal"></div>
+    </div>
+
+    <!-- C · Chain -->
+    <div class="land" data-v="chain" hidden>
+      <div class="top">
+        <div>
+          <span class="eyebrow">Monero mainnet · the last eight blocks and the next one</span>
+          <h1 class="wm" style="margin-top:10px">XMR<em>.</em>IRISH</h1>
+        </div>
+        <div class="orb-slot" data-slot="chain"></div>
+      </div>
+      <div class="chainwrap">
+        <div class="chain-slot" id="chainslot"></div>
+        <div class="labels" id="chainlabels"></div>
+      </div>
+      <div class="foot">
+        <a class="go" href="#door-mempool">Open the mempool <svg><use href="#arr"/></svg></a>
+        <p class="cap">One grain is <b>100 bytes</b>. The dashed block is the pool, waiting. The dotted line is the <b>300 kB</b> median; each percent is of that median, and above 100% the miner paid a penalty.</p>
+      </div>
+    </div>
+
+    <!-- D · Ledger -->
+    <div class="land" data-v="ledger" hidden>
+      <div>
+        <span class="eyebrow" data-f="longdate">—</span>
+        <h1 class="wm" style="margin-top:12px">Monero, today<em>.</em></h1>
+        <table class="ledger">
+          <tbody>
+            <tr><th scope="row">Chain height</th><td class="v" data-f="height">—</td><td class="s">public reference nodes</td></tr>
+            <tr><th scope="row">Last block</th><td class="v"><span data-f="tiptx">—</span> tx · <span data-f="tipw">—</span></td><td class="s" data-f="tiptime">—</td></tr>
+            <tr><th scope="row">Waiting in the pool</th><td class="v"><span data-f="pooln">—</span> tx · <span data-f="poolb">—</span></td><td class="s">oldest <span data-f="oldest">—</span></td></tr>
+            <tr><th scope="row">Fee to be in the next block</th><td class="v"><span data-f="feen">—</span> pcn/B</td><td class="s">normal tier</td></tr>
+            <tr><th scope="row">Reachable nodes</th><td class="v"><span data-f="reach">—</span> of <span data-f="seen">—</span></td><td class="s">monero.fail census</td></tr>
+            <tr><th scope="row">FCMP++ fork date</th><td class="v">—</td><td class="s">no date set</td></tr>
+          </tbody>
+        </table>
+        <div class="doors-inline">
+          <a class="go" href="#door-mempool">Mempool <svg><use href="#arr"/></svg></a>
+          <a class="go ghost" href="#door-updates">Updates</a>
+          <a class="go ghost" href="#door-tree">The Tree</a>
+        </div>
+      </div>
+      <div>
+        <span class="eyebrow">Newest</span>
+        <ul class="news" id="lnews"></ul>
+        <div class="orb-slot" data-slot="ledger"></div>
+      </div>
+    </div>
+
+    <a class="cue" href="#live">Scroll</a>
+  </section>
+
+  <main class="home">
+    <div class="wrap">
+      <section class="sec" id="live">
+        <span class="eyebrow">Live</span>
+        <h2>The network, right now</h2>
+        <dl class="strip">
+          <div><dt>Height</dt><dd><span data-f="height">—</span><small>tip <span data-f="tipage">—</span> ago</small></dd></div>
+          <div><dt>Pool</dt><dd><span data-f="pooln">—</span> tx<small><span data-f="poolb">—</span> waiting</small></dd></div>
+          <div><dt>Next block</dt><dd><span data-f="fill">—</span><small>of the 600 kB limit</small></dd></div>
+          <div><dt>Fee, normal</dt><dd><span data-f="feen">—</span><small>piconero per byte</small></dd></div>
+          <div><dt>Hashrate</dt><dd><span data-f="hash">—</span> GH/s<small>from difficulty</small></dd></div>
+          <div><dt>Nodes</dt><dd><span data-f="reach">—</span><small><span data-f="clear">—</span> clearnet · <span data-f="tor">—</span> Tor seen</small></dd></div>
+        </dl>
+      </section>
+
+      <section class="sec" id="doors">
+        <span class="eyebrow">Three doors</span>
+        <h2>Where to go from here</h2>
+        <div class="doors">
+          <a class="door" id="door-mempool" href="#door-mempool">
+            <div class="art"><canvas id="c-mem" width="640" height="380" aria-hidden="true"></canvas>
+            <span class="lab tl">pool · <b data-f="pooln">—</b> tx · <b data-f="poolb">—</b></span><span class="lab tr">last 6 blocks</span>
+            <span class="lab bl"><i class="sw" style="background:#b4591a;margin-left:0"></i>slow<i class="sw" style="background:#ffbd61"></i>normal<i class="sw" style="background:#fff1dc"></i>fast</span><span class="lab br opt">1 grain · 100 bytes</span></div>
+            <div class="in"><h3>MoneroMempool</h3>
+              <p>The next block as it fills, the last blocks as they settle, and any transaction you want to follow.</p>
+              <span class="meta"><b data-f="pooln">—</b> tx waiting · next block <b data-f="fill">—</b> full</span>
+              <span class="to">Open the mempool <svg width="14" height="14"><use href="#arr"/></svg></span></div>
+          </a>
+          <a class="door" id="door-updates" href="#door-updates">
+            <div class="art"><canvas id="c-upd" width="640" height="380" aria-hidden="true"></canvas>
+            <span class="lab tl"><b id="ch-n">—</b> choices in the plan</span><span class="lab tr opt">keystone · the fork date</span>
+            <span class="lab bl"><i class="sw" style="background:#ff6600;margin-left:0"></i><b id="ch-d">—</b> decided<i class="sw" style="background:#ffbd61"></i><b id="ch-l">—</b> leaning<i class="sw ring"></i><b id="ch-o">—</b> open</span></div>
+            <div class="in"><h3>Updates</h3>
+              <p>FCMP++, Carrot and Jamtis: what the developers have decided, what is still open, and who said so.</p>
+              <span class="meta">Fork date: <b>none set</b> · facts checked daily</span>
+              <span class="to">Read where the upgrade stands <svg width="14" height="14"><use href="#arr"/></svg></span></div>
+          </a>
+          <a class="door" id="door-tree" href="#door-tree">
+            <div class="art"><canvas id="c-tree" width="640" height="380" aria-hidden="true"></canvas>
+            <span class="lab bl yr" id="d-year">2026</span><span class="lab br" id="d-count">—</span><span class="lab tr">1 dot · 1 commit</span></div>
+            <div class="in"><h3>The Tree</h3>
+              <p>Twelve years of Monero's code as one growing tree. Every merge is a twig, every source a root.</p>
+              <span class="meta">Since <b>18 Apr 2014</b> · grows with each daily check</span>
+              <span class="to">Walk the tree <svg width="14" height="14"><use href="#arr"/></svg></span></div>
+          </a>
+        </div>
+      </section>
+
+      <section class="sec" id="learn">
+        <span class="eyebrow">Learn</span>
+        <h2>New to Monero? Start with the story</h2>
+        <div class="tline" id="tline" role="list" aria-label="Monero's network upgrades, 2014 to today"></div>
+        <div class="lgrid">
+          <a class="lcard" href="#learn"><span class="k">History</span><b>From Bitcoin's first block to private money</b><span>The journey in ten chapters: where privacy went missing, and how Monero put it back.</span><span class="to">Read the story <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+          <a class="lcard" href="#learn"><span class="k">Timeline</span><b>Every upgrade, in order</b><span>2014 to today: what each fork changed, and what it answered.</span><span class="to">Open the timeline <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+          <a class="lcard" href="#learn"><span class="k">Monero, in eight chapters</span><b>Origin, tech, legality, attacks survived</b><span>Short chapters you can read in any order, ending with the bottom line.</span><span class="to">Start with Origin <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+          <a class="lcard" href="#learn"><span class="k">Hands on</span><b>21 simulators</b><span>Rings, stealth addresses and Dandelion++, run in the browser. Each one says MODEL.</span><span class="to">Run a simulator <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h11M8 3l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></a>
+        </div>
+        <div class="quick">
+          <a href="#learn"><b>Run a node</b><span>The only version of this that needs no trust at all.</span></a>
+          <a href="#learn"><b>Mine Monero</b><span>RandomX on a CPU, four platforms.</span></a>
+        </div>
+      </section>
+      <section class="sec" id="newest">
+        <span class="eyebrow">Updates</span>
+        <h2>Newest from the code and the people writing it</h2>
+        <div class="cols">
+          <div class="col">
+            <h3>Codebase <span class="tag real">GitHub, hourly</span></h3>
+            <a class="item" href="https://github.com/monero-project/monero/releases/tag/v0.18.5.5" rel="noreferrer"><span class="k">Release · mainnet</span><span class="t">v0.18.5.5 "Fluorine Fermi"</span><span class="d">binaries 7 Dec 2026 · maintenance, no FCMP++</span></a>
+            <a class="item" href="https://github.com/monero-project/monero/pull/11735" rel="noreferrer"><span class="k">Merged</span><span class="t">#11735 · fcmp_pp: fix use-after-free of thread inputs in outputs_to_leaves</span><span class="d">12 Dec 2026</span></a>
+            <a class="item" href="https://github.com/seraphis-migration/monero/releases" rel="noreferrer"><span class="k">Release · stressnet</span><span class="t">v0.19.0.0-beta.3.1</span><span class="d">26 Oct 2026 · prerelease</span></a>
+            <div class="item"><span class="k">Milestone · fcmp++ hf</span><span class="t">34 closed, 8 open</span><div class="mile"><i style="width:81%"></i></div></div>
+          </div>
+          <div class="col">
+            <h3>On X <span class="tag">Layout only</span></h3>
+            <div class="post">
+              <div class="who"><span class="av">M</span><div><div class="nm">Monero</div><a class="hd" href="https://x.com/monero" rel="noreferrer">@monero</a></div></div>
+              <div class="body"><i style="width:96%"></i><i style="width:88%"></i><i style="width:54%"></i><em>The post's full text appears here, unaltered.</em></div>
+              <div class="ft"><span>time, linked to the post</span><a href="https://x.com/monero" rel="noreferrer">View on X</a></div>
+            </div>
+            <div class="post">
+              <div class="who"><span class="av">R</span><div><div class="nm">Monero Research Lab</div><a class="hd" href="https://x.com/MoneroResearchL" rel="noreferrer">@MoneroResearchL</a></div></div>
+              <div class="body"><i style="width:92%"></i><i style="width:71%"></i><em>Posts appear once the feed's token is set. No post text is invented in this mockup.</em></div>
+              <div class="ft"><span>time, linked to the post</span><a href="https://x.com/MoneroResearchL" rel="noreferrer">View on X</a></div>
+            </div>
+          </div>
+          <div class="col">
+            <h3>Community <span class="tag real">Feeds</span></h3>
+            <div id="comm"></div>
+            <a class="item" href="https://github.com/monero-project/meta/issues/1508" rel="noreferrer"><span class="k">Meeting · Research Lab</span><span class="t">16 Dec 2026, 17:00 UTC</span><span class="d">agenda: meta #1508</span></a>
+            <div class="item"><span class="k">Meeting · Monero Tech</span><span class="t">21 Dec 2026, 18:00 UTC</span><span class="d">#no-wallet-left-behind</span></div>
+          </div>
+        </div>
+      </section>
+
+
+      <footer class="foot">
+        <span>XMR.IRISH · non-profit, zero revenue</span>
+        <a href="#top">Sources and provenance</a><a href="#top">Mission and ethos</a><a href="#top">Terms</a>
+        <span class="sp"></span>
+        <span>No trackers. No third-party requests. Real values, or an em-dash.</span>
+        <span class="num" data-f="snapline">—</span>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<aside id="notes" aria-label="Design notes">
+  <h2>Design notes</h2>
+  <p>A mockup. The values are one snapshot of xmr.irish and do not update.</p>
+  <h3>New in mockup 4</h3>
+  <ul>
+    <li><b>The boot is unchanged</b> from mockup 3.</li>
+    <li><b>Three doors</b> are live 3D renders, each with its own picture. They run only while on screen and stop under reduced motion.</li>
+    <li><b>Console, left pane</b>: the ring model, fees right now, chain vitals and the six nodes the site reads from.</li>
+    <li><b>Live tail</b> moves: blocks, then transactions, a few new lines every 3 seconds, the site's refresh rate.</li>
+    <li><b>Chain landing</b>: each block shows its time, the gap to the block before, its share of the median and its reward.</li>
+    <li><b>Learn</b> sits right after the doors, with the upgrade timeline, history, chapters and simulators.</li>
+  </ul>
+  <h3>The doors</h3>
+  <ul>
+    <li><b>MoneroMempool</b>: the pool as a box of grains stacked by fee, with the last six blocks behind it. One grain is 100 bytes; a full box is the 600 kB limit; the dotted line is the 300 kB median. The pool refills as a replay.</li>
+    <li><b>Updates</b>: an arch built from the choices in the daily facts file. Decided stones are set, leaning ones hover at their seats, open ones float loose. The keystone is the fork date, which is open.</li>
+    <li><b>The Tree</b>: one dot for each commit in the git histories the daily checks read, grown from 2014. Limbs are the other repositories; gold hoops are network upgrades; roots are the sources.</li>
+  </ul>
+  <h3>The boot, 7.5 seconds, no words</h3>
+  <ul>
+    <li><b>Out of black, into the vortex</b> (to 2.5 s): near-black for about half a second (mockup 2: about 0.9 s). The vortex is clear from about 1.1 s (mockup 2: about 1.7 s) and runs at full strength from 1.9 s, so it is on screen about half as long again.</li>
+    <li><b>Ring of 16</b> (2.5 to 3.8 s): sixteen knots light on a ring; every other dot falls dark outside it. The camera pushes in and tilts.</li>
+    <li><b>FCMP++</b> (3.8 to 6.2 s): the camera pulls back and up. The field settles into a plane of leaves; five layers of branches rise one after another (1,296, 216, 36 and 6 nodes) to a single root. Eight proofs at a time climb from a leaf to the root. The ring of 16 shrinks to a small ghost on the plane. When the root closes, one ripple runs out over the leaves.</li>
+    <li><b>Into Home</b> (6.2 to 7.5 s; mockup 2: 1.05 s): the camera returns overhead and the tree streams into the orb's place while the page is still dark. The site fades in only once the orb is in its panel.</li>
+  </ul>
+  <p>The camera can be switched off in the bar. Length can be 6, 7.5 or 9 seconds. Silent, once per session, any key or tap skips it. With reduced motion on, nothing is built: the finished frame is shown at once.</p>
+  <h3>Smoothness</h3>
+  <ul>
+    <li>Nothing on the page is measured or restyled inside a frame; the fade to Home is two opacity changes.</li>
+    <li>The page is drawn once, invisibly, before the boot starts, so its first paint does not land in the middle of the transition.</li>
+    <li>The orb reaches its panel before the panels appear. In mockup 2 a panel edge cut across the orb's glow as it travelled.</li>
+    <li>The wordmark's heat is a second layer that fades, not a shadow recomputed every frame.</li>
+    <li>The scrollbar returns while the page is still invisible, and the page already has room for it, so nothing shifts at the end. In mockup 2 it appeared at the last frame and moved the whole page.</li>
+    <li>A frame governor draws fewer, brighter dots if frames run long, and thins the storm as it fades. The bar shows frames per second and the dots being drawn.</li>
+  </ul>
+  <p>The boot is a picture of the idea, not a measurement. The tree's branching is drawn at 6; the real curve tree is wider.</p>
+  <h3>Four landings</h3>
+  <ul>
+    <li><b>Console</b>: V6's three panes in V7 dress. The left pane stacks the ring model, fees, chain vitals and sources; the toggle removes the ring model.</li>
+    <li><b>Signal</b>: the orb and the name, four numbers, three doors.</li>
+    <li><b>Chain</b>: the last eight blocks and the pool as the hero. One grain is 100 bytes.</li>
+    <li><b>Ledger</b>: text first. Today's numbers as a table, newest updates beside it.</li>
+  </ul>
+  <h3>What is real</h3>
+  <ul>
+    <li>Blocks, pool, fees and hashrate: <code>/api/xmr</code>, 16 Dec 2026, 16:09 UTC.</li>
+    <li>The live tail is a <b>replay</b> of that snapshot: its 65 waiting transactions, with real ids, sizes and fee rates, shown one at a time. A few arrive every 3 seconds.</li>
+    <li>Node counts: the monero.fail census through <code>/api/nodes</code>. Node positions on the orb are not geographic.</li>
+    <li>The six node names: <code>/api/status</code>.</li>
+    <li>The arch: 25 choices from the upgrade page's facts file, 16 Dec check.</li>
+    <li>The tree: commit counts by month from the Tree mockup's dataset, 14 Dec check.</li>
+    <li>Ring verification is a <b>model</b> and says so. X posts are layout only.</li>
+  </ul>
+  <h3>Catalogue lines used</h3>
+  <ul>
+    <li>MK-08, D6430: a once-per-visit entrance, gated by the session.</li>
+    <li>LAW-15, LAW-31: one spectacle per surface; a once-a-session moment may be expressive.</li>
+    <li>LAW-16: one easing voice. Every glide here is the same exponential approach.</li>
+    <li>LAW-79, D3453: reduced motion by construction, the finished frame shipped.</li>
+    <li>D6552: thermal wordmark. PLAW-20, PKIT-01: the first screen states the purpose and shows the main routes.</li>
+  </ul>
+  <h3>Final design, 20 Dec</h3>
+  <ul>
+    <li>Aqua ruled this mockup the final design for the boot and Home.</li>
+    <li>The landing stays as it is here.</li>
+    <li>The ring model stays at the top of the console's left pane.</li>
+    <li>The arch stays as the Updates door.</li>
+    <li>The live tail refreshes every 3 seconds, as the site does today.</li>
+    <li>The Tree door keeps the data shown here; it does not need to follow the daily checks.</li>
+  </ul>
+</aside>
+<script>
+const SNAP={"at":"2026-12-16T16:09:36Z","blocks":[[3829289,1797437309,302539,129,624141853192,"ec59f052…8ecb"],[3829288,1797436835,15403,8,601398240000,"81649352…7f95"],[3829287,1797436806,94583,41,606824160000,"da5c9182…01ee"],[3829286,1797436669,55190,28,605997320000,"d7518423…7320"],[3829285,1797436562,263187,59,614575160000,"0063ecca…7c94"],[3829284,1797436349,301500,142,640659170000,"6b191d69…e7ee"],[3829283,1797435940,299486,155,609962460000,"1da915d3…554a"],[3829282,1797435905,306470,136,644357527333,"7f809a48…a50a"],[3829281,1797435069,130568,63,613884460000,"8c997e35…338c"],[3829280,1797434897,1627,1,600030600000,"7e895dc6…f240"],[3829279,1797434892,123411,61,606482310000,"bd50e4d3…b4d1"],[3829278,1797434747,5477,3,600772740000,"43a34864…7021"],[3829277,1797434744,283390,117,622425160000,"a7789bc3…24c1"],[3829276,1797434425,68177,34,613229220000,"2ade6688…8a32"],[3829275,1797434321,137248,68,621090990000,"4ee18ae7…38b8"],[3829274,1797434153,176526,70,610703280000,"750c3557…fa25"],[3829273,1797433946,34037,19,601589980000,"bc166220…f1f8"],[3829272,1797433886,74752,32,604479580000,"5946358f…dc4a"],[3829271,1797433788,257524,82,615082110000,"8eba01bc…e375"],[3829270,1797433549,114138,47,614152040000,"f682bd30…95b7"],[3829269,1797433477,216960,94,624545500000,"fc722b68…0638"],[3829268,1797433275,192206,46,609059339999,"10f96304…c065"]],"difficulty":763278448274,"pool":{"n":65,"bytes":256595,"fees":10320000000,"median":20000,"oldest":293,"tx":[[1541,0],[7394,0],[2214,0],[5961,1],[2217,1],[2898,0],[1534,2],[1531,0],[1541,0],[1534,0],[7394,0],[1536,1],[66232,0],[2222,0],[1535,0],[2912,2],[2908,0],[2907,0],[1537,0],[2224,0],[2907,0],[1530,0],[2219,0],[1541,1],[3687,0],[2218,0],[2217,1],[1537,0],[1532,0],[1539,2],[3596,0],[1533,0],[6648,1],[1534,1],[1533,0],[2220,1],[1534,0],[2224,0],[6707,0],[1534,0],[1533,0],[1534,0],[2220,0],[1535,2],[2223,0],[1534,0],[2222,1],[2911,0],[18021,0],[1535,0],[2223,2],[1534,0],[1538,1],[2909,0],[1536,0],[2223,0],[2217,1],[6354,1],[1533,0],[2217,0],[1533,0],[2909,0],[13918,0],[1531,1],[7390,0]],"hist":[["SLOW",47,193963],["NORMAL",13,26986],["FAST",5,9283],["FASTEST",0,0]]},"fees":[20000,80000,320000,4000000],"nodes":{"seen":480,"reachable":417,"clear":287,"tor":193,"i2p":0,"sampledAt":"Wed, 16 Dec 2026 16:00:12 GMT","quality":"degraded"},"refs":6,"getmonero":[["Monero 0.18.5.5 'Fluorine Fermi' released","https://www.getmonero.org/2026/12/07/monero-0.18.5.5-released.html","2026-12-07"],["Monero GUI 0.18.5.5 'Fluorine Fermi' released","https://www.getmonero.org/2026/12/07/monero-GUI-0.18.5.5-released.html","2026-12-07"],["Monero 0.18.5.4 'Fluorine Fermi' released","https://www.getmonero.org/2026/10/16/monero-0.18.5.4-released.html","2026-10-16"]],"proj":230232,"fill":38};
+const X4={"ptx":[["0c10fc61…0f00",1541,20000,1,2,0],["e51baf83…910a",7394,37305.75176589304,2,16,0],["f34bb062…3d0c",2214,20000,2,2,0],["aec6359b…d90c",5961,188415.64598972737,1,9,1],["87b4058c…3612",2217,80000,2,2,1],["697fb826…351c",2898,20000,3,2,0],["7c52eb7b…2c1d",1534,320000,1,2,2],["17171988…6f20",1531,20000,1,2,0],["cbe2b3b4…ca28",1541,20000,1,2,0],["6e486d0c…b330",1534,20677.966101694914,1,2,0],["9d35bc7b…4e31",7394,37305.75176589304,2,16,0],["06016bfe…bd35",1536,80000,1,2,1],["c40c62c7…313c",66232,20000,95,2,0],["d56e0181…a63c",2222,20000,2,2,0],["b69b749d…a83c",1535,20000,1,2,0],["a9b75693…9341",2912,380032.6264274062,2,3,2],["402dd4be…0246",2908,20000,3,2,0],["8582e133…3046",2907,20000,3,2,0],["0100ed36…bf53",1537,20000,1,2,0],["24cd78ff…9962",2224,20000,2,2,0],["c20f3f46…3a6d",2907,20000,3,2,0],["67ee50d8…c36d",1530,20000,1,2,0],["2a6fc2c7…036e",2219,20000,2,2,0],["70367ca9…7a80",1541,80000,1,2,1],["9e739d27…bb80",3687,32715.17302573203,1,7,0],["5ddf40fb…1d83",2218,20000,2,2,0],["ff17c572…4d83",2217,80000,2,2,1],["71e1d885…258a",1537,20000,1,2,0],["921ec6d5…de8d",1532,20000,1,2,0],["f230f4bc…bc8f",1539,320000,1,2,2],["2923cec0…0991",3596,20000,4,2,0],["c1d6aa94…d299",1533,20000,1,2,0],["4dd08fa7…b19a",6648,165270.35425730268,2,9,1],["7dbd2436…559b",1534,80000,1,2,1],["1c74c84b…c1a0",1533,20000,1,2,0],["cc70c7e2…03a2",2220,80000,2,2,1],["bad0d08f…c6a2",1534,20000,1,2,0],["303c9df7…d4ab",2224,20000,2,2,0],["6a840a17…8dad",6707,40933.78089716204,1,16,0],["71719e08…dbad",1534,20000,1,2,0],["b111ab43…7cae",1533,20000,1,2,0],["11bef1d5…7db2",1534,20000,1,2,0],["cb4a4670…08b6",2220,20000,2,2,0],["48aff504…79b6",1535,320000,1,2,2],["29f2daa7…e1b6",2223,20000,2,2,0],["b1d46d51…88ba",1534,20000,1,2,0],["1adc2d15…0ec1",2222,100885.35754824063,1,3,1],["da31f6bf…23c4",2911,20000,3,2,0],["dd149807…7ac4",18021,20000,25,2,0],["918ceece…68c5",1535,20000,1,2,0],["0d2b4fbb…27ca",2223,320000,2,2,2],["82767c0c…36d0",1534,20000,1,2,0],["51bc6a2e…9fd1",1538,80000,1,2,1],["93782c54…f1d1",2909,20000,3,2,0],["72140138…b0de",1536,20000,1,2,0],["10abe6b2…dce2",2223,20000,2,2,0],["bf69f503…bde6",2217,80000,2,2,1],["9d7c8ef8…44e7",6354,173844.04924760602,2,9,1],["80a3d4f1…9ae9",1533,20000,1,2,0],["f03409ec…91ea",2217,20000,2,2,0],["52b91448…e9f0",1533,20000,1,2,0],["1b92d5b2…dff5",2909,20000,3,2,0],["cfb82724…7af9",13918,20000,19,2,0],["74013c59…02fb",1531,80000,1,2,1],["0ce662fb…88fd",7390,37323.232323232325,2,16,0]],"hosts":["xmr-node.cakewallet.com:18081","mainnet.xmr.kernal.eu:18089","xmr.privacygateway.io","anstee.dev:18081","node.chaoswg.dev","opennode.xmr-tw.org:18089"],"tree":{"trunk":[28,57,93,40,42,161,157,26,64,56,50,65,51,86,36,60,86,24,82,79,191,127,116,178,121,61,101,124,162,211,178,149,171,230,279,189,84,55,80,98,253,209,200,199,227,202,141,197,136,114,202,129,158,249,291,237,148,139,76,253,288,119,91,95,115,125,195,117,56,65,79,65,89,93,37,52,94,51,66,64,146,73,54,82,59,36,65,58,56,47,50,48,14,15,9,37,58,74,21,42,47,34,22,8,30,31,26,30,28,23,47,23,22,19,31,29,3,35,53,34,12,40,14,27,29,7,33,15,90,106,54,42,37,18,14,47,50,34,39,54,18,18,43,41,121,214,188,211,254,244,259,186,33],"limbs":[["seraphis",4137,53,[[136,1],[147,1],[148,2],[149,38],[150,8],[151,2],[152,1]]],["oxide",3783,223,[[124,1],[125,1],[136,104],[137,35],[138,12],[139,9],[140,2],[141,5],[144,22],[145,1],[146,3],[147,11],[148,4],[149,1],[150,2],[151,8],[152,2]]],["carrot",3758,97,[[123,8],[124,32],[125,21],[126,5],[127,1],[128,7],[129,1],[130,1],[131,1],[132,3],[137,2],[138,1],[139,2],[140,1],[143,3],[144,1],[149,5],[150,1],[152,1]]],["carrotrs",4175,26,[[137,18],[138,4],[139,2],[143,2]]],["plan",4479,19,[[147,9],[148,3],[150,3],[152,4]]],["lab",563,205,[[19,1],[22,21],[25,1],[35,1],[38,63],[40,12],[41,12],[42,28],[43,7],[44,13],[45,4],[46,18],[47,19],[49,1],[50,3],[78,1]]],["meta",912,125,[[30,2],[31,2],[32,11],[33,12],[35,5],[36,8],[38,3],[39,3],[40,5],[41,4],[43,5],[44,7],[45,7],[46,3],[47,8],[48,1],[49,1],[50,4],[52,1],[53,1],[55,1],[59,2],[60,2],[63,1],[66,1],[69,3],[70,1],[80,2],[81,2],[83,3],[86,4],[88,2],[133,1],[141,1],[151,6]]],["cuprate",3218,559,[[106,29],[107,15],[108,3],[109,1],[111,3],[112,2],[113,12],[114,30],[115,8],[116,14],[117,32],[118,24],[119,14],[120,13],[121,21],[122,26],[123,30],[124,17],[125,31],[126,13],[127,14],[128,3],[129,10],[130,1],[131,20],[132,16],[133,17],[134,7],[135,4],[136,14],[137,2],[138,3],[139,8],[142,7],[143,4],[144,5],[145,9],[146,14],[147,19],[148,22],[149,6],[150,3],[151,8],[152,5]]],["p2pool",2683,1931,[[88,122],[89,135],[90,53],[91,15],[92,9],[93,12],[94,32],[95,23],[96,20],[97,47],[98,41],[99,25],[100,28],[101,23],[102,17],[103,55],[104,16],[105,67],[106,18],[107,46],[108,37],[109,48],[110,25],[111,22],[112,42],[113,39],[114,36],[115,27],[116,29],[117,23],[118,30],[119,11],[120,17],[121,50],[122,26],[123,10],[124,18],[125,10],[126,18],[127,14],[128,21],[129,7],[130,12],[131,20],[132,6],[133,38],[134,64],[135,64],[136,17],[137,57],[138,34],[139,20],[140,9],[141,5],[142,19],[143,9],[144,35],[145,36],[146,81],[147,17],[148,14],[149,3],[150,5],[152,2]]],["lws",2316,547,[[76,7],[77,5],[78,4],[82,2],[83,3],[84,2],[88,10],[89,8],[90,4],[94,8],[96,2],[97,3],[98,3],[99,13],[100,7],[101,1],[104,1],[105,2],[106,4],[108,8],[109,10],[110,6],[111,8],[112,30],[113,8],[115,7],[116,12],[117,4],[118,4],[119,12],[120,17],[121,2],[122,14],[124,6],[125,4],[126,16],[127,4],[128,2],[130,4],[132,6],[134,8],[135,10],[136,2],[137,8],[138,8],[139,20],[140,18],[141,14],[142,4],[143,22],[144,4],[145,28],[147,26],[148,20],[149,27],[150,36],[151,17],[152,2]]]]},"choices":["done","done","done","lean","done","done","done","done","done","lean","done","lean","lean","lean","lean","lean","open","open","open","open","open","open","open","open","open"],"choicesAt":"2026-12-16T11:33:00Z"};
+(()=>{
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const html=document.documentElement;
+// the scrollbar's width, measured once: while the boot hides the scrollbar the page keeps that much room, so nothing moves when it returns
+{const d=document.createElement('div');d.style.cssText='position:absolute;top:-99px;left:0;width:60px;height:60px;overflow:scroll';document.body.appendChild(d);html.style.setProperty('--sbw',(d.offsetWidth-d.clientWidth)+'px');d.remove()}
+const fmt=n=>Number(n).toLocaleString('en-US');
+const kB=b=>(b/1000).toFixed(1)+' kB';
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const B=SNAP.blocks, tip=B[0], P=SNAP.pool, N=SNAP.nodes;
+const snapT=Date.parse(SNAP.at)/1000;
+const utc=ts=>new Date(ts*1000).toISOString().slice(11,19)+' UTC';
+const ago=s=>{s=Math.max(0,Math.round(s));return s<90?s+' s':Math.round(s/60)+' min'};
+const SW=.094, SG=.017, LIMIT=600000;                    // slab width and gap in the chain slot; the 2x-median block limit
+
+/* ---------- fill the page from the snapshot ---------- */
+const avgInt=(B[0][1]-B[B.length-1][1])/(B.length-1);
+const F={refs:SNAP.refs,reach:fmt(N.reachable),seen:fmt(N.seen),clear:fmt(N.clear),tor:fmt(N.tor),
+  height:fmt(tip[0]),tip:fmt(tip[0]),tiptx:tip[3],tipw:kB(tip[2]),tiphash:tip[5],tiptime:utc(tip[1]),tipage:ago(snapT-tip[1]),
+  pooln:P.n,poolb:kB(P.bytes),fill:SNAP.fill+'%',feen:fmt(SNAP.fees[1]),hash:(SNAP.difficulty/120/1e9).toFixed(2),oldest:ago(P.oldest),
+  avgint:Math.floor(avgInt/60)+':'+String(Math.round(avgInt%60)).padStart(2,'0'),bheight:fmt(tip[0]),
+  longdate:'Wednesday 16 December 2026 · 16:09 UTC',snapline:'Snapshot 16 Dec 2026, 16:09 UTC'};
+{const q=s=>X4.choices.filter(x=>x===s).length;$('#ch-n').textContent=X4.choices.length;$('#ch-d').textContent=q('done');$('#ch-l').textContent=q('lean');$('#ch-o').textContent=q('open')}
+$$('[data-f]').forEach(e=>{const v=F[e.dataset.f]; if(v!==undefined)e.textContent=v});
+const el=(t,h)=>{const e=document.createElement(t);e.innerHTML=h;return e};
+const tail=$('#tail');
+const TROWS=12, poolLi=el('li','');
+const blockLine=b=>el('li',`<b>${fmt(b[0])}</b> · ${b[3]} tx · ${kB(b[2])} · <i>${utc(b[1])}</i>`);
+const txLine=t=>{const li=el('li',`<u>tx</u> ${t[0]} · ${kB(t[1])} · ${fmt(Math.round(t[2]))} pcn/B · ${t[3]} in ${t[4]} out`);li.className='new';return li};
+const tailF={i:0,n:0,bytes:0,next:0,hold:0,fresh:true};
+function tailReset(full){ tail.textContent=''; B.slice(0,TROWS).reverse().forEach(b=>tail.append(blockLine(b))); tail.append(poolLi);
+  tailF.i=0; tailF.n=full?P.n:0; tailF.bytes=full?P.bytes:0; tailPool() }
+function tailPool(){ poolLi.innerHTML=`pool · <b>${tailF.n}</b> tx · ${kB(tailF.bytes)} waiting` }
+function tailTick(now){                                   // a few new lines every 3 seconds, as the site's 3-second refresh delivers them
+  if(st.rm||st.booting||st.variant!=='console'||document.hidden||now<tailF.next)return;
+  if(tailF.i>=X4.ptx.length){ if(!tailF.hold){tailF.hold=1;tailF.next=now+6;return} tailF.hold=0; tailReset(false); tailF.next=now+1.2; return }
+  if(tailF.fresh){tailF.fresh=false;tailF.n=0;tailF.bytes=0}
+  const t=X4.ptx[tailF.i++]; tail.firstElementChild.remove(); tail.insertBefore(txLine(t),poolLi); tailF.n++; tailF.bytes+=t[1]; tailPool(); tailF.next=now+(tailF.i%3?.12:3) }
+tailReset(true);
+// fees, the next block by tier, and where the numbers are read from
+{ const names=['Slow','Normal','Fast','Fastest'], fr=$('#feerows'), tb=$('#tierbar'), tot=P.hist.reduce((q,h)=>q+h[2],0)||1, cols=['#9e4a14','#ff6600','#ffbd61','#fff1dc'];
+  SNAP.fees.forEach((f,i)=>{const tr=document.createElement('tr');tr.innerHTML=`<th scope="row"><i style="background:${cols[i]}"></i>${names[i]}</th><td>${fmt(f)}</td><td>${(f*1540/1e12).toFixed(6)} XMR</td><td>${P.hist[i][1]} tx</td>`;fr.append(tr)});
+  P.hist.forEach((h,i)=>{if(!h[2])return;const s=document.createElement('i');s.style.width=(h[2]/tot*100)+'%';s.style.background=cols[i];s.title=names[i]+' · '+kB(h[2]);tb.append(s)});
+  const hs=$('#hosts');X4.hosts.forEach(h=>{const li=document.createElement('li');li.textContent=h.replace(/:\d+$/,'');hs.append(li)}) }
+const wb=$('#wbars'), ib=$('#ibars');
+B.slice().reverse().forEach(b=>{const i=document.createElement('i');i.style.height=clamp(b[2]/LIMIT*100,1.5,100)+'%';i.title=fmt(b[0])+' · '+kB(b[2]);wb.append(i)});
+const ints=[];for(let i=B.length-1;i>0;i--)ints.push(B[i-1][1]-B[i][1]);
+const imax=Math.max(...ints);ints.forEach(s=>{const i=document.createElement('i');i.style.height=clamp(s/imax*100,1.5,100)+'%';i.title=(s/60).toFixed(1)+' min';ib.append(i)});
+const cl=$('#chainlabels');
+const MED=300000, mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0'), pctOf=x=>{const q=x>MED?Math.ceil(x/MED*100):Math.round(x/MED*100);return `<span class="${q>100?'over':''}">${q}%</span>`};
+for(let k=0;k<9;k++){const d=document.createElement('div');d.style.left=(k*(SW+SG)*100)+'%';d.style.width=(SW*100)+'%';
+  if(k===0){d.className='proj';d.innerHTML=`<b>next block</b>${P.n} tx waiting<br>${kB(SNAP.proj)} · ${pctOf(SNAP.proj)}<br>fee ${fmt(P.median)} pcn/B<br>oldest ${ago(P.oldest)}<br>not mined yet`}
+  else{const b=B[k-1];d.innerHTML=`<b>${fmt(b[0])}</b>${b[3]} tx<br>${kB(b[2])} · ${pctOf(b[2])}<br>${utc(b[1])}<br>${mmss(b[1]-B[k][1])} after prev<br>${(b[4]/1e12).toFixed(4)} XMR`}
+  cl.append(d)}
+// the history strip in Learn: the network upgrades, placed by date
+{ const MS=[['Apr 2014','Launch','A fork of Bytecoin without the premine. Renamed Monero within days.',2014.30],['Jan 2017','RingCT','Transaction amounts become hidden.',2017.03],['Oct 2018','Bulletproofs','Range proofs shrink by about 80%, and fees fall with them.',2018.80],['Nov 2019','RandomX','Mining moves to ordinary CPUs.',2019.92],['Oct 2020','CLSAG','Smaller, faster ring signatures.',2020.80],['Aug 2022','Ring size 16','With Bulletproofs+ and view tags.',2022.62],['Next','FCMP++','Proposed: every spend hides among all outputs. No date set.',2027.75,1]];
+  const Y0=2014, Y1=2028, pos=y=>((y-Y0)/(Y1-Y0)*100).toFixed(2), nowY=2026+350/365;
+  let h=`<div class="ax" aria-hidden="true"><i class="past" style="width:${pos(nowY)}%"></i>`;
+  for(let y=2014;y<=2028;y++)h+=`<span class="tk${y%2?'':' maj'}" style="left:${pos(y)}%"></span>`;
+  h+=`<span class="now" style="left:${pos(nowY)}%"><em>today</em></span></div>`;
+  MS.forEach((m,i)=>{h+=`<a class="ms ${i%2?'dn':'up'}${m[4]?' next last':''}" role="listitem" href="#learn" style="left:${pos(m[3])}%"><span class="d">${m[0]}</span><b>${m[1]}</b><span class="x">${m[2]}</span></a>`});
+  $('#tline').innerHTML=h }
+const comm=$('#comm');
+SNAP.getmonero.slice(0,2).forEach(g=>{const a=el('a',`<span class="k">getmonero.org blog</span><span class="t"></span><span class="d">${g[2]}</span>`);a.className='item';a.href=g[1];a.rel='noreferrer';$('.t',a).textContent=g[0];comm.append(a)});
+const NEWS=[
+ ['16 Dec','Research Lab meets today, 17:00 UTC','Agenda in meta #1508.','https://github.com/monero-project/meta/issues/1508'],
+ ['15 Dec','Jamtis-383 draft published','A Jamtis cut down to roughly Carrot’s complexity. No choice is recorded.','https://github.com/monero-project/research-lab/issues/170#issuecomment-7749721208'],
+ ['14 Dec','FCMP++ consensus code on 384-bit curves','Reported at Monero Tech #198.','https://libera.monerologs.net/no-wallet-left-behind/20261214#c737805-c737975'],
+ ['12 Dec','#11735 merged','fcmp_pp: a use-after-free fixed in outputs_to_leaves.','https://github.com/monero-project/monero/pull/11735'],
+ ['7 Dec',SNAP.getmonero[0][0],'Maintenance release; no FCMP++.',SNAP.getmonero[0][1]]];
+const ln=$('#lnews');NEWS.forEach(n=>{const li=el('li',`<time></time><div><a rel="noreferrer"></a><p></p></div>`);$('time',li).textContent=n[0];const a=$('a',li);a.textContent=n[1];a.href=n[3];$('p',li).textContent=n[2];ln.append(li)});
+
+/* ---------- ring of sixteen (a model, labelled as one) ---------- */
+const ring=$('#ring'), NS='http://www.w3.org/2000/svg', dots=[];
+const sv=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);ring.append(e);return e};
+sv('circle',{cx:150,cy:150,r:108,fill:'none',stroke:'#2a251f','stroke-width':2});
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2-Math.PI/2;dots.push(sv('circle',{cx:150+Math.cos(a)*108,cy:150+Math.sin(a)*108,r:15,fill:'#15120f',stroke:'#3b342b','stroke-width':3}))}
+const rt1=$('#rcount');
+const rt2=$('#rstate');
+const checks=$$('#checks li');
+function ringFrame(step){            // step 0..23: 16 member checks, 4 list ticks, then hold
+  dots.forEach((d,i)=>{const on=i<step;d.setAttribute('fill',on?'#7a330b':'#15120f');d.setAttribute('stroke',i===step-1&&step<=16?'#fff1dc':on?'#ff6600':'#3b342b')});
+  rt1.textContent=Math.min(step,16)+' / 16';rt2.textContent=step>=16?'one signed · which, hidden':'members checked';
+  checks.forEach((c,i)=>c.classList.toggle('ok',step>=16+i+1||(i===0&&step>=16)))}
+let ringStep=0;
+
+/* ---------- three small pictures for the doors ---------- */
+const TIER=['#9e4a14','#ff6600','#ffb066','#fff1dc'];
+function drawMem(){const c=$('#c-mem'),x=c.getContext('2d'),W=c.width,H=c.height,R=rng(7);x.clearRect(0,0,W,H);
+  const vx=40,vy=36,vw=250,vh=H-76;x.strokeStyle='#5a4f41';x.setLineDash([6,5]);x.strokeRect(vx+.5,vy+.5,vw,vh);x.setLineDash([]);
+  let cum=0;const txs=P.tx.slice().sort((a,b)=>b[1]-a[1]);
+  txs.forEach(t=>{const y0=cum/LIMIT,y1=(cum+t[0])/LIMIT;cum+=t[0];x.fillStyle=TIER[t[1]];const n=Math.max(1,Math.round(t[0]/100));
+    for(let i=0;i<n;i++){const px=vx+4+R()*(vw-8),py=vy+vh-(y0+R()*(y1-y0))*vh;x.fillRect(px,py,2.2,2.2)}});
+  x.strokeStyle='#978f82';x.setLineDash([3,4]);x.beginPath();x.moveTo(vx-10,vy+vh/2);x.lineTo(W-30,vy+vh/2);x.stroke();x.setLineDash([]);
+  for(let k=0;k<5;k++){const b=B[k],bx=vx+vw+26+k*62,bw=50,fh=Math.min(1,b[2]/LIMIT)*vh;x.strokeStyle='#3b342b';x.strokeRect(bx+.5,vy+.5,bw,vh);
+    x.fillStyle=k===0?'#ff6600':'#9e4a14';const n=Math.round(b[2]/260);for(let i=0;i<n;i++)x.fillRect(bx+3+R()*(bw-6),vy+vh-R()*fh,2,2)}
+  x.fillStyle='#c6beb0';x.font='500 19px JetBrains Mono,monospace';x.fillText('next',vx,vy-12);x.fillText('mined',vx+vw+26,vy-12)}
+function drawUpd(){const c=$('#c-upd'),x=c.getContext('2d'),W=c.width,H=c.height,R=rng(11);x.clearRect(0,0,W,H);
+  const cx=150,cy=H/2-6;for(let i=0;i<16;i++){const a=i/16*6.283;x.beginPath();x.arc(cx+Math.cos(a)*78,cy+Math.sin(a)*78,7,0,6.283);x.fillStyle=i===5?'#fff1dc':'#9e4a14';x.fill()}
+  x.strokeStyle='#3b342b';x.beginPath();x.arc(cx,cy,78,0,6.283);x.stroke();
+  for(let i=0;i<9;i++){x.fillStyle='rgba(255,176,102,'+(.25+i*.08)+')';x.fillRect(262+i*14,cy-1.5,7,3)}
+  const gx=400,gy=cy-100;for(let r=0;r<21;r++)for(let q=0;q<21;q++){const d=Math.hypot(q-10,r-10);if(d>10.4)continue;x.fillStyle=R()<.12?'#fff1dc':R()<.5?'#ff6600':'#9e4a14';x.fillRect(gx+q*10,gy+r*10,3.2,3.2)}
+  x.fillStyle='#c6beb0';x.font='500 19px JetBrains Mono,monospace';x.textAlign='center';x.fillText('today · ring of 16',cx,H-24);x.fillText('proposed · no rings',gx+100,H-24);x.textAlign='left'}
+function drawTree(){const c=$('#c-tree'),x=c.getContext('2d'),W=c.width,H=c.height,R=rng(3);x.clearRect(0,0,W,H);
+  const gy=H-62;const dot=(px,py,col,s)=>{x.fillStyle=col;x.fillRect(px,py,s,s)};
+  function limb(px,py,ang,len,depth,w){const steps=Math.round(len/2.2);let a=ang;
+    for(let i=0;i<steps;i++){a+=(R()-.5)*(depth?.09:.03);px+=Math.cos(a)*2.2;py+=Math.sin(a)*2.2;
+      for(let f=0;f<w;f++)dot(px+(R()-.5)*w*1.6,py+(R()-.5)*w*1.6,depth<2?'#9e4a14':depth<4?'#c8641a':'#2f9c62',depth<2?2:1.6);
+      if(depth>1&&R()<.05)dot(px+(R()-.5)*14,py+(R()-.5)*14,R()<.5?'#ffb066':'#ff6600',2.4);
+      if(depth<5&&i>steps*.3&&R()<.045*(1+depth*.4))limb(px,py,a+(R()<.5?-1:1)*(.45+R()*.5),len*(.5+R()*.2),depth+1,Math.max(1,w-2))}
+    if(depth>=3)for(let i=0;i<10;i++)dot(px+(R()-.5)*16,py+(R()-.5)*16,'#35c477',2.2)}
+  limb(W/2,gy,-Math.PI/2,gy-120,0,9);
+  for(let r=0;r<9;r++){let px=W/2,py=gy,a=Math.PI/2+(r-4)*.33;for(let i=0;i<26;i++){a+=(R()-.5)*.2;px+=Math.cos(a)*3;py+=Math.sin(a)*1.5;dot(px,py,'#6b3410',1.8)}}
+  x.strokeStyle='#2a251f';x.beginPath();x.moveTo(30,gy+.5);x.lineTo(W-30,gy+.5);x.stroke();
+  x.fillStyle='#c6beb0';x.font='500 19px JetBrains Mono,monospace';x.fillText('2014',40,H-20);x.textAlign='right';x.fillText('today',W-40,H-20);x.textAlign='left'}
+
+/* ---------- geometry: every point has a seat on the orb and a seat in the chain ---------- */
+function build(rho){
+  const R=rng(20261216), o=[], c=[], m=[];
+  const put=(ox,oy,oz,cx,cy,cz,kind,seed,t,size)=>{o.push(ox,oy,oz);c.push(cx,cy,cz);m.push(kind,seed,t,size)};
+  const gauss=()=>(R()+R()+R()+R()-2)/2;
+  const nodes=[], NN=N.reachable, torShare=N.tor/N.seen;
+  for(let i=0;i<NN;i++){const y=1-2*(i+.5)/NN,r=Math.sqrt(1-y*y),ph=i*2.399963;
+    let v=[Math.cos(ph)*r+gauss()*.11,y+gauss()*.11,Math.sin(ph)*r+gauss()*.11];const L=Math.hypot(...v);v=v.map(q=>q/L);nodes.push({v,tor:R()<torShare?1:0,s:R()})}
+  const perNode=Math.round(84*rho);
+  nodes.forEach(n=>{put(n.v[0],n.v[1],n.v[2],0,0,0,0,n.s,n.tor,3.4);
+    for(let i=0;i<perNode;i++){const d=.007+Math.abs(gauss())*.022;let v=[n.v[0]+gauss()*d,n.v[1]+gauss()*d,n.v[2]+gauss()*d];const L=Math.hypot(...v)/(1+gauss()*.006);put(v[0]/L,v[1]/L,v[2]/L,0,0,0,0,n.s,n.tor,1.1+R()*1.1)}});
+  const seen=new Set(), perArc=Math.round(120*rho);
+  nodes.forEach((a,i)=>{const near=nodes.map((b,j)=>[j===i?9:(a.v[0]-b.v[0])**2+(a.v[1]-b.v[1])**2+(a.v[2]-b.v[2])**2,j]).sort((p,q)=>p[0]-q[0]).slice(0,2);
+    near.forEach(([d,j])=>{const key=i<j?i+'-'+j:j+'-'+i;if(seen.has(key))return;seen.add(key);const b=nodes[j],s=R(),om=Math.acos(clamp(a.v[0]*b.v[0]+a.v[1]*b.v[1]+a.v[2]*b.v[2],-1,1)),so=Math.sin(om)||1;
+      for(let k=0;k<perArc;k++){const u=(k+R())/perArc,wa=Math.sin((1-u)*om)/so,wb=Math.sin(u*om)/so,lift=1+.06*Math.sin(Math.PI*u);
+        put((a.v[0]*wa+b.v[0]*wb)*lift,(a.v[1]*wa+b.v[1]*wb)*lift,(a.v[2]*wa+b.v[2]*wb)*lift,0,0,0,1,s,u,1.25)}})});
+  const perLine=Math.round(560*rho);
+  for(let la=-60;la<=60;la+=20){const y=Math.sin(la*Math.PI/180),r=Math.cos(la*Math.PI/180);for(let k=0;k<perLine;k++){const a=(k+R())/perLine*6.2832;put(Math.cos(a)*r,y,Math.sin(a)*r,0,0,0,2,R(),1,1.05)}}
+  for(let me=0;me<12;me++){const ph=me/12*6.2832;for(let k=0;k<perLine;k++){const a=(k+R())/perLine*Math.PI-Math.PI/2;put(Math.cos(a)*Math.cos(ph),Math.sin(a),Math.cos(a)*Math.sin(ph),0,0,0,2,R(),1,1.05)}}
+  for(let i=0,n=Math.round(38000*rho);i<n;i++){const y=R()*2-1,r=Math.sqrt(1-y*y),a=R()*6.2832;put(Math.cos(a)*r,y,Math.sin(a)*r,0,0,0,2,R(),0,1.05)}
+  for(let i=0,n=Math.round(12000*rho);i<n;i++){const y=R()*2-1,r=Math.sqrt(1-y*y),a=R()*6.2832,q=Math.cbrt(R())*.9;put(Math.cos(a)*r*q,y*q,Math.sin(a)*r*q,0,0,0,4,R(),0,1.0)}
+  const orbit=ring=>[R()*6.2832,1.30+.085*ring+R()*.05,ring];
+  // the pool, stacked by fee: the next block, one grain per 100 bytes
+  let cum=0;P.tx.slice().sort((a,b)=>b[1]-a[1]).forEach(t=>{const y0=cum/LIMIT,y1=(cum+t[0])/LIMIT;cum+=t[0];const n=Math.max(1,Math.round(t[0]/100*rho));
+    for(let i=0;i<n;i++){const ob=orbit(0);put(ob[0],ob[1],ob[2],R()*SW,lerp(y0,y1,R()),0,3,R(),t[1],1.9)}});
+  // the last blocks, one grain per 100 bytes
+  B.forEach((b,j)=>{const x0=(j+1)*(SW+SG),fill=Math.min(1,b[2]/LIMIT),n=Math.max(2,Math.round(b[2]/100*rho));
+    for(let i=0;i<n;i++){const ob=orbit(1+j%4);put(ob[0],ob[1],ob[2],x0+R()*SW,R()*fill,j===0?1:0,3,R(),j===0?6:4,1.7)}});
+  // slab frames and the median line, seen only in chain form
+  const edge=Math.round(70*rho);
+  for(let k=0;k<9;k++){const x0=k*(SW+SG);for(let i=0;i<edge;i++){const u=(i+R())/edge;if(k===0&&Math.floor(u*14)%2)continue;const ob=orbit(k%5);
+    put(ob[0],ob[1],ob[2],x0+u*SW,0,0,3,R(),5,1.2);put(ob[0],ob[1],ob[2],x0+u*SW,1,0,3,R(),5,1.2);put(ob[0],ob[1],ob[2],x0,u,0,3,R(),5,1.2);put(ob[0],ob[1],ob[2],x0+SW,u,0,3,R(),5,1.2)}}
+  for(let i=0,n=Math.round(520*rho);i<n;i++){if(i%3===2)continue;const ob=orbit(2);put(ob[0],ob[1],ob[2],i/n*(9*SW+8*SG),.5,0,3,R(),5,1.1)}
+  return {o:new Float32Array(o),c:new Float32Array(c),m:new Float32Array(m),n:m.length/4,nodes};
+}
+
+/* ---------- WebGL 2: additive light in a 16-bit buffer, bloom, one hue-keeping tone map ---------- */
+const VS=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_o; layout(location=1) in vec3 a_c; layout(location=2) in vec4 a_m;
+uniform vec4 u_orb,u_ch,u_rip; uniform float u_T,u_time,u_rot,u_form,u_pr,u_mo,u_dim,u_settle,u_ripa,u_k,u_os;
+out vec3 v_col; out float v_soft;
+const vec3 ORG=vec3(1.,.40,.02),HOT=vec3(1.,.74,.38),WHT=vec3(1.,.93,.80),EMB=vec3(.62,.27,.05),CRM=vec3(1.,.84,.60);
+float ease(float x){ x=clamp(x,0.,1.); return x*x*(3.-2.*x); }
+vec3 rY(vec3 p,float a){ float c=cos(a),s=sin(a); return vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); }
+vec3 rX(vec3 p,float a){ float c=cos(a),s=sin(a); return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z); }
+void main(){
+  float kind=a_m.x, seed=a_m.y, t=a_m.z, size=a_m.w, vis=1.; vec3 c=vec3(0.); vec2 pos;
+  if(kind<2.5||kind>3.5){
+    float t0=kind<.5?seed*.22:(kind<1.5?.17+seed*.19+t*.11:.06+seed*.30);
+    float e=ease((u_T-t0)/.17);
+    vec3 far=normalize(a_o+vec3(sin(seed*91.),cos(seed*57.),sin(seed*33.))*.9)*(2.4+2.2*fract(seed*7.3));
+    vec3 q=rX(rY(mix(far,a_o,e),u_rot),.38);
+    float s=1.55/(2.35-q.z); pos=u_orb.xy+q.xy*s*u_orb.zw;
+    float back=mix(.20,1.,smoothstep(-.9,.9,q.z));
+    float ang=acos(clamp(dot(normalize(a_o),u_rip.xyz),-1.,1.)), rd=(ang-u_rip.w)/.08, rip=exp(-rd*rd)*u_ripa;
+    if(kind<.5){ float tw=1.+.32*sin(u_time*(1.1+fract(seed*3.7))+seed*40.)*u_mo; c=mix(ORG,CRM,step(.5,t))*(.50*tw)*back+HOT*rip*1.3+WHT*e*(1.-e)*2.4; }
+    else if(kind<1.5){ float w=.55+.5*fract(seed*5.1), gl=pow(max(0.,sin(t*6.2832-u_time*w+seed*40.)),26.)*u_mo; c=(EMB*.060+HOT*gl*.55)*back+HOT*rip*.3; }
+    else if(kind<2.5){ c=EMB*(t>.5?.050:.024)*back+ORG*rip*.14; }
+    else { c=ORG*.028*back; }
+    c*=mix(.16,1.,smoothstep(.15,.95,u_os)); size*=clamp(u_os*1.15,.55,1.);
+    vis=e;
+  } else {
+    float ring=a_o.z, an=a_o.x+u_time*(.045+.011*ring)*u_mo;
+    vec3 q=vec3(cos(an)*a_o.y,sin(seed*50.)*.03,sin(an)*a_o.y);
+    q=rX(rY(rY(rX(q,.5+ring*.27),ring*1.1),u_rot*.3),.38);
+    float s=1.55/(2.35-q.z); vec2 pb=u_orb.xy+q.xy*s*u_orb.zw; float back=mix(.3,1.,smoothstep(-1.6,1.6,q.z));
+    float drop=a_c.z>.5?(1.-ease((u_settle-seed*.45)/.55))*1.25:0.;
+    vec2 pc=vec2(mix(u_ch.x,u_ch.z,a_c.x),mix(u_ch.y,u_ch.w,a_c.y+drop));
+    float f=ease(u_form*1.5-seed*.5);
+    pos=mix(pb,pc,f);
+    vec3 base=t<.5?EMB*1.25:t<1.5?ORG:t<2.5?HOT:t<3.5?WHT:t<4.5?ORG*.50:t<5.5?CRM*.30:ORG*.95;
+    c=base*mix(.30*back,.62,f)*(1.-smoothstep(1.0,1.08,a_c.x)*f);
+    if(t>4.5&&t<5.5)c*=f*f;
+    vis=ease((u_T-(.20+seed*.26))/.15); if(a_c.z>.5)vis*=smoothstep(0.,.10,u_settle-seed*.45);
+  }
+  float px=size*u_pr; gl_PointSize=max(px,1.); v_soft=clamp((px/u_pr-1.4)/2.4,0.,1.);
+  v_col=c*vis*u_dim*u_k; gl_Position=vis<.002?vec4(2.,2.,2.,1.):vec4(pos,0.,1.);
+}`;
+const SVS=`#version 300 es
+precision highp float;
+uniform float u_T,u_time,u_tau,u_pr,u_ringN,u_k,u_nk,u_mo,u_pitch,u_yaw,u_zoom,u_pk;
+uniform vec2 u_ext,u_ctr,u_sc; uniform vec4 u_orb;
+out vec3 v_col; out float v_soft;
+const vec3 ORG=vec3(1.,.40,.02),HOT=vec3(1.,.74,.38),WHT=vec3(1.,.93,.80),EMB=vec3(.62,.27,.05),CRM=vec3(1.,.84,.60),ROOT=vec3(0.,0.,.80);
+uint hu(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
+float h1(uint n){ return float(hu(n)>>8)/16777216.; }
+float ease(float x){ x=clamp(x,0.,1.); return x*x*(3.-2.*x); }
+float sq(float x){ return x*x; }
+vec3 nodeP(float l,float j){ float n=l<1.5?1296.:l<2.5?216.:l<3.5?36.:6., rad=l<1.5?.47:l<2.5?.37:l<3.5?.255:.13, z=l<1.5?.06:l<2.5?.20:l<3.5?.39:.60;
+  float a=(j+.5)/n*6.2832; return vec3(cos(a)*rad,sin(a)*rad,z); }
+void main(){
+  uint id=uint(gl_VertexID), b=id*7u;
+  float r1=h1(b+1u),r2=h1(b+2u),r3=h1(b+3u),r4=h1(b+4u),r5=h1(b+5u),r6=h1(b+6u), T=u_T, fid=float(id);
+  // 1 · out of black: a few dots, then more, then a vortex that winds itself up
+  vec2 p0=(vec2(r1,r2)*2.-1.)*u_ext*1.3; float rho=length(p0), th=atan(p0.y,p0.x);
+  float arm=pow(.5+.5*sin(3.*th+r4*.9),3.);
+  th+=u_tau*(.22+.50/(.20+rho)); rho*=1.-.08*sin(u_tau*.9+r4*6.2832);
+  vec3 P=vec3(vec2(cos(th),sin(th))*rho+.03*vec2(sin(p0.y*9.+u_tau*3.1+r5*6.2832),cos(p0.x*8.-u_tau*2.7+r4*6.2832)),(r5-.5)*.34*smoothstep(0.,.7,rho));
+  float dens=pow(smoothstep(.022,.25,T),2.0), vis=smoothstep(0.,.07,dens-r6*.93)*smoothstep(.012,.12,T);
+  vec3 c=(mix(EMB,ORG,r3)*(.012+.085*r3*r3)*(.22+2.3*arm)+WHT*step(.9985,r5)*.45)*smoothstep(.02,.30,rho)*(1.-.55*smoothstep(1.,2.1,rho));
+  float size=1.+1.3*r3*r3;
+  // 2 · the ring of 16; later it shrinks to a small ghost out on the plane, 16 against everything
+  float wR=smoothstep(.33,.40,T)*(1.-smoothstep(.50,.565,T)), wG=ease((T-.51)/.10);
+  if(fid<u_ringN*1.25){ float wRi=ease(smoothstep(.33,.40,T)*1.4-r6*.4); vec2 rp; vec3 rc;
+    if(fid<u_ringN){ float k=float(id%16u), ang=k/16.*6.2832-1.5708+u_tau*.02; float kr=.004+.034*r3*r3, ka=r4*6.2832+u_time*(1.2+2.4*r5)*u_mo;
+      rp=vec2(cos(ang),sin(ang))*.40+vec2(cos(ka),sin(ka))*kr; rc=mix(HOT,WHT,r5*r5)*(.55-.4*r3); }
+    else { float a=r1*6.2832; rp=vec2(cos(a),sin(a))*(.40+(r2-.5)*.004); rc=EMB*.5; }
+    rp=mix(rp,vec2(1.04,-.36)+rp*.15,wG);
+    P=mix(P,vec3(rp,.004),wRi); c=mix(c,rc*mix(1.,.42,wG),wRi)*(1.-smoothstep(.83,.875,T)); size=mix(size,size*mix(1.,.8,wG),wRi);
+  } else {
+    float l=length(P.xy), nl=l<.60?mix(l,.60+.10*(l/.60),wR):l; P.xy*=nl/max(l,1e-4); c*=1.-.94*wR;
+    // 3 · FCMP++: the whole field becomes one tree. leaves on the plane, five layers rising to a root
+    float L=r3<.80?0.:r3<.90?1.:r3<.96?2.:r3<.988?3.:r3<.997?4.:5., ja=-1., jd=1.; vec3 q; vec3 tc;
+    if(L<.5){ float al=r1*6.2832, rr=sqrt(mix(.3136,7.3,r2)); q=vec3(cos(al)*rr,sin(al)*rr,(r5-.5)*.02);
+      float la=pow(.5+.5*sin(3.*al-2.6*log(rr+.2)),2.), twk=.55+.9*pow(.5+.5*sin(u_time*(1.+3.*r5)*u_mo+r4*40.),3.);
+      tc=(mix(EMB,ORG,r4)*(.020+.105*r4*r4)*(.45+1.2*la)+WHT*step(.998,r5)*.45)*twk*(1.-smoothstep(2.15,2.7,rr)); ja=floor(r1*1296.);
+      if(r5<.08){ q=mix(q,nodeP(1.,ja),r4*r4*.97); tc=mix(EMB,ORG,.6)*.0085*(1.-r4*r4*.75); } }
+    else if(L<1.5){ float j=floor(r1*1296.); ja=j; q=nodeP(1.,j)+vec3(vec2(r2,r4)-.5,0.)*.005; tc=ORG*.020; if(r5<.6){ q=mix(nodeP(1.,j),nodeP(2.,floor(j/6.)),r4); tc=ORG*.0042; } }
+    else if(L<2.5){ float j=floor(r1*216.); ja=j; jd=6.; q=nodeP(2.,j)+vec3(vec2(r2,r4)-.5,0.)*.008; tc=CRM*.034; if(r5<.6){ q=mix(nodeP(2.,j),nodeP(3.,floor(j/6.)),r4); tc=CRM*.0065; } }
+    else if(L<3.5){ float j=floor(r1*36.); ja=j; jd=36.; q=nodeP(3.,j)+vec3(vec2(r2,r4)-.5,0.)*.010; tc=HOT*.085; if(r5<.6){ q=mix(nodeP(3.,j),nodeP(4.,floor(j/6.)),r4); tc=HOT*.011; } }
+    else if(L<4.5){ float j=floor(r1*6.); ja=j; jd=216.; q=nodeP(4.,j)+vec3(vec2(r2,r4)-.5,0.)*.012; tc=CRM*.10; if(r5<.6){ q=mix(nodeP(4.,j),ROOT,r4); tc=CRM*.014; } }
+    else { float a=r1*6.2832, e=acos(2.*r2-1.); q=ROOT+vec3(cos(a)*sin(e),sin(a)*sin(e),cos(e))*.020*r4; tc=WHT*.085; jd=0.; }
+    float m=length(q.xy)-q.z*1.25, lit=0.;                       // a proof climbs one path, from some leaf up to the root
+    for(int k=0;k<8;k++){ float fk=float(k), cl=u_time*.34+fk*.125, ph=fract(cl), js=floor(h1(uint(k)*31u+uint(floor(cl))*7u+3u)*1296.);
+      float hit=jd<.5?.12:step(abs(ja-floor(js/jd)),.5), wv=(m-mix(2.75,-1.15,ph))/.13;
+      lit+=hit*(.5+3.6*exp(-wv*wv))*smoothstep(0.,.07,ph)*(1.-smoothstep(.88,1.,ph)); }
+    tc*=1.+lit*(L<.5?4.5:2.4)*u_mo;
+    tc*=1.+(L>.5?1.7:0.)*exp(-sq((T-.785)/.018))+(L<.5?2.2*exp(-sq((length(q.xy)-(T-.785)*30.)/.10))*step(.785,T):0.);   // the root closes; one ripple runs out over the leaves
+    float st=L<.5?.50:.54+.04*(L-1.), wF=ease(clamp((T-st)/(L<.5?.13:.09),0.,1.)*1.4-r6*.4);
+    P=mix(P,q,wF); c=mix(c,tc,wF); size=mix(size,1.+1.4*step(.5,L)+r3,wF);
+  }
+  // the camera: yaw, pitch, a little perspective
+  float ya=u_yaw+u_time*.025*u_mo*step(.50,T), cy=cos(ya), sy=sin(ya); P.xy=vec2(cy*P.x-sy*P.y,sy*P.x+cy*P.y);
+  float cp=cos(u_pitch), sp=sin(u_pitch), ys=P.y*cp+P.z*sp, zs=-P.y*sp+P.z*cp, s=1./max(.4,1.-zs*u_pk);
+  vec2 scr=vec2(P.x,ys-.24*sp)*s*u_zoom; size*=clamp(s,.75,1.7);
+  // 4 · resolve: the tree folds into the orb
+  float wZ=ease(clamp((T-.83)/.14,0.,1.)*1.3-r6*.3);
+  vec2 clip=mix(u_ctr+scr*u_sc,u_orb.xy+scr*u_orb.zw*.62,wZ);
+  vis*=1.-smoothstep(.885,.975,T);
+  float px=size*u_pr; gl_PointSize=max(px,1.); v_soft=clamp((px/u_pr-1.4)/2.4,0.,1.);
+  v_col=c*vis*u_k*u_nk; gl_Position=vis<.002?vec4(2.,2.,2.,1.):vec4(clip,0.,1.);
+}`;
+const FS=`#version 300 es
+precision highp float; in vec3 v_col; in float v_soft; out vec4 o;
+void main(){ float d=length(gl_PointCoord-.5)*2.; if(d>1.)discard; float s=1.-d; o=vec4(v_col*mix(1.,min(1.,s*s*1.5+pow(s,6.)*1.2),v_soft),1.); }`;
+const BVS=`#version 300 es
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(p*2.-1.,0.,1.); }`;
+const QFS=`#version 300 es
+precision highp float; uniform sampler2D u_tex; uniform vec2 u_size,u_dir; out vec4 o;
+void main(){ vec2 uv=gl_FragCoord.xy/u_size; vec3 c=texture(u_tex,uv).rgb*.227;
+  c+=(texture(u_tex,uv+u_dir*1.385).rgb+texture(u_tex,uv-u_dir*1.385).rgb)*.316;
+  c+=(texture(u_tex,uv+u_dir*3.231).rgb+texture(u_tex,uv-u_dir*3.231).rgb)*.070; o=vec4(c,1.); }`;
+const CFS=`#version 300 es
+precision highp float; uniform sampler2D u_s,u_b1,u_b2; uniform vec2 u_res,u_c; uniform float u_rad,u_glow,u_exp; out vec4 o;
+float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+void main(){ vec2 f=gl_FragCoord.xy, uv=f/u_res; vec3 s=texture(u_s,uv).rgb, b=texture(u_b1,uv).rgb*.6+texture(u_b2,uv).rgb*.95;
+  vec3 x=(s+b)*u_exp; float L=max(x.r,max(x.g,x.b)); vec3 c=L>1e-5?x*((1.-exp(-L))/L):vec3(0.); c=mix(c,vec3(1.),smoothstep(2.4,9.,L)*.6);
+  vec3 bg=vec3(.043,.039,.035); vec2 d=(f-u_c)/max(u_rad,1.); bg+=vec3(.050,.019,.004)*exp(-dot(d,d)*.9)*u_glow; vec2 v=uv-.5; bg*=1.-dot(v,v)*.45;
+  c=bg+c*(1.-bg*.5); c+=(h(f)-.5)/255.; o=vec4(c,1.); }`;
+function makeGL(cv){
+  const gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'}); if(!gl)return null;
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+  const prog=(v,f,names)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const U={};names.forEach(n=>U[n]=gl.getUniformLocation(p,n));return{p,U}};
+  const PS=prog(VS,FS,['u_orb','u_ch','u_rip','u_T','u_time','u_rot','u_form','u_pr','u_mo','u_dim','u_settle','u_ripa','u_k','u_os']), SP=prog(SVS,FS,['u_T','u_time','u_tau','u_pr','u_ringN','u_k','u_nk','u_mo','u_ext','u_ctr','u_sc','u_orb','u_pitch','u_yaw','u_zoom','u_pk']), QP=prog(BVS,QFS,['u_tex','u_size','u_dir']), CP=prog(BVS,CFS,['u_s','u_b1','u_b2','u_res','u_c','u_rad','u_glow','u_exp']);
+  let hdr=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
+  const vao=gl.createVertexArray(), evao=gl.createVertexArray(), bufs=[0,1,2].map(()=>gl.createBuffer()), clampN=x=>Math.min(4,Math.max(.4,x));
+  const mk=()=>({fb:gl.createFramebuffer(),tx:gl.createTexture(),w:0,h:0}), scene=mk(), half=mk(), q1=mk(), q2=mk(), e1=mk(), e2=mk();
+  const sizeF=(f,w,h)=>{if(f.w===w&&f.h===h)return;f.w=w;f.h=h;gl.bindTexture(gl.TEXTURE_2D,f.tx);
+    if(hdr)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,f.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,f.tx,0);
+    if(hdr&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){hdr=false;f.w=0;sizeF(f,w,h)}};
+  const quad=(src,dst,dx,dy)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);gl.viewport(0,0,dst.w,dst.h);gl.useProgram(QP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.tx);gl.uniform1i(QP.U.u_tex,0);gl.uniform2f(QP.U.u_size,dst.w,dst.h);gl.uniform2f(QP.U.u_dir,dx,dy);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)};
+  let n=0;
+  return {get hdr(){return hdr},
+    upload(G){gl.bindVertexArray(vao);[[G.o,3],[G.c,3],[G.m,4]].forEach((d,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,bufs[i]);gl.bufferData(gl.ARRAY_BUFFER,d[0],gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,d[1],gl.FLOAT,false,0,0)});gl.bindVertexArray(null);n=G.n},
+    draw(u){const W=cv.width,H=cv.height,U=PS.U;sizeF(scene,W,H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+      if(u.storm>0){const S=SP.U;gl.useProgram(SP.p);gl.uniform1f(S.u_T,u.T);gl.uniform1f(S.u_time,u.time);gl.uniform1f(S.u_tau,u.tau);gl.uniform1f(S.u_pr,u.pr);gl.uniform1f(S.u_ringN,u.ringN);gl.uniform1f(S.u_k,hdr?1:.5);gl.uniform1f(S.u_nk,clampN(u.nk));gl.uniform1f(S.u_mo,u.mo);
+        gl.uniform1f(S.u_pitch,u.cam[0]);gl.uniform1f(S.u_zoom,u.cam[1]);gl.uniform1f(S.u_pk,u.cam[2]);gl.uniform1f(S.u_yaw,u.cam[3]);gl.uniform2fv(S.u_ext,u.ext);gl.uniform2fv(S.u_ctr,u.ctr);gl.uniform2fv(S.u_sc,u.sc);gl.uniform4fv(S.u_orb,u.orb);gl.bindVertexArray(evao);gl.drawArrays(gl.POINTS,0,u.storm)}
+      gl.useProgram(PS.p);
+      gl.uniform4fv(U.u_orb,u.orb);gl.uniform4fv(U.u_ch,u.ch);gl.uniform4fv(U.u_rip,u.rip);gl.uniform1f(U.u_T,u.orbT);gl.uniform1f(U.u_time,u.time);gl.uniform1f(U.u_rot,u.rot);gl.uniform1f(U.u_form,u.form);gl.uniform1f(U.u_pr,u.pr);
+      gl.uniform1f(U.u_mo,u.mo);gl.uniform1f(U.u_dim,u.dim);gl.uniform1f(U.u_settle,u.settle);gl.uniform1f(U.u_ripa,u.ripa);gl.uniform1f(U.u_k,hdr?1:.5);gl.uniform1f(U.u_os,u.os);
+      gl.bindVertexArray(vao);gl.drawArrays(gl.POINTS,0,n);gl.bindVertexArray(null);gl.disable(gl.BLEND);
+      const hw=Math.max(2,W>>1),hh=Math.max(2,H>>1),qw=Math.max(2,W>>2),qh=Math.max(2,H>>2),ew=Math.max(2,W>>3),eh=Math.max(2,H>>3);
+      sizeF(half,hw,hh);sizeF(q1,qw,qh);sizeF(q2,qw,qh);sizeF(e1,ew,eh);sizeF(e2,ew,eh);
+      quad(scene,half,0,0);quad(half,q2,0,0);quad(q2,q1,1/qw,0);quad(q1,q2,0,1/qh);quad(q2,q1,2.2/qw,0);quad(q1,q2,0,2.2/qh);quad(q2,e2,0,0);quad(e2,e1,1/ew,0);quad(e1,e2,0,1/eh);quad(e2,e1,2.4/ew,0);quad(e1,e2,0,2.4/eh);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(CP.p);const C=CP.U;
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene.tx);gl.uniform1i(C.u_s,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,q2.tx);gl.uniform1i(C.u_b1,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,e2.tx);gl.uniform1i(C.u_b2,2);
+      gl.uniform2f(C.u_res,W,H);gl.uniform2f(C.u_c,u.cpx[0],u.cpx[1]);gl.uniform1f(C.u_rad,u.cpx[2]);gl.uniform1f(C.u_glow,u.glow);gl.uniform1f(C.u_exp,hdr?1.25:1.5);
+      gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}};
+}
+
+/* ---------- state ---------- */
+const cv=$('#gl'), hero=$('.hero'), scrub=$('#scrub'), scrubv=$('#scrubv'), bootEl=$('#boot'), siteEl=$('#site'), barEl=$('#boot .b-bar i'), fpsEl=$('#fps');
+const hotEls=$$('.wm').map(w=>{const h=document.createElement('span');h.className='hot';h.setAttribute('aria-hidden','true');h.innerHTML=w.innerHTML;w.append(h);return h});
+const mq=matchMedia('(prefers-reduced-motion: reduce)');
+const st={T:0,booting:false,variant:'console',ring:true,rm:mq.matches,time:0,rot:.6,heat:0,form:0,dim:1,settle:1,stormN:innerWidth<760?400000:1600000,snap:false,cam:true,gov:1,govT:0,ema:.016,fc:0,fpsT:0,
+  orb:null,ch:null,rip:{o:[0,0,1],w:9,a:0,t:1e9},lastRip:0,last:0};
+const K=5.2;                                            // the one curve: every glide is 1 - exp(-K dt)
+let DUR=7.5;
+/* the boot's camera: keys of [T, pitch, zoom, perspective, yaw], eased between */
+const CAMK=[[0,0,.90,.05,0],[.33,.10,1.04,.07,.02],[.42,.30,1.20,.10,.05],[.50,.34,1.16,.10,.08],[.64,.98,.80,.16,.22],[.82,.90,.88,.15,.50],[.92,.26,1,.05,.58],[1,0,1,0,.60]];
+function cam(T){ if(!st.cam)return[0,1,0,0]; let i=0; while(i<CAMK.length-2&&T>CAMK[i+1][0])i++; const a=CAMK[i],b=CAMK[i+1],k=ease((T-a[0])/(b[0]-a[0])); return[lerp(a[1],b[1],k),lerp(a[2],b[2],k),lerp(a[3],b[3],k),lerp(a[4],b[4],k)] }
+const tauOf=T=>{const x=T/.33;return x<1?5.6*Math.pow(x,2.0):5.6+11.2*(x-1)};
+
+let G=null, R3=null;
+try{ R3=makeGL(cv); if(R3){ G=build(innerWidth<760?.4:1); R3.upload(G); } }catch(e){ R3=null; console.error(e) }
+if(!R3){ cv.style.display='none'; $$('.orb-slot').forEach(s=>s.style.background='radial-gradient(closest-side,rgba(255,102,0,.35),rgba(255,102,0,.05) 60%,transparent)') }
+window.__v7={get doors(){return doors},get gov(){return st.gov},get storm(){return st.stormN},get n(){return G?G.n:0},get hdr(){return R3?R3.hdr:false},st};
+
+function size(){const pr=Math.min(devicePixelRatio||1,1.5),w=Math.round(innerWidth*pr),h=Math.round(innerHeight*pr);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}return pr}
+/* layout is read once and cached, never inside the frame: a read after a style write forces a full layout */
+const LY={dirty:true,W:0,H:0,top:0,slot:null,chain:null,heroBottom:1e9};
+function measure(){ const sy=scrollY; LY.W=innerWidth; LY.H=innerHeight; LY.top=$('#mock').offsetHeight;
+  const sl=$('.land:not([hidden]) .orb-slot'); if(sl){const r=sl.getBoundingClientRect();LY.slot={x:r.left+r.width/2,y:r.top+r.height/2+sy,r:Math.max(28,Math.min(r.width,r.height)/2/1.5)}}else LY.slot=null;
+  const c=$('#chainslot').getBoundingClientRect(); LY.chain={l:c.left,r:c.right,t:c.top+sy,b:c.bottom+sy};
+  LY.heroBottom=hero.getBoundingClientRect().bottom+sy; LY.dirty=false }
+// the mock bar wraps to a second row when it does not fit; the page below follows its real height
+const barRow=$('#mock .row'); let barH=0;
+function setBar(){ const h=barRow.offsetHeight; if(h&&h!==barH){barH=h;html.style.setProperty('--bar',h+'px')} LY.dirty=true }
+addEventListener('resize',setBar);
+if(window.ResizeObserver){new ResizeObserver(()=>{LY.dirty=true}).observe(hero);new ResizeObserver(setBar).observe(barRow)}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(setBar).catch(()=>{});
+setBar();
+const lastO={}; function setO(el,key,v){const t=v.toFixed(3);if(lastO[key]!==t){lastO[key]=t;el.style.opacity=t}}
+function setVariant(v,save){LY.dirty=true;st.variant=v;$$('.land').forEach(l=>l.hidden=l.dataset.v!==v);$$('#vseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('#ringt').disabled=v!=='console';if(save)try{localStorage.setItem('v7boot.variant',v)}catch(e){}}
+function setStorm(n){st.stormN=n;$$('#sseg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n))}
+function setCam(on){st.cam=on;const b=$('#camt');b.setAttribute('aria-pressed',on);b.textContent='Camera: '+(on?'on':'off')}
+function setDur(d){DUR=d;$$('#dseg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.d===d))}
+function setRing(on){LY.dirty=true;st.ring=on;$('#ringpane').hidden=!on;$('.p-left').classList.toggle('noring',!on);const b=$('#ringt');b.setAttribute('aria-pressed',on);b.textContent='Ring console: '+(on?'on':'off')}
+function setRm(on){st.rm=on;html.classList.toggle('rm',on);$('#rmt').setAttribute('aria-pressed',on);if(on){finish()}ringFrame(on?23:ringStep)}
+function start(){ if(st.rm){finish();return} st.T=0;siteEl.style.opacity='0';lastO.rev='0.000';st.booting=true;st.heat=0;st.orb=null;st.rip.a=0;st.lastRip=-1;html.classList.add('booting');scrollTo(0,0);$('#skip').tabIndex=0 }
+function finish(){ st.T=1;st.booting=false;html.classList.remove('booting');$('#skip').tabIndex=-1 }
+function ripple(now){ if(!G)return; const n=G.nodes[Math.floor(Math.random()*G.nodes.length)]; st.rip.o=n.v; st.rip.t=now }
+
+function frame(ms){
+  const now=ms/1000, raw=now-(st.last||now), dt=Math.min(.05,raw); st.last=now;
+  const mo=st.rm?0:1;
+  if(st.booting){ st.T=Math.min(1,st.T+dt/DUR); if(st.T>=1)finish(); else if(st.T>=.89&&html.classList.contains('booting')){html.classList.remove('booting');LY.dirty=true} }
+  const T=st.T; st.time+=dt*mo; st.rot+=dt*.075*mo;
+  // frame governor: if frames run long during the boot, draw fewer dots (each one brighter); never a stutter for a prettier frame
+  st.ema=lerp(st.ema,raw,.08); st.fc++;
+  if(st.booting&&T>.04&&T<.9){ if(st.ema>.0235&&now-st.govT>.35){st.gov=Math.max(.35,st.gov*.84);st.govT=now} else if(st.ema<.0115&&st.gov<1&&now-st.govT>.7){st.gov=Math.min(1,st.gov*1.1);st.govT=now} }
+  if(now-st.fpsT>.5){ const f=st.fc/(now-st.fpsT); st.fpsT=now; st.fc=0; const tx=Math.round(f)+' fps · '+(st.stormN*st.gov/1e6).toFixed(2)+' M'; if(tx!==st.ftx){st.ftx=tx;fpsEl.textContent=tx} }
+  // the page follows the clock; each value is written only when it changes, and only on the element that uses it
+  const hud=T>=1?0:Math.min(1,T/.015)*(1-ease((T-.82)/.07));
+  setO(bootEl,'hud',hud); if(hud>0)barEl.style.transform='scaleX('+T.toFixed(4)+')';
+  { const rv=ease((T-.90)/.10); setO(siteEl,'rev',st.booting?Math.max(.004,rv):rv); }
+  if(st.booting||T<1) st.heat=ease((T-.895)/.09); else if(st.heat>0){ st.heat*=Math.exp(-dt/.7); if(st.heat<.004)st.heat=0 }
+  { const hv=(st.rm?0:st.heat).toFixed(3); if(hv!==st.hv){st.hv=hv;hotEls.forEach(e=>{e.style.opacity=hv})} }
+  { const tx=(T*DUR).toFixed(1)+' s'; if(tx!==st.stx||T>=1&&st.sv!==1000){st.stx=tx;scrubv.textContent=tx;st.sv=Math.round(T*1000);if(document.activeElement!==scrub)scrub.value=st.sv} }
+  // the ring model, one step every 240 ms, never during the boot
+  if(mo&&T>=1&&st.ring&&st.variant==='console'){const sN=Math.floor(now/.24)%34;if(sN!==ringStep){ringStep=sN;ringFrame(Math.min(sN,23))}}
+  if(R3){
+    if(LY.dirty)measure();
+    const pr=size(), W=LY.W, H=LY.H, sy=T<.9?0:scrollY, m=Math.min(W,H-LY.top), bx=W/2, by=LY.top+(H-LY.top)*.47, br=m*.30;
+    const k=ease((T-.80)/.115), sl=LY.slot, tx=sl?lerp(bx,sl.x,k):bx, ty=sl?lerp(by,sl.y-sy,k):by, tr=sl?lerp(br,sl.r,k):br;
+    const snap=!st.orb||st.rm||st.snap||st.booting||document.activeElement===scrub, a=snap?1:1-Math.exp(-K*dt);
+    if(!st.orb){st.orb={x:tx,y:ty,r:tr};st.ch={l:W*.07,r:W*.93,t:H*.76,b:H*.92}}
+    st.orb.x=lerp(st.orb.x,tx,a);st.orb.y=lerp(st.orb.y,ty,a);st.orb.r=lerp(st.orb.r,tr,a);
+    if(st.variant==='chain'){const c=LY.chain;st.ch.l=lerp(st.ch.l,c.l,a);st.ch.r=lerp(st.ch.r,c.r,a);st.ch.t=lerp(st.ch.t,c.t-sy,a);st.ch.b=lerp(st.ch.b,c.b-sy,a)}
+    st.form=lerp(st.form,st.variant==='chain'?1:0,snap?1:1-Math.exp(-K*.55*dt));
+    st.dim=lerp(st.dim,st.variant==='ledger'&&T>=.8?.55:1,a);
+    st.settle=T<1?ease((T-.90)/.10):1;
+    if(mo){ if(st.booting&&T>.96&&st.lastRip<0){st.lastRip=now;ripple(now)} else if(!st.booting&&now-st.lastRip>13){st.lastRip=now;ripple(now)} }
+    const ra=now-st.rip.t; st.rip.w=ra*1.15; st.rip.a=mo&&ra>=0&&ra<3.2?Math.exp(-ra/1.4):0; if(!(ra>=0))st.rip.w=9;
+    if(LY.heroBottom-sy>0){
+      const base=Math.floor(st.stormN*st.gov), thin=1-.85*ease((T-.885)/.08);
+      R3.draw({orb:[st.orb.x/W*2-1,1-st.orb.y/H*2,st.orb.r/W*2,st.orb.r/H*2],ch:[st.ch.l/W*2-1,1-st.ch.b/H*2,st.ch.r/W*2-1,1-st.ch.t/H*2],
+        rip:[st.rip.o[0],st.rip.o[1],st.rip.o[2],st.rip.w],ripa:st.rip.a,T,orbT:T>=1?1:clamp((T-.82)/.18,0,1)*.72,tau:tauOf(T),cam:cam(T),
+        storm:(T<1&&!st.rm)?Math.floor(base*thin):0,nk:1.6e6/base,ringN:Math.floor(st.stormN*.02/16)*16,
+        ext:[W/m,H/m],ctr:[bx/W*2-1,1-by/H*2],sc:[m/W,m/H],time:st.time,rot:st.rot,form:st.form,pr,mo,dim:st.dim,settle:st.settle,
+        cpx:[st.orb.x*pr,(H-st.orb.y)*pr,st.orb.r*pr],glow:st.dim*ease((T-.82)/.13)*clamp(st.orb.r/200,.25,1),os:clamp(st.orb.r/230,.1,1.2)});
+    }
+  }
+  doorsTick(dt); tailTick(now);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- the three doors: live renders, one small WebGL canvas each. Same light as the hero: additive, 16-bit, bloom, one tone map ---------- */
+const DCOL=`const vec3 ORG=vec3(1.,.40,.02),HOT=vec3(1.,.74,.38),WHT=vec3(1.,.93,.80),EMB=vec3(.62,.27,.05),CRM=vec3(1.,.84,.60),SAP=vec3(.10,.82,.35),MINT=vec3(.42,.95,.76),TIP=vec3(.72,1.,.82),GOLD=vec3(1.,.78,.30);
+float ease(float x){ x=clamp(x,0.,1.); return x*x*(3.-2.*x); }
+float sq(float x){ return x*x; }`;
+const DHEAD=`#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_p; layout(location=1) in vec4 a_m; layout(location=2) in vec3 a_c;
+uniform vec3 u_cam,u_r,u_u,u_f; uniform vec2 u_asp;
+uniform float u_foc,u_time,u_play,u_fade,u_pr,u_px,u_mo,u_k,u_mir,u_sweep,u_hov;
+out vec3 v_col; out float v_soft;
+`+DCOL;
+const DTAIL=(fog0,fogk)=>`
+  vec3 v=p-u_cam; float zc=dot(v,u_f); vec2 s=vec2(dot(v,u_r),dot(v,u_u))*u_foc/max(zc,.2);
+  float px=size*u_px*u_foc/max(zc,.3)*u_pr, fog=exp(-max(zc-${fog0},0.)*${fogk});
+  gl_PointSize=max(px,1.); v_soft=clamp((px/u_pr-1.3)/2.2,0.,1.);
+  v_col=c*vis*fog*min(1.,px*px)*u_k*(1.+.2*u_hov); gl_Position=(vis<.002||zc<.25)?vec4(2.,2.,2.,1.):vec4(s*u_asp,0.,1.);
+}`;
+// the mempool: the pool as a box of grains stacked by fee, the last eight blocks behind it. One grain is 100 bytes; a full box is the 600 kB limit.
+const MVS=DHEAD+`
+void main(){
+  float kind=a_m.x, seed=a_m.y, t=a_m.z, size=a_m.w, vis=1.; vec3 p=a_p, c;
+  float sw=exp(-sq((p.x-u_sweep)/.30))*u_mo;
+  if(kind<.5){ float e=ease((u_play-a_c.y)/.045-seed*.3);
+    p.y+=(1.-e)*(1.+a_c.z*.7); vis=smoothstep(0.,.2,e)*u_fade;
+    vec3 tc=a_c.x<.5?mix(EMB,ORG,.35+.4*seed):a_c.x<1.5?HOT:WHT;
+    c=tc*(.42+.10*sin(u_time*(1.+seed*2.)+seed*40.)*u_mo)*(a_c.x<.5?1.:1.6)*(t>1.5?1.25:t>.5?.80:.10)+WHT*e*(1.-e)*1.2; }
+  else if(kind<1.5){ c=mix(mix(EMB,ORG,.25+.3*seed)*.92,ORG*1.15,step(a_c.x,.5))*(.40+.08*sin(u_time*(.8+seed)+seed*31.)*u_mo)*(t>1.5?1.25:t>.5?.80:.10)+HOT*sw*.40*step(.5,t); }
+  else if(kind<2.5){ c=vec3(.62,.50,.38)*.17*(t>.5?step(.5,fract(a_c.x*8.))*1.6:1.)+HOT*sw*.20; }
+  else if(kind<3.5){ c=vec3(.80,.74,.66)*.13*step(.5,fract(a_c.x*14.)); }
+  else if(kind<4.5){ float d=length(vec2((p.x-3.4)*.5,p.z)); c=EMB*.085*exp(-d*d*.11)*(.45+.55*t); }
+  else if(kind<5.5){ float pu=pow(max(0.,sin(a_c.x*5.-u_time*1.1)),14.)*u_mo; c=ORG*.06+HOT*pu*.55; }
+  else { p+=vec3(sin(u_time*.21+seed*40.),cos(u_time*.17+seed*31.),sin(u_time*.19+seed*17.))*.07*u_mo; c=mix(EMB,HOT,step(.93,seed))*.07*(.3+seed); }
+  if(u_mir>.5){ if(kind>2.5)vis=0.; c*=.20*exp(-p.y*2.2); p.y=-p.y-.015; }
+`+DTAIL('6.5','.085');
+// the tree: one dot for every commit in the git histories the daily checks read; height is time
+const TVS=DHEAD+`
+void main(){
+  float kind=a_m.x, seed=a_m.y, birth=a_m.z, size=a_m.w, g=a_c.x, vis=1.; vec3 p=a_p, c;
+  float age=u_play-birth, born=smoothstep(0.,.006,age), flash=age>0.?exp(-age/.012):0.;
+  float fresh=1.-smoothstep(.0,.085,age);
+  float tw=1.+.24*sin(u_time*(1.1+.9*fract(seed*3.7))+seed*40.)*u_mo;
+  float pu=exp(-sq((g-fract(u_time*.11)*1.2)/.05))*u_mo;
+  p.xz+=vec2(sin(u_time*.55+p.y*1.7),cos(u_time*.47+p.y*1.3))*.007*max(p.y,0.)*u_mo;
+  if(kind<.5){ c=mix(mix(EMB,ORG,seed*.7)*.034,SAP*.060,fresh)*tw+TIP*flash*.22+HOT*pu*.05; vis=born; }
+  else if(kind<1.5){ c=mix(mix(ORG,HOT,seed*seed)*.17,MINT*.30,fresh)*tw+TIP*flash*.8; vis=born; }
+  else if(kind<2.5){ c=mix(mix(EMB,ORG,.45)*.075,SAP*.12,fresh)*tw+TIP*flash*.3+HOT*pu*.05; vis=born; }
+  else if(kind<3.5){ c=mix(mix(ORG,HOT,seed)*.18,MINT*.36,fresh)*tw+TIP*flash*1.0; vis=born; }
+  else if(kind<4.5){ float gl=pow(max(0.,sin(g*13.+u_time*1.4+seed*6.2832)),20.)*u_mo; c=mix(EMB,ORG,.2)*.050+HOT*gl*.30; vis=smoothstep(0.,.25,u_play*40.-g*1.2); }
+  else if(kind<5.5){ c=GOLD*(.26+1.4*flash)*tw; vis=born; }
+  else if(kind<6.5){ c=EMB*.030*(.4+seed); }
+  else { p+=vec3(sin(u_time*.21+seed*40.),cos(u_time*.17+seed*31.),sin(u_time*.19+seed*17.))*.06*u_mo; c=mix(EMB,SAP,step(.72,seed))*.040*(.4+fract(seed*9.)); }
+  vis*=u_fade;
+`+DTAIL('4.2','.10');
+
+function doorKit(cv){
+  const gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,stencil:false,powerPreference:'high-performance'}); if(!gl)return null;
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+  const prog=(v,f)=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+    const U={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);U[a.name]=gl.getUniformLocation(p,a.name)}return{p,U}};
+  const QP=prog(BVS,QFS), CP=prog(BVS,CFS);
+  let hdr=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
+  const mk=()=>({fb:gl.createFramebuffer(),tx:gl.createTexture(),w:0,h:0}), scene=mk(), half=mk(), q1=mk(), q2=mk(), e1=mk(), e2=mk(), evao=gl.createVertexArray();
+  const sizeF=(f,w,h)=>{if(f.w===w&&f.h===h)return;f.w=w;f.h=h;gl.bindTexture(gl.TEXTURE_2D,f.tx);
+    if(hdr)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,f.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,f.tx,0);
+    if(hdr&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){hdr=false;f.w=0;sizeF(f,w,h)}};
+  const quad=(src,dst,dx,dy)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,dst.fb);gl.viewport(0,0,dst.w,dst.h);gl.useProgram(QP.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.tx);gl.uniform1i(QP.U.u_tex,0);gl.uniform2f(QP.U.u_size,dst.w,dst.h);gl.uniform2f(QP.U.u_dir,dx,dy);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3)};
+  return {gl,prog,evao,get hdr(){return hdr},
+    geo(G){const vao=gl.createVertexArray();gl.bindVertexArray(vao);[[G.p,3],[G.m,4],[G.c,3]].forEach((d,i)=>{gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,d[0],gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,d[1],gl.FLOAT,false,0,0)});gl.bindVertexArray(null);return{vao,n:G.n}},
+    set(P,u){for(const k in u){const l=P.U[k];if(l==null)continue;const v=u[k];if(typeof v==='number')gl.uniform1f(l,v);else if(v.length===2)gl.uniform2fv(l,v);else if(v.length===3)gl.uniform3fv(l,v);else gl.uniform4fv(l,v)}},
+    begin(){const W=cv.width,H=cv.height;sizeF(scene,W,H);gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)},
+    end(cx,cy,rad,glow){const W=cv.width,H=cv.height;gl.bindVertexArray(null);gl.disable(gl.BLEND);
+      const hw=Math.max(2,W>>1),hh=Math.max(2,H>>1),qw=Math.max(2,W>>2),qh=Math.max(2,H>>2),ew=Math.max(2,W>>3),eh=Math.max(2,H>>3);
+      sizeF(half,hw,hh);sizeF(q1,qw,qh);sizeF(q2,qw,qh);sizeF(e1,ew,eh);sizeF(e2,ew,eh);
+      quad(scene,half,0,0);quad(half,q2,0,0);quad(q2,q1,1/qw,0);quad(q1,q2,0,1/qh);quad(q2,e2,0,0);quad(e2,e1,1/ew,0);quad(e1,e2,0,1/eh);quad(e2,e1,2.2/ew,0);quad(e1,e2,0,2.2/eh);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(CP.p);const C=CP.U;
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene.tx);gl.uniform1i(C.u_s,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,q2.tx);gl.uniform1i(C.u_b1,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,e2.tx);gl.uniform1i(C.u_b2,2);
+      gl.uniform2f(C.u_res,W,H);gl.uniform2f(C.u_c,cx*W,cy*H);gl.uniform1f(C.u_rad,rad*H);gl.uniform1f(C.u_glow,glow);gl.uniform1f(C.u_exp,hdr?1.25:1.5);
+      gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)}};
+}
+const vsub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], vnorm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}, vcross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function look(C,L){const f=vnorm(vsub(L,C)), r=vnorm(vcross(f,[0,1,0])), u=vcross(r,f);return{u_cam:C,u_r:r,u_u:u,u_f:f}}
+const packG=(p,m,c)=>({p:new Float32Array(p),m:new Float32Array(m),c:new Float32Array(c),n:m.length/4});
+
+/* geometry · mempool */
+const MB=6, MX=k=>1.5+k*1.12;                                // eight mined blocks behind the pool box
+function buildMem(){
+  const R=rng(41), p=[], m=[], c=[], put=(x,y,z,kind,seed,t,size,c0,c1,c2)=>{p.push(x,y,z);m.push(kind,seed,t,size);c.push(c0||0,c1||0,c2||0)};
+  const GN=18, CELL=1/GN, LAY=GN*GN, seat=(i,x0,n)=>{const l=Math.floor(i/LAY),q=i%LAY,ix=q%GN,iz=Math.floor(q/GN),top=i+LAY>=n;return[x0+(ix+.5)*CELL-.5+(R()-.5)*CELL*.16,(l+.5)*CELL+(R()-.5)*CELL*.12,(iz+.5)*CELL-.5+(R()-.5)*CELL*.16,top?2:(ix===0||iz===GN-1)?1:0]};
+  // the pool, stacked by fee: the highest fee sits lowest, as a miner would take it
+  const txs=P.tx.slice().sort((a,b)=>b[1]-a[1]); let gi=0, cum=0; const tot=P.bytes;
+  const NP=txs.reduce((q,t)=>q+Math.max(1,Math.round(t[0]/100)),0);
+  txs.forEach(t=>{const n=Math.max(1,Math.round(t[0]/100)), start=cum/tot, jit=R(); cum+=t[0];
+    for(let i=0;i<n;i++){const s=seat(gi++,0,NP);put(s[0],s[1],s[2],0,R(),s[3],.040,t[1],start,jit)}});
+  for(let k=0;k<MB;k++){const b=B[k], n=Math.max(2,Math.round(b[2]/100)), x0=MX(k);
+    for(let i=0;i<n;i++){const s=seat(i,x0,n);put(s[0],s[1],s[2],1,R(),s[3],.040,k)}}
+  // frames: the pool's is dashed (it is not a block yet); every frame is 600 kB tall
+  const edge=(a,b,n,dash)=>{for(let i=0;i<n;i++){const u=(i+R())/n;put(lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u),2,R(),dash,.013,u)}};
+  for(let k=-1;k<MB;k++){const x0=k<0?0:MX(k), d=k<0?1:0, a=x0-.5, b=x0+.5, n=k<0?130:90;
+    [[a,0,-.5,b,0,-.5],[a,0,.5,b,0,.5],[a,0,-.5,a,0,.5],[b,0,-.5,b,0,.5],[a,1,-.5,b,1,-.5],[a,1,.5,b,1,.5],[a,1,-.5,a,1,.5],[b,1,-.5,b,1,.5],[a,0,-.5,a,1,-.5],[b,0,-.5,b,1,-.5],[a,0,.5,a,1,.5],[b,0,.5,b,1,.5]]
+      .forEach(e=>edge([e[0],e[1],e[2]],[e[3],e[4],e[5]],n,d));
+    [[a,-.5,b,-.5],[a,.5,b,.5],[a,-.5,a,.5],[b,-.5,b,.5]].forEach(e=>{for(let i=0;i<70;i++){const u=(i+R())/70;put(lerp(e[0],e[2],u),.5,lerp(e[1],e[3],u),3,R(),0,.012,u)}}); }
+  for(let i=0;i<900;i++){const u=i/900;put(lerp(-.9,MX(MB-1)+.9,u),.5,.5,3,R(),0,.010,u*9)}                 // the 300 kB median, one line down the chain
+  for(let gx=-4;gx<=12.01;gx+=.5)for(let i=0;i<150;i++){const u=(i+R())/150;put(gx,0,lerp(-4,4,u),4,R(),gx%1===0?1:0,.014)}
+  for(let gz=-4;gz<=4.01;gz+=.5)for(let i=0;i<340;i++){const u=(i+R())/340;put(lerp(-4,12,u),0,gz,4,R(),gz%1===0?1:0,.014)}
+  for(let k=-1;k<MB-1;k++){const xa=(k<0?0:MX(k))+.5, xb=MX(k+1)-.5;for(let i=0;i<46;i++){const u=(i+R())/46;put(lerp(xa,xb,u),.25,0,5,R(),0,.016,k+1+u)}}   // each block points at the one before
+  for(let i=0;i<4200;i++)put(lerp(-3,11,R()),R()*2.4,lerp(-3.5,3.5,R()),6,R(),0,.016+R()*.02);
+  return packG(p,m,c);
+}
+
+/* geometry · tree */
+const T0=Date.UTC(2014,3,18), TDAYS=(Date.parse(SNAP.at)-T0)/864e5, TH=2.25;
+const HOOPS=[[2017,1,10],[2018,10,18],[2019,11,30],[2020,10,17],[2022,8,13]].map(d=>(Date.UTC(d[0],d[1]-1,d[2])-T0)/864e5/TDAYS);   // RingCT, Bulletproofs, RandomX, CLSAG, ring 16
+const TMON=X4.tree.trunk.length, TCUM=(()=>{const a=new Float64Array(TMON+1);for(let i=0;i<TMON;i++){let s=X4.tree.trunk[i];X4.tree.limbs.forEach(l=>l[3].forEach(q=>{if(q[0]===i)s+=q[1]}));a[i+1]=a[i]+s}return a})();
+function buildTree(){
+  const R=rng(20140418), p=[], m=[], c=[], put=(x,y,z,kind,seed,birth,size,g)=>{p.push(x,y,z);m.push(kind,seed,birth,size);c.push(g||0,0,0)};
+  const GA=2.399963, ax=y=>{const t=y/TH;return[.09*Math.sin(t*2.6+.5)*t,.07*Math.sin(t*2.1+2.)*t]}, rad=y=>{const t=clamp(y/TH,0,1);return lerp(.058,.009,Math.pow(t,.8))*(1+Math.pow(Math.max(0,1-y/.16),2)*1.5)};
+  // trunk: fourteen fibres that twist as they climb, laid down in order of time
+  for(let i=0;i<20000;i++){const b=Math.pow(R(),.92), y=b*TH, a0=ax(y), fib=Math.floor(R()*14), an=fib/14*6.2832+y*1.25+(R()-.5)*.30, rr=rad(y)*(.55+.45*Math.sqrt(R()));
+    put(a0[0]+Math.cos(an)*rr,y,a0[1]+Math.sin(an)*rr,0,R(),b,.012+R()*.010,b)}
+  // every commit to the trunk is one dot on a twig, at the height of its month
+  let tw=0; X4.tree.trunk.forEach((n,mo)=>{ if(!n)return; const twigs=Math.max(1,Math.ceil(n/8)), act=Math.sqrt(Math.min(1,n/170));
+    const T=[];for(let k=0;k<twigs;k++){T.push({az:(tw++)*GA,el:.35+R()*.6,len:(.16+.52*R())*(.45+.75*act)*(1-.30*mo/TMON),b:(mo+R())/TMON})}
+    for(let i=0;i<n;i++){const t=T[Math.floor(R()*twigs)], b=clamp(t.b+(R()-.5)*.004,0,1), y=b*TH, a0=ax(y), s=Math.pow(R(),.5)*t.len, r0=rad(y), lift=Math.sin(t.el)*s+s*s*.5;
+      put(a0[0]+Math.cos(t.az)*(r0+Math.cos(t.el)*s)+(R()-.5)*.016,y+lift+(R()-.5)*.012,a0[1]+Math.sin(t.az)*(r0+Math.cos(t.el)*s)+(R()-.5)*.016,1,R(),b,.020+R()*.014,b)}});
+  // limbs: the other repositories. Each leaves the trunk at the height of its first commit and reaches today
+  X4.tree.limbs.forEach((L,li)=>{const b0=L[1]/TDAYS, y0=b0*TH, a0=ax(y0), az=li*GA+.9, reach=(.55+.55*R())*(.55+.80*Math.sqrt(1-b0))+.15, bend=.8+R()*.5;
+    const at=u=>{const o=reach*Math.sin(u*1.45)/Math.sin(1.45), y=y0+(TH*1.0-y0)*Math.pow(u,bend+.7)*.985+.02*u, a1=ax(Math.min(y,TH)), k=1-u*.5;return[a0[0]*k+a1[0]*(1-k)+Math.cos(az)*o,y,a0[1]*k+a1[1]*(1-k)+Math.sin(az)*o]};
+    const nw=Math.round(1500+2600*(1-b0));
+    for(let i=0;i<nw;i++){const u=R(), q=at(u), rr=lerp(.022,.006,u)*Math.sqrt(R()), an=R()*6.2832;put(q[0]+Math.cos(an)*rr,q[1]+(R()-.5)*rr,q[2]+Math.sin(an)*rr,2,R(),b0+u*(1-b0),.013+R()*.009,b0+u*(1-b0))}
+    L[3].forEach(mm=>{for(let i=0;i<mm[1];i++){const b=clamp((mm[0]+R())/TMON,b0,1), u=(b-b0)/Math.max(1e-4,1-b0), q=at(u), d=.015+Math.abs(R()+R()-1)*.13, an=R()*6.2832, el=(R()-.3)*1.4;
+      put(q[0]+Math.cos(an)*Math.cos(el)*d,q[1]+Math.sin(el)*d,q[2]+Math.sin(an)*Math.cos(el)*d,3,R(),b,.019+R()*.013,b)}})});
+  // roots: the ten sources read at each daily check
+  for(let r=0;r<10;r++){const az=r/10*6.2832+.3+(R()-.5)*.3, len=.62+R()*.42, dip=.10+R()*.14, wob=R()*6.2832;
+    for(let i=0;i<620;i++){const s=R(), w=Math.sin(s*5.+wob)*.05*s, rr=.02*(1-s)+.004;
+      put(Math.cos(az)*s*len-Math.sin(az)*w+(R()-.5)*rr,-.01-dip*Math.pow(s,1.25)+(R()-.5)*rr,Math.sin(az)*s*len+Math.cos(az)*w+(R()-.5)*rr,4,R(),0,.011+R()*.008,s)}
+    for(let k=0;k<3;k++){const s0=.3+R()*.5, az2=az+(R()<.5?-1:1)*(.4+R()*.5), l2=.18+R()*.22; for(let i=0;i<130;i++){const s=R();
+      put(Math.cos(az)*s0*len+Math.cos(az2)*s*l2,-.01-dip*Math.pow(s0,1.25)-s*.06,Math.sin(az)*s0*len+Math.sin(az2)*s*l2,4,R(),0,.009,s0+s*.3)}}}
+  // gold hoops: the days the whole network changed its rules together
+  HOOPS.forEach(b=>{const y=b*TH, a0=ax(y), r0=rad(y)+.045;for(let i=0;i<300;i++){const an=i/300*6.2832;put(a0[0]+Math.cos(an)*r0,y+Math.sin(an+1.)*.012,a0[1]+Math.sin(an)*r0,5,R(),b,.013,b)}});
+  for(let k=1;k<=4;k++)for(let i=0;i<420*k;i++){const an=(i+R())/(420*k)*6.2832, r0=k*.34;put(Math.cos(an)*r0,0,Math.sin(an)*r0,6,R(),0,.010)}
+  for(let i=0;i<3200;i++){const an=R()*6.2832, r0=Math.sqrt(R())*1.7;put(Math.cos(an)*r0,R()*TH*1.1-.1,Math.sin(an)*r0,7,R(),0,.012+R()*.014)}
+  return packG(p,m,c);
+}
+
+// updates: an arch built from the choices in the daily facts file. Decided stones are set, leaning ones hover at their seats, open ones are loose; the keystone is the fork date
+const AA=1.18, BB=1.46;
+const AVS=DHEAD+`
+vec2 rot(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(c*v.x-s*v.y,s*v.x+c*v.y); }
+void main(){
+  float status=a_m.x, seed=a_m.y, sph=a_m.z, size=a_m.w, edge=a_c.z, vis=1., tt=u_time*u_mo; vec3 lp=a_p, p, c; vec2 ctr=a_c.xy;
+  if(status<3.5){
+    vec2 nrm=normalize(vec2(ctr.x/${(AA*AA).toFixed(4)},ctr.y/${(BB*BB).toFixed(4)})+vec2(0.,1e-4)); float zo=0.;
+    if(status<.5){ float pu=exp(-sq((sph-fract(tt*.06)*1.4)/.08))*u_mo; c=mix(EMB,ORG,.5+.35*seed)*(edge>.5?.36:.105)*(1.+pu*1.1)+HOT*pu*(edge>.5?.22:.03); }
+    else if(status<1.5){ float off=.12+.07*sin(tt*.7+sph*40.); ctr+=nrm*off; lp.xy=rot(lp.xy,.12*sin(tt*.5+sph*31.)); c=mix(ORG,CRM,.55)*(edge>.5?.27:.042)*(.82+.18*sin(tt*1.1+sph*50.)); }
+    else if(status<2.5){ float off=.40+.15*sin(tt*.29+sph*60.); ctr+=nrm*off+vec2(sin(tt*.23+sph*17.),cos(tt*.19+sph*29.))*.09; zo=sin(tt*.27+sph*47.)*.34;
+      lp.xy=rot(lp.xy,tt*(.20+.25*fract(sph*7.))+sph*20.); lp.yz=rot(lp.yz,tt*(.17+.2*fract(sph*13.))+sph*9.); c=CRM*(edge>.5?.18:.014)*(.75+.25*sin(tt*.9+sph*70.)); }
+    else { ctr=vec2(0.,${BB.toFixed(3)}+.34+.04*sin(tt*.8)); lp.xz=rot(lp.xz,tt*.45+.5); c=WHT*(edge>.5?.38:.055)*(.72+.28*sin(tt*2.1)); }
+    p=vec3(ctr,zo)+lp;
+  } else if(status<4.5){ p=lp; float d=length(p.xz*vec2(.8,1.)); c=EMB*.085*exp(-d*d*.10)*(.45+.55*sph); }
+  else if(status<5.5){ p=lp; p.z=mod(lp.z+tt*(.35+.5*seed),8.)-4.6; float thr=exp(-sq(p.z/.9)); c=mix(EMB,HOT,step(.9,seed))*(.030+.11*thr)*(.4+seed); }
+  else if(status<6.5){ p=lp; c=vec3(.62,.50,.38)*.075*step(.5,fract(sph*5.)); }
+  else { p=lp+vec3(sin(tt*.21+seed*40.),cos(tt*.17+seed*31.),sin(tt*.19+seed*17.))*.07; c=EMB*.06*(.3+seed); }
+  if(u_mir>.5){ if((status>3.5&&status<4.5)||status>6.5)vis=0.; c*=.22*exp(-max(p.y,0.)*1.5); p.y=-p.y-.015; }
+`+DTAIL('5.2','.09');
+function buildArch(){
+  const R=rng(383), p=[], m=[], c=[], put=(x,y,z,st,seed,sph,size,cx,cy,e)=>{p.push(x,y,z);m.push(st,seed,sph,size);c.push(cx||0,cy||0,e||0)};
+  const NS=X4.choices.length, TAU=.24, DEP=.32, S=800, cl=[0]; let qx=AA, qy=0;
+  for(let i=1;i<=S;i++){const th=i/S*Math.PI,x=AA*Math.cos(th),y=BB*Math.sin(th);cl.push(cl[i-1]+Math.hypot(x-qx,y-qy));qx=x;qy=y}
+  const thAt=f=>{const tg=f*cl[S];let i=1;while(i<S&&cl[i]<tg)i++;return(i-1+(tg-cl[i-1])/(cl[i]-cl[i-1]||1))/S*Math.PI};
+  const pt=(th,k)=>{const x=AA*Math.cos(th),y=BB*Math.sin(th);let nx=x/(AA*AA),ny=y/(BB*BB);const l=Math.hypot(nx,ny)||1;return[x+nx/l*k*TAU/2,y+ny/l*k*TAU/2]};
+  const nd=X4.choices.filter(s=>s==='done').length, nl=X4.choices.filter(s=>s==='lean').length, rank=j=>Math.min(j,NS-1-j);
+  const stat=[]; [...Array(NS).keys()].sort((i,j)=>rank(i)-rank(j)||i-j).forEach((j,q)=>{stat[j]=q<nd?0:q<nd+nl?1:2}); stat[(NS-1)>>1]=3;
+  for(let j=0;j<NS;j++){ const t0=thAt((j+.05)/NS), t1=thAt((j+.95)/NS), Q=[pt(t0,-1),pt(t0,1),pt(t1,1),pt(t1,-1)], cx=(Q[0][0]+Q[1][0]+Q[2][0]+Q[3][0])/4, cy=(Q[0][1]+Q[1][1]+Q[2][1]+Q[3][1])/4, st=stat[j], sph=rank(j)/((NS-1)/2)+(j>NS/2?.017:0);
+    const L=Q.map(q=>[q[0]-cx,q[1]-cy]), ne=st===2?22:30, nf=[170,54,10,70][st], ns=[46,14,0,20][st];
+    for(let e=0;e<4;e++){const a=L[e],b=L[(e+1)%4];
+      for(let i=0;i<ne;i++){const u=(i+R())/ne;put(lerp(a[0],b[0],u),lerp(a[1],b[1],u),DEP/2,st,R(),sph,.017,cx,cy,1);put(lerp(a[0],b[0],u),lerp(a[1],b[1],u),-DEP/2,st,R(),sph,.015,cx,cy,1)}
+      for(let i=0;i<ne*.6;i++){const u=(i+R())/(ne*.6);put(a[0],a[1],lerp(-DEP/2,DEP/2,u),st,R(),sph,.016,cx,cy,1)}
+      for(let i=0;i<ns;i++){const u=R();put(lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(-DEP/2,DEP/2,R()),st,R(),sph,.020,cx,cy,0)} }
+    for(let i=0;i<nf;i++){const u=R(),v=R(),x=lerp(lerp(L[0][0],L[1][0],u),lerp(L[3][0],L[2][0],u),v),y=lerp(lerp(L[0][1],L[1][1],u),lerp(L[3][1],L[2][1],u),v);put(x,y,(i%4?1:-1)*DEP/2,st,R(),sph,.021,cx,cy,0)}
+    if(st>0)for(let e=0;e<4;e++){const a=Q[e],b=Q[(e+1)%4];for(let i=0;i<16;i++){const u=(i+R())/16;put(lerp(a[0],b[0],u),lerp(a[1],b[1],u),DEP/2,6,R(),u,.011)}} }
+  for(let gx=-5;gx<=5.01;gx+=.5)for(let i=0;i<140;i++){const u=(i+R())/140;put(gx,0,lerp(-4,4,u),4,R(),gx%1===0?1:0,.014)}
+  for(let gz=-4;gz<=4.01;gz+=.5)for(let i=0;i<200;i++){const u=(i+R())/200;put(lerp(-5,5,u),0,gz,4,R(),gz%1===0?1:0,.014)}
+  for(let i=0;i<3400;){const x=(R()*2-1)*(AA-TAU*.7), y=.02+R()*(BB-TAU*.7); if((x/(AA-TAU*.7))**2+(y/(BB-TAU*.7))**2>.92)continue; i++; put(x,y,R()*8,5,R(),0,.013+R()*.014)}
+  for(let i=0;i<2600;i++)put(lerp(-4,4,R()),R()*2.6,lerp(-3.5,3.5,R()),7,R(),0,.014+R()*.016);
+  return packG(p,m,c);
+}
+
+/* the three doors */
+const doors=[]; let doorsOn=false;
+const dEl={mem:$('#c-mem'),upd:$('#c-upd'),tree:$('#c-tree')}, dYear=$('#d-year'), dCount=$('#d-count');
+function doorsInit(){
+  const mkd=(id,cv,init)=>{let kit=null;try{kit=doorKit(cv)}catch(e){kit=null} if(!kit)return false; const d={id,cv,kit,t:id==='tree'?2:0,hov:0,hot:false,dirty:true,W:1,H:1,pr:1};
+    try{init(d)}catch(e){console.error(e);return false} doors.push(d);
+    const a=cv.closest('.door');a.addEventListener('pointerenter',()=>{d.hot=true});a.addEventListener('pointerleave',()=>{d.hot=false});a.addEventListener('focus',()=>{d.hot=true});a.addEventListener('blur',()=>{d.hot=false});return true};
+  const okM=mkd('mem',dEl.mem,d=>{d.P=d.kit.prog(MVS,FS);d.G=d.kit.geo(buildMem())});
+  const okU=mkd('upd',dEl.upd,d=>{d.P=d.kit.prog(AVS,FS);d.G=d.kit.geo(buildArch())});
+  const okT=mkd('tree',dEl.tree,d=>{d.P=d.kit.prog(TVS,FS);d.G=d.kit.geo(buildTree())});
+  if(!okM)drawMem(); if(!okU)drawUpd(); if(!okT)drawTree();
+  if(!okM||!okU||!okT)document.fonts&&document.fonts.ready&&document.fonts.ready.then(()=>{if(!okM)drawMem();if(!okU)drawUpd();if(!okT)drawTree()}).catch(()=>{});
+  html.classList.toggle('doors-gl',okM&&okU&&okT);
+  const size=()=>{doors.forEach(d=>{const r=d.cv.getBoundingClientRect(); if(r.width<2)return; d.pr=Math.min(devicePixelRatio||1,2); const w=Math.round(r.width*d.pr),h=Math.round(r.height*d.pr); if(d.cv.width!==w||d.cv.height!==h){d.cv.width=w;d.cv.height=h} d.W=r.width;d.H=r.height;d.dirty=true})};
+  size(); addEventListener('resize',size); if(window.ResizeObserver){const ro=new ResizeObserver(size);doors.forEach(d=>ro.observe(d.cv))}
+  if(window.IntersectionObserver)new IntersectionObserver(es=>{doorsOn=es[0].isIntersecting;if(doorsOn)doors.forEach(d=>d.dirty=true)},{rootMargin:'120px'}).observe($('#doors'));else doorsOn=true;
+}
+function drawDoor(d,dt){
+  const k=d.kit, gl=k.gl, t=d.t, mo=st.rm?0:1, base={u_asp:[d.H/d.W,1],u_time:t,u_pr:d.pr,u_px:d.H/2,u_mo:mo,u_k:k.hdr?1:.5,u_hov:d.hov,u_mir:0,u_sweep:-9,u_fade:1,u_play:1.2};
+  k.begin();
+  if(d.id==='mem'){ const cyc=18.5, ph=t%cyc, L=[2.95,.36,0], phi=(52+3.5*Math.sin(t*.16))*Math.PI/180, el=(24+1.6*Math.sin(t*.11+1))*Math.PI/180, D=8.2*(1-.07*d.hov);
+    const Cm=[L[0]-Math.cos(el)*Math.cos(phi)*D,L[1]+Math.sin(el)*D,L[2]+Math.cos(el)*Math.sin(phi)*D];
+    gl.useProgram(d.P.p); k.set(d.P,Object.assign(base,look(Cm,L),{u_foc:3.5*clamp(d.W/d.H/1.74,.55,1),u_play:mo?clamp(ph/10.5,0,1)*1.14-.05:1.2,u_fade:mo?1-ease((ph-17.5)/.8):1,u_sweep:mo?-2+(t*1.3)%13:-9}));
+    gl.bindVertexArray(d.G.vao); k.set(d.P,{u_mir:1}); gl.drawArrays(gl.POINTS,0,d.G.n); k.set(d.P,{u_mir:0}); gl.drawArrays(gl.POINTS,0,d.G.n);
+    k.end(.5,.45,.9,.8+.3*d.hov); }
+  else if(d.id==='tree'){ const cyc=19.5, ph=t%cyc, q=clamp(ph/11,0,1), play=mo?(q*q*(3-2*q)*.3+q*.7)*1.02:1.2, th=.6+t*.15, D=5.7-.4*d.hov;
+    gl.useProgram(d.P.p); k.set(d.P,Object.assign(base,look([Math.sin(th)*D,1.5,Math.cos(th)*D],[0,1.12,0]),{u_foc:3.15,u_play:play,u_fade:mo?1-ease((ph-18.5)/.8):1}));
+    gl.bindVertexArray(d.G.vao); gl.drawArrays(gl.POINTS,0,d.G.n);
+    k.end(.5,.42,.8,1+.3*d.hov);
+    const pl=Math.min(1,play), mi=pl*TMON, i0=Math.min(TMON-1,Math.floor(mi)), n=Math.round(TCUM[i0]+(TCUM[i0+1]-TCUM[i0])*(mi-i0)), y=new Date(T0+pl*TDAYS*864e5).getUTCFullYear()+'', ct=fmt(n)+' commits';
+    if(y!==d.ly){d.ly=y;dYear.textContent=y} if(ct!==d.lc&&(st.rm||(d.fc=(d.fc||0)+1)%3===0||pl>=1)){d.lc=ct;dCount.textContent=ct} }
+  else { const yaw=.10+.40*Math.sin(t*.21), el=.15+.03*Math.sin(t*.13), D=6.1*(1-.07*d.hov), L=[0,1.0,0];
+    gl.useProgram(d.P.p); k.set(d.P,Object.assign(base,look([L[0]+Math.sin(yaw)*Math.cos(el)*D,L[1]+Math.sin(el)*D,L[2]+Math.cos(yaw)*Math.cos(el)*D],L),{u_foc:3.0}));
+    gl.bindVertexArray(d.G.vao); k.set(d.P,{u_mir:1}); gl.drawArrays(gl.POINTS,0,d.G.n); k.set(d.P,{u_mir:0}); gl.drawArrays(gl.POINTS,0,d.G.n);
+    k.end(.5,.42,.9,.9+.3*d.hov); }
+}
+function doorsTick(dt){
+  if(!doors.length||st.booting||!doorsOn)return;
+  for(const d of doors){ if(st.rm&&!d.dirty)continue; d.dirty=false; d.t+=st.rm?0:dt; d.hov=lerp(d.hov,d.hot?1:0,1-Math.exp(-K*dt)); drawDoor(d,dt) }
+}
+doorsInit();
+
+/* ---------- controls ---------- */
+$$('#vseg button').forEach(b=>b.addEventListener('click',()=>setVariant(b.dataset.v,true)));
+$('#ringt').addEventListener('click',()=>setRing(!st.ring));
+$('#rmt').addEventListener('click',()=>setRm(!st.rm));
+$('#replay').addEventListener('click',()=>{if(st.rm)setRm(false);start()});
+$('#skip').addEventListener('click',finish);
+$$('#sseg button').forEach(b=>b.addEventListener('click',()=>setStorm(+b.dataset.n)));
+$('#camt').addEventListener('click',()=>setCam(!st.cam));
+$$('#dseg button').forEach(b=>b.addEventListener('click',()=>{setDur(+b.dataset.d);if(st.rm)setRm(false);start()}));
+$('#notesb').addEventListener('click',e=>{const o=$('#notes').classList.toggle('open');e.currentTarget.setAttribute('aria-pressed',o)});
+scrub.addEventListener('input',()=>{st.booting=false;st.T=scrub.value/1000;html.classList.toggle('booting',st.T<.9);if(st.T<.9)st.lastRip=-1});
+scrub.addEventListener('change',()=>scrub.blur());
+addEventListener('keydown',e=>{if(st.booting&&!e.metaKey&&!e.ctrlKey&&e.key!=='Tab'){finish();return} if((e.key==='r'||e.key==='R')&&!e.metaKey&&!e.ctrlKey&&document.activeElement===document.body)start()});
+addEventListener('pointerdown',e=>{if(st.booting&&!e.target.closest('#mock'))finish()});
+mq.addEventListener&&mq.addEventListener('change',e=>setRm(e.matches));
+let v0='console';try{v0=localStorage.getItem('v7boot.variant')||v0}catch(e){}
+if(!$(`.land[data-v="${v0}"]`))v0='console';
+setVariant(v0,false);setRing(true);setStorm(st.stormN);setCam(true);setDur(7.5);ringFrame(0);
+if(st.rm){html.classList.add('rm');$('#rmt').setAttribute('aria-pressed','true');finish();ringFrame(23)}else start();
+requestAnimationFrame(frame);
+})();
+</script>
+
+</body></html>

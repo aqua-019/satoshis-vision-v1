@@ -1,0 +1,1128 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Monero Upgrade VIII</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@1,6..72,200..800&display=swap">
+<style>
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--bg:#050506;--sf:#0D0D0F;--sf2:#14120F;--sf3:#1E1A14;--ink:245,239,230;--tx:#F5EFE6;--mut:rgba(245,239,230,.68);--low:rgba(245,239,230,.46);--line:rgba(245,239,230,.13);--d:#FF6600;--ac:#FF8C3B;--trk:#FFD9B8;--g:#2BD673;--g2:#8CFFB8;--mint:#7FE9C6;--dim:#8A938D;
+ --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--voice:"Newsreader",Georgia,"Times New Roman",serif}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}a{color:inherit}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ac);outline-offset:2px;border-radius:5px}
+.wrap{max-width:1360px;margin:0 auto;padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font:500 12px/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase}
+.top{display:flex;align-items:center;gap:12px;height:54px}
+.brand{display:inline-flex;align-items:center;gap:8px;height:36px;padding-right:4px;text-decoration:none;font:600 15px/1 var(--sans);color:var(--tx)}.brand svg{width:24px;height:24px;color:var(--d);flex:none;transition:filter .2s}.brand:hover svg,.brand:focus-visible svg{filter:drop-shadow(0 0 7px rgba(255,102,0,.75))}.brand:hover span{text-decoration:underline;text-underline-offset:3px}
+.crumb{color:var(--low)}.crumb i{font-style:normal;color:var(--tx)}
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut)}
+.chip.mock{color:var(--trk);box-shadow:inset 0 0 0 1px rgba(255,140,59,.5)}
+.sp{flex:1}
+.hero{padding:34px 0 26px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:end}
+.hero h1{margin:10px 0 0;font:italic 500 clamp(34px,5vw,58px)/1.02 var(--voice);letter-spacing:-.015em;text-wrap:balance}
+.hero h1 em{font-style:italic;color:var(--ac)}
+.hero .lede{margin:16px 0 0;color:var(--mut);font-size:17px;line-height:1.5;max-width:54ch;text-wrap:pretty}
+.asof{margin-top:16px;color:var(--low)}
+.asof b{color:var(--g2);font-weight:500}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:0;position:relative}
+.steps li{display:grid;grid-template-columns:62px 18px 1fr;gap:10px;align-items:start;padding:7px 0}
+.steps .d{color:var(--low);padding-top:2px;white-space:nowrap}
+.steps .n{position:relative;height:100%}
+.steps .n::before{content:"";position:absolute;left:8px;top:0;bottom:-14px;width:1px;background:linear-gradient(var(--line),var(--line))}
+.steps li:last-child .n::before{display:none}
+.steps .n::after{content:"";position:absolute;left:4px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 0 0 2px var(--g)}
+.steps li:nth-child(n+6) .n::after{box-shadow:inset 0 0 0 2px var(--ac);background:var(--ac)}
+.steps a{text-decoration:none;display:block}
+.steps a b{font-weight:500}.steps a span{display:block;color:var(--mut);font-size:13px;line-height:1.4;margin-top:1px}
+.steps a:hover b{text-decoration:underline;text-underline-offset:3px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.tile{background:var(--sf);padding:14px 16px 15px;min-width:0;display:block;text-decoration:none;position:relative}.tile:hover{background:var(--sf2)}.tile .k i{font-style:normal;float:right;color:var(--low)}
+.tile .k{color:var(--low)}.tile .v{margin-top:7px;font:500 20px/1.15 var(--sans);letter-spacing:-.01em}.tile p{margin:5px 0 0;font-size:13px;line-height:1.4;color:var(--mut)}
+.tile.none .v{color:var(--ac)}
+nav.loc{position:sticky;top:0;z-index:5;margin-top:26px;background:linear-gradient(var(--bg) 72%,rgba(5,5,6,0));padding:10px 0 14px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+nav.loc a{flex:none;text-decoration:none;height:32px;padding:0 11px;border-radius:8px;display:inline-flex;align-items:center;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);background:var(--sf)}
+nav.loc a:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+nav.loc a[aria-current="true"]{color:var(--tx);box-shadow:inset 0 0 0 1px var(--g)}
+section{padding:34px 0 8px;scroll-margin-top:56px}.per,.targl li{scroll-margin-top:70px}
+section>h2{margin:0;font:italic 500 30px/1.1 var(--voice);letter-spacing:-.01em}
+section>.sub{margin:8px 0 18px;color:var(--mut);max-width:70ch;text-wrap:pretty}
+.pv{display:inline-flex;align-items:center;gap:6px;color:var(--low)}.pv::before{content:"";width:6px;height:6px;background:var(--g)}
+.card{background:var(--sf);border-radius:12px;box-shadow:0 0 0 1px var(--line);min-width:0}
+/* choices */
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.col h3{margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.col h3 i{font-style:normal;margin-left:auto;color:var(--low)}
+.col h3::before{content:"";width:10px;height:10px;border-radius:50%}
+.col.done h3::before{background:var(--g)}.col.lean h3::before{background:none;box-shadow:inset 0 0 0 2px var(--g)}.col.open h3::before{background:none;box-shadow:inset 0 0 0 2px var(--ac);border-radius:2px}
+.ch{display:block;padding:11px 13px 12px;margin-bottom:8px;position:relative}.ch a.main{text-decoration:none}
+.ch::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--g)}
+.col.lean .ch::before{background:repeating-linear-gradient(var(--g) 0 4px,transparent 4px 8px)}.col.open .ch::before{background:var(--ac)}
+.ch b{font-weight:500;display:block}.ch p{margin:3px 0 0;font-size:13px;line-height:1.42;color:var(--mut)}.ch small{display:block;margin-top:6px;font:12px/1.3 var(--mono);color:var(--low);letter-spacing:.03em}
+.ch:hover{box-shadow:0 0 0 1px rgba(245,239,230,.3)}
+/* poll + when */
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+.pad{padding:16px 18px 18px}
+.pad h3{margin:0 0 4px;font:500 16px/1.3 var(--sans)}.pad>p{margin:0 0 14px;font-size:13px;color:var(--mut);line-height:1.45}
+.prow{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-bottom:13px}
+.prow .q{font-size:14px;line-height:1.35}.prow .q b{font:500 12px/1 var(--mono);color:var(--low);margin-right:7px;text-transform:uppercase}
+.bar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:rgba(245,239,230,.05)}
+.bar span{display:grid;place-items:center;font:500 12px/1 var(--mono);color:#050506;min-width:0}
+.bar .s0{background:var(--g2)}.bar .s1{background:var(--g)}.bar .s2{background:#3d4541;color:var(--tx)}.bar .s3{background:var(--d)}
+.lg{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:12px;color:var(--mut)}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg{display:block;max-width:100%}
+.scroll{overflow-x:auto}
+/* proposals */
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:14px}
+.prop{padding:0;display:flex;flex-direction:column;overflow:hidden;position:relative}.prop h3 a{text-decoration:none}
+.prop .viz{height:112px;overflow:hidden;background:radial-gradient(120% 140% at 50% 0%,#0f1512,#08090a 70%);box-shadow:0 1px 0 var(--line);display:grid;place-items:center}
+.prop .viz svg{width:300px;height:112px;flex:none}
+.prop .bd{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.prop .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.prop h3{margin:0;font:500 16px/1.25 var(--sans)}
+.st{flex:none;height:22px;padding:0 7px;border-radius:5px;display:inline-flex;align-items:center;font:500 12px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut)}
+.st.done{color:#050506;background:var(--g);box-shadow:none}.st.lean{color:var(--g2);box-shadow:inset 0 0 0 1px rgba(43,214,115,.5)}.st.rev{color:var(--mint);box-shadow:inset 0 0 0 1px rgba(127,233,198,.4)}.st.open,.st.warn{color:var(--trk);box-shadow:inset 0 0 0 1px rgba(255,102,0,.6)}.st.draft{color:var(--dim)}
+.prop .one{margin:0;font-size:14px;line-height:1.42}.prop .det{margin:0;font-size:13px;line-height:1.42;color:var(--mut)}
+.prop .who{margin-top:auto;padding-top:6px;font:12px/1.5 var(--mono);color:var(--low);letter-spacing:.03em}
+.prop:hover{box-shadow:0 0 0 1px rgba(245,239,230,.3)}
+/* curves */
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.cmp{display:grid;gap:14px}
+.cmp .r{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:center}
+.cmp .r>span{font-size:13px;color:var(--mut);line-height:1.3}
+.bb{display:grid;gap:4px}
+.bb div{display:flex;align-items:center;gap:8px;font:500 12px/1 var(--mono);color:var(--mut);white-space:nowrap}
+.bb i{display:block;height:14px;border-radius:3px;background:var(--dim);min-width:2px}
+.bb .n i{background:var(--g)}.bb .w i{background:var(--d)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font:500 12px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--low);text-align:left;padding:8px 12px;white-space:nowrap}
+td{padding:9px 12px;box-shadow:0 -1px 0 var(--line);vertical-align:top;line-height:1.4}
+td.m{font-family:var(--mono);font-size:13px;white-space:nowrap}td.q{color:var(--mut);font-size:13px}
+td a{text-decoration:none}td a:hover{text-decoration:underline;text-underline-offset:3px}
+.note{margin:12px 0 0;font-size:13px;color:var(--low);line-height:1.45;max-width:80ch}
+/* repos */
+.repos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.repo{padding:14px 16px 12px}
+.repo .hd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.repo h3{margin:0;font:500 15px/1.3 var(--mono);letter-spacing:-.01em;overflow-wrap:anywhere}.repo h3 a{text-decoration:none}.repo h3 a:hover{text-decoration:underline;text-underline-offset:3px}
+.repo .role{color:var(--low);font-size:13px}
+.repo .state{margin:6px 0 10px;font-size:13px;color:var(--mut);line-height:1.42}
+.lane{position:relative;height:34px;margin:0 6px}
+.lane::before{content:"";position:absolute;left:-6px;right:-6px;top:10px;height:2px;border-radius:1px;background:linear-gradient(90deg,rgba(43,214,115,.15),rgba(43,214,115,.75))}
+.lane button{position:absolute;top:1px;width:20px;height:20px;margin-left:-10px;border-radius:50%;display:grid;place-items:center}
+.lane button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--g2);box-shadow:0 0 10px rgba(140,255,184,.7)}
+.lane button.m::before{background:var(--d);box-shadow:0 0 10px rgba(255,102,0,.8)}.lane button.t::before{background:none;box-shadow:inset 0 0 0 2px var(--trk);border-radius:50%/35%;width:9px;height:14px}.lane button.x::before{background:var(--dim);box-shadow:none;border-radius:2px}.lane button.c::before{width:6px;height:6px}
+.lane button[aria-pressed="true"]{box-shadow:0 0 0 1.5px var(--tx)}
+.lane .tk{position:absolute;top:22px;font:12px/1 var(--mono);color:var(--low);transform:translateX(-50%);white-space:nowrap}
+.repo .ev{margin:4px 0 0;min-height:38px;font-size:13px;line-height:1.42;color:var(--tx)}.repo .ev b{font:500 12px/1 var(--mono);color:var(--low);margin-right:7px;text-transform:uppercase;letter-spacing:.05em}
+/* chat */
+.chat{padding:0;overflow:hidden}
+.tabs{display:flex;gap:0;overflow-x:auto;box-shadow:0 1px 0 var(--line);scrollbar-width:none}
+.tabs button{flex:none;height:42px;padding:0 13px;font:500 12px/1 var(--mono);letter-spacing:.04em;color:var(--mut);white-space:nowrap;box-shadow:inset 0 -2px 0 transparent}
+.tabs button[aria-selected="true"]{color:var(--tx);box-shadow:inset 0 -2px 0 var(--g)}
+.tabs button i{font-style:normal;color:var(--low);margin-left:6px}
+.logv{max-height:520px;overflow:auto;padding:6px 0;background:#08090a;scrollbar-width:thin}
+.day{position:sticky;top:0;background:#08090a;padding:8px 16px 6px;color:var(--low);z-index:1}
+.msg{display:grid;grid-template-columns:52px 118px minmax(0,1fr) 30px;gap:10px;padding:5px 16px;align-items:baseline;font-size:14px;line-height:1.45}
+.msg:hover{background:rgba(245,239,230,.04)}
+.msg .t{font:12px/1.6 var(--mono);color:var(--low)}.msg .w{font:500 13px/1.5 var(--mono);color:var(--g2);overflow-wrap:anywhere}.msg .w small{display:block;font:12px/1.2 var(--mono);color:var(--low)}.msg .w a{color:inherit;font:inherit;text-align:left;text-decoration:none}.msg .w a:hover{text-decoration:underline;text-underline-offset:3px;color:var(--g2)}
+.msg>a{color:var(--low);text-decoration:none;font:12px/1.6 var(--mono);text-align:right}.msg>a:hover{color:var(--tx)}
+/* people */
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:10px}
+.per{padding:12px 14px 12px;display:grid;gap:4px}
+.per .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.per .nm b{font:500 15px/1.3 var(--mono)}.per .nm b a{text-decoration:none}.per .nm b a:hover{text-decoration:underline;text-underline-offset:3px}.per .nm span{font-size:13px;color:var(--low)}
+.per p{margin:0;font-size:13px;line-height:1.42;color:var(--mut)}
+.per .lk{display:flex;gap:12px;margin-top:4px;font:12px/1.3 var(--mono);letter-spacing:.03em}
+.per .lk a{color:var(--mut);text-decoration:none}.per .lk a:hover{color:var(--tx);text-decoration:underline;text-underline-offset:3px}.per .lk span{color:var(--low)}
+.sig{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.sig li{display:grid;grid-template-columns:62px 220px minmax(0,1fr);gap:12px;padding:10px 16px;box-shadow:0 -1px 0 var(--line);font-size:14px;line-height:1.42}
+.sig li:first-child{box-shadow:none}.sig .d{color:var(--low)}.sig a{text-decoration:none;font-weight:500}.sig a:hover{text-decoration:underline;text-underline-offset:3px}.sig span{color:var(--mut)}
+footer{margin:40px 0 0;padding:22px 0 60px;box-shadow:0 -1px 0 var(--line);color:var(--low);font-size:13px;line-height:1.5}
+footer p{margin:0 0 8px;max-width:86ch}
+@media (max-width:980px){.hero{grid-template-columns:1fr;gap:26px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.board,.two,.cgrid,.repos{grid-template-columns:1fr}}
+@media (max-width:560px){.crumb,.top .next{display:none}.steps li{grid-template-columns:52px 18px 1fr}.msg{grid-template-columns:44px minmax(0,1fr) 26px}.msg .w{grid-column:2}.msg .x{grid-column:2/3}.msg a{grid-row:1;grid-column:3}.sig li{grid-template-columns:52px minmax(0,1fr)}.sig span{grid-column:2}.cmp .r{grid-template-columns:1fr;gap:5px}section>h2{font-size:26px}}
+@media (prefers-reduced-motion:no-preference){.steps li:last-child .n::after{animation:pl 2.4s ease-in-out infinite}@keyframes pl{50%{box-shadow:inset 0 0 0 2px var(--ac),0 0 0 6px rgba(255,140,59,.18)}}}
+
+/* links inside cards: the title covers the card, names and numbers sit above it */
+a.main::after{content:"";position:absolute;inset:0;border-radius:12px}
+a.pn,a.num,a.src{position:relative;z-index:1;text-decoration:underline;text-decoration-color:rgba(245,239,230,.3);text-underline-offset:3px}
+a.pn:hover,a.num:hover,a.src:hover{text-decoration-color:currentColor;color:var(--tx)}
+a.src{color:var(--mut);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:8px;background:var(--sf3);padding:8px 12px;border-radius:8px;z-index:20}.skip:focus{left:16px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.nojs{max-width:1240px;margin:20px auto;padding:0 16px;color:var(--trk)}
+.gap{margin-top:14px}
+.lg .k0{background:var(--g2)}.lg .k1{background:var(--g)}.lg .k2{background:#3d4541}.lg .k3{background:var(--d)}
+svg.fix{max-width:none}
+/* header: live state and next meeting */
+.chip.live,.chip.next{text-decoration:none;gap:7px}
+.chip.live i{width:7px;height:7px;border-radius:50%;background:var(--g);flex:none}
+.chip.live.stale{color:var(--trk);box-shadow:inset 0 0 0 1px rgba(255,140,59,.5)}.chip.live.stale i{background:var(--ac)}
+.chip.live.off i{background:var(--dim)}
+.chip.next{color:var(--mint);box-shadow:inset 0 0 0 1px rgba(127,233,198,.35)}
+.chip.next:hover,.chip.live:hover{color:var(--tx)}
+.asof span{white-space:nowrap}.asof .gl{color:var(--mint)}.asof .late{color:var(--trk)}
+.delta{margin:12px 0 0;font-size:14px;color:var(--trk)}.delta a{color:var(--tx);margin-left:8px}
+.err{margin:14px 0 0;padding:12px 14px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,102,0,.6);color:var(--trk);font-size:14px}.err button{margin-left:10px;text-decoration:underline;text-underline-offset:3px;color:var(--tx)}
+/* targets */
+.targl{margin:14px 0 0;padding:0 0 0 22px;columns:2 320px;column-gap:28px;font-size:14px;line-height:1.5}
+.targl li{break-inside:avoid;margin-bottom:4px}.targl li>a{font-weight:500;text-decoration:none}.targl li>a:hover{text-decoration:underline;text-underline-offset:3px}
+.targl .t{color:var(--g)}.targl .m{color:var(--mint)}.targl .x{color:var(--d)}.targl span{color:var(--mut)}
+.targl li.past{opacity:.55}.targl li.past::after{content:" · date passed";font:12px/1 var(--mono);color:var(--low)}
+/* repos: links and the live reading */
+.lane .tk.a{transform:none;margin-left:-6px}.lane .tk.z{transform:translateX(-100%);margin-left:6px}
+.repo .lks{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font:12px/1.4 var(--mono);letter-spacing:.03em}
+.repo .lks a{color:var(--mut);text-decoration:none}.repo .lks a:hover{color:var(--tx);text-decoration:underline;text-underline-offset:3px}
+.repo .lv{margin:8px 0 0;padding-top:8px;box-shadow:0 -1px 0 var(--line);font-size:13px;line-height:1.42;color:var(--mut);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.repo .lv b{font:500 12px/1 var(--mono);color:var(--mint);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.repo .lv a{text-decoration:none;color:var(--tx);overflow-wrap:anywhere}.repo .lv a:hover{text-decoration:underline;text-underline-offset:3px}
+td small{display:block;margin-top:4px;font:12px/1.35 var(--mono);color:var(--low);white-space:normal;min-width:150px}
+td small.gl{color:var(--mint)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ac);margin-right:6px;vertical-align:1px}
+.per:target{box-shadow:0 0 0 1px var(--g),0 0 0 5px rgba(43,214,115,.14)}
+.targl li:target{color:var(--tx)}
+/* new and changed data */
+.nw{display:inline-block;margin-left:8px;height:18px;padding:0 6px;border-radius:5px;background:var(--d);color:#050506;font:500 12px/18px var(--mono);letter-spacing:.05em;text-transform:uppercase;vertical-align:1px;white-space:nowrap}
+.card[data-fresh],.tile[data-fresh]{box-shadow:0 0 0 1px rgba(255,140,59,.75)}
+.tile[data-fresh]{z-index:1}
+.steps li[data-fresh] b,.sig li[data-fresh]>a{color:var(--trk)}
+tr[data-fresh]>td:first-child,.msg[data-fresh]{box-shadow:inset 3px 0 0 var(--ac),0 -1px 0 var(--line)}
+.msg[data-fresh]{box-shadow:inset 3px 0 0 var(--ac)}
+.lane button[data-fresh]{box-shadow:0 0 0 1.5px var(--ac)}
+.tabs button .n{color:var(--trk)}
+@media (prefers-reduced-motion:no-preference){
+ .card[data-pulse],.tile[data-pulse]{animation:ring 1.7s ease-out 3}
+ @keyframes ring{0%{box-shadow:0 0 0 1px var(--ac),0 0 0 0 rgba(255,140,59,.6)}100%{box-shadow:0 0 0 1px rgba(255,140,59,.75),0 0 0 16px rgba(255,140,59,0)}}
+ tr[data-pulse]>td,.msg[data-pulse],.steps li[data-pulse],.sig li[data-pulse],.targl li[data-pulse]{animation:wash 1.7s ease-out 3}
+ @keyframes wash{0%{background-color:rgba(255,140,59,.24)}100%{background-color:rgba(255,140,59,0)}}
+ .lane button[data-pulse]::after{content:"";position:absolute;inset:-2px;border-radius:50%;animation:ring2 1.7s ease-out 3}
+ @keyframes ring2{0%{box-shadow:0 0 0 0 rgba(255,140,59,.7)}100%{box-shadow:0 0 0 12px rgba(255,140,59,0)}}
+ .chip.live i{animation:beat 2.6s ease-in-out infinite}
+ @keyframes beat{50%{box-shadow:0 0 0 5px rgba(43,214,115,.16)}}
+ .chip.live.stale i,.chip.live.off i{animation:none}
+ .chip.live.bump{animation:bump 1.2s ease-out 2}
+ @keyframes bump{0%{box-shadow:inset 0 0 0 1px var(--g),0 0 0 0 rgba(43,214,115,.6)}100%{box-shadow:inset 0 0 0 1px var(--line),0 0 0 12px rgba(43,214,115,0)}}
+ .dot{animation:dotp 2.2s ease-in-out infinite}
+ @keyframes dotp{50%{box-shadow:0 0 0 4px rgba(255,140,59,.22)}}
+ .now circle{animation:nowp 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+ @keyframes nowp{50%{opacity:.45}}
+}
+@media (max-width:420px){.top .chip.mock{display:none}.top{gap:8px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* ---------- mockup 3 ---------- */
+.tick{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border-radius:9px;background:var(--sf);box-shadow:0 0 0 1px var(--line);font-size:14px;overflow:hidden;white-space:nowrap}
+.tick b{color:var(--g2);flex:none;display:inline-flex;align-items:center;gap:7px}.tick b::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--g)}
+.tick .tk-t{color:var(--low);flex:none}.tick a{min-width:0;overflow:hidden;text-overflow:ellipsis;text-decoration:none;color:var(--tx)}.tick a:hover{text-decoration:underline;text-underline-offset:3px}
+.tick .tk-n{margin-left:auto;color:var(--low);flex:none}
+.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:36px;padding:30px 0 22px}
+.hero h1{font-size:clamp(34px,4.3vw,56px)}
+.hero h1 em{display:inline-block;white-space:nowrap;vertical-align:baseline}
+.brief{margin:20px 0 0;display:grid;gap:12px}
+.brief div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:baseline}
+.brief dt{font:500 12px/1.5 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--g2)}
+.brief dd{margin:0;font-size:16px;line-height:1.5;color:var(--mut);text-wrap:pretty}
+.field{margin:0;position:relative;border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0c1410,#060708 72%);box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;min-height:440px}
+.field canvas{display:block;width:100%;flex:1;min-height:300px}
+.fhud{position:absolute;left:14px;right:14px;top:12px;display:flex;justify-content:space-between;gap:10px;color:var(--mut);pointer-events:none}
+.fhud span:last-child{color:var(--g2)}
+.fctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px 0}
+.seg{display:inline-flex;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.seg button{height:32px;padding:0 12px;font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.seg button[aria-pressed="true"]{background:var(--g);color:#050506}
+.ghost{height:32px;padding:0 12px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.ghost:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+.field figcaption{padding:10px 14px 14px;font-size:13px;line-height:1.45;color:var(--mut)}
+.field figcaption b{color:var(--trk);margin-right:8px;box-shadow:inset 0 0 0 1px rgba(255,140,59,.5);padding:2px 6px;border-radius:4px}
+section.first{padding-top:14px}
+.pipe{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;position:relative}
+.pipe li{position:relative;padding:0 14px 0 0}
+.pipe li::before{content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:var(--line)}
+.pipe li:last-child::before{right:auto;width:28px}
+.pipe a{display:block;text-decoration:none;position:relative;padding-top:38px}
+.pipe .dot2{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--bg);display:grid;place-items:center;box-shadow:inset 0 0 0 2px var(--dim)}
+.pipe .dot2 i{width:12px;height:12px;border-radius:50%}
+.pipe li.rev .dot2{box-shadow:inset 0 0 0 2px var(--mint)}.pipe li.rev .dot2 i{background:var(--mint)}
+.pipe li.lean .dot2{box-shadow:inset 0 0 0 2px var(--g)}.pipe li.lean .dot2 i{background:var(--g)}
+.pipe li.open .dot2{box-shadow:inset 0 0 0 2px var(--ac)}.pipe li.open .dot2 i{background:var(--ac)}
+.pipe li.none .dot2{box-shadow:inset 0 0 0 2px var(--dim)}.pipe li.none .dot2 i{background:none;box-shadow:inset 0 0 0 2px var(--dim);border-radius:2px}
+.pipe .nm{font:500 12px/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--low)}
+.pipe .st2{display:block;margin-top:4px;font:500 19px/1.2 var(--sans);letter-spacing:-.01em;color:var(--tx)}
+.pipe li.none .st2,.pipe li.open .st2{color:var(--ac)}
+.pipe p{margin:6px 0 0;font-size:13px;line-height:1.42;color:var(--mut);max-width:30ch}
+.pipe a:hover .st2{text-decoration:underline;text-underline-offset:3px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:32px;align-items:start}
+.side{position:sticky;top:58px;margin-top:34px}
+.wire{display:flex;flex-direction:column;max-height:calc(100vh - 74px);padding:0;overflow:hidden}.wire .whd,.wire .wtabs,.wire .wsrc{flex:none}
+.wire .whd{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.wire h2{margin:0;font:italic 500 24px/1.1 var(--voice)}
+.wire .wst{color:var(--g2);margin-right:auto}.wire .wst.rp{color:var(--trk)}
+.wtabs{display:flex;gap:6px;padding:2px 14px 10px;overflow-x:auto;scrollbar-width:none;box-shadow:0 1px 0 var(--line)}
+.wtabs button{flex:none;height:28px;padding:0 9px;border-radius:7px;font:500 12px/1 var(--mono);letter-spacing:.04em;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap}
+.wtabs button i{font-style:normal;color:var(--low);margin-left:5px}
+.wtabs button[aria-selected="true"]{color:#050506;background:var(--tx);box-shadow:none}.wtabs button[aria-selected="true"] i{color:rgba(5,5,6,.6)}
+.wlist{overflow:auto;min-height:120px;flex:1;background:#08090a;scrollbar-width:thin}
+.wday{position:sticky;top:0;z-index:1;background:#08090a;padding:9px 14px 6px;color:var(--low)}
+.wi{display:grid;grid-template-columns:44px minmax(0,1fr) 18px;gap:8px;padding:7px 14px 8px;position:relative;font-size:14px;line-height:1.42}
+.wi::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--dim)}
+.wi.gh::before{background:var(--mint)}.wi.chat::before{background:var(--g)}.wi.news::before{background:var(--tx)}.wi.off::before{background:var(--d)}.wi.out::before{background:var(--trk)}
+.wi:hover{background:rgba(245,239,230,.04)}
+.wi .t{font:12px/1.65 var(--mono);color:var(--low)}
+.wi .hd2{display:block;font:500 12px/1.5 var(--mono);letter-spacing:.03em;color:var(--mut)}
+.wi .hd2 b{font-weight:500;color:var(--g2)}.wi .hd2 a{color:inherit;text-decoration:none}.wi .hd2 a:hover{text-decoration:underline;text-underline-offset:3px}
+.wi.gh .hd2 b{color:var(--mint)}.wi.news .hd2 b{color:var(--tx)}.wi.off .hd2 b{color:var(--ac)}.wi.out .hd2 b{color:var(--trk)}
+.wi>a{color:var(--low);text-decoration:none;font:12px/1.65 var(--mono);text-align:right}.wi>a:hover{color:var(--tx)}
+.wempty{padding:18px 14px;font-size:14px;line-height:1.5;color:var(--mut)}.wempty a{color:var(--tx)}
+.wsrc{padding:10px 14px 12px;box-shadow:0 -1px 0 var(--line)}
+.wsrc b{color:var(--low)}
+.wsrc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:13px;line-height:1.4}
+.wsrc li{display:grid;grid-template-columns:10px minmax(0,1fr);gap:8px;align-items:baseline;color:var(--mut)}
+.wsrc li i{width:7px;height:7px;border-radius:50%;background:var(--g);transform:translateY(-1px)}.wsrc li.off i{background:none;box-shadow:inset 0 0 0 1.5px var(--ac)}
+.wsrc a{color:var(--tx);text-decoration:none}.wsrc a:hover{text-decoration:underline;text-underline-offset:3px}
+.rail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;counter-reset:st}
+.rail li{counter-increment:st}
+.rail a{display:block;height:100%;text-decoration:none;padding:12px 14px 13px;border-radius:12px;background:var(--sf);box-shadow:0 0 0 1px var(--line);position:relative}
+.rail a:hover{box-shadow:0 0 0 1px rgba(245,239,230,.3)}
+.rail .d{display:flex;align-items:center;gap:8px;color:var(--low)}.rail .d::before{content:counter(st);display:grid;place-items:center;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--g);color:var(--g2);font:500 12px/1 var(--mono)}
+.rail li.late .d::before{box-shadow:none;background:var(--ac);color:#050506}
+.rail b{display:block;margin-top:8px;font:500 16px/1.25 var(--sans)}.rail span.x{display:block;margin-top:4px;font-size:13px;line-height:1.42;color:var(--mut)}
+.meter{display:flex;height:30px;border-radius:8px;overflow:hidden;margin:0 0 14px;background:var(--sf)}
+.meter span{display:flex;align-items:center;gap:8px;padding:0 12px;font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;min-width:0;overflow:hidden}
+.meter .done{background:var(--g);color:#050506}.meter .lean{background:repeating-linear-gradient(135deg,rgba(43,214,115,.5) 0 6px,rgba(43,214,115,.28) 6px 12px);color:var(--tx)}.meter .open{background:rgba(255,102,0,.28);color:var(--trk);box-shadow:inset 0 0 0 1px rgba(255,102,0,.6)}
+.col .ch.x{display:none}.col.all .ch.x{display:block}
+.col .tog{display:block;width:100%;height:34px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line);font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.col .tog:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+details.more{margin-top:12px}
+details.more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:9px;box-shadow:inset 0 0 0 1px var(--line);font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"+";font-size:14px;color:var(--low)}details.more[open]>summary::before{content:"−"}
+details.more>summary:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+details.more[open]>summary{margin-bottom:12px}
+.h3{margin:22px 0 10px;font:500 16px/1.3 var(--sans)}
+.rel{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.rel a{display:inline-flex;align-items:baseline;gap:8px;height:34px;padding:0 12px;border-radius:9px;background:var(--sf);box-shadow:0 0 0 1px var(--line);text-decoration:none;font-size:14px;line-height:34px}
+.rel a b{font:500 12px/34px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--low)}.rel a:hover{box-shadow:0 0 0 1px rgba(245,239,230,.3)}
+.repos{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}
+.props{grid-template-columns:repeat(auto-fill,minmax(262px,1fr))}
+.people{grid-template-columns:repeat(auto-fill,minmax(262px,1fr))}
+@media (prefers-reduced-motion:no-preference){
+ .wi.in{animation:wash 1.6s ease-out 1,slide .5s cubic-bezier(.2,.7,.2,1) 1}
+ @keyframes slide{0%{opacity:0;transform:translateY(-8px)}100%{opacity:1;transform:none}}
+ .tick a.sw{animation:slide .45s cubic-bezier(.2,.7,.2,1) 1}
+}
+@media (max-width:1179px){.cols{grid-template-columns:minmax(0,1fr);gap:0}.side{display:none}.wire{max-height:560px;margin-top:6px}.wire.inmain{margin-top:30px}}
+@media (max-width:980px){.hero{grid-template-columns:1fr}.field{min-height:380px}.pipe{grid-template-columns:repeat(5,minmax(190px,1fr));overflow-x:auto;scrollbar-width:none;padding-bottom:4px}}
+@media (max-width:560px){.brief div{grid-template-columns:1fr;gap:2px}.tick .tk-n{display:none}.field{min-height:340px}.field canvas{min-height:230px}.meter span b{display:none}}
+
+/* ---------- mockup 4: tokens as three numbers and a role (PASSERT-45), then the calm register ---------- */
+:root{
+ --bg:oklch(11.6% 0.003 285.9);      /* ground */
+ --sf:oklch(16.0% 0.004 285.9);      /* surface: cards */
+ --tx:oklch(95.4% 0.014 78.3);       /* ink: text, marks, selection */
+ --d:oklch(69.6% 0.204 43.5);        /* accent, reserved: not decided / at risk */
+ --ac:oklch(75.3% 0.166 52.0);       /* accent on small text and lines */
+ --trk:oklch(90.9% 0.061 62.9);      /* accent as text on dark */
+ --g:oklch(77.2% 0.193 151.8);       /* state: done, in place */
+ --g2:oklch(91.4% 0.145 155.1);      /* state: done, as text */
+ --dim:oklch(65.4% 0.014 156.8);     /* inactive marks */
+ --mint:var(--tx);                   /* retired: meetings and reviews now take ink and a shape */
+ --ease:cubic-bezier(.165,.84,.44,1);--t1:.2s;--t2:.344s;--t3:.414s}
+body{font-variant-numeric:lining-nums tabular-nums}
+a,button,summary{transition:color var(--t1) linear,background-color var(--t1) linear,box-shadow var(--t1) linear}
+section>.sub{max-width:62ch}
+/* no continuous motion beside text that is read (PASSERT-22) */
+.chip.live i,.dot,.now circle,.steps li:last-child .n::after{animation:none!important}
+.wi.in{animation:arrive var(--t3) var(--ease) 1}.tick a.sw{animation:arrive var(--t2) var(--ease) 1}
+@keyframes arrive{0%{opacity:0}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wi.in,.tick a.sw{animation:none}}
+/* one bar, always in the same place */
+.hbar{position:sticky;top:0;z-index:10;background:color-mix(in oklab,var(--bg) 92%,transparent);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line)}
+.hbar .top{height:54px;gap:14px}
+.hbar nav.loc{position:static;margin:0 auto 0 6px;padding:0;background:none;gap:2px;min-width:0}
+.hbar nav.loc a{height:30px;padding:0 10px;background:none;box-shadow:none;border-radius:7px}
+.hbar nav.loc a:hover{box-shadow:none;background:rgba(245,239,230,.07)}
+.hbar nav.loc a[aria-current="true"]{box-shadow:none;background:var(--tx);color:var(--bg)}
+section,.per,.targl li,.notes li,.rail li,.ch,.prop{scroll-margin-top:70px}
+.chip.mock{color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.chip.next{color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+.chip.live{cursor:default}
+.tick{margin-top:14px}
+.tick .tb{flex:none;width:28px;height:28px;border-radius:7px;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);font-size:16px;line-height:1}
+.tick .tb:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}.tick .tk-n{margin-left:auto}
+/* first screen: the purpose, the one thing that stands out, the route */
+.hero{padding:22px 0 14px;gap:32px;scroll-margin-top:70px}
+.hero h1{font-size:clamp(30px,3.3vw,44px);line-height:1.06}
+.hero h1 em{color:var(--tx);font-weight:700;display:inline;white-space:normal}
+.verdict{margin:14px 0 0;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.verdict .mono{color:var(--low)}
+.verdict b{font:600 26px/1.1 var(--sans);letter-spacing:-.01em;color:var(--ac)}
+.verdict span:last-child{font-size:14px;color:var(--mut)}
+.brief{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:6px;counter-reset:b}
+.brief li{counter-increment:b}
+.brief button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;width:100%;text-align:left;padding:10px 12px 11px;border-radius:11px;box-shadow:inset 0 0 0 1px var(--line);background:none}
+.brief button::before{content:counter(b);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--dim);font:500 12px/1 var(--mono);color:var(--mut);margin-top:1px}
+.brief button b{display:block;font:500 12px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}
+.brief button span{display:block;margin-top:2px;font-size:15px;line-height:1.45;color:var(--mut)}
+.brief button:hover{box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+.brief button[aria-pressed="true"]{background:var(--sf);box-shadow:inset 0 0 0 1px rgba(245,239,230,.45)}
+.brief button[aria-pressed="true"]::before{background:var(--tx);color:var(--bg);box-shadow:none}
+.brief button[aria-pressed="true"] b,.brief button[aria-pressed="true"] span{color:var(--tx)}
+.asof{margin-top:12px}.asof b{color:var(--tx)}
+.field{min-height:0;background:radial-gradient(120% 90% at 50% 40%,oklch(15% 0.006 285.9),oklch(10% 0.003 285.9) 72%)}
+.field canvas{min-height:270px}
+.fhud span:last-child{color:var(--tx)}
+.gauge{padding:2px 14px 0}
+.gax{position:relative;height:30px;margin:14px 0 6px;border-radius:4px;background:linear-gradient(90deg,rgba(245,239,230,.05),rgba(245,239,230,.12))}
+.gax::before{content:"";position:absolute;left:64%;top:-6px;bottom:-6px;width:0;border-left:1.5px dashed rgba(245,239,230,.7)}
+.gax .tgt{position:absolute;left:64%;top:-20px;transform:translateX(-50%);color:var(--mut);white-space:nowrap}
+.gax i{position:absolute;top:3px;height:10px;left:0;border-radius:3px;transition:width var(--t3) var(--ease),background-color var(--t2) linear}
+.gax i.known{background:var(--tx)}.gax i.rum{top:17px;background:var(--d)}.gax i.rum.ok{background:none;box-shadow:inset 0 0 0 2px var(--g)}
+.gauge dl,.anon{margin:0;display:grid;gap:3px}
+.gauge dl div,.anon div{display:flex;align-items:baseline;gap:8px;justify-content:space-between;font-size:13px;color:var(--mut)}
+.gauge dt{display:flex;align-items:center;gap:7px}.gauge dt i{width:10px;height:10px;border-radius:2px;flex:none}
+.gauge dt i.k{background:var(--tx)}.gauge dt i.r{background:var(--d)}.gauge dt i.r.ok{background:none;box-shadow:inset 0 0 0 2px var(--g)}
+.gauge dd,.anon dd{margin:0;font:500 15px/1.2 var(--mono);color:var(--tx);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--tx);color:var(--bg)}
+.fcap{font-size:13px;color:var(--mut);min-width:0}
+.field figcaption b{color:var(--mut);box-shadow:inset 0 0 0 1px var(--line)}
+@media (prefers-reduced-motion:reduce){.gax i{transition:none}}
+/* states: a shape and a word for every colour (PASSERT-46) */
+.pipe li.rev .dot2{box-shadow:inset 0 0 0 2px var(--tx)}.pipe li.rev .dot2 i{background:none;box-shadow:inset 0 0 0 2px var(--tx);width:12px;height:12px}
+.pipe p{max-width:28ch}
+.rail li.late .d::before{background:none;box-shadow:inset 0 0 0 1.5px var(--g);color:var(--g2)}
+.rail .d::before{box-shadow:inset 0 0 0 1.5px var(--dim);color:var(--mut)}.rail li.late .d::before{box-shadow:inset 0 0 0 1.5px var(--tx);color:var(--tx)}
+.st.rev{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.4)}
+.bar .s3,.lg .k3{background:repeating-linear-gradient(135deg,rgba(245,239,230,.3) 0 2px,rgba(245,239,230,.07) 2px 6px);color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.3)}
+.bar .s3{text-shadow:0 0 3px #000}
+.targl .t{color:var(--g2)}.targl .m{color:var(--tx)}.targl .x{color:var(--ac)}
+.targl li>a:not(.fn)::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;vertical-align:1px;background:currentColor;border-radius:50%}
+.targl li>a.m:not(.fn)::before{border-radius:1px}.targl li>a.x:not(.fn)::before{border-radius:1px;transform:rotate(45deg)}
+.lane::before{background:linear-gradient(90deg,rgba(245,239,230,.08),rgba(245,239,230,.4))}
+.lane button::before{background:none;box-shadow:inset 0 0 0 2px var(--tx)}
+.lane button.m::before{background:var(--g);box-shadow:none}
+.lane button.t::before{background:none;box-shadow:inset 0 0 0 2px var(--tx);border-radius:2px;width:10px;height:10px}
+.lane button.x::before{background:var(--dim);box-shadow:none;border-radius:2px}
+.lane button.c::before{width:6px;height:6px;background:var(--tx);box-shadow:none}
+.lkey{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 12px;font-size:13px;color:var(--mut)}
+.lkey i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--tx)}
+.lkey .m i{background:var(--g);box-shadow:none}.lkey .t i{border-radius:2px}.lkey .x i{background:var(--dim);box-shadow:none;border-radius:2px}.lkey .c i{width:6px;height:6px;background:var(--tx);box-shadow:none;vertical-align:1px}
+.bb .n i{background:var(--tx)}.bb .w i{background:var(--tx)}
+.wi::before,.wi.gh::before,.wi.chat::before,.wi.news::before,.wi.off::before,.wi.out::before{background:rgba(245,239,230,.22)}
+.wi .hd2 b,.wi.gh .hd2 b,.wi.news .hd2 b,.wi.off .hd2 b,.wi.out .hd2 b{color:var(--tx)}
+.wi .kd{float:right;margin-left:8px;color:var(--low);font:500 12px/1.5 var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.wire .wst{color:var(--mut)}
+.wsrc li i{background:var(--g)}
+.repo .lv b{color:var(--mut)}
+.col.done h3::before{background:var(--g)}
+/* citations: a number beside the claim, a numbered list at the foot (D3123, D0905, D0500) */
+a.fn{position:relative;z-index:1;display:inline-block;min-width:20px;height:18px;padding:0 5px;margin-left:6px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);font:500 12px/18px var(--mono);color:var(--mut);text-align:center;text-decoration:none;vertical-align:1px}
+a.fn:hover{color:var(--tx);box-shadow:inset 0 0 0 1px rgba(245,239,230,.4)}
+.notes{margin:0;padding:0 0 0 2px;list-style:none;columns:3 340px;column-gap:28px;font-size:13px;line-height:1.45}
+.notes li{break-inside:avoid;display:grid;grid-template-columns:34px minmax(0,1fr) 22px;gap:6px;padding:5px 0;box-shadow:0 -1px 0 var(--line)}
+.notes li>b{font:500 12px/1.6 var(--mono);color:var(--low)}
+.notes li a.u{text-decoration:none;color:var(--tx);overflow-wrap:anywhere}.notes li a.u:hover{text-decoration:underline;text-underline-offset:3px}
+.notes li small{display:block;font:12px/1.4 var(--mono);color:var(--low)}
+.notes li a.back{color:var(--low);text-decoration:none;font:12px/1.6 var(--mono);text-align:right}.notes li a.back:hover{color:var(--tx)}
+.notes li:target{background:rgba(245,239,230,.07)}
+.nextl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.nextl li{padding:14px 16px 15px;border-radius:12px;background:var(--sf);box-shadow:0 0 0 1px var(--line)}
+.nextl .d{color:var(--low)}.nextl b{display:block;margin-top:6px;font:500 19px/1.2 var(--sans)}.nextl p{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--mut)}
+.nextl a{color:var(--tx)}
+.ledger{font-size:13px;line-height:1.55;color:var(--mut)}.ledger p{margin:0 0 8px;max-width:none}.ledger b{color:var(--tx);font-weight:500}.ledger code{font:12px/1.5 var(--mono);color:var(--tx)}
+#sources,#ahead{padding-top:44px}
+.side{top:66px}.wire{max-height:calc(100vh - 82px)}
+@media (max-width:1179px){.hbar nav.loc{overflow-x:auto;scrollbar-width:none}.nextl{grid-template-columns:1fr}}
+
+.rail .rc{position:relative;height:100%;padding:12px 14px 13px;border-radius:12px;background:var(--sf);box-shadow:0 0 0 1px var(--line)}
+.rail .rc:hover{box-shadow:0 0 0 1px rgba(245,239,230,.3)}
+.rail a,.rail a:hover{display:inline;height:auto;padding:0;background:none;box-shadow:none;border-radius:0}
+.rail a.fn{display:inline-block;height:18px;padding:0 5px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
+.rail a.main::after{border-radius:12px}
+
+.field canvas{flex:none;height:250px;min-height:0}
+.slot{min-height:96px;padding:0 14px;display:flex;flex-direction:column;justify-content:center}
+.slot .gauge{padding:0}.anon div{font-size:13px;color:var(--mut)}.anon{gap:8px}
+.gax{margin:22px 0 8px}
+section.first{padding-top:6px}.pipe{margin-top:12px}
+.hero{align-items:start}
+.hbar .chip{flex:none}.hbar nav.loc{overflow:hidden}
+.field canvas{height:276px}.slot{min-height:106px}
+
+#curves .cgrid{grid-template-columns:minmax(0,.7fr) minmax(0,1.4fr)}#curves .cmp .r{grid-template-columns:1fr;gap:5px}
+@media (max-width:980px){#curves .cgrid{grid-template-columns:1fr}}
+
+/* ---------- mockup 5: the master visual takes mockup 3's size, colour and live movement ---------- */
+.field{background:radial-gradient(120% 90% at 50% 40%,#0c1410,#060708 72%)}
+.field canvas{height:392px}
+.fhud span:last-child{color:var(--g2)}
+.field .seg button[aria-pressed="true"]{background:var(--g);color:#050506}
+.field figcaption b{color:var(--trk);box-shadow:inset 0 0 0 1px rgba(255,140,59,.5)}
+.field .fcap{margin:0;padding:10px 14px 0;font-size:14px;line-height:1.45;color:var(--tx);min-height:52px}
+.field figcaption{padding-top:6px}
+.slot{min-height:104px}
+.brief button{position:relative;overflow:hidden}
+.brief button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--g);transform-origin:left center;transform:scaleX(var(--p,0))}
+.brief button[aria-pressed="true"]{box-shadow:inset 0 0 0 1px rgba(43,214,115,.55)}
+.brief button[aria-pressed="true"]::before{background:var(--g);color:#050506}
+
+/* ---------- mockup 6: four stages that cross over ---------- */
+.brief{gap:5px}
+.brief button{padding:8px 12px 10px;transition:background-color .5s var(--ease),box-shadow .5s var(--ease)}
+.brief button b,.brief button span,.brief button::before{transition:color .5s var(--ease),background-color .5s var(--ease),box-shadow .5s var(--ease)}
+.brief button span span{font-size:14.5px;line-height:1.42}
+.brief button[aria-pressed="true"]::after{content:none}
+.brief .pb{position:absolute;left:0;bottom:0;width:100%;height:2px;background:var(--g);transform-origin:left center;transform:scaleX(0);opacity:0;transition:opacity .25s linear}
+.brief button[aria-pressed="true"] .pb{opacity:1}
+.brief button.was .pb{opacity:0;transition:opacity .65s linear}
+.slot{min-height:132px}
+.gax i{transition:width .9s var(--ease),background-color .6s linear,box-shadow .6s linear,opacity .6s linear}
+.gauge dt i.h{background:none;box-shadow:inset 0 0 0 2px var(--g2);border-radius:50%}
+.gauge dd,.field .fcap{transition:opacity .3s linear}
+.field .fcap{min-height:64px}
+@media (prefers-reduced-motion:reduce){.brief button,.brief .pb,.gax i{transition:none}}
+
+/* ---------- mockup 8: the marks explained where they are seen ---------- */
+.fkey{list-style:none;margin:0;padding:10px 14px 0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;line-height:1.4;color:var(--mut)}
+.fkey li{display:flex;align-items:center;gap:8px}
+.fkey b{font-weight:500;color:var(--tx);margin-right:4px}
+.fkey i{flex:none;display:inline-block;width:12px;height:12px;border-radius:50%}
+.fkey .k-hop{width:9px;height:9px;margin:0 1.5px;background:var(--tx);box-shadow:0 0 8px 2px rgba(245,239,230,.6)}
+.fkey .k-start{box-shadow:inset 0 0 0 1.5px var(--ac)}
+.fkey .k-ring{border:1.25px dashed rgba(245,239,230,.8)}
+.field details.what{margin:8px 14px 0}
+.field details.what>summary{height:30px}
+.field details.what[open]>summary{margin-bottom:8px}
+.whatb{padding:12px 14px 13px;border-radius:10px;background:rgba(245,239,230,.045);box-shadow:inset 0 0 0 1px var(--line);font-size:14px;line-height:1.5;color:var(--mut)}
+.whatb p{margin:0 0 8px}.whatb p:last-child{margin-bottom:0}
+.whatb ul{margin:0 0 8px;padding:0 0 0 18px;display:grid;gap:4px}
+.whatb b{font-weight:500;color:var(--tx)}
+.whatb .sm{font-size:13px;color:var(--low)}
+.field figcaption{padding-top:10px}
+</style>
+<a class="skip" href="#status">Skip to the page</a>
+<header class="hbar"><div class="wrap top">
+  <a class="brand" href="https://xmr.irish" target="_blank" rel="noopener" aria-label="xmr.irish, open the main site"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="currentColor" d="M30.8 30.8L30.6 30.6L30.1 30.3L29.3 29.9L28.1 29.5L26.5 29.1L24.6 28.8L22.4 28.7L20.0 28.7L17.4 28.7L14.8 28.7L12.2 28.6L9.8 28.2L7.5 27.4L5.6 26.3L4.1 24.8L3.2 23.0L2.9 21.0L3.2 18.9L3.9 17.0L5.1 15.4L6.6 14.2L8.2 13.4L9.8 13.1L11.3 13.0L12.4 13.2L13.2 13.5L13.7 13.7L13.8 13.8L13.7 13.7L13.5 13.2L13.2 12.4L13.0 11.3L13.1 9.8L13.4 8.2L14.2 6.6L15.4 5.1L17.0 3.9L18.9 3.2L21.0 2.9L23.0 3.2L24.8 4.1L26.3 5.6L27.4 7.5L28.2 9.8L28.6 12.2L28.7 14.8L28.7 17.4L28.7 20.0L28.7 22.4L28.8 24.6L29.1 26.5L29.5 28.1L29.9 29.3L30.3 30.1L30.6 30.6ZM33.2 30.8L33.4 30.6L33.7 30.1L34.1 29.3L34.5 28.1L34.9 26.5L35.2 24.6L35.3 22.4L35.3 20.0L35.3 17.4L35.3 14.8L35.4 12.2L35.8 9.8L36.6 7.5L37.7 5.6L39.2 4.1L41.0 3.2L43.0 2.9L45.1 3.2L47.0 3.9L48.6 5.1L49.8 6.6L50.6 8.2L50.9 9.8L51.0 11.3L50.8 12.4L50.5 13.2L50.3 13.7L50.2 13.8L50.3 13.7L50.8 13.5L51.6 13.2L52.7 13.0L54.2 13.1L55.8 13.4L57.4 14.2L58.9 15.4L60.1 17.0L60.8 18.9L61.1 21.0L60.8 23.0L59.9 24.8L58.4 26.3L56.5 27.4L54.2 28.2L51.8 28.6L49.2 28.7L46.6 28.7L44.0 28.7L41.6 28.7L39.4 28.8L37.5 29.1L35.9 29.5L34.7 29.9L33.9 30.3L33.4 30.6ZM33.2 33.2L33.4 33.4L33.9 33.7L34.7 34.1L35.9 34.5L37.5 34.9L39.4 35.2L41.6 35.3L44.0 35.3L46.6 35.3L49.2 35.3L51.8 35.4L54.2 35.8L56.5 36.6L58.4 37.7L59.9 39.2L60.8 41.0L61.1 43.0L60.8 45.1L60.1 47.0L58.9 48.6L57.4 49.8L55.8 50.6L54.2 50.9L52.7 51.0L51.6 50.8L50.8 50.5L50.3 50.3L50.2 50.2L50.3 50.3L50.5 50.8L50.8 51.6L51.0 52.7L50.9 54.2L50.6 55.8L49.8 57.4L48.6 58.9L47.0 60.1L45.1 60.8L43.0 61.1L41.0 60.8L39.2 59.9L37.7 58.4L36.6 56.5L35.8 54.2L35.4 51.8L35.3 49.2L35.3 46.6L35.3 44.0L35.3 41.6L35.2 39.4L34.9 37.5L34.5 35.9L34.1 34.7L33.7 33.9L33.4 33.4ZM30.8 33.2L30.6 33.4L30.3 33.9L29.9 34.7L29.5 35.9L29.1 37.5L28.8 39.4L28.7 41.6L28.7 44.0L28.7 46.6L28.7 49.2L28.6 51.8L28.2 54.2L27.4 56.5L26.3 58.4L24.8 59.9L23.0 60.8L21.0 61.1L18.9 60.8L17.0 60.1L15.4 58.9L14.2 57.4L13.4 55.8L13.1 54.2L13.0 52.7L13.2 51.6L13.5 50.8L13.7 50.3L13.8 50.2L13.7 50.3L13.2 50.5L12.4 50.8L11.3 51.0L9.8 50.9L8.2 50.6L6.6 49.8L5.1 48.6L3.9 47.0L3.2 45.1L2.9 43.0L3.2 41.0L4.1 39.2L5.6 37.7L7.5 36.6L9.8 35.8L12.2 35.4L14.8 35.3L17.4 35.3L20.0 35.3L22.4 35.3L24.6 35.2L26.5 34.9L28.1 34.5L29.3 34.1L30.1 33.7L30.6 33.4Z"/></svg><span>xmr.irish</span></a>
+  <nav class="loc" id="loc" aria-label="On this page"><a href="#status">Status</a><a href="#when">When</a><a href="#story">Story</a><a href="#decisions">Decisions</a><a href="#changes">Changes</a><a href="#curves">Curves</a><a href="#work">The work</a><a href="#sources">Sources</a></nav>
+  <span class="chip mock">Mockup 8</span>
+  <a class="chip next" id="next" hidden target="_blank" rel="noopener"></a>
+  <span class="chip live" id="livechip"><i></i><span id="livetxt"></span></span>
+</div></header>
+<div class="wrap">
+<div class="tick" id="tick"><b class="mono">Latest</b><span class="tk-t mono" id="tickt"></span><a id="ticka" target="_blank" rel="noopener"></a><span class="tk-n mono" id="tickn"></span><button type="button" class="tb" id="tprev" aria-label="Earlier item">‹</button><button type="button" class="tb" id="tnext" aria-label="Later item">›</button></div>
+
+<div class="hero" id="status">
+  <div class="htext">
+    <span class="pv mono" id="kicker"></span>
+    <h1 id="h1"></h1>
+    <p class="verdict"><span class="mono">Fork date</span><b id="verdict">None set</b><span id="verdict2"></span></p>
+    <ol class="brief" id="brief" aria-label="The upgrade in four stages. The drawing plays through them; select one to jump to it."></ol>
+    <p class="asof mono" id="asof"></p>
+  </div>
+  <figure class="field" id="field">
+    <canvas id="cv" aria-hidden="true"></canvas>
+    <div class="fhud mono"><span id="fname"></span><span id="fstat"></span></div>
+    <ul class="fkey" aria-label="What the marks mean">
+      <li><i class="k-hop"></i><span><b>Moving dot</b> a key being made, one hop at a time</span></li>
+      <li><i class="k-start"></i><span><b>Start</b> where every key begins</span></li>
+      <li><i class="k-ring"></i><span><b>Ring of 16</b> where a spend hides today</span></li>
+    </ul>
+    <div class="slot">
+    <div class="gauge" id="gauge">
+      <div class="gax"><span class="tgt mono">128-bit line</span><i class="known" id="gk"></i><i class="rum" id="gr"></i></div>
+      <dl><div><dt><i class="k"></i>Against known attacks</dt><dd id="gkv"></dd></div><div><dt><i class="r"></i>If the rumoured attack is real</dt><dd id="grv"></dd></div><div><dt><i class="h"></i>A spend hides among</dt><dd id="hid"></dd></div></dl>
+    </div></div>
+    <div class="fctl"><div class="seg" role="group" aria-label="Field size"><button type="button" data-p="255" aria-pressed="true">255-bit today</button><button type="button" data-p="383" aria-pressed="false">383-bit proposed</button></div><button type="button" class="ghost" id="fplay" aria-pressed="true">Pause</button></div>
+    <p class="fcap" id="fcap"></p>
+    <details class="more what"><summary>What is the moving dot?</summary>
+      <div class="whatb">
+        <p>It is a key being made. The dot starts at the orange start point, and each hop adds the start point to itself once more, by the curve's own rule for adding points.</p>
+        <ul>
+          <li><b>The number of hops is a private key.</b> It is just a count.</li>
+          <li><b>Where the dot lands is the matching public key.</b> Every output on Monero carries a point like that.</li>
+          <li><b>The trail is the last 18 hops.</b> It looks like it jumps at random, and that is the point: where it lands tells you almost nothing about how many hops it took.</li>
+        </ul>
+        <p>Hopping forward is easy. Working back from the landing point to the count is the hard problem that protects a spend, and it is what the rumoured attack would make easier.</p>
+        <p class="sm">Here the dot visits every point and loops back to the start after 232 hops on the small field and 387 on the larger one. On Monero's real curves the count runs to about 2²⁵⁵ today and about 2³⁸³ in the proposal.</p>
+      </div></details>
+    <figcaption><b class="mono">Model</b> Every dot is a point on y² = x³ − 3x + b over a field of <span id="fp">251</span> numbers. It is not a transaction and not live network data. Monero's real fields have about 2²⁵⁵ numbers today and about 2³⁸³ in the proposal, which is 2¹²⁸ times as many.</figcaption>
+    <table class="sr"><caption>Strength of each curve size, in bits</caption><tr><th>Curve size</th><th>Against known attacks</th><th>If the rumoured attack is real</th></tr><tr><td>255-bit, today</td><td>about 128</td><td>about 85</td></tr><tr><td>383-bit, proposed</td><td>191</td><td>about 128</td></tr></table>
+  </figure>
+</div>
+
+<section id="stands" class="first"><h2>Where it stands</h2>
+<ol class="pipe" id="pipe"></ol></section>
+
+<section id="when"><h2>Targets voiced, not dates set</h2>
+<p class="sub">Green circles are targets someone named. Cream squares are meetings and due dates. The orange diamond is an outside date the developers keep citing. The white line is today.</p>
+<div class="card pad"><div class="scroll" id="targv"></div><ol class="targl" id="targl"></ol></div>
+<div class="two gap"><div class="card pad"><h3>The 9 December straw poll</h3><p>28 people answered at the Research Lab meeting. Nonbinding; the counts are ours. <a class="src" id="pollsrc" target="_blank" rel="noopener">Meeting log ↗</a></p><div id="pollv"></div>
+<div class="lg"><span><i class="k0"></i>Strongly agree</span><span><i class="k1"></i>Agree</span><span><i class="k2"></i>Neutral</span><span><i class="k3"></i>Disagree</span></div></div>
+<div class="card pad"><h3>Earliest activation, as guessed aloud</h3><p>If every resource went to a fork on the larger curves. Six abstained. Not a schedule.</p><div class="scroll" id="whenv"></div></div></div></section>
+
+<div class="cols">
+<main id="main">
+<section id="story"><h2>How it got here</h2>
+<p class="sub">Eleven days, from an outside warning to a new plan. The small number on each card is its source.</p>
+<ol class="rail" id="rail"></ol></section>
+
+<section id="decisions"><h2>Decided, leaning, open</h2>
+<p class="sub">Monero has no single decision-maker. A choice counts as made when the people doing the work have published it or acted on it.</p>
+<div class="meter" id="meter" role="img"></div>
+<div class="board" id="board"></div></section>
+
+<section id="changes"><h2>What changes</h2>
+<p class="sub">Every change being built or argued for the fork, with its state at the last check.</p>
+<div class="props" id="props"></div></section>
+
+<section id="curves"><h2>The curve change</h2>
+<p class="sub">Monero's keys and proofs sit on 255-bit elliptic curves. The proposal moves everything to a 383-bit field. <a class="src" id="curvesrc" target="_blank" rel="noopener">The curves note ↗</a></p>
+<div class="card pad"><h3>Strength, in bits, against the 128-bit line</h3><p>What an attacker would have to do, counted as a power of two. Higher is stronger. The second bar of each pair applies only if the rumoured attack is real.</p><div class="scroll" id="strv"></div></div>
+<div class="cgrid gap"><div class="card pad"><h3>What it costs</h3><p>Grey is today, cream is proposed. Early figures from incomplete code.</p><div class="cmp" id="cmp"></div></div>
+<div class="card pad"><h3>Three curves, one field</h3><p>Helios-383 and Selene-383 form a cycle: the number of points on each is the field size of the other. M-383 is used only for key exchange.</p><div class="scroll" id="cyc"></div></div></div>
+<details class="more"><summary>Show the curve parameters</summary><div class="card scroll"><table id="ctab"></table></div>
+<p class="note">From tevador's note “New elliptic curves for Monero” (10 to 11 Dec 2026). The curves have not been audited.</p></details></section>
+
+<section id="work"><h2>The work</h2>
+<p class="sub">Where the code lives, the pull requests that matter, and who is doing it. Select a mark on a lane to read what happened that day.</p>
+<div class="rel" id="rel"></div>
+<div class="repos" id="reposv"></div>
+<h3 class="h3">Pull requests still open</h3>
+<div class="card scroll"><table id="prtab"></table></div>
+<details class="more"><summary id="prmore">Show the merged ones</summary><div class="card scroll"><table id="prtab2"></table></div></details>
+<h3 class="h3" id="people">Who is doing what</h3>
+<div class="people" id="peoplev"></div>
+<details class="more"><summary id="pmore">Show everyone</summary><div class="people" id="peoplev2"></div></details></section>
+</main>
+
+<aside class="side" id="side">
+<section class="wire card" id="wire" aria-label="Live wire">
+  <div class="whd"><h2>Live wire</h2><span class="mono wst" id="wst"></span><button type="button" class="ghost" id="replay">Replay 10 days</button></div>
+  <div class="wtabs" id="wtabs" role="tablist" aria-label="Kind"></div>
+  <div class="wlist" id="wlist" tabindex="0" aria-label="Items, newest first"></div>
+  <div class="wsrc"><b class="mono">Feeds</b><ul id="wsrc"></ul></div>
+</section>
+</aside>
+</div>
+
+<section id="ahead"><h2>What happens next</h2>
+<p class="sub">The next dated things on the list. This page changes when they do.</p>
+<ol class="nextl" id="nextl"></ol></section>
+
+<section id="sources"><h2>Sources</h2>
+<p class="sub">Every log page, thread, note, statement and feed this page draws on, with its permalink. The numbers match the small numbers beside the claims above; the arrow after each takes you back to where it is used.</p>
+<ol class="notes" id="notes"></ol>
+<details class="more"><summary>Design record for this mockup</summary><div class="card pad ledger" id="ledger"></div></details></section>
+
+<footer id="foot">
+<p>This is mockup 8 of the upgrade page planned for xmr.irish V7. Its facts come from four scheduled checks that read the Monero developers' public logs, GitHub, getmonero.org and official statements every day. <span id="footcheck"></span></p>
+<p>Chat lines and news lines are paraphrased. Counts, estimates and readings are ours. The drawing at the top is a model and says so; it plays by itself and can be paused. A fork date or height will appear here only when a primary source states one.</p>
+</footer>
+</div>
+<div class="sr" id="announce" role="status" aria-live="polite"></div>
+<script>
+const DATA={"schema": 1, "checkedAt": "2026-12-12T11:33:00Z", "source": "Daily checks of the public Monero logs and GitHub", "HEAD": {"h1": ["The next Monero upgrade is being ", "re-planned", " around larger curves."], "lede": "FCMP++ was heading for a hard fork on today’s 255-bit curves. Since 2 December the developers have been reworking it to ship on 383-bit curves, with new addresses and possibly a one-way turnstile for old coins. Nothing on this page is final unless it says so.", "status": "no fork date is set"}, "MEET": [{"at": "2026-12-14T18:00:00Z", "name": "Monero Tech meeting #198", "href": "https://github.com/monero-project/meta/issues/1504"}, {"at": "2026-12-16T17:00:00Z", "name": "Monero Research Lab meeting", "href": "https://libera.monerologs.net/monero-research-lab/"}], "LANE": {"start": "2026-11-28", "days": 14}, "POLLSRC": "https://libera.monerologs.net/monero-research-lab/20261209", "CURVESRC": "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a", "ALIAS": {"rbrunner": "rbrunner7"}, "STEPS": [["2 Dec", "NSA advisory", "The NSA tells US national security systems to move to post-quantum cryptography now. It lists EdDSA and most elliptic curves as things to inventory, and calls nothing broken.", "https://www.nsa.gov/Press-Room/Press-Releases-Statements/"], ["5 Dec", "AI labs confirm", "Anthropic and OpenAI say their researchers found weaknesses in widely used cryptography. No algorithm or curve is named.", "https://www.anthropic.com/news/joint-statement-cryptography"], ["6 Dec", "Proposal #170", "kayabaNerve proposes moving FCMP++ to 384-bit curves, with a turnstile, new addresses and a new transaction version.", "https://github.com/monero-project/research-lab/issues/170"], ["9 Dec", "MRL straw poll", "A nonbinding poll backs a prioritized FCMP++ fork on 384-bit curves, 24 of 28 by our count. No final decision is made.", "https://libera.monerologs.net/monero-research-lab/20261209#c732496-c732702"], ["10 Dec", "Curves published", "tevador publishes Helios-383, Selene-383 and M-383 over the prime 2^383 − 187, and suggests asking for audit quotes.", "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a"], ["11 Dec", "Carrot does not fit", "jeffro256 finds that Carrot subaddresses do not work with Helios-383 and lists four options. tevador answers: Jamtis.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631089129"], ["12 Dec", "Cut-down Jamtis", "tevador says he is writing a cut-down Jamtis with the MIKE key exchange, and that audits have to happen before the fork.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7648634861"]], "TILES": [["Fork date", "None set", "No mainnet height exists in the code.", "#targets"], ["Targets voiced", "Mid-March to Q4 2027", "Spoken estimates from the 9 Dec meeting. None is a plan of record.", "#poll"], ["Curves", "255-bit → 383-bit", "Backed in a straw poll. Not formally decided.", "#curves"], ["Latest release", "v0.18.5.5", "7 Dec. A maintenance release without FCMP++.", "https://www.getmonero.org/2026/12/07/monero-0.18.5.5-released.html"], ["Next release", "v0.19.0.0", "No hard fork. Polyseed seeds by default.", "#prs"], ["The fork ships as", "v0.20", "Confirmed by selsta on 7 Dec.", "https://libera.monerologs.net/monero-dev/20261207"], ["Test network", "Stressnet beta 3.1", "Since 26 Oct. Another stressnet is expected for the new curves.", "https://github.com/seraphis-migration/monero/releases"], ["Integration audit", "Phase 3 of 3", "Began the week of 30 Nov. On 8 Dec sgp_ said it should finish the week after.", "#table"]], "CHOICES": [["done", "The prime field", "p = 2^383 − 187, the field M-383 already uses.", "tevador, 10 Dec", "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a"], ["done", "The curve names", "Helios-383 and Selene-383 for the proofs, M-383 for key exchange.", "tevador, 10 Dec", "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a"], ["done", "384 bits, not 448 or 521", "19 of 26 in the straw poll called 384-bit curves enough for the short term. kayabaNerve and tevador both argued against going larger.", "MRL, 9 Dec", "https://libera.monerologs.net/monero-research-lab/20261209#c732496-c732702"], ["lean", "One fork, not two", "kayabaNerve is against an FCMP++ fork in January followed by a curve switch in March. jbabb says splitting would double the review and audit work.", "MRL, 9 Dec", "https://libera.monerologs.net/monero-research-lab/20261209#c733640-c733669"], ["done", "Release numbering", "v0.19.0.0 has no fork. The FCMP++ fork is v0.20.", "selsta, 7 Dec", "https://libera.monerologs.net/monero-dev/20261207"], ["done", "Transaction relay v2", "Merged into master on 10 Dec after about a year on the stressnet.", "#9933", "https://github.com/monero-project/monero/pull/9933"], ["done", "Polyseed by default", "From v0.19.0.0 new wallets get 16-word Polyseed seeds.", "tobtoht, 11 Dec", "https://libera.monerologs.net/monero-research-lounge/20261211#c735543-c735561"], ["done", "Carrot 2-output leak", "Fixed in the Carrot spec on 2 Dec.", "jeffro256/carrot #16", "https://github.com/jeffro256/carrot/pull/16"], ["lean", "Jamtis instead of Carrot", "On the new curves tevador calls Jamtis the answer. No decision is recorded, and kayabaNerve had called Jamtis a non-goal on 6 Dec.", "#170, 11 Dec", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631347012"], ["lean", "Curve maths in Rust", "The 383-bit arithmetic will probably sit in the Rust FCMP++ libraries, not in monerod's C code.", "jeffro256, 8 Dec", "https://libera.monerologs.net/monero-dev/20261208"], ["lean", "Difficulty rule", "WTEMA with a 15-block lag has the room. Only the monotonic-timestamp rule is expected to be ready for this fork.", "MRL, 9 Dec", "https://libera.monerologs.net/monero-research-lab/20261209#c732437-c732475"], ["lean", "No new legacy seeds", "Draft #11855 stops wallets creating 25-word seeds. It went back to draft so users need not move twice.", "jpk68, 11 Dec", "https://github.com/monero-project/monero/pull/11855"], ["lean", "Legacy seeds do not carry over", "tevador would have everyone make a fresh Polyseed, marked with a feature bit for the new curve.", "11 Dec", "https://libera.monerologs.net/monero-research-lounge/20261211#c735543-c735561"], ["open", "The fork date", "Nothing is set. Answers on 9 Dec ran from Q1 to Q4 2027.", "MRL, 9 Dec", "https://libera.monerologs.net/monero-research-lab/20261209#c732663-c732697"], ["open", "A turnstile, and which one", "Not agreed. Positions: optional with old transactions kept valid (jeffro256), a fixed closure date (DataHoarder), or none without proof of a break (ofrnxmr).", "MRL, 16 Dec next", "https://gist.github.com/jeffro256/7180bc3362cccf9ba7f21e4680e1326f"], ["open", "Carrot, Jamtis or a hybrid", "Four options: Helios-383 for key exchange, no subaddresses, Jamtis, or a Carrot and Jamtis hybrid.", "jeffro256, 11 Dec", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631089129"], ["open", "Who audits what, and when", "The new curves need their own audit. MIKE and a cut-down Jamtis would too. No audit has been announced.", "tevador, 12 Dec", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7648634861"], ["open", "Another stressnet first", "Early numbers show bigger and slower transactions. rucknium expects another stressnet, and ofrnxmr asks for one before any fork.", "lounge, 10 to 12 Dec", "https://libera.monerologs.net/monero-research-lounge/20261212#c735830-c735964"], ["open", "Pool payouts across the switch", "No plan yet for miners whose pool payout address is a legacy one.", "DataHoarder, 10 Dec", "https://libera.monerologs.net/monero-research-lounge/20261210#c734315-c734360"], ["open", "hash_to_F input size", "64 or 96 bytes for the new curves.", "DataHoarder, 10 Dec", "https://libera.monerologs.net/monero-research-lounge/20261210#c734586-c734595"], ["open", "Post-quantum design", "Hash-based (tevador, #167) or lattice-based (kayabaNerve, #172). Long-term research, not this fork.", "since 5 Dec", "https://github.com/monero-project/research-lab/issues/167"]], "POLL": [["a", "A material risk to Monero within about a year", [4, 19, 5, 0]], ["b", "A prioritized, cut-down FCMP++ fork as proposed in #170", [5, 19, 2, 2]], ["c", "A transparent turnstile, if a fork is judged prudent", [0, 13, 11, 3]], ["d", "384-bit curves are enough against short-term threats", [11, 8, 3, 4]]], "WHEN": [["syntheticbird", 2, "March"], ["kayabaNerve", 2.4, "activate in March"], ["sgp_", 1.7, "Feb or March"], ["sech1", 2.9, "March to April"], ["j-berman", 3.95, "end of March at best, 1 May reasonable"], ["jpk68", 4.5, "Q2 or before"], ["tevador", 5.4, "about six months"], ["rbrunner", 5.6, "about six months"], ["tobtoht", 7.5, "Q3"], ["vtnerd", 8.3, "about 9 months for the full version"], ["jbabb", 10.3, "Q4"], ["shrikee", 10.6, "Q4"], ["nvr_", 10.9, "Q4"]], "TARGETS": [[0.45, "14 Dec", "Monero Tech meeting #198", "m", "https://github.com/monero-project/meta/issues/1504"], [0.5, "16 Dec", "Next MRL meeting: turnstile", "m", "https://github.com/monero-project/meta/issues"], [0.55, "wk of 14 Dec", "Audit phase 3 due (sgp_)", "m", "https://libera.monerologs.net/monero-research-lounge/20261208"], [1, "31 Dec", "383-bit Carrot or Jamtis wallet (jeffro256, CCS !715)", "t", "https://repo.getmonero.org/monero-project/ccs-proposals/-/merge_requests/715"], [1.47, "15 Jan", "Cut-down wallet2 (j-berman's estimate, as kayabaNerve read it)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c732964-c733039"], [1.6, "January", "Release candidate (kayabaNerve)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c732663-c732697"], [2.5, "February", "Release (kayabaNerve)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c732663-c732697"], [3.47, "15 Mar", "Chrome and Apple stop trusting P-256 certificate authorities", "x", "https://blog.google/security/keeping-https-connections-safe-in-chrome/"], [3.5, "mid-March", "Activation target (kayabaNerve)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c733640-c733669"], [5, "1 May", "“Reasonable but still fairly optimistic” (j-berman)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c732663-c732697"], [11.5, "Q4 2027", "Latest answers in the poll (jbabb and others)", "t", "https://libera.monerologs.net/monero-research-lab/20261209#c732663-c732697"]], "PROPS": [["ring", "FCMP++", "In review", "rev", "Every spend hides among all outputs on the chain, not a ring of 16.", "Consensus PR #11440 is open, with changes requested by UkoeHB on 4 Dec. Its blocker #10916 merged on 27 Nov.", "j-berman, kayabaNerve", "https://github.com/monero-project/monero/pull/11440"], ["bits", "Larger curves", "Straw poll: yes", "lean", "Move from 255-bit to 383-bit curves so a rumoured cube-root attack still leaves about 128 bits.", "Raised on 6 Dec in research-lab #170. Backed 24 of 28 in a nonbinding poll. rucknium: no final decision was made.", "kayabaNerve, tevador", "https://github.com/monero-project/research-lab/issues/170"], ["gate", "Turnstile", "Not agreed", "open", "Old coins cross once into the new pool with their amount shown, so the supply can be counted.", "jeffro256's design keeps old transactions valid until a supply threshold. DataHoarder wants a closure date. Next at MRL on 16 Dec.", "jeffro256, boog900, DataHoarder", "https://gist.github.com/jeffro256/7180bc3362cccf9ba7f21e4680e1326f"], ["fork4", "Addresses: Carrot or Jamtis", "Reopened 11 Dec", "open", "Carrot subaddresses need the spend and view keys on matching curves. Helios-383 has no matching Montgomery curve.", "Four options are on the table. tevador is writing a cut-down Jamtis with MIKE. Old addresses will not work on the new curves either way.", "jeffro256, tevador", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631089129"], ["seed", "Seeds", "Under way", "lean", "25-word legacy seeds are on the way out. A new curve needs new keys, so every wallet needs a new seed.", "Polyseed is the default from v0.19.0.0. Draft #11855 stops new legacy seeds. tevador plans a Polyseed feature bit for new-curve wallets.", "jpk68, tevador, j-berman", "https://github.com/monero-project/monero/pull/11855"], ["fee", "Fees and scaling", "In review", "rev", "Fees for 1 and 2 input transactions would rise about 4 to 5 times.", "#11831, open since 4 Dec with no reviews. At the lowest priority a 1-input fee goes from about 0.00003 to 0.00015 XMR.", "j-berman", "https://github.com/monero-project/monero/pull/11831"], ["header", "Tree root in block headers", "In review", "rev", "The FCMP++ tree root is committed in each block header, so header-only clients can trust it.", "#11827, with a review comment from selsta on 10 Dec about a reorg between reads. #11828 has one approval.", "j-berman", "https://github.com/monero-project/monero/pull/11827"], ["relay", "Transaction relay v2", "Merged 10 Dec", "done", "Nodes announce a transaction by hash and each peer downloads it once.", "#9933 by 0xFFFC0000. It matters more once transactions get bigger. Some review findings were left for follow-up PRs.", "0xFFFC0000, selsta, tobtoht", "https://github.com/monero-project/monero/pull/9933"], ["diff", "Timestamps and difficulty", "Partly agreed", "lean", "Monotonic timestamps and a 30-minute future limit. A new difficulty rule may wait.", "The room leans to WTEMA with a 15-block lag. rucknium expects only the timestamp rule to be ready for this fork.", "rucknium, tevador, thomasbuilds", "https://github.com/monero-project/research-lab/issues/165"], ["audit", "Audits", "Phase 3 running", "rev", "Three integration audit phases, then new audits for the new curves.", "Phase 1 done (Trail of Bits). Phase 2 found no reported issues (zkSecurity). Phase 3 began the week of 30 Nov. tevador: audits have to happen before the fork.", "sgp_, tevador", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7648634861"], ["pq", "Post-quantum Monero", "Research", "open", "A later protocol that does not rest on elliptic curves at all.", "#167 sketches hash-based proofs with SPHINCS+. #172 argues for Raccoon lattice signatures. Estimates run from 1 to 2.5 years.", "tevador, kayabaNerve", "https://github.com/monero-project/research-lab/issues/167"]], "CMP": [["Strength against known attacks", "about 128 bits", "191 bits", 128, 191, 200, 0], ["If the rumoured attack is real", "about 85 bits", "about 128 bits", 85, 128, 200, 0], ["A public key or point", "32 bytes", "48 bytes", 32, 48, 56, 0], ["Transaction, 1 input and 2 outputs", "7.6 kB", "about 14.1 kB", 7.6, 14.1, 18, 0], ["Transaction, 2 inputs and 2 outputs", "9.1 kB", "about 16.3 kB", 9.1, 16.3, 18, 0], ["Time for a point operation", "1×", "about 3×", 1, 3, 3.4, 1]], "CURVE": [["Field prime", "p = 2^383 − 187", "The field M-383 already uses. Kept for speed and because the choice leaves no room for hidden tuning."], ["Helios-383", "y² = x³ − 3x + b over F_p, prime order q", "Spend proofs, commitments and range proofs."], ["Selene-383", "y² = x³ − 3x + b over F_q, prime order p", "The curve-tree membership proofs."], ["M-383", "y² = x³ + 2065150x² + x over F_p", "Key exchange between sender and receiver only. Published by Aranha and others in 2013."], ["Shared discriminant", "D = −20248897483", "The smallest that met the search conditions."], ["Twist security", "153.7 bits and 155.6 bits", "Helios-383 and Selene-383."], ["SafeCurves checks", "Fails three, passes the rest", "Fails the discriminant, ladder and completeness criteria, as the note itself records."], ["Audit", "None yet", "tevador suggested requesting quotes on 10 Dec."]], "REPOS": [["monero-project/monero", "Monero itself", "master: last merges 10 Dec. Latest tag v0.18.5.5. Branch release-v0.19 is being prepared.", [[4, "#11827 opened; carrot_core pushed again", "o"], [5, "v0.18.5.5 tagged; #11828 opened", "t"], [6, "#11831 opened; changes requested on #11440", "o"], [9, "Binaries released; #11847 draft; #11828 approved", "t"], [12, "Tx relay v2 and three more merged; #11855 draft", "m"], [13, "v0.19 backports merged to release-v0.19", "m"], [14, "Dependency updates #11859 to #11863 opened", "o"]], "https://github.com/monero-project/monero"], ["monero-project/research-lab", "Where the design is argued", "Open threads: #170 curves, #167 and #172 post-quantum, #171 key exchange, #169 seeds, #165 difficulty.", [[7, "#167 Fully post-quantum Monero", "o"], [8, "#170, #171 and #169 opened", "o"], [9, "binaryFate backs larger curves", "c"], [10, "#172 Raccoon; curve size debate", "o"], [12, "jeffro256 asks which curve holds what", "c"], [13, "Carrot subaddresses do not fit Helios-383", "c"], [14, "tevador: cut-down Jamtis with MIKE", "c"]], "https://github.com/monero-project/research-lab"], ["seraphis-migration/monero", "FCMP++ integration and the stressnet", "Stressnet beta 3.1 since 26 Oct. #504 (hot and cold wallet import fix) is open.", [[8, "#199 edited", "c"], [10, "#504 pushed again, now 3 commits", "c"]], "https://github.com/seraphis-migration/monero"], ["monero-oxide/monero-oxide", "The FCMP++ Rust code", "main: #220 merged 8 Dec. Branch fcmp++: last commit 4 Dec (#208).", [[6, "#208 merged into fcmp++; #219 opened", "m"], [8, "#196 and #221 closed unmerged", "x"], [10, "#220 maintenance and bug fixes merged", "m"], [11, "kayabaNerve on replacing curve25519-dalek", "c"]], "https://github.com/monero-oxide/monero-oxide"], ["jeffro256/carrot", "The Carrot specification", "#16 merged 2 Dec. No activity since.", [[4, "#16 Fix 2-out sender dox merged", "m"]], "https://github.com/jeffro256/carrot"], ["jeffro256/fcmp-carrot-plan", "The schedule", "Last commits 1 Dec. Its published report is still the 19 Oct one.", [[3, "Four schedule commits", "c"]], "https://github.com/jeffro256/fcmp-carrot-plan"], ["monero-project/meta", "Meeting agendas and logs", "#1503 holds the 9 Dec MRL log. #1504 is the 14 Dec Tech meeting.", [[9, "Monero Tech #197 held", "c"], [10, "MRL agenda #1503 posted; Cuprate meeting", "o"], [11, "MRL meeting log posted", "c"], [13, "#1504 Tech #198 posted", "o"], [14, "Community meeting, nine CCS proposals", "c"]], "https://github.com/monero-project/meta"], ["Gists", "Drafts that become specs", "tevador: 383-bit curves (11 Dec). jeffro256: turnstile design (9 Dec). Jamtis-PQ draft last revised 7 Jun.", [[4, "jeffro256 edits his turnstile notes", "c"], [11, "jeffro256: 383-bit turnstile design", "o"], [12, "tevador: New elliptic curves for Monero", "o"], [13, "Curves gist revised", "c"]], "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a"]], "PRS": [["monero", 11440, "FCMP++: consensus verification integration", "Open · changes requested", "warn", "UkoeHB, 4 Dec. No update since.", "https://github.com/monero-project/monero/pull/11440"], ["monero", 9559, "carrot_core", "Open", "open", "selsta's comment, 7 Dec. No push since 2 Dec.", "https://github.com/monero-project/monero/pull/9559"], ["monero", 11831, "FCMP++: dynamic scaling, tx weights, and fee changes", "Open · no reviews", "open", "Opened 4 Dec.", "https://github.com/monero-project/monero/pull/11831"], ["monero", 11827, "FCMP++: tree root and tree layers in block header", "Open", "open", "selsta's review comment, 10 Dec.", "https://github.com/monero-project/monero/pull/11827"], ["monero", 11828, "FCMP++: return false on invalid tree points", "Open · 1 approval", "open", "jpk68 approved 7 Dec. selsta commented 10 Dec.", "https://github.com/monero-project/monero/pull/11828"], ["monero", 11847, "crypto: add 383-bit curve op stubs", "Draft", "draft", "May be closed: the maths is moving to Rust.", "https://github.com/monero-project/monero/pull/11847"], ["monero", 11855, "wallet: no new legacy seeds, warn on restore", "Draft", "draft", "Moved back to draft on 11 Dec.", "https://github.com/monero-project/monero/pull/11855"], ["monero", 9933, "Transaction relay v2", "Merged 10 Dec", "done", "Merged by tobtoht at 16:07 UTC.", "https://github.com/monero-project/monero/pull/9933"], ["monero", 11015, "Backports for release-v0.19", "Merged 11 Dec", "done", "Into the release-v0.19 branch.", "https://github.com/monero-project/monero/pull/11015"], ["monero", 10916, "Mempool fork-version cache", "Merged 27 Nov", "done", "It was the last listed blocker of #11440.", "https://github.com/monero-project/monero/pull/10916"], ["oxide", 220, "Maintenance and bug fixes", "Merged 8 Dec", "done", "Into main, not the fcmp++ branch.", "https://github.com/monero-oxide/monero-oxide/pull/220"], ["oxide", 208, "Cut peak stack use", "Merged 4 Dec", "done", "Into the fcmp++ branch.", "https://github.com/monero-oxide/monero-oxide/pull/208"], ["carrot", 16, "Fix 2-out sender dox", "Merged 2 Dec", "done", "Closed monero #11586.", "https://github.com/jeffro256/carrot/pull/16"]], "CHAT": [["lab", "9 Dec", "17:08", "j-berman", "His consensus wiring for the #170 plan is nearly done, apart from the turnstile and the curve operations. The daemon side should be done next week.", "https://libera.monerologs.net/monero-research-lab/20261209#c732448"], ["lab", "9 Dec", "17:24", "rucknium", "Runs a nonbinding straw poll on five statements. 28 people answer.", "https://libera.monerologs.net/monero-research-lab/20261209#c732496-c732702"], ["lab", "9 Dec", "17:51", "sech1", "Monero should be ready for a public cube-root attack on the H generator, so spring 2027 is the deadline either way.", "https://libera.monerologs.net/monero-research-lab/20261209#c732717-c732730"], ["lab", "9 Dec", "17:50", "boog900", "The supply has to be certain, so a curve switch made because of a threat needs a turnstile. It is not agreed.", "https://libera.monerologs.net/monero-research-lab/20261209#c732702-c732921"], ["lab", "9 Dec", "18:21", "tevador", "The new curves need a new audit. He has two candidate primes and says Jamtis is the way to go.", "https://libera.monerologs.net/monero-research-lab/20261209#c732944-c733177"], ["lab", "9 Dec", "18:25", "kayabaNerve", "Curve libraries can be generated by macro. He sets jeffro256 a strict end-of-year deadline for Carrot.", "https://libera.monerologs.net/monero-research-lab/20261209#c732964-c733039"], ["lab", "9 Dec", "18:54", "rucknium", "The poll was not there to establish consensus, and no final decision about the fork is made at this meeting.", "https://libera.monerologs.net/monero-research-lab/20261209#c733141-c733289"], ["lab", "9 Dec", "22:14", "jeffro256", "Posts a turnstile design: one-way migration transactions that show the total input amount.", "https://libera.monerologs.net/monero-research-lab/20261209#c733390-c733702"], ["lab", "9 Dec", "23:20", "kayabaNerve", "Hopes for activation by mid-March, and is against forking in January and again in March.", "https://libera.monerologs.net/monero-research-lab/20261209#c733640-c733669"], ["lab", "10 Dec", "13:08", "kayabaNerve", "Asks where the curve equations are. DataHoarder points him to the candidate cycle on #170.", "https://libera.monerologs.net/monero-research-lab/20261210#c734113-c734126"], ["lab", "10 Dec", "23:29", "tevador", "Posts the full 383-bit curve note and suggests requesting audit quotes now.", "https://libera.monerologs.net/monero-research-lab/20261210#c734596-c734599"], ["lab", "11 Dec", "13:28", "DataHoarder", "Points a question about Qubic to the Share or Perish proposal.", "https://libera.monerologs.net/monero-research-lab/20261211#c734889-c734893"], ["lounge", "10 Dec", "02:23", "jbabb", "Rough sizes on 384-bit curves: about 14.1 kB for 1-in/2-out and 16.3 kB for 2-in/2-out, from incomplete code.", "https://libera.monerologs.net/monero-research-lounge/20261210#c733858-c733865"], ["lounge", "10 Dec", "03:45", "j-berman", "Wants calm wallet prompts for legacy-seed users, shown each time such a wallet opens. No panic.", "https://libera.monerologs.net/monero-research-lounge/20261210#c733925-c733975"], ["lounge", "10 Dec", "14:29", "DataHoarder", "First benchmarks of 383-bit field code: point operations about 3 times slower, field operations about 2 times.", "https://libera.monerologs.net/monero-research-lounge/20261210#c734131-c734138"], ["lounge", "10 Dec", "16:16", "jeffro256", "A turnstile shows amounts by definition. He would keep old transactions valid so people can churn first.", "https://libera.monerologs.net/monero-research-lounge/20261210#c734171-c734449"], ["lounge", "10 Dec", "16:52", "DataHoarder", "Against two pools of coins running side by side. He would accept it for a set interval with an agreed closure date.", "https://libera.monerologs.net/monero-research-lounge/20261210#c734315-c734360"], ["lounge", "10 Dec", "16:46", "rucknium", "With an optional turnstile, coins on either side would not be fully fungible.", "https://libera.monerologs.net/monero-research-lounge/20261210#c734305-c734310"], ["lounge", "11 Dec", "08:46", "tevador", "The old 25-word seeds should be dropped. People should generate a fresh Polyseed.", "https://libera.monerologs.net/monero-research-lounge/20261211#c734604-c734695"], ["lounge", "11 Dec", "12:46", "jeffro256", "It is the curve switch, not the turnstile, that forces new seeds, and only for seeds without a hash step.", "https://libera.monerologs.net/monero-research-lounge/20261211#c734865-c734869"], ["lounge", "11 Dec", "15:24", "rucknium", "Only a mathematical proof bounding the speed of key cracking would restore his confidence in the old curve.", "https://libera.monerologs.net/monero-research-lounge/20261211#c734934-c735576"], ["lounge", "11 Dec", "17:28", "tobtoht", "Hidden inflation is what could kill Monero. The curve change has nothing to do with quantum computers.", "https://libera.monerologs.net/monero-research-lounge/20261211#c734934-c735576"], ["lounge", "11 Dec", "20:02", "tevador", "Against reusing Polyseed phrases. A feature bit will mark wallets on the new curve.", "https://libera.monerologs.net/monero-research-lounge/20261211#c735543-c735561"], ["lounge", "12 Dec", "11:04", "jbabb", "A curve switch is quick if expensive, and it will go to testnet.", "https://libera.monerologs.net/monero-research-lounge/20261212#c735830-c735964"], ["lounge", "12 Dec", "11:16", "boog900", "A migration transaction under jeffro256's design should cost less than a transaction does today.", "https://libera.monerologs.net/monero-research-lounge/20261212#c735830-c735964"], ["dev", "8 Dec", "03:20", "jeffro256", "After talking with j-berman, the 383-bit crypto will probably go on the Rust side. He may close #11847.", "https://libera.monerologs.net/monero-dev/20261208"], ["dev", "10 Dec", "15:19", "thomasbuilds", "Questions merging tx relay v2 with review findings left for later. ofrnxmr: the important ones are fixed.", "https://libera.monerologs.net/monero-dev/20261210#c734127-c734170"], ["dev", "10 Dec", "18:23", "jbabb", "Reads the hf16 migration code as mostly known MRL ideas. boog900 calls it a proof of concept.", "https://libera.monerologs.net/monero-dev/20261210#c734406-c734585"], ["dev", "11 Dec", "14:03", "selsta", "Queues the v0.19 backports for merge.", "https://libera.monerologs.net/monero-dev/20261211#c734921-c734922"], ["dev", "11 Dec", "17:21", "jpk68", "Asks to backport the legacy-seed change to v0.19. Later moves it back to draft.", "https://libera.monerologs.net/monero-dev/20261211#c735082-c735241"], ["tech", "7 Dec", "18:00", "j-berman", "At Monero Tech #197: moving to a larger curve has merit, and he can stub the integration code within about a week.", "https://libera.monerologs.net/no-wallet-left-behind/20261207"], ["tech", "7 Dec", "18:00", "jeffro256", "Offers to start on a 384-bit Jamtis. Guesses the switch adds about half again to transaction size and compute.", "https://libera.monerologs.net/no-wallet-left-behind/20261207"], ["tech", "7 Dec", "18:00", "jbabb", "A Trezor Safe 5 has about 192 to 200 KiB of usable memory, so signing on a larger curve has to be checked.", "https://libera.monerologs.net/no-wallet-left-behind/20261207"], ["gh", "7 Dec", "05:24", "binaryFate", "On #170: FCMP++ on a larger curve is his preferred direction.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7472703665"], ["gh", "10 Dec", "13:08", "selsta", "Review comment on #11828: two failing jobs could race on one error flag.", "https://github.com/monero-project/monero/pull/11828#discussion_r4872780432"], ["gh", "11 Dec", "18:46", "jeffro256", "On #170: Carrot subaddresses only work when both address keys sit on matching curves. Four options follow.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631089129"], ["gh", "11 Dec", "18:56", "tevador", "On #170, replying to the Jamtis option: “This is the answer”.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631347012"], ["gh", "11 Dec", "23:52", "jpk68", "On #170: asks which MIKE implementation is meant, and whether it and Jamtis can be audited before the fork.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7639255611"], ["gh", "12 Dec", "08:49", "tevador", "On #170: working on a cut-down Jamtis with MIKE. The curve and MIKE audits can start right away.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7648634861"]], "CHAN": {"all": "All", "lab": "#monero-research-lab", "lounge": "#monero-research-lounge", "dev": "#monero-dev", "tech": "#no-wallet-left-behind", "gh": "GitHub threads"}, "PEOPLE": [["kayabaNerve", "kayabaNerve", "FCMP++ author", "Opened #170, #171 and #172. Targets a release candidate in January and activation by mid-March.", "https://github.com/monero-project/research-lab/issues/170"], ["jeffro256", "jeffro256", "Carrot author, keeps the schedule", "383-bit Carrot or Jamtis wallet by 31 Dec (CCS !715). Wrote the turnstile design. Found the subaddress problem.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7631089129"], ["j-berman", "j-berman", "FCMP++ integration", "Owns #11440, #11827, #11828 and #11831. Daemon-side changes for the new curves due next week.", "https://github.com/monero-project/monero/pull/11440"], ["tevador", "tevador", "Curves and Jamtis", "Published Helios-383, Selene-383 and M-383. Writing a cut-down Jamtis with MIKE.", "https://gist.github.com/tevador/78a590c417eb40005f2264957035363a"], ["rucknium", "Rucknium", "Runs the MRL meetings", "Ran the straw poll. Has a turnstile privacy analysis on his list.", "https://github.com/monero-project/meta/issues/1503"], ["selsta", "selsta", "Releases and review", "Shipped v0.18.5.5, preparing v0.19. Reviewing #11827, #11828 and carrot_core.", "https://github.com/monero-project/monero/pull/11827#discussion_r4873470176"], ["tobtoht", "tobtoht", "Merges and builds", "Merged tx relay v2 and the v0.19 backports.", "https://github.com/monero-project/monero/pull/11015"], ["UkoeHB", "UkoeHB", "Reviewer", "His 4 Dec review of #11440 requests changes. Warned that FCMP++ leans on fixed generators.", "https://github.com/monero-project/monero/pull/11440"], ["boog900", "Boog900", "Cuprate, the Rust node", "Says a curve switch must come with a turnstile. Expects Cuprate to be ready in time.", "https://github.com/Cuprate/cuprate/pull/733"], ["jpk68", "jpk68", "Wallet and review", "Wrote #11855 on legacy seeds. Approved #11828. Asks whether the audits fit before the fork.", "https://github.com/monero-project/monero/pull/11855"], ["sech1", "SChernykh", "Curve search", "Published the list of candidate discriminants behind the new curve cycle.", "https://gist.github.com/SChernykh/74ca3f6bfeff1e7420a4432e74dd6c13"], ["binaryFate", "binaryFate", "Core team", "Announced the v0.18.5.5 binaries. Prefers FCMP++ on a larger curve.", "https://github.com/monero-project/research-lab/issues/170#issuecomment-7472703665"], ["thomasbuilds", "thomasbuilds", "Difficulty research and review", "Posted the lag simulations behind WTEMA with a 15-block lag.", "https://github.com/monero-project/research-lab/issues/165"], ["vtnerd", "vtnerd", "Light wallet server", "Moving monero-lws and lwsf to 384-bit objects. Asked CCS to fund Q1 2027.", "https://libera.monerologs.net/monero-research-lab/20261209#c733316"], ["0xFFFC0000", "0xFFFC0000", "Networking", "Author of transaction relay v2, merged 10 Dec.", "https://github.com/monero-project/monero/pull/9933"], ["luigi1111", "luigi1111", "Signs the release tags", "Tagged v0.18.5.5 on 3 Dec.", "https://github.com/monero-project/monero/releases/tag/v0.18.5.5"], ["rbrunner7", "rbrunner7", "Hosts the Monero Tech meeting", "Posted the 14 Dec meeting issue.", "https://github.com/monero-project/meta/issues/1504"], ["DataHoarder", "", "Go implementations and benchmarks", "Ported Helios, Selene and M-383 to the new cycle. Wants a closure date on any turnstile.", "https://libera.monerologs.net/monero-research-lounge/20261210#c734131-c734138"], ["jbabb", "", "Cypher Stack", "Size estimates for 384-bit transactions. Trezor integration.", "https://libera.monerologs.net/monero-research-lounge/20261210#c733858-c733865"], ["sgp_", "", "Reports on the audits", "Said audit phase 3 is due next week. Will write up wallet migration.", "https://libera.monerologs.net/monero-research-lounge/20261208"]], "SIGNALS": [["2 Dec", "White House cyber office, NSA and CISA", "AI companies disclosed discoveries affecting some cryptography in use. No immediate and widespread threat.", "https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf"], ["3 Dec", "Chrome", "Stops trusting ECDSA P-256 certificate authorities from 15 Mar 2027.", "https://blog.google/security/keeping-https-connections-safe-in-chrome/"], ["5 Dec", "Anthropic and OpenAI", "Both found weaknesses in widely used cryptography and told the US government. NIST's post-quantum standards are unaffected.", "https://www.anthropic.com/news/joint-statement-cryptography"], ["8 Dec", "Anthropic", "Usage policy now bars using Claude to develop new ways to break widely used cryptography.", "https://claude.com/changelog/cyber-safeguards-cryptanalysis"], ["8 Dec", "Google Quantum AI", "A paper estimates quantum key recovery in about 21 seconds on hardware that does not exist yet.", "https://arxiv.org/abs/2612.13694"], ["10 Dec", "Apple", "Root program blocks P-256 certificate authority keys from 15 Mar 2027.", "https://github.com/apple/apple-root-program/commit/cd39a393402bfaab4c14a982fffab7a03e223b62"], ["11 Dec", "About 160 cryptographers", "An open letter asks Anthropic and OpenAI to give researchers access to their models under narrow safeguards.", "https://cryptography-letter.ai/"]], "BRIEF": [["Today", "A spend hides in a ring of 16 outputs, on 255-bit curves. FCMP++ was heading for a hard fork on those curves."], ["Why it changed", "From 2 to 5 December, US agencies and two AI labs warned of new weaknesses in widely used cryptography. A rumoured attack would cut 255-bit curves from about 128 bits of strength to about 85."], ["Where it is now", "The developers are re-planning the fork on 383-bit curves, with new addresses and possibly a one-way turnstile for old coins. No fork date is set."], ["Where it is headed", "If the plan holds, FCMP++ ships on the larger curves: the ring of 16 goes away and every spend hides among all outputs on the chain."]], "STAGES": [["Design", "Reopened", "open", "Curves, addresses and the turnstile are being re-decided since 6 Dec.", "#decisions", 1], ["Code", "In review", "rev", "Consensus PR #11440 is open with changes requested. The 383-bit curve code is still draft stubs.", "#work", 2], ["Audit", "Phase 3 of 3", "rev", "The integration audit is in its last phase. The new curves and MIKE have no audit yet.", "#changes", 2], ["Test network", "Stressnet beta 3.1", "lean", "Running since 26 Oct. Another stressnet is expected for the new curves.", "#work", 2], ["Fork", "No date set", "none", "Ships as v0.20. Targets voiced run from mid-March to Q4 2027.", "#when", 0]], "NEWS": [["11 Dec", "EFF’s Certbot moves to the P-384 curve in version 5.11.0.", "https://monero.observer/anon-38/"], ["10 Dec", "jeffro256 files a CCS proposal to build and integrate 383-bit Carrot or Jamtis.", "https://monero.observer/jeffro256-submits-ccs-proposal-work-carrot-jamtis-383-bit-implementation-integration/"], ["9 Dec", "CCS proposals from j-berman and acx are ready for funding.", "https://monero.observer/j-berman-acx-ccs-proposals-ready-funding/"], ["9 Dec", "The next Monero Research Lab meeting is set for 16 December at 17:00 UTC.", "https://monero.observer/monero-research-lab-meeting-16-december-2026/"], ["7 Dec", "Monero v0.18.5.5 is released.", "https://monero.observer/monero-v0.18.5.5-fluorine-fermi-released/"], ["5 Dec", "tevador publishes a draft proposal for a fully post-quantum Monero protocol.", "https://monero.observer/tevador-publishes-draft-proposal-fully-post-quantum-monero-protocol/"], ["3 Dec", "Monero v0.18.5.5 is tagged.", "https://monero.observer/monero-v0.18.5.5-fluorine-fermi-tagged/"], ["2 Dec", "jeffro256 posts his November update on Carrot and FCMP++ development.", "https://monero.observer/jeffro256-posts-november-2026-monero-dev-update/"]], "OFFICIAL": [["7 Dec", "Monero 0.18.5.5 released (command-line tools).", "https://www.getmonero.org/2026/12/07/monero-0.18.5.5-released.html"], ["7 Dec", "Monero GUI 0.18.5.5 released.", "https://www.getmonero.org/2026/12/07/monero-GUI-0.18.5.5-released.html"]], "SOURCES": [["Developer channel logs", "read every day", "ok", "https://libera.monerologs.net/"], ["GitHub", "every day here, live on the site", "ok", "https://github.com/monero-project/monero"], ["getmonero.org", "Atom feed, read 12 Dec", "ok", "https://www.getmonero.org/feed.xml"], ["Monero Observer", "RSS feed, read 12 Dec", "ok", "https://www.monero.observer/feed.xml"], ["X: monero, MoneroResearchL", "needs a paid API key", "off", "https://x.com/monero"]], "LEDGER": [["Register", "TP05 (The Research Register) on DY10 (The credible institution) with DY01 (Calm interface). Motion kit MK-01 (Calm & editorial). Palette PAL Monero Signal, with green kept as a state colour."], ["Psychology kits", "PKIT-01 (First-screen kit) · PKIT-03 (Low-load kit) · PKIT-04 (Wayfinding kit) · PKIT-06 (Trust kit) · PKIT-15 (Grouping kit) · PKIT-20 (Colour coding kit) · PKIT-23 (Interface colour kit)."], ["First screen", "PLAW-20 and PASSERT-20: the purpose, the route and the navigation are in view without scrolling. PLAW-02, P0010 (Von Restorff (isolation) effect) and P0185 (A coloured target is found faster): the fork date is the one element in the reserved colour."], ["Attention", "PLAW-22, PASSERT-22, P0012 (Dual-task cost), P0013 (Motion and vivid visuals capture attention), D3672 (Animation scarcity doctrine), LAW-15, LAW-31. Departed from on the owner's ruling of 12 Dec: the master visual plays through its four stages by itself, beside the text. It keeps a Pause control, stops when out of view, and D3453 (Reduced-motion as a hard gate) holds: with reduced motion nothing plays and each stage is drawn still. The headline, the ticker and the wire still do not move by themselves."], ["Load and structure", "PLAW-03, PLAW-34, P0026 (Cognitive load), P0028 (Progressive disclosure), P0203 (Structure and layout outweighed colour and typography in preference), D2122 (Progressive disclosure nav), D0246 (Stepper / wizard rail), D0245 (Segmented control), D0073 (Sticky sidebar), D0219 (Scrollspy highlight), D4014 (Measure axiom in ch), D6564 (Heading Space Above Over Below), PASSERT-19, PASSERT-05."], ["Colour", "PLAW-28, PLAW-30, PLAW-31, PLAW-32, PLAW-33, P0184 (What a colour does depends on the role it plays), P0186 (A colour that has meant something keeps pulling the eye), D3004 (One reserved accent), LAW-06, PALRULE-02, D1048 (Grayscale-first hierarchy), D1144 (Redundant shape + color), D3780 (Status dot with text twin), LAW-23, D0151 (OKLCH palette system), PASSERT-03, PASSERT-45, PASSERT-46. Orange means not decided or at risk and nothing else; every state also has a shape and a word."], ["Trust and sources", "PLAW-10, PLAW-25, D3123 (Academic footnote apparatus), D0905 (Citation chips), D0500 (Footnote scroll round-trips), D0859 (Last-updated timestamps), D2460 (Source freshness display), D0847 (Accessible chart tables), D0642 (Live region announcements)."], ["Endings", "PLAW-12, PLAW-13, P0029 (Zeigarnik effect), P0030 (Peak–end rule): the page ends on what happens next and on its sources."], ["Motion values", "MK-01: colour-only hover at 0.2 s, D3052 (Colour-only hover transitions), D3171 (No-transform hover discipline); one curve, out-quart (.165,.84,.44,1); durations .344 s and .414 s."], ["Not done in this pass", "No surface plan (SP) was written, and the density floor of pairs and anti-pairs was not run. D3405 (Zero-motion research surface) is not met in full: the page keeps a navigation bar and one drawing that moves on request. DV754 was not drawn on. The catalogues were read by section and by search, not end to end."]]};
+/* xmr.irish V7, upgrade page, mockup 3 */
+(function () {
+'use strict';
+
+var TICK_MS = 20 * 1000, STALE_H = 36;
+var GH = 'https://github.com/';
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var D = DATA, LIVE = null, PER = {}, NUM = {}, nowFn = Date.now;
+function K() { return ''; }
+function tag() { return ''; }
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function A(href, inner, cls) {
+  var out = /^#/.test(href) ? '' : ' target="_blank" rel="noopener"';
+  return '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(href) + '"' + out + '>' + inner + '</a>';
+}
+function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+/* ---------- time ---------- */
+function p2(n) { return (n < 10 ? '0' : '') + n; }
+function fmtUTC(ms) { var d = new Date(ms); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ', ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC'; }
+function fmtDay(ms) { var d = new Date(ms); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; }
+function ago(ms) {
+  var s = Math.max(0, (nowFn() - ms) / 1000);
+  if (s < 90) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 48 * 3600) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' d ago';
+}
+function until(ms) {
+  var s = (ms - nowFn()) / 1000;
+  if (s <= 0) return s > -5400 ? 'now' : '';
+  if (s < 3600) return 'in ' + Math.max(1, Math.round(s / 60)) + ' min';
+  if (s < 86400) return 'in ' + Math.floor(s / 3600) + ' h ' + p2(Math.floor(s % 3600 / 60)) + ' min';
+  return 'in ' + Math.floor(s / 86400) + ' d ' + Math.floor(s % 86400 / 3600) + ' h';
+}
+/* months since 1 Dec 2026, the scale of the targets line */
+function monthPos(ms) { var d = new Date(ms), y = d.getUTCFullYear(), m = d.getUTCMonth(); var dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return (y - 2026) * 12 + (m - 11) + (d.getUTCDate() - 1 + d.getUTCHours() / 24) / dim; }
+function laneLabel(d) { var t = Date.parse(D.LANE.start + 'T00:00:00Z') + d * 86400000; return fmtDay(t); }
+
+/* names open that person's card; issue numbers open GitHub */
+var RICH = null;
+function buildIndex() {
+  PER = {}; NUM = {};
+  D.PEOPLE.forEach(function (p) { PER[p[0]] = slug(p[0]); });
+  Object.keys(D.ALIAS || {}).forEach(function (a) { if (PER[D.ALIAS[a]]) PER[a] = PER[D.ALIAS[a]]; });
+  var names = Object.keys(PER).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+  RICH = new RegExp('#\\d+' + (names.length ? '|' + names.join('|') : ''), 'g');
+  var bad = {};
+  (JSON.stringify(D).match(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:pull|issues)\/\d+/g) || []).forEach(function (u) {
+    var n = u.match(/\d+$/)[0], canon = u.replace(/\/(pull|issues)\//, '/x/');
+    if (NUM[n] && NUM[n].replace(/\/(pull|issues)\//, '/x/') !== canon) bad[n] = 1; else NUM[n] = u;
+  });
+  Object.keys(bad).forEach(function (n) { delete NUM[n]; });
+}
+function rich(text, repo) {
+  text = String(text); var out = '', i = 0, m; RICH.lastIndex = 0;
+  while ((m = RICH.exec(text))) {
+    var s = m.index, tok = m[0], before = s ? text[s - 1] : ' ', after = text[s + tok.length] || ' ', rep = null;
+    if (tok[0] === '#') {
+      var n = tok.slice(1), href = null;
+      if (/Tech $/.test(text.slice(0, s))) href = null;            /* a meeting number, not an issue */
+      else if (repo) href = GH + repo + '/issues/' + n;             /* GitHub sends pull requests on from here */
+      else href = NUM[n] || null;
+      if (href && !/\w/.test(before)) rep = A(href, tok, 'num');
+    } else if (!/[\w-]/.test(before) && !/[\w-]/.test(after) && PER[tok]) rep = '<a class="pn" href="#p-' + PER[tok] + '">' + esc(tok) + '</a>';
+    if (rep) { out += esc(text.slice(i, s)) + rep; i = s + tok.length; }
+  }
+  return out + esc(text.slice(i));
+}
+function repoPath(url) { var m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)/.exec(url || ''); return m ? m[1] : ''; }
+function prId(url) { var m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/.exec(url || ''); return m ? m[1] + '#' + m[2] : ''; }
+function coarse(text) { return /merged/i.test(text) ? 'merged' : /closed/i.test(text) ? 'closed' : /draft/i.test(text) ? 'draft' : 'open'; }
+
+/* ---------- sources: every link gets a number, a label and a way back ---------- */
+var SRC = [], SRCI = {};
+function cite(url, where) { if (!/^https?:/.test(url || '')) return 0; var i = SRCI[url]; if (!i) { SRC.push({ u: url, n: 0, first: where || '' }); i = SRCI[url] = SRC.length; } SRC[i - 1].n++; return i; }
+function chip(url) { var i = cite(url), s; if (!i) return ''; s = SRC[i - 1]; var id = ''; if (!s.first) { s.first = 'c-' + i; id = ' id="c-' + i + '"'; } return '<a class="fn"' + id + ' href="#s-' + i + '" aria-label="Source ' + i + '">' + i + '</a>'; }
+function srcLabel(u) {
+  var m, d;
+  if ((m = /^https:\/\/libera\.monerologs\.net\/([\w-]+)\/(\d{4})(\d\d)(\d\d)(?:#(.*))?/.exec(u))) { d = +m[4] + ' ' + MON[+m[3] - 1] + ' ' + m[2]; return ['#' + m[1] + ' log, ' + d + (m[5] ? ', messages ' + m[5].replace(/c/g, '').replace('-', ' to ') : ''), 'Developer log']; }
+  if ((m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(pull|issues)\/(\d+)/.exec(u))) return [m[1] + (m[2] === 'pull' ? ' pull request #' : ' #') + m[3], 'GitHub'];
+  if ((m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/commit\/(\w{7})/.exec(u))) return [m[1] + ' commit ' + m[2], 'GitHub'];
+  if ((m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(releases.*|issues|pulls)$/.exec(u))) return [m[1] + ' ' + m[2].replace(/\//g, ' '), 'GitHub'];
+  if ((m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/.exec(u))) return [m[1], 'GitHub'];
+  if ((m = /^https:\/\/gist\.github\.com\/([\w-]+)\//.exec(u))) return ['Note by ' + m[1] + ' (gist)', 'GitHub'];
+  if ((m = /^https:\/\/(?:www\.)?monero\.observer\/(?!feed)([\w.-]+)/.exec(u))) return ['Monero Observer: ' + m[1].replace(/-/g, ' '), 'News'];
+  if (/feed\.xml$/.test(u)) return [u.replace(/^https:\/\/(www\.)?/, ''), 'Feed'];
+  m = /^https:\/\/(?:www\.)?([^\/]+)(\/.*)?$/.exec(u) || [0, u, ''];
+  var tail = (m[2] || '').replace(/\/$/, '').split('/').pop().replace(/\.(html|pdf)$/, '').replace(/[-_]/g, ' ');
+  return [m[1] + (tail ? ': ' + tail : ''), /getmonero/.test(m[1]) ? 'Official' : 'Statement or report'];
+}
+
+/* ---------- drawing ---------- */
+function drawPoll() {
+  $('pollsrc').href = D.POLLSRC || '#'; $('curvesrc').href = D.CURVESRC || '#';
+  $('pollv').innerHTML = D.POLL.map(function (p) {
+    var tot = p[2].reduce(function (a, b) { return a + b; }, 0);
+    return '<div class="prow"><div class="q"><b>' + esc(p[0]) + '</b>' + esc(p[1]) + '</div><div class="bar" role="img" aria-label="' + p[2].join(', ') + ' of ' + tot + '">' + p[2].map(function (v, i) { return v ? '<span class="s' + i + '" data-f="' + v + '">' + v + '</span>' : ''; }).join('') + '</div></div>';
+  }).join('');
+  drawWhen();
+}
+function drawWhen() {
+  var W = 580, L = 118, R = 14, rh = 20, H = D.WHEN.length * rh + 34, x = function (m) { return L + (W - L - R) * m / 12; };
+  var s = '<svg class="fix" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Earliest activation answers, January to December 2027">';
+  ['Q1', 'Q2', 'Q3', 'Q4'].forEach(function (q, i) { s += '<rect x="' + x(i * 3) + '" y="0" width="' + (x(3) - x(0) - 2) + '" height="' + (H - 22) + '" fill="rgba(245,239,230,' + (i % 2 ? .02 : .045) + ')"/><text x="' + (x(i * 3) + 6) + '" y="' + (H - 6) + '" fill="rgba(245,239,230,.46)" font-family="JetBrains Mono,monospace" font-size="12">' + q + ' 2027</text>'; });
+  D.WHEN.forEach(function (w, i) {
+    var y = 10 + i * rh, cx = x(w[1]), nm = '<text x="' + (L - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#F5EFE6" font-family="JetBrains Mono,monospace" font-size="12"' + (PER[w[0]] ? ' text-decoration="underline"' : '') + '>' + esc(w[0]) + '</text>';
+    s += (PER[w[0]] ? '<a href="#p-' + PER[w[0]] + '">' + nm + '</a>' : nm) + '<line x1="' + L + '" x2="' + cx + '" y1="' + y + '" y2="' + y + '" stroke="rgba(245,239,230,.12)"/><circle cx="' + cx + '" cy="' + y + '" r="5" fill="#F5EFE6"><title>' + esc(w[0] + ': ' + w[2]) + '</title></circle>';
+  });
+  var t = monthPos(nowFn()) - 1; /* this plot starts at January 2027 */
+  if (t > 0 && t < 12) s += '<g class="now"><line x1="' + x(t) + '" x2="' + x(t) + '" y1="0" y2="' + (H - 22) + '" stroke="#F5EFE6" stroke-width="1.5"/><circle cx="' + x(t) + '" cy="4" r="4" fill="#F5EFE6"/></g>';
+  $('whenv').innerHTML = s + '</svg>';
+}
+function drawTargets() {
+  var W = 1120, L = 20, R = 20, H = 112, x = function (m) { return L + (W - L - R) * m / 13; }, col = { t: '#2BD673', m: '#F5EFE6', x: '#FF6600' };
+  var MN = ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], now = monthPos(nowFn());
+  var s = '<svg class="fix" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="Targets and dates, December 2026 to December 2027"><line x1="' + L + '" x2="' + (W - R) + '" y1="72" y2="72" stroke="rgba(245,239,230,.25)" stroke-width="2"/>';
+  if (now > 0 && now < 13) s += '<line x1="' + L + '" x2="' + x(now) + '" y1="72" y2="72" stroke="rgba(245,239,230,.6)" stroke-width="2"/>';
+  MN.forEach(function (m, i) { s += '<line x1="' + x(i) + '" x2="' + x(i) + '" y1="66" y2="78" stroke="rgba(245,239,230,.3)"/><text x="' + (x(i) + 4) + '" y="98" fill="rgba(245,239,230,.46)" font-family="JetBrains Mono,monospace" font-size="12">' + m + (i === 0 ? ' 2026' : i === 1 ? ' 2027' : '') + '</text>'; });
+  var last = -99, lv = 0;
+  D.TARGETS.forEach(function (t, i) {
+    var cx = x(t[0]); lv = cx - last < 24 ? lv + 1 : 0; last = cx; var c = col[t[3]] || col.t, up = (lv % 3) * 11, past = t[0] < now;
+    s += '<a href="#tg-' + (i + 1) + '"><g' + (past ? ' opacity=".45"' : '') + '><line x1="' + cx + '" x2="' + cx + '" y1="' + (58 - up) + '" y2="72" stroke="' + c + '" stroke-width="1.5"/>' + (t[3] === 'm' ? '<rect x="' + (cx - 4) + '" y="68" width="8" height="8" fill="' + c + '"/>' : t[3] === 'x' ? '<rect x="' + (cx - 4.5) + '" y="67.5" width="9" height="9" fill="' + c + '" transform="rotate(45 ' + cx + ' 72)"/>' : '<circle cx="' + cx + '" cy="72" r="4.5" fill="' + c + '"/>') + '<rect x="' + (cx - 11) + '" y="' + (40 - up) + '" width="22" height="18" fill="transparent"/><text x="' + cx + '" y="' + (54 - up) + '" text-anchor="middle" fill="' + c + '" font-family="JetBrains Mono,monospace" font-size="12" font-weight="500">' + (i + 1) + '</text><title>' + esc(t[1] + ': ' + t[2]) + '</title></g></a>';
+  });
+  if (now > 0 && now < 13) s += '<g class="now"><line x1="' + x(now) + '" x2="' + x(now) + '" y1="18" y2="82" stroke="#F5EFE6" stroke-width="1.5"/><circle cx="' + x(now) + '" cy="72" r="5" fill="#F5EFE6"/><text x="' + (x(now) + 7) + '" y="13" fill="#F5EFE6" font-family="JetBrains Mono,monospace" font-size="12">today, ' + fmtDay(nowFn()) + '</text></g>';
+  $('targv').innerHTML = s + '</svg>';
+  $('targl').innerHTML = D.TARGETS.map(function (t, i) {
+    var k = 'target:' + t[2];
+    return '<li id="tg-' + (i + 1) + '"' + (t[0] < now ? ' class="past"' : '') + K(k, t) + '>' + (t[4] ? A(t[4], esc(t[1]) + ' ↗', t[3]) : '<b class="' + t[3] + '">' + esc(t[1]) + '</b>') + ' <span>· ' + rich(t[2]) + '</span>' + chip(t[4]) + '</li>';
+  }).join('');
+}
+
+/* a small drawing for each proposal */
+function viz(k) {
+  var G = '#2BD673', G2 = '#8CFFB8', O = '#FF6600', M = '#F5EFE6', DM = 'rgba(245,239,230,.35)', T = 'font-family="JetBrains Mono,monospace" font-size="13" fill="rgba(245,239,230,.6)"', s = '', i;
+  var rnd = (function () { var a = k.length * 7919 + k.charCodeAt(0); return function () { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })();
+  if (k === 'ring') {
+    for (i = 0; i < 16; i++) { var a = i / 16 * 6.283; s += '<circle cx="' + (62 + Math.cos(a) * 30) + '" cy="' + (52 + Math.sin(a) * 30) + '" r="3" fill="' + (i === 3 ? G2 : DM) + '"/>'; }
+    s += '<text x="62" y="104" text-anchor="middle" ' + T + '>16</text><path d="M112 52h34m-7-6l7 6-7 6" stroke="' + DM + '" fill="none"/>';
+    for (i = 0; i < 260; i++) s += '<circle cx="' + (164 + rnd() * 120) + '" cy="' + (10 + rnd() * 78) + '" r="1.6" fill="' + (i === 77 ? G2 : 'rgba(43,214,115,.5)') + '"/>';
+    s += '<text x="224" y="104" text-anchor="middle" ' + T + '>every output</text>';
+  } else if (k === 'bits') {
+    [[128, DM, '128'], [85, O, '85'], [191, G, '191'], [128, G2, '128']].forEach(function (b, i) { var x = 52 + i * 52 + (i > 1 ? 26 : 0), h = b[0] * .33; s += '<rect x="' + x + '" y="' + (88 - h) + '" width="30" height="' + h + '" rx="3" fill="' + b[1] + '"' + (i % 2 ? ' opacity=".9"' : '') + '/><text x="' + (x + 15) + '" y="' + (82 - h) + '" text-anchor="middle" ' + T + '>' + b[2] + '</text>'; });
+    s += '<text x="93" y="104" text-anchor="middle" ' + T + '>255-bit</text><text x="223" y="104" text-anchor="middle" ' + T + '>383-bit</text>';
+  } else if (k === 'gate') {
+    s += '<rect x="24" y="24" width="86" height="56" rx="8" fill="none" stroke="' + DM + '"/><rect x="190" y="24" width="86" height="56" rx="8" fill="none" stroke="' + G + '"/><path d="M150 16v72" stroke="' + O + '" stroke-width="2" stroke-dasharray="4 5"/>';
+    for (i = 0; i < 14; i++) s += '<circle cx="' + (36 + rnd() * 62) + '" cy="' + (34 + rnd() * 36) + '" r="2.4" fill="' + DM + '"/>';
+    for (i = 0; i < 5; i++) s += '<circle cx="' + (202 + rnd() * 62) + '" cy="' + (34 + rnd() * 36) + '" r="2.4" fill="' + G2 + '"/>';
+    s += '<path d="M116 52h66m-7-6l7 6-7 6" stroke="' + O + '" fill="none"/><text x="67" y="104" text-anchor="middle" ' + T + '>old coins</text><text x="233" y="104" text-anchor="middle" ' + T + '>new pool</text>';
+  } else if (k === 'fork4') {
+    s += '<path d="M20 56h70" stroke="' + G + '" stroke-width="2"/>';
+    ['Helios-383 ECDH', 'No subaddresses', 'Jamtis', 'Hybrid'].forEach(function (t, i) { var y = 16 + i * 27; s += '<path d="M90 56C120 56 118 ' + y + ' 150 ' + y + '" stroke="' + (i === 2 ? G2 : DM) + '" stroke-width="' + (i === 2 ? 2 : 1.2) + '" fill="none"' + (i === 2 ? ' stroke-dasharray="5 4"' : '') + '/><text x="158" y="' + (y + 4) + '" font-family="JetBrains Mono,monospace" font-size="13" fill="' + (i === 2 ? G2 : 'rgba(245,239,230,.6)') + '">' + t + '</text>'; });
+  } else if (k === 'seed') {
+    for (i = 0; i < 25; i++) s += '<rect x="' + (22 + (i % 5) * 20) + '" y="' + (12 + (i / 5 | 0) * 16) + '" width="16" height="10" rx="2" fill="' + DM + '"/>';
+    s += '<path d="M132 52h30m-7-6l7 6-7 6" stroke="' + DM + '" fill="none"/>';
+    for (i = 0; i < 16; i++) s += '<rect x="' + (182 + (i % 4) * 24) + '" y="' + (20 + (i / 4 | 0) * 16) + '" width="19" height="10" rx="2" fill="' + G + '"/>';
+    s += '<text x="70" y="104" text-anchor="middle" ' + T + '>25 words</text><text x="228" y="104" text-anchor="middle" ' + T + '>16 words</text>';
+  } else if (k === 'fee') {
+    s += '<rect x="70" y="72" width="54" height="16" rx="3" fill="' + DM + '"/><rect x="176" y="8" width="54" height="80" rx="3" fill="#F5EFE6"/><text x="97" y="66" text-anchor="middle" ' + T + '>0.00003</text><text x="97" y="104" text-anchor="middle" ' + T + '>now</text><text x="203" y="104" text-anchor="middle" ' + T + '>0.00015 XMR</text>';
+  } else if (k === 'header') {
+    for (i = 0; i < 4; i++) { var hx = 22 + i * 68; s += '<rect x="' + hx + '" y="46" width="52" height="40" rx="6" fill="none" stroke="' + (i === 3 ? G : DM) + '"/><rect x="' + (hx + 6) + '" y="52" width="40" height="8" rx="2" fill="' + (i === 3 ? G2 : 'rgba(43,214,115,.45)') + '"/>'; if (i < 3) s += '<path d="M' + (hx + 52) + ' 66h16" stroke="' + DM + '"/>'; }
+    s += '<path d="M252 52L252 30M252 30l-22-16M252 30l22-16" stroke="' + G + '" fill="none"/><circle cx="252" cy="30" r="3.5" fill="' + G2 + '"/><text x="150" y="104" text-anchor="middle" ' + T + '>tree root in every header</text>';
+  } else if (k === 'relay') {
+    [[70, DM, 3], [230, G, 1]].forEach(function (c, j) { for (var i = 0; i < 5; i++) { var a = -1.1 + i * .55, x = c[0] + Math.cos(a) * 44, y = 50 + Math.sin(a) * 38; s += '<path d="M' + c[0] + ' 50L' + x + ' ' + y + '" stroke="' + (j && i === 2 ? G2 : c[1]) + '" stroke-width="' + (j ? (i === 2 ? 3 : 1) : c[2]) + '"' + (j && i !== 2 ? ' stroke-dasharray="2 4"' : '') + '/><circle cx="' + x + '" cy="' + y + '" r="4" fill="' + c[1] + '"/>'; } s += '<circle cx="' + c[0] + '" cy="50" r="6" fill="' + (j ? G2 : '#F5EFE6') + '"/>'; });
+    s += '<text x="80" y="104" text-anchor="middle" ' + T + '>push to all</text><text x="226" y="104" text-anchor="middle" ' + T + '>announce + fetch</text>';
+  } else if (k === 'diff') {
+    var d = 'M20 78'; for (i = 1; i <= 13; i++) d += 'L' + (20 + i * 20) + ' ' + (78 - i * 4.4 - (i % 3 ? 0 : 3));
+    s += '<path d="' + d + '" stroke="' + G + '" stroke-width="2" fill="none"/>';
+    for (i = 0; i <= 13; i++) s += '<circle cx="' + (20 + i * 20) + '" cy="' + (78 - i * 4.4 - (i && !(i % 3) ? 3 : 0)) + '" r="2.6" fill="' + G2 + '"/>';
+    s += '<text x="150" y="104" text-anchor="middle" ' + T + '>block times only move forward</text>';
+  } else if (k === 'audit') {
+    ['1', '2', '3', 'curves', 'MIKE'].forEach(function (t, i) { var x = 40 + i * 56; s += '<circle cx="' + x + '" cy="46" r="17" fill="' + (i < 2 ? G : 'none') + '" stroke="' + (i < 3 ? G : O) + '" stroke-width="2"' + (i > 2 ? ' stroke-dasharray="4 4"' : '') + '/>'; if (i === 2) s += '<path d="M' + x + ' 29a17 17 0 0 1 0 34z" fill="' + G + '"/>'; s += '<text x="' + x + '" y="84" text-anchor="middle" ' + T + '>' + t + '</text>'; if (i < 4) s += '<path d="M' + (x + 19) + ' 46h18" stroke="' + DM + '"/>'; });
+    s += '<text x="150" y="104" text-anchor="middle" ' + T + '>done · done · running · needed</text>';
+  } else {
+    ['FCMP++ and new curves', 'Jamtis: private against quantum', 'Fully post-quantum'].forEach(function (t, i) { var y = 14 + i * 26; s += '<rect x="' + (30 + i * 14) + '" y="' + y + '" width="' + (240 - i * 28) + '" height="20" rx="5" fill="' + (i === 0 ? 'rgba(43,214,115,.25)' : 'none') + '" stroke="' + (i === 0 ? G : i === 1 ? M : O) + '"' + (i ? ' stroke-dasharray="4 4"' : '') + '/><text x="150" y="' + (y + 14) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" fill="#F5EFE6">' + t + '</text>'; });
+    s += '<text x="150" y="104" text-anchor="middle" ' + T + '>now · next · 1 to 2.5 years</text>';
+  }
+  return '<svg viewBox="0 0 300 112" width="300" height="112" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' + s + '</svg>';
+}
+function drawProps() {
+  $('props').innerHTML = D.PROPS.map(function (p) {
+    var k = 'prop:' + p[0];
+    return '<div class="prop card"' + K(k, p) + '><div class="viz">' + viz(p[0]) + '</div><div class="bd"><div class="hd"><h3>' + A(p[7], esc(p[1]), 'main') + tag(k) + '</h3><span class="st ' + esc(p[3]) + '">' + esc(p[2]) + '</span></div><p class="one">' + rich(p[4]) + '</p><p class="det">' + rich(p[5]) + '</p><div class="who">' + rich(p[6]) + chip(p[7]) + '</div></div></div>';
+  }).join('');
+}
+var curvesDrawn = false;
+function drawCurves() {
+  if (!curvesDrawn) {
+    var up = '', dn = '', first = true;
+    for (var x = -2.1038; x <= 2.42; x += .02) { var y = Math.sqrt(Math.max(0, x * x * x - 3 * x + 3)), X = 120 + x * 34, c = first ? 'M' : 'L'; up += c + X.toFixed(1) + ' ' + (92 - y * 20).toFixed(1); dn += c + X.toFixed(1) + ' ' + (92 + y * 20).toFixed(1); first = false; }
+    var t = 'font-family="JetBrains Mono,monospace" font-size="12"';
+    $('cyc').innerHTML = '<svg class="fix" viewBox="0 0 560 190" width="560" height="190" role="img" aria-label="An elliptic curve, and the Helios-383 and Selene-383 cycle"><defs><filter id="gl"><feGaussianBlur stdDeviation="3"/></filter></defs>'
+      + '<path d="M30 92h200M120 14v160" stroke="rgba(245,239,230,.12)"/><g filter="url(#gl)" opacity=".7"><path d="' + up + '" stroke="#2BD673" stroke-width="3" fill="none"/><path d="' + dn + '" stroke="#2BD673" stroke-width="3" fill="none"/></g><path d="' + up + '" stroke="#8CFFB8" stroke-width="1.6" fill="none"/><path d="' + dn + '" stroke="#8CFFB8" stroke-width="1.6" fill="none"/>'
+      + '<text x="34" y="182" ' + t + ' fill="rgba(245,239,230,.46)">y² = x³ − 3x + b</text>'
+      + '<circle cx="340" cy="62" r="40" fill="rgba(43,214,115,.08)" stroke="#2BD673" stroke-width="1.5"/><circle cx="480" cy="62" r="40" fill="rgba(127,233,198,.08)" stroke="#F5EFE6" stroke-width="1.5"/>'
+      + '<text x="340" y="58" text-anchor="middle" ' + t + ' fill="#F5EFE6" font-weight="500">Helios-383</text><text x="340" y="76" text-anchor="middle" ' + t + ' fill="rgba(245,239,230,.6)">over F_p</text><text x="480" y="58" text-anchor="middle" ' + t + ' fill="#F5EFE6" font-weight="500">Selene-383</text><text x="480" y="76" text-anchor="middle" ' + t + ' fill="rgba(245,239,230,.6)">over F_q</text>'
+      + '<path d="M372 36C395 18 425 18 448 36m-9-1l9 1-1-9" stroke="#8CFFB8" fill="none"/><path d="M448 88C425 106 395 106 372 88m9 1l-9-1 1 9" stroke="#8CFFB8" fill="none"/>'
+      + '<text x="410" y="14" text-anchor="middle" ' + t + ' fill="rgba(245,239,230,.6)">has q points</text><text x="410" y="122" text-anchor="middle" ' + t + ' fill="rgba(245,239,230,.6)">has p points</text>'
+      + '<rect x="300" y="140" width="220" height="34" rx="8" fill="rgba(245,239,230,.05)" stroke="#F5EFE6" stroke-dasharray="4 4"/><text x="410" y="161" text-anchor="middle" ' + t + ' fill="#F5EFE6">M-383 · key exchange only</text></svg>';
+    curvesDrawn = true;
+  }
+  $('cmp').innerHTML = (D.CMP || []).map(function (r) { return '<div class="r"><span>' + esc(r[0]) + '</span><div class="bb"><div><i data-w="' + (r[3] / r[5] * 48) + '"></i>' + esc(r[1]) + '</div><div class="' + (r[6] ? 'w' : 'n') + '"><i data-w="' + (r[4] / r[5] * 48) + '"></i>' + esc(r[2]) + '</div></div></div>'; }).join('');
+  $('ctab').innerHTML = '<tr><th>What</th><th>Value</th><th>Used for, or why</th></tr>' + (D.CURVE || []).map(function (r) { var k = 'curve:' + r[0]; return '<tr' + K(k, r) + '><td>' + esc(r[0]) + tag(k) + '</td><td class="m">' + esc(r[1]) + '</td><td class="q">' + rich(r[2]) + '</td></tr>'; }).join('');
+}
+var picked = {};
+function drawRepos() {
+  var since = Date.parse(D.checkedAt);
+  $('reposv').innerHTML = D.REPOS.map(function (r, i) {
+    cite(r[4], 'work'); var path = repoPath(r[4]), isRepo = /^https:\/\/github\.com\//.test(r[4]) && path, k = 'repo:' + r[0], lv = LIVE && LIVE.repos && LIVE.repos[path];
+    var attr = K(k, [r[0], r[1], r[2], r[4]], lv ? lv.pushedAt : null), sel = picked[r[0]] != null && r[3][picked[r[0]]] ? picked[r[0]] : r[3].length - 1, last = r[3][sel];
+    var lane = r[3].map(function (e, j) { var ek = 'ev:' + r[0] + ':' + e[0] + ':' + e[1]; return '<button class="' + esc(e[2]) + '" data-l="' + (e[0] / D.LANE.days * 100) + '" data-j="' + j + '" aria-pressed="' + (j === sel) + '" aria-label="' + esc(laneLabel(e[0]) + ': ' + e[1]) + '"' + K(ek, e) + '></button>'; }).join('')
+      + [0, Math.round(D.LANE.days / 2), D.LANE.days].map(function (d, n) { return '<span class="tk' + (n === 0 ? ' a' : n === 2 ? ' z' : '') + '" data-l="' + (d / D.LANE.days * 100) + '">' + laneLabel(d) + '</span>'; }).join('');
+    var links = isRepo ? '<div class="lks">' + A(r[4] + '/pulls', 'Pull requests ↗') + A(r[4] + '/issues', 'Issues ↗') + A(r[4] + '/commits', 'Commits ↗') + '</div>' : '<div class="lks">' + A(r[4], 'Open ↗') + '</div>';
+    var live = '';
+    if (lv && lv.pushedAt) { var t = Date.parse(lv.pushedAt), old = nowFn() - t > 14 * 86400000; live = '<p class="lv"><b>' + (t > since ? '<i class="dot"></i>' : '') + 'GitHub now</b><span>Last push to any branch: ' + A(lv.url, (old ? esc(fmtDay(t) + ' ' + new Date(t).getUTCFullYear()) : '<span data-ago="' + t + '">' + ago(t) + '</span>') + ' ↗') + (t > since ? ' · after the last check' : '') + '</span></p>'; }
+    return '<div class="repo card" data-i="' + i + '"' + attr + '><div class="hd"><h3>' + A(r[4], esc(r[0])) + tag(k) + '</h3><span class="role">' + esc(r[1]) + '</span></div><p class="state">' + rich(r[2], isRepo ? path : '') + '</p><div class="lane">' + lane + '</div><p class="ev" aria-live="polite"><b>' + laneLabel(last[0]) + '</b>' + rich(last[1], isRepo ? path : '') + '</p>' + links + live + '</div>';
+  }).join('');
+}
+/* sizes and positions are set here, not in style attributes, so the site can run without inline styles */
+function applyGeom(root) {
+  Array.prototype.forEach.call(root.querySelectorAll('[data-f]'), function (e) { e.style.flex = e.getAttribute('data-f'); });
+  Array.prototype.forEach.call(root.querySelectorAll('[data-l]'), function (e) { e.style.left = e.getAttribute('data-l') + '%'; });
+  Array.prototype.forEach.call(root.querySelectorAll('[data-w]'), function (e) { e.style.width = e.getAttribute('data-w') + '%'; });
+}
+
+/* ---------- mockup 6 ---------- */
+var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var STR = D.CMP.slice(0, 2); D.CMP = D.CMP.slice(2);
+function drawHead() {
+  var H = D.HEAD || {}, h = H.h1 || [];
+  $('h1').innerHTML = h.map(function (t, i) { return i % 2 ? '<em>' + esc(t) + '</em>' : esc(t); }).join('');
+  $('kicker').textContent = D.source || '';
+  var fork = D.STAGES[D.STAGES.length - 1]; $('verdict').textContent = fork[1]; $('verdict2').textContent = fork[3];
+  $('brief').innerHTML = (D.BRIEF || []).map(function (b, i) { return '<li><button type="button" data-b="' + (i + 1) + '" aria-pressed="' + (i === 0) + '"><span><b>' + esc(b[0]) + '</b><span>' + esc(b[1]) + '</span></span><i class="pb"></i></button></li>'; }).join('');
+}
+function drawPipe() {
+  $('pipe').innerHTML = (D.STAGES || []).map(function (s) { return '<li class="' + esc(s[2]) + '"><a href="' + esc(s[4]) + '"><span class="dot2"><i></i></span><span class="nm">' + esc(s[0]) + '</span><span class="st2">' + esc(s[1]) + '</span><p>' + esc(s[3]) + '</p></a></li>'; }).join('');
+}
+function drawRail() {
+  $('rail').innerHTML = D.STEPS.map(function (s, i) { return '<li' + (i >= D.STEPS.length - 2 ? ' class="late"' : '') + '><div class="rc"><span class="d mono">' + esc(s[0]) + '</span><b>' + A(s[3], esc(s[1]), 'main') + chip(s[3]) + '</b><span class="x">' + esc(s[2]) + '</span></div></li>'; }).join('');
+}
+var SHOWN = 4;
+function drawChoices() {
+  var COLS = [['done', 'Chosen so far', 'chosen'], ['lean', 'Leaning', 'leaning'], ['open', 'Still to choose', 'open']], n = {};
+  COLS.forEach(function (c) { n[c[0]] = D.CHOICES.filter(function (x) { return x[0] === c[0]; }).length; });
+  $('meter').innerHTML = COLS.map(function (c) { return '<span class="' + c[0] + '" data-f="' + n[c[0]] + '">' + n[c[0]] + ' <b>' + c[2] + '</b></span>'; }).join('');
+  $('meter').setAttribute('aria-label', COLS.map(function (c) { return n[c[0]] + ' ' + c[2]; }).join(', '));
+  $('board').innerHTML = COLS.map(function (c) {
+    var it = D.CHOICES.filter(function (x) { return x[0] === c[0]; });
+    return '<div class="col ' + c[0] + '"><h3 class="mono">' + c[1] + '<i>' + it.length + '</i></h3>' + it.map(function (x, i) {
+      return '<div class="ch card' + (i >= SHOWN ? ' x' : '') + '"><b>' + A(x[4], esc(x[1]), 'main') + '</b><p>' + rich(x[2]) + '</p><small>' + rich(x[3]) + chip(x[4]) + '</small></div>';
+    }).join('') + (it.length > SHOWN ? '<button type="button" class="tog" data-n="' + it.length + '" aria-expanded="false">Show all ' + it.length + '</button>' : '') + '</div>';
+  }).join('');
+}
+function drawStrength() {
+  var W = 880, L = 150, R = 200, x = function (v) { return L + (W - L - R) * v / 200; }, t = 'font-family="JetBrains Mono,monospace" font-size="12"', s = '', rows = [['255-bit', 'today', STR[0][3], STR[1][3]], ['383-bit', 'proposed', STR[0][4], STR[1][4]]];
+  s += '<svg class="fix" viewBox="0 0 ' + W + ' 178" width="' + W + '" height="178" role="img" aria-label="Strength in bits. 255-bit: about 128 against known attacks, about 85 if the rumoured attack is real. 383-bit: 191 and about 128.">';
+  [0, 50, 100, 150, 200].forEach(function (v) { s += '<line x1="' + x(v) + '" x2="' + x(v) + '" y1="22" y2="150" stroke="rgba(245,239,230,.08)"/><text x="' + x(v) + '" y="168" text-anchor="middle" ' + t + ' fill="rgba(245,239,230,.46)">' + v + '</text>'; });
+  rows.forEach(function (r, i) {
+    var y = 34 + i * 62, ok = r[3] >= 128;
+    s += '<text x="0" y="' + (y + 12) + '" font-family="Geist,sans-serif" font-size="15" font-weight="500" fill="#F5EFE6">' + r[0] + '</text><text x="0" y="' + (y + 30) + '" ' + t + ' fill="rgba(245,239,230,.46)">' + r[1] + '</text>';
+    s += '<rect x="' + L + '" y="' + y + '" width="' + (x(r[2]) - L) + '" height="16" rx="3" fill="#F5EFE6"/><text x="' + (x(r[2]) + 8) + '" y="' + (y + 12) + '" ' + t + ' fill="#F5EFE6">' + r[2] + ' · known attacks</text>';
+    s += '<rect x="' + L + '" y="' + (y + 22) + '" width="' + (x(r[3]) - L) + '" height="16" rx="3" ' + (ok ? 'fill="none" stroke="#2BD673" stroke-width="2"' : 'fill="#FF6600"') + '/><text x="' + (x(r[3]) + 8) + '" y="' + (y + 34) + '" ' + t + ' fill="' + (ok ? '#8CFFB8' : '#FFD9B8') + '">' + r[3] + ' · rumoured attack, ' + (ok ? 'at the line' : 'under the line') + '</text>';
+  });
+  s += '<line x1="' + x(128) + '" x2="' + x(128) + '" y1="14" y2="152" stroke="#F5EFE6" stroke-width="1.5" stroke-dasharray="4 4"/><text x="' + (x(128) + 6) + '" y="16" ' + t + ' fill="#F5EFE6">128-bit line</text>';
+  $('strv').innerHTML = s + '</svg>';
+}
+function drawRel() {
+  var want = ['Latest release', 'Next release', 'The fork ships as', 'Test network'];
+  $('rel').innerHTML = D.TILES.filter(function (t) { return want.indexOf(t[0]) >= 0; }).map(function (t) { var ext = !/^#/.test(t[3]); if (ext) cite(t[3], 'work'); return A(ext ? t[3] : '#work', '<b>' + esc(t[0]) + '</b>' + esc(t[1])); }).join('')
+    + '<div class="lkey"><span class="o"><i></i>Opened</span><span class="m"><i></i>Merged</span><span class="t"><i></i>Tagged or released</span><span class="x"><i></i>Closed unmerged</span><span class="c"><i></i>Comment or commit</span></div>';
+}
+function prRow(p) { var path = repoPath(p[6]); cite(p[6], 'work'); return '<tr><td class="q">' + (path ? A(GH + path, esc(p[0])) : esc(p[0])) + '</td><td class="m">' + A(p[6], '#' + esc(p[1]) + ' ↗') + '</td><td>' + esc(p[2]) + '</td><td><span class="st ' + esc(p[4]) + '">' + esc(p[3]) + '</span></td><td class="q">' + rich(p[5]) + '</td></tr>'; }
+function drawPRs() {
+  var hd = '<tr><th>Repository</th><th>Number</th><th>What it is</th><th>State</th><th>Last word</th></tr>';
+  var open = D.PRS.filter(function (p) { return coarse(p[3]) !== 'merged'; }), done = D.PRS.filter(function (p) { return coarse(p[3]) === 'merged'; });
+  $('prtab').innerHTML = hd + open.map(prRow).join(''); $('prtab2').innerHTML = hd + done.map(prRow).join('');
+  $('prmore').textContent = 'Show the ' + done.length + ' merged ones';
+}
+function perCard(p) { cite(p[4], 'people'); return '<div class="per card" id="p-' + slug(p[0]) + '"><div class="nm"><b>' + (p[1] ? A(GH + p[1], esc(p[0])) : esc(p[0])) + '</b><span>' + esc(p[2]) + '</span></div><p>' + rich(p[3]) + '</p><div class="lk">' + (p[1] ? A(GH + p[1], 'github.com/' + esc(p[1]) + ' ↗') : '<span>GitHub not checked</span>') + A(p[4], 'latest ↗') + '</div></div>'; }
+function drawPeople() {
+  $('peoplev').innerHTML = D.PEOPLE.slice(0, 8).map(perCard).join(''); $('peoplev2').innerHTML = D.PEOPLE.slice(8).map(perCard).join('');
+  $('pmore').textContent = 'Show the other ' + Math.max(0, D.PEOPLE.length - 8);
+}
+
+/* ---------- live wire: nothing arrives unasked ---------- */
+var WIRE = [], wtab = 'all', replayT = 0, shown = null, lastIn = null;
+var KINDS = [['all', 'All'], ['gh', 'GitHub'], ['chat', 'Dev chat'], ['news', 'News'], ['off', 'Official'], ['out', 'Outside']], KLAB = { gh: 'GitHub', chat: 'Chat', news: 'News', off: 'Official', out: 'Outside' };
+function dayTs(d, t) { var m = /^(\d+)\s+(\w+)/.exec(d) || [0, 1, 'Dec'], mo = MON.indexOf(m[2]), hm = /^(\d+):(\d+)/.exec(t || ''); return Date.UTC(mo <= 1 ? 2027 : 2026, mo, +m[1], hm ? +hm[1] : 0, hm ? +hm[2] : 0); }
+function buildWire() {
+  WIRE = [];
+  D.CHAT.forEach(function (c) { WIRE.push({ ts: dayTs(c[1], c[2]), t: c[2], k: 'chat', who: c[3], src: D.CHAN[c[0]] || '', x: c[4], href: c[5] }); });
+  var st = Date.parse(D.LANE.start + 'T00:00:00Z');
+  D.REPOS.forEach(function (r) { var path = /^https:\/\/github\.com\//.test(r[4]) ? repoPath(r[4]) : ''; r[3].forEach(function (e) { var n = /#(\d+)/.exec(e[1]); WIRE.push({ ts: st + e[0] * 86400000, t: '', k: 'gh', who: r[0], src: '', x: e[1], href: n && path && !/Tech #/.test(e[1]) ? GH + path + '/issues/' + n[1] : r[4], repo: path }); }); });
+  (D.NEWS || []).forEach(function (n) { WIRE.push({ ts: dayTs(n[0]), t: '', k: 'news', who: 'Monero Observer', src: '', x: n[1], href: n[2] }); });
+  (D.OFFICIAL || []).forEach(function (n) { WIRE.push({ ts: dayTs(n[0]), t: '', k: 'off', who: 'getmonero.org', src: '', x: n[1], href: n[2] }); });
+  D.SIGNALS.forEach(function (s) { WIRE.push({ ts: dayTs(s[0]), t: '', k: 'out', who: s[1], src: '', x: s[2], href: s[3] }); });
+  WIRE.forEach(function (w, i) { w.i = i; cite(w.href, 'wire'); });
+  WIRE.sort(function (a, b) { return b.ts - a.ts || a.i - b.i; });
+}
+function drawWire() {
+  var list = shown || WIRE;
+  $('wtabs').innerHTML = KINDS.map(function (k) { var n = k[0] === 'all' ? list.length : list.filter(function (w) { return w.k === k[0]; }).length; return '<button type="button" role="tab" aria-selected="' + (k[0] === wtab) + '" data-k="' + k[0] + '">' + k[1] + '<i>' + n + '</i></button>'; }).join('');
+  var rows = list.filter(function (w) { return wtab === 'all' || w.k === wtab; }), h = '', day = '';
+  rows.forEach(function (w) {
+    var d = fmtDay(w.ts) + ' ' + new Date(w.ts).getUTCFullYear(); if (d !== day) { day = d; h += '<div class="wday mono">' + d + '</div>'; }
+    var who = PER[w.who] ? '<a href="#p-' + PER[w.who] + '">' + esc(w.who) + '</a>' : esc(w.who);
+    h += '<div class="wi ' + w.k + (w === lastIn ? ' in' : '') + '"><span class="t">' + (w.t ? esc(w.t) : '·') + '</span><span><span class="hd2"><span class="kd">' + KLAB[w.k] + '</span><b>' + who + '</b>' + (w.src ? ' · ' + esc(w.src) : '') + '</span>' + rich(w.x, w.repo || '') + '</span>' + A(w.href, '↗') + '</div>';
+  });
+  $('wlist').innerHTML = h || '<p class="wempty">Nothing of this kind yet.</p>';
+  Array.prototype.forEach.call($('wlist').querySelectorAll('.wi>a'), function (a) { a.setAttribute('aria-label', 'Open the source'); });
+}
+function drawFeeds() { $('wsrc').innerHTML = (D.SOURCES || []).map(function (s) { cite(s[3], 'wire'); return '<li class="' + esc(s[2]) + '"><i></i><span>' + A(s[3], esc(s[0])) + ' · ' + esc(s[1]) + '</span></li>'; }).join(''); }
+function wireStatus() { var el = $('wst'); if (shown) { var l = shown[0]; el.textContent = 'Replay · ' + (l ? fmtDay(l.ts) + (l.t ? ' ' + l.t : '') : 'starting'); } else el.textContent = 'As of ' + fmtDay(Date.parse(D.checkedAt)); }
+function stopReplay() { clearInterval(replayT); replayT = 0; shown = null; lastIn = null; $('replay').textContent = 'Replay 10 days'; drawWire(); wireStatus(); tickShow(0); }
+function startReplay() {
+  var q = WIRE.slice().reverse(), i = 0; shown = []; wtab = 'all'; $('replay').textContent = 'Stop replay'; drawWire(); wireStatus();
+  replayT = setInterval(function () { if (i >= q.length) { stopReplay(); $('announce').textContent = 'Replay finished.'; return; } lastIn = q[i++]; shown.unshift(lastIn); drawWire(); wireStatus(); $('wlist').scrollTop = 0; tickSet(lastIn, i + ' of ' + q.length); }, 420);
+}
+var tickI = 0, TICKN = 8;
+function tickSet(w, note) { if (!w) return; $('tickt').textContent = fmtDay(w.ts) + (w.t ? ' ' + w.t : ''); var a = $('ticka'); a.href = w.href; a.textContent = w.who + ': ' + w.x; a.classList.remove('sw'); void a.offsetWidth; a.classList.add('sw'); $('tickn').textContent = note || ''; }
+function tickShow(i) { var n = Math.min(TICKN, WIRE.length); tickI = (i + n) % n; tickSet(WIRE[tickI], (tickI + 1) + ' / ' + n); }
+
+/* ---------- what happens next, and the sources ---------- */
+function drawNext() {
+  var now = monthPos(nowFn()), up = D.TARGETS.filter(function (t) { return t[0] >= now; }).slice(0, 3);
+  $('nextl').innerHTML = up.map(function (t) { return '<li><span class="d mono">' + (t[3] === 'm' ? 'Meeting or due date' : t[3] === 'x' ? 'Outside date' : 'Target voiced') + '</span><b>' + esc(t[1]) + '</b><p>' + rich(t[2]) + (t[4] ? ' ' + A(t[4], 'Source ↗') : '') + '</p></li>'; }).join('');
+}
+function drawNotes() {
+  var SEC = { work: 'The work', people: 'Who is doing what', wire: 'Live wire', when: 'When', curves: 'Curves' };
+  $('notes').innerHTML = SRC.map(function (s, i) { var l = srcLabel(s.u), back = s.first || 'status'; return '<li id="s-' + (i + 1) + '"><b>' + (i + 1) + '</b><span>' + A(s.u, esc(l[0]) + ' ↗', 'u') + '<small>' + esc(l[1]) + ' · used ' + s.n + (s.n === 1 ? ' time' : ' times') + (SEC[back] ? ' · ' + SEC[back] : '') + '</small></span><a class="back" href="#' + esc(back) + '" aria-label="Back to where source ' + (i + 1) + ' is used">↩</a></li>'; }).join('');
+}
+function drawLedger() { $('ledger').innerHTML = (D.LEDGER || []).map(function (l) { return '<p><b>' + esc(l[0]) + '</b> ' + esc(l[1]) + '</p>'; }).join(''); }
+
+/* ---------- the master visual: one field, four stages, one continuous picture.
+   Nothing is switched on or off: every part has a level that glides toward where the stage wants it,
+   so stages cross over into each other. It plays on its own; a stage can be picked at any time. ---------- */
+function Field() {
+  var cv = $('cv'), ctx = cv.getContext('2d'), W = 0, H = 0, pr = 1, M = {}, beat = 1, playing = !REDUCED, vis = true, raf = 0, last = 0, stepAt = 0, held = 0, NS = 4, STEP = 8200;
+  var V = { ring: 1, attack: 0, grow: 0, all: 0, risk: 0 }, T = { ring: 1, attack: 0, grow: 0, all: 0, risk: 0 };
+  var WANT = [null, { ring: 1, attack: 0, grow: 0, all: 0, risk: 0 }, { ring: 1, attack: 1, grow: 0, all: 0, risk: 1 }, { ring: 1, attack: 1, grow: 1, all: 0, risk: 1 }, { ring: 0, attack: 0, grow: 1, all: 1, risk: 0 }];
+  var CAP = [null,
+    'Today a spend hides in a ring of 16. One of them is the real one, and nobody can tell which.',
+    'Known attacks leave about 128 bits. The rumoured attack would leave about 85, under the line, so the key behind the real spend would take far less work to find.',
+    'On the 383-bit field the same attack would still leave about 128. Rings stay until the fork. The curves are not audited yet.',
+    'With FCMP++ the ring goes away. A spend hides among every output on the chain.'];
+  function inv(a, p) { var t = 0, nt = 1, r = p, nr = ((a % p) + p) % p, q, x; while (nr) { q = Math.floor(r / nr); x = t - q * nt; t = nt; nt = x; x = r - q * nr; r = nr; nr = x; } return ((t % p) + p) % p; }
+  function add(A, B, p) { if (!A) return B; if (!B) return A; var x1 = A[0], y1 = A[1], x2 = B[0], y2 = B[1]; if (x1 === x2 && (y1 + y2) % p === 0) return null;
+    var l = x1 === x2 ? (3 * x1 * x1 - 3) % p * inv(2 * y1, p) : ((y2 - y1) % p + p) % p * inv(x2 - x1, p); l = ((l % p) + p) % p;
+    var x3 = ((l * l - x1 - x2) % p + p) % p, y3 = ((l * ((x1 - x3 + p) % p) - y1) % p + p) % p; return [x3, y3]; }
+  function model(bits) {
+    if (M[bits]) return M[bits];
+    var p = bits === 255 ? 251 : 383, b = 7, sq = {}, pts = [], x, y, s, r, i;
+    for (y = 0; y < p; y++) { s = y * y % p; (sq[s] = sq[s] || []).push(y); }
+    for (x = 0; x < p; x++) { r = (((x * x % p) * x - 3 * x + b) % p + p) % p; (sq[r] || []).forEach(function (yy) { pts.push([x, yy]); }); }
+    var best = pts[0], bo = 0;
+    for (i = 0; i < pts.length && i < 60; i += 4) { var o = 1, Q = pts[i]; while (Q && o < 2 * p + 4) { Q = add(Q, pts[i], p); o++; } if (o > bo) { bo = o; best = pts[i]; } }
+    var c = [.36 * p, .52 * p], ord = pts.map(function (q, j) { return [Math.hypot(q[0] - c[0], q[1] - c[1]), j]; }).sort(function (a, b2) { return a[0] - b2[0]; }), ring = [], isRing = {}, d = [], far = ord[ord.length - 1][0];
+    ord.slice(0, 16).forEach(function (o2) { ring.push(o2[1]); isRing[o2[1]] = 1; }); ord.forEach(function (o2) { d[o2[1]] = o2[0] / far; });
+    return (M[bits] = { bits: bits, p: p, pts: pts, G: best, n: bo, ring: ring, isRing: isRing, d: d, real: ring[5], w: { k: 1, P: best, trail: [best], at: 0 } });
+  }
+  function size_() { var r = cv.getBoundingClientRect(); pr = Math.min(2, window.devicePixelRatio || 1); W = Math.max(200, r.width); H = Math.max(160, r.height); cv.width = Math.round(W * pr); cv.height = Math.round(H * pr); }
+  function px(m, q) { return [22 + q[0] / (m.p - 1) * (W - 44), H - 20 - q[1] / (m.p - 1) * (H - 64)]; }
+  function sm(u) { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); }
+  function label(t, x, y, a) { ctx.globalAlpha = a; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,8,7,.92)'; ctx.lineJoin = 'round'; ctx.strokeText(t, x, y); ctx.fillText(t, x, y); ctx.globalAlpha = 1; }
+  function hop(m, now) { var w = m.w, N = add(w.P, m.G, m.p); if (!N) { w.k = 1; w.P = m.G; w.trail = [m.G]; } else { w.P = N; w.k++; w.trail.push(N); if (w.trail.length > 18) w.trail.shift(); } w.at = now; }
+  function ringGeo(m) { var cx = 0, cy = 0, rad = 0, i, q; for (i = 0; i < 16; i++) { q = px(m, m.pts[m.ring[i]]); cx += q[0]; cy += q[1]; } cx /= 16; cy /= 16; for (i = 0; i < 16; i++) { q = px(m, m.pts[m.ring[i]]); rad = Math.max(rad, Math.hypot(q[0] - cx, q[1] - cy)); } return [cx, cy, rad + 10]; }
+
+  function layer(m, a, now, u) {              /* one field, drawn at strength a */
+    if (a < .01) return;
+    var g = m.bits === 383, rgb = g ? '43,214,115' : '178,186,181', hi = g ? '140,255,184' : '245,239,230', i, q, C = [W * .76, 22 + (H - 42) * .72];
+    var pull = g ? 0 : sm(V.grow), r0 = (W < 420 ? 1.3 : 1.7) * (g ? 1 : 1 - .45 * pull), front = 1 - .34 * V.attack, lit = V.all * 1.08;
+    function at(pt) { var p2 = px(m, pt); return [p2[0] + (C[0] - p2[0]) * pull, p2[1] + (C[1] - p2[1]) * pull]; }
+    for (var pass = 0; pass < 3; pass++) {       /* 0 resting, 1 lit by FCMP++, 2 behind the attack's line */
+      ctx.beginPath();
+      for (i = 0; i < m.pts.length; i++) { var taken = V.attack > .02 && m.pts[i][0] / (m.p - 1) > front, on = lit > 0 && m.d[i] <= lit; if ((taken ? 2 : on ? 1 : 0) !== pass) continue; q = at(m.pts[i]); ctx.moveTo(q[0] + r0, q[1]); ctx.arc(q[0], q[1], pass === 1 ? r0 + .25 : r0, 0, 6.2832); }
+      ctx.fillStyle = pass === 0 ? 'rgba(' + rgb + ',' + (.46 * a) + ')' : pass === 1 ? 'rgba(' + hi + ',' + (.92 * a) + ')' : g ? 'rgba(' + rgb + ',' + (.17 * a) + ')' : 'rgba(255,102,0,' + (.8 * a) + ')';
+      ctx.fill();
+    }
+    /* the hopping point and its trail */
+    var w = m.w, HOP = 560, hu = REDUCED ? 1 : Math.min(1, (now - w.at) / HOP), e = 1 - Math.pow(1 - hu, 3), ta = a * (1 - .55 * V.all); ctx.lineCap = 'round';
+    for (i = 1; i < w.trail.length; i++) { var A2 = at(w.trail[i - 1]), B2 = at(w.trail[i]), lastSeg = i === w.trail.length - 1, al = (.08 + .5 * i / w.trail.length) * ta, bx = lastSeg ? A2[0] + (B2[0] - A2[0]) * e : B2[0], by = lastSeg ? A2[1] + (B2[1] - A2[1]) * e : B2[1];
+      ctx.strokeStyle = 'rgba(' + hi + ',' + al + ')'; ctx.lineWidth = lastSeg ? 1.6 : 1; ctx.beginPath(); ctx.moveTo(A2[0], A2[1]); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.fillStyle = 'rgba(' + hi + ',' + Math.min(1, al + .25) + ')'; ctx.beginPath(); ctx.arc(A2[0], A2[1], 2.4, 0, 6.2832); ctx.fill();
+      if (lastSeg) { ctx.save(); ctx.shadowColor = 'rgba(' + hi + ',.9)'; ctx.shadowBlur = 14; ctx.fillStyle = 'rgba(' + hi + ',' + ta + ')'; ctx.beginPath(); ctx.arc(bx, by, 4.2, 0, 6.2832); ctx.fill(); ctx.restore(); } }
+    var s0 = at(m.G); ctx.strokeStyle = 'rgba(255,140,59,' + a + ')'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s0[0], s0[1], 7 * (1 - .4 * pull), 0, 6.2832); ctx.stroke();
+    if (pull < .5) { ctx.fillStyle = '#FFD9B8'; ctx.textAlign = s0[0] > W - 70 ? 'right' : 'left'; label('start', s0[0] + (s0[0] > W - 70 ? -12 : 12), s0[1] + 4, a * (1 - 2 * pull)); }
+    /* the ring of 16, its members, and the real spend among them */
+    var ra = V.ring * a;
+    if (ra > .01) {
+      var geo = ringGeo(m), gc = [geo[0] + (C[0] - geo[0]) * pull, geo[1] + (C[1] - geo[1]) * pull], gr = geo[2] * (1 - .8 * pull);
+      ctx.save(); ctx.shadowColor = 'rgba(' + hi + ',.9)'; ctx.shadowBlur = 10; ctx.fillStyle = 'rgba(' + hi + ',' + ra + ')'; ctx.beginPath(); for (i = 0; i < 16; i++) { q = at(m.pts[m.ring[i]]); ctx.moveTo(q[0] + 2.8, q[1]); ctx.arc(q[0], q[1], 2.8 * (1 - .5 * pull), 0, 6.2832); } ctx.fill(); ctx.restore();
+      ctx.strokeStyle = 'rgba(' + hi + ',' + (.75 * ra) + ')'; ctx.lineWidth = 1.25; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(gc[0], gc[1], gr, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]);
+      if (pull < .4) { ctx.fillStyle = 'rgb(' + hi + ')'; ctx.textAlign = 'center'; label('ring of 16', gc[0], gc[1] + gr + 18, ra * (1 - 2.5 * pull)); }
+      if (V.risk > .02 && pull < .6) {           /* the attack looks for the key behind the real spend */
+        var rk = V.risk * a * (1 - pull / .6), safe = g, oc = safe ? hi : '255,140,59', scan = REDUCED ? 99 : Math.max(0, u) * 5.5, idx = scan < 16 ? m.ring[Math.floor(scan) % 16] : m.real, t2 = at(m.pts[idx]), sp = at(m.G);
+        ctx.strokeStyle = 'rgba(' + oc + ',' + (.55 * rk) + ')'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.moveTo(sp[0], sp[1]); ctx.lineTo(t2[0], t2[1]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(' + oc + ',' + rk + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(t2[0], t2[1], 8 + (scan < 16 ? 0 : 2.5 * Math.sin(now / 420)), 0, 6.2832); ctx.stroke();
+        if (scan >= 16) { ctx.fillStyle = safe ? 'rgb(' + hi + ')' : '#FFD9B8'; ctx.textAlign = 'center'; label(safe ? 'the real spend: still about 128 bits to find' : 'the real spend: far less work to find', Math.max(170, Math.min(gc[0], W - 170)), Math.max(40, gc[1] - gr - 10), rk); }
+      }
+    }
+    if (V.attack > .05) {                         /* the attack's line across the field */
+      var fx = 22 + front * (W - 44); ctx.strokeStyle = g ? 'rgba(' + hi + ',' + (.5 * a * V.attack) + ')' : 'rgba(255,140,59,' + (.9 * a * V.attack) + ')'; ctx.lineWidth = 1.25; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(fx + (C[0] - fx) * pull, 44); ctx.lineTo(fx + (C[0] - fx) * pull, H - 14); ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign = 'left'; ctx.fillStyle = g ? 'rgb(' + hi + ')' : '#FFD9B8'; label(g ? 'lost, with room to spare' : 'lost to the attack', Math.min(fx + 8, W - 200), 58, a * V.attack * (1 - pull) * (V.attack > .6 ? 1 : 0));
+    }
+    if (lit > 1 && g) { ctx.fillStyle = 'rgb(' + hi + ')'; ctx.textAlign = 'center'; label('every output', W * .5, H - 26, a * sm((lit - 1) * 12)); }
+  }
+  function frame(now) {
+    raf = 0; now = Math.max(now, stepAt); var dt = Math.min(.1, Math.max(0, now - (last || now)) / 1000), k = REDUCED ? 1 : 1 - Math.exp(-dt / .42), key, moving = false; last = now;
+    for (key in V) { var tgt = T[key], sp = key === 'all' || key === 'grow' ? k * .55 : k; V[key] += (tgt - V[key]) * sp; if (Math.abs(tgt - V[key]) < .002) V[key] = tgt; else moving = true; }
+    var u = (now - stepAt) / 1000, m1 = model(255), m2 = model(383), gw = sm(V.grow), C = [W * .76, 22 + (H - 42) * .72];
+    ctx.setTransform(pr, 0, 0, pr, 0, 0); ctx.clearRect(0, 0, W, H); ctx.font = '500 12px "JetBrains Mono",monospace';
+    layer(m2, gw, now, u); layer(m1, 1 - gw, now, u);
+    if (gw > .3) { ctx.strokeStyle = 'rgba(245,239,230,' + (.85 * gw) + ')'; ctx.lineWidth = 1.25; ctx.beginPath(); ctx.arc(C[0], C[1], 6, 0, 6.2832); ctx.stroke(); ctx.fillStyle = 'rgb(245,239,230)'; ctx.textAlign = 'center'; label("all of today's field", C[0], C[1] - 14, sm((gw - .3) / .7)); }
+    var live = playing && vis && !document.hidden, cur = gw > .5 ? m2 : m1;
+    $('fstat').textContent = 'Stage ' + beat + ' of ' + NS + ' · hop ' + cur.w.k + ' of ' + cur.n; $('fname').textContent = 'Field of ' + cur.p + ' · ' + cur.pts.length + ' points'; $('fp').textContent = cur.p;
+    var p = live ? Math.min(1, (now - stepAt) / STEP) : playing ? Math.min(1, held / STEP) : 0, pb = document.querySelector('#brief button[aria-pressed="true"] .pb'); if (pb) pb.style.transform = 'scaleX(' + (playing ? p : 0) + ')';
+    if (live) { if (now - m1.w.at > 800) hop(m1, now); if (now - m2.w.at > 800) hop(m2, now); if (now - stepAt > STEP + 140) go(beat % NS + 1, true); if (!raf) raf = requestAnimationFrame(tick); }
+    else if (moving || (!REDUCED && now - Math.max(m1.w.at, m2.w.at) < 600)) raf = requestAnimationFrame(tick);
+  }
+  function tick(now) { try { frame(now); } catch (e) { raf = 0; if (window.console) console.warn('field', e); } }
+  function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  function hud(auto) {
+    var big = beat >= 3, known = big ? 191 : 128, rum = big ? 128 : 85, shown = beat === 2 || beat === 3, ok = rum >= 128;
+    $('gk').style.width = (known / 2) + '%'; $('gkv').textContent = (big ? '' : 'about ') + known + ' bits';
+    $('gr').style.width = (shown ? rum / 2 : beat === 4 ? rum / 2 : known / 2) + '%'; $('gr').style.opacity = shown || beat === 4 ? 1 : 0; $('gr').className = 'rum' + (ok ? ' ok' : '');
+    document.querySelector('.gauge dt i.r').className = 'r' + (ok ? ' ok' : ''); $('grv').textContent = beat === 1 ? 'not yet in the picture' : 'about ' + rum + ' bits' + (ok ? ', at the line' : ', under the line');
+    $('hid').textContent = beat === 4 ? 'every output on the chain' : 'a ring of 16 outputs';
+    $('fcap').textContent = CAP[beat];
+    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', (+b.getAttribute('data-p') === 383) === big); });
+    Array.prototype.forEach.call(document.querySelectorAll('#brief button'), function (b) {
+      var on = +b.getAttribute('data-b') === beat, was = b.getAttribute('aria-pressed') === 'true';
+      if (was && !on) { b.classList.add('was'); b.querySelector('.pb').style.transform = 'scaleX(1)'; setTimeout(function () { b.classList.remove('was'); b.querySelector('.pb').style.transform = 'scaleX(0)'; }, 700); }
+      b.setAttribute('aria-pressed', on);
+    });
+    if (!auto) $('announce').textContent = 'Stage ' + beat + '. ' + CAP[beat];
+  }
+  function go(b, auto) { var w = WANT[b], key; for (key in w) T[key] = w[key]; beat = b; stepAt = performance.now(); held = 0; hud(auto); kick(); }
+  function play(on) { var now = performance.now(); if (on && !playing) { stepAt = now - held; model(255).w.at = model(383).w.at = now; } if (!on && playing) held = now - stepAt; playing = on; $('fplay').textContent = on ? 'Pause' : 'Play'; $('fplay').setAttribute('aria-pressed', on); kick(); }
+  size_(); model(255); model(383); if (REDUCED) for (var j = 0; j < 14; j++) { hop(M[255], 0); hop(M[383], 0); }
+  stepAt = performance.now(); hud(true); $('fplay').textContent = playing ? 'Pause' : 'Play'; $('fplay').setAttribute('aria-pressed', playing); kick();
+  if ('ResizeObserver' in window) new ResizeObserver(function () { size_(); kick(); }).observe(cv); else window.addEventListener('resize', function () { size_(); kick(); });
+  function inView() { var r = cv.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < (window.innerHeight || document.documentElement.clientHeight || 1e9); }
+  /* a heartbeat: re-measure whether the drawing is on screen, and restart the loop if anything ever stopped it */
+  setInterval(function () { var v = inView(), now = performance.now(); if (v !== vis) { if (v && playing) stepAt = now - held; if (!v) held = now - stepAt; vis = v; } if (playing && vis && !document.hidden && !raf) kick(); }, 400);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) held = performance.now() - stepAt; else { if (playing) stepAt = performance.now() - held; kick(); } });
+  return { step: function (b) { go(b); }, setSize: function (s) { go(s === 383 ? (beat === 4 ? 4 : 3) : (beat === 4 ? 1 : beat === 3 ? 2 : beat)); }, toggle: function () { play(!playing); }, state: function () { var pb = document.querySelector('#brief button[aria-pressed="true"] .pb'); return { beat: beat, playing: playing, moving: !!raf, V: JSON.parse(JSON.stringify(V)), prog: pb ? +(/scaleX\(([\d.]+)\)/.exec(pb.style.transform) || [0, 0])[1] : -1, hop255: M[255].w.k, hop383: M[383].w.k }; } };
+}
+
+/* ---------- header and clock ---------- */
+function drawClock() {
+  var t = Date.parse(D.checkedAt), late = (nowFn() - t) / 3600000 > STALE_H;
+  $('asof').innerHTML = 'Last check <b>' + fmtUTC(t) + '</b> · <span>' + ago(t) + '</span>' + (late ? ' · <span class="late">the daily check is late</span>' : '');
+  $('livechip').className = 'chip live' + (late ? ' stale' : ''); $('livetxt').textContent = (late ? 'Check late · ' : 'Checked ') + ago(t);
+  var nx = (D.MEET || []).map(function (m) { return [Date.parse(m.at), m]; }).filter(function (m) { return until(m[0]) !== ''; }).sort(function (a, b) { return a[0] - b[0]; })[0], el = $('next');
+  if (nx) { el.hidden = false; el.href = nx[1].href || '#'; el.textContent = nx[1].name + ' · ' + until(nx[0]); } else el.hidden = true;
+  $('footcheck').textContent = 'Last check: ' + fmtUTC(t) + '.';
+}
+function placeWire() { var w = $('wire'), narrow = window.matchMedia('(max-width:1179px)').matches; if (narrow && w.parentNode !== $('main')) { $('main').insertBefore(w, $('decisions')); w.classList.add('inmain'); } else if (!narrow && w.parentNode !== $('side')) { $('side').appendChild(w); w.classList.remove('inmain'); } }
+function watchNav() {
+  var links = {}, nav = $('loc');
+  Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  if (!('IntersectionObserver' in window)) return;
+  var vis = {}, ids = Object.keys(links);
+  function mark() {
+    var on = null; ids.forEach(function (id) { if (!on && vis[id]) on = id; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) on = 'sources';
+    ids.forEach(function (id) { if (id === on) links[id].setAttribute('aria-current', 'true'); else links[id].removeAttribute('aria-current'); });
+  }
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { vis[e.target.id] = e.isIntersecting; }); mark(); }, { rootMargin: '-70px 0px -55% 0px' });
+  var tick = 0; window.addEventListener('scroll', function () { if (tick) return; tick = setTimeout(function () { tick = 0; mark(); }, 120); }, { passive: true });
+  ids.forEach(function (id) { var s = $(id); if (s) io.observe(s); });
+}
+
+/* ---------- start, in page order so the source numbers read top to bottom ---------- */
+buildIndex();
+drawHead(); drawPipe(); drawTargets(); drawPoll(); cite(D.POLLSRC, 'when');
+drawRail(); drawChoices(); drawProps(); cite(D.CURVESRC, 'curves'); drawStrength(); drawCurves(); drawRel(); drawRepos(); drawPRs(); drawPeople();
+buildWire(); drawFeeds(); placeWire(); drawWire(); wireStatus(); tickShow(0); drawNext(); drawNotes(); drawLedger(); applyGeom(document); drawClock(); watchNav();
+var field = Field();
+window.addEventListener('resize', placeWire);
+document.addEventListener('click', function (e) {
+  var t = e.target, b;
+  if (!t.closest) return;
+  if ((b = t.closest('#brief button'))) { field.step(+b.getAttribute('data-b')); return; }
+  if ((b = t.closest('.seg button'))) { field.setSize(+b.getAttribute('data-p')); return; }
+  if (t.id === 'fplay') { field.toggle(); return; }
+  if (t.id === 'tprev') { tickShow(tickI + 1); return; }
+  if (t.id === 'tnext') { tickShow(tickI - 1); return; }
+  if (t.id === 'replay') { if (shown) stopReplay(); else startReplay(); return; }
+  if ((b = t.closest('#wtabs button'))) { wtab = b.getAttribute('data-k'); drawWire(); $('wlist').scrollTop = 0; return; }
+  if ((b = t.closest('.col .tog'))) { var c = b.closest('.col'), on = c.classList.toggle('all'); b.setAttribute('aria-expanded', on); b.textContent = on ? 'Show fewer' : 'Show all ' + b.getAttribute('data-n'); return; }
+  if ((b = t.closest('.lane button'))) { var card = b.closest('.repo'), r = D.REPOS[+card.getAttribute('data-i')], ev = r[3][+b.getAttribute('data-j')], path = repoPath(r[4]); picked[r[0]] = +b.getAttribute('data-j'); Array.prototype.forEach.call(card.querySelectorAll('.lane button'), function (x) { x.setAttribute('aria-pressed', x === b); }); card.querySelector('.ev').innerHTML = '<b>' + laneLabel(ev[0]) + '</b>' + rich(ev[1], /^https:\/\/github\.com\//.test(r[4]) ? path : ''); return; }
+  if ((b = t.closest('a[href^="#"]'))) { var el = document.getElementById(b.getAttribute('href').slice(1)), d = el && el.closest('details'), col = el && el.closest('.col'); if (d && !d.open) d.open = true; if (col && el.classList.contains('x')) col.classList.add('all'); }
+});
+setInterval(function () { if (!document.hidden) drawClock(); }, TICK_MS);
+window.__up6 = { field: field, wire: function () { return { n: WIRE.length, replay: !!shown }; }, sources: function () { return SRC.length; } };
+})();
+</script>
+
+</body></html>
