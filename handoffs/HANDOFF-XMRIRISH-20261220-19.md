@@ -5,7 +5,8 @@ task_id: XMRIRISH-20261220-19
 branch: claude/brave-rubin-d2v1p1
 target: v7
 status: done
-archived: false
+archived: true
+archived-closed: 2026-12-21
 written_by: cowork
 owner: claude-code
 ---
@@ -133,8 +134,8 @@ Add to the browser loop every other gate you changed. The full suite runs in the
 ## 7 · REPORT
 
 status: done
-archived-closed:
-pr (into v7): PREDICTED #247 (the latest number at write-back is #246, merged 21 Dec). The real number and the CI result go in the final message, per L2 answer 4.
+archived-closed: 2026-12-21
+pr (into v7): #247 (https://github.com/aqua-019/satoshis-vision-v1/pull/247), merged into `v7` as merge commit `a91ab1e` (`a91ab1e7f31f7d4f804bff916bc659d7a6226d98`); ran on the branch `claude/brave-rubin-d2v1p1`; CI green on `b53a245`, per the session. (Predicted #247 at write-back; got #247.)
 branch (the session's): `claude/brave-rubin-d2v1p1`, cut from `origin/v7` `99702ce`; it stands in for `branch:` (L2 answer 5). Pushed only there; never `main`, never `v7`.
 commits: 1 · `9323ae3` close -18 (§3.1, that file only) · 2 · `3404605` app cut: registry, loader, page, ia, palette, home copy, CSS, 17 deleted files · 3 · `5e10a08` comments that described the switcher — AND, undisclosed in its own message, the deletion of `app/verify-fit.mjs` and `app/verify-sediment.mjs` (see deviation 1) · 4 · `bfbedc5` `fix(mempool)`: the phone heartbeat keeps its own row (`styles.css`, one rule; see deviation 2) · 5 · `09f87a1` gates, lists, CI comment; its body carries the correction of commit 3's record · 6 · this handoff (status done). No amend, no rebase, no force-push.
 base SHA (v7): `99702ce75b4f263839dcd97f87a30ba2f44edc78`, as briefed; re-fetched before the push and unchanged.
