@@ -2550,6 +2550,14 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   /* ── mempool page on phones: one column, page-level scroll ─ */
   .mp-shell { height: auto; display: block; }
   .mp-view  { display: block; }
+  /* V7-02: the heartbeat keeps its own row. The view switcher used to share
+     `.mp-chrome__right` with `flex: 1 1 100%`, which held the whole right
+     group on a full-width line under the breadcrumb. With the switcher gone
+     the group sat beside the crumbs while the pill was short (loading) and
+     wrapped below them once the live label widened — a 0.20 layout shift at
+     390x844 in verify-cls. The basis now sits on the group itself, so which
+     line it takes no longer depends on what the pill says. */
+  .mp-chrome__right { flex: 1 1 100%; }
 
   /* ── v5.0.2 mobile hotfix: nav reachability, overflow, simulators ── */
 
