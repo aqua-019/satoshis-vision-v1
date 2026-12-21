@@ -25,8 +25,10 @@
  * further +25 if that word equals `q` exactly; `break` after the first hit
  * (only one word ever contributes the bonus, whichever comes first).
  * verify-palette.mjs's ranking assertion exists specifically to prove this
- * bonus is wired in — without it, "sim" would rank *Sediment* above
- * *Simulators*.
+ * bonus is wired in. It used "sim" (Sediment vs Simulators) until V7-02
+ * removed the Sediment view; it now types "sur", where without the bonus
+ * *Superstress hub* outscores *Attacks survived* (27 to 15) and with it the
+ * word-start row wins (135 to 27).
  */
 
 export interface FuzzyMatch {

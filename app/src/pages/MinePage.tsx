@@ -112,7 +112,7 @@
  * strictly VISUAL. `Math.random()` is banned outside `src/protocols/` and
  * verify-prng.mjs sweeps all of `src/` for it.
  *
- * Motion is the documented shape (mempool/constellation.tsx:68): the CALLER
+ * Motion is the documented shape (protocols/view-tags.tsx): the CALLER
  * owns reduced motion, so `useReducedMotion()` gates `useAnimationSeconds`'s
  * `enabled`. Neither clock hook checks the preference itself. Under reduce
  * the hook never subscribes and returns 0 — and the still frame LOSES NOTHING,

@@ -26,8 +26,9 @@
 //      work deleted were no-ops on every desktop for exactly that reason. Each
 //      of the three is exercised where it is the real scroller.
 //
-//   §4 QUERY-STRING IDIOMS. `?v=` must not clobber `?block=` (it did), and the
-//      push/replace policy must be observable in history.length.
+//   §4 QUERY-STRING IDIOMS. The push/replace policy must be observable in
+//      history.length. (§4a — `?v=` pushes and must not clobber `?block=` —
+//      was retired in V7-02 with the view switcher that wrote `?v=`.)
 //
 //   §5 SKIP LINK. Tab once from a fresh load, activate, land on #main.
 //
@@ -39,18 +40,16 @@
 // SCROLL EXTENTS ARE MEASURED, NOT ASSUMED. This sandbox reaches no live data,
 // so pages boot to their skeletons and several are SHORTER than they are in
 // production: at 1440, `/monero` (the overview tab) has zero scrollable
-// overflow, and `/mempool?v=classic`'s canvas has 355px — less than the 400px
+// overflow, and at 1440x900 the mempool canvas has 327px — less than the 400px
 // this gate wants to park at. The scenarios below therefore start on surfaces
 // that are genuinely scrollable in THIS environment (`/monero/tech`, 931px;
-// `/mempool?v=terminal`, 525px) and each one asserts up front that its target
-// really did reach 400. A restore test that silently ran against an
+// `/live/mempool` at 1440x800, 427px) and each one asserts up front that its
+// target really did reach 400. A restore test that silently ran against an
 // unscrollable element would pass forever and prove nothing.
 
 import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
 import { MONERO_TABS, EDU_TABS } from './src/nav/registries.mjs';
-// §6 derives the mempool view count from the registry rather than hardcoding it.
-import { readFileSync } from 'node:fs';
 
 const R = makeReporter('verify-nav');
 const SETTLE = 500;
@@ -320,13 +319,18 @@ R.group('── §3a · main.main (the desktop scroller) at 1440 ─────
 
 R.group('── §3b · .mp-canvas-scroll (mempool pan box) at 1440 ─────────');
 {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  /* V7-02 — SAME SCROLLER, SAME 400, NEW VEHICLE. This ran on ?v=terminal at
+   * 1440x900, because Terminal overflowed ~525px where Classic overflowed
+   * ~355. Terminal is gone, and with the switcher row gone the pan box is
+   * 54px TALLER, so Classic at 1440x900 overflows 327px (measured) — short of
+   * the park depth. 100px less window height restores it (427px measured) and
+   * keeps every number below exactly as it was. */
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
 
-  // ?v=classic's canvas has only 355px of overflow here; terminal has ~525.
-  await open(page, `${Routes.LIVE_MEMPOOL}?v=terminal`);
+  await open(page, Routes.LIVE_MEMPOOL);
   await page.waitForTimeout(SETTLE * 2);
   const extent = await scrollTops(page);
-  R.ok((extent.canvasMax ?? 0) >= 400, `.mp-canvas-scroll is scrollable past 400 on ?v=terminal (max ${extent.canvasMax})`);
+  R.ok((extent.canvasMax ?? 0) >= 400, `.mp-canvas-scroll is scrollable past 400 on /live/mempool at 1440x800 (max ${extent.canvasMax})`);
 
   await parkScroll(page, '.mp-canvas-scroll', 400);
   const parked = await scrollTops(page);
@@ -440,36 +444,14 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
 // ─────────────────────────────────────────────────────────────────────────────
 // §4 · query-string idioms (D0746)
 // ─────────────────────────────────────────────────────────────────────────────
-R.group('── §4a · ?v= pushes and must not clobber ?block= ─────────────');
-{
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-
-  await open(page, `${Routes.LIVE_MEMPOOL}?v=classic&block=2900000`);
-  await page.waitForTimeout(SETTLE * 2);
-  const start = await page.evaluate(() => ({ url: location.search, len: history.length }));
-  R.ok(/block=2900000/.test(start.url), `?block= present before the click (${start.url})`);
-
-  // The switcher list is collapsed until its trigger is pressed (desktop too).
-  await page.click('.mp-switcher__trigger');
-  await soft(page.waitForSelector('.mp-switcher__list.is-open', { timeout: 10000 }));
-  await page.click('.mp-switcher__list button:has-text("Terminal")');
-  await soft(page.waitForFunction(() => location.search.includes('v=terminal'), null, { timeout: 10000 }));
-  await page.waitForTimeout(SETTLE);
-
-  const end = await page.evaluate(() => ({ url: location.search, len: history.length }));
-  R.ok(/v=terminal/.test(end.url), `?v changed to terminal (${end.url})`);
-  R.ok(/block=2900000/.test(end.url), 'the ?block= deep link SURVIVED the view change');
-  R.ok(end.len === start.len + 1, `?v= PUSHES exactly one history entry (${start.len} → ${end.len})`);
-
-  await page.goBack();
-  await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MEMPOOL && location.search.includes('v=classic'), null, { timeout: 10000 }));
-  const backUrl = await page.evaluate(() => location.search);
-  const backPath = await page.evaluate(() => location.pathname);
-  R.ok(backPath === Routes.LIVE_MEMPOOL, `Back returned to ${Routes.LIVE_MEMPOOL} (got ${backPath})`);
-  R.ok(/v=classic/.test(backUrl) && /block=2900000/.test(backUrl), `Back returns to the previous view (${backUrl})`);
-
-  await page.context().close();
-}
+/* §4a · RETIRED IN V7-02. It clicked the view switcher to Terminal on a
+ * `?v=classic&block=…` URL and asserted six things about that switch: ?block=
+ * present first, ?v changed, ?block= survived the change, exactly one history
+ * entry pushed, Back returned to the route, Back restored the previous view.
+ * The switcher and `?v=` writes are gone, so every one of them lost its
+ * subject. `?block=` surviving its own arrival is still asserted, by
+ * verify-tracking §8c, and `?v=<removed id>&block=` opening the block by
+ * verify-memviews. */
 
 R.group('── §4b · ?range= replaces, and 30D writes no param ───────────');
 {
@@ -542,124 +524,14 @@ R.group('── §5 · skip link ───────────────�
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// §6 · D0661 · the mempool switcher's open cascade
+// §6 · RETIRED IN V7-02 — the mempool switcher's open cascade (D0661)
 // ─────────────────────────────────────────────────────────────────────────────
-// verify-discrete.mjs §5 gates the /future and /peers CARD grids (`.v6-stagger`)
-// and §6 gates this list's open/close TRANSITION — but nothing gated the
-// per-item cascade on the switcher tiles, which is a second call site of the
-// same `--stagger-i` contract split across two streams (MempoolPage.tsx emits
-// the index and the class; styles.css owns the keyframe and the delay). A
-// contract with one half in each of two files and no gate is how the index
-// silently stops matching the selector.
-R.group('── §6 · D0661 · mempool switcher stagger ─────────────────────');
-{
-  /* THE COUNT IS DERIVED FROM THE REGISTRY, NOT A LITERAL — p2·7.
-   *
-   * This section hardcoded SIX in five assertions and spelled the cascade out
-   * as '0s,0.03s,…,0.15s'. Registering a seventh view turned all of it red at
-   * once, on measurements that were every one of them CORRECT: 7 tiles,
-   * `--stagger-i` 0..6, seven distinct delays continuing the same 30ms step.
-   * The view was right and the gate was stale.
-   *
-   * `verify-memshell` already asserts this exact property OF THE APP —
-   * "MempoolPage derives the view count instead of hardcoding it", because the
-   * string "Mempool view · 6 views" would silently lie at eleven. The gate was
-   * doing the thing it exists to forbid. Five more views are coming, so a
-   * literal here is five more false failures.
-   *
-   * Nothing is weakened: the index sequence, the 30ms step, the distinctness of
-   * every delay, and the reduced-motion content check are all still asserted
-   * exactly — they are now asserted against N instead of against 6. A view that
-   * failed to register would move N and the sequence together, so the pair
-   * still cannot both be satisfied by an empty list (and every `every` below
-   * keeps its paired length check for the same reason). */
-  // p2·7b: the id literals moved from views/index.tsx to views/mempool-meta.ts
-  // (index.tsx now binds components and derives MEMPOOL_VIEWS from that list).
-  // Same instrument, new subject — see mempool-meta.ts's header.
-  const N_VIEWS = [...readFileSync(new URL('./src/views/mempool-meta.ts', import.meta.url), 'utf8')
-    .matchAll(/\{\s*id:\s*"([a-z]+)"/g)].length;
-  const seq = Array.from({ length: N_VIEWS }, (_, i) => String(i)).join(',');
-  const cascade = Array.from({ length: N_VIEWS }, (_, i) => (i === 0 ? '0s' : `${(i * 0.03).toFixed(2)}s`)).join(',');
-  R.info(`switcher tiles expected: ${N_VIEWS} (from src/views/mempool-meta.ts)`);
-  // NON-VACUITY FLOOR: §6's tile assertions compare against N_VIEWS. At 0 the
-  // expected sequence and cascade both become the empty string, which a view
-  // list rendering nothing would MATCH — the gate would confirm the switcher
-  // is correct by confirming it is absent.
-  R.ok(N_VIEWS > 0, `the registry parse is non-vacuous (${N_VIEWS} views)`);
-
-  const readTiles = (page) =>
-    page.evaluate(() => {
-      const list = document.querySelector('.mp-switcher__list');
-      const items = [...document.querySelectorAll('.mp-switcher__list > .mp-switcher__item')];
-      return {
-        open: !!list && list.classList.contains('is-open'),
-        count: items.length,
-        tiles: items.map((el) => {
-          const cs = getComputedStyle(el);
-          const r = el.getBoundingClientRect();
-          return {
-            idx: cs.getPropertyValue('--stagger-i').trim(),
-            name: cs.animationName,
-            delay: cs.animationDelay,
-            // Content presence, measured — the reduced-motion invariant is
-            // "suppress ANIMATION, not CONTENT", so the tiles must still be
-            // real boxes with real text when the cascade is off.
-            w: Math.round(r.width),
-            h: Math.round(r.height),
-            text: (el.textContent || '').trim().length,
-          };
-        }),
-      };
-    });
-
-  // — motion allowed —
-  {
-    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-    await open(page, Routes.LIVE_MEMPOOL);
-    await page.waitForTimeout(SETTLE);
-    await page.click('.mp-switcher__trigger');
-    await soft(page.waitForSelector('.mp-switcher__list.is-open', { timeout: 10000 }));
-    await page.waitForTimeout(120);
-
-    const m = await readTiles(page);
-    R.ok(m.open === true, 'the switcher list opens on its trigger');
-    R.ok(m.count === N_VIEWS, `all ${N_VIEWS} view tiles carry .mp-switcher__item (got ${m.count})`);
-    const idx = m.tiles.map((t) => t.idx);
-    R.ok(idx.join(',') === seq, `--stagger-i is the tile index, 0..${N_VIEWS - 1} (got ${idx.join(',')})`);
-    // `[].every(...)` is TRUE — a vacuous pass. Proved by the break-test: with
-    // the class renamed, three of this section's assertions went green on an
-    // empty node list while the count assertion went red. Every `every` below
-    // is therefore paired with a length check.
-    R.ok(m.tiles.length === N_VIEWS && m.tiles.every((t) => t.name === 'stagger-rise'),
-      `every tile animates stagger-rise (got ${[...new Set(m.tiles.map((t) => t.name))].join('/')})`);
-    const delays = m.tiles.map((t) => t.delay);
-    R.ok(delays.join(',') === cascade,
-      `delays resolve to a 30ms cascade of ${N_VIEWS} (got ${delays.join(',')})`);
-    R.ok(new Set(delays).size === N_VIEWS,
-      `all ${N_VIEWS} delays are DISTINCT — a cascade, not a single flash (${new Set(delays).size}/${N_VIEWS})`);
-    await page.context().close();
-  }
-
-  // — reduced motion —
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
-    const page = await ctx.newPage();
-    await open(page, Routes.LIVE_MEMPOOL);
-    await page.waitForTimeout(SETTLE);
-    await page.click('.mp-switcher__trigger');
-    await soft(page.waitForSelector('.mp-switcher__list.is-open', { timeout: 10000 }));
-    await page.waitForTimeout(120);
-
-    const r = await readTiles(page);
-    R.ok(r.open === true, 'the list still opens under prefers-reduced-motion: reduce');
-    R.ok(r.count === N_VIEWS, `all ${N_VIEWS} tiles still RENDER under reduce (got ${r.count}) — content is not suppressed`);
-    R.ok(r.tiles.length === N_VIEWS && r.tiles.every((t) => t.name === 'none'),
-      `zero animation applied under reduce (got ${[...new Set(r.tiles.map((t) => t.name))].join('/')})`);
-    R.ok(r.tiles.length === N_VIEWS && r.tiles.every((t) => t.w > 0 && t.h > 0 && t.text > 0),
-      'every tile still has a real box and real text under reduce (nothing is conveyed by the movement alone)');
-    await ctx.close();
-  }
-}
+// Eleven assertions — a registry-parse floor, the list opening, one tile per
+// view, `--stagger-i` 0..N-1, the stagger-rise keyframe, the 30ms cascade,
+// distinct delays, and the four reduced-motion content checks — all about the
+// view switcher's tiles. The switcher is gone with the nine views it chose
+// between. The same `--stagger-i` contract on the /future and /peers card
+// grids is still gated, by verify-discrete §5.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // §7 · navigation layout: 5 top-level Model C items, no wrap, exact destinations

@@ -22,8 +22,10 @@
  * A query parameter that names PRIMARY, SHAREABLE CONTENT gets a history
  * entry, so Back means "the thing I was looking at before":
  *
- *     /mempool?v=…    PUSH   (which of the six mempool views)
  *     /simulate?p=…   PUSH   (which of the 21 protocol simulators)
+ *
+ * (`/mempool?v=…` was the first PUSH consumer, naming one of the mempool
+ * views. V7-02 left one view, and the page no longer reads `?v=`.)
  *
  * A parameter that is a SECONDARY, HIGH-FREQUENCY control of the same content
  * replaces instead, so Back leaves the page rather than walking a trail of

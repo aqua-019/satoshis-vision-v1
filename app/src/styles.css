@@ -673,8 +673,8 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
      is what lets that banner anchor to the topbar's bottom edge without ever
      naming the topbar's height — which varies three ways (desktop grid,
      <=768px flex + env(safe-area-inset-top), and the narrow two-row wrap) and
-     is about to change again in prompt 07. `.mp-switcher` used to carry
-     exactly this coupling done the brittle way — a hardcoded `top: 61px`
+     is about to change again in prompt 07. The mempool view switcher (removed
+     in V7-02) used to carry exactly this coupling done the brittle way — a hardcoded `top: 61px`
      guess at the topbar's height, already caught drifting once (from 60px)
      before this pass — until the switcher's positioning was deleted outright
      and its trigger moved into normal flow instead. Nothing below is left to
@@ -1031,7 +1031,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    column would understate it. */
 .degraded-banner {
   position: absolute; inset: 0 0 auto 0; z-index: 300;
-  /* Above page content and .mp-switcher (50) and the mobile bar (200);
+  /* Above page content and the mobile bar (200);
      below the modal layer (1000) and the skip link (9999). */
   display: flex; align-items: center; gap: 8px;
   min-height: var(--degraded-h, 44px);
@@ -1471,15 +1471,15 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    media queries can flatten the fixed-height flex layout into body scroll.
    These base rules reproduce the previous inline desktop values exactly. */
 .mp-shell { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
-/* ── header row (breadcrumb + zoom | heartbeat + view switcher) ──────────
+/* ── header row (breadcrumb | heartbeat) ─────────────────────────────────
    Was an unclassed `<div style={{...}}>` on MempoolPage — moved here for the
    same reason `.mp-shell`/`.mp-view` above already were, and PageShell.tsx's
    own header states it as a rule, not a preference: "PADDING AND MAX-WIDTH
    ARE NOT EMITTED INLINE ... an inline declaration cannot be beaten by any
-   class rule." That mattered concretely here — `.mp-switcher` moving into
-   this row (below) needs the mobile band to reshape it, and an inline style
-   on the row itself would have been one more literal a media query has to
-   string-match instead of override.
+   class rule." That mattered concretely here — the view switcher that shared
+   this row until V7-02 needed the mobile band to reshape it, and an inline
+   style on the row itself would have been one more literal a media query has
+   to string-match instead of override.
    `gap: var(--sp-3)` is an exact rung match for the row's original inline
    `gap: 12` (D0651-style spacing ramp, declared at :root) — the horizontal
    padding stays a plain literal because 10px/20px don't land on a rung and
@@ -1528,172 +1528,10 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .mp-canvas-scroll { scrollbar-width: none; -ms-overflow-style: none; cursor: grab; }
 .mp-canvas-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
 .mp-canvas-scroll.is-grabbing { cursor: grabbing; user-select: none; }
-/* P1 fit-to-view (unconditional — applies at desktop AND mobile). .mp-view--fit is
-   sized inline to the SCALED box and clips the unscaled .mp-fit, so .mp-canvas-scroll
-   only ever sees the scaled bounds (no phantom scrollbar). .mp-fit holds the
-   natural-width content (width:max-content ⇒ offsetWidth = true natural width on every
-   viewport) and is shrunk by transform:scale (set inline). The transition smooths the
-   fit/100% toggle; live re-fits move sub-pixel so the easing is imperceptible there.
-   Disabled under prefers-reduced-motion (see the reduce block below). */
-.mp-view--fit { display: block; overflow: hidden; }
-/* D0655: --e-standard → --e-spring. The fit/100% toggle is FUNCTIONAL
-   movement — the scale change is the whole message ("this is the same
-   content, resized") — and --e-standard's symmetric ease made a 0.4→1.0
-   jump read as a lurch at both ends. The spring's zero initial velocity and
-   monotone approach mean it never scales past 100% and back, which on a
-   2279px-wide view would be a visible content overshoot past the viewport,
-   not a flourish. */
-.mp-fit { width: max-content; transform-origin: top left; transition: transform var(--d-3) var(--e-spring); /* D0651: 0.25s → --d-3 (closer to 300ms than 150ms) */ }
 /* v6.0.4 — Classic's live-tx feed. Header row and body rows share one template
    so the two halves stay aligned when .table-scroll swipes on phones. Values are
    the exact former inline ones from classic.tsx, so desktop is pixel-unchanged. */
 .mp-txgrid { display: grid; grid-template-columns: 1.6fr 0.8fr 1fr 0.7fr 0.9fr 0.7fr; gap: 10px; }
-/* fit / 100% zoom toggle in the mempool chrome */
-.mp-zoom { display: inline-flex; border: 1px solid var(--ink-10); border-radius: 2px; overflow: hidden; }
-.mp-zoom__btn {
-  appearance: none; cursor: pointer; background: transparent; border: 0;
-  color: var(--ink-60); font-family: var(--f-mono); font-size: 10px;
-  letter-spacing: 0.1em; text-transform: uppercase; padding: 5px 9px; min-height: 28px;
-}
-.mp-zoom__btn + .mp-zoom__btn { border-left: 1px solid var(--ink-10); }
-.mp-zoom__btn.is-on { background: rgba(255,122,26,0.08); color: var(--tk-accent); box-shadow: var(--glow-1); }
-/* ── mempool view switcher — now IN FLOW, not fixed ─────────────────────
-   Was `position: fixed; top: 61px; right: 16px`, pinned over the canvas at
-   every width. Measured occupancy: 206×74 at 1440, 220×92 at 2560 — and it
-   covered `.mempool-search-bar` inside the active view on 5 of the 6 views
-   at 1440. That `top: 61px` was also the exact brittle coupling `.shell`'s
-   own comment above warns about (a hand-measured guess at the topbar's
-   height, already caught drifting once — from 60px to 61px — across the P5
-   nav restructure): the fix for the overlap and the fix for the coupling
-   are the same fix, because both come from deleting the hardcoded offset
-   rather than re-measuring it again.
-
-   `.mp-switcher` now joins `.mp-chrome__right` as an ordinary flow child
-   (MempoolPage.tsx) — `position: relative` kept so it can anchor the OPEN
-   LIST below (see `.mp-switcher__list`'s own comment: the trigger goes in
-   flow, the list stays an overlay, and that split is the whole point).
-   `max-width: 220px` is unchanged from before; it bounded the fixed panel
-   and still reads fine as a flow item's width cap.
-
-   `z-index: 50` MOVED BACK onto the container, not just the list — measured,
-   not assumed. `.mp-switcher` itself has no z-index and so establishes no
-   stacking context of its own; without one, `.mp-switcher__list`'s
-   `z-index: 50` is compared against every OTHER thing competing for a stack
-   level inside the nearest ancestor that does establish a context (here,
-   `.art-stage`, `position: relative; z-index: 2`) — and Classic's block
-   ribbon cards (`.mp-block.glide-block`) carry `will-change: transform`,
-   which creates exactly such a competing context of their own. A live probe
-   with the list open on `?v=classic`: `document.elementFromPoint` at the
-   "Terminal" item's own centre returned a `.mp-block`'s `.mono` child, not
-   the list — `verify-nav.mjs` §4a caught it as a real 30s click timeout, not
-   a theoretical concern. Putting `z-index: 50` on `.mp-switcher` (the
-   POSITIONED ancestor, not just its absolutely-positioned child) makes the
-   whole trigger+list subtree its own stacking context, so it is compared as
-   one unit against `.mp-block`'s and wins outright — the same fix in spirit
-   as pulling the list out of flow in the first place: stop relying on paint
-   order accidentally working out, give the layer that must win an
-   unambiguous stacking identity instead. */
-.mp-switcher {
-  position: relative;
-  z-index: 50;
-  padding: 10px;
-  background: rgba(5,5,5,0.86);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  border: 1px solid var(--rule); border-radius: 2px;
-  display: flex; flex-direction: column; gap: 6px; max-width: 220px;
-}
-/* ── D0665/D0666 · the view list gets an entry/exit transition ──────────
-   Was two lines — `display: none` / `.is-open { display: flex }` — and so
-   had no exit at all: React drops `.is-open` and the list is simply gone on
-   the next frame.
-
-   `display` is a DISCRETE property, so it cannot tween; `allow-discrete`
-   asks the engine to flip it at one end of the transition instead of
-   ignoring it. The flip point is not symmetric, and that asymmetry is the
-   whole feature: per css-transitions-2, a discrete `display` transition
-   flips at 0% when the TO value is not `none`, and at 100% when it is. So
-   OPENING is instant (display becomes flex on the first frame, and the
-   opacity/transform tween plays over the already-laid-out box) while
-   CLOSING holds the box for the full duration and only then removes it.
-   verify-memviews.mjs scenario 5 depends on the first half of that: it
-   clicks the trigger and queries `#mp-view-list button` in the SAME
-   evaluate, so any delay on the open direction would find an empty list.
-   verify-discrete.mjs asserts both halves.
-
-   @starting-style supplies the "before-change style" the transition needs.
-   An element going from `display: none` to rendered has no previous style
-   for `opacity` to interpolate FROM, so without this block the fade simply
-   never starts (this is the entire reason @starting-style exists). Note it
-   must be a separate block, not a `from`-like shorthand: it declares the
-   style the element has for the one frame BEFORE its first style
-   computation, which is not something a normal rule can express.
-
-   FIREFOX ESR 128 (Tor Browser's base) SUPPORTS NEITHER, and degrades to
-   exactly today's behaviour by construction: `allow-discrete` is an
-   unknown keyword inside the `transition` shorthand, which makes the whole
-   declaration invalid-at-computed-value-time and drops it — so there is no
-   transition at all, `display` flips instantly in BOTH directions, and the
-   `opacity: 0` below never animates because (again) an unrendered element
-   has no prior value to animate from. Instant flip, both ways, no
-   half-applied middle state. The `@starting-style` block is parsed as an
-   unknown at-rule and skipped whole.
-
-   `pointer-events` rides along so the closing list cannot swallow a click
-   during its exit — it is the one interaction hazard a delayed `display`
-   introduces, and the base rule already owns the closing state. */
-.mp-switcher__list {
-  display: none;
-  flex-direction: column; gap: 6px;
-  opacity: 0;
-  transform: translateY(-4px);
-  pointer-events: none;
-  transition:
-    opacity var(--d-2) var(--e-standard),
-    transform var(--d-2) var(--e-spring),
-    display var(--d-2) allow-discrete;
-}
-.mp-switcher__list.is-open {
-  display: flex;
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-@starting-style {
-  .mp-switcher__list.is-open { opacity: 0; transform: translateY(-4px); }
-}
-/* ── the open list stays an OVERLAY even though the trigger is now in flow ──
-   `.mp-switcher` itself lost `position: fixed` above — the TRIGGER (plus its
-   kicker label) is now an ordinary ~60-70px flow child of `.mp-chrome__right`
-   (MempoolPage.tsx). The LIST does not follow it into flow, and that split is
-   the crux of this whole change, not an afterthought: if the list were also
-   in-flow, opening it would push ~300px of view content down, resize
-   `.mp-canvas-scroll`, fire `useFitToView`'s ResizeObserver, and recompute the
-   fit scale in the middle of a click — a visible jump on every one of the
-   four fit-enabled views (reactor/bridge/sediment/constellation), mid-
-   interaction, for no reason the user asked for. Anchoring the list to its
-   now-relatively-positioned trigger with `position: absolute` keeps it
-   exactly as it behaved when the whole component was fixed — floating over
-   the canvas, touching nothing else's layout — while only the collapsed
-   trigger spends any of the header row's flow space.
-
-   Desktop-only: `.mp-switcher`'s own comment explains the mobile side is
-   the mirror case — the list already pushes content there today (it is
-   `position: static`), and that stays true, so the override below is scoped
-   to the same `min-width: 769px` floor every other desktop-only rule in this
-   file uses (see the `--bp-mobile` note at :root). No `left` is set —
-   `right: 0` alone lets the box shrink-to-fit its own content (six short
-   view names/subs, none wider than the trigger typically renders), which is
-   the same sizing the list got for free before when it was a normal-flow
-   child stretched by `.mp-switcher`'s own `max-width: 220px`. */
-@media (min-width: 769px) {
-  .mp-switcher__list {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    z-index: 50;
-    margin-top: 6px;
-  }
-}
 /* ── D0212 bottom tab bar — container-driven, not media-query-driven ──
    `.tabbar-anchor` is BOTH `position: fixed` (viewport-pinned) and the
    `container-type` root for this instance of the `navshell` container name
@@ -1733,19 +1571,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   .tabbar { display: flex; }
 }
 
-/* desktop view switcher: a compact collapsible pill (mobile @media bumps it to a
-   44px touch target). The list stays collapsed until the trigger toggles .is-open. */
-.mp-switcher__trigger {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  appearance: none; cursor: pointer;
-  background: rgba(255,122,26,0.06);
-  border: 1px solid var(--tk-accent); border-radius: 2px;
-  color: var(--tk-accent);
-  padding: 7px 10px;
-  font-family: var(--f-mono); font-size: 11px;
-  letter-spacing: 0.1em; text-transform: uppercase;
-}
-
 /* ── mempool search bar — shared atom ──────────────────────── */
 .mempool-search-bar {
   display: flex; align-items: center; gap: 14px;
@@ -1764,13 +1589,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    .mem-view is OPAQUE by construction. The page renders an ambient aurora
    behind /mempool, and data must never be read through moving decoration. */
 .mem-view { position: relative; background: var(--bg-0, #050505); }
-
-/* A <canvas> is a REPLACED element, so inset:0 alone never stretches it — the
-   same trap .art-canvas documents. Absolute, not in flow: .mp-view is
-   `width: max-content` on desktop, and an in-flow `width:100%` canvas under a
-   max-content ancestor is a layout feedback loop that grows without bound.
-   Hosts must therefore be position:relative with a DEFINITE size. */
-.mem-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* Table fallback — the reduced-motion state, and the readable layer on mobile.
    Hidden by default: on a desktop with motion the view itself is the reading,
@@ -1819,201 +1637,10 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 }
 .mem-tbl__r.is-tracked .mem-tbl__c { background: rgba(255,122,26,0.1); color: var(--tk-accent); }
 
-/* ── Orbital's tabular grids (p2·7) ──────────────────────────────
-   These are CLASSES rather than inline `gridTemplateColumns` for one measured
-   reason: `.mp-view--reflow [style*="grid-template-columns"]` (:2516) collapses
-   EVERY inline grid under a reflow-layer view to a single column. That rule is
-   right for panel layout — it is what stacks Classic's cards on a phone — and
-   wrong for a table, where it turns one 8-column row into 8 stacked rows.
-   Measured on orbital before this split: naturalH 20,651 at 390×844, because
-   14 console rows x 8 cells, 4 census rows x 5 cells and a 12-bar sector strip
-   all unstacked vertically.
-
-   An inline style cannot be excluded from that selector, so the columns move
-   here and the tables swipe inside their own box instead — Classic's own
-   `.mp-txgrid` + `.table-scroll` pattern (:1257, :2518), reused rather than
-   re-invented. `.table-scroll > * { min-width: max-content }` (:2361) then
-   keeps the columns intact for the swipe. */
-/* The 12-column composition. A CLASS, not an inline style, for the same reason
-   the tables are: the reflow layer collapses inline grids to `1fr`, and an item
-   still carrying `grid-column: span 8` then creates EIGHT IMPLICIT tracks and
-   re-expands the grid behind the collapse. Measured at 390 before this moved
-   out of an inline style: the panels laid out ~122px wide inside a 366px view
-   and each c4 cell ran 2,523px tall — no horizontal overflow, so nothing was
-   red; it was simply unreadable. The phone rule below is therefore explicit
-   about BOTH halves, the tracks and the spans. */
-.orb-grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-3); }
-/* THE FLEXIBLE TRACK CARRIES A REAL FLOOR, not `minmax(0, …)`, and that is the
-   opposite of the rule the composition grid follows — for a measured reason.
-   `minmax(0, 1.3fr)` let the txid column resolve to 2px inside a 366px phone
-   box, wrapping every console row to 264px tall (14 rows = 3,922px). The floor
-   normally arrives via `.table-scroll > * { min-width: max-content }` (:2361),
-   but `.mp-canvas-scroll * { min-width: revert !important }` on the very next
-   line un-does it for anything inside the mempool canvas — so a table in this
-   subtree has to carry its own. A track floor is not subject to that revert.
-   Safe against §8 amplification because the root is `contain: inline-size`, so
-   the grid divides a DEFINITE width and no track resolves from content. */
-.orb-console { display: grid; grid-template-columns: 52px minmax(110px,1.3fr) 74px 62px 60px 56px 52px 50px; gap: var(--sp-2); align-items: center; }
-.orb-census  { display: grid; grid-template-columns: 72px minmax(70px,1fr) 62px 58px 54px; gap: var(--sp-2); align-items: center; }
-.orb-sectors { display: grid; grid-template-columns: repeat(12, minmax(0,1fr)); gap: 2px; align-items: end; height: 58px; }
-
-/* ── p2·8 — Abyss ────────────────────────────────────────────────────────
-   Same class-not-inline-style rule as the .orb-* set above, for the same
-   measured reason: the ≤768 reflow layer collapses every INLINE
-   `grid-template-columns` to `1fr`, which is right for a panel layout and
-   wrong for a table, and an item still carrying `grid-column: span 8` then
-   rebuilds the desktop grid out of implicit tracks. Owning the classes lets
-   the phone rule collapse the tracks AND the spans together. */
-.aby-grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-3); }
-/* The flexible tracks carry REAL floors, not `minmax(0, …)` — the opposite of
-   the composition grid, and the same distinction .orb-console records: the
-   floor normally arrives via `.table-scroll > * { min-width: max-content }`
-   (:2361), but `.mp-canvas-scroll * { min-width: revert !important }` on the
-   next line un-does it for anything in the mempool canvas subtree, so a table
-   here has to carry its own. A track floor is not subject to that revert, and
-   it is safe against §8 amplification because the view root is
-   `contain: inline-size` — the grid divides a DEFINITE width. */
-.aby-console { display: grid; grid-template-columns: 52px minmax(110px,1.3fr) 74px 58px 58px 60px 66px 46px; gap: var(--sp-2); align-items: center; }
-.aby-census  { display: grid; grid-template-columns: minmax(84px,1.1fr) minmax(48px,1fr) 54px 62px 46px; gap: var(--sp-2); align-items: center; }
-/* The luminosity ramp legend. `grid-auto-flow: column` rather than
-   `repeat(N, …)` deliberately: N is ABY_LUM_BUCKETS in
-   abyss-instruments.tsx, and a literal here would be a second declaration of
-   the bucket count with nothing to keep the two in step. The track count
-   follows the children instead. */
-.aby-ramp { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; height: 12px; }
-/* Depth-axis labels and the tracked-particle marker. Both are absolutely
-   positioned over the canvas by the stage, so they contribute nothing to
-   `.mp-view`'s max-content; `translateY(-50%)` centres each on the gridline
-   whose depth it names. The marker takes an opaque background because it sits
-   on top of the water gradient and has to stay readable over it. */
-.aby-axis, .aby-track {
-  transform: translateY(-50%); pointer-events: none;
-  font-size: var(--fs-label); letter-spacing: 0.06em; white-space: nowrap;
-}
-.aby-axis  { color: var(--ink-40); }
-.aby-track { color: var(--y-50); background: var(--bg-0); padding: 0 var(--sp-1); }
-
-/* ── p2·9 — Pulse ────────────────────────────────────────────────────────
-   Same class-not-inline-style rule as the .orb-* and .aby-* sets above, for
-   the same measured reason: the ≤768 reflow layer collapses every INLINE
-   `grid-template-columns` to `1fr`, which is right for a panel layout and
-   wrong for a table, and an item still carrying `grid-column: span 8` then
-   rebuilds the desktop grid out of implicit tracks. Owning the classes lets
-   the phone rule collapse the tracks AND the spans together. */
-.pls-grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-3); }
-/* The flexible tracks carry REAL floors, not `minmax(0, …)` — the opposite of
-   the composition grid, and the same distinction .orb-console and .aby-console
-   record: the floor normally arrives via `.table-scroll > * { min-width:
-   max-content }` (:2361), but `.mp-canvas-scroll * { min-width: revert
-   !important }` on the next line un-does it for anything in the mempool canvas
-   subtree, so a table here has to carry its own. A track floor is not subject
-   to that revert, and it is safe against §8 amplification because the view root
-   is `contain: inline-size` — the grid divides a DEFINITE width. */
-.pls-console { display: grid; grid-template-columns: 64px minmax(110px,1.3fr) 74px 66px 54px 66px 46px; gap: var(--sp-2); align-items: center; }
-.pls-census  { display: grid; grid-template-columns: minmax(88px,1.1fr) minmax(48px,1fr) 54px 62px 62px; gap: var(--sp-2); align-items: center; }
-/* The stage key. Two labelled halves over a four-step tier ramp — the ramp uses
-   `grid-auto-flow: column` rather than `repeat(4, …)` for the reason .aby-ramp
-   records: the step count is PLS_TIER_COLORS.length in pulse-instruments.tsx,
-   and a literal here would be a second declaration of it with nothing keeping
-   the two in step. The track count follows the children instead. */
-.pls-ramp { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; height: 10px; }
-.pls-key  { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-label); }
-/* Axis labels, the due marker and the tracked cursor's label. All are
-   absolutely positioned over the canvas by the stage, so they contribute
-   nothing to `.mp-view`'s max-content.
-   TWO DIFFERENT CENTRINGS, because this view has axes on two orientations: the
-   two VERTICAL ladders (rate, fee) sit in the left gutter and centre on their
-   own gridline with `translateY(-50%)`, while the TIME labels hang under the
-   axis and centre on their gridline horizontally with `translateX(-50%)`.
-   Reusing the vertical rule for the time labels would hang each one to the
-   right of the line it names — half a label's width of lie at every tick. */
-.pls-axis, .pls-track, .pls-due {
-  pointer-events: none; font-size: var(--fs-label);
-  letter-spacing: 0.06em; white-space: nowrap;
-}
-.pls-axis { transform: translateY(-50%); color: var(--ink-40); }
-.pls-axis--t { transform: translateX(-50%); }
-/* Both markers ride the canvas and take an opaque background so they stay
-   readable over the washes and the gridlines under them. */
-.pls-due   { transform: translateX(-50%); color: var(--p-50); background: var(--bg-0); padding: 0 var(--sp-1); }
-.pls-track { transform: translateX(-50%); color: var(--y-50); background: var(--bg-0); padding: 0 var(--sp-1); }
-
-/* ── p2·10 — Circuit ─────────────────────────────────────────────────────
-   Same class-not-inline-style rule as the .orb-*, .aby-* and .pls-* sets
-   above, for the same measured reason: the ≤768 reflow layer collapses every
-   INLINE `grid-template-columns` to `1fr`, which is right for a panel layout
-   and wrong for a table, and an item still carrying `grid-column: span 8`
-   then rebuilds the desktop grid out of implicit tracks. Owning the classes
-   lets the phone rule collapse the tracks AND the spans together. */
-.cir-grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--sp-3); }
-/* The flexible tracks carry REAL floors, not `minmax(0, …)` — the opposite of
-   the composition grid, and the same distinction .orb-console, .aby-console
-   and .pls-console record: the floor normally arrives via `.table-scroll > *
-   { min-width: max-content }` (:2361), but `.mp-canvas-scroll * { min-width:
-   revert !important }` on the next line un-does it for anything in the
-   mempool canvas subtree, so a table here has to carry its own. A track floor
-   is not subject to that revert, and it is safe against §8 amplification
-   because the view root is `contain: inline-size` — the grid divides a
-   DEFINITE width. */
-.cir-console { display: grid; grid-template-columns: 48px minmax(110px,1.3fr) 74px 62px 68px 62px 44px; gap: var(--sp-2); align-items: center; }
-.cir-census  { display: grid; grid-template-columns: minmax(84px,1fr) 74px 54px minmax(96px,1.1fr) 52px; gap: var(--sp-2); align-items: center; }
-/* The stage key. Four NAMED swatches rather than a continuous ramp, because
-   the lane is a CATEGORY — see circuit.tsx's header. `grid-auto-flow: column`
-   with auto columns rather than `repeat(4, …)` for the reason .aby-ramp and
-   .pls-ramp record: the step count is CIR_LANES in circuit-instruments.tsx,
-   itself FEE_TIER_LABELS.length, and a literal here would be a third
-   declaration of a number the node publishes. It wraps on a phone, which is
-   why the flow is `row` below 769px (see the reflow block). */
-.cir-ramp {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
-  gap: var(--sp-2); font-size: var(--fs-label); align-items: center;
-}
-/* Lane labels, depth labels, the die caption and the tracked marker. All are
-   absolutely positioned over the canvas by the stage, so they contribute
-   nothing to `.mp-view`'s max-content.
-   TWO DIFFERENT CENTRINGS, for the reason .pls-axis records: the LANE labels
-   sit in the left gutter and centre on their own trace with
-   `translateY(-50%)`, while the DEPTH labels hang under the board and centre
-   on their gridline horizontally. Reusing one rule for both would hang every
-   depth label half its width to the right of the line it names. */
-.cir-axis, .cir-lane, .cir-die, .cir-track {
-  pointer-events: none; font-size: var(--fs-label);
-  letter-spacing: 0.06em; white-space: nowrap;
-}
-.cir-lane  { transform: translateY(-50%); color: var(--ink-40); }
-.cir-axis  { transform: translateX(-50%); color: var(--ink-40); }
-/* The die caption and the tracked marker ride the board and take an opaque
-   background so they stay readable over the package substrate under them. */
-.cir-die   { color: var(--ink-60); background: var(--bg-0); padding: 0 var(--sp-1); }
-.cir-track { color: var(--y-50); background: var(--bg-0); padding: 0 var(--sp-1); }
-
-/* mempool block (shared) — flattened to solid amber tiles, no inner
-   cream wash. The earlier `inset 0 0 24px rgba(255,255,255,0.18)` produced
-   a cream wash when 10-14 of these tile horizontally on the home page. */
-.mblock {
-  position: relative;
-  border: 1px solid rgba(255, 122, 26, 0.45);
-  background: linear-gradient(180deg, rgba(255,122,26,0.12) 0%, rgba(255,122,26,0.22) 100%);
-  color: var(--ink-80);
-  padding: 10px 8px;
-  font-family: var(--f-mono);
-  box-shadow: 0 0 0 1px rgba(0,0,0,0.4) inset, 0 0 10px rgba(255,122,26,0.18);
-  transition: transform var(--d-2) var(--e-standard), box-shadow var(--d-2) var(--e-standard); /* D0651: 0.18s → --d-2 */
-}
-.mblock:hover {
-  transform: translateY(-2px);
-  border-color: var(--tk-accent);
-  box-shadow: 0 0 0 1px rgba(0,0,0,0.4) inset, 0 0 14px rgba(255,122,26,0.45);
-}
-.mblock .hh { font-size: 10px; color: var(--ink-40); opacity: 1; letter-spacing: 0.08em; }
-.mblock .nm { font-size: 22px; font-weight: 500; line-height: 1; margin-top: 4px; color: var(--tk-accent); }
-.mblock .sz { font-size: 10px; opacity: 0.7; margin-top: 6px; color: var(--ink-60); }
-
 /* FLIP glide (useRibbonGlide) — block tiles slide to their new slot when the
    chain advances, instead of jumping. The hook does measure→invert→play; this
    class supplies the play-step transition and keeps `transform` in the computed
-   transition at rest. Placed AFTER .mblock so it wins the transition cascade for
-   Reactor tiles that carry both classes; box-shadow kept short so hover stays crisp. */
+   transition at rest; box-shadow kept short so hover stays crisp. */
 .glide-block {
   /* P6: smoother ease-out cubic (Penner easeOutCubic), ~0.55s, transform-only.
      The tracked ▲ is a child of the tile, so it travels with its block.
@@ -2043,7 +1670,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .glide-block { transition: none; }
   .glide-enter { animation: none; }
-  .mp-fit { transition: none; }
   /* The status LEDs pulse forever. They carry no information the colour and
      the adjacent label don't already carry, so under reduced motion they
      hold steady at full opacity rather than blinking. Without this, eight
@@ -2067,11 +1693,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
      above. Both halves of the reduce contract, and neither hides arrival. */
   .sk-box { animation: none !important; }
 }
-
-/* queued / next blocks (outline only) */
-.mblock.q { background: var(--surface-ground); color: var(--tk-accent); box-shadow: inset 0 0 24px rgba(255,122,26,0.12), 0 0 12px rgba(255,122,26,0.2); }
-.mblock.q .nm { color: var(--tk-accent); text-shadow: var(--glow-1); }
-.mblock.q .hh { color: var(--tk-accent); opacity: 0.7; }
 
 /* 3D iso transform helper */
 .iso { transform: rotateX(58deg) rotateZ(-45deg); transform-style: preserve-3d; }
@@ -2328,7 +1949,8 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
       visibility on the next line — verify-future.mjs:495 was doing exactly
       that and had to change with this.
 
-   Unlike the switcher above, this pair needs no `display … allow-discrete`:
+   Unlike the mempool view switcher that used to sit above (removed in
+   V7-02), this pair needs no `display … allow-discrete`:
    React owns the mount, so "gone" is expressed by detaching the node, and
    the base (closed) rule only has to describe what the exit LOOKS like.
    Firefox ESR 128 therefore keeps the exit — it is a plain opacity/transform
@@ -2686,34 +2308,8 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
        desync offsets and stays literal for the same reason: folding an
        index-derived offset into a shared --d-* token puts every card back in
        lockstep, which is the one thing a cascade must not do. 45ms sits mid-band
-       in D0661's 30-60ms range; the switcher below uses 30ms because it has six
-       items in a small box and 45 would leave the last one visibly late. */
+       in D0661's 30-60ms range. */
     animation-delay: calc(var(--stagger-i, 0) * 45ms);
-  }
-
-  /* Third stagger surface: the mempool view switcher. Same keyframe, same
-     backwards fill, same inert-by-absence behaviour under reduce — but 30ms
-     per step rather than 45ms, and the difference is not arbitrary. This is
-     six items in a fixed 220px panel that opens directly under the pointer, so
-     the cascade has to finish inside the click-to-read gap: 6 x 45ms = 270ms
-     is longer than that gap and the last tile would still be arriving as the
-     eye reached it. The two card grids can afford 45ms because they are
-     page-level content the reader scans, not a menu they are already pointing
-     at.
-
-     Scoped to `.is-open` so the cascade plays on OPEN rather than on every
-     render of a closed list, and a child combinator so a future nested list
-     cannot inherit it. Nothing the switcher means is carried by the movement —
-     the list is fully present and readable with zero animation. */
-  .mp-switcher__list.is-open > .mp-switcher__item {
-    animation: stagger-rise var(--d-3) var(--e-spring) backwards;
-    /* D0661: per-item STEP, literal for the same reason as the 45ms above — it
-       is index-multiplied, so a shared token would collapse the cascade. 30ms
-       is the bottom of D0661's band: six tiles at 45ms would put the last one
-       225ms behind the first inside a small popover, which reads as lag rather
-       than as cascade. verify-nav.mjs §6 measures the resulting
-       0/30/60/90/120/150ms and asserts all six are distinct. */
-    animation-delay: calc(var(--stagger-i, 0) * 30ms);
   }
 }
 
@@ -2826,8 +2422,10 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      1fr template .main auto-places into the 260px track and squeezes to 260px.
      Only rail-VISIBLE pages reach this — AppShell writes no inline
      gridTemplateColumns when hideRail is false — so a plain class rule wins.
-     CHILD combinator, not `.rail`: mempool/terminal.tsx renders its own
-     <aside class="rail"> inside the pan canvas, and it must survive here. */
+     CHILD combinator, not `.rail`: the Terminal mempool view rendered its own
+     <aside class="rail"> inside the pan canvas, and it had to survive here.
+     That view was removed in V7-02; the combinator stays, being correct for
+     any `.rail` that is not the shell's. */
   .shell { grid-template-columns: 1fr; }
   .shell > .rail { display: none; }
 
@@ -2949,51 +2547,17 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
     touch-action: manipulation;
   }
 
-  /* ── Mempool switcher → inline collapsible dropdown in the header ─
-     `.mp-switcher` no longer needs `position: static; top: auto; right:
-     auto;` here — the base rule (styles.css, non-mobile) dropped `position:
-     fixed`/`top`/`right` outright, so there is nothing left for this layer
-     to undo. What phones still need, kept: `max-width: 100%` so the trigger
-     fills the row instead of shrink-wrapping to its label, and the vertical
-     `margin` that used to separate it from the breadcrumb row above it.
-     `flex: 1 1 100%` is new — `.mp-switcher` now lives inside
-     `.mp-chrome__right` alongside `<MempoolHeartbeat>` (MempoolPage.tsx),
-     and a flex-basis of 100% is what forces it onto its own full-width line
-     under the heartbeat pill instead of the two fighting for space
-     side-by-side in a ~350px row. */
+  /* ── mempool page on phones: one column, page-level scroll ─ */
   .mp-shell { height: auto; display: block; }
   .mp-view  { display: block; }
-  .mp-switcher {
-    max-width: 100%;
-    margin: 8px 0 4px;
-    flex: 1 1 100%;
-  }
-  .mp-switcher__kicker { display: none; }
-  .mp-switcher__trigger {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    min-height: 44px;
-    appearance: none; cursor: pointer;
-    background: rgba(255,122,26,0.06);
-    border: 1px solid var(--tk-accent); border-radius: 2px;
-    color: var(--tk-accent);
-    padding: 8px 12px;
-    font-family: var(--f-mono); font-size: 11px;
-    letter-spacing: 0.1em; text-transform: uppercase;
-  }
-  /* D0665/D0666: the `display: none` / `.is-open { display: flex }` pair
-     that used to sit here has been REMOVED, not re-stated. It was a verbatim
-     copy of the base rules (which apply at every width — there is no rule
-     anywhere that shows this list unconditionally on desktop), and at equal
-     specificity a later copy wins, so leaving it would have overridden the
-     base rule's `transition` list and silently killed the entry/exit
-     transition on phones only. Phones now get the same transition desktop
-     does; nothing else about this layer changes.
-     Same non-duplication reasoning now also covers `position`: the list's
-     `position: absolute` (added above the D0212 tab-bar section) is scoped
-     to `@media (min-width: 769px)`, not restated or undone here, so phones
-     simply never receive it and the list stays in flow, pushing content on
-     open exactly as it does today. */
-  .mp-switcher__list button { min-height: 44px; }
+  /* V7-02: the heartbeat keeps its own row. The view switcher used to share
+     `.mp-chrome__right` with `flex: 1 1 100%`, which held the whole right
+     group on a full-width line under the breadcrumb. With the switcher gone
+     the group sat beside the crumbs while the pill was short (loading) and
+     wrapped below them once the live label widened — a 0.20 layout shift at
+     390x844 in verify-cls. The basis now sits on the group itself, so which
+     line it takes no longer depends on what the pill says. */
+  .mp-chrome__right { flex: 1 1 100%; }
 
   /* ── v5.0.2 mobile hotfix: nav reachability, overflow, simulators ── */
 
@@ -3040,26 +2604,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      floor for no visible reason. Mirrors the .mp-canvas-scroll exemption. */
   .proto-stage svg { max-width: none; }
   .mp-canvas-scroll svg, .mp-canvas-scroll canvas { max-width: none; }   /* but let the canvas overflow & pan */
-  /* ── p2·7: re-assert the mempool canvas's height, which :2414 takes away ──
-     `.main svg, .main canvas, .main img { height: auto }` above is right for
-     images and for SVGs with an intrinsic ratio. On a `<canvas>` it is a
-     LATCHING FEEDBACK LOOP, because a canvas's intrinsic ratio is its BACKING
-     STORE, and `useMemCanvas` sizes the backing store from `clientHeight`:
-
-       initial store 300x150 (the HTML default, 2:1)
-         -> height:auto renders 280 x 140
-         -> useMemCanvas writes the store as 280x140, still 2:1
-         -> height:auto renders 280 x 140 ... forever
-
-     So the canvas is pinned to the HTML default's aspect ratio at every phone
-     width, whatever its host is. Measured on orbital at 390x844: host 300px
-     tall, canvas 140px — the instrument rendered at 47% of the box reserved for
-     it, with no overflow and nothing red anywhere.
-
-     Two classes, one class + one type = higher specificity, so this needs no
-     `!important`. It is scoped to `.mem-canvas` rather than to all canvases,
-     because :2414's rule is correct for every other canvas on the page. */
-  .mp-canvas-scroll .mem-canvas { height: 100%; }
   /* ── v6.0.4 — one class rule replaces two inline-string hacks ───────
      Two rules used to live here, each matching a page container's inline
      padding LITERAL: `.main [style*="padding: 32px 48px"]` served Home/Node/
@@ -3155,13 +2699,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
     overscroll-behavior-x: contain;
   }
   .mp-canvas-scroll > *:not(.mp-view--fit) { width: 900px; min-width: 900px !important; max-width: none !important; }
-  /* P1 fit-to-view on mobile: .mp-view--fit takes the hook's inline scaled width/height
-     (≈100vw wide, scaled down) so the view reads "whole and small" and the page scrolls
-     vertically through it — instead of the 900px horizontal-pan slice. .mp-fit keeps its
-     base width:max-content so the hook measures the TRUE natural width and scales it to
-     fit (no clipping). The desktop-proportion grids inside are preserved by the
-     `.mp-canvas-scroll * { min-width: revert }` rule above. */
-  .mp-canvas-scroll > .mp-view--fit { max-width: 100vw; max-width: 100dvw; }
 
   /* ── mempool views on mobile ──────────────────────────────────
      §4e asks for a 12px floor inside the views, and this is where a rebind of
@@ -3267,58 +2804,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      surface a phone actually lands on. No gate asserts document height, which
      is why a table 5.5x taller than its content had been shipping unnoticed. */
   .mp-view--reflow .mp-txbody { min-width: 560px !important; }
-  /* p2·7 — Orbital's composition grid: collapse the TRACKS and the SPANS
-     together. Dropping the tracks alone leaves `grid-column: span 8` to build
-     implicit tracks and silently rebuild the desktop grid inside a 366px box. */
-  /* `minmax(0, 1fr)`, NOT `1fr` — and this is the same distinction as the note
-     in orbital.tsx, pointing the other way. There, `minmax(0, 1fr)` was NOT
-     enough, because the amplified quantity was a max-content CONTRIBUTION.
-     Here it is exactly the right tool, because the quantity IS the track's
-     automatic MINIMUM: a bare `1fr` takes its floor from the item's min-content,
-     the console's min-content is 590px, and the column therefore widened the
-     whole grid to 590 inside a 366px view — clipped rather than scrollable,
-     since `html, body { overflow-x: clip }` below 769px. The Cell's own inline
-     `min-width: 0` cannot help: `.mp-canvas-scroll * { min-width: revert
-     !important }` (:2362) strips it. Bounding the TRACK is not subject to that.
-     Measured 590 -> 366, and `.table-scroll` then swipes as intended. */
-  .mp-view--reflow .orb-grid12 { grid-template-columns: minmax(0, 1fr) !important; }
-  .mp-view--reflow .orb-grid12 > * { grid-column: auto !important; }
-  /* p2·8 — Abyss's composition grid, both halves, same reasoning as orbital's
-     directly above: `minmax(0, 1fr)` and not a bare `1fr`, because a bare `1fr`
-     takes its floor from the item's min-content and the console's min-content
-     is wider than a 366px view — which clips rather than scrolls below 769px
-     (`html, body { overflow-x: clip }`). Bounding the TRACK is not subject to
-     `.mp-canvas-scroll * { min-width: revert }`; the Cell's own inline
-     `min-width: 0` is. `.table-scroll` then swipes the tables as intended. */
-  .mp-view--reflow .aby-grid12 { grid-template-columns: minmax(0, 1fr) !important; }
-  .mp-view--reflow .aby-grid12 > * { grid-column: auto !important; }
-  /* p2·9 — Pulse's composition grid, both halves, same reasoning as orbital's
-     and abyss's directly above: `minmax(0, 1fr)` and not a bare `1fr`, because
-     a bare `1fr` takes its floor from the item's min-content and the console's
-     min-content is wider than a 366px view — which clips rather than scrolls
-     below 769px (`html, body { overflow-x: clip }`). Bounding the TRACK is not
-     subject to `.mp-canvas-scroll * { min-width: revert }`; the Cell's own
-     inline `min-width: 0` is. `.table-scroll` then swipes the tables. */
-  .mp-view--reflow .pls-grid12 { grid-template-columns: minmax(0, 1fr) !important; }
-  .mp-view--reflow .pls-grid12 > * { grid-column: auto !important; }
-  /* p2·10 — Circuit's composition grid, both halves, same reasoning as
-     orbital's, abyss's and pulse's directly above: `minmax(0, 1fr)` and not a
-     bare `1fr`, because a bare `1fr` takes its floor from the item's
-     min-content and the console's min-content is wider than a 366px view —
-     which clips rather than scrolls below 769px (`html, body { overflow-x:
-     clip }`). Bounding the TRACK is not subject to `.mp-canvas-scroll * {
-     min-width: revert }`; the Cell's own inline `min-width: 0` is.
-     `.table-scroll` then swipes the tables. */
-  .mp-view--reflow .cir-grid12 { grid-template-columns: minmax(0, 1fr) !important; }
-  .mp-view--reflow .cir-grid12 > * { grid-column: auto !important; }
-  /* The stage key's four swatches do not fit on one phone row — four named
-     tier labels with counts is ~44 characters against a ~300px body. Wrapping
-     them is the whole fix; the ramp is a legend, not a table, so it has no
-     column meaning to preserve. */
-  .mp-view--reflow .cir-ramp {
-    grid-auto-flow: row !important; grid-auto-columns: auto !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
   /* the block ribbon already scrolls itself (classic.tsx ClassicRibbon overflowX:auto);
      re-assert the card width that :991's `revert` was preserving. */
   .mp-view--reflow .mp-block { min-width: 108px !important; flex: 0 0 auto; }
@@ -3471,8 +2956,9 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 
      justified as "the rail's content is not lost: every number in it also
      appears on /network". That is true of the SHELL's NetRail and false of
-     the only other `.rail` in the app — mempool/terminal.tsx renders its own
-     `<aside class="rail">` inside the pan canvas, carrying fee tiers, chain
+     the only other `.rail` in the app at the time — the Terminal mempool view
+     (removed in V7-02) rendered its own `<aside class="rail">` inside the pan
+     canvas, carrying fee tiers, chain
      totals, the network gauges and the tracked-tx block, none of which is on
      /network. The bare selector deleted all of it from 769 to 1199px.
 
@@ -3513,7 +2999,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   .main { padding: 16px 18px; }
 
   /* ── mempool switcher — DELETED, not re-tightened ──────────────────
-     This band used to clamp `.mp-switcher { max-width: 240px }` on the
+     This band used to clamp the view switcher's `max-width: 240px` on the
      stated reason "desktop pins it top-right over the canvas ... rather
      than let it overlap the view's own header." The switcher is no longer
      pinned over anything — it is an ordinary flow child of `.mp-chrome__right`

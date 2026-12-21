@@ -24,9 +24,10 @@
  * there is no second list left to forget.
  *
  * ── CONSTRAINTS THIS FILE MUST KEEP ──────────────────────────────────────
- * It is imported by ia.ts (via nav/registries.mjs, which supplies the
- * explicit `.ts` extension bare Node needs — see that file's header) and so
- * it MUST stay loadable by bare Node:
+ * V7-02: ia.ts no longer imports it — the per-view nav column went with the
+ * nine removed views, and nav/registries.mjs dropped its re-export. It is
+ * still the list views/index.tsx derives from and the text the gates below
+ * parse, so keep it as it was written for bare Node all the same:
  *   - no `@/` aliases — that is a Vite/tsconfig alias bare Node cannot resolve
  *   - no `.tsx` imports, transitively either
  *   - no React import, and no value import of anything component-bearing
@@ -68,8 +69,10 @@ export interface MempoolViewMetaBase {
   sub: string;
   star?: boolean;
   /** Default to a fit-to-canvas-width scale on load (P1). The wide canvas views
-   *  (reactor/bridge/sediment/constellation) opt in; Classic's intentional block
-   *  ribbon, Terminal and Orbital are excluded. */
+   *  (reactor/bridge/sediment/constellation) opted in; Classic's intentional block
+   *  ribbon never did. V7-02 removed those four views AND the FitView wrapper, so
+   *  no registered view sets this and MempoolPage no longer reads it. Kept so the
+   *  registry's type is unchanged by the cut. */
   fit?: boolean;
   /** Reflows to the viewport on phones instead of panning inside the 900px-pinned
    *  box (styles.css:2502-2516). Classic and Orbital.
@@ -85,7 +88,7 @@ export interface MempoolViewMetaBase {
 }
 
 /**
- * The mempool views, in switcher order. `as const` is load-bearing: it is what
+ * The mempool views — ONE since V7-02 (Classic). `as const` is load-bearing: it is what
  * lets MempoolViewId below be a real union, which in turn makes
  * views/index.tsx's `Record<MempoolViewId, ViewComponent>` a COMPILE ERROR
  * when a view is registered here with no component bound to it (and when a
@@ -94,55 +97,13 @@ export interface MempoolViewMetaBase {
  * design/provenance.tsx — nothing pins the member count, the Record does.
  */
 export const MEMPOOL_VIEW_META = [
-  { id: "reactor", label: "Reactor", sub: "3D iso · hex lattice · ring fan", star: false, fit: true },
-  // v2·5: "12-pane" was already wrong before the rebuild — the shipped view had
-  // seven panels and a stat row. Recounted, not adjusted: radar · instrument
-  // bank · alert tape · oscilloscope · cadence · console · pool attribution.
-  { id: "bridge", label: "Ops Bridge", sub: "7-panel mission control", star: false, fit: true },
-  { id: "sediment", label: "Sediment", sub: "vertical core-sample tube", star: false, fit: true },
-  { id: "constellation", label: "Constellation", sub: "luminous network sphere", star: false, fit: true },
-  // p2·7: the first NET-NEW view of the eleven, and the first hero surface that
-  // is neither scaled nor panned — `fit: false` + `reflow: true`, so naturalW
-  // settles at canvasW at every viewport and authored 11px renders at 11px,
-  // including at 390. See orbital.tsx's header for why that is available to
-  // this composition and not to reactor/bridge.
-  { id: "orbital", label: "Orbital", sub: "fee rings · age bearing", star: false, reflow: true },
-  // p2·8: the second net-new view, and the second fluid one — same `fit: false`
-  // + `reflow: true` pair as Orbital, whose mechanism it reuses verbatim
-  // (`contain: inline-size` on the root, tabular grids as `.aby-*` CLASSES).
-  // Placed next to Orbital because they are the two views that are neither
-  // scaled nor panned at any viewport, which is the property a reader of this
-  // list most needs to see grouped. See abyss.tsx's header for the identity —
-  // it borders sediment and orbital, and the separation is an axis inversion
-  // against each.
-  { id: "abyss", label: "Abyss", sub: "dark water · fee luminosity", star: false, reflow: true },
-  // p2·9: the third net-new view, the third fluid one — same `fit: false` +
-  // `reflow: true` pair as Orbital and Abyss — and the first in the suite whose
-  // horizontal axis is WALL-CLOCK TIME. It is the only view that draws the FLOW
-  // (arrivals over time) rather than the STOCK (the pool's current contents),
-  // and the only one with a FUTURE: the segment right of `now`, ending at the
-  // instant the next block is due. Placed next to Orbital and Abyss because
-  // those three are the views that are neither scaled nor panned at any
-  // viewport, which is the property a reader of this list most needs to see
-  // grouped. See pulse.tsx's header for the identity — it borders orbital and
-  // abyss on the age axis and sediment on the fee axis, and the separation
-  // against each is recorded there.
-  { id: "pulse", label: "Pulse", sub: "time domain · arrival waveform", star: false, reflow: true },
-  // p2·10: the fourth net-new view, and the fourth fluid one — same
-  // `fit: false` + `reflow: true` pair as Orbital, Abyss and Pulse. Placed with
-  // them because those four are the views that are neither scaled nor panned at
-  // any viewport, which is the property a reader of this list most needs to see
-  // grouped; the ordering inside the group is the order they shipped.
-  //
-  // It is the only view whose primary coordinate is a property of a
-  // transaction's RELATIONSHIP to the rest of the pool — the cumulative weight
-  // ahead of it in the fee-sorted fill — rather than of the transaction itself,
-  // and the only one whose fee axis is DISCRETE: a lane is one of the node's
-  // four `get_fee_estimate` tiers, not a fee position. See circuit.tsx's header
-  // for the separation from sediment and orbital, which is exactly that
-  // category-versus-coordinate distinction.
-  { id: "circuit", label: "Circuit", sub: "pcb · fee-tier bus lanes", star: false, reflow: true },
-  { id: "terminal", label: "Terminal", sub: "cli-first · monerod tail", star: false },
+  // V7-02 (XMRIRISH-20261220-19): the mempool cut. Nine views were removed —
+  // reactor, bridge, sediment, constellation, orbital, abyss, pulse, circuit and
+  // terminal — and Classic is the one explorer. An old `?v=<id>` link still
+  // lands on /live/mempool and renders Classic: MempoolPage no longer reads
+  // `?v=` at all. The array, the `as const` and the Record in views/index.tsx
+  // all stay, so a second entry added here is still a compile error until a
+  // component is bound to it — and `verify-memshell` reds on any second entry.
   { id: "classic", label: "Classic", sub: "explorer · tx + block inspectors", star: true, reflow: true },
 ] as const;
 

@@ -17,7 +17,8 @@
 // NOTE for motion work: this hook is the CONSUMER's responsibility. Neither
 // useAnimationClock nor useAnimationSeconds checks reduced motion internally
 // (unlike useTick, which freezes itself) — a call site must pass
-// `enabled: !reduced`. See mempool/constellation.tsx:68 for the correct shape.
+// `enabled: !reduced`. See protocols/view-tags.tsx (useReducedMotion() feeding
+// useAnimationSeconds's `enabled`) for the correct shape.
 //
 // D1911 / SSR-safe: `useReducedMotion()` starts at `false` (matching SSR) so
 // hydrated first render never diverges from server HTML, then syncs the live

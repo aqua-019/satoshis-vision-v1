@@ -512,17 +512,23 @@ const ROUTES = ['/', '/live/mempool', '/live/markets', '/live/network', '/monero
 /* ── 7. timer census ─────────────────────────────────────────────────── */
 {
   const { ctx, page } = await open('/');
-  await page.goto(base + '/live/mempool?v=constellation&tier=high', { waitUntil: 'load' });
+  // V7-02: this censused `?v=constellation`. That view is gone and `?v=` is no
+  // longer read, so the subject is the mempool page's one view, Classic. The
+  // claim is the app's, not a view's — "before v6.0.8 the app armed 21 useTick
+  // intervals plus the polls" — so the ceiling is unchanged.
+  await page.goto(base + '/live/mempool?tier=high', { waitUntil: 'load' });
   await page.waitForTimeout(2000);
   const at7 = await page.evaluate(() => location.pathname + location.search);
-  if (at7 !== '/live/mempool?v=constellation&tier=high') {
-    bad(`interval census landed on ${at7} — the ?v= may not have survived, so the subject is not constellation`);
+  if (at7 !== '/live/mempool?tier=high') {
+    bad(`interval census landed on ${at7}, not /live/mempool?tier=high — the subject is not the mempool page`);
   }
+  const mounted7 = await page.evaluate(() => !!document.querySelector('[data-mem-view="classic"]'));
+  if (!mounted7) bad('interval census: Classic never mounted, so the count below measured a page without the view');
   const live = await page.evaluate(() => window.__g.intervals);
   // The 2.5s chain poll + at most a couple of genuine clocks. Before v6.0.8
   // the app armed 21 useTick intervals plus the polls.
-  if (live <= 4) ok(`/live/mempool?v=constellation holds ${live} live intervals`);
-  else bad(`/live/mempool?v=constellation holds ${live} live intervals — expected ≤4`);
+  if (live <= 4) ok(`/live/mempool (classic) holds ${live} live intervals`);
+  else bad(`/live/mempool (classic) holds ${live} live intervals — expected ≤4`);
   await ctx.close();
 }
 

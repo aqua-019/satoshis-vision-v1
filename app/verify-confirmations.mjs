@@ -95,6 +95,14 @@ for (let tick = 0; tick <= TICKS; tick++) {
   data = deriveData(raw);
 }
 
+// The window itself. Moved here from verify-sediment.mjs, retired in V7-02 with
+// the sediment view: that gate's one check on SHARED code — data/map.ts keeps
+// the newest BLOCKS_CAP headers, which this file's scrolled-off case, the
+// /live/network bands (whose ±1σ sentence names "100") and the network diff
+// buffer all read. It was owned:false there (reported, never failing); it is a
+// failing assertion here, on the value this file already imports.
+ok(BLOCKS_CAP === 100, `data/map.ts keeps the newest BLOCKS_CAP = 100 block headers (found ${BLOCKS_CAP})`);
+
 // Final sanity: a pin that has scrolled off the window still reports a live ≥10 count.
 const off = tracked.find((t) => t.pinned != null && chainTip(data) - t.pinned >= BLOCKS_CAP);
 if (off) ok(confOf(off.pinned, data) >= 10 && blockByHeight(data, off.pinned) === null,

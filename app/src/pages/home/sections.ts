@@ -32,13 +32,10 @@
  * every `?p=` leaf in the Future section IS a protocol. The card says so.
  */
 
-import { IA, MEMPOOL_VIEW_COL } from "@/nav/ia";
+import { IA } from "@/nav/ia";
 import { R } from "../../../scripts/routes.mjs";
 
 const ALL_IA_COLS = IA.flatMap((s) => s.cols);
-
-/** Mempool view links live in MEMPOOL_VIEW_COL (derived from MEMPOOL_VIEW_META). */
-const MEMPOOL_VIEWS = MEMPOOL_VIEW_COL.items.length;
 
 /** Every Learn col whose header starts "Simulators" is a simulator group. */
 const LEARN_SIMULATORS = ALL_IA_COLS
@@ -68,8 +65,11 @@ export const HOME_SECTIONS: HomeSection[] = [
   {
     to: R.LIVE_MEMPOOL,
     title: "Live",
-    meta: `${MEMPOOL_VIEWS} mempool views · network · markets`,
-    body: `The chain as it happens. ${MEMPOOL_VIEWS} ways of seeing one pool of unconfirmed transactions.`,
+    // V7-02: one mempool explorer, so the card names it rather than counting
+    // views — the count it used to derive was the per-view nav column, which
+    // went with the nine removed views.
+    meta: "mempool explorer · network · markets",
+    body: "The chain as it happens. One explorer for the pool of unconfirmed transactions and the blocks that clear it.",
     cta: "watch",
     color: "var(--tk-accent)",
   },

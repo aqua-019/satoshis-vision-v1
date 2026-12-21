@@ -154,7 +154,7 @@ export function ViewTagsView({ data, bg }: ViewProps) {
   // animation that runs 3× slower on a phone teaches the wrong thing.
   // useAnimationClock/useAnimationSeconds do NOT check reduced motion the way
   // useTick freezes itself — the call site must gate them (see the note in
-  // design/useReducedMotion.ts, and constellation.tsx:68 for the correct shape).
+  // design/useReducedMotion.ts; the two lines below are the correct shape).
   // This one didn't, so the scanner race kept running for every visitor with
   // reduced motion set: the one surface in this file that is pure movement.
   const reduced = useReducedMotion();

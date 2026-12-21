@@ -151,63 +151,22 @@ export async function throttle(ctx, page) {
  *  50 against a measured 52 for a whole release. p4·07 adds
  *  `/operate/superstress/explorer` (52 → 53) and RECOUNTS rather than
  *  increments, which is the only reason the figure above is trustworthy.
+ *  V7-02 removes the four `?v=` view permutations with their views (53 →
+ *  49 — see the note where they stood).
  *  Run the line below; do not add one to whatever it currently says:
  *    node -e "import('./verify-lib.mjs').then(m=>console.log(m.ROUTES.length))"
  *  MEASURE it; do not read it off this sentence. */
 export const ROUTES = [
   '/',
   '/live/mempool',
-  /* p2·7 — the FIRST `?v=` permutation in this list, and it is added knowing it
-     is asymmetric: six other views exist and only this one is walked.
-     `/live/mempool` alone means `?v=classic`, which is why CLAUDE.md carries
-     "the shot matrix cannot see five of the six mempool views" as a standing
-     item. This does not close that; it adds the view this PR introduces, so the
-     new surface is walked by every ROUTES-consuming gate (verify-ia, verify-nav,
-     verify-ground, verify-cls, verify-mobile, verify-nojs, verify-pageshell,
-     verify-vitals, verify-shots …) instead of being visible only to the three
-     gates that drive `?v=` explicitly. Total 43 -> 44.
-     Adding the other five is a coverage decision with its own cost — 5 more
-     entries across ~14 gates — and belongs with the standing item, not here. */
-  '/live/mempool?v=orbital',
-  /* p2·8 — the SECOND `?v=` permutation, added on the same reasoning and with
-     the same asymmetry: six of the eight views are still walked only as
-     `?v=classic`, which is what CLAUDE.md's "the shot matrix cannot see five of
-     the six mempool views" records. This does not close that item either; it
-     keeps the invariant that a NET-NEW view enters the ROUTES-consuming gates
-     (verify-ia, verify-nav, verify-ground, verify-cls, verify-mobile,
-     verify-nojs, verify-pageshell, verify-vitals, verify-shots …) on the PR
-     that introduces it, rather than being visible only to the gates that drive
-     `?v=` explicitly. Total 44 -> 45.
-     The standing item is now "six of eight", and adding the remaining six is
-     still a coverage decision with its own cost (~14 gates × 6 entries). */
-  '/live/mempool?v=abyss',
-  /* p2·9 — the THIRD `?v=` permutation, on the same reasoning and with the same
-     asymmetry: six of the NINE views are still walked only as `?v=classic`. The
-     invariant this keeps is that a NET-NEW view enters the ROUTES-consuming
-     gates (verify-ia, verify-nav, verify-ground, verify-cls, verify-mobile,
-     verify-nojs, verify-pageshell, verify-vitals, verify-shots …) on the PR that
-     introduces it, rather than being visible only to the gates that drive `?v=`
-     explicitly. Total 45 -> 46.
-     The standing item stays "six of nine" — the ORIGINAL six, unchanged in
-     membership since #174, because every net-new view has added its own entry.
-     Closing it is still a coverage decision with its own cost (~14 gates × 6
-     entries) and still belongs with the standing item, not here. */
-  '/live/mempool?v=pulse',
-  /* p2·10 — the FOURTH `?v=` permutation, on the same reasoning and with the
-     same asymmetry: six of the TEN views are still walked only as
-     `?v=classic`. The invariant this keeps is that a NET-NEW view enters the
-     ROUTES-consuming gates (verify-ia, verify-nav, verify-ground, verify-cls,
-     verify-mobile, verify-nojs, verify-pageshell, verify-vitals,
-     verify-shots …) on the PR that introduces it, rather than being visible
-     only to the gates that drive `?v=` explicitly. Total 46 -> 47.
-     The standing item stays "six of ten" — the ORIGINAL six, unchanged in
-     membership since #174, because every net-new view has added its own entry.
-     The DENOMINATOR moves and the uncovered SET does not, which is the only
-     way that item can read from here on: after this PR the eleventh view is
-     Relay, and it is parked. Closing the item is still a coverage decision
-     with its own cost (~14 gates × 6 entries) and still belongs with the
-     standing item, not here. */
-  '/live/mempool?v=circuit',
+  /* V7-02 — the four `?v=` permutations that stood here (orbital p2·7,
+     abyss p2·8, pulse p2·9, circuit p2·10, each added by the PR that
+     introduced its view) were REMOVED with their views. The page no longer
+     reads `?v=`, so each now rendered exactly what '/live/mempool' renders:
+     four duplicate walks of Classic labelled as if they covered a view.
+     Total 53 -> 49 — MEASURED with the line in the header. The standing
+     "shot matrix cannot see six of the mempool views" item is closed by the
+     same cut: there is one view, and '/live/mempool' walks it. */
   '/live/markets',
   '/live/markets/thesis',
   '/live/network',

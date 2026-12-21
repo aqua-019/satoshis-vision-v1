@@ -33,7 +33,8 @@
  *
  * ── THIS IS THE APP'S FIRST ALWAYS-ON WINDOW KEYDOWN LISTENER ──────────────
  * Every other global-ish keydown listener in this app (NavTop's dropdown,
- * design/DesignPanel.tsx's popover, the mempool view switcher) is gated on
+ * design/DesignPanel.tsx's popover; until V7-02 also the mempool view
+ * switcher) is gated on
  * an "am I open" flag before it ever attaches — none of them listen while
  * closed. This one has to, because ⌘K is how the palette gets its FIRST
  * open. Two guards keep that safe:

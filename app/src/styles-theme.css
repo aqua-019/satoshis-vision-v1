@@ -452,32 +452,16 @@
 :root[data-theme="indigo"] .proto-ctrl-row .k { color: var(--ink-60); }
 :root[data-theme="indigo"] .proto-badge { color: var(--ink-80); }
 :root[data-theme="indigo"] .v6-res { color: var(--ink-80); }
-:root[data-theme="indigo"] .mblock .hh { color: var(--ink-60); }
-:root[data-theme="indigo"] .mblock .sz { color: var(--ink-80); }
 
 /* DATA, not chrome — bold inside body copy marks a figure. Stays orange
    in both themes; indigo just brightens it against the cooler ink. */
 :root[data-theme="indigo"] .proto-panel .body b { color: var(--o-60); }
 
-/* ── mblock tiles: solid ground, no translucent wash ─────────────────
-   Deliberately still ORANGE — .mblock is a data surface (block heights
-   and sizes), so §3d keeps it warm in both themes. Only the wash that
-   made the numerals hard to read is replaced. */
-:root[data-theme="indigo"] .mblock {
-  background: linear-gradient(180deg, #1c1210, #251708);
-  border-color: rgba(255, 138, 59, 0.5);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 14px rgba(0,0,0,0.45);
-}
-:root[data-theme="indigo"] .mblock.q { background: rgba(26, 15, 6, 0.75) var(--surface-ground); }
-
-/* ── phosphor · same rule set, plus one departure indigo doesn't have:
-   phosphor's DATA accent is amber (--accent-data: #ffb000), not Monero
-   orange, so its "data stays warm" analog of the rule above uses amber,
-   not --o-60. .mblock's numerals (.nm/.hh) already read --tk-accent from
-   styles.css and retint to amber automatically via the role system —
-   only the hand-authored background/border/shadow literals below need a
-   phosphor-specific value, exactly as indigo only overrides those same
-   three for the same reason. */
+/* ── phosphor · same rule set. Its DATA accent is amber (--accent-data:
+   #ffb000), not Monero orange, so the one data-bold rule below uses amber
+   where indigo's uses --o-60. (The block-tile `.mblock` overrides that
+   used to sit beside it in both themes went with the two mempool views
+   that rendered those tiles, in V7-02.) */
 :root[data-theme="phosphor"] .kicker { color: var(--ink-60); }
 :root[data-theme="phosphor"] .rail h6 { color: var(--ink-60); }
 :root[data-theme="phosphor"] .kv .k { color: var(--ink-60); }
@@ -494,15 +478,7 @@
 :root[data-theme="phosphor"] .proto-ctrl-row .k { color: var(--ink-60); }
 :root[data-theme="phosphor"] .proto-badge { color: var(--ink-80); }
 :root[data-theme="phosphor"] .v6-res { color: var(--ink-80); }
-:root[data-theme="phosphor"] .mblock .hh { color: var(--ink-60); }
-:root[data-theme="phosphor"] .mblock .sz { color: var(--ink-80); }
 
 :root[data-theme="phosphor"] .proto-panel .body b { color: var(--accent-data); }
 
-:root[data-theme="phosphor"] .mblock {
-  background: linear-gradient(180deg, #1a1206, #241a05);
-  border-color: rgba(255, 176, 0, 0.5);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 14px rgba(0,0,0,0.45);
-}
-:root[data-theme="phosphor"] .mblock.q { background: rgba(20, 15, 3, 0.75) var(--surface-ground); }
 }

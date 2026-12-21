@@ -34,8 +34,8 @@
  * topbar's current heights (desktop grid; <=768px flex plus
  * env(safe-area-inset-top); the narrow two-row wrap), through the notch inset,
  * and through prompt 07's nav rewrite. A `top: <number>` would be wrong in at
- * least one of those today — see `.mp-switcher`'s hardcoded `top: 60px`, which
- * already is.
+ * least one of those today — the mempool view switcher's hardcoded `top: 60px`
+ * already was, until both the offset and the switcher were removed.
  *
  * Out of flow means ZERO CLS by construction, which matters more than usual
  * here: `verify-cls` loads with no route mocking, and `serve-dist` answers

@@ -200,9 +200,19 @@ const ROUTES = Object.keys(BUDGETS);
 const INTERACTIONS = {
   /* SELF-PAIRING IS NOT THE RULE — "stays clickable while active" is.
    *
-   * The line below self-pairs `.mp-switcher__trigger` and works, because that
-   * trigger is a TOGGLE that remains clickable when open: click 1 opens, click
-   * 2 closes, both hit the same live element. `/` used to self-pair the same
+   * /live/mempool self-paired `.mp-switcher__trigger` and worked, because that
+   * trigger was a TOGGLE that remained clickable when open: click 1 opened,
+   * click 2 closed, both hit the same live element. V7-02 removed the switcher;
+   * the route now clicks Classic's search input, then its SEARCH button — two
+   * DIFFERENT elements, neither an overlay nor a navigation (the submit is
+   * preventDefault'd and an empty query returns before any state write).
+   * A LIGHTER interaction than the toggle, said out loud: the block tiles were
+   * the first choice and measured INERT here — FIX below answers the shapes
+   * the app stopped reading (`txs`/`id` where map.ts reads `recent_txs`/`txid`,
+   * blocks with no `hash`), so under this mock /live/mempool renders no data,
+   * every tile is a handler-less placeholder, and a tile selector SKIPS. The
+   * search form is the one control on the route that exists without data.
+   * `/` used to self-pair the same
    * way with the drawer's Open/Close buttons — two DIFFERENT elements.
    *
    * v6.1.6 deleted that drawer, so `button[aria-label="Open menu"]` matched
@@ -233,7 +243,8 @@ const INTERACTIONS = {
    * MEANING CHANGE, stated rather than slipped in: `/`'s interaction number is
    * now ONE interaction, not two. It is not comparable to a pre-v6.1.6 figure. */
   [RT.HOME]: ['.nav-kbd'],
-  [RT.LIVE_MEMPOOL]: ['.mp-switcher__trigger', '.mp-switcher__trigger'],
+  [RT.LIVE_MEMPOOL]: ['main input[aria-label^="Search transaction"]',
+                     'main button.proto-btn[type="submit"]'],
   [RT.LIVE_MARKETS]: ['button.proto-btn[aria-pressed]'],
 };
 

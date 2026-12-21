@@ -5,7 +5,8 @@
  * `useTick` (design/ArtBackground.tsx) is fine for a 1Hz clock label but it
  * is the wrong driver for motion: each call site owns its own `setInterval`,
  * none of them align to a frame, and the two worst offenders
- * (mempool/constellation.tsx and protocols/view-tags.tsx, both at 50ms) push
+ * (the since-removed constellation mempool view and protocols/view-tags.tsx,
+ * both at 50ms) push
  * ~60 SVG nodes through React reconciliation 20 times a second. Twenty-one
  * independent timers is also twenty-one independent wakeups on a phone,
  * which is what actually costs battery.
@@ -67,8 +68,8 @@ const MAX_STEP_MS = 50;
  * ParticleField's own rAF (design/ArtBackground.tsx), which predates this loop
  * and cannot fold into it — it drives a canvas at display rate, not a React
  * subscriber at a throttled tier fps. That matters practically: the shared loop
- * only runs where `useAnimationClock` has subscribers (mempool/constellation
- * and protocols/view-tags — two routes), so a governor driven by it alone would
+ * only runs where `useAnimationClock` has subscribers (protocols/view-tags and
+ * the few pages that animate with it), so a governor driven by it alone would
  * be permanently inert on `/`, the route carrying the heaviest canvas in the
  * app. `governorSample`'s non-advancing-timestamp guard is what makes two
  * feeders safe: rAF gives every callback in a frame the same timestamp, so the

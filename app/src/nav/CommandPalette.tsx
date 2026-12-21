@@ -80,7 +80,7 @@
 import * as React from "react";
 
 import { V6Modal } from "../pages/future/V6Modal";
-import { IA, MEMPOOL_VIEW_COL, sectionLandingPath } from "./ia";
+import { IA, sectionLandingPath } from "./ia";
 import { rankDestinations, type FuzzyRankable, type RankedResult } from "./fuzzy";
 import { useVisual, type ThemeKey, type AmbientKey } from "../design/VisualContext";
 import { useViewTransitionNavigate } from "../design/useViewTransitionNavigate";
@@ -111,8 +111,9 @@ function buildNavDestinations(): NavDestination[] {
   const rows: NavDestination[] = [{ l: "Home", p: R.HOME, sec: "Home", kind: "home" }];
   for (const section of IA) {
     rows.push({ l: section.label, p: sectionLandingPath(section), sec: section.label, kind: "section" });
-    const cols = section.key === "mempool" ? [MEMPOOL_VIEW_COL] : section.cols;
-    for (const col of cols) {
+    // V7-02: Mempool has one view, so its section row IS its only
+    // destination — `cols` is empty and no per-view leaf is listed.
+    for (const col of section.cols) {
       for (const item of col.items) {
         if (item.p === R.HOME) continue;
         rows.push({ l: item.l, p: item.p, sec: `${section.label} · ${col.h}`, kind: "leaf", note: item.note });
@@ -301,7 +302,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSel(0); }}
             onKeyDown={onInputKeyDown}
-            placeholder="Jump to anything — page, tab, simulator, mempool view…"
+            placeholder="Jump to anything — page, tab, simulator, block or tx…"
             autoComplete="off"
             spellCheck={false}
             aria-label="Search destinations and actions"
@@ -313,7 +314,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           {results.length === 0 ? (
             <div className="cmdk-empty">
               Nothing matches &ldquo;{query}&rdquo;.<br />
-              Try a mempool view, a simulator, or a chapter.
+              Try a block height, a simulator, or a chapter.
             </div>
           ) : (
             results.map((row, i) => {
