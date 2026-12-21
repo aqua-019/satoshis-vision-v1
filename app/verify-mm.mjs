@@ -52,7 +52,7 @@ const MINED_IDS = [id(1), id(2), id(3), id(101), 'ab'.repeat(32)]; // what block
 const QROWS = [
   ...Array.from({ length: 6 }, (_, i) => ({ n: i + 1, block: 1, w: 40_000 + i * 1000, rate: 900_000 - i * 50_000, tier: i < 2 ? 'fastest' : 'fast', seen: -300 + i })),
   ...Array.from({ length: 4 }, (_, i) => ({ n: 101 + i, block: 2, w: 30_000, rate: 200_000 - i * 10_000, tier: 'normal', seen: -200 })),
-  ...Array.from({ length: 2 }, (_, i) => ({ n: 201 + i, block: null, w: 20_000, rate: 30_000, tier: 'slow', seen: null })),
+  ...Array.from({ length: 2 }, (_, i) => ({ n: 201 + i, block: null, w: 20_000, rate: 30_000, tier: 'slow', seen: -100 })),
 ];
 const TIERS = [20_000, 80_000, 320_000, 4_000_000];
 
@@ -68,7 +68,7 @@ function mkQueue(w) {
     return { index: i + 1, tx_count: b.length, weight: sum(b, 'weight'), fees: sum(b, 'fee'), fee_rate_floor: r.length ? r[0] : null, fee_rate_median: r.length ? r[Math.floor(r.length / 2)] : null, fill_pct: Math.round(sum(b, 'weight') / 3000), over_median: false, penalty: 0 };
   });
   return {
-    pool_list: 'ok', pool_complete: true,
+    pool_list: 'ok', receive_time_source: 'node', pool_complete: true,
     model: { rule: 'fee-rate order, each block filled to the median weight', source_ref: 'tx_pool.cpp', median_weight: 300_000, max_weight: 600_000, base_reward: 600_000_000_000, ref_weight: 3_000, weight_source: 'get_info', tiebreak: 'receive_time', assumptions: ['every listed transaction is relayed to the miner', 'no miner pays the penalty to exceed the median'] },
     txs_total: txs.length, txs_listed: txs.length, truncated: false, excluded_double_spend: 0, excluded_incomplete: 0,
     txs, blocks, beyond: { tx_count: at(null).length, weight: sum(at(null), 'weight') }, tiers: TIERS,

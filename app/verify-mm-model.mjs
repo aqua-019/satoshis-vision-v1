@@ -37,7 +37,7 @@ const id = (n) => n.toString(16).padStart(8, '0').repeat(8);        // 64 hex
 const TIERS = ['fastest', 'fast', 'normal', 'slow'];
 
 /** A queue answer exactly as /api/xmr/mempool/queue shapes it. */
-function rawQueue({ truncated = false, complete = true, model = true, rows } = {}) {
+function rawQueue({ truncated = false, complete = true, model = true, source = 'node', rows } = {}) {
   const txs = rows ?? [
     ...Array.from({ length: 6 }, (_, i) => ({ n: i + 1, block: 1, w: 40_000 + i * 1000, rate: 900_000 - i * 50_000, tier: i < 2 ? 'fastest' : 'fast', seen: T0 - 300 + i })),
     ...Array.from({ length: 4 }, (_, i) => ({ n: 101 + i, block: 2, w: 30_000, rate: 200_000 - i * 10_000, tier: 'normal', seen: T0 - 200 })),
@@ -60,7 +60,7 @@ function rawQueue({ truncated = false, complete = true, model = true, rows } = {
     };
   }) : null;
   return {
-    pool_list: 'ok', pool_complete: complete,
+    pool_list: 'ok', receive_time_source: source, pool_complete: complete,
     model: model ? {
       rule: 'fee-rate order under the median', source_ref: 'x', median_weight: 300_000, max_weight: 600_000,
       base_reward: 600_000_000_000, ref_weight: 3_000, weight_source: 'node', tiebreak: 'seen',
@@ -237,7 +237,15 @@ R.group('6 · the eight figures, in the mockup\'s order, each with its source');
   const s = strip(p);
   R.ok(s.height.value === fI(H) && s.height.sub === 'tip · 41 s ago', `HEIGHT ${s.height.value}, "${s.height.sub}"`);
   const pw = 6 * 40_000 + 15_000 + 4 * 30_000 + 2 * 20_000;
-  R.ok(s.mempool.value === '12' && s.mempool.sub === `${fKB(pw)} KB · old 5 m`, `MEMPOOL 12, "${s.mempool.sub}"`);
+  R.ok(s.mempool.value === '12' && s.mempool.sub === `${fKB(pw)} KB · old ${DASH}`, `MEMPOOL 12, "${s.mempool.sub}" (two of the twelve rows have no seen time)`);
+  // Amendment 1, item 2: the age is the pool's only when every listed row has one, and says whose clock it is
+  const aged = (source, every) => {
+    const raw = rawQueue({ source });
+    if (every) raw.txs.forEach((t) => { if (t.seen === null) t.seen = T0 - 10; });
+    return strip(buildPage(input({ queue: { last: { answer: okQ(raw), at: T0 }, outcome: 'ok' } }))).mempool.sub.split(' KB · ')[1];
+  };
+  R.ok(aged('node', true) === 'old 5 m' && aged('node', false) === `old ${DASH}`, `every row timed by the node: "${aged('node', true)}"; one missing: "${aged('node', false)}", never the oldest of the rest`);
+  R.ok(aged('first_seen', true) === 'first seen here 5 m ago' && aged('first_seen', false) === `first seen here ${DASH}`, `times that are this site's own sighting say so: "${aged('first_seen', true)}", "${aged('first_seen', false)}"`);
   // the twelve rates ascending; element floor(12/2) = 6th from zero
   const rates = [900_000, 850_000, 800_000, 750_000, 700_000, 650_000, 200_000, 190_000, 180_000, 170_000, 30_000, 30_000].sort((x, y) => x - y);
   const med = rates[6];
@@ -443,6 +451,8 @@ R.group('14 · contract — the API\'s own shapers, through the page\'s parsers'
   R.ok(live.ok && live.answer.rows.length === 400 && live.answer.blocks[0].txCount > 0 && live.answer.model.medianWeight === 300_000 && live.answer.model.assumptions.length > 0
     && buildPage(input({ queue: { last: { answer: live.answer, at: T0 }, outcome: 'ok' } })).queue.kind === 'live',
     `shapeQueue's answer parses whole (${live.ok ? `${live.answer.rows.length} rows, block 1 holds ${live.answer.blocks[0].txCount}` : live.why})`);
+  const sighted = parseQueue(wire(xmr.shapeQueue(read(rows, { receiveTimeSource: 'first_seen' }))));
+  R.ok(live.answer.seenSource === 'node' && sighted.ok && sighted.answer.seenSource === 'first_seen', '`receive_time_source` arrives as the API sends it');
   const cut = parseQueue(wire(xmr.shapeQueue(read(Array.from({ length: 1700 }, (_, i) => qrow(i + 1, { fee: 40_000 * 2000 }))))));
   R.ok(cut.ok && cut.answer.truncated && buildPage(input({ queue: { last: { answer: cut.answer, at: T0 }, outcome: 'ok' } })).strip[1].sub === 'first 1,500 of 1,700',
     'its cut list parses, and the strip says "first 1,500 of 1,700"');

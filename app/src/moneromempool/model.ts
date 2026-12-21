@@ -95,7 +95,8 @@ export interface QueueRow {
   /** fee ÷ weight, piconero per weight unit. */
   rate: number | null;
   tier: TierLabel | null;
-  /** unix s the route used for the tie-break, or null. */
+  /** unix s the route used for the tie-break: the node's own receive time or this
+   *  site's first sighting (`QueueAnswer.seenSource`), or null when it has neither. */
   seen: number | null;
   /** 1..8, or null past the eighth / when the model is null. */
   block: number | null;
@@ -117,6 +118,8 @@ export interface QueueModel {
 }
 export interface QueueAnswer {
   complete: boolean | null;
+  /** `receive_time_source`: whose clock the `seen` times are, or null when not said. */
+  seenSource: "node" | "first_seen" | null;
   model: QueueModel | null;
   total: number;
   truncated: boolean;
@@ -192,7 +195,8 @@ export function parseQueue(raw: unknown): QueueParse {
     if (!isObj(bz) || !isCount(bz.tx_count) || !isCount(bz.weight)) return failed;
     beyond = { txCount: bz.tx_count, weight: bz.weight };
   }
-  return { ok: true, answer: { complete, model, total: raw.txs_total, truncated: raw.truncated, rows, blocks, beyond } };
+  const seenSource = raw.receive_time_source === "node" || raw.receive_time_source === "first_seen" ? raw.receive_time_source : null;
+  return { ok: true, answer: { complete, seenSource, model, total: raw.txs_total, truncated: raw.truncated, rows, blocks, beyond } };
 }
 
 /* ══ the two record feeds ═════════════════════════════════════════════════ */
@@ -550,11 +554,24 @@ export function pendingMedianRate(a: QueueAnswer): number | null {
   return medianOf(a.rows.map((r) => r.rate).filter((x): x is number => x !== null));
 }
 
+/** The oldest `seen`, only when EVERY listed row has one: with some missing, the oldest of the rest is not
+ *  the pool's oldest (on live data 4 of 26 rows had a time, all from this site's own first sighting). */
 export function oldestSeen(a: QueueAnswer): number | null {
   if (a.truncated) return null;
   let o: number | null = null;
-  for (const r of a.rows) if (r.seen !== null && (o === null || r.seen < o)) o = r.seen;
+  for (const r of a.rows) {
+    if (r.seen === null) return null;
+    if (o === null || r.seen < o) o = r.seen;
+  }
   return o;
+}
+
+/** The pool's age in words. A `first_seen` time is when THIS SITE first listed the transaction, not when the
+ *  node received it, so it never reads as the transaction's own age. */
+function ageWords(a: QueueAnswer, now: number): string {
+  const old = oldestSeen(a);
+  const age = old === null ? DASH : fAge(now - old);
+  return a.seenSource === "first_seen" ? `first seen here ${old === null ? DASH : `${age} ago`}` : `old ${age}`;
 }
 
 export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): StripCell[] {
@@ -572,12 +589,11 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
   let fill: StripCell = { key: "fill", label: "block fill", src: "model", value: DASH, unit: "% full", na: true, sub: `of the ${DASH} KB median` };
   if (a) {
     const pw = pendingWeight(a);
-    const old = oldestSeen(a);
     mempool = {
       ...mempool, value: fI(a.total), na: false,
       sub: a.truncated
         ? `first ${fI(a.rows.length)} of ${fI(a.total)}`
-        : `${pw === null ? DASH : `${fKB(pw)} KB`} · old ${old === null ? DASH : fAge(i.now - old)}`,
+        : `${pw === null ? DASH : `${fKB(pw)} KB`} · ${ageWords(a, i.now)}`,
     };
     const med = pendingMedianRate(a);
     if (med !== null) {
