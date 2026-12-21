@@ -1,0 +1,692 @@
+/*
+ * moneromempool.css — the MoneroMempool page's own stylesheet (MM-1).
+ *
+ * Ships in the page's lazy chunk, never in the site's sheet. EVERY rule sits
+ * under `.mm`, and the mockup's palette is the variables on `.mm` itself
+ * (docs/v7-mockups/moneromempool.html, its `#X` root, ported). The fonts are
+ * the site's own self-hosted faces; nothing here fetches anything.
+ *
+ * NOTHING IS TRANSFORMED AT REST: the mockup skews two spans to draw each
+ * slab's top and side faces; here the same parallelograms are cut with
+ * `clip-path`, and the divider captions read upward with `writing-mode`
+ * rather than a rotation. The only `transform` in this file is the settle
+ * stroke's keyframes, which reduced motion never starts.
+ */
+
+.mm {
+  --bg: #0d0d0f;
+  --sf: #17140f;
+  --sf2: #1e1a14;
+  --sf3: #26211a;
+  --sk: #09090b;
+  --tx: #f5efe6;
+  --ink: 245, 239, 230;
+  --d: #ff6600;
+  --drgb: 255, 102, 0;
+  --ac: #ff8c3b;
+  --t1: #ff6600;
+  --t2: #ff8c3b;
+  --t3: #c96a1f;
+  --t4: #8a5a2b;
+  --fo: #5b9dff;
+  --i85: rgba(var(--ink), 0.88);
+  --i60: rgba(var(--ink), 0.8);
+  --i50: rgba(var(--ink), 0.72);
+  --i35: rgba(var(--ink), 0.58);
+  --i20: rgba(var(--ink), 0.2);
+  --i10: rgba(var(--ink), 0.1);
+  --ln: rgba(var(--ink), 0.16);
+  --ln2: rgba(var(--ink), 0.3);
+  --ring: 0 0 0 1px rgba(var(--ink), 0.14);
+  --fs: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --fm: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --fv: "Newsreader", Georgia, serif;
+  --eio: linear(0, 0.0058 4.55%, 0.0147 9.09%, 0.0282 13.64%, 0.0485 18.18%, 0.0783 22.73%, 0.1212 27.27%, 0.1806 31.82%,
+    0.259 36.36%, 0.3538 40.91%, 0.4492 45.45%, 0.5 50%, 0.5508 54.55%, 0.6462 59.09%, 0.741 63.64%, 0.8194 68.18%,
+    0.8788 72.73%, 0.9217 77.27%, 0.9515 81.82%, 0.9718 86.36%, 0.9853 90.91%, 0.9942 95.45%, 1);
+  --T: 1950ms;
+
+  container: mm / inline-size;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--tx);
+  font: 14px/1.5 var(--fs);
+}
+.mm *,
+.mm *::before,
+.mm *::after {
+  box-sizing: border-box;
+}
+.mm h2,
+.mm p,
+.mm ul {
+  margin: 0;
+}
+
+/* ── source chips ──────────────────────────────────────────────────────── */
+.mm .mm-pv {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 12px var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--i50);
+  white-space: nowrap;
+}
+.mm .mm-pv i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--d);
+  flex: none;
+}
+.mm .mm-pv[data-src="network"] i {
+  background: var(--i60);
+}
+.mm .mm-pv[data-src="derived"] i,
+.mm .mm-pv[data-src="session"] i {
+  background: var(--i50);
+}
+.mm .mm-pv[data-src="model"] i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--i60);
+}
+.mm .mm-pv[data-src="recorded"] i {
+  background: var(--t3);
+}
+
+/* ── the vitals strip ──────────────────────────────────────────────────────
+   Laid out by the width the page HAS (container queries, below), not the
+   viewport's: the site's side rail takes 260px the mockup did not have. */
+.mm .mm-vit {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  background: var(--sf);
+  box-shadow: inset 0 -1px 0 var(--ln);
+}
+.mm .mm-vt {
+  flex: 0 0 176px;
+  scroll-snap-align: start;
+  padding: 9px 10px 8px;
+  box-shadow: inset -1px 0 0 var(--ln), inset 0 -1px 0 var(--ln);
+  min-width: 0;
+}
+.mm .mm-l {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+  font: 12px var(--fm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--i50);
+  white-space: nowrap;
+}
+.mm .mm-v {
+  font: 500 18px var(--fm);
+  line-height: 1.15;
+  color: var(--d);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-v small {
+  font-size: 12px;
+  color: var(--i35);
+  font-weight: 400;
+}
+.mm .mm-v--voice {
+  font: italic 400 20px var(--fv);
+  color: var(--tx);
+}
+.mm .mm-v--na {
+  color: var(--i35);
+}
+.mm .mm-s {
+  font: 12px/1.35 var(--fm);
+  color: var(--i35);
+  margin-top: 4px;
+  text-wrap: balance;
+}
+.mm .mm-stale {
+  color: var(--ac);
+}
+
+/* ── the chrome row ────────────────────────────────────────────────────── */
+.mm .mm-chr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 16px;
+  font: 12px var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--i35);
+}
+.mm .mm-chr .crumbs {
+  font-size: 12px;
+  color: var(--i35);
+}
+.mm .mm-chr .crumbs a:hover {
+  color: var(--tx);
+}
+.mm .mm-chr .crumbs b {
+  color: var(--d);
+  font-weight: 400;
+}
+.mm .mm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 3px;
+  box-shadow: var(--ring);
+  color: var(--i60);
+  white-space: nowrap;
+}
+.mm .mm-dim {
+  color: var(--i50);
+}
+.mm .mm-seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 5px;
+  background: var(--sf2);
+  box-shadow: var(--ring);
+}
+.mm .mm-seg button {
+  font: 12px var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--i50);
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.mm .mm-seg button[aria-pressed="true"] {
+  background: var(--sf3);
+  color: var(--tx);
+}
+.mm .mm-seg button:focus-visible {
+  outline: 2px solid var(--fo);
+  outline-offset: 1px;
+}
+
+/* ── the chain cell ────────────────────────────────────────────────────── */
+.mm .mm-cell {
+  padding: 14px 16px;
+  box-shadow: inset 0 -1px 0 var(--ln);
+}
+.mm .mm-hd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font: 12px var(--fm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--i50);
+}
+.mm .mm-t {
+  font: 500 12px var(--fm);
+  letter-spacing: 0.1em;
+  color: var(--tx);
+}
+.mm .mm-srcs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.mm .mm-note {
+  color: var(--ac);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.mm .mm-gl {
+  font: 12px/1.5 var(--fm);
+  color: var(--i35);
+}
+
+/* ── the ribbon ────────────────────────────────────────────────────────── */
+.mm .mm-rib {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 4px 96px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--i20) transparent;
+}
+.mm .mm-it {
+  flex: 0 0 auto;
+}
+.mm .mm-slab {
+  /* One size at every width: five rows of 12px text need it. */
+  --size: 112px;
+  --fill: 0.5;
+  --heat: 0;
+  position: relative;
+  width: var(--size);
+  padding-top: calc(0.192 * var(--size));
+  margin-left: calc(0.16 * var(--size));
+  color: var(--tx);
+}
+.mm .mm-face {
+  display: block;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  background: #2a2f42;
+  box-shadow: inset 0 0 0 1px rgba(var(--ink), 0.12);
+}
+.mm .mm-face::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--fill) * 100%);
+  background: rgba(var(--drgb), calc(0.08 + 0.5 * var(--heat)));
+}
+.mm .mm-slab[data-fill="none"] .mm-face::before {
+  display: none;
+}
+/* The mockup's skewX(-40deg) top and skewY(-50deg) side, as clipped boxes:
+   tan 40° × 0.192 = 0.161 and tan 50° × 0.16 = 0.1907 of --size. */
+.mm .mm-top {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(1.161 * var(--size));
+  height: calc(0.192 * var(--size));
+  background: #232838;
+  clip-path: polygon(calc(0.161 * var(--size)) 0, 100% 0, var(--size) 100%, 0 100%);
+}
+.mm .mm-side {
+  position: absolute;
+  top: calc(0.192 * var(--size));
+  left: calc(-0.16 * var(--size));
+  width: calc(0.16 * var(--size));
+  height: calc(1.1907 * var(--size));
+  background: #191c27;
+  clip-path: polygon(0 calc(0.1907 * var(--size)), 100% 0, 100% calc(100% - 0.1907 * var(--size)), 0 100%);
+}
+.mm .mm-txt {
+  position: absolute;
+  inset: 0;
+  padding: 7px 7px 5px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--fm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  z-index: 1;
+  /* The dashed median line, at median ÷ limit (`--med`). At the protocol's
+     half way it falls between the fees row and the rate row, never through one. */
+  background: repeating-linear-gradient(90deg, rgba(var(--ink), 0.3) 0 4px, transparent 4px 8px) 0
+    calc((1 - var(--med, 0)) * 100%) / 100% 1px no-repeat;
+}
+.mm .mm-rib[data-median="none"] .mm-txt,
+.mm .mm-slab--q .mm-txt,
+.mm .mm-txt--words {
+  background: none;
+}
+.mm .mm-txt--words {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--i60);
+  justify-content: center;
+  text-align: left;
+}
+.mm .mm-sz {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.mm .mm-sz small {
+  font-size: 12px;
+  color: var(--i60);
+  margin-left: 2px;
+}
+.mm .mm-fee {
+  font-size: 12px;
+  color: var(--i60);
+  margin-top: 3px;
+}
+/* Ink, not orange: a hot, full slab puts an orange tint behind this row. */
+.mm .mm-med {
+  margin-top: auto;
+  font-size: 12px;
+  color: var(--tx);
+}
+.mm .mm-slab--q .mm-txs {
+  margin-top: auto;
+}
+.mm .mm-txs {
+  font-size: 12px;
+  color: var(--i85);
+}
+.mm .mm-age {
+  font-size: 12px;
+  color: var(--i50);
+}
+.mm .mm-voice {
+  font-family: var(--fv);
+  font-style: italic;
+  font-size: 13px;
+}
+.mm .mm-band {
+  position: relative;
+  display: block;
+  width: var(--size);
+  height: 24px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--sk);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-band canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mm .mm-band--none {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--i10);
+  outline-offset: -1px;
+}
+.mm .mm-more {
+  position: absolute;
+  right: 3px;
+  top: 0;
+  font: 12px/24px var(--fm);
+  color: rgba(var(--ink), 0.75);
+  background: rgba(13, 13, 15, 0.82);
+  padding: 0 2px;
+}
+.mm .mm-h {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  width: calc(var(--size) + 30px);
+  font: 12px/1.35 var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-h > b {
+  display: block;
+  font-weight: 400;
+  color: var(--i60);
+}
+.mm .mm-h > span {
+  display: block;
+  color: var(--i35);
+}
+.mm .mm-dt b {
+  color: var(--ac);
+  font-weight: 400;
+}
+.mm .mm-slab[data-conf="2"] .mm-h > b,
+.mm .mm-slab[data-conf="3"] .mm-h > b,
+.mm .mm-slab[data-conf="4"] .mm-h > b,
+.mm .mm-slab[data-conf="5"] .mm-h > b {
+  font-weight: 500;
+  color: var(--i85);
+}
+.mm .mm-slab[data-c6="1"] .mm-h > b {
+  font-weight: 500;
+  color: var(--tx);
+}
+.mm .mm-slab[data-conf="10"] .mm-h > b {
+  letter-spacing: 0.08em;
+}
+.mm .mm-slab[data-conf="10"] .mm-cf {
+  color: var(--d);
+}
+.mm .mm-aud {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0 4px;
+  border-radius: 3px;
+  box-shadow: var(--ring);
+  color: var(--i60);
+}
+.mm .mm-aud b {
+  color: var(--ac);
+  font-weight: 500;
+}
+
+/* projected */
+.mm .mm-slab--proj .mm-top {
+  background: #403834;
+}
+.mm .mm-slab--proj .mm-side {
+  background: #2d2825;
+}
+.mm .mm-slab--proj .mm-face {
+  background: #4a403a;
+  box-shadow: inset 0 0 0 1px rgba(var(--drgb), 0.25);
+}
+.mm .mm-slab--proj .mm-face::before {
+  height: 11px;
+  background: linear-gradient(
+    90deg,
+    var(--t1) 0 var(--s1, 0%),
+    var(--t2) var(--s1, 0%) var(--s2, 0%),
+    var(--t3) var(--s2, 0%) var(--s3, 0%),
+    var(--t4) var(--s3, 0%) var(--s4, 0%),
+    transparent var(--s4, 0%) 100%
+  );
+}
+/* the fill, as a tint: a dashed line means the median and nothing else */
+.mm .mm-slab--proj .mm-face::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--fill) * 100%);
+  background: rgba(var(--drgb), 0.16);
+}
+/* clear of the 11px tier stripe and its teeth */
+.mm .mm-slab--proj[data-state="ok"] .mm-txt {
+  padding-bottom: 11px;
+}
+.mm .mm-teeth {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 7px;
+  z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='7'%3E%3Cpath d='M0 7L6.5 0L13 7Z' fill='%230D0D0F'/%3E%3C/svg%3E")
+    repeat-x;
+}
+
+/* queued */
+.mm .mm-slab--q .mm-face {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--i20);
+  outline-offset: -1px;
+}
+.mm .mm-slab--q .mm-face::before {
+  display: none;
+}
+.mm .mm-slab--q .mm-top,
+.mm .mm-slab--q .mm-side {
+  opacity: 0.45;
+}
+.mm .mm-slab--q .mm-sz {
+  color: var(--i35);
+}
+.mm .mm-slab--q .mm-band {
+  background: transparent;
+  box-shadow: none;
+  outline: 1px dashed var(--i20);
+  outline-offset: -1px;
+}
+.mm .mm-slab--of .mm-face {
+  outline-color: rgba(var(--drgb), 0.55);
+}
+.mm .mm-slab--of .mm-sz {
+  color: var(--ac);
+}
+
+/* dividers */
+.mm .mm-dv {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 1px 18px;
+}
+.mm .mm-rule {
+  flex: 1;
+  border-left: 1px dashed var(--i35);
+}
+.mm .mm-cap {
+  font: 12px var(--fm);
+  letter-spacing: 0.14em;
+  color: var(--i60);
+  writing-mode: vertical-rl;
+  writing-mode: sideways-lr;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mm .mm-dv--un .mm-rule {
+  border-left: 2px solid rgba(var(--drgb), 0.7);
+}
+.mm .mm-dv--un .mm-cap {
+  color: var(--d);
+}
+
+/* the settle stroke: the page's only animation */
+.mm .mm-rib .mm-sh {
+  animation: mm-settle var(--T) var(--eio) both;
+}
+@keyframes mm-settle {
+  from {
+    transform: translateX(var(--dx));
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mm .mm-rib .mm-sh {
+    animation: none;
+  }
+}
+
+/* ── the forecast ──────────────────────────────────────────────────────── */
+.mm .mm-fc {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--ln);
+  border-radius: 3px;
+  overflow: hidden;
+  font: 12px var(--fm);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-fc > div {
+  background-color: color-mix(in srgb, var(--d) calc((4 + 30 * var(--w, 0)) * 1%), var(--bg));
+  padding: 5px 6px;
+  color: var(--i60);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mm .mm-fc b {
+  display: block;
+  color: var(--tx);
+  font-weight: 500;
+}
+.mm .mm-fc span {
+  color: var(--i35);
+}
+.mm .mm-fc-words {
+  font: 12px/1.5 var(--fm);
+  color: var(--i60);
+  padding: 8px 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-asm {
+  margin-top: 10px;
+  font: 12px/1.5 var(--fm);
+  color: var(--i50);
+}
+.mm .mm-asm summary {
+  cursor: pointer;
+  color: var(--i60);
+}
+.mm .mm-asm ul {
+  padding-left: 18px;
+}
+.mm .mm-asm p,
+.mm .mm-asm ul {
+  margin-top: 6px;
+}
+
+/* ── breakpoints ───────────────────────────────────────────────────────── */
+@container mm (min-width: 640px) {
+  .mm .mm-vit {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+  }
+}
+@container mm (min-width: 1160px) {
+  .mm .mm-vit {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .mm .mm-l {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@container mm (min-width: 1400px) {
+  .mm .mm-l {
+    flex-direction: row;
+    gap: 6px;
+  }
+}
+@media (max-width: 768px) {
+  .mm {
+    height: auto;
+    overflow: visible;
+  }
+}
+@media (max-width: 699px) {
+  .mm .mm-rib {
+    scroll-snap-type: x proximity;
+    padding-left: 0;
+  }
+  .mm .mm-it {
+    scroll-snap-align: start;
+  }
+  .mm .mm-fc {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
