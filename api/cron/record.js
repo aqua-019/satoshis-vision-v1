@@ -58,6 +58,23 @@
  * days blob is never overwritten: that part reports `failed` and the run
  * answers 500, while the pool minute is still written.
  *
+ * The two guards. The verified tip comes from a node, so the record does not
+ * follow it blindly. A stored record more than `BLOCK_AHEAD_MAX` (30) blocks
+ * ABOVE the tip (judged on the blob's newest valid row ONLY: a `meta.lastBlock`
+ * ahead of the tip with no usable row is a first run, which is the reset
+ * below), or a tip more than `BLOCK_AHEAD_MAX` plus one block per
+ * `BLOCK_RATE_S` (30 s) elapsed since the newest stored row was seen ABOVE
+ * that row, answers `failed`: 500 with `error: "block tip refused"` (unless a
+ * coarse or chain part also failed, which keeps `store read failed`), so the
+ * alarm is loud; no `get_block`; nothing written for blocks or days. A
+ * `meta.lastBlock` ahead of the tip is never trusted for a skip: the blob
+ * decides. Operator reset: delete `xmri:record:blocks:v1`; the next run records
+ * only the newest block. Reset only once the verified tip is honest again: a
+ * reset taken while a lying node answers re-anchors on its tip. Residual: the
+ * very first run (empty blob, no hint) has no anchor and accepts the verified
+ * tip as given, and a node that stays the tip source can still lead the record
+ * ahead inside the jump bound, after which the guards answer 500 until reset.
+ *
  * The snapshot and the audit. After the block part, the job projects the
  * pool it just read (`projectQueue` from `api/_queue.js`, the node's own
  * `block_weight_limit` halved) and keeps the 16-hex-character prefix of every
@@ -193,6 +210,8 @@ const {
 
 const CHAIN_START_BUDGET_MS = 40_000; // chain part starts only while elapsed < this
 const CHAIN_DEADLINE_MS = 44_000; // every chain node call is raced against this; losing the race = a failure
+const BLOCK_AHEAD_MAX = 30; // blocks the stored record may sit above the verified tip (reorg, lagging node)
+const BLOCK_RATE_S = 30; // the fastest plausible sustained block rate: one per 30 s (4x the 120 s target)
 
 function sendJson(res, status, payload) {
   res.statusCode = status;
@@ -298,6 +317,7 @@ async function runCronRecord(
     let chain = 'notdue';
     let blocks = 'notdue';
     let auditCount = 0;
+    let tipRefused = false; // a block-part guard tripped: the verified tip and the stored record disagree
     let seedAdded = 0;
     let dirty1m = false;
     let writeFailed = false;
@@ -350,7 +370,11 @@ async function runCronRecord(
           blocks = 'skipped'; // no verified tip: nothing read, due again next run
         } else {
           const top = tipH - 1; // the newest block that exists
-          if (meta.lastBlock !== null && top <= meta.lastBlock) {
+          const hint = meta.lastBlock;
+          /* A hint far ABOVE the verified chain is not a position to wait for: it
+             is read through the blob, which decides (see `last` below). */
+          const ahead = hint !== null && hint - top > BLOCK_AHEAD_MAX;
+          if (hint !== null && top <= hint && !ahead) {
             blocks = 'notdue'; // the normal minute: no store read, no node call
           } else {
             const rb = await storeRead(BLOCKS_KEY);
@@ -370,82 +394,96 @@ async function runCronRecord(
             if (blobB === null) {
               blocks = 'failed'; // unreadable or wrong shape: never overwrite
             } else {
-              /* The blob is authoritative, `meta` a hint. */
-              const lastRow = blobB.rows.length > 0 ? blobB.rows[blobB.rows.length - 1] : null;
-              const last = lastRow !== null && blockRowValid(lastRow) ? lastRow[0] : meta.lastBlock;
-              const heights = [];
-              if (last === null) {
-                heights.push(top);
+              /* The blob is authoritative, `meta` a hint — and a hint that is AHEAD
+                 of the verified chain is not trusted at all: the blob decides, so
+                 an empty blob restarts the record as a first run. */
+              const newest = blobB.rows.length > 0 ? blobB.rows[blobB.rows.length - 1] : null;
+              const lastRow = newest !== null && blockRowValid(newest) ? newest : null;
+              const last = lastRow !== null ? lastRow[0] : ahead ? null : hint;
+              if (last !== null && last - top > BLOCK_AHEAD_MAX) {
+                blocks = 'failed'; // the stored record is above the verified chain: no get_block, nothing written
+                tipRefused = true;
+              } else if (
+                lastRow !== null &&
+                top - last > BLOCK_AHEAD_MAX + Math.ceil(Math.max(0, nowS - lastRow[2]) / BLOCK_RATE_S)
+              ) {
+                blocks = 'failed'; // more new blocks than could exist since the newest stored row was seen: no get_block, nothing written
+                tipRefused = true;
               } else {
-                for (let h = Math.max(last + 1, top - BLOCKS_PER_RUN + 1); h <= top; h++) heights.push(h);
-              }
-
-              if (heights.length === 0) {
-                blocks = 'notdue';
-                if (meta.lastBlock !== last) {
-                  meta.lastBlock = last;
-                  dirty1m = true;
-                }
-              } else {
-                const rows = [];
-                for (const h of heights) {
-                  if (clock() - startMs >= CHAIN_DEADLINE_MS) break;
-                  const f = blockFacts(await race(() => rpcFn('get_block', { height: h })), h);
-                  if (f === null) break;
-                  const audit = Array.isArray(f.minedIds) ? auditBlock(snapIn, h, f.minedIds, nowS) : null;
-                  const row = blockRow(f.header, f.payouts, audit, nowS);
-                  if (row === null) break;
-                  rows.push(row);
-                }
-
-                const stored = appendRows(blobB.rows, rows, BLOCKS_MAX);
-                const written = rows.filter((r) => stored.includes(r));
-                if (written.length === 0) {
-                  blocks = 'skipped'; // nothing fetched (or nothing new): nothing written, due again
+                const heights = [];
+                if (last === null) {
+                  heights.push(top);
                 } else {
-                  const { current, finished } = dayFold(blobB.day, written);
-                  let daysOk = true;
-                  if (finished.length > 0) {
-                    const rd = await storeRead(BLOCKDAYS_KEY);
-                    let blobD = null;
-                    if (readUsable(rd)) {
-                      if (rd.state === 'empty') {
-                        blobD = newDays();
-                      } else if (validDays(rd.value)) {
-                        blobD = {
-                          v: 1,
-                          updatedAt: typeof rd.value.updatedAt === 'string' ? rd.value.updatedAt : null,
-                          rows: rd.value.rows,
-                        };
-                      }
-                    }
-                    if (blobD === null) {
-                      daysOk = false; // the finished day still lives in blocks.day: write nothing
-                    } else {
-                      blobD.rows = appendDays(blobD.rows, finished, BLOCKDAYS_MAX);
-                      blobD.updatedAt = new Date(nowMs).toISOString();
-                      const wd = await storeWrite(blobD, BLOCKDAYS_KEY);
-                      if (!wd || !wd.ok) {
-                        daysOk = false;
-                        writeFailed = true;
-                      }
-                    }
+                  for (let h = Math.max(last + 1, top - BLOCKS_PER_RUN + 1); h <= top; h++) heights.push(h);
+                }
+
+                if (heights.length === 0) {
+                  blocks = 'notdue';
+                  if (meta.lastBlock !== last) {
+                    meta.lastBlock = last;
+                    dirty1m = true;
                   }
-                  if (!daysOk) {
-                    blocks = 'failed';
+                } else {
+                  const rows = [];
+                  for (const h of heights) {
+                    if (clock() - startMs >= CHAIN_DEADLINE_MS) break;
+                    const f = blockFacts(await race(() => rpcFn('get_block', { height: h })), h);
+                    if (f === null) break;
+                    const audit = Array.isArray(f.minedIds) ? auditBlock(snapIn, h, f.minedIds, nowS) : null;
+                    const row = blockRow(f.header, f.payouts, audit, nowS);
+                    if (row === null) break;
+                    rows.push(row);
+                  }
+
+                  const stored = appendRows(blobB.rows, rows, BLOCKS_MAX);
+                  const written = rows.filter((r) => stored.includes(r));
+                  if (written.length === 0) {
+                    blocks = 'skipped'; // nothing fetched (or nothing new): nothing written, due again
                   } else {
-                    blobB.rows = stored;
-                    blobB.day = current;
-                    blobB.updatedAt = new Date(nowMs).toISOString();
-                    const wb = await storeWrite(blobB, BLOCKS_KEY);
-                    if (!wb || !wb.ok) {
+                    const { current, finished } = dayFold(blobB.day, written);
+                    let daysOk = true;
+                    if (finished.length > 0) {
+                      const rd = await storeRead(BLOCKDAYS_KEY);
+                      let blobD = null;
+                      if (readUsable(rd)) {
+                        if (rd.state === 'empty') {
+                          blobD = newDays();
+                        } else if (validDays(rd.value)) {
+                          blobD = {
+                            v: 1,
+                            updatedAt: typeof rd.value.updatedAt === 'string' ? rd.value.updatedAt : null,
+                            rows: rd.value.rows,
+                          };
+                        }
+                      }
+                      if (blobD === null) {
+                        daysOk = false; // the finished day still lives in blocks.day: write nothing
+                      } else {
+                        blobD.rows = appendDays(blobD.rows, finished, BLOCKDAYS_MAX);
+                        blobD.updatedAt = new Date(nowMs).toISOString();
+                        const wd = await storeWrite(blobD, BLOCKDAYS_KEY);
+                        if (!wd || !wd.ok) {
+                          daysOk = false;
+                          writeFailed = true;
+                        }
+                      }
+                    }
+                    if (!daysOk) {
                       blocks = 'failed';
-                      writeFailed = true;
                     } else {
-                      blocks = written.length;
-                      auditCount = written.filter((r) => r[8] !== null).length;
-                      meta.lastBlock = written[written.length - 1][0];
-                      dirty1m = true;
+                      blobB.rows = stored;
+                      blobB.day = current;
+                      blobB.updatedAt = new Date(nowMs).toISOString();
+                      const wb = await storeWrite(blobB, BLOCKS_KEY);
+                      if (!wb || !wb.ok) {
+                        blocks = 'failed';
+                        writeFailed = true;
+                      } else {
+                        blocks = written.length;
+                        auditCount = written.filter((r) => r[8] !== null).length;
+                        meta.lastBlock = written[written.length - 1][0];
+                        dirty1m = true;
+                      }
                     }
                   }
                 }
@@ -656,7 +694,11 @@ async function runCronRecord(
     }
     return sendJson(res, 500, {
       ok: false,
-      error: writeFailed ? 'store write failed' : 'store read failed',
+      error: writeFailed
+        ? 'store write failed'
+        : tipRefused && coarse !== 'failed' && chain !== 'failed'
+          ? 'block tip refused'
+          : 'store read failed',
       pool,
       coarse,
       chain,

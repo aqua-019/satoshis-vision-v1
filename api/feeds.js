@@ -80,7 +80,9 @@
 //       block the recorder held no fresh projection for, never a zero. `day.current` is the UTC
 //       day still being built, `days.rows` the finished ones; an unreadable days blob alone
 //       leaves `days.rows` empty and the rest live. Cache-Control: s-maxage=60,
-//       stale-while-revalidate=300. Returns 200 + { source: "blockrecord", status: "unavailable",
+//       stale-while-revalidate=300 — but s-maxage=30 (no stale-while-revalidate) when the days
+//       blob read is unusable (error, unconfigured, or wrong shape; an EMPTY days key is not),
+//       because a degraded payload is never cached at the full TTL. Returns 200 + { source: "blockrecord", status: "unavailable",
 //       updatedAt: null, rule, fields, rows: [], day: { fields, current: null },
 //       days: { fields, rows: [] } } with s-maxage=30 when the blocks blob is empty,
 //       unconfigured, unreachable, or wrong-shape (the days blob is not read then).
@@ -130,6 +132,7 @@ const {
   chainEnvelope,
   chainDegraded,
   validBlocks,
+  validDays,
   blockEnvelope,
   blockDegraded,
 } = require("./_record-core.js");
@@ -900,7 +903,14 @@ module.exports = async (req, res) => {
         res.statusCode = 200;
         return res.end(JSON.stringify(blockDegraded()));
       }
-      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+      /* An EMPTY days key is a clean "no day has finished yet"; an unreadable or
+         wrong-shape one is a degraded part, and a degraded payload is never
+         cached at the full TTL. */
+      const daysUsable = d.state === "empty" || (d.state === "live" && validDays(d.value));
+      res.setHeader(
+        "Cache-Control",
+        daysUsable ? "s-maxage=60, stale-while-revalidate=300" : "s-maxage=30",
+      );
       res.statusCode = 200;
       return res.end(JSON.stringify(env));
     }

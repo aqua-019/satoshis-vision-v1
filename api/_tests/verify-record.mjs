@@ -1557,6 +1557,38 @@ await runCase('D4 days · pulled and unseen skip nulls', async (c) => {
   }
 });
 
+await runCase('D5 core · a day never holds an unsafe sum', async (c) => {
+  const T = utcS(2026, 12, 21, 10, 0, 0);
+  const BIG = 2 ** 53 - 100;
+  c.t(Number.isSafeInteger(BIG) && !Number.isSafeInteger(BIG + 1000), 'precondition: BIG is safe, BIG + 1000 is not');
+  const colOf = { reward: 4, weight: 3, txs: 2 };
+  for (const [col, idx] of Object.entries(colOf)) {
+    const big = brow(1, T, { [col]: BIG });
+    const small = brow(2, T + 60, { [col]: 1000 });
+    c.t(core.blockRowValid(big) && core.blockRowValid(small), `${col}: both rows are valid block rows (precondition)`);
+    const day = core.dayAdd(null, big);
+    c.t(core.dayRowValid(day) && day[idx] === BIG, `${col}: a day can start from the big row (control: day[${idx}] = ${day?.[idx]})`);
+    const snapDay = JSON.stringify(day);
+    const out = core.dayAdd(day, small);
+    c.t(out !== day && JSON.stringify(out) === snapDay, `${col}: the overflowing row leaves the day unchanged, as a NEW array`);
+    c.t(core.dayRowValid(out), `${col}: the day it comes back with is valid`);
+    c.eq(JSON.stringify(day), snapDay, `${col}: the input day is never mutated`);
+  }
+  /* control: a sum that still fits IS added (the guard is not a blanket refusal) */
+  const fit = core.dayAdd(core.dayAdd(null, brow(1, T, { reward: BIG - 2000 })), brow(2, T + 60, { reward: 1000 }));
+  c.t(core.dayRowValid(fit) && fit[1] === 2 && fit[4] === BIG - 1000, `control: BIG-2000 + 1000 fits and is summed (blocks ${fit?.[1]}, reward ${fit?.[4]})`);
+  /* dayAdd(null, valid row) still starts a day */
+  c.t(core.dayRowValid(core.dayAdd(null, brow(3, T, {}))), 'dayAdd(null, a valid row) still starts a day');
+  /* the fold passes the overflowing row over and keeps going */
+  const rows = [brow(1, T, { reward: 100 }), brow(2, T + 60, { reward: BIG }), brow(3, T + 120, { reward: 100 })];
+  const { current, finished } = core.dayFold(null, rows);
+  c.t(core.dayRowValid(current) && finished.length === 0, 'dayFold [ok, overflowing, ok]: the current day is valid, nothing finished');
+  c.eq([current?.[1], current?.[4], current?.[8]], [2, 200, T + 120], 'blocks counts only the rows that fit (2), reward 200, last_seen follows the last row that fit');
+  /* a day that opens with the big row and then overflows stays valid through the fold too */
+  const f2 = core.dayFold(null, [brow(1, T, { reward: BIG }), brow(2, T + 60, { reward: 1000 }), brow(3, T + 120, { reward: 1 })]);
+  c.t(core.dayRowValid(f2.current) && f2.current?.[1] === 2 && f2.current?.[4] === BIG + 1, `dayFold [big, overflowing, small]: the overflowing row is skipped, the small one still fits (blocks ${f2.current?.[1]}, reward ${f2.current?.[4]})`);
+});
+
 /* ═════════════════════════════════════════════════════════════════════════
    J · the job
    ═════════════════════════════════════════════════════════════════════════ */
@@ -2424,6 +2456,125 @@ await runCase('K13 job · the snapshot is replaced every pool minute: a failed b
   c.eq([cleared.router.attempts(K1M).length, cleared.router.stored(K1M)?.snap], [1, null], 'the 1-minute blob IS rewritten and its stale snapshot is now null');
 });
 
+await runCase('K14 job · a hostile reward cannot wedge the block record', async (c) => {
+  const BIG = 2 ** 53 - 100;
+  const day0 = [TODAY, 1, 0, 30_000, BIG, NOW_S - 140, NOW_S - 140, NOW_S - 120, NOW_S - 120, 0, null, null, null, null, null];
+  c.t(core.dayRowValid(day0) && !Number.isSafeInteger(BIG + 1000), 'precondition: the stored day is valid and one more block would overflow its reward');
+  const hostile = (m, p) => (m === 'get_block' ? gbResult(p.height, { reward: 1000 }) : undefined);
+  const j = await runJob({ stubs: mkStubs({ rpc: hostile }), seed: blockSeed({ last: NEWEST - 1, rows: [storedRow(NEWEST - 1)], day: day0 }) });
+  c.eq([j.status, j.json?.blocks], [200, 1], 'run 1: 200, blocks=1');
+  const b = j.router.stored(KBLOCKS);
+  c.t(core.validBlocks(b), 'the written blocks blob passes validBlocks (what the next run reads)');
+  c.eq(b?.rows.map((r) => r[0]), [NEWEST - 1, NEWEST], 'the new row IS in rows');
+  c.eq(b?.rows[1]?.[5], 1000, 'and it carries the node\'s reward');
+  c.eq(b?.day, day0, 'the day is unchanged (the overflowing row was passed over)');
+  /* run 2 reads what run 1 stored */
+  const j2 = await runJob({
+    nowMs: NOW_MS + 120_000,
+    stubs: mkStubs({ rpc: hostile, tip: fixTip({ height: TIP_HEIGHT + 1 }) }),
+    seed: { [K1M]: j.router.stored(K1M), [KBLOCKS]: b },
+  });
+  c.eq([j2.status, j2.json?.blocks, j2.json?.error], [200, 1, undefined], 'run 2 over run 1\'s stored state: 200, not failed, the next block written');
+  c.eq(j2.router.stored(KBLOCKS)?.rows.map((r) => r[0]), [NEWEST - 1, NEWEST, NEWEST + 1], 'run 2: three rows now');
+});
+
+await runCase('K15 job · a stored record above the verified tip → failed, loudly', async (c) => {
+  const seedAt = (h) => blockSeed({ last: h, rows: [storedRow(h, NOW_S - 60)] });
+  const j = await runJob({ seed: seedAt(NEWEST + 31) });
+  c.eq([j.status, j.json?.error, j.json?.blocks], [500, 'block tip refused', 'failed'], 'top+31: 500 "block tip refused", blocks=failed');
+  c.eq(j.stubs.blockCalls().length, 0, 'no get_block');
+  c.eq(j.router.gets(KBLOCKS).length, 1, 'the blocks key WAS read (positive control: the guard is inside the part)');
+  c.eq([j.router.attempts(KBLOCKS).length, j.router.attempts(KDAYS).length], [0, 0], 'neither the blocks nor the days key is written');
+  c.eq([j.router.attempts(K1M).length, j.router.stored(K1M)?.samples?.length, j.json?.pool], [1, 6, 'appended'], 'the 1-minute key is written with the pool minute');
+  c.eq(j.json?.audit, 0, 'audit=0');
+  c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST + 31, 'a refused record is not "healed": meta.lastBlock is left as it was');
+  /* the same, with the ahead record reached through the blob alone (no hint to speak of) */
+  const noHint = await runJob({ seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], hint: null }) });
+  c.eq([noHint.status, noHint.json?.error, noHint.stubs.blockCalls().length], [500, 'block tip refused', 0], 'no hint, blob newest row at top+31: still refused');
+  /* the in-blob boundary, reached with no hint: top+30 is accepted (nothing new to record), top+31 is not */
+  const blobEdge = await runJob({ seed: blockSeed({ last: NEWEST + 30, rows: [storedRow(NEWEST + 30, NOW_S - 60)], hint: null }) });
+  c.eq([blobEdge.status, blobEdge.json?.blocks, blobEdge.stubs.blockCalls().length], [200, 'notdue', 0], 'no hint, blob newest row at top+30: accepted, notdue, no get_block');
+  /* the boundary: top+30 is a lagging node or a reorg, and the hint says not due */
+  const edge = await runJob({ seed: seedAt(NEWEST + 30) });
+  c.eq([edge.status, edge.json?.blocks, edge.stubs.blockCalls().length], [200, 'notdue', 0], 'top+30: notdue, no get_block');
+  c.eq(edge.router.gets(KBLOCKS).length, 0, 'top+30: the blocks key is not even read');
+  /* the hint far ahead is not what trips it: a blob whose newest row is fine is healed (K18), not refused */
+  const hintOnly = await runJob({ seed: blockSeed({ last: NEWEST, rows: [storedRow(NEWEST)], hint: NEWEST + 31 }) });
+  c.eq([hintOnly.status, hintOnly.json?.blocks], [200, 'notdue'], 'a hint at top+31 over a blob whose newest row is at top is NOT a failure');
+});
+
+await runCase('K16 job · the operator reset: an ahead hint with an empty blob is a first run', async (c) => {
+  const seed = blockSeed({ last: null, hint: NEWEST + 1000 });
+  c.t(!(KBLOCKS in seed) && seed[K1M].meta.lastBlock === NEWEST + 1000, 'precondition: no blocks key is seeded, the hint is 1000 above the tip');
+  const j = await runJob({ seed });
+  c.eq([j.status, j.json?.blocks], [200, 1], '200, blocks=1');
+  c.eq(j.router.stored(KBLOCKS)?.rows.map((r) => r[0]), [NEWEST], 'the one row is the tip block');
+  c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST, 'meta.lastBlock is now the tip block (the ahead hint is gone)');
+  c.eq(j.stubs.blockCalls().map((x) => x.params.height), [NEWEST], 'exactly one get_block, for the tip block');
+  c.eq(j.router.gets(KBLOCKS).length, 1, 'the (empty) blocks key was read (positive control: not skipped as "not due")');
+});
+
+await runCase('K17 job · an implausible jump since the newest stored row → failed', async (c) => {
+  const seedAt = (gap, ageS) => blockSeed({ last: NEWEST - gap, rows: [storedRow(NEWEST - gap, NOW_S - ageS)] });
+  const j = await runJob({ seed: seedAt(33, 60) });
+  c.eq([j.status, j.json?.error, j.json?.blocks], [500, 'block tip refused', 'failed'], 'top-33, seen 60 s ago: 500 "block tip refused", blocks=failed');
+  c.eq(j.stubs.blockCalls().length, 0, 'no get_block');
+  c.eq([j.router.attempts(KBLOCKS).length, j.router.attempts(KDAYS).length], [0, 0], 'nothing written for blocks or days');
+  c.eq([j.router.attempts(K1M).length, j.router.stored(K1M)?.samples?.length], [1, 6], 'the 1-minute key is written with the pool minute');
+  const ok = await runJob({ seed: seedAt(32, 60) });
+  c.eq([ok.status, ok.json?.blocks], [200, 3], 'top-32, seen 60 s ago: 200, blocks=3');
+  c.eq(ok.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST], 'get_block for top-2, top-1, top, oldest first');
+  /* the allowance grows with the time since the newest row was seen: one block per 30 s, rounded UP */
+  const j61 = await runJob({ seed: seedAt(34, 61) });
+  c.eq([j61.status, j61.json?.error], [500, 'block tip refused'], 'top-34, seen 61 s ago: refused');
+  const ok61 = await runJob({ seed: seedAt(33, 61) });
+  c.eq([ok61.status, ok61.json?.blocks], [200, 3], 'top-33, seen 61 s ago (allowance 30 + ceil(61/30) = 33): accepted');
+  const now0 = await runJob({ seed: seedAt(31, 0) });
+  c.eq([now0.status, now0.json?.error], [500, 'block tip refused'], 'top-31, seen this very second: refused (allowance 30)');
+  const ok0 = await runJob({ seed: seedAt(30, 0) });
+  c.eq([ok0.status, ok0.json?.blocks], [200, 3], 'top-30, seen this very second: accepted');
+  /* a long outage is not a jump: an hour of 120 s blocks is 30 blocks, and the allowance for 3600 s is 30 + 120 */
+  const slow = await runJob({ seed: seedAt(150, 3600) });
+  c.eq([slow.status, slow.json?.blocks], [200, 3], 'top-150 after an hour away: accepted (the newest three are recorded)');
+});
+
+await runCase('K18 job · an ahead hint heals from the blob', async (c) => {
+  const j = await runJob({ seed: blockSeed({ last: NEWEST, rows: [storedRow(NEWEST)], hint: NEWEST + 1000 }) });
+  c.eq([j.status, j.json?.blocks, j.stubs.blockCalls().length], [200, 'notdue', 0], 'notdue, no get_block');
+  c.eq(j.router.gets(KBLOCKS).length, 1, 'the blocks key WAS read (the hint did not decide "not due")');
+  c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST, 'meta.lastBlock in the written 1-minute blob is the blob\'s newest height');
+  c.eq(j.router.attempts(KBLOCKS).length, 0, 'the blocks blob is not rewritten');
+  /* the heal must be WRITTEN even when nothing else about the minute is: the pool read gives nothing, so the 1-minute blob would otherwise stay clean */
+  const quiet = await runJob({ stubs: mkStubs({ mempool: null }), seed: blockSeed({ last: NEWEST, rows: [storedRow(NEWEST)], hint: NEWEST + 1000 }) });
+  c.eq([quiet.json?.pool, quiet.json?.blocks], ['unavailable', 'notdue'], 'control: no pool sample this minute, blocks notdue');
+  c.eq([quiet.router.attempts(K1M).length, quiet.router.stored(K1M)?.meta?.lastBlock], [1, NEWEST], 'the 1-minute blob IS rewritten, with the healed lastBlock');
+});
+
+await runCase('K19 job · the 500\'s error text names the cause', async (c) => {
+  const guard = await runJob({ seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)] }) });
+  c.eq([guard.status, guard.json?.error, guard.json?.blocks, guard.json?.coarse, guard.json?.chain], [500, 'block tip refused', 'failed', 'notdue', 'notdue'], 'a guard trip alone: "block tip refused"');
+  const rd = await runJob({ routerOpts: { getFail: (k) => k === KBLOCKS }, seed: blockSeed({ last: NEWEST - 1 }) });
+  c.eq([rd.status, rd.json?.error, rd.json?.blocks], [500, 'store read failed', 'failed'], 'a KV read error on the blocks key: still "store read failed"');
+  const shape = await runJob({ seed: blockSeed({ last: NEWEST - 1, rows: null, extra: { [KBLOCKS]: { v: 2, rows: [] } } }) });
+  c.eq([shape.json?.error, shape.json?.blocks], ['store read failed', 'failed'], 'a wrong-shape blocks blob: "store read failed"');
+  /* a guard trip in the same run as a failed coarse part keeps the old text; the per-part fields say which */
+  const bothSeed = blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], extra: { [K10M]: { v: 9 } } });
+  bothSeed[K1M] = mk1m(mkRing(5, NOW_S - 60), { last10m: null, lastChain: NOW_S - 60, lastBlock: NEWEST + 31 });
+  const both = await runJob({ seed: bothSeed });
+  c.eq([both.status, both.json?.error, both.json?.blocks, both.json?.coarse], [500, 'store read failed', 'failed', 'failed'], 'guard trip + failed coarse part: "store read failed", blocks=failed, coarse=failed');
+  /* a failed chain part is a store failure too: the old text */
+  const chainSeed = blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], extra: { [KCHAIN]: { v: 9 } } });
+  chainSeed[K1M] = mk1m(mkRing(5, NOW_S - 60), { last10m: NOW_S - 60, lastChain: NOW_S - 3600, lastBlock: NEWEST + 31 });
+  const withChain = await runJob({ seed: chainSeed });
+  c.eq([withChain.status, withChain.json?.error, withChain.json?.blocks, withChain.json?.chain], [500, 'store read failed', 'failed', 'failed'], 'guard trip + failed chain part: "store read failed", blocks=failed, chain=failed');
+  /* and a write failure outranks it */
+  const wf = await runJob({ routerOpts: { setFail: (k) => k === K1M }, seed: blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)] }) });
+  c.eq([wf.status, wf.json?.error, wf.json?.blocks], [500, 'store write failed', 'failed'], 'guard trip + a failed 1-minute write: "store write failed"');
+  /* control: a normal run has no error field */
+  const ok = await runJob({ seed: blockSeed({ last: NEWEST - 1 }) });
+  c.t(ok.status === 200 && ok.json?.ok === true && !('error' in (ok.json || {})), 'control: a normal run answers 200 with no error field');
+});
+
 /* ═════════════════════════════════════════════════════════════════════════
    V · serving (api/feeds.js)
    ═════════════════════════════════════════════════════════════════════════ */
@@ -2685,24 +2836,38 @@ await runCase('W3 serve · blockrecord unknown key → 400', async (c) => {
 });
 
 await runCase('W4 serve · days unreadable → rows still live', async (c) => {
-  const check = (r, name) => {
+  const check = (r, name, cc = 's-maxage=30') => {
     c.t(r.status === 200 && r.json?.status === 'live', `${name}: 200 live (${r.status} ${show(r.json?.status)})`);
     c.eq(r.json?.rows, wRows(), `${name}: the block rows are served`);
     c.eq(r.json?.day?.current, dayRow('2026-12-21', 3), `${name}: day.current is served`);
     c.eq(r.json?.days?.rows, [], `${name}: days.rows is []`);
     c.eq(r.json?.days?.fields, [...core.DAY_FIELDS], `${name}: days.fields still stated`);
-    c.eq(r.headers['cache-control'], 's-maxage=60, stale-while-revalidate=300', `${name}: the live Cache-Control`);
+    c.eq(r.headers['cache-control'], cc, `${name}: the live Cache-Control`);
     c.eq(r.router.gets(KDAYS).length, 1, `${name}: the days key WAS read (positive control)`);
     c.eq(r.router.sets().length + r.router.offKv.length, 0, `${name}: no write, no non-KV fetch`);
   };
   const blocks = { v: 1, updatedAt: '2026-12-21T12:29:00.000Z', rows: wRows(), day: dayRow('2026-12-21', 3) };
   check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks }, routerOpts: { getFail: (k) => k === KDAYS } }), 'days KV error');
-  check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks } }), 'days absent');
+  check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks } }), 'days absent', 's-maxage=60, stale-while-revalidate=300');
   check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks, [KDAYS]: { v: 2, rows: [dayRow('2026-12-19')] } } }), 'days wrong shape (v: 2)');
   check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks, [KDAYS]: { v: 1, rows: 'x' } } }), 'days wrong shape (rows a string)');
   check(await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks, [KDAYS]: [dayRow('2026-12-19')] } }), 'days an array');
   const ok = await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks, [KDAYS]: { v: 1, rows: [dayRow('2026-12-19')] } } });
   c.eq(ok.json?.days?.rows, [dayRow('2026-12-19')], 'control: a readable days blob is served');
+  c.eq(ok.headers['cache-control'], 's-maxage=60, stale-while-revalidate=300', 'control: a readable days blob gets the full live Cache-Control');
+});
+
+await runCase('W5 serve · an EMPTY days key is not degraded', async (c) => {
+  const blocks = { v: 1, updatedAt: '2026-12-21T12:29:00.000Z', rows: wRows(), day: dayRow('2026-12-21', 3) };
+  const r = await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks } });
+  c.t(r.status === 200 && r.json?.status === 'live', `200 live (${r.status} ${show(r.json?.status)})`);
+  c.eq(r.json?.days?.rows, [], 'days.rows is []');
+  c.eq(r.json?.rows, wRows(), 'the block rows are served');
+  c.eq(r.headers['cache-control'], 's-maxage=60, stale-while-revalidate=300', 'Cache-Control is exactly the full live value (a clean "no day has finished yet")');
+  c.eq([r.router.gets(KBLOCKS).length, r.router.gets(KDAYS).length, r.router.sets().length], [1, 1, 0], 'one GET per key, no write');
+  /* control: the same blocks with an unreadable days key IS cached short (W4) */
+  const bad = await runFeeds({ src: 'blockrecord' }, { seed: { [KBLOCKS]: blocks }, routerOpts: { getFail: (k) => k === KDAYS } });
+  c.eq(bad.headers['cache-control'], 's-maxage=30', 'control: an unreadable days key is cached at s-maxage=30');
 });
 
 process.exit(R.finish());

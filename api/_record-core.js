@@ -706,40 +706,46 @@ function addNum(sum, v) {
  * Fold one block row into a day. Returns a NEW 15-array, never mutates.
  * `day` null starts a day from `row` alone; otherwise the caller guarantees
  * `row` has the same UTC date as `day` (`dayFold` does). A row that is not a
- * valid block row changes nothing (the day comes back as a copy, or null).
+ * valid block row changes nothing (the day comes back as a copy, or null); a
+ * row whose sums would leave a day that is not a valid day (an unsafe sum) is
+ * passed over the same way, so a stored day is always valid.
  * `projected … unseen` sum only the rows that give a number: a zero and an
  * absence are different.
  */
 function dayAdd(day, row) {
   const base = dayRowValid(day) ? day : null;
   if (!blockRowValid(row)) return base === null ? null : base.slice();
+  let candidate;
   if (base === null) {
     const date = dayKey(row[2]);
     if (date === null) return null;
-    return [
+    candidate = [
       date, 1, row[4], row[3], row[5], row[1], row[1], row[2], row[2],
       row[8] !== null ? 1 : 0,
       addNum(null, row[8]), addNum(null, row[9]), addNum(null, row[10]),
       addNum(null, row[11]), addNum(null, row[12]),
     ];
+  } else {
+    candidate = [
+      base[0],
+      base[1] + 1,
+      base[2] + row[4],
+      base[3] + row[3],
+      base[4] + row[5],
+      base[5],
+      row[1],
+      base[7],
+      row[2],
+      base[9] + (row[8] !== null ? 1 : 0),
+      addNum(base[10], row[8]),
+      addNum(base[11], row[9]),
+      addNum(base[12], row[10]),
+      addNum(base[13], row[11]),
+      addNum(base[14], row[12]),
+    ];
   }
-  return [
-    base[0],
-    base[1] + 1,
-    base[2] + row[4],
-    base[3] + row[3],
-    base[4] + row[5],
-    base[5],
-    row[1],
-    base[7],
-    row[2],
-    base[9] + (row[8] !== null ? 1 : 0),
-    addNum(base[10], row[8]),
-    addNum(base[11], row[9]),
-    addNum(base[12], row[10]),
-    addNum(base[13], row[11]),
-    addNum(base[14], row[12]),
-  ];
+  if (!dayRowValid(candidate)) return base === null ? null : base.slice();
+  return candidate;
 }
 
 /**
