@@ -1,6 +1,7 @@
 /* api/_record-core.js — shared constants and pure transforms for the scheduled
    recorder (`api/cron/record.js`) and the three store-backed feeds in
-   `api/feeds.js` (`?src=poolrecord`, `?src=chainrecord`, `?src=blockrecord`).
+   `api/feeds.js` (`?src=poolrecord`, `?src=chainrecord`, `?src=blockrecord`,
+   `?src=blockfees`).
 
    Underscore-prefixed so Vercel excludes it from serverless routing.
    CommonJS with a literal object export so CommonJS handlers and ESM tests load cleanly.
@@ -37,7 +38,17 @@
    the audit pairs `snap.height` with the mined block's `height` exactly.
    An audit is only what was measured: no fresh matching projection, no audit
    (six nulls); a partial snapshot says nothing about what lay deeper
-   (`pulled` and `unseen` null). */
+   (`pulled` and `unseen` null).
+
+   THE BLOCK FEES (XMRIRISH-20261221-23). One row per recorded block, in a ring
+   beside the block rows and keyed by the same block `height`: what the block's
+   transactions paid in total, their bytes, how many transactions and bytes fall
+   in each of the node's four fee tiers, and the lowest, median and highest fee
+   rate. A fee row is COMPLETE OR ABSENT: `feeRow` is `null` unless every
+   transaction of the block was read and every number from it passed a range
+   check, so a row is never built from part of a block, never estimated, never
+   carried forward. Sizes are blob bytes (a node does not report a mined
+   transaction's weight); the tier floors used are carried in the row. */
 
 /* ── keys, caps, cadences ─────────────────────────────────────────────── */
 
@@ -46,6 +57,7 @@ const POOL_10M_KEY = 'xmri:record:pool:10m:v1';
 const CHAIN_KEY = 'xmri:record:chain:v1';
 const BLOCKS_KEY = 'xmri:record:blocks:v1';
 const BLOCKDAYS_KEY = 'xmri:record:blockdays:v1';
+const BLOCKFEES_KEY = 'xmri:record:blockfees:v1';
 
 const POOL_1M_MAX = 360;
 const POOL_10M_MAX = 1008;
@@ -53,10 +65,18 @@ const CHAIN_HOURLY_MAX = 720;
 const CHAIN_DAILY_MAX = 3650;
 const BLOCKS_MAX = 720; // ~1 day of blocks at the 2-minute target
 const BLOCKDAYS_MAX = 3650; // ~10 years of UTC days
+const FEES_MAX = 240; // ~8 hours of blocks at the 2-minute target
 
 /* At most this many new blocks are recorded in one run (the newest, oldest
    first); an older part of a longer gap is simply absent, never invented. */
 const BLOCKS_PER_RUN = 3;
+
+/* At most this many fee rows are built in one run (the newest of the blocks the
+   record holds, oldest first); an older part of a longer gap is simply absent. */
+const FEES_PER_RUN = 2;
+
+/* The most transaction ids one block may claim before the fees part refuses it (20 batches while TX_BATCH_SIZE is 100); a block above it gets no row, never part of one. */
+const FEES_MAX_TXS = 2000;
 
 /* The audit snapshot: a transaction is kept as the first ID_PREFIX_HEX hex
    characters of its id (64 bits: a chance collision across a pool of a few
@@ -94,6 +114,10 @@ const DAY_FIELDS = Object.freeze([
   'date', 'blocks', 'txs', 'weight', 'reward', 'first_timestamp', 'last_timestamp',
   'first_seen', 'last_seen', 'audited', 'projected', 'matched', 'left_out', 'pulled', 'unseen',
 ]);
+const FEE_FIELDS = Object.freeze([
+  'height', 'txs', 'fees', 'bytes', 'n0', 'n1', 'n2', 'n3', 'b0', 'b1', 'b2', 'b3',
+  'rate_min', 'rate_median', 'rate_max', 'r0', 'r1', 'r2', 'r3',
+]);
 
 const POOL_RULE =
   "t is this job's clock (unix s); height is get_info.height as /api/xmr/network reports it (the block count; null when the node gave none); b0..b3 pending bytes and n0..n3 transaction counts per node fee tier, slow to fastest, from the node's own pool list; r0..r3 the node's four fee-tier floors (get_fee_estimate); a minute the node could not list is absent, never zero; nothing interpolated or carried forward.";
@@ -107,6 +131,14 @@ const BLOCK_RULE = Object.freeze([
   'unseen includes transactions that arrived after that projection was taken; pulled and unseen are null when the projection kept only part of the queue.',
   "height is the block's height (not the block count); timestamp is the miner's own header timestamp and seen is this recorder's clock, at one-minute resolution; payouts is the number of outputs in the miner's transaction.",
   'day rows group blocks by the UTC date of seen; sums cover the blocks recorded that day; projected..unseen sum only audited blocks and are null when no block gave a number.',
+]);
+
+/* Four one-line statements for the fee rows. Frozen. */
+const FEE_RULE = Object.freeze([
+  "sizes are each transaction's blob in bytes, because a node does not report a mined transaction's weight; fees are piconero, from each transaction's own decoded JSON; the miner's transaction is not counted.",
+  "rates are fee ÷ bytes in piconero per byte, floored to an integer; rate_median is the element at floor(n ÷ 2) of the ascending list of the block's rates; the three rates are null for a block with no transactions.",
+  "n0..n3 and b0..b3 are the transactions and bytes in each node fee tier, slow to fastest, classified by the exact fee ÷ bytes with the same comparisons as /api/xmr; r0..r3 are the node's four fee-tier floors at the time the row was made, carried in the row.",
+  "height is the block's own height, the key that joins a row to src=blockrecord; a row exists only for a block whose every transaction was read — never part of a block, never an estimate.",
 ]);
 
 /* ── scalar helpers ───────────────────────────────────────────────────── */
@@ -349,7 +381,7 @@ function new1m() {
     v: 1,
     updatedAt: null,
     samples: [],
-    meta: { last10m: null, lastChain: null, lastBlock: null },
+    meta: { last10m: null, lastChain: null, lastBlock: null, lastFees: null },
     snap: null,
   };
 }
@@ -857,25 +889,230 @@ function blockDegraded() {
   };
 }
 
+/* ── the block fees: one block's transactions, summed ─────────────────── */
+
+const TXID_RX = /^[0-9a-f]{64}$/;
+const HEX_RX = /^[0-9a-fA-F]+$/;
+
+/**
+ * The node's four-floor classification, the same four `<` comparisons as
+ * `feeTierIndex` in api/xmr.js: `-1` unless `tiers` is four entries and `rate`
+ * is finite; then 0 below `tiers[1]`, 1 below `tiers[2]`, 2 below `tiers[3]`, else 3.
+ * A LOCAL COPY, because this file is pure and may not `require` api/xmr.js
+ * (the whole node cascade); `verify-record` pins parity with the exported one
+ * at every boundary, so drift is a gate failure.
+ */
+function tierIndex(rate, tiers) {
+  if (!Array.isArray(tiers) || tiers.length !== 4 || !Number.isFinite(rate)) return -1;
+  if (rate < tiers[1]) return 0;
+  if (rate < tiers[2]) return 1;
+  if (rate < tiers[3]) return 2;
+  return 3;
+}
+
+/** A transaction id as monerod writes it: 64 lower-case hex characters. */
+function isTxid(x) {
+  return typeof x === 'string' && TXID_RX.test(x);
+}
+
+/* The byte length of one hex string, or null when it is not a non-empty, even-length hex string. */
+function hexBytes(x) {
+  if (typeof x !== 'string' || x.length === 0 || x.length % 2 !== 0 || !HEX_RX.test(x)) return null;
+  return x.length / 2;
+}
+
+/**
+ * What one `/get_transactions` entry gives the fee row, or null when it is not
+ * an object: `{ hash, fee, size, inPool, blockHeight }`. Reads ONLY `tx_hash`,
+ * `as_json`, `as_hex` (or `pruned_as_hex` + `prunable_as_hex`), `in_pool` and
+ * `block_height`.
+ *   • `fee` is `rct_signatures.txnFee` of the decoded JSON EXACTLY as found
+ *     (any type; undefined when a link is missing) — no default, no 0, never
+ *     `parseTransaction`'s `?? 0`. `feeRow` is the validator.
+ *   • `size` is the blob in bytes, or null. NOT `txSizeFromEntry`: that counts
+ *     a pruned blob whose prunable half is missing as if it were the whole
+ *     blob, which undercounts; here both halves must be present.
+ */
+function txFeeFacts(raw) {
+  try {
+    if (!isObj(raw)) return null;
+    const hash = isTxid(raw.tx_hash) ? raw.tx_hash : null;
+
+    let json;
+    if (typeof raw.as_json === 'string') {
+      try {
+        json = JSON.parse(raw.as_json);
+      } catch (_) {
+        json = undefined;
+      }
+    } else if (isObj(raw.as_json)) {
+      json = raw.as_json;
+    }
+    const fee = isObj(json) && isObj(json.rct_signatures) ? json.rct_signatures.txnFee : undefined;
+
+    let size = hexBytes(raw.as_hex);
+    if (size === null) {
+      const a = hexBytes(raw.pruned_as_hex);
+      const b = hexBytes(raw.prunable_as_hex);
+      size = a !== null && b !== null ? a + b : null;
+    }
+
+    return {
+      hash,
+      fee,
+      size,
+      inPool: raw.in_pool === true,
+      blockHeight: Number.isSafeInteger(raw.block_height) ? raw.block_height : null,
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * One fee row, FEE_FIELDS order, or null:
+ * `[height, txs, fees, bytes, n0..n3, b0..b3, rate_min, rate_median, rate_max, r0..r3]`.
+ * `txs` is `[{ fee, size }]`, EVERY transaction of the block. Null unless
+ * `height` is a count, `tiers` is four finite numbers, and every transaction
+ * has a fee that is a non-negative safe integer and a size that is a positive
+ * safe integer; every sum is checked as it grows and one that leaves the safe
+ * integers is null. Tier `k` is `tierIndex(fee / size, tiers)` on the EXACT
+ * rate; the three rates are `floor(fee / size)`, the median being the element
+ * at `floor(n / 2)` of the ascending list. A block with no transactions is a
+ * row of zeros with the three rates null.
+ */
+function feeRow(height, txs, tiers) {
+  try {
+    if (!isCount(height)) return null;
+    if (!Array.isArray(tiers) || tiers.length !== 4) return null;
+    for (let k = 0; k < 4; k++) {
+      if (!isFiniteNum(tiers[k])) return null;
+    }
+    if (!Array.isArray(txs)) return null;
+
+    let fees = 0;
+    let bytes = 0;
+    const n = [0, 0, 0, 0];
+    const b = [0, 0, 0, 0];
+    const rates = [];
+    for (const t of txs) {
+      if (!isObj(t) || !isCount(t.fee) || !Number.isSafeInteger(t.size) || t.size <= 0) return null;
+      const k = tierIndex(t.fee / t.size, tiers);
+      if (k < 0) return null;
+      fees += t.fee;
+      if (!Number.isSafeInteger(fees)) return null;
+      bytes += t.size;
+      if (!Number.isSafeInteger(bytes)) return null;
+      n[k] += 1;
+      b[k] += t.size;
+      if (!Number.isSafeInteger(b[k])) return null;
+      rates.push(Math.floor(t.fee / t.size));
+    }
+
+    let rmin = null;
+    let rmed = null;
+    let rmax = null;
+    if (rates.length > 0) {
+      rates.sort((x, y) => x - y);
+      rmin = rates[0];
+      rmed = rates[Math.floor(rates.length / 2)];
+      rmax = rates[rates.length - 1];
+    }
+    return [
+      height, txs.length, fees, bytes,
+      n[0], n[1], n[2], n[3],
+      b[0], b[1], b[2], b[3],
+      rmin, rmed, rmax,
+      tiers[0], tiers[1], tiers[2], tiers[3],
+    ];
+  } catch (_) {
+    return null;
+  }
+}
+
+/** A stored fee row is used only if it is exactly the shape `feeRow` writes. */
+function feeRowValid(x) {
+  if (!Array.isArray(x) || x.length !== 19) return false;
+  for (let i = 0; i < 12; i++) {
+    if (!isCount(x[i])) return false;
+  }
+  if (x[4] + x[5] + x[6] + x[7] !== x[1]) return false;
+  if (x[8] + x[9] + x[10] + x[11] !== x[3]) return false;
+  if (x[1] === 0) {
+    if (x[2] !== 0 || x[3] !== 0) return false;
+    if (x[12] !== null || x[13] !== null || x[14] !== null) return false;
+  } else {
+    if (!isCount(x[12]) || !isCount(x[13]) || !isCount(x[14])) return false;
+    if (!(x[12] <= x[13] && x[13] <= x[14])) return false;
+  }
+  for (let i = 15; i < 19; i++) {
+    if (!isFiniteNum(x[i])) return false;
+  }
+  return true;
+}
+
+function validFees(v) {
+  return isObj(v) && v.v === 1 && Array.isArray(v.rows);
+}
+
+function newFees() {
+  return { v: 1, updatedAt: null, rows: [] };
+}
+
+/** NEW array: each fee row whose height is strictly above the newest stored height is appended; front-drop past `cap`. */
+function appendFeeRows(rows, newRows, cap) {
+  return appendKeyed(rows, newRows, cap, rowHeight, -1);
+}
+
+/** The `blockfees` live envelope, or null when the stored blob is not the right shape. */
+function feeEnvelope(blob) {
+  if (!validFees(blob)) return null;
+  return {
+    source: 'blockfees',
+    status: 'live',
+    updatedAt: typeof blob.updatedAt === 'string' ? blob.updatedAt : null,
+    rule: [...FEE_RULE],
+    fields: [...FEE_FIELDS],
+    rows: blob.rows.filter(feeRowValid),
+  };
+}
+
+function feeDegraded() {
+  return {
+    source: 'blockfees',
+    status: 'unavailable',
+    updatedAt: null,
+    rule: [...FEE_RULE],
+    fields: [...FEE_FIELDS],
+    rows: [],
+  };
+}
+
 module.exports = {
   POOL_1M_KEY,
   POOL_10M_KEY,
   CHAIN_KEY,
   BLOCKS_KEY,
   BLOCKDAYS_KEY,
+  BLOCKFEES_KEY,
   POOL_1M_MAX,
   POOL_10M_MAX,
   CHAIN_HOURLY_MAX,
   CHAIN_DAILY_MAX,
   BLOCKS_MAX,
   BLOCKDAYS_MAX,
+  FEES_MAX,
   BLOCKS_PER_RUN,
+  FEES_PER_RUN,
+  FEES_MAX_TXS,
   SNAP_IDS_MAX,
   SNAP_MAX_AGE_S,
   ID_PREFIX_HEX,
   BLOCK_FIELDS,
   DAY_FIELDS,
+  FEE_FIELDS,
   BLOCK_RULE,
+  FEE_RULE,
   SEED_STEP,
   SEED_PER_RUN,
   RESTRICTED_HEADER_SPAN,
@@ -940,4 +1177,14 @@ module.exports = {
   appendDays,
   blockEnvelope,
   blockDegraded,
+  tierIndex,
+  isTxid,
+  txFeeFacts,
+  feeRow,
+  feeRowValid,
+  validFees,
+  newFees,
+  appendFeeRows,
+  feeEnvelope,
+  feeDegraded,
 };
