@@ -1949,7 +1949,8 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
       visibility on the next line — verify-future.mjs:495 was doing exactly
       that and had to change with this.
 
-   Unlike the switcher above, this pair needs no `display … allow-discrete`:
+   Unlike the mempool view switcher that used to sit above (removed in
+   V7-02), this pair needs no `display … allow-discrete`:
    React owns the mount, so "gone" is expressed by detaching the node, and
    the base (closed) rule only has to describe what the exit LOOKS like.
    Firefox ESR 128 therefore keeps the exit — it is a plain opacity/transform

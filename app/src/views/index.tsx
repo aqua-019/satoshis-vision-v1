@@ -57,11 +57,11 @@ export interface MempoolViewMeta extends MempoolViewMetaBase {
  * /mempool or not. Since V7-02 there is one view and the page no longer reads
  * `?v=`; Classic stays lazy, so the entry chunk still carries none of it.
  *
- * `Component` is a lazy reference, NOT a call — reading `meta.Component` to
- * build the switcher's button list is a plain property read and does not
- * start a fetch. React only invokes the importer when the element is actually
- * rendered, which is why the switcher can map over every view for labels while
- * only the active one's chunk loads. (This is the reason `label`/`sub`/`star`/
+ * `Component` is a lazy reference, NOT a call — reading `meta.Component` for
+ * labels is a plain property read and does not start a fetch. React only
+ * invokes the importer when the element is actually rendered, which is why
+ * the view switcher (removed in V7-02) could map over every view for labels
+ * while only the active one's chunk loaded. (This is the reason `label`/`sub`/`star`/
  * `fit` are plain data in mempool-meta.ts rather than something read out of
  * the module — the same separation `protocol-meta.ts` already makes for the
  * simulators, see this file's header.)

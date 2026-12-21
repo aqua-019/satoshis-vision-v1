@@ -88,7 +88,7 @@ export interface MempoolViewMetaBase {
 }
 
 /**
- * The mempool views, in switcher order. `as const` is load-bearing: it is what
+ * The mempool views — ONE since V7-02 (Classic). `as const` is load-bearing: it is what
  * lets MempoolViewId below be a real union, which in turn makes
  * views/index.tsx's `Record<MempoolViewId, ViewComponent>` a COMPILE ERROR
  * when a view is registered here with no component bound to it (and when a
