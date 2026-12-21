@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261221-24
 branch: claude/cool-archimedes-002re6
 target: v7
-status: in_progress
+status: done
 archived: false
 written_by: cowork
 owner: claude-code
@@ -172,16 +172,16 @@ Measured by L2 on `v7` at `659ab8b` and `main` at `17b4690` from raw files, and 
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `git merge-base --is-ancestor origin/main HEAD` succeeds; the label on the preview still reads `v6 · r0`.
-- [ ] -21's handoff file is archived as in item 2.
-- [ ] `/live/mempool` renders Classic with the same DOM as at the base (the Classic gates, unchanged, are green), and its network log shows no request for the new chunk.
-- [ ] `/live/mempool?mm=1` renders the strip, the chrome row, the ribbon and the forecast, with no console error and no hydration warning.
-- [ ] `verify-mm-model.mjs` and `verify-mm.mjs` cover items 15 and 16 by name, each assertion shown failing once on a broken subject.
-- [ ] `git grep -n "fonts.googleapis\|fonts.gstatic" -- app/src` prints nothing.
-- [ ] `git diff --stat origin/v7 HEAD -- app/src/styles.css app/src/mempool api vercel.json`, leaving out what the merge brought, is empty.
-- [ ] `typecheck`, `build`, `verify:static`, `verify:bundle` (no existing ceiling raised), every `api/_tests/verify-*.mjs`, the six offline app gates and `verify-mm-model`: green. Against a build of HEAD: `verify-mm`, `verify-memviews`, `verify-memshell`, `verify-memdetail`, `verify-memphone`, `verify-hydrate`, `verify-allreal-dom`, `verify-degraded`, `verify-legibility`, `verify-csp-dom`: green. `verify-shards` green.
-- [ ] §7 complete. This file's `status:` is `done`.
-- [ ] Pushed, the draft pull request into `v7` open, and its CI green on the latest commit.
+- [x] `git merge-base --is-ancestor origin/main HEAD` succeeds; the label on the preview still reads `v6 · r0`.
+- [x] -21's handoff file is archived as in item 2.
+- [x] `/live/mempool` renders Classic with the same DOM as at the base (the Classic gates, unchanged, are green), and its network log shows no request for the new chunk.
+- [x] `/live/mempool?mm=1` renders the strip, the chrome row, the ribbon and the forecast, with no console error and no hydration warning.
+- [x] `verify-mm-model.mjs` and `verify-mm.mjs` cover items 15 and 16 by name, each assertion shown failing once on a broken subject.
+- [x] `git grep -n "fonts.googleapis\|fonts.gstatic" -- app/src` prints nothing.
+- [x] `git diff --stat origin/v7 HEAD -- app/src/styles.css app/src/mempool api vercel.json`, leaving out what the merge brought, is empty.
+- [x] `typecheck`, `build`, `verify:static`, `verify:bundle` (no existing ceiling raised), every `api/_tests/verify-*.mjs`, the six offline app gates and `verify-mm-model`: green. Against a build of HEAD: `verify-mm`, `verify-memviews`, `verify-memshell`, `verify-memdetail`, `verify-memphone`, `verify-hydrate`, `verify-allreal-dom`, `verify-degraded`, `verify-legibility`, `verify-csp-dom`: green. `verify-shards` green.
+- [x] §7 complete. This file's `status:` is `done`.
+- [ ] Pushed, the draft pull request into `v7` open, and its CI green on the latest commit. (Cannot be true in the commit that closes this file; the session's final message states it.)
 
 ## 6 · VERIFY COMMANDS
 
@@ -208,34 +208,124 @@ The build served must be a build of HEAD: the two hashes on the `git rev-parse` 
 
 ## 7 · REPORT
 
-status:
-archived-closed:
-pr (into v7):
-branch (the session's):
+status: done
+archived-closed: (at the merge)
+pr (into v7): PREDICTED #253
+branch (the session's): `claude/cool-archimedes-002re6`
 commits:
-base SHAs (v7, main):
-node version(s):
+- `259b5a7` merge: `origin/main` into `v7` (part A)
+- `3ce5558` docs(handoff): close -21, open -24 (part B)
+- `5728a8f` feat(mempool): the data layer (part D)
+- `52d1c48` feat(mempool): strip, chrome row, ribbon, forecast (parts E, F)
+- `85c87e5` feat(mempool): the `?mm=1` door (part C)
+- `c0a861e` test(mempool): both gates and the chunk's ceilings (part G)
+- `4f8527b` fix(mempool): design review round 1
+- `0debf89` fix(mempool): design review round 2
+- then this closing commit
+base SHAs (v7, main): `659ab8b033b0b7719db13011627d4eb8f10f46f3`, `17b46908116ed76c537a21f3519c0911802c64f7`. Re-fetched before the push and unchanged.
+node version(s): v22.23.5 locally. CI uses the workflow's own.
 merge (paths merged cleanly on both sides · conflicts and the rule applied):
-files added or changed:
+- No conflict; rules 3 to 6 were not needed. Nothing was edited by hand.
+- From `main` (8 paths): `api/_record-core.js`, `api/_tests/verify-record.mjs`, `api/cron/record.js`, `api/feeds.js`, `app/src/data/siteVersion.ts` (`SITE_PR` 252, label still `v6 · r0`), handoffs -22 and -23, `handoffs/LOG.md`.
+files added or changed (leaving out what the merge brought):
+- `app/src/moneromempool/model.ts` (new): the pure model.
+- `app/src/moneromempool/reads.ts` (new): every request the page makes.
+- `app/src/moneromempool/mm.tsx` and `moneromempool.css` (new): the page and its own stylesheet.
+- `app/src/pages/MempoolPage.tsx`: the door.
+- `app/src/data/usePolling.ts`: a fourth tier, `record`, 60 s. The other three are unchanged.
+- `app/verify-mm-model.mjs`, `app/verify-mm.mjs` (new); `app/verify-bundle.mjs`, `app/package.json`, `app/scripts/ci-shards.mjs`.
 the door (how the key is read · why there is no hydration mismatch):
+- `params.get("mm") === "1"`, tested after Classic's hooks and before its JSX. Any other value falls through to Classic.
+- `main.tsx` hydrates only a URL with an empty query string, so a `?mm=` URL always boots with `createRoot`: there is no prerendered markup to mismatch.
+- Without the key nothing changed: `dist/live/mempool/index.html` is identical to a build of `3ce5558` once chunk hashes are normalised (67,680 bytes, 0 differing lines), and `verify-hydrate` is green.
 readers (route · cadence · what pauses it):
-model cases in verify-mm-model (name · the probe that failed it):
-browser cases in verify-mm (name · the probe that failed it):
-audit differential (fixtures · result):
-source words (added to ProvSource or not · where each is used):
-where the model's assumptions are shown:
-which wire field a mined slab's weight is:
-gate re-judgment (who · verdict):
-gates (name · result):
+- `/api/xmr/mempool/queue` · the pool's own tier (3 s) · a hidden tab.
+- `/api/feeds?src=blockrecord` and `?src=blockfees` · 60 s, together · a hidden tab.
+- `/api/xmr/block/H` · once per arrival, only when a queue answer taken while H − 1 was newest is at most 150 s old.
+- The page's one-second clock also stops while the tab is hidden. `verify-mm` proves that no read runs then; the clock's stop is by reading.
+model cases in verify-mm-model (name · the probe that failed it): 129 assertions in 14 groups. 119 single-defect mutants were run on isolated copies; every assertion was red under at least one, and every mutant reddened something. One example per group:
+- 1 the queue answer · seven projected blocks accepted
+- 2 the record feeds · the field list compared as a set
+- 3 the queue's state · a held answer passed off as live
+- 4 the unavailable page · MEMPOOL defaults to 0
+- 5 no model, a cut list, a partial read · a partial read passes as whole
+- 6 the strip · fill measured against the limit
+- 7 the ribbon · the unlock line hard-coded at 10; a mean from 29 rows
+- 8 mined slabs · a missing fee row borrows its neighbour's
+- 9 the audit marks · the recorded audit wins
+- 10 the differential · see below
+- 11 which projection audits a block · the latest always used
+- 12 formatters and forecast · an empty floor reads 0
+- 13 source · the mockup's price in the page; a selector outside `.mm`
+- 14 contract · the API renames `fee_tier`, or stops saying `truncated`
+browser cases in verify-mm (name · the probe that failed it): 99 assertions in 11 sections. Nine defective builds (about 50 planted defects) on isolated copies; every assertion was red under at least one, and the control build was green. One example per section:
+- §1 the door · any spelling of the key accepted; a link in `index.html`
+- §2 the strip · order reversed; a value altered
+- §3 the ribbon · the wrong fees; a tab stop on a slab
+- §4 the forecast · seven cells
+- §5 the switch · it writes the URL
+- §6 arrival · opacity added to the stroke; the block read twice; an audit dropped by the next block
+- §7 reduced motion · both guards removed
+- §8 item 6 · MEMPOOL reads 0; the stale mark missing
+- §9 cost · the queue read twice a tick; a read while hidden
+- §10 legibility · 11 px text, a cut label, a line through a figure, low contrast on a hot slab
+- §11 hygiene · an image from another host; hydration forced
+audit differential (fixtures · result): `auditSession(projectionOf(answer))` equals `auditBlock(snapshot(projection))` on seven shared fixtures: an ordinary block, a partial projection, an empty block, nothing matched, another block's projection, one 151 s old, and an unreadable id.
+source words (added to ProvSource or not · where each is used): `ProvSource` is unchanged. The page has its own chip words: node, network, model, derived in the strip; node, network, model, recorded, session in the chain cell's header.
+where the model's assumptions are shown: in the projected slab's `title`, and in a disclosure under the forecast ("the projection's assumptions") that the slab points to with `aria-describedby`.
+which wire field a mined slab's weight is: `block_weight` from `/api/xmr/blocks`.
+gate re-judgment (who · verdict): the lead, against the probe transcripts · ACCEPTED. The new assertions in `verify-bundle` (8) were each shown red: by the inflate hook, and by two builds that merge the page back into Classic's chunk, where the original ceilings also go red.
+gates (name · result), on `0debf89`, the final code commit, with `.perf/build-sha.txt` equal to it:
+- `typecheck` 0 · `build` 0 · `verify:static` 0 · `verify:bundle` 41/0. `npm ci` was not re-run at the end: no dependency changed, and CI runs it.
+- `api/_tests`: all 14 green (bounded, codebase 39, cors 25, feeds, history, markets, nodehealth, nodes 106 with 12 fixtured and 1 skipped, queue 30, record 118, releases-pipe 83, status 33 with 6 fixtured, tx-parse, x 73).
+- Offline app gates: tiers, cbpending 27, stale, confirmations, txdetail, feedcache, mm-model 129, shards 24: green.
+- Against the build: mm 99, memviews, memshell, memdetail, memphone 451, hydrate 29, allreal-dom, degraded, legibility, csp-dom 35: green.
+- The other gates in the CI shards were left to CI.
 bundle (before → after · the new chunk and its ceiling):
-deps added:
+- `lazyJsRaw` 822,149 → 822,483 (ceiling 822,500, unchanged; 17 B left). `totalJsRaw` 1,089,318 → 1,089,663. CSS gzip 20,087 → 20,087. Chunks 66 → 67.
+- Classic's `MempoolPage` chunk grew by 0.2 kB gzip, under the 1 kB limit.
+- The new chunk `mm-*.js`: 29,064 B raw, 9,794 B gzip; ceilings 33,424 and 11,264. Its stylesheet: 3,204 B gzip; ceiling 3,685. Each is the measurement plus 15%.
+deps added: none.
 deviations from spec:
+1. **The new chunk is counted apart from three existing totals.** `lazyJsRaw`, `totalJsRaw` and the CSS total had 351 B, 1,682 B and 413 B of room, so a chunk with its own ceiling could not also sit inside them. `verify-bundle` leaves the page's one script and one stylesheet out of those totals, and only while they are one lazy chunk that no route loads and no prerendered page links. If that stops being true they count again. No ceiling number was changed.
+2. **A failed queue read keeps the last good answer** (up to 150 s). Item 6's first bullet read alone would blank the figures on one failed read; its second bullet speaks of "the last good queue answer" and its age. The held answer is marked at once with the cause and its age.
+3. **Which projection audits a block.** The live feed learns of a block up to 15 s late, so the latest answer tagged for H can already be the pool after H. The page uses the latest one that still lists a transaction the block mined, and shows no session audit when none does.
+4. A record feed that stops answering keeps its last rows for 180 s, then its figures are em-dashes.
+5. The strip is also marked when the block list or network read is failing, and the queue figures when `pool_complete` is not `true`.
+6. `CONF_UNLOCK` is passed in by the door and the page file is `mm.tsx`, both to keep Classic's chunk small.
 differences from the mockup (what · why):
+- Slabs are 112 px at every width, not 112/104/94: five rows of 12 px text need it.
+- The strip lays out by the width it has, not the window's, because the site's side rail takes 260 px. Its second lines wrap instead of being cut.
+- The dashed line is placed at median ÷ limit from the network's figures, and means only the median: the projected slab's fill is a tint.
+- Text on a slab is full ink, for contrast on a hot, full block. The rate is not orange.
+- The queued slab's caption is "overflow".
+- The slabs' top and side faces are cut with `clip-path`, not skewed, so nothing is transformed at rest.
 scope sweep:
+- `git diff --stat origin/v7 HEAD` over `app/src/styles.css`, `app/src/mempool`, `vercel.json` is empty, and over `api` it shows only what the merge brought.
+- `git grep -n "fonts.googleapis\|fonts.gstatic" -- app/src` prints nothing.
+- Not touched: `handoffs/LOG.md` (beyond the merge), `SITE_*`, `CLAUDE.md`, `.claude/`, `_TEMPLATE.md`, `docs/v7-mockups/`, the view registry, every Classic gate.
+- `app/scripts/verify-all.mjs` needed no edit: it reads both chains from `package.json`, so both gates are in its run.
+- Nothing was pushed to `main` or `v7`, and no Vercel deployment was made by hand.
 LOG-LINE:
+- XMRIRISH-20261221-24 · done · v7 — MM-1 MoneroMempool begins: `/live/mempool?mm=1` shows the vitals strip, the chain ribbon and the eight-block forecast on live data, with a session audit of each arriving block; Classic unchanged and nothing links to the key; `verify-mm-model` 129 and `verify-mm` 99, each assertion probed; `main` synced (#252) · PR PREDICTED #253
 NOTES (for MM-2: what the projected block will need from this data layer):
-open questions:
+- `QueueAnswer.rows` already holds every listed transaction with id, weight, fee, rate, tier, seen and seat; block 1 is `block === 1`. `reads.queue.last` is the held answer and `queueStatus` its state.
+- **The queue answer has no tip height.** For up to 15 s after a block, the projected slab can carry the next block's content under the height just mined. One field on `/api/xmr/mempool/queue` (the tip the pool was read at) would close this and make deviation 3 unnecessary. That is a `main` change first.
+- `useMmReads` takes the newest height as an argument; add readers there, so the page's requests stay in one file.
+- `lazyJsRaw` has 17 B left. Anything added to Classic's `MempoolPage` chunk needs that ceiling decided first; the page's own chunk has about 4.3 kB raw.
+- The site's side rail shows the block count (newest + 1) as BLOCK HEIGHT; this page shows the newest block. Both are right and they differ by one on screen.
+- `app/verify-shards.mjs` keeps its floor at 49; the count is now 50.
+open questions: none blocking. For L2: deviations 1 and 2 are rulings worth confirming; the tip height above is a request.
 
 ## 8 · LOOP FEEDBACK
 
 <entries, dated, minimal context>
+
+- 2026-12-21 · **fix round 1** (`4f8527b`) · source: `design-reviewer` on `c0a861e`, 2 blockers and 10 should-fix. A held queue answer was silent about a failed read (CORRECTED: marked at once; the em-dash reading of item 6 was not taken, see §7 deviation 2). Text on a hot, full slab fell to 3.4:1 (CORRECTED, now gated at 4.5:1). A missing fee row drew the coldest heat; a tiny fee printed as 0.0000; a failing chain read was not marked; an unknown target had a default; the ribbon could not be scrolled from the keyboard; the band had no words; a block landing during an audit read dropped that audit (all CORRECTED).
+- 2026-12-21 · **fix round 2** (`0debf89`) · the same reviewer on round 1: 1 blocker, 1 should-fix. A pool read in part (`pool_complete` not `true`) showed its count, fee and fill as whole (CORRECTED: marked). Transactions the model seats nowhere are now counted in the chain cell.
+- 2026-12-21 · round 3 · the same reviewer on `0debf89`: APPROVE, no blocker and no should-fix, three nits left as they are (the partial mark shares the stale mark's colour; with no model the left-out count is not given; the count and the weight differ by the left-out rows, said in the chain cell and not on MEMPOOL). Blockers by round: 2, 1, 0. A further round would most likely find wording.
+- 2026-12-21 · DEFERRED · a missing `tx_count` on `/api/xmr/blocks` becomes 0 in the shared feed's mapper (`app/src/data/map.ts`), so a mined slab would read "0 tx". The mapper also feeds Classic, which is out of scope.
+- 2026-12-21 · DEFERRED · the queue answer carries no tip height (§7 NOTES).
+- 2026-12-21 · The recorder and the session differ on one kind of transaction: one flagged as a double spend is not in the queue's list, so if it is mined the session counts it as unseen and the recorder as pulled. ▲ is the same either way.
+- 2026-12-21 · WEIGHT is labelled NETWORK as item 7 says. The site's `ProvSource` uses NETWORK for the census of other nodes, and this figure comes from the site's own node.
+- 2026-12-21 · Three assertions were found inert by the probes and fixed: a 29-row fixture that read its size from the model's own constant, an audit fixture with nothing unseen, and tier counts that read the same reversed.
