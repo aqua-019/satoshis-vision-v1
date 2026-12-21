@@ -436,6 +436,7 @@ module.exports = {
   PULLS_CAP,
   COMMITS_CAP,
   MAX_COMMIT_PAGES,
+  GH_HEADERS,
   VERSION_RX,
   decodeEntities,
   normalizeBody,
