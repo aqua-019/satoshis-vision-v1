@@ -1,0 +1,64 @@
+name: aqua gate
+
+# The AQUA v6 gate as a check on pull requests into main and the release branches (v7, ...). It reads the section 5 boxes of every handoff
+# the PR worked on, then runs scripts/check.sh (typecheck and the static gates).
+#
+# It exists beside the Stop hook because hooks do not run everywhere: Claude Code Projects threads and
+# sessions with several repositories skip a repo's hooks. The rules live in one script, used by both:
+# .claude/hooks/stop-gate.sh. The build, budgets and browser shards stay in ci.yml.
+#
+# Passes with a printed count, never silently. A PR with no worked handoff passes with a warning.
+# The box about opening the PR is counted apart, because it can only be ticked after this check starts.
+on:
+  pull_request:
+    branches:
+      - main
+      - 'v[0-9]+'   # release branches such as v7; ci.yml judges those too
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aqua-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  aqua-gate:
+    # Branch protection asks for this check by name. Renaming it blocks every merge.
+    name: aqua-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Full history: the gate compares the PR with its merge base.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      - name: The gate can still fail
+        run: bash .claude/hooks/gate-selftest.sh
+
+      # A PR that edits what judges it is allowed, but not quietly.
+      - name: Point out changes to the gate itself
+        env:
+          GATE_BASE: origin/${{ github.base_ref }}
+        run: |
+          changed=$(git diff --name-only "$GATE_BASE...HEAD" -- .claude/hooks .claude/settings.json scripts/check.sh .github/workflows/gate.yml)
+          if [ -n "$changed" ]; then
+            echo "::warning::This PR changes the gate itself: $(echo "$changed" | tr '\n' ' ')"
+          else
+            echo "gate files unchanged"
+          fi
+
+      - name: Section 5 boxes, then check.sh
+        env:
+          GATE_BASE: origin/${{ github.base_ref }}
+        run: bash .claude/hooks/stop-gate.sh --ci
