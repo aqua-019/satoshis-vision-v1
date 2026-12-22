@@ -20,6 +20,7 @@ const {
 } = xmrHandler;
 const { REFERENCE_MAINNET, markNodeDown, markNodeUp, isNodeCold, _resetHealth } = require('../_nodes.js');
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('../_bounded.js');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 let failed = 0;
 function check(label, cond) {
@@ -965,7 +966,6 @@ console.log('\n— L transaction lists over 2 MB —');
   const nodeOrder = [PUB_B, PUB_C, PUB_D, PUB_E, PUB_F, PUB_A];
   const txid = (i) => i.toString(16).padStart(64, '0');
   const txids = (n) => Array.from({ length: n }, (_, i) => txid(i + 1));
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   /* One streamed 200 answer. `st`: how much of it the reader took, and whether it cancelled. */
   function streamed(bytes) {
@@ -1007,7 +1007,7 @@ console.log('\n— L transaction lists over 2 MB —');
   /* `listed`: the ids every node lists, or `(k) => ids` for the k-th. `stats`: the pool stats answer.
      `cold`: the nodes already known to be down, which the cascade puts last. `late(log, node)`: runs
      before the stats answer, for what another call of the same read does meanwhile. */
-  async function pool(script, { listed = txids(150), batch = (ids) => batchBytes(ids), stats = { txs_total: 150, bytes_total: 1_500_000 }, cold = [], late = null } = {}) {
+  async function pool(script, { listed = txids(150), batch = (ids) => batchBytes(ids), stats = { txs_total: 150, bytes_total: 225_000 }, cold = [], late = null } = {}) {
     const nodeList = nodeOrder.slice(0, script.length);
     const log = { list: [], hashes: [], batches: [], down: [], up: [], warns: [] };
     const at = (n) => nodeList.indexOf(n);
@@ -1157,9 +1157,10 @@ console.log('\n— L transaction lists over 2 MB —');
     /* 100 ids that fit and 50 that no node can answer under the cap */
     const big = batchBytes(txids(50), MAX_TX_LIST_BYTES + 6 * PIECE);
     const r = await pool([over, over, good], { batch: (ids) => (ids.length === 100 ? batchBytes(ids) : big) });
-    check('L18 a later batch that every node answers over 8 MB leaves a partial list that says so, not an unavailable one',
+    const tries = r.batches.filter((b) => b.n !== 100);
+    check('L18 a later batch that every node answers over 8 MB is asked for at 50, 25 and 12 ids, of two nodes each, and then leaves a partial list that says so, not an unavailable one',
       same(r.ids, txids(100)) && r.shaped.pool_list === 'ok' && r.read.poolComplete === false &&
-      r.batches.filter((b) => b.n === 50).length === 3 && r.batches.filter((b) => b.n === 50).every((b) => cutAtCap(b.st)));
+      same(tries.map((b) => b.n), [50, 50, 25, 25, 12, 12]) && tries.every((b) => cutAtCap(b.st)));
   }
   {
     /* Whom the fallback asks first. Its hashes come from a node that is up; the two that went over the cap may be
@@ -1192,6 +1193,200 @@ console.log('\n— L transaction lists over 2 MB —');
     check('L24 a failed node between two over-cap ones does not start the count again in the second loop either',
       same(mixed.asked, [0, 1, 2, 3]) && mixed.shaped.pool_source === 'hashes+txs' && same(mixed.ids, txids(150)));
   }
+  {
+    /* How many ids a batch asks for (S-01). Every transaction in these batches weighs 1,600 bytes. */
+    const sizes = (r) => r.batches.map((b) => b.n);
+    const of = (average) => ({ stats: { txs_total: 1000, bytes_total: 1000 * average } });
+    const border = [await pool([404], of(8648)), await pool([404], of(8649)), await pool([404], of(149_400)), await pool([404], of(5e6))];
+    check(`L25 the first batch is 100 ids while 100 transactions of average weight answer in 8 MB, then as many as answer in 4 MB, never under 5 (${border.map((r) => sizes(r)[0]).join(', ')})`,
+      same(border.map((r) => sizes(r)[0]), [100, 49, 5, 5]) && border.every((r) => same(r.ids, txids(150)) && r.read.poolComplete === true));
+    check('L26 the transactions read correct stats that say too much: after one small batch the size is 100 again',
+      same(sizes(border[2]), [5, 100, 45]));
+    const blind = [];
+    for (const stats of [null, { txs_total: 0, bytes_total: 0 }, { txs_total: 150 }, { bytes_total: 9e9 }]) blind.push(await pool([404], { stats }));
+    check('L27 with no average to go by a batch is 100 ids, as before', blind.every((r) => same(sizes(r), [100, 50])));
+
+    const over50 = batchBytes(txids(1), MAX_TX_LIST_BYTES + 6 * PIECE);
+    const upTo = (most) => (ids) => (ids.length > most ? over50 : batchBytes(ids));
+    const halved = await pool([404, 404, 404], { batch: upTo(50) });
+    check('L28 a batch two nodes refuse as too long is asked for again at half the ids, of a node that has not refused, and the size never grows again',
+      same(halved.batches.map((b) => [b.k, b.n]), [[0, 100], [1, 100], [2, 50], [2, 50], [2, 50]]) &&
+      same(halved.ids, txids(150)) && halved.read.poolComplete === true);
+    const alone = await pool([404], { batch: upTo(30) });
+    const beside = await pool([404, 404, 404], { batch: (ids, k) => (k === 0 ? upTo(50)(ids) : Buffer.from('{')) });
+    check('L29 the same when only one node could say so: it is the only one there, or the others fail',
+      same(sizes(alone), [100, 50, 25, 25, 25, 25, 25, 25]) && same(alone.ids, txids(150)) &&
+      same(beside.batches.slice(0, 4).map((b) => [b.k, b.n]), [[0, 100], [1, 100], [2, 100], [0, 50]]) && same(beside.ids, txids(150)));
+    const liars = (ids, k) => (k < 2 ? over50 : batchBytes(ids));
+    const two = await pool([404, 404, 404, 404], { batch: liars, listed: txids(400) });
+    check('L30 two nodes that call every batch too long cost one halving: they are not asked again while another node is up',
+      same(two.batches.map((b) => b.k), [0, 1, ...Array(8).fill(2)]) && same(sizes(two), [100, 100, ...Array(8).fill(50)]) && same(two.ids, txids(400)));
+    const down = await pool([404, 404, 503], { batch: upTo(50) });
+    check('L31 a node that refused one batch is asked for a smaller one before a node that is down',
+      same(down.batches.map((b) => [b.k, b.n]), [[0, 100], [1, 100], [0, 50], [0, 50], [0, 50]]) && same(down.ids, txids(150)));
+    const never = await pool([over, over, good, good, good, good], { batch: () => over50 });
+    check('L32 six answers over the cap end the batches of one read, whoever listed the ids: the pool is unavailable, never empty',
+      same(sizes(never), [100, 100, 50, 50, 25, 25]) && never.hashes.length === 1 && never.shaped.pool_list === 'unavailable' && never.shaped.tx_count !== 0);
+  }
+}
+
+/* ── S-01 · a very large pool on slow and on fast nodes (XMRIRISH-20261222-29) ──
+   The whole read, with the module's own get_info, stats and fee calls, over five nodes that
+   answer at a stated speed: 150 ms to the first byte, a whole list 5.4 answer bytes per
+   transaction byte, a batch 9.7, a truthful content-length. Date.now, setTimeout and
+   clearTimeout run on a clock that jumps to the next thing anything waits for, so twelve
+   seconds of a read take none here. */
+console.log('\n— S-01 a very large pool —');
+{
+  const PIECE = 64 * 1024;
+  const FIRST_BYTE_MS = 150;
+  const NODES = ['n1', 'n2', 'n3', 'n4', 'n5'].map((n) => `https://${n}.example:18081`);
+  const real = { now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
+  let now = T0_MS;
+  let seq = 0;
+  const timers = new Map();
+  const sleep = (ms) => new Promise((r) => { globalThis.setTimeout(r, ms); });
+  async function onFakeClock(run) {
+    Date.now = () => Math.floor(now);
+    globalThis.setTimeout = (f, ms = 0) => { timers.set(++seq, { at: now + Math.max(0, ms), f }); return seq; };
+    globalThis.clearTimeout = (id) => { timers.delete(id); };
+    try {
+      const from = now;
+      let out = null;
+      run().then((value) => { out = { value }; }, (error) => { out = { error }; });
+      for (;;) {
+        await new Promise((r) => { setImmediate(r); });
+        await new Promise((r) => { setImmediate(r); });
+        if (out) break;
+        if (timers.size === 0) throw new Error('the read waits for something no node will send');
+        const [id, next] = [...timers].reduce((a, b) => (b[1].at < a[1].at ? b : a));
+        timers.delete(id);
+        now = Math.max(now, next.at);
+        next.f();
+      }
+      if (out.error) throw out.error;
+      return { ...out.value, ms: now - from };
+    } finally {
+      Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout });
+      Date.now = real.now;
+    }
+  }
+
+  const idOf = (i) => (i + 1).toString(16).padStart(16, '0').repeat(4);
+  const pad = (o, key, size) => { o[key] = '5'.repeat(Math.max(0, size - JSON.stringify(o).length - 1)); return JSON.stringify(o); };
+  const made = new Map();
+  const once = (key, make) => { if (!made.has(key)) made.set(key, Buffer.from(make())); return made.get(key); };
+  const listOf = (n, B) => once(`list ${n} ${B}`, () => `{"status":"OK","transactions":[${
+    Array.from({ length: n }, (_, i) => pad({ ...poolEntry, id_hash: idOf(i), blob_size: B, weight: B }, 'tx_blob', 5.4 * B)).join(',')}]}`);
+  const batchOf = (ids, B) => once(`batch ${ids[0]} ${ids.length} ${B}`, () => `{"status":"OK","txs":[${
+    ids.map((h) => pad({ tx_hash: h, as_hex: '0'.repeat(2 * B), as_json: asJson, in_pool: true, relayed: true, received_timestamp: 0 }, 'prunable_as_hex', 9.7 * B)).join(',')}]}`);
+
+  /* `kinds[k]`: 'h' honest, 'r' restricted (404 on the whole list), 'n' never answers. One server
+     process: its memory of nodes lives on from read to read until `cold()`, which is a new process. */
+  function server(kinds, rate, n, B, { statsMs = 0 } = {}) {
+    let state;
+    const cold = () => { _resetHealth(); state = { emptyPoolState: newEmptyPoolState(), unsupportedState: newUnsupportedEndpointsState(), firstSeenState: newFirstSeenState() }; };
+    cold();
+    async function read() {
+      const calls = [];
+      let pulled = 0;
+      const answer = async (bytes, signal) => {
+        await sleep(FIRST_BYTE_MS);
+        if (signal.aborted) throw signal.reason;
+        let sent = 0;
+        return { ok: true, status: 200, headers: new Headers({ 'content-length': String(bytes.length) }), body: new ReadableStream({
+          async pull(c) {
+            if (sent === bytes.length) { c.close(); return; }
+            const next = Math.min(bytes.length, sent + PIECE);
+            await sleep((next - sent) / (rate * 1000));
+            c.enqueue(bytes.subarray(sent, next));
+            pulled += next - sent;
+            sent = next;
+          },
+        }, { highWaterMark: 0 }) };
+      };
+      const fetchNode = async (url, { body, signal }) => {
+        const k = NODES.findIndex((h) => url.startsWith(`${h}/`));
+        const path = url.slice(NODES[k].length);
+        const asked = JSON.parse(body);
+        const ids = asked.txs_hashes;
+        calls.push(`${k} ${asked.method ?? path}${ids ? ` ${ids.length}` : ''}`);
+        if (kinds[k] === 'n') return new Promise((_, no) => { signal.addEventListener('abort', () => no(signal.reason), { once: true }); });
+        if (path === '/get_transaction_pool' && kinds[k] === 'r') { await sleep(FIRST_BYTE_MS); return { ok: false, status: 404 }; }
+        if (path === '/get_transaction_pool') return answer(listOf(n, B), signal);
+        if (path === '/get_transactions') return answer(batchOf(ids, B), signal);
+        if (path === '/get_transaction_pool_stats') await sleep(statsMs);
+        return answer(Buffer.from(JSON.stringify(
+          path === '/get_transaction_pool_hashes' ? { status: 'OK', tx_hashes: Array.from({ length: n }, (_, i) => idOf(i)) }
+            : path === '/get_transaction_pool_stats' ? { status: 'OK', pool_stats: { txs_total: n, bytes_total: n * B } }
+              : asked.method === 'get_info' ? { result: { height: 3_833_000, nettype: 'mainnet', synchronized: true, block_weight_limit: 600000 } }
+                : { result: { fees: NODE_TIERS } })), signal);
+      };
+      const deps = {
+        nodes: () => [...NODES.filter((u) => !isNodeCold(u)), ...NODES.filter((u) => isNodeCold(u))],
+        fetch: fetchNode, warn() {}, markNodeDown, markNodeUp, ...state,
+      };
+      const r = await onFakeClock(() => readPool({ ...deps, rpc: (m) => rpc(m, {}, deps), rpcHttp: (p) => rpcHttp(p, null, deps) }));
+      now += 5000;
+      return { ms: r.ms, list: r.listAvailable, rows: r.txs.length, complete: r.poolComplete, pulled, calls };
+    }
+    return { cold, read };
+  }
+
+  /* The slow points: one node that never answers, one restricted, three honest, a new process for every read. The
+     four reads of a cell are four orders of the same nodes; the row's own order comes first. */
+  const ORDERS = ['nrhhh', 'rnhhh', 'hnrhh', 'hhnhr'];
+  const points = [[1000, 1500], [1040, 1500], [1600, 1500], [162, 9500], [170, 9500], [250, 9500]];
+  const t0 = performance.now();
+  for (const [n, B] of points) {
+    const reads = [];
+    for (const rate of [3, 4, 5]) for (const order of ORDERS) {
+      const s = server([...order], rate, n, B);
+      reads.push({ at: `${order}@${rate}`, ...(await s.read()) });
+    }
+    const none = reads.filter((r) => !r.list);
+    const late = reads.filter((r) => r.ms > 13_000);
+    const silent = reads.filter((r) => r.list && r.complete !== (r.rows === n));
+    const rows = reads.map((r) => r.rows);
+    const slowest = Math.max(...reads.map((r) => r.ms)) / 1000;
+    check(`S1 slow nodes, ${n} pending of ${B} bytes: every one of 12 reads has a list, within 13 s, and a part says it is one (${Math.min(...rows)} to ${Math.max(...rows)} read, ${slowest.toFixed(1)} s; no list: ${none.map((r) => r.at).join(' ') || 'none'})`,
+      reads.length === 12 && none.length === 0 && late.length === 0 && silent.length === 0);
+  }
+  for (const n of [170, 250]) {
+    const s = server([...'hhhhh'], 12, n, 9500);
+    const reads = [];
+    for (let i = 0; i < 4; i++) reads.push(await s.read());
+    check(`S2 fast nodes, one process, ${n} pending of 9500 bytes: listed whole by each of 4 reads, none pulls over 30 MB (${reads.map((r) => (r.pulled / 1e6).toFixed(1)).join(', ')} MB, ${(reads[0].ms / 1000).toFixed(1)} s)`,
+      reads.every((r) => r.list && r.rows === n && r.complete === true && r.pulled <= 30e6 && r.ms <= 13_000));
+  }
+  {
+    /* What main asked before any of this, written out: the list of an ordinary pool, and the same pool where every
+       node is restricted, on a new process and on one that knows them to be. */
+    const aside = ['0 get_info', '0 /get_transaction_pool_stats', '0 get_fee_estimate'];
+    const all = (r) => [...r.calls].sort();
+    const direct = await server([...'hhhhh'], 12, 250, 1500).read();
+    check('S3 an ordinary pool costs what it did: one whole list, and the three calls beside it',
+      same(all(direct), [...aside, '0 /get_transaction_pool'].sort()) && direct.complete === true);
+    const s = server([...'rrrrr'], 12, 250, 1500);
+    const fresh = await s.read();
+    const warm = await s.read();
+    const batches = ['0 /get_transaction_pool_hashes', '0 /get_transactions 100', '0 /get_transactions 100', '0 /get_transactions 50'];
+    check('S4 and where every node is restricted: one 404 a node, once, the ids, and batches of 100, 100 and 50',
+      same(all(fresh), [...aside, ...[0, 1, 2, 3, 4].map((k) => `${k} /get_transaction_pool`), ...batches].sort()) &&
+      same(all(warm), [...aside, ...batches].sort()) && fresh.complete === true && warm.complete === true);
+    /* On a process that knows them all, the ids and batches run beside the stats. */
+    const ids = (r) => r.calls.filter((c) => c.includes('/get_transactions')).map((c) => Number(c.split(' ')[2]));
+    const known = [];
+    for (const statsMs of [0, 5000]) {
+      const heavy = server([...'rrrrr'], 12, 170, 9500, { statsMs });
+      await heavy.read();
+      known.push(await heavy.read());
+    }
+    check(`S5 there a heavy pool is read whole too: with batches sized by the stats, and without waiting for stats that are late (${known.map((r) => ids(r).join(' ')).join(' · ')} ids)`,
+      same(ids(known[0]), [45, 45, 45, 35]) && ids(known[1])[0] === 100 && known.every((r) => r.complete === true && r.rows === 170 && r.pulled <= 30e6 && r.ms < 6000));
+  }
+  _resetHealth();
+  console.log(`   (S-01 took ${Math.round(performance.now() - t0)} ms)`);
 }
 
 /* ── X4 · /api/xmr query key strictness, fixed 404, & mining/pools cache ── */
