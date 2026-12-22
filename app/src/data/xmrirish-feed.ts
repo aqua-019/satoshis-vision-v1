@@ -144,6 +144,7 @@ const BOOT: MoneroLive = {
   incomingPeers: 0,
   outgoingPeers: 0,
   mempool: [],
+  pool: null,
   blocks: [],
   price: 0,
   change24h: 0,
@@ -206,7 +207,8 @@ export function useXmrIrishFeed(): MoneroLive {
   }, []);
 
   /** Classify a failure from what we can actually observe. `getJSON` collapses
-   *  every failure to null, so anything beyond these three would be invented. */
+   *  every failure to null, so anything beyond these three would be invented.
+   *  ("nolist" is not one of them: there the body says it, see fastTick.) */
   const why = (signal: AbortSignal): FailReason => {
     if (signal.aborted) return "timeout";
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
@@ -224,15 +226,19 @@ export function useXmrIrishFeed(): MoneroLive {
 
   // ── FAST tier (3s): mempool + fee estimate ──────────────────────────────
   const fastTick = async (signal: AbortSignal): Promise<boolean> => {
-    const [mempool, fees] = await Promise.all([
-      getJSON("/api/xmr/mempool", { signal }),
+    const [answer, fees] = await Promise.all([
+      getJSON<NonNullable<SnapshotSources["mempool"]>>("/api/xmr/mempool", { signal }),
       getJSON("/api/xmr/fees", { signal }),
     ]);
+    /* A 200 that says no node gave a list is a MISS, not an empty pool: counting
+       it as a success put "0 tx" and a live dot on a pool nobody had read. */
+    const noList = answer?.pool_list === "unavailable";
+    const mempool = noList ? null : answer;
     /* Recorded SEPARATELY (v6.1.4). The old code kept one counter for the pair
        and only incremented it when BOTH failed, so a dead /api/xmr/fees behind a
        healthy /api/xmr/mempool was invisible. `feedDegraded` still applies the
        pair-AND rule, so this changes what is KNOWABLE, not what is rendered. */
-    note("mempool", mempool != null, why(signal));
+    note("mempool", mempool != null, noList ? "nolist" : why(signal));
     note("fees", fees != null, why(signal));
     if (!mempool && !fees) return false;
     /* Deliberately does NOT mark the chain ready: chain numbers gate on
@@ -240,7 +246,7 @@ export function useXmrIrishFeed(): MoneroLive {
        would render BOOT's 0 as a block height. */
     commit(
       {
-        mempool: mempool as SnapshotSources["mempool"],
+        mempool,
         fees: fees as SnapshotSources["fees"],
       },
       {},

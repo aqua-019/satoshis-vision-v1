@@ -9,10 +9,15 @@
 // (CLASSIC_BLOCK_TARGET) instead of reading the node's real data.blockTarget. This
 // repo has had an ALL-REAL-DATA invariant since v5.0.14 — a hardcoded number styled
 // as a live reading is a bug, not a placeholder — so every figure here is derived
-// from `data`, and the empty/not-ready case renders "—", never a fabricated 0.
+// from `data`, and the not-ready case renders "—", never a fabricated 0.
 //
-// `useMemStats` is a pure derivation memoised on `data.mempool` (+ the handful of
-// other fields it reads) — it must NEVER call `useTick`, or every consumer of
+// The figures describe the WHOLE pool. While the server's list is cut at 100 rows
+// (`data.pool`), count, weight, median, oldest and bands are the server's own
+// whole-pool figures; otherwise the rows are the pool and everything is derived
+// from them. The two never mix.
+//
+// `useMemStats` is a pure derivation memoised on `data.mempool` / `data.pool` (+ the
+// handful of other fields it reads) — it must NEVER call `useTick`, or every consumer of
 // `MemStatStrip` would re-render once a second. The one figure that legitimately
 // ticks (the next-block countdown) is isolated in `BlockEta`, a leaf component that
 // owns its own `useTick(1000)` so only its text re-renders each second — mirroring
@@ -20,7 +25,7 @@
 
 import * as React from "react";
 import type { MoneroLive, Tx } from "@/data/types";
-import { fmtBytes, fmtN } from "@/data/types";
+import { fmtBytes, fmtN, poolBytes, poolCount } from "@/data/types";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
 import { freshAt, hasData } from "@/data/feed-status";
 import { Stat } from "@/design/primitives";
@@ -44,7 +49,7 @@ export interface MemStats {
    *  from. "site" means the figure is how long THIS SITE has seen the tx, a
    *  lower bound on its real age, and the strip labels it "seen" not "age". */
   ageBasis: "node" | "site" | null;
-  /** txs in the pool whose arrival no clock reported. */
+  /** LISTED txs whose arrival no clock reported. */
   unagedCount: number;
   medianPerB: number;
   feeBands: FeeBand[];
@@ -93,12 +98,12 @@ function nextBlockEtaSec(data: MoneroLive): number {
  *  underlying snapshot actually changes. */
 export function useMemStats(data: MoneroLive): MemStats {
   return React.useMemo<MemStats>(() => {
-    const txs = data.mempool;
-    const txCount = txs.length;
+    const { mempool: txs, pool } = data;
+    const txCount = poolCount(data);
 
-    const feeBands: FeeBand[] = FEE_TIER_LABELS.map((label) => ({ label, count: 0, pct: 0 }));
+    const feeBands: FeeBand[] = FEE_TIER_LABELS.map((label, i) => ({ label, count: pool?.fee_histogram?.[i]?.tx_count ?? 0, pct: 0 }));
     if (txCount) {
-      for (const t of txs) {
+      if (!pool) for (const t of txs) {
         const idx = feeTierIndex(t.perB, data.feeTiers);
         if (idx >= 0) feeBands[idx].count++;
       }
@@ -116,19 +121,25 @@ export function useMemStats(data: MoneroLive): MemStats {
       if (t.age == null) { unagedCount++; continue; }
       if (oldestAgeSec == null || t.age > oldestAgeSec) { oldestAgeSec = t.age; ageBasis = t.ageSource; }
     }
+    // The oldest LISTED tx is not the oldest in a pool the list only samples.
+    if (pool) {
+      const age = pool.oldest_tx_age_seconds;
+      oldestAgeSec = age == null ? null : Math.max(0, age);
+      ageBasis = age == null ? null : "node";
+    }
 
     return {
       txCount,
-      poolBytes: txs.reduce((a, t) => a + t.size, 0),
+      poolBytes: poolBytes(data),
       oldestAgeSec,
       ageBasis,
       unagedCount,
-      medianPerB: medianOfPerB(txs),
+      medianPerB: pool ? pool.median_fee_rate : medianOfPerB(txs),
       feeBands,
       nextBlockEtaSec: nextBlockEtaSec(data),
       overdue: nextBlockEtaSec(data) < 0,
     };
-  }, [data.mempool, data.feeTiers, data.blocks, data.status, data.blockTarget]);
+  }, [data.mempool, data.pool, data.feeTiers, data.blocks, data.status, data.blockTarget]);
 }
 
 /** The ticking next-block countdown. Isolated so only this text re-renders
@@ -155,14 +166,15 @@ export function BlockEta({ data, offsetSec = 0, prefix = "" }: { data: MoneroLiv
 /** Dense five-figure strip: mempool count, pool weight, oldest tx age, median
  *  fee/B, next-block ETA. `compact` collapses it to a single inline row for
  *  views with little chrome budget (Reactor, Terminal). Renders "—" — never a
- *  fabricated 0 — while `!hasData(data.status.network)` or the pool is empty. */
+ *  fabricated 0 — until the mempool endpoint has given a list. */
 export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: boolean }): JSX.Element {
   const stats = useMemStats(data);
   // txCount/poolBytes are honest zeros for an empty pool (there really are 0
-  // txs); medianPerB/oldestAgeSec have no defined value over an empty set, so
-  // both gate on emptiness too — treat the whole mempool-derived group
-  // uniformly to avoid a strip that half-shows numbers, half-shows dashes.
-  const poolReady = hasData(data.status.network) && stats.txCount > 0;
+  // txs, and that is a reading); medianPerB/oldestAgeSec have no defined value
+  // over an empty set, so they alone gate on emptiness too. All four wait for
+  // the MEMPOOL endpoint: the network one says nothing about the pool.
+  const poolReady = hasData(data.status.mempool);
+  const medianKnown = poolReady && stats.txCount > 0;
   const dash = "—";
 
   /* D0851 · the fourth skeleton surface, and the narrowest of the four.
@@ -176,9 +188,8 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
      that is not coming — the fabrication rule applied to motion rather than to
      a number. So: phase "loading" (never answered, not yet failed) shimmers;
      everything else keeps the honest em-dash. */
-  const arriving = data.status.network.phase === "loading";
-  const pending = (w: number) =>
-    arriving ? <SkeletonBox w={w} h="0.8em" style={{ display: "inline-block", verticalAlign: "-0.05em" }} /> : dash;
+  const pending = (w: number, key: "mempool" | "network" = "mempool") =>
+    data.status[key].phase === "loading" ? <SkeletonBox w={w} h="0.8em" style={{ display: "inline-block", verticalAlign: "-0.05em" }} /> : dash;
 
   if (compact) {
     return (
@@ -193,7 +204,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
         <span data-memstat="oldest" data-memstat-value={poolReady && stats.oldestAgeSec != null ? stats.oldestAgeSec : ""} data-memstat-basis={poolReady ? stats.ageBasis ?? "" : ""}>
           {poolReady && stats.oldestAgeSec != null ? `${stats.oldestAgeSec}s ${stats.ageBasis === "site" ? "oldest seen" : "oldest"}` : dash}
         </span>
-        <span data-memstat="median" data-memstat-value={poolReady ? Math.round(stats.medianPerB) : ""}>{poolReady ? `${Math.round(stats.medianPerB).toLocaleString()} pcn/B med` : dash}</span>
+        <span data-memstat="median" data-memstat-value={medianKnown ? Math.round(stats.medianPerB) : ""}>{medianKnown ? `${Math.round(stats.medianPerB).toLocaleString()} pcn/B med` : dash}</span>
         <span style={{ color: "var(--p-50)" }} data-memstat="eta" data-memstat-value={hasData(data.status.network) ? stats.nextBlockEtaSec : ""}>
           {hasData(data.status.network) ? <BlockEta data={data} /> : dash} next block
         </span>
@@ -227,11 +238,11 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
       <div data-memstat="oldest" data-memstat-value={poolReady && stats.oldestAgeSec != null ? stats.oldestAgeSec : ""} data-memstat-basis={poolReady ? stats.ageBasis ?? "" : ""} style={{ display: "contents" }}>
         <Stat k="OLDEST" v={poolReady ? (stats.oldestAgeSec != null ? `${stats.oldestAgeSec}s` : dash) : pending(44)} sub={stats.ageBasis === "site" ? "seen" : "age"} />
       </div>
-      <div data-memstat="median" data-memstat-value={poolReady ? Math.round(stats.medianPerB) : ""} style={{ display: "contents" }}>
-        <Stat k="MEDIAN" v={poolReady ? Math.round(stats.medianPerB).toLocaleString() : pending(52)} sub="pcn/B" />
+      <div data-memstat="median" data-memstat-value={medianKnown ? Math.round(stats.medianPerB) : ""} style={{ display: "contents" }}>
+        <Stat k="MEDIAN" v={medianKnown ? Math.round(stats.medianPerB).toLocaleString() : pending(52)} sub="pcn/B" />
       </div>
       <div data-memstat="eta" data-memstat-value={hasData(data.status.network) ? stats.nextBlockEtaSec : ""} style={{ display: "contents" }}>
-        <Stat k="NEXT BLOCK" v={hasData(data.status.network) ? <BlockEta data={data} /> : pending(48)} sub="eta" tone="p" />
+        <Stat k="NEXT BLOCK" v={hasData(data.status.network) ? <BlockEta data={data} /> : pending(48, "network")} sub="eta" tone="p" />
       </div>
     </section>
   );

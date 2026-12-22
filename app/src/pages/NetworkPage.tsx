@@ -21,7 +21,7 @@ import { Link } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
 import { Stat, PanelFrame, Crumbs, Pill, Provenance, NodeProvenance, DataLegend, type PanelFrameProps, type ProvSource } from "@/design/primitives";
 import { AreaSeries, BarSeries } from "./markets/charts";
-import { fmtN, fmtBytes, shortHash } from "@/data/types";
+import { fmtN, fmtBytes, poolBytes, poolCount, shortHash } from "@/data/types";
 import { FEE_TIER_LABELS } from "@/data/map";
 import { useMoneroLive } from "@/data/DataContext";
 import { feeRateHistogram, intervalHistogram } from "@/data/histogram";
@@ -130,7 +130,9 @@ type EmptyReason = "waiting" | "empty" | "down";
 
 function emptyReason(status: FeedStatusMap, keys: readonly FeedKey[]): EmptyReason {
   if (keys.some((k) => isDown(status[k]))) return "down";
-  if (keys.some((k) => hasData(status[k]))) return "empty";
+  // The first key holds the content, and only its answer can say "nothing in
+  // it": a landed /fees says nothing about the mempool.
+  if (hasData(status[keys[0]])) return "empty";
   return "waiting";
 }
 
@@ -142,8 +144,12 @@ function emptyReason(status: FeedStatusMap, keys: readonly FeedKey[]): EmptyReas
  */
 function downNote(status: FeedStatusMap, keys: readonly FeedKey[], tail: string): string {
   const down = keys.filter((k) => isDown(status[k]));
-  const named = (down.length ? down : keys).map((k) => FEED_ENDPOINT[k]);
-  return `${named.join(" · ")} not answering — ${tail}`;
+  // An endpoint that answered "no node gave me a list" IS answering.
+  const say = (noList: boolean, words: string) => {
+    const named = (down.length ? down : keys).filter((k) => (status[k].reason === "nolist") === noList).map((k) => FEED_ENDPOINT[k]);
+    return named.length ? [`${named.join(" · ")} ${words}`] : [];
+  };
+  return `${[...say(true, "has no list from any node"), ...say(false, "not answering")].join(" · ")} — ${tail}`;
 }
 
 /** One line of dim mono text, reserving the same height the chart it replaces
@@ -265,11 +271,11 @@ export function NetworkPage() {
     : [];
   // Keyed on the MEMPOOL endpoint: a sample is appended when pool data
   // actually arrives, not when any tier happens to commit.
-  const mempoolBuf = useSessionSeries(data.mempool.length, freshAt(data.status.mempool));
+  const mempoolBuf = useSessionSeries(poolCount(data), freshAt(data.status.mempool));
   // If this page mounted before the first mempool snapshot, the buffer's mount-time seed
   // was a placeholder zero, not a reading — drop it rather than chart it.
   const seededPreReady = React.useRef(!poolReady);
-  // Gated on the MEMPOOL endpoint: this series counts data.mempool, so a cold
+  // Gated on the MEMPOOL endpoint: this series counts the pool, so a cold
   // /api/xmr/network used to blank a chart whose data was arriving fine.
   const mempoolSeries = poolReady ? (seededPreReady.current ? mempoolBuf.slice(1) : mempoolBuf) : [];
   // BLOCKS_CAP is now 100 (Sediment); these mini-charts intentionally keep the recent 14-block window.
@@ -279,6 +285,8 @@ export function NetworkPage() {
   const FULL_CAP_FLOOR_KB = 600;                                              // ~2× the 300 KB penalty-free median floor
   const fullCap = Math.max(FULL_CAP_FLOOR_KB, 2 * median(blockSizes));
   const fullness = recentBlocks.map((b) => Math.min(1, b.sizeKB / fullCap)).reverse();
+  // The fee chart buckets the LISTED txs: it needs each one's own rate, and the
+  // server sends that for 100 at most. Its caption says so while the list is cut.
   const feeHist = feeRateHistogram(data.mempool.map((t) => t.perB));
   const sortedPerB = data.mempool.map((t) => t.perB).sort((a, b) => a - b);
   const medPerB = sortedPerB.length ? sortedPerB[Math.floor(sortedPerB.length / 2)] : 0;
@@ -327,9 +335,9 @@ export function NetworkPage() {
   const diffBand = sigmaBand(diffAll, bandWindowLabel(diffAll.length));
 
   /* Mempool backlog in blocks, against the node's own dynamic weight limit. */
-  const poolBytes = data.mempool.reduce((a, x) => a + x.size, 0);
+  const memBytes = poolBytes(data);
   const backlog = backlogBand(data.blockWeightLimit);
-  const backlogDepth = data.blockWeightLimit > 0 ? poolBytes / data.blockWeightLimit : null;
+  const backlogDepth = poolReady && data.blockWeightLimit > 0 ? memBytes / data.blockWeightLimit : null;
   const backlogZone = zoneOf(backlogDepth, backlog);
 
   /* The page-header summary is the WORST of the zones actually measurable.
@@ -532,7 +540,7 @@ export function NetworkPage() {
         <Stat k="Hashrate" v={ready ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} sub="live" />
         <Stat k="Difficulty" v={ready ? `${(data.difficulty / 1e9).toFixed(2)}G` : "—"} sub="adj every 720" />
         <Stat k="Total txs" v={ready ? fmtN(data.txCountTotal) : "—"} sub="all-time" />
-        <Stat k="Mempool" v={ready ? `${data.mempool.length} tx` : "—"} sub={ready ? fmtBytes(data.mempool.reduce((a, x) => a + x.size, 0)) : "—"} />
+        <Stat k="Mempool" v={poolReady ? `${poolCount(data)} tx` : "—"} sub={poolReady ? fmtBytes(memBytes) : "—"} />
         <Stat k="Fork" v={data.majorVersion ? `v${data.majorVersion}` : "—"} sub="FCMP++ no date set" tone="p" />
       </section>
 
@@ -594,7 +602,7 @@ export function NetworkPage() {
       </section>
 
       <section className="col-2" style={{ gap: 12 }}>
-        <DataPanel keys={KEYS_MEMPOOL} status={data.status} title={`Mempool size · session · ${mempoolSeries.length} sample${mempoolSeries.length === 1 ? "" : "s"}`} right={<span>{ready ? `${data.mempool.length} tx now` : "—"}</span>}>
+        <DataPanel keys={KEYS_MEMPOOL} status={data.status} title={`Mempool size · session · ${mempoolSeries.length} sample${mempoolSeries.length === 1 ? "" : "s"}`} right={<span>{poolReady ? `${poolCount(data)} tx now` : "—"}</span>}>
           <PanelBoundary keys={KEYS_MEMPOOL} reserve={180} resetKeys={[oldestFreshAt(data.status, KEYS_MEMPOOL)]}>
             <ChartBody
               status={data.status} keys={KEYS_MEMPOOL} height={180}
@@ -611,7 +619,7 @@ export function NetworkPage() {
           {backlog && backlogDepth != null ? (
             <BandNote band={backlog}>
               Right now: <b className="acc">{backlogDepth.toFixed(2)}</b> blocks deep
-              ({fmtBytes(poolBytes)}) — <HealthChip zone={backlogZone} />.
+              ({fmtBytes(memBytes)}) — <HealthChip zone={backlogZone} />.
             </BandNote>
           ) : null}
         </DataPanel>
@@ -720,7 +728,7 @@ export function NetworkPage() {
             {(() => {
               if (data.mempool.length) return (
                 <p className="mono dim" style={{ fontSize: "var(--fs-mono)", marginTop: 6, color: "var(--ink-40)" }}>
-                  Over <b className="acc">{data.mempool.length}</b> mempool tx · median fee marked on-chart
+                  Over <b className="acc">{data.mempool.length}</b>{data.pool ? ` of ${data.pool.tx_count}` : null} mempool tx · median fee marked on-chart
                 </p>
               );
               const reason = emptyReason(data.status, KEYS_MEMPOOL_FEES);

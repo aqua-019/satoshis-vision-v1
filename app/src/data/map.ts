@@ -16,7 +16,7 @@
  *  - prices USD, ages SECONDS, hashrate H/s, difficulty raw int
  */
 
-import type { Block, DataSource, MoneroLive, Tx } from "./types";
+import type { Block, DataSource, MoneroLive, PoolTotals, Tx } from "./types";
 
 /** 1 XMR = 1e12 piconero. */
 const PICO = 1e12;
@@ -134,9 +134,11 @@ interface XmrRecentTx {
   output_count?: number;
 }
 
-interface XmrMempool {
-  recent_txs?: XmrRecentTx[];
-  fee_histogram?: { tx_count?: number; bytes?: number }[];
+interface XmrMempool extends Partial<PoolTotals> {
+  /** "unavailable" when no node gave its list; every list-derived field is null then */
+  pool_list?: "ok" | "unavailable";
+  /** at most 100 of the pool; null when there is no list */
+  recent_txs?: XmrRecentTx[] | null;
 }
 
 interface XmrBlock {
@@ -280,21 +282,27 @@ function feeHistFromBuckets(buckets: { tx_count?: number }[]): number[] | null {
   return out;
 }
 
-/** /api/xmr/mempool → mempool[] + derived feeHist. */
+/** /api/xmr/mempool → mempool[], the whole-pool figures while the list is cut,
+ *  and the derived feeHist. An answer WITH a list replaces the last one, also
+ *  when the list is empty: that is a pool that emptied. An answer WITHOUT a
+ *  list says nothing about the pool, so the last good one stays. */
 export function mapMempool(mp: XmrMempool, prev: MoneroLive): Partial<MoneroLive> {
+  if (!Array.isArray(mp.recent_txs)) return {};
   const now = nowSec();
   // Sightings survive across polls (see toTx). Keyed once per snapshot, not
   // per tx — a 240-tx pool against a 240-tx previous snapshot is 480 lookups,
   // not 57,600 scans.
   const prevById = new Map<string, Tx>();
   for (const t of prev.mempool) prevById.set(t.id, t);
-  const txs = Array.isArray(mp.recent_txs)
-    ? mp.recent_txs.filter((t) => t && t.txid).map((t) => toTx(t, now, prevById.get(t.txid)))
-    : null;
+  const txs = mp.recent_txs.filter((t) => t && t.txid).map((t) => toTx(t, now, prevById.get(t.txid)));
   const feeHist = Array.isArray(mp.fee_histogram) ? feeHistFromBuckets(mp.fee_histogram) : null;
   return {
-    mempool: txs && txs.length ? txs : prev.mempool,
-    feeHist: feeHist ?? prev.feeHist,
+    mempool: txs,
+    // Kept as it came and read only where it is shown: this module loads on
+    // every page, the figures do not.
+    pool: num(mp.tx_count, 0) > mp.recent_txs.length ? (mp as PoolTotals) : null,
+    // An emptied pool has no old fee curve either.
+    feeHist: feeHist ?? (txs.length ? prev.feeHist : []),
   };
 }
 
