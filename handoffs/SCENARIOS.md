@@ -20,7 +20,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 -->
 
 ### S-01 · A very large pool, on a fresh or a warm server
-- status: UNRUN
+- status: NOT CONVERGING · 2026-12-22 · XMRIRISH-20261222-29 · #260 · its own stress passes at every point, before and after in section 7 of the handoff; one case with a lying node is open, accepted by Aqua as a known limit, follow-up row to come
 - invariants: I-04
 - failing side: fails on main at 0a53b0e. At 4 MB/s every read has no list at 1,040 and 1,600 light transactions and at 170 heavy ones. With five fast nodes every read has no list at 170 heavy ones, and pulls 108 MB
 - break: readPool against five simulated nodes. Slow: one that never answers, one restricted, three honest, a fresh module load per read. Fast: five honest at 12 MB/s, one module load. Light is 1,500 bytes a transaction, heavy 9,500. Whole list 5.4 answer bytes per transaction byte, a batch 9.7, 150 ms to the first byte, a truthful content-length
@@ -31,7 +31,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - pins: verify-bounded.mjs:55 (the 8 MB cap) and its count of the places that name it · verify-tx-parse.mjs L5 and L6 (the second over-cap answer is the last whole-list call) · L12 to L14 and L18 (batches) · L19, L20 and L23 (whom the fallback asks, in what order)
 
 ### S-02 · A pool with more transactions than the fallback reads
-- status: UNRUN
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-29 · #260 · 2,500 pending: 1,000 shown and stored -> 2,500 shown, marked as a part, nothing stored
 - invariants: I-05
 - failing side: fails on main at 0a53b0e. 2,500 pending transactions are stored by the recorder and sent to the page as 1,000, with nothing in either that says partial, and the audit's snapshot calls the part whole
 - break: three simulated nodes whose whole list is over 8 MB, so the read goes to ids and batches, which stop at 1,000 ids
@@ -42,7 +42,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - pins: verify-tx-parse.mjs L12 (1,000 of 1,100 read) · verify-queue.mjs Q23 (every field of the /api/xmr/mempool answer) · verify-record.mjs P1 (the 14 numbers of a pool sample)
 
 ### S-03 · Several blocks at once after an outage
-- status: UNRUN
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-29 · #260 · 8, 90 and 200 blocks missed: 5, 87 and 197 without a row -> 0
 - invariants: I-06
 - failing side: fails on main at 0a53b0e. Of 8 new blocks, 5 never get a row. On production, 3,832,972 and 3,832,973 have none
 - break: every node call of the recorder fails while n blocks are mined, then answers again; one-minute runs follow, with a new block every second run for n = 90 and 200

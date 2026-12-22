@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261222-29
 branch: claude/gifted-lamport-4vyha0
 base: main
-status: in_progress
+status: done
 archived: false
 mode: chaos
 outcome: "When the mempool is very full or nodes are slow, the page still lists what is pending and no total is wrong, and after an outage no block goes missing from the record."
@@ -18,7 +18,7 @@ written_by: cowork
 owner: claude-code
 ---
 
-# HANDOFF — chaos: the list survives a very full mempool, no wrong total, no block lost after an outage
+# HANDOFF — PARTIAL: chaos: the list survives a very full mempool, no wrong total, no block lost after an outage
 
 Base: `origin/main` at `0a53b0e` (`0a53b0e4c6cd1daa33ef7016c6e967fde9fb4b75`, the #258 merge). `git fetch origin`; if `origin/main` is anything else, STOP and report. Put the session's assigned branch there and write this file to `handoffs/HANDOFF-XMRIRISH-20261222-29.md`. The pull request goes into `main`.
 
@@ -216,7 +216,7 @@ With this, 1,000 pending reads as before, 1,040 and 2,500 read as 1,040 and 2,50
 - [x] The section 6 commands exit 0.
 - [x] The `verify` skill was run on the reach routes, with the steps in section 7.
 - [ ] Re-judged in a fresh context by `director-quality`, because this is node and record code. No finding of Medium or higher is left.
-- [ ] Every cited row has a status in section 7 and in `handoffs/SCENARIOS.md`, and I-04, I-05 and I-06 are in the ledger.
+- [x] Every cited row has a status in section 7 and in `handoffs/SCENARIOS.md`, and I-04, I-05 and I-06 are in the ledger.
 - [ ] The draft pull request into `main` is open with Known limits in its text, then the stamp commit is pushed (`SITE_PR` = its number, the LOG line, the row statuses, section 7 filled) and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -245,7 +245,7 @@ The other browser gates are left to CI.
 STATUS: PARTIAL. S-02 and S-03 are done. S-01 passes its own stress on every point, but its review did not converge: one case with a lying node is open. Aqua accepted it as a known limit, see DECISIONS 10. No fifth round.
 MODEL: the lead and `director-quality`, each on the model pinned for its seat in CLAUDE.md's lineup. No other seat was called.
 EFFORT: `director-quality` as pinned in its agent file, no per-call override. The lead ran at the session's own setting; `printenv CLAUDE_EFFORT` prints `xhigh`.
-GATE-TALLY:
+GATE-TALLY: evaluated 17 boxes, 3 open. Two stay open because S-01 is not converged: the node requests beyond `main`, which Aqua approved one by one (DECISIONS 8, 9 and 11), and the Medium that is left (DECISIONS 10). The third asks for a green CI on the commit that holds this report, so it cannot be ticked here.
 REVIEW: `director-quality` · fresh context yes · S-01 four rounds and one narrow check, S-02 and S-03 two each · verdict: S-02 and S-03 PASS, S-01 FAIL · Medium found on S-01, in order: 2, 1, 0, 1, 1 · open: Medium 1 (S-01), accepted by Aqua as a known limit, none in S-02 and S-03 · Low: fixed 6, the others in DISCLOSED · not reproduced 0.
 SCENARIO-STATUS: S-01 NOT CONVERGING · S-02 EXECUTED · S-03 EXECUTED, 2 of 3. WAITING 0. NOT CONVERGING 1.
 LOOP LOG:
@@ -490,6 +490,6 @@ DISCLOSED:
 - S-03: a row whose miner dated it more than 20 minutes back counts as a late row, so the bound is wider for the next run, without a leap.
 - The browser gates ask for a browser this machine does not have. They ran against the installed Chromium through a folder outside the repo. No gate or config changed for it.
 - A local commit briefly held the reviewer's worktree as an embedded repository. It was taken out before anything was pushed.
-PR:
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/260 (draft, `PARTIAL:`)
 
 ## 8 · FEEDBACK (L2 to L3, read first)
