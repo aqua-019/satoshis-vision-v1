@@ -20,7 +20,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 -->
 
 ### S-01 · A very large pool, on a fresh or a warm server
-- status: NOT CONVERGING · 2026-12-22 · XMRIRISH-20261222-29 · #260 · its own stress passes at every point, before and after in section 7 of the handoff; one case with a lying node is open, accepted by Aqua as a known limit, follow-up row to come
+- status: RULED · 2026-12-22 · Aqua accepted the open case as a known limit; S-04 closes it
 - invariants: I-04
 - failing side: fails on main at 0a53b0e. At 4 MB/s every read has no list at 1,040 and 1,600 light transactions and at 170 heavy ones. With five fast nodes every read has no list at 170 heavy ones, and pulls 108 MB
 - break: readPool against five simulated nodes. Slow: one that never answers, one restricted, three honest, a fresh module load per read. Fast: five honest at 12 MB/s, one module load. Light is 1,500 bytes a transaction, heavy 9,500. Whole list 5.4 answer bytes per transaction byte, a batch 9.7, 150 ms to the first byte, a truthful content-length
@@ -51,3 +51,36 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - widths and languages: a feed, so none apply; English field names stay as they are
 - numbers: blocks that never get a row, for n = 3, 4 and 8, then 90 and 200. Now: 0, 1 and 5, then 87 and 197. Pass: 0 each time, within four runs for the first three, within 45 and 100 for the last two, and no run answers 500
 - pins: verify-record.mjs K2, K4, K17, M1, N6 and AT8 (the newest three first, and the jump guard)
+
+### S-04 · One node is wrong about the pool
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · wrong total called whole, of 540 reads a point: 193, 104, 305, 228 -> 0, 0, 0, 0; honest reads with no list 77 -> 67 of 2,160
+- invariants: I-07, I-04
+- failing side: fails on main at 1befb3e. With one of six simulated nodes wrong, 193 of 540 reads of a light pool and 305 of 540 of a heavy one give a wrong total and call it whole
+- break: readPool against six simulated nodes on a virtual clock, a random mix of fast, slow, restricted and dead ones, one of them wrong about the pool. Three fixed seeds, 60 sets of nodes each, three reads a set. Then the fixed cases of the follow-up to S-01
+- target: local
+- reach route: verify skill -> /live/mempool and the footer, on the built site with that answer behind /api/xmr/*
+- widths and languages: 390 and 1440 px; English, the only language
+- numbers: reads that call a wrong total whole, of 540 a point. Light, light with a block, heavy, heavy with a block. Now: 193, 104, 305, 228. Pass: 0 at each. With honest nodes, reads with no list: now 77 of 2,160 over the four points. Pass: no more than 77, and no read over 13 s
+- pins: verify-tx-parse.mjs L and S cases (who is asked, in what order) · verify-queue.mjs Q23 and X3 (the answer's fields, and one read for all shapes) · verify-record.mjs K9b (no sample of a part)
+
+### S-05 · One node is wrong about the height
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · one node 1,000 too high: +1,000 and 0 of 100 blocks listed -> 0 and 100, for one more question
+- invariants: I-08
+- failing side: fails on main at 1befb3e. One node 1,000 blocks too high moves the site's height by 1,000, and one that is 3 too high empties the block list
+- break: getVerifiedTipInfo, then /api/xmr/tip and /api/xmr/blocks, against four simulated nodes of which one is 3 or 1,000 too high, 1,000 too low or 5 behind, asked first or second
+- target: local
+- reach route: verify skill -> /live/mempool, /live/network and the footer, on the built site with those answers behind /api/xmr/*
+- widths and languages: 390 and 1440 px; English, the only language
+- numbers: how far the height is off, and how many of 100 blocks are listed. Now: +1,000 and 0. Pass: 0 and 100, with at most one more question when one node is wrong and none when all agree
+- pins: verify-tx-parse.mjs, the four height cross-check cases (two nodes only: the higher one, one height-mismatch line) · verify-record.mjs K17 (the jump guard)
+
+### S-06 · The block list is behind the height
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · the new block: not on the page after 25 height checks -> on it at the first one after the list holds it
+- invariants: I-09
+- failing side: fails on main at 1befb3e. After one list without the new block the page does not ask again for up to five minutes
+- break: the built site with a height that moves by one, and a block list that holds the new block only from the second request on, then only from the fifth
+- target: local
+- reach route: verify skill -> /live/mempool and /live/network
+- widths and languages: 390 and 1440 px; English, the only language
+- numbers: height checks between the list holding the new block and the page showing it. Now: more than 30. Pass: 1. With a list that never holds it: at most one pull a check, and no feed marked as failed
+- pins: verify-tiers.mjs and verify-tiers-dom.mjs (a still height costs no pull) · verify-stream.mjs phase B (one render a pull)
