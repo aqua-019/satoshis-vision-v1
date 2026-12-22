@@ -248,6 +248,9 @@
   text-transform: uppercase;
   color: var(--i50);
 }
+.mm .mm-proj .mm-hd {
+  margin-bottom: 10px;
+}
 .mm .mm-t {
   font: 500 12px var(--fm);
   letter-spacing: 0.1em;
@@ -724,6 +727,16 @@
 .mm .mm-vl.mm-stale {
   color: var(--ac);
 }
+.mm [data-mm-field="block"] .mm-vl:not(.mm-stale):not([data-mm-f="rest"]) {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mm [data-mm-field="tiles"] .mm-vl--l {
+  left: 4px;
+}
+.mm [data-mm-field="tiles"] .mm-vl--r {
+  right: 4px;
+}
 /* centred on the storm's 58px bar, 14px in from the right */
 .mm .mm-vl--bar {
   right: 0;
@@ -756,8 +769,9 @@
 .mm .mm-proj[data-mm-field="storm"] .mm-vw {
   right: 116px;
 }
-.mm .mm-vl--foot {
-  bottom: 5px;
+/* no tiles: in the next block's half, off the line */
+.mm .mm-proj[data-mm-field="tiles"] .mm-vw {
+  right: 50%;
 }
 .mm .mm-tip {
   max-width: calc(100% - 8px);
@@ -821,19 +835,6 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: visible;
-  }
-}
-@container mm (max-width: 699px) {
-  /* no room for it beside the bar's own figure */
-  .mm .mm-vl--foot {
-    bottom: 25px;
-  }
-  .mm .mm-wide {
-    display: none;
-  }
-  .mm .mm-vl--mid {
-    left: auto;
-    right: 15px;
   }
 }
 @container mm (min-width: 700px) {

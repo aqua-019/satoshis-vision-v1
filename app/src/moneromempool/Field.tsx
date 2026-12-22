@@ -30,6 +30,7 @@ import { readReducedMotion, useReducedMotion } from "@/design/useReducedMotion";
 import { DASH, UNAVAILABLE_WORDS, fI, type QueueAnswer, type QueueStatus } from "./model";
 import {
   FACES,
+  NARROW_W,
   PAD,
   REMEMBER_MS,
   TILE_COLS,
@@ -46,6 +47,7 @@ import {
   restWords,
   seatOf,
   stateWord,
+  strengthOf,
   tileParts,
   txAtSeat,
   type Drawn,
@@ -320,10 +322,6 @@ class Painter {
         c.fly = { t0: this.T, delay, T: T - delay };
       });
     } else if (txs.some((t) => shown.has(t.id))) this.crossFade(txs.length);
-    if (this.face !== "tiles") {
-      this.cv.dataset.flown = list.join(",");
-      this.cv.dataset.flights = String(Number(this.cv.dataset.flights ?? 0) + 1);
-    }
     this.wake();
   }
 
@@ -440,9 +438,6 @@ class Painter {
     ds.face = this.face;
     ds.hash = hash;
     ds.moving = String(this.running);
-    let seated = 0;
-    for (const g of this.grains.values()) if (g.still) seated += g.x.length;
-    ds.seated = String(seated);
     this.onInfo({
       word: stateWord({ drawn: d !== null, face: this.face, reduced: readReducedMotion(), drawable: this.drawable, moving: this.running }),
       hash,
@@ -640,13 +635,11 @@ class Painter {
     const half = s / 2;
     for (const g of this.grains.values()) {
       c.fillStyle = this.col[g.t.rank ?? 4];
-      if (g.still) {
-        // darker toward the collar, and every other transaction a step darker still
-        const up = Math.floor(g.t.start / geo.cols) / (geo.colRows || 1);
-        const shade = Math.min(4, Math.floor(up * 5) + (g.t.start & 1));
-        c.globalAlpha = 0.96 - shade * 0.11;
-      } else c.globalAlpha = Math.max(0, g.alpha);
-      for (let i = 0; i < g.x.length; i++) c.fillRect(g.x[i] - half, g.y[i] - half, s, s);
+      if (!g.still) c.globalAlpha = Math.max(0, g.alpha);
+      for (let i = 0; i < g.x.length; i++) {
+        if (g.still && (!i || (g.t.start + i) % geo.cols === 0)) c.globalAlpha = strengthOf(geo, g.t.start, g.t.start + i);
+        c.fillRect(g.x[i] - half, g.y[i] - half, s, s);
+      }
       if (g.still || g.gone) continue;
       // a short trail behind whatever is quick
       c.strokeStyle = this.col[g.t.rank ?? 4];
@@ -677,6 +670,10 @@ class Painter {
     c.setLineDash([4, 3]);
     line(geo.lipY);
     c.setLineDash([]);
+    // the fill's own level
+    c.globalAlpha = 0.35;
+    if (d.grains) line(PAD.t + geo.fh - Math.ceil(d.grains / geo.cols) * geo.pitch);
+    c.globalAlpha = 0.75;
     const end = nextEndRows(geo, d);
     if (end !== null) {
       c.strokeStyle = this.ink;
@@ -900,7 +897,7 @@ class Painter {
       const e = last.get(p.tx) === i ? 1 : 0;
       c.globalAlpha = (first.get(p.tx) as number) >= TILE_COLS / 2 ? 0.42 : 1;
       c.fillStyle = this.col[t.rank ?? 4];
-      c.fillRect(p.col * cw + 0.5, top + p.y * k + 0.5, cw - 1, Math.max(1, p.h * k - e));
+      c.fillRect(p.col * cw + 0.5, top + p.y * k + 0.5, cw - e, Math.max(1, p.h * k - e));
       if (t.id !== this.hover) return;
       c.globalAlpha = 1;
       c.strokeStyle = this.ink;
@@ -910,7 +907,8 @@ class Painter {
     c.setLineDash([4, 4]);
     c.strokeStyle = this.org;
     c.beginPath();
-    c.moveTo(Math.round(mid) + 0.5, 4);
+    // from under the labels that stand across it
+    c.moveTo(Math.round(mid) + 0.5, W < NARROW_W ? 44 : 22);
     c.lineTo(Math.round(mid) + 0.5, H - 2);
     c.stroke();
     c.setLineDash([]);
@@ -1040,7 +1038,9 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     at.current = { x: e.clientX - r.left, y: e.clientY - r.top };
     point();
   };
-  const onLeave = () => {
+  // a finger that lifts has not gone elsewhere: its line stays until the next touch
+  const onLeave = (e: React.PointerEvent) => {
+    if (e.type === "pointerleave" && e.pointerType === "touch") return;
     at.current = null;
     point();
   };
@@ -1068,6 +1068,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   const geo = info.geo;
   const tops = geo && drawn ? labelTops(geo, nextEndRows(geo, drawn)) : null;
   const lip = drawn ? `lip · the median · ${fig.median}` : "";
+  const narrow = geo !== null && geo.w < NARROW_W;
   const collar = drawn ? `collar · the limit · ${(drawn.limit / 1000).toFixed(1)} KB` : "";
 
   return (
@@ -1096,7 +1097,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
         </span>
       </div>
 
-      <div className="mm-ves" ref={ves} onPointerMove={onPoint} onPointerDown={onPoint} onPointerLeave={onLeave}>
+      <div className="mm-ves" ref={ves} onPointerMove={onPoint} onPointerDown={onPoint} onPointerLeave={onLeave} onPointerCancel={onLeave}>
         <canvas ref={cv} role="img" aria-label={faceLabel(face, h, fig, words)} />
         {words ? (
           <span className="mm-vw" data-mm-f="words">
@@ -1123,16 +1124,16 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
             <span className="mm-vl mm-vl--bar" data-mm-f="bar" style={{ bottom: 5 }}>
               {Math.round(fig.nextWeight / 1000)}/{Math.round((drawn as Drawn).median / 1000)} KB
             </span>
-            {rest ? <span className="mm-vl mm-vl--l mm-vl--end mm-vl--foot" data-mm-f="rest">{rest}</span> : null}
+            {rest ? <span className="mm-vl mm-vl--l mm-vl--end" data-mm-f="rest" style={{ bottom: narrow ? 25 : 5 }}>{rest}</span> : null}
           </>
         ) : null}
         {tops && face === "tiles" ? (
           <>
-            <span className="mm-vl mm-vl--l" style={{ top: 3 }}>
-              ← <span className="mm-wide">highest </span>fee<span className="mm-wide"> first</span>
+            <span className="mm-vl mm-vl--l" style={{ top: narrow ? 24 : 3 }}>
+              {narrow ? "← fee" : "← highest fee first"}
             </span>
             <span className="mm-vl mm-vl--r" data-mm-f="collar" style={{ top: 3 }}>{collar}</span>
-            <span className="mm-vl mm-vl--lip mm-vl--mid" data-mm-f="lip" style={{ top: 24 }}>{lip}</span>
+            <span className={`mm-vl mm-vl--lip ${narrow ? "mm-vl--r" : "mm-vl--mid"}`} data-mm-f="lip" style={{ top: 24 }}>{lip}</span>
             {rest ? <span className="mm-vl mm-vl--r mm-vl--end" data-mm-f="rest" style={{ bottom: 8 }}>{rest}</span> : null}
           </>
         ) : null}

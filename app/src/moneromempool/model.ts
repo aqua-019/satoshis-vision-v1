@@ -649,10 +649,10 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
   return [height, mempool, fee, next, hashrate, weight, fill, peers];
 }
 
-/** The chain cell's one line about the queue answer the slabs and forecast show. */
 /** The age of a held list, "" for any other state. */
 export const ageNote = (qs: QueueStatus): string => (qs.kind === "stale" ? `pool list ${fAge(qs.age)} old` : "");
 
+/** The chain cell's one line about the queue answer the slabs and forecast show. */
 export function queueNote(qs: QueueStatus): string {
   if (qs.kind === "unavailable") return UNAVAILABLE_WORDS[qs.reason];
   const parts: string[] = [];

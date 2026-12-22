@@ -29,6 +29,8 @@ export const REMEMBER_MS = 30_000;
 /** Inside the vessel: room for the mouth above, a hair on the other sides. */
 export const PAD = { l: 8, r: 14, t: 26, b: 8 } as const;
 /** A label's box in the vessel, px. */
+/** Below this width the storm's and the tiles' longer labels do not fit side by side. */
+export const NARROW_W = 440;
 export const LABEL_H = 18;
 
 export const grainsOf = (weight: number): number => Math.max(1, Math.round(weight / GRAIN_WEIGHT));
@@ -138,6 +140,13 @@ export interface Geometry {
  * pitch falls by halves. `grains` is asked for because a grain is a rounding:
  * many light transactions can need a few more seats than the limit's own.
  */
+/** A seated grain's strength: faint at the floor, full under the collar, in five
+ *  steps, and every other transaction a step fainter, so neighbours read apart. */
+export function strengthOf(geo: Geometry, start: number, seat: number): number {
+  const up = Math.min(1, (Math.floor(seat / geo.cols) + 0.5) / (geo.colRows || 1));
+  return 0.96 - 0.11 * Math.min(4, Math.min(4, Math.floor((1 - up) * 5)) + (start & 1));
+}
+
 export function geometryOf(w: number, h: number, median: number, limit: number, grains = 0): Geometry {
   const fw = Math.max(20, w - PAD.l - PAD.r);
   const fh = Math.max(20, h - PAD.t - PAD.b);

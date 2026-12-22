@@ -25,7 +25,7 @@
  */
 
 import * as React from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { matchPath, Outlet, useLocation } from "react-router-dom";
 import { NavTop } from "./NavTop";
 import { BottomTabBar } from "./BottomTabBar";
 import { NetRail } from "./NetRail";
@@ -34,6 +34,7 @@ import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
 import { ChromeStatus } from "@/design/ChromeStatus";
 import { shellFor } from "@/routes/shell";
+import { R } from "../../scripts/routes.mjs";
 
 function RouteChrome(): null {
   useRouteChrome();
@@ -47,7 +48,7 @@ export function SiteLayout() {
   // MM-2: the V7 mempool page (`?mm=1`, pages/MempoolPage.tsx) has no left rail,
   // but it shares its route with Classic, which keeps one. This line goes at the
   // swap (MM-6), when the route table can say so.
-  const rail = shell.rail && new URLSearchParams(search).get("mm") !== "1";
+  const rail = shell.rail && !(matchPath(R.LIVE_MEMPOOL, pathname) && new URLSearchParams(search).get("mm") === "1");
 
   return (
     <div
