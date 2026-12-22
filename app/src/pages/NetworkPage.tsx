@@ -70,8 +70,8 @@ function fmtPcnB(v: number): string {
 /** Accumulate a session rolling buffer: append `sample` whenever `key` changes,
  *  capped at `cap`. The ref-guard dedupes React StrictMode's double-invoke and
  *  ignores no-op re-renders where `key` is unchanged. */
-function useSessionSeries(sample: number, key: number, cap = 120): number[] {
-  const [buf, setBuf] = React.useState<number[]>(() => [sample]);
+function useSessionSeries<T>(sample: T, key: number, cap = 120): T[] {
+  const [buf, setBuf] = React.useState<T[]>(() => [sample]);
   const lastKey = React.useRef(key);
   React.useEffect(() => {
     if (lastKey.current === key) return;
@@ -277,7 +277,8 @@ export function NetworkPage() {
   const seededPreReady = React.useRef(!poolReady);
   // Gated on the MEMPOOL endpoint: this series counts the pool, so a cold
   // /api/xmr/network used to blank a chart whose data was arriving fine.
-  const mempoolSeries = poolReady ? (seededPreReady.current ? mempoolBuf.slice(1) : mempoolBuf) : [];
+  // A read that nobody could count is no sample.
+  const mempoolSeries = poolReady ? (seededPreReady.current ? mempoolBuf.slice(1) : mempoolBuf).filter((n) => n !== "—") : [];
   // BLOCKS_CAP is now 100 (Sediment); these mini-charts intentionally keep the recent 14-block window.
   const recentBlocks = data.blocks.slice(0, 14);
   const diffSeries = recentBlocks.map((b) => b.difficulty).reverse();          // oldest → newest
@@ -728,7 +729,7 @@ export function NetworkPage() {
             {(() => {
               if (data.mempool.length) return (
                 <p className="mono dim" style={{ fontSize: "var(--fs-mono)", marginTop: 6, color: "var(--ink-40)" }}>
-                  Over <b className="acc">{data.mempool.length}</b>{data.pool ? ` of ${data.pool.tx_count}` : null} mempool tx · median fee marked on-chart
+                  Over <b className="acc">{data.mempool.length}</b>{data.pool ? ` of ${poolCount(data)}` : null} mempool tx · median fee marked on-chart
                 </p>
               );
               const reason = emptyReason(data.status, KEYS_MEMPOOL_FEES);

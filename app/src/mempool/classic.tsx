@@ -1,7 +1,7 @@
 // AUTO-PORTED from mempool/classic.jsx
 // Run `npm run port` to refresh. Manual fixups land in MIGRATION.md.
 import * as React from "react";
-import { fmtAgeS, fmtBytes, poolBytes, poolCount, shortHash as ShortHash } from "@/data/types";
+import { fmtAgeS, fmtBytes, poolBytes, shortHash as ShortHash } from "@/data/types";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
 import { hasData, type FeedStatusMap } from "@/data/feed-status";
 import type { Block, MoneroLive, PoolTotals, Tx } from "@/data/types";
@@ -493,7 +493,7 @@ const chipStyle = (active: boolean, color = "var(--tk-accent)"): React.CSSProper
 
 export function ClassicProjBlock({ buckets, data }: { buckets: ClassicBuckets; data: MoneroLive }) {
   const reduceMotion = useReducedMotion();
-  const waiting = poolCount(data);
+  const waiting = data.pool?.tx_count ?? data.mempool.length;
   const proj = projectedOf(data);
   const weightLimit = data.blockWeightLimit || 0;
   const fill = proj && weightLimit > 0 ? Math.min(1, proj.bytes / weightLimit) : null;
@@ -617,8 +617,8 @@ type FeedTierFilter = "all" | ClassicTier["id"];
 
 export interface ClassicTxFeedProps {
   mempool: Tx[];
-  /** the whole pool's count while `mempool` is only a part of it, else null */
-  waiting: number | null;
+  /** the whole pool's count while `mempool` is only a part of it, or words where nobody knows it; else null */
+  waiting: number | string | null;
   onPickTx: (id: string) => void;
   tiers: number[];
   trackedTxId: string | null;
@@ -801,7 +801,7 @@ export function ClassicLanding({ data, onPickTx, trackedTxId }: ClassicLandingPr
       <ClassicCaption />
       <ClassicProjBlock buckets={buckets} data={data} />
       <ClassicFeeDepth buckets={buckets} />
-      <ClassicTxFeed mempool={data.mempool} waiting={data.pool && data.pool.tx_count} onPickTx={onPickTx} tiers={buckets.tiers} trackedTxId={trackedTxId} status={data.status} />
+      <ClassicTxFeed mempool={data.mempool} waiting={data.pool && (data.pool.tx_count ?? "a part of the")} onPickTx={onPickTx} tiers={buckets.tiers} trackedTxId={trackedTxId} status={data.status} />
     </div>
   );
 }

@@ -26,3 +26,6 @@ Form: `R-01 · YYYY-MM-DD · <text> · source <§8 round | chat | PR>`
 - I-04 · 2026-12-22 · While at least two honest nodes answer, a pool read returns a list within 13 s (its 12 s budget and the last answer), whole or marked partial · source Aqua, 2026-12-22
 - I-05 · 2026-12-21 · A count shown or stored as a total covers everything it names. A partial read is marked partial, or not stored · source Aqua, 2026-12-21
 - I-06 · 2026-12-21 · Every block a node can still serve gets a row in the block record while it is inside the record's 720 blocks · source Aqua, 2026-12-21
+- I-07 · 2026-12-22 · A pool is called whole only when no two other nodes contradict its size. While a second node answers, a size that nobody confirms is marked as a part · source Aqua, 2026-12-22
+- I-08 · 2026-12-22 · While three nodes answer and two agree, a height the site shows or works from is one that two nodes give, within two blocks · source Aqua, 2026-12-22
+- I-09 · 2026-12-22 · A new block is on the page at the first height check after the block list holds it · source Aqua, 2026-12-22

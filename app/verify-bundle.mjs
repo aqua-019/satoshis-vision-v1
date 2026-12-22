@@ -1878,7 +1878,9 @@ const ROUTE_BUDGET_GZ = {
   //   ProtocolDetail. It is the cheapest new route in the Phase 4 series
   //   because it mints almost no markup of its own — the body is a component
   //   that already existed and the data is FUTURE_PROTOCOLS unchanged.
-  '/future/protocol':       110_000, // -14 (V7-00b degraded-200 readers): raised 109_750 -> 110_000 (measured 109,867 B gz via eager entry)
+  '/future/protocol':       110_250, // -14 (V7-00b degraded-200 readers): raised 109_750 -> 110_000 (measured 109,867 B gz via eager entry)
+  //   -30: raised 110_000 -> 110_250. The words for a pool only partly known and the chain
+  //   tier's condition are in the eager entry: 109,993 -> 110,021 B gz with this release's label.
   //   RAISED WHILE GREEN, and the reason is the same one p4·02 gave for cssGz.
   //   The audit finding and Carrot's re-derivation land in ProtocolDetail and
   //   in data.ts's chunk, both of which this route carries, and they took the
@@ -1898,7 +1900,8 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes) crossed
      it by 10 B. 93,000 restores 990 B margin. Note: /about/sources holds
      under 98,000 (97,934 B, 66 B margin) and is deliberately NOT raised while green. */
-  '/operate/node':           93_250, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
+  '/operate/node':           93_500, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
+  //   -30: raised 93_250 -> 93_500, same cause as /future/protocol above: 93,250 -> 93,267 B gz.
   // p4·04: NEW ROW — the 15th route. Built 97,918 on the FINAL tree, margin
   //  3,082. Set from measurement, never by eye, for the reason the row below
   //  states: a first budget chosen by eye is a ceiling nobody can later argue

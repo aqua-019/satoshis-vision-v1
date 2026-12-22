@@ -1,7 +1,7 @@
 // verify-tiers-dom.mjs — DOM gate for v6.0.6 "TIERED POLLING".
 //
 // Drives the BUILT app (vite preview @ :4173) with the network mocked at the
-// page level and every /api request counted, proving the four behaviours the
+// page level and every /api request counted, proving the five behaviours the
 // tiering exists for:
 //
 //   A. cadence      — the fast endpoints poll ~5× more often than the chain
@@ -14,6 +14,8 @@
 //      resumes with an immediate catch-up tick.
 //   D. degrade      — with every route dead, last-good values stay on screen
 //      behind a STALE indicator (no blanking, no invented numbers).
+//   E. late list    — a block list that is behind the height is asked for again
+//      at the next height check, until it holds the new block (S-06 / I-09).
 //
 // Cadence is asserted as a RATIO, not wall-clock counts, so the gate isn't
 // flaky under CI load. Tiers are compressed via the documented
@@ -115,9 +117,9 @@ function bucket(url) {
    assertions check, so the behaviour under test is unchanged. */
 const TEST_TIERS = { fast: 300, chain: 1500, market: 6000 };
 
-async function setup({ count = true } = {}) {
+async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, network = () => FIX.network, blocks = () => FIX.blocks } = {}) {
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
-  await p.addInitScript((t) => { window.__XMR_TIER_MS__ = t; }, TEST_TIERS);
+  await p.addInitScript((t) => { window.__XMR_TIER_MS__ = t; }, tiers);
   const hits = {};
   let dead = false;
   await p.route('**/api/**', (route) => {
@@ -126,11 +128,11 @@ async function setup({ count = true } = {}) {
     if (count) hits[k] = (hits[k] || 0) + 1;
     if (dead) return route.abort();
     const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
-    if (k === 'network') return json(FIX.network);
-    if (k === 'tip') return json({ height: tipHeight, target: 120, difficulty: FIX.network.difficulty });
+    if (k === 'network') return json(network());
+    if (k === 'tip') return json({ height: tip(), target: 120, difficulty: FIX.network.difficulty });
     if (k === 'fees') return json({ tiers: FIX.network.fee_tiers });
     if (k === 'mempool') return json(FIX.mempool);
-    if (k === 'blocks') return json(FIX.blocks);
+    if (k === 'blocks') return json(blocks());
     if (k === 'coingecko') {
       if (url.includes('simple%2Fprice') || url.includes('simple/price')) return json(FIX.price);
       return route.abort();
@@ -232,6 +234,76 @@ async function setup({ count = true } = {}) {
   ok(body.includes(H.toLocaleString('en-US')), 'D: last-good height is RETAINED (no blanking, no invention)');
   ok(!/\$0\.00/.test(body) && !body.includes('NaN'), 'D: no fabricated zeros or NaN while stale');
   await p.close();
+}
+
+/* ── Scenario E: the block list is behind the height ──────────────────────
+   /tip and /blocks are cached apart and can come from different nodes, so the
+   list pulled on a height change can still lack the new block. Marking the
+   height as handled anyway left the block off the page for up to five minutes.
+   Every number here is a count of requests, so a slow runner cannot move it. */
+{
+  const showsBlock = (p, h, timeout) => p.waitForFunction((t) =>
+    !!document.querySelector(`[aria-label^="Block ${t},"]`)
+      || [...document.querySelectorAll('.table-scroll span.acc')].some((e) => e.textContent === t),
+  h.toLocaleString('en-US'), { timeout }).then(() => true, () => false);
+
+  // Wait for a number of height checks, not for a time.
+  const untilChecks = async (p, hits, n) => { for (let i = 0; i < 100 && hits.tip < n; i++) await p.waitForTimeout(100); };
+
+  const lateList = async (path, behind) => {
+    let moved = false, served = 0, checksAtLast = 0, checksUntilAsked = null;
+    const page = await setup({
+      tiers: { ...TEST_TIERS, chain: 400 },
+      tip: () => (moved ? H + 1 : H),
+      network: () => ({ ...FIX.network, height: moved ? H + 2 : H + 1 }),
+      blocks: () => {
+        if (!moved) return FIX.blocks;
+        if (served < behind) { served++; checksAtLast = page.hits.tip; return FIX.blocks; }
+        checksUntilAsked ??= page.hits.tip - checksAtLast;
+        return [{ ...FIX.blocks[0], height: H + 1 }, ...FIX.blocks];
+      },
+    });
+    const { p, hits } = page;
+    await p.goto(base + path, { waitUntil: 'load' });
+    const before = await showsBlock(p, H, 15000) && !(await showsBlock(p, H + 1, 1));
+    moved = true;
+    return { p, hits, before, from: { tip: hits.tip, blocks: hits.blocks }, asked: () => checksUntilAsked };
+  };
+
+  const caughtUp = async (path, behind) => {
+    const { p, hits, before, from, asked } = await lateList(path, behind);
+    const shown = await showsBlock(p, H + 1, 8000);
+    const pulls = hits.blocks - from.blocks;
+    ok(before && asked() === 1,
+      `E: ${path}, list ${behind} request(s) behind — asked for again at the first height check after it holds the block (${asked() ?? 'never'})`);
+    ok(before && shown && pulls === behind + 1,
+      `E: ${path}, list ${behind} request(s) behind — the new block is on the page after ${pulls} pull(s), one a check`);
+    const checks = hits.tip, quiet = hits.blocks;
+    await untilChecks(p, hits, checks + 3);
+    ok(shown && hits.tip - checks >= 3 && hits.blocks === quiet,
+      `E: ${path}, once the list has caught up a still height costs no pull (${hits.blocks - quiet} over ${hits.tip - checks} checks)`);
+    await p.close();
+  };
+
+  const neverCatchesUp = async (path) => {
+    const { p, hits, before, from } = await lateList(path, Infinity);
+    await untilChecks(p, hits, from.tip + 6);
+    const checks = hits.tip - from.tip, pulls = hits.blocks - from.blocks;
+    /* The source tags say "stale" once a feed that had answered is marked as failed.
+       Not the footer, which hears /network only, and not the word anywhere on the
+       page: this one carries it at all times. */
+    const marks = await p.evaluate(() => ({ tags: document.querySelectorAll('.prov-tag').length, failed: document.querySelectorAll('.prov-fresh--stale').length,
+      samples: document.body.textContent.match(/Hashrate · session · (\d+) sample/i)?.[1] }));
+    ok(before && checks >= 6 && pulls >= 2 && pulls <= checks,
+      `E: ${path}, a list that never holds the block costs at most one pull a check (${pulls} pulls, ${checks} checks)`);
+    ok(marks.tags > 0 && marks.failed === 0,
+      `E: ${path}, and no feed is marked as failed for it (${marks.failed} of ${marks.tags} source tags)`);
+    ok(before && pulls >= 2 && marks.samples === '2',
+      `E: ${path}, and the hashrate chart gets one sample a height, not one a pull (${marks.samples} for 2 heights and ${pulls + 1} pulls)`);
+    await p.close();
+  };
+
+  await Promise.all([caughtUp('/live/mempool', 1), caughtUp('/live/network', 4), neverCatchesUp('/live/network')]);
 }
 
 await b.close();

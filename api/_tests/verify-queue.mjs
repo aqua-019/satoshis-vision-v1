@@ -14,7 +14,7 @@
  * on any URL it does not serve.
  *
  * Every named case of the handoff (§3 item 7) is ONE assertion whose label
- * starts with its case ID (Q1…Q23), so the record can map them 1:1; X1…X7
+ * starts with its case ID (Q1…Q23), so the record can map them 1:1; X1…X8
  * are this gate's own additions, named the same way. A case's sub-checks are
  * aggregated and every failing one is printed, and a throw inside a case is
  * that case's failure, never a skip.
@@ -721,7 +721,7 @@ await runCase('Q23 unchanged · handleMempool deep-equal to its pre-split result
   c.t(isDeepStrictEqual(xmr.shapeMempool(await readPool(deps())), await handleMempool(deps())), 'shapeMempool(readPool) = handleMempool');
 });
 
-/* ── X1–X7 · this gate's own ───────────────────────────────────────────── */
+/* ── X1–X8 · this gate's own ───────────────────────────────────────────── */
 
 await runCase('X1 differential · api/_queue.js agrees with the reference fill on 300 seeded random pools', async (c) => {
   let pools = 0;
@@ -839,6 +839,23 @@ await runCase('X7 a row with no usable weight or fee · in no block, counted, id
   const sum = out.blocks.reduce((s, b) => s + b.tx_count, 0) + out.beyond.tx_count + out.excluded_double_spend + out.excluded_incomplete;
   c.t(sum === out.txs_total, `identity ${sum} = ${out.txs_total}`);
   c.t(shapeSeat(fakeRead(rows), hex64(2)).excluded === 'incomplete', 'seat says why');
+});
+
+await runCase('X8 tip_height · the newest block as the read found it, or null, and no call of its own', async (c) => {
+  const info = { block_weight_limit: LIMIT, height: 3833200 };
+  const txs = [poolEntry(1)];
+  const calls = []; const plain = [];
+  const out = await handleMempoolQueue(directDeps({ txs, info, calls }));
+  const pool = await handleMempool(directDeps({ txs, info, calls: plain }));
+  c.t(out.pool_list === 'ok' && out.tip_height === 3833199, `one below get_info's height (got ${out.tip_height})`);
+  c.eq(calls.slice().sort(), plain.slice().sort(), 'the calls are those of /mempool');
+  c.t(!('tip_height' in pool), '/mempool has no such field');
+  const failed = await handleMempoolQueue(directDeps({ txs, info, fail: true }));
+  c.t(failed.pool_list === 'unavailable' && failed.tip_height === 3833199, `a failed list does not take it away (${failed.pool_list}, ${failed.tip_height})`);
+  for (const [what, i] of [['no get_info', null], ['no height', { block_weight_limit: LIMIT }], ['a height of 0', { height: 0 }], ['text', { height: '3833200' }], ['a fraction', { height: 3833200.5 }]]) {
+    const o = await handleMempoolQueue(directDeps({ txs, info: i }));
+    c.t(o.tip_height === null, `${what}: null (got ${o.tip_height})`);
+  }
 });
 
 globalThis.fetch = realFetch;
