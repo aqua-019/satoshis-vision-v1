@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261221-28
 branch: claude/dazzling-pasteur-40ucln
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "The V7 branch has everything that is live: the v6 stack, the pool names and the busy-mempool fix."
@@ -115,15 +115,15 @@ scripts/check.sh
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The branch's first new commit is one merge commit with the parents `203f56a` and `753a460`. Fails when: the merge was squashed or rebased, or the parent is a later commit of `main`.
-- [ ] Between `203f56a` and the merge commit exactly 40 paths differ: the 38 above, `ci.yml` and `siteVersion.ts`. Fails when: one is missing, or any other path is listed.
-- [ ] The 38 files equal `main`'s copy at `753a460`, byte for byte. Fails when: a diff of those paths against `753a460` prints a line.
-- [ ] `ci.yml` has `v7` under both triggers and the `verify-viewkey` step, and `siteVersion.ts` differs from the copy at `203f56a` only in the number 256. Fails when: either side's change is gone.
-- [ ] Under `app/` and `docs/`, the only path that differs from `203f56a` is `app/src/data/siteVersion.ts`. Fails when: any V7 page, gate or mockup changed, or one of the nine removed mempool views is back.
-- [ ] `bash .claude/hooks/gate-selftest.sh` reports 0 failed, and the section 6 commands exit 0 with no ceiling moved.
-- [ ] The `verify` skill was run on a local build of `/live/mempool` and `/live/mempool?mm=1`, with the steps in section 7. Fails when: either page does not draw, or throws an uncaught error.
-- [ ] Re-judged in a fresh context by `director-quality`, who compares the merge commit with its two parents and does not review the merged code again. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:`, and `status:` is `done`.
+- [x] The branch's first new commit is one merge commit with the parents `203f56a` and `753a460`. Fails when: the merge was squashed or rebased, or the parent is a later commit of `main`.
+- [x] Between `203f56a` and the merge commit exactly 40 paths differ: the 38 above, `ci.yml` and `siteVersion.ts`. Fails when: one is missing, or any other path is listed.
+- [x] The 38 files equal `main`'s copy at `753a460`, byte for byte. Fails when: a diff of those paths against `753a460` prints a line.
+- [x] `ci.yml` has `v7` under both triggers and the `verify-viewkey` step, and `siteVersion.ts` differs from the copy at `203f56a` only in the number 256. Fails when: either side's change is gone.
+- [x] Under `app/` and `docs/`, the only path that differs from `203f56a` is `app/src/data/siteVersion.ts`. Fails when: any V7 page, gate or mockup changed, or one of the nine removed mempool views is back.
+- [x] `bash .claude/hooks/gate-selftest.sh` reports 0 failed, and the section 6 commands exit 0 with no ceiling moved.
+- [x] The `verify` skill was run on a local build of `/live/mempool` and `/live/mempool?mm=1`, with the steps in section 7. Fails when: either page does not draw, or throws an uncaught error.
+- [x] Re-judged in a fresh context by `director-quality`, who compares the merge commit with its two parents and does not review the merged code again. No finding of Medium or higher is left.
+- [x] Section 7 is filled, with a `LOG-LINE:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -142,22 +142,55 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: DONE
+MODEL: the lead on the session's configured model, and `director-quality` on the model pinned for its seat. The reviewer's own MODEL line agreed with its pin. No fallback, no other seat.
+EFFORT: `director-quality` xhigh, as pinned in its agent file, no per-call override. `printenv CLAUDE_EFFORT` printed `xhigh` for the lead, not the `max` that the lineup names.
+GATE-TALLY: evaluated 10 boxes, 1 open. The open one asks for a green CI on the commit that holds this report, so it cannot be ticked here; the pull request carries the result. No try of 3 was used.
+REVIEW: `director-quality` · fresh context yes · 1 round, PASS · Important 0 · Nits 0 · not reproduced 0. It compared the merge commit with its two parents and did not review the merged code again. Its three pre-existing notes are under SEEN ON THE WAY.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
+LOOP LOG: none, no round failed
+DECISIONS: none open. Nothing was blocked.
 LOG-LINE:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
+- XMRIRISH-20261221-28 · done · v7 — `main` at 753a460 brought into v7 by one merge commit (626b249, parents 203f56a and 753a460, no conflict, no hand edit): the AQUA v6 stack (#255), pool names by view key and fee rows that catch up (#254), and transaction lists read up to 8 MB (#256); 40 paths, of which 38 are main's copies byte for byte, ci.yml keeps v7 under both triggers and gains the view-key step, siteVersion.ts moves SITE_PR 252 -> 256 with SITE_REL still 0; under app/ and docs/ nothing else changed; director-quality PASS, 0 findings; typecheck, build, verify:static, verify:bundle 41/41 at unchanged ceilings, all 15 api/_tests and the gate self-test green · PR #257
+LEDGER-LINE: none proposed
+INFERRED: 0 of 2 corrected.
+- The order in section 4 (draft first, then this commit) is used in place of the exit order in `CLAUDE.md`, as this handoff says.
+- "The section 6 commands exit 0" is taken as each command's own exit code, recorded one by one.
+SCOPE SWEEP: the 40 merged paths and this file. No dependency added, no other edit, nothing under OUT touched.
 DISCLOSED:
-PR:
+- One read was refused by the deny rule on `gh api` calls that contain the word "merge": a comparison of the two branches, whose output field is called `merge_base_commit`. It was not tried another way. The merge base was proven from the local clone instead: it is `17b4690`, the clone is shallow, and no shallow boundary lies in either side's range.
+- The lead's first page probe reported an uncaught `setAttribute` error on every page. The cause is the probe's theme helper, `newThemedPage` in `app/verify-lib.mjs`, which runs before the document has a root element: the same error appears on `/robots.txt`. Ten visits without the helper gave no error, and an error planted on purpose was caught. The helper is not changed.
+- The preview was read through the Vercel connector, which makes a temporary share link that expires within 23 hours. Nothing was changed there.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/257, a draft into `v7`
 
-Also give: the merge commit's full hash and its two parents · the bundle table's `lazyJsRaw` line.
+THE MERGE COMMIT: `626b24963f64d72fadeaaea28e9b8997c9d36315`
+- parents `203f56a6a2deac42b9db76506d4742cd6739d131` and `753a4604bb95f8b61b2f8d8d5f1307a6a446641e`, in that order. `origin/v7` and `origin/main` were at exactly these two when the branch was pushed.
+- Its tree, `d6f20c6b4764d4ef7add6207c9ce432fb48a7d6d`, is the one `git merge-tree` writes from the two parents by itself.
+- 40 paths against `203f56a`: 27 changed, 13 added, 0 removed. The 38 listed paths against `753a460`: 0 lines, in content and file mode. The same probe against `203f56a` prints 38, so it can fail.
+
+THE BUNDLE TABLE: `lazyJsRaw        803.21      803.22    100%` (KB), which is 822,483 of 822,500 bytes. No ceiling moved; `verify-bundle.mjs` is unchanged from `203f56a`.
+
+SECTION 6: `typecheck` 0 · `build` 0 · `verify:static` 0 · `verify:bundle` 0, 41 passed · the 15 API gates 0 each · `gate-selftest.sh` 34 of 34, 0 failed.
+
+THE `verify` SKILL'S STEPS, run on 22 Dec:
+- `/live/mempool` by typed URL · 390, 768 and 1440 in `classic`, 1440 in `indigo` and `phosphor` · Classic draws with the search box, the tiles (blank while loading), the confirmation ribbon (dashes) and the fee cards; no sideways scroll of the document.
+- `/live/mempool` through the nav from `/learn` · 1440, `classic` · the same page.
+- `/live/mempool?mm=1` by typed URL · the same widths and themes · the MoneroMempool page draws: eight strip figures, two slabs that say "the pool read failed", "No forecast". Nothing links to it, so there is no nav arrival. The MEAN and MEDIAN switch was pressed once and answered.
+- Console on both: no uncaught error. The only messages are the failed `/api/` reads (501 from the local server). No request to another host.
+- Broken once, both pages: every `/api/` read cut off and the window shrunk from 1440 to 390 while loading. Both still draw. The MoneroMempool page shows dashes only.
+- The label reads `v6 · r0`, as before: `SITE_PR` is not shown on `v7`.
+- The branch preview of `5882069`, live nodes: `/api/xmr/mempool/queue` 200, `pool_list: ok`, 120 of 120 transactions, complete, eight projected blocks · `/api/feeds?src=blockfees` 200, live, with the 19 fields in the order V7's page accepts · `/api/feeds?src=blockattr` 200, live, 152 blocks, 74 of them named · `/api/xmr/mempool/queue?x=1` 400.
+- Shots were taken in a scratch folder and are not committed.
+- UNVERIFIED: the two pages in a browser with live data, because the preview was read route by route and not opened in one · a live list above 2 MB, because the pool held 120 transactions · the upstream-down case on the preview, which needs the nodes themselves down · motion, because no page code changed · the browser gates, which are left to CI.
+
+SEEN ON THE WAY, not changed. All of it was there before this merge:
+- `CLAUDE.md` still describes `verify-fit`, `FitView`, `useMemCanvas` and the ten mempool views, which `v7` removed. Sessions on `v7` will read that as current.
+- `app/scripts/verify-all.mjs` says it runs every gate CI reaches, but lists 7 of the 15 API gates.
+- With no answer from any node, Classic's fee cards say "0 TX" and "no tx at this tier". That is a zero no node reported. -26 saw the same on `main`.
+- A comment in `api/xmr.js` names `api/verify-history.mjs`, which is now in `api/_tests/`.
+- For MM-2: V7's page is the first browser reader of `/api/xmr/mempool/queue`. With the 8 MB cap, a cache miss on a busy pool can fetch a large list for that route as well as for `/api/xmr/mempool`. Both are cached for 3 s. By reading, not measured.
+
+GATE NOTES: `stop-gate.sh --ci` against `origin/v7` judges this handoff only. The two it reports as left out are -25 and -26, which came in with the merge; -15 and -19 are not touched by this branch, so it does not look at them.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
