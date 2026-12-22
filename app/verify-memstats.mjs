@@ -705,6 +705,32 @@ R.group('7 · the whole pool, and words when nobody has read it');
   same('7h [part, no weight from any node] strip at 390 px', `${v.classic.stripText} (${v.classic.strip.bytes || 'no value'})`, '2.50K — 511s — (no value)');
   same('7h [part, no weight from any node] Network claims no backlog', `${v.network.tile} · ${v.network.tileSub} · ${v.network.backlog}`, '2501 tx · — · (none)');
 
+  // 7i · a part whose size nobody knows: another node holds another number and nobody can tell which is
+  // right (I-07). Its 100 rows are no figure for the pool, so every page has a dash where that stood, or
+  // says "a part", at 390 and at 1440 px. The next whole list reads as it always did.
+  const inDoubt = { ...pool(412), tx_count: null, bytes_total: null, fee_histogram: null, projected_block: null, median_fee_rate: null, oldest_tx_age_seconds: null, pool_complete: false };
+  const says = (x) => [`${x.tile} ${x.tileSub}`, x.stripText, x.next, x.head].join(' | ');
+  await tabs.network.clock.setFixedTime(new Date(clock + 3000)); // its session chart takes a sample whenever the time of the answer moves
+  v = await show(inDoubt, { until: everywhere('—') });
+  const inDoubtSays = '100 a part | 100 — — — | — | NEXT · — TXS | showing 14 of 100 listed · a part of the tx in mempool';
+  same('7i [in doubt] strip, NEXT card and list head at 390 px', says(v.classic), inDoubtSays);
+  same('7i [in doubt] Home, auction, Network tile and backlog', [v.home.tile, v.auction.tile, v.network.tile, v.network.tileSub, v.network.backlog].join(' | '), '— tx | — tx | — tx | — | (none)');
+  for (const id of Object.keys(PATHS)) same(`7i [in doubt] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL —');
+  same('7i [in doubt] rail', `${v.network.depth} | ${v.network.txPool}`, '— tx | — · —');
+  same('7i [in doubt] Network panel head and fee caption', (v.network.all.match(/— tx now|Over \d+ of — mempool tx/g) ?? []).join(' | '), '— tx now | Over 100 of — mempool tx');
+  same('7i [in doubt] Network session chart takes no sample of it, last point', v.network.session, '2500');
+  await tabs.classic.setViewportSize({ width: 1440, height: 900 });
+  await tabs.classic.waitForTimeout(300);
+  same('7i [in doubt] the same at 1440 px', says(await read(tabs.classic)), inDoubtSays);
+  await tabs.auction.goto(`${base}/live/mempool?v=reactor`, { waitUntil: 'load' }); // one of the two with the strip in one line
+  const line = await tabs.auction.waitForFunction(() => document.querySelector('span[data-memstat="mempool"]')?.parentElement.textContent.match(/^\d+ .*/)?.[0], null, { timeout: 15000 }).then((h) => h.jsonValue(), () => '(missing)');
+  same('7i [in doubt] the one-line strip', line, '100 of the mempool');
+  await tabs.network.clock.setFixedTime(new Date(clock + 6000));
+  v = await show(pool(41), { until: { ...everywhere(41), network: /(?<!\d)41Depth is mempool bytes/ } });
+  same('7i [whole again] Network session chart, last point', v.network.session, '41');
+  same('7i [whole again] strip, NEXT card and list head', says(v.classic).replace(/\| 41 [\d.]+ KB \d+s [\d,]+ \|/, '| 41 and its figures |'),
+    '41 txs | 41 and its figures | 41 | NEXT · 41 TXS | showing 14 of 41 tx in mempool');
+
   for (const t of Object.values(tabs)) await t.close();
 }
 

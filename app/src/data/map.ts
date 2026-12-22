@@ -139,6 +139,8 @@ interface XmrMempool extends Partial<PoolTotals> {
   pool_list?: "ok" | "unavailable";
   /** at most 100 of the pool; null when there is no list */
   recent_txs?: XmrRecentTx[] | null;
+  /** false when the list is only a part of the pool, or nobody could tell; absent otherwise */
+  pool_complete?: boolean;
 }
 
 interface XmrBlock {
@@ -299,8 +301,9 @@ export function mapMempool(mp: XmrMempool, prev: MoneroLive): Partial<MoneroLive
   return {
     mempool: txs,
     // Kept as it came and read only where it is shown: this module loads on
-    // every page, the figures do not.
-    pool: num(mp.tx_count, 0) > mp.recent_txs.length ? (mp as PoolTotals) : null,
+    // every page, the figures do not. A list the server calls a part is one
+    // whatever its length: nothing is worked out from its rows (I-07).
+    pool: mp.pool_complete === false || num(mp.tx_count, 0) > mp.recent_txs.length ? (mp as PoolTotals) : null,
     // An emptied pool has no old fee curve either.
     feeHist: feeHist ?? (txs.length ? prev.feeHist : []),
   };

@@ -125,7 +125,8 @@ export interface Peer {
  *  server read, so they are what a count, a weight or a median must come from
  *  once the rows are only a part of the pool. */
 export interface PoolTotals {
-  tx_count: number;
+  /** null while the rows may be only a part of the pool and no two nodes give its size */
+  tx_count: number | null;
   /** the node's own weight total; NOT the sum of the rows' sizes */
   bytes_total: number | null;
   /** slow → fastest; null when the node gave no fee tiers, and when only a part of the
@@ -199,7 +200,8 @@ export interface MoneroLive {
   /** the transactions the server SENT: the whole pool, or 100 of it */
   mempool: Tx[];
   /** The server's figures for the whole pool, while it holds more than
-   *  `mempool` lists. null = `mempool` IS the pool, so count the rows. */
+   *  `mempool` lists, or while that list may be only a part. null = `mempool`
+   *  IS the pool, so count the rows. */
   pool: PoolTotals | null;
   blocks: Block[];
 
@@ -265,9 +267,9 @@ export const fmtAgeS = (s: number | null | undefined): string =>
 export const fmtBytes = (b: number | null | undefined): string =>
   b == null ? "—" : b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`;
 
-/** How many transactions wait in the pool, listed or not. 0 before any list was
- *  read, so gate it on `hasData(status.mempool)`. */
-export const poolCount = (d: MoneroLive): number => d.pool ? d.pool.tx_count : d.mempool.length;
+/** How many transactions wait in the pool, listed or not; a dash while nobody can
+ *  tell. 0 before any list was read, so gate it on `hasData(status.mempool)`. */
+export const poolCount = (d: MoneroLive): number | "—" => d.pool ? d.pool.tx_count ?? "—" : d.mempool.length;
 
 /** What they weigh. The four buckets are the sum of the transactions' sizes,
  *  which is what this figure is for a pool of up to 100; `bytes_total` is the

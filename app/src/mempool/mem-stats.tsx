@@ -25,7 +25,7 @@
 
 import * as React from "react";
 import type { MoneroLive, Tx } from "@/data/types";
-import { fmtBytes, fmtN, poolBytes, poolCount } from "@/data/types";
+import { fmtBytes, fmtN, poolBytes } from "@/data/types";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
 import { freshAt, hasData } from "@/data/feed-status";
 import { Stat } from "@/design/primitives";
@@ -99,7 +99,8 @@ function nextBlockEtaSec(data: MoneroLive): number {
 export function useMemStats(data: MoneroLive): MemStats {
   return React.useMemo<MemStats>(() => {
     const { mempool: txs, pool } = data;
-    const txCount = poolCount(data);
+    // While nobody can tell how many there are, this counts the listed ones, and the strip calls them a part.
+    const txCount = pool?.tx_count ?? txs.length;
 
     const feeBands: FeeBand[] = FEE_TIER_LABELS.map((label, i) => ({ label, count: pool?.fee_histogram?.[i]?.tx_count ?? 0, pct: 0 }));
     if (txCount) {
@@ -178,6 +179,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
   // A pool the server could read only in part has a count and no median (null).
   const medianKnown = poolReady && stats.txCount > 0 && data.pool?.median_fee_rate !== null;
   const dash = "—";
+  const part = data.pool?.tx_count === null;
 
   /* D0851 · the fourth skeleton surface, and the narrowest of the four.
      The <Stat> boxes are ALREADY box-exact: `.stat .val` is `font: 18px/1.1`,
@@ -200,7 +202,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
         style={{ display: "flex", alignItems: "center", gap: "var(--sp-3)", fontSize: "var(--fs-label)", flexWrap: "wrap" }}
       >
         <span>
-          <span className="acc" data-memstat="mempool" data-memstat-value={poolReady ? stats.txCount : ""}>{poolReady ? fmtN(stats.txCount) : dash}</span> mempool
+          <span className="acc" data-memstat="mempool" data-memstat-value={poolReady ? stats.txCount : ""}>{poolReady ? fmtN(stats.txCount) : dash}</span> {part && "of the "}mempool
         </span>
         <span data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes ?? "" : ""}>{poolReady ? fmtBytes(stats.poolBytes) : dash}</span>
         <span data-memstat="oldest" data-memstat-value={poolReady && stats.oldestAgeSec != null ? stats.oldestAgeSec : ""} data-memstat-basis={poolReady ? stats.ageBasis ?? "" : ""}>
@@ -224,7 +226,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
           zero-pads its tx count to "038" where the strip renders "38". Those
           are the same reading, and the gate has to be able to say so. */}
       <div data-memstat="mempool" data-memstat-value={poolReady ? stats.txCount : ""} style={{ display: "contents" }}>
-        <Stat k="MEMPOOL" v={poolReady ? fmtN(stats.txCount) : pending(38)} sub="txs" tone="acc" />
+        <Stat k="MEMPOOL" v={poolReady ? fmtN(stats.txCount) : pending(38)} sub={part ? "a part" : "txs"} tone="acc" />
       </div>
       <div data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes ?? "" : ""} style={{ display: "contents" }}>
         <Stat k="WEIGHT" v={poolReady ? fmtBytes(stats.poolBytes) : pending(56)} sub="pool" />
