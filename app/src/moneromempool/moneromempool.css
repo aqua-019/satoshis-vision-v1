@@ -100,7 +100,7 @@
 
 /* ── the vitals strip ──────────────────────────────────────────────────────
    Laid out by the width the page HAS (container queries, below), not the
-   viewport's: the site's side rail takes 260px the mockup did not have. */
+   viewport's. */
 .mm .mm-vit {
   display: flex;
   overflow-x: auto;
@@ -217,7 +217,8 @@
   border-radius: 3px;
   cursor: pointer;
 }
-.mm .mm-seg button[aria-pressed="true"] {
+.mm .mm-seg button[aria-pressed="true"],
+.mm .mm-seg button[aria-checked="true"] {
   background: var(--sf3);
   color: var(--tx);
 }
@@ -226,8 +227,13 @@
   outline-offset: 1px;
 }
 
-/* ── the chain cell ────────────────────────────────────────────────────── */
+/* ── the row and its cells ─────────────────────────────────────────────── */
+.mm .mm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
 .mm .mm-cell {
+  min-width: 0;
   padding: 14px 16px;
   box-shadow: inset 0 -1px 0 var(--ln);
 }
@@ -661,12 +667,189 @@
   margin-top: 6px;
 }
 
+/* ── the projected block ───────────────────────────────────────────────── */
+.mm .mm-fig {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-rt {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-left: auto;
+}
+.mm .mm-ves {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--sk);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+/* out of flow, so its size can never feed back into the vessel's */
+.mm .mm-ves canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mm .mm-vl,
+.mm .mm-vw,
+.mm .mm-tip {
+  position: absolute;
+  font: 12px/16px var(--fm);
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--sk);
+  color: var(--i50);
+  pointer-events: none;
+}
+.mm .mm-vl {
+  white-space: nowrap;
+}
+.mm .mm-vl--l {
+  left: 9px;
+}
+.mm .mm-vl--r {
+  right: 15px;
+}
+.mm .mm-vl--lip {
+  color: var(--d);
+}
+.mm .mm-vl--end {
+  color: var(--tx);
+}
+.mm .mm-vl.mm-stale {
+  color: var(--ac);
+}
+/* centred on the storm's 58px bar, 14px in from the right */
+.mm .mm-vl--bar {
+  right: 0;
+  width: 86px;
+  padding: 1px 0;
+  text-align: center;
+  background: none;
+}
+.mm .mm-vl--bl {
+  right: 80px;
+  top: calc(50% - 9px);
+}
+.mm .mm-vl--mid {
+  left: calc(50% + 4px);
+}
+.mm .mm-vw {
+  inset: 0;
+  width: fit-content;
+  height: fit-content;
+  max-width: 260px;
+  margin: auto;
+  text-align: center;
+  color: var(--i60);
+}
+/* an empty block: under the lip, clear of its label */
+.mm .mm-proj[data-mm-field="block"] .mm-vw {
+  top: 50%;
+}
+/* the storm's field ends where its bar and the bar's lip label begin */
+.mm .mm-proj[data-mm-field="storm"] .mm-vw {
+  right: 116px;
+}
+.mm .mm-vl--foot {
+  bottom: 5px;
+}
+.mm .mm-tip {
+  max-width: calc(100% - 8px);
+  background: var(--sf3);
+  color: var(--tx);
+  box-shadow: var(--ring);
+}
+.mm .mm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 14px;
+  margin-top: 8px;
+  font: 12px/1.5 var(--fm);
+  font-variant-numeric: tabular-nums;
+  color: var(--i50);
+}
+.mm .mm-foot b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.mm .mm-cap-w {
+  height: 8px;
+  margin-top: 6px;
+}
+.mm .mm-bar {
+  position: relative;
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--i10);
+}
+.mm .mm-bar i {
+  flex: none;
+  background: var(--i35);
+}
+.mm .mm-bar i[data-tier="0"] {
+  background: var(--t1);
+}
+.mm .mm-bar i[data-tier="1"] {
+  background: var(--t2);
+}
+.mm .mm-bar i[data-tier="2"] {
+  background: var(--t3);
+}
+.mm .mm-bar i[data-tier="3"] {
+  background: var(--t4);
+}
+/* the tick at the median */
+.mm .mm-bar span {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: var(--tx);
+}
+
 /* ── breakpoints ───────────────────────────────────────────────────────── */
 @container mm (min-width: 640px) {
   .mm .mm-vit {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: visible;
+  }
+}
+@container mm (max-width: 699px) {
+  /* no room for it beside the bar's own figure */
+  .mm .mm-vl--foot {
+    bottom: 25px;
+  }
+  .mm .mm-wide {
+    display: none;
+  }
+  .mm .mm-vl--mid {
+    left: auto;
+    right: 15px;
+  }
+}
+@container mm (min-width: 700px) {
+  .mm .mm-ves {
+    height: 400px;
+  }
+}
+@container mm (min-width: 1100px) {
+  .mm .mm-row {
+    grid-template-columns: minmax(0, 1.96fr) minmax(0, 1fr);
+  }
+  .mm .mm-proj {
+    box-shadow: inset 1px 0 0 var(--ln), inset 0 -1px 0 var(--ln);
+  }
+  .mm .mm-ves {
+    height: 520px;
   }
 }
 @container mm (min-width: 1160px) {

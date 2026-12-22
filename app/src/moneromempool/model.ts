@@ -650,12 +650,15 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
 }
 
 /** The chain cell's one line about the queue answer the slabs and forecast show. */
+/** The age of a held list, "" for any other state. */
+export const ageNote = (qs: QueueStatus): string => (qs.kind === "stale" ? `pool list ${fAge(qs.age)} old` : "");
+
 export function queueNote(qs: QueueStatus): string {
   if (qs.kind === "unavailable") return UNAVAILABLE_WORDS[qs.reason];
   const parts: string[] = [];
   if (qs.kind === "stale") {
     if (qs.cause) parts.push(UNAVAILABLE_WORDS[qs.cause]);
-    parts.push(`pool list ${fAge(qs.age)} old`);
+    parts.push(ageNote(qs));
   }
   if (qs.answer.truncated) parts.push(`first ${fI(qs.answer.rows.length)} of ${fI(qs.answer.total)} listed`);
   if (qs.answer.complete !== true) parts.push(`pool list: ${PARTIAL_WORDS[String(qs.answer.complete)]}`);

@@ -41,8 +41,13 @@ function RouteChrome(): null {
 }
 
 export function SiteLayout() {
-  const { pathname } = useLocation();
-  const { rail, fluid, bg, scan, phoneBar } = shellFor(pathname);
+  const { pathname, search } = useLocation();
+  const shell = shellFor(pathname);
+  const { fluid, bg, scan, phoneBar } = shell;
+  // MM-2: the V7 mempool page (`?mm=1`, pages/MempoolPage.tsx) has no left rail,
+  // but it shares its route with Classic, which keeps one. This line goes at the
+  // swap (MM-6), when the route table can say so.
+  const rail = shell.rail && new URLSearchParams(search).get("mm") !== "1";
 
   return (
     <div
