@@ -475,7 +475,7 @@ DISCLOSED:
 - `verify-tiers-dom` D, "repeated failures raise the STALE indicator", cannot fail: the page carries that word at all times. Left as it is.
 - The first drafts of seven new assertions could not fail, and the review found thirteen broken copies that no test caught. The tests were changed until each of them turned one red.
 - The browser gates ask for a browser this machine does not have. They ran against the installed Chromium through a folder outside the repo. No gate or config changed for it.
-PR: opened as a draft after this commit; the stamp commit fills in its number.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/262 (draft)
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 

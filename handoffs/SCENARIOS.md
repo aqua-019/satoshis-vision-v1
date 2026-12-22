@@ -53,7 +53,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - pins: verify-record.mjs K2, K4, K17, M1, N6 and AT8 (the newest three first, and the jump guard)
 
 ### S-04 · One node is wrong about the pool
-- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · wrong total called whole, of 540 reads a point: 193, 104, 305, 228 -> 0, 0, 0, 0; honest reads with no list 77 -> 67 of 2,160
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · #262 · wrong total called whole, of 540 reads a point: 193, 104, 305, 228 -> 0, 0, 0, 0; honest reads with no list 77 -> 67 of 2,160
 - invariants: I-07, I-04
 - failing side: fails on main at 1befb3e. With one of six simulated nodes wrong, 193 of 540 reads of a light pool and 305 of 540 of a heavy one give a wrong total and call it whole
 - break: readPool against six simulated nodes on a virtual clock, a random mix of fast, slow, restricted and dead ones, one of them wrong about the pool. Three fixed seeds, 60 sets of nodes each, three reads a set. Then the fixed cases of the follow-up to S-01
@@ -64,7 +64,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - pins: verify-tx-parse.mjs L and S cases (who is asked, in what order) · verify-queue.mjs Q23 and X3 (the answer's fields, and one read for all shapes) · verify-record.mjs K9b (no sample of a part)
 
 ### S-05 · One node is wrong about the height
-- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · one node 1,000 too high: +1,000 and 0 of 100 blocks listed -> 0 and 100, for one more question
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · #262 · one node 1,000 too high: +1,000 and 0 of 100 blocks listed -> 0 and 100, for one more question
 - invariants: I-08
 - failing side: fails on main at 1befb3e. One node 1,000 blocks too high moves the site's height by 1,000, and one that is 3 too high empties the block list
 - break: getVerifiedTipInfo, then /api/xmr/tip and /api/xmr/blocks, against four simulated nodes of which one is 3 or 1,000 too high, 1,000 too low or 5 behind, asked first or second
@@ -75,7 +75,7 @@ Status: UNRUN · ROUND n OF 3 · EXECUTED · WAITING · NOT CONVERGING · RULED.
 - pins: verify-tx-parse.mjs, the four height cross-check cases (two nodes only: the higher one, one height-mismatch line) · verify-record.mjs K17 (the jump guard)
 
 ### S-06 · The block list is behind the height
-- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · the new block: not on the page after 25 height checks -> on it at the first one after the list holds it
+- status: EXECUTED · 2026-12-22 · XMRIRISH-20261222-30 · #262 · the new block: not on the page after 25 height checks -> on it at the first one after the list holds it
 - invariants: I-09
 - failing side: fails on main at 1befb3e. After one list without the new block the page does not ask again for up to five minutes
 - break: the built site with a height that moves by one, and a block list that holds the new block only from the second request on, then only from the fifth
