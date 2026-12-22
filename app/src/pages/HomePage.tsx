@@ -21,6 +21,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
+import { poolCount } from "@/data/types";
 import { assertNever, CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState } from "@/design/useOnline";
 import { Card, Crumbs, Pill, Stat, NodeProvenance } from "@/design/primitives";
@@ -196,7 +197,7 @@ export function HomePage() {
           <div className="kpi-grid" style={STRIP_GRID_STYLE}>
             <Stat k="Height" v={hasData(data.status.network) ? data.height.toLocaleString() : "—"} tone="acc" />
             <Stat k="Hashrate" v={hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} />
-            <Stat k="Mempool" v={hasData(data.status.mempool) ? `${data.mempool.length} tx` : "—"} />
+            <Stat k="Mempool" v={hasData(data.status.mempool) ? `${poolCount(data)} tx` : "—"} />
             <Stat k="Block Δ" v={hasData(data.status.blocks) && topBlock ? `${Math.round(topBlock.age)}s` : "—"} />
             <Stat
               k="XMR / USD"

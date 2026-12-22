@@ -1,11 +1,11 @@
 // AUTO-PORTED from mempool/classic.jsx
 // Run `npm run port` to refresh. Manual fixups land in MIGRATION.md.
 import * as React from "react";
-import { fmtAgeS, fmtBytes, shortHash as ShortHash } from "@/data/types";
+import { fmtAgeS, fmtBytes, poolBytes, poolCount, shortHash as ShortHash } from "@/data/types";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
 import { hasData, type FeedStatusMap } from "@/data/feed-status";
-import type { Block, MoneroLive, Tx } from "@/data/types";
-import { useMempoolTracking, MemViewShell, TrackChip, MemTxTable, type Tracking } from "@/mempool/mempool-shared";
+import type { Block, MoneroLive, PoolTotals, Tx } from "@/data/types";
+import { useMempoolTracking, MemViewShell, TrackChip, MemTxTable, NO_LIST, NO_LIST_LABEL, noPoolList, type Tracking } from "@/mempool/mempool-shared";
 import { chainTip, CONF_UNLOCK, RIBBON_BLOCKS } from "@/mempool/conf";
 import { BlockEta } from "@/mempool/mem-stats";
 import { NodeProvenance } from "@/design/primitives";
@@ -44,7 +44,8 @@ type RibbonCardStatus = "queued" | "next" | "current" | "past" | "placeholder";
 
 interface QueuedRibbonSlot {
   height: number | null;
-  txs: number;
+  /** null = not known: no list was read yet */
+  txs: number | null;
   sizeKB?: number;
   reward?: number;
   age?: number;
@@ -76,7 +77,6 @@ export function ClassicBlock({ block, status, confLabel, tracked, tracking, data
   const isPending = isQueued || isPlaceholder;
   const h = block.height;
   const interactive = !isPending && h != null && typeof onClick === "function";
-  const poolOk = hasData(data.status.mempool);
   return (
     <div
       onClick={interactive ? onClick : undefined}
@@ -109,10 +109,10 @@ export function ClassicBlock({ block, status, confLabel, tracked, tracking, data
       }}>
         <div>
           <div style={{ fontSize: 24, fontWeight: 500, lineHeight: 1, color: isPending ? "var(--ink-80)" : "var(--bg-0)" }}>
-            {isPlaceholder || status === "queued" || (status === "next" && !poolOk) ? "—" : block.txs}
+            {isPlaceholder || status === "queued" ? "—" : block.txs ?? "—"}
           </div>
           <div style={{ fontSize: "var(--fs-label)", opacity: isPending ? 0.6 : 0.7, marginTop: isPending ? "var(--sp-1)" : 2 }}>
-            {!isPending ? "TXS" : isPlaceholder ? "AWAITING NODE" : status === "next" ? `NEXT · ${poolOk ? block.txs : "—"} TXS` : "QUEUED"}
+            {!isPending ? "TXS" : isPlaceholder ? "AWAITING NODE" : status === "next" ? `NEXT · ${block.txs ?? "—"} TXS` : "QUEUED"}
           </div>
         </div>
         <div style={{ fontSize: "var(--fs-label)", opacity: 0.9, lineHeight: 1.5 }}>
@@ -153,6 +153,15 @@ const RIBBON_VTEXT: React.CSSProperties = {
   writingMode: "vertical-rl", transform: "rotate(180deg)",
 };
 
+/** What the next block is projected to hold. While the list is cut that is the
+ *  server's fee-sorted fill over the WHOLE pool — the listed 100 are neither the
+ *  pool nor its dearest part. Otherwise it is every listed tx, as it always was.
+ *  null until a list was read. */
+const projectedOf = (d: MoneroLive): PoolTotals["projected_block"] =>
+  d.pool ? d.pool.projected_block
+    : hasData(d.status.mempool) ? { tx_count: d.mempool.length, bytes: poolBytes(d) }
+    : null;
+
 export function ClassicRibbon({ data, tracking, onSelectBlock }: ClassicRibbonProps) {
   // Derive pending heights from chainTip(data) — the newest CONFIRMED block
   // height. Using `data.height` (`get_info.height === tip + 1`) skipped `tip + 1`
@@ -161,7 +170,7 @@ export function ClassicRibbon({ data, tracking, onSelectBlock }: ClassicRibbonPr
   const realPast = data.blocks.slice(0, RIBBON_BLOCKS);
   const ribbon: { b: RibbonSlotData; status: RibbonCardStatus; confLabel: string }[] = [
     { b: { height: tip > 0 ? tip + 2 : null, txs: 0 }, status: "queued", confLabel: "QUEUED" },
-    { b: { height: tip > 0 ? tip + 1 : null, txs: data.mempool.length }, status: "next", confLabel: "NEXT" },
+    { b: { height: tip > 0 ? tip + 1 : null, txs: projectedOf(data)?.tx_count ?? null }, status: "next", confLabel: "NEXT" },
     ...realPast.map((b, i) => ({
       b,
       status: (i === 0 ? "current" : "past") as RibbonCardStatus,
@@ -339,10 +348,17 @@ const CLASSIC_TIERS: ClassicTier[] = [
 ];
 
 interface ClassicBuckets {
+  /** the LISTED txs, per tier */
   byTier: Record<ClassicTier["id"], Tx[]>;
+  /** The whole pool's count and bytes, per tier: the listed txs summed, or the
+   *  server's own buckets while the list is cut. null = not known — no list was
+   *  read, or it was cut and the node gave no tiers. Renders as an em-dash. */
+  totals: Record<ClassicTier["id"], { tx_count: number; bytes: number } | null>;
   /** Per tier, how many of its txs a fee-sorted fill fits under the node's
    *  reported weight ceiling — the SAME cut walk the other views make. null
-   *  when the node reported no ceiling; never a guess. */
+   *  when the node reported no ceiling, or while the list is cut (the fill of a
+   *  part is not the fill of the pool, and the server gives no figure per
+   *  tier); never a guess. */
   fitsByTier: Record<ClassicTier["id"], number> | null;
   /** the node's tiers this bucketing was made against ([] until known) */
   tiers: number[];
@@ -356,15 +372,21 @@ function classicTierOf(t: Tx, tiers: number[]): ClassicTier | null {
   return k < 0 ? null : CLASSIC_TIERS[3 - k];
 }
 
-function classicBucketByTier(mempool: Tx[], tiers: number[], weightLimit: number): ClassicBuckets {
+function classicBucketByTier(data: MoneroLive): ClassicBuckets {
+  const { mempool, pool, feeTiers: tiers, blockWeightLimit: weightLimit } = data;
   const byTier: ClassicBuckets["byTier"] = { fastest: [], fast: [], normal: [], slow: [] };
   let unclassified = 0;
   for (const t of mempool) {
     const c = classicTierOf(t, tiers);
     if (c) byTier[c.id].push(t); else unclassified++;
   }
+  const total = (c: ClassicTier) =>
+    pool ? pool.fee_histogram?.[c.k] ?? null
+      : hasData(data.status.mempool) ? { tx_count: byTier[c.id].length, bytes: byTier[c.id].reduce((s, t) => s + t.size, 0) }
+      : null;
+  const [fastest, fast, normal, slow] = CLASSIC_TIERS.map(total);
   let fitsByTier: ClassicBuckets["fitsByTier"] = null;
-  if (weightLimit > 0 && mempool.length) {
+  if (!pool && weightLimit > 0 && mempool.length) {
     fitsByTier = { fastest: 0, fast: 0, normal: 0, slow: 0 };
     let cum = 0;
     for (const t of [...mempool].sort((a, b) => b.perB - a.perB)) {
@@ -374,7 +396,7 @@ function classicBucketByTier(mempool: Tx[], tiers: number[], weightLimit: number
       if (c) fitsByTier[c.id]++;
     }
   }
-  return { byTier, fitsByTier, tiers, unclassified };
+  return { byTier, totals: { fastest, fast, normal, slow }, fitsByTier, tiers, unclassified };
 }
 
 /* ── 4-card fee hero ──────────────────────────────────────── */
@@ -396,14 +418,14 @@ export function ClassicFeeHero({ buckets, xmrUsd }: { buckets: ClassicBuckets; x
       const rate = buckets.tiers.length === 4 ? buckets.tiers[tier.k] : null;
       const sample = tx.length ? [...tx].sort((a, b) => a.perB - b.perB)[Math.floor(tx.length / 2)] : null;
       const fits = buckets.fitsByTier ? buckets.fitsByTier[tier.id] : null;
-      return { tier, tx, rate, sample, fits };
+      return { tier, total: buckets.totals[tier.id], rate, sample, fits };
     }),
     [buckets],
   );
 
   return (
     <section className="classic-tiers" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "var(--sp-2)" }}>
-      {tierStats.map(({ tier, tx, rate, sample, fits }) => (
+      {tierStats.map(({ tier, total, rate, sample, fits }) => (
         <div key={tier.id} style={{
           ...TIER_CARD_BASE, borderTop: "3px solid " + tier.color,
           transition: reduceMotion ? "border-color var(--d-2) var(--e-standard)" : "transform var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard)",
@@ -418,10 +440,10 @@ export function ClassicFeeHero({ buckets, xmrUsd }: { buckets: ClassicBuckets; x
           <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-80)", marginBottom: 3 }}>
             {sample
               ? <>≈ {sample.fee.toFixed(6)} XMR{xmrUsd > 0 ? <span className="dim classic-tier-usd"> · ${(sample.fee * xmrUsd).toFixed(4)}</span> : null}</>
-              : <span className="dim">no tx at this tier</span>}
+              : <span className="dim">{total?.tx_count === 0 ? "no tx at this tier" : "—"}</span>}
           </div>
           <div className="mono classic-tier-foot" style={{ ...LABEL_UP, color: "var(--ink-40)" }}>
-            <span className="classic-tier-foot__n">{tx.length} tx</span>
+            <span className="classic-tier-foot__n">{total?.tx_count ?? "—"} tx</span>
             {fits != null ? <><span className="classic-tier-sep"> · </span><span className="classic-tier-foot__f">{fits} next block</span></> : null}
           </div>
         </div>
@@ -469,16 +491,14 @@ const chipStyle = (active: boolean, color = "var(--tk-accent)"): React.CSSProper
 
 /* ── projected next-block strip ──────────────────────────── */
 
-export function ClassicProjBlock({ buckets, mempool, data }: { buckets: ClassicBuckets; mempool: Tx[]; height?: number; data: MoneroLive }) {
+export function ClassicProjBlock({ buckets, data }: { buckets: ClassicBuckets; data: MoneroLive }) {
   const reduceMotion = useReducedMotion();
-  const txCount = mempool.length;
-  const barDenom = txCount || 1;
-  const totalBytes = mempool.reduce((a: number, t: Tx) => a + t.size, 0);
+  const waiting = poolCount(data);
+  const proj = projectedOf(data);
   const weightLimit = data.blockWeightLimit || 0;
-  const fill = weightLimit > 0 ? Math.min(1, totalBytes / weightLimit) : null;
+  const fill = proj && weightLimit > 0 ? Math.min(1, proj.bytes / weightLimit) : null;
   const tip = chainTip(data);
   const nextHeight = tip > 0 ? tip + 1 : null;
-  const poolReady = hasData(data.status.mempool);
   return (
     <div className="classic-panel" style={CLASSIC_PANEL}>
       <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--sp-2)" }}>
@@ -493,18 +513,18 @@ export function ClassicProjBlock({ buckets, mempool, data }: { buckets: ClassicB
         {(() => {
           let offset = 0;
           return CLASSIC_TIERS.map((tier, i) => {
-            const tx = buckets.byTier[tier.id];
-            const pct = txCount > 0 ? tx.length / barDenom : 0;
+            const n = buckets.totals[tier.id]?.tx_count;
+            const pct = n ? n / waiting : 0;
             const at = offset;
             offset += pct;
             const seg = Math.max(pct, 0.0001);
             return (
-              <div key={tier.id} title={tier.label + " · " + tx.length + " tx"} style={{
-                ...BAR_ABS, background: tier.color, opacity: txCount > 0 ? 0.78 : 0,
+              <div key={tier.id} title={tier.label + " · " + (n ?? "—") + " tx"} style={{
+                ...BAR_ABS, background: tier.color, opacity: waiting > 0 ? 0.78 : 0,
                 transform: `translateX(${at * 100}%) scaleX(${seg})`,
                 transition: reduceMotion ? "none" : "transform var(--d-4) var(--e-standard)",
               }}>
-                {i < 3 && txCount > 0 ? (
+                {i < 3 && waiting > 0 ? (
                   <div style={{
                     position: "absolute", top: 0, bottom: 0, right: 0, width: 1,
                     background: "color-mix(in srgb, var(--bg-0) 40%, transparent)",
@@ -518,13 +538,13 @@ export function ClassicProjBlock({ buckets, mempool, data }: { buckets: ClassicB
       </div>
       <div className="mono classic-hd" style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-mono)", color: "var(--ink-60)", marginTop: "var(--sp-2)" }}>
         <span>{fill != null ? Math.round(fill * 100) + "% of block capacity" : "— capacity"}</span>
-        <span>{poolReady ? `${txCount} tx · ${fmtBytes(totalBytes)}` : "— tx · —"}</span>
+        <span>{proj ? `${proj.tx_count} tx · ${fmtBytes(proj.bytes)}${data.pool && proj.tx_count < waiting ? ` · ${waiting} waiting` : ""}` : "— tx · —"}</span>
       </div>
       <div className="mono" style={{ display: "flex", gap: "var(--sp-3)", fontSize: "var(--fs-label)", color: "var(--ink-40)", marginTop: "var(--sp-1)", flexWrap: "wrap" }}>
         {CLASSIC_TIERS.map((tier) => (
           <span key={tier.id} style={{ display: "flex", alignItems: "center", gap: "var(--sp-1)" }}>
             <span style={{ width: 8, height: 8, background: tier.color, borderRadius: 2 }} />
-            {tier.label} {buckets.byTier[tier.id].length}
+            {tier.label} {buckets.totals[tier.id]?.tx_count ?? "—"}
           </span>
         ))}
       </div>
@@ -536,7 +556,7 @@ export function ClassicProjBlock({ buckets, mempool, data }: { buckets: ClassicB
 
 export function ClassicFeeDepth({ buckets }: { buckets: ClassicBuckets }) {
   const reduceMotion = useReducedMotion();
-  const total = CLASSIC_TIERS.reduce((a, tier) => a + buckets.byTier[tier.id].reduce((s: number, t: Tx) => s + t.size, 0), 0) || 1;
+  const total = CLASSIC_TIERS.reduce((a, tier) => a + (buckets.totals[tier.id]?.bytes ?? 0), 0) || 1;
   return (
     <div className="classic-panel" style={CLASSIC_PANEL}>
       <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", marginBottom: "var(--sp-3)" }}>
@@ -545,16 +565,15 @@ export function ClassicFeeDepth({ buckets }: { buckets: ClassicBuckets }) {
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--sp-2)" }}>
         {CLASSIC_TIERS.map((tier) => {
-          const tx = buckets.byTier[tier.id];
-          const bytes = tx.reduce((s: number, t: Tx) => s + t.size, 0);
-          const pct = bytes / total;
+          const bytes = buckets.totals[tier.id]?.bytes;
+          const pct = (bytes ?? 0) / total;
           const barScale = Math.max(0.02, pct);
           return (
             <div key={tier.id} className="classic-depth-row" style={DEPTH_ROW}>
               <span className="mono" style={{ fontSize: "var(--fs-label)", color: tier.color, letterSpacing: "0.12em", fontWeight: 600 }}>{tier.label}</span>
               <div style={DEPTH_TRACK}>
                 <div style={{
-                  ...BAR_ABS, transform: `scaleX(${barScale})`,
+                  ...BAR_ABS, transform: `scaleX(${barScale})`, opacity: bytes == null ? 0 : 1,
                   background: `linear-gradient(90deg, color-mix(in srgb, ${tier.color} 25%, transparent), color-mix(in srgb, ${tier.color} 93%, transparent))`,
                   transition: reduceMotion ? "none" : "transform var(--d-4) var(--e-standard)",
                 }}>
@@ -565,7 +584,7 @@ export function ClassicFeeDepth({ buckets }: { buckets: ClassicBuckets }) {
                 </div>
               </div>
               <span className="mono dim" style={{ fontSize: "var(--fs-mono)", textAlign: "right" }}>{fmtBytes(bytes)}</span>
-              <span className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-100)", textAlign: "right" }}>{(pct * 100).toFixed(1)}%</span>
+              <span className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-100)", textAlign: "right" }}>{bytes == null ? "—" : `${(pct * 100).toFixed(1)}%`}</span>
             </div>
           );
         })}
@@ -598,6 +617,8 @@ type FeedTierFilter = "all" | ClassicTier["id"];
 
 export interface ClassicTxFeedProps {
   mempool: Tx[];
+  /** the whole pool's count while `mempool` is only a part of it, else null */
+  waiting: number | null;
   onPickTx: (id: string) => void;
   tiers: number[];
   trackedTxId: string | null;
@@ -623,7 +644,7 @@ const PHASE_VIEW: Record<string, readonly [string, string]> = {
   error: ["var(--r-50)", "node unreachable"],
 };
 
-export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }: ClassicTxFeedProps) {
+export function ClassicTxFeed({ mempool, waiting, onPickTx, tiers, trackedTxId, status }: ClassicTxFeedProps) {
   const [tierFilter, setTierFilter] = React.useState<FeedTierFilter>("all");
   const [sortBy, setSortBy] = React.useState<FeedSort>("age");
   const [showAll, setShowAll] = React.useState(false);
@@ -645,6 +666,7 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
   const rows = pinned ? [pinned, ...base] : base;
   const phase = status.mempool.phase;
   const [statusLedColor, statusLabel] = PHASE_VIEW[phase] ?? ["var(--ink-40)", "connecting…"];
+  const noList = noPoolList(status.mempool);
 
   const seenIds = React.useRef<Set<string>>(new Set());
   const newIds = React.useMemo(() => {
@@ -664,14 +686,15 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
       <div className="classic-hd" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--sp-2)", marginBottom: "var(--sp-2)", flexWrap: "wrap" }}>
         <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--ink-60)", display: "flex", alignItems: "center", gap: "var(--sp-2)" }}>
           <NodeProvenance source="node" keys={["mempool"]} status={status} inline />
-          showing {rows.length} of {filtered.length} tx in mempool
+          {!hasData(status.mempool) ? "— tx in mempool"
+            : `showing ${rows.length} of ${filtered.length} ${waiting == null ? "" : `listed · ${waiting} `}tx in mempool`}
         </span>
         <span className="mono dim" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.12em", textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: 6 }}>
           <span
             className={"led" + (phase === "live" || phase === "stale" ? " pulse" : "")}
             style={{ background: statusLedColor, boxShadow: phase === "loading" ? "none" : `0 0 4px ${statusLedColor}` }}
           />
-          {statusLabel}
+          {noList ? NO_LIST_LABEL : statusLabel}
         </span>
       </div>
       {mempool.length > 0 ? (
@@ -740,9 +763,9 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
         }) : (
           <div className="mono dim" style={{ padding: "var(--sp-4) var(--sp-2)", fontSize: "var(--fs-mono)" }}>
             {!hasData(status.mempool)
-              ? "Awaiting mempool snapshot from node…"
-              : tierFilter !== "all"
-                ? `No transactions currently in the ${tierFilter.toUpperCase()} tier.`
+              ? noList ? NO_LIST : "Awaiting mempool snapshot from node…"
+              : tierFilter !== "all" && mempool.length > 0
+                ? `No ${waiting == null ? "" : "listed "}transactions currently in the ${tierFilter.toUpperCase()} tier.`
                 : "Mempool is currently clear — 0 unconfirmed transactions waiting."}
           </div>
         )}
@@ -752,7 +775,7 @@ export function ClassicTxFeed({ mempool, onPickTx, tiers, trackedTxId, status }:
         <div style={{ marginTop: "var(--sp-2)", display: "flex", justifyContent: "center" }}>
           <button type="button" onClick={() => setShowAll((v) => !v)}
             style={{ ...CHIP_BTN_BASE, background: "transparent", border: "1px solid var(--ink-20)", color: "var(--ink-80)", padding: "var(--sp-1) var(--sp-3)" }}>
-            {showAll ? `Show top ${DEFAULT_CAP}` : `Show all ${filtered.length} transactions`}
+            {showAll ? `Show top ${DEFAULT_CAP}` : `Show all ${filtered.length} ${waiting == null ? "" : "listed "}transactions`}
           </button>
         </div>
       ) : null}
@@ -768,16 +791,17 @@ export interface ClassicLandingProps {
 
 export function ClassicLanding({ data, onPickTx, trackedTxId }: ClassicLandingProps) {
   const buckets = React.useMemo(
-    () => classicBucketByTier(data.mempool, data.feeTiers, data.blockWeightLimit || 0),
-    [data.mempool, data.feeTiers, data.blockWeightLimit],
+    () => classicBucketByTier(data),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.mempool, data.pool, data.feeTiers, data.blockWeightLimit, data.status.mempool.at === null],
   );
   return (
     <div className="classic-landing" style={{ padding: "20px var(--sp-5) var(--sp-7)", display: "flex", flexDirection: "column", gap: "var(--sp-3)" }}>
       <ClassicFeeHero buckets={buckets} xmrUsd={data.price || 0} />
       <ClassicCaption />
-      <ClassicProjBlock buckets={buckets} mempool={data.mempool} data={data} />
+      <ClassicProjBlock buckets={buckets} data={data} />
       <ClassicFeeDepth buckets={buckets} />
-      <ClassicTxFeed mempool={data.mempool} onPickTx={onPickTx} tiers={buckets.tiers} trackedTxId={trackedTxId} status={data.status} />
+      <ClassicTxFeed mempool={data.mempool} waiting={data.pool && data.pool.tx_count} onPickTx={onPickTx} tiers={buckets.tiers} trackedTxId={trackedTxId} status={data.status} />
     </div>
   );
 }

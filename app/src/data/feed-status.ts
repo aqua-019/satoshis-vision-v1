@@ -82,8 +82,12 @@ export const STALE_AFTER: Record<FeedKey, number> = {
  * timeout, `navigator.onLine === false` is offline, everything else is http.
  * Never guessed beyond that — inventing a status code would be synthesis, and
  * this site does not synthesise.
+ *
+ * "nolist" is the one failure that arrives as a 200: /api/xmr/mempool answered,
+ * and said that no node gave it a list. The route is up, so copy that blames
+ * the route ("not answering") is wrong for it.
  */
-export type FailReason = "http" | "timeout" | "offline";
+export type FailReason = "http" | "timeout" | "offline" | "nolist";
 
 export type FeedPhase = "loading" | "live" | "stale" | "error";
 

@@ -8,7 +8,8 @@ import { NavTop } from "@/layout/NavTop";
 import { NetRail } from "@/layout/NetRail";
 import { Footer } from "@/layout/Footer";
 import { useMoneroLive } from "@/data/DataContext";
-import { fmtN, fmtFee, fmtBytes, shortHash as ShortHash } from "@/data/types";
+import { fmtN, fmtFee, fmtBytes, poolCount, shortHash as ShortHash } from "@/data/types";
+import { hasData } from "@/data/feed-status";
 import { randHex } from "@/protocols/sim-random";
 import { ParticleStream, SvgDefs } from "@/protocols/sim-fx";
 import { POOLS, type Pool } from "@/protocols/pool-data";
@@ -602,7 +603,7 @@ export function AuctionView({ data, bg }: ViewProps) {
       bg={bg}
       stage={<><AuctionStage mempool={data.mempool} height={data.height} />
         <div style={{ marginTop: 18, display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-          <Stat k="MEMPOOL DEPTH" v={data.mempool.length + " tx"} sub="bidding now" />
+          <Stat k="MEMPOOL DEPTH" v={(hasData(data.status.mempool) ? poolCount(data) : "—") + " tx"} sub="bidding now" />
           <Stat k="SEATS / BLOCK" v="≈ 80" sub="at median size" tone="acc" />
           <Stat k="MEDIAN FEE" v="~0.5K" sub="piconero / B" />
           <Stat k="TOP FEE" v="~1.0K" sub="piconero / B" tone="acc" />

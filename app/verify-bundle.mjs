@@ -754,7 +754,8 @@ const BUDGETS = {
   // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
   // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_334_250 -> 1_335_000 (measured 1,334,910 B raw, +741 B vs 506b102; Aqua approved)
-  totalJsRaw: 1_335_750,  // -14 (V7-00b degraded-200 readers): raised 1_335_000 -> 1_335_750 (measured 1,335,496 B raw; Aqua approved)
+  // -14 (V7-00b degraded-200 readers): raised 1_335_000 -> 1_335_750 (measured 1,335,496 B raw; Aqua approved)
+  totalJsRaw: 1_337_250,  // -27 (whole mempool): raised 1_335_750 -> 1_337_250 (measured 1,336,988 B raw; Aqua approved)
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -1481,7 +1482,8 @@ const BUDGETS = {
      which is +19,837 — the new chunk, exactly, and nothing else. */
   // -11 (route fold + X8): raised 1_065_000 -> 1_066_250 (measured 1,066,196 B raw, +1,274 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_066_250 -> 1_067_000 (measured 1,066,822 B raw, +626 B vs 506b102; Aqua approved)
-  lazyJsRaw: 1_067_250,  // -14 (V7-00b degraded-200 readers): raised 1_067_000 -> 1_067_250 (measured 1,067,051 B raw; Aqua approved)
+  // -14 (V7-00b degraded-200 readers): raised 1_067_000 -> 1_067_250 (measured 1,067,051 B raw; Aqua approved)
+  lazyJsRaw: 1_068_500,  // -27 (whole mempool): raised 1_067_250 -> 1_068_500 (measured 1,068,283 B raw; Aqua approved)
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
@@ -1756,7 +1758,8 @@ const ROUTE_BUDGET_GZ = {
      89,440) crossed it. 97,000 restores 841 B margin without touching
      eagerJsGz or totalJsRaw. */
   '/live/markets/thesis':    97_500, // -14 (V7-00b degraded-200 readers): raised 97_250 -> 97_500 (measured 97,274 B gz via eager entry)
-  '/live/network':          117_000, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
+  // -27 (whole mempool, the stamp alone): raised 117_000 -> 117_250 (measured 117,001 B gz; Aqua approved)
+  '/live/network':          117_250, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
                                      //  the margin absorbed it — recorded so the next PR sizes
                                      //  against the real number.) +4,533 gzip, the
@@ -1802,7 +1805,8 @@ const ROUTE_BUDGET_GZ = {
                                      //  re-baseline inside a defect fix. But a comment that
                                      //  reports staleness has to not BE stale, which is why the
                                      //  numbers above were re-run rather than left standing.
-  '/learn':                 108_500, // -10 (nav shell C): raised 108_250 -> 108_500 (measured 108,337 B gz via eager entry)
+                                     //  -10 (nav shell C): raised 108_250 -> 108_500 (measured 108,337 B gz via eager entry)
+  '/learn':                 108_750, // -27 (whole mempool): raised 108_500 -> 108_750 (measured 108,611 B gz; Aqua approved)
   '/learn/sim':              94_500, // -14 (V7-00b degraded-200 readers): raised 94_250 -> 94_500 (measured 94,284 B gz via eager entry)
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
@@ -1948,7 +1952,8 @@ const ROUTE_BUDGET_GZ = {
      handoff), and splitting a file mid-flight under another author is how a
      clean merge becomes a bad one. Raised, measured, and ledgered so the split
      can be taken deliberately in a change that owns the file. */
-  '/operate/superstress':   112_000, // p4·M6c: built 109,404, margin 2,596.
+  // -27 (whole mempool): raised 112_000 -> 112_250 (measured 112,062 B gz; Aqua approved)
+  '/operate/superstress':   112_250, // p4·M6c: built 109,404, margin 2,596.
   //   THE COMMENT HERE READ "106,539 post-merge" AND WAS STALE BY TWO
   //   RELEASES — measured 108,244 on the untouched base 9f9e176, so the slack
   //   this row advertised was 3,461 where it was really 1,756. Re-baselined.

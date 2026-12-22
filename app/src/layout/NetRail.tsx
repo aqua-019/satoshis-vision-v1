@@ -8,7 +8,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { useMoneroLive } from "@/data/DataContext";
 import { Sparkline, NodeProvenance } from "@/design/primitives";
-import { fmtBytes, fmtN, shortHash } from "@/data/types";
+import { fmtBytes, fmtN, poolBytes, poolCount, shortHash } from "@/data/types";
 import { FEE_TIER_LABELS } from "@/data/map";
 import { freshAt, hasData } from "@/data/feed-status";
 import { R } from "../../scripts/routes.mjs";
@@ -20,8 +20,8 @@ export interface NetRailProps {
 
 export function NetRail({ extra }: NetRailProps) {
   const data = useMoneroLive();
-  const memBytes = data.mempool.reduce((a, t) => a + t.size, 0);
   const ready = hasData(data.status.network);
+  const poolReady = hasData(data.status.mempool);
   const t = data.blockTarget;
   const tiers = data.feeTiers;
   return (
@@ -32,7 +32,7 @@ export function NetRail({ extra }: NetRailProps) {
         <KV k="Hashrate"      v={ready ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"} />
         <KV k="Difficulty"    v={ready ? `${(data.difficulty / 1e9).toFixed(2)}G` : "—"} />
         <KV k="Block target"  v={ready ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")} min` : "—"} />
-        <KV k="Mempool depth" v={ready ? `${data.mempool.length} tx` : "—"} accent />
+        <KV k="Mempool depth" v={poolReady ? `${poolCount(data)} tx` : "—"} accent />
         <KV k="Hard fork"     v={data.majorVersion ? `v${data.majorVersion}` : "—"} />
       </div>
 
@@ -44,7 +44,7 @@ export function NetRail({ extra }: NetRailProps) {
         <KV k={<><span className="led" />Sync</>} v={ready ? (data.synchronized ? <span className="up">✓ synced</span> : <span>syncing</span>) : "—"} />
         <KV k="Top block"  v={shortHash(data.topBlockHash)} />
         <KV k="Alt blocks" v={ready ? data.altBlocksCount.toLocaleString() : "—"} />
-        <KV k="Tx pool"    v={ready ? `${data.mempool.length} · ${fmtBytes(memBytes)}` : "—"} />
+        <KV k="Tx pool"    v={poolReady ? `${poolCount(data)} · ${fmtBytes(poolBytes(data))}` : "—"} />
       </div>
 
       <div className="rail-block">
