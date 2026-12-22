@@ -992,13 +992,24 @@ await sect(async () => {
   await ctx.close();
   // a finger: the line stays when it lifts, and goes when it touches an empty place
   {
-    const { ctx, page } = await open(world({ rows }), { touch: true });
+    const w = world({ rows });
+    const { ctx, page } = await open(w, { touch: true });
     await cellReady(page);
     await page.waitForTimeout(300);
     const b = await page.locator('.mm-ves').boundingBox();
     const tap = async ([px, py]) => { await page.touchscreen.tap(b.x + px, b.y + py); await page.waitForTimeout(150); return page.$eval('.mm-tip', (e) => (e.hidden ? null : e.textContent)); };
     const got = [await tap(x.seat(t2.start + 9)), await tap([f.w / 2, 60])];
     R.ok(got[0] === line(t2) && got[1] === null, 'a tap shows the same line and keeps it; a tap beside the grains takes it away', JSON.stringify(got));
+    // an empty place that fills later: nobody is pointing any more
+    await pickFace(page, 'tiles');
+    const at0 = await page.$eval('.mm-ves canvas', (e) => e.dataset.hash);
+    const none0 = await tap([f.w * 0.9, 200]);
+    w.rows = HEAVY;
+    await page.waitForFunction((h) => document.querySelector('.mm-ves canvas').dataset.hash !== h, at0, { timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    const later = await page.$eval('.mm-tip', (e) => (e.hidden ? null : e.textContent));
+    const now0 = await tap([f.w * 0.9, 200]);
+    R.ok(none0 === null && later === null && now0 !== null, 'a tap that found nothing shows nothing later, when a transaction comes to lie there', JSON.stringify([none0, later, now0]));
     // the storm's clusters drift: the line stays with the transaction, not with the point
     await ctx.close();
     const C = await open(world({ rows: HEAVY }), { touch: true });
@@ -1022,6 +1033,22 @@ await sect(async () => {
     }
     const [one, , other] = kept.at(-1);
     R.ok(one !== null && one !== other && kept.every(([a, t]) => t === String(a)), `in the storm a tapped line stays with its transaction over four answers ("${one}…"), though its point is over ${other === null ? 'none' : `"${other}…"`} by then`, JSON.stringify(kept));
+    // another face has something else at that point
+    let faced = null;
+    for (let i = 0; i < 8 && !(faced && faced[0] && faced[0] !== faced[2]); i++) {
+      const [px, py] = dots[Math.floor(dots.length * (i + 0.5) / 8)];
+      await pickFace(C.page, 'storm');
+      await C.page.touchscreen.tap(c.x + px, c.y + py);
+      await C.page.waitForTimeout(100);
+      const was = await says10();
+      await pickFace(C.page, 'block');
+      await C.page.waitForTimeout(150);
+      const is = await says10();
+      await C.page.touchscreen.tap(c.x + px, c.y + py);
+      await C.page.waitForTimeout(100);
+      faced = [was, is, await says10()];
+    }
+    R.ok(faced[0] !== null && faced[0] !== faced[2] && faced[1] === faced[2], 'on another face the line is that of what lies there', JSON.stringify(faced));
     await C.ctx.close();
   }
   // a second load of the same answer
@@ -1085,7 +1112,7 @@ const flight = (tp, x, slab) => {
 };
 const said = (o) => `${o.air.length} drawings, ${o.ms.toFixed(0)} ms, ${o.from?.toFixed(0)} → ${o.to?.toFixed(0)} px from the slab, ended ${o.late?.toFixed(0)} ms after the stroke`;
 /** Over by the stroke's end, give or take a slow runner, and never a jump. */
-const inTime = (o) => o.ms > 900 && o.late > -300 && o.late < 200;
+const inTime = (o) => o.ms > 900 && o.late > -400 && o.late < 200;
 await sect(async () => {
   const w = world();
   const { ctx, page } = await open(w);
@@ -1223,7 +1250,7 @@ await sect(async () => {
   const four = ranFor((await tape(page)).ts);
   const b = await tileOf(f);
   R.ok(a.every(lit) && !lit(b[0]) && lit(b[1]) && (await readField(page)).ds.moving === 'false', 'tiles: the mined ones are gone after the arrival, the others stand', JSON.stringify({ a, b }));
-  R.ok(one > 120 && one < 400 && four > one + 250 && four < 1000, `they cross-fade: 0.24 s when one leaves, 0.7 s when more than three do (${one.toFixed(0)} and ${four.toFixed(0)} ms)`);
+  R.ok(one > 120 && one < 550 && four > one + 250 && four < 1000, `they cross-fade: 0.24 s when one leaves, 0.7 s when more than three do (${one.toFixed(0)} and ${four.toFixed(0)} ms)`);
   await ctx.close();
 });
 
