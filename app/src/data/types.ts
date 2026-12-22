@@ -127,10 +127,11 @@ export interface Peer {
 export interface PoolTotals {
   tx_count: number;
   /** the node's own weight total; NOT the sum of the rows' sizes */
-  bytes_total: number;
-  /** slow → fastest; null when the node gave no fee tiers */
+  bytes_total: number | null;
+  /** slow → fastest; null when the node gave no fee tiers, and when only a part of the
+   *  pool could be read: then the median and the next block are null as well */
   fee_histogram: { tx_count: number; bytes: number }[] | null;
-  median_fee_rate: number;
+  median_fee_rate: number | null;
   /** the node's own figure; null when it gave none */
   oldest_tx_age_seconds: number | null;
   /** a fee-sorted fill of the next block */
@@ -270,8 +271,9 @@ export const poolCount = (d: MoneroLive): number => d.pool ? d.pool.tx_count : d
 
 /** What they weigh. The four buckets are the sum of the transactions' sizes,
  *  which is what this figure is for a pool of up to 100; `bytes_total` is the
- *  node's own total and differs, so it serves only when there are no buckets. */
-export const poolBytes = (d: MoneroLive): number => {
+ *  node's own total and differs, so it serves only when there are no buckets.
+ *  null when the list is a part of the pool and no node gave a total. */
+export const poolBytes = (d: MoneroLive): number | null => {
   const buckets = d.pool?.fee_histogram;
   if (buckets) return buckets.reduce((a, b) => a + b.bytes, 0);
   return d.pool ? d.pool.bytes_total : d.mempool.reduce((a, t) => a + t.size, 0);

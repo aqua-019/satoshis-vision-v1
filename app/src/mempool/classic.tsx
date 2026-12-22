@@ -159,7 +159,7 @@ const RIBBON_VTEXT: React.CSSProperties = {
  *  null until a list was read. */
 const projectedOf = (d: MoneroLive): PoolTotals["projected_block"] =>
   d.pool ? d.pool.projected_block
-    : hasData(d.status.mempool) ? { tx_count: d.mempool.length, bytes: poolBytes(d) }
+    : hasData(d.status.mempool) ? { tx_count: d.mempool.length, bytes: poolBytes(d) ?? 0 }
     : null;
 
 export function ClassicRibbon({ data, tracking, onSelectBlock }: ClassicRibbonProps) {

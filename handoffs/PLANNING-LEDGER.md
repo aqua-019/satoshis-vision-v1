@@ -23,3 +23,6 @@ Form: `R-01 · YYYY-MM-DD · <text> · source <§8 round | chat | PR>`
 - R-08 · 2026-12-21 · Live data is never emulated or simulated. Simulators carry the MODEL tag · source Aqua, 2026-12-21
 - R-10 · 2026-12-21 · FCMP++ reads "no date set". Any timing is an estimate from the Updates page data, all sources, refreshed at least every 6 hours · source Aqua, 2026-12-21
 - R-11 · 2026-12-21 · V7 desktop text is 12 px or larger · source Aqua, 2026-12-21
+- I-04 · 2026-12-22 · While at least two honest nodes answer, a pool read returns a list within 13 s (its 12 s budget and the last answer), whole or marked partial · source Aqua, 2026-12-22
+- I-05 · 2026-12-21 · A count shown or stored as a total covers everything it names. A partial read is marked partial, or not stored · source Aqua, 2026-12-21
+- I-06 · 2026-12-21 · Every block a node can still serve gets a row in the block record while it is inside the record's 720 blocks · source Aqua, 2026-12-21

@@ -71,8 +71,8 @@ const FEES_MAX = 240; // ~8 hours of blocks at the 2-minute target
 const ATTR_MAX = 240; // ~8 hours of blocks; a named constant so a later handoff can raise it to 720
 const ATTR_TAGS_MAX = 8; // the most tags of the extra field's order one attribution row keeps: the FIRST ones (nonce and mm stay whole-field facts)
 
-/* At most this many new blocks are recorded in one run (the newest, oldest
-   first); an older part of a longer gap is simply absent, never invented. */
+/* At most this many new blocks are recorded in one run, OLDEST first from the
+   record's newest row; the rest of a longer gap waits for the next runs. */
 const BLOCKS_PER_RUN = 3;
 
 /* At most this many fee rows are built in one run, OLDEST first, from the heights
@@ -1404,6 +1404,7 @@ module.exports = {
   newBlocks,
   newDays,
   appendRows,
+  rowHeight,
   appendDays,
   blockEnvelope,
   blockDegraded,
