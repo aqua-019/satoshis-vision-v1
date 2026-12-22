@@ -2424,15 +2424,15 @@ const CHUNK_BAND = 4;
  *
  * Measured on the final MM-2 tree (XMRIRISH-20261221-31: the projected block and
  * its canvas painter joined the same chunk and the same sheet; Node 22, zlib level 9):
- *   assets/mm-*.js    raw 55,784 · gzip 19,587   (MM-1: 29,064 · 9,794)
- *   assets/mm-*.css   gzip 3,714                (MM-1: 3,204)
+ *   assets/mm-*.js    raw 55,979 · gzip 19,650   (MM-1: 29,064 · 9,794)
+ *   assets/mm-*.css   gzip 3,782                (MM-1: 3,204)
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 64_152,
-  jsGz: 22_526,
-  cssGz: 4_272,
+  jsRaw: 64_376,
+  jsGz: 22_598,
+  cssGz: 4_350,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));
