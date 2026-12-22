@@ -11,6 +11,12 @@
    (api/_record-core.js) on shared fixtures: an ordinary block, a partial
    projection, an empty block and a block nothing matched.
 
+   Sections 15 to 21 (MM-2, XMRIRISH-20261221-31) hold the projected-block cell's
+   arithmetic, `src/moneromempool/field.ts`, to this file's own: the drawn set,
+   the seats, the labels, the tile columns, what flies, the hash and the words.
+   WHAT THEY CANNOT SEE: the painting. `verify-mm` counts its frames and reads
+   its labels; how it looks was judged by rendering and looking.
+
    Every fixture is a literal. Nothing here is random and nothing reads a clock. */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -23,6 +29,11 @@ import {
   projectionOf, auditSession, pickProjection, pendingWeight, queueStatus, buildPage,
   fI, fKB, fXMR, fAge, fClk, heatOf, tierRank,
 } from './src/moneromempool/model.ts';
+import {
+  PAD, TILE_COLS,
+  drawnSet, geometryOf, seatOf, strengthOf, txAtSeat, nextEndRows, labelTops, tileParts, flightList, layoutHash,
+  restWords, stateWord, figuresOf, faceLabel, pointWords,
+} from './src/moneromempool/field.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
 
 const require = createRequire(import.meta.url);
@@ -418,6 +429,7 @@ R.group('13 · source — no replay data, no network in the model, no pool names
   R.ok(!/fetch\(|getJSON|XMLHttpRequest|Date\.now|performance\.now/.test(code['model.ts']), 'model.ts makes no request and reads no clock');
   R.ok(!/\.pool\b|pool_name/.test(code['model.ts'] + code['mm.tsx']), 'neither the model nor the page reads a pool name');
   R.ok(!/Math\.random/.test(Object.values(code).join('\n')), 'no Math.random()');
+  R.ok(files.includes('Field.tsx') && !/(fill|stroke)Text/.test(Object.values(code).join('\n')), 'no text is drawn on a canvas: neither fillText nor strokeText');
   // walk the sheet: every selector outside @keyframes must start at the root class
   const css = readFileSync(new URL('moneromempool.css', dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const stack = [];
@@ -474,6 +486,195 @@ R.group('14 · contract — the API\'s own shapers, through the page\'s parsers'
   fb.rows = [core.feeRow(H - 1, [], NODE_TIERS), core.feeRow(H, [{ fee: 30_000 * 1500, size: 1500 }, { fee: 40_000 * 1500, size: 1500 }, { fee: 5_000_000 * 1500, size: 1500 }], NODE_TIERS)];
   const fe = parseBlockFees(wire(core.feeEnvelope(fb)));
   R.ok(fe && fe.rows.get(H).n.join() === '2,0,0,1' && fe.rows.get(H).rateMedian === 40_000 && fe.rows.get(H - 1).txs === 0, 'feeEnvelope parses: tier counts slow to fastest, the median, and an empty block');
+}
+
+/* ══ 15-21 · the projected block (field.ts) ═══════════════════════════════ */
+const LIMIT = 600_000;
+const MEDIAN = 300_000;
+/** A label's 16 px line and the 2 px that keep it off the next. */
+const LABEL = 18;
+const row = (n, block, w, rate, tier = 'normal') => ({ n, block, w, rate, tier, seen: T0 - 60 });
+const answerOf = (o = {}) => {
+  const q = parseQueue(rawQueue(o));
+  if (!q.ok) throw new Error(`fixture does not parse: ${q.why}`);
+  return q.answer;
+};
+/** The vessel at 1440, 1000 and 390 px of window, as the page lays it out. */
+const VESSELS = [[455, 520], [932, 400], [334, 300]];
+/** The mockup's pitch for each: floor(sqrt(width × 0.86 × height ÷ grains)), at least 4; the phone's narrowed by a half to fit. */
+const PITCHES = [5, 6, 3.5];
+const plain = answerOf();
+const light = (n, block, from, w = 3_000) => Array.from({ length: n }, (_, i) => row(from + i, block, w, 900_000 - i, ['fastest', 'fast', 'normal', 'slow'][i % 4]));
+const full = answerOf({ rows: [...light(100, 1, 1), ...light(100, 2, 1001)] });                    // exactly the limit
+const heavy = answerOf({ rows: [...light(110, 1, 1), ...light(80, 2, 1001)] });                    // block 1 at 330,000
+
+R.group('15 · the drawn set — block, then arrival order, up to the limit');
+{
+  // the queue model skips what does not fit block 1, so a row of block 2 can pay more than the last of block 1
+  const mixed = answerOf({ rows: [row(1, 1, 200_000, 900_000), row(2, 2, 150_000, 800_000), row(3, 1, 50_000, 700_000), row(4, null, 10_000, 600_000), row(5, 2, 90_000, 500_000)] });
+  const d = drawnSet(mixed);
+  R.ok(d.txs.map((t) => t.id).join() === [1, 3, 2, 5, 4].map(id).join() && d.txs.map((t) => t.block).join() === '1,1,2,2,',
+    'rows are ordered by block, then as they came: a richer row of block 2 stands behind block 1', d.txs.map((t) => t.block).join());
+  R.ok(d.txs.map((t) => `${t.start}+${t.n}`).join() === '0+2000,2000+500,2500+1500,4000+900,4900+100' && d.grains === 5000 && d.nextGrains === 2500 && d.weight === 500_000,
+    'a grain is 100 weight units, and each transaction starts where the one before it ended', d.txs.map((t) => `${t.start}+${t.n}`).join());
+  R.ok(d.rest.txs === 0 && restWords(d) === '', 'a pool under the limit has nothing past the collar');
+  const tiny = drawnSet(answerOf({ rows: [row(1, 1, 12, 5), row(2, 1, 1_449, 4), row(3, 1, 1_451, 3)] }));
+  R.ok(tiny.txs.map((t) => t.n).join() === '1,14,15', 'at least one grain for each transaction, else the nearest hundred', tiny.txs.map((t) => t.n).join());
+
+  const over = drawnSet(answerOf({ rows: [...light(100, 1, 1), ...light(80, 2, 1001), row(3001, 3, 50_000, 90_000), row(3002, 3, 20_000, 80_000), row(3003, null, 44_000, 70_000), row(3004, null, 170_000, 60_000), row(3005, null, 5_000, 50_000)] }));
+  R.ok(over.txs.length === 181 && over.weight === 590_000 && over.txs.every((t) => t.block !== null) && over.rest.txs === 4 && over.rest.weight === 239_000,
+    `a pool past the limit is drawn up to it, and a later, lighter one is not moved forward to fill the gap (${over.txs.length} tx, ${fKB(over.weight)} KB)`, JSON.stringify(over.rest));
+  R.ok(restWords(over) === '+239.0 KB past the collar · 4 tx', 'the rest is said in words, its weight and its count', restWords(over));
+  const exact = drawnSet(full);
+  R.ok(exact.txs.length === 200 && exact.weight === LIMIT && exact.rest.txs === 0, 'a pool of exactly the limit is drawn whole');
+
+  const cut = drawnSet(answerOf({ truncated: true }));
+  R.ok(cut.rest.unlisted && cut.rest.txs === 4_200 - 12 && restWords(cut) === '+0.0 KB not listed · 4,188 tx', `a cut list says "not listed", not "past the collar" ("${restWords(cut)}")`);
+  const deep = drawnSet(answerOf({ rows: [...light(100, 1, 1), ...light(100, 2, 1001), row(3001, 3, 9_000, 90_000)], truncated: true }));
+  R.ok(!deep.rest.unlisted && restWords(deep) === '+9.0 KB past the collar · 4,000 tx', 'a cut list that did reach the collar says "past the collar"', restWords(deep));
+  const raw = rawQueue();
+  raw.blocks[0].tx_count = 9;
+  raw.truncated = true;
+  raw.txs_total = 15;
+  R.ok(drawnSet(parseQueue(raw).answer).nextGrains === null && drawnSet(plain).nextGrains === 2550, 'a list cut inside block 1 gives no end for block 1');
+  R.ok(drawnSet(answerOf({ model: false })) === null, 'with no model there is nothing to draw');
+  const none = drawnSet(answerOf({ rows: [] }));
+  R.ok(none.txs.length === 0 && none.grains === 0 && none.nextGrains === 0, 'an empty pool is an empty set, not a missing one');
+  const na = drawnSet(answerOf({ rows: [row(1, 1, 3_000, 9, null), row(2, 1, 3_000, 8, 'slow'), row(3, 1, 3_000, 7, 'fastest')] }));
+  R.ok(na.txs.map((t) => t.rank).join() === ',3,0', 'a null tier stays null: never the lowest one', na.txs.map((t) => String(t.rank)).join());
+}
+
+R.group('16 · the block face — every seat, at the three vessel sizes');
+for (const [k, [w, h]] of VESSELS.entries()) {
+  const d = drawnSet(full);
+  const g = geometryOf(w, h, MEDIAN, LIMIT, d.grains);
+  // this gate's own arithmetic, from the pitch alone
+  const cols = Math.floor((w - 22) / g.pitch);
+  const at = (i) => { const r = Math.floor(i / cols); const k = i % cols; return [8 + ((r % 2 ? cols - 1 - k : k) + 0.5) * g.pitch, h - 8 - (r + 0.5) * g.pitch]; };
+  const seats = Array.from({ length: d.grains }, (_, i) => seatOf(g, i));
+  const off = seats.findIndex((s, i) => Math.abs(s.x - at(i)[0]) > 1e-9 || Math.abs(s.y - at(i)[1]) > 1e-9);
+  R.ok(g.pitch === PITCHES[k] && g.cols === cols && off === -1 && new Set(seats.map((s) => `${s.x},${s.y}`)).size === 6000, `${w}×${h}: 6,000 grains take 6,000 seats of ${cols} columns, at this gate's own coordinates (pitch ${g.pitch})`, `seat ${off}`);
+  const half = g.pitch / 2;
+  R.ok(seats.every((s) => s.x - half >= PAD.l && s.x + half <= w - PAD.r && s.y - half >= PAD.t && s.y + half <= h - PAD.b), `${w}×${h}: none of a full vessel's grains leaves it`);
+  R.ok(seats.every((s, i) => i === 0 || Math.abs(s.x - seats[i - 1].x) + Math.abs(s.y - seats[i - 1].y) === g.pitch), `${w}×${h}: rows alternate, so each seat touches the one before it`);
+  R.ok(Math.abs(h - 8 - g.lipY - Math.ceil(3000 / cols) * g.pitch) < 1e-9 && Math.abs(h - 8 - g.colY - Math.ceil(6000 / cols) * g.pitch) < 1e-9 && g.colY - PAD.t >= LABEL,
+    `${w}×${h}: the lip is at the median's row and the collar at the limit's, with a label's height above it`, `${g.lipY} ${g.colY}`);
+  // by height in the vessel, from the seat's own y: five steps up to the collar, an odd start one step fainter
+  const strength = (i, start) => { const up = (h - 8 - at(i)[1]) / (Math.ceil(6000 / cols) * g.pitch); return 0.96 - 0.11 * Math.min(4, Math.floor((1 - up) * 5) + (start % 2)); };
+  const pale = seats.findIndex((_, i) => [0, 1].some((s) => Math.abs(strengthOf(g, s, i) - strength(i, s)) > 1e-9));
+  R.ok(pale === -1 && strengthOf(g, 0, 0) < 0.53 && strengthOf(g, 0, 5999) > 0.95, `${w}×${h}: a grain's strength rises from the floor to the collar in five steps, an odd transaction one step fainter`, `seat ${pale}`);
+  const wrong = d.txs.filter((t) => [t.start, t.start + t.n - 1].some((i) => { const s = seatOf(g, i); return txAtSeat(g, d, s.x, s.y)?.id !== t.id; }));
+  R.ok(wrong.length === 0 && txAtSeat(g, d, 2, h - 20) === null && txAtSeat(g, d, w / 2, h - 2) === null && txAtSeat(g, drawnSet(plain), w / 2, g.colY + 2) === null, `${w}×${h}: the transaction under each first and last grain is found, and none outside them`, `${wrong.length} wrong`);
+}
+{
+  const d = drawnSet(answerOf({ rows: [row(1, 1, 200_000, 900_000), row(2, 2, 150_000, 800_000), row(3, 1, 50_000, 700_000)] }));
+  const low = d.txs.filter((t) => t.block === 1).flatMap((t) => [t.start + t.n - 1]);
+  const up = d.txs.filter((t) => t.block === 2).map((t) => t.start);
+  R.ok(Math.max(...low) < Math.min(...up), 'no row of block 2 is seated below one of block 1, whatever it pays');
+  // many light transactions round up to more grains than the limit's own seats
+  const dust = drawnSet(answerOf({ rows: Array.from({ length: 3750 }, (_, i) => row(i + 1, 1 + Math.floor(i / 1875), 160, 9_000 - i)) }));
+  const g = geometryOf(334, 300, MEDIAN, LIMIT, dust.grains);
+  const top = seatOf(g, dust.grains - 1);
+  R.ok(dust.grains === 7500 && top.y - g.pitch / 2 >= PAD.t, `rounding up never pushes a grain out: ${dust.grains} grains against 6000 seats under the collar`, `y ${top.y}`);
+}
+
+R.group('17 · where block 1 ends, and the labels');
+{
+  const ends = (a, [w, h]) => { const d = drawnSet(a); const g = geometryOf(w, h, MEDIAN, LIMIT, d.grains); return { d, g, rows: nextEndRows(g, d) }; };
+  for (const v of VESSELS) {
+    const a = ends(heavy, v);
+    const t = labelTops(a.g, a.rows);
+    R.ok(a.rows === Math.ceil(3300 / a.g.cols) && t.endY !== null && t.endY < a.g.lipY && Math.abs(v[1] - 8 - t.endY - a.rows * a.g.pitch) < 1e-9, `${v.join('×')}: block 1 at 330.0 KB ends above the lip (row ${a.rows} against ${a.g.lipRows})`, JSON.stringify(t));
+    const b = ends(plain, v);
+    R.ok(b.rows === Math.ceil(2550 / b.g.cols) && labelTops(b.g, b.rows).endY > b.g.lipY, `${v.join('×')}: at 255.0 KB it ends below the lip`);
+  }
+  const g = geometryOf(455, 520, MEDIAN, LIMIT);
+  const at = (n) => nextEndRows(g, { nextGrains: n });
+  R.ok(at(g.cols * (g.lipRows - 1)) === null && at(g.cols * (g.lipRows + 1)) === null && at(g.cols * (g.lipRows - 2)) === g.lipRows - 2 && at(g.cols * (g.lipRows + 2)) === g.lipRows + 2,
+    'the line shows from two grain rows away from the lip, not at one');
+  R.ok(at(0) === null && at(null) === null, 'an empty block 1, or one the list cut, has no line');
+  // every end from an empty block to one at the limit, at every size: no two labels share a line
+  const bad = [];
+  let n = 0;
+  for (const [w, h] of VESSELS) {
+    const k = geometryOf(w, h, MEDIAN, LIMIT);
+    for (let r = 1; r <= k.colRows; r++) {
+      const e = nextEndRows(k, { nextGrains: r * k.cols });
+      const t = labelTops(k, e);
+      const tops = [t.lip, t.collar, t.rest, ...(t.end === null ? [] : [t.end])].sort((x, y) => x - y);
+      n++;
+      if (tops[0] < 5 || tops.some((y, i) => i && y - tops[i - 1] < LABEL) || tops[tops.length - 1] + LABEL > h) bad.push(`${w}×${h} row ${r}: ${tops.map(Math.round).join(',')}`);
+    }
+  }
+  R.ok(n > 100 && bad.length === 0, `over ${n} ends of block 1, no two of the four labels share a line and none leaves the vessel`, `${bad.length}: ${bad.slice(0, 4).join(' | ')}`);
+}
+
+R.group('18 · the tiles face — 40 columns of 1/20 median');
+{
+  const d = drawnSet(full);
+  const parts = tileParts(d);
+  const own = [];
+  let cum = 0;
+  d.txs.forEach((t, tx) => { let left = t.weight; while (left > 0) { const col = Math.floor(cum / 15_000); const h = Math.min(left, 15_000 * (col + 1) - cum); own.push(`${tx}:${col}:${cum - col * 15_000}:${h}`); cum += h; left -= h; } });
+  R.ok(parts.map((p) => `${p.tx}:${p.col}:${p.y}:${p.h}`).join() === own.join() && parts.length >= 200, `the ${parts.length} rectangles are this gate's own, column by column`);
+  R.ok(TILE_COLS === 40 && Math.max(...parts.map((p) => p.col)) === 39 && parts.filter((p) => d.txs[p.tx].block === 1).every((p) => p.col < 20) && parts.filter((p) => d.txs[p.tx].block === 2).every((p) => p.col >= 20),
+    'a full vessel ends in the last column, and the median falls between the 20th and the 21st');
+  const big = tileParts(drawnSet(answerOf({ rows: [row(1, 1, 7_000, 9), row(2, 1, 40_000, 8)] })));
+  R.ok(big.map((p) => `${p.tx}:${p.col}:${p.y}+${p.h}`).join(' ') === '0:0:0+7000 1:0:7000+8000 1:1:0+15000 1:2:0+15000 1:3:0+2000', 'a transaction heavier than a column runs on into the next', big.map((p) => `${p.tx}:${p.col}:${p.y}+${p.h}`).join(' '));
+}
+
+R.group('19 · what flies — the block\'s own ids, held or remembered, and no others');
+{
+  const now = 1_000_000;
+  const shown = new Set([1, 2, 5].map(id));
+  const left = new Map([[id(3), { at: now - 30_000 }], [id(4), { at: now - 30_001 }], [id(6), { at: now }]]);
+  const f = flightList([id(1), id(0xabc).toUpperCase(), id(3), id(4), id(9), id(1)], new Set([...shown, id(0xabc)]), left, now);
+  R.ok(f.join() === [1, 0xabc, 3].map(id).join(), 'held ids and those that left within 30 s fly once each; one gone for longer, or never seen, does not', f.map((x) => x.slice(0, 8)).join());
+  R.ok(!f.includes(id(2)) && !f.includes(id(5)) && !f.includes(id(6)), 'what the block does not list stays, even when it has just left the pool');
+  R.ok(flightList([], shown, left, now).length === 0, 'no list, no flight');
+}
+
+R.group('20 · the hash — one answer, one picture');
+{
+  const ownFnv = (s) => { let h = 0x811c9dc5n; for (const c of s) h = ((h ^ BigInt(c.charCodeAt(0))) * 0x01000193n) & 0xffffffffn; return h.toString(16).padStart(8, '0'); };
+  const g = (d, v = VESSELS[0]) => geometryOf(v[0], v[1], MEDIAN, LIMIT, d.grains);
+  const h = (a, v) => { const d = drawnSet(a); return layoutHash(g(d, v), d); };
+  const d = drawnSet(plain);
+  const words = `${g(d).pitch}/${g(d).cols}|` + d.txs.map((t) => `${t.id}:${t.rank}:${t.start}:${t.n}`).join('|');
+  R.ok(h(plain) === ownFnv(words) && h(answerOf()) === h(plain), `it is FNV-1a over the grid and every seat, and the same for the same answer (${h(plain)})`);
+  const base = [row(1, 1, 3_000, 9), row(2, 1, 5_000, 8), row(3, 2, 4_000, 7)];
+  const change = { 'another order': [base[1], base[0], base[2]], 'another tier': [{ ...base[0], tier: 'fast' }, base[1], base[2]], 'no tier': [{ ...base[0], tier: null }, base[1], base[2]],
+    'another weight': [base[0], { ...base[1], w: 5_200 }, base[2]], 'one gone': base.slice(0, 2), 'another id': [{ ...base[0], n: 77 }, base[1], base[2]] };
+  const same = Object.entries(change).filter(([, rows]) => h(answerOf({ rows })) === h(answerOf({ rows: base }))).map(([k]) => k);
+  R.ok(same.length === 0 && h(plain, VESSELS[1]) !== h(plain), 'it changes with an order, a tier, a weight, an id, a missing row and another grid', same.join());
+}
+
+R.group('21 · the words — the state, the foot, the label, the pointer');
+{
+  const st = (o) => stateWord({ drawn: true, face: 'block', reduced: false, drawable: true, moving: false, ...o });
+  R.ok([st({ moving: true }), st({}), st({ reduced: true, moving: true }), st({ drawable: false, moving: true }), st({ face: 'tiles', moving: true }), st({ drawn: false })].map(String).join('|')
+    === 'pouring|still · settled|still · reduced motion|paused · off-screen|tiles · fee order|null', 'the five state words, and none with nothing drawn');
+  const f = figuresOf(plain);
+  R.ok([f.kb, f.median, f.full, f.pending, f.next].join('|') === '415.0 KB|300.0 KB|138%|12|6 in the next block', 'the foot counts everything pending, and block 1 when that is fewer', [f.kb, f.median, f.full, f.pending, f.next].join('|'));
+  R.ok(figuresOf(answerOf({ rows: light(5, 1, 1) })).next === '', 'when block 1 is everything pending, it is not said twice');
+  R.ok(f.bar.map((x) => x.toFixed(3)).join() === [81_000 / 6_000, 174_000 / 6_000, 20, 40_000 / 6_000, 0, 0].map((x) => x.toFixed(3)).join(), 'the capacity bar is weight by tier over twice the median', f.bar.map((x) => x.toFixed(2)).join());
+  R.ok(Math.abs(f.fullness - 415 / 300) < 1e-9 && f.nextTiers.join() === '81000,174000,0,0,0' && f.nextWeight === 255_000, "the storm's wind is weight over the median, its bar block 1's weight by tier", `${f.fullness} ${f.nextTiers.join()} ${f.nextWeight}`);
+  const part = rawQueue({ truncated: true });
+  part.beyond.weight += 60_000;
+  const pf = figuresOf(parseQueue(part).answer);
+  R.ok(pf.kb === '475.0 KB' && Math.abs(pf.bar[5] - 10) < 1e-9, 'what a cut list leaves out has its own share of the capacity bar', pf.bar.map((x) => x.toFixed(2)).join());
+  const m = figuresOf(null);
+  R.ok([m.kb, m.median, m.full, m.pending].every((x) => x === DASH) && m.bar === null, 'no answer: em-dashes and no bar, never a 0');
+  const e = figuresOf(answerOf({ rows: [] }));
+  R.ok([e.kb, e.full, e.pending].join('|') === '0.0 KB|0%|0' && e.bar.every((x) => x === 0), 'an empty pool: 0 KB, 0 %, 0 pending');
+  const nm = figuresOf(answerOf({ model: false }));
+  R.ok(nm.kb === '415.0 KB' && nm.median === DASH && nm.full === DASH && nm.bar === null, 'no model: the weight pending stays, the median and the fullness are em-dashes');
+  R.ok(faceLabel('block', '3,800,001', f, '') === 'Projected block as grains, height 3,800,001: 415.0 KB of the 300.0 KB median, 138% full, 12 pending, 6 in the next block. By fee tier: 2 fastest, 81.0 KB; 4 fast, 174.0 KB; 4 normal, 120.0 KB; 2 slow, 40.0 KB.',
+    'the canvas label says the figures in words, by tier', faceLabel('block', '3,800,001', f, ''));
+  R.ok(/: nothing pending$/.test(faceLabel('tiles', '3,800,001', e, 'nothing pending')) && /of the 12 listed: /.test(faceLabel('block', '1', figuresOf(answerOf({ truncated: true })), '')), 'with no picture it says why, and a cut list says how many it counts');
+  const d = drawnSet(answerOf({ rows: [row(1, 1, 3_000, 900_000, 'fastest'), row(2, 3, 4_500, 1_234, null), row(3, null, 2_000, 9, 'slow')] }));
+  R.ok(d.txs.map(pointWords).join(' / ') === `${id(1).slice(0, 10)}… · 900,000 pcn/wt · 3.0 KB · fastest · next block / ${id(2).slice(0, 10)}… · 1,234 pcn/wt · 4.5 KB · no tier · block +3 / ${id(3).slice(0, 10)}… · 9 pcn/wt · 2.0 KB · slow · past block +8`,
+    'the pointer line: ten characters of the id, the rate, the weight, the tier, the block', d.txs.map(pointWords).join(' / '));
 }
 
 process.exit(R.finish());

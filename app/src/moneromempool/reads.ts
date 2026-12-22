@@ -48,6 +48,9 @@ export interface MmReads {
   record: Held<BlockRecRow> | null;
   fees: Held<FeeRow> | null;
   sessionAudits: ReadonlyMap<number, Audit>;
+  /** Each block that arrived this session, by height, with its own list of ids: the
+   *  audit's read, handed on whole (MM-2). No second request is made for it. */
+  mined: ReadonlyMap<number, readonly string[]>;
 }
 
 const nowS = () => Date.now() / 1000;
@@ -56,6 +59,15 @@ const nowS = () => Date.now() / 1000;
 const MAX_PROJECTIONS = 64;
 /** Session audits kept: the ribbon shows eleven mined blocks. */
 const MAX_AUDITS = 24;
+
+/** `m` with `h` set, holding the newest MAX_AUDITS heights. */
+function withHeight<T>(m: ReadonlyMap<number, T>, h: number, v: T): ReadonlyMap<number, T> {
+  const next = new Map(m);
+  next.set(h, v);
+  const keys = [...next.keys()].sort((x, y) => y - x);
+  for (const k of keys.slice(MAX_AUDITS)) next.delete(k);
+  return next;
+}
 
 /**
  * `newest` is the newest mined height the live feed holds (null before its
@@ -68,6 +80,7 @@ export function useMmReads(newest: number | null): MmReads {
   const [record, setRecord] = React.useState<Held<BlockRecRow> | null>(null);
   const [fees, setFees] = React.useState<Held<FeeRow> | null>(null);
   const [sessionAudits, setSessionAudits] = React.useState<ReadonlyMap<number, Audit>>(() => new Map());
+  const [mined, setMined] = React.useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
 
   const newestRef = React.useRef(newest);
   newestRef.current = newest;
@@ -142,22 +155,16 @@ export function useMmReads(newest: number | null): MmReads {
       // as [] on the wire, so its length is checked against the header count
       // (the recorder's `blockFacts` rule).
       if (raw.height !== H || !Array.isArray(raw.tx_hashes) || raw.tx_hashes.length !== raw.tx_count) return;
-      const mined = raw.tx_hashes as unknown[];
+      const list = raw.tx_hashes as unknown[];
       const t = nowS();
-      const ids = mined.filter((x): x is string => typeof x === "string");
+      const ids = list.filter((x): x is string => typeof x === "string");
+      setMined((m) => withHeight(m, H, ids));
       const p = pickProjection(projections.current, H, ids, t);
-      const a = p ? auditSession(p, H, mined, t) : null;
+      const a = p ? auditSession(p, H, list, t) : null;
       projections.current = projections.current.filter((x) => x.height > H);
-      if (!a) return;
-      setSessionAudits((m) => {
-        const next = new Map(m);
-        next.set(H, a);
-        const keys = [...next.keys()].sort((x, y) => y - x);
-        for (const k of keys.slice(MAX_AUDITS)) next.delete(k);
-        return next;
-      });
+      if (a) setSessionAudits((m) => withHeight(m, H, a));
     })();
   }, [newest]);
 
-  return { queue, record, fees, sessionAudits };
+  return { queue, record, fees, sessionAudits, mined };
 }

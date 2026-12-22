@@ -1,7 +1,8 @@
 /**
- * moneromempool/mm.tsx — the V7 MoneroMempool page, top part (MM-1,
- * XMRIRISH-20261221-24): the eight-figure vitals strip, the chrome row, the
- * chain ribbon and the eight-block forecast, on live data.
+ * moneromempool/mm.tsx — the V7 MoneroMempool page: the eight-figure vitals
+ * strip, the chrome row, the chain ribbon and the eight-block forecast (MM-1,
+ * XMRIRISH-20261221-24), and beside the chain the projected block in its three
+ * faces (MM-2, XMRIRISH-20261221-31; `Field.tsx` paints it), on live data.
  *
  * Reached ONLY through `/live/mempool?mm=1` (pages/MempoolPage.tsx), as its own
  * lazy chunk with its own stylesheet; nothing links to it. Every rule in
@@ -15,7 +16,8 @@
  * or machinery is carried.
  *
  * ── MOTION ──────────────────────────────────────────────────────────────
- * One animation exists: the settle stroke, run when the newest height moves.
+ * One CSS animation exists: the settle stroke, run when the newest height moves.
+ * (The projected block moves on its canvas, by the rules at the top of Field.tsx.)
  * It is a FLIP over each ribbon item's `data-key` — a mined block keeps its
  * height as its key, the projected slab's key is the height it projects, so
  * when that block arrives the projected slab's key becomes a mined slab's and
@@ -33,11 +35,14 @@ import { readReducedMotion } from "@/design/useReducedMotion";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { R } from "../../scripts/routes.mjs";
 import { useMmReads } from "./reads";
+import { ProjectedCell } from "./Field";
 import {
   DASH,
   buildPage,
   fI,
   freshFeed,
+  ageNote,
+  queueNote,
   type Agg,
   type Band,
   type ForecastCell,
@@ -93,6 +98,9 @@ function Chip({ src }: { src: Src }) {
     </span>
   );
 }
+
+/** One element for good: the projected cell is memoised on its props. */
+const MODEL_CHIP = <Chip src="model" />;
 
 function Strip({ cells }: { cells: StripCell[] }) {
   return (
@@ -520,6 +528,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
     ],
   );
 
+  const qs = page.queue;
+
   return (
     <PageShell width="fluid">
     <h1 id="page-title" className="sr-only">
@@ -544,56 +554,67 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         </span>
       </div>
 
-      <section className="mm-cell" aria-labelledby={`${assumptionsId}-chain`}>
-        <div className="mm-hd">
-          <h2 className="mm-t" id={`${assumptionsId}-chain`}>
-            chain
-          </h2>
-          <span className="mm-srcs" role="group" aria-label="Sources in this cell">
-            <Chip src="node" />
-            <Chip src="network" />
-            <Chip src="model" />
-            <Chip src="recorded" />
-            <Chip src="session" />
-          </span>
-          {page.note ? (
-            <span className="mm-note" data-mm-note>
-              {page.note}
+      <div className="mm-row">
+        <section className="mm-cell" aria-labelledby={`${assumptionsId}-chain`}>
+          <div className="mm-hd">
+            <h2 className="mm-t" id={`${assumptionsId}-chain`}>
+              chain
+            </h2>
+            <span className="mm-srcs" role="group" aria-label="Sources in this cell">
+              <Chip src="node" />
+              <Chip src="network" />
+              <Chip src="model" />
+              <Chip src="recorded" />
+              <Chip src="session" />
             </span>
-          ) : null}
-        </div>
-        <p className="mm-gl">
-          fill = weight ÷ the limit · heat = median fee · band = every tx by fee tier · dashed = the median · ▲ added ▼ left
-          out against the projection
-        </p>
-        <p className="mm-gl" data-mm-bases>
-          Pending rates are fee ÷ weight (pcn/wt), from the queue model. Mined rates are fee ÷ blob bytes (pcn/B), from the
-          recorded fee rows. The two are never mixed.
-        </p>
-        <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} />
-        {page.forecast.kind === "cells" ? (
-          <ForecastRow cells={page.forecast.cells} />
-        ) : (
-          <p className="mm-fc-words" data-mm-fc-words>
-            {page.forecast.words}
+            {page.note ? (
+              <span className="mm-note" data-mm-note>
+                {page.note}
+              </span>
+            ) : null}
+          </div>
+          <p className="mm-gl">
+            fill = weight ÷ the limit · heat = median fee · band = every tx by fee tier · dashed = the median · ▲ added ▼ left
+            out against the projection
           </p>
-        )}
-        <details className="mm-asm" id={assumptionsId}>
-          <summary>the projection&apos;s assumptions</summary>
-          {page.assumptions ? (
-            <>
-              {page.rule ? <p>{page.rule}</p> : null}
-              <ul>
-                {page.assumptions.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-            </>
+          <p className="mm-gl" data-mm-bases>
+            Pending rates are fee ÷ weight (pcn/wt), from the queue model. Mined rates are fee ÷ blob bytes (pcn/B), from the
+            recorded fee rows. The two are never mixed.
+          </p>
+          <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} />
+          {page.forecast.kind === "cells" ? (
+            <ForecastRow cells={page.forecast.cells} />
           ) : (
-            <p>No projection is held, so there are no assumptions to show.</p>
+            <p className="mm-fc-words" data-mm-fc-words>
+              {page.forecast.words}
+            </p>
           )}
-        </details>
-      </section>
+          <details className="mm-asm" id={assumptionsId}>
+            <summary>the projection&apos;s assumptions</summary>
+            {page.assumptions ? (
+              <>
+                {page.rule ? <p>{page.rule}</p> : null}
+                <ul>
+                  {page.assumptions.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p>No projection is held, so there are no assumptions to show.</p>
+            )}
+          </details>
+        </section>
+        <ProjectedCell
+          answer={qs.kind === "unavailable" ? null : qs.answer}
+          reason={qs.kind === "unavailable" ? qs.reason : null}
+          held={ageNote(qs)}
+          note={queueNote(qs)}
+          height={page.newest === null ? null : page.newest + 1}
+          mined={reads.mined}
+          chip={MODEL_CHIP}
+        />
+      </div>
     </div>
     </PageShell>
   );
