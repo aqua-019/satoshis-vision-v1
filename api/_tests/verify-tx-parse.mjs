@@ -1228,6 +1228,56 @@ console.log('\n— L transaction lists over 2 MB —');
     check('L32 six answers over the cap end the batches of one read, whoever listed the ids: the pool is unavailable, never empty',
       same(sizes(never), [100, 100, 50, 50, 25, 25]) && never.hashes.length === 1 && never.shaped.pool_list === 'unavailable' && never.shaped.tx_count !== 0);
   }
+  {
+    /* A part of the pool is never passed off as the whole (S-02, I-05). The stats answer comes from
+       another node and counts 7: the size of the pool is what the node that listed the ids listed. */
+    const FROM_THE_PART = ['fee_histogram', 'projected_block', 'median_fee_rate', 'p98_fee_rate', 'untiered_tx_count'];
+    const stats = { txs_total: 7, bytes_total: 4_000_000, fee_total: 9e9 };
+    const at = {};
+    for (const n of [1000, 1001, 2500]) at[n] = (await pool([over, over, good], { listed: txids(n), stats })).shaped;
+    check(`L33 1,001 and 2,500 pending are counted as that, and marked as read in part (${[1001, 2500].map((n) => `${at[n].tx_count} ${at[n].pool_complete}`).join(', ')})`,
+      [1001, 2500].every((n) => at[n].tx_count === n && at[n].pool_complete === false && at[n].pool_list === 'ok' && at[n].recent_txs.length === 100));
+    check('L34 and no tier, next block, median, p98 or untiered count is worked out from the part; the totals are the node\'s own',
+      [1001, 2500].every((n) => FROM_THE_PART.every((k) => at[n][k] === null) && at[n].bytes_total === 4_000_000 && at[n].fees_total === 9e9));
+    check('L35 1,000 pending is a whole pool: every figure is there, and the answer has no field it did not have',
+      at[1000].tx_count === 1000 && !('pool_complete' in at[1000]) && FROM_THE_PART.every((k) => at[1000][k] !== null) &&
+      at[1000].fee_histogram.reduce((n, b) => n + b.tx_count, 0) === 1000 && same(Object.keys(at[2500]).filter((k) => !(k in at[1000])), ['pool_complete']));
+    const bare = (await pool([over, over, good], { listed: txids(2500), stats: null })).shaped;
+    check('L36 with no totals from any node they are null, not the sum over the part',
+      bare.bytes_total === null && bare.fees_total === null && bare.tx_count === 2500);
+
+    /* The route itself: `projected_block` alone is null here because the list is a part. That is an
+       answer, so it is cached like one: null for a list that failed is asked for again after 1 s. */
+    const keep = { fetch: globalThis.fetch, warn: console.warn };
+    const ask = async (sub, n) => {
+      _resetHealth();
+      console.warn = () => {};
+      globalThis.fetch = async (url, opts) => {
+        const path = new URL(url).pathname;
+        const body = path === '/get_transaction_pool' ? over
+          : path === '/get_transaction_pool_hashes' ? Buffer.from(JSON.stringify(n === null ? { status: 'BUSY' } : { status: 'OK', tx_hashes: txids(n) }))
+            : path === '/get_transactions' ? batchBytes(JSON.parse(opts.body).txs_hashes)
+              : path === '/get_transaction_pool_stats' ? Buffer.from(JSON.stringify({ status: 'OK', pool_stats: stats }))
+                : Buffer.from(JSON.stringify({ result: JSON.parse(opts.body).method === 'get_info' ? { height: 3_833_000, nettype: 'mainnet', synchronized: true, block_weight_limit: 600000 } : { fees: NODE_TIERS } }));
+        return streamed(body).res;
+      };
+      const out = {};
+      const res = { setHeader(k, v) { out[k] = v; }, status() { return res; }, json(d) { out.body = d; }, end() {} };
+      try {
+        await xmrHandler({ method: 'GET', url: `/api/xmr/${sub}`, query: { _p: sub }, headers: {} }, res);
+      } finally {
+        globalThis.fetch = keep.fetch;
+        console.warn = keep.warn;
+        _resetHealth();
+      }
+      return [out['Cache-Control'], out.body];
+    };
+    const [ttlPart, partBlock] = await ask('mempool/projected', 1001);
+    const [ttlWhole, wholeBlock] = await ask('mempool/projected', 300);
+    const [ttlFailed, failedBlock] = await ask('mempool/projected', null);
+    check(`L37 /mempool/projected on a part is null and no more often asked for than on a whole pool (${ttlPart}; a list that failed: ${ttlFailed})`,
+      partBlock === null && wholeBlock?.tx_count > 0 && ttlPart === ttlWhole && failedBlock === null && ttlFailed === 's-maxage=1' && ttlPart !== ttlFailed);
+  }
 }
 
 /* ── S-01 · a very large pool on slow and on fast nodes (XMRIRISH-20261222-29) ──

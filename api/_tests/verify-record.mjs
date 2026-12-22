@@ -2705,6 +2705,39 @@ await runCase('K9 job · the pool sample equals what handleMempool would have gi
   c.eq([sh2.json?.pool, sh2.status], ['unavailable', 200], 'a read the real shaper cannot shape → pool=unavailable, still 200');
 });
 
+/* A pool of `n` that the node cannot give whole (404 on the list), so readPool takes ids and batches and stops at 1,000. */
+function partDeps(n) {
+  const id = (i) => (i * 2654435761 >>> 0).toString(16).padStart(8, '0') + i.toString(16).padStart(8, '0') + 'cd'.repeat(24); // different first 16 characters: all the snapshot keeps
+  const as_json = JSON.stringify({ version: 2, vin: [], vout: [], rct_signatures: { type: 6, txnFee: 40_000_000 } });
+  const answers = {
+    '/get_transaction_pool_hashes': () => ({ status: 'OK', tx_hashes: range(1, n).map(id) }),
+    '/get_transactions': (ids) => ({ status: 'OK', txs: ids.map((h) => ({ tx_hash: h, as_hex: '00'.repeat(1500), as_json, in_pool: true })) }),
+  };
+  return {
+    ...poolDeps({ txs: [] }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: n, bytes_total: n * 1500 } }),
+    fetch: async (url, o) => {
+      const answer = answers[url.replace(/^https?:\/\/[^/]+/, '')];
+      return answer ? { ok: true, status: 200, json: async () => answer(JSON.parse(o.body).txs_hashes) } : { ok: false, status: 404 };
+    },
+  };
+}
+
+await runCase('K9b job · a pool read only in part stores no sample and no snapshot (I-05)', async (c) => {
+  const seed = () => ({ [K1M]: mk1m(mkRing(5, NOW_S - 60), { snap: mkSnap() }) });
+  const run = (n) => runJob({ inject: { readPool: () => xmr.readPool(partDeps(n)), shapeMempool: undefined }, seed: seed() });
+  for (const n of [1001, 1040, 2500]) {
+    const j = await run(n);
+    const w = j.router.stored(K1M);
+    c.eq([j.status, j.json?.pool, w?.samples?.length], [200, 'unavailable', 5], `${n} pending: 200, pool=unavailable, the series gains nothing`);
+    c.eq(w?.snap, null, `${n} pending: no snapshot is kept, the one before it neither: the next block is not audited against a part`);
+  }
+  const whole = await run(1000);
+  const w = whole.router.stored(K1M);
+  c.eq([whole.json?.pool, w?.samples?.length, w?.samples?.[5]?.slice(6, 10).reduce((a, b) => a + b, 0)], ['appended', 6, 1000], 'positive control: 1000 pending is the whole pool, and its sample counts 1000');
+  c.eq([w?.snap?.b1.length + w?.snap?.rest.length, w?.snap?.partial], [1000, false], 'and its snapshot holds all 1000');
+});
+
 await runCase('K10 job · the log line\'s new shape', async (c) => {
   const RX_END = /^\[record\] pool=\S+ coarse=\S+ chain=\S+ seed=\d+ ms=\d+ blocks=(\d+|notdue|skipped|failed) audit=\d+ fees=(\d+|notdue|skipped|failed) attr=(\d+|notdue|skipped|failed)$/;
   const tokens = new Map();

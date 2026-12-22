@@ -689,6 +689,22 @@ R.group('7 · the whole pool, and words when nobody has read it');
   R.ok((v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? []).length === 3,
     '7g [no list] the three mempool notes on the Network page say the route has no list', (v.network.all.match(/\/api\/xmr\/mempool[^.]{0,60}/g) ?? []).join(' // '));
 
+  // 7h · a pool the server could read only in part: the true count and the node's own
+  // weight, and a dash for whatever would have to be worked out from the part. "0 pcn/B"
+  // is what the strip printed for a median nobody has.
+  const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };
+  v = await show(part, { load: true, until: { ...everywhere(2500), network: /2500Depth is mempool bytes/ } });
+  same('7h [part] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '2500 tx | 2500 tx | 2500 tx now | 2500 tx');
+  for (const id of Object.keys(PATHS)) same(`7h [part] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 2500');
+  same('7h [part] strip: count, the node\'s weight, its oldest, and a dash for the median', `${v.classic.stripText} (${v.classic.strip.median || 'no value'})`, `2.50K ${kb(4_250_000)} 511s — (no value)`);
+  same('7h [part] Network backlog, from the node\'s own weight', v.network.backlog, `${(4_250_000 / 600000).toFixed(2)} blocks deep (${kb(4_250_000)})`);
+  R.ok(v.classic.cards.length === 4 && v.classic.cards.every((c) => c.startsWith('— tx | ')) && v.classic.depthRows.every((d) => d.endsWith('——')) && v.classic.strips === '— capacity— tx · —',
+    '7h [part] tiers, fee depth and the next block are dashes', [...v.classic.cards, ...v.classic.depthRows, v.classic.strips].join(' // '));
+  await tabs.classic.setViewportSize({ width: 390, height: 844 });
+  v = await show({ ...part, tx_count: 2501, bytes_total: null }, { until: everywhere(2501) });
+  same('7h [part, no weight from any node] strip at 390 px', `${v.classic.stripText} (${v.classic.strip.bytes || 'no value'})`, '2.50K — 511s — (no value)');
+  same('7h [part, no weight from any node] Network claims no backlog', `${v.network.tile} · ${v.network.tileSub} · ${v.network.backlog}`, '2501 tx · — · (none)');
+
   for (const t of Object.values(tabs)) await t.close();
 }
 

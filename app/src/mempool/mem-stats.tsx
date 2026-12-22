@@ -130,11 +130,12 @@ export function useMemStats(data: MoneroLive): MemStats {
 
     return {
       txCount,
-      poolBytes: poolBytes(data),
+      // null when no node gave a total for a pool read in part: every reader here formats it with fmtBytes, a dash
+      poolBytes: poolBytes(data)!,
       oldestAgeSec,
       ageBasis,
       unagedCount,
-      medianPerB: pool ? pool.median_fee_rate : medianOfPerB(txs),
+      medianPerB: pool ? pool.median_fee_rate ?? 0 : medianOfPerB(txs),
       feeBands,
       nextBlockEtaSec: nextBlockEtaSec(data),
       overdue: nextBlockEtaSec(data) < 0,
@@ -174,7 +175,8 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
   // over an empty set, so they alone gate on emptiness too. All four wait for
   // the MEMPOOL endpoint: the network one says nothing about the pool.
   const poolReady = hasData(data.status.mempool);
-  const medianKnown = poolReady && stats.txCount > 0;
+  // A pool the server could read only in part has a count and no median (null).
+  const medianKnown = poolReady && stats.txCount > 0 && data.pool?.median_fee_rate !== null;
   const dash = "—";
 
   /* D0851 · the fourth skeleton surface, and the narrowest of the four.
@@ -200,7 +202,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
         <span>
           <span className="acc" data-memstat="mempool" data-memstat-value={poolReady ? stats.txCount : ""}>{poolReady ? fmtN(stats.txCount) : dash}</span> mempool
         </span>
-        <span data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes : ""}>{poolReady ? fmtBytes(stats.poolBytes) : dash}</span>
+        <span data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes ?? "" : ""}>{poolReady ? fmtBytes(stats.poolBytes) : dash}</span>
         <span data-memstat="oldest" data-memstat-value={poolReady && stats.oldestAgeSec != null ? stats.oldestAgeSec : ""} data-memstat-basis={poolReady ? stats.ageBasis ?? "" : ""}>
           {poolReady && stats.oldestAgeSec != null ? `${stats.oldestAgeSec}s ${stats.ageBasis === "site" ? "oldest seen" : "oldest"}` : dash}
         </span>
@@ -224,7 +226,7 @@ export function MemStatStrip({ data, compact }: { data: MoneroLive; compact?: bo
       <div data-memstat="mempool" data-memstat-value={poolReady ? stats.txCount : ""} style={{ display: "contents" }}>
         <Stat k="MEMPOOL" v={poolReady ? fmtN(stats.txCount) : pending(38)} sub="txs" tone="acc" />
       </div>
-      <div data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes : ""} style={{ display: "contents" }}>
+      <div data-memstat="bytes" data-memstat-value={poolReady ? stats.poolBytes ?? "" : ""} style={{ display: "contents" }}>
         <Stat k="WEIGHT" v={poolReady ? fmtBytes(stats.poolBytes) : pending(56)} sub="pool" />
       </div>
       {/* p4·M9a — `data-memstat-value` is EMPTY when no tx in the pool carries

@@ -337,7 +337,7 @@ export function NetworkPage() {
   /* Mempool backlog in blocks, against the node's own dynamic weight limit. */
   const memBytes = poolBytes(data);
   const backlog = backlogBand(data.blockWeightLimit);
-  const backlogDepth = poolReady && data.blockWeightLimit > 0 ? memBytes / data.blockWeightLimit : null;
+  const backlogDepth = poolReady && memBytes != null && data.blockWeightLimit > 0 ? memBytes / data.blockWeightLimit : null;
   const backlogZone = zoneOf(backlogDepth, backlog);
 
   /* The page-header summary is the WORST of the zones actually measurable.

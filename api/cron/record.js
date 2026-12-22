@@ -706,6 +706,7 @@ async function runCronRecord(
         }
       }
 
+      // null for a pool that could not be listed, and for one read only in part: that has no tiers (I-05)
       sample = poolSample(mv, tipHeight(info), nowS);
       if (sample === null) {
         pool = 'unavailable';
@@ -1196,6 +1197,7 @@ async function runCronRecord(
         const ok =
           !!read &&
           read.listAvailable === true &&
+          read.poolComplete !== false && // a part of the pool projects no block, and would call the rest unseen
           Array.isArray(read.txs) &&
           Number.isSafeInteger(limit) &&
           limit > 0 &&

@@ -1206,18 +1206,21 @@ async function readPool(deps = {}) {
   /* Did the read cover the whole pool? A direct /get_transaction_pool answer
      is the whole list. The restricted path hydrates at most
      MAX_RESTRICTED_HYDRATE_TXS hashes inside CASCADE_BUDGET_MS, so it can
-     answer with part of the pool; null when no list was read at all. */
+     answer with part of the pool; null when no list was read at all.
+     `hashesTotal` is how many ids the node that listed them gave: the size of a
+     pool read in part. Not the stats' count, which another node may have given. */
+  const hashesTotal = typeof pool?.hashes_total === 'number' ? pool.hashes_total : null;
   let poolComplete = null;
   if (poolSource === 'pool') poolComplete = true;
   else if (poolSource === 'hashes+txs') {
-    poolComplete = typeof pool?.hashes_total === 'number' && typeof pool?.hashes_read === 'number'
-      ? pool.hashes_read >= pool.hashes_total
+    poolComplete = hashesTotal !== null && typeof pool?.hashes_read === 'number'
+      ? pool.hashes_read >= hashesTotal
       : null;
   }
 
   return {
     info, stats, poolStats, tiers, nowMs, nowS,
-    rawTxs, parts, txs, listAvailable, poolSource, receiveTimeSource, poolComplete,
+    rawTxs, parts, txs, listAvailable, poolSource, receiveTimeSource, poolComplete, hashesTotal,
     reportedTxCount, reportedBytes, reportedFees,
     emptyState, unsupportedState, firstSeenState,
   };
@@ -1230,15 +1233,26 @@ function shapeMempool(read) {
   const {
     info, poolStats, tiers, nowMs, nowS, txs, listAvailable, poolSource, receiveTimeSource,
     reportedTxCount, reportedBytes, reportedFees, emptyState, unsupportedState, firstSeenState,
+    poolComplete, hashesTotal,
   } = read;
+
+  /* A PART IS NEVER PASSED OFF AS THE WHOLE (I-05). The ids-and-batches path stops at
+     MAX_RESTRICTED_HYDRATE_TXS or when its time is up, and what it has by then is no
+     sample of the pool: it is the first ids one node listed. So on a partial read the
+     count is that node's count of ids, a total is the node's own or null, and whatever
+     could only be worked out from the part (tiers, next block, median, p98) is null.
+     `recent_txs` still lists what was read. The answer then carries
+     `pool_complete: false`; on a whole read the field is absent. */
+  const partial = listAvailable && poolComplete === false;
+  const whole = listAvailable && !partial;
 
   // Fee histogram — one bucket per NODE tier, or null when the node gave no
   // tiers or when the tx list failed (never publish all-zero buckets for an
-  // unavailable list).
+  // unavailable list) or is only a part.
   const buckets = { slow:[], normal:[], fast:[], fastest:[] };
   let untiered = 0;
   txs.forEach(t => { if (t.fee_tier) buckets[t.fee_tier].push(t); else untiered++; });
-  const feeHistogram = listAvailable && tiers ? FEE_TIER_LABELS.map((key, k) => ({
+  const feeHistogram = whole && tiers ? FEE_TIER_LABELS.map((key, k) => ({
     fee_rate_min: k === 0 ? 0 : tiers[k],
     fee_rate_max: k === 3 ? null : tiers[k + 1],
     tx_count: buckets[key].length,
@@ -1251,9 +1265,9 @@ function shapeMempool(read) {
   // dynamic block weight limit; the packing loop still needs a bound, so it uses
   // the 600 KB protocol floor, but we never PUBLISH that floor as if the node had
   // reported it — bytes_limit / fill_pct go null instead. When the pool list
-  // itself failed, projected_block is null (never 0 txs).
+  // itself failed or is only a part, projected_block is null (never 0 txs).
   let projectedBlock = null;
-  if (listAvailable) {
+  if (whole) {
     const reportedLimit = info?.block_weight_limit ?? null;
     const blockLimit = reportedLimit || 600000;
     const sorted = [...txs].sort((a,b) => b.fee_rate - a.fee_rate);
@@ -1280,23 +1294,23 @@ function shapeMempool(read) {
     };
   }
 
-  const allRates = listAvailable ? txs.map(t => t.fee_rate).sort((a,b) => a-b) : [];
-  const medianFeeRate = listAvailable ? (allRates[Math.floor(allRates.length/2)] || 0) : null;
-  const p98FeeRate = listAvailable ? (allRates[Math.floor(allRates.length*0.98)] || 0) : null;
+  const allRates = whole ? txs.map(t => t.fee_rate).sort((a,b) => a-b) : [];
+  const medianFeeRate = whole ? (allRates[Math.floor(allRates.length/2)] || 0) : null;
+  const p98FeeRate = whole ? (allRates[Math.floor(allRates.length*0.98)] || 0) : null;
 
   return {
     /* Null when the pool list failed (never 0 — 0 means a genuinely empty pool). */
-    tx_count: listAvailable ? txs.length : null,
+    tx_count: partial ? hashesTotal : listAvailable ? txs.length : null,
     tx_count_reported: reportedTxCount,
     pool_list: listAvailable ? 'ok' : 'unavailable',
-    bytes_total: reportedBytes ?? (listAvailable ? txs.reduce((s,t) => s+t.blob_size, 0) : null),
-    fees_total: reportedFees ?? (listAvailable ? txs.reduce((s,t) => s+t.fee, 0) : null),
+    bytes_total: reportedBytes ?? (whole ? txs.reduce((s,t) => s+t.blob_size, 0) : null),
+    fees_total: reportedFees ?? (whole ? txs.reduce((s,t) => s+t.fee, 0) : null),
     fee_histogram: feeHistogram,
     /* the node's own tier floors, pcn/B, slow → fastest — the vocabulary every
        `fee_tier` above and every bucket in `fee_histogram` is keyed on */
     fee_tiers: tiers,
     /* txs no tier could classify because the node gave no estimate */
-    untiered_tx_count: listAvailable ? untiered : null,
+    untiered_tx_count: whole ? untiered : null,
     recent_txs: listAvailable ? txs.slice(0,100) : null,
     projected_block: projectedBlock,
     median_fee_rate: medianFeeRate,
@@ -1319,6 +1333,7 @@ function shapeMempool(read) {
     /* public-default cascade nodes currently recorded as returning HTTP 404
        (restricted RPC) on /get_transaction_pool, under the same redaction rule */
     restricted_pool_nodes: listUnsupportedNodes(unsupportedState, '/get_transaction_pool', nowMs),
+    ...(partial ? { pool_complete: false } : {}),
   };
 }
 
@@ -2170,6 +2185,7 @@ module.exports = async function handler(req, res) {
 
   try {
     let data;
+    let judged; // what the cache rule looks at, where that is not the body itself
 
     if (sub === '' || sub === 'mempool') {
       data = await handleMempool();
@@ -2184,6 +2200,7 @@ module.exports = async function handler(req, res) {
     } else if (sub === 'mempool/projected') {
       const m = await handleMempool();
       data = m.projected_block;
+      if (m.pool_complete === false) judged = m; // null because the list is a part, not because it failed: cached as ever
 
     } else if (sub === 'mempool/queue') {
       data = await handleMempoolQueue();
@@ -2558,7 +2575,7 @@ module.exports = async function handler(req, res) {
       res.status(404).json({ error: 'Unknown endpoint' }); return;
     }
 
-    const cc = cacheControlFor(sub, data);
+    const cc = cacheControlFor(sub, judged ?? data);
     if (cc) res.setHeader('Cache-Control', cc);
 
     res.status(200).json(data);
