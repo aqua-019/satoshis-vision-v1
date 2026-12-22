@@ -185,7 +185,7 @@ STATUS: DONE
 MODEL: the lead and `director-quality`, each on the model pinned for its seat in CLAUDE.md's lineup. The reviewer's own MODEL line agreed with its pin. No fallback, and no other seat was called.
 EFFORT: `director-quality` as pinned in its agent file, no per-call override. The lead ran at the session's own setting; `printenv CLAUDE_EFFORT` prints `xhigh`.
 GATE-TALLY: evaluated 13 boxes, 1 open. The open one asks for a green CI on the commit that holds this report, so it cannot be ticked here; the pull request carries the result. No try of 3 was used.
-REVIEW: `director-quality` · fresh context yes · 3 rounds, FAIL, FAIL, PASS · Medium 3, all closed · Low 4, of which 2 closed and 2 disclosed (F3, F4) · not reproduced 0. The PASS covers the code and the gates of `b982af1`; after it came the label and the fifth ceiling, by the rule in section 4.
+REVIEW: `director-quality` · fresh context yes · 3 rounds, FAIL, FAIL, PASS · Medium 3, all closed · Low 4, of which 2 closed and 2 disclosed (F3, F4) · not reproduced 0. The PASS covers the code and the gates of `b982af1`. After CI's red (DISCLOSED) the reviewer looked again, at the label, the fifth ceiling and the fix: PASS stands, no finding, and no other gate reads the new block's source in a way that could trip.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - round 1 · FAIL · 2 Medium, 2 Low. No wrong figure on any page; both Mediums were in the new gate block.
@@ -209,6 +209,7 @@ INFERRED: 0 corrected.
 - With a filter set on a cut list, an empty result says "No listed transactions currently in the X tier", because the tier may well have some.
 SCOPE SWEEP: twelve files under `app/src`, `app/verify-memstats.mjs` (one new block), `app/verify-bundle.mjs` (four ceilings) and this file; in the stamp commit `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and a fifth ceiling. No dependency, colour, type size or panel. Nothing listed under OUT was touched, and every PIN holds: 80 chunks.
 DISCLOSED:
+- CI found one red that the local run had not, and it was this change's. `verify-coldboot-live`, which section 6 does not list, audits which gates open Home, and reads `/` from a `goto`, an array or a `HOME` constant. The new block kept its paths in an object literal, so the audit could not see its visit. Reproduced here with the same line (20 passed, 1 failed), then 22 passed after the paths became pairs in an array. No assertion changed. It cost one more commit after the stamp.
 - The stamp alone moved `/live/network` one byte over its ceiling: 116,986 before, 117,001 with the new label, against 117,000. Raised by the same rule. That makes five raised ceilings of the six allowed.
 - The pill and the panel text above go beyond section 2's list of places.
 - The fee depth's bars are hidden while their figures are unknown. A bar of width 0 would have said "none".

@@ -511,7 +511,9 @@ R.group('7 · the whole pool, and words when nobody has read it');
   const NO_LIST = { tx_count: null, pool_list: 'unavailable', bytes_total: null, fee_histogram: null, median_fee_rate: null, oldest_tx_age_seconds: null, projected_block: null, recent_txs: null };
   let answer = NO_LIST;
 
-  const PATHS = { home: '/', network: '/live/network', classic: '/live/mempool?v=classic', auction: '/learn/sim?p=auction' };
+  // Pairs, not an object literal: verify-coldboot-live audits which gates open Home
+  // and reads '/' out of an array, so `{ home: '/' }` is a visit it cannot see.
+  const PATHS = Object.fromEntries([['home', '/'], ['network', '/live/network'], ['classic', '/live/mempool?v=classic'], ['auction', '/learn/sim?p=auction']]);
   /** What each page's own content brings with it. The footer belongs to the shell
    *  and prints its figure while the page is still a lazy chunk on its way, so a
    *  read that waits for the footer alone finds no page on a slow machine. */
