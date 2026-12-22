@@ -4787,10 +4787,11 @@ const ATTR_FIELDS_LITERAL = ['height', 'pool', 'evidence', 'wallet', 'outputs', 
 const ATTR_EMPTY_SUMMARY = { from: null, to: null, blocks: 0, byPool: {}, unattributed: 0, mergeMined: 0 };
 const flatSummary = (s) => (s ? { ...s, byPool: { ...s.byPool } } : s);
 
-await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, rule, registry, summary, TTL, read-only token, one store read', async (c) => {
+await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, rule, registry, summary, TTL, read-only token, one read of each of the two store keys', async (c) => {
   const r = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() } });
   c.eq([r.status, r.headers['cache-control']], [200, 's-maxage=60, stale-while-revalidate=300'], '200 with Cache-Control "s-maxage=60, stale-while-revalidate=300"');
-  c.eq(sortedKeys(r.json), ['fields', 'registry', 'rows', 'rule', 'source', 'status', 'summary', 'updatedAt'], 'exactly the eight envelope keys');
+  /* XMRIRISH-20261222-33: `claims` and its one read; verify-poolclaims.mjs types it out */
+  c.eq(sortedKeys(r.json), ['claims', 'fields', 'registry', 'rows', 'rule', 'source', 'status', 'summary', 'updatedAt'], 'exactly the nine envelope keys');
   c.eq([r.json?.source, r.json?.status, r.json?.updatedAt], ['blockattr', 'live', '2026-12-21T12:29:00.000Z'], 'source blockattr, status live, updatedAt the blob\'s');
   c.eq(r.json?.fields, ATTR_FIELDS_LITERAL, 'fields: the nine columns, in this order');
   c.t(Array.isArray(r.json?.rule) && r.json.rule.length === 4 && ATTR_RULE_LITERAL.every((line, i) => r.json.rule[i] === line), 'rule: the four lines are, one by one and character for character, the literals typed in this gate');
@@ -4802,20 +4803,20 @@ await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, 
   c.t(Array.isArray(r.json?.registry) && r.json.registry.length === 5 && r.json.registry.every((e) => eq(Object.keys(e).sort(), REG_KEYS9)), 'every registry entry has exactly the nine public keys');
   c.eq(r.json?.registry?.map((e) => e.id), REG.map((e) => e.id), 'in the registry\'s own order');
   c.eq(r.json?.summary, { from: 3_299_000, to: 3_299_004, blocks: 4, byPool: { supportxmr: { viewkey: 1, shape: 0 }, p2pool: { viewkey: 0, shape: 1 }, hashvault: { viewkey: 1, shape: 0 } }, unattributed: 1, mergeMined: 3 }, 'summary: counts over the four valid rows only');
-  c.eq(r.router.calls.length, 1, 'exactly one store call');
+  c.eq(r.router.calls.length, 2, 'exactly two store calls');
   c.eq([r.router.gets(KATTR).length, r.router.sets().length, r.router.offKv.length], [1, 0, 0], 'one GET of the attr key, no write, no non-store fetch');
   c.t(r.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'every store call carries the READ-ONLY token');
   c.t(r.router.calls.every((x) => x.auth !== `Bearer ${KV_WRITE_TOKEN}`), 'and none carries the write token');
   /* both tokens configured: the feed still uses the read-only one */
   const both = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() }, env: { KV_REST_API_TOKEN: KV_WRITE_TOKEN } });
-  c.t(both.router.calls.length === 1 && both.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'with BOTH tokens configured the feed still sends the read-only one');
+  c.t(both.router.calls.length === 2 && both.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'with BOTH tokens configured the feed still sends the read-only one');
   c.eq(both.status, 200, 'control: and answers 200');
   c.eq(flatSummary(r.json?.summary), flatSummary(core.attrSummary(attrBlobZ().rows)), 'and the summary is the core\'s attrSummary of the stored rows');
 });
 
 await runCase('AT17 attr feed · degraded: empty, unconfigured, unreachable or wrong-shape store → 200 unavailable, s-maxage=30; unknown keys → 400', async (c) => {
   const live = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() } });
-  const want = { source: 'blockattr', status: 'unavailable', updatedAt: null, rule: ATTR_RULE_LITERAL, fields: ATTR_FIELDS_LITERAL, rows: [], registry: live.json?.registry, summary: ATTR_EMPTY_SUMMARY };
+  const want = { source: 'blockattr', status: 'unavailable', updatedAt: null, rule: ATTR_RULE_LITERAL, fields: ATTR_FIELDS_LITERAL, rows: [], registry: live.json?.registry, summary: ATTR_EMPTY_SUMMARY, claims: require('../_claims-core.js').claimsDegraded() };
   c.eq(want.registry, pubRegistry(), 'control: the registry used in the expectation is the live one, and the five public projections');
   const check = (name, r) => {
     c.eq([r.status, r.headers['cache-control']], [200, 's-maxage=30'], `${name}: 200 and Cache-Control "s-maxage=30" (a degraded body is never cached at the live TTL)`);
