@@ -15,6 +15,14 @@ chain and market data.
 - **Hosting**: Vercel only (`vercel.json`), with serverless functions in `api/` (mixed CJS/ESM)
 - **License**: MIT
 
+**`main` and `v7` differ on the mempool (22 Dec 2026).** This file is the same on both branches, and
+its mempool passages describe `main`: ten views, `FitView` and `.mp-fit`, `useMemCanvas`,
+`verify-fit` and `verify-sediment`. `v7` has removed all of those except the Classic view, and adds
+the MoneroMempool page in `app/src/moneromempool/`, checked by `verify-mm` and `verify-mm-model`.
+So on `v7`, skip the passages about the old views: don't look for their files, bring them back, or
+expect their gates in a count. The release PR that brings `v7` into `main` takes those passages and
+this note out.
+
 ## Tech Stack
 
 - `app/` — React 18 · Vite 5 · TS strict. The only front-end. `app/package.json` is the
@@ -1070,17 +1078,17 @@ matched to the client's polling tier, and never cache a degraded payload at the 
 
 # Per-repo CLAUDE.md — AQUA Stack L3: Orchestrator + Worker Roster
 
-<!-- AQUA-STACK-VERSION: v6 · Opus 5.6 lead and directors, Sonnet 5.6 and Haiku 5.5 crews · ledger, scenarios, chaos mode · harness-held limits · patch 3 · 2026-12-21 -->
+<!-- AQUA-STACK-VERSION: v6 · Opus 5.6 lead and directors, Sonnet 5.6 and Haiku 5.5 crews · ledger, scenarios, chaos mode · harness-held limits · patch 5 · 2026-12-22 -->
 
 This block is self-contained, so cloud sessions and fresh clones that never see `~/.claude` work the same way. It holds what the code cannot tell you: the hard limits and why, who does what, and where records go. Procedures live in skills, limits that must hold live in `.claude/settings.json` and the Stop hook, and repo rulings live in `handoffs/PLANNING-LEDGER.md`.
 
 ## Task and records
 
-- **Task source.** At session start take the newest `handoffs/HANDOFF-*.md` with `status: open`, set it to `in_progress`, and read its §8 first: that is L2's answer to the last run. Skip `archived: true` unless the task names it.
+- **Task source.** At session start take the newest `handoffs/HANDOFF-*.md` with `status: open`, set it to `in_progress`, and read its §8 first: that is L2's answer to the last run. `status: done` closes a handoff, and nobody has to flip `archived` afterwards. `archived: true` only retires one that will not be finished, so skip those unless the task names one.
 - **Read what the handoff cites.** Open `handoffs/PLANNING-LEDGER.md` and the `handoffs/SCENARIOS.md` rows it names (I-, R-, S- ids), not the whole files. They replace the rules that used to pile up here.
 - **No handoff.** When the task arrives as a prompt, write a short handoff from `_TEMPLATE.md` first (goal, scope, binary §5), then work. Without it nothing can be gated or picked up later.
 - **`mode: chaos`** in the front-matter: load the `chaos-mode` skill and run its row cycle.
-- **Exit order.** Merge the handoff's `base:` branch (`main` unless it says otherwise), fill §7, add the `handoffs/LOG.md` line (`task_id · outcome · PR`), push, then open the PR into that base last, because an early PR gets merged before its records land. Its text carries the goal, the §5 checklist and **Known limits**: what was not tested or only tested on mocks, and anything in DISCLOSED that matters for the merge. An unfixed security hole goes to Aqua in your final message instead, because a public PR would advertise it. Stop there: Aqua merges. Without `gh` (cloud), use the GitHub MCP.
+- **Exit order.** Merge the handoff's `base:` branch (`main` unless it says otherwise), fill §7, add the `handoffs/LOG.md` line (`task_id · outcome · PR`), push, then open the PR into that base last, because an early PR gets merged before its records land. When a commit has to carry the PR's number (a version label, for example), open a draft first, then push one stamp commit with the number, the LOG line and §7: the gate run on that commit is the one that counts, and the PR stays a draft. Its text carries the goal, the §5 checklist and **Known limits**: what was not tested or only tested on mocks, and anything in DISCLOSED that matters for the merge. An unfixed security hole goes to Aqua in your final message instead, because a public PR would advertise it. Stop there: Aqua merges. Without `gh` (cloud), use the GitHub MCP.
 - **Base other than `main`** (a release branch such as `v7`): leave `LOG.md`, `PLANNING-LEDGER.md` and `SCENARIOS.md` alone, because parallel branches would conflict there. Their lines go in §7 as `LOG-LINE:`, `LEDGER-LINE:` and `SCENARIO-STATUS:`, and the release PR into `main` folds them in.
 - **Blocked** after three different attempts on one failure: `status: blocked`, the exact error in §7, stop. That is a good exit; a quiet failure is not.
 - **Memory hygiene.** Keep at most one Session Notes entry in this file; older ones go to `docs/SESSION-NOTES-ARCHIVE.md`. Splice on the `AQUA-STACK-VERSION` marker, not on a heading.
