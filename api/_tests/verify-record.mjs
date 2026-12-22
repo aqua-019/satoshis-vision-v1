@@ -16,6 +16,9 @@
  * Node calls never happen over fetch: runCronRecord takes its pool read, pool
  * shaper, tip and rpc callers by injection, and the stubs here count their own
  * calls. (K9 alone injects the REAL readPool/shapeMempool over offline deps.)
+ * L1 and L2 (XMRIRISH-20261221-26) are the exception: they inject no node caller
+ * at all, because the job's own default callers are what they test, and serve the
+ * node side through the same stubbed fetch (`routerOpts.node`).
  *
  * Every named case of the handoff (§3.5) is ONE assertion whose label starts
  * with the case ID and name, so the lead can map them 1:1. A case's assertion
@@ -40,6 +43,8 @@ const Q = require('../_queue.js');
 const cronHandler = require('../cron/record.js');
 const feedsHandler = require('../feeds.js');
 const xmr = require('../xmr.js');
+const { MAX_TX_LIST_BYTES } = require('../_bounded.js');
+const { nodesFor, isNodeCold, _resetHealth } = require('../_nodes.js');
 
 const R = makeReporter('verify-record');
 
@@ -241,7 +246,8 @@ function mkRes() {
 
 /* ── the KV router: serves the stub store, throws on everything else ──── */
 
-function mkRouter({ seed = {}, getFail = false, setFail = null } = {}) {
+/* `node(url, init)`, off by default, answers what is not the store; without it such a fetch throws. */
+function mkRouter({ seed = {}, getFail = false, setFail = null, node = null } = {}) {
   const data = new Map();
   for (const [k, v] of Object.entries(seed)) data.set(k, JSON.stringify(v));
   const calls = [];
@@ -276,6 +282,10 @@ function mkRouter({ seed = {}, getFail = false, setFail = null } = {}) {
       if (fail) return { ok: false, status: 500, json: async () => ({}), text: async () => 'kv write error' };
       data.set(key, JSON.stringify(value));
       return { ok: true, status: 200, json: async () => ({ result: 'OK' }), text: async () => '{"result":"OK"}' };
+    }
+    if (node) {
+      const answer = await node(u, init);
+      if (answer !== undefined) return answer;
     }
     calls.push({ kind: 'other', method, key: null, auth: hdr.authorization, url: u });
     offKv.push(u);
@@ -5349,6 +5359,154 @@ await runCase('Q12 fees catch-up · a damaged newest fee row is the cursor and t
   const quiet = await runJob({ nowMs: NOW_MS + 60_000 * 2, stubs: node(1), seed: carry(ra) });
   c.eq([wordsOf(quiet), keysOf(quiet.router.gets()), keysOf(quiet.router.sets()), quiet.stubs.rpcCalls.length + quiet.stubs.httpCalls.length], [[200, 'notdue', 'notdue', 'notdue'], [K1M], [K1M], 0], 'Q12(g) a quiet minute (no new block): blocks, fees and attr notdue, ONE store read and ONE store write (the 1-minute blob), no node call');
   c.eq(JSON.stringify(ringsOf(quiet)), JSON.stringify(ringsOf(ra)), 'Q12(g) a quiet minute changes no record');
+});
+
+
+/* ═════════════════════════════════════════════════════════════════════════
+   L · large batches and a cursor left far behind (XMRIRISH-20261221-26): a batch over
+   the 2 MB of every other read is read whole through the job's OWN callers, one over
+   8 MB is refused, and the catch-up starts no lower than a full ring can hold.
+   ═════════════════════════════════════════════════════════════════════════ */
+R.group('L · large batches, and the oldest row the ring can hold');
+
+/* An answer served as a real stream, 64 KB at a time. `st`: how much of it the reader took, and whether it cancelled. */
+const PIECE = 64 * 1024;
+function streamed(bytes) {
+  const st = { size: bytes.length, sent: 0, cancelled: false };
+  const body = new ReadableStream({
+    pull(ctl) {
+      if (st.sent >= bytes.length) { ctl.close(); return; }
+      const next = Math.min(bytes.length, st.sent + PIECE);
+      ctl.enqueue(bytes.subarray(st.sent, next));
+      st.sent = next;
+    },
+    cancel() { st.cancelled = true; },
+  });
+  return { st, res: { ok: true, status: 200, body } };
+}
+/* A /get_transactions answer in monerod's shape, where every transaction is sent twice (`txs[]`, and again in
+   the older `txs_as_hex` / `txs_as_json`), the last copy padded until the body is exactly `size` bytes. */
+function batchBytes(ids, size) {
+  const txs = ids.map((h) => txEntry(h));
+  const o = { status: 'OK', txs, txs_as_hex: txs.map((t) => t.as_hex), txs_as_json: [''] };
+  const bare = JSON.stringify(o).length;
+  if (size < bare) throw new Error(`the batch alone weighs ${bare} bytes, ${size} asked`);
+  o.txs_as_json = ['0'.repeat(size - bare)];
+  return Buffer.from(JSON.stringify(o));
+}
+/* Every node, over `fetch`: `stubs` says what the node knows, `txBytes(ids)` is its /get_transactions answer. */
+function overFetch(stubs, txBytes) {
+  const tx = [];
+  const json = (o) => streamed(Buffer.from(JSON.stringify(o))).res;
+  const node = async (url, init) => {
+    const { host, pathname } = new URL(url);
+    const p = init?.body ? JSON.parse(init.body) : {};
+    if (pathname === '/json_rpc') {
+      if (p.method === 'get_info') return json({ result: { ...(await stubs.tipInfo()), nettype: 'mainnet', block_weight_limit: LIMIT } });
+      if (p.method === 'get_fee_estimate') return json({ result: { fees: FIX_TIERS, status: 'OK' } });
+      return json({ result: await stubs.rpc(p.method, p.params) });
+    }
+    if (pathname === '/get_transaction_pool_stats') return json({ pool_stats: { txs_total: 1, bytes_total: 2000 }, status: 'OK' });
+    if (pathname === '/get_transaction_pool') return json({ transactions: [pentry(1)], status: 'OK' });
+    if (pathname === '/get_transactions') {
+      const s = streamed(txBytes(p.txs_hashes));
+      tx.push({ host, ids: p.txs_hashes, st: s.st });
+      return s.res;
+    }
+    return undefined;
+  };
+  return { tx, node };
+}
+/* One run of the job with NO node caller injected: `readPool`, the shaper, the tip, `rpc` and `rpcHttp` are its defaults. */
+const OWN_CALLERS = { readPool: undefined, shapeMempool: undefined, tipInfo: undefined, rpc: undefined, rpcHttp: undefined };
+async function runOwn(stubs, txBytes, seed, nowMs = NOW_MS) {
+  const net = overFetch(stubs, txBytes);
+  _resetHealth();
+  try {
+    const j = await runJob({ stubs, seed, nowMs, inject: OWN_CALLERS, routerOpts: { node: net.node } });
+    return { ...j, tx: net.tx, cold: nodesFor('mainnet').filter((n) => isNodeCold(n)).length };
+  } finally {
+    _resetHealth(); // the health map is the module's own: leave it as it was found
+  }
+}
+const oneBehind = () => feeSeed({ last: NEWEST, fees: NEWEST - 1, rows: [refRow(NEWEST - 1, 0)], first: NEWEST - 1 });
+
+await runCase('L1 job · a batch over 2 MB gives its fee row through the job\'s own rpcHttp, with only fetch stubbed', async (c) => {
+  const N = NEWEST;
+  /* the first batch of block 3,833,079, which production refused all evening on 2026-12-21, and the heaviest one measured */
+  for (const size of [2_111_633, 2_966_301]) {
+    const j = await runOwn(stubsFor({ [N]: 100 }), (ids) => batchBytes(ids, size), oneBehind());
+    c.eq([j.thrown, j.status, j.json?.pool, j.json?.fees], [null, 200, 'appended', 1], `${size} bytes: 200, pool=appended, fees=1`);
+    c.eq(feeRowsOf(j), [refRow(N - 1, 0), refRow(N, 100)], `${size} bytes: the row is the hand-built one, from all 100 transactions`);
+    c.eq(j.router.stored(K1M)?.meta?.lastFees, N, `${size} bytes: the cursor moves to the block`);
+    c.eq(j.tx.map((x) => [x.ids, x.st]), [[ftxs(N, 100), { size, sent: size, cancelled: false }]], `${size} bytes: one node is asked once and its answer is read to the last byte`);
+    c.eq([j.cold, j.warns], [0, []], `${size} bytes: no node is marked cold, nothing is warned about`);
+    c.t(logTail(j)?.includes(' fees=1 '), `${size} bytes: the log line says fees=1 (${logTail(j)})`);
+    c.eq([j.router.offKv, j.stubs.httpCalls, j.stubs.mempoolCalls], [[], [], 0], `${size} bytes: control: every node call went over fetch, none through an injected stub`);
+  }
+});
+
+await runCase('L2 job · a batch over 8 MB is refused by the same path and its stream cancelled; the height waits and the next run writes it', async (c) => {
+  const N = NEWEST;
+  const all = nodesFor('mainnet').length;
+  const big = batchBytes(ftxs(N, 100), MAX_TX_LIST_BYTES + 8 * PIECE);
+  const j = await runOwn(stubsFor({ [N]: 100 }), () => big, oneBehind());
+  c.eq([j.thrown, j.status, j.json?.pool, j.json?.fees], [null, 200, 'appended', 'skipped'], '200, pool=appended, fees=skipped');
+  c.eq([j.router.attempts(KFEES).length, j.router.stored(K1M)?.meta?.lastFees], [0, N - 1], 'no fees write, and the cursor stays below the block');
+  c.eq([new Set(j.tx.map((x) => x.host)).size, j.tx.length, j.cold], [all, all, all], `each of the ${all} nodes is asked once and marked cold`);
+  c.t(j.tx.every((x) => x.st.cancelled && x.st.sent >= MAX_TX_LIST_BYTES && x.st.sent <= MAX_TX_LIST_BYTES + 3 * PIECE && x.st.sent < x.st.size),
+    `every stream is cancelled at the 8 MB cap, not before it and not at its end (${show(j.tx.map((x) => x.st))})`);
+  c.eq(j.warns.filter((w) => w.endsWith(' /get_transactions body-too-large')).length, all, 'and the log names the reason once for each node');
+  const next = await runOwn(stubsFor({ [N]: 100 }), (ids) => batchBytes(ids, 2_111_633), carry(j), NOW_MS + 60_000);
+  c.eq([next.json?.fees, feeRowsOf(next)], [1, [refRow(N - 1, 0), refRow(N, 100)]], 'the next run asks for the same block again and writes its row');
+});
+
+await runCase('L3 fees catch-up · it starts no lower than lastBlock - 239, the oldest row the ring can hold, and the block record\'s oldest row still wins when higher', async (c) => {
+  const L = NEWEST;
+  c.eq([core.FEES_MAX, core.BLOCKS_MAX], [240, 720], 'the fee ring holds 240 rows, the block record 720');
+  const first = async (cursor, floor) => {
+    const j = await runJob({ stubs: feeNode({}), seed: feeSeed({ last: L, fees: cursor, rows: [refRow(cursor, 0)], first: floor }) });
+    return [L - heightsOf(j.stubs.blockCalls())[0], j.json?.fees];
+  };
+  /* [how far the cursor is behind, how far back the block record goes, the age of the first height asked] */
+  for (const [behind, back, want, why] of [
+    [800, 719, 239, 'a cursor 800 behind over a full block record starts at lastBlock - 239'],
+    [800, 240, 239, 'a block record one row deeper than the ring does not lower it'],
+    [800, 239, 239, 'the two bounds meet at 239'],
+    [800, 238, 238, 'the block record\'s oldest row wins as soon as it is higher'],
+    [800, 100, 100, 'and when it is much higher'],
+    [241, 719, 239, 'a cursor 241 behind skips one height'],
+    [240, 719, 239, 'a cursor 240 behind skips none'],
+    [239, 719, 238, 'a cursor inside the ring goes on from where it was'],
+    [10, 719, 9, 'and so does a near one'],
+  ]) {
+    c.eq(await first(L - behind, L - back), [want, 2], `${behind} behind, a block record ${back} deep: ${why}`);
+  }
+  /* the bound is counted from the newest height AFTER this run's block part */
+  const seed = feeSeed({ last: L, fees: L - 800, rows: [refRow(L - 800, 0)] });
+  seed[KBLOCKS] = mkBlocks([storedRow(L - 719), storedRow(L)]);
+  const j = await runJob({ stubs: feeNode({}, {}, { tip: nextTip(1) }), seed });
+  c.eq([j.json?.blocks, heightsOf(j.stubs.blockCalls())], [1, [L + 1, L - 238, L - 237]], 'with one new block recorded this run the first height is (lastBlock + 1) - 239');
+  /* and from that height, not from the chain's tip: three new blocks, the first of them unreadable, so the record stays where it was */
+  const stuck = feeSeed({ last: L, fees: L - 800, rows: [refRow(L - 800, 0)] });
+  stuck[KBLOCKS] = mkBlocks([storedRow(L - 719), storedRow(L)]);
+  const k = await runJob({ stubs: feeNode({}, { nullBlock: [L + 1] }, { tip: nextTip(3) }), seed: stuck });
+  c.eq([heightsOf(k.stubs.blockCalls()), k.router.stored(K1M)?.meta?.lastBlock], [[L + 1, L - 239, L - 238], L], 'with the tip three blocks ahead of the record the first height is still lastBlock - 239');
+});
+
+await runCase('L4 fees catch-up · from 800 behind the record is current after 120 runs: every height asked once, no row built and then dropped', async (c) => {
+  const L = NEWEST;
+  const asks = [];
+  let j = null;
+  for (let k = 0; k < 120; k++) {
+    j = await runJob({ nowMs: NOW_MS + 60_000 * k, stubs: feeNode({}), seed: j === null ? feeSeed({ last: L, fees: L - 800, rows: [refRow(L - 800, 0)], first: L - 719 }) : carry(j) });
+    asks.push(...heightsOf(j.stubs.blockCalls()));
+  }
+  c.eq(asks, range(L - 239, L), 'the heights asked over the 120 runs are the newest 240, once each, oldest first');
+  c.eq(feeRowsOf(j), range(L - 239, L).map((h) => refRow(h, 0)), 'the ring ends as exactly those 240 rows: only the stale row from before the gap was dropped');
+  c.eq(j.router.stored(K1M)?.meta?.lastFees, L, 'the cursor is the newest block');
+  const quiet = await runJob({ nowMs: NOW_MS + 60_000 * 120, stubs: feeNode({}), seed: carry(j) });
+  c.eq([quiet.json?.fees, quiet.stubs.blockCalls().length], ['notdue', 0], 'and the run after that has nothing to do');
 });
 
 process.exit(R.finish());

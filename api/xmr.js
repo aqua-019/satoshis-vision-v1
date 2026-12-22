@@ -6,8 +6,8 @@
    requires relay.xmr.irish once it is deployed.
    ═══════════════════════════════════════════════════════════════ */
 
-const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, REFERENCE_MAINNET } = require('./_nodes.js');
-const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
+const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, isNodeCold, REFERENCE_MAINNET } = require('./_nodes.js');
+const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('./_bounded.js');
 const { hasUnknownKey } = require('./_query.js');
 const queueModel = require('./_queue.js');
 
@@ -650,6 +650,11 @@ function listEmptyPoolNodes(emptyState, now = Date.now()) {
    hydration work during a spam flood so we never overrun CASCADE_BUDGET_MS. */
 const TX_BATCH_SIZE = 100;
 const MAX_RESTRICTED_HYDRATE_TXS = 1000;
+/* Once this many nodes have answered /get_transaction_pool over MAX_TX_LIST_BYTES
+   in one readPool call, the pool is taken to be that big everywhere: no further node
+   is asked for the whole list (each try pulls 8 MB from a volunteer's node) and the
+   hashes + batches path runs instead. Not after one, which may be a wrong node. */
+const OVER_CAP_POOL_ANSWERS_MAX = 2;
 const MONERO_GENESIS_S = 1_397_818_193;
 
 /* Convert one /get_transactions (decode_as_json:true) entry into the shape
@@ -699,6 +704,8 @@ function hydratedTxToPoolEntry(raw, fallbackHash = null) {
   };
 }
 
+/* One node's whole pool list, read up to MAX_TX_LIST_BYTES. `data` is null when the
+   node gave none; `overCap` is then true only when its answer was longer than that. */
 async function fetchPoolJson(
   node,
   deadline,
@@ -730,7 +737,7 @@ async function fetchPoolJson(
       warnNode(warnImpl, node, '/get_transaction_pool', `http-${res.status}`);
       return { data: null, status: res.status };
     }
-    const data = await boundedJson(res, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+    const data = await boundedJson(res, { maxBytes: MAX_TX_LIST_BYTES, signal: ctrl.signal });
     if (!data || typeof data !== 'object' || typeof data.status !== 'string') {
       markDown(node);
       warnNode(warnImpl, node, '/get_transaction_pool', 'bad-shape');
@@ -741,8 +748,9 @@ async function fetchPoolJson(
     return { data, status: res.status };
   } catch (err) {
     markDown(node);
-    warnNode(warnImpl, node, '/get_transaction_pool', classifyFetchError(err));
-    return { data: null, status: null };
+    const why = classifyFetchError(err);
+    warnNode(warnImpl, node, '/get_transaction_pool', why);
+    return { data: null, status: null, overCap: why === 'body-too-large' };
   } finally {
     clearTimeout(timer);
   }
@@ -850,7 +858,7 @@ async function hydratePoolHashes(
           warnNode(warnImpl, node, '/get_transactions', `http-${res.status}`);
           continue;
         }
-        const j = await boundedJson(res, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
+        const j = await boundedJson(res, { maxBytes: MAX_TX_LIST_BYTES, signal: ctrl.signal });
         const list = Array.isArray(j?.txs) ? j.txs : null;
         if (!list) {
           markDown(node);
@@ -964,11 +972,16 @@ async function readPool(deps = {}) {
   const directOrdered = poolNodeOrder(directCandidates, emptyState, nowMs);
   const deadline = Date.now() + CASCADE_BUDGET_MS;
 
+  /* The nodes that answered /get_transaction_pool over the cap in THIS read, from both loops
+     that ask for the whole list (the first attempt and the empty-answer retry). */
+  const overCapNodes = [];
+  const poolTooBig = () => overCapNodes.length >= OVER_CAP_POOL_ANSWERS_MAX;
+
   const firstPoolAttempt = (async () => {
     if (directOrdered.length > 0) {
       const restrictedAlive = [];
       for (let i = 0; i < directOrdered.length; i++) {
-        if (Date.now() >= deadline) break;
+        if (Date.now() >= deadline || poolTooBig()) break;
         const node = directOrdered[i];
         const res = await fetchPoolJson(
           node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
@@ -977,6 +990,7 @@ async function readPool(deps = {}) {
         if (res.data !== null) {
           return { data: res.data, node, nextIdx: i + 1, source: 'pool', restrictedAlive };
         }
+        if (res.overCap) overCapNodes.push(node);
       }
       return { data: null, node: null, nextIdx: directOrdered.length, source: null, restrictedAlive };
     }
@@ -1020,12 +1034,13 @@ async function readPool(deps = {}) {
     } else if (statsNonEmpty) {
       recordEmptyPoolNode(emptyState, firstPool.node, stats, nowMs, warnImpl);
       for (let i = firstPool.nextIdx; i < directOrdered.length; i++) {
-        if (Date.now() >= deadline) break;
+        if (Date.now() >= deadline || poolTooBig()) break;
         const node = directOrdered[i];
         const nextRes = await fetchPoolJson(
           node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
         );
         if (nextRes.status === 404) { restrictedAlive.push(node); continue; }
+        if (nextRes.overCap) overCapNodes.push(node);
         if (nextRes.data === null) continue;
         if (hasPoolTxs(nextRes.data)) {
           emptyState.delete(node);
@@ -1060,12 +1075,25 @@ async function readPool(deps = {}) {
   /* No direct /get_transaction_pool node yielded a usable list — fall back to
      the restricted-RPC hashes + batched /get_transactions path whenever any
      node returned 404 on /get_transaction_pool (this call or within cooldown),
-     unless the warm-path attempt already exhausted the restricted cascade. */
+     or OVER_CAP_POOL_ANSWERS_MAX nodes answered it over the cap, unless the
+     warm-path attempt already exhausted the restricted cascade. In the second
+     case an empty hash list is not believed even when no pool stats contradict
+     it: those nodes have just shown a pool that is anything but empty. */
   const triedRestricted = firstPool?.source === 'hashes+txs' || (directOrdered.length === 0 && knownRestricted.length > 0);
-  if (pool === null && !triedRestricted && (restrictedAlive.length > 0 || knownRestricted.length > 0)) {
-    const restrictedCandidates = dedupeNodes([...restrictedAlive, ...knownRestricted, ...allNodes]);
+  if (pool === null && !triedRestricted && (poolTooBig() || restrictedAlive.length > 0 || knownRestricted.length > 0)) {
+    /* After the restricted nodes, the order that holds NOW, not the one this read began with: a
+       node that failed on the way here would otherwise be asked first again and could use up the
+       budget. So the warm ones, then the over-cap ones (they answer, but may be streaming without
+       end), then those that are down. */
+    const restrictedCandidates = dedupeNodes([
+      ...restrictedAlive,
+      ...knownRestricted,
+      ...allNodes.filter(n => !isNodeCold(n) && !overCapNodes.includes(n)),
+      ...overCapNodes,
+      ...allNodes,
+    ]);
     const restricted = await fetchRestrictedPool(
-      restrictedCandidates, deadline, statsNonEmpty, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
+      restrictedCandidates, deadline, statsNonEmpty || poolTooBig(), fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
     );
     if (restricted) {
       pool = restricted;

@@ -161,10 +161,11 @@
  * ids gets no row and costs no `/get_transactions`. A row is never built from
  * part of a block, never estimated, never carried forward.
  *
- * The gap rule (XMRIRISH-20261221-25: a slow minute now delays a fee row, it no
- * longer loses it). The fees part follows the attr part: it works up to the
- * newest height the block record holds AFTER this run's block part
- * (`meta.lastBlock`), OLDEST first from a cursor. `last`, the cursor, is the
+ * The gap rule (XMRIRISH-20261221-25: a run without a usable answer delays a fee
+ * row, and the row is given up only once its block is more than `FEES_RETRY_BLOCKS`
+ * old). The fees part follows the attr part: it works up to the newest height the
+ * block record holds AFTER this run's block part (`meta.lastBlock`), OLDEST first
+ * from a cursor. `last`, the cursor, is the
  * higher of the newest stored fee row's height (authoritative) and `meta.lastFees`,
  * which is now a CURSOR and so may sit above the newest row (a passed height moves
  * it without a row); the hint counts only while it is not more than
@@ -185,13 +186,16 @@
  * recorded block is 0: the re-anchor rule (THE TWO GUARDS) has already set the
  * cursor to just below it, so the first recorded block gets its fee row even when
  * this run's fees part is skipped, fails or cannot read its blob.
- * Otherwise the heights from `max(last + 1, floor)` up to `lastBlock` are done,
- * at most `FEES_PER_RUN` (2) of them, oldest first. `floor` is the block
- * record's oldest row: the first valid row of the blocks blob when this run's
- * block part read it, else `meta.firstBlock` (kept from the last run that did);
+ * Otherwise the heights from `max(last + 1, floor, lastBlock - (FEES_MAX - 1))` up
+ * to `lastBlock` are done, at most `FEES_PER_RUN` (2) of them, oldest first. `floor`
+ * is the block record's oldest row: the first valid row of the blocks blob when this
+ * run's block part read it, else `meta.firstBlock` (kept from the last run that did);
  * catch-up never reads a height below it. With no floor known yet the part
  * answers `skipped` before any store read and learns it on the next run whose
- * block part reads the blocks blob.
+ * block part reads the blocks blob. The third term is the oldest row of a full ring
+ * that ends at `lastBlock` (`FEES_MAX` is 240; the block record keeps 720): an older
+ * row would be dropped again before the record is current, so a cursor left further
+ * behind skips to it and the heights between get no fee row (XMRIRISH-20261221-26).
  * Each height ends in one of three outcomes:
  *   ROW   a fee row was built: it is appended and the cursor moves to it.
  *   PASS  the BLOCK itself cannot give a row, so it is passed at once and not
@@ -204,7 +208,8 @@
  *         list, or one of the wrong length, counts as the block's own list and
  *         is passed too (it cannot be told apart).
  *   RETRY the NODE did not give a complete answer: no `get_block`, a lost race,
- *         a `/get_transactions` that is null, late, cut by `FEES_END_MS` or
+ *         a `/get_transactions` that is null (no node answered, or each answer was
+ *         over `MAX_TX_LIST_BYTES`), late, cut by `FEES_END_MS` or
  *         short, or an entry that is a stranger, a repeat, still in the pool,
  *         from another block, or without a fee that is a non-negative integer or
  *         a blob size that is a positive integer (checked PER ENTRY, so a
@@ -238,8 +243,14 @@
  * `FEES_START_BUDGET_MS` (25 s) of the run have elapsed; otherwise `skipped` and
  * it reads nothing. `skipped` is also the answer of a run that wrote no row: the
  * first height it tried got no usable node answer, or it only passed heights
- * (the cursor moved), so a slow or failing node reads `fees=skipped` even though
- * the pool part appended.
+ * (the cursor moved), so `fees=skipped` can stand beside an appended pool part.
+ * That does not by itself mean a slow node. The cause measured on production on
+ * 2026-12-21 was this job's own byte cap: the first batch of block 3,833,079 weighs
+ * 2,111,633 bytes, 14,481 over the 2 MB every read had then, so all five nodes that
+ * answered were refused (`body-too-large` in the log), the height was asked again
+ * every minute and newer rows waited behind it. A batch is now read up to
+ * `MAX_TX_LIST_BYTES` (8 MB); at today's block weight limit of 600,000 a batch of one
+ * block stays under 6 MB (XMRIRISH-20261221-26).
  * Write order: the fees blob is written inside the part, after the attr part and
  * before the snapshot, the coarse and chain parts and the 1-minute blob;
  * `meta.lastFees` advances only to the cursor of a run whose fees-blob write
@@ -329,7 +340,12 @@
  *     unrestricted node; on a restricted node `/get_transaction_pool_hashes` +
  *     ceil(txs/100) batched `/get_transactions`) -> >= 4; getVerifiedTipInfo =
  *     2 get_info (primary + cross-check). ~= 6 per minute plus restricted
- *     hydration batches; cascade fallbacks only on failure.
+ *     hydration batches; cascade fallbacks only on failure. The list is the heavy
+ *     one: 5.4 bytes per byte of pool (measured), so 2 MB at a pool of roughly 320 to
+ *     390 KB. One node is read to at most MAX_TX_LIST_BYTES (8 MB), and after two
+ *     nodes over that in one read the hashes and batches are asked for instead: at
+ *     most 10 batches, each to the same 8 MB a try, and those weigh more: 9.6 to 9.9
+ *     bytes per transaction byte.
  *   per hour, chain part: 1 get_block_headers_range (~30 blocks) + <= 8
  *     get_block_header_by_height (seed, until complete; afterwards ~1 per ~21
  *     days as the chain passes the next multiple of 15000).
@@ -349,7 +365,10 @@
  *     backlog (a skipped or slow run) is paid back two blocks a run at one extra
  *     `get_block` per height, because the block part's answer is gone by then (a
  *     height this run's block part fetched costs none). The 42-call worst case
- *     stands.
+ *     stands. BYTES: a `/get_transactions` answer weighs 9.6 to 9.9 bytes per
+ *     transaction byte (seven blocks measured, 1.3 to 3.0 MB for the first 100 ids of
+ *     each), so a block at the 600,000 weight limit is under 6 MB over all its
+ *     batches and a run's two blocks under 12 MB, when the first node asked answers.
  *   attr part: 0 node calls, always (it judges the `get_block` answers the block
  *     part already holds); ~ a few ms of CPU per block (`proveCoinbase`, five
  *     registry entries).
@@ -375,7 +394,13 @@
  *     asked again on every run while it is within `FEES_RETRY_BLOCKS`, up to 1
  *     `get_block` + 20 `/get_transactions` (`TX_BATCH_SIZE` 100) a run for about
  *     60 minutes, so at most about 1,260 node calls per such height; an
- *     ordinary block costs about 2 a run.
+ *     ordinary block costs about 2 a run. EACH CALL IS A CASCADE: a node that fails
+ *     or answers over the cap is followed by the next, so a call that no node can
+ *     satisfy is one request to every node (six reference nodes, and the configured
+ *     one if there is one), each read up to its cap. Under the 2 MB cap that was the
+ *     cost of a large block: five nodes read to 2 MB and refused is about 10 MB a
+ *     minute, about 0.6 GB over the 60 minutes, and no row. The same batch read whole
+ *     is 2.1 MB, once.
  *   attr blob: a run with >= 1 new block adds 1 GET + 1 SET of the attr blob
  *     (~720 runs a day) -> ~1,440/day = ~43,200 per 30 days; a minute with no
  *     new block adds none (`blockAnswers` is empty: `notdue`, no read).
@@ -417,6 +442,7 @@
  */
 
 const { storeRead, storeWrite } = require('../_releases-core.js');
+const { MAX_TX_LIST_BYTES } = require('../_bounded.js');
 const { readPool, shapeMempool, getVerifiedTipInfo, rpc, rpcHttp, TX_BATCH_SIZE } = require('../xmr.js');
 const { projectQueue } = require('../_queue.js');
 const { proveCoinbase } = require('../_viewkey.js');
@@ -561,7 +587,7 @@ async function runCronRecord(
     shapeMempool: shapeFn = (read) => shapeMempool(read),
     tipInfo = () => getVerifiedTipInfo(),
     rpc: rpcFn = (method, params) => rpc(method, params),
-    rpcHttp: rpcHttpFn = (path, payload) => rpcHttp(path, payload),
+    rpcHttp: rpcHttpFn = (path, payload, deps) => rpcHttp(path, payload, deps), // `deps` carries the byte cap of a transaction batch
     registry = POOL_KEYS, // the attribution registry (api/_pool-keys.js); injectable for the gate
     registryVersion = POOL_KEYS_VERSION,
   } = {},
@@ -1030,7 +1056,10 @@ async function runCronRecord(
             if (last === null) {
               heights.push(lastBlock); // the first-run rule: only the newest block
             } else {
-              for (let h = Math.max(last + 1, floor); h <= lastBlock && heights.length < FEES_PER_RUN; h++) heights.push(h);
+              /* Never below the oldest row a full ring ending at `lastBlock` holds: such a row
+                 would be dropped again before the record is current. */
+              const oldestKept = lastBlock - (FEES_MAX - 1);
+              for (let h = Math.max(last + 1, floor, oldestKept); h <= lastBlock && heights.length < FEES_PER_RUN; h++) heights.push(h);
             }
 
             if (refused) {
@@ -1071,7 +1100,11 @@ async function runCronRecord(
                   const chunk = askedIds.slice(offset, offset + TX_BATCH_SIZE);
                   const chunkSet = new Set(chunk);
                   const j = await race(
-                    () => rpcHttpFn('/get_transactions', { txs_hashes: chunk, decode_as_json: true }),
+                    () => rpcHttpFn(
+                      '/get_transactions',
+                      { txs_hashes: chunk, decode_as_json: true },
+                      { maxBytes: MAX_TX_LIST_BYTES },
+                    ),
                     FEES_END_MS,
                   );
                   const list = j != null && typeof j === 'object' && Array.isArray(j.txs) ? j.txs : null;
