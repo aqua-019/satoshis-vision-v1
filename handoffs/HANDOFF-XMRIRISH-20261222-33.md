@@ -395,6 +395,6 @@ DISCLOSED:
 - One check whether the five lists can be reached from this session was tried and refused by the session's network. Nothing got to a pool. The observers were not tried, because their answers hold keys and would have been printed.
 - A slip in a shell command left two small text files with test output outside the repo, in the session's container. Deleting them was refused by the session's safety check, so they stay until the container is gone. Aqua has their names.
 - A read of the open pull requests was refused because its command named a field with the word merge in it. It was repeated without that field.
-PR: the draft into `main` that carries this file. Its number and link follow in the stamp commit.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/264, a draft into `main`
 
 ## 8 · FEEDBACK (L2 to L3, read first)
