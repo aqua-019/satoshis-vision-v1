@@ -782,9 +782,12 @@ async function runCronRecord(
               /* Could the chain have grown from the newest row to `top` since that moment? */
               const couldBe = (sinceS) => top - last <= BLOCK_AHEAD_MAX + Math.ceil(Math.max(0, nowS - sinceS) / BLOCK_RATE_S);
               const sinceSeen = lastRow === null || couldBe(lastRow[2]);
-              /* When the newest row's run got its blocks mined: the earliest header time among the rows
-                 with its `seen`, because a miner may date any one block up to two hours ahead. */
-              const minedS = lastRow === null ? 0 : Math.min(...blobB.rows.filter((r) => blockRowValid(r) && r[2] === lastRow[2]).map((r) => r[1]));
+              /* When the blocks of the last few runs were mined: the earliest header time among the rows
+                 recorded within BLOCK_LATE_S / 2 of the newest one. Not that row's own, because a miner
+                 may date a block two hours ahead, and not only its run's, because one node may answer a
+                 whole run with false times. A row recorded on time never looks late for it: its header
+                 is a minute or so older than its `seen`. */
+              const minedS = lastRow === null ? 0 : Math.min(...blobB.rows.filter((r) => blockRowValid(r) && r[2] > lastRow[2] - BLOCK_LATE_S / 2).map((r) => r[1]));
               const catchingUp = lastRow !== null && lastRow[2] - minedS > BLOCK_LATE_S && couldBe(minedS);
               if (last !== null && last - top > BLOCK_AHEAD_MAX) {
                 blocks = 'failed'; // the stored record is above the verified chain: no get_block, nothing written

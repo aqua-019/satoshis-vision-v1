@@ -3033,7 +3033,11 @@ await runCase('K17b job · a row recorded in a catch-up is counted from its head
     return [j.status, j.json?.blocks, j.stubs.blockCalls().slice(0, 3).map((x) => x.params.height - (NEWEST - 87))];
   };
   c.eq(await batch(60), NEXT3, 'one header two hours ahead at the end of a run of three does not stop the catch-up');
-  c.eq(await batch(120), REFUSED, 'the header times of an earlier run do not count for this one');
+  c.eq(await batch(659), NEXT3, 'nor does a whole run dated so: the runs of the last ten minutes count too (599 s earlier)');
+  c.eq(await batch(660), REFUSED, 'the header times of a run ten minutes earlier do not');
+  const broken = row(NEWEST - 88, 60, 7320).with(3, -1);
+  const j = await runJob({ seed: blockSeed({ last: NEWEST - 87, rows: [broken, row(NEWEST - 87, 60, 80)] }) });
+  c.eq([j.status, j.json?.blocks], [500, 'failed'], 'the header time of an unusable row does not count');
   c.eq(await at(5000, 60, NOW_S), NEXT3, 'a forged header time of 0 and a tip 5,000 ahead: the next three heights, no leap to the newest 720');
   c.eq(await at(800, 96_000, 96_020), [200, 3, [81, 82, 83]], 'a day and more with no run, 800 behind: the 80 heights that no longer fit are passed over');
   c.eq(await at(720, 96_000, 96_020), NEXT3, '720 behind all fit: none is passed over');
