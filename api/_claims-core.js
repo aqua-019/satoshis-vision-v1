@@ -41,8 +41,8 @@ const CLAIM_RULE = Object.freeze([
   "disputed: two lists claim the block, or a list claims one that a view key proves for another pool or that has P2Pool's form and no proof. No pool is named.",
   'null: no list holds the block. A name can come minutes or hours after the block, and some miners publish nothing.',
   'The order of evidence is view key, side chain, list, shape. A weaker one never replaces a stronger one, so a block proven by view key stays proven, in the attribution rows and in this summary, when its row here says disputed.',
-  'Blocks are matched by hash. hash16 is the first 16 characters of the block hash, and at is when this site first knew, in unix seconds. A claim stays when the block drops off the list. When the chain has another block at that height, the row starts over.',
-  'sources shows each list and observer as of updatedAt: the last good answer that was written down, how many blocks were in it, and whether it answered when it was last asked. A run that finds nothing new writes nothing. Lists are asked every five minutes, observers only while a block of P2Pool\'s form is not proven.',
+  'Blocks are matched by hash. hash16 is the first 16 characters of the block hash, and at is when this site first knew, in unix seconds. A claim stays when the block drops off the list. When the chain puts another block in its place, the row starts over, unless more than ten blocks are replaced at once.',
+  'sources shows each list and observer as of updatedAt: the last good answer that was written down, how many blocks were in it, and whether it answered when it was last asked. Lists are asked every five minutes, observers only while a block of P2Pool\'s form is not proven. A run that finds nothing new writes nothing. With a new block every two minutes or so, an updatedAt older than half an hour almost always means that something has stopped.',
 ]);
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

@@ -14,12 +14,14 @@
  * ── ONE RUN ───────────────────────────────────────────────────────────────
  *  1. Two store reads: the attribution rows and its own blob. If one cannot be read, or has
  *     the wrong shape, the run ends there with a 500: nothing is asked, nothing overwritten.
- *  2. One `get_block_headers_range`: from the oldest block whose hash it does not have, and in
- *     any case from the tenth newest, to the newest. A height whose hash changed starts over.
+ *  2. One `get_block_headers_range`: every block since the first one whose hash it does not
+ *     have, and the ten below that again; with nothing missing, the newest ten. A height whose
+ *     hash changed starts over.
  *  3. The five lists, beside step 2.
  *  4. Only while a block of P2Pool's form has no proof: the three observers, also beside step
- *     2, and then one `get_block` for each such block that an observer lists, the oldest
- *     first, ten a run at most.
+ *     2, and then one `get_block` for each such block that an observer lists, ten a run at
+ *     most. Each run starts ten blocks further on, whatever the observers list, so entries
+ *     that never fit cannot hold back one that does.
  *  5. One store write, and only when a row or a source changed.
  *
  * ── WHAT PROVES A P2POOL BLOCK ────────────────────────────────────────────
@@ -32,23 +34,26 @@
  * alone proves nothing.
  *
  * ── THE KEYS ARE PRIVATE KEYS (ledger I-01) ───────────────────────────────
- * They are held in memory for the length of `provesP2Pool` and its caller, in this file and no
- * other. They reach no store, answer, log line or error text. That is why no failure below is
- * ever described: a JSON parse error quotes the text it failed on.
+ * They are held in memory for the length of one run. `_bounded.js` reads the answer they come
+ * in and `_viewkey.js` does the arithmetic; neither keeps or logs any of it. They reach no
+ * store, answer, log line or error text. That is why no failure below is ever described: a
+ * JSON parse error quotes the text it failed on.
  *
  * ── WHEN SOMETHING FAILS ──────────────────────────────────────────────────
  * A list that is slow, too long, broken, moved or gone costs its own new names and nothing
  * else: names it gave before stay, and the feed shows it with `ok: false`. The job answers 200
  * when at least one source answered and names those that did not, 500 when none did. Without
- * a node there are no hashes for new blocks; they get their rows on a later run.
+ * a node there are no hashes for new blocks; they get their rows on a later run. When the
+ * chain replaces more than ten blocks at once, those further down keep their old rows.
  *
  * ── WHAT IT COSTS ─────────────────────────────────────────────────────────
  * At `3,8,13,…,58 * * * *`, the minutes on which no other job but the recorder starts: 8,928
  * runs in a 31-day month, each with two store reads and at most one write (26,784 commands)
  * and about 40 KB of store traffic (under 0.4 GB). One node call, and one more for each block
  * to prove. One request to each list; one to each observer while there is something to prove.
- * An answer may take 8 s and hold 256 KB. Nothing is asked after 19 s, which leaves a slow
- * store its 8 s for the write inside the function's 30.
+ * An answer may take 8 s and hold 256 KB. After 19 s no question is started and none is waited
+ * for, which leaves a slow store its 8 s for the write inside the function's 30. (The shared
+ * node caller may still try another node then, within its own 12 s; that answer is dropped.)
  *
  * Guarded by `CRON_SECRET` (fail-closed) before any read. CommonJS, like the other jobs.
  */
@@ -85,9 +90,10 @@ const {
 
 const SOURCE_ANSWER_MS = 8000; // a list's or an observer's time, body included
 const POOL_LIST_MAX_BYTES = 256 * 1024; // the longest answer measured was 14 KB
-const WORK_END_MS = 19_000; // nothing is asked after this
-const RECHECK_BLOCKS = 10; // the newest blocks whose hash is asked again on every run
+const WORK_END_MS = 19_000; // no question is started or waited for after this
+const RECHECK_BLOCKS = 10; // the newest known blocks, whose hash is asked again on every run
 const PROOFS_PER_RUN = 10;
+const RUN_EVERY_S = 300; // the schedule in vercel.json
 
 function sendJson(res, status, payload) {
   res.statusCode = status;
@@ -196,9 +202,9 @@ async function runCronPoolClaims(req, res, { nowMs = Date.now(), clock = Date.no
     /* 2, 3 and 4 · the hashes, the lists and, while there is something to prove, the observers */
     const heights = attr.map((a) => a[0]); // ascending: the recorder only appends
     const newest = heights[heights.length - 1];
-    const recheck = heights[Math.max(0, heights.length - RECHECK_BLOCKS)];
-    const oldest = Math.min(heights.find((h) => !known.has(h)) ?? recheck, recheck);
-    const range = { start_height: Math.max(oldest, newest - RESTRICTED_HEADER_SPAN + 1), end_height: newest };
+    const missing = heights.findIndex((h) => !known.has(h));
+    const from = Math.max(0, (missing < 0 ? heights.length : missing) - RECHECK_BLOCKS);
+    const range = { start_height: Math.max(heights[from], newest - RESTRICTED_HEADER_SPAN + 1), end_height: newest };
     const observers = attr.some((a) => needsProof(a, known.get(a[0]))) ? P2POOL_OBSERVERS : [];
     const [headers, lists, published] = await Promise.all([
       within(left(), (signal) => askNode('get_block_headers_range', range, { signal })),
@@ -223,17 +229,19 @@ async function runCronPoolClaims(req, res, { nowMs = Date.now(), clock = Date.no
     }
     const rows = claimRows(attr, known, hashes, lists, nowS);
 
-    /* 4 · the proofs */
+    /* 4 · the proofs. `first` moves on by ten each run and does not depend on any answer. */
     const attrAt = new Map(attr.map((a) => [a[0], a]));
+    const waiting = rows.flatMap((row, i) => (needsProof(attrAt.get(row[0]), row) ? [i] : []));
+    const first = Math.floor(nowS / RUN_EVERY_S) * PROOFS_PER_RUN;
     let toProve = PROOFS_PER_RUN;
-    for (let i = 0; i < rows.length && toProve > 0 && left() > 0; i++) {
-      const row = rows[i];
-      if (!needsProof(attrAt.get(row[0]), row)) continue;
-      const offered = published.map((o) => o.blocks.get(row[1])).filter(Boolean);
+    for (let n = 0; n < waiting.length && toProve > 0 && left() > 0; n++) {
+      const i = waiting[(first + n) % waiting.length];
+      const [height, hash16] = rows[i];
+      const offered = published.map((o) => o.blocks.get(hash16)).filter(Boolean);
       if (offered.length === 0) continue;
       toProve -= 1;
-      const block = await within(left(), (signal) => askNode('get_block', { height: row[0] }, { signal }));
-      if (offered.some((p) => provesP2Pool(block, p))) rows[i] = provenRow(row, nowS);
+      const block = await within(left(), (signal) => askNode('get_block', { height }, { signal }));
+      if (offered.some((p) => provesP2Pool(block, p))) rows[i] = provenRow(rows[i], nowS);
     }
 
     /* 5 · the write */

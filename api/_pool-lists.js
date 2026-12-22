@@ -18,7 +18,8 @@
    P2POOL STANDS APART. It is not a pool with a list but a protocol with side chains, and
    its observers publish, for each block, what proves it (see api/cron/poolclaims.js).
    THEIR ANSWERS HOLD PRIVATE KEYS, of single coinbase transactions. Nothing but that job
-   may read them, and nothing of them is kept but the word `sidechain`.
+   may read them, and all it keeps is that a block is proven, how many blocks an answer held
+   and when it came.
 
    Underscore-prefixed so Vercel excludes it from serverless routing. CommonJS.
 */

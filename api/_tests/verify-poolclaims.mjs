@@ -19,7 +19,8 @@
  *
  * NO REAL KEY, HASH OR BLOCK. Hashes are SHA-256 of a label. The coinbase keys are made while
  * the gate runs, and the public half comes from Node's own Ed25519, not from the prover under
- * test. C20 searches everything the job wrote in all the cases before it for every one of them.
+ * test. C20 looks for every one of them in everything the job put out in all the cases before
+ * it: what it stored, answered and printed.
  *
  * Every named case is ONE assertion whose label starts with its id; its failing sub-checks are
  * printed under it, and an error inside a case fails that case. A failing source always carries
@@ -130,10 +131,13 @@ const T0 = Date.UTC(2026, 11, 22, 12, 3, 0) + 500;
 const at = (minute) => Math.floor(T0 / 1000) + 60 * minute;
 const iso = (minute) => new Date(T0 + 60_000 * minute).toISOString();
 
-const WROTE = []; // every store body, answer and log line of every run
-const LOGS = []; // the log lines alone
-const ASKED = []; // every call to a list or an observer
-const STRANGERS = [];
+/* what all the runs put out and whom they asked, for C20 */
+const BLOBS = []; // store bodies
+const LOGS = []; // lines printed, whatever they were printed with
+const ANSWERS = []; // the job's answers
+const FEEDS = []; // the feed's answers
+const ASKED = []; // calls to a list or an observer
+const STRANGERS = []; // calls to anything else
 const TOP = 3_900_000;
 
 /** `kinds[i]` is the attribution of block TOP+i. Everything else can be changed between two runs. */
@@ -166,24 +170,24 @@ const sourceOf = (w, id) => w.get(KCLAIMS)?.sources[id] ?? null;
 const row = (height, pool, how, minute) => [height, hashOf(height).slice(0, 16), pool, how, how === null ? null : at(minute)];
 
 /** Runs `fn(res, r)` with the world behind fetch, and gives back what was asked, written and said. */
-async function under(w, env, fn) {
+async function under(w, env, fn, answers = ANSWERS) {
   const r = { gets: [], sets: [], asked: [], node: [], status: 200, headers: {}, body: '' };
   const res = {
     setHeader: (k, v) => (r.headers[k.toLowerCase()] = v),
     set statusCode(v) { r.status = v; },
     end: (b) => (r.body = String(b)),
   };
-  const real = { fetch: globalThis.fetch, log: console.log, warn: console.warn, error: console.error };
+  const real = { fetch: globalThis.fetch, out: process.stdout.write, err: process.stderr.write };
   const saved = Object.fromEntries(Object.keys(JOB_ENV).map((k) => [k, process.env[k]]));
   const setEnv = (o) => Object.entries(o).forEach(([k, v]) => (v === undefined ? delete process.env[k] : (process.env[k] = v)));
-  const say = (...a) => LOGS.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x) ?? String(x))).join(' '));
+  const print = (text) => LOGS.push(String(text).trimEnd()) > 0; // every method of console ends in one of the two
 
   globalThis.fetch = async (url, init = {}) => {
-    const [, verb, name] = /^https:\/\/kv\.stub\.upstash\.local\/(get|set)\/(.+)$/.exec(url) ?? [];
-    if (verb) {
-      const key = decodeURIComponent(name);
+    const [, verb, name = ''] = /^https:\/\/kv\.stub\.upstash\.local\/(get|set)\/(.+)$/.exec(url) ?? [];
+    const key = decodeURIComponent(name);
+    if (key === KATTR || key === KCLAIMS) {
       r[`${verb}s`].push(key);
-      if (verb === 'set') WROTE.push(init.body);
+      if (verb === 'set') BLOBS.push(init.body);
       if (w.broken.includes(`${verb} ${key}`)) return new Response('no', { status: 500 });
       if (verb === 'get') return Response.json({ result: w.raw(key) });
       w.put(key, JSON.parse(init.body));
@@ -207,16 +211,18 @@ async function under(w, env, fn) {
     STRANGERS.push(url);
     throw new Error(`UNSTUBBED FETCH: ${url}`);
   };
-  Object.assign(console, { log: say, warn: say, error: say });
+  process.stdout.write = print;
+  process.stderr.write = print;
   setEnv(env);
   try {
     await fn(res, r);
   } finally {
     globalThis.fetch = real.fetch;
-    Object.assign(console, { log: real.log, warn: real.warn, error: real.error });
+    process.stdout.write = real.out;
+    process.stderr.write = real.err;
     setEnv(saved);
   }
-  WROTE.push(r.body, JSON.stringify(r.headers));
+  answers.push(r);
   return { ...r, json: JSON.parse(r.body) };
 }
 
@@ -235,7 +241,7 @@ const run = (w, minute = 0, { headers = { authorization: `Bearer ${SECRET}` }, e
 
 const feed = (w, { env = {}, spoil = (res) => res } = {}) =>
   under(w, { ...FEED_ENV, ...env }, (res) =>
-    feedsHandler({ method: 'GET', url: '/api/feeds?src=blockattr', query: { src: 'blockattr' }, headers: {} }, spoil(res)));
+    feedsHandler({ method: 'GET', url: '/api/feeds?src=blockattr', query: { src: 'blockattr' }, headers: {} }, spoil(res)), FEEDS);
 
 /** `fn` with every timer 200 times faster, and the delays that were asked for. */
 async function hurried(fn) {
@@ -322,7 +328,13 @@ await runCase('C4 a block of P2Pool\'s form is proven only when the key, the roo
 
   c.eq(await proven({ ...entry, key: other.key }), no, 'another key');
   c.eq(await proven({ ...entry, root: other.root }), no, 'another root');
-  c.eq(await proven({ ...entry, id: `${entry.id.slice(0, 63)}${entry.id[63] === '0' ? '1' : '0'}` }), no, 'a hash that differs in its last character');
+  const off = (hex, i) => `${hex.slice(0, i)}${hex[i] === '0' ? '1' : '0'}${hex.slice(i + 1)}`;
+  const near = [];
+  for (const i of range(0, 63)) {
+    near.push(await proven({ ...entry, id: off(entry.id, i) }), await proven({ ...entry, root: off(entry.root, i) }));
+    near.push(await proven(entry, { pub: Buffer.from(off(mine.pub.toString('hex'), i), 'hex') }));
+  }
+  c.eq([near.length, near.filter(([pool]) => pool !== null)], [192, []], 'one character off in the hash, in the root or in the block\'s public key, wherever it is');
   c.eq(await proven({ ...entry, id: hashOf(TOP, 'another') }), no, 'the key and the root of this block under another hash');
   c.eq(await proven({ ...entry, id: hashOf(7) }), no, 'the form alone, when no observer lists the block');
 
@@ -332,6 +344,7 @@ await runCase('C4 a block of P2Pool\'s form is proven only when the key, the roo
 
   c.eq(await proven(entry, { vout: [OUTPUT] }), no, 'a coinbase with one output');
   c.eq(await proven(entry, { extra: [2, 4, 9, 9, 9, 9, 1, ...mine.pub, 3, 33, 8, ...hexBytes(mine.root)] }), no, 'another order of tags, everything else in its place');
+  c.eq(await proven(entry, { extra: [1, ...mine.pub, 2, 4, 9, 9, 9, 9, 3, 34, 8, ...hexBytes(mine.root), 7] }), no, 'the root in the merge-mining tag, but not at its end');
   const short = [1, ...mine.pub, 2, 0, 3, 31, ...hexBytes(mine.root).slice(1)];
   c.eq(await proven({ ...entry, root: `1f${mine.root.slice(2)}` }, { extra: short }), no, 'a merge-mining tag too short to hold the root');
   c.eq(await proven(entry, { json: '{"miner_tx":' }), no, 'a block that cannot be read');
@@ -421,6 +434,19 @@ await runCase('C6 a height whose hash changes starts over, and a claim outlives 
     ...[0, 1, 2].map((i) => [hashOf(TOP + i, 'reorg').slice(0, 16), null, null, null]),
     [hashOf(TOP + 3, 'reorg').slice(0, 16), 'skypool', 'list', at(10)],
   ], 'a list, a dispute and a proof all go with the old hash, and the new block can be claimed at once');
+
+  /* No node answers while the chain drops the newest block and seventeen more arrive. */
+  const dark = world(Array(12).fill('none'), { lists: { kryptex: [[TOP + 11, hashOf(TOP + 11)]] } });
+  await run(dark);
+  dark.put(KATTR, { v: 1, rows: range(TOP, TOP + 28).map(ATTR.none) });
+  dark.hash = (h) => hashOf(h, h >= TOP + 11 ? 'reorg' : 'main');
+  const { node } = dark;
+  dark.node = () => null;
+  await run(dark, 5);
+  c.eq(rowsOf(dark), [...range(TOP, TOP + 10).map((h) => row(h, null, null)), row(TOP + 11, 'kryptex', 'list', 0)], 'no node: nothing is known to have changed');
+  dark.node = node;
+  await run(dark, 10);
+  c.eq(rowsOf(dark)[11], [TOP + 11, hashOf(TOP + 11, 'reorg').slice(0, 16), null, null, null], 'the first answer after that still finds the change');
 });
 
 /* ═════════════════════════════════════════════════════════════════════════ */
@@ -585,20 +611,25 @@ await runCase('C10 a run with nothing new writes nothing, and the observers are 
   c.eq(rowsOf(w).map((x) => [x[0], x[3]]), [[TOP + 1, 'sidechain'], [TOP + 2, null], [TOP + 3, null]], 'the window moves with the attribution rows');
 });
 
-await runCase('C11 the node is asked once for the missing and the newest ten hashes, for ten blocks to prove at most, and changes nothing it was not asked about', async (c) => {
+await runCase('C11 the node is asked once for the missing hashes and the ten before them, for ten blocks to prove at most, and changes nothing it was not asked about', async (c) => {
   const w = world(Array(30).fill('none'), { lists: { kryptex: [[TOP + 3, hashOf(TOP + 3)]] } });
   const asked = async (minute) => (await run(w, minute)).node.map(([, p]) => [p.start_height - TOP, p.end_height - TOP]);
   c.eq(await asked(0), [[0, 29]], 'the first run: the whole window, in one call');
   c.eq(await asked(5), [[20, 29]], 'after that: the newest ten');
   const blob = w.get(KCLAIMS);
   w.put(KCLAIMS, { ...blob, rows: blob.rows.filter((r) => r[0] !== TOP + 12) });
-  c.eq(await asked(10), [[12, 29]], 'a hash is missing further back: from there');
+  c.eq(await asked(10), [[2, 29]], 'a hash is missing further back: from ten blocks before it');
   c.eq(rowsOf(w)[12], row(TOP + 12, null, null), 'and the row is back');
 
   w.node = (method, p) => ({ headers: [...range(TOP, TOP + 29).map((height) => ({ height, hash: hashOf(height, 'a lie') })), null, { height: TOP + 20 }, { hash: 'x', height: 1 }], ...p });
   await run(w, 15);
   c.eq(rowsOf(w).map((r) => r[1] === hashOf(r[0]).slice(0, 16)), range(0, 29).map((i) => i < 20), 'a node that sends other hashes for all of them reaches the newest ten only');
   c.eq(rowsOf(w)[3], row(TOP + 3, 'kryptex', 'list', 0), 'so an older claim is safe from it');
+
+  const holes = world([]);
+  holes.put(KATTR, { v: 1, rows: [...range(0, 5), ...range(40, 45)].map((i) => ATTR.none(TOP + i)) });
+  await run(holes);
+  c.eq((await run(holes, 5)).node[0][1], { start_height: TOP + 2, end_height: TOP + 45 }, 'ten rows are checked again, also when the recorder has left blocks out');
 
   const wide = world(['none', 'none']);
   wide.put(KATTR, { v: 1, rows: [ATTR.none(TOP), ATTR.none(TOP + 5000)] });
@@ -609,12 +640,12 @@ await runCase('C11 the node is asked once for the missing and the newest ten has
   const many = world(Array(15).fill('shape'), { coinbases: Object.fromEntries(keys.map((k, i) => [TOP + i, k])) });
   many.observers = { p2poolMain: keys.map((k, i) => ({ id: hashOf(TOP + i), height: TOP + i, ...k })).filter((_, i) => i !== 2) };
   const blocks = (x) => x.node.filter(([m]) => m === 'get_block').map(([, p]) => p.height - TOP);
-  c.eq(blocks(await run(many)), [0, 1, 3, 4, 5, 6, 7, 8, 9, 10], 'fourteen to prove: the ten oldest, and not the one that no observer lists');
-  c.eq(blocks(await run(many, 5)), [11, 12, 13, 14], 'the rest on the next run');
+  const [one, two] = [blocks(await run(many)), blocks(await run(many, 5))];
+  c.eq([one.length, two.length, [...one, ...two].sort((a, b) => a - b)], [10, 4, range(0, 14).filter((i) => i !== 2)], 'fourteen to prove: ten in one run, four in the next, each once, and never the one that no observer lists');
   c.eq(rowsOf(many).filter((x) => x[3] === 'sidechain').length, 14, 'all fourteen proven');
 });
 
-await runCase('C12 nothing is asked after 19 s, and a node that is silent costs only the new hashes', async (c) => {
+await runCase('C12 no question is started after 19 s, all sources are asked at once, and a silent node costs only the new hashes', async (c) => {
   const keys = range(0, 7).map((i) => coinbase(`slow ${i}`));
   const w = world(Array(8).fill('shape'), { coinbases: Object.fromEntries(keys.map((k, i) => [TOP + i, k])) });
   w.observers = { p2poolMain: keys.map((k, i) => ({ id: hashOf(TOP + i), height: TOP + i, ...k })) };
@@ -628,6 +659,23 @@ await runCase('C12 nothing is asked after 19 s, and a node that is silent costs 
   c.eq([r.node.length, now, rowsOf(w).filter((x) => x[3] === 'sidechain').length, r.status], [5, 20_000, 4, 200], 'a node that takes 4 s an answer: four of eight blocks, then the write');
   const late = await run(w, 5, { clock: () => (now += 1) });
   c.eq(late.json.named, 8, 'the other four on the next run');
+
+  /* the node, the lists and the observers all wait until the ninth of them has been asked */
+  const mine = coinbase('mine');
+  let count = 0;
+  let go;
+  const ninth = new Promise((done) => (go = done));
+  const waits = (answer) => async (...a) => {
+    if (++count === 9) go();
+    await ninth;
+    return answer(...a);
+  };
+  const nine = world([...LIST_IDS.map(() => 'none'), 'shape'], { coinbases: { [TOP + 5]: mine } });
+  nine.lists = Object.fromEntries(LIST_IDS.map((id, i) => [id, waits(() => Response.json(FORMAT[id]([[TOP + i, hashOf(TOP + i)]])))]));
+  nine.observers = Object.fromEntries(OBSERVER_IDS.map((id) => [id, waits(() => Response.json(observed([{ id: hashOf(TOP + 5), height: TOP + 5, ...mine }])))]));
+  nine.node = waits(nine.node);
+  const all = await hurried(() => run(nine));
+  c.eq([all.json.named, all.json.failed], [6, []], 'one node, five lists and three observers side by side: none waits for another');
 
   const silent = world(['none', 'none']);
   await run(silent);
@@ -675,8 +723,8 @@ const RULE = [
   "disputed: two lists claim the block, or a list claims one that a view key proves for another pool or that has P2Pool's form and no proof. No pool is named.",
   'null: no list holds the block. A name can come minutes or hours after the block, and some miners publish nothing.',
   'The order of evidence is view key, side chain, list, shape. A weaker one never replaces a stronger one, so a block proven by view key stays proven, in the attribution rows and in this summary, when its row here says disputed.',
-  'Blocks are matched by hash. hash16 is the first 16 characters of the block hash, and at is when this site first knew, in unix seconds. A claim stays when the block drops off the list. When the chain has another block at that height, the row starts over.',
-  "sources shows each list and observer as of updatedAt: the last good answer that was written down, how many blocks were in it, and whether it answered when it was last asked. A run that finds nothing new writes nothing. Lists are asked every five minutes, observers only while a block of P2Pool's form is not proven.",
+  'Blocks are matched by hash. hash16 is the first 16 characters of the block hash, and at is when this site first knew, in unix seconds. A claim stays when the block drops off the list. When the chain puts another block in its place, the row starts over, unless more than ten blocks are replaced at once.',
+  "sources shows each list and observer as of updatedAt: the last good answer that was written down, how many blocks were in it, and whether it answered when it was last asked. Lists are asked every five minutes, observers only while a block of P2Pool's form is not proven. A run that finds nothing new writes nothing. With a new block every two minutes or so, an updatedAt older than half an hour almost always means that something has stopped.",
 ];
 const claimsOf = (status, updatedAt, rows, states, summary) => ({
   status,
@@ -797,13 +845,38 @@ await runCase('C17 a list that claims every block takes no proof away, and no te
   c.eq(rowsOf(w)[2], row(TOP + 2, 'p2pool', 'sidechain', 10), 'a proof that comes later ends a dispute');
 });
 
-await runCase('C18 an observer that lies proves nothing and costs ten questions a run at most', async (c) => {
+await runCase('C18 an observer that lies proves nothing, costs ten questions a run at most, and holds back nobody else\'s proof', async (c) => {
   const w = world(Array(25).fill('shape'), { coinbases: Object.fromEntries(range(0, 24).map((i) => [TOP + i, coinbase(`hidden ${i}`)])) });
   const lie = coinbase('lie');
   w.observers = { p2poolMain: range(0, 24).map((i) => ({ id: hashOf(TOP + i), height: TOP + i, key: lie.key, root: coinbase(`hidden ${i}`).root })) };
   for (const minute of [0, 5]) {
     const r = await run(w, minute);
     c.eq([r.node.filter(([m]) => m === 'get_block').length, rowsOf(w).filter((x) => x[3] !== null).length], [10, 0], `run at minute ${minute}: ten questions, no proof`);
+  }
+
+  /* Two that would hold back the newest of 25 blocks, which another observer lists rightly. One lists every
+     older block. The other knows the code and the clock, and lists just as many as would keep the newest
+     from its turn, if turns were counted among the blocks that are listed. */
+  const mine = coinbase('mine');
+  const older = {
+    'every older block': () => 24,
+    'as many as suit the clock': (second) => {
+      const turn = 10 * Math.floor(second / 300);
+      return range(10, 24).find((k) => (k * (turn + 1)) % (k + 1) >= 10);
+    },
+  };
+  for (const [what, count] of Object.entries(older)) {
+    for (const start of range(0, 24)) {
+      const held = world(Array(25).fill('shape'), { coinbases: { [TOP + 24]: mine } });
+      for (const n of range(start, start + 2)) {
+        held.observers = {
+          p2poolMain: range(0, count(at(5 * n)) - 1).map((i) => ({ id: hashOf(TOP + i), height: TOP + i, ...lie })),
+          p2poolMini: [{ id: hashOf(TOP + 24), height: TOP + 24, ...mine }],
+        };
+        await run(held, 5 * n);
+      }
+      c.eq(rowsOf(held)[24].slice(2, 4), ['p2pool', 'sidechain'], `one lists ${what}, from minute ${5 * start}: the other's block is proven within three runs`);
+    }
   }
 });
 
@@ -851,7 +924,8 @@ await runCase('C20 no private key is in anything the job or the feed wrote, and 
   const lost = await run(w, NaN); // no such time: an error nobody foresaw, with the key in hand
   c.eq([lost.status, lost.json, lost.sets], [500, { ok: false, error: 'poolclaims failed' }, []], 'an error nobody foresaw is a fixed sentence');
 
-  WROTE.push(...LOGS);
+  const said = (r) => r.body + JSON.stringify(r.headers);
+  const wrote = [...BLOBS, ...LOGS, ...ANSWERS.map(said), ...FEEDS.map(said)];
   const forms = (key) => [key, Buffer.from(key, 'hex').reverse().toString('hex')];
   const pieces = new Set([...KEYS].flatMap(forms).flatMap((k) => range(0, 64 - 10).map((i) => k.slice(i, i + 10))));
   const found = (hay) => {
@@ -859,10 +933,21 @@ await runCase('C20 no private key is in anything the job or the feed wrote, and 
     for (let i = 0; i + 10 <= s.length; i++) if (pieces.has(s.slice(i, i + 10))) return true;
     return false;
   };
-  c.eq(WROTE.filter(found).length, 0, `not one of ${KEYS.size} keys, in hex, turned round or in part, in ${WROTE.length} store bodies, answers and log lines`);
+  c.eq(wrote.filter(found).length, 0, `not one of ${KEYS.size} keys, in hex, turned round or in part, in ${wrote.length} store bodies, printed lines and answers`);
   c.eq([found(`[poolclaims] key=${mine.key.slice(20, 30).toUpperCase()}`), found(JSON.stringify({ rows: [forms(mine.key)[1]] }))], [true, true], 'control: ten characters of one, or one turned round, would be found');
-  c.t(['[poolclaims] blocks=', '"sidechain"', '"claims":', '"written":'].every((x) => WROTE.some((s) => s.includes(x))), 'control: log lines, store bodies, feeds and answers are among them');
-  c.eq(LOGS.filter((l) => !/^\[poolclaims\] blocks=\d+ named=\d+ hashes=\d+ asked=\d+ failed=[A-Za-z0-9,]+ written=(true|false) ms=\d+$/.test(l)), [], 'a log line has numbers and the ids of sources, nothing else');
+  c.t([BLOBS, LOGS, ANSWERS, FEEDS].every((x) => x.length > 100), 'control: store bodies, printed lines, answers and feeds, of more than a hundred runs each');
+
+  /* Whatever else a key could be turned into: what the job stores, answers and prints has a form with no room for it. */
+  const N = '\\d{1,10}';
+  const ID = `(${[...LIST_IDS, ...OBSERVER_IDS].join('|')})`;
+  const ERROR = '(unauthorized|CRON_SECRET is not set on this deployment|store read failed|store shape invalid|store write failed|no source answered|poolclaims failed)';
+  const ROW = `\\[${N},"[0-9a-f]{16}",(null|"(p2pool|${ID})"),(null|"(list|sidechain|disputed)"),(null|${N})\\]`;
+  const SOURCE = `"${ID}":{"lastOk":(null|${N}),"listed":(null|${N}),"ok":(null|true|false)}`;
+  const only = (form, texts, what) => c.eq(texts.filter((t) => !new RegExp(`^${form}$`).test(t)), [], what);
+  only(`{"v":1,"updatedAt":"\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z","rows":\\[(${ROW},?)*\\],"sources":{(${SOURCE},?)*}}`, BLOBS, 'a store body has heights, hash16s, times, counts and our own words, nothing else');
+  only(`{"ok":(true|false)(,"skipped":"no attribution rows")?(,"error":"${ERROR}")?(,"blocks":${N},"named":${N},"hashes":${N},"asked":${N},"failed":\\[("${ID}",?)*\\],"written":(true|false))?}`, ANSWERS.map((r) => r.body), 'an answer has counts, ids of sources and fixed sentences, nothing else');
+  c.eq([...new Set(ANSWERS.map((r) => JSON.stringify(r.headers)))], ['{"content-type":"application/json; charset=utf-8"}'], 'and one header');
+  only(`\\[poolclaims\\] blocks=${N} named=${N} hashes=${N} asked=${N} failed=(none|(${ID},?)+) written=(true|false) ms=${N}`, LOGS, 'a printed line has numbers and ids of sources, nothing else');
 
   c.eq([...new Set(ASKED.map((a) => JSON.stringify({ ...a, id: undefined })))], [JSON.stringify({ headers: { 'User-Agent': 'xmr.irish' }, redirect: 'error', signal: true })], 'every call to a source: a plain GET, our name, no redirect, a time limit');
   c.eq([...new Set(ASKED.map((a) => a.id))].sort(), [...LIST_IDS, ...OBSERVER_IDS].sort(), 'control: all eight were asked');
