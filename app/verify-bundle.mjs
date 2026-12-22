@@ -2423,16 +2423,16 @@ const CHUNK_BAND = 4;
  * where it reds them. The chunk count is NOT carved: the chunk is real.
  *
  * Measured on the final MM-2 tree (XMRIRISH-20261221-31: the projected block and
- * its canvas painter joined the same chunk and the same sheet; Node 22, gzip -9):
- *   assets/mm-*.js    raw 55,747 · gzip 19,528   (MM-1: 29,064 · 9,794)
- *   assets/mm-*.css   gzip 3,687                (MM-1: 3,204)
+ * its canvas painter joined the same chunk and the same sheet; Node 22, zlib level 9):
+ *   assets/mm-*.js    raw 55,784 · gzip 19,587   (MM-1: 29,064 · 9,794)
+ *   assets/mm-*.css   gzip 3,714                (MM-1: 3,204)
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 64_110,
-  jsGz: 22_458,
-  cssGz: 4_241,
+  jsRaw: 64_152,
+  jsGz: 22_526,
+  cssGz: 4_272,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));

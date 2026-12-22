@@ -78,7 +78,7 @@ function mkQueue(w) {
     return { index: i + 1, tx_count: b.length, weight: sum(b, 'weight'), fees: sum(b, 'fee'), fee_rate_floor: r.length ? r[0] : null, fee_rate_median: r.length ? r[Math.floor(r.length / 2)] : null, fill_pct: Math.round(sum(b, 'weight') / 3000), over_median: false, penalty: 0 };
   });
   return {
-    pool_list: 'ok', receive_time_source: 'node', pool_complete: w.complete ?? true,
+    pool_list: 'ok', receive_time_source: 'node', pool_complete: w.complete === undefined ? true : w.complete,
     model: w.queue === 'nomodel' ? null : { rule: 'fee-rate order, each block filled to the median weight', source_ref: 'tx_pool.cpp', median_weight: 300_000, max_weight: 600_000, base_reward: 600_000_000_000, ref_weight: 3_000, weight_source: 'get_info', tiebreak: 'receive_time', assumptions: ['every listed transaction is relayed to the miner', 'no miner pays the penalty to exceed the median'] },
     txs_total: txs.length + (w.unlisted ?? 0), txs_listed: txs.length, truncated: Boolean(w.unlisted), excluded_double_spend: 0, excluded_incomplete: 0,
     txs, ...(w.queue === 'nomodel' ? { blocks: null, beyond: null } : { blocks }), ...(w.queue === 'nomodel' ? {} : { beyond: { tx_count: at(null).length + (w.unlisted ?? 0), weight: sum(at(null), 'weight') } }), tiers: TIERS,
@@ -188,18 +188,25 @@ const { browser, engine } = await launchChromium();
 R.info(`engine: ${engine} · base ${BASE}`);
 const LOGS = [];   // every ?mm=1 load, for §11
 
-async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, reducedMotion: reduce ? 'reduce' : 'no-preference' });
+async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const log = { qs, reqs: [], console: [], errors: [] };
   page.on('request', (r) => log.reqs.push(r.url()));
   page.on('console', (m) => log.console.push({ type: m.type(), text: m.text() }));
   page.on('pageerror', (e) => log.errors.push(String(e.message).split('\n')[0]));
-  await page.addInitScript(() => { window.__XMR_TIER_MS__ = { fast: 500, chain: 500, record: 1000 }; });
+  await page.addInitScript(() => {
+    window.__XMR_TIER_MS__ = { fast: 500, chain: 500, record: 1000 };
+    // the browser's own clock, and every request of the page with its time
+    const now = performance.now.bind(performance), f = window.fetch;
+    window.__now = now;
+    window.__rq = [];
+    window.fetch = (...a) => { window.__rq.push([new URL(a[0]?.url ?? a[0], location.href).pathname, now()]); return f(...a); };
+  });
   if (init) await page.addInitScript(init);
   await page.clock.setFixedTime(w.t * 1000);
   await page.route('**/api/**', handler(w));
-  await page.goto(`${BASE}/live/mempool${qs}`, { waitUntil: 'load' });
+  await page.goto(`${BASE}${path}${qs}`, { waitUntil: 'load' });
   if (mm) {
     LOGS.push(log);
     const close = ctx.close.bind(ctx);
@@ -293,7 +300,7 @@ await sect(async () => {
     .filter((p) => KEY_RX.test(readFileSync(p, 'utf8')));
   const LAYOUT = readFileSync(join(SRC, 'layout/SiteLayout.tsx'), 'utf8');
   const DOOR = readFileSync(join(SRC, 'pages/MempoolPage.tsx'), 'utf8');
-  R.ok(hits.map((p) => p.slice(SRC.length)).sort().join() === 'layout/SiteLayout.tsx,pages/MempoolPage.tsx' && /params\.get\("mm"\) === "1"/.test(DOOR) && /\.get\("mm"\) !== "1"/.test(LAYOUT),
+  R.ok(hits.map((p) => p.slice(SRC.length)).sort().join() === 'layout/SiteLayout.tsx,pages/MempoolPage.tsx' && /params\.get\("mm"\) === "1"/.test(DOOR) && /matchPath\(R\.LIVE_MEMPOOL, pathname\) && .*\.get\("mm"\) === "1"/.test(LAYOUT),
     'exactly two files name the key in src/, the door and the layout that drops the rail (no nav, no ⌘K entry, no route)', hits.join(' '));
   const DIST = new URL('./dist/', import.meta.url).pathname;
   const docs = existsSync(DIST) ? walk(DIST).filter((p) => /\.(html|xml|txt)$/.test(p)) : [];
@@ -734,6 +741,10 @@ const pickFace = async (page, f) => { await page.click(`[data-mm-face="${f}"]`);
 const cellReady = (page) => page.waitForFunction(() => document.querySelector('.mm-ves canvas')?.dataset.hash, null, { timeout: 15_000 });
 /** Until nothing moves. A field that never settles is for the assertion after it to say. */
 const settled = (page) => page.waitForFunction(() => document.querySelector('.mm-ves canvas').dataset.moving === 'false', null, { timeout: 6000 }).catch(() => {});
+/** The transactions of the queue answer by number: all, those the new block takes, those it leaves. */
+const ALL = QROWS.map((r) => r.n).join();
+const GO = [1, 2, 3, 101];                       // MINED_IDS less the one the pool never had
+const LEFT = QROWS.map((r) => r.n).filter((n) => !GO.includes(n)).join();
 /** This gate's own drawn set, grid and hash, from the fixture rows and the vessel's size. */
 const RANK = { fastest: 0, fast: 1, normal: 2, slow: 3 };
 function expectField(rows, w, h, limit = 600_000) {
@@ -751,9 +762,53 @@ function expectField(rows, w, h, limit = 600_000) {
   return { txs, weight, grains: at, pitch, cols, seat, hash: x.toString(16).padStart(8, '0'), lipY: h - 8 - Math.ceil(3000 / cols) * pitch, rowY: (n) => h - 8 - Math.ceil(n / cols) * pitch };
 }
 /** The canvas's pixel at each point (css px, dpr 1), its alpha counted in: [r, g, b]. */
-const pixels = (page, pts) => page.evaluate((pts) => { const c = document.querySelector('.mm-ves canvas').getContext('2d'); return pts.map(([x, y]) => { const [r, g, b, a] = c.getImageData(Math.round(x - 0.5), Math.round(y - 0.5), 1, 1).data; return [r, g, b].map((v) => Math.round(v * a / 255)); }); }, pts);
+const pixels = (page, pts) => page.evaluate((pts) => { const cv = document.querySelector('.mm-ves canvas'), k = cv.width / cv.clientWidth, c = cv.getContext('2d'); return pts.map(([x, y]) => { const [r, g, b, a] = c.getImageData(Math.round(x * k - 0.5), Math.round(y * k - 0.5), 1, 1).data; return [r, g, b].map((v) => Math.round(v * a / 255)); }); }, pts);
 const lit = ([r, g, b]) => Math.max(r, g, b) > 60;
 const warm = ([r, , b]) => r > b + 30;
+/** The tiers' own colours in the page's stylesheet, highest first. */
+const RGB = [[255, 102, 0], [255, 140, 59], [201, 106, 31], [138, 90, 43]];
+/** How many of a line's pixels are painted, at a height in the vessel. */
+const across = async (page, f, y, is) => { const p = await pixels(page, Array.from({ length: f.w - 26 }, (_, i) => [9.5 + i, Math.round(y) + 0.5])); return p.filter(is).length / p.length; };
+const pale = ([r, g, b]) => Math.min(r, g, b) > 120;
+
+/* What the page says of its own picture is no evidence of the picture. From
+   `rec` on, every square the vessel's canvas is given is written down, drawing
+   by drawing, with the browser's time; `tape` hands it over: `ts` the time of
+   every drawing, `f` every second one as [x, y, colour, strength] by square,
+   `end` when the ribbon's stroke ended. */
+const rec = (page) => page.evaluate(() => {
+  window.__tape = [];
+  window.__strokeEnd = null;
+  if (window.__own) return;
+  const own = window.__own = document.querySelector('.mm-ves canvas').getContext('2d');
+  const P = CanvasRenderingContext2D.prototype, set = P.setTransform, fill = P.fillRect;
+  P.setTransform = function (...a) { if (this === own) window.__tape.push({ t: window.__now(), q: [] }); return set.apply(this, a); };
+  P.fillRect = function (x, y, w, h) {
+    const f = window.__tape[window.__tape.length - 1];
+    if (this === own && f && w < 9 && h < 9) f.q.push([Math.round((x + w / 2) * 10) / 10, Math.round((y + h / 2) * 10) / 10, this.fillStyle, this.globalAlpha]);
+    return fill.call(this, x, y, w, h);
+  };
+  let was = false;
+  new MutationObserver(() => {
+    const on = Boolean(document.querySelector('.mm-rib .mm-sh'));
+    if (was && !on) window.__strokeEnd = window.__now();
+    was = on;
+  }).observe(document.querySelector('.mm-rib'), { subtree: true, attributes: true, childList: true });
+});
+const HUES = ['#ff6600', '#ff8c3b', '#c96a1f', '#8a5a2b'];
+const tape = async (page) => {
+  const t = await page.evaluate((H) => { const n = window.__tape.length; return { end: window.__strokeEnd, ts: window.__tape.map((f) => f.t), f: window.__tape.filter((_, i) => i < 2 || i % 2 === 0 || i > n - 3).map((f) => ({ t: f.t, q: f.q.map(([x, y, c, a]) => [x, y, H.indexOf(c), Math.round(a * 1000) / 1000]) })) }; }, HUES);
+  return t;
+};
+/** One drawing against a layout: the squares on each transaction's own seats, by its number, and all others. */
+const sortOut = (f, x) => {
+  if (!x.at) { x.at = new Map(); for (const t of x.txs) for (let i = 0; i < t.n; i++) x.at.set(x.seat(t.start + i).join(), t.r.n); }
+  const on = new Map(), taken = new Set(), loose = [];
+  for (const q of f.q) { const k = `${q[0]},${q[1]}`, n = x.at.get(k); if (n === undefined || taken.has(k)) loose.push(q); else { taken.add(k); on.set(n, (on.get(n) ?? 0) + 1); } }
+  return { t: f.t, on, loose };
+};
+/** The longest run of drawings that follow each other, in ms: how long the picture moved. */
+const ranFor = (ts) => { let best = 0, from = 0; for (let i = 1; i < ts.length; i++) { if (ts[i] - ts[i - 1] > 200) from = i; best = Math.max(best, ts[i] - ts[from]); } return best; };
 
 R.group('§12 · no rail and one row — `?mm=1` at 1440, 1000 and 390');
 const RAIL_LOG = () => {
@@ -782,13 +837,24 @@ await sect(async () => {
     if (qs === '?mm=1') got.x = await page.$eval('[data-mm-root]', (e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().width]);
     await ctx.close();
   }
+  // the other two routes with a rail: the key means nothing there
+  const other = [];
+  for (const path of ['/live/markets', '/live/network']) {
+    const { ctx, page } = await open(world(), { path, mm: false });
+    await page.waitForSelector('#main', { timeout: 15_000 });
+    await page.waitForTimeout(800);
+    other.push((await shellOf(page)).rail);
+    await ctx.close();
+  }
+  R.ok(other.join() === '1,1', 'on /live/markets and /live/network `?mm=1` changes nothing: the rail stands', other.join());
   const m = got['?mm=1'];
   R.ok(m.log.commits > 0 && m.log.with === 0 && m.rail === 0, `\`?mm=1\`: no rail in any of ${m.log.commits} states from React's first commit on (the static document before it is Classic's)`, JSON.stringify(m));
   R.ok(got.x[0] === 0 && got.x[1] === 1440, `1440px: the page starts at the window's left edge and fills it (${got.x.join(' + ')})`);
   R.ok(got[''].rail === 1 && got[''].w > 200 && got['?mm=2'].rail === 1 && got['?mm=2'].w === got[''].w && got['?mm=2'].cols === got[''].cols && got['?mm=2'].log.with > 0,
     `with no key, and with \`mm=2\`, the rail stands as before (${got[''].w}px, columns ${got[''].cols})`, JSON.stringify(got['?mm=2']));
 });
-for (const [width, vessel] of [[1440, 520], [1000, 400], [390, 300]]) await sect(async () => {
+// 1136: the page is 36 px narrower than the window, and 1,100 is where it turns
+await Promise.all([[1440, 520], [1136, 520], [1135, 400], [1000, 400], [390, 300]].map(([width, vessel]) => sect(async () => {
   const { ctx, page } = await open(world(), { width, height: 900 });
   await cellReady(page);
   await page.waitForTimeout(300);
@@ -798,10 +864,10 @@ for (const [width, vessel] of [[1440, 520], [1000, 400], [390, 300]]) await sect
   });
   const side = Math.abs(g.a.t - g.b.t) < 1 && Math.abs(g.a.r - g.b.l) < 1;
   const under = g.b.t >= g.a.b - 1 && g.a.l === g.b.l && Math.abs(g.a.w - g.b.w) < 1;
-  R.ok(g.n === 2 && (width >= 1100 ? side && Math.abs(g.a.w / g.b.w - 1.96) < 0.01 : under), `${width}px: ${width >= 1100 ? `side by side, ${(g.a.w / g.b.w).toFixed(2)} to 1` : 'the projected block under the chain, at its width'}`, JSON.stringify(g));
+  R.ok(g.n === 2 && (vessel === 520 ? side && Math.abs(g.a.w / g.b.w - 1.96) < 0.01 : under), `${width}px: ${vessel === 520 ? `side by side, ${(g.a.w / g.b.w).toFixed(2)} to 1` : 'the projected block under the chain, at its width'}`, JSON.stringify(g));
   R.ok(g.v === vessel && g.a.cut <= 0 && g.b.cut <= 0 && g.page <= 0 && g.b.r <= width, `${width}px: the vessel is ${vessel}px high, neither cell is cut, no sideways scroll`, JSON.stringify(g));
   await ctx.close();
-});
+})));
 
 R.group('§13 · the projected block at rest — the drawn set, on the canvas and in words');
 await sect(async () => {
@@ -815,14 +881,27 @@ await sect(async () => {
   const f = await readField(page);
   const x = expectField(rows, f.w, f.h);
   R.ok(f.t.height === fI(H + 1) && f.t.grains === fI(x.grains) && f.t.state === 'still · settled' && f.face === 'block', `header: ${f.t.height}, ${f.t.grains} grains, "${f.t.state}"; block is the default face`, JSON.stringify(f.t));
-  R.ok(f.ds.hash === x.hash && f.t.hash === `draw ${x.hash}` && f.ds.seated === String(x.grains), `the layout's hash is this gate's own (${x.hash}: pitch ${x.pitch}, ${x.cols} columns, ${x.txs.length} tx)`, `${f.ds.hash} ${f.ds.seated}`);
+  R.ok(f.ds.hash === x.hash && f.t.hash === `draw ${x.hash}`, `the layout's hash is this gate's own (${x.hash}: pitch ${x.pitch}, ${x.cols} columns, ${x.txs.length} tx)`, f.ds.hash);
+  await rec(page);
+  await page.waitForTimeout(1200);
+  const one = (await tape(page)).f.at(-1);
+  const strengthAt = (i, t) => { const up = (Math.floor(i / x.cols) + 0.5) / Math.ceil(6000 / x.cols); return 0.96 - 0.11 * Math.min(4, Math.floor((1 - up) * 5) + (t.start % 2)); };
+  const got = new Map(one.q.map((q) => [`${q[0]},${q[1]}`, q]));
+  const amiss = x.txs.flatMap((t) => Array.from({ length: t.n }, (_, k) => { const q = got.get(x.seat(t.start + k).join()); return q && q[2] === (t.rank === '-' ? -1 : t.rank) && Math.abs(q[3] - strengthAt(t.start + k, t)) < 0.002 ? null : `${t.r.n}/${k}`; })).filter(Boolean);
+  R.ok(one.q.length === x.grains && got.size === x.grains && amiss.length === 0, `one drawing is ${fI(x.grains)} squares, one on each of this gate's seats, in its tier's colour, faint at the floor and stronger upward in five steps`, `${one.q.length} drawn, ${amiss.length} amiss: ${amiss.slice(0, 4).join()}`);
   const ends = await pixels(page, x.txs.flatMap((t) => [x.seat(t.start), x.seat(t.start + t.n - 1)]));
   const above = await pixels(page, [x.seat(x.grains + 2 * x.cols), x.seat(x.grains + 3 * x.cols + 7)]);
   R.ok(ends.every(lit) && !above.some(lit), 'on the canvas: a grain at the first and last seat of every transaction, none above the last', JSON.stringify({ dark: ends.filter((p) => !lit(p)).length, above }));
   const none = x.txs.findIndex((t) => t.rank === '-');
   R.ok(!warm(ends[none * 2]) && !warm(ends[none * 2 + 1]) && ends.filter((p, i) => i >> 1 !== none).every(warm), 'the transaction with no tier is neutral ink, every other a warm tier colour', JSON.stringify(ends));
+  const weak = x.txs.map((t, i) => (t.rank === '-' ? 0 : Math.max(...ends[i * 2].map((v, k) => Math.abs(v - RGB[t.rank][k] * strengthAt(t.start, t))))));
+  R.ok(Math.max(...weak) <= 3, `and the pixels are those colours at those strengths (off by ${Math.max(...weak).toFixed(1)} of 255 at most)`, weak.map((v) => v.toFixed(0)).join());
+  const top = x.rowY(x.grains);
+  const level = await pixels(page, [-3, 0.5, 4].map((d) => [x.seat(x.grains + 6)[0], top + d]));
+  R.ok(warm(level[1]) && !warm(level[0]) && !warm(level[2]), "the fill's level is one faint line at its top", JSON.stringify(level));
   R.ok(f.t.lip === 'lip · the median · 300.0 KB' && f.t.collar === 'collar · the limit · 600.0 KB' && f.t.end === 'next block ends here' && !('rest' in f.t) && !('mark' in f.t), 'the lip, the collar and the end of block 1 are labelled; nothing past the collar', JSON.stringify(f.t));
-  R.ok(Math.abs(Number(f.endY) - x.rowY(2550)) < 0.06 && Number(f.endY) > x.lipY, `block 1's line is at its last row, below the lip (${f.endY} against ${x.lipY})`);
+  const lines = [await across(page, f, x.rowY(2550), pale), await across(page, f, x.lipY, warm), await across(page, f, x.lipY, pale)];
+  R.ok(lines[0] > 0.98 && lines[1] > 0.45 && lines[1] < 0.75 && lines[2] < 0.02 && x.rowY(2550) > x.lipY && Math.abs(f.y.end[0] - x.rowY(2550)) < 24, `block 1's line is drawn whole at its last row (${x.rowY(2550)}), the lip dashed at the median's (${x.lipY})`, lines.map((v) => v.toFixed(2)).join());
   R.ok(f.t.foot === '415.0 KB of 300.0 KB median · 138% full · 12 pending · 6 in the next block' && f.t.queue === 'live', `the foot: "${f.t.foot}", ${f.t.queue}`);
   const want = [[0, 81 / 600], [1, 129 / 600], [2, 120 / 600], [3, 40 / 600], [4, 45 / 600]];
   R.ok(f.bar.length === 5 && f.bar.every(([k, v], i) => k === want[i][0] && Math.abs(v - want[i][1]) < 0.003) && Math.abs(f.tick - 0.5) < 0.005, 'the capacity bar: weight by tier over twice the median, the tick at the median', JSON.stringify([f.bar, f.tick]));
@@ -849,21 +928,48 @@ await sect(async () => {
   R.ok(new URL(page.url()).search === '?mm=1' && log.reqs.slice(n0).every((u) => u.includes('/api/')), 'the face is session state: no URL change, no extra request kind');
 
   const s = await readField(page);
-  R.ok(s.t.state === 'pouring' && s.t.bar === '255/300 KB' && s.ds.hash === x.hash && /^Projected block as a fee storm/.test(s.label) && (await tipAt(f.w - 40, f.h / 2)) === null, `storm: "${s.t.state}", the bar says ${s.t.bar}, the same drawn set`, JSON.stringify(s.t));
+  await rec(page);
+  await page.waitForTimeout(400);
+  const dots = (await tape(page)).f.at(-1).q;
+  const share = [0, 1, 2, 3, -1].map((c) => [dots.filter((q) => q[2] === c).length / dots.length, x.txs.filter((t) => (t.rank === '-' ? -1 : t.rank) === c).reduce((a, t) => a + t.r.w, 0) / x.weight]);
+  R.ok(dots.length > 1000 && share.every(([a, b]) => Math.abs(a - b) < 0.01) && dots.every((q) => q[0] < f.w - 72), `storm: every drawn transaction is there, a dot for each part of its weight, none in the bar (${fI(dots.length)} dots)`, share.map(([a, b]) => `${a.toFixed(3)}/${b.toFixed(3)}`).join());
+  R.ok(s.t.state === 'pouring' && s.t.bar === '255/300 KB' && s.ds.hash === x.hash && /^Projected block as a fee storm/.test(s.label) && (await tipAt(f.w - 40, f.h / 2)) === null, `storm: "${s.t.state}", the bar says ${s.t.bar}, the same hash`, JSON.stringify(s.t));
   await pickFace(page, 'tiles');
   await settled(page);
   const t = await readField(page);
   const cw = f.w / 40, tile = (tx) => { const cum = x.txs.slice(0, tx).reduce((a, q) => a + q.r.w, 0); const col = Math.floor(cum / 15_000); return [(col + 0.5) * cw, 46 + ((cum % 15_000) + 400) / 15_000 * (f.h - 46 - 4)]; };
+  // just inside each transaction's first tile: its colour, dimmed when it starts past the lip
+  const flat = await pixels(page, x.txs.map((_, i) => tile(i)));
+  const wrong = x.txs.filter((q, i) => { const cum = x.txs.slice(0, i).reduce((a, p) => a + p.r.w, 0), k = cum >= 300_000 ? 0.42 : 1; return q.rank !== '-' && flat[i].some((v, c) => Math.abs(v - RGB[q.rank][c] * k) > 12); });
+  R.ok(wrong.length === 0 && x.txs.some((q) => q.start >= 3000), "tiles: each in its tier's colour, dimmed past the lip", JSON.stringify(flat));
   const tips = [];
   for (const tx of [0, 3, none, x.txs.length - 1]) tips.push([await tipAt(...tile(tx)), line(x.txs[tx])]);
   R.ok(t.t.state === 'tiles · fee order' && t.ds.hash === x.hash && /^Projected block as tiles, area by weight/.test(t.label) && tips.every(([a, b]) => a === b), 'tiles: columns of 1/20 median, each transaction where this gate puts it', JSON.stringify(tips.filter(([a, b]) => a !== b)));
   await ctx.close();
+  // a finger: the line stays when it lifts, and goes when it touches an empty place
+  {
+    const { ctx, page } = await open(world({ rows }), { touch: true });
+    await cellReady(page);
+    await page.waitForTimeout(300);
+    const b = await page.locator('.mm-ves').boundingBox();
+    const tap = async ([px, py]) => { await page.touchscreen.tap(b.x + px, b.y + py); await page.waitForTimeout(150); return page.$eval('.mm-tip', (e) => (e.hidden ? null : e.textContent)); };
+    const got = [await tap(x.seat(t2.start + 9)), await tap([f.w / 2, 60])];
+    R.ok(got[0] === line(t2) && got[1] === null, 'a tap shows the same line and keeps it; a tap beside the grains takes it away', JSON.stringify(got));
+    await ctx.close();
+  }
   // a second load of the same answer
   const B = await open(world({ rows }));
   await cellReady(B.page);
   const again = await readField(B.page);
-  R.ok(again.ds.hash === x.hash && again.ds.seated === String(x.grains), `a second load draws the same picture (${again.ds.hash})`);
+  R.ok(again.ds.hash === x.hash, `a second load has the same hash (${again.ds.hash})`);
   await B.ctx.close();
+  // two device pixels to one
+  const C = await open(world({ rows }), { dpr: 2 });
+  await cellReady(C.page);
+  await C.page.waitForTimeout(300);
+  const fine = await pixels(C.page, x.txs.flatMap((t) => [x.seat(t.start), x.seat(t.start + t.n - 1)]));
+  R.ok(await C.page.$eval('.mm-ves canvas', (e) => e.width / e.clientWidth) === 2 && fine.every(lit) && fine.filter((_, i) => i >> 1 !== none).every(warm), 'at two device pixels to one the same seats are painted', `${fine.filter((p) => !lit(p)).length} dark`);
+  await C.ctx.close();
 });
 
 R.group('§14 · past the limit, and past the median');
@@ -876,10 +982,11 @@ await sect(async () => {
   await page.waitForTimeout(400);
   const f = await readField(page);
   const x = expectField(HEAVY, f.w, f.h);
-  R.ok(f.t.rest === '+90.0 KB past the collar · 10 tx' && f.t.grains === fI(6000) && f.ds.hash === x.hash && f.ds.seated === '6000', `690 KB pending: 6,000 grains are drawn and the rest is said ("${f.t.rest}")`, JSON.stringify(f.t));
+  R.ok(f.t.rest === '+90.0 KB past the collar · 10 tx' && f.t.grains === fI(6000) && f.ds.hash === x.hash, `690 KB pending: 6,000 grains are drawn and the rest is said ("${f.t.rest}")`, JSON.stringify(f.t));
   const [top, over] = [await pixels(page, [x.seat(5999), x.seat(5999 - (5999 % x.cols))]), await pixels(page, Array.from({ length: 40 }, (_, i) => [8 + (i + 0.5) * (f.w - 22) / 40, x.rowY(6000) - x.pitch / 2]))];
   R.ok(top.every(lit) && !over.some(warm), 'the last grain is under the collar and none is over it', JSON.stringify(over.filter(warm)));
-  R.ok(f.t.end === 'next block ends here' && Math.abs(Number(f.endY) - x.rowY(3300)) < 0.06 && Number(f.endY) < x.lipY && f.y.end[1] <= Number(f.endY) + 1 && f.y.lip[0] >= x.lipY, `block 1 at 330 KB: its line is above the lip (${f.endY} against ${x.lipY}), its label over it, the lip's under the lip`, JSON.stringify(f.y));
+  const lines = [await across(page, f, x.rowY(3300), pale), await across(page, f, x.lipY, warm), await across(page, f, x.lipY, pale)];
+  R.ok(f.t.end === 'next block ends here' && lines[0] > 0.98 && lines[1] > 0.45 && lines[1] < 0.75 && lines[2] < 0.02 && x.rowY(3300) < x.lipY && f.y.end[1] <= x.rowY(3300) + 1 && f.y.lip[0] >= x.lipY, `block 1 at 330 KB: its line is drawn above the lip (${x.rowY(3300)} against ${x.lipY}), its label over it, the lip's under the lip`, `${lines.map((v) => v.toFixed(2))} ${JSON.stringify(f.y)}`);
   R.ok(!/clears next block/i.test(await MM_TEXT(page)), 'nothing calls the lip the cut');
   for (const face of ['storm', 'tiles']) { await pickFace(page, face); R.ok((await readField(page)).t.rest === '+90.0 KB past the collar · 10 tx', `${face} says it too`); }
   await ctx.close();
@@ -888,40 +995,96 @@ await sect(async () => {
 R.group('§15 · an arrival — exactly the mined ids that the field knew');
 /** Which seats of the resting block face are painted, by transaction number. */
 const painted = async (page, x) => { const px = await pixels(page, x.txs.map((t) => x.seat(t.start + (t.n >> 1)))); return x.txs.filter((t, i) => lit(px[i])).map((t) => t.r.n).join(); };
-const land = async (page, w) => {
+const tick = async (page, w) => {
+  // two answers under the new clock first: a jump of 123 s ages the held one past "live", and a held field stands still
+  const reads = () => w.api.filter((p) => p === '/api/xmr/mempool/queue').length;
   await page.clock.setFixedTime((T0 + SP) * 1000);
+  const n = reads();
+  for (let i = 0; i < 80 && reads() < n + 3; i++) await page.waitForTimeout(50);
+};
+const land = async (page, w) => {
+  await tick(page, w);
   w.head = H + 1;
   await page.waitForFunction(() => document.querySelector('.mm-rib')?.dataset.strokes === '1', null, { timeout: 8000 });
 };
-/** Until something flies; the assertion after it says what, or that nothing did. */
-const flown = (page) => page.waitForFunction(() => document.querySelector('.mm-ves canvas').dataset.flown, null, { timeout: 4000 }).catch(() => {});
-const KNOWN = [1, 2, 3, 101].map(id).join();   // MINED_IDS less the one the pool never had
-for (const face of ['block', 'storm']) await sect(async () => {
+const strokeOver = (page) => page.waitForFunction(() => !document.querySelector('.mm-rib .mm-sh'), null, { timeout: 4000 });
+/** The middle of the new slab, in the vessel's own coordinates. */
+const slabAt = (page) => page.evaluate((h) => { const v = document.querySelector('.mm-ves').getBoundingClientRect(), r = document.querySelector(`.mm-rib > [data-key="${h}"] .mm-face`).getBoundingClientRect(); return [r.left + r.width / 2 - v.left, r.top + r.height / 2 - v.top]; }, H + 1);
+const grainsOf = (x, ns) => x.txs.filter((t) => ns.includes(t.r.n)).reduce((a, t) => a + t.n, 0);
+/** In flight: every loose square in the drawings that have one, and how it went. */
+const flight = (tp, x, slab) => {
+  const fr = tp.f.map((f) => sortOut(f, x));
+  const air = fr.filter((f) => f.loose.length);
+  const off = (f) => f.loose.reduce((a, q) => a + Math.hypot(q[0] - slab[0], q[1] - slab[1]), 0) / f.loose.length;
+  return { fr, air, from: air.length ? off(air[0]) : null, to: air.length ? off(air.at(-1)) : null, ms: air.length ? air.at(-1).t - air[0].t : 0, late: air.length ? air.at(-1).t - tp.end : null, after: air.length ? fr.slice(fr.indexOf(air.at(-1)) + 1) : [] };
+};
+const said = (o) => `${o.air.length} drawings, ${o.ms.toFixed(0)} ms, ${o.from?.toFixed(0)} → ${o.to?.toFixed(0)} px from the slab, ended ${o.late?.toFixed(0)} ms after the stroke`;
+/** Over by the stroke's end, give or take a slow runner, and never a jump. */
+const inTime = (o) => o.ms > 900 && o.late > -300 && o.late < 600;
+await sect(async () => {
   const w = world();
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
-  await pickFace(page, face);
   await page.waitForTimeout(900);
   const f = await readField(page);
+  const x = expectField(QROWS, f.w, f.h);
+  await rec(page);
+  await page.waitForTimeout(600);
   await land(page, w);
-  await flown(page);
-  const fl = (await readField(page)).ds;
-  R.ok(fl.flown === KNOWN && fl.flights === '1', `${face}: the 4 mined transactions the field held fly, the fifth is not invented, no other goes`, fl.flown?.split(',').map((q) => q.slice(0, 8)).join());
-  await page.waitForFunction(() => !document.querySelector('.mm-rib .mm-sh'), null, { timeout: 4000 });
-  if (face === 'block') {
-    const late = Date.now();
-    await settled(page);
-    R.ok(Date.now() - late < 600, `the flight ends with the ribbon's stroke (${Date.now() - late} ms after it)`);
-    // two more answers still list all twelve: what the block took is not put back
-    await page.waitForTimeout(1300);
-    await settled(page);
-    const x = expectField(QROWS, f.w, f.h);
-    R.ok(await painted(page, x) === '4,5,6,102,103,104,201,202', 'a late answer that still lists them does not put them back: their seats are bare, every other is filled', await painted(page, x));
-    w.rows = QROWS.filter((r) => ![1, 2, 3, 101].includes(r.n)).map((r) => ({ ...r, block: r.block === 2 ? 1 : r.block }));
-    const y = expectField(w.rows, f.w, f.h);
-    await page.waitForFunction((h) => document.querySelector('.mm-ves canvas').dataset.hash === h && document.querySelector('.mm-ves canvas').dataset.moving === 'false', y.hash, { timeout: 6000 }).catch(() => {});
-    R.ok(await painted(page, y) === '4,5,6,102,103,104,201,202' && (await readField(page)).ds.flights === '1', 'the next answer closes the gaps, with no second flight', await painted(page, y));
-  }
+  await strokeOver(page);
+  await settled(page);
+  // two more answers still list all twelve
+  await page.waitForTimeout(1300);
+  const o = flight(await tape(page), x, await slabAt(page));
+  const M = grainsOf(x, GO);
+  const stay = x.txs.filter((t) => !GO.includes(t.r.n));
+  const mined = (d) => GO.reduce((a, n) => a + (d.on.get(n) ?? 0), 0);
+  R.ok(o.fr.every((d) => stay.every((t) => d.on.get(t.r.n) === t.n)) && o.fr[0].loose.length === 0 && mined(o.fr[0]) === M && o.air.length > 5 && o.air.every((d) => d.loose.length + mined(d) === M),
+    `block: the ${fI(M)} grains of the 4 mined transactions the field held leave their seats; every other grain stands still in all ${o.fr.length} drawings, and none is added`, `${said(o)} · ${[...new Set(o.air.map((d) => d.loose.length + mined(d)))].slice(0, 5)}`);
+  R.ok(o.from > 150 && o.to < 40 && inTime(o), `they fly to the new slab, and land as the ribbon's stroke ends (${said(o)})`);
+  R.ok(o.after.length > 1 && o.after.every((d) => mined(d) === 0 && d.loose.length === 0) && await painted(page, x) === LEFT, 'a late answer that still lists them does not put them back: their seats are bare, every other is filled', `${o.after.length} drawings, ${await painted(page, x)}`);
+  await rec(page);
+  w.rows = QROWS.filter((r) => !GO.includes(r.n)).map((r) => ({ ...r, block: r.block === 2 ? 1 : r.block }));
+  const y = expectField(w.rows, f.w, f.h);
+  await page.waitForFunction((h) => document.querySelector('.mm-ves canvas').dataset.hash === h && document.querySelector('.mm-ves canvas').dataset.moving === 'false', y.hash, { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const g = (await tape(page)).f;
+  const last = sortOut(g.at(-1), y);
+  R.ok(last.loose.length === 0 && y.txs.every((t) => last.on.get(t.r.n) === t.n) && g.every((d) => d.q.length === y.grains && d.q.every((q) => q[0] >= 8 && q[1] >= x.rowY(x.grains))), 'the next answer closes the gaps: the grains glide down inside the block, none flies', `${last.loose.length} loose of ${g.at(-1).q.length}`);
+  R.ok(w.blockReads.join() === String(H + 1), `one block read, the audit's own (${w.blockReads.join()})`);
+  const rq = await page.evaluate(() => window.__rq);
+  const q = rq.filter(([p]) => p === '/api/xmr/mempool/queue').map(([, t]) => t);
+  const gap = Math.min(...q.slice(1).map((t, i) => t - q[i]));
+  const kinds = [...new Set(rq.map(([p]) => p.replace(/\/\d+$/, '/<h>')).filter((p) => /queue|block\/|feeds/.test(p)))].sort().join();
+  R.ok(gap >= 480 && kinds === '/api/feeds,/api/xmr/block/<h>,/api/xmr/mempool/queue', `and no other is made for it: the queue is read at its own pace throughout (never within ${Math.floor(gap)} ms)`, kinds);
+  await ctx.close();
+});
+await sect(async () => {
+  const w = world();
+  const { ctx, page } = await open(w);
+  await ready(page); await cellReady(page);
+  await pickFace(page, 'storm');
+  await page.waitForTimeout(900);
+  const f = await readField(page);
+  await rec(page);
+  await page.waitForTimeout(600);
+  await land(page, w);
+  await strokeOver(page);
+  await page.waitForTimeout(700);
+  const tp = await tape(page);
+  // the bar: 58 px wide, 14 from the right; its lower half is the next block
+  const inBar = (q) => q[0] > f.w - 73 && q[0] < f.w - 13 && q[1] > f.h / 2 - 2;
+  const by = (d, is) => [0, 1, 2, 3].map((c) => d.q.filter((q) => q[2] === c && is(q)).length);
+  const rest = by(tp.f[0], () => true), gone = by(tp.f.at(-1), () => true).map((n, c) => rest[c] - n);
+  const most = tp.f.map((d) => by(d, inBar)).reduce((a, b) => (b.reduce((s, v) => s + v, 0) > a.reduce((s, v) => s + v, 0) ? b : a));
+  const share = [1, 42 / 174, 1 / 4, 0];   // of each tier's weight, what the block took
+  const near = (a) => a.every((n, c) => Math.abs(n / rest[c] - share[c]) < 0.02);
+  const home = Math.max(...tp.f[0].q.map((q) => q[0]));
+  const air = tp.f.filter((d) => d.q.some((q) => q[0] > home + 12 && !inBar(q)));
+  const ms = air.length ? air.at(-1).t - air[0].t : 0;
+  R.ok(by(tp.f[0], inBar).join() === '0,0,0,0' && near(most) && near(gone), `storm: the dots of the 4 mined transactions fly into the bar, all of them and no others (${most.join(' + ')} of ${rest.join(' + ')})`, `gone ${gone.join()}`);
+  const full = tp.f.filter((d) => by(d, inBar).reduce((a, v) => a + v, 0) > 0);
+  R.ok(ms > 300 && full.length > 0 && full.at(-1).t - tp.end > -300 && full.at(-1).t - tp.end < 600, `they are seen on the way (${ms.toFixed(0)} ms), and are in as the stroke ends (${(full.at(-1)?.t - tp.end).toFixed(0)} ms after it)`);
   R.ok(w.blockReads.join() === String(H + 1), `one block read, the audit's own (${w.blockReads.join()})`);
   await ctx.close();
 });
@@ -931,15 +1094,30 @@ await sect(async () => {
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
   await page.waitForTimeout(900);
-  w.rows = QROWS.filter((r) => ![1, 2, 3, 4, 101].includes(r.n));
+  const f = await readField(page);
+  const x = expectField(QROWS, f.w, f.h);
+  await rec(page);
+  w.rows = QROWS.filter((r) => ![...GO, 4].includes(r.n));
+  const y = expectField(w.rows, f.w, f.h);
   await page.waitForFunction(() => document.querySelector('[data-mm-f="foot"]').textContent.includes('7 pending'), null, { timeout: 4000 });
   await settled(page);
-  const before = (await readField(page)).ds;
+  await page.waitForTimeout(600);
+  const a = (await tape(page)).f;
+  const thin = a.filter((d) => d.q.length > y.grains && d.q.some((q) => q[3] < 0.5));
+  const fade = thin.length ? thin.at(-1).t - thin[0].t : 0;
+  const rest = sortOut(a.at(-1), y);
+  R.ok(a.every((d) => d.q.every((q) => q[0] >= 8 && q[1] >= x.rowY(x.grains))) && thin.length > 0 && fade < 600 && rest.loose.length === 0 && a.at(-1).q.length === y.grains,
+    `transactions that leave the pool fade where they are, within a third of a second (seen below half strength for ${fade.toFixed(0)} ms); nothing flies before a block says so`, `${a.length} drawings, ${rest.loose.length} loose`);
+  await rec(page);
   await land(page, w);
-  await flown(page);
-  const fl = (await readField(page)).ds;
-  R.ok(before.flown === undefined && before.moving === 'false', 'transactions that leave the pool fade; nothing flies before a block says so');
-  R.ok(fl.flown === KNOWN && !fl.flown.includes(id(4)), 'remembered: the mined ones fly from the seats they had, the one that merely left does not', fl.flown?.split(',').map((q) => q.slice(0, 8)).join());
+  await strokeOver(page);
+  await settled(page);
+  const o = flight(await tape(page), y, await slabAt(page));
+  const M = grainsOf(x, GO);
+  const seats = x.txs.filter((t) => GO.includes(t.r.n)).flatMap((t) => Array.from({ length: t.n }, (_, i) => x.seat(t.start + i)));
+  const from = o.air.length ? seats.filter((s) => o.air[0].loose.some((q) => Math.hypot(q[0] - s[0], q[1] - s[1]) < 7)).length / seats.length : 0;
+  R.ok(o.air.length > 5 && o.air.every((d) => d.loose.length === M) && o.fr.every((d) => y.txs.every((t) => d.on.get(t.r.n) === t.n)) && from > 0.95, `remembered: the ${fI(M)} grains of the 4 mined ones fly from the seats they had, the one that merely left does not`, `${said(o)} · ${(from * 100).toFixed(0)} % of the old seats · ${[...new Set(o.air.map((d) => d.loose.length))].slice(0, 4)}`);
+  R.ok(o.to < 40 && inTime(o), `and land on the slab as the stroke ends (${said(o)})`);
   await ctx.close();
 });
 await sect(async () => {
@@ -947,10 +1125,13 @@ await sect(async () => {
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
   await page.waitForTimeout(900);
+  const f = await readField(page);
+  const x = expectField(QROWS, f.w, f.h);
+  await rec(page);
   await land(page, w);
   await page.waitForTimeout(2600);
-  const f = await readField(page);
-  R.ok(w.blockReads.length === 1 && f.ds.flown === undefined && f.ds.flights === undefined && await painted(page, expectField(QROWS, f.w, f.h)) === QROWS.map((r) => r.n).join(), 'a block whose list does not come: nothing flies and nothing is taken');
+  const fr = (await tape(page)).f.map((d) => sortOut(d, x));
+  R.ok(w.blockReads.length === 1 && fr.length > 3 && fr.every((d) => d.loose.length === 0 && x.txs.every((t) => d.on.get(t.r.n) === t.n)), `a block whose list does not come: in all ${fr.length} drawings every grain is on its seat`);
   await ctx.close();
 });
 await sect(async () => {
@@ -959,15 +1140,21 @@ await sect(async () => {
   await ready(page); await cellReady(page);
   await pickFace(page, 'tiles');
   await page.waitForTimeout(900);
-  await page.evaluate(() => { window.__mv = 0; new MutationObserver(() => { if (document.querySelector('.mm-ves canvas').dataset.moving === 'true') window.__mv++; }).observe(document.querySelector('.mm-ves canvas'), { attributes: true }); });
   const tileOf = (f) => pixels(page, [[f.w / 80, 46 + 30], [f.w * 14.5 / 40, 46 + 30]]);
   const f = await readField(page);
+  await rec(page);
+  w.rows = QROWS.slice(0, -1);
+  await page.waitForFunction(() => document.querySelector('[data-mm-f="foot"]').textContent.includes('11 pending'), null, { timeout: 4000 });
+  await page.waitForTimeout(900);
+  const one = ranFor((await tape(page)).ts);
   const a = await tileOf(f);
+  await rec(page);
   await land(page, w);
   await page.waitForTimeout(2300);
+  const four = ranFor((await tape(page)).ts);
   const b = await tileOf(f);
-  const d = (await readField(page)).ds;
-  R.ok(await page.evaluate(() => window.__mv) >= 1 && d.moving === 'false' && d.flown === undefined && a.every(lit) && !lit(b[0]) && lit(b[1]), 'tiles: the mined ones cross-fade away and nothing flies', JSON.stringify({ a, b, d }));
+  R.ok(a.every(lit) && !lit(b[0]) && lit(b[1]) && (await readField(page)).ds.moving === 'false', 'tiles: the mined ones are gone after the arrival, the others stand', JSON.stringify({ a, b }));
+  R.ok(one > 120 && four > one + 250 && four < 1500, `they cross-fade: 0.24 s when one leaves, 0.7 s when more than three do (${one.toFixed(0)} and ${four.toFixed(0)} ms)`);
   await ctx.close();
 });
 
@@ -991,7 +1178,7 @@ await sect(async () => {
   await page.clock.setFixedTime((T0 + 45) * 1000);
   await page.waitForFunction(() => document.querySelector('[data-mm-f="queue"]')?.textContent === 'the pool read failed · pool list 45 s old', null, { timeout: 8000 });
   const f = await readField(page);
-  R.ok(f.held === '1' && f.t.mark === 'pool list 45 s old' && f.t.queue === 'the pool read failed · pool list 45 s old' && f.ds.hash === hash && f.ds.seated === '4150' && f.t.foot.startsWith('415.0 KB of 300.0 KB'), `held: the last good answer stays, marked "${f.t.mark}"`, JSON.stringify(f.t));
+  R.ok(f.held === '1' && f.t.mark === 'pool list 45 s old' && f.t.queue === 'the pool read failed · pool list 45 s old' && f.ds.hash === hash && await painted(page, expectField(QROWS, f.w, f.h)) === ALL && f.t.foot.startsWith('415.0 KB of 300.0 KB'), `held: the last good answer stays, marked "${f.t.mark}"`, JSON.stringify(f.t));
   await pickFace(page, 'storm');
   await page.waitForTimeout(300);
   R.ok((await readField(page)).ds.moving === 'false' && (await readField(page)).t.state === 'still · settled', 'held: the storm stands still');
@@ -1053,6 +1240,16 @@ await sect(async () => {
   await settled(page);
   const after = await frames(page, 1200);
   R.ok(block.raf === 0 && block.draw <= 4 && pour.raf > 5 && word === 'pouring' && after.raf === 0 && after.draw <= 4, `block: no frame once settled (${block.raf}), frames while grains pour (${pour.raf} in 0.7 s), none again after (${after.raf})`, JSON.stringify({ block, pour, word, after }));
+  // hidden while grains still pour
+  w.rows = [...w.rows, ...rowsOf(3, null, 311, 20_000, 19_000, 'slow')];
+  await page.waitForFunction(() => document.querySelector('.mm-ves canvas').dataset.moving === 'true', null, { timeout: 4000 }).catch(() => {});
+  await setHidden(page, true);
+  await page.waitForTimeout(100);
+  const mid = await frames(page, 700);
+  const sz = await readField(page);
+  const seats = await painted(page, expectField(w.rows, sz.w, sz.h));
+  await setHidden(page, false);
+  R.ok(mid.raf === 0 && seats === w.rows.map((r) => r.n).join(), `hidden while grains pour: no frame (${mid.raf}), and every grain is on its seat`, `${JSON.stringify(mid)} ${seats}`);
   await pickFace(page, 'tiles');
   await settled(page);
   const tiles = await frames(page, 1200);
@@ -1072,7 +1269,8 @@ await sect(async () => {
 });
 await sect(async () => {
   // a phone, where the cell starts below the fold
-  const { ctx, page } = await open(world(), { width: 390, height: 420 });
+  const w = world();
+  const { ctx, page } = await open(w, { width: 390, height: 420 });
   await ready(page); await cellReady(page);
   await count(page);
   await page.evaluate(() => document.querySelector('[data-mm-face="storm"]').click());
@@ -1081,6 +1279,18 @@ await sect(async () => {
   const word = await page.$eval('[data-mm-f="state"]', (e) => e.textContent);
   const top = await page.$eval('.mm-ves', (e) => e.getBoundingClientRect().top);
   R.ok(top > 420 && off.raf === 0 && off.draw <= 4 && word === 'paused · off-screen', `off screen: no frame (${off.raf}), and it says "${word}"`, JSON.stringify({ top, off }));
+  // new transactions while nobody looks, in the two faces that would pour or fade
+  const busy = [];
+  for (const [i, face] of ['block', 'tiles'].entries()) {
+    await page.evaluate((face) => document.querySelector(`[data-mm-face="${face}"]`).click(), face);
+    const a = await page.evaluate(() => window.__fr.raf);
+    w.rows = [...(w.rows ?? QROWS), ...rowsOf(3, null, 301 + i * 10, 20_000, 20_000 - i, 'slow')];
+    await page.waitForFunction((n) => document.querySelector('[data-mm-f="foot"]').textContent.includes(` ${n} pending`), w.rows.length, { timeout: 4000 });
+    await page.waitForTimeout(500);
+    busy.push(await page.evaluate(() => window.__fr.raf) - a);
+  }
+  R.ok(busy.join() === '0,0', `off screen: new transactions cost no frame in block or tiles (${busy.join()})`);
+  await page.evaluate(() => document.querySelector('[data-mm-face="storm"]').click());
   await page.$eval('.mm-ves', (e) => e.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(400);
   const on = await frames(page, 800);
@@ -1093,24 +1303,41 @@ await sect(async () => {
   await ready(page); await cellReady(page);
   await count(page);
   const hash = (await readField(page)).ds.hash;
+  const B = await open(world(), { reduce: true });
+  await cellReady(B.page);
+  const same = [];
+  const shot = (p) => p.$eval('.mm-ves canvas', (e) => e.toDataURL());
   for (const f of FACES) {
+    await pickFace(B.page, f);
     await pickFace(page, f);
     await page.waitForTimeout(200);
     const n = await frames(page, 700);
     const s = await readField(page);
     R.ok(n.raf === 0 && n.draw <= 3 && s.ds.moving === 'false' && s.t.state === (f === 'tiles' ? 'tiles · fee order' : 'still · reduced motion'), `reduced motion, ${f}: one still drawing ("${s.t.state}", ${n.raf} frames)`, JSON.stringify(n));
+    same.push(await shot(page) === await shot(B.page));
   }
+  await B.ctx.close();
+  R.ok(same.join() === 'true,true,true', 'two loads of one answer give the same picture, pixel for pixel, in each face', same.join());
   await pickFace(page, 'block');
   const f = await readField(page);
   const x = expectField(QROWS, f.w, f.h);
   const a = await page.evaluate(() => window.__fr.raf);
-  await land(page, w).catch(() => {});   // no stroke under reduced motion: the wait below is the one that counts
+  // no more answers: the arrival alone has to redraw it
+  await tick(page, w);
+  w.queue = 'malformed';
+  w.head = H + 1;
   await page.waitForFunction((h) => document.querySelector(`.mm-rib > .mm-it[data-key="${h}"][data-kind="mined"]`), H + 1, { timeout: 8000 });
   await page.waitForTimeout(900);
   const seats = await painted(page, x);
   const b = await page.evaluate(() => window.__fr.raf);
   const d = (await readField(page)).ds;
-  R.ok(seats === '4,5,6,102,103,104,201,202' && d.flown === undefined && b - a === 0 && d.hash === hash, `reduced motion: an arrival replaces the drawing, and nothing flies (${b - a} frames)`, `${seats} ${JSON.stringify(d)}`);
+  R.ok(seats === LEFT && b - a === 0 && d.hash === hash, `reduced motion: an arrival replaces the drawing, and nothing flies (${b - a} frames)`, `${seats} ${JSON.stringify(d)}`);
+  w.queue = null;
+  w.rows = [...QROWS.filter((r) => !GO.includes(r.n)), ...rowsOf(3, null, 301, 20_000, 20_000, 'slow')];
+  const y = expectField(w.rows, f.w, f.h);
+  await page.waitForFunction((h) => document.querySelector('.mm-ves canvas').dataset.hash === h, y.hash, { timeout: 4000 }).catch(() => {});
+  const c = await page.evaluate(() => window.__fr.raf);
+  R.ok(await painted(page, y) === w.rows.map((r) => r.n).join() && c - b === 0, `reduced motion: new transactions stand on their seats at once (${c - b} frames)`, await painted(page, y));
   await ctx.close();
 });
 
@@ -1138,23 +1365,40 @@ const labelCheck = (page) => page.evaluate(() => {
     min = Math.min(min, c);
     if (c < 4.5) low.push(`${e.textContent.trim()} ${c.toFixed(2)}`);
   }
-  const labels = [...cell.querySelectorAll('.mm-vl, .mm-vw')].map((e) => ({ t: e.textContent.trim(), r: e.getBoundingClientRect(), cut: e.scrollWidth > e.clientWidth + 1 }));
-  for (const { t, r, cut } of labels) if (cut || r.left < V.left || r.right > V.right || r.top < V.top || r.bottom > V.bottom) out.push(t);
+  const labels = [...cell.querySelectorAll('.mm-vl, .mm-vw')].map((e) => ({ t: e.textContent.trim(), r: e.getBoundingClientRect(), words: e.matches('.mm-vw'), cut: e.scrollWidth > e.clientWidth + 1 }));
+  const tip = cell.querySelector('.mm-tip:not([hidden])');
+  for (const { t, r, cut } of [...labels, ...(tip ? [{ t: tip.textContent, r: tip.getBoundingClientRect(), cut: tip.scrollWidth > tip.clientWidth + 1 }] : [])]) if (cut || r.left < V.left || r.right > V.right || r.top < V.top || r.bottom > V.bottom) out.push(t);
   labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => { if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) clash.push(`"${a.t}" × "${b.t}"`); }));
+  // the tiles' median line may not run on behind the words, or behind a label at its top: it would read as that label's
+  const mid = Math.round(V.width / 2), dpr = cell.querySelector('canvas').width / V.width, g = cell.querySelector('canvas').getContext('2d');
+  if (cell.dataset.mmField === 'tiles') for (const { t, r, words } of labels) {
+    if ((r.top - V.top > 40 && !words) || r.left - V.left > mid || r.right - V.left < mid + 1) continue;
+    const px = g.getImageData(Math.round((mid + 0.5) * dpr), Math.round((r.top - V.top) * dpr), 1, Math.round(r.height * dpr)).data;
+    if (px.some((v, i) => i % 4 === 3 && v > 40)) out.push(`the median line behind "${t}"`);
+  }
   const heads = [...cell.querySelectorAll('.mm-hd > *, .mm-foot > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.right > innerWidth || r.left < 0).length;
-  return { n, min, small, low, out, clash, labels: labels.map((l) => l.t), heads, page: document.documentElement.scrollWidth - innerWidth };
+  return { tip: Boolean(tip), n, min, small, low, out, clash, labels: labels.map((l) => l.t), heads, page: document.documentElement.scrollWidth - innerWidth };
 });
-for (const [width, height, dpr] of [[1440, 900, 1], [1000, 900, 1], [390, 844, 2]]) await sect(async () => {
+const SIZES = [[1440, 900, 1], [1280, 800, 1], [1136, 800, 1], [1000, 900, 1], [390, 844, 2], [320, 640, 2]];
+// three at a time: nothing here is timed
+for (const three of [SIZES.slice(0, 3), SIZES.slice(3)]) await Promise.all(three.map(([width, height, dpr]) => sect(async () => {
   const w = world({ rows: HEAVY });
   const { ctx, page } = await open(w, { width, height, dpr });
   await cellReady(page);
   const bad = [];
-  let n = 0, min = 99, seen = 0;
+  let n = 0, min = 99, seen = 0, tips = 0;
   const walk = async (name) => {
     for (const f of FACES) {
       await pickFace(page, f);
       await page.waitForTimeout(120);
+      // the pointer's line too, over the lowest grain or tile
+      await page.locator('.mm-ves').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      const V = await page.locator('.mm-ves').boundingBox();
+      await page.mouse.move(V.x + 22, V.y + V.height - 14);
+      await page.waitForTimeout(40);
       const c = await labelCheck(page);
+      if (c.tip) tips++;
+      await page.mouse.move(1, 1);
       n += c.n; min = Math.min(min, c.min); seen += c.labels.length;
       for (const k of ['small', 'low', 'out', 'clash']) if (c[k].length) bad.push(`${name}/${f} ${k}: ${c[k].slice(0, 2).join(' | ')}`);
       if (c.heads || c.page > 0) bad.push(`${name}/${f} past the edge`);
@@ -1170,9 +1414,9 @@ for (const [width, height, dpr] of [[1440, 900, 1], [1000, 900, 1], [390, 844, 2
   await page.clock.setFixedTime((T0 + 149) * 1000);
   await page.waitForSelector('[data-mm-f="mark"]', { timeout: 8000 });
   await walk('held');
-  R.ok(seen > 40 && bad.length === 0, `${width}px: over five states and three faces, ${n} texts are ≥ 12 px and ≥ 4.5:1 (lowest ${min.toFixed(2)}), and ${seen} vessel labels are whole, inside and apart`, bad.slice(0, 6).join(' · '));
+  R.ok(seen > 40 && tips >= 8 && bad.length === 0, `${width}px: over five states and three faces, ${n} texts are ≥ 12 px and ≥ 4.5:1 (lowest ${min.toFixed(2)}), and ${seen} vessel labels and ${tips} pointer lines are whole and inside, the labels apart`, bad.slice(0, 6).join(' · '));
   await ctx.close();
-});
+})));
 
 /* ══ §11 · hygiene ════════════════════════════════════════════════════════ */
 R.group('§11 · hygiene over every `?mm=1` load');
