@@ -249,6 +249,39 @@ GATE-TALLY:
 REVIEW:
 SCENARIO-STATUS:
 LOOP LOG:
+
+*Red runs, all three on the base's own `api/` (`0a53b0e`) before the first fix. The merged code runs unedited on a virtual clock, over simulated nodes and a simulated store. No real node and no real store.*
+
+S-01, base. "Pulled" is what the nodes sent in one read, in MiB.
+
+| Pool | Slow 3 MB/s | Slow 4 MB/s | Slow 5 MB/s | No list, of 12 | Fast 12 MB/s |
+|---|---|---|---|---|---|
+| 1,000 × 1,500 | whole, 11.0 s, 7.7 | whole, 10.3 s, 7.7 | whole, 9.9 s, 7.7 | 0 | |
+| 1,040 × 1,500 | none, 12.0 s, 10.1 | none, 12.0 s, 13.6 | none, 12.1 s, 16.1 | 12 | |
+| 1,600 × 1,500 | none, 12.0 s, 10.2 | none, 12.0 s, 13.6 | none, 12.0 s, 16.2 | 12 | |
+| 162 × 9,500 | whole, 11.1 s, 7.9 | whole, 10.4 s, 7.9 | whole, 10.0 s, 7.9 | 0 | |
+| 170 × 9,500 | none, 12.0 s, 10.1 | none, 12.0 s, 13.6 | none, 12.1 s, 16.1 | 12 | none in 4 of 4, 12.0 s, 108.0 |
+| 250 × 9,500 | none, 12.0 s, 10.1 | none, 12.0 s, 13.6 | none, 12.1 s, 16.1 | 12 | none in 4 of 4, 12.0 s, 108.1 |
+
+S-02, base, three nodes, 1,700 bytes a transaction.
+
+| Pending | `tx_count` sent | Says partial | Tiers, median, next block | Sample stored | Snapshot |
+|---|---|---|---|---|---|
+| 1,000 | 1,000 | no | from all 1,000 | 1,000 | 191 + 809 ids, `partial: false` |
+| 1,040 | 1,000 | no | from 1,000 | 1,000 | 191 + 809 ids, `partial: false` |
+| 2,500 | 1,000 | no | from 1,000 | 1,000 | 191 + 809 ids, `partial: false` |
+
+S-03, base.
+
+| Blocks missed | Runs after it | Never recorded | Runs that answered 500 |
+|---|---|---|---|
+| 3 | 4 | 0 | 0 |
+| 4 | 4 | 1 | 0 |
+| 8 | 4 | 5 | 0 |
+| 90, then one every second run | 45 | 87 | 0 |
+| 200, the same | 100 | 197 | 0 |
+| 800, the same | 360 | 797 | 0 |
+
 DECISIONS:
 LEDGER-LINE:
 INFERRED:
