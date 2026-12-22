@@ -10,7 +10,7 @@ const xmrHandler = require('../xmr.js');
 const {
   parseTransaction, txSizeFromEntry, handleEmission, poolTxRow, feeTierIndex,
   FEE_TIER_LABELS, noteFirstSightings, newFirstSeenState,
-  handleMempool, rpc, getVerifiedTipInfo, validateGetInfo, cacheControlFor,
+  handleMempool, readPool, shapeMempool, rpc, getVerifiedTipInfo, validateGetInfo, cacheControlFor,
   rpcHttp, fetchPoolJson, hydratedTxToPoolEntry, TX_BATCH_SIZE,
   newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
@@ -18,8 +18,8 @@ const {
   listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
   handlePools, POOLS_CACHE_TTL_MS, _resetPoolsCache,
 } = xmrHandler;
-const { REFERENCE_MAINNET } = require('../_nodes.js');
-const { MAX_UPSTREAM_BYTES, boundedJson } = require('../_bounded.js');
+const { REFERENCE_MAINNET, markNodeDown, markNodeUp, isNodeCold, _resetHealth } = require('../_nodes.js');
+const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('../_bounded.js');
 
 let failed = 0;
 function check(label, cond) {
@@ -947,6 +947,251 @@ console.log('\n— mempool failed-list honesty & degraded cache —');
     mpEmptyOk.tx_count === 0 && Array.isArray(mpEmptyOk.recent_txs) && mpEmptyOk.recent_txs.length === 0 &&
     mpEmptyOk.pool_list === 'ok' && mpEmptyOk.tx_count_reported === 0 &&
     cacheControlFor('mempool', mpEmptyOk) === 's-maxage=3, stale-while-revalidate=10');
+}
+
+/* ── L · transaction lists over 2 MB (XMRIRISH-20261221-26) ──────────────
+   On a busy pool a node's whole list, and a batch of full transactions, honestly weigh
+   more than the 2 MB every other read stops at, so both are read up to
+   MAX_TX_LIST_BYTES (8 MB). Every answer below is generated here and served as a real
+   stream in 64 KB pieces, so the reader's own byte count and its cancel are what is
+   tested. The nodes are scripted: `script[k]` is what the k-th node of the cascade
+   answers to /get_transaction_pool (an HTTP status, a body, or an Error it fails with), and
+   any node answers hashes and batches. Which nodes are down is the job of the REAL health
+   memory in _nodes.js, reset before and after each read. */
+console.log('\n— L transaction lists over 2 MB —');
+{
+  const PIECE = 64 * 1024;
+  const MB = 1024 * 1024;
+  const nodeOrder = [PUB_B, PUB_C, PUB_D, PUB_E, PUB_F, PUB_A];
+  const txid = (i) => i.toString(16).padStart(64, '0');
+  const txids = (n) => Array.from({ length: n }, (_, i) => txid(i + 1));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  /* One streamed 200 answer. `st`: how much of it the reader took, and whether it cancelled. */
+  function streamed(bytes) {
+    const st = { size: bytes.length, sent: 0, cancelled: false };
+    const body = new ReadableStream({
+      pull(c) {
+        if (st.sent >= bytes.length) { c.close(); return; }
+        const next = Math.min(bytes.length, st.sent + PIECE);
+        c.enqueue(bytes.subarray(st.sent, next));
+        st.sent = next;
+      },
+      cancel() { st.cancelled = true; },
+    });
+    return { st, res: { ok: true, status: 200, body } };
+  }
+  const readWhole = (st) => !st.cancelled && st.sent === st.size;
+  const cutAtCap = (st) => st.cancelled && st.size > MAX_TX_LIST_BYTES && st.sent <= MAX_TX_LIST_BYTES + 3 * PIECE && st.sent < st.size;
+
+  /* A pool of n transactions, each entry about 8.6 KB: what a 1.6 KB transaction weighs at the
+     measured 5.4 answer bytes per transaction byte. */
+  const entryOf = (i) => ({ ...poolEntry, id_hash: txid(i), tx_blob: '5'.repeat(8000) });
+  const poolBytes = (n) => Buffer.from(JSON.stringify({ status: 'OK', transactions: Array.from({ length: n }, (_, i) => entryOf(i + 1)) }));
+  const ENTRY = JSON.stringify(entryOf(1)).length + 1;
+  const N_3MB = Math.ceil((3 * MB) / ENTRY);
+  const N_MOST = Math.floor((MAX_TX_LIST_BYTES - 64) / ENTRY);
+  const good = poolBytes(N_3MB);
+  const most = poolBytes(N_MOST);
+  const over = poolBytes(N_MOST + 100);
+  const empty = Buffer.from('{"status":"OK","transactions":[]}');
+
+  /* A batch answer for the ids asked, padded to at least `size` bytes with the second copy of the
+     hex that monerod sends beside `txs`. */
+  const batchBytes = (ids, size = 0) => {
+    const txs = ids.map((h) => ({ tx_hash: h, as_hex: '00'.repeat(1600), as_json: asJson, in_pool: true, relayed: true, received_timestamp: 0 }));
+    const bare = JSON.stringify({ status: 'OK', txs, txs_as_hex: [''] }).length;
+    return Buffer.from(JSON.stringify({ status: 'OK', txs, txs_as_hex: ['0'.repeat(Math.max(0, size - bare))] }));
+  };
+
+  /* `listed`: the ids every node lists, or `(k) => ids` for the k-th. `stats`: the pool stats answer.
+     `cold`: the nodes already known to be down, which the cascade puts last. `late(log, node)`: runs
+     before the stats answer, for what another call of the same read does meanwhile. */
+  async function pool(script, { listed = txids(150), batch = (ids) => batchBytes(ids), stats = { txs_total: 150, bytes_total: 1_500_000 }, cold = [], late = null } = {}) {
+    const nodeList = nodeOrder.slice(0, script.length);
+    const log = { list: [], hashes: [], batches: [], down: [], up: [], warns: [] };
+    const at = (n) => nodeList.indexOf(n);
+    _resetHealth();
+    for (const k of cold) markNodeDown(nodeList[k]);
+    const cascade = [...nodeList.filter((n) => !isNodeCold(n)), ...nodeList.filter((n) => isNodeCold(n))];
+    const read = await readPool({
+      now: T0_MS,
+      emptyPoolState: newEmptyPoolState(),
+      unsupportedState: newUnsupportedEndpointsState(),
+      firstSeenState: newFirstSeenState(),
+      nodes: () => cascade,
+      rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
+      rpcHttp: async () => { if (late) await late(log, nodeList); return stats === null ? null : { pool_stats: stats }; },
+      fetch: async (url, opts) => {
+        const k = nodeList.findIndex((n) => url.startsWith(`${n}/`));
+        const path = url.slice(nodeList[k].length);
+        if (path === '/get_transaction_pool') {
+          if (typeof script[k] === 'number') { log.list.push({ k, st: null }); return { ok: false, status: script[k] }; }
+          if (script[k] instanceof Error) { log.list.push({ k, st: null }); throw script[k]; }
+          const s = streamed(script[k]);
+          log.list.push({ k, st: s.st });
+          return s.res;
+        }
+        if (path === '/get_transaction_pool_hashes') {
+          log.hashes.push(k);
+          return streamed(Buffer.from(JSON.stringify({ status: 'OK', tx_hashes: typeof listed === 'function' ? listed(k) : listed }))).res;
+        }
+        if (path === '/get_transactions') {
+          const ids = JSON.parse(opts.body).txs_hashes;
+          const s = streamed(batch(ids, k));
+          log.batches.push({ k, n: ids.length, st: s.st });
+          return s.res;
+        }
+        throw new Error(`unstubbed ${url}`);
+      },
+      markNodeDown: (n) => { log.down.push(at(n)); markNodeDown(n); },
+      markNodeUp: (n) => { log.up.push(at(n)); markNodeUp(n); },
+      warn: (...a) => log.warns.push(`${a[2]} ${a[3]}`),
+    });
+    _resetHealth();
+    return { ...log, read, shaped: shapeMempool(read), asked: log.list.map((x) => x.k), ids: read.txs.map((t) => t.txid) };
+  }
+
+  check(`L0 fixtures: ${good.length} bytes (3 MB, ${N_3MB} transactions), ${most.length} (just under the cap, ${N_MOST}), ${over.length} (over it)`,
+    good.length >= 3 * MB && good.length < 4 * MB &&
+    most.length <= MAX_TX_LIST_BYTES && most.length > MAX_TX_LIST_BYTES - 2 * ENTRY && over.length > MAX_TX_LIST_BYTES + 4 * PIECE);
+
+  {
+    const r = await pool([good]);
+    check('L1 a 3 MB pool list is read whole: pool_list ok, pool_source pool, every transaction listed, node kept warm',
+      r.shaped.pool_list === 'ok' && r.shaped.pool_source === 'pool' && r.shaped.tx_count === N_3MB &&
+      same(r.ids, txids(N_3MB)) && r.read.poolComplete === true && readWhole(r.list[0].st) && r.down.length === 0);
+  }
+  {
+    const t0 = performance.now();
+    const r = await pool([most]);
+    const ms = Math.round(performance.now() - t0);
+    check(`L2 the largest list that fits is read whole (${most.length} bytes, ${N_MOST} transactions, ${ms} ms)`,
+      r.shaped.pool_source === 'pool' && same(r.ids, txids(N_MOST)) && readWhole(r.list[0].st));
+  }
+  {
+    const r = await pool([over, good]);
+    check('L3 a list over 8 MB is refused and its stream cancelled, and ONE such answer does not stop the cascade: the next node gives the list',
+      cutAtCap(r.list[0].st) && same(r.asked, [0, 1]) && r.shaped.pool_source === 'pool' && same(r.ids, txids(N_3MB)) && r.hashes.length === 0);
+    check('L4 the node that answered over the cap is still marked cold and logged body-too-large, the good one is not',
+      same(r.down, [0]) && same(r.up, [1]) && same(r.warns, ['/get_transaction_pool body-too-large']));
+  }
+  {
+    const r = await pool([over, over, good, good]);
+    check('L5 the SECOND over-cap answer is the last whole-list call, and hashes + batches run although no node answered 404',
+      same(r.asked, [0, 1]) && r.list.every((x) => cutAtCap(x.st)) && r.hashes.length === 1 &&
+      r.shaped.pool_list === 'ok' && r.shaped.pool_source === 'hashes+txs' &&
+      same(r.batches.map((b) => b.n), [100, 50]) && same(r.ids, txids(150)) && r.read.poolComplete === true);
+    const last = await pool([over, over]);
+    check('L6 the same when those two are the last nodes of the cascade',
+      same(last.asked, [0, 1]) && last.shaped.pool_source === 'hashes+txs' && same(last.ids, txids(150)));
+  }
+  {
+    const failures = [503, Buffer.from('{"status":"OK","transactions":['), new TypeError('fetch failed'), Object.assign(new Error('aborted'), { name: 'AbortError' })];
+    const beside = [];
+    for (const f of failures) beside.push(await pool([over, f, good]));
+    const between = await pool([over, 503, 404, over, good]);
+    check('L7 only over-cap answers count: a node beside one that answers 503, cut JSON, nothing or too late does not stop the cascade, and two with others between them do',
+      beside.length === 4 && beside.every((r) => same(r.asked, [0, 1, 2]) && r.shaped.pool_source === 'pool' && r.hashes.length === 0) &&
+      same(between.asked, [0, 1, 2, 3]) && between.shaped.pool_source === 'hashes+txs' && same(between.ids, txids(150)));
+  }
+  {
+    const second = await pool([empty, over, over, good]);
+    check('L8 the same stop in the second loop, after a node listed nothing while its stats are not empty',
+      same(second.asked, [0, 1, 2]) && second.shaped.pool_source === 'hashes+txs' && same(second.ids, txids(150)));
+    const across = await pool([over, empty, over, good]);
+    check('L9 the count runs across both loops: one over-cap answer in each is two',
+      same(across.asked, [0, 1, 2]) && across.shaped.pool_source === 'hashes+txs' && same(across.ids, txids(150)));
+    const one = await pool([empty, over, good]);
+    check('L10 one over-cap answer in the second loop does not stop it: the next node gives the list',
+      same(one.asked, [0, 1, 2]) && one.shaped.pool_source === 'pool' && same(one.ids, txids(N_3MB)) && one.hashes.length === 0);
+  }
+  {
+    const first = await pool([over, good]);
+    const next = await pool([over, good]);
+    check('L11 the count belongs to ONE read: a second read with one over-cap answer of its own still goes on to the next node',
+      first.shaped.pool_source === 'pool' && same(next.asked, [0, 1]) && next.shaped.pool_source === 'pool');
+  }
+  {
+    const r = await pool([over, over, good], { listed: txids(1100) });
+    check('L12 after the stop the fallback keeps its limits and says so: 100 ids a batch, 1,000 of 1,100 read, poolComplete false',
+      r.batches.length === 10 && r.batches.every((b) => b.n === 100) &&
+      same(r.ids, txids(1000)) && r.read.poolComplete === false && r.shaped.pool_list === 'ok');
+  }
+  {
+    const three = (ids) => batchBytes(ids, 3 * MB);
+    const r = await pool([404], { listed: txids(100), batch: three });
+    check(`L13 a 3 MB batch is read whole by the hashes path (${r.batches[0]?.st.size} bytes), node kept warm`,
+      r.batches.length === 1 && r.batches[0].st.size >= 3 * MB && readWhole(r.batches[0].st) &&
+      r.shaped.pool_source === 'hashes+txs' && same(r.ids, txids(100)) && r.read.poolComplete === true && r.down.length === 0);
+  }
+  {
+    const big = batchBytes(txids(100), MAX_TX_LIST_BYTES + 6 * PIECE);
+    const r = await pool([404, 404], { listed: txids(100), batch: (ids, k) => (k === 0 ? big : batchBytes(ids)) });
+    check('L14 a batch over 8 MB is refused and its stream cancelled, its node marked cold, and the next node asked',
+      r.batches.length === 2 && cutAtCap(r.batches[0].st) && same(r.batches.map((b) => b.k), [0, 1]) &&
+      same(r.down, [0]) && r.warns.includes('/get_transactions body-too-large') && same(r.ids, txids(100)));
+  }
+  {
+    /* Two nodes have just sent more than 8 MB of pool, so "no transactions" is no answer, also when
+       no stats say otherwise: none arrived, or they came from a node that sees no pool. */
+    const noStats = [null, { txs_total: 0, bytes_total: 0 }];
+    const second = [];
+    const none = [];
+    for (const stats of noStats) {
+      second.push(await pool([over, over], { stats, listed: (k) => (k === 0 ? [] : txids(150)) }));
+      none.push(await pool([over, over], { stats, listed: [] }));
+    }
+    check('L15 after the stop an empty hash list is not believed, whatever the stats say: the next node is asked, and with nothing but empty lists the pool is unavailable, never empty',
+      second.every((r) => same(r.hashes, [0, 1]) && r.shaped.pool_source === 'hashes+txs' && same(r.ids, txids(150))) &&
+      none.every((r) => same(r.hashes, [0, 1]) && r.shaped.pool_list === 'unavailable' && r.shaped.tx_count !== 0));
+    const quiet = await pool([404, 404], { stats: null, listed: [] });
+    check('L16 CONTROL · with no such stop an empty hash list still means an empty pool, as before',
+      quiet.shaped.pool_list === 'ok' && quiet.shaped.pool_source === 'hashes+txs' && quiet.shaped.tx_count === 0 && quiet.read.poolComplete === true);
+    const mined = (ids) => Buffer.from(JSON.stringify({ status: 'OK', txs: ids.map((h) => ({ tx_hash: h, as_hex: '00', as_json: asJson, in_pool: false })) }));
+    const gone = await pool([over, over], { stats: null, batch: mined });
+    check('L17 nor is a batch that finds every listed transaction already mined: unavailable, never empty',
+      same(gone.hashes, [0, 1]) && gone.shaped.pool_list === 'unavailable' && gone.shaped.tx_count !== 0);
+  }
+  {
+    /* 100 ids that fit and 50 that no node can answer under the cap */
+    const big = batchBytes(txids(50), MAX_TX_LIST_BYTES + 6 * PIECE);
+    const r = await pool([over, over, good], { batch: (ids) => (ids.length === 100 ? batchBytes(ids) : big) });
+    check('L18 a later batch that every node answers over 8 MB leaves a partial list that says so, not an unavailable one',
+      same(r.ids, txids(100)) && r.shaped.pool_list === 'ok' && r.read.poolComplete === false &&
+      r.batches.filter((b) => b.n === 50).length === 3 && r.batches.filter((b) => b.n === 50).every((b) => cutAtCap(b.st)));
+  }
+  {
+    /* Whom the fallback asks first. Its hashes come from a node that is up; the two that went over the cap may be
+       streaming without end, so they come after those, and before any node that is down. */
+    const fresh = await pool([over, over, good, good]);
+    check('L19 after the stop the hashes are asked of a node that has not failed, and the two over the cap stay cold',
+      same(fresh.hashes, [2]) && fresh.batches.every((b) => b.k === 2) && same(fresh.down, [0, 1]) && !fresh.up.includes(0) && !fresh.up.includes(1));
+    const failed = await pool([503, over, over, good, good]);
+    check('L20 nor first of a node that failed in this read before the stop',
+      same(failed.asked, [0, 1, 2]) && same(failed.hashes, [3]) && same(failed.ids, txids(150)));
+    const down = await pool([over, over, good, good], { cold: [2, 3] });
+    const downFirst = await pool([good, good, over, over], { cold: [0, 1] });
+    const allDown = await pool([503, over, over, good], { cold: [3] });
+    check('L21 when no other node is up the over-cap ones are asked before those that are down, known before the read or found in it',
+      same(down.asked, [0, 1]) && same(down.hashes, [0]) && same(downFirst.asked, [2, 3]) && same(downFirst.hashes, [2]) &&
+      same(allDown.asked, [0, 1, 2]) && same(allDown.hashes, [1]) && [down, downFirst, allDown].every((r) => same(r.ids, txids(150))));
+    /* The stats and get_info calls run beside the list and warm the node that answers them. */
+    const warmed = await pool([over, over, good, good], {
+      late: async (log, nodeList) => {
+        for (let i = 0; log.down.length < 2 && i < 100_000; i++) await new Promise((r) => { setImmediate(r); });
+        markNodeUp(nodeList[0]);
+      },
+    });
+    check('L22 an over-cap node that another call of the same read has warmed again is still not asked first',
+      same(warmed.down, [0, 1]) && same(warmed.hashes, [2]) && same(warmed.ids, txids(150)));
+    const tail = await pool([over, over, good], { cold: [2], listed: (k) => (k === 2 ? txids(150) : []) });
+    check('L23 a node that is down is asked last, but it is asked',
+      same(tail.hashes, [0, 1, 2]) && same(tail.ids, txids(150)));
+    const mixed = await pool([empty, over, 503, over, good]);
+    check('L24 a failed node between two over-cap ones does not start the count again in the second loop either',
+      same(mixed.asked, [0, 1, 2, 3]) && mixed.shaped.pool_source === 'hashes+txs' && same(mixed.ids, txids(150)));
+  }
 }
 
 /* ── X4 · /api/xmr query key strictness, fixed 404, & mining/pools cache ── */

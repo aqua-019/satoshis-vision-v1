@@ -11,7 +11,21 @@
        returning. Reading chunks through `res.body.getReader()` caps bytes BEFORE they
        accumulate and cancels the stream immediately once `maxBytes` is crossed. */
 
-const MAX_UPSTREAM_BYTES = 2 * 1024 * 1024; // 2 MB cap for JSON-RPC, pool, market, feed, census reads
+const MAX_UPSTREAM_BYTES = 2 * 1024 * 1024; // 2 MB cap for JSON-RPC, pool stats and hashes, market, feed, census reads
+
+/* 8 MB cap for a node's TRANSACTION LISTS and nothing else: the whole pool
+   (`/get_transaction_pool`) and one batch of full transactions (`/get_transactions`,
+   100 ids, `decode_as_json`). Such an answer weighs several times the transactions in
+   it, so 2 MB refused honest answers (measured 2026-12-21 on public nodes):
+     • `/get_transaction_pool`, 5.4 answer bytes per transaction byte: 2 MB is reached
+       at a pool of roughly 320 to 390 KB, 8 MB at roughly 1.3 to 1.5 MB.
+     • `/get_transactions`, 9.6 to 9.9: 2 MB is reached at about 212 KB of transactions,
+       8 MB at about 850 KB. A block's weight limit is 600,000 today, so one batch from
+       one block stays under 6 MB.
+   It is still a cap: a longer body is cancelled mid-flight like any other. Every
+   reader's default stays MAX_UPSTREAM_BYTES, so a read gets this one only by naming
+   it; api/_tests/verify-bounded.mjs pins the three call sites that do. */
+const MAX_TX_LIST_BYTES = 8 * 1024 * 1024;
 
 function makeAbortError(signal) {
   const reason = signal && signal.reason;
@@ -177,6 +191,7 @@ async function boundedJson(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) 
 
 module.exports = {
   MAX_UPSTREAM_BYTES,
+  MAX_TX_LIST_BYTES,
   boundedBuffer,
   boundedText,
   boundedJson,
