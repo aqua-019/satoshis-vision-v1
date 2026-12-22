@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261221-26
 branch: claude/intelligent-feynman-64nf3v
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "When the mempool is busy, the site still lists its transactions, and big blocks get their fee row."
@@ -107,18 +107,18 @@ Real blocks, first 100 ids of each: 3,833,079 answers 2,111,633 bytes (14,481 ov
 
 ## 5 · DONE-CRITERIA
 
-- [ ] A pool answer of 3 MB is read whole through `readPool`: `pool_list` is `ok`, `pool_source` is `pool`, and every transaction is listed. Fails when: `pool_list` is `unavailable`, as it is on the base commit.
-- [ ] A batch answer of 2,111,633 bytes or more gives a fee row through the job's own default `rpcHttp`, with only the global `fetch` stubbed. Fails when: the run logs `fees=skipped` and the cursor stays, as on the base commit, or when the test injects its own `rpcHttp`, because that passes while production still fails.
-- [ ] A pool batch answer between 2 and 8 MB is read whole by `hydratePoolHashes`. Fails when: the read returns null.
-- [ ] An answer over 8 MB is refused on all three paths, and its stream is cancelled. Fails when: any of the three reads it to the end.
-- [ ] Two over-cap answers to `/get_transaction_pool` in one read are the last such calls in it, and the fallback then runs even if no node answered 404. One over-cap answer does not stop the cascade. Fails when: a third node is asked for the whole list, or a single bad node ends the read.
-- [ ] `MAX_TX_LIST_BYTES` is used at exactly three call sites, and `MAX_UPSTREAM_BYTES` everywhere else as before. Fails when: a search finds a fourth, or `verify-bounded` loses its 2 MB pin.
-- [ ] The fees catch-up never asks for a height below `lastBlock - 239`, and the block record's oldest row still wins when it is higher. Fails when: a cursor 800 blocks behind asks for a lower one.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in §7. Fails when: an assertion has no red run.
-- [ ] The §6 commands exit 0.
-- [ ] The `verify` skill's steps for a change under `api/` are listed in §7, each one run, or under UNVERIFIED with the reason.
-- [ ] Re-judged in a fresh context by `director-quality`, because this touches RPC reads. No finding of Medium or higher is open.
-- [ ] The ledger holds the nine lines word for word, with their ids as given and no existing line changed. Fails when: the diff of that file removes or edits a line, or an id R-05, R-09 or R-12 appears.
+- [x] A pool answer of 3 MB is read whole through `readPool`: `pool_list` is `ok`, `pool_source` is `pool`, and every transaction is listed. Fails when: `pool_list` is `unavailable`, as it is on the base commit.
+- [x] A batch answer of 2,111,633 bytes or more gives a fee row through the job's own default `rpcHttp`, with only the global `fetch` stubbed. Fails when: the run logs `fees=skipped` and the cursor stays, as on the base commit, or when the test injects its own `rpcHttp`, because that passes while production still fails.
+- [x] A pool batch answer between 2 and 8 MB is read whole by `hydratePoolHashes`. Fails when: the read returns null.
+- [x] An answer over 8 MB is refused on all three paths, and its stream is cancelled. Fails when: any of the three reads it to the end.
+- [x] Two over-cap answers to `/get_transaction_pool` in one read are the last such calls in it, and the fallback then runs even if no node answered 404. One over-cap answer does not stop the cascade. Fails when: a third node is asked for the whole list, or a single bad node ends the read.
+- [x] `MAX_TX_LIST_BYTES` is used at exactly three call sites, and `MAX_UPSTREAM_BYTES` everywhere else as before. Fails when: a search finds a fourth, or `verify-bounded` loses its 2 MB pin.
+- [x] The fees catch-up never asks for a height below `lastBlock - 239`, and the block record's oldest row still wins when it is higher. Fails when: a cursor 800 blocks behind asks for a lower one.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in §7. Fails when: an assertion has no red run.
+- [x] The §6 commands exit 0.
+- [x] The `verify` skill's steps for a change under `api/` are listed in §7, each one run, or under UNVERIFIED with the reason.
+- [x] Re-judged in a fresh context by `director-quality`, because this touches RPC reads. No finding of Medium or higher is open.
+- [x] The ledger holds the nine lines word for word, with their ids as given and no existing line changed. Fails when: the diff of that file removes or edits a line, or an id R-05, R-09 or R-12 appears.
 - [ ] The draft pull request into `main` is open with Known limits in its text, then the stamp commit is pushed (`SITE_PR` = its number, the LOG line, §7 filled) and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -142,21 +142,91 @@ The browser gates, `verify-future.mjs` among them, are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT:
-GATE-TALLY:
-REVIEW:
+STATUS: DONE
+MODEL: the lead and `director-quality`, each on the model pinned for its seat in CLAUDE.md's lineup. The reviewer's own MODEL line agreed with its pin. No fallback, and no other seat was called.
+EFFORT: `director-quality` as pinned in its agent file, no per-call override. The lead ran at the session's own setting.
+GATE-TALLY: evaluated 13 boxes, 1 open. The open one asks for a green CI on the commit that holds this report, so it cannot be ticked here; the pull request carries the result. No try of 3 was used.
+REVIEW: `director-quality` · fresh context yes · 2 rounds, FAIL then PASS · Important 1, closed · Low 10, of which 5 closed and 5 are known limits (below) · not reproduced 0.
+- After the PASS, three edits to the gates that the reviewer had proposed: N1 and N2 as written, N3 by adding the missing forms. Each has a red and a green run. `api/_bounded.js`, `api/xmr.js` and `api/cron/record.js` are byte for byte the files it judged.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
+- round 1 · FAIL · 1 Medium, 7 Low, 3 low-confidence.
+  - Medium M1 `api/xmr.js` · after the stop, the fallback went back first to the two nodes that had just answered over the cap, and warmed them again. Reproduced: with two nodes that stream without end and then hang, the base commit lists 150 transactions in 15 ms, and this change's first version said `unavailable` after 12 s. FIXED (DECISIONS 1).
+  - Low L1 `verify-tx-parse` · what counts as over the cap was half covered. FIXED: L7 now runs an HTTP failure, cut JSON, a dead connection and an abort.
+  - Low L2 `verify-bounded` · a body read that goes round the bounded readers was not seen. FIXED: such reads are counted, and pinned to the three older ones in `_releases-core.js`.
+  - Low L3 to L7 · KNOWN LIMITS, no code change.
+  - Low-confidence · three behaviours no gate pinned. Each has a check now (L17, L18, a row in L3 of `verify-record`).
+- round 2 · PASS · 0 Medium, 8 Low: L3 to L7 carried, 3 new.
+  - L4 restated by the reviewer as a regression against `main` in one corner. Reproduced; see DECISIONS 3.
+  - N1 · nothing checked that a node that is down is still asked last. FIXED: L23.
+  - N2 · the count in the second loop was only checked for answers in a row. FIXED: L24.
+  - N3 · the scan for raw reads missed `for await` and pipes. FIXED: both are counted, with a control.
 DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
+1. The fallback's order. The handoff gives none, and the old one was taken before the read began. It is now: restricted nodes as before, then nodes that are up and not over the cap, then the over-cap ones, then the rest. The reviewer had proposed moving only the over-cap nodes, to the very end. Both ran on six scenarios with the real health memory and the real 12 s budget, and in round 2 the reviewer judged the shipped order the better trade:
 
-Also give: the size and time of the largest fixture parsed · each new assertion with the probe that failed it · which gate assertions changed and why · the last line starting `gate:` that the session saw, or that none appeared.
+   | Scenario | base | first version | reviewer's | shipped |
+   |---|---|---|---|---|
+   | two stream without end, four good | listed | lost | listed | listed |
+   | two honest over the cap, four known to be down | lost | listed | lost | listed |
+   | the same, the dead ones first in the list | lost | listed | lost | listed |
+   | the first hangs, two over the cap, three good | listed | lost | lost | listed |
+   | all six honest and over the cap | lost | listed | listed | listed |
+   | as on production: three restricted, two over, one down | listed | listed | listed | listed |
+
+   It costs something: two honest over-cap nodes followed by a node marked up that hangs is lost now, and the first version served it. Undo: one array literal in `readPool`. The order also applies on the older 404 path; the reviewer found no combination there that came out differently.
+2. After the stop an empty answer is not believed, also when no pool stats contradict it (`statsNonEmpty || poolTooBig()`). §3 A.4 does not say this. Without it the new path could report `ok` with 0 transactions right after two nodes had sent more than 8 MB of pool. Undo: one expression.
+3. FOR AQUA OR L2 · a list over 8 MB can run out of time where `main` did not. `main` gave up on each node at 2 MB, so it still had time for the batches, as long as those stayed under 2 MB. Simulated on the production-like layout, one read every 10 s: `main` lost 0 of 12, this change 5 of 12 at 2 and 3 MB/s, 4 at 4, 3 at 5, and 0 at 6 and 8. With one restricted node, one that hangs and three over the cap it lost 6 of 6 at 3 to 5 MB/s, and `main` none.
+   - How near production is: in two recorder runs the nodes took 0.65 to 1.5 s for each refused 2 MB answer, so 5 MB/s or slower is the normal case. The pool record of 11.6 hours has no pool above 380,654 bytes, about a quarter of what 8 MB takes. But it could not see larger ones, because those were the reads that were refused.
+   - (a) Leave it, as §3's KNOWN LIMIT says. Done here.
+   - (b) The reviewer's sketch: in the first loop, stop asking for whole lists when under 4 s remain and a restricted node is known. By the reviewer's runs it lost 0 of 12 at 3, 5 and 8 MB/s and still 5 of 12 at 2, and six gates passed. Not measured: how often it would swap a whole list for the fallback's 1,000. A few lines, and as few to undo.
+   - Recommendation: (a) now, then a week of the 10-minute pool record. With this change it can see pools up to about 1.3 MB, so it will show whether (b) is needed. A no to (b) means that on such a pool some reads have no list, as today above roughly 350 KB.
+LEDGER-LINE: the nine lines of part C are in `handoffs/PLANNING-LEDGER.md`. None proposed beyond them.
+INFERRED: 0 of 4 corrected.
+- "Over the cap" means the reader's own `BODY_TOO_LARGE` and nothing else. A timeout, a cut body or an HTTP error does not count towards the two.
+- The two are counted over both loops of one read together, and a new read starts at zero.
+- `lastBlock` in B.2 is the block record's newest height after this run's block part, not the chain's tip.
+- `status: done` with `archived: false`, because `_TEMPLATE.md` sets `archived` once L2 confirms.
+SCOPE SWEEP: `api/_bounded.js`, `api/xmr.js`, `api/cron/record.js`, their three gates, `handoffs/PLANNING-LEDGER.md` and this file; in the stamp commit `app/src/data/siteVersion.ts` and `handoffs/LOG.md`. No dependency, route, environment value, store key or row column. Nothing listed under OUT was touched, and every PIN holds.
+DISCLOSED:
+- R-06 is not the line part C had. Aqua gave a new wording with the task, and both this file and the ledger carry that one.
+- Section 4's order (draft first, then the stamp commit) was used in place of CLAUDE.md's exit order, as Aqua said.
+- The first version of this change had a regression of its own (M1). The review found it, not the lead.
+- `/learn` measures 108,492 bytes with the new label, 8 under its ceiling. No ceiling was raised. The next stamp may need it.
+- The comment beside `MAX_UPSTREAM_BYTES` was reworded, because it no longer covers every read. Its value and its pin are unchanged.
+- Gate files touched: `verify-bounded`, `verify-tx-parse`, `verify-record`. Existing lines that changed: imports, one header comment, and `mkRouter` in `verify-record`, which got a `node` option that is off by default.
+- Four of the lead's own probes were wrong at first and were corrected before the final count: one broke a comment instead of the code, one broke both loops instead of one, one broke two places at once and so hid the gap behind L1, and one crashed the job instead of moving the bound. The first try at the page check used batches that were too light, so `main` passed it; it was repeated with real weights.
+- Read on Vercel, nothing changed there: production logs, the public pool record, and the branch preview. The connector makes a temporary share link to a deployment it reads; it expires within 23 hours.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/256, a draft into `main`
+
+KNOWN LIMITS (also in the pull request):
+- A list over 8 MB: DECISIONS 3. Below about 1 MB/s a list near 8 MB is cut by the 8 s limit per node, which counts as a timeout and never opens the fallback.
+- A batch that every node answers over 8 MB (100 transactions of more than about 850 KB together) is asked of each node, and again through the next node that lists the hashes. Only the 12 s budget ends it. The structure is older; each try is heavier now. One block cannot reach it, a pool can.
+- Two nodes that stream without end and then hang, while every other node is marked down but would answer, still lose that one read.
+- Older and unchanged, for a later handoff: `poolSample` stores a partial pool as a full sample (it looks at `pool_list` only) · `pool_complete` is true when a batch answer leaves ids out, because it counts ids asked · one over-cap answer, then an empty list, with no pool stats, still reads as an empty pool.
+
+SEEN ON THE WAY, not changed (§3 leaves out what a page draws):
+- `/api/xmr/mempool` sends at most 100 rows (`api/xmr.js:1231`) and the page counts those rows, so a pool of 400 reads as "100 txs" and "214.8 KB pool". `tx_count` in the same answer has the real number.
+- When a first visit gets no list, the tiles show a dash, but the sidebar and the footer say 0 transactions, and the fee cards say "no tx at this tier", beside a green LIVE badge. That is a zero no node reported.
+
+FIXTURES: the largest answer parsed is 8,388,608 bytes (`verify-bounded`). The largest pool read whole through `readPool` is 8,388,056 bytes, 937 transactions, in 19 to 24 ms. The largest one refused is 25,165,824 bytes, cut after 8,454,144. All are generated at run time. Peak extra memory, measured outside the gates: 42 MB for the largest list, 69 MB for the fallback after two refusals.
+
+NEW ASSERTIONS AND THE PROBES THAT FAILED THEM: 46 new. 60 probes on throwaway copies, and one unmodified copy green. No assertion is without a red run. In brackets, one or two probes of several.
+- `verify-bounded` (17): the 8 MB pin [cap 16 MB] · exactly at the cap is read [`>=` for `>`] · one byte more is refused [one byte let through] · a longer body is cancelled at the cap [no cancel; refused only at the end] · each of the three readers still defaults to 2 MB, three assertions [that reader's default raised] · exactly three reads name the larger cap [a fourth; one of the three back at 2 MB] · nothing else mentions it [an alias] · only approved caps are named [a literal; 99 times the cap] · every bounded read names or inherits a cap [one that names none] · the two that inherit fall back to 2 MB [the fallback raised] · no body is read past the bounded readers but for the three older ones [`feeds.js`, `nodes.js` and `xmr.js` each reading raw; `for await`] · four controls of the scan [comments read; strings taken for comments; reads not counted; a sent answer taken for a read; `for await` or a pipe unknown]
+- `verify-tx-parse` (25): L0 fixtures [an over-cap fixture that fits] · L1, L2, L10, L11 [the whole list at 2 MB] · L3 one over-cap answer does not stop it [stops after one; no cancel] · L4 the node is marked cold [left warm] · L5, L6 the second is the last whole-list call [never stops; the stop does not open the fallback] · L7 only over-cap answers count [any other failure counts] · L8, L9 the second loop [it does not count; it does not stop] · L12 the limits stay [1,100 ids for 1,000] · L13 a 3 MB batch is read [the batch at 2 MB] · L14 a batch over 8 MB is refused [99 times the cap] · L15 an empty hash list after the stop [believed] · L16 control, an empty pool stays an empty pool [never believed] · L17 a batch of mined transactions [read as an empty pool] · L18 a refused later batch gives a partial list that says so [the whole list lost] · L19 to L22 whom the fallback asks [the old order; the reviewer's order; a warmed node counted as up; no place for the over-cap ones; a node that is down counted as up] · L23 a node that is down is asked last [not asked at all] · L24 the count survives a failure in the second loop [started again]
+- `verify-record` (4): L1 the fee row through the job's own callers at 2,111,633 and 2,966,301 bytes [the wrapper drops its third argument; the call names no cap] · L2 over 8 MB refused, the height waits [no real cap; no cancel] · L3 the start height [no bound; one too low; one too high; counted from the chain's tip; the block record's floor gone] · L4 120 runs from 800 behind [no bound; one off either way]
+
+CHANGED ASSERTIONS: none. `main`'s own copies of the six gates also pass on the new code, unedited.
+
+THE `verify` SKILL'S STEPS, run on 22 Dec:
+- `/live/mempool` · 1440 and 390 by typed URL, 768 through a nav link · classic · the built site with the real handler behind `/api/xmr/*` and six simulated nodes (400 transactions, whole list 4.63 MB, a batch 2.06 MB, three nodes restricted, one down). On `main`'s code the tiles are dashes and nothing is listed. With this change the transactions are listed, with weight, oldest and median. No sideways scroll and no new console message at any width.
+- The API on that setup. Good: `/mempool` 200, `ok`, 400 transactions from `pool`; `/mempool/queue` 200, 400 listed, complete. Bad: `?x=1` and `/seat/nope` 400, no node asked. Every node down: 200 with `pool_list: unavailable`. A list over 8 MB: two whole-list calls, then 1,000 transactions through hashes and batches, `pool_complete: false`.
+- Broken once: with the list on screen every node goes down. The page keeps the last list and its age counts up.
+- The branch preview of `1ce428d`, live nodes: `/api/xmr/mempool` 200, `ok`, `pool`, 12 transactions, two nodes named as restricted. `/api/xmr/mempool/queue` 200, 14 listed, complete. `?x=1` 400, `/seat/nope` 400.
+- UNVERIFIED: the upstream-down case on the preview, which needs the nodes themselves down (run locally instead) · a live answer above 2 MB, because the pool held 12 to 14 transactions · the recorder on live nodes, which runs only on production · the other two themes and motion, because nothing under `app/` changed but the label · memory on Vercel.
+
+SECTION 6: every command exits 0, before the first commit and again with the stamp in place. `verify:bundle` 31 of 31. The other nine API gates exit 0 as well.
+
+LAST LINE STARTING `gate:`: none appeared in the session up to this commit. Run by hand in CI mode on this tree, the same script printed `gate: evaluated 13 boxes in 1 handoffs, 0 open, 1 left for the PR step, check.sh passed`.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
