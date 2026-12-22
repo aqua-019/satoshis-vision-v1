@@ -1018,14 +1018,17 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     }
   }, [mined]);
 
+  const drawnNow = React.useRef<Drawn | null>(null);
   /** The pointer, in the vessel's coordinates; null while it is elsewhere. */
-  const at = React.useRef<XY | null>(null);
+  const at = React.useRef<(XY & { touch: boolean; id?: string }) | null>(null);
   const point = React.useCallback(() => {
     const el = tip.current;
     const v = ves.current;
     if (!el || !v) return;
     const p = at.current;
-    const t = (p && painter.current?.pick(p.x, p.y)) || null;
+    // a finger is gone after its tap, so what it found is kept by id: a cluster drifts away from the point
+    const t = (p && (p.id ? drawnNow.current?.txs.find((x) => x.id === p.id) : painter.current?.pick(p.x, p.y))) || null;
+    if (p?.touch && t) p.id = t.id;
     painter.current?.point(t ? t.id : null);
     el.hidden = !t;
     if (!p || !t) return;
@@ -1035,7 +1038,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   }, []);
   const onPoint = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
-    at.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+    at.current = { x: e.clientX - r.left, y: e.clientY - r.top, touch: e.pointerType === "touch" };
     point();
   };
   // a finger that lifts has not gone elsewhere: its line stays until the next touch
@@ -1045,7 +1048,13 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     point();
   };
   // another face or a new answer puts something else under a pointer that stands still
-  React.useEffect(point, [point, face, drawn]);
+  React.useEffect(() => {
+    if (at.current) at.current.id = undefined;
+  }, [face]);
+  React.useEffect(() => {
+    drawnNow.current = drawn;
+    point();
+  }, [point, face, drawn]);
 
   const onKey = (e: React.KeyboardEvent) => {
     const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number | undefined>)[e.key];
@@ -1124,7 +1133,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
             <span className="mm-vl mm-vl--bar" data-mm-f="bar" style={{ bottom: 5 }}>
               {Math.round(fig.nextWeight / 1000)}/{Math.round((drawn as Drawn).median / 1000)} KB
             </span>
-            {rest ? <span className="mm-vl mm-vl--l mm-vl--end" data-mm-f="rest" style={{ bottom: narrow ? 25 : 5 }}>{rest}</span> : null}
+            {rest ? <span className="mm-vl mm-vl--l mm-vl--end" data-mm-f="rest" style={{ bottom: 5 }}>{rest}</span> : null}
           </>
         ) : null}
         {tops && face === "tiles" ? (
@@ -1138,7 +1147,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
           </>
         ) : null}
         {held && drawn ? (
-          <span className="mm-vl mm-vl--l mm-stale" data-mm-f="mark" style={face === "tiles" ? { bottom: rest ? 28 : 8 } : { top: 5 }}>
+          <span className="mm-vl mm-vl--l mm-stale" data-mm-f="mark" style={face === "tiles" ? { bottom: !rest ? 8 : narrow ? 44 : 28 } : { top: 5 }}>
             {held}
           </span>
         ) : null}

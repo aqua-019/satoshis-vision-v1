@@ -727,9 +727,32 @@
 .mm .mm-vl.mm-stale {
   color: var(--ac);
 }
+/* its first figure may not leave the vessel: it takes a second row, clear of the
+   storm's bar; over the block, where there is no second row, its end goes */
+.mm .mm-vl[data-mm-f="rest"] {
+  max-width: calc(100% - 8px);
+  white-space: normal;
+}
+.mm [data-mm-field="storm"] .mm-vl[data-mm-f="rest"] {
+  max-width: calc(100% - 99px);
+}
+.mm [data-mm-field="block"] .mm-vl[data-mm-f="rest"] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .mm [data-mm-field="block"] .mm-vl:not(.mm-stale):not([data-mm-f="rest"]) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+@container mm (max-width: 320px) {
+  .mm [data-mm-field="block"] .mm-vl:not(.mm-stale):not([data-mm-f="rest"]) {
+    letter-spacing: 0;
+  }
+  .mm [data-mm-field="block"] .mm-vl[data-mm-f="rest"] {
+    right: 4px;
+    letter-spacing: -0.03em;
+  }
 }
 .mm [data-mm-field="tiles"] .mm-vl--l {
   left: 4px;
