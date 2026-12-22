@@ -409,6 +409,7 @@ const FEE_TIER_COLORS = { slow: '#3D8EFF', normal: '#00C97A', fast: '#F26822', f
        handed, so an age never moves backwards on a reader's screen.
      • Bounded by construction: an entry whose txid left the pool is dropped on
        the next answered poll, so the map is never larger than the pool.
+     • A pool read in part counts every id that was LISTED, read or not (readPool).
      • NEVER updated from a failed poll. An upstream outage answers no list, and
        pruning against an empty list would forget every sighting the outage did
        not actually end. */
@@ -661,9 +662,11 @@ const TX_BATCH_AIM_BYTES = 4 * 1024 * 1024;
 const TX_BATCH_MIN = 5;
 /* The same batch refused as too long by this many nodes is asked for again at half the
    ids (one node may be wrong about its own answer). TX_BATCH_REFUSALS_MAX ends that for
-   one read: it is what one batch of 100 that no node can answer cost before, one try at
-   each of the six nodes, and a node that does not state its size is read up to the cap
-   on every try. */
+   one node's list of ids: it is what one batch of 100 that no node can answer cost before,
+   one try at each of the six nodes, and a node that does not state its size is read up to
+   the cap on every try. Per list, not per read: a node can list large transactions that are
+   not in the pool, and every honest node then rightly refuses the batch. The next node's
+   own list has to start fresh, or one such node empties the whole read. */
 const TX_BATCH_TOO_LONG_NODES = 2;
 const TX_BATCH_REFUSALS_MAX = 6;
 /* Once this many nodes have answered /get_transaction_pool over MAX_TX_LIST_BYTES
@@ -826,11 +829,13 @@ async function fetchPoolHashesJson(
   }
 }
 
-/* What one read has learned about its batches, shared by every try of that read: the pool
-   stats once they have arrived, the most ids a batch may still ask for, and who answered
-   one over the cap. */
-function newBatchPlan() {
-  return { stats: null, most: TX_BATCH_SIZE, refusals: 0, refusedBy: new Set() };
+/* What one node's list of ids has taught about its batches: the most ids a batch may still
+   ask for, the most the first one may (what a list that ran out of time had come down to), and
+   who answered one over the cap or, after that, with nothing. `read` is what the whole read
+   knows: the pool stats once they have arrived, the nodes whose whole list was over the cap,
+   and that first size. */
+function newBatchPlan(read) {
+  return { read, most: TX_BATCH_SIZE, first: read.firstBatch, refusals: 0, refusedBy: new Set() };
 }
 
 /* How many ids the next batch asks for. TX_BATCH_SIZE whenever that many transactions of
@@ -838,28 +843,25 @@ function newBatchPlan() {
    lower of what the pool stats say and what the transactions already read weigh: stats
    that overstate it cost one small batch, and one that is too low is refused and halved. */
 function txBatchSize(plan, entries) {
-  const { txs_total: count, bytes_total: bytes } = plan.stats?.pool_stats || {};
+  const most = Math.min(plan.first, plan.most);
+  const { txs_total: count, bytes_total: bytes } = plan.read.stats?.pool_stats || {};
   const read = entries.reduce((sum, e) => sum + e.blob_size, 0);
   const averages = [bytes / count, read / entries.length].filter((a) => Number.isFinite(a) && a > 0);
-  if (averages.length === 0) return plan.most;
+  if (averages.length === 0) return most;
   const answerPerTx = Math.min(...averages) * TX_BATCH_ANSWER_PER_BYTE;
   const fits = TX_BATCH_SIZE * answerPerTx <= 2 * TX_BATCH_AIM_BYTES;
   const size = fits ? TX_BATCH_SIZE : Math.max(TX_BATCH_MIN, Math.floor(TX_BATCH_AIM_BYTES / answerPerTx));
-  return Math.min(plan.most, size);
+  return Math.min(most, size);
 }
 
-/* Whom a batch is asked of. Until an answer of this read was too long: the order given.
-   After that, a node that sent one goes behind the warm ones that did not (it may say so
-   of anything) and stays before those that are down. */
+/* Whom a batch is asked of, best first: the nodes that are up, in the order given (the one
+   that listed the ids leads it); then those that are down only because their WHOLE list was
+   over the cap, which says nothing against a batch; then those that answered a batch of this
+   list over the cap (a node may say so of anything); last, the others that are down. */
 function batchNodeOrder(candidateNodes, plan, unsupportedState, nowMs) {
-  const ordered = endpointNodeOrder(candidateNodes, '/get_transactions', unsupportedState, nowMs);
-  if (plan.refusals === 0) return ordered;
-  const others = ordered.filter((n) => !plan.refusedBy.has(n));
-  return [
-    ...others.filter((n) => !isNodeCold(n)),
-    ...ordered.filter((n) => plan.refusedBy.has(n)),
-    ...others.filter((n) => isNodeCold(n)),
-  ];
+  const rank = (n) => (plan.refusedBy.has(n) ? 2 : !isNodeCold(n) ? 0 : plan.read.overCapNodes.includes(n) ? 1 : 3);
+  return endpointNodeOrder(candidateNodes, '/get_transactions', unsupportedState, nowMs)
+    .map((n) => [rank(n), n]).sort((a, b) => a[0] - b[0]).map(([, n]) => n);
 }
 
 async function hydratePoolHashes(
@@ -872,27 +874,43 @@ async function hydratePoolHashes(
   unsupportedState,
   nowMs,
   warnImpl,
-  plan,
+  read,
+  giveUpAt,
 ) {
+  const plan = newBatchPlan(read);
   const capped = hashes.slice(0, MAX_RESTRICTED_HYDRATE_TXS);
   const out = [];
   const seen = new Set();
   let chunksSucceeded = 0;
   /* D5: how many of `hashes` a chunk that answered actually covered. Below
-     hashes.length when the id limit, the deadline or a failed later chunk left
-     part of the pool unread: every reader of the pool then says
+     hashes.length when the id limit, the deadline, a failed later chunk or a short
+     answer left part of the pool unread: every reader of the pool then says
      pool_complete: false, and none takes the part for the whole. */
   let covered = 0;
+  /* A node says that more than half of a batch is already mined: this list is not the pool.
+     A block may just have been found, or the node that gave the list lists mined transactions,
+     which every honest node then serves until the budget is gone. The rest of it is not read:
+     another node's list comes first. That can ask nodes for more than one list costs, so it
+     is for mined ids only, within the same budget (approved by Aqua, 2026-12-22). With no
+     rest left there is nothing to save, and no other node is asked. */
+  let stale = false;
+  /* A list that has given no transaction by `giveUpAt` is left too, whatever its batches cost:
+     refusals that state no size take up to 8 MB each, and six of them the whole budget. */
+  const late = () => Date.now() >= (out.length === 0 ? giveUpAt : deadline);
 
   for (let offset = 0; offset < capped.length;) {
-    if (Date.now() >= deadline || plan.refusals >= TX_BATCH_REFUSALS_MAX) break;
+    if (out.length === 0 && late()) {
+      stale = true;
+      read.firstBatch = plan.most; // these may have been the pool's own: the next list starts there
+    }
+    if (stale || late() || plan.refusals >= TX_BATCH_REFUSALS_MAX) break;
     const chunk = capped.slice(offset, offset + txBatchSize(plan, out));
     const ordered = batchNodeOrder(candidateNodes, plan, unsupportedState, nowMs);
     let chunkDone = false;
     let tooLong = 0; // nodes that answered THIS batch over the cap
 
     for (const node of ordered) {
-      if (Date.now() >= deadline || tooLong >= TX_BATCH_TOO_LONG_NODES || plan.refusals >= TX_BATCH_REFUSALS_MAX) break;
+      if (late() || tooLong >= TX_BATCH_TOO_LONG_NODES || plan.refusals >= TX_BATCH_REFUSALS_MAX) break;
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), Math.min(8000, Math.max(1, deadline - Date.now())));
       try {
@@ -934,7 +952,13 @@ async function hydratePoolHashes(
           out.push(entry);
         }
         chunksSucceeded++;
-        covered += chunk.length;
+        plan.first = TX_BATCH_SIZE;
+        /* An answer covers as many ids as it accounts for: with some left over the list is a
+           part. One that covers none leaves the order in which nodes are asked as it was. */
+        const accounted = list.length + (Array.isArray(j.missed_tx) ? j.missed_tx.length : 0);
+        covered += Math.min(chunk.length, accounted);
+        if (accounted === 0 && plan.refusals > 0) plan.refusedBy.add(node);
+        stale = offset + chunk.length < capped.length && 2 * list.filter((t) => t?.in_pool === false).length > chunk.length;
         chunkDone = true;
         break;
       } catch (err) {
@@ -959,7 +983,7 @@ async function hydratePoolHashes(
     offset += chunk.length;
   }
 
-  return chunksSucceeded > 0 ? { entries: out, covered } : null;
+  return chunksSucceeded > 0 ? { entries: out, covered, stale } : null;
 }
 
 async function fetchRestrictedPool(
@@ -972,12 +996,17 @@ async function fetchRestrictedPool(
   unsupportedState,
   nowMs,
   warnImpl,
-  plan,
+  read,
 ) {
   const ordered = endpointNodeOrder(candidateNodes, '/get_transaction_pool_hashes', unsupportedState, nowMs);
-  for (const node of ordered) {
-    if (Date.now() >= deadline || plan.refusals >= TX_BATCH_REFUSALS_MAX) break;
-    const { hashes } = await fetchPoolHashesJson(
+  let aside = null; // the fullest answer from a stale list: used only when no other list works
+  /* A list has half of the time left to give its first transaction, then the next node's is
+     asked for, sooner than main would (approved by Aqua, 2026-12-22). It may have been the
+     pool's own on slow nodes, so it comes back at the end, with all of the time still left. */
+  const queue = ordered.map((node) => ({ node, left: null }));
+  for (const { node, left } of queue) {
+    if (Date.now() >= deadline) break;
+    const { hashes } = left ? { hashes: left } : await fetchPoolHashesJson(
       node, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl,
     );
     if (hashes === null) continue;
@@ -986,15 +1015,19 @@ async function fetchRestrictedPool(
       return { transactions: [], node, source: 'hashes+txs', hashes_total: 0, hashes_read: 0 };
     }
     const hydrateOrder = [node, ...candidateNodes.filter(n => n !== node)];
+    const giveUpAt = left ? deadline : (Date.now() + deadline) / 2;
     const hydrated = await hydratePoolHashes(
-      hashes, hydrateOrder, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, plan,
+      hashes, hydrateOrder, deadline, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, read, giveUpAt,
     );
+    if (!left && !hydrated?.entries.length && Date.now() >= giveUpAt) queue.push({ node, left: hashes });
     if (hydrated === null) continue;
     const entries = hydrated.entries;
     if (entries.length === 0 && statsNonEmpty) continue;
-    return { transactions: entries, node, source: 'hashes+txs', hashes_total: hashes.length, hashes_read: hydrated.covered };
+    const answer = { transactions: entries, node, source: 'hashes+txs', hashes, hashes_total: hashes.length, hashes_read: hydrated.covered };
+    if (!hydrated.stale) return answer;
+    if (aside === null || entries.length > aside.transactions.length) aside = answer;
   }
-  return null;
+  return aside;
 }
 
 function dedupeNodes(list) {
@@ -1042,7 +1075,7 @@ async function readPool(deps = {}) {
      that ask for the whole list (the first attempt and the empty-answer retry). */
   const overCapNodes = [];
   const poolTooBig = () => overCapNodes.length >= OVER_CAP_POOL_ANSWERS_MAX;
-  const plan = newBatchPlan();
+  const forBatches = { stats: null, overCapNodes, firstBatch: TX_BATCH_SIZE };
 
   const firstPoolAttempt = (async () => {
     if (directOrdered.length > 0) {
@@ -1066,7 +1099,7 @@ async function readPool(deps = {}) {
        restricted-RPC path directly alongside get_info / pool_stats / fee_estimate. */
     if (knownRestricted.length > 0) {
       const restricted = await fetchRestrictedPool(
-        knownRestricted, deadline, false, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, plan,
+        knownRestricted, deadline, false, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, forBatches,
       );
       if (restricted) {
         return {
@@ -1086,7 +1119,7 @@ async function readPool(deps = {}) {
     firstPoolAttempt,
     /* handed to the batches the moment it is here: on a server that knows every node to be
        restricted they run beside this call, and do not wait for it */
-    rpcHttpImpl('/get_transaction_pool_stats').then((answer) => { plan.stats = answer; return answer; }),
+    rpcHttpImpl('/get_transaction_pool_stats').then((answer) => { forBatches.stats = answer; return answer; }),
     rpcImpl('get_fee_estimate'),   // p4·M9a: the tier vocabulary is the node's, fetched beside the pool it classifies
   ]);
 
@@ -1132,7 +1165,7 @@ async function readPool(deps = {}) {
          retry the remaining cascade nodes before giving up so FIRST_SEEN isn't wiped. */
       const retryNodes = dedupeNodes(allNodes.filter(n => n !== firstPool.node));
       const retry = await fetchRestrictedPool(
-        retryNodes, deadline, true, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, plan,
+        retryNodes, deadline, true, fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, forBatches,
       );
       if (retry) {
         pool = retry;
@@ -1162,7 +1195,7 @@ async function readPool(deps = {}) {
       ...allNodes,
     ]);
     const restricted = await fetchRestrictedPool(
-      restrictedCandidates, deadline, statsNonEmpty || poolTooBig(), fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, plan,
+      restrictedCandidates, deadline, statsNonEmpty || poolTooBig(), fetchImpl, markDown, markUp, unsupportedState, nowMs, warnImpl, forBatches,
     );
     if (restricted) {
       pool = restricted;
@@ -1184,7 +1217,10 @@ async function readPool(deps = {}) {
   const nowS = Math.floor(nowMs / 1000);
   const rawTxs = Array.isArray(pool?.transactions) ? pool.transactions : null;
   const listAvailable = rawTxs !== null;
-  if (rawTxs) noteFirstSightings(firstSeenState, rawTxs.map(t => t.id_hash), nowS);   // never from a failed poll
+  /* Never from a failed poll, and never from a part alone: an id that was listed but not read
+     is still in the pool, and dropping it would date it anew on the next whole read. */
+  const readInPart = poolSource === 'hashes+txs' && pool.hashes_read < pool.hashes_total;
+  if (rawTxs) noteFirstSightings(firstSeenState, [...rawTxs.map(t => t.id_hash), ...(readInPart ? pool.hashes : [])], nowS);
   const parts = listAvailable
     ? rawTxs.map(t => poolTxParts(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null))
     : [];

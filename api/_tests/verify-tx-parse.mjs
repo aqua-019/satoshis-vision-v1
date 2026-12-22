@@ -14,7 +14,7 @@ const {
   rpcHttp, fetchPoolJson, hydratedTxToPoolEntry, TX_BATCH_SIZE,
   newEmptyPoolState, poolStatsNonEmpty, poolNodeOrder,
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
-  newUnsupportedEndpointsState, isEndpointUnsupported, endpointNodeOrder,
+  newUnsupportedEndpointsState, recordUnsupportedEndpoint, isEndpointUnsupported, endpointNodeOrder,
   listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
   handlePools, POOLS_CACHE_TTL_MS, _resetPoolsCache,
 } = xmrHandler;
@@ -1005,20 +1005,22 @@ console.log('\n— L transaction lists over 2 MB —');
   };
 
   /* `listed`: the ids every node lists, or `(k) => ids` for the k-th. `stats`: the pool stats answer.
-     `cold`: the nodes already known to be down, which the cascade puts last. `late(log, node)`: runs
-     before the stats answer, for what another call of the same read does meanwhile. */
-  async function pool(script, { listed = txids(150), batch = (ids) => batchBytes(ids), stats = { txs_total: 150, bytes_total: 225_000 }, cold = [], late = null } = {}) {
+     `cold`: the nodes already known to be down, which the cascade puts last. `known`: every node is known to be restricted. `late(log, node)`: runs
+     before the stats answer, for what another call of the same read does meanwhile. `at`: seconds after T0_MS. */
+  async function pool(script, { listed = txids(150), batch = (ids) => batchBytes(ids), stats = { txs_total: 150, bytes_total: 225_000 }, cold = [], late = null, known = false, firstSeenState = newFirstSeenState(), at: secondsOn = 0 } = {}) {
     const nodeList = nodeOrder.slice(0, script.length);
+    const unsupportedState = newUnsupportedEndpointsState();
+    if (known) for (const n of nodeList) recordUnsupportedEndpoint(unsupportedState, n, '/get_transaction_pool', T0_MS, () => {});
     const log = { list: [], hashes: [], batches: [], down: [], up: [], warns: [] };
     const at = (n) => nodeList.indexOf(n);
     _resetHealth();
     for (const k of cold) markNodeDown(nodeList[k]);
     const cascade = [...nodeList.filter((n) => !isNodeCold(n)), ...nodeList.filter((n) => isNodeCold(n))];
     const read = await readPool({
-      now: T0_MS,
+      now: T0_MS + 1000 * secondsOn,
       emptyPoolState: newEmptyPoolState(),
-      unsupportedState: newUnsupportedEndpointsState(),
-      firstSeenState: newFirstSeenState(),
+      unsupportedState,
+      firstSeenState,
       nodes: () => cascade,
       rpc: async (m) => (m === 'get_info' ? { block_weight_limit: 600000 } : { fees: NODE_TIERS }),
       rpcHttp: async () => { if (late) await late(log, nodeList); return stats === null ? null : { pool_stats: stats }; },
@@ -1225,8 +1227,65 @@ console.log('\n— L transaction lists over 2 MB —');
     check('L31 a node that refused one batch is asked for a smaller one before a node that is down',
       same(down.batches.map((b) => [b.k, b.n]), [[0, 100], [1, 100], [0, 50], [0, 50], [0, 50]]) && same(down.ids, txids(150)));
     const never = await pool([over, over, good, good, good, good], { batch: () => over50 });
-    check('L32 six answers over the cap end the batches of one read, whoever listed the ids: the pool is unavailable, never empty',
-      same(sizes(never), [100, 100, 50, 50, 25, 25]) && never.hashes.length === 1 && never.shaped.pool_list === 'unavailable' && never.shaped.tx_count !== 0);
+    check('L32 six answers over the cap end the batches of one node\'s list of ids, and when that is so for every node\'s the pool is unavailable, never empty',
+      same(sizes(never), Array(6).fill([100, 100, 50, 50, 25, 25]).flat()) && new Set(never.hashes).size === 6 && never.shaped.pool_list === 'unavailable' && never.shaped.tx_count !== 0);
+    /* One node lists large transactions that are not in the pool, so every honest node rightly refuses the batch. */
+    const mined = Array.from({ length: 150 }, (_, i) => (9000 + i).toString(16).padStart(64, 'e'));
+    const listsMined = (liar) => ({ listed: (k) => (k === liar ? mined : txids(150)), batch: (ids, k) => (k === liar ? Buffer.from('{') : mined.includes(ids[0]) ? over50 : batchBytes(ids)) });
+    const poison = [await pool(Array(6).fill(404), listsMined(0)), await pool([over, over, 404, 404, 404, 404], listsMined(2))];
+    check(`L32b a node that lists large transactions from elsewhere spends its own six tries, not the read's: the next node's list is read whole (${poison.map((r) => sizes(r).join(' ')).join(' · ')})`,
+      poison.every((r) => r.hashes.length === 2 && same(r.ids, txids(150)) && r.read.poolComplete === true && same(sizes(r).slice(-2), [100, 50]) && r.batches.length === 9));
+    /* The same with transactions that fit once the batch is small: mined, so honest nodes do serve them, and none is in the pool. */
+    const old = Array.from({ length: 1000 }, (_, i) => (90_000 + i).toString(16).padStart(64, 'd'));
+    const minedAnswer = (ids, from = 0) => Buffer.from(JSON.stringify({ status: 'OK', txs: ids.map((id, i) => ({ ...JSON.parse(batchBytes([id])).txs[0], in_pool: i < from })) }));
+    const serves = (ids) => (!old.includes(ids[0]) ? batchBytes(ids) : ids.length > 25 ? over50 : minedAnswer(ids));
+    const lists = [await pool(Array(6).fill(404), { listed: (k) => (k === 0 ? old : txids(150)), batch: serves }),
+      await pool([over, over, 404, 404, 404, 404], { listed: (k) => (k === 2 ? [...old.slice(0, 900), ...txids(100)] : txids(150)), batch: serves })];
+    check(`L32h a node that lists 1,000 mined transactions gets one answered batch, then the next node's list is read whole (${lists.map((r) => sizes(r).join(' ')).join(' · ')})`,
+      lists.every((r) => same(sizes(r).slice(-3), [25, 100, 50]) && r.batches.length === 7 && r.hashes.length === 2 && same(r.ids, txids(150)) && r.read.poolComplete === true));
+    const lacks = (n) => (ids) => (ids.length < 100 ? batchBytes(ids) : Buffer.from(JSON.stringify({ ...JSON.parse(batchBytes(ids.slice(n))), missed_tx: ids.slice(0, n) })));
+    const others = [await pool([404, 404], { listed: (k) => (k === 0 ? Array(250).fill(txids(1)[0]) : txids(150)) }), await pool([404, 404], { batch: lacks(60) })];
+    check('L32j only that, as approved: nothing else in an answer asks another node for its list',
+      others.every((r) => same(r.hashes, [0])) && same(others.map(sizes), [[100, 100, 50], [100, 50]]) && same(others.map((r) => r.ids.length), [1, 90]));
+    /* `most[k]`: how many of the first batch node k still has in the pool; every later batch is all there. */
+    const partMined = (most) => (ids, k) => minedAnswer(ids, ids[0] === txids(1)[0] ? most[k] : ids.length);
+    const half = await pool([404, 404], { batch: partMined([50, 100]) });
+    const under = await pool([404, 404], { batch: partMined([49, 100]) });
+    const allOld = await pool([404, 404, 404], { listed: txids(200), batch: partMined([20, 40, 30]) });
+    check('L32i when a block has just taken half of a batch the list is read on, over half another node is asked; when every list is like that the fullest one is given, as a part',
+      same(half.hashes, [0]) && same(half.ids.length, 100) && half.read.poolComplete === true &&
+      same(under.hashes, [0, 1]) && same(under.ids, txids(150)) && under.read.poolComplete === true &&
+      same(allOld.hashes, [0, 1, 2]) && same(sizes(allOld), [100, 100, 100]) && same(allOld.ids, txids(40)) && allOld.read.poolComplete === false && allOld.shaped.tx_count === 200);
+    const lastBatch = [await pool([404, 404], { listed: txids(5), batch: partMined([1, 5]) }), await pool([404, 404], { listed: txids(103), batch: (ids) => minedAnswer(ids, ids.length === 3 ? 1 : 100) })];
+    check('L32k with nothing left to read no other node is asked, whatever a block took: a pool of 5 that lost 4, and a last batch of 3 that lost 2',
+      lastBatch.every((r) => same(r.hashes, [0]) && r.read.poolComplete === true) && same(lastBatch.map((r) => r.ids.length), [1, 101]) && same(lastBatch.map(sizes), [[5], [100, 3]]));
+    const later = await pool([404, 404], { listed: txids(250), batch: (ids, k) => minedAnswer(ids, k === 0 && ids[0] === txids(101)[100] ? 49 : ids.length) });
+    check('L32m a later batch counts like the first: over half of the second is mined, so the next list is read, whole',
+      same(later.hashes, [0, 1]) && same(later.batches.map((b) => [b.k, b.n]), [[0, 100], [0, 100], [1, 100], [1, 100], [1, 50]]) && same(later.ids, txids(250)) && later.read.poolComplete === true);
+    const lastTwo = await pool([over, over, 404, 404], { batch: (ids, k) => (k < 2 ? batchBytes(ids) : over50) });
+    check('L32c two nodes that call every batch too long do not keep a read from the two whose whole list was over the cap: those are asked before the liars again',
+      same(lastTwo.batches.map((b) => [b.k, b.n]), [[2, 100], [3, 100], [0, 50], [0, 50], [0, 50]]) && same(lastTwo.ids, txids(150)) && lastTwo.read.poolComplete === true);
+    const says = (o) => Buffer.from(JSON.stringify({ status: 'OK', ...o }));
+    const nothing = await pool([404, 404, 404], { batch: (ids) => (ids.length === 100 ? says({ txs: [] }) : batchBytes(ids)) });
+    check('L32e an empty answer asks no more of the nodes than main does: the list goes on and is a part',
+      same(nothing.batches.map((b) => [b.k, b.n]), [[0, 100], [0, 50]]) && same(nothing.hashes, [0]) && same(nothing.ids, txids(150).slice(100)) && nothing.read.poolComplete === false && nothing.shaped.tx_count === 150);
+    const silent = await pool([404, 404], { listed: txids(170), batch: (ids, k) => (k === 1 ? says({ txs: [] }) : upTo(70)(ids)) });
+    check('L32l nor does it change who is asked next: the requests are those of main',
+      same(silent.batches.map((b) => [b.k, b.n]), [[0, 100], [1, 100], [0, 70]]) && same(silent.hashes, [0]) && same(silent.ids, txids(170).slice(100)) && silent.read.poolComplete === false && silent.shaped.tx_count === 170);
+    const sixty = (missed) => says({ ...JSON.parse(batchBytes(txids(60))), ...(missed ? { missed_tx: txids(100).slice(60) } : {}) });
+    const short = await pool([404], { listed: txids(100), batch: () => sixty(false) });
+    const told = await pool([404], { listed: txids(100), batch: () => sixty(true) });
+    check('L32f an answer that leaves 40 of its 100 ids out makes the list a part, one that accounts for all of them does not',
+      [short, told].every((r) => same(r.ids, txids(60))) && short.read.poolComplete === false && short.shaped.tx_count === 100 && told.read.poolComplete === true);
+    const failedAsList = await pool([over, over, 404, 404], {
+      listed: (k) => { if (k === 2) throw new Error('timeout'); return txids(150); },
+      batch: (ids, k) => (k === 3 ? Buffer.from('{') : batchBytes(ids)),
+    });
+    check('L32g a batch is not asked of a node that failed earlier in the read before the two whose whole list was over the cap',
+      same(failedAsList.hashes, [2, 3]) && same(failedAsList.batches.map((b) => [b.k, b.n]), [[3, 100], [0, 100], [0, 50]]) && same(failedAsList.ids, txids(150)));
+    const again = await pool([404, 404, 404], { known: true, listed: (k) => (k === 0 ? [] : txids(150)), ...of(20_000) });
+    check(`L32d where every node is known to be restricted and the first lists nothing, the next one's batches are sized by the stats too (${sizes(again)[0]})`,
+      again.asked.length === 0 && same(again.hashes, [0, 1]) && sizes(again)[0] === 21 && same(again.ids, txids(150)));
   }
   {
     /* A part of the pool is never passed off as the whole (S-02, I-05). The stats answer comes from
@@ -1237,6 +1296,17 @@ console.log('\n— L transaction lists over 2 MB —');
     for (const n of [1000, 1001, 2500]) at[n] = (await pool([over, over, good], { listed: txids(n), stats })).shaped;
     check(`L33 1,001 and 2,500 pending are counted as that, and marked as read in part (${[1001, 2500].map((n) => `${at[n].tx_count} ${at[n].pool_complete}`).join(', ')})`,
       [1001, 2500].every((n) => at[n].tx_count === n && at[n].pool_complete === false && at[n].pool_list === 'ok' && at[n].recent_txs.length === 100));
+    const firstSeenState = newFirstSeenState();
+    const seenAt = async (n, seconds, from = 0) => {
+      const r = await pool([404], { listed: txids(n).slice(from), firstSeenState, at: seconds });
+      return new Map(r.read.txs.map((t) => [t.txid, t.first_seen_here === null ? null : t.first_seen_here - T0_MS / 1000]));
+    };
+    await seenAt(10, 0);
+    const inPart = await seenAt(1050, 3);
+    const whole = await seenAt(1050, 6, 60);
+    check(`L33b an id listed but not read keeps the moment it was first listed: 50 left out of a part read at 3 s are not dated 6 s by the next whole read (${whole.get(txids(1050)[1049])} s)`,
+      inPart.size === 1000 && whole.size === 990 && !inPart.has(txids(1050)[1049]) && [...whole.values()].every((v) => v === 3) &&
+      txids(10).every((id) => inPart.get(id) === null));
     check('L34 and no tier, next block, median, p98 or untiered count is worked out from the part; the totals are the node\'s own',
       [1001, 2500].every((n) => FROM_THE_PART.every((k) => at[n][k] === null) && at[n].bytes_total === 4_000_000 && at[n].fees_total === 9e9));
     check('L35 1,000 pending is a whole pool: every figure is there, and the answer has no field it did not have',
@@ -1328,23 +1398,30 @@ console.log('\n— S-01 a very large pool —');
   const once = (key, make) => { if (!made.has(key)) made.set(key, Buffer.from(make())); return made.get(key); };
   const listOf = (n, B) => once(`list ${n} ${B}`, () => `{"status":"OK","transactions":[${
     Array.from({ length: n }, (_, i) => pad({ ...poolEntry, id_hash: idOf(i), blob_size: B, weight: B }, 'tx_blob', 5.4 * B)).join(',')}]}`);
-  const batchOf = (ids, B) => once(`batch ${ids[0]} ${ids.length} ${B}`, () => `{"status":"OK","txs":[${
-    ids.map((h) => pad({ tx_hash: h, as_hex: '0'.repeat(2 * B), as_json: asJson, in_pool: true, relayed: true, received_timestamp: 0 }, 'prunable_as_hex', 9.7 * B)).join(',')}]}`);
+  const [SMALL, LARGE] = [100_000, 200_000]; // where the ids start that only a lying node lists
+  const TOO_LONG = Buffer.alloc(MAX_TX_LIST_BYTES + 1_000_000, 0x20);
+  const batchOf = (ids, B, mined = '') => once(`batch ${ids[0]} ${ids.length} ${B} ${mined}`, () => `{"status":"OK","txs":[${
+    ids.map((h) => pad({ tx_hash: h, as_hex: '0'.repeat(2 * B), as_json: asJson, in_pool: h > mined, relayed: true, received_timestamp: 0 }, 'prunable_as_hex', 9.7 * B)).join(',')}]}`);
 
-  /* `kinds[k]`: 'h' honest, 'r' restricted (404 on the whole list), 'n' never answers. One server
-     process: its memory of nodes lives on from read to read until `cold()`, which is a new process. */
-  function server(kinds, rate, n, B, { statsMs = 0 } = {}) {
+  /* `kinds[k]`: 'h' honest, 'r' restricted (404 on the whole list), 'n' never answers, 'x' fails at once.
+     'l' and 'm' lie: they list 1,000 large mined transactions and serve no batch; before them 'm' lists 100 ids of
+     which half are small and mined and half unknown. `sized` false: no answer states its size. One server
+     process: its memory of nodes lives on from read to read until `cold()`, which is a new process.
+     `blockTakes`: that many of the pool are mined as soon as the first list of ids is out. */
+  function server(kinds, rate, n, B, { statsMs = 0, blockTakes = 0, sized = true, stats = true } = {}) {
+    if (kinds.length !== NODES.length) throw new Error(`a kind for each of ${NODES.length} nodes, not ${kinds.length}`);
     let state;
     const cold = () => { _resetHealth(); state = { emptyPoolState: newEmptyPoolState(), unsupportedState: newUnsupportedEndpointsState(), firstSeenState: newFirstSeenState() }; };
     cold();
     async function read() {
       const calls = [];
       let pulled = 0;
+      let gone = 0;
       const answer = async (bytes, signal) => {
         await sleep(FIRST_BYTE_MS);
         if (signal.aborted) throw signal.reason;
         let sent = 0;
-        return { ok: true, status: 200, headers: new Headers({ 'content-length': String(bytes.length) }), body: new ReadableStream({
+        return { ok: true, status: 200, headers: new Headers(sized ? { 'content-length': String(bytes.length) } : {}), body: new ReadableStream({
           async pull(c) {
             if (sent === bytes.length) { c.close(); return; }
             const next = Math.min(bytes.length, sent + PIECE);
@@ -1361,13 +1438,21 @@ console.log('\n— S-01 a very large pool —');
         const asked = JSON.parse(body);
         const ids = asked.txs_hashes;
         calls.push(`${k} ${asked.method ?? path}${ids ? ` ${ids.length}` : ''}`);
+        const liar = kinds[k] === 'l' || kinds[k] === 'm';
+        if (kinds[k] === 'x' || (liar && path === '/get_transactions')) { await sleep(FIRST_BYTE_MS); return { ok: false, status: 503 }; }
+        if (path === '/get_transaction_pool_stats' && !stats) { await sleep(FIRST_BYTE_MS); return { ok: false, status: 503 }; }
         if (kinds[k] === 'n') return new Promise((_, no) => { signal.addEventListener('abort', () => no(signal.reason), { once: true }); });
-        if (path === '/get_transaction_pool' && kinds[k] === 'r') { await sleep(FIRST_BYTE_MS); return { ok: false, status: 404 }; }
+        if (path === '/get_transaction_pool' && (liar || kinds[k] === 'r')) { await sleep(FIRST_BYTE_MS); return { ok: false, status: 404 }; }
         if (path === '/get_transaction_pool') return answer(listOf(n, B), signal);
-        if (path === '/get_transactions') return answer(batchOf(ids, B), signal);
+        if (path === '/get_transactions' && ids[0] >= idOf(LARGE)) return answer(TOO_LONG, signal);
+        if (path === '/get_transactions' && ids[0] >= idOf(SMALL)) return answer(Buffer.from(JSON.stringify({ status: 'OK', txs: ids.slice(50).map((h) => ({ tx_hash: h, as_hex: '00', as_json: asJson, in_pool: false })), missed_tx: ids.slice(0, 50) })), signal);
+        if (path === '/get_transactions') return answer(batchOf(ids, B, gone ? idOf(gone - 1) : ''), signal);
         if (path === '/get_transaction_pool_stats') await sleep(statsMs);
+        const from = gone;
+        if (path === '/get_transaction_pool_hashes') gone = blockTakes;
         return answer(Buffer.from(JSON.stringify(
-          path === '/get_transaction_pool_hashes' ? { status: 'OK', tx_hashes: Array.from({ length: n }, (_, i) => idOf(i)) }
+          path === '/get_transaction_pool_hashes' && liar ? { status: 'OK', tx_hashes: Array.from({ length: 1000 }, (_, i) => idOf(kinds[k] === 'm' && i < 100 ? SMALL + i : LARGE + i)) }
+            : path === '/get_transaction_pool_hashes' ? { status: 'OK', tx_hashes: Array.from({ length: n - from }, (_, i) => idOf(i + from)) }
             : path === '/get_transaction_pool_stats' ? { status: 'OK', pool_stats: { txs_total: n, bytes_total: n * B } }
               : asked.method === 'get_info' ? { result: { height: 3_833_000, nettype: 'mainnet', synchronized: true, block_weight_limit: 600000 } }
                 : { result: { fees: NODE_TIERS } })), signal);
@@ -1434,6 +1519,40 @@ console.log('\n— S-01 a very large pool —');
     }
     check(`S5 there a heavy pool is read whole too: with batches sized by the stats, and without waiting for stats that are late (${known.map((r) => ids(r).join(' ')).join(' · ')} ids)`,
       same(ids(known[0]), [45, 45, 45, 35]) && ids(known[1])[0] === 100 && known.every((r) => r.complete === true && r.rows === 170 && r.pulled <= 30e6 && r.ms < 6000));
+  }
+  {
+    /* The one request more than main makes (approved by Aqua, 2026-12-22): over half of a batch is mined, so a second
+       list is read. It gets what is left of the same 12 s, not 12 s of its own. */
+    const reads = [];
+    for (const rate of [3, 4, 5, 12]) reads.push(await server([...'rrrrr'], rate, 600, 9500, { blockTakes: 30 }).read());
+    const lists = (r) => r.calls.filter((c) => c.endsWith('_hashes')).length;
+    check(`S6 a second list after a block fits in the same budget of 12 s: cut off there on slow nodes and marked as a part (${reads.map((r) => `${r.rows} in ${(r.ms / 1000).toFixed(1)} s`).join(', ')})`,
+      reads.every((r) => r.list && lists(r) === 2 && Math.floor(r.ms) <= 12_000 && r.complete === (r.rows === 570)) && reads.slice(0, 3).every((r) => r.ms > 11_000 && r.complete === false));
+  }
+  {
+    /* Nodes that state no size: each refusal takes 8 MB, and six of them the whole budget. A list that has given
+       nothing by half of the time left makes room for the next one (approved by Aqua, 2026-12-22). */
+    const all = async (cells, n, B, o) => {
+      const out = [];
+      for (const [kinds, rate] of cells) { const s = server([...kinds], rate, n, B, { sized: false, ...o }); out.push(await s.read(), await s.read()); }
+      return out;
+    };
+    const line = (rs) => rs.map((r) => `${r.list ? r.rows : 'none'} in ${(r.ms / 1000).toFixed(1)} s`).join(', ');
+    const one = await all([['lrrrx', 3], ['lrrrx', 5], ['lrrrx', 6]], 250, 1500);
+    check(`S7 a node that lists large mined transactions does not cost slow nodes that state no size their list (${line(one)})`,
+      one.every((r) => r.list && r.rows === 250 && r.complete === true && r.ms <= 12_001));
+    const second = (r) => { const c = r.calls.filter((x) => !x.startsWith('0 ')); return c.slice(c.findIndex((x) => x.endsWith('_hashes')) + 1).map((x) => Number(x.split(' ')[2])); };
+    check(`S7b and only the first batch of the next list is as small as the last one of the list before it (${second(one[0]).join(' ')})`,
+      same(second(one[0]), [50, 100, 100]) && same(second(one[1]), [100, 100, 50]));
+    const more = await all([['llrrr', 5], ['mrrrx', 3]], 250, 1500);
+    check(`S8 nor do two of them, nor one whose first batch is answered but holds nothing of the pool (${line(more)})`,
+      more.every((r) => r.list && r.rows >= 100 && r.complete === (r.rows === 250) && r.ms <= 12_001));
+    const heavy = await all([['hhhhx', 8]], 80, 30_000, { stats: false });
+    check(`S9 with honest nodes only, the next list starts at the batch size the last one had come down to (${line(heavy)})`,
+      heavy.every((r) => r.list && r.rows > 0 && r.ms <= 12_001));
+    const alone = [...await all([['rxxxx', 3]], 100, 30_000, { stats: false }), ...await all([['rxxxx', 4]], 100, 40_000, { stats: false })];
+    check(`S10 where no other node can list the pool the first list has all of the time, and its ids are asked for once (${line(alone)})`,
+      alone.every((r) => r.calls.filter((c) => c.startsWith('0 ') && c.endsWith('_hashes')).length === 1 && r.list && r.rows > 0 && r.ms <= 12_001));
   }
   _resetHealth();
   console.log(`   (S-01 took ${Math.round(performance.now() - t0)} ms)`);
