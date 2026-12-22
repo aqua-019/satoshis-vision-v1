@@ -1026,9 +1026,11 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     const v = ves.current;
     if (!el || !v) return;
     const p = at.current;
-    // a finger is gone after its tap, so what it found is kept by id: a cluster drifts away from the point
+    // a finger is gone after its tap, so what it found is kept by id (a cluster drifts
+    // away from the point), and a tap that found nothing leaves no point behind
     const t = (p && (p.id ? drawnNow.current?.txs.find((x) => x.id === p.id) : painter.current?.pick(p.x, p.y))) || null;
     if (p?.touch && t) p.id = t.id;
+    else if (p?.touch) at.current = null;
     painter.current?.point(t ? t.id : null);
     el.hidden = !t;
     if (!p || !t) return;
