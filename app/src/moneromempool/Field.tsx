@@ -18,7 +18,12 @@
  * ── WHAT FLIES ──────────────────────────────────────────────────────────
  * Only ids from a mined block's own list (`mined`), matched to the field by id.
  * The queue answer usually loses them seconds before the live feed learns of
- * the block, so what left is remembered for 30 s with the seat it had.
+ * the block, so what left keeps its seat for up to 60 s.
+ *
+ * ── WHAT IS ON THE CANVAS ───────────────────────────────────────────────
+ * `stand` is the newest answer laid out around what waits (`waitingSet`), and
+ * `pic` is what is drawn: `stand` where the field may move, the plain answer
+ * where it may not. The labels, the hash and the pointer all go by `pic`.
  *
  * The canvas draws no text: every word is DOM, laid over it.
  */
@@ -27,7 +32,7 @@ import * as React from "react";
 import { mulberry32 } from "@/design/prng";
 import { observeDrawable } from "@/design/usePageActive";
 import { readReducedMotion, useReducedMotion } from "@/design/useReducedMotion";
-import { DASH, UNAVAILABLE_WORDS, fI, type QueueAnswer, type QueueStatus } from "./model";
+import { DASH, NO_MODEL_WORDS, UNAVAILABLE_WORDS, fI, type QueueAnswer, type QueueStatus } from "./model";
 import {
   FACES,
   NARROW_W,
@@ -40,9 +45,13 @@ import {
   flightList,
   fnv,
   geometryOf,
+  joinSeat,
   labelTops,
   layoutHash,
+  MARK_H,
+  markTops,
   nextEndRows,
+  placeBeside,
   pointWords,
   restWords,
   seatOf,
@@ -50,6 +59,9 @@ import {
   strengthOf,
   tileParts,
   txAtSeat,
+  waitWords,
+  waitingSet,
+  type Box,
   type Drawn,
   type DrawnTx,
   type Face,
@@ -148,14 +160,44 @@ export interface FieldInfo {
   word: string | null;
   hash: string;
   geo: Geometry | null;
+  /** What is on the canvas. */
+  pic: Drawn | null;
 }
 
-/** What the painter is told: the answer's drawn set and its figures. */
+/** What the painter is told: the answer's drawn set, every id it lists, and its figures. */
 interface Scene {
   drawn: Drawn | null;
+  listed: ReadonlySet<string>;
   fig: Figures;
   held: boolean;
 }
+
+/** A tracked transaction and its label in the vessel. */
+export interface Track {
+  n: number;
+  id: string;
+}
+interface Mark extends Track {
+  el: HTMLElement | null;
+  w: number;
+  h: number;
+  css: string;
+  /** Block: the row it stands on and the top of its number, px. */
+  y: number | null;
+  top: number;
+  /** Storm: the place beside the cluster it took last, and the label's box while it has one. */
+  k: number;
+  box: Box | null;
+}
+
+/** A fee tier as the rate line needs it. */
+export type Join = { rate: number; block: number | null };
+/** What the tiers and the table can light in the field. The cell fills it while it stands. */
+export interface FieldLink {
+  point(id: string | null): void;
+  join(t: Join | null): void;
+}
+export const fieldLink = (): FieldLink => ({ point: () => {}, join: () => {} });
 
 class Painter {
   private c: CanvasRenderingContext2D;
@@ -168,11 +210,19 @@ class Painter {
   private org = "";
   private ink = "";
   private ground = "";
+  private trk = "";
 
-  private scene: Scene = { drawn: null, fig: figuresOf(null), held: false };
+  private scene: Scene = { drawn: null, listed: new Set(), fig: figuresOf(null), held: false };
+  private stand: Drawn | null = null;
+  private pic: Drawn | null = null;
   private face: Face = "block";
   private drawable = false;
+  /** Under the pointer in the vessel, and under it in the table. */
   private hover: string | null = null;
+  private lit: string | null = null;
+  private joins: Join | null = null;
+  private marks: Mark[] = [];
+  private labels: Box[] = [];
 
   private raf = 0;
   private running = false;
@@ -188,8 +238,8 @@ class Painter {
   private gustSeed = mulberry32(7);
   private barFill = 0;
 
-  /** What left the newest answer, with the seat it had. */
-  private left = new Map<string, { t: DrawnTx; at: number }>();
+  /** What left the picture, with the seat it had. `waits`: it left the pool, and no block's list has come since. */
+  private left = new Map<string, { t: DrawnTx; at: number; waits: boolean }>();
   /** What a block took: not drawn again while a late answer still lists it. */
   private taken = new Map<string, number>();
 
@@ -222,26 +272,37 @@ class Painter {
     this.org = v("--d");
     this.ink = v("--tx");
     this.ground = v("--sk");
+    this.trk = v("--trk");
     this.relay();
   }
 
   show(scene: Scene) {
     const was = this.scene.drawn;
+    const stood = this.stand;
+    const elsewhere = this.pic !== stood;
     this.scene = scene;
     const now = performance.now();
     for (const [id, x] of this.left) if (now - x.at > REMEMBER_MS) this.left.delete(id);
     for (const [id, at] of this.taken) if (now - at > REMEMBER_MS) this.taken.delete(id);
     if (!scene.drawn) {
       this.left.clear();
+      this.stand = null;
       this.relay();
       return;
     }
     const here = new Set(scene.drawn.txs.map((t) => t.id));
-    const gone = was ? was.txs.filter((t) => !here.has(t.id) && !this.taken.has(t.id)) : [];
-    for (const t of gone) this.left.set(t.id, { t, at: now });
+    for (const t of stood?.txs ?? []) {
+      // a row that richer ones pushed past the collar is still pending: it does not wait
+      if (!t.waits && !here.has(t.id) && !this.taken.has(t.id)) this.left.set(t.id, { t, at: now, waits: !scene.listed.has(t.id) });
+    }
     for (const id of here) this.left.delete(id);
-    // the first answer, and any answer that may not move, is laid out at once
-    if (!was || !this.W || !this.mayMove()) {
+    const stand = waitingSet(scene.drawn, [...this.left.values()].filter((x) => x.waits).map((x) => x.t));
+    this.stand = stand;
+    // what found no place in it is not brought back later
+    const placed = new Set(stand.txs.map((t) => t.id));
+    for (const [id, x] of this.left) x.waits &&= placed.has(id);
+    // the first answer, and any answer that may not move, is laid out at once; so is the first after a plain picture
+    if (!was || elsewhere || !this.W || !this.mayMove()) {
       this.relay();
       return;
     }
@@ -250,12 +311,13 @@ class Painter {
       this.relay();
       return;
     }
-    if (this.face === "block") this.layGrains(scene.drawn, geo);
-    else if (this.face === "storm") this.layClusters(scene.drawn, true);
+    this.pic = stand;
+    if (this.face === "block") this.layGrains(stand, geo);
+    else if (this.face === "storm") this.layClusters(stand, true);
     else {
-      const sig = (d: Drawn) => d.txs.map((t) => t.id).join();
-      if (was && sig(was) !== sig(scene.drawn)) this.crossFade(gone.length);
-      this.parts = tileParts(scene.drawn);
+      const sig = (d: Drawn | null) => d?.txs.map((t) => t.id).join();
+      if (sig(was) !== sig(scene.drawn) || sig(stood) !== sig(stand)) this.crossFade(stood?.txs.filter((t) => !placed.has(t.id) && !this.taken.has(t.id)).length ?? 0);
+      this.parts = tileParts(stand);
     }
     this.wake();
   }
@@ -273,23 +335,26 @@ class Painter {
     this.still();
   }
 
-  /** The reduced-motion preference changed. */
+  /** Whether it may move has changed. */
   still() {
-    if (!this.mayMove()) this.relay();
+    if (!this.mayMove() || this.pic !== this.stand) this.relay();
     else this.wake();
   }
 
-  /** A block's own list of ids: those the field knows fly to `to`. */
+  /** A block's own list of ids: those the field knows fly to `to`, what else waited fades, and the rest settles. */
   mine(ids: readonly string[], to: XY, sinceStroke: number) {
     const d = this.scene.drawn;
-    if (!d) return;
+    const stood = this.stand;
+    if (!d || !stood) return;
     const now = performance.now();
-    const shown = new Map(d.txs.filter((t) => !this.taken.has(t.id)).map((t) => [t.id, t]));
+    const shown = new Map(stood.txs.filter((t) => !this.taken.has(t.id)).map((t) => [t.id, t]));
     const list = flightList(ids, shown, this.left, now);
     const txs = list.map((id) => shown.get(id) ?? (this.left.get(id) as { t: DrawnTx }).t);
     for (const id of ids) this.taken.set(id.toLowerCase(), now);
     for (const id of list) this.left.delete(id);
-    if (!txs.length) return;
+    for (const x of this.left.values()) x.waits = false;
+    this.stand = d;
+    if (!txs.length && stood === d) return;
     if (!this.mayMove() || !this.geo) {
       this.relay();
       return;
@@ -312,6 +377,7 @@ class Painter {
           g.vy[i] = g.y[i];
         }
       }
+      if (stood !== d) this.layGrains(d, this.geo);
     } else if (this.face === "storm") {
       txs.forEach((t, i) => {
         const c = this.clusters.get(t.id) ?? this.newCluster(t, false);
@@ -321,13 +387,24 @@ class Painter {
         const delay = Math.min(T * 0.35, i * 0.012);
         c.fly = { t0: this.T, delay, T: T - delay };
       });
-    } else if (txs.some((t) => shown.has(t.id))) this.crossFade(txs.length);
+      if (stood !== d) this.layClusters(d, true);
+    } else {
+      const out = [...shown.values()].filter((t) => t.waits || this.taken.has(t.id)).length;
+      if (out) this.crossFade(out);
+      this.parts = tileParts(d);
+    }
+    this.pic = d;
     this.wake();
+  }
+
+  /** A drawn transaction by its id. */
+  find(id: string): DrawnTx | null {
+    return this.pic?.txs.find((t) => t.id === id && !this.taken.has(id)) ?? null;
   }
 
   /** The transaction under a point, or null. */
   pick(x: number, y: number): DrawnTx | null {
-    const d = this.scene.drawn;
+    const d = this.pic;
     if (!d || !this.geo) return null;
     let hit: DrawnTx | null = null;
     if (this.face === "block") hit = txAtSeat(this.geo, d, x, y);
@@ -349,10 +426,30 @@ class Painter {
     return hit && !this.taken.has(hit.id) ? hit : null;
   }
 
-  point(id: string | null) {
-    if (id === this.hover) return;
-    this.hover = id;
+  point(id: string | null, by: "hover" | "lit" = "hover") {
+    if (id === this[by]) return;
+    this[by] = id;
     if (!this.running) this.draw();
+  }
+
+  /** The rate line of the tier under the pointer. */
+  join(t: Join | null) {
+    this.joins = t;
+    if (!this.running) this.draw();
+  }
+
+  /** The tracked transactions, after every commit of the cell: its labels may have changed as well. */
+  track(list: readonly Track[], ves: HTMLElement) {
+    const boxOf = (e: HTMLElement): Box => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight });
+    this.labels = [...ves.querySelectorAll<HTMLElement>(".mm-vl:not([data-mm-mark])")].map(boxOf);
+    const was = this.marks;
+    this.marks = list.map((t) => {
+      // none in the tiles, where an outline is all there is
+      const el = ves.querySelector<HTMLElement>(`[data-mm-mark="${t.n}"]`);
+      const old = was.find((m) => m.el === el && m.id === t.id);
+      return old ?? { ...t, el, w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0, css: "", y: null, top: 0, k: 0, box: null };
+    });
+    if (!this.running && (was.length || this.marks.length)) this.draw();
   }
 
   /* ── the loop ───────────────────────────────────────────────────────── */
@@ -414,8 +511,9 @@ class Painter {
     this.clusters.clear();
     this.parts = [];
     this.T = 0;
-    const d = this.scene.drawn;
-    this.geo = d && this.W ? geometryOf(this.W, this.H, d.median, d.limit, d.grains) : null;
+    const a = this.scene.drawn;
+    this.geo = a && this.W ? geometryOf(this.W, this.H, a.median, a.limit, a.grains) : null;
+    const d = (this.pic = this.mayMove() ? this.stand : a);
     if (this.W) this.paintBase();
     if (d && this.geo) {
       if (this.face === "block") this.layGrains(d, this.geo, true);
@@ -432,7 +530,7 @@ class Painter {
   }
 
   private tell() {
-    const d = this.scene.drawn;
+    const d = this.pic;
     const hash = d && this.geo ? layoutHash(this.geo, d) : "";
     const ds = this.cv.dataset;
     ds.face = this.face;
@@ -442,7 +540,50 @@ class Painter {
       word: stateWord({ drawn: d !== null, face: this.face, reduced: readReducedMotion(), drawable: this.drawable, moving: this.running }),
       hash,
       geo: this.geo,
+      pic: d,
     });
+  }
+
+  /* ── the tracked transactions' labels ───────────────────────────────── */
+
+  /** Puts each number level with its row, or each storm label beside its cluster. A label with no place is not shown. */
+  private place() {
+    const { geo } = this;
+    const on = this.marks.map((m) => (geo ? this.find(m.id) : null));
+    if (this.face === "block" && geo) {
+      const seats = on.map((t) => (t && !this.grains.get(t.id)?.fly ? seatOf(geo, t.start).y : null));
+      const here = seats.filter((y): y is number => y !== null);
+      const tops = markTops(here, 0, this.H);
+      this.marks.forEach((m, i) => {
+        m.y = seats[i];
+        if (m.y !== null) m.top = tops.shift() as number;
+        this.set(m, m.y === null ? "" : `visibility:visible;right:0;top:${m.top.toFixed(1)}px`);
+      });
+      return;
+    }
+    const b = this.bar();
+    const area = { x: 4, y: 4, w: b.x - 14, h: this.H - 8 };
+    const taken = [...this.labels];
+    const at = this.marks.map((m, i) => {
+      const c = on[i] && this.face === "storm" ? this.clusters.get(m.id) : undefined;
+      return c && !c.fly && !c.gone ? c : null;
+    });
+    this.marks.forEach((m, i) => {
+      const c = at[i];
+      // clear of the other rings where there is such a place close by, for a label's ground would cut them
+      const rings = at.flatMap((o) => (o && o !== c ? [{ x: o.x - 18, y: o.y - 18, w: 36, h: 36 }] : []));
+      const p = c && (placeBeside(c, m.w, m.h, [...taken, ...rings], area, m.k, 14) ?? placeBeside(c, m.w, m.h, taken, area, m.k));
+      m.box = p && p.box;
+      if (p) {
+        m.k = p.k;
+        taken.push(p.box);
+      }
+      this.set(m, p ? `visibility:visible;left:${p.box.x.toFixed(1)}px;top:${p.box.y.toFixed(1)}px` : "");
+    });
+  }
+
+  private set(m: Mark, css: string) {
+    if (m.el && css !== m.css) m.el.style.cssText = m.css = css;
   }
 
   /* ── block: one grain for about 100 bytes ───────────────────────────── */
@@ -629,7 +770,7 @@ class Painter {
   private drawBlock() {
     const { c, geo } = this;
     if (this.base) c.drawImage(this.base, 0, 0, this.W, this.H);
-    const d = this.scene.drawn;
+    const d = this.pic;
     if (!geo || !d) return;
     const s = geo.g;
     const half = s / 2;
@@ -679,11 +820,38 @@ class Painter {
       c.strokeStyle = this.ink;
       line(PAD.t + geo.fh - end * geo.pitch);
     }
-    const h = this.hover === null ? undefined : this.grains.get(this.hover);
-    if (h && !h.fly && !h.gone) {
+    const seat = this.joins && joinSeat(d, this.joins);
+    if (seat !== null) {
       c.strokeStyle = this.ink;
-      c.globalAlpha = 0.95;
-      for (let i = 0; i < h.x.length; i++) c.strokeRect(h.x[i] - half - 0.5, h.y[i] - half - 0.5, s + 1, s + 1);
+      c.setLineDash([2, 2]);
+      line(PAD.t + geo.fh - Math.floor(seat / geo.cols) * geo.pitch);
+      c.setLineDash([]);
+    }
+    c.fillStyle = c.strokeStyle = this.trk;
+    for (const m of this.marks) {
+      const g = this.grains.get(m.id);
+      if (!g || g.gone) continue;
+      for (const [r, a] of [[half + 1.5, 0.35], [half, 1]]) {
+        c.globalAlpha = a;
+        for (let i = 0; i < g.x.length; i++) c.fillRect(g.x[i] - r, g.y[i] - r, 2 * r, 2 * r);
+      }
+      if (m.y === null) continue;
+      // a caret at the right edge, joined to its number where that had to make room
+      c.beginPath();
+      c.moveTo(right + 0.5, m.y);
+      c.lineTo(right + 4.5, m.y - 3.5);
+      c.lineTo(right + 4.5, m.y + 3.5);
+      c.fill();
+      c.beginPath();
+      c.moveTo(right + 4, m.y);
+      c.lineTo(right + 4, m.top + MARK_H / 2);
+      c.stroke();
+    }
+    c.strokeStyle = this.ink;
+    c.globalAlpha = 0.95;
+    for (const id of [this.hover, this.lit]) {
+      const h = id === null ? undefined : this.grains.get(id);
+      if (h && !h.fly && !h.gone) for (let i = 0; i < h.x.length; i++) c.strokeRect(h.x[i] - half - 0.5, h.y[i] - half - 0.5, s + 1, s + 1);
     }
     c.globalAlpha = 1;
   }
@@ -757,8 +925,7 @@ class Painter {
     c.fillStyle = this.ground;
     c.globalAlpha = dt ? 0.36 : 1;
     c.fillRect(0, 0, W, H);
-    const d = this.scene.drawn;
-    if (!d) return;
+    if (!this.pic) return;
     const { fig } = this.scene;
     const push = clamp01(fig.fullness);
 
@@ -837,7 +1004,7 @@ class Painter {
       const q = cl.fly ? ease(clamp01((this.T - cl.fly.t0 - cl.fly.delay) / cl.fly.T)) : 0;
       const rank = cl.t.rank ?? 4;
       const s = rank === 0 ? 2.2 : 1.6;
-      c.fillStyle = this.hover === id ? this.ink : this.col[rank];
+      c.fillStyle = this.hover === id || this.lit === id ? this.ink : this.col[rank];
       c.globalAlpha = Math.max(0, cl.alpha);
       for (const o of cl.dots) {
         const a = o.a + this.T * o.s * (4 - Math.min(3, rank)) * 0.5;
@@ -845,6 +1012,24 @@ class Painter {
         const yy = cl.y + Math.sin(a) * o.r * 0.8;
         c.fillRect(x + (o.tx - x) * q - s / 2, yy + (o.ty - yy) * q - s / 2, s, s);
       }
+    }
+    c.strokeStyle = this.trk;
+    c.lineWidth = 1.5;
+    for (const m of this.marks) {
+      const cl = this.clusters.get(m.id);
+      if (!cl || cl.fly) continue;
+      c.globalAlpha = Math.max(0, cl.alpha);
+      c.beginPath();
+      c.arc(cl.x, cl.y, 16 + 1.5 * Math.sin(this.T * 3), 0, 6.2832);
+      c.stroke();
+      if (!m.box || m.k < 2) continue;
+      // a label that is not level with its ring is joined to it
+      const [dx, dy] = [m.box.x + (m.k % 2 ? m.w : 0) - cl.x, m.box.y + m.h / 2 - cl.y];
+      const r = 18 / Math.hypot(dx, dy);
+      c.beginPath();
+      c.moveTo(cl.x + dx * r, cl.y + dy * r);
+      c.lineTo(cl.x + dx, cl.y + dy);
+      c.stroke();
     }
     c.globalAlpha = 1;
   }
@@ -868,8 +1053,9 @@ class Painter {
 
   private drawTiles() {
     const { c, W, H } = this;
-    const d = this.scene.drawn;
+    const d = this.pic;
     if (!d) return;
+    const tracked = new Set(this.marks.map((m) => m.id));
     const { top, deep, cw, k } = this.tileBox(d);
     const mid = W / 2;
     c.save();
@@ -898,11 +1084,14 @@ class Painter {
       c.globalAlpha = (first.get(p.tx) as number) >= TILE_COLS / 2 ? 0.42 : 1;
       c.fillStyle = this.col[t.rank ?? 4];
       c.fillRect(p.col * cw + 0.5, top + p.y * k + 0.5, cw - e, Math.max(1, p.h * k - e));
-      if (t.id !== this.hover) return;
+      const at = t.id === this.hover || t.id === this.lit;
+      if (!at && !tracked.has(t.id)) return;
       c.globalAlpha = 1;
-      c.strokeStyle = this.ink;
+      c.strokeStyle = at ? this.ink : this.trk;
+      c.lineWidth = at ? 1 : 2;
       c.strokeRect(p.col * cw + 1, top + p.y * k + 1, cw - 2, Math.max(1, p.h * k - 2));
     });
+    c.lineWidth = 1;
     c.globalAlpha = 0.9;
     c.setLineDash([4, 4]);
     c.strokeStyle = this.org;
@@ -914,9 +1103,17 @@ class Painter {
     c.setLineDash([]);
     c.globalAlpha = 1;
     if (this.fade) {
+      // both pictures let the ground through, so each is given its share and the two are added: what is the same in both does not change
       const p = clamp01(this.fade.t / this.fade.T);
-      c.globalAlpha = 1 - p * p * (3 - 2 * p);
+      const old = 1 - p * p * (3 - 2 * p);
+      c.fillStyle = "#000";
+      c.globalAlpha = 1 - old;
+      c.globalCompositeOperation = "destination-in";
+      c.fillRect(0, 0, W, H);
+      c.globalAlpha = old;
+      c.globalCompositeOperation = "lighter";
       c.drawImage(this.fade.from, 0, 0, W, H);
+      c.globalCompositeOperation = "source-over";
       c.globalAlpha = 1;
     }
   }
@@ -926,7 +1123,8 @@ class Painter {
     c.setTransform(this.k, 0, 0, this.k, 0, 0);
     c.lineWidth = 1;
     if (this.face !== "storm" || !dt) c.clearRect(0, 0, this.W, this.H);
-    if (this.face === "block" || !this.scene.drawn) this.drawBlock();
+    if (this.marks.length) this.place();
+    if (this.face === "block" || !this.pic) this.drawBlock();
     else if (this.face === "storm") this.drawStorm(dt);
     else this.drawTiles();
   }
@@ -947,7 +1145,8 @@ function landingOf(ves: HTMLElement, height: number): XY {
   return { x: x - v.left, y: f.top + f.height / 2 - v.top };
 }
 
-const sameInfo = (a: FieldInfo, b: FieldInfo) => a.word === b.word && a.hash === b.hash && a.geo === b.geo;
+const sameInfo = (a: FieldInfo, b: FieldInfo) => a.word === b.word && a.hash === b.hash && a.geo === b.geo && a.pic === b.pic;
+const NO_IDS: ReadonlySet<string> = new Set();
 
 export interface ProjectedCellProps {
   /** The held answer, or null. The same object until the next answer. */
@@ -962,6 +1161,9 @@ export interface ProjectedCellProps {
   height: number | null;
   /** The id list of each block that arrived this session. */
   mined: ReadonlyMap<number, readonly string[]>;
+  /** The tracked transactions. The same array until one is added or removed. */
+  tracks: readonly Track[];
+  link: FieldLink;
   chip: React.ReactNode;
 }
 
@@ -969,18 +1171,19 @@ export interface ProjectedCellProps {
  * Memoised: the page re-renders every second for its ages, and nothing here
  * depends on the second.
  */
-export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason, held, note, height, mined, chip }: ProjectedCellProps) {
+export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason, held, note, height, mined, tracks, link, chip }: ProjectedCellProps) {
   const id = React.useId();
   const cv = React.useRef<HTMLCanvasElement>(null);
   const ves = React.useRef<HTMLDivElement>(null);
   const tip = React.useRef<HTMLSpanElement>(null);
   const painter = React.useRef<Painter | null>(null);
   const [face, setFace] = React.useState<Face>("block");
-  const [info, setInfo] = React.useState<FieldInfo>({ word: null, hash: "", geo: null });
+  const [info, setInfo] = React.useState<FieldInfo>({ word: null, hash: "", geo: null, pic: null });
   const reduced = useReducedMotion();
 
   const drawn = React.useMemo(() => (answer ? drawnSet(answer) : null), [answer]);
   const fig = React.useMemo(() => figuresOf(answer), [answer]);
+  const listed = React.useMemo(() => (answer ? new Set(answer.rows.map((r) => r.txid)) : NO_IDS), [answer]);
 
   React.useEffect(() => {
     const c = cv.current;
@@ -990,18 +1193,25 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     const ro = new ResizeObserver(() => p.resize());
     ro.observe(c);
     const off = observeDrawable(c, (on) => p.setDrawable(on));
+    link.point = (x) => p.point(x, "lit");
+    link.join = (t) => p.join(t);
     return () => {
+      Object.assign(link, fieldLink());
       off();
       ro.disconnect();
       p.destroy();
       painter.current = null;
     };
-  }, []);
+  }, [link]);
 
   const still = held !== "";
-  React.useEffect(() => painter.current?.show({ drawn, fig, held: still }), [drawn, fig, still]);
+  React.useEffect(() => painter.current?.show({ drawn, listed, fig, held: still }), [drawn, listed, fig, still]);
   React.useEffect(() => painter.current?.setFace(face), [face]);
   React.useEffect(() => painter.current?.still(), [reduced]);
+  // no list of dependencies: a commit of this cell can move the labels that the marks keep clear of
+  React.useEffect(() => {
+    if (ves.current) painter.current?.track(tracks, ves.current);
+  });
 
   // The stroke starts in the commit that moves the height; the block's own list
   // comes a read later, and a flight ends when the stroke does.
@@ -1018,7 +1228,6 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     }
   }, [mined]);
 
-  const drawnNow = React.useRef<Drawn | null>(null);
   /** The pointer, in the vessel's coordinates; null while it is elsewhere. */
   const at = React.useRef<(XY & { touch: boolean; id?: string }) | null>(null);
   const point = React.useCallback(() => {
@@ -1028,7 +1237,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
     const p = at.current;
     // a finger is gone after its tap, so what it found is kept by id (a cluster drifts
     // away from the point), and a tap that found nothing leaves no point behind
-    const t = (p && (p.id ? drawnNow.current?.txs.find((x) => x.id === p.id) : painter.current?.pick(p.x, p.y))) || null;
+    const t = (p && (p.id ? painter.current?.find(p.id) : painter.current?.pick(p.x, p.y))) || null;
     if (p?.touch && t) p.id = t.id;
     else if (p?.touch) at.current = null;
     painter.current?.point(t ? t.id : null);
@@ -1053,10 +1262,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   React.useEffect(() => {
     if (at.current) at.current.id = undefined;
   }, [face]);
-  React.useEffect(() => {
-    drawnNow.current = drawn;
-    point();
-  }, [point, face, drawn]);
+  React.useEffect(point, [point, face, drawn]);
 
   const onKey = (e: React.KeyboardEvent) => {
     const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number | undefined>)[e.key];
@@ -1070,14 +1276,17 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   const words = !answer
     ? UNAVAILABLE_WORDS[reason ?? "loading"]
     : !drawn
-      ? "no model · the node reported no block weight limit"
+      ? NO_MODEL_WORDS
       : answer.total === 0
         ? "nothing pending"
         : "";
   const h = height === null ? DASH : fI(height);
-  const rest = drawn ? restWords(drawn) : "";
-  const geo = info.geo;
-  const tops = geo && drawn ? labelTops(geo, nextEndRows(geo, drawn)) : null;
+  const { geo } = info;
+  const pic = drawn && info.pic;
+  const rest = pic ? restWords(pic) : "";
+  const tops = geo && pic ? labelTops(geo, nextEndRows(geo, pic)) : null;
+  const waits = pic ? pic.txs.filter((t) => t.waits).length : 0;
+  const word = waits ? waitWords(waits, answer?.tip != null && height !== null && answer.tip >= height) : info.word;
   const lip = drawn ? `lip · the median · ${fig.median}` : "";
   const narrow = geo !== null && geo.w < NARROW_W;
   const collar = drawn ? `collar · the limit · ${(drawn.limit / 1000).toFixed(1)} KB` : "";
@@ -1100,9 +1309,9 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
               </button>
             ))}
           </span>
-          {info.word ? (
-            <span className="mm-fig" data-mm-f="state">
-              {info.word}
+          {word ? (
+            <span className="mm-fig mm-word" data-mm-f="state">
+              {word}
             </span>
           ) : null}
         </span>
@@ -1153,6 +1362,13 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
             {held}
           </span>
         ) : null}
+        {tops && face !== "tiles"
+          ? tracks.map((t) => (
+              <span key={`${face}-${t.n}-${t.id}`} className={`mm-vl mm-mk${face === "block" ? " mm-mk--n" : ""}`} data-mm-mark={t.n}>
+                {face === "block" ? t.n : `tracked · ${t.n}`}
+              </span>
+            ))
+          : null}
         <span className="mm-tip" ref={tip} hidden />
       </div>
 

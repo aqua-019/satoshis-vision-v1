@@ -3,6 +3,8 @@
  * strip, the chrome row, the chain ribbon and the eight-block forecast (MM-1,
  * XMRIRISH-20261221-24), and beside the chain the projected block in its three
  * faces (MM-2, XMRIRISH-20261221-31; `Field.tsx` paints it), on live data.
+ * MM-3 (XMRIRISH-20261222-32) adds the find box, the tracked lane, the fee tiers
+ * and the pending table, each in its own file.
  *
  * Reached ONLY through `/live/mempool?mm=1` (pages/MempoolPage.tsx), as its own
  * lazy chunk with its own stylesheet; nothing links to it. Every rule in
@@ -35,10 +37,17 @@ import { readReducedMotion } from "@/design/useReducedMotion";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { R } from "../../scripts/routes.mjs";
 import { useMmReads } from "./reads";
-import { ProjectedCell } from "./Field";
+import { ProjectedCell, fieldLink } from "./Field";
+import { Chip, bring } from "./bits";
+import { Find } from "./Find";
+import { Lane, useLane } from "./Lane";
+import { Table } from "./Table";
+import { Tiers } from "./Tiers";
 import {
   DASH,
+  UNAVAILABLE_WORDS,
   buildPage,
+  fAge,
   fI,
   freshFeed,
   ageNote,
@@ -50,7 +59,6 @@ import {
   type ProjectedSlab,
   type QueuedSlab,
   type RibbonItem,
-  type Src,
   type StripCell,
 } from "./model";
 import "./moneromempool.css";
@@ -79,24 +87,6 @@ function useNow(): number {
     };
   }, []);
   return now;
-}
-
-const SRC_WORD: Record<Src, string> = {
-  node: "node",
-  network: "network",
-  model: "model",
-  derived: "derived",
-  recorded: "recorded",
-  session: "session",
-};
-
-function Chip({ src }: { src: Src }) {
-  return (
-    <span className="mm-pv" data-src={src}>
-      <i aria-hidden="true" />
-      {SRC_WORD[src]}
-    </span>
-  );
 }
 
 /** One element for good: the projected cell is memoised on its props. */
@@ -348,6 +338,8 @@ function endStroke(el: HTMLElement) {
   el.style.removeProperty("--dx");
 }
 
+const and = (ns: readonly number[]): string => (ns.length < 2 ? ns.join() : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+
 function Ribbon({
   items,
   newest,
@@ -355,6 +347,8 @@ function Ribbon({
   unlock,
   medianAt,
   assumptionsId,
+  holds,
+  found,
 }: {
   items: RibbonItem[];
   newest: number | null;
@@ -362,6 +356,10 @@ function Ribbon({
   unlock: number;
   medianAt: number | null;
   assumptionsId: string;
+  /** The numbers of the tracked transactions each block holds, by height. */
+  holds: ReadonlyMap<number, readonly number[]>;
+  /** The block find was asked for. A new object each time. */
+  found: { height: number } | null;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const pos = React.useRef(new Map<string, number>());
@@ -395,6 +393,16 @@ function Ribbon({
     pos.current = new Map(els.map((e) => [e.dataset.key as string, e.offsetLeft]));
   });
 
+  React.useEffect(() => {
+    const rb = ref.current;
+    const slab = found && rb?.querySelector<HTMLElement>(`[data-key="${found.height}"]`);
+    if (!rb || !slab) return;
+    const r = rb.getBoundingClientRect();
+    const s = slab.getBoundingClientRect();
+    rb.scrollBy((s.left + s.right - r.left - r.right) / 2, 0);
+    bring(slab);
+  }, [found]);
+
   const onEnd = React.useCallback((e: React.AnimationEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) endStroke(e.currentTarget);
   }, []);
@@ -420,14 +428,17 @@ function Ribbon({
           );
         }
         if (it.kind === "mined") {
+          const ns = holds.get(it.height);
           return (
             <div
               key={it.key}
               className="mm-it"
               data-key={it.key}
               data-kind="mined"
+              data-tracked={ns?.join()}
+              data-found={found?.height === it.height ? 1 : undefined}
               role="listitem"
-              aria-label={it.label}
+              aria-label={it.label + (ns ? `; holds tracked ${and(ns)}` : "")}
               title={it.audit ? it.audit.title : undefined}
               onAnimationEnd={onEnd}
             >
@@ -486,6 +497,9 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const reads = useMmReads(newest);
   const now = useNow();
   const [agg, setAgg] = React.useState<Agg>("median");
+  const [link] = React.useState(fieldLink);
+  const [goal, setGoal] = React.useState<{ id: string } | null>(null);
+  const [found, setFound] = React.useState<{ height: number } | null>(null);
   const assumptionsId = React.useId();
 
   const { blocks: sb, network: sn } = data.status;
@@ -529,6 +543,27 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   );
 
   const qs = page.queue;
+  const answer = qs.kind === "unavailable" ? null : qs.answer;
+  const unlisted = qs.kind === "unavailable" ? UNAVAILABLE_WORDS[qs.reason] : "";
+  const note = queueNote(qs);
+  const next = page.newest === null ? null : page.newest + 1;
+  const refS = page.mean ?? (data.blockTarget > 0 ? data.blockTarget : null);
+  const { market } = data.status;
+  const price = market.at !== null && data.price > 0 ? data.price : null;
+
+  // the pool's answer can know a newer block than the block list: confirmations are counted from that one
+  const tip = Math.max(newest ?? 0, answer?.tip ?? 0) || null;
+  const follow = useLane(reads, newest);
+  const inBlocks = follow.lane.flatMap((t) => (t.height === null ? [] : [[t.height, t.n] as const]));
+  const inBlocksSig = inBlocks.join(";");
+  const holds = React.useMemo(() => {
+    const m = new Map<number, number[]>();
+    for (const [h, n] of inBlocks) m.set(h, [...(m.get(h) ?? []), n]);
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- its signature says all of it
+  }, [inBlocksSig]);
+  const onRow = React.useCallback((id: string) => setGoal({ id }), []);
+  const onBlock = React.useCallback((height: number | null) => setFound(height === null ? null : { height }), []);
 
   return (
     <PageShell width="fluid">
@@ -552,6 +587,17 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             ))}
           </span>
         </span>
+        <Find
+          answer={answer}
+          blocks={data.blocks}
+          newest={tip}
+          staleAt={blocksStaleAt}
+          now={now}
+          look={follow.look}
+          follow={follow}
+          onRow={onRow}
+          onBlock={onBlock}
+        />
       </div>
 
       <div className="mm-row">
@@ -581,7 +627,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             Pending rates are fee ÷ weight (pcn/wt), from the queue model. Mined rates are fee ÷ blob bytes (pcn/B), from the
             recorded fee rows. The two are never mixed.
           </p>
-          <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} />
+          <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} holds={holds} found={found} />
           {page.forecast.kind === "cells" ? (
             <ForecastRow cells={page.forecast.cells} />
           ) : (
@@ -604,17 +650,51 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
               <p>No projection is held, so there are no assumptions to show.</p>
             )}
           </details>
+          <Lane
+            follow={follow}
+            newest={tip}
+            now={now}
+            unlock={unlock}
+            refS={refS}
+            answer={answer}
+            listAt={reads.queue.last?.at ?? 0}
+            unlisted={unlisted}
+            held={ageNote(qs)}
+          />
         </section>
         <ProjectedCell
-          answer={qs.kind === "unavailable" ? null : qs.answer}
+          answer={answer}
           reason={qs.kind === "unavailable" ? qs.reason : null}
           held={ageNote(qs)}
-          note={queueNote(qs)}
-          height={page.newest === null ? null : page.newest + 1}
+          note={note}
+          height={next}
           mined={reads.mined}
+          tracks={follow.tracks}
+          link={link}
           chip={MODEL_CHIP}
         />
       </div>
+
+      <Tiers
+        answer={answer}
+        unlisted={unlisted}
+        note={answer ? note : ""}
+        refS={refS}
+        height={next}
+        price={price}
+        priceNote={price !== null && market.at !== null && market.phase === "stale" ? `price ${fAge(now - market.at / 1000)} old` : ""}
+        link={link}
+      />
+      <Table
+        list={answer ? reads.queue.last : null}
+        unlisted={unlisted}
+        note={answer ? note : ""}
+        refS={refS}
+        follow={follow}
+        tracks={follow.tracks}
+        goal={goal}
+        link={link}
+      />
     </div>
     </PageShell>
   );
