@@ -2422,17 +2422,18 @@ const CHUNK_BAND = 4;
  * file that fails any of those is NOT carved out: it stays in the aggregates,
  * where it reds them. The chunk count is NOT carved: the chunk is real.
  *
- * Measured on the final MM-2 tree (XMRIRISH-20261221-31: the projected block and
- * its canvas painter joined the same chunk and the same sheet; Node 22, zlib level 9):
- *   assets/mm-*.js    raw 56,003 · gzip 19,659   (MM-1: 29,064 · 9,794)
- *   assets/mm-*.css   gzip 3,782                (MM-1: 3,204)
+ * Measured on the final MM-3 tree (XMRIRISH-20261222-32: the fee tiers, the pending
+ * table, find and the tracked lane joined the same chunk and the same sheet; Node 22,
+ * zlib level 9):
+ *   assets/mm-*.js    raw 96,585 · gzip 33,667   (MM-2: 56,003 · 19,659)
+ *   assets/mm-*.css   gzip 6,007                (MM-2: 3,782)
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 64_404,
-  jsGz: 22_608,
-  cssGz: 4_350,
+  jsRaw: 111_073,
+  jsGz: 38_718,
+  cssGz: 6_909,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));

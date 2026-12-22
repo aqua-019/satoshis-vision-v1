@@ -1,7 +1,8 @@
 /**
- * moneromempool/reads.ts — every request the MoneroMempool page makes (MM-1).
+ * moneromempool/reads.ts — every request the MoneroMempool page makes (MM-1; the
+ * lookups are MM-3's).
  *
- * Exactly three kinds, and nothing else (the handoff's cost line):
+ * What the page reads by itself (`useMmReads`), and nothing else:
  *
  *   /api/xmr/mempool/queue                   the "fast" tier, the pool cadence
  *                                             the live feed already polls at;
@@ -16,11 +17,22 @@
  * block read is a one-off fetch started by an arrival, not a timer. Parsing
  * and every judgement about what an answer means live in `model.ts`, which has
  * no network; this file only holds answers and the time each arrived.
+ *
+ * What a reader asks for (`useLookups`):
+ *
+ *   /api/xmr/tx/<64 hex>                      find, for an id that is not on the page;
+ *                                             the lane, when `track.ts` says it is due
+ *   /api/xmr/block/<height or 64 hex>         find, for a block the feed does not hold
+ *
+ * None of these is sent twice within 15 s, whoever asks. Ids and answers stay in
+ * memory: nothing is stored or logged, and `no-store` keeps them out of the
+ * browser's own cache.
  */
 
 import * as React from "react";
 import { usePolling } from "@/data/usePolling";
 import { getJSON } from "@/data/http";
+import { ASK_GAP_S, parseChainTx, parseFoundBlock, type Asked, type ChainTx, type FoundBlock, type Tracked } from "./track";
 import {
   QUEUE_MAX_AGE_S,
   auditSession,
@@ -51,9 +63,11 @@ export interface MmReads {
   /** Each block that arrived this session, by height, with its own list of ids: the
    *  audit's read, handed on whole (MM-2). No second request is made for it. */
   mined: ReadonlyMap<number, readonly string[]>;
+  /** The newest height whose list has come, has failed, or is not going to be read. */
+  settled: number | null;
 }
 
-const nowS = () => Date.now() / 1000;
+export const nowS = () => Date.now() / 1000;
 
 /** Projections held for the session audit: ~150 s of fast-tier answers. */
 const MAX_PROJECTIONS = 64;
@@ -81,6 +95,7 @@ export function useMmReads(newest: number | null): MmReads {
   const [fees, setFees] = React.useState<Held<FeeRow> | null>(null);
   const [sessionAudits, setSessionAudits] = React.useState<ReadonlyMap<number, Audit>>(() => new Map());
   const [mined, setMined] = React.useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
+  const [settled, setSettled] = React.useState<number | null>(null);
 
   const newestRef = React.useRef(newest);
   newestRef.current = newest;
@@ -95,8 +110,8 @@ export function useMmReads(newest: number | null): MmReads {
       setQueue((q) => ({ last: q.last, outcome: parsed.why }));
       return false;
     }
-    setQueue({ last: { answer: parsed.answer, at }, outcome: "ok" });
     const h = newestRef.current;
+    setQueue({ last: { answer: parsed.answer, at, newest: parsed.answer.tip ?? h }, outcome: "ok" });
     if (h !== null) {
       const p = projectionOf(parsed.answer, h + 1, at);
       if (p) {
@@ -139,10 +154,14 @@ export function useMmReads(newest: number | null): MmReads {
   React.useEffect(() => {
     const prev = seenNewest.current;
     seenNewest.current = newest;
-    if (newest === null || prev === null || newest <= prev) return;
+    if (newest === null) return;
     const H = newest;
+    const settle = () => setSettled((h) => Math.max(h ?? 0, H));
     const t0 = nowS();
-    if (!projections.current.some((p) => p.height === H && t0 - p.t <= QUEUE_MAX_AGE_S)) return;
+    if (prev === null || H <= prev || !projections.current.some((p) => p.height === H && t0 - p.t <= QUEUE_MAX_AGE_S)) {
+      settle();
+      return;
+    }
     const ctrl = new AbortController();
     inFlight.current.add(ctrl);
     void (async () => {
@@ -150,7 +169,9 @@ export function useMmReads(newest: number | null): MmReads {
         signal: ctrl.signal,
       });
       inFlight.current.delete(ctrl);
-      if (ctrl.signal.aborted || raw === null || typeof raw !== "object") return;
+      if (ctrl.signal.aborted) return;
+      settle();
+      if (raw === null || typeof raw !== "object") return;
       // The list must be the block's whole list: an absent `tx_hashes` reads
       // as [] on the wire, so its length is checked against the header count
       // (the recorder's `blockFacts` rule).
@@ -166,5 +187,89 @@ export function useMmReads(newest: number | null): MmReads {
     })();
   }, [newest]);
 
-  return { queue, record, fees, sessionAudits, mined };
+  return { queue, record, fees, sessionAudits, mined, settled };
+}
+
+/* ── one id at a time ──────────────────────────────────────────────────── */
+
+/** `none` for a 404, `failed` for everything that is no answer: the two must never read alike. */
+export type Heard<T> = T | "none" | "failed";
+/** What was heard, and when it was asked for: up to 15 s ago, when nothing new was sent. */
+export interface Lookup<T> {
+  at: number;
+  got: Heard<T>;
+}
+export interface Lookups {
+  /** The last word on each id as a transaction. */
+  asked: ReadonlyMap<string, Asked>;
+  tx(id: string): Promise<Lookup<ChainTx>>;
+  block(ref: number | string): Promise<Lookup<FoundBlock>>;
+  /** An id is tracked now: a word on it from over 15 s ago does not count, unless it named the block. */
+  renew(id: string): void;
+}
+
+/** Longer than the route itself may run. */
+const LOOKUP_LIMIT_MS = 35_000;
+
+async function ask<T>(path: string, read: (raw: unknown) => T | null): Promise<Heard<T>> {
+  try {
+    const r = await fetch(path, { cache: "no-store", signal: AbortSignal.timeout(LOOKUP_LIMIT_MS) });
+    if (r.status === 404) return "none";
+    return (r.ok ? read(await r.json()) : null) ?? "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+/** `lane`: what is tracked now. Whatever else was asked about is forgotten at the next lookup. */
+export function useLookups(newest: number | null, lane: React.MutableRefObject<readonly Tracked[]>): Lookups {
+  const [asked, setAsked] = React.useState<ReadonlyMap<string, Asked>>(() => new Map());
+  const tip = React.useRef(newest);
+  tip.current = newest;
+  const sent = React.useRef(new Map<string, { at: number; done: boolean; got: Promise<unknown> }>());
+
+  // made once: an answer must not hand every component that can ask a new function
+  const ways = React.useMemo(() => {
+    /** The one place a lookup is sent from. */
+    const once = <T,>(path: string, read: (raw: unknown) => T | null) => {
+      const now = nowS();
+      for (const [p, s] of sent.current) if (s.done && now - s.at >= ASK_GAP_S) sent.current.delete(p);
+      const had = sent.current.get(path);
+      if (had) return { at: had.at, got: had.got as Promise<Heard<T>>, fresh: false };
+      const got = ask(path, read);
+      const s = { at: now, done: false, got };
+      sent.current.set(path, s);
+      void got.then(() => (s.done = true));
+      return { at: now, got, fresh: true };
+    };
+    const note = (id: string, now: number, a: Partial<Asked>) =>
+      setAsked((m) => {
+        const next = new Map([...m].filter(([k, v]) => v.busy || now - v.at < ASK_GAP_S || lane.current.some((t) => t.id === k)));
+        next.set(id, { at: now, newest: null, got: null, busy: false, ...m.get(id), ...a });
+        return next;
+      });
+    return {
+      async tx(id: string) {
+        const s = once(`/api/xmr/tx/${id}`, (raw) => parseChainTx(raw, id));
+        if (s.fresh) note(id, s.at, { at: s.at, newest: tip.current, busy: true });
+        const got = await s.got;
+        if (s.fresh) note(id, s.at, { got, busy: false });
+        return { at: s.at, got };
+      },
+      async block(ref: number | string) {
+        const s = once(`/api/xmr/block/${ref}`, (raw) => parseFoundBlock(raw, ref));
+        return { at: s.at, got: await s.got };
+      },
+      renew(id: string) {
+        setAsked((m) => {
+          const a = m.get(id);
+          if (!a || a.busy || nowS() - a.at < ASK_GAP_S || (typeof a.got === "object" && a.got?.height != null)) return m;
+          const next = new Map(m);
+          next.delete(id);
+          return next;
+        });
+      },
+    };
+  }, [lane]);
+  return { ...ways, asked };
 }

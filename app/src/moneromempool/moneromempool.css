@@ -29,6 +29,8 @@
   --t3: #c96a1f;
   --t4: #8a5a2b;
   --fo: #5b9dff;
+  --trk: #ffd9b8;
+  --hv: rgba(var(--ink), 0.05);
   --i85: rgba(var(--ink), 0.88);
   --i60: rgba(var(--ink), 0.8);
   --i50: rgba(var(--ink), 0.72);
@@ -199,7 +201,7 @@
 }
 .mm .mm-seg {
   display: inline-flex;
-  padding: 2px;
+  padding: 1px;
   gap: 2px;
   border-radius: 5px;
   background: var(--sf2);
@@ -213,6 +215,7 @@
   background: none;
   border: 0;
   margin: 0;
+  min-height: 24px;
   padding: 2px 8px;
   border-radius: 3px;
   cursor: pointer;
@@ -225,6 +228,127 @@
 .mm .mm-seg button:focus-visible {
   outline: 2px solid var(--fo);
   outline-offset: 1px;
+}
+
+/* ── buttons and keys ──────────────────────────────────────────────────── */
+.mm .mm-btn {
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sf2);
+  box-shadow: var(--ring);
+  color: var(--i85);
+  font: 12px var(--fm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mm .mm-btn:hover {
+  background: var(--sf3);
+  color: var(--tx);
+}
+.mm .mm-btn:disabled {
+  background: none;
+  color: var(--i35);
+  cursor: default;
+}
+.mm button:focus-visible,
+.mm summary:focus-visible,
+.mm .mm-n:focus-visible,
+.mm select:focus-visible {
+  outline: 2px solid var(--fo);
+  outline-offset: 1px;
+}
+.mm kbd {
+  padding: 0 5px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--ln2);
+  color: var(--i50);
+  font: 12px/18px var(--fm);
+}
+
+/* ── find ──────────────────────────────────────────────────────────────────
+   In the chrome row's free space; under 700px a row of its own. Between that and
+   891px the switch beside it goes under it, or the line in the box would be cut. */
+.mm .mm-find {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 6px;
+  min-width: 0;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mm .mm-in {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: var(--sk);
+  box-shadow: inset 0 0 0 1px var(--ln2);
+  color: var(--d);
+}
+.mm .mm-in:focus-within {
+  box-shadow: inset 0 0 0 1px var(--i60), 0 0 0 2px var(--bg), 0 0 0 4px var(--fo);
+}
+.mm .mm-in input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--tx);
+  font: 13px var(--fm);
+}
+.mm .mm-in input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+/* a phone's box has 16 px type, which is too wide for this line */
+.mm .mm-in input::placeholder {
+  color: var(--i35);
+  opacity: 1;
+  font-size: 12px;
+}
+.mm .mm-gauge {
+  flex: none;
+  color: var(--i50);
+}
+.mm .mm-gauge[data-full="1"] {
+  color: var(--d);
+}
+.mm .mm-find .mm-btn {
+  height: 30px;
+}
+/* as high as the answer's button, so an answer moves nothing below it */
+.mm .mm-ans {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 24px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mm .mm-warn {
+  color: var(--i50);
+  font: 13px/1.4 var(--fs);
+}
+.mm .mm-find:focus-within + .mm-ans .mm-warn {
+  color: var(--ac);
+}
+.mm .mm-said {
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+.mm .mm-n {
+  color: var(--trk);
+  font-weight: 500;
 }
 
 /* ── the row and its cells ─────────────────────────────────────────────── */
@@ -256,7 +380,8 @@
   letter-spacing: 0.1em;
   color: var(--tx);
 }
-.mm .mm-srcs {
+.mm .mm-srcs,
+.mm .mm-from {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px 10px;
@@ -572,6 +697,21 @@
   color: var(--ac);
 }
 
+/* a slab that holds a tracked transaction, and the one find was asked for */
+.mm .mm-it[data-tracked] .mm-face::after,
+.mm .mm-it[data-found] .mm-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--trk);
+}
+.mm .mm-it[data-found] .mm-face::after {
+  border-color: var(--tx);
+}
+.mm .mm-it[data-tracked][data-found] .mm-face::after {
+  box-shadow: inset 0 0 0 2px var(--trk);
+}
+
 /* dividers */
 .mm .mm-dv {
   align-self: stretch;
@@ -658,7 +798,10 @@
   font: 12px/1.5 var(--fm);
   color: var(--i50);
 }
+/* 24 px to press, in the place of an 18 px line */
 .mm .mm-asm summary {
+  margin: -3px 0;
+  line-height: 24px;
   cursor: pointer;
   color: var(--i60);
 }
@@ -668,6 +811,161 @@
 .mm .mm-asm p,
 .mm .mm-asm ul {
   margin-top: 6px;
+}
+
+/* ── the tracked lane ──────────────────────────────────────────────────── */
+.mm .mm-lane {
+  margin-top: 14px;
+}
+.mm .mm-ll,
+.mm .mm-four,
+.mm .mm-rates {
+  padding: 0;
+  list-style: none;
+}
+.mm .mm-lr {
+  display: grid;
+  grid-template-columns: 8px auto auto minmax(0, 1fr) 24px;
+  gap: 5px 10px;
+  align-items: center;
+  padding: 8px 0;
+  box-shadow: inset 0 -1px 0 var(--ln);
+  color: var(--i60);
+  font: 12px var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-id {
+  grid-column: 2 / 4;
+  color: var(--tx);
+  white-space: nowrap;
+}
+.mm .mm-lt {
+  justify-self: end;
+}
+.mm .mm-lf {
+  grid-area: 3 / 2;
+  color: var(--d);
+  white-space: nowrap;
+}
+.mm .mm-ls {
+  grid-area: 2 / 2 / auto / -1;
+}
+.mm .mm-ls i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 7px;
+  border-radius: 1px;
+  background: var(--i35);
+}
+.mm .mm-lr[data-now="1"] .mm-ls {
+  color: var(--tx);
+}
+.mm .mm-lr[data-now="1"] .mm-ls i {
+  background: var(--d);
+}
+.mm .mm-lr[data-state="unlocked"] .mm-ls i {
+  background: var(--trk);
+}
+.mm .mm-x {
+  grid-area: 1 / 5;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--i50);
+  font: 16px/1 var(--fm);
+  cursor: pointer;
+}
+.mm .mm-x:hover {
+  background: var(--hv);
+  color: var(--tx);
+}
+.mm .mm-l2 {
+  display: contents;
+}
+.mm .mm-l2 > [data-mm-k="size"] {
+  grid-area: 3 / 3;
+  white-space: nowrap;
+}
+.mm .mm-l2 > [data-mm-k="seen"] {
+  grid-column: 4 / -1;
+}
+.mm .mm-rail {
+  display: flex;
+  flex: 1 1 260px;
+  grid-column: 2 / -1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: var(--i50);
+}
+.mm .mm-rs {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--ln);
+  line-height: 20px;
+}
+.mm .mm-rs--q {
+  outline: 1px dashed var(--i20);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+.mm .mm-rs[data-on] {
+  outline: 0;
+  background: var(--trk);
+  box-shadow: none;
+  color: #1a0d02;
+  font-weight: 500;
+}
+.mm .mm-rs--m[data-on] {
+  background: var(--d);
+}
+.mm .mm-rd {
+  flex: none;
+  height: 24px;
+  margin: 0 3px;
+  border-left: 1px dashed rgba(var(--drgb), 0.8);
+}
+.mm .mm-rk {
+  display: flex;
+  flex: 1 1 60px;
+  gap: 2px;
+  min-width: 38px;
+}
+.mm .mm-rk i {
+  flex: 1;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--i10);
+}
+.mm .mm-rk i[data-on] {
+  background: var(--d);
+}
+.mm .mm-rail[data-done] .mm-rk i {
+  background: var(--trk);
+}
+.mm .mm-rn {
+  margin-left: 5px;
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
+}
+.mm .mm-le {
+  color: var(--i50);
+  font: 12px/1.6 var(--fm);
+}
+.mm .mm-le b {
+  color: var(--i85);
+  font-weight: 500;
+}
+@container mm (max-width: 340px) {
+  .mm .mm-rs {
+    padding: 0 3px;
+  }
 }
 
 /* ── the projected block ───────────────────────────────────────────────── */
@@ -682,6 +980,14 @@
   align-items: center;
   gap: 4px 10px;
   margin-left: auto;
+}
+/* one width whatever it says: the head's height and the place of the switch do not depend on the word */
+.mm .mm-word {
+  width: 37ch;
+  max-width: 100%;
+}
+.mm .mm-proj .mm-rt {
+  margin-left: 0;
 }
 .mm .mm-ves {
   position: relative;
@@ -726,6 +1032,18 @@
 }
 .mm .mm-vl.mm-stale {
   color: var(--ac);
+}
+/* a tracked transaction's: the painter gives it its place, and hides it where there is none */
+.mm .mm-mk {
+  visibility: hidden;
+  color: var(--trk);
+}
+.mm .mm-vl.mm-mk--n.mm-mk--n {
+  width: 8px;
+  padding: 0;
+  background: none;
+  line-height: 14px;
+  letter-spacing: 0;
 }
 /* its first figure may not leave the vessel: it takes a second row, clear of the
    storm's bar; over the block, where there is no second row, its end goes */
@@ -852,7 +1170,392 @@
   background: var(--tx);
 }
 
+/* ── the fee tiers ─────────────────────────────────────────────────────── */
+.mm [data-tier="0"] {
+  --c: var(--t1);
+}
+.mm [data-tier="1"] {
+  --c: var(--t2);
+}
+.mm [data-tier="2"] {
+  --c: var(--t3);
+}
+.mm [data-tier="3"],
+.mm .mm-one {
+  --c: var(--t4);
+}
+.mm .mm-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mm .mm-tier i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--c);
+}
+.mm .mm-four {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--ln);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-card,
+.mm .mm-one {
+  position: relative;
+  min-width: 0;
+  padding: 11px 11px 10px 14px;
+  background: var(--sf);
+}
+.mm .mm-card:hover {
+  background: var(--sf2);
+}
+.mm .mm-card::before,
+.mm .mm-one::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--c);
+}
+.mm .mm-card .mm-tier {
+  color: var(--tx);
+  font: 500 12px var(--fm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mm .mm-pos {
+  margin-top: 5px;
+  color: var(--i85);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.mm .mm-big {
+  margin-top: 5px;
+  color: var(--d);
+  font: 500 20px/1.3 var(--fm);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.mm .mm-big small {
+  color: var(--i50);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.mm .mm-cost {
+  margin-top: 2px;
+  color: var(--i60);
+  font: 12px/1.5 var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-dot {
+  font-style: normal;
+}
+.mm .mm-share {
+  display: block;
+  height: 3px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--i10);
+}
+.mm .mm-share i {
+  display: block;
+  width: calc(var(--w, 0) * 100%);
+  height: 100%;
+  background: var(--c);
+}
+.mm .mm-one {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-ov {
+  color: var(--i50);
+  font: 12px/1.5 var(--fm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mm .mm-rates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--i60);
+  font: 12px var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-your {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+  color: var(--i50);
+  font: 12px var(--fm);
+}
+.mm .mm-your select {
+  height: 26px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--sk);
+  box-shadow: var(--ring);
+  color: var(--tx);
+  font: 12px var(--fm);
+}
+.mm .mm-why {
+  margin-top: 8px;
+  color: var(--i50);
+  font-size: 13px;
+}
+
+/* ── the pending table ─────────────────────────────────────────────────────
+   Two lines a row, under two lines of heads in the same places. From 700px, one. */
+.mm .mm-keys {
+  margin-left: auto;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.mm .mm-tw {
+  font: 13px var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+/* a phone's table has no empty place for the show button, so it gets one over the column names */
+.mm .mm-table .mm-hd {
+  margin-bottom: 24px;
+}
+/* no height of its own, so the button moves no row when it comes */
+.mm .mm-pw {
+  position: sticky;
+  top: 32px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  height: 0;
+}
+.mm .mm-pill {
+  height: 24px;
+  margin-top: -24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--d);
+  color: #1a0d02;
+  font: 500 12px var(--fm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mm .mm-th,
+.mm .mm-tr {
+  display: grid;
+  /* the fee, the rate and the age as wide as they get; the weight and in/out share the rest */
+  grid-template: "id id id tier act" auto "wt io fee rate age" auto / auto minmax(0, 1fr) 72px 72px 66px;
+  gap: 2px 6px;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mm .mm-th {
+  box-shadow: inset 0 -1px 0 var(--ln2);
+  color: var(--i50);
+}
+/* 50 rows at a time: with 1,500 open, those out of view are not laid out. The height is
+   counted, for out of view the browser would keep the one it last saw, with fewer rows */
+.mm .mm-tk {
+  content-visibility: auto;
+  height: calc(var(--n) * 53px);
+}
+.mm .mm-tr {
+  grid-template-rows: 24px 17px;
+  box-shadow: inset 0 -1px 0 var(--ln);
+  color: var(--i60);
+}
+.mm .mm-tr:hover {
+  background: var(--hv);
+  color: var(--tx);
+}
+.mm .mm-tr[data-n] {
+  background: rgba(var(--drgb), 0.12);
+}
+.mm .mm-tr:focus {
+  outline: 2px solid var(--fo);
+  outline-offset: -2px;
+}
+.mm .mm-c-id {
+  grid-area: id;
+  font-size: 13px;
+}
+.mm .mm-th .mm-c-id {
+  font-size: 12px;
+}
+.mm .mm-tr .mm-c-id b:not(.mm-n) {
+  color: var(--tx);
+  font-weight: 400;
+}
+.mm .mm-c-wt {
+  grid-area: wt;
+}
+.mm .mm-c-io {
+  grid-area: io;
+  text-align: right;
+}
+.mm .mm-c-fee {
+  grid-area: fee;
+  text-align: right;
+}
+.mm .mm-c-rate {
+  grid-area: rate;
+  text-align: right;
+}
+.mm .mm-tr .mm-c-fee {
+  color: var(--d);
+}
+.mm .mm-tr .mm-c-rate {
+  background: linear-gradient(90deg, rgba(var(--drgb), 0.18) calc(var(--w, 0) * 100%), transparent 0);
+  color: var(--tx);
+}
+.mm .mm-c-tier {
+  grid-area: tier;
+}
+.mm .mm-c-age {
+  grid-area: age;
+  text-align: right;
+}
+.mm .mm-c-act {
+  grid-area: act;
+  text-align: right;
+}
+/* why its button did nothing, in the row itself: over the second line, or over the columns
+   left of the button. Over whole ones: the front of a figure reads as another figure */
+.mm .mm-no {
+  grid-area: 2 / 1 / auto / -1;
+  background: var(--sf2);
+  color: var(--ac);
+  line-height: 17px;
+  text-align: right;
+}
+.mm .mm-tr button,
+.mm .mm-tm button {
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--i60);
+  font: 12px var(--fm);
+  cursor: pointer;
+}
+/* inside the row: the first and the last of the 50 would have it cut off */
+.mm .mm-tr button:focus-visible {
+  outline-offset: -2px;
+}
+.mm .mm-tr button:hover,
+.mm .mm-tm button:hover {
+  background: var(--sf3);
+  color: var(--tx);
+}
+.mm .mm-tg > span {
+  display: block;
+  padding: 3px 6px;
+  background: var(--sf2);
+  color: var(--i50);
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mm .mm-tg b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.mm .mm-tg em {
+  color: var(--i85);
+  font: italic 14px/1 var(--fv);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mm .mm-tm > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding: 1px 0;
+  box-shadow: inset 0 -1px 0 var(--ln);
+  color: var(--i50);
+  font-size: 12px;
+}
+.mm .mm-tm > span > span {
+  padding: 0 6px;
+}
+.mm .mm-say {
+  margin-top: 10px;
+  color: var(--i85);
+  font: italic 15px/1.5 var(--fv);
+}
+
 /* ── breakpoints ───────────────────────────────────────────────────────── */
+/* on a narrow window the site's tab bar covers the last 60 px: what the Tab key reaches stops above it */
+@container mm (max-width: 699.98px) {
+  .mm button,
+  .mm select,
+  .mm summary,
+  .mm [tabindex] {
+    scroll-margin-bottom: 64px;
+  }
+}
+/* the unit and the dollars go under all four figures, not only under those they have no room beside */
+@container mm (max-width: 480px) {
+  .mm .mm-four .mm-big small,
+  .mm .mm-four .mm-cost span {
+    display: block;
+  }
+  .mm .mm-four .mm-cost .mm-dot {
+    display: none;
+  }
+}
+@container mm (max-width: 340px) {
+  .mm .mm-th,
+  .mm .mm-tr {
+    grid-template-columns: auto minmax(0, 1fr) 72px 66px 60px;
+    column-gap: 4px;
+  }
+  .mm .mm-in kbd {
+    display: none;
+  }
+}
+/* 320 px: every figure still whole, the names in the head as near to their columns as they fit */
+@container mm (max-width: 330px) {
+  .mm .mm-th,
+  .mm .mm-tr {
+    grid-template-columns: auto minmax(0, 1fr) 69px 62px 36px;
+    letter-spacing: -0.03em;
+  }
+  .mm .mm-th {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .mm .mm-c-id {
+    font-size: 12px;
+  }
+  .mm .mm-tr button {
+    padding: 0;
+  }
+  .mm .mm-in input::placeholder {
+    letter-spacing: -0.04em;
+  }
+}
 @container mm (min-width: 640px) {
   .mm .mm-vit {
     display: grid;
@@ -864,10 +1567,100 @@
   .mm .mm-ves {
     height: 400px;
   }
+  .mm .mm-find {
+    flex-basis: 316px;
+  }
+  .mm .mm-lr {
+    grid-template-columns: 8px minmax(126px, 1fr) 72px 124px minmax(0, 312px) 24px;
+    padding: 8px 6px;
+  }
+  .mm .mm-lr > * {
+    grid-area: auto;
+  }
+  .mm .mm-lt {
+    justify-self: start;
+  }
+  .mm .mm-lf {
+    text-align: right;
+  }
+  .mm .mm-lr > .mm-l2 {
+    display: flex;
+    grid-column: 2 / -2;
+    gap: 14px;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .mm .mm-th,
+  .mm .mm-tr {
+    grid-template: "id wt fee rate tier io age act" 26px / minmax(150px, 2.4fr) minmax(52px, 1fr) minmax(84px, 1.3fr) minmax(76px, 1.3fr) minmax(74px, 1.3fr) minmax(46px, 0.8fr) minmax(64px, 1fr) 52px;
+    column-gap: 8px;
+    padding: 0 6px;
+  }
+  .mm .mm-tk {
+    height: calc(var(--n) * 26px);
+  }
+  .mm .mm-c-id {
+    font-size: inherit;
+  }
+  .mm .mm-no {
+    grid-area: 1 / rate / auto / age;
+    padding-right: 8px;
+    line-height: 24px;
+  }
+  /* in the empty part of the first group's head: the middle, or right of it when the words come that far */
+  .mm .mm-table .mm-hd {
+    margin-bottom: 6px;
+  }
+  .mm .mm-pw {
+    top: 8px;
+  }
+  .mm .mm-pill {
+    margin: 27px 0 0 max(0px, 840px - 100cqw);
+  }
+  .mm .mm-th {
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .mm .mm-c-wt {
+    text-align: right;
+  }
+  .mm .mm-c-tier {
+    padding-left: 10px;
+  }
+}
+@container mm (min-width: 800px) {
+  .mm .mm-in input::placeholder {
+    font-size: inherit;
+  }
+  /* below this, a tracked row's id would run into its weight */
+  .mm .mm-tr {
+    font-size: 13px;
+  }
+}
+/* four in a row from where each cost fits on one line. One card is as high, so that the table under them stays where it is */
+@container mm (min-width: 860px) {
+  .mm .mm-four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mm .mm-card,
+  .mm .mm-one {
+    min-height: 125px;
+  }
+}
+@container mm (min-width: 700px) and (max-width: 890.98px) {
+  .mm .mm-chr > .mm-chip {
+    order: 1;
+  }
+  .mm .mm-ans {
+    order: 2;
+  }
 }
 @container mm (min-width: 1100px) {
   .mm .mm-row {
     grid-template-columns: minmax(0, 1.96fr) minmax(0, 1fr);
+  }
+  .mm .mm-no {
+    grid-column-start: tier;
   }
   .mm .mm-proj {
     box-shadow: inset 1px 0 0 var(--ln), inset 0 -1px 0 var(--ln);
@@ -907,5 +1700,12 @@
   }
   .mm .mm-fc {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* no keys to name */
+@media (pointer: coarse) {
+  .mm .mm-in kbd,
+  .mm .mm-keys {
+    display: none;
   }
 }

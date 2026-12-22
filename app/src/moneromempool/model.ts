@@ -100,6 +100,17 @@ export interface QueueRow {
   seen: number | null;
   /** 1..8, or null past the eighth / when the model is null. */
   block: number | null;
+  /** As the node parsed them; null when it gave none. */
+  inputs: number | null;
+  outputs: number | null;
+}
+/** One of the node's four rates, and where a transaction of `refWeight` paying it would land. */
+export interface QueueTier {
+  tier: TierLabel;
+  /** Piconero per weight unit. */
+  rate: number;
+  /** 1..8, or null past the eighth. */
+  block: number | null;
 }
 export interface QueueBlock {
   index: number;
@@ -127,11 +138,34 @@ export interface QueueAnswer {
   /** Eight, or null when the model is null. */
   blocks: QueueBlock[] | null;
   beyond: { txCount: number; weight: number } | null;
+  /** Four, slow to fastest; null when the node gave no estimate (or there is no model to place them in). */
+  tiers: QueueTier[] | null;
+  /** The chain's tip when the route read the pool, or null: it does not say so yet on every base. */
+  tip: number | null;
 }
 export type QueueParse =
   | { ok: true; answer: QueueAnswer }
   /** `unlisted`: the node gave no pool list. `failed`: no usable answer. */
   | { ok: false; why: "unlisted" | "failed" };
+
+/** 1..8, null for past the eighth, undefined for anything else. */
+const blockNo = (v: unknown): number | null | undefined => (v === null ? null : isPos(v) && v <= FORECAST_BLOCKS ? v : undefined);
+/** A count, null when it is absent, undefined for anything else. */
+const countOrNone = (v: unknown): number | null | undefined => (v === null || v === undefined ? null : isCount(v) ? v : undefined);
+
+/** The four tiers, or null. Nothing else on the page rests on them, so tiers that
+ *  cannot be read cost the page its tiers and not its pool. */
+function parseTiers(v: unknown): QueueTier[] | null {
+  if (!Array.isArray(v) || v.length !== TIER_LABELS.length) return null;
+  const out: QueueTier[] = [];
+  for (const [i, tier] of TIER_LABELS.entries()) {
+    const t: unknown = v[i];
+    const block = isObj(t) ? blockNo(t.block) : undefined;
+    if (!isObj(t) || t.tier !== tier || !isCount(t.rate) || block === undefined) return null;
+    out.push({ tier, rate: t.rate, block });
+  }
+  return out;
+}
 
 /**
  * One queue answer, validated whole. A malformed row, block or model makes the
@@ -172,9 +206,11 @@ export function parseQueue(raw: unknown): QueueParse {
     if (txid === null || weight === undefined || fee === undefined || rate === undefined || seen === undefined) return failed;
     const tier = r.fee_tier === null ? null : (TIER_LABELS as readonly unknown[]).includes(r.fee_tier) ? (r.fee_tier as TierLabel) : undefined;
     if (tier === undefined) return failed;
-    const block = r.block === null ? null : Number.isSafeInteger(r.block) && (r.block as number) >= 1 && (r.block as number) <= FORECAST_BLOCKS ? (r.block as number) : undefined;
-    if (block === undefined) return failed;
-    rows.push({ txid, weight, fee, rate, tier, seen, block });
+    const block = blockNo(r.block);
+    const inputs = countOrNone(r.inputs);
+    const outputs = countOrNone(r.outputs);
+    if (block === undefined || inputs === undefined || outputs === undefined) return failed;
+    rows.push({ txid, weight, fee, rate, tier, seen, block, inputs, outputs });
   }
 
   let blocks: QueueBlock[] | null = null;
@@ -196,7 +232,9 @@ export function parseQueue(raw: unknown): QueueParse {
     beyond = { txCount: bz.tx_count, weight: bz.weight };
   }
   const seenSource = raw.receive_time_source === "node" || raw.receive_time_source === "first_seen" ? raw.receive_time_source : null;
-  return { ok: true, answer: { complete, seenSource, model, total: raw.txs_total, truncated: raw.truncated, rows, blocks, beyond } };
+  const tiers = parseTiers(raw.tiers);
+  const tip = isPos(raw.tip_height) ? raw.tip_height : null;
+  return { ok: true, answer: { complete, seenSource, model, total: raw.txs_total, truncated: raw.truncated, rows, blocks, beyond, tiers, tip } };
 }
 
 /* ══ the two record feeds ═════════════════════════════════════════════════ */
@@ -427,6 +465,8 @@ export const fClk = (s: number): string => {
   const v = Math.max(0, Math.round(s));
   return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`;
 };
+/** A row's or a tier's place in the projection. Only for an answer with a model: without one every `block` is null. */
+export const blockName = (block: number | null): string => (block === null ? `past block +${FORECAST_BLOCKS}` : `block +${block}`);
 /** The mockup's `heatOf`: 0..1 on a log scale from 20,000 to 4,000,000 per byte. */
 export const heatOf = (rate: number): number =>
   Math.max(0, Math.min(1, Math.log10(Math.max(1, rate) / 20000) / Math.log10(200)));
@@ -442,8 +482,8 @@ export interface ChainBlock {
   sizeKB: number;
 }
 export interface QueueHeld {
-  /** The last answer whose pool list was read, and when (unix s) it arrived. */
-  last: { answer: QueueAnswer; at: number } | null;
+  /** The last answer whose pool list was read, when (unix s) it arrived, and the newest block it knew of. */
+  last: { answer: QueueAnswer; at: number; newest: number | null } | null;
   /** How the newest read ended; null before the first. */
   outcome: "ok" | "unlisted" | "failed" | null;
 }
@@ -513,6 +553,8 @@ export function queueStatus(q: QueueHeld, now: number): QueueStatus {
   return { kind: "unavailable", reason: "loading" };
 }
 
+export const NO_MODEL_WORDS = "no model · the node reported no block weight limit";
+
 export const UNAVAILABLE_WORDS: Record<"loading" | "unlisted" | "failed" | "expired", string> = {
   loading: "reading the pool",
   unlisted: "the node gave no pool list",
@@ -539,6 +581,12 @@ export function pendingWeight(a: QueueAnswer): number | null {
     w += r.weight;
   }
   return w;
+}
+
+/** What the model puts past the next block: its other seven and what lies beyond them. Null without a model. */
+export function pastNext(a: QueueAnswer): { txs: number; weight: number } | null {
+  if (!a.blocks || !a.beyond) return null;
+  return a.blocks.slice(1).reduce((s, b) => ({ txs: s.txs + b.txCount, weight: s.weight + b.weight }), { txs: a.beyond.txCount, weight: a.beyond.weight });
 }
 
 /** Element floor(n/2) of the ascending rates — the convention the queue route and the fee rows publish. */
@@ -805,6 +853,7 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
   const pKey = newest === null ? "p" : String(newest + 1);
   const limit = i.weightLimit > 0 ? i.weightLimit : null;
   const unavailableWords = qs.kind === "unavailable" ? UNAVAILABLE_WORDS[qs.reason] : "";
+  const past = a && pastNext(a);
 
   /* queued: everything the model does not place in block 1 */
   let queued: QueuedSlab;
@@ -812,12 +861,11 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
   if (!a) {
     queued = { ...qBase, state: "unavailable", words: unavailableWords, size: DASH, txs: DASH, sub: unavailableWords, band: null,
       label: `Queued blocks: ${unavailableWords}` };
-  } else if (!m || !a.blocks || !a.beyond) {
+  } else if (!m || !past) {
     queued = { ...qBase, state: "nomodel", words: "no model", size: DASH, txs: DASH, sub: "no model", band: null,
       label: "Queued blocks: no model, the node reported no block weight limit" };
   } else {
-    const ov = a.blocks.slice(1).reduce((s, b) => s + b.weight, 0) + a.beyond.weight;
-    const n = a.blocks.slice(1).reduce((s, b) => s + b.txCount, 0) + a.beyond.txCount;
+    const { txs: n, weight: ov } = past;
     queued = n > 0
       ? { ...qBase, state: "ok", words: "past the lip", size: fKB(ov), txs: `${fI(n)} tx waiting`, sub: "overflow",
           band: rowsBand(a.rows.filter((r) => r.block !== 1), n),

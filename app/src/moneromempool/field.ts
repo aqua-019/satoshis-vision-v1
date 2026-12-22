@@ -16,16 +16,20 @@
  *
  * The median and the limit are always the MODEL's (`medianWeight`,
  * `maxWeight`), never constants; the mockup's were its replay's.
+ *
+ * WHAT LEFT WAITS (MM-3, XMRIRISH-20261222-32). A block takes its transactions out
+ * of the queue answer seconds before the page hears of the block. Until a block's
+ * own list says which ones it mined, they keep their seats: `waitingSet`.
  */
 
-import { DASH, TIER_LABELS, fI, fKB, pendingWeight, tierRank, type QueueAnswer } from "./model.ts";
+import { DASH, TIER_LABELS, blockName, fI, fKB, pendingWeight, tierRank, type QueueAnswer } from "./model.ts";
 
 /** Weight units one grain stands for. */
 export const GRAIN_WEIGHT = 100;
 /** Columns in the tiles face; the first half is the median, so a column is 1/20 of it. */
 export const TILE_COLS = 40;
-/** How long a transaction that left stays known, so that a block can still claim it. */
-export const REMEMBER_MS = 30_000;
+/** How long a transaction that left waits at its seat, and how long a block can still claim it. */
+export const REMEMBER_MS = 60_000;
 /** Inside the vessel: room for the mouth above, a hair on the other sides. */
 export const PAD = { l: 8, r: 14, t: 26, b: 8 } as const;
 /** A label's box in the vessel, px. */
@@ -57,13 +61,18 @@ export interface DrawnTx {
   /** The first seat, counted from the bottom of the vessel, and how many. */
   start: number;
   n: number;
+  /** The weight below it: where its tile begins. */
+  off: number;
+  /** It is no longer in the newest answer, and no block's list has explained that yet. */
+  waits?: true;
 }
 
 export interface Drawn {
   txs: DrawnTx[];
   weight: number;
+  /** Seats up to the last grain. */
   grains: number;
-  /** Grains of block 1, or null when the list was cut before block 1 ended. */
+  /** Grains of block 1, or null when the list was cut before block 1 ended, or while anything waits. */
   nextGrains: number | null;
   median: number;
   limit: number;
@@ -88,7 +97,7 @@ export function drawnSet(a: QueueAnswer): Drawn | null {
     const w = r.weight as number;
     if (weight + w > limit) break;
     const n = grainsOf(w);
-    txs.push({ id: r.txid, weight: w, rate: r.rate, rank: r.tier === null ? null : tierRank(r.tier), block: r.block, start: grains, n });
+    txs.push({ id: r.txid, weight: w, rate: r.rate, rank: r.tier === null ? null : tierRank(r.tier), block: r.block, start: grains, n, off: weight });
     weight += w;
     grains += n;
     if (r.block === 1) {
@@ -113,6 +122,76 @@ export function drawnSet(a: QueueAnswer): Drawn | null {
       unlisted: a.truncated && txs.length === order.length,
     },
   };
+}
+
+/**
+ * `d` with the transactions that left it still where they stood.
+ *
+ * Each of `left` keeps its seats and its weight. The answer's rows are seated
+ * around them in their own order, and one that does not fit below the next of
+ * `left` goes above it. So a row that nothing displaced stays where it was, and
+ * nothing is lifted over a transaction it would not touch.
+ *
+ * Nothing stands past the collar, so the vessel keeps its grid. When two of
+ * `left` claim the same seats, which takes two layouts that were never on show
+ * together, only the lower one waits.
+ */
+export function waitingSet(d: Drawn, left: readonly DrawnTx[]): Drawn {
+  const top = Math.max(Math.ceil(d.limit / GRAIN_WEIGHT), d.grains);
+  const fits = (t: DrawnTx, seat: number, off: number) => seat + t.n <= top && off + t.weight <= d.limit;
+  let seat = 0;
+  let off = 0;
+  const over = (t: DrawnTx) => {
+    seat = t.start + t.n;
+    off = t.off + t.weight;
+  };
+  const stay: DrawnTx[] = [];
+  for (const t of [...left].sort((a, b) => a.start - b.start)) {
+    if (t.start < seat || t.off < off || !fits(t, t.start, t.off)) continue;
+    stay.push({ ...t, waits: true });
+    over(t);
+  }
+  if (!stay.length) return d;
+
+  const txs: DrawnTx[] = [];
+  let weight = 0;
+  let rows = 0;
+  let k = 0;
+  seat = 0;
+  off = 0;
+  const pass = () => {
+    txs.push(stay[k]);
+    over(stay[k++]);
+  };
+  for (const t of d.txs) {
+    while (k < stay.length && (seat + t.n > stay[k].start || off + t.weight > stay[k].off)) pass();
+    if (!fits(t, seat, off)) break;
+    const at = { ...t, start: seat, off };
+    txs.push(at);
+    over(at);
+    weight += t.weight;
+    rows++;
+  }
+  while (k < stay.length) pass();
+  return {
+    ...d,
+    txs,
+    weight,
+    grains: seat,
+    nextGrains: null,
+    rest: { txs: d.rest.txs + d.txs.length - rows, weight: d.rest.weight + d.weight - weight, unlisted: d.rest.unlisted && rows === d.txs.length },
+  };
+}
+
+/**
+ * The seat at which a transaction of a tier would join: before the first row that
+ * comes after it, by block and then by rate. Null when the drawn set ends before
+ * that place, so there is no level to show.
+ */
+export function joinSeat(d: Drawn, tier: { rate: number; block: number | null }): number | null {
+  const b = tier.block ?? Infinity;
+  const next = d.txs.find((t) => !t.waits && ((t.block ?? Infinity) > b || (t.block === tier.block && (t.rate ?? 0) < tier.rate)));
+  return next ? next.start : d.rest.txs ? null : d.grains;
 }
 
 /* ── the block face: seats ─────────────────────────────────────────────── */
@@ -221,19 +300,12 @@ export interface TilePart {
 export function tileParts(d: Drawn): TilePart[] {
   const deep = d.median / (TILE_COLS / 2);
   const out: TilePart[] = [];
-  let col = 0;
-  let y = 0;
   d.txs.forEach((t, tx) => {
-    let left = t.weight;
-    while (left > 1e-6 && col < TILE_COLS) {
-      const h = Math.min(left, deep - y);
-      out.push({ tx, col, y, h });
-      left -= h;
-      y += h;
-      if (deep - y < 1e-6) {
-        col++;
-        y = 0;
-      }
+    const end = t.off + t.weight;
+    for (let at = t.off, col = Math.floor((at + 1e-6) / deep); end - at > 1e-6 && col < TILE_COLS; col++) {
+      const h = Math.min(end, (col + 1) * deep) - at;
+      out.push({ tx, col, y: at - col * deep, h });
+      at += h;
     }
   });
   return out;
@@ -271,6 +343,61 @@ export function layoutHash(geo: Geometry, d: Drawn): string {
     .padStart(8, "0");
 }
 
+/* ── the marks of the tracked transactions ─────────────────────────────── */
+
+/** A mark's line in the block face, px: what keeps two numbers apart. */
+export const MARK_H = 14;
+
+/** Tops for numbers that want to stand level with `ys`: moved no further than keeps them apart, between `lo` and `hi`. */
+export function markTops(ys: readonly number[], lo: number, hi: number): number[] {
+  const out = ys.map(() => 0);
+  const by = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
+  let at = lo;
+  for (const i of by) {
+    out[i] = Math.max(at, ys[i] - MARK_H / 2);
+    at = out[i] + MARK_H;
+  }
+  let end = hi;
+  for (const i of by.reverse()) {
+    out[i] = Math.min(out[i], end - MARK_H);
+    end = out[i];
+  }
+  return out;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const apart = (a: Box, b: Box, gap: number): boolean => a.x + a.w + gap <= b.x || b.x + b.w + gap <= a.x || a.y + a.h + gap <= b.y || b.y + b.h + gap <= a.y;
+
+/**
+ * A free place for a label of `w` × `h` beside a point: clear of the point's ring
+ * and of every box in `taken`, inside `area`. Right of it, left of it, then
+ * further up and down on both sides, `most` places at the most. Null when nothing
+ * is free.
+ *
+ * `last` is where the label stood before. It goes nearer only when there is plenty
+ * of room, so a label does not flutter while its point drifts.
+ */
+export function placeBeside(at: { x: number; y: number }, w: number, h: number, taken: readonly Box[], area: Box, last = 0, most = Infinity): { box: Box; k: number } | null {
+  const boxAt = (k: number): Box => {
+    const i = k >> 1;
+    return { x: k % 2 ? at.x - 21 - w : at.x + 21, y: at.y - h / 2 + Math.ceil(i / 2) * (i % 2 ? -10 : 10), w, h };
+  };
+  const free = (k: number, gap: number): boolean => {
+    const b = boxAt(k);
+    return b.x >= area.x && b.y >= area.y && b.x + w <= area.x + area.w && b.y + h <= area.y + area.h && taken.every((t) => apart(t, b, gap));
+  };
+  const all = Math.min(most, 2 * (2 * Math.ceil(area.h / 10) + 1));
+  for (let k = 0; k < Math.min(last, all); k++) if (free(k, 12)) return { box: boxAt(k), k };
+  if (last < all && free(last, 2)) return { box: boxAt(last), k: last };
+  for (let k = 0; k < all; k++) if (free(k, 2)) return { box: boxAt(k), k };
+  return null;
+}
+
 /* ── the words ─────────────────────────────────────────────────────────── */
 
 export type Face = "block" | "storm" | "tiles";
@@ -289,6 +416,9 @@ export function stateWord(s: { drawn: boolean; face: Face; reduced: boolean; dra
   if (!s.drawable) return "paused · off-screen";
   return s.moving ? "pouring" : "still · settled";
 }
+
+/** The same word while `n` transactions wait: `took` when the node already has a block that the page has not. */
+export const waitWords = (n: number, took: boolean): string => (took ? `a block took ${fI(n)} · waiting for it` : `${fI(n)} left · waiting for the block`);
 
 export interface Tally {
   txs: number;
@@ -367,6 +497,5 @@ export function faceLabel(face: Face, height: string, f: Figures, words: string)
 
 /** The one line shown for the transaction under the pointer. */
 export function pointWords(t: DrawnTx): string {
-  const where = t.block === null ? "past block +8" : t.block === 1 ? "next block" : `block +${t.block}`;
-  return `${t.id.slice(0, 10)}… · ${t.rate === null ? DASH : fI(t.rate)} pcn/wt · ${fKB(t.weight)} KB · ${tierName(t.rank)} · ${where}`;
+  return `${t.id.slice(0, 10)}… · ${t.rate === null ? DASH : fI(t.rate)} pcn/wt · ${fKB(t.weight)} KB · ${tierName(t.rank)} · ${t.waits ? "left the pool" : t.block === 1 ? "next block" : blockName(t.block)}`;
 }
