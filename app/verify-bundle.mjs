@@ -1758,7 +1758,8 @@ const ROUTE_BUDGET_GZ = {
      89,440) crossed it. 97,000 restores 841 B margin without touching
      eagerJsGz or totalJsRaw. */
   '/live/markets/thesis':    97_500, // -14 (V7-00b degraded-200 readers): raised 97_250 -> 97_500 (measured 97,274 B gz via eager entry)
-  '/live/network':          117_000, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
+  // -27 (whole mempool, the stamp alone): raised 117_000 -> 117_250 (measured 117,001 B gz; Aqua approved)
+  '/live/network':          117_250, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
                                      //  the margin absorbed it — recorded so the next PR sizes
                                      //  against the real number.) +4,533 gzip, the
