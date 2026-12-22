@@ -465,7 +465,9 @@ const inPieces = (text, pause) => new Response(new ReadableStream({
 }));
 const FAILURES = {
   'answers too late': (good, late) => late(16_000).then(() => Response.json(good)),
-  'stops in the middle': (good, late) => inPieces(JSON.stringify(good), late(16_000)),
+  /* not 16 s as well: Node serves timers of one length together, so the one left over from the case above
+     could bring this half in ahead of its limit when the process stands still for a moment */
+  'stops in the middle': (good, late) => inPieces(JSON.stringify(good), late(17_000)),
   'answers 500': (good) => Response.json(good, { status: 500 }),
   'says it sends 300 KB': (good) => {
     const text = JSON.stringify({ ...good, more: 'x'.repeat(OVER) });
@@ -845,7 +847,7 @@ await runCase('C17 a list that claims every block takes no proof away, and no te
   c.eq(rowsOf(w)[2], row(TOP + 2, 'p2pool', 'sidechain', 10), 'a proof that comes later ends a dispute');
 });
 
-await runCase('C18 an observer that lies proves nothing, costs ten questions a run at most, and holds back nobody else\'s proof', async (c) => {
+await runCase('C18 an observer that lies proves nothing, costs ten questions a run at most, and keeps nobody else\'s proof out', async (c) => {
   const w = world(Array(25).fill('shape'), { coinbases: Object.fromEntries(range(0, 24).map((i) => [TOP + i, coinbase(`hidden ${i}`)])) });
   const lie = coinbase('lie');
   w.observers = { p2poolMain: range(0, 24).map((i) => ({ id: hashOf(TOP + i), height: TOP + i, key: lie.key, root: coinbase(`hidden ${i}`).root })) };

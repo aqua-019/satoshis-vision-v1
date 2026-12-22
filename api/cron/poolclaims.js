@@ -20,8 +20,9 @@
  *  3. The five lists, beside step 2.
  *  4. Only while a block of P2Pool's form has no proof: the three observers, also beside step
  *     2, and then one `get_block` for each such block that an observer lists, ten a run at
- *     most. Each run starts ten blocks further on, whatever the observers list, so entries
- *     that never fit cannot hold back one that does.
+ *     most. Each run starts ten blocks further on, whatever the observers list. Entries that
+ *     never fit can then delay one that does, but not keep it out, as long as the node
+ *     answers ten questions in a run.
  *  5. One store write, and only when a row or a source changed.
  *
  * ── WHAT PROVES A P2POOL BLOCK ────────────────────────────────────────────
