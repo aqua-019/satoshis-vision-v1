@@ -29,3 +29,5 @@ Form: `R-01 · YYYY-MM-DD · <text> · source <§8 round | chat | PR>`
 - I-07 · 2026-12-22 · A pool is called whole only when no two other nodes contradict its size. While a second node answers, a size that nobody confirms is marked as a part · source Aqua, 2026-12-22
 - I-08 · 2026-12-22 · While three nodes answer and two agree, a height the site shows or works from is one that two nodes give, within two blocks · source Aqua, 2026-12-22
 - I-09 · 2026-12-22 · A new block is on the page at the first height check after the block list holds it · source Aqua, 2026-12-22
+- I-10 · 2026-12-22 · A pool named only by its own block list is never shown, stored or counted as proven · source Aqua, 2026-12-22
+- R-12 · 2026-12-22 · The server may read the public block lists of pools and of P2Pool's observers, at most every five minutes. A visitor's browser never does · source Aqua, 2026-12-22
