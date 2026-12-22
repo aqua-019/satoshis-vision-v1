@@ -30,7 +30,8 @@
  * poll re-fetched an unchanged height ~48× per block, per visitor.
  *
  *   FAST   3s  — /api/xmr/mempool, /api/xmr/fees      genuinely changes this fast
- *   CHAIN  15s — /api/xmr/tip, and ONLY on a height change /api/xmr/network
+ *   CHAIN  15s — /api/xmr/tip, and ONLY on a height change, until the block
+ *                list holds that height, /api/xmr/network
  *                + /api/xmr/blocks                     120s block target
  *   MARKET 60s — /api/coingecko                        rate-limited upstream
  *
@@ -254,7 +255,8 @@ export function useXmrIrishFeed(): MoneroLive {
     return true;
   };
 
-  // ── CHAIN tier (15s): tip watch, full pull only when the tip moves ───────
+  // ── CHAIN tier (15s): tip watch, full pull when the tip moves, until the
+  //    block list holds it ───────────────────────────────────────────────────
   const chainTick = async (signal: AbortSignal): Promise<boolean> => {
     const tip = await getJSON<XmrTip>("/api/xmr/tip");
     const tipHeight = typeof tip?.height === "number" ? tip.height : null;
@@ -289,7 +291,12 @@ export function useXmrIrishFeed(): MoneroLive {
 
     if (!network && !blocks) return false;
 
-    if (tipHeight !== null) lastTip.current = tipHeight;
+    /* The height counts as handled only once the list holds its block. The two
+       answers are cached apart and can come from different nodes, so the first
+       list after a move is often one block short. Marking the height here
+       anyway left the new block off the page until the next move or the
+       five-minute floor. Until the list has caught up, every tick pulls once. */
+    if (tipHeight !== null && (blocks as { height: number }[] | null)?.[0]?.height! >= tipHeight) lastTip.current = tipHeight;
     lastFull.current = Date.now();
     /* pushHash here and nowhere else — hashrate derives from difficulty, which
        only moves on a new block. */

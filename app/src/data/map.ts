@@ -412,8 +412,9 @@ export function mapToMoneroLive(
   if (src.blocks) next = { ...next, ...mapBlocks(src.blocks, next) };
   if (src.market) next = { ...next, ...mapMarket(src.market, next) };
 
-  // roll the hashrate sparkline forward — chain tier only, see FoldOptions
-  if (opts.pushHash) next.hashSeries = pushSeries(prev.hashSeries, next.hashrate);
+  // roll the hashrate sparkline forward — chain tier only, see FoldOptions, and once a
+  // height: a pull that waits for the block list to catch up brings the same one again
+  if (opts.pushHash && next.height !== prev.height) next.hashSeries = pushSeries(prev.hashSeries, next.hashrate);
   next.source = source;
   next.lastUpdate = Date.now();
   return next;

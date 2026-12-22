@@ -68,11 +68,6 @@ const FIXTURES = {
     block_weight_limit: 600000, block_weight_median: 300000,
     database_size: 200e9, synchronized: true, nettype: 'mainnet', adjusted_time: NOW,
   },
-  blocks: Array.from({ length: 40 }, (_, i) => ({
-    height: H - i, hash: (i % 10).toString().repeat(64).slice(0, 64),
-    timestamp: NOW - i * 120, reward: 6e11, difficulty: 400e9,
-    block_weight: 300000 + i * 100, tx_count: 20 + i, pool_name: 'Unknown',
-  })),
   mempool: {
     recent_txs: Array.from({ length: 30 }, (_, i) => ({
       txid: (i % 10).toString().repeat(64).slice(0, 64), blob_size: 1500 + i * 10,
@@ -92,10 +87,23 @@ const FIXTURES = {
   },
 };
 
+/* The list ends at the height the stub reports, as the site's own does. The
+   feed asks again at every check while the list is behind the height, so a list
+   that stood still while the tip moved would cost a pull per check and phase B
+   would count those instead of the blocks it caused. */
+const blocksTo = (top) => Array.from({ length: 40 }, (_, i) => ({
+  height: top - i, hash: (i % 10).toString().repeat(64).slice(0, 64),
+  timestamp: NOW - (H - top + i) * 120, reward: 6e11, difficulty: 400e9,
+  block_weight: 300000 + i * 100, tx_count: 20 + i, pool_name: 'Unknown',
+}));
+
 const hits = { fast: 0, tip: 0, fullPull: 0, market: 0, seed: 0 };
 const resetHits = () => { for (const k of Object.keys(hits)) hits[k] = 0; };
 
-let tipHeight = H - 1;
+/* Four below the seed's newest, so the blocks phase B causes are ones the seed
+   already holds and a pull brings nothing new, as when this list stood still. A
+   block the seed does not hold costs a second render, the buffer's own. */
+let tipHeight = H - 4;
 let pendingAdvances = 0;
 
 async function mock(ctx) {
@@ -123,7 +131,7 @@ async function mock(ctx) {
     if (key === 'mempool' || key === 'fees') hits.fast++;
     if (key === 'network/difficulty') hits.seed++;
     return route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify(FIXTURES[key]) });
+      body: JSON.stringify(key === 'blocks' ? blocksTo(tipHeight) : FIXTURES[key]) });
   });
   /* The MARKET tier calls /api/coingecko, NOT /api/markets — measured, after
      an earlier draft of this gate routed /api/markets, counted 0 ticks and
