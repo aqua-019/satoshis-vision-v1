@@ -103,6 +103,33 @@
 //       { source: "blockfees", status: "unavailable", updatedAt: null, rule, fields, rows: [] }
 //       with s-maxage=30 when the store is empty, unconfigured, unreachable, or holds a
 //       wrong-shape blob.
+//   GET /api/feeds?src=blockattr
+//     → { source: "blockattr", status: "live", updatedAt, rule: [4 one-line strings],
+//         fields: [9 names], rows: [[height, pool, evidence, wallet, outputs, tags, nonce, mm, rv]],
+//         registry: [{ id, name, site, address, coinbasePayouts, enabled, source, checked, version }],
+//         summary: { from, to, blocks, byPool: { <id>: { viewkey, shape } }, unattributed, mergeMined } }
+//     → store-only (Upstash KV key `xmri:record:blockattr:v1` via api/_record-core.js, written ONLY
+//       by api/cron/record.js, read with the read-only token), zero node calls and zero GitHub
+//       calls. `src` is the only key; any other → 400 { error: "unknown parameter" }. One row per
+//       block the recorder fetched, keyed by the block's own `height` (it joins `src=blockrecord`
+//       and `src=blockfees`; the three rings are independent, so a height in one need not be in
+//       another). `pool` is a registry id, "p2pool" or null; `evidence` is "viewkey" (the
+//       coinbase output re-derives from the pool's published address and view key), "shape"
+//       (P2Pool's coinbase form: inferred, not proven) or null. `pool: null` means nothing on the
+//       block proves a pool: it is NOT "solo". `wallet` is the index of the registry wallet that
+//       proved it (null otherwise), `outputs` the coinbase output count, `tags` the dot-joined
+//       tx_extra tag order (only the FIRST 8 tags are kept), `nonce` the extra-nonce length (null
+//       when there is none) and `mm` the number of merge-mining tags (both are facts of the whole
+//       extra field, even when the tag order was cut), `rv` the registry version that judged the row;
+//       a row is never re-judged and a height with no row was not examined. `registry` is the
+//       PUBLIC registry (api/_pool-keys.js): one entry per pool with the FIRST wallet's address
+//       and the link to the pool's own page (`source`, `checked`: null until it is known, never a
+//       guessed link). NO VIEW KEY IS IN THIS FEED OR IN ANY OTHER RESPONSE: the registry is
+//       projected field by field and never carries `viewKey` or `wallets`. `summary.byPool` is a
+//       count per pool id that occurs, over the rows returned. Cache-Control: s-maxage=60,
+//       stale-while-revalidate=300. Returns 200 + { source: "blockattr", status: "unavailable",
+//       updatedAt: null, rule, fields, rows: [], registry, summary } with s-maxage=30 when the
+//       store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -138,6 +165,7 @@ const {
   comparePostIdsDesc,
 } = require("./_x-core.js");
 const { CODEBASE_KEY } = require("./_codebase-core.js");
+const { POOL_KEYS, POOL_KEYS_VERSION } = require("./_pool-keys.js");
 const {
   POOL_1M_KEY,
   POOL_10M_KEY,
@@ -145,6 +173,7 @@ const {
   BLOCKS_KEY,
   BLOCKDAYS_KEY,
   BLOCKFEES_KEY,
+  BLOCKATTR_KEY,
   poolEnvelope,
   poolDegraded,
   chainEnvelope,
@@ -155,7 +184,15 @@ const {
   blockDegraded,
   feeEnvelope,
   feeDegraded,
+  attrRegistry,
+  attrEnvelope,
+  attrDegraded,
 } = require("./_record-core.js");
+
+/* The public registry, projected ONCE at load: id, name, site, the first wallet's
+   address, flags, the link to the pool's own page and the registry version. It
+   never carries a view key or the wallet list (see attrRegistry). */
+const ATTR_REGISTRY = attrRegistry(POOL_KEYS, POOL_KEYS_VERSION);
 
 const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle", "res"]);
 const FEEDS_SRC_KEYS = {
@@ -171,6 +208,7 @@ const FEEDS_SRC_KEYS = {
   chainrecord: new Set(["src"]),
   blockrecord: new Set(["src"]),
   blockfees: new Set(["src"]),
+  blockattr: new Set(["src"]),
 };
 const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
 
@@ -951,6 +989,22 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify(env));
     }
 
+    if (src === "blockattr") {
+      /* Store-only, one key, the read-only token. An empty, unreadable or
+         wrong-shape blob is a degraded payload, never cached at the full TTL.
+         The registry is the module's own constant: no node and no GitHub call. */
+      const hit = await storeRead(BLOCKATTR_KEY);
+      const env = hit.state === "live" ? attrEnvelope(hit.value, ATTR_REGISTRY) : null;
+      if (env === null) {
+        res.setHeader("Cache-Control", "s-maxage=30");
+        res.statusCode = 200;
+        return res.end(JSON.stringify(attrDegraded(ATTR_REGISTRY)));
+      }
+      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -1068,6 +1122,9 @@ module.exports = async (req, res) => {
     }
     if (src === "blockfees") {
       return res.end(JSON.stringify(feeDegraded()));
+    }
+    if (src === "blockattr") {
+      return res.end(JSON.stringify(attrDegraded(ATTR_REGISTRY)));
     }
     return res.end(JSON.stringify({
       source: src,
