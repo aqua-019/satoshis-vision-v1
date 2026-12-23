@@ -533,6 +533,7 @@ async function runFeeds(query, { seed = {}, routerOpts = {}, env = {}, throwFirs
     ...env,
   });
   globalThis.fetch = router.stubFetch;
+  feedsHandler._resetHeld(); // each call asks for itself
   let thrown = null;
   try {
     await feedsHandler(req, res);

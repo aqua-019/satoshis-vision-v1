@@ -20,30 +20,39 @@
    Otherwise 404 is a node's word: it does not have it, or it sends another one than the one
    asked for. When none answers it is 503, never cached. A node that gives no answer is followed
    by the next, so what nobody answers reaches all of them.
+
+   One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/xmr/<path> as it is
+   written here, then its parameters, each once, in their order and as they are printed:
+     blocks                                 ?limit=1..100
+     block/<height or hash>/txs             ?page=0.. &limit=1..100
+     network/hashrate, network/difficulty   ?range=1h|6h|12h|1d
+   A height is written as it is printed. A hash may have capitals, but not before /weights, which
+   is kept for a day. Any other way to write an address is 400 `unknown address`, never cached,
+   and no node is asked.
    ═══════════════════════════════════════════════════════════════ */
 
 const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, isNodeCold, REFERENCE_MAINNET } = require('./_nodes.js');
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('./_bounded.js');
-const { hasUnknownKey } = require('./_query.js');
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues, whole, oneOf } = require('./_query.js');
 const queueModel = require('./_queue.js');
 const { weightBatch, weighBlock } = require('./_weights.js');
 
-// Vercel passes the rewrite's named parameter (`:path*` in vercel.json) as
-// `path` in the query string, next to `_p`; it is allowed and ignored.
-const REWRITE_ECHO_KEY = 'path';
-const XMR_GLOBAL_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit', 'page', 'range']);
-const XMR_PATH_ONLY_KEYS = new Set(['_p', REWRITE_ECHO_KEY]);
-const XMR_BLOCKS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit']);
-const XMR_BLOCK_TXS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'page', 'limit']);
-const XMR_HISTORY_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'range']);
+/* What a sub-path takes, in the order of the address, and what it is when it was left out. Most
+   take nothing: the queue model has no parameter (D5), and a seat's txid is a path segment. */
+function paramsOf(sub) {
+  if (sub === 'blocks') return { limit: whole(1, 100, 22) };
+  if (sub.startsWith('block/') && sub.endsWith('/txs')) return { page: whole(0, Number.MAX_SAFE_INTEGER, 0), limit: whole(1, 100, 25) };
+  if (sub === 'network/hashrate' || sub === 'network/difficulty') return { range: oneOf(Object.keys(HISTORY_RANGES), null) };
+  return {};
+}
 
-function xmrAllowedKeysForSub(sub) {
-  /* D5: the queue model takes no parameter; the seat's txid is a path segment. */
-  if (sub === 'mempool/queue' || sub === 'mempool/seat' || sub.startsWith('mempool/seat/')) return XMR_PATH_ONLY_KEYS;
-  if (sub === 'blocks') return XMR_BLOCKS_KEYS;
-  if (sub.startsWith('block/') && sub.endsWith('/txs')) return XMR_BLOCK_TXS_KEYS;
-  if (sub === 'network/hashrate' || sub === 'network/difficulty') return XMR_HISTORY_KEYS;
-  return XMR_PATH_ONLY_KEYS;
+/* Whether the block in `sub` is written in its one form. What is no block at all is left to the
+   404, which says more. */
+function plainBlock(sub) {
+  const [, ref, part] = /^block\/([^/]*)(\/weights|\/txs)?$/.exec(sub) ?? [];
+  const query = ref === undefined ? null : blockQuery(ref);
+  if (query === null) return true;
+  return query.hash === undefined ? ref === String(query.height) : part !== '/weights' || ref === ref.toLowerCase();
 }
 
 const POOLS_CACHE_TTL_MS = 300_000;
@@ -1913,8 +1922,7 @@ async function rpcRetry(method, params, attempts = 3) {
   return null;
 }
 
-async function handleBlocks(limit) {
-  const want = Math.max(1, Math.min(100, parseInt(limit, 10) || 22));
+async function handleBlocks(want) {
   const info = await getVerifiedTipInfoRetry();
   if (!info?.height) return [];
   const tip = info.height - 1;
@@ -2296,11 +2304,12 @@ const HISTORY_RANGES = { '1h': 30, '6h': 180, '12h': 360, '1d': 720 };
 const HISTORY_DEFAULT = '1d';
 
 /* D3: resolve a requested range key against HISTORY_RANGES. Pure — no
-   network, never throws. api/ and app/ cannot share a module (CommonJS vs
-   the Vite graph), so their two range tables can drift; an unknown/missing
-   key degrades to HISTORY_DEFAULT rather than 400ing, so drift blanks
-   nothing. The envelope's `requested` vs `range` fields (D4) let the client
-   see that a substitution happened instead of hiding it. */
+   network, never throws. An address without a range gets HISTORY_DEFAULT. One
+   with a key that is not in the table is refused before this
+   (XMRIRISH-20261223-38), so a page and this table have to agree:
+   api/_tests/verify-addresses.mjs reads the addresses out of app/src and asks.
+   The envelope's `requested` vs `range` fields (D4) let the client see that a
+   default was used instead of hiding it. */
 function resolveHistoryRange(requestedRange) {
   const requested = requestedRange == null ? null : String(requestedRange);
   const range = Object.prototype.hasOwnProperty.call(HISTORY_RANGES, requested) ? requested : HISTORY_DEFAULT;
@@ -2543,27 +2552,20 @@ function sendMissing(res, missing, notFound) {
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
+  const typed = typedAddress(req, '/api/xmr', { rewritten: true });
+  if (!typed) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
+
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'GET')     { res.status(405).json({ error: 'GET only' }); return; }
 
-  if (hasUnknownKey(req, XMR_GLOBAL_KEYS)) {
+  const sub = typed.rest;
+  const params = paramsOf(sub);
+  if (hasUnknownKey(req, new Set(['_p', 'path', ...Object.keys(params)]))) {
     res.status(400).json({ error: 'unknown parameter' });
     return;
   }
-
-  // Parse sub-path — Vercel passes it as ?_p= from the rewrite rule,
-  // with req.url as a safety fallback.
-  const url = req.url || '';
-  const urlSub = url.replace(/^\/api\/xmr\/?/, '').replace(/\?.*$/, '').replace(/^\//, '');
-  const sub = (req.query && req.query._p
-    ? (Array.isArray(req.query._p) ? req.query._p.join('/') : String(req.query._p))
-    : urlSub).replace(/^\//, '');
-  const qs = req.query || {};
-
-  if (hasUnknownKey(req, xmrAllowedKeysForSub(sub))) {
-    res.status(400).json({ error: 'unknown parameter' });
-    return;
-  }
+  const asked = plainValues(typed.pairs, params);
+  if (!asked || !plainBlock(sub)) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
 
   try {
     let data;
@@ -2595,7 +2597,7 @@ module.exports = async function handler(req, res) {
       data = await handleMempoolSeat(txid.toLowerCase());
 
     } else if (sub === 'blocks') {
-      data = await handleBlocks(qs.limit);
+      data = await handleBlocks(asked.limit);
 
     } else if (sub === 'blocks/tip') {
       const info = await getVerifiedTipInfo();
@@ -2662,10 +2664,7 @@ module.exports = async function handler(req, res) {
       if (rest.endsWith('/txs')) {
         // Paginated tx list for a block: /block/HASH/txs?page=0&limit=25
         const ref = rest.slice(0, -4);
-        const parsedPage  = parseInt(qs.page  || '0', 10);
-        const parsedLimit = parseInt(qs.limit || '25', 10);
-        const page  = Number.isFinite(parsedPage)  ? Math.max(0, parsedPage) : 0;
-        const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25;
+        const { page, limit } = asked;
         const found = await findBlock(ref);
         if (!found.block) { sendMissing(res, found.missing, 'Block not found'); return; }
         const block = shapeBlock(found.block);
@@ -2771,10 +2770,10 @@ module.exports = async function handler(req, res) {
       if (!data) { res.status(503).json({ error: 'Node unavailable' }); return; }
 
     } else if (sub === 'network/hashrate') {
-      data = await handleHashrate(qs.range);
+      data = await handleHashrate(asked.range);
 
     } else if (sub === 'network/difficulty') {
-      data = await handleDifficulty(qs.range);
+      data = await handleDifficulty(asked.range);
 
     } else if (sub === 'mining/pools') {
       data = await handlePools();
@@ -2924,6 +2923,10 @@ module.exports = async function handler(req, res) {
          nothing — see the paused peer panel on /network. Peer data returns only
          when an unrestricted primary node is configured (MONERO_PRIMARY_NODE). */
       data = { ok: !!info, height: info?.height ?? null };
+
+    } else if (sub !== sub.toLowerCase()) {
+      /* All that is answered here is named in small letters: another way to write it, or nothing. */
+      res.status(400).json({ error: UNKNOWN_ADDRESS }); return;
 
     } else {
       res.status(404).json({ error: 'Unknown endpoint' }); return;

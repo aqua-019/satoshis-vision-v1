@@ -553,10 +553,12 @@ globalThis.fetch = async (url, init) => {
   if (url.endsWith('/get_transaction_pool_stats')) return json({ status: 'OK', pool_stats: { txs_total: FAKE.pool.length, bytes_total: 1 } });
   throw new Error(`verify-queue: unstubbed fetch ${url}`);
 };
-async function route(path) {
-  const qi = path.indexOf('?');
-  const query = {};
-  if (qi >= 0) for (const [k, v] of new URLSearchParams(path.slice(qi + 1))) query[k] = v;
+/* One GET of an address as it is typed. The function gets the rest of its path twice more, behind
+   what the caller wrote: the rewrite of vercel.json adds it as `_p`, the platform as `path`. */
+async function route(address) {
+  const [path, typed] = address.split('?');
+  const rest = path.slice('/api/xmr/'.length);
+  const pairs = [...new URLSearchParams(typed), ['_p', rest], ['path', rest]];
   const res = {
     headers: {}, code: null, body: undefined,
     setHeader(k, v) { this.headers[k.toLowerCase()] = v; return this; },
@@ -565,38 +567,38 @@ async function route(path) {
     end() { return this; },
   };
   FAKE.calls = [];
-  await xmr({ method: 'GET', url: path, query }, res);
+  await xmr({ method: 'GET', url: `${path}?${new URLSearchParams(pairs)}`, query: Object.fromEntries(pairs) }, res);
   return { code: res.code, body: res.body, cc: res.headers['cache-control'], calls: FAKE.calls.slice() };
 }
 
 await runCase('Q17 routes · an unavailable pool → nulls and the degraded cache header', async (c) => {
   FAKE.pool = [poolEntry(1)]; FAKE.poolStatus = 503;
-  const r = await route('/api/xmr?_p=mempool/queue');
+  const r = await route('/api/xmr/mempool/queue');
   const b = r.body || {};
   c.t(r.code === 200 && b.pool_list === 'unavailable', `200 with pool_list "unavailable" (${r.code} ${b.pool_list})`);
   for (const k of ['model', 'txs', 'blocks', 'beyond', 'tiers', 'txs_total']) c.t(b[k] === null, `${k} is null, never empty (got ${show(b[k])})`);
   c.t(r.cc === 's-maxage=1', `queue Cache-Control s-maxage=1 (got ${r.cc})`);
-  const s = await route(`/api/xmr?_p=mempool/seat/${hex64(1)}`);
+  const s = await route(`/api/xmr/mempool/seat/${hex64(1)}`);
   c.t(s.code === 200 && s.body.pool_list === 'unavailable' && s.body.in_pool === null && s.body.seat === null, `seat: unavailable, in_pool null — ${show(s.body)}`);
   c.t(s.cc === 's-maxage=1', `seat Cache-Control s-maxage=1 (got ${s.cc})`);
   /* positive control: the same harness answering serves the fast tier */
   FAKE.poolStatus = 200;
-  const ok = await route('/api/xmr?_p=mempool/queue');
+  const ok = await route('/api/xmr/mempool/queue');
   c.t(ok.body.pool_list === 'ok' && ok.cc === 's-maxage=3, stale-while-revalidate=10', `control: an answered read caches on the fast tier (${ok.cc})`);
-  const okSeat = await route(`/api/xmr?_p=mempool/seat/${hex64(1)}`);
+  const okSeat = await route(`/api/xmr/mempool/seat/${hex64(1)}`);
   c.t(okSeat.cc === 's-maxage=3, stale-while-revalidate=10', `control: an answered seat caches on the fast tier (${okSeat.cc})`);
 });
 
 await runCase('Q18 routes · no reported limit → model: null (never a 300 kB stand-in)', async (c) => {
   FAKE.pool = [poolEntry(1, { rate: 30000 }), poolEntry(2, { rate: 20000 })]; FAKE.poolStatus = 200; FAKE.limit = null;
   try {   // a throw here must not leave the fake node without a limit for the cases after it
-    const r = await route('/api/xmr?_p=mempool/queue');
+    const r = await route('/api/xmr/mempool/queue');
     const b = r.body;
     c.t(b.pool_list === 'ok' && b.model === null, `model null (got ${show(b.model)})`);
     c.t(b.blocks === null && b.beyond === null && b.tiers === null, 'blocks, beyond and tiers null');
     c.t(b.txs.length === 2 && b.txs.every((t) => t.block === null), 'rows still listed in seat order, each block null');
     c.eq(b.txs.map((t) => t.txid), [hex64(1), hex64(2)], 'seat order does not need a median');
-    const s = await route(`/api/xmr?_p=mempool/seat/${hex64(2)}`);
+    const s = await route(`/api/xmr/mempool/seat/${hex64(2)}`);
     c.t(s.body.seat === 2 && s.body.block === null && s.body.median_weight === null, `seat 2, block null, median_weight null — ${show(s.body)}`);
   } finally {
     FAKE.limit = LIMIT;
@@ -621,33 +623,33 @@ await runCase('Q19 routes · truncated at 1,501 rows, with blocks exact over all
 
 await runCase('Q20 routes · an unknown query key → 400, before any upstream call', async (c) => {
   for (const q of ['foo=1', 'limit=3', 'page=0', 'range=1d']) {
-    const r = await route(`/api/xmr?_p=mempool/queue&${q}`);
+    const r = await route(`/api/xmr/mempool/queue?${q}`);
     c.t(r.code === 400 && r.body?.error === 'unknown parameter' && r.calls.length === 0, `queue ?${q} → ${r.code} ${show(r.body)}, ${r.calls.length} fetches`);
-    const s = await route(`/api/xmr?_p=mempool/seat/${hex64(1)}&${q}`);
+    const s = await route(`/api/xmr/mempool/seat/${hex64(1)}?${q}`);
     c.t(s.code === 400 && s.body?.error === 'unknown parameter' && s.calls.length === 0, `seat ?${q} → ${s.code}, ${s.calls.length} fetches`);
   }
-  const ok = await route('/api/xmr?_p=mempool/queue');
+  const ok = await route('/api/xmr/mempool/queue');
   c.t(ok.code === 200 && ok.calls.length > 0, 'control: with no extra key the route answers and reads upstream');
 });
 
 await runCase('Q21 routes · a bad txid on seat → 400 with a fixed string, before any upstream call', async (c) => {
   for (const bad of ['xyz', 'a'.repeat(63), 'a'.repeat(65), 'g'.repeat(64), '', `${'a'.repeat(64)}/x`]) {
-    const r = await route(`/api/xmr?_p=mempool/seat/${bad}`);
+    const r = await route(`/api/xmr/mempool/seat/${bad}`);
     c.t(r.code === 400 && isDeepStrictEqual(r.body, { error: 'invalid txid' }) && r.calls.length === 0,
       `seat/${bad.slice(0, 12)}…(${bad.length}) → ${r.code} ${show(r.body)}, ${r.calls.length} fetches`);
   }
-  const bare = await route('/api/xmr?_p=mempool/seat');
+  const bare = await route('/api/xmr/mempool/seat');
   c.t(bare.code === 400 && bare.body?.error === 'invalid txid', `seat with no txid → ${bare.code}`);
-  const upper = await route(`/api/xmr?_p=mempool/seat/${hex64(0xabcdef).toUpperCase()}`);
+  const upper = await route(`/api/xmr/mempool/seat/${hex64(0xabcdef).toUpperCase()}`);
   c.t(upper.code === 200, `control: a valid txid in upper case answers (${upper.code})`);
 });
 
 await runCase('Q22 routes · a txid not in the pool → in_pool: false', async (c) => {
   FAKE.pool = [poolEntry(1), poolEntry(2)]; FAKE.poolStatus = 200;
-  const r = await route(`/api/xmr?_p=mempool/seat/${'9'.repeat(64)}`);
+  const r = await route(`/api/xmr/mempool/seat/${'9'.repeat(64)}`);
   c.t(r.code === 200 && r.body.in_pool === false && r.body.seat === null && r.body.block === null && r.body.txs_total === 2,
     `in_pool false, seat and block null — ${show(r.body)}`);
-  const present = await route(`/api/xmr?_p=mempool/seat/${hex64(2)}`);
+  const present = await route(`/api/xmr/mempool/seat/${hex64(2)}`);
   c.t(present.body.in_pool === true && Number.isInteger(present.body.seat) && present.body.block === 1,
     `control: a pending txid is found (${show(present.body)})`);
 });

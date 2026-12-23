@@ -14,6 +14,10 @@
    with 8s timeout. Returns aggregated data without republishing any
    hostnames.
 
+   Its address is /api/nodes and nothing else. Any other way to write it is
+   400 `unknown address`, never cached, and monero.fail is not asked
+   (api/_query.js).
+
    WHY NO CONFIG CACHING: a vercel.json `functions` entry or `headers`
    cache rule would apply a blanket Cache-Control that overrides the
    handler's setHeader calls. Caching at the source (module scope) and
@@ -22,7 +26,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 const { boundedJson, MAX_UPSTREAM_BYTES } = require('./_bounded.js');
-const { hasUnknownKey } = require('./_query.js');
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress } = require('./_query.js');
 const ALLOWED_KEYS = new Set();
 
 const GRACE_MS = 30 * 60 * 1000; // 30 minutes
@@ -309,6 +313,12 @@ function _resetCache() {
 module.exports = async function handler(req, res) {
   // Cache-Control set IN-HANDLER (same-origin only — no CORS headers)
 
+  const refuse = (error) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(400).json({ error });
+  };
+  if (!typedAddress(req, '/api/nodes')) { refuse(UNKNOWN_ADDRESS); return; }
+
   if (req.method === 'OPTIONS') {
     res.status(200).end();
     return;
@@ -319,10 +329,7 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  if (hasUnknownKey(req, ALLOWED_KEYS)) {
-    res.status(400).json({ error: 'unknown parameter' });
-    return;
-  }
+  if (hasUnknownKey(req, ALLOWED_KEYS)) { refuse('unknown parameter'); return; }
 
   const now = Date.now();
 
