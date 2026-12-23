@@ -1,9 +1,10 @@
 /* verify-mm-page.mjs — the world and the page helpers that the browser gates of the
-   MoneroMempool page share: verify-mm and verify-mm-list. Not a gate: it asserts
-   nothing, and nothing runs it.
+   MoneroMempool page share: verify-mm, verify-mm-list and verify-mm-insp. Not a gate:
+   it asserts nothing, and nothing runs it.
 
    Every /api/* answer is a fixture built here, and every figure a gate expects
-   is worked out from the same numbers. All ids and hashes are made up. */
+   is worked out from the same numbers. All ids, hashes, keys, addresses and pools are
+   made up. */
 
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
@@ -55,7 +56,7 @@ export function mkQueue(w) {
 export const hashOf = (h) => `b10c${h.toString(16).padStart(12, '0')}`.repeat(4);
 export const mkBlocks = (w) => Array.from({ length: 12 }, (_, i) => {
   const h = w.head - i;
-  return { height: h, hash: hashOf(h), tx_count: txsOf(h), block_weight: wOf(h), reward: 0.6e12, difficulty: 7.7e11, timestamp: tsOf(h), pool_name: 'P2Pool' };
+  return { height: h, hash: hashOf(h), tx_count: txsOf(h), block_weight: wOf(h), reward: 0.6e12, difficulty: 7.7e11, timestamp: tsOf(h), pool_name: 'P2Pool', ...w.over?.[h] };
 });
 export const mkNetwork = (w) => ({
   height: w.head + 1, difficulty: 7.7e11, hashrate_ghs: 6.42, tx_pool_size: 12, tx_count_total: 61_236_904,
@@ -71,22 +72,72 @@ export const BLOCK_FIELDS = ['height', 'timestamp', 'seen', 'weight', 'txs', 're
 export const FEE_FIELDS = ['height', 'txs', 'fees', 'bytes', 'n0', 'n1', 'n2', 'n3', 'b0', 'b1', 'b2', 'b3', 'rate_min', 'rate_median', 'rate_max', 'r0', 'r1', 'r2', 'r3'];
 export const heights = (w, n) => Array.from({ length: n }, (_, i) => w.head - i).filter((h) => h !== MISSING);
 export const NULL6 = [null, null, null, null, null, null];
+/** A block's payouts: as many as `attr` says of it, so that the two feeds agree. */
+const paidOut = (w, h) => (Array.isArray(w.attr) ? w.attr.find((x) => x[0] === h)?.[2] : undefined) ?? (h === H - 1 ? 717 : 1);
 export const mkRecord = (w) => ({
   source: 'blockrecord', status: 'live', updatedAt: w.t, rule: 'r', fields: BLOCK_FIELDS, day: null, days: null,
   // `sp`: another spacing than the ribbon's, for the mean that is taken from here
-  rows: w.record ?? heights(w, 45).map((h) => [h, T0 - 41 - (H - h) * (w.sp ?? SP), T0 - 36 - (H - h) * (w.sp ?? SP), wOf(h), txsOf(h), 6e11, 7.7e11, h === H - 1 ? 717 : 1,
+  rows: w.record ?? heights(w, 45).map((h) => [h, T0 - 41 - (H - h) * (w.sp ?? SP), T0 - 36 - (H - h) * (w.sp ?? SP), wOf(h), txsOf(h), 6e11, 7.7e11, paidOut(w, h),
     ...(h === H - 1 ? [12, 10, 2, 1, 3, 40] : h === H + 1 ? [6, 1, 5, 0, 0, 30] : NULL6)]),
 });
 export const feeRowOf = (h) => {
   const t = txsOf(h);
   return [h, t, t * 300_000_000, t * 1500, t - 3, 1, 1, 1, 0, 0, 0, 0, 1, 20_000 + (H - h) * 1000, 9e9, 0, 0, 0, 0];
 };
-export const mkFees = (w) => ({ source: 'blockfees', status: 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: heights(w, 40).map(feeRowOf) });
+export const mkFees = (w) => ({ source: 'blockfees', status: 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: w.fees ?? heights(w, 40).map(feeRowOf) });
 export const PRICE = { monero: { usd: 321.45, usd_24h_change: 1.23 }, bitcoin: { usd: 97_000, usd_24h_change: -0.4 } };
 
-/** A block and a mined transaction, as their routes answer. */
-export const blockOf = (h, ids = MINED_IDS, list = true) => ({ height: h, hash: hashOf(h), tx_count: ids.length, block_weight: wOf(h), timestamp: tsOf(h), ...(list ? { tx_hashes: ids } : {}) });
-export const txIn = (txid, h, over = {}) => ({ txid, status: 'confirmed', confirmed: true, in_pool: false, is_coinbase: false, block_height: h, block_hash: hashOf(h), block_timestamp: tsOf(h), confirmations: null, receive_time: null, blob_size: 2_348, fee: 46_960_000, fee_rate: 20_000, input_count: 2, output_count: 2, ...over });
+/** A block and a mined transaction, as their routes answer: a node does not name a mined one's block by hash. The block's own transaction has the id `cb…`, by height. */
+export const coinbaseOf = (h) => `cb${h.toString(16).padStart(14, '0')}`.repeat(4);
+export const blockOf = (h, ids = MINED_IDS, list = true) => ({
+  height: h, hash: hashOf(h), prev_hash: hashOf(h - 1), tx_count: ids.length, block_weight: wOf(h), timestamp: tsOf(h), reward: 6e11 + ids.length * 300_000_000, difficulty: 7.7e11,
+  miner_tx_hash: coinbaseOf(h), pool_name: 'Solo/Unknown', pool_type: 'solo', ...(list ? { tx_hashes: ids } : {}),
+});
+/** A made-up key: `n` picks it. */
+export const keyOf = (n) => (0xe0000000 + n).toString(16).repeat(8);
+export const insOf = (n) => Array.from({ length: n }, (_, i) => ({ key_image: keyOf(16 + i), ring_member_count: 16, key_offsets: Array.from({ length: 16 }, (_, k) => 90_000_000 + k) }));
+export const outsOf = (n) => Array.from({ length: n }, (_, i) => ({ stealth_key: keyOf(256 + i), view_tag: (0xa0 + i).toString(16) }));
+export const txIn = (txid, h, over = {}) => ({
+  txid, status: 'confirmed', confirmed: true, in_pool: false, is_coinbase: false, block_height: h, block_hash: null, block_timestamp: tsOf(h), confirmations: null, receive_time: null,
+  blob_size: 2_348, fee: 46_960_000, fee_rate: 20_000, rct_type: 6, unlock_time: 0, input_count: 2, output_count: 2, inputs: insOf(2), outputs: outsOf(2), extra_hex: `01${keyOf(1)}`, ...over,
+});
+/** A block's own transaction with `n` payouts. As a pool's do, its extra begins with a merge mining tag, and the public key comes after it. */
+export const coinbaseIn = (h, n = 1) => txIn(coinbaseOf(h), h, { is_coinbase: true, gen_height: h, fee: 0, fee_rate: 0, rct_type: 0, unlock_time: h + 60, input_count: 0, inputs: [], output_count: n, outputs: outsOf(n), blob_size: 60 + n * 38, extra_hex: `032100${keyOf(2)}01${keyOf(1)}020400000000` });
+
+/* who mined what: a pool whose view key proves its blocks, two that only list theirs, and one block that two of them list */
+export const ADDRESS = `4${'A1b2C3d4E5'.repeat(9)}Fake`;
+export const ATTR_FIELDS = ['height', 'pool', 'evidence', 'wallet', 'outputs', 'tags', 'nonce', 'mm', 'rv'];
+export const CLAIM_FIELDS = ['height', 'hash16', 'pool', 'how', 'at'];
+export const attrRow = (h, evidence = null, outputs = 1) => [h, evidence === 'viewkey' ? 'alder' : evidence === 'shape' ? 'p2pool' : null, evidence, evidence === 'viewkey' ? 0 : null, outputs, ...(evidence === 'viewkey' ? ['3.1.2', 60, 1] : evidence === 'shape' ? ['1.2.3', 4, 1] : ['1.2', 8, 0]), 1];
+/** Without `how`: a block that was looked for on every list and stands on none. */
+export const claimRow = (h, how = null, pool = null, hash = hashOf(h)) => [h, hash.slice(0, 16), how === 'sidechain' ? 'p2pool' : pool, how, how && T0];
+/** One of the lists and observers that the claims come from. Its address is never to be shown, linked or read. */
+export const sourceOf = (address) => ({ id: 'p2poolMain', kind: 'observer', name: 'P2Pool observer, main', address, lastOk: T0 - 300, listed: 20, ok: true });
+/** What the feed says of each of the ribbon's blocks where a world does not say otherwise. The last but one has no row. */
+const SAID = [[null], ['viewkey', 1], [null], ['viewkey', 1, 'disputed'], [null, 1, 'list', 'birch'], [null, 1, 'disputed'], [null, 1, 'list', 'cedar'], ['viewkey', 1], [null], [], ['viewkey', 1]];
+export const mkAttr = (w) => {
+  if (w.attr === 'out') return { source: 'blockattr', status: 'unavailable', updatedAt: w.t, rule: [], fields: ATTR_FIELDS, rows: [], registry: [], summary: null, claims: { status: 'unavailable' } };
+  const said = w.attr ?? SAID.map((x, i) => [H - i, ...x]);
+  return {
+    source: 'blockattr', status: 'live', updatedAt: w.t, rule: ['r'], fields: ATTR_FIELDS,
+    rows: said.filter((x) => x.length > 1).map(([h, evidence, outputs]) => attrRow(h, evidence, outputs)),
+    registry: [{ id: 'alder', name: 'Alder', site: 'alder.example', address: ADDRESS, coinbasePayouts: false, enabled: true, source: null, checked: null, version: 1 }],
+    summary: {},
+    claims: {
+      status: 'live', updatedAt: w.t, rule: ['r'], fields: CLAIM_FIELDS,
+      rows: said.filter((x) => x.length > 1).map(([h, , , how, pool]) => claimRow(h, how, pool)),
+      pools: [{ id: 'birch', name: 'Birch', site: 'birch.example' }, { id: 'cedar', name: 'Cedar', site: 'cedar.example' }, { id: 'p2pool', name: 'P2Pool', site: 'p2pool.io' }],
+      sources: [sourceOf('https://observer.example/api/found_blocks?limit=20')], summary: {}, ...w.claims,
+    },
+    ...w.names,
+  };
+};
+
+/** The evidence, the mark and the name of each of the eleven, newest first, as that default says them. */
+export const WHO = [
+  ['nobody', 'none', 'unattributed'], ['viewkey', 'proof', 'Alder'], ['nobody', 'none', 'unattributed'], ['viewkey', 'proof', 'Alder'], ['list', 'claim', 'Birch'], ['disputed', 'none', 'unattributed'],
+  ['list', 'claim', 'Cedar'], ['viewkey', 'proof', 'Alder'], ['nobody', 'none', 'unattributed'], ['unread', null, '—'], ['viewkey', 'proof', 'Alder'],
+];
 
 export const world = (over = {}) => ({ head: H, t: T0, queue: 'ok', chain: 'ok', blockDelay: 0, blockReads: [], api: [], known: {}, asked: [], ...over });
 
@@ -112,12 +163,14 @@ export function handler(w) {
       w.asked.push(`${what}/${ref}`);
       if (h !== null) w.blockReads.push(h);
       const ids = w.mined?.[h] ?? MINED_IDS;
-      const body = w.known[`${what}/${ref}`] ?? (h === null ? 404 : blockOf(h, ids, !w.noList));
+      const body = w.known[`${what}/${ref}`] ?? (h === null ? 404 : { ...blockOf(h, ids, !w.noList), ...w.over?.[h] });
       const send = () => (typeof body === 'number' ? route.fulfill({ status: body, contentType: 'application/json', body: '{"error":"no"}' }) : json(body)).catch(() => {});
       return w.blockDelay ? void setTimeout(send, w.blockDelay) : send();
     }
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockrecord') return json(mkRecord(w));
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockfees') return json(mkFees(w));
+    // `never`: the request stays open, as over a line that has died
+    if (p === '/api/feeds' && u.searchParams.get('src') === 'blockattr') return w.attr === 'never' ? undefined : json(w.attr === 'silent' ? null : mkAttr(w));
     if (p === '/api/coingecko') return json(w.price === undefined ? PRICE : w.price);
     return json({});
   };
@@ -151,11 +204,11 @@ export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce
   page.on('pageerror', (e) => log.errors.push(String(e.message).split('\n')[0]));
   await page.addInitScript(() => {
     window.__XMR_TIER_MS__ = { fast: 500, chain: 500, record: 1000 };
-    // the browser's own clock, and every request of the page with its time
+    // the browser's own clock, and every request of the page with its time and its cache mode
     const now = performance.now.bind(performance), f = window.fetch;
     window.__now = now;
     window.__rq = [];
-    window.fetch = (...a) => { const u = new URL(a[0]?.url ?? a[0], location.href); window.__rq.push([u.pathname + u.search, now()]); return f(...a); };
+    window.fetch = (...a) => { const u = new URL(a[0]?.url ?? a[0], location.href); window.__rq.push([u.pathname + u.search, now(), a[1]?.cache ?? null]); return f(...a); };
   });
   if (init) await page.addInitScript(init);
   await page.clock.setFixedTime(w.t * 1000);
@@ -180,8 +233,9 @@ export const readStrip = (page) => page.$$eval('[data-mm-fig]', (els) => els.map
   note: e.querySelector('[data-mm-note]')?.textContent ?? null, chip: e.querySelector('.mm-pv')?.textContent,
 })));
 export const readRibbon = (page) => page.$$eval('.mm-rib > .mm-it', (els) => els.map((e) => {
-  const o = { key: e.dataset.key, kind: e.dataset.kind, label: e.getAttribute('aria-label'), title: e.getAttribute('title'),
-    describedby: e.getAttribute('aria-describedby'), state: e.querySelector('.mm-slab')?.dataset.state ?? null,
+  const over = e.querySelector('button');
+  const o = { key: e.dataset.key, kind: e.dataset.kind, label: over?.getAttribute('aria-label') ?? null, title: e.getAttribute('title'),
+    describedby: over?.getAttribute('aria-describedby') ?? null, how: e.querySelector('[data-mm-who]')?.dataset.mmWho ?? null, mark: e.querySelector('.mm-pip')?.dataset.mark ?? null, state: e.querySelector('.mm-slab')?.dataset.state ?? null,
     band: e.querySelector('[data-band]')?.dataset.band ?? null, dots: e.querySelector('canvas')?.dataset.dots ?? null,
     audit: e.querySelector('[data-mm-audit]')?.dataset.mmAudit ?? null, caption: e.querySelector('.mm-cap')?.textContent ?? null };
   for (const k of e.querySelectorAll('[data-mm-k]')) o[k.dataset.mmK] = k.textContent.trim();
@@ -192,6 +246,69 @@ export const readForecast = (page) => page.$$eval('[data-mm-fc]', (els) => els.m
 })));
 export const chunkReqs = (log) => log.reqs.filter((u) => /\/assets\/mm-[A-Za-z0-9_-]+\.(js|css)(\?|$)/.test(u));
 export const MM_TEXT = (page) => page.evaluate(() => document.querySelector('[data-mm-root]')?.innerText ?? '');
+
+/* what verify-mm-list and verify-mm-insp both ask of a page */
+export const same = (got, want, text) => R.ok(JSON.stringify(got) === JSON.stringify(want), text, `got ${JSON.stringify(got)?.slice(0, 420)}`);
+export const text = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? null, sel);
+/** What the element says once it says `words`, or what it says instead. */
+export const told = async (page, sel, words, ms = 4000) => {
+  await page.waitForFunction(([s, w]) => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') === w, [sel, words], { timeout: ms }).catch(() => {});
+  return text(page, sel);
+};
+export const reads = (w) => w.api.filter((p) => p === '/api/xmr/mempool/queue').length;
+/** Until `n` whole answers have come from now on, and are drawn. */
+export const answers = async (page, w, n = 2) => {
+  const from = reads(w);
+  for (let i = 0; i < 160 && reads(w) < from + n + 1; i++) await page.waitForTimeout(50);
+  await page.waitForTimeout(120);
+};
+export const at = (page, s) => page.clock.setFixedTime((T0 + s) * 1000);
+export const row = (n) => `[data-mm-row="${id(n)}"]`;
+export const laneSays = (page, n, words) => told(page, `[data-mm-tracked="${n}"] [data-mm-k="state"]`, words);
+export const press = (page, sel) => page.$eval(sel, (e) => e.click());
+/** What is wrong with `parts` of the page: a text under 12 px or 4.5:1 or cut off, anything past the edge. And a control under 24 px, anywhere on the page. `skip`: what is not meant to be read. */
+export const faults = (page, parts, skip = '.sr-only') => page.evaluate(([PARTS, SKIP]) => {
+  const root = document.querySelector('[data-mm-root]'), cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const paint = (layers) => { cv.clearRect(0, 0, 1, 1); for (const l of layers) { cv.fillStyle = l; cv.fillRect(0, 0, 1, 1); } return [...cv.getImageData(0, 0, 1, 1).data]; };
+  const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const bad = [];
+  let n = 0, min = 99;
+  const name = (e) => `${e.className || e.tagName}"${(e.textContent || e.placeholder || '').trim().slice(0, 18)}"`;
+  const read = (e, color, size = getComputedStyle(e).fontSize) => {
+    const ground = [];
+    // the bar behind a rate is a gradient: counted as if it filled the cell
+    for (let p = e; p; p = p === root ? null : p.parentElement) { const s = getComputedStyle(p), bar = /rgba?\([^)]*\)/.exec(s.backgroundImage)?.[0]; if (bar) ground.unshift(bar); ground.unshift(s.backgroundColor); if (Number(s.opacity) < 1) bad.push(`${name(p)} see-through`); }
+    const a = lum(paint([...ground, color])), b = lum(paint(ground)), c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    n++; min = Math.min(min, c);
+    if (c < 4.5) bad.push(`${name(e)} ${c.toFixed(2)}:1`);
+    if (parseFloat(size) < 12) bad.push(`${name(e)} ${size}`);
+  };
+  for (const part of document.querySelectorAll(PARTS)) for (const e of [part, ...part.querySelectorAll('*')]) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || e.closest(SKIP)) continue;
+    if (r.left < -0.5 || r.right > innerWidth + 0.5) bad.push(`${name(e)} past the edge`);
+    if (e.tagName === 'INPUT') {
+      const s = getComputedStyle(e, e.value ? null : '::placeholder');
+      read(e, s.color, s.fontSize);
+      cv.font = s.font;
+      if (!e.value && cv.measureText(e.placeholder).width > e.clientWidth) bad.push(`${name(e)} cut off`);
+    }
+    if (e.tagName === 'OPTION' || ![...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim())) continue;
+    read(e, getComputedStyle(e).color);
+    const g = document.createRange();
+    g.selectNodeContents(e);
+    const t = g.getBoundingClientRect();
+    for (let p = e; p !== part.parentElement; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible' && t.right > p.getBoundingClientRect().right + 0.5) { bad.push(`${name(e)} cut off`); break; }
+  }
+  for (const e of root.querySelectorAll('button, select, input, summary, [tabindex]')) {
+    const { width, height } = (e.tagName === 'INPUT' ? e.parentElement : e).getBoundingClientRect();
+    if (width && height < 24) bad.push(`${name(e)} ${height} px high`);
+  }
+  for (const e of [document.documentElement, document.querySelector('.main')]) if (e && e.scrollWidth > e.clientWidth) bad.push(`${e.className || e.tagName} scrolls sideways by ${e.scrollWidth - e.clientWidth}`);
+  return { n, min, bad: [...new Set(bad)] };
+}, [parts, skip]);
+/** Closes the inspector where one is open, with Escape or, as on a phone, with a tap on its ×. */
+export const shut = async (page, tap = false) => { if (await page.$('[data-mm-close]')) { await (tap ? page.tap('[data-mm-close]') : page.keyboard.press('Escape')); await page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 }); } };
 
 /** A section that throws (a wait that timed out) is one named red, not a crash that hides the rest. */
 export async function sect(fn) {
