@@ -425,8 +425,11 @@
  *     each such run moves it twice: 2 x 10,908 = 21,816 bytes x 720 runs x 30
  *     days = 21,600 runs = 471 MB, ~0.5 GB per 30 days.
  *   total ~= 3,216 + 1,442 + 1,440 + 1,440 = ~7,538/day ~= 226,000 per 30 days.
- *   (The snapshot rides in the 1-minute blob that is already written every
- *   minute: no extra command.)
+ *   (The snapshot and the first times ride in the 1-minute blob that is already
+ *   written every minute: no extra command. The first times weigh ~17 bytes an id,
+ *   those that left the pool less than ten minutes ago included: ~3.6 KB at 100
+ *   pending transactions and 17.5 new ones a minute, ~24 KB at the cap of 1,500.
+ *   Read and written once a minute that is ~0.3 GB and ~2.2 GB a month.)
  *   beside it: the releases cron writes 1 SET per run (+1 GET only on a partial
  *   failure) x 144 runs/day (every 10 minutes) = 144-288/day; the codebase cron
  *   does 1 GET + 1 SET x 24 runs/day = 48/day; the X cron (every 15 minutes, 96
@@ -482,11 +485,9 @@ const {
   FEES_RETRY_BLOCKS,
   BLOCKS_PER_RUN,
   FEES_PER_RUN,
-  FEES_MAX_TXS,
   SEED_STEP,
   isFiniteNum,
   isCount,
-  isTxid,
   tipHeight,
   newestT,
   poolSample,
@@ -510,6 +511,7 @@ const {
   hourlyRow,
   validSnap,
   snapshot,
+  firstAfter,
   auditBlock,
   blockFacts,
   blockRow,
@@ -522,7 +524,8 @@ const {
   appendRows,
   rowHeight,
   appendDays,
-  txFeeFacts,
+  askableIds,
+  minedBatch,
   feeRow,
   validFees,
   newFees,
@@ -663,6 +666,8 @@ async function runCronRecord(
         /* optional: a blob written before the block record has none, and a
            malformed one is treated as none — never an error */
         snap: validSnap(r1.value.snap) ? r1.value.snap : null,
+        /* optional too, and a malformed one is begun again by `firstAfter` */
+        first: r1.value.first ?? null,
       };
     }
     const meta = normMeta(blob1m.meta);
@@ -1119,16 +1124,13 @@ async function runCronRecord(
                 const f = blockFacts(got, h);
                 if (f === null) return { kind: RETRY };
                 if (f.minedIds === null) return { kind: PASS }; // not exactly num_txes ids: the block's own list
-                const askedIds = f.minedIds; // exactly the header's num_txes ids (blockFacts)
-                if (askedIds.length > FEES_MAX_TXS) return { kind: PASS }; // too many ids to read: no /get_transactions, no row
-                if (!askedIds.every(isTxid) || new Set(askedIds).size !== askedIds.length) return { kind: PASS };
+                const askedIds = askableIds(f.minedIds); // exactly the header's num_txes ids (blockFacts)
+                if (askedIds === null) return { kind: PASS }; // too many to read, no id, or one twice: no /get_transactions, no row
 
                 const txs = [];
-                const seen = new Set();
                 for (let offset = 0; offset < askedIds.length; offset += TX_BATCH_SIZE) {
                   if (clock() - startMs >= FEES_END_MS) return { kind: RETRY }; // cut mid-block
                   const chunk = askedIds.slice(offset, offset + TX_BATCH_SIZE);
-                  const chunkSet = new Set(chunk);
                   const j = await race(
                     () => rpcHttpFn(
                       '/get_transactions',
@@ -1137,25 +1139,9 @@ async function runCronRecord(
                     ),
                     FEES_END_MS,
                   );
-                  const list = j != null && typeof j === 'object' && Array.isArray(j.txs) ? j.txs : null;
-                  if (list === null || list.length !== chunk.length) return { kind: RETRY };
-                  for (const entry of list) {
-                    const t = txFeeFacts(entry);
-                    if (
-                      t === null ||
-                      t.hash === null ||
-                      !chunkSet.has(t.hash) ||
-                      seen.has(t.hash) ||
-                      t.inPool !== false ||
-                      !(t.blockHeight === null || t.blockHeight === h) ||
-                      !isCount(t.fee) ||
-                      !(Number.isSafeInteger(t.size) && t.size > 0)
-                    ) {
-                      return { kind: RETRY }; // a pruned or partial node answer is the node's, not the block's
-                    }
-                    seen.add(t.hash);
-                    txs.push({ fee: t.fee, size: t.size });
-                  }
+                  const got = minedBatch(j, chunk, h);
+                  if (got === null) return { kind: RETRY }; // a pruned or partial node answer is the node's, not the block's
+                  txs.push(...got.values());
                 }
                 if (txs.length !== askedIds.length || txs.length !== f.header.num_txes) return { kind: RETRY };
 
@@ -1240,6 +1226,15 @@ async function runCronRecord(
       }
       if (next !== null || snapIn !== null) dirty1m = true; // clearing a stored snapshot needs a write too
       blob1m.snap = next;
+
+      /* The first times, from the same list. They never cause a write: a run that has nothing else to
+         store leaves its new ids to the next one. Whatever goes wrong here costs no sample. */
+      try {
+        const whole = read?.listAvailable === true && read.poolComplete !== false;
+        blob1m.first = firstAfter(blob1m.first, read?.listed, whole, nowS, snapIn);
+      } catch (_) {
+        /* they stay as they were */
+      }
     }
 
     /* ── coarse part: the same sample, once per 10 minutes ── */
