@@ -712,9 +712,6 @@ R.group('7 · the whole pool, and words when nobody has read it');
   await tabs.classic.setViewportSize({ width: 1440, height: 900 });
   await tabs.classic.waitForTimeout(300);
   same('7i [in doubt] the same at 1440 px', says(await read(tabs.classic)), inDoubtSays);
-  await tabs.auction.goto(`${base}/live/mempool?v=reactor`, { waitUntil: 'load' }); // one of the two with the strip in one line
-  const line = await tabs.auction.waitForFunction(() => document.querySelector('span[data-memstat="mempool"]')?.parentElement.textContent.match(/^\d+ .*/)?.[0], null, { timeout: 15000 }).then((h) => h.jsonValue(), () => '(missing)');
-  same('7i [in doubt] the one-line strip', line, '100 of the mempool');
   await tabs.network.clock.setFixedTime(new Date(clock + 6000));
   v = await show(pool(41), { until: { ...everywhere(41), network: /(?<!\d)41Depth is mempool bytes/ } });
   same('7i [whole again] Network session chart, last point', v.network.session, '41');

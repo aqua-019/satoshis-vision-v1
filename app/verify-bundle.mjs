@@ -761,7 +761,11 @@ const BUDGETS = {
   // V7-02 (the mempool cut): LOWERED 1_335_750 -> 1_091_000, moved WITH lazyJsRaw
   //   by the same 244,750 so the 268,500 gap between the two holds. Built
   //   1,089,237 against the base's 1,335,494 (-246,257 B raw), margin 1,763.
-  totalJsRaw: 1_091_000,
+  // XMRIRISH-20261222-35 (the second sync of main): RAISED 1_091_000 -> 1_092_750, moved
+  //   WITH lazyJsRaw by the same 1,750 so the 268,500 gap holds. Measured 1,091,392 B
+  //   raw on the merged tree (Node 22), margin 1,358. The growth is main's: the pool
+  //   wording of #258 and #262 and the null guards of #260.
+  totalJsRaw: 1_092_750,
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -1493,7 +1497,9 @@ const BUDGETS = {
   //   the base's 1,067,051 (-244,980 B raw): nine view chunks and five chunks
   //   only they used are gone (named at CHUNK_COUNT). The base ran a 199 B
   //   margin; 822,500 keeps at least that (429).
-  lazyJsRaw: 822_500,
+  // XMRIRISH-20261222-35 (the second sync of main): RAISED 822_500 -> 824_250. Measured
+  //   823,806 B raw on the merged tree (Node 22), margin 444. Same cause as totalJsRaw.
+  lazyJsRaw: 824_250,
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
