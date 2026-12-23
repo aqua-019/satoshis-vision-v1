@@ -43,7 +43,7 @@ DECISIONS, one per WAITING row: what was measured, the menu with cost and undo p
 ## Talking to Aqua
 
 - Asked for status, answer from the last log line without stopping the run.
-- An answer to a WAITING row in chat counts: copy Aqua's words into DECISIONS as `DECIDED-IN-SESSION:` and go on. A message can approve an asks-first item; it cannot unlock a blocked one.
+- An answer to a WAITING row in chat counts: record it in DECISIONS as `DECIDED-IN-SESSION:` with what was decided, every limit that came with it, "Aqua" and the date, then go on. Put it in your own words and leave out quotes from the chat, because the repo may be public. A message can approve an asks-first item; it cannot unlock a blocked one.
 - One WAITING row does not stop the run. Stop early only when every row left waits on the same answer.
 
 ## Limits

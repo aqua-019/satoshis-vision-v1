@@ -2357,19 +2357,21 @@ await runCase('K1 job · the first run records only the newest block', async (c)
   c.eq(j3.stubs.blockCalls().map((x) => x.params.height), [TIP_HEIGHT + 39], 'a tip of 3,300,040 records block 3,300,039');
 });
 
-await runCase('K2 job · four new blocks → the newest three, oldest first', async (c) => {
+await runCase('K2 job · four new blocks → the oldest three, and the fourth on the next run', async (c) => {
   const j = await runJob({ seed: blockSeed({ last: NEWEST - 4 }) });
-  c.eq(j.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST, NEWEST - 3], 'four are new but the block part fetches only the newest three, oldest first; the fees part (OLDEST first from its cursor NEWEST-4) then asks once for its own oldest height NEWEST-3 and reuses NEWEST-2');
+  c.eq(j.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 3, NEWEST - 2, NEWEST - 1], 'four are new: the block part fetches the OLDEST three; the fees part (OLDEST first from its cursor NEWEST-4) reuses two of those answers and asks for nothing');
   const b = j.router.stored(KBLOCKS);
-  c.eq(b?.rows.map((r) => r[0]), [NEWEST - 4, NEWEST - 2, NEWEST - 1, NEWEST], 'stored: the old row, then the three, ascending — the oldest new height is absent, never invented');
-  c.eq(b?.rows.slice(1), [NEWEST - 2, NEWEST - 1, NEWEST].map((h) => expRow(h)), 'the three rows are exactly what get_block gave');
+  c.eq(b?.rows.map((r) => r[0]), [NEWEST - 4, NEWEST - 3, NEWEST - 2, NEWEST - 1], 'stored: the old row, then the three, ascending, with no height left out');
+  c.eq(b?.rows.slice(1), [NEWEST - 3, NEWEST - 2, NEWEST - 1].map((h) => expRow(h)), 'the three rows are exactly what get_block gave');
   c.eq(j.json?.blocks, 3, 'blocks=3');
-  c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST, 'meta.lastBlock is the newest recorded height');
+  c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST - 1, 'meta.lastBlock is the newest recorded height, not the tip');
   c.eq(b?.day?.[1], 3, 'the day counts three blocks');
+  const j2 = await runJob({ nowMs: NOW_MS + 60_000, seed: Object.fromEntries([K1M, KBLOCKS, KFEES].map((k) => [k, j.router.stored(k)])) });
+  c.eq([j2.json?.blocks, j2.router.stored(KBLOCKS)?.rows.map((r) => r[0]), j2.router.stored(K1M)?.meta?.lastBlock], [1, range(NEWEST - 4, NEWEST), NEWEST], 'the next minute, same tip: the fourth gets its row, and the record has no hole');
   /* BLOCKS_PER_RUN is a ceiling, not a target */
-  for (const [gap, want] of [[3, [NEWEST - 2, NEWEST - 1, NEWEST]], [2, [NEWEST - 1, NEWEST]], [1, [NEWEST]], [9, [NEWEST - 2, NEWEST - 1, NEWEST, NEWEST - 8, NEWEST - 7]]]) {
+  for (const [gap, want] of [[3, [NEWEST - 2, NEWEST - 1, NEWEST]], [2, [NEWEST - 1, NEWEST]], [1, [NEWEST]], [9, [NEWEST - 8, NEWEST - 7, NEWEST - 6]]]) {
     const g = await runJob({ seed: blockSeed({ last: NEWEST - gap }) });
-    c.eq(g.stubs.blockCalls().map((x) => x.params.height), want, `${gap} new block(s) → fetch ${show(want)} (a gap of 9 leaves the fees cursor 9 behind: its two OLDEST heights are asked for after the block part's three)`);
+    c.eq(g.stubs.blockCalls().map((x) => x.params.height), want, `${gap} new block(s) → fetch ${show(want)} (of a gap of 9 the oldest three; the fees part's two are among them)`);
   }
   /* the blob is authoritative, meta only a hint */
   const stale = await runJob({ seed: blockSeed({ last: NEWEST - 1, hint: NEWEST - 9, fees: NEWEST }) });
@@ -2384,7 +2386,7 @@ await runCase('K2 job · four new blocks → the newest three, oldest first', as
   /* an unusable newest row AHEAD of the hint: the rows at or below its height are not appended and are not counted */
   const junk2 = [storedRow(NEWEST - 5), [NEWEST - 1, 'x']];
   const ahead2 = await runJob({ seed: blockSeed({ rows: junk2, hint: NEWEST - 4 }) });
-  c.eq(ahead2.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST, NEWEST - 3], 'the hint decides what is fetched (the block part\'s three, then the fees part\'s oldest height NEWEST-3 after its cursor NEWEST-4)');
+  c.eq(ahead2.stubs.blockCalls().map((x) => x.params.height), [NEWEST, NEWEST - 3, NEWEST - 2], 'only the one height that can still be appended is fetched (nothing goes in at or below the stored newest, so asking for it would hold the record there for good), then the fees part\'s two oldest after its cursor NEWEST-4');
   c.eq(ahead2.router.stored(KBLOCKS)?.rows.map((r) => r[0]), [NEWEST - 5, NEWEST - 1, NEWEST], 'only the height above the stored newest is appended');
   c.eq([ahead2.json?.blocks, ahead2.router.stored(KBLOCKS)?.day?.[1], ahead2.router.stored(K1M)?.meta?.lastBlock], [1, 1, NEWEST], 'blocks=1, the day counts one block, lastBlock is the newest height written');
   /* the ring is capped at 720 rows and drops from the FRONT */
@@ -2449,11 +2451,11 @@ await runCase('K4 job · a failed get_block stops the part with lastBlock at the
   ];
   for (const [name, bad] of fails) {
     const j = await runJob({ stubs: mkStubs({ rpc: (m, p, n) => (m === 'get_block' && n === 2 ? bad(p) : undefined) }), seed: seed() });
-    c.eq(j.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1], `${name} on the 2nd: the 3rd height is NEVER asked for`);
+    c.eq(j.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 3, NEWEST - 2], `${name} on the 2nd: the 3rd height is NEVER asked for`);
     const b = j.router.stored(KBLOCKS);
-    c.eq(b?.rows.map((r) => r[0]), [NEWEST - 4, NEWEST - 2], `${name}: only the first new block is written`);
+    c.eq(b?.rows.map((r) => r[0]), [NEWEST - 4, NEWEST - 3], `${name}: only the first new block is written`);
     c.eq([j.status, j.json?.blocks], [200, 1], `${name}: still 200, blocks=1`);
-    c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST - 2, `${name}: meta.lastBlock is the last WRITTEN height, not the tip`);
+    c.eq(j.router.stored(K1M)?.meta?.lastBlock, NEWEST - 3, `${name}: meta.lastBlock is the last WRITTEN height, not the tip`);
     c.t(!j.body.includes(HOST_A) && !recordLines(j.logs).join('\n').includes(HOST_A), `${name}: no hostname in body or log`);
   }
   /* the first height failing: nothing is written for the part, and the run is not a failure */
@@ -2473,11 +2475,11 @@ await runCase('K4 job · a failed get_block stops the part with lastBlock at the
     stubs: mkStubs({ rpc: (m) => { if (m === 'get_block') fetched++; return undefined; } }),
     seed: seed(),
   });
-  c.eq(dl.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2], 'deadline passed after the 1st call: the 2nd and 3rd heights are never asked for');
-  c.eq([dl.status, dl.json?.blocks, dl.router.stored(KBLOCKS)?.rows.map((r) => r[0])], [200, 1, [NEWEST - 4, NEWEST - 2]], 'the block fetched is written, still 200');
+  c.eq(dl.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 3], 'deadline passed after the 1st call: the 2nd and 3rd heights are never asked for');
+  c.eq([dl.status, dl.json?.blocks, dl.router.stored(KBLOCKS)?.rows.map((r) => r[0])], [200, 1, [NEWEST - 4, NEWEST - 3]], 'the block fetched is written, still 200');
   /* the failed run is retried and catches up from the last written row */
   const again = await runJob({ nowMs: NOW_MS + 60_000, seed: Object.fromEntries([K1M, KBLOCKS].map((k) => [k, first.router.stored(k)]).filter(([, v]) => v)) });
-  c.eq(again.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST], 'control: the retry fetches the newest three again');
+  c.eq(again.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 3, NEWEST - 2, NEWEST - 1], 'control: the retry asks for the same three again');
 });
 
 await runCase('K5 job · a production-shaped 1-minute blob with no snap and no lastBlock runs cleanly', async (c) => {
@@ -2703,6 +2705,39 @@ await runCase('K9 job · the pool sample equals what handleMempool would have gi
   c.eq([sh.json?.pool, sh.router.stored(K1M)?.samples?.length, sh.status], ['unavailable', 5, 200], 'shapeMempool throws → pool=unavailable, still 200, no sample');
   const sh2 = await runJob({ inject: { readPool: async () => ({ not: 'a read' }), shapeMempool: undefined }, seed: { [K1M]: mk1m(mkRing(5, NOW_S - 60)) } });
   c.eq([sh2.json?.pool, sh2.status], ['unavailable', 200], 'a read the real shaper cannot shape → pool=unavailable, still 200');
+});
+
+/* A pool of `n` that the node cannot give whole (404 on the list), so readPool takes ids and batches and stops at 1,000. */
+function partDeps(n) {
+  const id = (i) => (i * 2654435761 >>> 0).toString(16).padStart(8, '0') + i.toString(16).padStart(8, '0') + 'cd'.repeat(24); // different first 16 characters: all the snapshot keeps
+  const as_json = JSON.stringify({ version: 2, vin: [], vout: [], rct_signatures: { type: 6, txnFee: 40_000_000 } });
+  const answers = {
+    '/get_transaction_pool_hashes': () => ({ status: 'OK', tx_hashes: range(1, n).map(id) }),
+    '/get_transactions': (ids) => ({ status: 'OK', txs: ids.map((h) => ({ tx_hash: h, as_hex: '00'.repeat(1500), as_json, in_pool: true })) }),
+  };
+  return {
+    ...poolDeps({ txs: [] }),
+    rpcHttp: async () => ({ pool_stats: { txs_total: n, bytes_total: n * 1500 } }),
+    fetch: async (url, o) => {
+      const answer = answers[url.replace(/^https?:\/\/[^/]+/, '')];
+      return answer ? { ok: true, status: 200, json: async () => answer(JSON.parse(o.body).txs_hashes) } : { ok: false, status: 404 };
+    },
+  };
+}
+
+await runCase('K9b job · a pool read only in part stores no sample and no snapshot (I-05)', async (c) => {
+  const seed = () => ({ [K1M]: mk1m(mkRing(5, NOW_S - 60), { snap: mkSnap() }) });
+  const run = (n) => runJob({ inject: { readPool: () => xmr.readPool(partDeps(n)), shapeMempool: undefined }, seed: seed() });
+  for (const n of [1001, 1040, 2500]) {
+    const j = await run(n);
+    const w = j.router.stored(K1M);
+    c.eq([j.status, j.json?.pool, w?.samples?.length], [200, 'unavailable', 5], `${n} pending: 200, pool=unavailable, the series gains nothing`);
+    c.eq(w?.snap, null, `${n} pending: no snapshot is kept, the one before it neither: the next block is not audited against a part`);
+  }
+  const whole = await run(1000);
+  const w = whole.router.stored(K1M);
+  c.eq([whole.json?.pool, w?.samples?.length, w?.samples?.[5]?.slice(6, 10).reduce((a, b) => a + b, 0)], ['appended', 6, 1000], 'positive control: 1000 pending is the whole pool, and its sample counts 1000');
+  c.eq([w?.snap?.b1.length + w?.snap?.rest.length, w?.snap?.partial], [1000, false], 'and its snapshot holds all 1000');
 });
 
 await runCase('K10 job · the log line\'s new shape', async (c) => {
@@ -2955,7 +2990,9 @@ await runCase('K16 job · the operator reset: an ahead hint with an empty blob i
 });
 
 await runCase('K17 job · an implausible jump since the newest stored row → failed', async (c) => {
-  const seedAt = (gap, ageS) => blockSeed({ last: NEWEST - gap, rows: [storedRow(NEWEST - gap, NOW_S - ageS)] });
+  /* recorded on time: mined 20 s before it was seen */
+  const onTime = (h, seen) => storedRow(h, seen).with(1, seen - 20);
+  const seedAt = (gap, ageS) => blockSeed({ last: NEWEST - gap, rows: [onTime(NEWEST - gap, NOW_S - ageS)] });
   const j = await runJob({ seed: seedAt(33, 60) });
   c.eq([j.status, j.json?.error, j.json?.blocks], [500, 'block tip refused', 'failed'], 'top-33, seen 60 s ago: 500 "block tip refused", blocks=failed');
   c.eq(j.stubs.blockCalls().length, 0, 'no get_block');
@@ -2963,8 +3000,7 @@ await runCase('K17 job · an implausible jump since the newest stored row → fa
   c.eq([j.router.attempts(K1M).length, j.router.stored(K1M)?.samples?.length], [1, 6], 'the 1-minute key is written with the pool minute');
   const ok = await runJob({ seed: seedAt(32, 60) });
   c.eq([ok.status, ok.json?.blocks], [200, 3], 'top-32, seen 60 s ago: 200, blocks=3');
-  c.eq(ok.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST, NEWEST - 31, NEWEST - 30], 'get_block for top-2, top-1, top, oldest first (the block part), then the fees part\'s two OLDEST heights above its cursor NEWEST-32');
-  c.eq(ok.stubs.blockCalls().slice(0, 3).map((x) => x.params.height), [NEWEST - 2, NEWEST - 1, NEWEST], 'the block part\'s own three calls come first');
+  c.eq(ok.stubs.blockCalls().map((x) => x.params.height), [NEWEST - 31, NEWEST - 30, NEWEST - 29], 'get_block for the three heights right after the newest row, oldest first; the fees part\'s two are among them');
   /* the allowance grows with the time since the newest row was seen: one block per 30 s, rounded UP */
   const j61 = await runJob({ seed: seedAt(34, 61) });
   c.eq([j61.status, j61.json?.error], [500, 'block tip refused'], 'top-34, seen 61 s ago: refused');
@@ -2976,7 +3012,76 @@ await runCase('K17 job · an implausible jump since the newest stored row → fa
   c.eq([ok0.status, ok0.json?.blocks], [200, 3], 'top-30, seen this very second: accepted');
   /* a long outage is not a jump: an hour of 120 s blocks is 30 blocks, and the allowance for 3600 s is 30 + 120 */
   const slow = await runJob({ seed: seedAt(150, 3600) });
-  c.eq([slow.status, slow.json?.blocks], [200, 3], 'top-150 after an hour away: accepted (the newest three are recorded)');
+  c.eq([slow.status, slow.json?.blocks], [200, 3], 'top-150 after an hour away: accepted (the oldest three are recorded)');
+});
+
+await runCase('K17b job · a row recorded in a catch-up is counted from its header time, and that never buys a leap (I-06)', async (c) => {
+  const row = (h, seenAgo, minedAgo) => storedRow(h, NOW_S - seenAgo).with(1, NOW_S - minedAgo);
+  const at = async (gap, seenAgo, minedAgo) => {
+    const j = await runJob({ seed: blockSeed({ last: NEWEST - gap, rows: [row(NEWEST - gap, seenAgo, minedAgo)] }) });
+    return [j.status, j.json?.blocks, j.stubs.blockCalls().slice(0, 3).map((x) => x.params.height - (NEWEST - gap))];
+  };
+  const REFUSED = [500, 'failed', []], NEXT3 = [200, 3, [1, 2, 3]];
+  c.eq(await at(87, 60, 10_800), NEXT3, 'a row seen a minute ago and mined three hours ago, 87 blocks behind: the next three heights');
+  c.eq(await at(390, 60, 10_800), NEXT3, 'three hours allow 30 + 360 blocks: 390 behind is accepted');
+  c.eq(await at(391, 60, 10_800), REFUSED, 'and 391 is refused');
+  c.eq(await at(40, 60, 1261), NEXT3, 'recorded 1,201 s after it was mined: a catch-up row');
+  c.eq(await at(40, 60, 1260), REFUSED, 'recorded 1,200 s after: an ordinary row, counted from `seen`');
+  /* the newest row of a run dated two hours ahead: the run's earliest header time counts, and only that run's */
+  const batch = async (seenOfOthers) => {
+    const j = await runJob({ seed: blockSeed({ last: NEWEST - 87, rows: [row(NEWEST - 89, seenOfOthers, 7440), row(NEWEST - 88, seenOfOthers, 7320), row(NEWEST - 87, 60, 0)] }) });
+    return [j.status, j.json?.blocks, j.stubs.blockCalls().slice(0, 3).map((x) => x.params.height - (NEWEST - 87))];
+  };
+  c.eq(await batch(60), NEXT3, 'one header two hours ahead at the end of a run of three does not stop the catch-up');
+  c.eq(await batch(659), NEXT3, 'nor does a whole run dated so: the runs of the last ten minutes count too (599 s earlier)');
+  c.eq(await batch(660), REFUSED, 'the header times of a run ten minutes earlier do not');
+  const broken = row(NEWEST - 88, 60, 7320).with(3, -1);
+  const j = await runJob({ seed: blockSeed({ last: NEWEST - 87, rows: [broken, row(NEWEST - 87, 60, 80)] }) });
+  c.eq([j.status, j.json?.blocks], [500, 'failed'], 'the header time of an unusable row does not count');
+  c.eq(await at(5000, 60, NOW_S), NEXT3, 'a forged header time of 0 and a tip 5,000 ahead: the next three heights, no leap to the newest 720');
+  c.eq(await at(800, 96_000, 96_020), [200, 3, [81, 82, 83]], 'a day and more with no run, 800 behind: the 80 heights that no longer fit are passed over');
+  c.eq(await at(720, 96_000, 96_020), NEXT3, '720 behind all fit: none is passed over');
+});
+
+await runCase('K17c job · after an outage every block gets its row, a few runs later (I-06)', async (c) => {
+  /* Block h is mined at gbTime(h), one every two minutes. The record stops n blocks behind, then the job runs every minute. */
+  const outage = async (n, runs, { growing = true, trouble = null } = {}) => {
+    const last = NEWEST - n;
+    const have = range(last - 4, last).map((h) => storedRow(h, gbTime(h) + 20));
+    let seed = blockSeed({ last, rows: have, fees: last, ring: mkRing(5, NOW_S - 60) });
+    let top = NEWEST;
+    let done = null;
+    const bad = [];
+    let most = 0;
+    for (let r = 1; r <= runs; r++) {
+      const nowS = NOW_S + (r - 1) * 60;
+      if (growing) top = NEWEST + Math.floor((nowS - NOW_S + 17) / 120);
+      const rpc = trouble === null ? undefined : (m, p) => (m === 'get_block' ? trouble(r, p.height) : undefined);
+      const j = await runJob({ nowMs: nowS * 1000, stubs: mkStubs({ tip: fixTip({ height: top + 1 }), ...(rpc ? { rpc } : {}) }), seed });
+      seed = Object.fromEntries([K1M, KBLOCKS, KDAYS, KFEES, KATTR].map((k) => [k, j.router.stored(k)]).filter(([, v]) => v));
+      if (j.status !== 200) bad.push(`run ${r}: ${j.json?.error}`);
+      const own = j.stubs.blockCalls().map((x) => x.params.height);
+      most = Math.max(most, own.length);
+      const hs = new Set(seed[KBLOCKS].rows.map((x) => x[0]));
+      if (done === null && range(Math.max(last + 1, top - 719), top).every((h) => hs.has(h))) done = r;
+    }
+    const rows = seed[KBLOCKS].rows.map((x) => x[0]);
+    return { done, bad, most, top, rows, holes: rows.filter((h, i) => i > 0 && h !== rows[i - 1] + 1).length };
+  };
+  for (const [n, want] of [[3, 1], [4, 2], [8, 3]]) {
+    const o = await outage(n, 4, { growing: false });
+    c.eq([o.done, o.holes, o.bad], [want, 0, []], `${n} blocks missed: complete after run ${want}, no hole, no 500`);
+  }
+  for (const [n, runs] of [[90, 45], [200, 100]]) {
+    const o = await outage(n, runs);
+    c.t(o.done !== null && o.holes === 0 && o.bad.length === 0, `${n} missed and a new block every second run: nothing missing within ${runs} runs, no hole, no 500 (${show([o.done, o.holes, o.bad.slice(0, 2)])})`);
+    c.t(o.most <= 5, `${n} missed: at most five get_block a run, three of the block part and two of the fees part (${o.most})`);
+  }
+  const day = await outage(800, 330);
+  c.eq([day.rows.length, day.rows.at(-1), day.holes, day.bad], [720, day.top, 0, []], '800 missed: the record ends with its newest 720 rows, no hole, no 500');
+  /* a block no node serves for a while delays the record, and leaves no hole */
+  const held = await outage(8, 9, { growing: false, trouble: (r, h) => (h === NEWEST - 5 && r <= 5 ? null : undefined) });
+  c.eq([held.done, held.holes, held.bad], [7, 0, []], 'a height no node serves until the sixth run: the record waits for it, then goes on');
 });
 
 await runCase('K18 job · an ahead hint heals from the blob', async (c) => {
@@ -3058,7 +3163,7 @@ const asked = (j) => j.stubs.txCalls().map((x) => x.params.txs_hashes);
 await runCase('M1 job · the first run does only the newest recorded block', async (c) => {
   const counts = { [NEWEST - 2]: 2, [NEWEST - 1]: 3, [NEWEST]: 4 };
   /* three blocks are recorded this run and there is no fee row and no hint */
-  const j = await runJob({ stubs: stubsFor(counts), seed: feeSeed({ last: NEWEST - 4, fees: null }) });
+  const j = await runJob({ stubs: stubsFor(counts), seed: feeSeed({ last: NEWEST - 3, fees: null }) });
   c.eq([j.status, j.json?.blocks, j.json?.fees], [200, 3, 1], '200, blocks=3, fees=1: one fee row');
   c.eq(heightsOf(j.stubs.blockCalls()), [NEWEST - 2, NEWEST - 1, NEWEST], 'only the block part asked for blocks (the fees part reused its answers)');
   c.eq(asked(j), [ftxs(NEWEST, 4)], 'exactly one /get_transactions, for the NEWEST block\'s transactions');
@@ -3069,7 +3174,7 @@ await runCase('M1 job · the first run does only the newest recorded block', asy
   c.eq(keysOf(j.router.gets()), [K1M, KBLOCKS, KATTR, KFEES], 'reads: 1m, blocks, attr, fees');
   c.eq(keysOf(j.router.sets()), [KBLOCKS, KFEES, K1M], 'writes: the blocks blob, then the fees blob, then the 1-minute blob last');
   /* an empty fees blob with no hint is the same */
-  const e = await runJob({ stubs: stubsFor(counts), seed: feeSeed({ last: NEWEST - 4, fees: null, rows: [] }) });
+  const e = await runJob({ stubs: stubsFor(counts), seed: feeSeed({ last: NEWEST - 3, fees: null, rows: [] }) });
   c.eq(e.router.stored(KFEES)?.rows, [refRow(NEWEST, 4)], 'an existing but empty fees blob: the same one row');
   /* one block recorded: the same row */
   const one = await runJob({ stubs: stubsFor(counts), seed: feeSeed({ last: NEWEST - 1, fees: null }) });
@@ -3773,7 +3878,7 @@ await runCase('N6 job · a run whose block part refused the tip does not run the
   /* (a) the stored block record more than 30 above the tip; the fees hint and row are two behind that record, so a fees part that ran would ask for two heights */
   await route('(a) stored record above the tip', blockSeed({ last: NEWEST + 31, rows: [storedRow(NEWEST + 31, NOW_S - 60)], fees: NEWEST + 29, first: NEWEST + 29, extra: { [KFEES]: mkFees([refRow(NEWEST + 29, 3)]) } }), [NEWEST + 30, NEWEST + 31]);
   /* (b) the jump guard: the tip is far above the newest stored row; fees is TWO behind it (not level with it, which would be notdue with no read) */
-  await route('(b) jump guard', blockSeed({ last: NEWEST - 200, rows: [storedRow(NEWEST - 200, NOW_S - 60)], fees: NEWEST - 202, first: NEWEST - 202, extra: { [KFEES]: mkFees([refRow(NEWEST - 202, 3)]) } }), [NEWEST - 201, NEWEST - 200]);
+  await route('(b) jump guard', blockSeed({ last: NEWEST - 200, rows: [storedRow(NEWEST - 200, NOW_S - 60).with(1, NOW_S - 80)], fees: NEWEST - 202, first: NEWEST - 202, extra: { [KFEES]: mkFees([refRow(NEWEST - 202, 3)]) } }), [NEWEST - 201, NEWEST - 200]);
   /* control: the same fees setup (a blob two behind the block record) with no refusal: the part reads its key and writes the rows */
   const ctl = await runJob({ stubs: lying([NEWEST - 1, NEWEST]), seed: feeSeed({ last: NEWEST, fees: NEWEST - 2, rows: [refRow(NEWEST - 2, 3)], first: NEWEST - 2 }) });
   c.eq([ctl.status, ctl.json?.fees, ctl.router.gets(KFEES).length, ctl.router.attempts(KFEES).length], [200, 2, 1, 1], 'control: no refusal, the fees part reads its key and writes (2 rows)');
@@ -4499,14 +4604,14 @@ await runCase('AT8 attr job · the attr part makes ZERO node calls and judges on
   const calls = (j) => [j.stubs.mempoolCalls, j.stubs.tipCalls, j.stubs.rpcCalls, j.stubs.httpCalls];
   c.eq(calls(works), calls(cannot), 'the mempool, tip, rpc and rpcHttp call lists are identical with and without the attr part working');
   c.eq(heightsOf(works.stubs.blockCalls()), [NEWEST - 1, NEWEST], 'and they are the block part\'s two get_block calls and nothing else');
-  /* (b) a gap wider than the block part's window: rows only for what it fetched, now and on the next run */
+  /* (b) a gap wider than one run's three blocks: rows for exactly what it fetched, now and on the next run */
   const gap = await runJob({ stubs: attrStubs(all), seed: attrSeed({ last: NEWEST - 9 }) });
-  c.eq(heightsOf(gap.stubs.blockCalls()), [NEWEST - 2, NEWEST - 1, NEWEST], 'a gap of 9: the block part fetches the newest three');
-  c.eq(gap.router.stored(KATTR)?.rows.map((r) => r[0]), [NEWEST - 2, NEWEST - 1, NEWEST], 'rows exist for those three only (no row for N-8..N-3 though every one of them has a readable coinbase)');
+  c.eq(heightsOf(gap.stubs.blockCalls()), [NEWEST - 8, NEWEST - 7, NEWEST - 6], 'a gap of 9: the block part fetches the oldest three');
+  c.eq(gap.router.stored(KATTR)?.rows.map((r) => r[0]), [NEWEST - 8, NEWEST - 7, NEWEST - 6], 'rows exist for those three only (no row yet for N-5..N though every one of them has a readable coinbase)');
   c.eq(gap.stubs.rpcCalls.length, 3, 'and not one get_block more than the block part\'s three');
   const next = await runJob({ nowMs: NOW_MS + 60_000, stubs: attrStubs({ ...all, [NEWEST + 1]: 'xmrpool' }, { tip: nextTip(1) }), seed: carry(gap) });
-  c.eq(next.router.stored(KATTR)?.rows.map((r) => r[0]), [NEWEST - 2, NEWEST - 1, NEWEST, NEWEST + 1], 'the next run adds only the new block: the missed heights are never back-filled');
-  c.eq(next.json?.attr, 1, 'attr=1 on that run');
+  c.eq(next.router.stored(KATTR)?.rows.map((r) => r[0]), range(NEWEST - 8, NEWEST - 3), 'the next run adds the next three, and no height twice');
+  c.eq(next.json?.attr, 3, 'attr=3 on that run');
 });
 
 await runCase('AT9 attr job · a stored row is never re-judged or changed, by the blob or by the hint', async (c) => {
@@ -4682,10 +4787,11 @@ const ATTR_FIELDS_LITERAL = ['height', 'pool', 'evidence', 'wallet', 'outputs', 
 const ATTR_EMPTY_SUMMARY = { from: null, to: null, blocks: 0, byPool: {}, unattributed: 0, mergeMined: 0 };
 const flatSummary = (s) => (s ? { ...s, byPool: { ...s.byPool } } : s);
 
-await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, rule, registry, summary, TTL, read-only token, one store read', async (c) => {
+await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, rule, registry, summary, TTL, read-only token, one read of each of the two store keys', async (c) => {
   const r = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() } });
   c.eq([r.status, r.headers['cache-control']], [200, 's-maxage=60, stale-while-revalidate=300'], '200 with Cache-Control "s-maxage=60, stale-while-revalidate=300"');
-  c.eq(sortedKeys(r.json), ['fields', 'registry', 'rows', 'rule', 'source', 'status', 'summary', 'updatedAt'], 'exactly the eight envelope keys');
+  /* XMRIRISH-20261222-33: `claims` and its one read; verify-poolclaims.mjs types it out */
+  c.eq(sortedKeys(r.json), ['claims', 'fields', 'registry', 'rows', 'rule', 'source', 'status', 'summary', 'updatedAt'], 'exactly the nine envelope keys');
   c.eq([r.json?.source, r.json?.status, r.json?.updatedAt], ['blockattr', 'live', '2026-12-21T12:29:00.000Z'], 'source blockattr, status live, updatedAt the blob\'s');
   c.eq(r.json?.fields, ATTR_FIELDS_LITERAL, 'fields: the nine columns, in this order');
   c.t(Array.isArray(r.json?.rule) && r.json.rule.length === 4 && ATTR_RULE_LITERAL.every((line, i) => r.json.rule[i] === line), 'rule: the four lines are, one by one and character for character, the literals typed in this gate');
@@ -4697,20 +4803,20 @@ await runCase('AT16 attr feed · src=blockattr live envelope: exact keys, rows, 
   c.t(Array.isArray(r.json?.registry) && r.json.registry.length === 5 && r.json.registry.every((e) => eq(Object.keys(e).sort(), REG_KEYS9)), 'every registry entry has exactly the nine public keys');
   c.eq(r.json?.registry?.map((e) => e.id), REG.map((e) => e.id), 'in the registry\'s own order');
   c.eq(r.json?.summary, { from: 3_299_000, to: 3_299_004, blocks: 4, byPool: { supportxmr: { viewkey: 1, shape: 0 }, p2pool: { viewkey: 0, shape: 1 }, hashvault: { viewkey: 1, shape: 0 } }, unattributed: 1, mergeMined: 3 }, 'summary: counts over the four valid rows only');
-  c.eq(r.router.calls.length, 1, 'exactly one store call');
+  c.eq(r.router.calls.length, 2, 'exactly two store calls');
   c.eq([r.router.gets(KATTR).length, r.router.sets().length, r.router.offKv.length], [1, 0, 0], 'one GET of the attr key, no write, no non-store fetch');
   c.t(r.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'every store call carries the READ-ONLY token');
   c.t(r.router.calls.every((x) => x.auth !== `Bearer ${KV_WRITE_TOKEN}`), 'and none carries the write token');
   /* both tokens configured: the feed still uses the read-only one */
   const both = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() }, env: { KV_REST_API_TOKEN: KV_WRITE_TOKEN } });
-  c.t(both.router.calls.length === 1 && both.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'with BOTH tokens configured the feed still sends the read-only one');
+  c.t(both.router.calls.length === 2 && both.router.calls.every((x) => x.auth === `Bearer ${KV_READ_TOKEN}`), 'with BOTH tokens configured the feed still sends the read-only one');
   c.eq(both.status, 200, 'control: and answers 200');
   c.eq(flatSummary(r.json?.summary), flatSummary(core.attrSummary(attrBlobZ().rows)), 'and the summary is the core\'s attrSummary of the stored rows');
 });
 
 await runCase('AT17 attr feed · degraded: empty, unconfigured, unreachable or wrong-shape store → 200 unavailable, s-maxage=30; unknown keys → 400', async (c) => {
   const live = await runFeeds({ src: 'blockattr' }, { seed: { [KATTR]: attrBlobZ() } });
-  const want = { source: 'blockattr', status: 'unavailable', updatedAt: null, rule: ATTR_RULE_LITERAL, fields: ATTR_FIELDS_LITERAL, rows: [], registry: live.json?.registry, summary: ATTR_EMPTY_SUMMARY };
+  const want = { source: 'blockattr', status: 'unavailable', updatedAt: null, rule: ATTR_RULE_LITERAL, fields: ATTR_FIELDS_LITERAL, rows: [], registry: live.json?.registry, summary: ATTR_EMPTY_SUMMARY, claims: require('../_claims-core.js').claimsDegraded() };
   c.eq(want.registry, pubRegistry(), 'control: the registry used in the expectation is the live one, and the five public projections');
   const check = (name, r) => {
     c.eq([r.status, r.headers['cache-control']], [200, 's-maxage=30'], `${name}: 200 and Cache-Control "s-maxage=30" (a degraded body is never cached at the live TTL)`);

@@ -180,6 +180,10 @@ jobs:
         if: always()
         run: node ../api/_tests/verify-viewkey.mjs
 
+      - name: "Gate: pool claims job"
+        if: always()
+        run: node ../api/_tests/verify-poolclaims.mjs
+
       - name: "Gate: mempool queue model"
         if: always()
         run: node ../api/_tests/verify-queue.mjs

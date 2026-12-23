@@ -63,7 +63,7 @@ import type { FeedKey } from "@/data/feed-status";
 import { hasData } from "@/data/feed-status";
 import { useMoneroLive } from "@/data/DataContext";
 import type { MoneroLive } from "@/data/types";
-import { fmtBytes } from "@/data/types";
+import { fmtBytes, poolCount } from "@/data/types";
 import { useFeedEvents, type FeedEvent } from "@/data/useFeedEvents";
 import { useNodePopulation, heightAgreementPct, type NodeHeight } from "@/data/useNodePopulation";
 import { useMemStats, BlockEta } from "@/mempool/mem-stats";
@@ -497,7 +497,7 @@ interface HudRow {
   readonly keys: readonly FeedKey[];
 }
 
-function buildHudRows(data: MoneroLive, memTxCount: number, memBytes: number): HudRow[] {
+function buildHudRows(data: MoneroLive, memTxCount: number | "—", memBytes: number): HudRow[] {
   const netOk = hasData(data.status.network);
   const memOk = hasData(data.status.mempool);
   const mktOk = hasData(data.status.market);
@@ -518,7 +518,7 @@ function buildHudRows(data: MoneroLive, memTxCount: number, memBytes: number): H
  *  ruling — redundant with the Enter button's own enabled state. */
 function buildLogLines(
   data: MoneroLive,
-  memTxCount: number,
+  memTxCount: number | "—",
   memBytes: number,
   nodePop: ReturnType<typeof useNodePopulation>,
 ): ReadonlyArray<{ text: string; tone: "acc" | "ok" | "warn" | "dim" }> {
@@ -709,8 +709,8 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
     };
   }, [onOrbRectChange]);
 
-  const hudRows = buildHudRows(data, memStats.txCount, memStats.poolBytes);
-  const logLines = buildLogLines(data, memStats.txCount, memStats.poolBytes, nodePop);
+  const hudRows = buildHudRows(data, poolCount(data), memStats.poolBytes);
+  const logLines = buildLogLines(data, poolCount(data), memStats.poolBytes, nodePop);
 
   const nodeOk = !!nodePop.data && nodePop.data.status !== "unavailable";
   const nodeD = nodeOk && nodePop.data && nodePop.data.status !== "unavailable" ? nodePop.data : null;
@@ -946,7 +946,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
             <div style={{ border: "1px solid var(--line-d)", borderRadius: 2, padding: "6px 8px", background: "var(--bg-1)" }}>
               <b style={{ display: "block", fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--ink-40)", fontWeight: 400 }}>Mempool</b>
-              <span style={{ fontSize: "var(--fs-mono)", color: "var(--o-60)" }}>{hasData(data.status.mempool) ? `${memStats.txCount} tx` : "—"}</span>
+              <span style={{ fontSize: "var(--fs-mono)", color: "var(--o-60)" }}>{hasData(data.status.mempool) ? `${poolCount(data)} tx` : "—"}</span>
             </div>
             <div style={{ border: "1px solid var(--line-d)", borderRadius: 2, padding: "6px 8px", background: "var(--bg-1)" }}>
               <b style={{ display: "block", fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--ink-40)", fontWeight: 400 }}>Pool</b>
