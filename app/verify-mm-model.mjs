@@ -28,6 +28,12 @@
    together, and what the inspector says (`insp.ts`, `track.ts`). Its pages, its
    focus and its requests are `verify-mm-insp`'s.
 
+   Sections 35 to 41 (MM-5, XMRIRISH-20261223-37) hold what the six cells round the
+   tiers and the table show: the recorder's two series (`past.ts`), and the wait, the
+   payouts, the intervals, the new coins and the nodes (`cells.ts`). Their SHAPES are
+   held as well: a path is taken apart here, and its areas are measured against the
+   figures it was drawn from. `verify-mm-cells` reads the page.
+
    Every fixture is a literal. Nothing here is random and nothing reads a clock. */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -36,8 +42,8 @@ import { makeReporter } from './verify-reporter.mjs';
 import {
   DASH, QUEUE_STALE_S, QUEUE_MAX_AGE_S, MEAN_MIN_ROWS, RIBBON_MINED, RECORD_MAX_AGE_S,
   BLOCK_FIELDS, FEE_FIELDS,
-  parseQueue, parseBlockRecord, parseBlockFees, freshFeed, meanInterval,
-  projectionOf, auditSession, pickProjection, pendingWeight, queueStatus, buildPage,
+  parseQueue, parseBlockRecord, parseBlockFees, freshFeed, meanInterval, meanOver,
+  projectionOf, auditSession, pickProjection, pendingWeight, poolNote, queueStatus, buildPage,
   fI, fKB, fXMR, fAge, fClk, heatOf, tierRank,
 } from './src/moneromempool/model.ts';
 import {
@@ -59,8 +65,17 @@ import { ATTR_FIELDS, CLAIM_FIELDS, MARK_WORDS, namesDue, parseNames, payoutWord
 import { NO_SIGHTINGS, sighted } from './src/moneromempool/seen.ts';
 import {
   MOSAIC_COLS, blockSeat, curveMarks, curveScale, curveSteps, curveY, dotsOf, fBand, fDur, fExact, feeRowWords, fewWords, fieldTiles, funnelOf, gq, intervalWords, mosaicOf, mosaicShapes, nextFacts,
-  rctWords, rewardOf, seatWords, slotsOf, tileWords, unlockOf,
+  coinsOf, rctWords, rewardOf, seatWords, slotsOf, tileWords, unlockOf,
 } from './src/moneromempool/insp.ts';
+import {
+  DAY_FIELDS, FORKS, HOUR_FIELDS, HOUR_GAP_S, POOL_FIELDS, SEED_FIELDS,
+  acrossOf, blocksWithin, clockTicks, fDay, fDifficulty, fHM, fHash, hourAt, hourWords, hoursArt, hoursEnd, lastHours, marksOf, nearest, onLog, ownReading, parseChainRecord, parsePoolRecord, pastGaps,
+  readDue, roomFor, strataArt, strataEnd, strataNote, strataOf, strataTop, stratumAt, stratumId, stratumWords, targetAt, yearWords, yearsArt, yearsOf, yearsTop,
+} from './src/moneromempool/past.ts';
+import {
+  LONG_S,
+  barsArt, beatsOf, bubbleAt, bubblePath, bySize, cadenceOf, clusterIn, dialOf, fGap, fPay, gapWords, gapsOf, nodeRows, packing, payoutBlock, shadeOf, stairsArt, stairsOf, stepWords, waitOf, widerOf,
+} from './src/moneromempool/cells.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
 
 const require = createRequire(import.meta.url);
@@ -927,6 +942,10 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   same([A(), A({ at: T0 + 200 }), A({ at: T0 + 200, got: 'failed' })].map((a) => laneState(gone, a, say9({ now: a.at + 31 })).words), ['left the pool · waiting for the block', "not in this node's pool", 'the read failed · asked again at the next block'], 'the newer word wins, and after a read that failed nothing is said about the blocks');
   const [held] = laneSee(laneAdd([], id(101)), see());
   R.ok(laneState(held, undefined, say9({ unlisted: 'the pool read failed' })).words === 'last seen pending · the pool read failed' && laneState(held, undefined, say9({ unlisted: 'x' })).now === false, 'without a list it is only last known to be pending');
+  // MM-5: a 0 says that somebody looked
+  const conf = (t, a, over) => { const s = laneState(t, a, say9(over)); return [s.conf, railOf(t, s, true, CONF_UNLOCK).count]; };
+  same([conf(u), conf(u, A({ got: null, busy: true })), conf(u, A({ got: 'failed' })), conf(held, undefined, { unlisted: 'no pool list for over 150 s' })], Array(4).fill([null, '—/10']), 'where nobody has looked yet, where the read failed, and where the pool list has expired, its confirmations are an em-dash');
+  same([conf(u, A()), conf(u, A({ got: inPool })), conf(held), conf(gone, A(), { now: T0 + 31 })], Array(4).fill([0, '0/10']), 'one that a node was asked about, that is in the pool, or that just left it, has none');
   same([undefined, A({ at: T0 - 900, newest: H - 3 })].flatMap((a) => [H, H + 1, H + 7].map((k) => askDue(held, a, due({ newest: k, settled: k, now: T0 + 900 })))), Array(6).fill(false), 'and nobody is asked: not while the last list had it, however old that is, and however many blocks came');
   // tracked from the rows on show, while the newest answer no longer had it
   const late = at(laneSee(laneAdd([], id(101), lastOf(plain, 6, H)), see({ answer: later(), at: T0 + 5 })));
@@ -1302,6 +1321,286 @@ R.group('34 · the inspector: a projected block — the model\'s figures, its cu
   R.ok(curveMarks(tiers.map((t, i) => ({ ...t, rate: 20_000 + i })), scale).length === 1, 'two that would stand on each other are one');
   const steps = curveSteps(f1.rows, MEDIAN, scale);
   R.ok(steps.length === 6 && Math.abs(steps[0].x + steps[0].w - 1) < 1e-9 && steps.slice(1).every((s, i) => Math.abs(s.x + s.w - steps[i].x) < 1e-9) && Math.abs(1 - steps.at(-1).x - 0.85) < 1e-9 && steps.slice(1).every((s, i) => s.y >= steps[i].y), 'one step for each transaction, from the right, as wide as its weight; 255 of 300 KB reach to 85 %');
+}
+
+/* ── MM-5: the shapes, taken apart ─────────────────────────────────────── */
+
+/** The outlines in a path of M, L, H, V, h and Z: each a list of corners. */
+function outlines(d) {
+  const out = [];
+  let x = 0, y = 0;
+  for (const [, c, rest] of d.matchAll(/([MLHVhZ])([^MLHVhZ]*)/g)) {
+    const n = rest.trim().split(/[ ,]+/).filter(Boolean).map(Number);
+    if (c === 'Z') continue;
+    if (c === 'M' || c === 'L') [x, y] = n;
+    else if (c === 'H') [x] = n;
+    else if (c === 'V') [y] = n;
+    else x += n[0];
+    if (c === 'M') out.push([]);
+    out.at(-1).push([x, y]);
+  }
+  return out;
+}
+/** Whether a point is inside one of them. */
+const inside = (lines, x, y) => lines.some((at) => at.reduce((on, [a, b], i) => { const [c, d] = at[(i + 1) % at.length]; return b > y !== d > y && x < a + ((y - b) * (c - a)) / (d - b) ? !on : on; }, false));
+const near = (a, b, by = 0.006) => Math.abs(a - b) <= by;
+
+R.group('35 · the recorder\'s minutes — what was recorded, what was not, and the strata');
+{
+  const POOL = ['t', 'height', 'b0', 'b1', 'b2', 'b3', 'n0', 'n1', 'n2', 'n3', 'r0', 'r1', 'r2', 'r3'];
+  const row1 = (t, b = [60_000, 30_000, 20_000, 10_000], height = H + 1, n = [6, 3, 2, 1]) => [t, height, ...b, ...n, 20_000, 80_000, 320_000, 4_000_000];
+  const raw = (samples, over = {}) => ({ source: 'recorder', status: 'live', res: '1m', updatedAt: T0, rule: 'r', fields: [...POOL], samples, ...over });
+  same(POOL_FIELDS, POOL, "the field list is the recorder's own");
+  same(parsePoolRecord(raw([row1(T0)])), [{ t: T0, height: H, bytes: [60_000, 30_000, 20_000, 10_000], txs: [6, 3, 2, 1] }], "a sample's height is the node's count of blocks, so the newest block it knew is the one before");
+  same([raw([row1(T0)], { status: 'unavailable' }), raw([row1(T0)], { res: '10m' }), raw([row1(T0)], { fields: POOL.slice(1) }), raw(null), null, 'x', []].map(parsePoolRecord), Array(7).fill(null), 'an answer that is not live, is of another step, has other fields or no samples is no record');
+  same(parsePoolRecord(raw([row1(T0), row1(T0), row1(T0 - 60), [T0 + 60], row1(T0 + 120, [1, 2, 3, -4]), row1(T0 + 180, [1, 2, 3, 0.5]), row1(T0 + 240, [0, 0, 0, 0], null)])).map((m) => [m.t - T0, m.height]), [[0, H], [240, null]], 'a sample that is short, not a count, or not after the one before it is left out; one without a height has none');
+  same(parsePoolRecord(raw([])), [], 'and a record with nothing in it is one');
+
+  // ten minutes up to T0: the first, and two in the middle, are missing
+  const all = parsePoolRecord(raw([9, 8, 7, 4, 3, 2, 1].map((k) => row1(T0 - k * 60, [k * 10_000, 3_000, 2_000, 1_000]))));
+  const ten = strataOf(all, T0, 600);
+  same(ten.map((p) => [(T0 - p.from) / 60, (T0 - p.to) / 60, p.m && p.m.bytes[0]]), [[10, 9, null], [9, 8, 90_000], [8, 7, 80_000], [7, 6, 70_000], [6, 4, null], [4, 3, 40_000], [3, 2, 30_000], [2, 1, 20_000], [1, 0, 10_000]], 'two missing minutes are a gap of two minutes, between the ones on both sides of it');
+  same(strataOf(all, T0, 210).map((p) => [T0 - p.from, T0 - p.to, !!p.m]), [[210, 180, true], [180, 120, true], [120, 60, true], [60, 0, true]], 'the one that the window begins in is cut there');
+  const loose = [0, 62, 120, 211, 270].map((t) => ({ t: T0 + t, height: H, bytes: [1, 1, 1, 1], txs: [1, 1, 1, 1] }));
+  same(strataOf(loose, T0 + 330, 330).map((p) => [p.from - T0, p.to - T0, !!p.m]), [[0, 62, true], [62, 120, true], [120, 180, true], [180, 211, false], [211, 270, true], [270, 330, true]], 'the recorder starts a second or two early or late, and no gap comes of that; past a minute and a half one does');
+  const upTo = (dt) => strataOf(all, T0 + dt, 600).at(-1);
+  same([upTo(120), upTo(180), upTo(240)].map((p) => [p.from - T0, p.to - T0, !!p.m]), [[-60, 0, true], [-60, 0, true], [0, 240, false]], 'the newest minutes are not missing yet: only past three of them is there a gap at the end');
+  same(strataOf([], T0, 600), [{ from: T0 - 600, to: T0, m: null }], 'and with nothing recorded there is nothing but a gap');
+  same([strataEnd([], T0 + 1), strataEnd(all, T0 - 60), strataEnd(all, T0 + 60), strataEnd([], T0)], [T0 + 60, T0, T0 + 60, T0], "the right edge is the end of this minute, and a reader's clock that is behind does not cut off what was recorded");
+
+  same([strataTop(ten, 300_000, 200_000), strataTop(ten, 40_000, 20_000), strataTop(ten, 40_000, 120_000), strataTop(ten, null, null)], [600_000, 96_000, 120_000, 96_000], 'the scale goes to twice the median, or as high as the peak or the page\'s own answer when that is higher');
+  same([stratumWords(ten[1]), stratumWords(ten[4]), stratumWords(ten[0]).head, stratumWords({ from: T0, to: T0 + 60, m: { ...all[0], height: null } }).head], [
+    { head: '07:51 · block 3,800,000 · 96.0 KB · 12 tx', tiers: ['90.0 KB · 6 tx', '3.0 KB · 3 tx', '2.0 KB · 2 tx', '1.0 KB · 1 tx'] },
+    { head: '07:54–07:56 · 2 minutes not recorded', tiers: ['—', '—', '—', '—'] }, '07:50–07:51 · 1 minute not recorded', '07:51 · block — · 96.0 KB · 12 tx',
+  ], 'a minute in words: its time, the height, its bytes and transactions by tier; and a gap, with no figure in it');
+  const full = strataOf(all.slice(-4), T0, 240), late = strataOf(all, T0 + 720, 1_200);
+  same([strataNote(full, T0, false), strataNote(ten, T0, false), strataNote(full, T0, true), strataNote(late, T0 + 720, false), strataNote(late, T0 + 720, true), strataNote(strataOf([], T0, 600), T0, false)], ['', '3 minutes not recorded', 'the record does not answer', 'ends 12 m ago', 'the record does not answer · ends 12 m ago', 'nothing recorded in this time'], 'what is said under the heading: nothing, how much is missing, or that nobody reads the record on, and since when');
+  same([ten.map((p) => stratumAt(ten, p.from)).every((p, i) => p === ten[i]), stratumAt(ten, T0 - 241).m, stratumAt(ten, T0 + 99).m.bytes[0], stratumId(ten[1]), stratumId(ten[4])], [true, null, 10_000, String(T0 - 540), `-${T0 - 360}`], 'a time leads to its minute or its gap, one past the end to the newest');
+
+  // drawn at 10 px a minute and 1 px a KB
+  const f = { x0: 0, x1: 100, y0: 20, y1: 120 };
+  const whole = ({ x, w }) => ({ x: Math.round(x * 1e6) / 1e6, w: Math.round(w * 1e6) / 1e6 });
+  const art = strataArt(ten, T0, 600, 100_000, f), tier = art.tiers.map(outlines), edge = outlines(art.edge);
+  const bad = [];
+  ten.forEach((p, i) => {
+    let y = 120;
+    const x = ((p.from + p.to) / 2 - ten[0].from) / 6;
+    if (!p.m && [21, 60, 110, 119.5].some((h) => tier.some((t) => inside(t, x, h)))) bad.push(`something drawn in gap ${i}`);
+    // fastest first, from the ground up
+    if (p.m) [3, 2, 1, 0].forEach((k) => {
+      const high = p.m.bytes[k] / 1000;
+      if (tier.some((t, n) => inside(t, x, y - high / 2) !== (n === k))) bad.push(`tier ${k} is not alone at minute ${i}`);
+      y -= high;
+    });
+  });
+  const area = (t) => t.reduce((s, at) => s + Math.abs(at.reduce((a, [x, y], i) => { const [u, v] = at[(i + 1) % at.length]; return a + x * v - u * y; }, 0)) / 2, 0);
+  same([bad, tier.map((t) => Math.round(area(t)))], [[], [3_400, 210, 140, 70]], 'the areas are the bytes of each minute, tier by tier, the fastest on the ground, and nothing lies on another');
+  same([tier.map((t) => t.length), edge.length, edge.map((at) => [at[0][0], at.at(-1)[0]]), art.gaps.map(whole)], [[2, 2, 2, 2], 2, [[10, 40], [60, 100]], [{ x: 0, w: 10 }, { x: 40, w: 20 }]], 'nothing is drawn across a gap: each shape ends before it and begins anew behind it, and the gap is as wide as it was');
+  same(edge.flat().map(([, y]) => y).filter((y, i, a) => y !== a[i - 1]), [24, 34, 44, 74, 84, 94, 104], 'and the upper edge is what all four come to');
+  same([art.gaps, [], [{ x: 90, w: 10 }], [{ x: 0, w: 100 }]].map((g) => pastGaps(g, 0, 100, 50)), ['M10 50H40M60 50H100', 'M0 50H100', 'M0 50H90', ''], 'the line at the median ends at a gap too, and goes on behind it');
+
+  const nil = strataOf(parsePoolRecord(raw([2, 1].map((k) => row1(T0 - k * 60, [0, 0, 0, 0])))), T0, 120);
+  same(strataArt(nil, T0, 120, strataTop(nil, null, 0), f).edge, 'M0 120V120H50V120H100', 'a pool that was empty all the time lies on the ground, also where no median gives the scale');
+
+  // two minutes on, and none of them is here yet: a minute is a twelfth of the window
+  const on = strataArt(strataOf(all, T0 + 120, 720), T0 + 120, 720, 100_000, { ...f, x1: 120 });
+  same([outlines(on.edge).map((at) => [at[0][0], at.at(-1)[0]]), on.gaps.map(whole), [T0 - 600, T0, T0 + 120].map((t) => Math.round(on.x(t) * 1e6) / 1e6), Math.round(acrossOf(T0, T0 + 120, 720) * 720)], [[[10, 40], [60, 100]], [{ x: 0, w: 10 }, { x: 40, w: 20 }], [0, 100, 120], 600], 'the window gives the scale and not what is in it: the newest minutes that are not here yet leave their place at the right empty, and nothing else moves');
+  const from = (s) => strataOf([0, 60].map((k) => ({ ...all[0], t: T0 + s + k })), T0 + s + 120, s + 120);
+  same([0, 3, 30, 31].map((s) => [from(s)[0].from - T0, !!from(s)[0].m]), [[0, true], [3, true], [30, true], [0, false]], 'the seconds at which the record itself begins are no gap; past half a minute one was missed');
+
+  const at = (height, timestamp) => ({ height, timestamp });
+  same(blocksWithin([at(12, T0 - 50), at(11, T0 - 100), at(10, null)], [at(11, T0 - 999), at(10, T0 - 200), at(9, T0 - 601), at(13, T0 + 5)], T0 - 600, T0), [{ height: 10, t: T0 - 200 }, { height: 11, t: T0 - 100 }, { height: 12, t: T0 - 50 }], "each block of the window at its miner's time: the page's own list counts before the record, which goes back further");
+  same(roomFor([5, 30, 45, 84, 86, 126], 40, 100), [true, false, true, false, true, false], 'a height is named where the last named one is 40 px away, and not past the edge');
+  same([clockTicks(T0 - 3_600, T0, 900).map(fHM), clockTicks(T0 + 1, T0 + 899, 900)], [['07:00', '07:15', '07:30', '07:45', '08:00'], []], 'the marks stand on the quarters of an hour');
+  same([[0, 60], [30, 60], [59.9, 60], [60, 60], [-60, 60], [3_599, 3_600], [3_600, 3_600]].map(([dt, every]) => readDue(T0, every, T0 + dt)), [false, false, false, true, true, false, true], 'it is read again once its time has come, also by a clock that was set back');
+}
+
+R.group('36 · the recorder\'s difficulty — the target of its time, the two forks, and the hairs');
+{
+  same([1, 1_009_826, 1_009_827, H].map(targetAt), [60, 60, 120, 120], 'a block was meant to take one minute below 1,009,827 and two from there on');
+  const D = (y, m, d) => Date.UTC(y, m - 1, d) / 1000;
+  const seed = [[0, 0, 1], [100_000, D(2014, 6, 25), 1_200_000_000], [1_009_826, D(2016, 3, 22), 1_800_000_000], [1_009_827, D(2016, 3, 22) + 60, 1_800_000_000], [1_545_000, D(2018, 4, 5), 120_000_000_000], [1_560_000, D(2018, 4, 26), 50_000_000_000], [1_965_000, D(2019, 11, 11), 40_000_000_000], [1_980_000, D(2019, 12, 2), 100_000_000_000]];
+  const daily = [[D(2019, 12, 1), 1_979_000, 9], [T0 - 2 * 86_400, H - 1_400, 760_000_000_000], [T0 - 86_400, H - 700, 780_000_000_000]];
+  const hourly = [[T0 - 7_200, H - 58, 840_000_000_000, 3_600, 31, 26_172_000_000_000], [T0 - 3_600, H - 28, 843_600_000_000, null, null, null], [T0, H + 1, 847_200_000_000, 3_500, 30, 25_416_000_000_000]];
+  const raw = (over = {}) => ({
+    source: 'chainrecord', status: 'live', updatedAt: T0, target: 120, rule: 'r',
+    hourly: { fields: ['t', 'height', 'difficulty', 'dt', 'nb', 'sd'], samples: hourly }, daily: { fields: ['t', 'height', 'difficulty'], samples: daily },
+    seed: { step: 15_000, complete: true, fields: ['height', 'timestamp', 'difficulty'], points: seed }, ...over,
+  });
+  same([HOUR_FIELDS, DAY_FIELDS, SEED_FIELDS], [raw().hourly.fields, raw().daily.fields, raw().seed.fields], "the three field lists are the recorder's own");
+  const past = parseChainRecord(raw());
+  same(past.years.map((r) => [r.height, r.rate]), [[100_000, 2e7], [1_009_826, 3e7], [1_009_827, 1.5e7], [1_545_000, 1e9], [1_560_000, 50e9 / 120], [1_965_000, 40e9 / 120], [1_980_000, 100e9 / 120], [H - 1_401, 760e9 / 120], [H - 701, 6.5e9]], 'difficulty ÷ target: 60 s below the change and 120 s from it on; then a sample a day, whose height is a count, and none from before the last header');
+  same(past.hours.map((h) => [h.t - T0, h.height, h.rate, h.measured]), [[-7_200, H - 59, 7e9, 7.27e9], [-3_600, H - 29, 7.03e9, null], [0, H, 7.06e9, 25_416e9 / 3_500]], 'an hour measured the difficulty of its blocks ÷ its seconds, or nothing');
+  const still = parseChainRecord(raw({ hourly: { ...raw().hourly, samples: [[T0 - 3_600, H, 843_600_000_000, 3_600, 0, 0], [T0, H + 1, 847_200_000_000, 0, 0, 0]] } })).hours;
+  same([still.map((h) => h.measured), hourWords(still[0]), outlines(hoursArt(still, T0, { x0: 40, x1: 520, y0: 8, y1: 108 }).hairs).map((at) => at.map(([, y]) => y))], [[0, null], '2027-01-15 07:00 UTC · 7.03 GH/s by difficulty · 0.0 MH/s measured · difficulty 843.60 G', [[8.42, 108]]], 'an hour in which no block came measured 0, and that is a figure; one of no length measured nothing');
+  const without = (k) => { const r = raw(); delete r[k]; return r; };
+  same([raw({ status: 'unavailable' }), without('hourly'), without('daily'), without('seed'), raw({ hourly: { ...raw().hourly, fields: ['t'] } }), raw({ seed: { ...raw().seed, points: 3 } }), null, []].map(parseChainRecord), Array(8).fill(null), 'an answer that is not live, lacks a part or has other fields is no record');
+  same([parseChainRecord(raw({ seed: { ...raw().seed, complete: false } })).complete, past.complete, parseChainRecord(raw({ hourly: { ...raw().hourly, samples: [[T0], [T0, 0, 5, 1, 1, 1], hourly[2], hourly[0]] } })).hours.map((h) => h.t - T0)], [false, true, [-7_200, 0]], 'a seed with a header missing says so; rows that are no readings are left out, and the rest is in order');
+
+  const own = ownReading(T0 - 30, H, 847_200_000_000);
+  same([own, ownReading(null, H, 1), ownReading(T0, null, 1), ownReading(T0, H, 0)], [{ t: T0 - 30, height: H, difficulty: 847_200_000_000, rate: 7.06e9 }, null, null, null], "the page's own newest is a reading as well, or none");
+  const years = yearsOf(past, own);
+  same([years.length, years.at(-1) === own, yearsOf(past, null).length, yearsOf({ ...past, years: [{ t: 1, height: 1, difficulty: 6e7 - 1, rate: 999_999 }, ...past.years] }, own).length, yearsOf(past, ownReading(T0 - 86_400, H - 5, 9)).length], [10, true, 9, 10, 8], 'the years go up to it, begin at one megahash a second, and have no sample from after it');
+  same([yearsTop(years), yearsTop([{ rate: 1.0001e10 }]), yearsTop([])], [1e10, 1e11, 1e10], 'the scale ends at ten gigahashes, or at the next power of ten that holds them all');
+  same([1e6, 1e8, 1e10, 1e5].map((r) => onLog(r, 1e10)), [0, 0.5, 1, 0], 'and it is a log scale');
+  same(FORKS.map((k) => [k.name, k.height, fDay(k.t)]), [['ASICs out', 1_546_000, '2018-04-06'], ['RandomX', 1_978_433, '2019-11-30']], 'the two changes of the proof of work, by height and day');
+  const box = { x0: 40, x1: 440, y0: 20, y1: 120 };
+  const y = yearsArt(years, 1e10, box), line = outlines(y.line);
+  same(line.map((at) => at.length), [4, 2, 4], 'the line stops at each of the two and starts anew behind it, so nothing is drawn across them');
+  R.ok(line.flat().every(([x, v], i) => near(x, 40 + (400 * (years[i].t - years[0].t)) / (T0 - 30 - years[0].t)) && near(v, 120 - (100 * (Math.log10(years[i].rate) - 6)) / 4)), 'each reading stands at its time and at its height on that scale', say(line));
+  same(FORKS.map((k) => Math.round(y.x(k.t))), FORKS.map((k) => Math.round(40 + (400 * (k.t - D(2014, 6, 25))) / (T0 - 30 - D(2014, 6, 25)))), 'and each fork at its own day');
+  const later = [years, years.slice(4), years.slice(-1)].map((all) => yearsArt(all, 1e10, box));
+  same([later.map((q) => q.forks.map((k) => k.name)), later.map((q) => q.x(own.t)), later[1].x(years[4].t)], [[['ASICs out', 'RandomX'], ['RandomX'], []], [440, 440, 440], 40], 'only the forks after the first reading are in the picture, and the newest reading is at its right end, also alone');
+
+  same([hoursEnd(T0), hoursEnd(T0 + 1), lastHours(past, T0).length, lastHours({ hours: [{ t: T0 - 172_800 }, { t: T0 - 172_799 }, { t: T0 + 1 }] }, T0).length, hourAt(T0, T0), hourAt(T0 - 86_400, T0)], [T0, T0 + 3_600, 3, 1, 1, 0.5], 'the last 48 hours, up to the end of this one');
+  const h = hoursArt([...past.hours.slice(0, 2), { ...past.hours[2], t: T0 + 2_000 }], T0 + 3_600, { x0: 40, x1: 520, y0: 8, y1: 108 });
+  const hairs = outlines(h.hairs);
+  R.ok(h.top === 7.27e9 && hairs.length === 2 && near(hairs[0][0][1], 108 - (100 * 7) / 7.27) && near(hairs[0][1][1], 8) && near(hairs[1][1][1], 108 - (100 * (25_416 / 3_500)) / 7.27), "a hair goes from the line to what that hour's blocks add up to over its seconds; an hour without a measurement has none", say([h.top, hairs]));
+  same([outlines(h.line).map((at) => at.length), hairs[0].map(([x]) => x), HOUR_GAP_S], [[2, 1], [490, 490], 5_400], 'where an hour was not recorded the line stops');
+  same([yearWords(past.years[1]), hourWords(past.hours[0]), hourWords(past.hours[1])], [
+    '2016-03-22 · block 1,009,826 · 30.0 MH/s by difficulty · difficulty 1.80 G', '2027-01-15 06:00 UTC · 7.00 GH/s by difficulty · 7.27 GH/s measured · difficulty 840.00 G', '2027-01-15 07:00 UTC · 7.03 GH/s by difficulty · — measured · difficulty 843.60 G',
+  ], 'in words: the day, the block, both figures and the difficulty');
+  same([fHash(41_520_000), fHash(1e9), fDifficulty(1.2e8), fDifficulty(847.2e9)], ['41.5 MH/s', '1.00 GH/s', '120.00 M', '847.20 G'], 'hashes and difficulty, as the inspector writes them');
+  same([marksOf(7.27e9), marksOf(1.13e10), marksOf(1e9)], [[2e9, 4e9, 6e9], [2e9, 4e9, 6e9, 8e9, 1e10], [2e8, 4e8, 6e8, 8e8, 1e9]], 'the marks of the last two days are round');
+  same([nearest([{ t: 1 }, { t: 5 }, { t: 9 }], 6), nearest([{ t: 1 }, { t: 5 }], 3), nearest([], 3)], [{ t: 5 }, { t: 1 }, undefined], 'and a pointer means the reading that is nearest');
+}
+
+R.group('37 · the next block — the ring, the span, the dial and the heartbeat');
+{
+  // a block comes with the same chance at any moment, so by `t` one has come in 1 − e^(−t/mean) of all cases
+  const [p10, p90] = [-Math.log(0.9) * 123, -Math.log(0.1) * 123];
+  const rings = [0, 123, 124, 360, 4_000].map((age) => waitOf(age, 123));
+  same(rings.map((w) => [w.elapsed, w.ring, w.late]), [['0:00', 0, false], ['2:03', 123 / 360, false], ['2:04', 124 / 360, true], ['6:00', 1, true], ['66:40', 1, true]], 'the ring is full at six minutes and stays full; past the mean it is late, at the mean not yet');
+  R.ok(rings.every((w) => near(w.span[0], p10 / 360, 1e-5) && near(w.span[1], p90 / 360, 1e-5) && w.most === '0:13–4:43' && w.half === '1:25'), "the span of eight blocks in ten is a single block's 10 to 90 %, and half come within ln 2 of the mean", say(rings[0]));
+  same([waitOf(null, 123).elapsed, waitOf(null, 123).ring, waitOf(null, 123).late, waitOf(null, 123).most, waitOf(50, null)], ['—', 0, false, '0:13–4:43', { elapsed: '0:50', ring: 50 / 360, late: false, span: null, half: '—', most: '—' }], 'without a block there is no time since it, and with nothing to go by there is no span');
+  same(waitOf(10, 200).span[1], 1, 'a span that is longer than the ring ends with it');
+
+  same([0, 150_000, 300_000, 600_000, 930_000].map((w) => dialOf(w, 61_800, 300_000)).map((d) => [d.needle, d.pending]), [[0, '0%'], [0.25, '50%'], [0.5, '100%'], [1, '200%'], [1, '310%']], 'the dial: 0 at its left end, the median in the middle, twice the median at the right, and what is more stays there; the figure goes on');
+  same([dialOf(1, 61_800, 300_000), dialOf(1, 330_000, 300_000), dialOf(1, 300_000, 300_000)].map((d) => [d.mark, d.last]), [[0.103, '20.6%'], [0.55, '110.0%'], [0.5, '100.0%']], "and a mark for the last block's weight");
+  same([dialOf(null, 61_800, 300_000), dialOf(5, 5, null), dialOf(null, null, 300_000)], [{ needle: null, mark: 0.103, pending: '—', last: '20.6%' }, { needle: null, mark: null, pending: '—', last: '—' }, { needle: null, mark: null, pending: '—', last: '—' }], 'without a pool list there is no needle, not one at 0; without a median nothing can be placed');
+
+  const b = (height, age, txs) => ({ height, timestamp: age === null ? null : T0 - age, txs, sizeKB: 10, pool: '' });
+  same(beatsOf([b(9, 0, 25), b(8, 300, 100), b(7, null, 9), b(6, 1_200, 0), b(5, 1_201, 50)], T0).map((x) => [x.height, x.x, x.h]), [[6, 0, 0], [8, 0.75, 1], [9, 1, 0.5]], 'the heartbeat: the blocks of twenty minutes, oldest first, each at its time and as high as the root of its transactions');
+  same([beatsOf([b(9, 0, 400), b(8, 600, 100)], T0).map((x) => x.h), beatsOf([b(9, -40, 25)], T0).map((x) => [x.x, x.h]), beatsOf([], T0)], [[0.5, 1], [[1, 0.5]], []], 'the most there are is the top, once it is more than a hundred; a clock that is ahead is not past the right edge');
+
+  const rows = [...recRows].map((r) => [...r]);
+  same([meanOver(parseBlockRecord(rawRecord(rows))), meanInterval(parseBlockRecord(rawRecord(rows))), meanOver(null), buildPage(input()).meanOf, buildPage(input({ record: null })).meanOf], [{ s: SP, of: 40 }, SP, null, 40, null], 'the mean says over how many blocks it is, a row that is missing among them');
+
+  const said = (over, age = 0, outcome = 'ok') => poolNote(queueStatus({ last: { answer: answerOf(over), at: T0 - age }, outcome }, T0));
+  same([said({}), said({}, 40), said({ complete: false }), said({ complete: null }), said({ complete: false }, 40, 'failed'), said({ truncated: true })], ['', 'pool list 40 s old', 'pool list: read in part', 'pool list: may be in part', 'pool list 40 s old, read in part', ''], 'beside a sum over the whole pool stands how old its list is, and that it is a part; a cut list has the sum all the same');
+  same([null, 'unlisted', 'failed'].map((outcome) => poolNote(queueStatus({ last: null, outcome }, T0))).concat(said({}, 151)), ['reading the pool', 'the node gave no pool list', 'the pool read failed', 'no pool list for over 150 s'], 'and where there is none, why');
+}
+
+R.group('38 · the payouts — which block, what each was paid, and the bubbles');
+{
+  const rec = (rows) => ({ rows: new Map(rows.map(([height, payouts]) => [height, { height, payouts }])), count: rows.length });
+  same([[[9, 1], [8, 2], [7, 3], [6, 740]], [[6, 740], [7, 3]], [[9, 2], [8, null]], []].map((r) => payoutBlock(rec(r))).concat(payoutBlock(null)), [{ height: 7, payouts: 3 }, { height: 7, payouts: 3 }, null, null, null], 'the newest recorded block that pays more than two outputs');
+  const said = (own) => payoutBlock(rec([[9, 2], [8, 40], [7, 3], [6, 740]]), (h) => own[h] ?? null);
+  same([{}, { 8: 5 }, { 8: 1 }, { 8: 2, 7: 0 }, { 9: 30 }, { 8: 1, 7: 1, 6: 1 }].map(said), [{ height: 8, payouts: 40 }, { height: 8, payouts: 5 }, { height: 7, payouts: 3 }, { height: 6, payouts: 740 }, { height: 8, payouts: 40 }, null], 'the record goes by heights: what the block that stands there now was read to pay counts before it, and one that pays two or fewer is passed over');
+  same([9_510_000_000, 342_000_000, 600_000_000_000, 1_234_567_890_123, 12_345, 5, 0].map(fPay), ['0.00951', '0.000342', '0.60000', '1.23457', '0.0000000123', '0.000000000005', '0'], 'an amount has five decimals, or as many as three figures take, and never more than Monero has');
+  const cb = { txid: id(7), confirmed: true, block_height: H, is_coinbase: true, output_count: 3, coinbase_outputs: [5, 7, 6] };
+  const pays = (over) => parseChainTx({ ...cb, ...over }, id(7)).pays;
+  same([pays(), pays({ coinbase_outputs: undefined }), pays({ coinbase_outputs: null }), pays({ coinbase_outputs: [5, 7] }), pays({ coinbase_outputs: [5, 7, '6'] }), pays({ coinbase_outputs: [5, 7, -6] }), pays({ coinbase_outputs: [5, 7, 0.5] }), pays({ coinbase_outputs: [0, 0, 0] }), pays({ coinbase_outputs: [], output_count: 0 }), pays({ is_coinbase: false }), pays({ coinbase_outputs: [5, 0, 6] })], [[5, 7, 6], null, null, null, null, null, null, null, null, null, [5, 0, 6]], "the amounts of a miner's own transaction, one for each output, and one of nothing too; a list that is missing, short, not of amounts or of nothing alone is none, and an ordinary transaction has none");
+  same([bySize([5, 7, 6, 7]).map((x) => x.i), [1e12, 5.7e11, 5.6e11, 2.6e11, 2.4e11, 1].map((a) => shadeOf(a, 1e12))], [[1, 3, 2, 0], [0, 0, 1, 1, 2, 3]], 'the biggest first; four shades, by the root');
+
+  /** All of them laid, and in how many parts. */
+  const packed = (amounts, wider) => { const work = packing(amounts, wider); for (let parts = 1; ; parts++) { const { done, value } = work.next(); if (done) return { ...value, parts }; } };
+  // 740 of them, a few big ones and many small, no two alike
+  const many = Array.from({ length: 740 }, (_, i) => Math.round(3e10 / (1 + ((i * 389) % 740) / 6) ** 1.6) + 300_000 + i);
+  const sets = [[4e11], [4e11, 1e11], [3e11, 2e11, 1e11], [1e11, 1e11, 1e11, 1e11], [4e11, 0, 1e11, 0], many.slice(0, 38), many];
+  const wrong = [];
+  for (const amounts of sets) for (const wider of [0.5, 1, 1.75, 2.5]) {
+    const c = packed(amounts, wider), is = `${amounts.length} at ${wider}`;
+    if (c.bubbles.length !== amounts.length || new Set(c.bubbles.map((x) => x.i)).size !== amounts.length || c.bubbles.some((x) => x.amount !== amounts[x.i])) wrong.push(`${is}: not one for each`);
+    const share = c.bubbles[0].r ** 2 / c.bubbles[0].amount;
+    if (c.bubbles.some((x) => (x.amount ? !near((x.r ** 2 / x.amount) / share, 1, 1e-9) : x.r !== 0))) wrong.push(`${is}: the areas are not as the amounts`);
+    if (c.bubbles.some((x) => x.x - x.r < -1e-6 || x.y - x.r < -1e-6 || x.x + x.r > c.w + 1e-6 || x.y + x.r > c.h + 1e-6)) wrong.push(`${is}: one is outside`);
+    if (c.bubbles.some((x, i) => c.bubbles.slice(i + 1).some((z) => Math.hypot(x.x - z.x, x.y - z.y) < x.r + z.r))) wrong.push(`${is}: one lies on another`);
+    if (JSON.stringify(packed([...amounts], wider)) !== JSON.stringify(c)) wrong.push(`${is}: another picture the second time`);
+  }
+  same(wrong, [], 'one bubble for each payout: the areas are to each other as the amounts, none lies on another, all are inside, and the same payouts give the same picture');
+  const shape = (wider) => { const c = packed(many, wider); return c.w / c.h; };
+  R.ok(shape(0.5) < 0.75 && near(shape(1), 1, 0.1) && shape(2) > 1.5, 'they grow as wide as their box is for its height', say([0.5, 1, 2].map(shape)));
+  same(packed([], 1), { bubbles: [], w: 0, h: 0, parts: 1 }, 'and nothing gives nothing');
+  same([1, 38, 64, 65, 740].map((n) => packed(many.slice(0, n), 1).parts), [1, 1, 2, 2, 12], 'they are laid 64 at a time, and between two parts the page can go on');
+  same([[300, 200], [302, 200], [330, 200], [900, 100], [100, 900]].map(([w, h]) => widerOf(w, h)), [1.5, 1.5, 1.75, 2.5, 0.5], 'a box that is a little wider does not have them laid anew, and none is a band');
+  const c = packed(many, 1.5), [big] = c.bubbles;
+  const boxed = [[300, 200], [200, 300]].map(([w, h]) => {
+    const q = packed(many, widerOf(w, h)), to = clusterIn(q, w, h, 8);
+    const drawn = q.bubbles.map((x) => bubblePath(x, to).match(/^M(\S+) (\S+)a(\S+) /).slice(1).map(Number));
+    // how far what is drawn is from the four sides of the box; the little room round each bubble adds a third of a pixel
+    return [Math.min(...drawn.map(([x]) => x)), Math.min(...drawn.map(([, y, r]) => y - r)), w - Math.max(...drawn.map(([x, , r]) => x + 2 * r)), h - Math.max(...drawn.map(([, y, r]) => y + r))];
+  });
+  R.ok(boxed.every((s) => s.every((x) => x > 7.97) && Math.min(...s) < 8.6 && near(s[0], s[2], 0.05) && near(s[1], s[3], 0.05)), 'in its box they stand 8 px from the sides, in the middle, and as big as they can', say(boxed));
+  same([bubbleAt(c, big.x, big.y, 1)?.i, bubbleAt(c, big.x + big.r * 0.99, big.y, 1)?.i, bubbleAt(c, -900, -900, 1), bubbleAt({ bubbles: [{ i: 4, x: 0, y: 0, r: 1 }, { i: 5, x: 10, y: 0, r: 1 }] }, 7, 0, 5)?.i, bubbleAt({ bubbles: [{ i: 4, x: 0, y: 0, r: 1 }] }, 7, 0, 5)], [big.i, big.i, undefined, 5, undefined], 'a pointer means the bubble it is in, or the nearest one close by');
+}
+
+R.group('39 · the cadence — each interval, their figures, the band and the bars');
+{
+  const b = (height, t) => ({ height, timestamp: t, txs: 1, sizeKB: 1, pool: '' });
+  same(gapsOf([b(9, T0), b(8, T0 + 12), b(7, T0 - 100), b(6, null), b(5, T0 - 300), b(3, T0 - 500)]), [{ height: 5, s: null }, { height: 6, s: null }, { height: 7, s: null }, { height: 8, s: 112 }, { height: 9, s: -12 }], 'what each block took by the two clocks, oldest first; with a time or a block missing between them nobody knows');
+  same([134, -12, null, 0].map(fGap).concat([[9, 134], [9, -12], [9, null]].map(([height, s]) => gapWords({ height: 3_834_270 + height - 1, s }))), ['2:14', '−0:12', '—', '0:00', 'block 3,834,278 · 2:14 after the one before', 'block 3,834,278 · −0:12 · its clock is behind that of the one before', 'block 3,834,278 · — since the one before'], 'a clock that is behind gives a minus');
+
+  // 40 known ones: ten of 1:40, then thirty of one and three minutes by turns; one that nobody knows among them
+  const s = [...Array(9).fill(100), 1_708, null, ...Array.from({ length: 30 }, (_, i) => (i % 2 ? 180 : 60))];
+  const gaps = s.map((x, i) => ({ height: 100 + i, s: x }));
+  const c = cadenceOf(gaps), known = s.filter((x) => x !== null).sort((a, z) => a - z);
+  same([c.known, c.top, c.median, c.mean, c.longest, c.over], [40, 1_708, (known[19] + known[20]) / 2, (900 + 1_708 + 15 * 60 + 15 * 180) / 40, 1_708, 1], 'median, mean and longest are those of what is known, and one is over five minutes');
+  // by hand: 30 values, 15 at −60 and 15 at +60 from their mean of 120, over 29
+  R.ok(c.band.mean === 120 && near(c.band.within, (2 * Math.sqrt((30 * 3_600) / 29)) / Math.sqrt(30), 1e-9), 'the band is the mean of the last thirty, with twice its standard error', say(c.band));
+  same([cadenceOf(gaps.slice(0, 29)).band, cadenceOf(gaps.slice(12)).top, cadenceOf([{ height: 1, s: null }]), cadenceOf([{ height: 1, s: LONG_S }, { height: 2, s: LONG_S + 1 }]).over], [null, 360, { known: 0, top: 360, median: null, mean: null, longest: null, over: null, band: null }, 1], 'fewer than thirty have none; the scale goes to six minutes at least; and with nothing known there is no figure');
+
+  const five = [60, -12, null, 301, 300].map((x, i) => ({ height: i, s: x }));
+  const art = barsArt(five, 400, { x0: 50, x1: 100, y0: 10, y1: 110 });
+  const bars = (d) => outlines(d).map((at) => [at[0][0], at[2][0], at[0][1] - at[1][1]]);
+  same([bars(art.short), bars(art.long), art.each], [[[50.75, 59.25, 15], [90.75, 99.25, 75]], [[80.75, 89.25, 75.25]], 10], 'a bar for each, as high as its interval, the longer ones by themselves; a clock that is behind and one that nobody knows leave their place empty');
+}
+
+R.group('40 · the new coins — a step for each block, and none where nobody recorded the fees');
+{
+  const fee = 1_234_567, LESS = 296_592_667;
+  same([coinsOf(6e11 - LESS + fee, fee, true), coinsOf(6e11 - LESS + fee, fee, false), coinsOf(6e11 + fee, fee, false), coinsOf(6e11 + fee, fee, true), coinsOf(6e11 + fee, null, true), coinsOf(null, fee, true), coinsOf(6e11 + fee + 1, fee, true)], [{ coins: 599_703_407_333, lost: LESS }, null, { coins: 6e11, lost: 0 }, { coins: 6e11, lost: 0 }, null, null, null], 'the reward less the fees; less than 0.6 XMR only over the median, and figures that do not add up give none');
+
+  // 34 blocks, one, two and three minutes apart by turns: the newest is over the median, and the one three before it has no fee row
+  const chain34 = Array.from({ length: 34 }, (_, k) => ({ height: H - k, timestamp: T0 - Math.floor(k / 3) * 360 - [0, 60, 180][k % 3], txs: 1, pool: '', sizeKB: k ? 20 : 301, reward: (6e11 + fee - (k ? 0 : LESS)) / 1e12 }));
+  const rows = new Map(chain34.filter((_, k) => k !== 3).map((x) => [x.height, { height: x.height, fees: fee }]));
+  const st = stairsOf(chain34, { rows, count: rows.size }, 300_000);
+  same([st.steps.length, st.steps[0].height, st.steps.at(-1), st.steps.at(-4).made, st.counted, st.coins, st.lost], [30, H - 29, { height: H, s: 60, made: { coins: 599_703_407_333, lost: LESS } }, null, 29, 29 * 6e11 - LESS, LESS], 'the last thirty: a block over the median has a step under 0.6 XMR, and one without a fee row is in no sum');
+  same([stairsOf(chain34, null, 300_000), stairsOf(chain34, { rows, count: 0 }, null)].map((x) => [x.counted, x.coins, x.steps.length]), [[0, 0, 30], [28, 28 * 6e11, 30]], 'without fee rows none is counted; without a median nobody can say what a lighter reward was for');
+  same([st.steps.at(-1), st.steps.at(-2), st.steps.at(-4)].map(stepWords), ['block 3,800,000 · +0.599703407333 XMR · forfeited 0.000296592667 XMR · after 1:00', 'block 3,799,999 · +0.6 XMR · after 2:00', 'block 3,799,997 · — XMR, its fees are not recorded · after 1:00'], 'each in words');
+
+  const art = stairsArt(st, { x0: 40, x1: 340, y0: 10, y1: 196 });
+  const [line] = outlines(art.line), up = 186 / ((st.coins + 6e11) / 6e11);
+  const risers = line.flatMap(([x, y], i) => (i && x === line[i - 1][0] && y !== line[i - 1][1] ? [[x, line[i - 1][1] - y]] : []));
+  // 300 px for ten times six minutes: 15, 10 and 5 px by turns
+  same([art.at.map((x) => Math.round(x)), risers.length], [Array.from({ length: 30 }, (_, i) => 40 + 30 * Math.floor(i / 3) + [15, 25, 30][i % 3]), 29], 'each tread is as long as the wait, and there is a riser for each block that was counted');
+  R.ok(risers.every(([, h]) => near(h, up, 0.011)) && near(196 - art.y, (186 * st.coins) / (st.coins + 6e11), 0.02), 'as high as its coins', say([risers.map(([, h]) => h), up, art.y]));
+  const [gap] = art.unknown;
+  // the stairs do not rise there. Its tread ends at 310 px and is 5 px long, but nothing is hatched narrower than 6
+  R.ok(art.unknown.length === 1 && gap.height === H - 3 && near(gap.x, 304) && near(gap.w, 6) && near(gap.y, 196 - 27 * up, 0.05) && near(gap.y + gap.h, 196), 'and the one that is not has its whole step hatched, from the ground up to where a step usually leads', say([gap, up]));
+  const [under] = outlines(art.under);
+  same([under.length - line.length, under.at(-1)], [1, [340, 196]], 'the shade under the stairs is closed along the ground');
+  const wide = stairsArt({ steps: [30, 60, 10].map((s, i) => ({ height: i, s, made: i === 1 ? null : { coins: 6e11, lost: 0 } })), coins: 12e11, lost: 0, counted: 2 }, { x0: 0, x1: 100, y0: 0, y1: 150 });
+  same([wide.at, wide.unknown.map((u) => [u.height, u.x, u.w])], [[30, 90, 100], [[1, 30, 60]]], 'as long as its own wait, and not as the one after it');
+  const low = stairsArt({ steps: Array.from({ length: 30 }, (_, i) => ({ height: i, s: 60, made: i % 28 ? { coins: 6e11, lost: 0 } : null })), coins: 28 * 6e11, lost: 0, counted: 28 }, { x0: 40, x1: 340, y0: 10, y1: 196 }).unknown;
+  same([low.map((u) => [u.height, u.x, u.w, u.h > 20, Math.round((u.y + u.h) * 100) / 100]), low[0].h], [[[0, 40, 10, false, 196], [28, 320, 10, true, 196]], 20], 'the oldest one, whose step is but a few pixels high, is hatched 20 px high');
+  const odd = stairsArt({ steps: [{ height: 1, s: null, made: { coins: 6e11, lost: 0 } }, { height: 2, s: -5, made: null }, { height: 3, s: 9, made: { coins: 3e11, lost: 3e11 } }], coins: 9e11, lost: 3e11, counted: 2 }, { x0: 0, x1: 100, y0: 0, y1: 150 });
+  same([odd.at, odd.unknown.map((u) => [u.x, u.w, u.y, u.h]), outlines(odd.line)[0]], [[0, 0, 100], [[0, 6, 30, 120]], [[0, 150], [0, 150], [0, 90], [0, 90], [100, 90], [100, 60]]], 'a wait that nobody knows, or a clock that is behind, is a tread of no length, though a step that is not known is never narrower than 6 px; and a miner that gave up half of them has half a riser');
+}
+
+R.group('41 · the nodes — what they say, and what they keep to themselves');
+{
+  const n = (over = {}) => ({ read: true, synchronized: true, databaseSize: 300_600_000_000, altBlocksCount: 0, version: '', majorVersion: 16, feeTiers: [20_000, 80_000, 320_000, 4_000_000], blockWeightMedian: 300_000, blockWeightLimit: 600_000, pool: { txs: 12, weight: 415_000, part: '' }, unlisted: '', mean: { s: 123.4, of: 719 }, ...over });
+  const all = (over) => Object.fromEntries(nodeRows(n(over)).map((r) => [r.key, r.note ? `${r.value} · ${r.note}` : r.value]));
+  same(all(), { sync: 'yes', database: '300.6 GB · rounded up', alternative: 'hidden', pool: '12 tx · 415.0 KB', floor: '20,000 pcn/wt', median: '300.0 KB, 600.0 KB', mean: '2:03 · over 719 blocks', protocol: 'v16', software: 'hidden', peers: 'hidden' }, 'what a public node hides reads `hidden`, never 0: the other blocks it knows, its software and its peers; its database is rounded up');
+  const open = all({ version: '0.18.4.3', altBlocksCount: 2, synchronized: false });
+  same([open.sync, open.database, open.alternative, open.software, open.peers], ['no', '300.6 GB', '2', '0.18.4.3', 'hidden'], 'one that says its version hides none of those');
+  const out = all({ read: false, feeTiers: [], pool: null, mean: null });
+  same(out, { sync: '—', database: '—', alternative: '—', pool: '—', floor: '—', median: '—', mean: '—', protocol: '—', software: '—', peers: 'hidden' }, 'where the read failed there is an em-dash in every row that it gives');
+  const none = all({ databaseSize: 0, majorVersion: 0, blockWeightMedian: 0, pool: { txs: 0, weight: null, part: '' } });
+  same([none.database, none.protocol, none.median, none.pool], ['—', '—', '—, 600.0 KB', '0 tx · —'], 'and in each that an answer left out');
+  same(all({ pool: { txs: 0, weight: 0, part: '' } }).pool, '0 tx · 0.0 KB', 'an empty pool weighs nothing, and that is known');
+  same([all({ pool: { txs: 4_212, weight: 415_000, part: 'read in part' } }).pool, all({ pool: null, unlisted: 'the node gave no pool list' }).pool], ['4,212 tx · 415.0 KB · read in part', '— · the node gave no pool list'], 'a pool that was read in part says so (I-05), and without a pool list the row says why');
 }
 
 process.exit(R.finish());

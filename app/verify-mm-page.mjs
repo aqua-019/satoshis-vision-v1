@@ -1,6 +1,6 @@
 /* verify-mm-page.mjs — the world and the page helpers that the browser gates of the
-   MoneroMempool page share: verify-mm, verify-mm-list and verify-mm-insp. Not a gate:
-   it asserts nothing, and nothing runs it.
+   MoneroMempool page share: verify-mm, verify-mm-list, verify-mm-insp and verify-mm-cells.
+   Not a gate: it asserts nothing, and nothing runs it.
 
    Every /api/* answer is a fixture built here, and every figure a gate expects
    is worked out from the same numbers. All ids, hashes, keys, addresses and pools are
@@ -54,7 +54,8 @@ export function mkQueue(w) {
 }
 /** Each block's own hash. */
 export const hashOf = (h) => `b10c${h.toString(16).padStart(12, '0')}`.repeat(4);
-export const mkBlocks = (w) => Array.from({ length: 12 }, (_, i) => {
+/** `long`: how many. The page asks for a hundred, and most gates need no more than the ribbon's. */
+export const mkBlocks = (w) => Array.from({ length: w.long ?? 12 }, (_, i) => {
   const h = w.head - i;
   return { height: h, hash: hashOf(h), tx_count: txsOf(h), block_weight: wOf(h), reward: 0.6e12, difficulty: 7.7e11, timestamp: tsOf(h), pool_name: 'P2Pool', ...w.over?.[h] };
 });
@@ -62,7 +63,7 @@ export const mkNetwork = (w) => ({
   height: w.head + 1, difficulty: 7.7e11, hashrate_ghs: 6.42, tx_pool_size: 12, tx_count_total: 61_236_904,
   block_weight_limit: 600_000, block_weight_median: 300_000, target_seconds: 120, top_block_hash: hex('b'),
   alt_blocks_count: 0, version: '0.18.3.4', major_version: 16, fee_tiers: TIERS, randomx_seed_hash: hex('c'),
-  database_size: 284_500_000_000, synchronized: true, nettype: 'mainnet', adjusted_time: T0,
+  database_size: 284_500_000_000, synchronized: true, nettype: 'mainnet', adjusted_time: T0, ...w.network,
 });
 export const mkMempool = () => ({
   recent_txs: QROWS.map((t) => ({ txid: id(t.n), blob_size: 1500, fee: t.rate * t.w, fee_rate: t.rate, receive_time: T0 - 60, ring_size: 16, input_count: 2, output_count: 2 })),
@@ -72,12 +73,12 @@ export const BLOCK_FIELDS = ['height', 'timestamp', 'seen', 'weight', 'txs', 're
 export const FEE_FIELDS = ['height', 'txs', 'fees', 'bytes', 'n0', 'n1', 'n2', 'n3', 'b0', 'b1', 'b2', 'b3', 'rate_min', 'rate_median', 'rate_max', 'r0', 'r1', 'r2', 'r3'];
 export const heights = (w, n) => Array.from({ length: n }, (_, i) => w.head - i).filter((h) => h !== MISSING);
 export const NULL6 = [null, null, null, null, null, null];
-/** A block's payouts: as many as `attr` says of it, so that the two feeds agree. */
-const paidOut = (w, h) => (Array.isArray(w.attr) ? w.attr.find((x) => x[0] === h)?.[2] : undefined) ?? (h === H - 1 ? 717 : 1);
+/** A block's payouts: as many as `attr` says of it, so that the two feeds agree, or as `paid` does. A block that pays more than two has the page read what it paid. */
+const paidOut = (w, h) => (Array.isArray(w.attr) ? w.attr.find((x) => x[0] === h)?.[2] : undefined) ?? w.paid?.[h] ?? 1;
 export const mkRecord = (w) => ({
-  source: 'blockrecord', status: 'live', updatedAt: w.t, rule: 'r', fields: BLOCK_FIELDS, day: null, days: null,
+  source: 'blockrecord', status: w.record === 'out' ? 'unavailable' : 'live', updatedAt: w.t, rule: 'r', fields: BLOCK_FIELDS, day: null, days: null,
   // `sp`: another spacing than the ribbon's, for the mean that is taken from here
-  rows: w.record ?? heights(w, 45).map((h) => [h, T0 - 41 - (H - h) * (w.sp ?? SP), T0 - 36 - (H - h) * (w.sp ?? SP), wOf(h), txsOf(h), 6e11, 7.7e11, paidOut(w, h),
+  rows: w.record === 'out' ? [] : w.record ?? heights(w, 45).map((h) => [h, T0 - 41 - (H - h) * (w.sp ?? SP), T0 - 36 - (H - h) * (w.sp ?? SP), wOf(h), txsOf(h), 6e11, 7.7e11, paidOut(w, h),
     ...(h === H - 1 ? [12, 10, 2, 1, 3, 40] : h === H + 1 ? [6, 1, 5, 0, 0, 30] : NULL6)]),
 });
 export const feeRowOf = (h) => {
@@ -86,6 +87,45 @@ export const feeRowOf = (h) => {
 };
 /** `out`: an answer that is not live, so the page has no fee rows at all. */
 export const mkFees = (w) => ({ source: 'blockfees', status: w.fees === 'out' ? 'unavailable' : 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: w.fees === 'out' ? [] : (w.fees ?? heights(w, 40).map(feeRowOf)) });
+
+/* the two feeds of MM-5. A sample's height is the number of blocks, one more than the newest one's */
+export const POOL_FIELDS = ['t', 'height', 'b0', 'b1', 'b2', 'b3', 'n0', 'n1', 'n2', 'n3', 'r0', 'r1', 'r2', 'r3'];
+/** The pool in the minute from `t` on, slow to fastest: bytes and transactions, worked out from the time. */
+export const minuteOf = (t) => {
+  const k = Math.round(t / 60), c = (a, m) => (k * a) % m;
+  const bytes = [40_000 + 1500 * c(7, 23), 30_000 + 1300 * c(11, 31), 25_000 + 1100 * c(5, 17), 5_000 + 700 * c(3, 11)];
+  return { bytes, txs: bytes.map((b) => Math.round(b / 2_100)) };
+};
+export const newestAt = (t) => H - Math.ceil((T0 - 41 - t) / SP);
+export const poolRow = (t, { bytes, txs } = minuteOf(t)) => [t, newestAt(t) + 1, ...bytes, ...txs, 0, 0, 0, 0];
+/** Six hours of minutes. The newest is 20 s old at load. */
+export const MINUTES = Array.from({ length: 360 }, (_, i) => T0 - 20 - (359 - i) * 60);
+/** `minutes`: other rows, or `out` for an answer that is not live. */
+export const mkPool = (w) => ({ source: 'poolrecord', status: w.minutes === 'out' ? 'unavailable' : 'live', res: '1m', updatedAt: null, rule: 'r', fields: POOL_FIELDS, samples: w.minutes === 'out' ? [] : (w.minutes ?? MINUTES.map((t) => poolRow(t))) });
+
+const along = (points, x) => {
+  const i = Math.max(1, points.findIndex((q) => q[0] >= x)), [a, b] = [points[i - 1], points[i]];
+  return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+};
+/** When a block came, and what the network hashed then, by its height: the known days, and rates made up between them. */
+const DAYS = [[0, 1_397_818_193], [1_009_827, 1_458_748_658], [1_546_000, 1_522_972_800], [1_978_433, 1_575_072_000], [H, T0 - 41], [H + 1e6, T0 + 1.2e8]];
+const RATES = [[0, 5.2], [60_000, 7.2], [1_009_827, 7.4], [1_545_999, 9], [1_546_000, 8.6], [1_978_432, 8.5], [1_978_433, 8.9], [H + 1e6, 9.9]];
+export const targetOf = (h) => (h < 1_009_827 ? 60 : 120);
+export const seedRow = (h) => [h, Math.round(along(DAYS, h)), Math.round(10 ** along(RATES, h) * targetOf(h))];
+export const SEED = Array.from({ length: Math.floor(H / 15_000) + 1 }, (_, i) => seedRow(i * 15_000));
+/** 48 hours, the newest 600 s old at load: what the difficulty says is 6.42 GH/s and a little more or less, and each hour measured some of its own. */
+export const HOURS = Array.from({ length: 48 }, (_, i) => {
+  const t = T0 - 600 - (47 - i) * 3_600, difficulty = 7.7e11 + ((i * 7) % 11) * 4e9, nb = 24 + ((i * 5) % 13);
+  return [t, newestAt(t) + 1, difficulty, 3_600, nb, nb * difficulty];
+});
+export const DAILY = [3, 2, 1].map((n) => [T0 - 600 - n * 86_400, newestAt(T0 - 600 - n * 86_400) + 1, 7.6e11]);
+/** `past`: what is otherwise in it, or `out` for an answer that is not live. */
+export const mkChain = (w) => ({
+  source: 'chainrecord', status: w.past === 'out' ? 'unavailable' : 'live', updatedAt: null, target: 120, rule: 'r',
+  hourly: { fields: ['t', 'height', 'difficulty', 'dt', 'nb', 'sd'], samples: w.past?.hours ?? HOURS },
+  daily: { fields: ['t', 'height', 'difficulty'], samples: w.past?.days ?? DAILY },
+  seed: { step: 15_000, complete: w.past?.complete ?? true, fields: ['height', 'timestamp', 'difficulty'], points: w.past?.seed ?? SEED },
+});
 export const PRICE = { monero: { usd: 321.45, usd_24h_change: 1.23 }, bitcoin: { usd: 97_000, usd_24h_change: -0.4 } };
 
 /** A block and a mined transaction, as their routes answer: a node does not name a mined one's block by hash. The block's own transaction has the id `cb…`, by height. */
@@ -102,6 +142,8 @@ export const txIn = (txid, h, over = {}) => ({
   txid, status: 'confirmed', confirmed: true, in_pool: false, is_coinbase: false, block_height: h, block_hash: null, block_timestamp: tsOf(h), confirmations: null, receive_time: null,
   blob_size: 2_348, fee: 46_960_000, fee_rate: 20_000, rct_type: 6, unlock_time: 0, input_count: 2, output_count: 2, inputs: insOf(2), outputs: outsOf(2), extra_hex: `01${keyOf(1)}`, ...over,
 });
+/** What a pool paid out: `n` amounts, piconero, no two alike, a few big ones and many small. */
+export const amountsOf = (n) => Array.from({ length: n }, (_, i) => Math.round(3e10 / (1 + ((i * 389) % n) / 6) ** 1.6) + 300_000 + i);
 /** A block's own transaction with `n` payouts. As a pool's do, its extra begins with a merge mining tag, and the public key comes after it. */
 export const coinbaseIn = (h, n = 1) => txIn(coinbaseOf(h), h, { is_coinbase: true, gen_height: h, fee: 0, fee_rate: 0, rct_type: 0, unlock_time: h + 60, input_count: 0, inputs: [], output_count: n, outputs: outsOf(n), blob_size: 60 + n * 38, extra_hex: `032100${keyOf(2)}01${keyOf(1)}020400000000` });
 
@@ -143,7 +185,7 @@ export const WHO = [
 export const world = (over = {}) => ({ head: H, t: T0, queue: 'ok', chain: 'ok', blockDelay: 0, blockReads: [], api: [], known: {}, asked: [], ...over });
 
 export function handler(w) {
-  return (route) => {
+  const answer = (route) => {
     const u = new URL(route.request().url());
     const p = u.pathname;
     w.api.push(p === '/api/feeds' ? `${p}?src=${u.searchParams.get('src')}` : p.replace(/\/\d+$/, '/<h>'));
@@ -156,7 +198,7 @@ export function handler(w) {
     if (p === '/api/xmr/tip') return json({ height: w.head });
     if (p === '/api/xmr/network') return json(mkNetwork(w));
     if (p === '/api/xmr/blocks') return json(mkBlocks(w));
-    // one thing by its id or height. `known` says what the node has: a body, or 500; a height it does not name is a block, anything else it does not name a 404.
+    // one thing by its id or height. `known` says what the node has: a body, or 500; a height it does not name is a block, `cb…` that block's own transaction, anything else it does not name a 404.
     // `asked` holds whatever was sent here, also what is neither an id nor a height
     const one = /^\/api\/xmr\/(tx|block)\/(.*)$/.exec(p);
     if (one) {
@@ -164,7 +206,8 @@ export function handler(w) {
       w.asked.push(`${what}/${ref}`);
       if (h !== null) w.blockReads.push(h);
       const ids = w.mined?.[h] ?? MINED_IDS;
-      const body = w.known[`${what}/${ref}`] ?? (h === null ? 404 : { ...blockOf(h, ids, !w.noList), ...w.over?.[h] });
+      const own = what === 'tx' ? /^cb([0-9a-f]{14})/.exec(ref) : null, by = own && parseInt(own[1], 16);
+      const body = w.known[`${what}/${ref}`] ?? (own ? coinbaseIn(by, paidOut(w, by)) : h === null ? 404 : { ...blockOf(h, ids, !w.noList), ...w.over?.[h] });
       const send = () => (typeof body === 'number' ? route.fulfill({ status: body, contentType: 'application/json', body: '{"error":"no"}' }) : json(body)).catch(() => {});
       return w.blockDelay ? void setTimeout(send, w.blockDelay) : send();
     }
@@ -172,9 +215,13 @@ export function handler(w) {
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockfees') return json(mkFees(w));
     // `never`: the request stays open, as over a line that has died
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockattr') return w.attr === 'never' ? undefined : json(w.attr === 'silent' ? null : mkAttr(w));
+    if (p === '/api/feeds' && u.searchParams.get('src') === 'poolrecord') return w.minutes === 'never' ? undefined : json(w.minutes === 'silent' ? null : mkPool(w));
+    if (p === '/api/feeds' && u.searchParams.get('src') === 'chainrecord') return w.past === 'never' ? undefined : json(w.past === 'silent' ? null : mkChain(w));
     if (p === '/api/coingecko') return json(w.price === undefined ? PRICE : w.price);
     return json({});
   };
+  // `hold`: a promise. Until it is kept nothing is answered, as while a page is loading
+  return (route) => (w.hold ? w.hold.then(() => answer(route)) : answer(route));
 }
 
 /* ── the arithmetic the page is expected to print, from the same numbers ── */
@@ -205,9 +252,10 @@ export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce
   page.on('pageerror', (e) => log.errors.push(String(e.message).split('\n')[0]));
   await page.addInitScript(() => {
     window.__XMR_TIER_MS__ = { fast: 500, chain: 500, record: 1000 };
-    // the browser's own clock, and every request of the page with its time and its cache mode
+    // the browser's own clock and frames, and every request of the page with its time and its cache mode
     const now = performance.now.bind(performance), f = window.fetch;
     window.__now = now;
+    window.__nextFrame = window.requestAnimationFrame.bind(window);
     window.__rq = [];
     window.fetch = (...a) => { const u = new URL(a[0]?.url ?? a[0], location.href); window.__rq.push([u.pathname + u.search, now(), a[1]?.cache ?? null]); return f(...a); };
   });
@@ -256,6 +304,10 @@ export const told = async (page, sel, words, ms = 4000) => {
   await page.waitForFunction(([s, w]) => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') === w, [sel, words], { timeout: ms }).catch(() => {});
   return text(page, sel);
 };
+/** Until the page has worked off what it was asked for, on a slow machine too. */
+export const done = (page) => page.evaluate(() => new Promise((r) => { setTimeout(() => setTimeout(r, 10), 10); }));
+/** At least so long, and until it was drawn once more: by then every part has its place and its size, and what depends on them has been told. */
+export const pause = async (page, ms = 0) => { await page.waitForTimeout(ms); await page.evaluate(() => new Promise((r) => { window.__nextFrame(() => window.__nextFrame(() => r())); })); };
 export const reads = (w) => w.api.filter((p) => p === '/api/xmr/mempool/queue').length;
 /** Until `n` whole answers have come from now on, and are drawn. */
 export const answers = async (page, w, n = 2) => {

@@ -1,0 +1,1142 @@
+/* verify-mm-cells.mjs — browser gate for what MM-5 (XMRIRISH-20261223-37) added to the
+   MoneroMempool page behind `?mm=1`: its grid, and the six cells around the pool.
+   Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm-cells.mjs
+
+   Sections:
+     §1  740 payouts — no task over 50 ms
+     §2  the grid — at eight widths, with the inspector closed and open
+     §3  the heights — no cell changes its own when data comes, fails or ages, and what is read stays
+         where it is when something over it does
+     §4  the fee strata — every minute's bytes, the gap, the median and the dot
+     §5  the next block — ring, span and dial at their borders, and the heartbeat
+     §6  the payouts — areas as the amounts, and none where they are not known
+     §7  the cadence and the new coins — against a reckoning of this file's own
+     §8  the hashrate — two targets, two forks, and the hairs
+     §9  the nodes — `hidden`, and never 0
+     §10 the read-outs — by mouse, by touch and by keyboard
+     §11 every state in words, at two widths
+     §12 confirmations that nobody knows — an em-dash in the lane and in the inspector
+     §13 the reads — each at its pace, and none for a cell that is far from the screen
+     §14 drawing — nothing off the screen, no animation frame, nothing that moves
+     §15 hygiene over every load
+
+   The world and the page helpers are shared (`verify-mm-page.mjs`). A shape is judged by where the
+   browser says it is, and not by what the page says of it. All ids, hashes and pools are made up.
+
+   WHAT THIS GATE CANNOT SEE: what the pure functions decide for inputs that no fixture here has
+   (verify-mm-model does that); whether it looks right (done by rendering and looking); and whether
+   the recorder's own figures are true. */
+
+import {
+  ORIGIN, H, T0, SP, id, hashOf, txsOf, wOf, blockOf, coinbaseOf, coinbaseIn, amountsOf, tiersAt, rowsOf, QROWS, minuteOf, newestAt, poolRow, MINUTES, targetOf, SEED, HOURS, DAILY,
+  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, again, at, row, laneSays, press, done, pause, faults,
+} from './verify-mm-page.mjs';
+
+await boot('verify-mm-cells');
+
+/* ── sections: their parts run six pages at a time, and are told in their order ── */
+
+const JOBS = [];
+const section = (title, ...parts) => parts.forEach((run, i) => JOBS.push({ title: i ? null : title, run, said: [] }));
+const say = (x) => JSON.stringify(x)?.slice(0, 460);
+/** What a part is given: `ok`, and `same` for two things that must be equal. */
+const teller = (said) => ({
+  ok: (good, words, detail = '') => said.push([good, words, detail]),
+  same: (got, want, words) => said.push([JSON.stringify(got) === JSON.stringify(want), words, `got ${say(got)} · want ${say(want)}`]),
+});
+const runAll = async (jobs, abreast) => {
+  const left = jobs.values();
+  await Promise.all(Array.from({ length: abreast }, async () => {
+    for (const j of left) await j.run(teller(j.said)).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
+  }));
+};
+
+/* ── a world with everything in it ─────────────────────────────────────── */
+
+/** What each block took, newest first, s: 40 to 199. But one took over five minutes, one just five, and one miner's clock is behind the one before. */
+const TOOK = Array.from({ length: 99 }, (_, i) => ({ 20: 520, 40: -12, 50: 300 })[i] ?? 40 + ((i * 53) % 160));
+/** When each came, newest first. */
+const CAME = TOOK.reduce((t, s) => [...t, t.at(-1) - s], [T0 - 41]);
+/** Two of them weigh more than the median of 300,000: 2.2 % more, and half as much again. */
+const BIG = { [H - 3]: 306_670, [H - 7]: 450_000 };
+/** What a block's miner gave up for its size: 0.6 XMR × (weight ÷ median − 1)². */
+const lost = (h) => (BIG[h] ? Math.round(6e11 * (BIG[h] / 300_000 - 1) ** 2) : 0);
+const over = Object.fromEntries(CAME.map((timestamp, i) => [H - i, { timestamp, reward: 6e11 + txsOf(H - i) * 3e8 - lost(H - i), ...(BIG[H - i] ? { block_weight: BIG[H - i] } : {}) }]));
+/** A block that pays `n` outputs, and what its own transaction says of them. */
+const paying = (h, n, coinbase_outputs = amountsOf(n)) => ({ paid: { [h]: n }, known: { [`tx/${coinbaseOf(h)}`]: { ...coinbaseIn(h, n), coinbase_outputs } } });
+const PAID = H - 4;
+const whole = (o = {}) => world({ long: 100, over, network: { version: '' }, ...paying(PAID, 38), ...o });
+
+const near = (a, b, by) => Math.abs(a - b) <= by;
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+const HM = (t) => new Date(t * 1000).toISOString().slice(11, 16);
+const day = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+const TIERS = ['slow', 'normal', 'fast', 'fastest'];
+const CELLS = ['tiers', 'strata', 'nx', 'pay', 'cad', 'hash-c', 'table', 'nodes'];
+const OURS = '.mm-r3, .mm-r2';
+const plot = (name) => `[data-mm-plot="${name}"]`;
+const point = (name) => `[data-mm-point="${name}"]`;
+const k = (cell, key) => `.mm-${cell} [data-mm-k="${key}"]`;
+const seg = (name, n) => `[data-mm-seg="${name}"] button:nth-child(${n})`;
+
+/** Until every picture of the whole world stands. */
+const drawn = (page) => page.waitForFunction(() => document.querySelectorAll('.mm-plot svg').length === 6 && document.querySelector('.mm-bub[d*="M"]') && document.querySelector('[data-mm-needle]'), null, { timeout: 15_000 });
+/** Until every picture is drawn for the box it has now. */
+const fitted = (page) => page.waitForFunction(() => [...document.querySelectorAll('.mm-plot')].every((e) => { const g = e.querySelector('svg'); return g && g.width.baseVal.value === e.clientWidth && g.height.baseVal.value === e.clientHeight; }), null, { timeout: 6000 }).catch(() => {});
+/** A page tall enough for all of it. */
+const full = async (w, o = {}) => {
+  const p = await open(w, { height: (o.width ?? 1440) < 1136 ? 7000 : 2700, ...o });
+  p.page.setDefaultTimeout(9000);
+  return p;
+};
+/** How big a picture is, px. */
+const size = (page, name) => page.$eval(`${plot(name)} svg`, (e) => ({ w: e.width.baseVal.value, h: e.height.baseVal.value }));
+/** Which of a picture's shapes hold each of these points, px from its top left corner: by what they fill, or by the line they are drawn with. */
+const holds = (page, name, sel, pts, line = false) => page.$eval(`${plot(name)} svg`, (svg, [sel, pts, line]) => {
+  const q = svg.createSVGPoint(), all = [...svg.querySelectorAll(sel)];
+  return pts.map(([x, y]) => { q.x = x; q.y = y; return all.flatMap((e, i) => ((line ? e.isPointInStroke(q) : e.isPointInFill(q)) ? [i] : [])); });
+}, [sel, pts, line]);
+const path = (page, sel) => page.$eval(sel, (e) => e.getAttribute('d'));
+/** `M x y L x y …` as its lines of points. */
+const lines = (d) => d.split('M').slice(1).map((m) => m.split('L').map((p) => p.trim().split(' ').map(Number)));
+const circle = (page, sel) => page.$eval(sel, (e) => ['cx', 'cy', 'r'].map((a) => Number(e.getAttribute(a))));
+const bubbles = async (page) => (await page.$$eval('.mm-bub', (es) => es.map((e) => e.getAttribute('d')))).flatMap((d) => [...d.matchAll(/M(\S+) (\S+)a(\S+) /g)].map(([, x, y, r]) => ({ x: Number(x) + Number(r), y: Number(y), r: Number(r) }))).sort((a, b) => b.r - a.r);
+/** Every request to this site's server so far, by its path. The price has a long one. */
+const sent = (log) => log.reqs.map((u) => new URL(u)).filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname === '/api/coingecko' ? u.pathname : u.pathname + u.search));
+const asks = (log, src) => sent(log).filter((p) => p === `/api/feeds?src=${src}`).length;
+
+/* ══ §1 · 740 payouts ═════════════════════════════════════════════════════ */
+section('§1 · 740 payouts — the page is not held up by them', async ({ ok }) => {
+  const w = whole(paying(PAID, 740));
+  /**
+   * One load. The other pictures near the payouts stand before the answer with the amounts is let through, and what
+   * follows is done from inside the page, because each call of this file would be a task there too. From then on at a
+   * quarter of the speed, as on a phone: how long the tasks over 50 ms took, until the bubbles stand and four of them
+   * were read out. And one of 80 ms that is made on purpose.
+   */
+  const run = async () => {
+    const { ctx, page } = await open(w, { height: 600 });
+    page.setDefaultTimeout(9000);
+    let go;
+    const held = new Promise((r) => { go = r; });
+    await page.route('**/api/xmr/tx/*', (route) => held.then(() => route.fallback()));
+    await ready(page); await settled(page);
+    await show(page, '.mm-pay');
+    await page.waitForFunction(() => document.querySelector('[data-mm-payouts-of]') && document.querySelectorAll('.mm-strata svg, .mm-nx .mm-plot svg').length === 2);
+    await pause(page, 500);
+    await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const work = page.evaluate(async ([pic, line]) => {
+      const nap = (ms) => new Promise((r) => setTimeout(r, ms)), now = window.__now, long = [], from = now();
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push(Math.round(e.duration)))).observe({ type: 'longtask' });
+      while (!document.querySelector('.mm-bub[d*="M"]') && now() - from < 8000) await nap(50);
+      const e = document.querySelector(pic);
+      e?.focus();
+      for (let i = 0; i < 4; i++) { e?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); await nap(60); }
+      await nap(300);
+      const own = long.splice(0), read = document.querySelector(line).textContent;
+      await new Promise((r) => { setTimeout(() => { const t = now(); while (now() - t < 80); r(); }); });
+      await nap(200);
+      return { own, read, made: long };
+    }, [plot('payouts'), point('payouts')]);
+    go();
+    const got = { ...(await work), n: (await bubbles(page)).length };
+    await ctx.close();
+    return got;
+  };
+  // the machine that runs this has other work too: the page's own is what the quietest of three loads takes
+  const runs = [];
+  do runs.push(await run()); while (runs.at(-1).own.length && runs.length < 3);
+  const { own, n, read, made } = runs.at(-1);
+  ok(n === 740 && /^payout \d\.\d+ XMR$/.test(read) && own.length === 0, '740 of them are laid, drawn and read out, and no task takes over 50 ms at a CPU four times slower', `${n} drawn, read out ${read}, tasks of ${runs.map((r) => r.own.join('+') || 'none').join(' | ')} ms`);
+  ok(made.length > 0 && made[0] >= 70, 'and one of 80 ms, made on purpose, is seen', say(made));
+});
+
+/* ══ §2 · the grid ════════════════════════════════════════════════════════ */
+
+/** Where the cells are in the page's own column: left, top, width, height. */
+const places = (page) => page.evaluate((CELLS) => {
+  const m = document.querySelector('.mm-main').getBoundingClientRect(), of = (e) => { const r = e.getBoundingClientRect(); return [r.left - m.left, r.top - m.top, r.width, r.height]; };
+  return { w: m.width, first: [...document.querySelectorAll('.mm-row > *')].map(of), order: [...document.querySelectorAll('.mm-c')].map((e) => CELLS.find((c) => e.matches(`.mm-${c}`))), at: Object.fromEntries(CELLS.map((c) => [c, of(document.querySelector(`.mm-${c}`))])) };
+}, CELLS);
+/** What is not where section 3, A says. */
+const misplaced = ({ w, first, order, at: a }) => {
+  const bad = [], wide = w >= 1100;
+  const is = (what, got, want) => { if (!near(got, want, 1.5)) bad.push(`${what} ${got.toFixed(1)}, not ${want.toFixed(1)}`); };
+  if (order.join() !== CELLS.join()) bad.push(`order ${order}`);
+  // left edge and width, as parts of the page
+  const cols = wide ? { tiers: [0, 1 / 2], strata: [0, 1 / 2], nx: [1 / 2, 1 / 4], pay: [3 / 4, 1 / 4], cad: [0, 2 / 3], 'hash-c': [2 / 3, 1 / 3], table: [0, 2 / 3], nodes: [2 / 3, 1 / 3] } : Object.fromEntries(CELLS.map((c) => [c, [0, 1]]));
+  for (const c of CELLS) { is(`${c} left`, a[c][0], cols[c][0] * w); is(`${c} width`, a[c][2], cols[c][1] * w); }
+  const top = (c) => a[c][1], foot = (c) => a[c][1] + a[c][3];
+  for (const [upper, under] of wide ? [['tiers', 'strata'], ['strata', 'cad'], ['cad', 'table']] : CELLS.slice(1).map((c, i) => [CELLS[i], c])) is(`${under} under ${upper}`, top(under), foot(upper));
+  // side by side they begin and end together, so nothing is left empty
+  if (wide) for (const [one, other, last = one] of [['tiers', 'nx', 'strata'], ['tiers', 'pay', 'strata'], ['cad', 'hash-c'], ['table', 'nodes']]) { is(`${other} beside ${one}`, top(other), top(one)); is(`${other} ends with ${last}`, foot(other), foot(last)); }
+  if (wide) { is('the chain', first[0][2], (w * 1.96) / 2.96); is('the next to it', first[1][2], w / 2.96); } else is('the chain', first[0][2], w);
+  return bad;
+};
+/** Words that run into each other, or out of their picture or their cell. */
+const crowded = (page) => page.evaluate(() => {
+  const bad = [];
+  for (const c of document.querySelectorAll('.mm-c')) {
+    const ws = [], texts = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const n = texts.currentNode, e = n.parentElement, t = n.textContent.trim(), g = document.createRange(), at = e.closest('.mm-plot, .mm-dials') ?? c, A = at.getBoundingClientRect(), where = at.dataset.mmPlot ?? at.className;
+      if (!t || e.closest('.sr-only, svg') || (e.closest('details:not([open])') && !e.closest('summary')) || getComputedStyle(e).visibility === 'hidden') continue;
+      g.selectNodeContents(n);
+      for (const r of g.getClientRects()) if (r.width) {
+        if (r.left < A.left - 0.5 || r.right > A.right + 0.5 || r.top < A.top - 0.5 || r.bottom > A.bottom + 0.5) bad.push(`"${t}" leaves ${where}`);
+        for (const b of ws) if (r.left < b.r.right - 0.5 && b.r.left < r.right - 0.5 && r.top < b.r.bottom - 2 && b.r.top < r.bottom - 2) bad.push(`"${b.t}" on "${t}" in ${where}`);
+        ws.push({ t, r });
+      }
+    }
+  }
+  return bad;
+});
+/** The table's and the tiers' form: how many lines a row has, whether each of its eight columns is whole, and how many cards stand side by side. */
+const forms = (page) => page.evaluate(() => {
+  const T = document.querySelector('.mm-table'), inner = T.clientWidth - 32, edge = T.getBoundingClientRect();
+  const row = [...T.querySelector('.mm-tr').children].filter((e) => e.getBoundingClientRect().width).map((e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); });
+  const mids = row.map((r) => (r.top + r.bottom) / 2).sort((a, b) => a - b), cards = [...document.querySelectorAll('[data-mm-tier]')].map((e) => e.getBoundingClientRect());
+  return { inner, cols: row.filter((r) => r.left >= edge.left && r.right <= edge.right).length, high: mids.reduce((n, y, i) => n + (i === 0 || y - mids[i - 1] > 8 ? 1 : 0), 0), tiers: document.querySelector('.mm-tiers').clientWidth - 32, abreast: cards.filter((r) => Math.abs(r.top - cards[0].top) < 2).length };
+});
+const WIDTHS = [1920, 1760, 1440, 1136, 1100, 1000, 768, 390];
+section('§2 · the grid — two thirds and a third, or one column, by the page\'s own width', ...[false, true].map((opened) => async ({ ok, same }) => {
+  const words = opened ? 'with a block open in the inspector' : 'with the inspector closed';
+  const w = whole({ tiers: tiersAt(null, 3, 1, 1) });
+  const { ctx, page } = await full(w);
+  await drawn(page);
+  if (opened) { await page.click('[data-mm-payouts-of]'); await page.waitForSelector('[data-mm-close]'); }
+  const wrong = [], ill = [], form = [], main = [];
+  for (const width of WIDTHS) {
+    await page.setViewportSize({ width, height: width < 1136 ? 7000 : 2700 });
+    await pause(page, 60);
+    await fitted(page);
+    const p = await places(page), f = await forms(page);
+    main.push(p.w);
+    wrong.push(...misplaced(p).map((x) => `${width}: ${x}`));
+    for (const face of [1, 2]) {
+      if (face === 2) { await press(page, seg('face', 2)); await press(page, seg('span', 2)); await pause(page); await fitted(page); }
+      ill.push(...[...(await faults(page, OURS)).bad, ...(await crowded(page))].map((x) => `${width}/${face}: ${x}`));
+    }
+    await press(page, seg('face', 1)); await press(page, seg('span', 1));
+    if (f.cols !== 8 || f.high !== (f.inner >= 668 ? 1 : 2) || f.abreast !== (f.tiers >= 512 ? 4 : 2)) form.push(`${width}: ${say(f)}`);
+  }
+  same(main, [1440, 1280, 1440, 1100, 1064, 964, 740, 366], `${words}: the page is as wide as before at each of ${WIDTHS.length} windows, and from 1,700 px on the inspector has its own 480 px beside it`);
+  ok(wrong.length === 0, `${words}: from 1,100 px of page the tiers and the strata take a half, the next block and the payouts a quarter each, the cadence and the table two thirds, the hashrate and the nodes one; below that they stand in one column. The order is that of the document, and the first row is as it was`, wrong.slice(0, 4).join(' | '));
+  ok(form.length === 0, `${words}: all eight columns of the table are whole at every width, in one line from 668 px of its own cell and in two below; the four fee cards stand side by side from 512 px of theirs, and two by two below`, form.join(' | '));
+  ok(ill.length === 0, `${words}: in all of them, on both faces of the cadence and for one hour and six, every text is 12 px or larger, at least 4.5:1 and whole, no word lies on another or leaves its picture or its cell, controls are 24 px high, and nothing scrolls sideways`, ill.slice(0, 4).join(' | '));
+  await ctx.close();
+}));
+
+/* ══ §3 · the heights ═════════════════════════════════════════════════════ */
+/** Sixty transactions for five blocks: 22 rows of the table, where the usual twelve for two blocks are 12. */
+const CROWD = Array.from({ length: 60 }, (_, i) => ({ n: 5_000 + i, block: 1 + Math.floor(i / 12), w: 24_000, rate: 900_000 - i * 1_000, tier: 'fast', seen: -300 + i }));
+/** Something scrolls in the same frame as each change, as the ribbon can: by then a page that got too short has gone back, and no new size is reported yet. */
+const early = () => { new MutationObserver(() => dispatchEvent(new Event('scroll'))).observe(document, { subtree: true, childList: true, characterData: true }); };
+/** A browser that holds no page by itself, as Safari. */
+const loose = () => {
+  const says = CSS.supports.bind(CSS), sheet = document.createElement('style');
+  CSS.supports = (...a) => a[0] !== 'overflow-anchor' && says(...a);
+  sheet.textContent = '.mm { overflow-anchor: none }';
+  addEventListener('DOMContentLoaded', () => document.head.append(sheet));
+};
+/** The page, or the window, whichever of the two scrolls. */
+const scroll = async (page, by) => { await page.evaluate((by) => { document.querySelector('.mm').scrollBy(0, by); window.scrollBy(0, by); }, by); await pause(page, 60); };
+const middle = async (page, cell) => scroll(page, await page.$eval(cell, (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom - innerHeight) / 2; }));
+const topOf = (page, sel) => page.$eval(sel, (e) => e.getBoundingClientRect().top);
+const listed = async (page, n) => { await page.waitForFunction((n) => document.querySelectorAll('[data-mm-row]').length === n, n); await pause(page, 60); };
+section('§3 · the heights — nothing under a cell moves when its data comes, fails or ages', ...[1440, 1000, 390, 320].map((width) => async ({ ok }) => {
+  let go;
+  const w = whole({ hold: new Promise((r) => { go = r; }) });
+  const { ctx, page } = await full(w, { width });
+  const tall = () => page.$$eval('.mm-c', (es) => es.map((e) => Math.round(e.getBoundingClientRect().height * 4) / 4));
+  await page.waitForSelector('.mm-nodes');
+  const seen = [];
+  const look = async (name) => {
+    for (const face of [2, 1]) { await press(page, seg('face', face)); await press(page, seg('span', face)); await pause(page); seen.push([`${name}, face ${face}`, await tall()]); }
+  };
+  await look('loading');
+  go();
+  await drawn(page);
+  await look('here');
+  const words = [await told(page, k('cad', 'median'), '2:09')];
+  Object.assign(w, { rows: QROWS.map((r) => ({ ...r, w: r.w * 30 })), unlisted: 12_345, complete: null });
+  words.push(await told(page, k('nodes', 'pool'), '12,357 tx · 12450.0 KB · may be in part', 6000));
+  Object.assign(w, { queue: 'silent', chain: 'down', minutes: 'silent', past: 'silent', fees: 'out', record: 'out' });
+  await again(page); await again(page, '/api/xmr/tip');
+  await at(page, 125);
+  words.push(await told(page, k('strata', 'own'), '12450.0 KB pending, by weight: the dot · pool list 2 m old, may be in part'));
+  await look('a big pool, old and a part');
+  await at(page, 151);
+  words.push(await told(page, k('nx', 'pending'), '—'), await told(page, '[data-mm-nodes] .mm-note', 'the nodes last answered 2 m ago', 6000));
+  await look('gone, 151 s old');
+  await at(page, 15_000);
+  words.push(await told(page, '[data-mm-none="strata"]', 'the record does not answer'));
+  await look('four hours old');
+  Object.assign(w, paying(H - 1, 740), { rows: undefined, unlisted: undefined, complete: undefined, queue: 'ok', chain: 'ok', t: T0 + 15_000, tiers: tiersAt(null, 3, 1, 1), minutes: [], past: { hours: [] }, fees: undefined, record: undefined });
+  await at(page, 15_100); // a read that failed is made again a minute later
+  words.push(await told(page, '[data-mm-payouts-of]', `740 payouts in ${fI(H - 1)}`, 9000), await told(page, '[data-mm-none="strata"]', 'nothing recorded in this time'));
+  await look('back, and other figures');
+  Object.assign(w, { rows: [], paid: { [H]: 38 }, known: {} });
+  words.push(await told(page, '[data-mm-none="payouts"]', 'the amounts are not known here', 6000));
+  await look('an empty pool');
+  const moved = seen.flatMap(([name, h]) => h.flatMap((x, i) => (x === seen[0][1][i] ? [] : [`${CELLS[i]} ${x}, not ${seen[0][1][i]} (${name})`])));
+  const went = words.join(' | ') === `2:09 | 12,357 tx · 12450.0 KB · may be in part | 12450.0 KB pending, by weight: the dot · pool list 2 m old, may be in part | — | the nodes last answered 2 m ago | the record does not answer | 740 payouts in ${fI(H - 1)} | nothing recorded in this time | the amounts are not known here`;
+  ok(went && seen.length === 14 && moved.length === 0, `${width} px: while everything loads, once it is here, when it goes and ages, with a big pool that is old and a part, when it is back with other figures and when there is nothing, each cell is as high as at the first paint, on both faces`, went ? moved.slice(0, 5).join(' | ') : words.join(' | '));
+  await ctx.close();
+}), ...[[390, 844], [390, 844, early], [1000, 900], [1000, 900, loose]].map(([width, height, init]) => async ({ ok }) => {
+  // the table grows with the pool, and in one column the nodes are under it
+  const w = world({ long: 100 }), { ctx, page } = await open(w, { width, height, init });
+  page.setDefaultTimeout(9000);
+  await ready(page); await listed(page, 12);
+  const high = (sel) => page.$eval(sel, (e) => e.getBoundingClientRect().height), moved = [], grew = [];
+  for (const end of [0, 1e5]) {
+    await middle(page, '.mm-nodes'); await scroll(page, end);
+    const from = await topOf(page, '.mm-nodes'), was = await high('.mm-table');
+    for (const [rows, n] of [[CROWD, 22], [QROWS, 12]]) { w.rows = rows; await listed(page, n); moved.push(await topOf(page, '.mm-nodes') - from); grew.push(await high('.mm-table') - was); }
+  }
+  // and the first row has a word more to say about a list that is cut
+  await middle(page, '.mm-strata');
+  const from = await topOf(page, '.mm-strata'), was = await high('.mm-row');
+  w.unlisted = 4_010;
+  await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
+  moved.push(await topOf(page, '.mm-strata') - from); grew.push(await high('.mm-row') - was);
+  ok(moved.every((v) => Math.abs(v) < 1) && grew[0] > 300 && grew[2] > 300 && (width > 390 || grew[4] > 9), `${width} px${init === loose ? ', in a browser that holds no page by itself' : init ? ', and something scrolls in the same frame' : ''}: what is read stays where it is, also at the end of the page: the nodes while the table over them grows by ${Math.round(grew[0])} px and goes back, the strata while the first row has a word more to say`, say([moved, grew]));
+  await ctx.close();
+}), async ({ ok }) => {
+  // while the table is read it holds itself, and the page is not to do the same once more
+  const w = world({ long: 100 }), { ctx, page } = await open(w, { width: 390, height: 844 });
+  page.setDefaultTimeout(9000);
+  await ready(page); await listed(page, 12);
+  const it = row(4), high = () => page.$eval('.mm-row', (e) => e.getBoundingClientRect().height);
+  await middle(page, it);
+  await page.focus(`${it} [data-mm-act]`); await pause(page, 60);
+  const from = await topOf(page, it), was = await high();
+  w.unlisted = 4_010;
+  await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
+  const got = [await topOf(page, it) - from, await high() - was];
+  ok(Math.abs(got[0]) < 1 && got[1] > 9, `390 px: and a row that is read in the table stays where it is while the first row gets ${Math.round(got[1])} px higher`, say(got));
+  await ctx.close();
+}, async ({ same }) => {
+  const w = world({ long: 100, rows: CROWD }), { ctx, page } = await open(w, { width: 1440, height: 900 });
+  await ready(page); await listed(page, 22);
+  const high = [], look = async () => { await pause(page, 60); high.push(await page.$eval('.mm-table', (e) => Math.round(e.getBoundingClientRect().height))); };
+  await look();
+  w.queue = 'silent'; await again(page); await at(page, 151);
+  const words = await told(page, '[data-mm-table-words]', 'no pool list for over 150 s');
+  await look();
+  for (const [i, width] of [390, 1440].entries()) { await page.setViewportSize({ width, height: 900 }); await at(page, 152 + i); await told(page, k('nx', 'elapsed'), `3:${13 + i}`); await look(); }
+  same([words, high[0] > 900, high.slice(1)], ['no pool list for over 150 s', true, [high[0], 1177, high[0]]], 'a list that goes leaves the table as high as it was, and in another width as high as two groups are there');
+  await ctx.close();
+}, async ({ ok }) => {
+  const { ctx, page } = await open(world({ long: 100, rows: CROWD }), { width: 390, height: 844 });
+  await ready(page); await listed(page, 22);
+  await scroll(page, await topOf(page, '.mm-nodes') - 260);
+  // without a pointer and without the focus, as Safari sends a tap on a button
+  const was = await page.evaluate(() => { const b = [...document.querySelectorAll('.mm-table [data-mm-open]')].at(-1), { top } = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return top; });
+  await listed(page, 32);
+  const now = await page.$$eval('[data-mm-row]', (es) => es[22].getBoundingClientRect().top);
+  ok(was > 0 && Math.abs(now - was) < 12, 'but what a reader asks for moves what is under it: the rows of `+ 10 more` come where the button was', say([was, now]));
+  await ctx.close();
+});
+
+/* ══ §4 · the strata ══════════════════════════════════════════════════════ */
+const GONE = [T0 - 1_280, T0 - 1_220];
+/** The picture's scale: 22 px stand free over it and under it, and its right edge is at `end`: at the load the end of the newest minute, 40 s later. */
+const strataAt = ({ w, h }, span, top, end = T0 + 40) => ({ x: (t) => w * (1 - (end - t) / span), y: (n) => h - 22 - (n / top) * (h - 44) });
+/** Just inside and just outside of each tier's two edges, in the middle of every minute that was recorded: which tiers are there. */
+const edges = async (page, span, top, end = T0 + 40) => {
+  const { x, y } = strataAt(await size(page, 'strata'), span, top, end), pts = [], want = [];
+  for (const t of MINUTES.filter((t) => t + 30 > end - span && !GONE.includes(t))) {
+    const b = minuteOf(t).bytes;
+    let n = 0;
+    for (const i of [3, 2, 1, 0]) { pts.push([x(t + 30), y(n) - 0.3], [x(t + 30), y((n += b[i])) + 0.3]); want.push([i], [i]); }
+    pts.push([x(t + 30), y(n) - 0.3], [x(t + 30), y(0) + 0.3]); want.push([], []);
+  }
+  const got = await holds(page, 'strata', '[data-mm-band]', pts);
+  return { n: pts.length / 10, bad: got.flatMap((g, i) => (g.join() === want[i].join() ? [] : [`${pts[i].map((v) => v.toFixed(1))}: ${g} not ${want[i]}`])) };
+};
+/** Each gap: its left edge, its width, its top, its height, and whether it is hatched. */
+const gapsIn = (page) => page.$$eval('.mm-strata [data-mm-gap]', (es) => es.map((e) => { const s = getComputedStyle(e); return [parseFloat(s.left), parseFloat(s.width), parseFloat(s.top), parseFloat(s.height), s.backgroundImage.startsWith('repeating-linear-gradient')]; }));
+section('§4 · the fee strata — what was recorded, minute by minute', async ({ ok, same }) => {
+  const w = whole({ minutes: MINUTES.filter((t) => !GONE.includes(t)).map((t) => poolRow(t)) });
+  const { ctx, page } = await full(w);
+  await drawn(page);
+  const names = await page.$$eval('[data-mm-band]', (es) => es.map((e) => [e.dataset.mmBand, e.dataset.tier]));
+  const hour = await edges(page, 3_600, 600_000);
+  ok(say(names) === say(TIERS.map((t, i) => [t, String(3 - i)])) && hour.n === 58 && hour.bad.length === 0, 'in each of the 58 minutes of the hour every tier is as high as its bytes, to a third of a pixel: the fastest on the ground, then fast, normal and slow; the scale ends at twice the median', `${hour.n} minutes, ${hour.bad.slice(0, 3).join(' | ')} ${say(names)}`);
+
+  // two minutes are missing, one after the other
+  const { w: W, h } = await size(page, 'strata'), { x, y } = strataAt({ w: W, h }, 3_600, 600_000);
+  const from = x(GONE[0]), to = x(GONE[1] + 60);
+  const gaps = await gapsIn(page);
+  ok(gaps.length === 1 && near(gaps[0][0], from, 0.05) && near(gaps[0][1], (W * 120) / 3_600, 0.05) && near(gaps[0][2], 22, 0.05) && near(gaps[0][3], h - 44, 0.05) && gaps[0][4], 'two minutes that are missing are one gap, two minutes wide, hatched from the top of the scale to its ground', say([gaps, from, to - from]));
+  // a block came in it: its line is a px wide, so it is looked for where it would be
+  const came = CAME.filter((t) => t >= GONE[0] && t < GONE[1] + 60).map(x);
+  const inGap = [...came, ...Array.from({ length: 12 }, (_, i) => from + 0.6 + (i * (to - from - 1.2)) / 11)].flatMap((a) => Array.from({ length: 60 }, (_, j) => [a, 22.6 + (j * (h - 45.2)) / 59]));
+  const crossed = [...(await holds(page, 'strata', 'path', inGap)), ...(await holds(page, 'strata', 'path', inGap, true))].filter((g) => g.length);
+  const dash = lines((await path(page, '.mm-strata .mm-dash')).replace(/H(\S+?)(?=M|$)/g, (_, b) => `L${b} 0`));
+  ok(came.length > 0 && crossed.length === 0 && dash.length === 2 && near(dash[0][1][0], from, 0.02) && near(dash[1][0][0], to, 0.02), 'nothing is drawn across it: no tier, no edge, no block, and not the line at the median either', `${came.length} came in it, ${crossed.length} of ${2 * inGap.length} points, ${say(dash)}`);
+  ok(dash.every(([[, a]]) => near(a, y(300_000), 0.02)) && dash[0][0][0] === 0 && near(dash[1][1][0], W, 0.02) && (await text(page, plot('strata'))).includes('median 300.0 KB'), 'the dashed line stands at the median and says so', say([dash, y(300_000)]));
+  same([await text(page, '.mm-strata .mm-note'), await page.$$eval(`${plot('strata')} .mm-w`, (es) => es.map((e) => e.textContent).filter((t) => / KB$/.test(t)))], ['2 minutes not recorded', ['600 KB', 'median 300.0 KB']], 'under its heading the cell says how much is missing');
+
+  // the blocks of the hour
+  const inHour = CAME.flatMap((t, i) => (t >= T0 + 40 - 3_600 ? [[H - i, t]] : [])).reverse();
+  const hairs = (await path(page, '.mm-strata .mm-hair')).split('M').slice(1).map((m) => m.split(/[ V]/).map(Number));
+  ok(hairs.length === inHour.length && hairs.every(([a, b, c], i) => near(a, x(inHour[i][1]), 0.02) && b === 18 && near(c, inHour[i][1] >= GONE[0] && inHour[i][1] < GONE[1] + 60 ? 22 : h - 22, 0.02)), `each of the ${inHour.length} blocks of that hour has a thin line at its miner's time; the line of one that came in the gap ends over it`, say([hairs.slice(0, 3), hairs.length]));
+  let last = -99;
+  const room = inHour.filter(([, t]) => x(t) - last >= 40 && x(t) <= W - 34 && (last = x(t))).map(([n]) => `·${String(n).slice(-3)}`);
+  const labels = await page.$$eval(`${plot('strata')} .mm-w`, (es) => es.map((e) => e.textContent).filter((t) => t.startsWith('·')));
+  ok(room.length > 5 && room.length < inHour.length && say(labels) === say(room), 'and the last three digits of its height, where there are 40 px for them', say([labels, room]));
+
+  // the page's own newest answer
+  const dot = async (words) => [await told(page, k('strata', 'own'), words), await circle(page, '.mm-strata .mm-own')];
+  const one = await dot('415.0 KB pending now, by weight: the dot');
+  w.rows = QROWS.slice(0, 6);
+  const two = await dot('255.0 KB pending now, by weight: the dot');
+  ok([[one, 415_000], [two, 255_000]].every(([[t, [cx, cy]], n]) => t === `${fKB(n)} KB pending now, by weight: the dot` && near(cx, W - 4, 0.01) && near(cy, y(n), 0.02)), "the dot at the right edge is the weight of this page's own newest answer, and moves with the next one", say([one, two]));
+  same(await text(page, '.mm-strata .mm-gl'), "The record is in bytes, the median and the dot in weight. The fastest tier lies lowest, because it is mined first. Each thin line is a block, by its miner's clock. Times are UTC.", 'the caption tells the bytes of the record from the weight of the median and the dot, and whose clock the lines go by');
+
+  // six hours
+  await page.click(seg('span', 2));
+  await page.waitForFunction((n) => document.querySelector('.mm-strata [data-mm-gap]').getBoundingClientRect().width < n, 6);
+  const six = await edges(page, 21_600, 600_000), wide = await page.$eval('.mm-strata [data-mm-gap]', (e) => e.getBoundingClientRect().width);
+  ok(six.n === 358 && six.bad.length === 0 && near(wide, (W * 120) / 21_600, 0.05), 'the switch shows six hours the same way: 358 minutes, and a gap of two', `${six.n}, ${wide}, ${six.bad.slice(0, 3).join(' | ')}`);
+  await ctx.close();
+}, async ({ ok }) => {
+  // a minute is recorded once it is over, and reaches a reader another one later
+  const { ctx, page } = await full(whole({ minutes: MINUTES.filter((t) => !GONE.includes(t)).map((t) => poolRow(t)) }));
+  await drawn(page);
+  await at(page, 100);
+  await told(page, k('nx', 'elapsed'), '2:21');
+  await pause(page);
+  const s = await size(page, 'strata'), end = T0 + 120, { x } = strataAt(s, 3_600, 600_000, end), hour = await edges(page, 3_600, 600_000, end), [gap, ...more] = await gapsIn(page);
+  const empty = await holds(page, 'strata', '[data-mm-band], .mm-edge', [T0 + 45, T0 + 80, T0 + 115].flatMap((t) => Array.from({ length: 30 }, (_, i) => [x(t), 23 + (i * (s.h - 46)) / 29])));
+  const box = await page.$eval(plot('strata'), (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + r.height / 2]; });
+  await page.mouse.move(box[0] + x(MIN + 30), box[1]); await done(page);
+  const { words } = await heard(page, 'strata'), mark = await page.$eval('.mm-strata .mm-here', (e) => ['left', 'width'].map((a) => parseFloat(getComputedStyle(e)[a])));
+  ok(hour.n === 57 && hour.bad.length === 0 && more.length === 0 && near(gap[0], x(GONE[0]), 0.05) && near(gap[1], (s.w * 120) / 3_600, 0.05) && empty.every((g) => !g.length) && words === minuteSays.head && near(mark[0], x(MIN), 0.05) && near(mark[1], s.w / 60, 0.05), 'a hundred seconds on, before the newest minutes are here: their place at the right is empty, each minute and the gap stand where their time is, and a pointer reads out and marks the minute it points at', say([hour.n, hour.bad.slice(0, 2), gap, x(GONE[0]), empty.filter((g) => g.length).length, words, mark, x(MIN)]));
+  await ctx.close();
+}, async ({ same }) => {
+  const high = T0 - 1_820, big = { bytes: [500_000, 150_000, 100_000, 50_000], txs: [9, 9, 9, 9] };
+  const w = whole({ minutes: MINUTES.map((t) => (t === high ? poolRow(t, big) : poolRow(t))) });
+  const { ctx, page } = await full(w);
+  await drawn(page);
+  const s = await size(page, 'strata'), { x, y } = strataAt(s, 3_600, 800_000);
+  const got = await holds(page, 'strata', '[data-mm-band]', [[x(high + 30), 22.3], [x(high + 30), 21.7], [x(high + 30), y(300_000) + 0.3], [x(high + 30), y(300_000) - 0.3]]);
+  same([got, await page.$$eval(`${plot('strata')} .mm-w`, (es) => es.map((e) => e.textContent).filter((t) => / KB$/.test(t))), near(Number((await path(page, '.mm-strata .mm-dash')).match(/^M0 (\S+)H/)[1]), y(300_000), 0.02)], [[[0], [], [1], [0]], ['800 KB', 'median 300.0 KB'], true], 'a peak above twice the median sets the scale: it reaches just up to its top, and the line at the median lies lower');
+  await ctx.close();
+});
+
+/* ══ §5 · the next block ══════════════════════════════════════════════════ */
+section('§5 · the next block — the ring, the dial and the heartbeat', async ({ ok, same }) => {
+  // the newest block came at the load, so the clock's seconds are its age
+  const w = whole({ over: { ...over, [H]: { ...over[H], timestamp: T0 } }, rows: [] });
+  const { ctx, page } = await full(w);
+  await page.waitForSelector('[data-mm-needle]', { state: 'attached' });
+  /** The hundredths of the ring's round, from the top clockwise, that the line of `sel` covers. */
+  const round = Array.from({ length: 100 }, (_, i) => (i + 0.5) / 100);
+  const covers = (sel) => page.$eval('.mm-ring svg', (svg, [sel, round]) => {
+    const q = svg.createSVGPoint(), e = svg.querySelector(sel);
+    return e ? round.map((p) => { q.x = 52 + 46 * Math.sin(2 * Math.PI * p); q.y = 52 - 46 * Math.cos(2 * Math.PI * p); return e.isPointInStroke(q); }) : round.map(() => false);
+  }, [sel, round]);
+  // a block comes every 2:03 on average: one of ten within −ln 0.9 of that, nine of ten within −ln 0.1
+  const [lo, hi] = [0.9, 0.1].map((q) => (-Math.log(q) * SP) / 360);
+  const along = (v, r) => [100 - r * Math.cos(Math.PI * v), 92 - r * Math.sin(Math.PI * v)];
+  const bad = [];
+  for (const [s, weight, words, late] of [[0, 0, '0%', false], [123, 300_000, '100%', false], [124, 300_000, '100%', true], [360, 600_000, '200%', true], [1_000, 930_000, '310%', true]]) {
+    w.rows = rowsOf(weight / 30_000, 1, 1, 30_000, 900_000, 'fast');
+    await at(page, s);
+    const got = [await told(page, k('nx', 'elapsed'), fClk(s)), await told(page, k('nx', 'pending'), words)];
+    await told(page, k('nx', 'mean'), '2:03 · over 44 blocks');
+    const ring = await covers('.mm-ra'), span = await covers('.mm-rp');
+    const [x0, y0, x1, y1] = (await path(page, '[data-mm-needle]')).match(/^M(\S+) (\S+)L(\S+) (\S+)$/).slice(1).map(Number);
+    const [x, y] = along(Math.min(1, weight / 600_000), 50);
+    if (say(got) !== say([fClk(s), words])) bad.push(`${s} s: says ${got}`);
+    if (ring.some((on, i) => on !== (round[i] < s / 360))) bad.push(`${s} s: ring to ${ring.lastIndexOf(true)}`);
+    if (Boolean(await page.$('.mm-ra[data-late]')) !== late) bad.push(`${s} s: late is not ${late}`);
+    if (span.some((on, i) => on !== (round[i] > lo && round[i] < hi))) bad.push(`${s} s: span ${span.indexOf(true)} to ${span.lastIndexOf(true)}`);
+    if (x0 !== 100 || y0 !== 92 || !near(x1, x, 0.01) || !near(y1, y, 0.01) || y1 > 92) bad.push(`${weight}: needle to ${x1} ${y1}, not ${x} ${y}`);
+  }
+  ok(bad.length === 0, 'at 0, at the mean of 2:03, at six minutes and beyond, with 0, 1, 2 and 3.1 medians pending: the ring goes as far as the time since the newest block, its span from 0:13 to 4:43, and the needle from the left end to the right one, where it stays', bad.slice(0, 4).join(' | '));
+  const [m0, n0, m1, n1] = (await path(page, '[data-mm-mark]')).match(/^M(\S+) (\S+)L(\S+) (\S+)$/).slice(1).map(Number), [a, b] = [along(wOf(H) / 600_000, 77), along(wOf(H) / 600_000, 86)];
+  ok(near(m0, a[0], 0.01) && near(n0, a[1], 0.01) && near(m1, b[0], 0.01) && near(n1, b[1], 0.01), "the pale mark stands at the last block's weight", say([m0, n0, m1, n1, a, b]));
+  const rows = async () => Object.fromEntries(await page.$$eval('.mm-nx .mm-rows dd, .mm-nx .mm-dw [data-mm-k]', (es) => es.map((e) => [e.dataset.mmK, e.textContent])));
+  same([await rows(), (await page.$$eval('.mm-nx .mm-gl', (es) => es.map((e) => e.textContent)))], [{ pending: '310%', weight: '3.0%', last: '1:21', mean: '2:03 · over 44 blocks', half: '1:25', most: '0:13–4:43' }, ['past the lip a miner pays to grow the block', 'The wait has no memory: five minutes without a block are ordinary.']], 'the last interval, the mean and from how many blocks it is, half of all, eight of ten; and what the lip is');
+  same([await page.$$eval('.mm-nx .mm-dw', (es) => es.map((e) => e.textContent)), await page.$eval('.mm-nx .mm-dials', (e) => Math.round(e.nextElementSibling.getBoundingClientRect().top - e.getBoundingClientRect().bottom))], [['pending 310%', 'last block 3.0%', 'of the median'], 8], 'under the dial stands whose figures these are and of what, and right under it what the lip is, however high the cell');
+
+  /** The heartbeat's spikes at a time, against the blocks of the twenty minutes before it. */
+  const spikes = async (s) => {
+    const { w: W } = await size(page, 'beats'), pts = lines(await path(page, '.mm-beat'))[0], base = pts[0][1];
+    const foot = await page.$eval(plot('beats'), (e) => Math.min(...[...e.querySelectorAll('.mm-w')].map((x) => x.getBoundingClientRect().top)) - e.querySelector('svg').getBoundingClientRect().top);
+    const came = [T0, ...CAME.slice(1)].map((t, i) => [txsOf(H - i), T0 + s - t]).filter(([, age]) => age <= 1_200).reverse();
+    const wrong = came.filter(([txs, age], i) => !near(pts[3 + 5 * i]?.[0], (W - 4) * (1 - age / 1_200), 0.02) || !near(pts[3 + 5 * i][1], base - Math.sqrt(txs / 100) * (base - 6), 0.02));
+    return { n: came.length, wrong: wrong.length + Math.abs(pts.length - 2 - 5 * came.length) + Number(Math.max(...pts.map(([, y]) => y)) >= foot), d: say(pts) };
+  };
+  const then = await spikes(1_000);
+  await settled(page);
+  await count(page);
+  const beats = [then];
+  for (const s of [1_001, 1_002, 1_003]) { await at(page, s); await told(page, k('nx', 'elapsed'), fClk(s)); beats.push(await spikes(s)); }
+  const { raf } = await frames(page, 300);
+  ok(beats.every((q) => q.n > 1 && q.wrong === 0) && new Set(beats.map((q) => q.d)).size === 4 && raf === 0, 'the heartbeat has a spike for each block of the last twenty minutes, at its time and as high as the square root of its number of transactions, and none runs into the words under it; it moves with each second and asks for no animation frame', say([beats.map((q) => [q.n, q.wrong]), raf]));
+
+  // no pool list: no needle, and nothing that reads 0
+  w.queue = 'unlisted';
+  await again(page);
+  await at(page, 1_160);
+  const gone = [await told(page, k('nx', 'pending'), '—'), await page.$$eval('[data-mm-needle], .mm-gh', (es) => es.length), Boolean(await page.$('[data-mm-mark]'))];
+  same([gone, await told(page, k('nx', 'elapsed'), '19:20'), (await covers('.mm-ra')).every(Boolean), (await spikes(1_160)).wrong], [['—', 0, true], '19:20', true, 0], 'without a pool list the dial has no needle and its figure is an em-dash, while the ring and the heartbeat go on');
+  await ctx.close();
+});
+
+/* ══ §6 · the payouts ═════════════════════════════════════════════════════ */
+section('§6 · the payouts — an area for each amount', async ({ ok, same }) => {
+  const amounts = amountsOf(38).sort((a, b) => b - a), seen = [];
+  for (let i = 0; i < 2; i++) {
+    const { ctx, page } = await full(whole());
+    await drawn(page);
+    seen.push({ ...(await size(page, 'payouts')), all: await bubbles(page), d: await page.$$eval('.mm-bub', (es) => es.map((e) => e.getAttribute('d')).join()), words: [await text(page, '[data-mm-payouts-of]'), await text(page, k('pay', 'who')), await text(page, k('pay', 'sum')), await text(page, '.mm-pay .mm-gl')], mark: Boolean(await page.$('.mm-pay .mm-by .mm-pip')) });
+    await ctx.close();
+  }
+  const [{ all, w: W, h, d, words, mark }, again_] = seen, per = sum(all.map((b) => b.r ** 2)) / sum(amounts);
+  const off = all.filter((b, i) => !near(b.r, Math.sqrt(amounts[i] * per), 0.012)), clash = all.flatMap((a, i) => all.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 0.02)), out = all.filter((b) => b.x - b.r < 7.98 || b.y - b.r < 7.98 || b.x + b.r > W - 7.98 || b.y + b.r > h - 7.98);
+  ok(all.length === 38 && off.length + clash.length + out.length === 0, '38 bubbles for 38 payouts: their areas are to each other as the amounts, none lies on another, and all are inside, 8 px from the sides', say([all.length, off.length, clash.length, out.length]));
+  ok(d === again_.d, 'another load of the same block draws the same picture');
+  same([words, mark], [[`38 payouts in ${fI(PAID)}`, "Birch · claimed · the pool's own list", `${(sum(amounts) / 1e12).toFixed(4)} XMR in all`, 'Coinbase payouts are the only output amounts that Monero shows. Other pools pay later, out of their own wallet, in ordinary transactions with hidden amounts.'], true], 'how many and in which block, whose it is with its mark, the sum, and how other pools pay');
+}, async ({ same }) => {
+  const got = [];
+  for (const amounts of ['missing', null, amountsOf(37), amountsOf(38).map((a, i) => (i ? a : -a))]) {
+    const w = whole(paying(PAID, 38, amounts));
+    if (amounts === 'missing') delete w.known[`tx/${coinbaseOf(PAID)}`].coinbase_outputs;
+    const { ctx, page } = await full(w);
+    got.push([await told(page, '[data-mm-none="payouts"]', 'the amounts are not known here', 12_000), await page.$$eval('.mm-bub', (es) => es.length), await text(page, '[data-mm-payouts-of]'), await text(page, k('pay', 'sum'))]);
+    await ctx.close();
+  }
+  same(got, Array(4).fill(['the amounts are not known here', 0, `38 payouts in ${fI(PAID)}`, '— XMR in all']), 'without the amounts, with a list that is short and with one that is not of amounts there is the number of payouts, no bubble, and the words for it');
+}, async ({ same }) => {
+  const w = whole(), key = `tx/${coinbaseOf(PAID)}`, good = w.known[key];
+  w.known[key] = 500;
+  const { ctx, page, log } = await full(w);
+  log.lookups = true;
+  const ASK = '[data-mm-ask="payouts"]', button = `${ASK} button`;
+  const said = [await told(page, ASK, 'read them againthe read of its payouts failed · again in 15 s', 12_000), await page.$$eval('.mm-bub', (es) => es.length)];
+  w.known[key] = good;
+  await press(page, button);
+  await at(page, 14);
+  await told(page, ASK, 'read them againthe read of its payouts failed · again in 1 s');
+  await press(page, button);
+  const early = w.asked.length;
+  await at(page, 15);
+  await told(page, ASK, 'read them againthe read of its payouts failed');
+  await press(page, button);
+  await drawn(page);
+  same([said, early, w.asked, (await bubbles(page)).length], [['read them againthe read of its payouts failed · again in 15 s', 0], 2, [`block/${PAID}`, key, key], 38], 'a read that failed says so and has no bubble; its button works after 15 s and not before, and asks for no more than what is missing');
+  await ctx.close();
+});
+
+/** What the cell says of its block, and how many bubbles it has. */
+const PAYS = '[data-mm-payouts-of]', paidSays = async (page) => [await text(page, PAYS), await text(page, k('pay', 'who')), await text(page, k('pay', 'sum')), (await bubbles(page)).length];
+const FIVE = `${(sum(amountsOf(5)) / 1e12).toFixed(4)} XMR in all`;
+/** What was looked up so far. A block that has just come is read as well: for its audit, as ever. */
+const asked = (w) => w.asked.filter((x) => ![H + 1, H + 2].some((h) => x === `block/${h}`));
+/** The chain has another block at that height, which pays five outputs. The recorder keeps the row of the first one. */
+const OTHER = 'cd'.repeat(32), replace = (w, head) => {
+  w.known[`tx/${OTHER}`] = { ...coinbaseIn(PAID, 5), txid: OTHER, coinbase_outputs: amountsOf(5) };
+  Object.assign(w, { head, over: { ...w.over, [PAID]: { ...w.over[PAID], hash: 'ab'.repeat(32), miner_tx_hash: OTHER } } });
+};
+section(null, async ({ same }) => {
+  const w = whole({ blockDelay: 1_200 }), { ctx, page } = await full(w);
+  await drawn(page);
+  replace(w, H + 1);
+  const got = [await told(page, PAYS, `— payouts in ${fI(PAID)}`, 9000), await text(page, '[data-mm-none="payouts"]'), await paidSays(page)];
+  await told(page, PAYS, `5 payouts in ${fI(PAID)}`, 9000);
+  await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached' });
+  got.push(await paidSays(page), asked(w).slice(2));
+  same(got, [`— payouts in ${fI(PAID)}`, 'reading the amounts', [`— payouts in ${fI(PAID)}`, 'unattributed', '— XMR in all', 0], [`5 payouts in ${fI(PAID)}`, 'unattributed', FIVE, 5], [`block/${PAID}`, `tx/${OTHER}`]], 'once the chain has another block at that height nothing of the one that is gone is left standing: an em-dash and no bubble while the new one is read, once, and then what that one paid');
+  await ctx.close();
+}, async ({ same }) => {
+  const w = whole(), key = `tx/${coinbaseOf(PAID)}`, ASK = '[data-mm-ask="payouts"]', FAILED = 'read them againthe read of its payouts failed';
+  w.known[key] = 500;
+  const { ctx, page, log } = await full(w);
+  log.lookups = true;
+  await told(page, ASK, `${FAILED} · again in 15 s`, 12_000);
+  // by now it could be asked again. One block more has come, and the same one is at that height
+  await at(page, 20);
+  const got = [await told(page, ASK, FAILED)];
+  w.head = H + 1;
+  await page.waitForRequest((r) => r.url().endsWith(`/block/${H + 1}`));
+  await pause(page, 300);
+  got.push(await text(page, ASK), asked(w));
+  replace(w, H + 2);
+  await told(page, PAYS, `5 payouts in ${fI(PAID)}`, 9000);
+  await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached', timeout: 2000 }).catch(() => {});
+  got.push(await paidSays(page), asked(w).slice(2));
+  same(got, [FAILED, FAILED, [`block/${PAID}`, key], [`5 payouts in ${fI(PAID)}`, 'unattributed', FIVE, 5], [`block/${PAID}`, `tx/${OTHER}`]], 'a read that failed is not made again because a newer block has come, but it is once the chain has another block at that height');
+  await ctx.close();
+}, async ({ same }) => {
+  // the record says 38, but the block that stands there now pays its miner alone
+  const w = whole({ paid: { [PAID]: 38, [H - 9]: 12 }, known: { ...paying(PAID, 1, [6.02e11]).known, ...paying(H - 9, 12).known } }), { ctx, page } = await full(w);
+  await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached' });
+  same([await paidSays(page), w.asked], [[`12 payouts in ${fI(H - 9)}`, '— · miner not known here', `${(sum(amountsOf(12)) / 1e12).toFixed(4)} XMR in all`, 12], [`block/${PAID}`, `tx/${coinbaseOf(PAID)}`, `block/${H - 9}`, `tx/${coinbaseOf(H - 9)}`]], 'a recorded block whose place another one has taken that pays its miner alone is passed over for the next one with payouts');
+  await ctx.close();
+}, async ({ same }) => {
+  // the node that is asked still knows the block, and says that it is not in the chain
+  const w = whole(), { ctx, page, log } = await full(w);
+  log.lookups = true;
+  w.known[`block/${PAID}`] = { ...blockOf(PAID), ...over[PAID], orphan: true };
+  same([await told(page, '[data-mm-ask="payouts"]', 'read them againthe read of its payouts failed · again in 15 s', 12_000), (await bubbles(page)).length, w.asked], ['read them againthe read of its payouts failed · again in 15 s', 0, [`block/${PAID}`]], 'and a block that the node has dropped gives no payouts: the read counts as failed');
+  await ctx.close();
+});
+
+/* ══ §7 · the cadence and the new coins ═══════════════════════════════════ */
+section('§7 · the cadence and the new coins — against a reckoning of this file\'s own', async ({ ok, same }) => {
+  const { ctx, page } = await full(whole());
+  await drawn(page);
+  const s = await size(page, 'cadence'), ground = s.h - 22, Y = (v) => ground - (v / 520) * (ground - 10), each = (s.w - 44) / 99;
+  const bars = (await page.$$eval('.mm-cad .mm-iv', (es) => es.map((e) => [e.dataset.long === '1', e.getAttribute('d')]))).flatMap(([long, d]) => [...d.matchAll(/M(\S+) (\S+)V(\S+)h(\S+)V(\S+)Z/g)].map(([, x, y0, y, w]) => ({ long, x: Number(x) + Number(w) / 2, y0: Number(y0), y: Number(y), w: Number(w) }))).sort((a, b) => a.x - b.x);
+  const want = [...TOOK].reverse().flatMap((v, i) => (v > 0 ? [{ long: v > 300, x: 44 + (i + 0.5) * each, y: Y(v) }] : []));
+  ok(bars.length === 98 && want.length === 98 && bars.every((b, i) => b.long === want[i].long && near(b.x, want[i].x, 0.02) && near(b.y, want[i].y, 0.02) && b.y0 === ground && b.w > 0 && b.w < each), "the last 99 intervals: each block's bar stands in its place, as high as its time after the one before; only the one over five minutes is bright, not the one of just five, and the one whose clock is behind has none", say([bars.length, bars.filter((b) => b.long).length, bars[0], want[0]]));
+  const mean = sum(TOOK) / 99, last = TOOK.slice(0, 30), m30 = sum(last) / 30, se2 = (2 * Math.sqrt(sum(last.map((v) => (v - m30) ** 2)) / 29)) / Math.sqrt(30), clk = (v) => fClk(Math.round(v));
+  const band = await page.$eval('.mm-std', (e) => ['x', 'width', 'y', 'height'].map((a) => Number(e.getAttribute(a)))), aim = (await path(page, '[data-mm-target]')).match(/^M44 (\S+)H(\S+)$/).slice(1).map(Number);
+  ok(near(band[0], s.w - 30 * each, 0.02) && near(band[1], 30 * each, 0.02) && near(band[2], Y(m30 + se2), 0.02) && near(band[3], Y(m30 - se2) - Y(m30 + se2), 0.02) && near(aim[0], Y(120), 0.02) && aim[1] === s.w, 'the band is the mean of the last thirty with twice its standard error, over their thirty places, and the dashed line the target of 2:00', say([band, aim, m30, se2]));
+  const sums = async () => Object.fromEntries(await page.$$eval('.mm-cad [data-mm-k]', (es) => es.map((e) => [e.dataset.mmK, e.textContent])));
+  same(await sums(), { median: clk([...TOOK].sort((a, b) => a - b)[49]), mean: clk(mean), over: '1', longest: '8:40', caption: `Dashed: the target, 2:00. Band: the mean of the last 30, ${clk(m30)}, with twice its standard error, ±${clk(se2)}. Past five minutes a bar is brighter.` }, 'median, mean, how many over five minutes and the longest; and in words what is dashed and what the band is');
+
+  // the one whose clock is behind has no bar, and can be read out all the same
+  await page.hover(plot('cadence'), { position: { x: 44 + 58.5 * each, y: 40 } });
+  same(await told(page, point('cadence'), `block ${fI(H - 40)} · −0:12 · its clock is behind that of the one before`), `block ${fI(H - 40)} · −0:12 · its clock is behind that of the one before`, 'where a clock is behind, the time reads `−0:12` and says why');
+
+  // the new coins
+  await page.click(seg('face', 2));
+  await page.waitForSelector('.mm-stair');
+  const e = await size(page, 'emission'), floor = e.h - 22, right = e.w - 6;
+  const steps = TOOK.slice(0, 30).map((t, i) => ({ h: H - i, t, coins: H - i === H - 2 ? 0 : 6e11 - lost(H - i) })).reverse(), coins = sum(steps.map((q) => q.coins)), up = (floor - 10) / (coins + 6e11);
+  let x = 44, y = floor;
+  const at_ = steps.map((q) => { const from = x; x += (q.t / sum(TOOK.slice(0, 30))) * (right - 44); return { ...q, from, x, y: (y -= q.coins * up) }; });
+  const line = (await path(page, '.mm-stair')).match(/[MHV][^MHV]+/g).slice(1).map((c) => [c[0], Number(c.slice(1))]), H_ = line.filter(([c]) => c === 'H').map(([, v]) => v), V_ = line.filter(([c]) => c === 'V').map(([, v]) => v), kept = at_.filter((q) => q.coins);
+  ok(H_.length === 30 && V_.length === 29 && H_.every((v, i) => near(v, at_[i].x, 0.02)) && V_.every((v, i) => near(v, kept[i].y, 0.02)), 'the last thirty blocks are stairs: each tread as long as the wait, each riser as high as the new coins, a quarter lower for the block that gave up a quarter', say([H_.length, V_.length, H_[0], at_[0].x, V_[0], kept[0].y]));
+  const none = at_.find((q) => !q.coins), [box, ...more] = await page.$$eval('.mm-cad .mm-gap', (es) => es.map((g) => { const c = getComputedStyle(g); return [Number(g.dataset.mmGap), ...['left', 'top', 'width', 'height'].map((a) => parseFloat(c[a])), c.backgroundImage.startsWith('repeating-linear-gradient')]; }));
+  ok(more.length === 0 && box[0] === H - 2 && box[5] && near(box[1], none.from, 0.05) && near(box[2], none.y - 6e11 * up, 0.05) && near(box[3], none.x - none.from, 0.05) && near(box[4], floor - none.y + 6e11 * up, 0.05), 'the one without a fee row has no riser: its whole step is hatched, over its own wait, from the ground up to where 0.6 XMR would lead', say([box, none]));
+  await page.hover(plot('emission'), { position: { x: (none.from + none.x) / 2, y: 60 } });
+  same([await told(page, point('emission'), `block ${fI(H - 2)} · — XMR, its fees are not recorded · after ${clk(none.t)}`), await page.$$eval(`${plot('emission')} .mm-w`, (es) => es.filter((e) => e.offsetLeft < 44).map((e) => e.textContent))], [`block ${fI(H - 2)} · — XMR, its fees are not recorded · after ${clk(none.t)}`, ['17.2', 'XMR', '0']], 'a pointer on it reads out that block, and the scale says what it is in');
+  const XMR = (p) => (p / 1e12).toFixed(12).replace(/0+$/, '');
+  same(await sums(), { coins: `${XMR(coins)} XMR`, counted: '29 of 30', lost: `${XMR(lost(H - 3) + lost(H - 7))} XMR`, caption: 'A block makes 0.6 XMR, less what its miner forfeits when it weighs more than the median. A hatched step has no recorded fees and is in no sum.' }, 'the sum leaves it out and says that it is of 29 blocks of 30, and what was given up for size');
+  await ctx.close();
+});
+
+/* ══ §8 · the hashrate ════════════════════════════════════════════════════ */
+section('§8 · the hashrate — by the target of its time', async ({ ok, same }) => {
+  // hour 20 was not measured, and hour 30 was not recorded
+  const hours = HOURS.filter((_, i) => i !== 30).map((h) => (h === HOURS[20] ? [...h.slice(0, 3), 0, 0, 0] : h));
+  const { ctx, page } = await full(whole({ past: { hours } }));
+  await drawn(page);
+  const s = await size(page, 'years'), ground = s.h - 22;
+  // the first header has no time and no difficulty of its own, and under a megahash a second there is no scale
+  const read = [...SEED.slice(1).map(([h, t, d]) => ({ h, t, rate: d / (h < 1_009_827 ? 60 : 120) })), ...DAILY.map(([t, n, d]) => ({ h: n - 1, t, rate: d / 120 })), { h: H, t: T0 - 41, rate: 7.7e11 / 120 }].filter((r) => r.rate >= 1e6);
+  const X = (t) => 66 + ((t - read[0].t) / (T0 - 41 - read[0].t)) * (s.w - 70), Y = (r) => ground - ((Math.log10(r) - 6) / 4) * (ground - 28);
+  const got = lines(await path(page, `${plot('years')} .mm-line`)), pts = got.flat(), off = read.filter((r, i) => !near(pts[i]?.[0], X(r.t), 0.02) || !near(pts[i][1], Y(r.rate), 0.02));
+  const i60 = read.findIndex((r) => r.h === 1_005_000), half = Y(1e8) - Y(2e8);
+  ok(read.length > 240 && pts.length === read.length && off.length === 0 && read[i60 + 1].h === 1_020_000 && half > 5, `${read.length} readings since 2014 on a log scale from 1 MH/s to 10 GH/s: the headers, then a sample a day, then the page's own newest. Block 1,005,000 goes by the target of 60 s and 1,020,000 by that of 120 s`, say([pts.length, off.slice(0, 2), half]));
+  const breaks = got.slice(0, -1).reduce((n, l) => [...n, (n.at(-1) ?? 0) + l.length], []).map((n) => [read[n - 1].h, read[n].h]);
+  const forks = await page.$$eval('[data-mm-fork]', (es) => es.map((e) => [Number(e.dataset.mmFork), Number(/^M(\S+) /.exec(e.getAttribute('d'))[1]), getComputedStyle(e).strokeDasharray !== 'none']));
+  const names = await page.$$eval(`${plot('years')} .mm-w`, (es) => es.filter((e) => /[A-Z]{2}|X$/.test(e.textContent) && e.offsetTop < 10).map((e) => [e.textContent, e.offsetLeft, e.offsetLeft + e.offsetWidth]));
+  const F = [Date.UTC(2018, 3, 6) / 1000, Date.UTC(2019, 10, 30) / 1000].map(X);
+  ok(say(breaks) === say([[1_545_000, 1_560_000], [1_965_000, 1_980_000]]) && forks.length === 2 && forks[0][0] === 1_546_000 && forks[1][0] === 1_978_433 && forks.every((f, i) => near(f[1], F[i], 0.02) && f[2]) && names.map((n) => n[0]).join() === 'ASICs out,RandomX' && names[0][2] < F[0] && names[0][2] > F[0] - 8 && names[1][1] > F[1] && names[1][1] < F[1] + 8, 'the two changes of the proof of work stand at 6 April 2018 and 30 November 2019, dashed and named, and the line stops at each and begins anew behind it', say([breaks, forks, names, F]));
+  same([await text(page, '.mm-hash-c .mm-gl'), await text(page, point('years'))], ['Hashes do not compare across the dashed lines, where the proof of work changed.', 'now 6.42 GH/s by difficulty · difficulty 770.00 G'], 'the words under it say that hashes do not compare across them, and what the newest reading is');
+
+  const b = await size(page, 'hours'), foot = b.h - 22, top = Math.max(...hours.flatMap(([, , d, dt, , sd]) => [d / 120, dt ? sd / dt : 0]));
+  const x = (t) => 66 + (1 - (T0 - t) / 172_800) * (b.w - 70), y = (r) => foot - (r / top) * (foot - 8);
+  const line = lines(await path(page, `${plot('hours')} .mm-line`)), flat = line.flat(), hairs = [...(await path(page, '.mm-hairs')).matchAll(/M(\S+) (\S+)V(\S+?)(?=M|$)/g)].map((m) => m.slice(1).map(Number)), measured = hours.filter((h) => h[3]);
+  ok(flat.length === 47 && hours.every(([t, , d], i) => near(flat[i][0], x(t), 0.02) && near(flat[i][1], y(d / 120), 0.02)) && line.length === 2 && line[0].length === 30, 'the last 48 hours: the line by difficulty, broken where an hour is missing', say([flat.length, line.map((l) => l.length)]));
+  ok(hairs.length === 46 && hairs.every(([a, from, to], i) => near(a, x(measured[i][0]), 0.02) && near(from, y(measured[i][2] / 120), 0.02) && near(to, y(measured[i][5] / measured[i][3]), 0.02)), "for each hour a hair from the line to what that hour's blocks measured, their difficulty ÷ its seconds; the hour without a measurement has none", say([hairs.length, hairs[0]]));
+  const scale = (name) => page.$$eval(`${plot(name)} .mm-w`, (es) => es.filter((e) => e.offsetLeft < 60).map((e) => e.textContent));
+  same([await scale('years'), await scale('hours'), await page.$$eval('.mm-hash-c h3', (es) => es.map((e) => e.textContent))], [['1 MH/s', '10 MH/s', '100 MH/s', '1 GH/s', '10 GH/s'], ['4 GH/s', '8 GH/s', '0'], ['the last 48 hours · UTC']], 'each mark of the two scales has its unit, and the hours say whose they are');
+  await ctx.close();
+}, async ({ same }) => {
+  // an hour in which no block came measured nothing found: that is 0, and no gap
+  const { ctx, page } = await full(whole({ past: { hours: HOURS.map((h, i) => (i === 40 ? [h[0], h[1], h[2], 3_600, 0, 0] : h)) } }));
+  await drawn(page);
+  const { w: W } = await size(page, 'hours'), box = await page.$eval(plot('hours'), (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y + r.height / 2]; });
+  await page.mouse.move(box[0] + 66 + (1 - (T0 - HOUR[0]) / 172_800) * (W - 70), box[1]); await done(page);
+  same([(await heard(page, 'hours')).words, (await path(page, '.mm-hairs')).match(/M/g).length], [`${day(HOUR[0])} ${HM(HOUR[0])} UTC · ${(HOUR[2] / 1.2e11).toFixed(2)} GH/s by difficulty · 0.0 MH/s measured · difficulty ${(HOUR[2] / 1e9).toFixed(2)} G`, 48], 'an hour in which no block came measured 0, and has its hair');
+  await ctx.close();
+}, async ({ same }) => {
+  // on the narrowest phone the first of the two lines is so near the scale that its name reaches over it
+  const { ctx, page } = await full(whole(), { width: 320 });
+  await drawn(page);
+  await fitted(page);
+  same([await page.$$eval(`${plot('years')} .mm-w`, (es) => es.map((e) => e.textContent).filter((t) => !/H\/s$|^\d{4}$/.test(t))), await crowded(page)], [['ASICs out', 'RandomX'], []], 'at 320 px too both lines have their names, and in none of the cells a word lies on another or leaves its picture');
+  await ctx.close();
+});
+
+/* ══ §9 · the nodes ═══════════════════════════════════════════════════════ */
+const nodeSays = async (page) => Object.fromEntries(await page.$$eval('.mm-nodes [data-mm-k]', (es) => es.map((e) => [e.dataset.mmK, e.textContent.trim().replace(/\s+/g, ' ')])));
+const NODE = {
+  sync: 'yes', newest: `${fI(H)} · ${hashOf(H).slice(0, 10)}…`, database: '284.5 GB · rounded up', alternative: 'hidden', pool: '12 tx · 415.0 KB', floor: '20,000 pcn/wt', median: '300.0 KB, 600.0 KB', mean: '2:03 · over 44 blocks', protocol: 'v16', software: 'hidden', peers: 'hidden',
+  'pace-pool': 'every 3 s · last 0 s ago', 'pace-tip': 'every 15 s · last 0 s ago', 'pace-records': 'every 60 s · last 0 s ago',
+};
+section('§9 · the nodes — what they keep to themselves is hidden, and never 0', async ({ same }) => {
+  const w = whole(), { ctx, page } = await full(w);
+  await drawn(page);
+  await told(page, k('nodes', 'pace-tip'), NODE['pace-tip']);
+  same([await nodeSays(page), await page.$$eval('.mm-nodes .mm-gl', (es) => es.map((e) => e.textContent)), await page.$$eval('.mm-nodes summary, .mm-nodes pre', (es) => es.map((e) => e.textContent))], [NODE, ['This site asks several public nodes, and does not say which one gave a figure.', "What a public node keeps to itself reads hidden. The site's own node will show it in V8."], ['reproduce this figure', `curl -s ${ORIGIN}/api/xmr/network`]], 'a public node: its software, its peers and the other blocks it knows read `hidden`, though it answers 0 or nothing; why, how often each is read, and the line that reads it again');
+  await page.click(`${k('nodes', 'newest')} button`);
+  const opened = await told(page, '[data-mm-insp] [data-mm-heading]', `Block ${fI(H)} hardening`);
+  await page.keyboard.press('Escape');
+  // both reads of the chain fail, and then the pool's
+  w.chain = 'down';
+  await again(page, '/api/xmr/tip'); await again(page, '/api/xmr/tip');
+  await at(page, 250);
+  const note = await told(page, '.mm-nodes .mm-note', 'the nodes last answered 4 m ago', 8000);
+  await told(page, k('nodes', 'pace-pool'), NODE['pace-pool']);
+  await told(page, k('nodes', 'mean'), NODE.mean);
+  same([opened, note, { ...(await nodeSays(page)), 'pace-records': '' }], [`Block ${fI(H)} hardening`, 'the nodes last answered 4 m ago', { ...NODE, ...Object.fromEntries(['sync', 'database', 'alternative', 'median', 'protocol', 'software'].map((x) => [x, '—'])), 'pace-tip': 'every 15 s · last 4 m ago', 'pace-records': '' }], 'the newest block opens; once the nodes do not answer, what they said of themselves is an em-dash, and the cell says how old the last answer is');
+  await ctx.close();
+}, async ({ same }) => {
+  const { ctx, page } = await full(whole({ network: { version: '0.18.4.3', alt_blocks_count: 2, synchronized: false } }));
+  await drawn(page);
+  const all = await nodeSays(page);
+  same(['sync', 'database', 'alternative', 'software', 'peers'].map((x) => all[x]), ['no', '284.5 GB', '2', '0.18.4.3', 'hidden'], 'one that says its version hides neither that nor the other blocks it knows');
+  await ctx.close();
+});
+
+/* ══ §10 · the read-outs ══════════════════════════════════════════════════ */
+const five = (h) => { const [, t, d] = SEED.find((r) => r[0] === h), rate = d / targetOf(h); return `${day(t)} · block ${fI(h)} · ${(rate / 1e6).toFixed(1)} MH/s by difficulty · difficulty ${(d / 1e9).toFixed(2)} G`; };
+/** A part of each picture, where it is, how many steps with the left arrow lead there from the newest one, and what is to be said of it. */
+const MIN = T0 - 620, HOUR = HOURS[40], BIGGEST = Math.max(...amountsOf(38));
+const minuteSays = (() => { const { bytes, txs } = minuteOf(MIN); return { head: `${HM(MIN)} · block ${fI(newestAt(MIN))} · ${fKB(sum(bytes))} KB · ${sum(txs)} tx`, tiers: TIERS.map((t, i) => `${t} ${fKB(bytes[i])} KB · ${txs[i]} tx`) }; })();
+const READ = {
+  strata: { x: (w) => w * (1 - (T0 + 40 - MIN - 30) / 3_600), steps: 10, words: minuteSays.head, value: [minuteSays.head, ...minuteSays.tiers].join(' · '), label: `Fee strata: pending bytes by fee tier over the last hour. Newest: ${HM(T0 - 20)} · block ${fI(newestAt(T0 - 20))} · ${fKB(sum(minuteOf(T0 - 20).bytes))} KB · ${sum(minuteOf(T0 - 20).txs)} tx` },
+  beats: { x: (w) => (w - 4) * (1 - (T0 - CAME[4]) / 1_200), steps: 4, words: `block ${fI(H - 4)} · ${txsOf(H - 4)} tx · ${fAge(T0 - CAME[4])} ago`, opens: H - 4, label: `Block heartbeat: ${CAME.filter((t) => T0 - t <= 1_200).length} blocks in the last twenty minutes` },
+  payouts: { biggest: true, steps: 0, words: `payout ${(BIGGEST / 1e12).toFixed(5)} XMR`, label: `38 payouts, ${(sum(amountsOf(38)) / 1e12).toFixed(4)} XMR in all. The biggest is ${(BIGGEST / 1e12).toFixed(5)} XMR` },
+  cadence: { x: (w) => 44 + ((99 - 20 - 0.5) * (w - 44)) / 99, steps: 20, words: `block ${fI(H - 20)} · 8:40 after the one before`, opens: H - 20, label: `Block cadence: the last 99 intervals. Median 2:09, mean 2:13, longest 8:40` },
+  emission: { x: (w) => 44 + ((sum(TOOK.slice(4, 30)) + TOOK[3] / 2) / sum(TOOK.slice(0, 30))) * (w - 50), steps: 3, words: `block ${fI(H - 3)} · +0.599703407333 XMR · forfeited 0.000296592667 XMR · after 3:19`, opens: H - 3, label: 'Emission: 17.249703407333 XMR of new coins in 29 of the last 30 blocks' },
+  years: { t: SEED.find((r) => r[0] === 1_005_000)[1], steps: (3_690_000 - 1_005_000) / 15_000 + 4, words: five(1_005_000), label: 'Hashrate since 2014, by difficulty, on a log scale. Newest: now 6.42 GH/s by difficulty · difficulty 770.00 G' },
+  hours: { x: (w) => 66 + (1 - (T0 - HOUR[0]) / 172_800) * (w - 70), steps: 7, words: `${day(HOUR[0])} ${HM(HOUR[0])} UTC · ${(HOUR[2] / 1.2e11).toFixed(2)} GH/s by difficulty · ${(HOUR[5] / HOUR[3] / 1e9).toFixed(2)} GH/s measured · difficulty ${(HOUR[2] / 1e9).toFixed(2)} G`,
+    label: `Hashrate of the last 48 hours: ${day(HOURS[47][0])} ${HM(HOURS[47][0])} UTC · ${(HOURS[47][2] / 1.2e11).toFixed(2)} GH/s by difficulty · ${(HOURS[47][5] / 3.6e12).toFixed(2)} GH/s measured · difficulty ${(HOURS[47][2] / 1e9).toFixed(2)} G` },
+};
+const HINT = { beats: 'a spike is a block, as high as the square root of its tx count', payouts: 'a bubble is a payout, its area the amount', cadence: 'a bar is the time since the block before it', emission: "a step is a block's new coins, its tread the wait for it", years: 'now 6.42 GH/s by difficulty · difficulty 770.00 G', hours: "line: by difficulty · hair: what that hour's blocks measured", strata: `${HM(T0 - 20)} · block ${fI(newestAt(T0 - 20))} · ${fKB(sum(minuteOf(T0 - 20).bytes))} KB · ${sum(minuteOf(T0 - 20).txs)} tx` };
+/** Where that part is on the screen. */
+const spot = async (page, name) => {
+  const r = READ[name], b = await page.$eval(plot(name), (e) => { e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height }; });
+  if (r.biggest) { const [c] = await bubbles(page); return [b.x + c.x, b.y + c.y]; }
+  const t0 = SEED.find((q) => q[2] / targetOf(q[0]) >= 1e6 && q[0])[1];
+  return [b.x + (r.t ? 66 + ((r.t - t0) / (T0 - 41 - t0)) * (b.w - 70) : r.x(b.w)), b.y + b.h / 2];
+};
+/** What the cell reads out, what is announced, and by what. */
+const heard = (page, name) => page.evaluate((name) => {
+  const say = (e) => e?.textContent.trim().replace(/\s+/g, ' ') ?? null, p = document.querySelector(`[data-mm-plot="${name}"]`), cell = p.closest('.mm-c');
+  return { words: say(cell.querySelector(`[data-mm-point="${name}"]`)), tiers: name === 'strata' ? [...cell.querySelectorAll('.mm-ks li')].map(say) : null, value: p.getAttribute('aria-valuetext'), live: [...cell.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].map(say).filter(Boolean), role: p.getAttribute('role') ?? p.tagName };
+}, name);
+/** The marks in a picture, each with whether it stands where the pointer is: a dot on what is drawn there (the tip of a spike, the line, the end of a hair), a band or a ring over the pointer itself. */
+const TIPS = { beats: '.mm-beat', years: '.mm-line', hours: '.mm-hairs' };
+const marks = async (page, name, [x, y]) => {
+  const tips = TIPS[name] ? [...(await path(page, `${plot(name)} ${TIPS[name]}`)).matchAll(/[ML](\S+) ([\d.]+)(?:V([\d.]+))?/g)].map((m) => [Number(m[1]), Number(m[3] ?? m[2])]) : [];
+  return page.$$eval(['here', 'spot', 'out'].map((c) => `${plot(name)} .mm-${c}`).join(), (es, [x, y, tips]) => es.map((e) => {
+    const r = e.getBoundingClientRect(), s = e.closest('.mm-plot').querySelector('svg').getBoundingClientRect(), cx = (r.left + r.right) / 2 - s.left, cy = (r.top + r.bottom) / 2 - s.top;
+    return r.left - 1.5 <= x && x <= r.right + 1.5 && (e.matches('.mm-spot') ? tips.some(([a, b]) => Math.abs(a - cx) < 0.6 && Math.abs(b - cy) < 0.6) : r.top < y && y < r.bottom);
+  }), [x, y, tips]);
+};
+const face = async (page, name) => { if (name === 'emission' || name === 'cadence') { await press(page, seg('face', name === 'emission' ? 2 : 1)); await page.waitForSelector(plot(name)); } };
+/** The cells that read something once they are near, and what stands in them then. */
+const NEAR = [['strata', '[data-mm-band]'], ['pay', '.mm-bub[d*="M"]'], ['hash-c', '[data-mm-fork]']];
+section('§10 · the read-outs — the same words by mouse, by touch and by keyboard', async ({ ok, same }) => {
+  const { ctx, page } = await open(whole(), { height: 1000 });
+  page.setDefaultTimeout(9000);
+  await ready(page);
+  for (const [c, there] of NEAR) { await show(page, `.mm-${c}`); await page.waitForSelector(there, { state: 'attached' }); }
+  const mouse = [], keys = [], calls = [], rings = [], opens = [];
+  for (const [name, r] of Object.entries(READ)) {
+    await face(page, name);
+    const p = await spot(page, name), before = (await heard(page, name)).words;
+    await page.mouse.move(...p); await done(page);
+    const on = await heard(page, name), lit = await marks(page, name, p);
+    await page.mouse.move(2, 2); await done(page);
+    const off = (await heard(page, name)).words;
+    if (say([before, on.words, off, on.live]) !== say([HINT[name], r.words, HINT[name], []])) mouse.push(`${name}: ${say([before, on.words, off, on.live])}`);
+    if (say([lit, await marks(page, name, p)]) !== '[[true],[]]') mouse.push(`${name}: marks ${say(lit)}`);
+    if (name === 'strata' && on.tiers.join(' · ') !== minuteSays.tiers.join(' · ')) mouse.push(`${name}: ${on.tiers}`);
+    // by keyboard: a stop, and as many steps back in time as the part is old
+    await page.keyboard.press('Shift');
+    await page.focus(plot(name));
+    const ring = await page.$eval(plot(name), (e) => { const c = getComputedStyle(e), b = e.getBoundingClientRect(); return [c.outlineStyle, parseFloat(c.outlineWidth) >= 2, c.outlineColor, b.height >= 24, e.getAttribute('aria-label'), [...e.closest('.mm-plw').querySelectorAll('a, button, input, [tabindex]')].filter((q) => q.tabIndex >= 0).length]; });
+    if (say(ring) !== say(['solid', true, 'rgb(91, 157, 255)', true, r.label, 1])) rings.push(`${name}: ${say(ring)}`);
+    for (let i = 0; i < (r.biggest ? 0 : r.steps); i++) await page.keyboard.press('ArrowLeft');
+    await done(page);
+    const at_ = await heard(page, name);
+    if (at_.words !== r.words) keys.push(`${name}: ${at_.words}`);
+    // a slider says its value itself; a button has one line that does
+    if (say(r.opens ? [at_.role, at_.value, at_.live] : [at_.role, at_.live, at_.value]) !== say(r.opens ? ['BUTTON', null, [r.words]] : ['slider', [], r.value ?? r.words])) calls.push(`${name}: ${say([at_.role, at_.value, at_.live])}`);
+    await page.keyboard.press('Enter');
+    const got = r.opens ? await page.waitForSelector('[data-mm-close]', { timeout: 3000 }).then(() => text(page, '[data-mm-insp] [data-mm-heading]'), () => null) : await done(page).then(() => page.$('[data-mm-close]'));
+    if (r.opens ? !got?.startsWith(`Block ${fI(r.opens)}`) : got) opens.push(`${name}: Enter ${got}`);
+    if (r.opens) {
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[data-mm-close]', { state: 'detached' });
+      await page.mouse.click(...(await spot(page, name)));
+      const by = await page.waitForSelector('[data-mm-close]', { timeout: 3000 }).then(() => text(page, '[data-mm-insp] [data-mm-heading]'), () => null);
+      if (!by?.startsWith(`Block ${fI(r.opens)}`)) opens.push(`${name}: click ${by}`);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[data-mm-close]', { state: 'detached' });
+    }
+    await page.evaluate(() => document.activeElement?.blur());
+  }
+  ok(mouse.length === 0, 'the mouse on a part of each of the seven pictures reads it out and marks it, and the line goes back to what it said once the mouse has left; nothing is announced', mouse.join(' | '));
+  ok(keys.length === 0, 'the arrow keys, from the newest part back to that one, bring the same words', keys.join(' | '));
+  ok(calls.length === 0, 'they are announced once: by the value of a slider, or by the one status line of a button', calls.join(' | '));
+  ok(rings.length === 0, 'each picture is one stop for the Tab key, with a ring, and its label says its main figures', rings.join(' | '));
+  ok(opens.length === 0, 'Enter and a click open the block of a spike, a bar or a step, and nothing at the other four', opens.join(' | '));
+  // the rest of the keys, on one of each kind
+  await press(page, seg('face', 1));
+  await page.keyboard.press('Shift');
+  const ends = [];
+  for (const [name, all] of [['years', ['Home', 'End', 'ArrowUp', 'ArrowDown']], ['cadence', ['Home', 'End', 'ArrowDown']]]) {
+    await page.focus(plot(name));
+    for (const key of all) { await page.keyboard.press(key); await done(page); ends.push((await heard(page, name)).words.replace(/^.*block ([\d,]+) .*$/, '$1')); }
+  }
+  same(ends, [fI(SEED.find((r) => r[2] / targetOf(r[0]) >= 1e6)[0]), fI(H), fI(H), fI(DAILY[2][1] - 1), fI(H - 98), fI(H), fI(H)], 'Home and End lead to the oldest and the newest part, and on a slider Up leads on in time and Down back');
+  await ctx.close();
+}, async ({ ok }) => {
+  const { ctx, page } = await open(whole(), { width: 390, height: 844, touch: true });
+  page.setDefaultTimeout(9000);
+  await ready(page);
+  for (const [c, there] of NEAR) { await show(page, `.mm-${c}`); await page.waitForSelector(there, { state: 'attached' }); }
+  const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+  const bad = [], opens = [];
+  for (const [name, r] of Object.entries(READ)) {
+    await face(page, name);
+    const [x, y] = await spot(page, name);
+    // a finger that comes from the side reads out what it slides over, and opens nothing
+    await touch('touchStart', x - 40, y);
+    for (const dx of [30, 20, 10, 4, 0]) await touch('touchMove', x - dx, y);
+    await touch('touchEnd');
+    await done(page);
+    const { words, live } = await heard(page, name);
+    if (words !== r.words || live.length || (await page.$('[data-mm-close]'))) bad.push(`${name}: ${words} ${live} ${Boolean(await page.$('[data-mm-close]'))}`);
+    await page.touchscreen.tap(x, y);
+    const by = r.opens ? await page.waitForSelector('[data-mm-close]', { timeout: 3000 }).then(() => text(page, '[data-mm-insp] [data-mm-heading]'), () => null) : await done(page).then(() => heard(page, name)).then((q) => q.words);
+    if (r.opens ? !by?.startsWith(`Block ${fI(r.opens)}`) : by !== r.words) opens.push(`${name}: ${by}`);
+    if (r.opens) { await page.tap('[data-mm-close]'); await page.waitForSelector('[data-mm-close]', { state: 'detached' }); }
+  }
+  ok(bad.length === 0, 'at 390 px a finger that slides to that part of each picture leaves the same words standing, and opens nothing', bad.join(' | '));
+  ok(opens.length === 0, 'a tap opens the block, where there is one to open, and else reads the part out', opens.join(' | '));
+  await ctx.close();
+});
+
+/* ══ §11 · every state in words ═══════════════════════════════════════════ */
+/** All that a cell says: its note, the words in place of a picture, its read-outs and its figures. */
+const shows = (page) => page.evaluate(() => Object.fromEntries(['strata', 'nx', 'pay', 'cad', 'hash-c', 'nodes'].map((c) => {
+  const e = document.querySelector(`.mm-${c}`), o = {}, put = (key, x) => { o[key] = x.textContent.trim().replace(/\s+/g, ' '); };
+  put('note', e.querySelector('.mm-hd + .mm-gs'));
+  for (const x of e.querySelectorAll('[data-mm-none]')) put(`no ${x.dataset.mmNone}`, x);
+  for (const x of e.querySelectorAll('[data-mm-point]')) put(x.dataset.mmPoint, x);
+  for (const x of e.querySelectorAll('[data-mm-k]')) if (!/^(ring|gauge|caption)$/.test(x.dataset.mmK)) put(x.dataset.mmK, x);
+  return [c, o];
+})));
+const lastMinute = minuteOf(T0 - 20);
+/** With everything here. `cad` holds the cadence, `coins` the other face of that cell. */
+const HERE = {
+  strata: { note: 'pending bytes by fee tier, minute by minute', strata: HINT.strata, ...Object.fromEntries(TIERS.map((t, i) => [t, `${fKB(lastMinute.bytes[i])} KB · ${lastMinute.txs[i]} tx`])), own: '415.0 KB pending now, by weight: the dot' },
+  nx: { note: 'when it comes, and how full', beats: HINT.beats, elapsed: '0:41', pending: '138%', weight: '3.0%', last: '0:40', mean: '2:03 · over 44 blocks', half: '1:25', most: '0:13–4:43' },
+  pay: { note: 'paid out in the block itself', payouts: HINT.payouts, who: "Birch · claimed · the pool's own list", sum: '0.2243 XMR in all' },
+  cad: { note: "the last 99 intervals, by the miners' clocks", cadence: HINT.cadence, median: '2:09', mean: '2:13', over: '1', longest: '8:40' },
+  coins: { note: 'the new coins of the last 30 blocks', emission: HINT.emission, coins: '17.249703407333 XMR', counted: '29 of 30', lost: '0.150296592667 XMR' },
+  'hash-c': { note: 'difficulty ÷ target, since 2014', years: HINT.years, hours: HINT.hours },
+  nodes: { note: 'what they say of themselves', ...NODE },
+};
+const none = (name, words) => ({ [`no ${name}`]: words, [name]: '' });
+const dashes = (...keys) => Object.fromEntries(keys.map((x) => [x, '—']));
+/** The newest reading of the years where it is not of now: with its day and its block. */
+const reading = (t, h, d) => `${day(t)} · block ${fI(h)} · ${(d / 1.2e11).toFixed(2)} GH/s by difficulty · difficulty ${(d / 1e9).toFixed(2)} G`, OWN = reading(T0 - 41, H, 7.7e11);
+const RECORD = 'the record does not answer', NO_BAR = dashes('median', 'mean', 'over', 'longest'), NO_STEP = dashes('coins', 'counted', 'lost'), NO_NODE = dashes('sync', 'database', 'alternative', 'median', 'protocol', 'software');
+const noStrata = (words) => ({ [`no strata`]: words, ...dashes('strata', ...TIERS) });
+const noPay = (words) => ({ ...none('payouts', words), who: '—', sum: '— XMR in all' });
+const NO_BLOCKS = (words, coins = words) => ({ cad: { note: "the last — intervals, by the miners' clocks", ...none('cadence', words), ...NO_BAR }, coins: { note: 'the new coins of the last — blocks', ...none('emission', coins), ...NO_STEP } });
+/** Each state: what the page is given, how it goes on, its clock, and what is said other than with everything here. */
+const STATES = {
+  loading: [{ hold: new Promise(() => {}) }, null, 0, {
+    strata: { ...noStrata('reading the record'), own: '— KB pending now, by weight · reading the pool' },
+    nx: { note: 'reading the pool', ...none('beats', 'reading the blocks'), ...dashes('elapsed', 'pending', 'weight', 'last'), mean: '— · by the 2:00 target', half: '1:23', most: '0:13–4:36' },
+    pay: noPay('reading the block record'), ...NO_BLOCKS('reading the blocks'),
+    'hash-c': { ...none('years', 'reading the record'), ...none('hours', 'reading the record') },
+    nodes: { ...NO_NODE, ...dashes('newest', 'floor', 'mean'), pool: '— · reading the pool', 'pace-pool': 'every 3 s · last —', 'pace-tip': 'every 15 s · last —', 'pace-records': 'every 60 s · last —' },
+  }],
+  'out from the start': [{ queue: 'malformed', chain: 'down', minutes: 'silent', past: 'silent', fees: 'out', record: 'out' }, null, 0, {
+    strata: { ...noStrata(RECORD), own: '— KB pending now, by weight · the pool read failed' },
+    nx: { note: 'the pool read failed', ...none('beats', 'no block list'), ...dashes('elapsed', 'pending', 'weight', 'last'), mean: '— · by the 2:00 target', half: '1:23', most: '0:13–4:36' },
+    pay: noPay('the block record does not answer'), ...NO_BLOCKS('no block list'),
+    'hash-c': { ...none('years', RECORD), ...none('hours', RECORD) },
+    // the fee floor comes with the fees, which do answer
+    nodes: { note: 'the nodes do not answer', ...NO_NODE, ...dashes('newest', 'mean'), pool: '— · the pool read failed', 'pace-pool': 'every 3 s · last —', 'pace-tip': 'every 15 s · last —' },
+  }],
+  // the mean is then the record's, and the newest reading of the years yesterday's
+  'only the blocks and the network out': [{ chain: 'down' }, null, 0, {
+    nx: { note: 'the median is not known', ...none('beats', 'no block list'), ...dashes('elapsed', 'pending', 'weight', 'last') },
+    ...NO_BLOCKS('no block list'), 'hash-c': { years: reading(DAILY[2][0], newestAt(DAILY[2][0]), DAILY[2][2]) },
+    nodes: { note: 'the nodes do not answer', ...NO_NODE, newest: '—', 'pace-tip': 'every 15 s · last —' },
+  }],
+  'the records out': [{ minutes: 'out', past: 'out', fees: 'out', record: 'out' }, null, 0, {
+    strata: { ...noStrata(RECORD), own: '415.0 KB pending now, by weight' }, nx: { mean: '— · by the 2:00 target', half: '1:23', most: '0:13–4:36' }, pay: noPay('the block record does not answer'),
+    coins: { ...none('emission', 'the fee record does not answer'), ...NO_STEP }, 'hash-c': { ...none('years', RECORD), ...none('hours', RECORD) }, nodes: { mean: '—' },
+  }],
+  'seven minutes old': [{}, { queue: 'silent', chain: 'down', minutes: 'silent', past: 'silent' }, 400, {
+    strata: { note: `${RECORD} · ends 6 m ago`, own: '— KB pending now, by weight · no pool list for over 150 s' },
+    nx: { note: 'block list 6 m old · no pool list for over 150 s', elapsed: '7:21', pending: '—' }, cad: { note: 'block list 6 m old' }, coins: { note: 'block list 6 m old' }, 'hash-c': { years: OWN },
+    nodes: { note: 'the nodes last answered 6 m ago', ...NO_NODE, pool: '— · no pool list for over 150 s', 'pace-pool': 'every 3 s · last 6 m ago', 'pace-tip': 'every 15 s · last 6 m ago' },
+  }],
+  'four hours old': [{}, { queue: 'silent', chain: 'down', minutes: 'silent', past: 'silent' }, 15_000, {
+    strata: { ...noStrata(RECORD), own: '— KB pending now, by weight · no pool list for over 150 s' },
+    nx: { note: 'block list 4 h old · no pool list for over 150 s', ...none('beats', 'no block in twenty minutes'), elapsed: '250:41', pending: '—' }, cad: { note: 'block list 4 h old' }, coins: { note: 'block list 4 h old' },
+    'hash-c': { note: `${RECORD} · ends 4 h ago`, years: OWN },
+    nodes: { note: 'the nodes last answered 4 h ago', ...NO_NODE, pool: '— · no pool list for over 150 s', 'pace-pool': 'every 3 s · last 4 h ago', 'pace-tip': 'every 15 s · last 4 h ago' },
+  }],
+  empty: [{ rows: [], minutes: [], paid: {}, past: { hours: [], days: [], seed: [] }, long: 1 }, null, 0, {
+    strata: { ...noStrata('nothing recorded in this time'), own: '0.0 KB pending now, by weight' }, nx: { pending: '0%', last: '—' }, pay: noPay('no recorded block pays more than two outputs'),
+    ...NO_BLOCKS('a single block has no interval'), 'hash-c': none('hours', 'nothing recorded in this time'), nodes: { pool: '0 tx · 0.0 KB' },
+  }],
+  'in part': [{ unlisted: 4200, complete: false, minutes: MINUTES.filter((_, i) => i < 330 || i > 333).map((t) => poolRow(t)), past: { complete: false }, known: {} }, null, 0, {
+    strata: { note: '4 minutes not recorded', own: '415.0 KB pending now, by weight: the dot · pool list: read in part' }, nx: { note: 'pool list: read in part' }, pay: { ...none('payouts', 'the amounts are not known here'), sum: '— XMR in all' }, 'hash-c': { years: `${HINT.years} · some headers are missing` }, nodes: { pool: '4,212 tx · 415.0 KB · read in part' },
+  }],
+  'without a pool list': [{ queue: 'unlisted' }, null, 0, { strata: { own: '— KB pending now, by weight · the node gave no pool list' }, nx: { note: 'the node gave no pool list', pending: '—' }, nodes: { pool: '— · the node gave no pool list', 'pace-pool': 'every 3 s · last —' } }],
+  // `now` is for a list that is of now
+  'a pool list forty seconds old, and a part': [{ complete: false }, { queue: 'silent' }, 40, {
+    strata: { own: '415.0 KB pending, by weight: the dot · pool list 40 s old, read in part' }, nx: { note: 'pool list 40 s old, read in part', elapsed: '1:21' },
+    nodes: { pool: '12 tx · 415.0 KB · read in part', 'pace-pool': 'every 3 s · last 40 s ago' },
+  }],
+};
+/** What differs, by its name. */
+const differs = (got, want) => Object.keys(want).flatMap((c) => [...new Set([...Object.keys(got[c]), ...Object.keys(want[c])])].filter((x) => got[c][x] !== want[c][x]).map((x) => `${c}.${x}: ${say(got[c][x])}, not ${say(want[c][x])}`));
+section('§11 · every state in words, and no missing figure reads 0', ...Object.entries({ 'with everything here': [{}, null, 0, {}], ...STATES }).map(([name, [o, then, s, other]]) => async ({ ok }) => {
+  const w = whole(o), { ctx, page } = await full(w);
+  await page.waitForSelector('.mm-nodes');
+  if (then) { await drawn(page); Object.assign(w, then); await again(page); await again(page, '/api/xmr/tip'); await again(page, '/api/xmr/tip'); await at(page, s); }
+  const { coins, ...rest } = Object.fromEntries(Object.entries(HERE).map(([c, x]) => [c, { ...x, ...other[c] }]));
+  // where a picture stands there are no words in its place
+  let bad = [];
+  for (let i = 0; i < 70; i++) { bad = differs(await shows(page), rest); if (!bad.length) break; await page.waitForTimeout(100); }
+  await press(page, seg('face', 2));
+  await pause(page);
+  bad.push(...differs({ coins: (await shows(page)).cad }, { coins }));
+  const ill = [];
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 7000 : 2700 });
+    await pause(page, 60);
+    await fitted(page);
+    for (const n of [2, 1]) { await press(page, seg('face', n)); await pause(page); ill.push(...[...(await faults(page, OURS)).bad, ...(await crowded(page))].map((x) => `${width}: ${x}`)); }
+  }
+  ok(bad.length === 0 && ill.length === 0, `${name}: each of the six cells says so in its own words, a figure that is not known is an em-dash, and at 1,440 and 390 px all of it can be read`, [...bad, ...ill].slice(0, 6).join(' | '));
+  await ctx.close();
+}));
+
+/* ══ §12 · confirmations that nobody knows ════════════════════════════════ */
+const lane = (page) => page.$eval('[data-mm-tracked="1"]', (e) => [e.querySelector('[data-mm-k="state"]').textContent, e.querySelector('.mm-rn').textContent]);
+/** What the inspector says of the same one, from the lane's own button. */
+const inspected = async (page) => {
+  await page.click('[data-mm-tracked="1"] [data-mm-lane-open]');
+  await page.waitForSelector('[data-mm-close]');
+  const got = (await text(page, '[data-mm-insp] [data-mm-i="line"]')).split(' · ')[0];
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-mm-close]', { state: 'detached' });
+  return got;
+};
+section('§12 · confirmations that nobody knows — an em-dash in the lane and in the inspector', async ({ same }) => {
+  const X = id(900), w = whole({ paid: {} }), { ctx, page, log } = await open(w);
+  log.lookups = true;
+  await ready(page);
+  let go;
+  w.hold = new Promise((r) => { go = r; });
+  await page.fill('.mm-in input', X);
+  await page.keyboard.press('Enter');
+  go(); w.hold = null;
+  await page.waitForSelector('[data-mm-find-track]');
+  await page.click('[data-mm-find-track]');
+  await laneSays(page, 1, "not in this node's pool");
+  const none_ = [await lane(page)];
+  // the next question fails
+  w.known[`tx/${X}`] = 500;
+  await at(page, 150);
+  w.head = H + 1;
+  await laneSays(page, 1, 'the read failed · asked again at the next block');
+  none_.push(await lane(page), await inspected(page));
+  same(none_, [["not in this node's pool", '0/10'], ['the read failed · asked again at the next block', '—/10'], '— of 10'], 'a read that failed: `—/10` in the lane and `— of 10` in the inspector. Where the node said that it has no such transaction, 0 is known');
+  await ctx.close();
+}, async ({ same }) => {
+  const w = whole({ paid: {} }), { ctx, page } = await open(w);
+  await ready(page);
+  await page.click(`${row(1)} [data-mm-act]`);
+  const known = [await lane(page), await inspected(page)];
+  w.queue = 'unlisted';
+  await again(page); await again(page);
+  await at(page, 151);
+  await laneSays(page, 1, 'last seen pending · no pool list for over 150 s');
+  same([known, await lane(page), await inspected(page)], [[['pending · seat 1 · block +1', '0/10'], '0 of 10'], ['last seen pending · no pool list for over 150 s', '—/10'], '— of 10'], 'a pending one is at 0 of 10 while the list is there; once that has expired it may be in a block, and both say `—`');
+  await ctx.close();
+});
+
+/* ══ §13 · the reads ══════════════════════════════════════════════════════ */
+const PAGE_READS = ['/api/coingecko', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip'];
+const SERIES = ['/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m'];
+const show = (page, cell) => page.$eval(cell, (e) => e.scrollIntoView({ block: 'center' }));
+/** Back to the first row, far above the cells. */
+const top = (page) => page.$eval('.mm-hd', (e) => e.scrollIntoView({ block: 'end' }));
+/** Time enough for the page to look whether a read is due, which it does every half second here. */
+const mid = (page) => page.waitForTimeout(900);
+/** What is done, and then the reads so far: of the minutes, of the hours, and of the payouts' block. The strata, the payouts and the hashrate are near one another at 1,440 px; at 390 the strata are far from the other two. */
+const PACE = [
+  ['at the top', null, 0, [0, 0, 0], [0, 0, 0]],
+  ['the strata', '.mm-strata', 0, [1, 1, 2], [1, 0, 0]],
+  ['59 s later', null, 59, [1, 1, 2], [1, 0, 0]],
+  ['60 s later', null, 60, [2, 1, 2], [2, 0, 0]],
+  ['back at the top', top, 200, [2, 1, 2], [2, 0, 0]],
+  ['the strata again', '.mm-strata', 0, [3, 1, 2], [3, 0, 0]],
+  ['the payouts', '.mm-pay', 0, [3, 1, 2], [3, 1, 2]],
+  ['the hashrate', '.mm-hash-c', 0, [3, 1, 2], [3, 1, 2]],
+  ['the payouts again', '.mm-pay', 0, [3, 1, 2], [3, 1, 2]],
+  ['the hashrate, not yet an hour later', '.mm-hash-c', 3_599, [null, 1, 2], [3, 1, 2]],
+  ['and an hour later', null, 3_800, [null, 2, 2], [3, 2, 2]],
+];
+section('§13 · the reads — each at its pace, and none for a cell that is far from the screen', ...[[1440, 600], [390, 844]].map(([width, height], v) => async ({ same }) => {
+  const w = whole(), { ctx, page, log } = await open(w, { width, height });
+  page.setDefaultTimeout(9000);
+  await ready(page);
+  const run = [];
+  let first;
+  for (const [, where, s, ...want] of PACE) {
+    if (typeof where === 'string') await show(page, where); else if (where) await where(page);
+    if (where && s) await pause(page, 100); // the browser tells of what has come near or gone, a frame later
+    if (s) await at(page, s);
+    const now = () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length];
+    for (let i = 0; i < 40 && now().some((x, j) => x < want[v][j]); i++) await page.waitForTimeout(100); // what is due
+    await mid(page); // and what is not
+    first ??= [...new Set(sent(log))].sort();
+    run.push(now().map((x, i) => (want[v][i] === null ? null : x)));
+  }
+  same([first, run], [PAGE_READS, PACE.map((p) => p[3 + v])], `${width}×${height}: at the top of the page nothing new is asked for. The minutes are read when their cell comes near and then every 60 s, the hours every 3,600 s, and neither while its cell is away; the payouts' two reads are made once`);
+  same([w.asked, [...new Set(sent(log))].filter((p) => !PAGE_READS.includes(p) && !/xmr\/(block|tx)\//.test(p)).sort()], [[`block/${PAID}`, `tx/${coinbaseOf(PAID)}`], SERIES], `${width}×${height}: these two and the two series are all that the cells ask for, the minutes always with \`res=1m\``);
+  await ctx.close();
+}), async ({ same }) => {
+  const w = whole(), { ctx, page, log } = await full(w);
+  await drawn(page);
+  const n = () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length], run = [n()];
+  await setHidden(page, true);
+  await at(page, 4_000);
+  await mid(page);
+  run.push(n());
+  await setHidden(page, false);
+  await mid(page);
+  run.push(n());
+  // a newer block that pays more than two outputs: its own two reads, and the bubbles are its
+  Object.assign(w, paying(H, 5), { t: T0 + 4_100 });
+  await at(page, 4_100);
+  run.push(await told(page, '[data-mm-payouts-of]', `5 payouts in ${fI(H)}`, 9000));
+  await page.waitForFunction(() => [...document.querySelectorAll('.mm-bub')].reduce((s, e) => s + (e.getAttribute('d').match(/M/g) ?? []).length, 0) === 5);
+  same([run, w.asked.slice(2)], [[[1, 1, 2], [1, 1, 2], [2, 2, 2], `5 payouts in ${fI(H)}`], [`block/${H}`, `tx/${coinbaseOf(H)}`]], 'a hidden tab asks for nothing; a newer block with payouts is read once, like the one before it');
+  await ctx.close();
+});
+
+section(null, async ({ same }) => {
+  const w = whole({ minutes: 'silent', past: 'silent' }), { ctx, page, log } = await full(w), run = [];
+  await told(page, '[data-mm-none="years"]', 'the record does not answer', 9000);
+  await told(page, '[data-mm-none="strata"]', 'the record does not answer', 9000);
+  for (const [s, o] of [[59], [60, { minutes: undefined, past: undefined }], [119], [3_659], [3_660]]) { Object.assign(w, o); await at(page, s); await mid(page); run.push([asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord')]); }
+  same(run, [[1, 1], [2, 2], [2, 2], [3, 2], [3, 3]], 'a read of either series that failed is made again after 60 s, and once it has answered at its own pace');
+  await ctx.close();
+}, async ({ same }) => {
+  const w = whole({ blockDelay: 1_200 }), { ctx, page } = await open(w, { width: 390, height: 844 });
+  page.setDefaultTimeout(9000);
+  await ready(page);
+  await show(page, '.mm-pay');
+  for (let i = 0; i < 90 && !w.asked.length; i++) await page.waitForTimeout(50);
+  await top(page);
+  await page.waitForTimeout(2_400);
+  const away = [...w.asked];
+  w.blockDelay = 0;
+  await show(page, '.mm-pay');
+  await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached' });
+  same([away, w.asked], [[`block/${PAID}`], [`block/${PAID}`, `tx/${coinbaseOf(PAID)}`]], "a reader who has scrolled on before the block answers sends nothing more: its amounts are asked for when the cell comes back, and the block is not read again");
+  await ctx.close();
+});
+
+/* ══ §14 · drawing ════════════════════════════════════════════════════════ */
+/** From now on: the cells in which a picture changes. Its label may follow the data all the time, being words. */
+const watch = (page) => page.evaluate(() => {
+  window.__drew = new Set();
+  new MutationObserver((ms) => ms.forEach(({ target: t, type }) => { const e = t.nodeType === 1 ? t : t.parentElement, c = e?.closest('.mm-c'); if (c && (e.closest('svg') || (type === 'childList' && e.closest('.mm-plot')))) window.__drew.add([...c.classList].at(-1)); })).observe(document.querySelector('.mm-main'), { subtree: true, childList: true, attributes: true, characterData: true });
+});
+const drew = (page) => page.evaluate(() => { const all = [...window.__drew].sort(); window.__drew.clear(); return all; });
+/** Every shape of the cells, with what is laid on it: once the page has all its answers and nothing changes any more. */
+const art = async (page) => { let was, now = shapes(page); await told(page, k('nx', 'mean'), HERE.nx.mean); do { was = now; await page.waitForTimeout(250); now = shapes(page); } while (say(await was) !== say(await now)); return now; };
+const shapes = (page) => page.$$eval('.mm-c svg [d], .mm-c .mm-std, .mm-c .mm-own, .mm-c [data-mm-gap]', (es) => es.map((e) => `${e.getAttribute('class')} ${e.getAttribute('d') ?? e.getAttribute('style') ?? ['x', 'y', 'width', 'height', 'cx', 'cy'].map((a) => e.getAttribute(a)).join()} ${getComputedStyle(e).opacity} ${getComputedStyle(e).transform}`));
+section('§14 · drawing — when something has changed, and only on the screen', async ({ same }) => {
+  const w = whole(), { ctx, page } = await full(w);
+  await drawn(page);
+  await at(page, 30);                                                                 // not on the full minute, at which the hour goes on
+  await told(page, k('nx', 'elapsed'), '1:11');
+  await art(page);
+  await watch(page);
+  const run = [];
+  await page.waitForTimeout(1_200); run.push(await drew(page));                       // the same answers, over and over
+  await at(page, 31); await told(page, k('nx', 'elapsed'), '1:12'); await pause(page); run.push(await drew(page)); // a second later
+  w.rows = QROWS.slice(0, 6);
+  await told(page, k('strata', 'own'), '255.0 KB pending now, by weight: the dot'); await pause(page); run.push(await drew(page));
+  await setHidden(page, true);
+  w.rows = QROWS.slice(0, 8);
+  await at(page, 90); await page.waitForTimeout(700); run.push(await drew(page));     // a hidden tab
+  same(run, [[], ['mm-nx'], ['mm-nx', 'mm-strata'], []], 'the same answers draw nothing. A second draws the next block and no other cell, a new pool answer its dial and the dot of the strata; a hidden tab draws nothing');
+  await ctx.close();
+}, async ({ same }) => {
+  const w = whole(), { ctx, page } = await open(w, { height: 600 });
+  page.setDefaultTimeout(9000);
+  await ready(page);
+  for (const c of ['.mm-strata', '.mm-cad', '.mm-nodes']) { await show(page, c); await mid(page); }
+  await drawn(page);
+  await top(page);
+  await pause(page, 200);
+  await watch(page);
+  // new blocks, another pool, and three seconds
+  w.rows = QROWS.slice(0, 6); w.head = H + 1;
+  for (const s of [100, 101, 102]) { await at(page, s); await page.waitForTimeout(500); }
+  const away = await drew(page);
+  await show(page, '.mm-nx');
+  await told(page, k('nx', 'pending'), '85%');
+  await pause(page, 60);
+  const back = await drew(page);
+  same([away, back.includes('mm-nx'), Number(await page.$eval('[data-mm-needle]', (e) => e.dataset.mmNeedle))], [[], true, 0.425], 'off the screen no picture is drawn, whatever comes; back on it the dial shows what is true then');
+  await ctx.close();
+}, async ({ ok, same }) => {
+  const got = [];
+  for (const reduce of [true, false]) {
+    const { ctx, page } = await full(whole(), { reduce });
+    await drawn(page);
+    const all = await art(page), moves = await page.$$eval('.mm-r3, .mm-r2', (es) => es.flatMap((r) => [...r.querySelectorAll('*')]).filter((e) => { const c = getComputedStyle(e); return e.getAnimations().length || c.animationName !== 'none' || c.transform !== 'none' || c.transitionDuration.split(',').some((d) => parseFloat(d) > 0); }).map((e) => e.getAttribute('class') ?? e.tagName));
+    got.push({ art: all, moves });
+    await ctx.close();
+  }
+  const [quiet, usual] = got;
+  ok(quiet.art.length === 40 && quiet.art.join('\n') === usual.art.join('\n'), 'under reduced motion every picture stands complete: its 40 shapes are those without it', say([quiet.art.length, usual.art.length, quiet.art.find((a, i) => a !== usual.art[i])]));
+  same([quiet.moves, usual.moves], [[], []], 'and no part of the cells has an animation, a transition or a transform, with the setting or without');
+});
+
+await runAll(JOBS.slice(0, 1), 1);
+await runAll(JOBS.slice(1), 6);
+for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); }
+
+/* ══ §15 · hygiene ════════════════════════════════════════════════════════ */
+R.group('§15 · hygiene over every load');
+{
+  const urls = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:')).map((u) => new URL(u));
+  const foreign = urls.filter((u) => u.origin !== ORIGIN);
+  R.ok(LOGS.length >= 35 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
+  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/\?path=simple.*$/, '').replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
+  const want = [...PAGE_READS, ...SERIES, '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/tx/<id>'].sort();
+  R.ok(say(paths) === say(want), 'and to this one: what the page has always read, the two series, and a block or a transaction that was asked for', paths.filter((p) => !want.includes(p)).join(' ') || `without ${want.filter((p) => !paths.includes(p))}`);
+  // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
+  const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
+  R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, [...new Set(errs)].slice(0, 3).join(' | '));
+  const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
+  const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(say(l.boot)).slice(0, 160));
+  R.ok(hyd.length === 0 && boots.length === 0, `no hydration warning and nothing recovered on any of ${LOGS.length} loads`, [...hyd, ...boots].slice(0, 2).join(' | '));
+}
+
+await browser.close();
+process.exit(R.finish());
