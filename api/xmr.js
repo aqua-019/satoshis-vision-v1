@@ -2541,11 +2541,6 @@ function sendMissing(res, missing, notFound) {
 }
 
 module.exports = async function handler(req, res) {
-  // THROWAWAY (XMRIRISH-20261223-38, step 0): read once on the branch's preview, then taken out.
-  const plainSet = res.setHeader.bind(res);
-  res.setHeader = (name, value) => plainSet(name, /^cache-control$/i.test(name) ? 'no-store' : value);
-  res.setHeader('X-Step0', JSON.stringify({ url: req.url, query: req.query }).replace(/[^\x20-\x7e]/g, '?'));
-
   res.setHeader('Cache-Control', 'no-store');
 
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
