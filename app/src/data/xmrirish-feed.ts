@@ -30,7 +30,8 @@
  * poll re-fetched an unchanged height ~48× per block, per visitor.
  *
  *   FAST   3s  — /api/xmr/mempool, /api/xmr/fees      genuinely changes this fast
- *   CHAIN  15s — /api/xmr/tip, and ONLY on a height change /api/xmr/network
+ *   CHAIN  15s — /api/xmr/tip, and ONLY on a height change, until the block
+ *                list holds that height, /api/xmr/network
  *                + /api/xmr/blocks                     120s block target
  *   MARKET 60s — /api/coingecko                        rate-limited upstream
  *
@@ -144,6 +145,7 @@ const BOOT: MoneroLive = {
   incomingPeers: 0,
   outgoingPeers: 0,
   mempool: [],
+  pool: null,
   blocks: [],
   price: 0,
   change24h: 0,
@@ -206,7 +208,8 @@ export function useXmrIrishFeed(): MoneroLive {
   }, []);
 
   /** Classify a failure from what we can actually observe. `getJSON` collapses
-   *  every failure to null, so anything beyond these three would be invented. */
+   *  every failure to null, so anything beyond these three would be invented.
+   *  ("nolist" is not one of them: there the body says it, see fastTick.) */
   const why = (signal: AbortSignal): FailReason => {
     if (signal.aborted) return "timeout";
     if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
@@ -224,15 +227,19 @@ export function useXmrIrishFeed(): MoneroLive {
 
   // ── FAST tier (3s): mempool + fee estimate ──────────────────────────────
   const fastTick = async (signal: AbortSignal): Promise<boolean> => {
-    const [mempool, fees] = await Promise.all([
-      getJSON("/api/xmr/mempool", { signal }),
+    const [answer, fees] = await Promise.all([
+      getJSON<NonNullable<SnapshotSources["mempool"]>>("/api/xmr/mempool", { signal }),
       getJSON("/api/xmr/fees", { signal }),
     ]);
+    /* A 200 that says no node gave a list is a MISS, not an empty pool: counting
+       it as a success put "0 tx" and a live dot on a pool nobody had read. */
+    const noList = answer?.pool_list === "unavailable";
+    const mempool = noList ? null : answer;
     /* Recorded SEPARATELY (v6.1.4). The old code kept one counter for the pair
        and only incremented it when BOTH failed, so a dead /api/xmr/fees behind a
        healthy /api/xmr/mempool was invisible. `feedDegraded` still applies the
        pair-AND rule, so this changes what is KNOWABLE, not what is rendered. */
-    note("mempool", mempool != null, why(signal));
+    note("mempool", mempool != null, noList ? "nolist" : why(signal));
     note("fees", fees != null, why(signal));
     if (!mempool && !fees) return false;
     /* Deliberately does NOT mark the chain ready: chain numbers gate on
@@ -240,7 +247,7 @@ export function useXmrIrishFeed(): MoneroLive {
        would render BOOT's 0 as a block height. */
     commit(
       {
-        mempool: mempool as SnapshotSources["mempool"],
+        mempool,
         fees: fees as SnapshotSources["fees"],
       },
       {},
@@ -248,7 +255,8 @@ export function useXmrIrishFeed(): MoneroLive {
     return true;
   };
 
-  // ── CHAIN tier (15s): tip watch, full pull only when the tip moves ───────
+  // ── CHAIN tier (15s): tip watch, full pull when the tip moves, until the
+  //    block list holds it ───────────────────────────────────────────────────
   const chainTick = async (signal: AbortSignal): Promise<boolean> => {
     const tip = await getJSON<XmrTip>("/api/xmr/tip");
     const tipHeight = typeof tip?.height === "number" ? tip.height : null;
@@ -283,7 +291,12 @@ export function useXmrIrishFeed(): MoneroLive {
 
     if (!network && !blocks) return false;
 
-    if (tipHeight !== null) lastTip.current = tipHeight;
+    /* The height counts as handled only once the list holds its block. The two
+       answers are cached apart and can come from different nodes, so the first
+       list after a move is often one block short. Marking the height here
+       anyway left the new block off the page until the next move or the
+       five-minute floor. Until the list has caught up, every tick pulls once. */
+    if (tipHeight !== null && (blocks as { height: number }[] | null)?.[0]?.height! >= tipHeight) lastTip.current = tipHeight;
     lastFull.current = Date.now();
     /* pushHash here and nowhere else — hashrate derives from difficulty, which
        only moves on a new block. */

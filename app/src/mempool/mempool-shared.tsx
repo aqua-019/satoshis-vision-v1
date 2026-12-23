@@ -12,7 +12,7 @@ import { useTick } from "@/design/ArtBackground";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { confOf, CONF_UNLOCK } from "@/mempool/conf";
 import { FEE_TIER_LABELS, feeTierIndex } from "@/data/map";
-import { CHAIN_CHROME_KEYS, freshAt, hasData } from "@/data/feed-status";
+import { CHAIN_CHROME_KEYS, freshAt, hasData, type FeedStatus } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState } from "@/design/useOnline";
 import { MemStatStrip } from "@/mempool/mem-stats";
 
@@ -83,16 +83,19 @@ export function MempoolHeartbeat({ data }: { data: MoneroLive }) {
   // always meant to give, and could not while it measured the heartbeat.
   const ageSec = Math.max(0, Math.round((Date.now() - freshAt(data.status.network)) / 1000));
   const state = useChromeState(data.status, CHAIN_CHROME_KEYS);
-  const detail = chromeDetail(state, data.status, CHAIN_CHROME_KEYS) ?? undefined;
-  if (state !== "live") {
+  // The pill reads the chain, which can be live while nobody has read the pool.
+  // On this page that must not say LIVE.
+  const noList = state === "live" && noPoolList(data.status.mempool);
+  const detail = noList ? NO_LIST : chromeDetail(state, data.status, CHAIN_CHROME_KEYS) ?? undefined;
+  if (noList || state !== "live") {
     const ledStyle: React.CSSProperties =
-      state === "error" ? { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" } :
+      noList || state === "error" ? { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" } :
       state === "stale" ? { background: "var(--y-50)", boxShadow: "0 0 6px var(--y-50)" } :
       { background: "var(--ink-40)", boxShadow: "none" };
     return (
       <span className="pill" title={state === "stale" ? `Last good snapshot ${ageSec}s ago · ${detail}` : detail}>
         <span className="led" style={ledStyle} />
-        {CHROME_LABEL[state]}
+        {state === "live" ? NO_LIST_LABEL : CHROME_LABEL[state]}
       </span>
     );
   }
@@ -608,6 +611,12 @@ const fmtAgeShort = (sec: number | null): string => {
   return `${Math.floor(s / 3600)}h ${String(Math.round((s % 3600) / 60)).padStart(2, "0")}m`;
 };
 
+/** The words for a pool nobody has read. The ROUTE answered — it said that no
+ *  node gave it a list — so "node unreachable" would name the wrong fault. */
+export const NO_LIST = "No node has given its list of waiting transactions.";
+export const NO_LIST_LABEL = "no list from any node";
+export const noPoolList = (s: FeedStatus): boolean => s.phase === "error" && s.reason === "nolist";
+
 export function MemTxTable({ data, tracking, viewId, columns, cap = 60, onPickTx }: {
   data: MoneroLive;
   tracking: Tracking;
@@ -678,8 +687,8 @@ export function MemTxTable({ data, tracking, viewId, columns, cap = 60, onPickTx
         );
       }) : (
         <div className="mem-tbl__r" role="row">
-          <div className="mem-tbl__c dim" data-col="empty" style={{ gridColumn: "1 / -1" }} role="cell">
-            {hasData(data.status.network) ? "mempool is empty" : "awaiting the first node snapshot…"}
+          <div className="mem-tbl__c dim" data-col="empty" style={{ gridColumn: "1 / -1", whiteSpace: "normal" }} role="cell">
+            {hasData(data.status.mempool) ? "mempool is empty" : noPoolList(data.status.mempool) ? NO_LIST : "awaiting the first node snapshot…"}
           </div>
         </div>
       )}

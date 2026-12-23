@@ -5,7 +5,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { useMoneroLive } from "@/data/DataContext";
-import { fmtN } from "@/data/types";
+import { fmtN, poolCount } from "@/data/types";
 import { assertNever, CHAIN_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
 import { useHydrated } from "@/design/useHydrated";
@@ -62,7 +62,7 @@ export function Footer() {
       <span>HEIGHT <b className="acc" style={{ color: "var(--tk-accent)" }}>{hasData(data.status.network) ? data.height.toLocaleString() : "—"}</b></span>
       <span>HASH {hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"}</span>
       <span>TXS {hasData(data.status.network) ? fmtN(data.txCountTotal) : "—"}</span>
-      <span>MEMPOOL {hasData(data.status.mempool) ? data.mempool.length : "—"}</span>
+      <span>MEMPOOL {hasData(data.status.mempool) ? poolCount(data) : "—"}</span>
       <span>RING 16</span>
       <span>FORK {data.majorVersion ? "v" + data.majorVersion : "—"} · FCMP++ no date set</span>
       <span style={{ marginLeft: "auto" }}>UTC {t ? t.toISOString().slice(11, 19) : "—"}</span>

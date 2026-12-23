@@ -9,7 +9,11 @@
        until maxDuration kills it.
      • `res.json()` / `res.text()` buffers arbitrarily large responses in memory before
        returning. Reading chunks through `res.body.getReader()` caps bytes BEFORE they
-       accumulate and cancels the stream immediately once `maxBytes` is crossed. */
+       accumulate and cancels the stream immediately once `maxBytes` is crossed.
+     • An answer that SAYS it is over the cap (`content-length`) is dropped before any
+       of it is read: pulling 8 MB from a volunteer's node only to throw them away
+       cost a slow read all its time. The header is a reason to refuse and never one
+       to accept: the bytes are counted whatever it says. */
 
 const MAX_UPSTREAM_BYTES = 2 * 1024 * 1024; // 2 MB cap for JSON-RPC, pool stats and hashes, market, feed, census reads
 
@@ -22,7 +26,10 @@ const MAX_UPSTREAM_BYTES = 2 * 1024 * 1024; // 2 MB cap for JSON-RPC, pool stats
      • `/get_transactions`, 9.6 to 9.9: 2 MB is reached at about 212 KB of transactions,
        8 MB at about 850 KB. A block's weight limit is 600,000 today, so one batch from
        one block stays under 6 MB.
-   It is still a cap: a longer body is cancelled mid-flight like any other. Every
+   A pool above that has no readable whole list, and a batch of transactions that
+   average over 8.6 KB is too long at 100 ids: api/xmr.js then reads ids and batches,
+   and sizes the batches to fit. It is still a cap: a longer body is refused at its
+   header, or cancelled mid-flight when the node does not state its size. Every
    reader's default stays MAX_UPSTREAM_BYTES, so a read gets this one only by naming
    it; api/_tests/verify-bounded.mjs pins the three call sites that do. */
 const MAX_TX_LIST_BYTES = 8 * 1024 * 1024;
@@ -40,6 +47,16 @@ function makeTooLargeError(maxBytes, seenBytes) {
   err.name = 'BodyTooLargeError';
   err.code = 'BODY_TOO_LARGE';
   return err;
+}
+
+/** Refuse an answer whose own `content-length` is over `maxBytes`, dropping its stream unread.
+ *  A missing or malformed header says nothing. Under a content-encoding the stated size is the
+ *  compressed one, so an answer refused here is over the cap unpacked as well. */
+function refuseStatedTooLong(res, maxBytes) {
+  const stated = res && res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : null;
+  if (typeof stated !== 'string' || !/^\d+$/.test(stated) || !(Number(stated) > maxBytes)) return;
+  try { Promise.resolve(res.body.cancel()).catch(() => {}); } catch (_) {}
+  throw makeTooLargeError(maxBytes, Number(stated));
 }
 
 function raceWithSignal(promise, signal, onAbort) {
@@ -114,11 +131,13 @@ async function readStreamBounded(body, { maxBytes = MAX_UPSTREAM_BYTES, signal }
 
 /**
  * Read a Response body as a Buffer while enforcing both `maxBytes` and `signal`.
+ * An answer that states a longer body is refused unread.
  * Streams via `res.body.getReader()` when available so an over-cap body is cancelled
  * mid-flight instead of buffered in full. Falls back to `res.arrayBuffer()` then `res.text()`.
  */
 async function boundedBuffer(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) {
   if (signal && signal.aborted) throw makeAbortError(signal);
+  refuseStatedTooLong(res, maxBytes);
 
   if (res && res.body && typeof res.body.getReader === 'function') {
     return readStreamBounded(res.body, { maxBytes, signal });
@@ -147,11 +166,13 @@ async function boundedBuffer(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}
 
 /**
  * Read a Response body as UTF-8 text while enforcing both `maxBytes` and `signal`.
+ * An answer that states a longer body is refused unread.
  * Streams via `res.body.getReader()` when available so an over-cap body is cancelled
  * mid-flight instead of buffered in full.
  */
 async function boundedText(res, { maxBytes = MAX_UPSTREAM_BYTES, signal } = {}) {
   if (signal && signal.aborted) throw makeAbortError(signal);
+  refuseStatedTooLong(res, maxBytes);
 
   if (res && res.body && typeof res.body.getReader === 'function') {
     const buf = await readStreamBounded(res.body, { maxBytes, signal });

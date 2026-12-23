@@ -120,6 +120,25 @@ export interface Peer {
   liveTimeSec?: number;
 }
 
+/** What /api/xmr/mempool says about the WHOLE pool, in the wire's own names.
+ *  The route sends at most 100 rows; these figures cover every transaction the
+ *  server read, so they are what a count, a weight or a median must come from
+ *  once the rows are only a part of the pool. */
+export interface PoolTotals {
+  /** null while the rows may be only a part of the pool and no two nodes give its size */
+  tx_count: number | null;
+  /** the node's own weight total; NOT the sum of the rows' sizes */
+  bytes_total: number | null;
+  /** slow → fastest; null when the node gave no fee tiers, and when only a part of the
+   *  pool could be read: then the median and the next block are null as well */
+  fee_histogram: { tx_count: number; bytes: number }[] | null;
+  median_fee_rate: number | null;
+  /** the node's own figure; null when it gave none */
+  oldest_tx_age_seconds: number | null;
+  /** a fee-sorted fill of the next block */
+  projected_block: { tx_count: number; bytes: number } | null;
+}
+
 export type DataSource = "coingecko" | "rpc" | "ws" | "host";
 
 /* Status vocabulary lives in feed-status.ts and is re-exported here so the 13
@@ -178,7 +197,12 @@ export interface MoneroLive {
   peers?: Peer[];
 
   // ── mempool / chain ──
+  /** the transactions the server SENT: the whole pool, or 100 of it */
   mempool: Tx[];
+  /** The server's figures for the whole pool, while it holds more than
+   *  `mempool` lists, or while that list may be only a part. null = `mempool`
+   *  IS the pool, so count the rows. */
+  pool: PoolTotals | null;
   blocks: Block[];
 
   // ── market ──
@@ -242,6 +266,20 @@ export const fmtAgeS = (s: number | null | undefined): string =>
 
 export const fmtBytes = (b: number | null | undefined): string =>
   b == null ? "—" : b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`;
+
+/** How many transactions wait in the pool, listed or not; a dash while nobody can
+ *  tell. 0 before any list was read, so gate it on `hasData(status.mempool)`. */
+export const poolCount = (d: MoneroLive): number | "—" => d.pool ? d.pool.tx_count ?? "—" : d.mempool.length;
+
+/** What they weigh. The four buckets are the sum of the transactions' sizes,
+ *  which is what this figure is for a pool of up to 100; `bytes_total` is the
+ *  node's own total and differs, so it serves only when there are no buckets.
+ *  null when the list is a part of the pool and no node gave a total. */
+export const poolBytes = (d: MoneroLive): number | null => {
+  const buckets = d.pool?.fee_histogram;
+  if (buckets) return buckets.reduce((a, b) => a + b.bytes, 0);
+  return d.pool ? d.pool.bytes_total : d.mempool.reduce((a, t) => a + t.size, 0);
+};
 
 export const shortHash = (h: string | null | undefined): string =>
   h ? `${h.slice(0, 8)}…${h.slice(-6)}` : "—";

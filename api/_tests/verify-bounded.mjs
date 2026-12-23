@@ -7,6 +7,8 @@
      3. Over-cap bodies (both custom cap and > 2 MB MAX_UPSTREAM_BYTES) cancel
         the stream mid-flight and reject with code === 'BODY_TOO_LARGE'.
      4. Invalid JSON rejects with SyntaxError.
+     5. An answer that states a size over the cap (`content-length`) is refused with
+        nothing read, and what it states never lets a longer one through.
 
    And who may read how much (XMRIRISH-20261221-26): MAX_TX_LIST_BYTES reads up to
    exactly 8 MB, every reader still defaults to 2 MB, and in the source under api/
@@ -216,6 +218,50 @@ const settle = async (promise) => {
   }
 }
 
+// 6b) A stated size over the cap: refused with nothing read. It is never a reason to accept.
+{
+  const PIECE = 64 * 1024;
+  /* `stated`: the answer's own content-length. The stream hands over nothing it is not asked for. */
+  const answer = (size, stated, headers = new Headers(stated === null ? {} : { 'content-length': stated })) => {
+    const st = { sent: 0, cancelled: false };
+    const bytes = Buffer.alloc(size, 0x20);
+    bytes.write('{"n":1}', 0, 'latin1');
+    const body = new ReadableStream({
+      pull(c) {
+        if (st.sent >= size) { c.close(); return; }
+        const next = Math.min(size, st.sent + PIECE);
+        c.enqueue(bytes.subarray(st.sent, next));
+        st.sent = next;
+      },
+      cancel() { st.cancelled = true; },
+    }, { highWaterMark: 0 });
+    return { st, res: { headers, body } };
+  };
+  for (const [name, reader] of Object.entries({ boundedBuffer, boundedText, boundedJson })) {
+    const long = answer(4 * PIECE, String(MAX_TX_LIST_BYTES + 1));
+    const r = await settle(reader(long.res, { maxBytes: MAX_TX_LIST_BYTES }));
+    ok(r.err?.code === 'BODY_TOO_LARGE' && long.st.sent === 0 && long.st.cancelled,
+      `${name} refuses an answer that states one byte over the cap, reads none of it and cancels it (got ${r.err?.code ?? 'a value'}, took ${long.st.sent}, cancelled=${long.st.cancelled})`);
+  }
+  const exact = answer(PIECE, String(PIECE));
+  ok((await settle(boundedJson(exact.res, { maxBytes: PIECE }))).value?.n === 1, 'an answer that states exactly the cap is read whole');
+  const small = answer(3 * PIECE, '10');
+  const lied = await settle(boundedJson(small.res, { maxBytes: PIECE }));
+  ok(lied.err?.code === 'BODY_TOO_LARGE' && small.st.cancelled && small.st.sent === 2 * PIECE,
+    `an answer longer than it states is still cut at the cap (got ${lied.err?.code ?? 'a value'}, took ${small.st.sent})`);
+  const odd = [null, '', 'abc', '-9999999999', '1e99', '9999999999, 9999999999', '0x2540be400'];
+  const read = [];
+  for (const stated of odd) read.push((await settle(boundedJson(answer(100, null, { get: () => stated }).res, { maxBytes: PIECE }))).value?.n);
+  read.push((await settle(boundedJson(answer(100, null, { 'content-length': '9999999999' }).res, { maxBytes: PIECE }))).value?.n);
+  read.push((await settle(boundedJson(answer(100, null, undefined).res, { maxBytes: PIECE }))).value?.n);
+  ok(read.length === 9 && read.every((n) => n === 1), `a header that is missing or no plain number says nothing: the body decides (${read.filter((n) => n === 1).length} of 9 read)`);
+  const aborted = new AbortController();
+  aborted.abort();
+  const late = [];
+  for (const reader of [boundedBuffer, boundedText, boundedJson]) late.push((await settle(reader(answer(PIECE, '9999999999').res, { maxBytes: PIECE, signal: aborted.signal }))).err?.name);
+  ok(late.length === 3 && late.every((n) => n === 'AbortError'), `an aborted read says so, whatever the header states (got ${late.join(', ')})`);
+}
+
 // 7) The source under api/: every bounded read names an approved cap, exactly three name the larger one, and no body is read past them
 {
   /* Comments out, strings kept: this file's own subject is named in several comments, and a URL
@@ -244,7 +290,7 @@ const settle = async (promise) => {
     }
     return out;
   }
-  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES'];
+  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES', 'POOL_LIST_MAX_BYTES'];
   const count = (code, rx) => (code.match(rx) || []).length;
   /* What one source says about caps. `named`: every cap handed over as `maxBytes: X`. `inherited`: a
      read that takes a local `maxBytes`, which must come from `deps.maxBytes ?? MAX_UPSTREAM_BYTES`. */

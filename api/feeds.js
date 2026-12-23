@@ -107,7 +107,11 @@
 //     → { source: "blockattr", status: "live", updatedAt, rule: [4 one-line strings],
 //         fields: [9 names], rows: [[height, pool, evidence, wallet, outputs, tags, nonce, mm, rv]],
 //         registry: [{ id, name, site, address, coinbasePayouts, enabled, source, checked, version }],
-//         summary: { from, to, blocks, byPool: { <id>: { viewkey, shape } }, unattributed, mergeMined } }
+//         summary: { from, to, blocks, byPool: { <id>: { viewkey, shape } }, unattributed, mergeMined },
+//         claims: { status, updatedAt, rule: [7 one-line strings], fields: [5 names],
+//                   rows: [[height, hash16, pool, how, at]], pools: [{ id, name, site }],
+//                   sources: [{ id, kind, name, address, lastOk, listed, ok }],
+//                   summary: { blocks, viewkey, sidechain, list, shape, disputed, unnamed } } }
 //     → store-only (Upstash KV key `xmri:record:blockattr:v1` via api/_record-core.js, written ONLY
 //       by api/cron/record.js, read with the read-only token), zero node calls and zero GitHub
 //       calls. `src` is the only key; any other → 400 { error: "unknown parameter" }. One row per
@@ -128,8 +132,18 @@
 //       projected field by field and never carries `viewKey` or `wallets`. `summary.byPool` is a
 //       count per pool id that occurs, over the rows returned. Cache-Control: s-maxage=60,
 //       stale-while-revalidate=300. Returns 200 + { source: "blockattr", status: "unavailable",
-//       updatedAt: null, rule, fields, rows: [], registry, summary } with s-maxage=30 when the
-//       store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
+//       updatedAt: null, rule, fields, rows: [], registry, summary, claims } with s-maxage=30 when
+//       the store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
+//       `claims` (XMRIRISH-20261222-33) is what the pools SAY about blocks that prove nothing, and
+//       the proof of P2Pool's: KV key `xmri:record:blockclaims:v1` via api/_claims-core.js, written
+//       ONLY by api/cron/poolclaims.js, one more store read beside the first. `how` is "list" (the
+//       pool's own block list holds the block: a CLAIM, never a proof), "sidechain" (P2Pool,
+//       proven), "disputed" (no pool named) or null; `claims.rule` says so in plain sentences. The
+//       names come from api/_pool-lists.js, never from a list. `claims.summary` counts each block
+//       of `rows` once, under its strongest evidence. When that blob is empty, unreadable or of the
+//       wrong shape, or the rest of the answer is unavailable, `claims` is { status: "unavailable" }
+//       with the same keys and no rows, and everything before it is unaffected; a FAILED read of it
+//       is cached for s-maxage=30 only.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -188,6 +202,7 @@ const {
   attrEnvelope,
   attrDegraded,
 } = require("./_record-core.js");
+const { BLOCKCLAIMS_KEY, claimsEnvelope, claimsDegraded } = require("./_claims-core.js");
 
 /* The public registry, projected ONCE at load: id, name, site, the first wallet's
    address, flags, the link to the pool's own page and the registry version. It
@@ -990,19 +1005,23 @@ module.exports = async (req, res) => {
     }
 
     if (src === "blockattr") {
-      /* Store-only, one key, the read-only token. An empty, unreadable or
+      /* Store-only, two keys, the read-only token. An empty, unreadable or
          wrong-shape blob is a degraded payload, never cached at the full TTL.
-         The registry is the module's own constant: no node and no GitHub call. */
-      const hit = await storeRead(BLOCKATTR_KEY);
+         The registry is the module's own constant: no node and no GitHub call.
+         `claims` comes last and is the only part its own blob can change. */
+      const [hit, claimed] = await Promise.all([storeRead(BLOCKATTR_KEY), storeRead(BLOCKCLAIMS_KEY)]);
       const env = hit.state === "live" ? attrEnvelope(hit.value, ATTR_REGISTRY) : null;
       if (env === null) {
         res.setHeader("Cache-Control", "s-maxage=30");
         res.statusCode = 200;
-        return res.end(JSON.stringify(attrDegraded(ATTR_REGISTRY)));
+        return res.end(JSON.stringify({ ...attrDegraded(ATTR_REGISTRY), claims: claimsDegraded() }));
       }
-      res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
+      const claims = claimed.state === "live" ? claimsEnvelope(claimed.value, env.rows) : null;
+      /* An empty key is a job that has not run yet, not a failure. */
+      const claimsFailed = claims === null && claimed.state !== "empty";
+      res.setHeader("Cache-Control", claimsFailed ? "s-maxage=30" : "s-maxage=60, stale-while-revalidate=300");
       res.statusCode = 200;
-      return res.end(JSON.stringify(env));
+      return res.end(JSON.stringify({ ...env, claims: claims ?? claimsDegraded() }));
     }
 
     if (src === "commits") {
@@ -1124,7 +1143,7 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify(feeDegraded()));
     }
     if (src === "blockattr") {
-      return res.end(JSON.stringify(attrDegraded(ATTR_REGISTRY)));
+      return res.end(JSON.stringify({ ...attrDegraded(ATTR_REGISTRY), claims: claimsDegraded() }));
     }
     return res.end(JSON.stringify({
       source: src,

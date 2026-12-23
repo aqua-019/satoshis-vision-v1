@@ -49,8 +49,14 @@
  * The gap rule. On a run whose pool part ran, `top` is the newest existing
  * block (`get_info.height - 1`, from the run's verified tip). With no recorded
  * block, only `top` is recorded. Otherwise the heights in `(last, top]` are
- * recorded, the NEWEST `BLOCKS_PER_RUN` of them, oldest first; an older part of
- * a longer gap is absent — never invented, never back-filled. `last` is the
+ * recorded OLDEST first, `BLOCKS_PER_RUN` of them a run, so the blocks of an
+ * outage are caught up over the next runs and none is left out: rows are only
+ * ever appended, and a height passed over would stay a hole. Only heights that
+ * have already left the newest `BLOCKS_MAX` are passed over. While it catches
+ * up, a new block waits its turn: its row comes late, with the time it was
+ * recorded as `seen` and no audit, and a run with no new block still reads and
+ * writes the blocks blob. A block no node can serve holds the ones after it back
+ * until one can, or until it has left the newest `BLOCKS_MAX`. `last` is the
  * newest row in the blocks blob (authoritative) and falls back to
  * `meta.lastBlock` (a hint) only when the blob's newest row is unusable. A
  * minute with no new block reads nothing and writes nothing extra. Each height
@@ -73,7 +79,8 @@
  * valid: a `meta.lastBlock` that far ahead of the tip with no usable row is a
  * first run, which is the reset below), or a tip more than `BLOCK_AHEAD_MAX` plus
  * one block per `BLOCK_RATE_S` (30 s) elapsed since the newest stored row was
- * seen ABOVE that row, answers `failed`: 500 with `error: "block tip refused"`
+ * seen ABOVE that row (the catch-up rule below aside), answers `failed`: 500
+ * with `error: "block tip refused"`
  * (unless the run also failed otherwise: any failed store write answers `store
  * write failed`, a failed coarse or chain part `store read failed`), so the
  * alarm is loud; no `get_block`; nothing written for blocks or days; and the
@@ -86,6 +93,16 @@
  * record goes on from the hint: a hint at or above the tip answers `notdue`
  * without reading the blocks blob until the tip passes it, and a hint below the
  * tip reads the empty blob and records the heights after the hint.
+ * The catch-up rule. In a catch-up the newest row was seen a minute ago and mined
+ * hours ago, so counting from `seen` would refuse the honest tip. A row recorded
+ * more than `BLOCK_LATE_S` (20 min) after its header time is counted from that
+ * time instead: the earliest one among the rows of its run, which share `seen`,
+ * because a miner may date a block up to two hours ahead and one such header
+ * would stop the catch-up. The header time is a node's word, so it buys no
+ * leap: such a run starts at the very next height, `BLOCKS_PER_RUN` at most, and
+ * passing over heights needs the count from `seen`. A node that forges it can
+ * therefore grow the record by three rows a run, where a lie inside the jump
+ * bound could always move it by thirty and more, and it loses the 500 of that run.
  * The re-anchor rule. A run that finds the record started over treats it so,
  * whichever run finds it. That is any of three conditions: the blocks blob has
  * no usable newest row and the hint is absent or more than `BLOCK_AHEAD_MAX`
@@ -139,8 +156,7 @@
  * ── THE BLOCK FEES (XMRIRISH-20261221-23) ─────────────────────────────────
  * What is recorded. One row per height from the fees cursor up to the newest
  * recorded block, `FEE_FIELDS` order, including heights in a gap of the block
- * record (after an outage the block part records only the newest three; this
- * part still reads each older height): the block's own height (the key that joins
+ * record (this part reads each height): the block's own height (the key that joins
  * a row to `src=blockrecord` where that height has a block row), its transaction
  * count, the fees those transactions paid in total (piconero), their blob bytes,
  * the transactions and bytes in each of the node's four fee tiers, the lowest,
@@ -351,8 +367,8 @@
  *     days as the chain passes the next multiple of 15000).
  *   per hour total ~= 60 x 6 + 1 + 8 = 369 (+ hydration batches).
  *   block part: 1 `get_block` per recorded block, and none on a minute with no
- *     new block -> ~720 a day at the 2-minute target (<= BLOCKS_PER_RUN = 3 a
- *     run). The pool read is the SAME read as before (`readPool` once, then
+ *     block to record -> ~720 a day at the 2-minute target (<= BLOCKS_PER_RUN = 3 a
+ *     run; after an outage, 3 a run until the missed ones have their rows). The pool read is the SAME read as before (`readPool` once, then
  *     `shapeMempool`): the block record adds no pool call.
  *   fees part: per recorded block, 0 extra `get_block` when the block part
  *     fetched it in the same run (the normal case), else 1; plus
@@ -380,7 +396,7 @@
  *   chain blob, hourly: + 1 GET + 1 SET -> 48/day
  *   blocks blob: a run with >= 1 new block adds 1 GET + 1 SET of the blocks
  *     blob (~720 runs a day) -> ~1,440/day = ~43,200 per 30 days; a minute
- *     with no new block adds none
+ *     with no block to record adds none
  *   days blob: a UTC date change adds 1 GET + 1 SET -> 2/day
  *   fees blob: a run with a fee row adds 1 GET + 1 SET of the fees blob (~720
  *     runs a day) -> ~1,440/day = ~43,200 per 30 days; a minute with nothing to
@@ -504,6 +520,7 @@ const {
   newBlocks,
   newDays,
   appendRows,
+  rowHeight,
   appendDays,
   txFeeFacts,
   feeRow,
@@ -523,6 +540,7 @@ const FEES_START_BUDGET_MS = 25_000; // the fees part starts only while elapsed 
 const FEES_END_MS = 30_000; // every fees-part node call is raced against this; the part stops starting work at it
 const BLOCK_AHEAD_MAX = 30; // blocks the stored record may sit above the verified tip (reorg, lagging node)
 const BLOCK_RATE_S = 30; // the fastest plausible sustained block rate: one per 30 s (4x the 120 s target)
+const BLOCK_LATE_S = 1200; // a row recorded this long after its header time was recorded in a catch-up, not as it was mined
 
 function sendJson(res, status, payload) {
   res.statusCode = status;
@@ -706,6 +724,7 @@ async function runCronRecord(
         }
       }
 
+      // null for a pool that could not be listed, and for one read only in part: that has no tiers (I-05)
       sample = poolSample(mv, tipHeight(info), nowS);
       if (sample === null) {
         pool = 'unavailable';
@@ -760,14 +779,21 @@ async function runCronRecord(
               const newest = blobB.rows.length > 0 ? blobB.rows[blobB.rows.length - 1] : null;
               const lastRow = newest !== null && blockRowValid(newest) ? newest : null;
               const last = lastRow !== null ? lastRow[0] : ahead ? null : hint;
+              /* Could the chain have grown from the newest row to `top` since that moment? */
+              const couldBe = (sinceS) => top - last <= BLOCK_AHEAD_MAX + Math.ceil(Math.max(0, nowS - sinceS) / BLOCK_RATE_S);
+              const sinceSeen = lastRow === null || couldBe(lastRow[2]);
+              /* When the blocks of the last few runs were mined: the earliest header time among the rows
+                 recorded within BLOCK_LATE_S / 2 of the newest one. Not that row's own, because a miner
+                 may date a block two hours ahead, and not only its run's, because one node may answer a
+                 whole run with false times. A row recorded on time never looks late for it: its header
+                 is a minute or so older than its `seen`. */
+              const minedS = lastRow === null ? 0 : Math.min(...blobB.rows.filter((r) => blockRowValid(r) && r[2] > lastRow[2] - BLOCK_LATE_S / 2).map((r) => r[1]));
+              const catchingUp = lastRow !== null && lastRow[2] - minedS > BLOCK_LATE_S && couldBe(minedS);
               if (last !== null && last - top > BLOCK_AHEAD_MAX) {
                 blocks = 'failed'; // the stored record is above the verified chain: no get_block, nothing written
                 tipRefused = true;
-              } else if (
-                lastRow !== null &&
-                top - last > BLOCK_AHEAD_MAX + Math.ceil(Math.max(0, nowS - lastRow[2]) / BLOCK_RATE_S)
-              ) {
-                blocks = 'failed'; // more new blocks than could exist since the newest stored row was seen: no get_block, nothing written
+              } else if (!sinceSeen && !catchingUp) {
+                blocks = 'failed'; // more new blocks than could exist since the newest stored row: no get_block, nothing written
                 tipRefused = true;
               } else {
                 /* The record was read and not refused: whatever this run leaves in it,
@@ -789,7 +815,11 @@ async function runCronRecord(
                 if (last === null) {
                   heights.push(top);
                 } else {
-                  for (let h = Math.max(last + 1, top - BLOCKS_PER_RUN + 1); h <= top; h++) heights.push(h);
+                  /* Oldest first, above the newest stored row even when that row is unusable:
+                     nothing at or below it can be appended. What no longer fits in the record is
+                     passed over, but never on a header time alone (see the catch-up rule). */
+                  const from = Math.max(last, rowHeight(newest) ?? last, sinceSeen ? top - BLOCKS_MAX : 0) + 1;
+                  for (let h = from; h <= top && heights.length < BLOCKS_PER_RUN; h++) heights.push(h);
                 }
 
                 if (heights.length === 0) {
@@ -1196,6 +1226,7 @@ async function runCronRecord(
         const ok =
           !!read &&
           read.listAvailable === true &&
+          read.poolComplete !== false && // a part of the pool projects no block, and would call the rest unseen
           Array.isArray(read.txs) &&
           Number.isSafeInteger(limit) &&
           limit > 0 &&

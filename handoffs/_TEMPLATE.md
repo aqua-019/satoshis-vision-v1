@@ -5,7 +5,7 @@ task_id: XMRIRISH-<YYYYMMDD>-<nn>
 branch: <feat/short-name>
 base: main              # main | v7: the branch this is cut from and its PR goes into
 status: open            # open -> in_progress -> done | blocked | superseded
-archived: false         # true once L2 confirms it landed; sessions skip archived handoffs
+archived: false         # true only to retire a handoff that will not be finished; a done one stays false
 mode: normal            # normal | chaos (chaos: fill the block below, else delete it)
 outcome: "<one sentence a user would notice>"
 rows: [S-01, S-02, S-03]
@@ -50,7 +50,7 @@ Binary, checkable by a command or a visible artifact. Name the failing side: wha
 - [ ] re-judged in a fresh context, reviewer named in §7
 - [ ] (chaos) every cited row has a status in §7, and the title starts with PARTIAL: unless all are EXECUTED
 - [ ] §7 filled, LOG.md line added (base other than `main`: `LOG-LINE:` in §7 instead), branch pushed
-- [ ] PR opened, last, with Known limits in its text
+- [ ] PR opened with Known limits in its text: last, or as a draft before the stamp commit when a commit carries its number
 
 ## 6 · VERIFY COMMANDS
 ```
@@ -61,7 +61,7 @@ Binary, checkable by a command or a visible artifact. Name the failing side: wha
 ## 7 · REPORT (L3 to L2. The lead writes it: LOOP LOG lines as they happen, the rest once at the end)
 STATUS:            <!-- DONE | DONE-WITH-ASSUMPTIONS | PARTIAL | BLOCKED; final returns only -->
 MODEL:             <!-- per seat: dispatched model + the MODEL line of its return; fallbacks used and why -->
-EFFORT:            <!-- per seat, as dispatched -->
+EFFORT:            <!-- per seat, as dispatched; for the lead, what `printenv CLAUDE_EFFORT` prints -->
 GATE-TALLY:        <!-- evaluated N boxes, K open; tries t of 3 -->
 REVIEW:            <!-- reviewer; fresh context yes/no; rounds; Important n; Nits n (five at most); not reproduced n, with what was tried -->
 SCENARIO-STATUS:   <!-- one line per cited row -->
@@ -72,7 +72,7 @@ LEDGER-LINE:       <!-- proposed I-, D-, O- lines for L2 -->
 INFERRED:          <!-- n of m corrected; deferred assumptions with reasons -->
 SCOPE SWEEP:       <!-- touched paths against §3 IN; deps added; deviations -->
 DISCLOSED:         <!-- mistakes undone, check or test files touched, workarounds, anything left out; or "none". What matters for the merge also goes in the PR's Known limits -->
-PR:                <!-- opened last, after the write-back push -->
+PR:                <!-- opened last, after the write-back push; or as a draft before the stamp commit -->
 
 Disclosures, WAITING rows, NOT CONVERGING and OUT-OF-DEPTH are not failures and do not count against a run.
 
@@ -82,7 +82,7 @@ L2 RESOLUTION · round r
 VERIFY:   checked by L2 itself: PR diff and files, Code Review comments, gate tally, preview build,
           ledger changed by additions only, SCENARIOS stamps match §7 -> MATCHES §7 | DIVERGES: where
 FINDINGS: dated, file:line, severity
-ANSWERS:  one per DECISIONS entry and NOT CONVERGING row: Aqua's ruling in Aqua's words, and the row's next status
+ANSWERS:  one per DECISIONS entry and NOT CONVERGING row: what Aqua ruled, with every limit that came with it and the date, and the row's next status. No quotes from a chat, because the repo may be public
 FOLDS:    1 ledger R- line (default) -> 2 SCENARIOS row or field -> 3 the seat's agent file (next stack build)
           -> 4 CLAUDE.md (stack-wide hard limit only, by stack build, after it holds in a second repo)
 NEXT:     handoff status, rows re-queued. Three rounds per issue, then it goes to Aqua
