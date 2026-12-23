@@ -49,7 +49,17 @@
    was read and every number from it passed a range check, so a row is never
    built from part of a block, never estimated, never carried forward. Sizes are
    blob bytes (a node does not report a mined transaction's weight); the tier
-   floors used are carried in the row. */
+   floors used are carried in the row.
+   The checks of what a node sends for a mined block (`askableIds`, `minedBatch`,
+   `txFeeFacts`) are used by `/api/xmr/block/<ref>/weights` too (api/_weights.js).
+
+   THE FIRST TIMES (XMRIRISH-20261223-34). `first` in the 1-minute blob keeps, for
+   each pending transaction, since when this recorder knows it: `firstAfter` makes
+   it from the ids a run has listed, `firstFeed` gives it to `src=poolrecord`. A
+   time is the clock of the run that first listed the id. It is never made
+   earlier, worked out or repaired. An id that found no room gets no later time
+   instead, as long as every run lists it. All this costs a node nothing (the
+   pool is the one the run has read anyway) and the store no command. */
 
 /* ── keys, caps, cadences ─────────────────────────────────────────────── */
 
@@ -96,6 +106,12 @@ const SNAP_IDS_MAX = 4000;
 const SNAP_MAX_AGE_S = 150;
 const ID_PREFIX_HEX = 16;
 
+/* The first times: the most ids kept, the longest waiting ones, and how long an
+   id is kept once the pool is without it. Nodes differ: what one has dropped or
+   not got yet, the next run's node may list again. */
+const FIRST_IDS_MAX = 1500;
+const FIRST_GONE_S = 600;
+
 const SEED_STEP = 15000;
 const SEED_PER_RUN = 8;
 
@@ -115,6 +131,7 @@ const POOL_FIELDS = Object.freeze([
 const HOURLY_FIELDS = Object.freeze(['t', 'height', 'difficulty', 'dt', 'nb', 'sd']);
 const DAILY_FIELDS = Object.freeze(['t', 'height', 'difficulty']);
 const SEED_FIELDS = Object.freeze(['height', 'timestamp', 'difficulty']);
+const FIRST_FIELDS = Object.freeze(['id16', 't']);
 const BLOCK_FIELDS = Object.freeze([
   'height', 'timestamp', 'seen', 'weight', 'txs', 'reward', 'difficulty', 'payouts',
   'projected', 'matched', 'left_out', 'pulled', 'unseen', 'age',
@@ -131,6 +148,10 @@ const ATTR_FIELDS = Object.freeze(['height', 'pool', 'evidence', 'wallet', 'outp
 
 const POOL_RULE =
   "t is this job's clock (unix s); height is get_info.height as /api/xmr/network reports it (the block count; null when the node gave none); b0..b3 pending bytes and n0..n3 transaction counts per node fee tier, slow to fastest, from the node's own pool list; r0..r3 the node's four fee-tier floors (get_fee_estimate); a minute the node could not list is absent, never zero; nothing interpolated or carried forward.";
+
+/* Follows POOL_RULE where an answer has first times. */
+const FIRST_RULE =
+  "first: t is this job's clock at the run that first listed and stored the transaction whose id begins with id16, so a t equal to since means pending since then or longer, and a transaction without a row has no known first time; a row stays for ten minutes after its transaction has left the pool.";
 
 const CHAIN_RULE =
   "height is get_info.height (the block count; newest block is height-1) and difficulty the node's next-block difficulty, as /api/xmr/network reports them; dt, nb, sd are measured between this job's own hourly runs — dt by this job's clock, nb the blocks from the previous sample's height to this sample's height-1, sd the sum of those block headers' difficulty — and are null when not exactly measurable; daily repeats one hourly sample per day; seed points are one block header every 15000 blocks, with the header's own timestamp and difficulty.";
@@ -401,6 +422,7 @@ function new1m() {
     samples: [],
     meta: { last10m: null, lastChain: null, lastBlock: null, lastFees: null, lastAttr: null, firstBlock: null },
     snap: null,
+    first: null,
   };
 }
 
@@ -451,30 +473,36 @@ function resOf(res) {
   return res === '10m' ? '10m' : '1m';
 }
 
-/** The `poolrecord` live envelope, or null when the stored blob is not the right shape. */
+/** The `poolrecord` live envelope, or null when the stored blob is not the right shape.
+ *  `first` is in the 1-minute answer only, null where the store has none, and the rule says
+ *  what its `t` is only where it is there. */
 function poolEnvelope(blob, res) {
   const r = resOf(res);
   if (!(r === '10m' ? valid10m(blob) : valid1m(blob))) return null;
+  const first = r === '1m' ? firstFeed(blob.first) : null;
   return {
     source: 'poolrecord',
     status: 'live',
     res: r,
     updatedAt: typeof blob.updatedAt === 'string' ? blob.updatedAt : null,
-    rule: POOL_RULE,
+    rule: first === null ? POOL_RULE : `${POOL_RULE} ${FIRST_RULE}`,
     fields: [...POOL_FIELDS],
     samples: blob.samples.filter(poolRow),
+    ...(r === '1m' ? { first } : {}),
   };
 }
 
 function poolDegraded(res) {
+  const r = resOf(res);
   return {
     source: 'poolrecord',
     status: 'unavailable',
-    res: resOf(res),
+    res: r,
     updatedAt: null,
     rule: POOL_RULE,
     fields: [...POOL_FIELDS],
     samples: [],
+    ...(r === '1m' ? { first: null } : {}),
   };
 }
 
@@ -640,6 +668,109 @@ function auditBlock(snap, blockHeight, minedIds, nowS) {
     pulled: snap.partial ? null : pulled,
     unseen: snap.partial ? null : unseen,
     age,
+  };
+}
+
+/* ── the first times ──────────────────────────────────────────────────── */
+
+/* `first` as stored: `{ since, ids, gone }`. `ids` holds the ids of one time as one string, 16
+   characters each, under the seconds from `since` to that time; `gone` holds the same for the ids the
+   pool is without, under the seconds from `since` to the run that first missed them. That is 16 bytes
+   an id and at most 14 for each time, of which there are far fewer. `"id":time` would be 30 for each
+   id, and the store moves this blob twice a minute. `cut: true` is there while a pending transaction is
+   without a time for want of room. */
+const FIRST_IDS_RX = new RegExp(`^(?:[0-9a-f]{${ID_PREFIX_HEX}})+$`);
+
+function packIds(rows, since) {
+  const out = {};
+  for (const [id, t] of rows) out[t - since] = (out[t - since] ?? '') + id;
+  return out;
+}
+
+/* The entries of one stored map as `[time, value]`, or null when it is no map or a key is no time. */
+function timesOf(map, since) {
+  if (!isObj(map) || Array.isArray(map)) return null;
+  const out = Object.entries(map).map(([after, value]) => [String(Number(after)) === after ? since + Number(after) : NaN, value]);
+  return out.every(([t]) => Number.isSafeInteger(t)) ? out : null;
+}
+
+/* A stored `first` as rows `[id16, t, goneS]`, `goneS` null for one the pool held when it was last
+   listed. Null when it is not exactly what `firstAfter` writes. */
+function firstRows(first) {
+  if (!isObj(first) || !isCount(first.since) || !(first.cut === undefined || first.cut === true)) return null;
+  const gone = timesOf(first.gone, first.since);
+  if (gone === null) return null;
+  const rows = [];
+  for (const [goneS, map] of [[null, first.ids], ...gone]) {
+    const times = timesOf(map, first.since);
+    if (times === null) return null;
+    for (const [t, ids] of times) {
+      if (typeof ids !== 'string' || !FIRST_IDS_RX.test(ids)) return null;
+      for (let i = 0; i < ids.length; i += ID_PREFIX_HEX) rows.push([ids.slice(i, i + ID_PREFIX_HEX), t, goneS]);
+    }
+  }
+  return new Set(rows.map(([id]) => id)).size === rows.length ? rows : null; // none twice
+}
+
+/**
+ * `first` after a run at `nowS` whose node listed the transactions `ids`; `whole` says that these are
+ * all of the pool. `ids` that are no list (the pool could not be listed) change nothing. A `first` that
+ * is broken is none.
+ *   • An id that is known keeps its time. A new one gets `nowS`.
+ *   • Only a whole list says that an id is not in the pool, and only a whole list drops it, FIRST_GONE_S
+ *     after the first that was without it. One that comes back later than that is new.
+ *   • It is begun by a whole list only: whatever is not at `since` came later.
+ *   • Above FIRST_IDS_MAX the ones that came last go. They are not in the record any more, so the next
+ *     run would take them for new. While `cut` says that there are such, an id gets a time only if
+ *     `snap`, the audit snapshot of the last listed run, shows that it was not pending then.
+ */
+function firstAfter(first, ids, whole, nowS, snap) {
+  const known = firstRows(first);
+  if (known === null && whole !== true) return null;
+  if (!Array.isArray(ids) || !isCount(nowS)) return known === null ? null : first;
+
+  const listed = new Set(ids.map(idPrefix));
+  listed.delete(null);
+  const rows = [];
+  for (const [id, t, goneS] of known ?? []) {
+    if (whole === true && goneS !== null && nowS - goneS >= FIRST_GONE_S) continue;
+    if (listed.delete(id)) rows.push([id, t, null]);
+    else rows.push([id, t, whole === true ? goneS ?? nowS : goneS]);
+  }
+  /* What is left of `listed` has no time yet. */
+  const cutBefore = known !== null && first.cut === true;
+  const before = cutBefore && validSnap(snap) && !snap.partial ? new Set([...snap.b1, ...snap.rest]) : null;
+  let cut = cutBefore && whole !== true;
+  for (const id of listed) {
+    if (cutBefore && (before === null || before.has(id))) cut = true;
+    else rows.push([id, nowS, null]);
+  }
+  rows.sort((a, b) => a[1] - b[1]);
+  if (rows.length > FIRST_IDS_MAX) cut = true;
+  const kept = rows.slice(0, FIRST_IDS_MAX);
+
+  const since = known === null ? nowS : first.since;
+  const gone = {};
+  for (const goneS of new Set(kept.map((r) => r[2]))) {
+    if (goneS !== null) gone[goneS - since] = packIds(kept.filter((r) => r[2] === goneS), since);
+  }
+  return {
+    since,
+    ids: packIds(kept.filter((r) => r[2] === null), since),
+    gone,
+    ...(cut ? { cut } : {}),
+  };
+}
+
+/** `first` as `src=poolrecord` gives it: `{ since, fields, rows: [[id16, t], …] }`, the longest waiting
+ *  one first, or null where the store has none that is usable. */
+function firstFeed(first) {
+  const rows = firstRows(first);
+  if (rows === null) return null;
+  return {
+    since: first.since,
+    fields: [...FIRST_FIELDS],
+    rows: rows.map(([id, t]) => [id, t]).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)),
   };
 }
 
@@ -939,6 +1070,16 @@ function hexBytes(x) {
   return x.length / 2;
 }
 
+/** The decoded JSON of a `/get_transactions` entry, sent as text or as an object, or null. */
+function decodedTx(raw) {
+  try {
+    const json = typeof raw.as_json === 'string' ? JSON.parse(raw.as_json) : raw.as_json;
+    return isObj(json) ? json : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /**
  * What one `/get_transactions` entry gives the fee row, or null when it is not
  * an object: `{ hash, fee, size, inPool, blockHeight }`. Reads ONLY `tx_hash`,
@@ -956,17 +1097,8 @@ function txFeeFacts(raw) {
     if (!isObj(raw)) return null;
     const hash = isTxid(raw.tx_hash) ? raw.tx_hash : null;
 
-    let json;
-    if (typeof raw.as_json === 'string') {
-      try {
-        json = JSON.parse(raw.as_json);
-      } catch (_) {
-        json = undefined;
-      }
-    } else if (isObj(raw.as_json)) {
-      json = raw.as_json;
-    }
-    const fee = isObj(json) && isObj(json.rct_signatures) ? json.rct_signatures.txnFee : undefined;
+    const json = decodedTx(raw);
+    const fee = json !== null && isObj(json.rct_signatures) ? json.rct_signatures.txnFee : undefined;
 
     let size = hexBytes(raw.as_hex);
     if (size === null) {
@@ -985,6 +1117,42 @@ function txFeeFacts(raw) {
   } catch (_) {
     return null;
   }
+}
+
+/** A block's own list of transaction ids, if all of them can be asked for, else null: at most
+ *  FEES_MAX_TXS, each one an id and none twice. */
+function askableIds(ids) {
+  if (!Array.isArray(ids) || ids.length > FEES_MAX_TXS) return null;
+  return ids.every(isTxid) && new Set(ids).size === ids.length ? ids : null;
+}
+
+/**
+ * What one `/get_transactions` answer holds of the mined transactions `ids`: a Map from each id to
+ * `read(entry)`, or null unless it has every one of them exactly once and nothing else, none still in
+ * the pool, none from another block than `height` (a node may leave that out: `blockHeight` is null),
+ * and each with a fee that is a non-negative integer and a size that is a positive one.
+ */
+function minedBatch(answer, ids, height, read = txFeeFacts) {
+  if (!isObj(answer) || !Array.isArray(answer.txs) || !Array.isArray(ids) || answer.txs.length !== ids.length) return null;
+  const asked = new Set(ids);
+  const got = new Map();
+  for (const entry of answer.txs) {
+    const t = read(entry);
+    if (
+      t === null ||
+      t.hash === null ||
+      !asked.has(t.hash) ||
+      got.has(t.hash) ||
+      t.inPool !== false ||
+      !(t.blockHeight === null || t.blockHeight === height) ||
+      !isCount(t.fee) ||
+      !(Number.isSafeInteger(t.size) && t.size > 0)
+    ) {
+      return null;
+    }
+    got.set(t.hash, t);
+  }
+  return got;
 }
 
 /**
@@ -1336,6 +1504,10 @@ module.exports = {
   SNAP_IDS_MAX,
   SNAP_MAX_AGE_S,
   ID_PREFIX_HEX,
+  FIRST_IDS_MAX,
+  FIRST_GONE_S,
+  FIRST_FIELDS,
+  FIRST_RULE,
   BLOCK_FIELDS,
   DAY_FIELDS,
   FEE_FIELDS,
@@ -1391,6 +1563,8 @@ module.exports = {
   idPrefix,
   snapshot,
   validSnap,
+  firstAfter,
+  firstFeed,
   auditBlock,
   blockFacts,
   blockRow,
@@ -1410,7 +1584,11 @@ module.exports = {
   blockDegraded,
   tierIndex,
   isTxid,
+  hexBytes,
+  decodedTx,
   txFeeFacts,
+  askableIds,
+  minedBatch,
   feeRow,
   feeRowValid,
   validFees,

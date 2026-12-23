@@ -47,15 +47,22 @@
 //       Returns 200 + { source: "codebase", status: "unavailable", polledAt: null }
 //       with s-maxage=30 when the store is empty, unconfigured, or unreachable.
 //   GET /api/feeds?src=poolrecord&res=1m|10m
-//     → { source: "poolrecord", status: "live", res, updatedAt, rule, fields: [14 names], samples: [[t, height, b0..b3, n0..n3, r0..r3]] }
+//     → { source: "poolrecord", status: "live", res, updatedAt, rule, fields: [14 names], samples: [[t, height, b0..b3, n0..n3, r0..r3]],
+//         first: { since, fields: ["id16", "t"], rows: [[id16, t]] } }   (`first` with res=1m only)
 //     → store-only (Upstash KV keys `xmri:record:pool:1m:v1` / `xmri:record:pool:10m:v1`
 //       via api/_record-core.js, written ONLY by api/cron/record.js), zero node calls and
 //       zero GitHub calls. `res` is optional and defaults to "1m"; any other value → 400
 //       { error: "unknown res" } (nothing echoed). A minute the node could not list is
-//       absent from `samples`, never a zero. Cache-Control: s-maxage=30,
-//       stale-while-revalidate=120 for 1m; s-maxage=300, stale-while-revalidate=1200 for 10m.
+//       absent from `samples`, never a zero. `first` says since when the recorder knows each pending
+//       transaction: the first 16 characters of its id and the unix second of the run that first listed
+//       and stored it, the longest waiting one first, up to ten minutes after it left the pool; `since`
+//       is the first run that kept them. It is null when the store has none, and `rule` says what `t` is
+//       when it has.
+//       Cache-Control: s-maxage=30, stale-while-revalidate=120 for 1m; s-maxage=300,
+//       stale-while-revalidate=1200 for 10m.
 //       Returns 200 + { source: "poolrecord", status: "unavailable", res, updatedAt: null, rule, fields, samples: [] }
-//       with s-maxage=30 when the store is empty, unconfigured, unreachable, or holds a wrong-shape blob.
+//       (and first: null for 1m) with s-maxage=30 when the store is empty, unconfigured, unreachable, or
+//       holds a wrong-shape blob.
 //   GET /api/feeds?src=chainrecord
 //     → { source: "chainrecord", status: "live", updatedAt, target, rule,
 //         hourly: { fields, samples }, daily: { fields, samples }, seed: { step, complete, fields, points } }
