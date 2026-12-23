@@ -58,7 +58,7 @@ import {
 import { ATTR_FIELDS, CLAIM_FIELDS, MARK_WORDS, namesDue, parseNames, payoutWords, whoMined, whoWords } from './src/moneromempool/who.ts';
 import { NO_SIGHTINGS, sighted } from './src/moneromempool/seen.ts';
 import {
-  MOSAIC_COLS, blockSeat, curveMarks, curveScale, curveSteps, curveY, dotsOf, fBand, fDur, fExact, fewWords, fieldTiles, funnelOf, gq, intervalWords, mosaicOf, mosaicShapes, nextFacts,
+  MOSAIC_COLS, blockSeat, curveMarks, curveScale, curveSteps, curveY, dotsOf, fBand, fDur, fExact, feeRowWords, fewWords, fieldTiles, funnelOf, gq, intervalWords, mosaicOf, mosaicShapes, nextFacts,
   rctWords, rewardOf, seatWords, slotsOf, tileWords, unlockOf,
 } from './src/moneromempool/insp.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
@@ -1236,6 +1236,10 @@ R.group('33 · the inspector: a mined block — its facts, its reward, its mosai
     `This page saw none of its 44 transactions pending.${NODE}`, `This page did not see its transaction pending.${NODE}`, `This page saw 12 of its 1,044 transactions pending, less than half of its weight.${NODE}`,
     ...[0, 1].map(() => "This page saw all of its transactions pending, but they are less than half of its weight: the rest is the miner's own. So there is no mosaic."),
   ], 'the sentence that says why there is none: how many were seen, and where all were, that the rest is the miner\'s own');
+  const paid = (...hs) => ({ rows: new Map(hs.map((h) => [h, { height: h, txs: h - 9 }])), count: hs.length });
+  same([10, 9, 11, 8].map((h) => feeRowWords(paid(12, 10, 9), h)).concat(feeRowWords(paid(), 5), feeRowWords(null, 10)), [
+    'The bar is from the recorded fee row.', 'Its recorded fee row has no transaction in it.', 'No fee row is recorded for it.', 'The recorded fee rows do not go back that far.', 'No fee row is recorded for it.', 'There are no recorded fee rows to go by.',
+  ], 'and the one about the fee rows: there, one of an empty block, missing, further back than they go, or none to go by, when nobody can say that a block has none');
   /** Its share of the picture, by its corners; and whether a point is in it. */
   const area = ({ at }) => Math.abs(at.reduce((s, [x, y], i) => { const [u, v] = at[(i + 1) % at.length]; return s + x * v - u * y; }, 0)) / 2 / MOSAIC_COLS;
   const holds = ({ at }, x, y) => at.reduce((on, [a, b], i) => { const [c, d] = at[(i + 1) % at.length]; return b > y !== d > y && x < a + ((y - b) * (c - a)) / (d - b) ? !on : on; }, false);

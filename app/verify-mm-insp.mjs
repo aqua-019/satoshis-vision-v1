@@ -32,7 +32,7 @@
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, coinbaseOf, coinbaseIn, keyOf, ADDRESS, sourceOf, claimRow, QROWS, world, fI, R, boot, LOGS, open, ready, sect, MM_TEXT,
   readRibbon, readField, cellReady, settled, setHidden, expectField, rec, tape, sortOut, painted, rowsOf, strokeOver, browser, same, text, told, reads, answers,
-  at, row, laneSays, press, shut, faults,
+  again, at, row, laneSays, press, shut, faults,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-insp');
@@ -313,6 +313,7 @@ await Promise.all([[1760, 900], [1440, 900], [390, 844], [360, 740], [320, 640]]
   const opened = async () => { await press(page, slab(H - 1)); await shows(page, `Block ${fI(H - 1)} hardening`); return look(); };
   const free = [await opened()];
   w.chain = 'down';
+  await again(page, '/api/xmr/tip');
   await at(page, 150);
   await page.waitForSelector('.degraded-banner', { timeout: 8000 });
   free.push(await look());
@@ -791,6 +792,10 @@ await sect(async () => {
   const ODD = [[H - 2, 'What this page saw of it pending weighs more than the whole block, so one of the figures is wrong and there is no mosaic. No fee row is recorded for it.'], [H - 3, "The mosaic needs the block's weight, which nobody gave. The bar is from the recorded fee row."]], odd = [];
   for (const [h, words] of ODD) { await press(page, slab(h)); odd.push(await told(page, fig('nomosaic'), words), (await facts(page)).weight); }
   same([odd, await page.$$eval(M, (es) => es.length)], [[ODD[0][1], "10.6 KB · 4 % of today's 300.0 KB median", ODD[1][1], '—'], 0], 'nor has one that weighs less than what was seen of it, or one without a weight: each says which');
+  w.fees = 'out';
+  const OUT = 'There are no recorded fee rows to go by.';
+  await page.waitForFunction(([s, end]) => document.querySelector(s)?.textContent.trim().endsWith(end), [fig('nomosaic'), OUT], { timeout: 8000 }).catch(() => {});
+  same([(await text(page, fig('nomosaic')))?.slice(-OUT.length), await page.$$eval('[data-mm-tierbar]', (es) => es.length)], [OUT, 0], 'and while the fee rows are out it says so, and never that the block has none');
   await ctx.close();
 });
 
@@ -1406,7 +1411,7 @@ await Promise.all([[1440, 900], [390, 844]].map(([width, height]) => sect(async 
   n++; { const f = await facts(page), got = [f.median, f.span, f.fees, f.txs, f.weight, f.behind]; if (JSON.stringify(got) !== JSON.stringify(['— · no fee market right now', '—', '0.00000000 XMR · the reward is the 0.6 XMR tail alone', '0 of 0 pending', '0.0 KB · 0 % of the 300.0 KB median', 'nothing waits deeper'])) bad.push(`next, empty: ${JSON.stringify(got)}`); }
   w.rows = undefined;
   await page.waitForSelector(row(2));
-  w.queue = 'malformed'; await at(page, 40);
+  w.queue = 'malformed'; await again(page); await at(page, 40);
   await is('next, held', note, 'the pool read failed · pool list 40 s old');
   await press(page, row(2));
   await is('tx, held', note, 'the pool read failed · pool list 40 s old');
@@ -1451,6 +1456,7 @@ await Promise.all([[1440, 900], [390, 844]].map(([width, height]) => sect(async 
   // the records are too old, and the block list is an old one that is marked as such in the page's head
   w.record = null; w.chain = 'down';
   await page.route('**/api/feeds?*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'null' }));
+  await Promise.all([again(page, '/api/xmr/tip'), again(page, 'src=blockfees')]);
   await at(page, 1500);
   await press(page, slab(H));
   await page.waitForFunction(() => document.querySelector('[data-mm-insp] [data-mm-i="median"]')?.textContent.trim() === '—', null, { timeout: 8000 }).catch(() => {});

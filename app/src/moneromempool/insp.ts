@@ -10,7 +10,7 @@
  * only for those it saw pending. A projected block's figures are the model's own.
  */
 
-import { DASH, FORECAST_BLOCKS, fClk, fI, fKB, tierRank, type QueueAnswer, type QueueBlock, type QueueRow, type QueueTier } from "./model.ts";
+import { DASH, FORECAST_BLOCKS, fClk, fI, fKB, tierRank, type FeeRow, type QueueAnswer, type QueueBlock, type QueueRow, type QueueTier, type RecordFeed } from "./model.ts";
 import { fSpan, plural, type LaneState, type Tracked } from "./track.ts";
 
 /* ── formats ───────────────────────────────────────────────────────────── */
@@ -226,6 +226,14 @@ export function fewWords(seen: number, all: number): string {
   if (seen === all) return "This page saw all of its transactions pending, but they are less than half of its weight: the rest is the miner's own. So there is no mosaic.";
   const saw = seen ? `saw ${fI(seen)} of its ${fI(all)} transactions pending, less than half of its weight` : all === 1 ? "did not see its transaction pending" : `saw none of its ${fI(all)} transactions pending`;
   return `This page ${saw}. A node does not say what a mined one weighs, so there is no mosaic.`;
+}
+
+/** What the fee bar stands on, or why there is none. Before the first answer, or while the rows are out, nobody can say that a block has none. */
+export function feeRowWords(feed: RecordFeed<FeeRow> | null, height: number): string {
+  if (!feed) return "There are no recorded fee rows to go by.";
+  const row = feed.rows.get(height);
+  if (row) return row.txs > 0 ? "The bar is from the recorded fee row." : "Its recorded fee row has no transaction in it.";
+  return feed.count > 0 && height < Math.min(...feed.rows.keys()) ? "The recorded fee rows do not go back that far." : "No fee row is recorded for it.";
 }
 
 /** A box of a picture, in fractions of it. */

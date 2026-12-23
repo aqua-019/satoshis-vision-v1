@@ -84,7 +84,8 @@ export const feeRowOf = (h) => {
   const t = txsOf(h);
   return [h, t, t * 300_000_000, t * 1500, t - 3, 1, 1, 1, 0, 0, 0, 0, 1, 20_000 + (H - h) * 1000, 9e9, 0, 0, 0, 0];
 };
-export const mkFees = (w) => ({ source: 'blockfees', status: 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: w.fees ?? heights(w, 40).map(feeRowOf) });
+/** `out`: an answer that is not live, so the page has no fee rows at all. */
+export const mkFees = (w) => ({ source: 'blockfees', status: w.fees === 'out' ? 'unavailable' : 'live', updatedAt: w.t, rule: 'r', fields: FEE_FIELDS, rows: w.fees === 'out' ? [] : (w.fees ?? heights(w, 40).map(feeRowOf)) });
 export const PRICE = { monero: { usd: 321.45, usd_24h_change: 1.23 }, bitcoin: { usd: 97_000, usd_24h_change: -0.4 } };
 
 /** A block and a mined transaction, as their routes answer: a node does not name a mined one's block by hash. The block's own transaction has the id `cb…`, by height. */
@@ -262,6 +263,12 @@ export const answers = async (page, w, n = 2) => {
   for (let i = 0; i < 160 && reads(w) < from + n + 1; i++) await page.waitForTimeout(50);
   await page.waitForTimeout(120);
 };
+/**
+ * Until the page asks for `path` again. Then every answer from before has arrived, and none is still on its way.
+ * Call it when a feed was turned off and before the clock moves: a slow runner can otherwise hand the page a good
+ * answer at the new time, and then nothing is old.
+ */
+export const again = (page, path = '/api/xmr/mempool/queue') => page.waitForRequest((r) => r.url().includes(path), { timeout: 8000 }).catch(() => {});
 export const at = (page, s) => page.clock.setFixedTime((T0 + s) * 1000);
 export const row = (n) => `[data-mm-row="${id(n)}"]`;
 export const laneSays = (page, n, words) => told(page, `[data-mm-tracked="${n}"] [data-mm-k="state"]`, words);

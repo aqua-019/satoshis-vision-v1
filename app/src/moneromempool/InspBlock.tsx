@@ -11,7 +11,7 @@
 
 import * as React from "react";
 import { DASH, TIER_LABELS, auditMark, fI, fKB, freshFeed, tierRank, type FeeRow } from "./model";
-import { fExact, fewWords, intervalWords, mosaicOf, mosaicShapes, rewardOf, tileWords } from "./insp";
+import { fExact, feeRowWords, fewWords, intervalWords, mosaicOf, mosaicShapes, rewardOf, tileWords } from "./insp";
 import { ASK_GAP_S, blockFacts, confirmationsOf, fSpan, fUTC, plural, type ChainTx, type FoundBlock } from "./track";
 import { payoutWords, whoMined, whoWords, type Pool } from "./who";
 import type { Lookup } from "./reads";
@@ -156,7 +156,8 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
 
   const rec = freshFeed(reads.record, now);
   const row = rec?.rows.get(height);
-  const fees = freshFeed(reads.fees, now)?.rows.get(height);
+  const feeRows = freshFeed(reads.fees, now);
+  const fees = feeRows?.rows.get(height);
   const conf = confirmationsOf(height, newest);
   const who = whoMined(reads.names, now, height, b?.hash ?? null);
   const w = whoWords(who);
@@ -388,7 +389,7 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
                 : !mos
                   ? "What this page saw of it pending weighs more than the whole block, so one of the figures is wrong and there is no mosaic."
                   : fewWords(mos.rows.length, ids.length)}{" "}
-            {fees && fees.txs > 0 ? "The bar is from the recorded fee row." : "No fee row is recorded for it."}
+            {feeRowWords(feeRows, height)}
           </p>
         </>
       )}

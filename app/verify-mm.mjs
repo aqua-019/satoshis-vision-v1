@@ -49,7 +49,7 @@ import {
   ready, readStrip, readRibbon, readForecast, chunkReqs, MM_TEXT, sect, FACES, readField, pickFace, cellReady, says,
   settled, ALL, GO, LEFT, HEAVY, expectField, pixels, lit, warm, RGB, across, hatched, some, pale, rec, tape, sortOut,
   ranFor, painted, rowsOf, tick, land, strokeOver, slabAt, grainsOf, flight, said, inTime, count, frames, setHidden,
-  labelCheck, shut, WHO, browser,
+  labelCheck, shut, again, WHO, browser,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm');
@@ -357,6 +357,8 @@ await sect(async () => {
 /* ══ §8 · item 6 ══════════════════════════════════════════════════════════ */
 R.group('§8 · item 6 — the queue unlisted, failed, stale, expired');
 const unavailable = async (page, words, label) => {
+  // the mined slabs and their fees come with two reads of their own
+  await page.waitForFunction((h) => document.querySelectorAll('.mm-rib [data-kind="mined"]').length === 11 && (document.querySelector(`.mm-rib [data-key="${h}"] [data-mm-k="fees"]`)?.textContent ?? '—') !== '—', H, { timeout: 8000 }).catch(() => {});
   const st = await readStrip(page);
   const rb = await readRibbon(page);
   const by = (k) => st.find((c) => c.key === k);
@@ -413,6 +415,7 @@ await sect(async () => {
   const { ctx, page } = await open(w);
   await ready(page);
   w.chain = 'down';
+  await again(page, '/api/xmr/tip');
   await page.clock.setFixedTime((T0 + 70) * 1000);
   await page.waitForFunction(() => document.querySelector('[data-mm-fig="weight"] [data-mm-note]') && document.querySelector('[data-mm-fig="height"] [data-mm-note]'), null, { timeout: 8000 }).catch(() => {});
   const n = Object.fromEntries((await readStrip(page)).map((c) => [c.key, c.note]));
@@ -1026,6 +1029,7 @@ await sect(async () => {
   await page.waitForTimeout(600);
   const hash = (await readField(page)).ds.hash;
   w.queue = 'malformed';
+  await again(page);
   await page.clock.setFixedTime((T0 + 45) * 1000);
   await page.waitForFunction(() => document.querySelector('[data-mm-f="queue"]')?.textContent === 'the pool read failed · pool list 45 s old', null, { timeout: 8000 });
   const f = await readField(page);
@@ -1213,6 +1217,7 @@ for (const three of [SIZES.slice(0, 3), SIZES.slice(3)]) await Promise.all(three
   w.rows = [...HEAVY, ...rowsOf(420, null, 3001, 5000, 90_000, 'slow')]; w.median = 600_000; await till(' 630 pending'); await walk('deep');
   w.rows = HEAVY; w.median = undefined; w.unlisted = 40; w.complete = null; await till(' 250 pending'); await walk('cut');
   w.queue = 'malformed';
+  await again(page);
   await page.clock.setFixedTime((T0 + 149) * 1000);
   await page.waitForSelector('[data-mm-f="mark"]', { timeout: 8000 });
   await walk('held');

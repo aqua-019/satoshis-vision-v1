@@ -30,7 +30,7 @@ import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, ready, sect,
   readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, rec, tape,
   painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser,
-  same, text, told, reads, answers, at, row, laneSays, press, faults,
+  same, text, told, reads, answers, again, at, row, laneSays, press, faults,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-list');
@@ -148,7 +148,7 @@ await Promise.all([
     await ready(page);
     const live = await text(page, '[data-mm-price]');
     w.price = 'down';
-    await page.waitForTimeout(700);
+    await again(page, '/api/coingecko');
     await at(page, 400);
     // the feed calls it stale after some failed reads, each of them twice as long after the last
     const old = await told(page, '[data-mm-price]', 'at $321.45 an XMR, CoinGecko · price 6 m old', 15_000);
@@ -309,6 +309,7 @@ await sect(async () => {
   // drawn when an answer comes, not every second
   await page.evaluate(() => { window.__mut = 0; new MutationObserver((l) => { window.__mut += l.length; }).observe(document.querySelector('.mm-tw'), { subtree: true, childList: true, characterData: true, attributes: true }); });
   w.queue = 'silent';
+  await again(page);
   await page.waitForTimeout(700);
   const n0 = await page.evaluate(() => window.__mut);
   const old = (await cells(page, 1))[6];
@@ -542,6 +543,7 @@ await Promise.all([
     same([button, await laneSays(page, 1, `unlocked · in ${fI(H - 100)}`), await page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return `${e.textContent} ${s.outlineStyle} ${s.outlineColor}`; }), w.asked], ['track', `unlocked · in ${fI(H - 100)}`, 'tracked · 1 solid rgb(91, 157, 255)', [`tx/${ON_CHAIN}`]], 'the answer has a `track` button; pressed by keyboard it gives way to `tracked · 1`, which has the focus and its ring then, and the lane does not ask again');
     // an old block list: it is no word on what is mined now
     w.chain = 'down';
+    await again(page, '/api/xmr/tip');
     await at(page, 900);
     await page.waitForFunction(() => /block list 15 m old/.test(document.querySelector('.mm-hd [data-mm-note]')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
     const old = await find(page, w, String(H + 1), `not mined 15 m ago, when the tip was ${fI(H)}`);
@@ -655,6 +657,8 @@ await Promise.all([
     same([gone, ...steps], ['left the pool · waiting for the block', ...[18, 16, 14, 12, 10, 8, 6, 4, 2].map((m, i) => `in ${fI(H + 1)} · ${i + 1} of 10 · ~${m} min to go`), `unlocked · in ${fI(H + 1)}`, `unlocked · in ${fI(H + 1)}`], 'pending, left, in its block, then 1 of 10 to 9 of 10 as each block arrives, then unlocked');
     same(rails, [...Array.from({ length: 9 }, (_, i) => `${i + 1} ${i + 1}/10`), '10 unlocked', '10 unlocked'], 'its rail counts with it');
     same([await k('rate'), await k('size')], ['200,000 pcn/wt', '30,000 wt'], 'it keeps the weight and the rate it had in the pool');
+    // the last block's own read comes after its slab
+    for (let i = 0; i < 80 && w.asked.length < 11; i++) await page.waitForTimeout(50);
     same(w.asked, Array.from({ length: 11 }, (_, i) => `block/${H + 1 + i}`), 'no request for it in all that time: one read for each of the 11 blocks, which the page makes anyway');
     same(ring, ['1', true, 'solid', '2px', 'rgb(255, 217, 184)'], 'the slab that holds it is ringed in the tracked colour and says so in its label');
     same(await page.evaluate(() => window.__news), [`tracked 1: pending · seat 7 · block +2`, 'tracked 1: left the pool · waiting for the block', `tracked 1: in ${fI(H + 1)} · 1 of 10 · ~18 min to go`, `tracked 1: unlocked · in ${fI(H + 1)}`], 'each change of its state is announced once, and nothing in between');
@@ -702,6 +706,7 @@ await Promise.all([
     await page.click(`${row(102)} [data-mm-act]`);
     const no = await told(page, '[data-mm-refused="row"]', full);
     w.queue = 'malformed';
+    await again(page);
     await at(page, 40);
     same([await told(page, '.mm-lane [data-mm-note]', 'pool list 40 s old'), await lane(page)], ['pool list 40 s old', five], 'the lane gives the age of the pool list it speaks from, when that is an old one');
     await at(page, 155);
@@ -1080,6 +1085,7 @@ await Promise.all([
     got.push(await hashIs(page, x.hash));
     // held: a read without a list, 31 s after the last good one
     w.queue = 'unlisted';
+    await again(page);
     await at(page, 31);
     got.push(await hashIs(page, y.hash));
     await ctx.close();
@@ -1151,7 +1157,7 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   await is('no model', ['no model · the node reported no block weight limit', null, 0, null, null, 10, false]);
   w.queue = 'ok';
   await is('listed again', list(null));
-  w.queue = 'malformed'; await at(page, 40);
+  w.queue = 'malformed'; await again(page); await at(page, 40);
   await is('held', list('the pool read failed · pool list 40 s old'));
   await at(page, 151);
   await is('expired', none('no pool list for over 150 s'));
@@ -1335,6 +1341,7 @@ await sect(async () => {
     await at(page, t);
     await answers(page, w, 0);
   }
+  await page.waitForSelector(row(90_016), { timeout: 4000 }).catch(() => {});   // the last answer may still be on its way
   const busy = await page.evaluate(() => window.__busy.filter((b) => b[2] !== null));
   const mid = (k) => busy.map((b) => b[k]).sort((a, b) => a - b)[busy.length >> 1];
   const rows = await rowsNow(page);

@@ -2436,14 +2436,14 @@ const CHUNK_BAND = 4;
  *
  * Measured on the final MM-4 tree (XMRIRISH-20261222-36: the inspector and who mined
  * each block joined the same chunk and the same sheet; Node 22, zlib level 9):
- *   assets/mm-*.js    raw 152,259 · gzip 53,243   (MM-3: 96,585 · 33,668)
+ *   assets/mm-*.js    raw 152,508 · gzip 53,337   (MM-3: 96,585 · 33,668)
  *   assets/mm-*.css   gzip 8,030                 (MM-3: 6,007)
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 175_098,
-  jsGz: 61_230,
+  jsRaw: 175_385,
+  jsGz: 61_338,
   cssGz: 9_235,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
