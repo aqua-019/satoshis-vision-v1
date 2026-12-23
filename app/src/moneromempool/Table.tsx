@@ -441,8 +441,17 @@ export function Table({ list, unlisted, note, follow, ...rest }: TableProps) {
   const met = React.useRef<object | null>(null);
   // 1,500 rows are drawn between the field's frames, not in front of them
   const late = React.useDeferredValue(list);
+  // without a list its place stays as high as the last one was at this width, before anybody opened more of it
+  const box = React.useRef<HTMLDivElement>(null);
+  const was = React.useRef([0, 0]);
+  const none = !list?.answer.total;
+  React.useLayoutEffect(() => {
+    const b = box.current;
+    if (b && !none && !Object.values(opened).some(Boolean)) was.current = [b.offsetWidth, b.offsetHeight];
+  });
+  const tall = none && box.current?.offsetWidth === was.current[0] ? was.current[1] : 0;
   return (
-    <section className="mm-cell mm-table" aria-labelledby={id} data-mm-table={list ? "ok" : "none"}>
+    <section className="mm-cell mm-c mm-table" aria-labelledby={id} data-mm-table={list ? "ok" : "none"}>
       <div className="mm-hd">
         <h2 className="mm-t" id={id}>
           pending
@@ -451,13 +460,21 @@ export function Table({ list, unlisted, note, follow, ...rest }: TableProps) {
           <Chip src="node" />
           <Chip src="model" />
         </span>
+        {/* without rows it keeps its place, and says nothing */}
+        <span className="mm-keys" hidden={!list?.answer.total}>
+          arrow keys move · Enter opens · t tracks
+        </span>
+      </div>
+      <p className="mm-gs">
         {note ? (
           <span className="mm-note" data-mm-note="">
             {note}
           </span>
-        ) : null}
-        {list?.answer.total ? <span className="mm-keys">arrow keys move · Enter opens · t tracks</span> : null}
-      </div>
+        ) : (
+          "every pending transaction, by projected block"
+        )}
+      </p>
+      <div className="mm-tb" ref={box} style={tall ? { minHeight: tall } : undefined}>
       {!list ? (
         <p className="mm-fc-words" data-mm-table-words="">
           {unlisted}
@@ -469,6 +486,7 @@ export function Table({ list, unlisted, note, follow, ...rest }: TableProps) {
       ) : (
         <Grid {...rest} list={late?.answer.total ? late : list} newest={newest} met={met} track={follow.track} stop={follow.stop} leaveRow={follow.leaveRow} full={follow.refused?.from === "row" ? follow.refused.id : null} opened={opened} setOpened={setOpened} />
       )}
+      </div>
     </section>
   );
 }

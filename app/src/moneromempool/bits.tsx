@@ -34,6 +34,61 @@ export function scrollPage(page: HTMLElement, by: number) {
   window.scrollBy(0, by);
 }
 
+/** After a click the reader waits for a change: what is under it may move. ms. */
+const OWN_MS = 400;
+
+/**
+ * What is read stays where it is when something above it changes its height: the first row has more to say, or the
+ * table has more rows. The page is scrolled by as much as the cell in the middle of the window was moved.
+ *
+ * A page that scrolls itself is held like that by the browser, where it can. Where the window scrolls (up to 768px)
+ * it is not: the browser holds on to the first thing it finds there, a part of the site's frame that never moves.
+ * And while the table is read it holds itself (`useStill` in Table.tsx).
+ */
+export function useSteady(main: React.RefObject<HTMLElement>) {
+  React.useLayoutEffect(() => {
+    const el = main.current;
+    const page = el?.closest<HTMLElement>("[data-mm-root]");
+    if (!el || !page) return;
+    const cells = [...el.querySelectorAll(".mm-c")];
+    const top = (e: Element) => e.getBoundingClientRect().top;
+    const tops = () => cells.map((c) => top(c) - top(el));
+    const scrolled = () => page.scrollTop + window.scrollY;
+    const held = () => page.style.overflowAnchor === "none" || (page.scrollHeight > page.clientHeight && CSS.supports("overflow-anchor", "auto"));
+    let was = tops();
+    let high = el.offsetHeight;
+    let y = scrolled();
+    let clicked = -OWN_MS;
+    const onScroll = () => {
+      // not once the page has another height that is not dealt with yet: by then it can have gone back by itself
+      if (el.offsetHeight === high) y = scrolled();
+    };
+    const onClick = () => {
+      clicked = performance.now();
+    };
+    const ro = new ResizeObserver(() => {
+      const now = tops();
+      // a page that is now too short for where it was scrolled to has gone back by itself, by a part of it or by all
+      const back = Math.min(0, scrolled() - y);
+      const middle = window.innerHeight / 2 - top(el) - back;
+      const i = was.filter((t) => t <= middle).length - 1;
+      const by = i < 0 ? 0 : now[i] - was[i];
+      was = now;
+      high = el.offsetHeight;
+      if (by && y > 0 && !held() && performance.now() - clicked > OWN_MS) scrollPage(page, by < 0 ? Math.min(0, by - back) : by);
+      y = scrolled();
+    });
+    for (const row of [el, ...el.children]) ro.observe(row);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    page.addEventListener("click", onClick, true);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("scroll", onScroll, { capture: true });
+      page.removeEventListener("click", onClick, true);
+    };
+  }, [main]);
+}
+
 /** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the site's tab bar covers the last 60 px. */
 export function bring(el: HTMLElement, middle = false) {
   const page = el.closest<HTMLElement>("[data-mm-root]");
@@ -87,6 +142,8 @@ export function stepOf(key: string, i: number, n: number): number | undefined {
   return to === undefined ? undefined : Math.max(0, Math.min(n - 1, to));
 }
 
+const UPWARDS: Record<string, string | undefined> = { ArrowUp: "ArrowRight", ArrowDown: "ArrowLeft" };
+
 /**
  * A row of buttons that is one stop for the Tab key: the arrow keys, Home and End move between them. Each button has its
  * key in `data-stop`; `keys` are those there are, in order. `reached`: what to do once one has the focus.
@@ -120,9 +177,10 @@ export function useRoving(keys: readonly string[], reached: (el: HTMLElement) =>
  * through them, and Enter opens the one that is stood at.
  *
  * `ids`: the parts, in order. `at`: shows which one is stood at, null for none, and returns its words. `said` is those
- * words, for a status line. `press`: a click, with the part under the pointer.
+ * words, for a status line. `press`: a click, with the part under the pointer. `latest`: the keys start at the last part
+ * and not at the first. Without `open` it is a slider: there the up arrow leads on, and the down arrow back.
  */
-export function useSteps(ids: () => readonly string[], at: (id: string | null) => string, open: (id: string, from: HTMLElement) => void) {
+export function useSteps(ids: () => readonly string[], at: (id: string | null) => string, open?: (id: string, from: HTMLElement) => void, latest = false) {
   const [said, setSaid] = React.useState("");
   /** The part it stood at last, and its place: another one can have that place by now. */
   const cur = React.useRef<{ id: string; i: number } | null>(null);
@@ -132,7 +190,7 @@ export function useSteps(ids: () => readonly string[], at: (id: string | null) =
   };
   const place = (all: readonly string[]) => {
     const i = cur.current ? all.indexOf(cur.current.id) : -1;
-    return i >= 0 ? i : cur.current ? Math.min(cur.current.i, all.length - 1) : -1;
+    return i >= 0 ? i : cur.current ? Math.min(cur.current.i, all.length - 1) : latest ? all.length : -1;
   };
   return {
     said,
@@ -142,12 +200,12 @@ export function useSteps(ids: () => readonly string[], at: (id: string | null) =
       if (!id) return;
       // the keys go on from what was opened, however it was opened
       cur.current = { id, i: ids().indexOf(id) };
-      open(id, e.currentTarget);
+      open?.(id, e.currentTarget);
     },
     on: {
       onFocus(e: React.FocusEvent<HTMLElement>) {
         const all = ids();
-        if (e.currentTarget.matches(":focus-visible") && all.length) go(Math.max(0, place(all)), all);
+        if (e.currentTarget.matches(":focus-visible") && all.length) go(Math.max(0, Math.min(all.length - 1, place(all))), all);
       },
       onBlur() {
         setSaid("");
@@ -156,7 +214,7 @@ export function useSteps(ids: () => readonly string[], at: (id: string | null) =
       onKeyDown(e: React.KeyboardEvent<HTMLElement>) {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const all = ids();
-        const to = stepOf(e.key, place(all), all.length);
+        const to = stepOf((!open && UPWARDS[e.key]) || e.key, place(all), all.length);
         if (to === undefined) return;
         e.preventDefault();
         if (all.length) go(to, all);

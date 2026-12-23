@@ -30,6 +30,8 @@ export interface Facts {
   /** What is to be said about the one there is, and its age alone. */
   note: string;
   held: string;
+  /** What is to be said beside a sum over the whole pool. */
+  sums: string;
   /** Dollars an XMR. */
   price: number | null;
   /** `your tx` of the fee tiers. */

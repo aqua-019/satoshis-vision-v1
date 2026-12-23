@@ -68,10 +68,10 @@ export type TierLabel = (typeof TIER_LABELS)[number];
 /** Display rank, 0 = the HIGHEST tier: the mockup's `TI` order and colour. */
 export const tierRank = (t: TierLabel): number => 3 - TIER_LABELS.indexOf(t);
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
-const isPos = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
+export const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+export const isPos = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
 const TXID_RX = /^[0-9a-f]{64}$/;
 const normId = (v: unknown): string | null => {
   if (typeof v !== "string") return null;
@@ -274,7 +274,7 @@ export interface RecordFeed<T> {
   count: number;
 }
 
-const sameFields = (f: unknown, want: readonly string[]): boolean =>
+export const sameFields = (f: unknown, want: readonly string[]): boolean =>
   Array.isArray(f) && f.length === want.length && f.every((x, i) => x === want[i]);
 
 /** The six audit columns, as the recorder validates them; anything else is "no audit". */
@@ -333,11 +333,12 @@ export function freshFeed<T>(held: { feed: RecordFeed<T> | null; at: number } | 
 
 /**
  * The mean interval between header timestamps over the block record's rows,
- * in seconds, or null below MEAN_MIN_ROWS. Rows the recorder missed leave a
- * gap in height, so the mean is taken per BLOCK — the time across the rows ÷
- * the blocks across them — not per pair of adjacent rows.
+ * in seconds (`s`), and how many blocks came in that time (`of`); null below
+ * MEAN_MIN_ROWS. Rows the recorder missed leave a gap in height, so the mean is
+ * taken per BLOCK — the time across the rows ÷ the blocks across them — not per
+ * pair of adjacent rows.
  */
-export function meanInterval(rec: RecordFeed<BlockRecRow> | null): number | null {
+export function meanOver(rec: RecordFeed<BlockRecRow> | null): { s: number; of: number } | null {
   if (!rec) return null;
   const pts = [...rec.rows.values()]
     .filter((r) => r.timestamp !== null)
@@ -345,10 +346,11 @@ export function meanInterval(rec: RecordFeed<BlockRecRow> | null): number | null
   if (pts.length < MEAN_MIN_ROWS) return null;
   const first = pts[0];
   const last = pts[pts.length - 1];
-  const dh = last.height - first.height;
+  const of = last.height - first.height;
   const dt = (last.timestamp as number) - (first.timestamp as number);
-  return dh > 0 && dt > 0 ? dt / dh : null;
+  return of > 0 && dt > 0 ? { s: dt / of, of } : null;
 }
+export const meanInterval = (rec: RecordFeed<BlockRecRow> | null): number | null => meanOver(rec)?.s ?? null;
 
 /* ══ the audit: the recorder's rule on whole transaction ids ═════════════ */
 
@@ -687,7 +689,7 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
 
   // A partial read makes every figure taken from it partial, the count included:
   // `txs_total` is the rows the read RETURNED.
-  const note = a ? [qs.kind === "stale" ? `${fAge(qs.age)} old` : "", PARTIAL_WORDS[String(a.complete)]].filter(Boolean).join(" · ") : "";
+  const note = a ? [qs.kind === "stale" ? `${fAge(qs.age)} old` : "", partOf(a)].filter(Boolean).join(" · ") : "";
   if (note) {
     mempool.note = note;
     fee.note = note;
@@ -713,10 +715,22 @@ export function queueNote(qs: QueueStatus): string {
     parts.push(ageNote(qs));
   }
   if (qs.answer.truncated) parts.push(`first ${fI(qs.answer.rows.length)} of ${fI(qs.answer.total)} listed`);
-  if (qs.answer.complete !== true) parts.push(`pool list: ${PARTIAL_WORDS[String(qs.answer.complete)]}`);
+  if (qs.answer.complete !== true) parts.push(`pool list: ${partOf(qs.answer)}`);
   const out = leftOutOfModel(qs.answer);
   if (out > 0) parts.push(`${fI(out)} of ${fI(qs.answer.total)} tx not in the model`);
   return parts.join(" · ");
+}
+
+/** `read in part`, `may be in part`, "" for a whole one. */
+export const partOf = (a: QueueAnswer): string => PARTIAL_WORDS[String(a.complete)];
+
+/** What is to be said beside a sum over the whole pool: why there is none, how old it is, that it is of a
+ *  part. A cut list has the sum all the same, so that is said where its rows stand (`queueNote`). */
+export function poolNote(qs: QueueStatus): string {
+  if (qs.kind === "unavailable") return UNAVAILABLE_WORDS[qs.reason];
+  const age = ageNote(qs);
+  const part = partOf(qs.answer);
+  return age && part ? `${age}, ${part}` : part ? `pool list: ${part}` : age;
 }
 
 /* ── the ribbon ─────────────────────────────────────────────────────────── */
@@ -807,6 +821,8 @@ export interface Page {
   ribbon: RibbonItem[];
   forecast: Forecast;
   mean: number | null;
+  /** How many blocks the mean is over. */
+  meanOf: number | null;
   /** Where the dashed median line sits on a slab, 0..1 of its height: the median ÷ the limit; null (no line) when either is unknown. */
   medianAt: number | null;
   assumptions: string[] | null;
@@ -965,7 +981,8 @@ export function buildForecast(qs: QueueStatus): Forecast {
 
 export function buildPage(i: PageInput): Page {
   const qs = queueStatus(i.queue, i.now);
-  const mean = meanInterval(i.record);
+  const over = meanOver(i.record);
+  const mean = over?.s ?? null;
   const m = qs.kind === "unavailable" ? null : qs.answer.model;
   return {
     newest: i.blocks[0]?.height ?? null,
@@ -974,6 +991,7 @@ export function buildPage(i: PageInput): Page {
     ribbon: buildRibbon(i, qs, mean),
     forecast: buildForecast(qs),
     mean,
+    meanOf: over?.of ?? null,
     medianAt: i.weightMedian > 0 && i.weightLimit > 0 ? Math.min(1, i.weightMedian / i.weightLimit) : null,
     assumptions: m ? m.assumptions : null,
     rule: m ? m.rule : null,

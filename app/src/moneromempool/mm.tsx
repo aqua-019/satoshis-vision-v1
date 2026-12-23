@@ -6,7 +6,9 @@
  * MM-3 (XMRIRISH-20261222-32) adds the find box, the tracked lane, the fee tiers
  * and the pending table, each in its own file. MM-4 (XMRIRISH-20261222-36) adds who
  * mined each block, and the inspector, which says what is known about whatever is
- * opened (`Inspector.tsx`).
+ * opened (`Inspector.tsx`). MM-5 (XMRIRISH-20261223-37) adds the six cells round the
+ * tiers and the table, each in its own file on top of `Plot.tsx`, and the grid that
+ * all of them stand in: the order here is the order on the page.
  *
  * THE ROOT IS THE SCROLLER, and it holds two things: `.mm-main`, whose width every
  * cell is laid out by, and the inspector over or beside it.
@@ -42,13 +44,19 @@ import { readReducedMotion } from "@/design/useReducedMotion";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { R } from "../../scripts/routes.mjs";
 import { useLookups, useMmReads, type Kept } from "./reads";
+import { Cadence } from "./Cadence";
 import { ProjectedCell, fieldLink } from "./Field";
-import { Chip, Pip, bring, reach, useRoving, type OnOpen, type Open } from "./bits";
+import { Chip, Pip, bring, reach, useRoving, useSteady, type OnOpen, type Open } from "./bits";
 import { DEFAULT_SHAPE, TX_SHAPES } from "./list";
 import { Find } from "./Find";
+import { Hashrate } from "./Hashrate";
 import { Inspector, useInspected } from "./Inspector";
 import { Lane, useLane } from "./Lane";
+import { NextBlock } from "./NextBlock";
+import { Nodes } from "./Nodes";
+import { Payouts } from "./Payouts";
 import type { Facts } from "./Sheet";
+import { Strata } from "./Strata";
 import { Table } from "./Table";
 import { Tiers } from "./Tiers";
 import { MARK_WORDS, whoMined, whoWords, type Who } from "./who";
@@ -61,6 +69,9 @@ import {
   fI,
   freshFeed,
   ageNote,
+  partOf,
+  pendingWeight,
+  poolNote,
   queueNote,
   type Agg,
   type Band,
@@ -578,6 +589,11 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const blocksStaleAt = sb.phase === "stale" ? sb.at / 1000 : null;
   const networkStaleAt = sn.phase === "stale" ? sn.at / 1000 : null;
 
+  const blocksNote = blocksStaleAt === null ? "" : `block list ${fAge(now - blocksStaleAt)} old`;
+  const blocksOut = sb.phase === "error";
+  const record = freshFeed(reads.record, now);
+  const fees = freshFeed(reads.fees, now);
+
   const page = React.useMemo(
     () =>
       buildPage({
@@ -588,8 +604,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         weightLimit: data.blockWeightLimit,
         weightMedian: data.blockWeightMedian,
         queue: reads.queue,
-        record: freshFeed(reads.record, now),
-        fees: freshFeed(reads.fees, now),
+        record,
+        fees,
         sessionAudits: reads.sessionAudits,
         agg,
         blocksStaleAt,
@@ -604,8 +620,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
       data.blockWeightLimit,
       data.blockWeightMedian,
       reads.queue,
-      reads.record,
-      reads.fees,
+      record,
+      fees,
       reads.sessionAudits,
       agg,
       blocksStaleAt,
@@ -623,6 +639,11 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const { market } = data.status;
   const price = market.at !== null && data.price > 0 ? data.price : null;
 
+  const pool = React.useMemo(() => answer && { txs: answer.total, weight: pendingWeight(answer), part: partOf(answer) }, [answer]);
+  const sums = poolNote(qs);
+  /** A gauge without a needle says why, and one with a needle how old its list is. */
+  const gauge = sums || (sn.phase !== "loading" && !(data.blockWeightMedian > 0) ? "the median is not known" : "");
+
   const miners = new Map(data.blocks.slice(0, RIBBON_MINED).map((b) => [b.height, whoMined(reads.names, now, b.height, b.hash)]));
   const inBlocks = follow.lane.flatMap((t) => (t.height === null ? [] : [[t.height, t.n] as const]));
   const inBlocksSig = inBlocks.join(";");
@@ -634,6 +655,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   }, [inBlocksSig]);
   const onRow = React.useCallback((id: string) => setGoal({ id }), []);
   const onBlock = React.useCallback((height: number | null) => setFound(height === null ? null : { height }), []);
+  const main = React.useRef<HTMLDivElement>(null);
+  useSteady(main);
   const facts: Facts = {
     now,
     newest,
@@ -648,6 +671,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
     unlisted,
     note: answer ? note : "",
     held: ageNote(qs),
+    sums,
     price,
     shape: TX_SHAPES[shape],
     onOpen: show,
@@ -659,7 +683,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
       MoneroMempool
     </h1>
     <div className="mm" data-mm-root="" data-queue={page.queue.kind}>
-    <div className="mm-main">
+    <div className="mm-main" ref={main}>
       <Strip cells={page.strip} />
 
       <div className="mm-chr">
@@ -776,30 +800,49 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         />
       </div>
 
-      <Tiers
-        answer={answer}
-        unlisted={unlisted}
-        note={answer ? note : ""}
-        refS={refS}
-        height={next}
-        price={price}
-        priceNote={price !== null && market.at !== null && market.phase === "stale" ? `price ${fAge(now - market.at / 1000)} old` : ""}
-        link={link}
-        shape={shape}
-        onShape={setShape}
-      />
-      <Table
-        list={answer ? reads.queue.last : null}
-        unlisted={unlisted}
-        note={answer ? note : ""}
-        refS={refS}
-        follow={follow}
-        tracks={follow.tracks}
-        goal={goal}
-        link={link}
-        onOpen={show}
-        reading={inspected.reading}
-      />
+      <div className="mm-r3">
+        <div className="mm-col">
+          <Tiers
+            answer={answer}
+            unlisted={unlisted}
+            note={answer ? note : ""}
+            refS={refS}
+            height={next}
+            price={price}
+            priceNote={price !== null && market.at !== null && market.phase === "stale" ? `price ${fAge(now - market.at / 1000)} old` : ""}
+            link={link}
+            shape={shape}
+            onShape={setShape}
+          />
+          <Strata f={facts} record={record} />
+        </div>
+        <NextBlock f={facts} over={page.meanOf} note={[blocksNote, gauge].filter(Boolean).join(" · ")} out={blocksOut} />
+        <Payouts f={facts} record={record} out={!record && reads.looked} look={look} />
+      </div>
+      <div className="mm-r2">
+        <Cadence f={facts} fees={fees} target={data.blockTarget > 0 ? data.blockTarget : null} note={blocksNote} out={blocksOut} lost={!fees && reads.looked} />
+        <Hashrate f={facts} difficulty={data.difficulty} old={blocksNote !== "" || networkStaleAt !== null} />
+      </div>
+      <div className="mm-r2">
+        <Table
+          list={answer ? reads.queue.last : null}
+          unlisted={unlisted}
+          note={answer ? note : ""}
+          refS={refS}
+          follow={follow}
+          tracks={follow.tracks}
+          goal={goal}
+          link={link}
+          onOpen={show}
+          reading={inspected.reading}
+        />
+        <Nodes
+          f={facts}
+          facts={{ ...data, read: sn.phase === "live", feeTiers: sn.phase === "live" || data.status.fees.phase === "live" ? data.feeTiers : [], pool, unlisted, mean: page.mean === null || page.meanOf === null ? null : { s: page.mean, of: page.meanOf } }}
+          tipAt={data.status.tip.at === null ? null : data.status.tip.at / 1000}
+          note={networkStaleAt === null ? (sn.phase === "error" ? "the nodes do not answer" : "") : `the nodes last answered ${fAge(now - networkStaleAt)} ago`}
+        />
+      </div>
     </div>
     <Inspector inspected={inspected} f={facts} />
     </div>

@@ -155,7 +155,7 @@ export function parseFoundBlock(raw: unknown, want: number | string): FoundBlock
 }
 
 /** The chain has another block at the height of `r`, by the node's word or by the block list: what was read says nothing about that one. */
-export const replaced = (r: FoundBlock, b: FeedBlock | undefined): boolean => r.dropped || (!!b && r.hash !== null && b.hash.toLowerCase() !== r.hash);
+export const replaced = (r: FoundBlock, b: { hash: string } | undefined): boolean => r.dropped || (!!b && r.hash !== null && b.hash.toLowerCase() !== r.hash);
 export const droppedWords = (height: number): string => `the node knows this block, but the chain has another one at ${fI(height)}`;
 
 /** Blocks whose own answer is kept. */
@@ -211,6 +211,8 @@ export interface ChainTx {
   rct: number | null;
   /** The transaction's public key, out of its `extra`. */
   pub: string | null;
+  /** What each output of a miner's own transaction pays, piconero: the only amounts the chain shows. Null for any other, and from a server that does not say. */
+  pays: readonly number[] | null;
 }
 
 /** The public key in a transaction's `extra`: field 1, wherever it stands. Null when what comes before it cannot be read. */
@@ -237,6 +239,10 @@ function pubOf(extra: unknown): string | null {
   return null;
 }
 
+/** One amount for each output, or null: a list that is short, or with anything else in it, is not this transaction's. One may be 0, but not all. */
+const paysOf = (v: unknown, outputs: number | null): readonly number[] | null =>
+  Array.isArray(v) && v.length === outputs && v.every((x) => Number.isSafeInteger(x) && x >= 0) && v.some((x) => x > 0) ? v : null;
+
 /** `/api/xmr/tx/<id>`, or null when it is not about this id or says neither pool nor block. */
 export function parseChainTx(raw: unknown, id: string): ChainTx | null {
   if (!isObj(raw) || String(raw.txid).toLowerCase() !== id) return null;
@@ -256,6 +262,7 @@ export function parseChainTx(raw: unknown, id: string): ChainTx | null {
     outs: listOf(raw.outputs, (x) => ({ key: hexOf(x.stealth_key, 64), tag: hexOf(x.view_tag, 2) })),
     rct: count(raw.rct_type),
     pub: pubOf(raw.extra_hex),
+    pays: raw.is_coinbase === true ? paysOf(raw.coinbase_outputs, count(raw.output_count)) : null,
   };
 }
 const listOf = <T,>(v: unknown, read: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.filter(isObj).map(read) : []);
@@ -421,7 +428,10 @@ export type LaneKind = "pending" | "pool" | "left" | "lost" | "mined" | "unlocke
 export interface LaneState {
   kind: LaneKind;
   words: string;
-  /** 0 before it is mined; null while the block list has not reached its block. */
+  /**
+   * 0 before it is mined. Null where nobody knows: before the first answer, after a read that failed, where the list that
+   * had it is too old to go by, and while the block list has not reached its block.
+   */
   conf: number | null;
   /** How many of them unlock it. */
   need: number;
@@ -471,19 +481,20 @@ export function laneState(
     const wait = blocks > 120 && s.ref !== null ? longWait(blocks * s.ref, "~") : inMinutes(blocks, s.ref);
     return { kind: "mined", words: `in ${fI(t.height)} · ${fI(conf)} of ${fI(need)}${wait && ` · ${wait} to go`}`, ...mined };
   }
-  const say = (kind: LaneKind, words: string, now = false): LaneState => ({ kind, words, conf: 0, need: s.unlock, now });
+  const say = (kind: LaneKind, words: string, now = false, conf: number | null = 0): LaneState => ({ kind, words, conf, need: s.unlock, now });
   if (t.here && t.last && !s.unlisted) return say("pending", `pending · ${t.last.place}`, true);
   const got = asked && asked.at >= (t.left ?? (t.here ? s.listAt : 0)) ? asked.got : null;
   if (got === "none") return say("absent", "not in this node's pool");
   if (got && got !== "failed") return say("pool", "pending · not in the list here", true);
-  if (t.here) return say("pending", `last seen pending · ${s.unlisted}`);
+  // by now a block may hold it that nobody here has read
+  if (t.here) return say("pending", `last seen pending · ${s.unlisted}`, false, null);
   // a block that came since may hold it, so this comes before any word on the blocks
-  if (got) return say("failed", "the read failed · asked again at the next block");
+  if (got) return say("failed", "the read failed · asked again at the next block", false, null);
   if (t.left !== null) {
     const over = waitOver({ at: t.left * 1000, known: t.last?.newest ?? null, later: s.listAt > t.left }, s, s.now * 1000);
     return over ? say("lost", "left the pool · in no block seen here") : say("left", "left the pool · waiting for the block");
   }
-  return say("asking", "asking the node");
+  return say("asking", "asking the node", false, null);
 }
 
 /** Its rate, size and tier: the pool's when it was pending here, else what the chain says, which is in bytes. */
