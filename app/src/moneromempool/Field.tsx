@@ -16,16 +16,18 @@
  * missed is not replayed.
  *
  * ── WHAT FLIES ──────────────────────────────────────────────────────────
- * Only ids from a mined block's own list (`mined`), matched to the field by id.
- * The queue answer usually loses them seconds before the live feed learns of
- * the block, so what left keeps its seat for up to 60 s.
+ * Only ids from a mined block's own list (`mined`), matched to the field by id,
+ * and each to the slab of its own block. The queue answer usually loses them
+ * seconds before the live feed learns of the block, so what left keeps its seat
+ * until a list names it, or until no list is left that could (`waitOver`).
  *
  * ── WHAT IS ON THE CANVAS ───────────────────────────────────────────────
  * `stand` is the newest answer laid out around what waits (`waitingSet`), and
  * `pic` is what is drawn: `stand` where the field may move, the plain answer
  * where it may not. The labels, the hash and the pointer all go by `pic`.
  *
- * The canvas draws no text: every word is DOM, laid over it.
+ * The canvas draws no text: every word is DOM, laid over it. So is the one button that
+ * opens a transaction: the canvas has no parts that a keyboard could reach.
  */
 
 import * as React from "react";
@@ -59,16 +61,20 @@ import {
   strengthOf,
   tileParts,
   txAtSeat,
-  waitWords,
+  waitOver,
+  waitWord,
   waitingSet,
+  type Blocks,
   type Box,
   type Drawn,
   type DrawnTx,
   type Face,
   type Figures,
   type Geometry,
+  type Left,
   type TilePart,
 } from "./field";
+import { useSteps, type OnOpen } from "./bits";
 
 /* ── helpers ported from the mockup ────────────────────────────────────── */
 
@@ -164,11 +170,12 @@ export interface FieldInfo {
   pic: Drawn | null;
 }
 
-/** What the painter is told: the answer's drawn set, every id it lists, and its figures. */
+/** What the painter is told: the answer's drawn set, every id it lists, its figures and its tip. */
 interface Scene {
   drawn: Drawn | null;
   listed: ReadonlySet<string>;
   fig: Figures;
+  tip: number | null;
   held: boolean;
 }
 
@@ -212,7 +219,8 @@ class Painter {
   private ground = "";
   private trk = "";
 
-  private scene: Scene = { drawn: null, listed: new Set(), fig: figuresOf(null), held: false };
+  private scene: Scene = { drawn: null, listed: new Set(), fig: figuresOf(null), tip: null, held: false };
+  private chain: Omit<Blocks, "tip"> = { newest: null, settled: null };
   private stand: Drawn | null = null;
   private pic: Drawn | null = null;
   private face: Face = "block";
@@ -238,8 +246,8 @@ class Painter {
   private gustSeed = mulberry32(7);
   private barFill = 0;
 
-  /** What left the picture, with the seat it had. `waits`: it left the pool, and no block's list has come since. */
-  private left = new Map<string, { t: DrawnTx; at: number; waits: boolean }>();
+  /** What left the picture, with the seat it had. `waits`: it left the pool, and a list that is still to come may say why. */
+  private left = new Map<string, Left & { t: DrawnTx; waits: boolean }>();
   /** What a block took: not drawn again while a late answer still lists it. */
   private taken = new Map<string, number>();
 
@@ -282,7 +290,10 @@ class Painter {
     const elsewhere = this.pic !== stood;
     this.scene = scene;
     const now = performance.now();
-    for (const [id, x] of this.left) if (now - x.at > REMEMBER_MS) this.left.delete(id);
+    for (const [id, x] of this.left) {
+      if (now - x.at > REMEMBER_MS) this.left.delete(id);
+      else x.later ||= scene.drawn !== was;
+    }
     for (const [id, at] of this.taken) if (now - at > REMEMBER_MS) this.taken.delete(id);
     if (!scene.drawn) {
       this.left.clear();
@@ -293,10 +304,10 @@ class Painter {
     const here = new Set(scene.drawn.txs.map((t) => t.id));
     for (const t of stood?.txs ?? []) {
       // a row that richer ones pushed past the collar is still pending: it does not wait
-      if (!t.waits && !here.has(t.id) && !this.taken.has(t.id)) this.left.set(t.id, { t, at: now, waits: !scene.listed.has(t.id) });
+      if (!t.waits && !here.has(t.id) && !this.taken.has(t.id)) this.left.set(t.id, { t, at: now, known: this.chain.newest, later: false, waits: !scene.listed.has(t.id) });
     }
     for (const id of here) this.left.delete(id);
-    const stand = waitingSet(scene.drawn, [...this.left.values()].filter((x) => x.waits).map((x) => x.t));
+    const stand = waitingSet(scene.drawn, this.waiting(now));
     this.stand = stand;
     // what found no place in it is not brought back later
     const placed = new Set(stand.txs.map((t) => t.id));
@@ -341,27 +352,44 @@ class Painter {
     else this.wake();
   }
 
-  /** A block's own list of ids: those the field knows fly to `to`, what else waited fades, and the rest settles. */
-  mine(ids: readonly string[], to: XY, sinceStroke: number) {
+  /** What left and may still turn out to be in a block. The wait of the others ends here. */
+  private waiting(now: number): DrawnTx[] {
+    const b = { ...this.chain, tip: this.scene.tip };
+    const out: DrawnTx[] = [];
+    for (const x of this.left.values()) if ((x.waits &&= !waitOver(x, b, now))) out.push(x.t);
+    return out;
+  }
+
+  /**
+   * How far the chain and its lists have come, and the lists that came with it. What a list names flies to its own
+   * slab, what no list can explain any more fades, the rest settles around those that still wait.
+   */
+  blocks(chain: Omit<Blocks, "tip">, lists: readonly { ids: readonly string[]; to: XY }[], sinceStroke: number) {
+    this.chain = chain;
     const d = this.scene.drawn;
     const stood = this.stand;
     if (!d || !stood) return;
     const now = performance.now();
     const shown = new Map(stood.txs.filter((t) => !this.taken.has(t.id)).map((t) => [t.id, t]));
-    const list = flightList(ids, shown, this.left, now);
-    const txs = list.map((id) => shown.get(id) ?? (this.left.get(id) as { t: DrawnTx }).t);
-    for (const id of ids) this.taken.set(id.toLowerCase(), now);
-    for (const id of list) this.left.delete(id);
-    for (const x of this.left.values()) x.waits = false;
-    this.stand = d;
-    if (!txs.length && stood === d) return;
+    const off = lists.flatMap(({ ids, to }) => {
+      const list = flightList(ids, shown, this.left, now).map((id) => ({ t: shown.get(id) ?? (this.left.get(id) as { t: DrawnTx }).t, to }));
+      for (const id of ids) this.taken.set(id.toLowerCase(), now);
+      for (const { t } of list) this.left.delete(t.id);
+      return list;
+    });
+    const waited = stood.txs.filter((t) => t.waits).length;
+    const waiting = this.waiting(now);
+    // nothing flies, and nobody's wait has ended
+    if (!off.length && waiting.length === waited) return;
+    const stand = waitingSet(d, waiting);
+    this.stand = stand;
     if (!this.mayMove() || !this.geo) {
       this.relay();
       return;
     }
     const T = Math.max(FLIGHT_MIN_MS, STROKE_MS - sinceStroke) / 1000;
     if (this.face === "block") {
-      for (const t of txs) {
+      for (const { t, to } of off) {
         let g = this.grains.get(t.id);
         if (!g || g.fly) {
           g = this.newGrains(t, this.geo);
@@ -377,9 +405,9 @@ class Painter {
           g.vy[i] = g.y[i];
         }
       }
-      if (stood !== d) this.layGrains(d, this.geo);
+      if (stand !== stood) this.layGrains(stand, this.geo);
     } else if (this.face === "storm") {
-      txs.forEach((t, i) => {
+      off.forEach(({ t }, i) => {
         const c = this.clusters.get(t.id) ?? this.newCluster(t, false);
         this.clusters.set(t.id, c);
         c.gone = false;
@@ -387,14 +415,31 @@ class Painter {
         const delay = Math.min(T * 0.35, i * 0.012);
         c.fly = { t0: this.T, delay, T: T - delay };
       });
-      if (stood !== d) this.layClusters(d, true);
+      if (stand !== stood) this.layClusters(stand, true);
     } else {
-      const out = [...shown.values()].filter((t) => t.waits || this.taken.has(t.id)).length;
+      const stay = new Set(stand.txs.map((t) => t.id));
+      const out = [...shown.keys()].filter((id) => this.taken.has(id) || !stay.has(id)).length;
       if (out) this.crossFade(out);
-      this.parts = tileParts(d);
+      this.parts = tileParts(stand);
     }
-    this.pic = d;
+    this.pic = stand;
     this.wake();
+  }
+
+  /** The drawn transactions, in the order of their seats. */
+  ids(): string[] {
+    return this.pic?.txs.filter((t) => !this.taken.has(t.id)).map((t) => t.id) ?? [];
+  }
+
+  /** Where one is drawn. */
+  where(id: string): XY | null {
+    const t = this.find(id);
+    if (!t || !this.geo || !this.pic) return null;
+    if (this.face === "block") return seatOf(this.geo, t.start);
+    if (this.face === "storm") return this.clusters.get(id) ?? null;
+    const { cw, top, k } = this.tileBox(this.pic);
+    const p = this.parts.find((q) => this.pic?.txs[q.tx].id === id);
+    return p ? { x: (p.col + 0.5) * cw, y: top + p.y * k } : null;
   }
 
   /** A drawn transaction by its id. */
@@ -1159,19 +1204,21 @@ export interface ProjectedCellProps {
   note: string;
   /** The projected height, as on the slab. */
   height: number | null;
-  /** The id list of each block that arrived this session. */
+  /** The id list of each block that arrived this session, and how far those lists have come (`MmReads`). */
   mined: ReadonlyMap<number, readonly string[]>;
+  settled: number | null;
   /** The tracked transactions. The same array until one is added or removed. */
   tracks: readonly Track[];
   link: FieldLink;
   chip: React.ReactNode;
+  onOpen: OnOpen;
 }
 
 /**
  * Memoised: the page re-renders every second for its ages, and nothing here
  * depends on the second.
  */
-export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason, held, note, height, mined, tracks, link, chip }: ProjectedCellProps) {
+export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason, held, note, height, mined, settled, tracks, link, chip, onOpen }: ProjectedCellProps) {
   const id = React.useId();
   const cv = React.useRef<HTMLCanvasElement>(null);
   const ves = React.useRef<HTMLDivElement>(null);
@@ -1205,7 +1252,9 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   }, [link]);
 
   const still = held !== "";
-  React.useEffect(() => painter.current?.show({ drawn, listed, fig, held: still }), [drawn, listed, fig, still]);
+  const tipHeight = answer?.tip ?? null;
+  const newest = height === null ? null : height - 1;
+  React.useEffect(() => painter.current?.show({ drawn, listed, fig, tip: tipHeight, held: still }), [drawn, listed, fig, tipHeight, still]);
   React.useEffect(() => painter.current?.setFace(face), [face]);
   React.useEffect(() => painter.current?.still(), [reduced]);
   // no list of dependencies: a commit of this cell can move the labels that the marks keep clear of
@@ -1219,39 +1268,58 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   React.useEffect(() => {
     strokeAt.current = performance.now();
   }, [height]);
-  const done = React.useRef(new Set<number>());
+  const flown = React.useRef<typeof mined>(new Map());
   React.useEffect(() => {
-    for (const [h, ids] of mined) {
-      if (done.current.has(h)) continue;
-      done.current.add(h);
-      if (ves.current) painter.current?.mine(ids, landingOf(ves.current, h), performance.now() - strokeAt.current);
-    }
-  }, [mined]);
+    const was = flown.current;
+    flown.current = mined;
+    const v = ves.current;
+    if (!v) return;
+    const lists = [...mined].filter(([h, ids]) => was.get(h) !== ids).map(([h, ids]) => ({ ids, to: landingOf(v, h) }));
+    painter.current?.blocks({ newest, settled }, lists, performance.now() - strokeAt.current);
+  }, [mined, newest, settled]);
 
-  /** The pointer, in the vessel's coordinates; null while it is elsewhere. */
-  const at = React.useRef<(XY & { touch: boolean; id?: string }) | null>(null);
-  const point = React.useCallback(() => {
+  /** Where the pointer or the arrow keys are, in the vessel's coordinates; null while neither is in it. `id`: what they stand on, where that may move. */
+  const at = React.useRef<(XY & { by: "mouse" | "touch" | "keys"; id?: string }) | null>(null);
+  const under = React.useCallback((): DrawnTx | null => {
+    const p = at.current;
+    return (p && (p.id ? painter.current?.find(p.id) : painter.current?.pick(p.x, p.y))) || null;
+  }, []);
+  /** Lights what is pointed at, and returns its words. */
+  const point = React.useCallback((): string => {
     const el = tip.current;
     const v = ves.current;
-    if (!el || !v) return;
+    if (!el || !v) return "";
     const p = at.current;
+    const t = under();
     // a finger is gone after its tap, so what it found is kept by id (a cluster drifts
     // away from the point), and a tap that found nothing leaves no point behind
-    const t = (p && (p.id ? painter.current?.find(p.id) : painter.current?.pick(p.x, p.y))) || null;
-    if (p?.touch && t) p.id = t.id;
-    else if (p?.touch) at.current = null;
+    if (p?.by === "touch" && t) p.id = t.id;
+    else if (p?.by === "touch") at.current = null;
     painter.current?.point(t ? t.id : null);
+    v.dataset.on = t ? "1" : "0";
     el.hidden = !t;
-    if (!p || !t) return;
-    el.textContent = pointWords(t);
+    if (!p || !t) return "";
+    const words = pointWords(t);
+    el.textContent = words;
     el.style.left = `${Math.max(4, Math.min(v.clientWidth - el.offsetWidth - 4, p.x - el.offsetWidth / 2))}px`;
     el.style.top = `${p.y - el.offsetHeight - 12 > 2 ? p.y - el.offsetHeight - 12 : p.y + 18}px`;
-  }, []);
+    return words;
+  }, [under]);
   const onPoint = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
-    at.current = { x: e.clientX - r.left, y: e.clientY - r.top, touch: e.pointerType === "touch" };
+    at.current = { x: e.clientX - r.left, y: e.clientY - r.top, by: e.pointerType === "touch" ? "touch" : "mouse" };
     point();
   };
+  const steps = useSteps(
+    () => painter.current?.ids() ?? [],
+    (id) => {
+      const p = id === null ? null : painter.current?.where(id);
+      if (p && id !== null) at.current = { x: p.x, y: p.y, by: "keys", id };
+      else if (at.current?.by === "keys") at.current = null;
+      return point();
+    },
+    (id, el) => onOpen({ kind: "tx", id }, el),
+  );
   // a finger that lifts has not gone elsewhere: its line stays until the next touch
   const onLeave = (e: React.PointerEvent) => {
     if (e.type === "pointerleave" && e.pointerType === "touch") return;
@@ -1262,7 +1330,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   React.useEffect(() => {
     if (at.current) at.current.id = undefined;
   }, [face]);
-  React.useEffect(point, [point, face, drawn]);
+  React.useEffect(() => void point(), [point, face, drawn]);
 
   const onKey = (e: React.KeyboardEvent) => {
     const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number | undefined>)[e.key];
@@ -1285,8 +1353,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
   const pic = drawn && info.pic;
   const rest = pic ? restWords(pic) : "";
   const tops = geo && pic ? labelTops(geo, nextEndRows(geo, pic)) : null;
-  const waits = pic ? pic.txs.filter((t) => t.waits).length : 0;
-  const word = waits ? waitWords(waits, answer?.tip != null && height !== null && answer.tip >= height) : info.word;
+  const word = (pic && waitWord(pic.txs.filter((t) => t.waits).length, { tip: tipHeight, newest, settled })) || info.word;
   const lip = drawn ? `lip · the median · ${fig.median}` : "";
   const narrow = geo !== null && geo.w < NARROW_W;
   const collar = drawn ? `collar · the limit · ${(drawn.limit / 1000).toFixed(1)} KB` : "";
@@ -1369,7 +1436,20 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
               </span>
             ))
           : null}
+        {pic?.txs.length ? (
+          <button
+            type="button"
+            className="mm-over"
+            data-mm-field-open=""
+            aria-label="Transactions in the field: the arrow keys step through them, Enter opens one"
+            {...steps.on}
+            onClick={(e) => steps.press(e, under()?.id)}
+          />
+        ) : null}
         <span className="mm-tip" ref={tip} hidden />
+        <span className="sr-only" role="status">
+          {steps.said}
+        </span>
       </div>
 
       <div className="mm-foot">

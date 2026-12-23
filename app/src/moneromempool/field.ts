@@ -19,7 +19,8 @@
  *
  * WHAT LEFT WAITS (MM-3, XMRIRISH-20261222-32). A block takes its transactions out
  * of the queue answer seconds before the page hears of the block. Until a block's
- * own list says which ones it mined, they keep their seats: `waitingSet`.
+ * own list says which ones it mined, they keep their seats: `waitingSet`. How long,
+ * when two blocks come together, is `waitOver` (MM-4, XMRIRISH-20261222-36).
  */
 
 import { DASH, TIER_LABELS, blockName, fI, fKB, pendingWeight, tierRank, type QueueAnswer } from "./model.ts";
@@ -181,6 +182,41 @@ export function waitingSet(d: Drawn, left: readonly DrawnTx[]): Drawn {
     nextGrains: null,
     rest: { txs: d.rest.txs + d.txs.length - rows, weight: d.rest.weight + d.weight - weight, unlisted: d.rest.unlisted && rows === d.txs.length },
   };
+}
+
+/** What the page knows about the blocks that may hold what has left. */
+export interface Blocks {
+  /** The newest answer's `tip`: there may be a block the page has not heard of yet. */
+  tip: number | null;
+  newest: number | null;
+  /** Up to this height every block's list has come, has failed, or is not going to be read. */
+  settled: number | null;
+}
+/** Whether a list is still to come that could name what left. Null when no answer says how far the chain is. */
+const listToCome = (b: Blocks): boolean | null => (b.tip === null ? null : (b.settled ?? 0) < Math.max(b.tip, b.newest ?? 0));
+
+/** One that left the pool. */
+export interface Left {
+  /** When, ms. */
+  at: number;
+  /** The newest block the page knew of then. */
+  known: number | null;
+  /** Another answer has come since the first one without it. */
+  later: boolean;
+}
+/**
+ * Whether nothing can explain any more why `x` left. A list ends the wait of its
+ * own transactions only (`flightList`); the others wait for the lists of all blocks
+ * the newest answer knows of. The pool and the tip can come from two nodes, and the
+ * second may be behind, so the first answer without `x` does not decide.
+ *
+ * Where no answer names a tip, the lists of all blocks since it left decide, and
+ * only the minute where the page did not know the newest block then.
+ */
+export function waitOver(x: Left, b: Blocks, now: number): boolean {
+  if (now - x.at > REMEMBER_MS) return true;
+  if (b.tip === null) return x.known !== null && b.settled !== null && b.settled > x.known && b.settled >= (b.newest ?? 0);
+  return x.later && !listToCome(b);
 }
 
 /**
@@ -419,6 +455,8 @@ export function stateWord(s: { drawn: boolean; face: Face; reduced: boolean; dra
 
 /** The same word while `n` transactions wait: `took` when the node already has a block that the page has not. */
 export const waitWords = (n: number, took: boolean): string => (took ? `a block took ${fI(n)} · waiting for it` : `${fI(n)} left · waiting for the block`);
+/** …and "" when every list that could name them is in. */
+export const waitWord = (n: number, b: Blocks): string => (n && listToCome(b) !== false ? waitWords(n, b.tip !== null && b.newest !== null && b.tip > b.newest) : "");
 
 export interface Tally {
   txs: number;
@@ -497,5 +535,5 @@ export function faceLabel(face: Face, height: string, f: Figures, words: string)
 
 /** The one line shown for the transaction under the pointer. */
 export function pointWords(t: DrawnTx): string {
-  return `${t.id.slice(0, 10)}… · ${t.rate === null ? DASH : fI(t.rate)} pcn/wt · ${fKB(t.weight)} KB · ${tierName(t.rank)} · ${t.waits ? "left the pool" : t.block === 1 ? "next block" : blockName(t.block)}`;
+  return `${t.id.slice(0, 10)}… · ${t.rate === null ? DASH : fI(t.rate)} pcn/wt · ${fI(t.weight)} wt · ${tierName(t.rank)} · ${t.waits ? "left the pool" : t.block === 1 ? "next block" : blockName(t.block)}`;
 }

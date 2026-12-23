@@ -8,6 +8,8 @@
  * button counts what has changed since. Leaving it, or that button, brings it up
  * to date. It is drawn when an answer comes, never by the page's second.
  *
+ * It holds still as well while a row that was opened from it is in the inspector.
+ *
  * Each row is memoised on plain values, so an answer costs the rows that changed
  * and not the 1,500 that can be open.
  */
@@ -18,7 +20,7 @@ import { DASH, fAge, fI, fXMR, type QueueAnswer, type QueueRow, type TierLabel }
 import { MORE_ROWS, buildGroups, changedSince, changedWords, fFee, openedFor, pendingFees, rangeWords, rateBar, seenBy, sentenceOf, shownOf } from "./list";
 import { LANE_FULL_WORDS, lastOf } from "./track";
 import type { Following } from "./Lane";
-import { Chip, Tier, bring, scrollPage } from "./bits";
+import { Chip, Tier, bring, scrollPage, type OnOpen } from "./bits";
 
 /** An answer and when it came, unix s. */
 export interface List {
@@ -97,6 +99,9 @@ export interface GridProps {
   track: Following["track"];
   stop: Following["stop"];
   leaveRow: Following["leaveRow"];
+  onOpen: OnOpen;
+  /** A row of it is in the inspector. */
+  reading: boolean;
   /** The row whose `track` was refused. */
   full: string | null;
   /** How many more rows each group was asked for. Kept by the parent, so that a break in the lists does not fold them. */
@@ -167,7 +172,7 @@ const parts = (rows: readonly QueueRow[]): (readonly QueueRow[])[] =>
 /** Where the focus goes once the next rows stand: a row, or a group's button. */
 type Next = { row: string; centre?: boolean } | { group: string } | null;
 
-const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, link, track, stop, leaveRow, full, opened, setOpened }: GridProps) {
+const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, link, track, stop, leaveRow, onOpen, reading, full, opened, setOpened }: GridProps) {
   /** The list that stands while the table is read. */
   const [held, setHeld] = React.useState<List | null>(null);
   const [active, setActive] = React.useState<string | null>(null);
@@ -196,11 +201,20 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
 
   /** Someone reads it: what is drawn now stays. */
   const hold = () => setHeld((h) => h ?? drawn);
+  const open = React.useRef(reading);
+  open.current = reading;
   /** Nobody does any more. */
   const letGo = () => {
+    if (open.current) return;
     setHeld(null);
     leaveRow();
   };
+  React.useEffect(() => {
+    // a click that comes without a pointer or the focus, as some screen readers send one, holds it too
+    if (reading) hold();
+    else if (!over.current && !box.current?.contains(document.activeElement)) letGo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time one of its rows is opened, and once when the inspector goes on to something else
+  }, [reading]);
 
   React.useEffect(() => {
     const now = newest.current;
@@ -251,10 +265,9 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
     if (e.ctrlKey || e.metaKey || e.altKey || !(e.target instanceof Element)) return;
     const here = e.target.closest("[data-mm-row], [data-mm-open]");
     if (!here || !box.current) return;
-    if (e.key === "t" && e.target === here && rowOf(here)) {
-      toggle(rowOf(here) as string, true);
-      return;
-    }
+    const row = e.target === here ? rowOf(here) : null;
+    if (row && e.key === "t") return toggle(row, true);
+    if (row && e.key === "Enter") return onOpen({ kind: "tx", id: row }, here as HTMLElement);
     const all = [...box.current.querySelectorAll<HTMLElement>("[data-mm-row], [data-mm-open]")];
     const i = all.indexOf(here as HTMLElement);
     const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
@@ -310,8 +323,11 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
       }}
       onKeyDown={onKeyDown}
       onClick={(e) => {
-        const id = e.target instanceof Element && e.target.closest("[data-mm-act]") ? rowOf(e.target) : null;
-        if (id) toggle(id);
+        const on = e.target as Element;
+        const id = rowOf(on);
+        if (!id) return;
+        if (on.closest("[data-mm-act]")) toggle(id);
+        else onOpen({ kind: "tx", id }, on.closest("[data-mm-row]") as HTMLElement);
       }}
     >
       <div className="mm-pw">
@@ -440,7 +456,7 @@ export function Table({ list, unlisted, note, follow, ...rest }: TableProps) {
             {note}
           </span>
         ) : null}
-        {list?.answer.total ? <span className="mm-keys">arrow keys move · t tracks</span> : null}
+        {list?.answer.total ? <span className="mm-keys">arrow keys move · Enter opens · t tracks</span> : null}
       </div>
       {!list ? (
         <p className="mm-fc-words" data-mm-table-words="">
