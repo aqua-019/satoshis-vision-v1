@@ -4,7 +4,12 @@
  * XMRIRISH-20261221-24), and beside the chain the projected block in its three
  * faces (MM-2, XMRIRISH-20261221-31; `Field.tsx` paints it), on live data.
  * MM-3 (XMRIRISH-20261222-32) adds the find box, the tracked lane, the fee tiers
- * and the pending table, each in its own file.
+ * and the pending table, each in its own file. MM-4 (XMRIRISH-20261222-36) adds who
+ * mined each block, and the inspector, which says what is known about whatever is
+ * opened (`Inspector.tsx`).
+ *
+ * THE ROOT IS THE SCROLLER, and it holds two things: `.mm-main`, whose width every
+ * cell is laid out by, and the inspector over or beside it.
  *
  * Reached ONLY through `/live/mempool?mm=1` (pages/MempoolPage.tsx), as its own
  * lazy chunk with its own stylesheet; nothing links to it. Every rule in
@@ -36,15 +41,20 @@ import { useMoneroLive } from "@/data/DataContext";
 import { readReducedMotion } from "@/design/useReducedMotion";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { R } from "../../scripts/routes.mjs";
-import { useMmReads } from "./reads";
+import { useLookups, useMmReads, type Kept } from "./reads";
 import { ProjectedCell, fieldLink } from "./Field";
-import { Chip, bring } from "./bits";
+import { Chip, Pip, bring, reach, useRoving, type OnOpen, type Open } from "./bits";
+import { DEFAULT_SHAPE, TX_SHAPES } from "./list";
 import { Find } from "./Find";
+import { Inspector, useInspected } from "./Inspector";
 import { Lane, useLane } from "./Lane";
+import type { Facts } from "./Sheet";
 import { Table } from "./Table";
 import { Tiers } from "./Tiers";
+import { MARK_WORDS, whoMined, whoWords, type Who } from "./who";
 import {
   DASH,
+  RIBBON_MINED,
   UNAVAILABLE_WORDS,
   buildPage,
   fAge,
@@ -192,7 +202,8 @@ function BandView({ band }: { band: Band | null }) {
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 
-function Mined({ s, agg, unlock }: { s: MinedSlab; agg: Agg; unlock: number }) {
+function Mined({ s, agg, unlock, who }: { s: MinedSlab; agg: Agg; unlock: number; who: Who }) {
+  const { mark, name } = whoWords(who);
   const style: CSSVars = { "--fill": s.fill === null ? 0 : s.fill.toFixed(3), "--heat": (s.heat ?? 0).toFixed(3) };
   return (
     <div
@@ -235,15 +246,18 @@ function Mined({ s, agg, unlock }: { s: MinedSlab; agg: Agg; unlock: number }) {
             <b data-mm-k="delta">{s.delta}</b>
           </span>
         </span>
-        <span>
-          {s.payouts ? <span data-mm-k="payouts">{s.payouts}</span> : null}
-          {s.payouts && s.audit ? " " : null}
-          {s.audit ? (
+        {/* a name alone would sound like a proof: the slab's label says how it is known */}
+        <span className="mm-by" data-mm-who={who.how} aria-hidden="true">
+          {mark ? <Pip mark={mark} /> : null}
+          <span data-mm-k="who">{name}</span>
+        </span>
+        {s.audit ? (
+          <span>
             <span className="mm-aud" data-mm-audit={s.audit.src}>
               ▲<b data-mm-k="up">{s.audit.up}</b> ▼<b data-mm-k="down">{s.audit.down}</b>
             </span>
-          ) : null}
-        </span>
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -340,6 +354,34 @@ function endStroke(el: HTMLElement) {
 
 const and = (ns: readonly number[]): string => (ns.length < 2 ? ns.join() : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
 
+/** What a slab opens. */
+const openOf = (it: Exclude<RibbonItem, { kind: "divider" }>): Open => (it.kind === "mined" ? { kind: "block", height: it.height } : { kind: "next", n: it.kind === "projected" ? 1 : 2 });
+const same = (a: Open | null, b: Open): boolean => (a?.kind === "block" && b.kind === "block" ? a.height === b.height : a?.kind === "next" && b.kind === "next" && a.n === b.n);
+
+/** The button over a slab or a cell. One of its row is a stop for the Tab key. */
+function Over({ what, open, label, describedby, stop, tab, onOpen }: {
+  what: Open;
+  open: Open | null;
+  label: string;
+  describedby?: string;
+  stop: string;
+  tab: 0 | -1;
+  onOpen: OnOpen;
+}) {
+  return (
+    <button
+      type="button"
+      className="mm-over"
+      data-stop={stop}
+      tabIndex={tab}
+      aria-label={label}
+      aria-describedby={describedby}
+      aria-current={same(open, what) || undefined}
+      onClick={(e) => onOpen(what, e.currentTarget)}
+    />
+  );
+}
+
 function Ribbon({
   items,
   newest,
@@ -349,6 +391,9 @@ function Ribbon({
   assumptionsId,
   holds,
   found,
+  miners,
+  open,
+  onOpen,
 }: {
   items: RibbonItem[];
   newest: number | null;
@@ -360,7 +405,16 @@ function Ribbon({
   holds: ReadonlyMap<number, readonly number[]>;
   /** The block find was asked for. A new object each time. */
   found: { height: number } | null;
+  /** Who mined each block of the ribbon, by height. */
+  miners: ReadonlyMap<number, Who>;
+  /** What the inspector shows. */
+  open: Open | null;
+  onOpen: OnOpen;
 }) {
+  const roving = useRoving(
+    items.flatMap((it) => (it.kind === "divider" ? [] : [it.key])),
+    reach,
+  );
   const ref = React.useRef<HTMLDivElement>(null);
   const pos = React.useRef(new Map<string, number>());
   const lastNewest = React.useRef<number | null>(null);
@@ -412,8 +466,8 @@ function Ribbon({
       className="mm-rib"
       ref={ref}
       role="list"
-      aria-label="Block ribbon: queued, projected, then the last eleven mined blocks"
-      tabIndex={0}
+      aria-label="Block ribbon: queued, projected, then the last eleven mined blocks. The arrow keys move between them, Enter opens one"
+      {...roving.on}
       data-strokes="0"
       data-median={medianAt === null ? "none" : "ok"}
       style={medianAt === null ? undefined : ({ "--med": medianAt.toFixed(4) } as CSSVars)}
@@ -427,8 +481,10 @@ function Ribbon({
             </div>
           );
         }
+        const over = { what: openOf(it), open, stop: it.key, tab: roving.tab(it.key), onOpen };
         if (it.kind === "mined") {
           const ns = holds.get(it.height);
+          const who = miners.get(it.height) as Who;
           return (
             <div
               key={it.key}
@@ -438,11 +494,11 @@ function Ribbon({
               data-tracked={ns?.join()}
               data-found={found?.height === it.height ? 1 : undefined}
               role="listitem"
-              aria-label={it.label + (ns ? `; holds tracked ${and(ns)}` : "")}
               title={it.audit ? it.audit.title : undefined}
               onAnimationEnd={onEnd}
             >
-              <Mined s={it} agg={agg} unlock={unlock} />
+              <Mined s={it} agg={agg} unlock={unlock} who={who} />
+              <Over {...over} label={`${it.label}; ${whoWords(who).label}${ns ? `; holds tracked ${and(ns)}` : ""}`} />
             </div>
           );
         }
@@ -454,18 +510,18 @@ function Ribbon({
               data-key={it.key}
               data-kind="projected"
               role="listitem"
-              aria-label={it.label}
-              aria-describedby={it.state === "ok" ? assumptionsId : undefined}
               title={it.title || undefined}
               onAnimationEnd={onEnd}
             >
               <Projected s={it} agg={agg} />
+              <Over {...over} label={it.label} describedby={it.state === "ok" ? assumptionsId : undefined} />
             </div>
           );
         }
         return (
-          <div key={it.key} className="mm-it" data-key={it.key} data-kind="queued" role="listitem" aria-label={it.label} onAnimationEnd={onEnd}>
+          <div key={it.key} className="mm-it" data-key={it.key} data-kind="queued" role="listitem" onAnimationEnd={onEnd}>
             <Queued s={it} />
+            <Over {...over} label={it.label} />
           </div>
         );
       })}
@@ -473,15 +529,21 @@ function Ribbon({
   );
 }
 
-function ForecastRow({ cells }: { cells: ForecastCell[] }) {
+/** A cell with something in it opens that block. */
+function ForecastRow({ cells, open, onOpen }: { cells: ForecastCell[]; open: Open | null; onOpen: OnOpen }) {
+  const roving = useRoving(
+    cells.flatMap((c) => (c.w > 0 ? [String(c.n)] : [])),
+    bring,
+  );
   return (
-    <div className="mm-fc" role="list" aria-label="Fee forecast for the next eight blocks, minimum fee per weight unit (model)">
+    <div className="mm-fc" role="list" aria-label="Fee forecast for the next eight blocks, minimum fee per weight unit (model)" {...roving.on}>
       {cells.map((c) => (
         <div role="listitem" key={c.n} data-mm-fc={c.n} title={c.title} style={{ "--w": c.w.toFixed(3) } as CSSVars}>
           <b data-mm-k="floor">{c.floor}</b>
           <span>
             +{c.n} <span data-mm-k="weight">{c.weight}</span>
           </span>
+          {c.w > 0 ? <Over what={{ kind: "next", n: c.n }} open={open} label={`open projected ${c.title}`} stop={String(c.n)} tab={roving.tab(String(c.n))} onOpen={onOpen} /> : null}
         </div>
       ))}
     </div>
@@ -493,10 +555,20 @@ function ForecastRow({ cells }: { cells: ForecastCell[] }) {
 /** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by the door. */
 export default function MoneroMempool({ unlock }: { unlock: number }) {
   const data = useMoneroLive();
-  const newest = data.blocks.length ? data.blocks[0].height : null;
-  const reads = useMmReads(newest);
+  const top = data.blocks[0] ?? null;
+  const newest = top?.height ?? null;
+  const kept: Kept = React.useRef(() => false);
+  const look = useLookups(data.blocks, kept);
+  const reads = useMmReads(top, look.block, kept);
+  const follow = useLane(reads, newest, look);
+  const inspected = useInspected(follow);
+  const { open, show } = inspected;
+  const about = React.useRef<string | number | null>(null);
+  const shown = open?.kind === "tx" ? open.id : open?.kind === "block" ? open.height : null;
+  kept.current = (what) => what === about.current || what === shown || follow.lane.some((t) => t.id === what);
   const now = useNow();
   const [agg, setAgg] = React.useState<Agg>("median");
+  const [shape, setShape] = React.useState(DEFAULT_SHAPE);
   const [link] = React.useState(fieldLink);
   const [goal, setGoal] = React.useState<{ id: string } | null>(null);
   const [found, setFound] = React.useState<{ height: number } | null>(null);
@@ -551,9 +623,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const { market } = data.status;
   const price = market.at !== null && data.price > 0 ? data.price : null;
 
-  // the pool's answer can know a newer block than the block list: confirmations are counted from that one
-  const tip = Math.max(newest ?? 0, answer?.tip ?? 0) || null;
-  const follow = useLane(reads, newest);
+  const miners = new Map(data.blocks.slice(0, RIBBON_MINED).map((b) => [b.height, whoMined(reads.names, now, b.height, b.hash)]));
   const inBlocks = follow.lane.flatMap((t) => (t.height === null ? [] : [[t.height, t.n] as const]));
   const inBlocksSig = inBlocks.join(";");
   const holds = React.useMemo(() => {
@@ -564,6 +634,24 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   }, [inBlocksSig]);
   const onRow = React.useCallback((id: string) => setGoal({ id }), []);
   const onBlock = React.useCallback((height: number | null) => setFound(height === null ? null : { height }), []);
+  const facts: Facts = {
+    now,
+    newest,
+    unlock,
+    refS,
+    refWords: page.mean === null ? "the network's target" : "the mean of the recorded blocks",
+    blocks: data.blocks,
+    median: data.blockWeightMedian > 0 ? data.blockWeightMedian : null,
+    reads,
+    follow,
+    answer,
+    unlisted,
+    note: answer ? note : "",
+    held: ageNote(qs),
+    price,
+    shape: TX_SHAPES[shape],
+    onOpen: show,
+  };
 
   return (
     <PageShell width="fluid">
@@ -571,6 +659,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
       MoneroMempool
     </h1>
     <div className="mm" data-mm-root="" data-queue={page.queue.kind}>
+    <div className="mm-main">
       <Strip cells={page.strip} />
 
       <div className="mm-chr">
@@ -590,13 +679,15 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         <Find
           answer={answer}
           blocks={data.blocks}
-          newest={tip}
+          newest={newest}
           staleAt={blocksStaleAt}
           now={now}
-          look={follow.look}
+          look={look}
           follow={follow}
+          about={about}
           onRow={onRow}
           onBlock={onBlock}
+          onOpen={show}
         />
       </div>
 
@@ -623,13 +714,21 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             fill = weight ÷ the limit · heat = median fee · band = every tx by fee tier · dashed = the median · ▲ added ▼ left
             out against the projection
           </p>
+          <p className="mm-gl mm-marks" data-mm-marks="">
+            mined by:{" "}
+            {MARK_WORDS.map(([mark, words]) => (
+              <span key={mark}>
+                <Pip mark={mark} /> {words}
+              </span>
+            ))}
+          </p>
           <p className="mm-gl" data-mm-bases>
             Pending rates are fee ÷ weight (pcn/wt), from the queue model. Mined rates are fee ÷ blob bytes (pcn/B), from the
             recorded fee rows. The two are never mixed.
           </p>
-          <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} holds={holds} found={found} />
+          <Ribbon items={page.ribbon} newest={page.newest} agg={agg} unlock={unlock} medianAt={page.medianAt} assumptionsId={assumptionsId} holds={holds} found={found} miners={miners} open={open} onOpen={show} />
           {page.forecast.kind === "cells" ? (
-            <ForecastRow cells={page.forecast.cells} />
+            <ForecastRow cells={page.forecast.cells} open={open} onOpen={show} />
           ) : (
             <p className="mm-fc-words" data-mm-fc-words>
               {page.forecast.words}
@@ -652,7 +751,6 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
           </details>
           <Lane
             follow={follow}
-            newest={tip}
             now={now}
             unlock={unlock}
             refS={refS}
@@ -660,6 +758,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             listAt={reads.queue.last?.at ?? 0}
             unlisted={unlisted}
             held={ageNote(qs)}
+            onOpen={show}
           />
         </section>
         <ProjectedCell
@@ -669,9 +768,11 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
           note={note}
           height={next}
           mined={reads.mined}
+          settled={reads.settled}
           tracks={follow.tracks}
           link={link}
           chip={MODEL_CHIP}
+          onOpen={show}
         />
       </div>
 
@@ -684,6 +785,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         price={price}
         priceNote={price !== null && market.at !== null && market.phase === "stale" ? `price ${fAge(now - market.at / 1000)} old` : ""}
         link={link}
+        shape={shape}
+        onShape={setShape}
       />
       <Table
         list={answer ? reads.queue.last : null}
@@ -694,7 +797,11 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
         tracks={follow.tracks}
         goal={goal}
         link={link}
+        onOpen={show}
+        reading={inspected.reading}
       />
+    </div>
+    <Inspector inspected={inspected} f={facts} />
     </div>
     </PageShell>
   );

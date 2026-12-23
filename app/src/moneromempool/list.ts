@@ -171,8 +171,8 @@ export function pendingFees(a: QueueAnswer): number | null {
   return s;
 }
 
-/** `1–22 of 137 · by fee` */
-export const rangeWords = (a: QueueAnswer, shown: number): string => `${shown ? `1–${fI(shown)}` : "0"} of ${fI(a.total)} · by fee`;
+/** `22 of 137 shown · by fee`: the rows on show are not the first 22, because each group shows its own first ones. */
+export const rangeWords = (a: QueueAnswer, shown: number): string => `${fI(shown)} of ${fI(a.total)} shown · by fee`;
 
 const ordinal = (n: number): string => fI(n) + (n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th"));
 

@@ -6,7 +6,7 @@
 import * as React from "react";
 import type { FieldLink } from "./Field";
 import { fI, tierRank, type QueueAnswer } from "./model";
-import { DEFAULT_SHAPE, TX_SHAPES, UNITS, buildTiers, costOf, rateIn, type TierCard, type Unit } from "./list";
+import { TX_SHAPES, UNITS, buildTiers, costOf, rateIn, type TierCard, type Unit } from "./list";
 import { Chip, Tier } from "./bits";
 
 export interface TiersProps {
@@ -22,23 +22,29 @@ export interface TiersProps {
   price: number | null;
   priceNote: string;
   link: FieldLink;
+  /** `your tx`: its place in `TX_SHAPES`. The inspector goes by it too. */
+  shape: number;
+  onShape(i: number): void;
 }
 
-/** What it costs, in XMR and in dollars. */
-function Cost({ words }: { words: string }) {
+/** What it costs, in XMR and in dollars, or in XMR alone where the rate above it is in dollars already. */
+function Cost({ words, unit }: { words: string; unit: Unit }) {
   const [xmr, usd] = words.split(" · ");
   return (
     <p className="mm-cost" data-mm-k="cost">
       {xmr}
-      <i className="mm-dot"> · </i>
-      <span>{usd}</span>
+      {unit === "usd" ? null : (
+        <>
+          <i className="mm-dot"> · </i>
+          <span>{usd}</span>
+        </>
+      )}
     </p>
   );
 }
 
-export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, height, price, priceNote, link }: TiersProps) {
+export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, height, price, priceNote, link, shape, onShape }: TiersProps) {
   const [unit, setUnit] = React.useState<Unit>("wt");
-  const [shape, setShape] = React.useState(DEFAULT_SHAPE);
   const [over, setOver] = React.useState<number | null>(null);
   const id = React.useId();
   const { weight } = TX_SHAPES[shape];
@@ -62,7 +68,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
     );
   };
   return (
-    <section className="mm-cell mm-tiers" aria-labelledby={`${id}-t`} data-mm-tiers={view?.kind ?? "none"}>
+    <section className="mm-cell mm-tiers" aria-labelledby={`${id}-t`} data-mm-tiers={view?.kind ?? "none"} data-unit={unit}>
       <div className="mm-hd">
         <h2 className="mm-t" id={`${id}-t`}>
           fee tiers
@@ -95,7 +101,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
                 <p className="mm-big" data-mm-k="rate">
                   {rate(view.cards[0])}
                 </p>
-                <Cost words={costOf(view.cards[0].rate, weight, price)} />
+                <Cost words={costOf(view.cards[0].rate, weight, price)} unit={unit} />
               </div>
               <ul className="mm-rates" aria-label="The four rates">
                 {view.cards.map((c) => (
@@ -123,7 +129,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
                   <p className="mm-big" data-mm-k="rate">
                     {rate(c)}
                   </p>
-                  <Cost words={costOf(c.rate, weight, price)} />
+                  <Cost words={costOf(c.rate, weight, price)} unit={unit} />
                   <span className="mm-share" role="img" aria-label={c.share === null ? "share of the pending weight unknown" : `${Math.round(c.share * 100)}% of the pending weight`}>
                     <i />
                   </span>
@@ -133,7 +139,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
           )}
           <div className="mm-your">
             <label htmlFor={`${id}-s`}>your tx</label>
-            <select id={`${id}-s`} value={shape} onChange={(e) => setShape(Number(e.currentTarget.value))} data-mm-shape="">
+            <select id={`${id}-s`} value={shape} onChange={(e) => onShape(Number(e.currentTarget.value))} data-mm-shape="">
               {TX_SHAPES.map((s, i) => (
                 <option key={s.name} value={i}>
                   {s.name} · {fI(s.weight)} wt

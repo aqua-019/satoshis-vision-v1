@@ -6,12 +6,16 @@
  * address, the title, the history, storage or the console. A reload forgets it.
  * What a transaction's state is, and when the node may be asked about it, is
  * decided in `track.ts`; the requests are in `reads.ts`.
+ *
+ * The transaction that is open in the inspector is followed here as well, whether it
+ * is tracked or not (`guest`). Nobody asks the node about it unless it is tracked.
  */
 
 import * as React from "react";
 import type { Track } from "./Field";
+import type { Blocks } from "./field";
 import type { QueueAnswer } from "./model";
-import { nowS, useLookups, type Lookups, type MmReads } from "./reads";
+import { nowS, type Lookups, type MmReads } from "./reads";
 import {
   LANE_FULL_WORDS,
   NONE_TO_TRY_WORDS,
@@ -20,6 +24,7 @@ import {
   laneNews,
   laneSee,
   laneState,
+  lastOf,
   measuresOf,
   railOf,
   sightedWords,
@@ -28,15 +33,19 @@ import {
   type LaneState,
   type Tracked,
 } from "./track";
-import { Chip, Tier } from "./bits";
+import { Chip, Tier, type OnOpen } from "./bits";
 
 /** Where a press came from, so that a refusal is written where it was made. */
-export type From = "row" | "find" | "lane";
+export type From = "row" | "find" | "lane" | "open";
 export interface Following {
   lane: readonly Tracked[];
+  /** The open transaction, with everything the page knows about it. `n` is 0. */
+  guest: Tracked | null;
   /** The same array until one is added or removed. */
   tracks: readonly Track[];
   look: Lookups;
+  /** How far the chain and its lists have come. */
+  chain: Blocks;
   /** `id`: what was asked for. A new object for each try. */
   refused: { from: From; id: string | null; words: string } | null;
   /** `last`: the row it was picked from, if a row was. */
@@ -46,14 +55,17 @@ export interface Following {
   stop(id: string): void;
   /** The table is let go: what one of its rows was told has been read. */
   leaveRow(): void;
+  /** `id` was opened, out of block `height` where there is one. Null: none is open. Says whether the page has a row of it. */
+  visit(id: string | null, height?: number): boolean;
 }
 
-export function useLane(reads: MmReads, newest: number | null): Following {
+/** `newest`: the newest block of the block list. */
+export function useLane(reads: MmReads, newest: number | null, look: Lookups): Following {
   const [lane, setLane] = React.useState<readonly Tracked[]>([]);
+  const [guest, setGuest] = React.useState<Tracked | null>(null);
   const [refused, setRefused] = React.useState<Following["refused"]>(null);
   const current = React.useRef(lane);
   current.current = lane;
-  const look = useLookups(newest, current);
   const { asked, tx, renew } = look;
 
   const { last } = reads.queue;
@@ -63,6 +75,12 @@ export function useLane(reads: MmReads, newest: number | null): Following {
   );
   /** What the page itself can say, shown at once and kept a moment later. */
   const seen = React.useMemo(() => laneSee(lane, page), [lane, page]);
+  const visitor = React.useMemo(() => guest && laneSee([guest], page)[0], [guest, page]);
+  React.useEffect(() => {
+    if (visitor !== guest) setGuest((g) => g && laneSee([g], page)[0]);
+  }, [visitor, guest, page]);
+  const now = React.useRef({ page, newest, saw: reads.saw, visitor });
+  now.current = { page, newest, saw: reads.saw, visitor };
 
   React.useEffect(() => {
     if (seen !== lane) {
@@ -77,13 +95,15 @@ export function useLane(reads: MmReads, newest: number | null): Following {
 
   const ways = React.useMemo(() => {
     const track: Following["track"] = (id, from, last = null) => {
-      const next = laneAdd(current.current, id, last);
+      const { visitor } = now.current;
+      const known = visitor?.id === id ? visitor : null;
+      const next = laneAdd(current.current, id, last, known);
       setRefused(next ? null : { from, id, words: LANE_FULL_WORDS });
       if (!next) return;
       renew(id);
       // a second press can come before this one is drawn, and so can an update made without it
       current.current = next;
-      setLane((l) => laneAdd(l, id, last) ?? l);
+      setLane((l) => laneAdd(l, id, last, known) ?? l);
     };
     return {
       track,
@@ -100,13 +120,29 @@ export function useLane(reads: MmReads, newest: number | null): Following {
       leaveRow() {
         setRefused((r) => (r?.from === "row" ? null : r));
       },
+      visit(id: string | null, height?: number) {
+        setRefused((r) => (r?.from === "open" ? null : r));
+        if (id === null) {
+          setGuest(null);
+          return false;
+        }
+        const { page, newest, saw } = now.current;
+        const { answer } = page;
+        const i = answer ? answer.rows.findIndex((r) => r.txid === id) : -1;
+        const row = saw.get(id);
+        const last = answer && i >= 0 ? lastOf(answer, i, newest) : row ? { row, place: "", source: row.by, newest: null } : null;
+        const known = current.current.find((t) => t.id === id) ?? { id, last, here: i >= 0, left: null, height: null, lock: null };
+        setGuest({ ...known, n: 0, ...(height && known.height === null ? { height, here: false } : null) });
+        return known.last !== null;
+      },
     };
   }, [renew]);
 
   const sig = lane.map((t) => `${t.n}${t.id}`).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the lane is a new array with every answer; its numbers and ids are not
   const tracks = React.useMemo(() => lane.map(({ n, id }) => ({ n, id })), [sig]);
-  return { lane: seen, tracks, look, refused, ...ways };
+  const chain: Blocks = { tip: page.answer?.tip ?? null, newest, settled: reads.settled };
+  return { lane: seen, guest: visitor, tracks, look, chain, refused, ...ways };
 }
 
 /** `seen`, `+2`, `+1`, `mined`, ten ticks and `3/10`. The state beside it says the same in words. */
@@ -140,8 +176,6 @@ function RailView({ t, state, modelled, unlock }: { t: Tracked; state: LaneState
 
 export interface LaneProps {
   follow: Following;
-  /** The newest block that the block list or the pool's answer knows of. */
-  newest: number | null;
   now: number;
   unlock: number;
   /** Seconds a block: the page's mean, or the target. */
@@ -153,18 +187,19 @@ export interface LaneProps {
   unlisted: string;
   /** How old the list is, once it is worth saying. */
   held: string;
+  onOpen: OnOpen;
 }
 
 /** How long the hidden status line keeps what it said: a place in the pool is soon another one. */
 const NEWS_MS = 6_000;
 
-export function Lane({ follow, newest, now, unlock, refS, answer, listAt, unlisted, held }: LaneProps) {
-  const { lane, look, refused, stop, tryOne } = follow;
+export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held, onOpen }: LaneProps) {
+  const { lane, look, chain, refused, stop, tryOne } = follow;
   const titleId = React.useId();
   const box = React.useRef<HTMLElement>(null);
   const rows = lane.map((t) => {
     const asked: Asked | undefined = look.asked.get(t.id);
-    return { n: t.n, id: t.id, t, asked, state: laneState(t, asked, { newest, now, unlock, ref: refS, unlisted, listAt }) };
+    return { n: t.n, id: t.id, t, asked, state: laneState(t, asked, { ...chain, now, unlock, ref: refS, unlisted, listAt }) };
   });
 
   // each change of state is said once, and so is each refusal, wherever it was made. `k`: the same words again are new ones
@@ -231,9 +266,9 @@ export function Lane({ follow, newest, now, unlock, refS, answer, listAt, unlist
             return (
               <li key={t.id} className="mm-lr" data-mm-tracked={t.n} data-state={state.kind} data-now={state.now ? 1 : 0}>
                 <b className="mm-n">{t.n}</b>
-                <span className="mm-id">
+                <button type="button" className="mm-id" data-mm-lane-open="" aria-label={`open tracked ${t.n}, ${t.id.slice(0, 10)}`} onClick={(e) => onOpen({ kind: "tx", id: t.id }, e.currentTarget)}>
                   {t.id.slice(0, 10)} … {t.id.slice(-4)}
-                </span>
+                </button>
                 <span className="mm-lt">
                   <Tier tier={m.tier} />
                 </span>

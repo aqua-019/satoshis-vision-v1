@@ -12,10 +12,10 @@
  *                                       the mined slabs' weight/count/age/Δ
  *   /api/xmr/mempool/queue            → MEMPOOL, FEE, BLOCK FILL, the queued
  *                                       and projected slabs, the forecast
- *   /api/feeds?src=blockrecord        → payouts, the recorded audit, the mean
- *                                       block interval
+ *   /api/feeds?src=blockrecord        → the recorded audit, the mean block interval
  *   /api/feeds?src=blockfees          → a mined slab's fees, rate and band
  *   /api/xmr/block/<h> (one a block)  → the session audit (`auditSession`)
+ * Who mined a block is `who.ts`'s, from /api/feeds?src=blockattr.
  *
  * ── REAL OR AN EM-DASH ───────────────────────────────────────────────────
  * Every figure below is a value some source reported, or arithmetic on such
@@ -124,6 +124,8 @@ export interface QueueModel {
   medianWeight: number;
   maxWeight: number;
   refWeight: number;
+  /** The block reward without fees, piconero, or null when the answer does not say. */
+  baseReward: number | null;
   rule: string;
   assumptions: string[];
 }
@@ -140,7 +142,8 @@ export interface QueueAnswer {
   beyond: { txCount: number; weight: number } | null;
   /** Four, slow to fastest; null when the node gave no estimate (or there is no model to place them in). */
   tiers: QueueTier[] | null;
-  /** The chain's tip when the route read the pool, or null: it does not say so yet on every base. */
+  /** The newest block when the route read the pool, as ONE node gave it, or null when none did. It says that a
+   *  block took what has just left. It is never shown, and no confirmation is counted from it (I-08). */
   tip: number | null;
 }
 export type QueueParse =
@@ -190,6 +193,7 @@ export function parseQueue(raw: unknown): QueueParse {
       medianWeight: m.median_weight,
       maxWeight: m.max_weight,
       refWeight: m.ref_weight,
+      baseReward: pcn(m.base_reward),
       rule: typeof m.rule === "string" ? m.rule : "",
       assumptions: [...(m.assumptions as string[])],
     };
@@ -742,8 +746,7 @@ export interface MinedSlab {
   txs: string;
   age: string;
   delta: string;
-  payouts: string | null;
-  audit: { src: "session" | "recorded"; up: string; down: string; title: string } | null;
+  audit: { src: "session" | "recorded"; up: string; down: string; facts: string; title: string } | null;
   band: Band | null;
   label: string;
 }
@@ -831,17 +834,19 @@ function bandWords(b: Band | null): string {
   return `; by fee tier ${n.map((x, r) => `${fI(x)} ${TIER_LABELS[3 - r]}`).join(", ")}`;
 }
 
-function auditTitle(src: "session" | "recorded", a: Audit, height: number): string {
+export function auditFacts(a: Audit): string {
   const v = (x: number | null) => (x === null ? DASH : fI(x));
-  return `Block ${fI(height)} audit (${src === "session" ? "this session" : "recorded"}): projected ${v(a.projected)} · matched ${v(a.matched)} · left out ${v(a.leftOut)} · pulled ${v(a.pulled)} · unseen ${v(a.unseen)} · projection ${fAge(a.age)} old`;
+  return `projected ${v(a.projected)} · matched ${v(a.matched)} · left out ${v(a.leftOut)} · pulled ${v(a.pulled)} · unseen ${v(a.unseen)} · projection ${fAge(a.age)} old`;
 }
 
+/** The block's audit: this session's own before the recorded one. */
 export function auditMark(height: number, session: Audit | undefined, rec: BlockRecRow | undefined): MinedSlab["audit"] {
   const pick: ["session" | "recorded", Audit] | null = session ? ["session", session] : rec?.audit ? ["recorded", rec.audit] : null;
   if (!pick) return null;
   const [src, a] = pick;
   const up = a.pulled === null || a.unseen === null ? DASH : fI(a.pulled + a.unseen);
-  return { src, up, down: fI(a.leftOut), title: auditTitle(src, a, height) };
+  const facts = auditFacts(a);
+  return { src, up, down: fI(a.leftOut), facts, title: `Block ${fI(height)} audit (${src === "session" ? "this session" : "recorded"}): ${facts}` };
 }
 
 export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null): RibbonItem[] {
@@ -918,7 +923,6 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
     const f = i.fees?.rows.get(blk.height);
     const rec = i.record?.rows.get(blk.height);
     const rate = !f ? DASH : f.txs === 0 ? "empty" : i.agg === "mean" ? (f.bytes > 0 ? fI(Math.floor(f.fees / f.bytes)) : DASH) : f.rateMedian === null ? DASH : fI(f.rateMedian);
-    const payouts = rec && rec.payouts !== null ? `${fI(rec.payouts)} payout${rec.payouts === 1 ? "" : "s"}` : null;
     const band = f ? feeBand(f) : null;
     items.push({
       kind: "mined",
@@ -934,7 +938,6 @@ export function buildRibbon(i: PageInput, qs: QueueStatus, mean: number | null):
       txs: `${fI(blk.txs)} tx`,
       age: blk.timestamp === null ? DASH : `${fAge(i.now - blk.timestamp)} ago`,
       delta: dt !== null && dt > 0 ? fClk(dt) : DASH,
-      payouts,
       audit: auditMark(blk.height, i.sessionAudits.get(blk.height), rec),
       band,
       label: `Block ${fI(blk.height)}, ${conf} confirmation${conf === 1 ? "" : "s"}, ${weight === null ? DASH : fKB(weight)} KB, ${fI(blk.txs)} transactions${bandWords(band)}`,

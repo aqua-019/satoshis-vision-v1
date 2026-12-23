@@ -9,6 +9,7 @@
  */
 
 import * as React from "react";
+import type { Open, OnOpen } from "./bits";
 import { fAge, type QueueAnswer } from "./model";
 import { nowS, type Lookup, type Lookups } from "./reads";
 import {
@@ -16,8 +17,10 @@ import {
   FIND_WARNING,
   FIND_WORDS,
   aheadWords,
+  blockFacts,
   blockWords,
   chainWords,
+  droppedWords,
   failedWords,
   findHere,
   gaugeOf,
@@ -25,40 +28,42 @@ import {
   noneHereWords,
   pendingWords,
   readEntry,
+  type FeedBlock,
   type FoundBlock,
 } from "./track";
 import type { Following } from "./Lane";
 
-/** What the live feed holds of a block. */
-export interface FeedBlock {
-  height: number;
-  hash: string;
-  txs: number;
-  sizeKB: number;
-  timestamp: number | null;
-}
-
 export interface FindProps {
   answer: QueueAnswer | null;
   blocks: readonly FeedBlock[];
-  /** The newest block that the block list or the pool's answer knows of. */
+  /** The newest block of the block list: the only one that confirmations are counted from. */
   newest: number | null;
   /** When the block list was last read, unix s, once that read is an old one. */
   staleAt: number | null;
   now: number;
   look: Lookups;
   follow: Following;
+  /** Set to the id or the height that the line is about: what was heard about it is kept while the line stands. */
+  about: React.MutableRefObject<string | number | null>;
   /** A pending transaction was found: show its row. */
   onRow(id: string): void;
   /** A block was found: ring its slab. Null: ring none. */
   onBlock(height: number | null): void;
+  onOpen: OnOpen;
 }
 
-/** `id`: the answer is about a transaction, or about an id that may still turn out to be one. */
 interface Said {
-  words: string;
+  /** The line, with the confirmations up to a newest block. */
+  words: (newest: number | null) => string;
+  /** The newest block when it was said. */
+  newest: number | null;
+  /** The block it is about, or that holds what it is about. */
+  height?: number | null;
   at: number;
+  /** It is about a transaction, or about an id that may still turn out to be one. */
   id?: string;
+  /** What `open` shows. Nothing where nothing was found. */
+  open?: Open;
 }
 
 const failed = (l: Lookup<unknown>): string => failedWords(ASK_GAP_S - (nowS() - l.at));
@@ -67,15 +72,18 @@ const failed = (l: Lookup<unknown>): string => failedWords(ASK_GAP_S - (nowS() -
 const typing = (e: Element | null): boolean =>
   !!e?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") || !!document.querySelector("[role='dialog']");
 
-export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow, onBlock }: FindProps) {
+export function Find({ answer, blocks, newest, staleAt, now, look, follow, about, onRow, onBlock, onOpen }: FindProps) {
   const [text, setText] = React.useState("");
   const [said, setSaid] = React.useState<Said | null>(null);
+  about.current = said?.id ?? said?.height ?? null;
   const box = React.useRef<HTMLInputElement>(null);
   const warnId = React.useId();
   /** Counts finds and edits, so that a late answer to an older entry is dropped. */
   const turn = React.useRef(0);
   const tip = React.useRef(newest);
   tip.current = newest;
+  // the line stays as it was said, but for confirmations that nobody could count then
+  if (said?.height && newest !== null && newest >= said.height && said.height > (said.newest ?? 0)) setSaid({ ...said, newest });
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -109,20 +117,21 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow
     clear();
     const mine = turn.current;
     const live = () => turn.current === mine;
-    const say = (words: string, id?: string) => {
-      if (live()) setSaid({ words, id, at: nowS() });
+    const say = (words: string | Said["words"], more: Partial<Said> = {}) => {
+      if (live()) setSaid({ words: typeof words === "string" ? () => words : words, newest: tip.current, at: nowS(), ...more });
     };
     const block = (b: FoundBlock) => {
-      say(blockWords(b, tip.current, nowS()));
-      if (live()) onBlock(b.height);
+      const { height } = b;
+      // it has no confirmations, and at its height another block would open
+      if (b.dropped) return say(droppedWords(height));
+      const at = nowS();
+      say((n) => blockWords(b, n, at), { height, open: { kind: "block", height } });
+      if (live()) onBlock(height);
     };
-    const held = (height: number): FoundBlock | null => {
-      const b = blocks.find((x) => x.height === height);
-      return b ? { height, txs: b.txs, weight: b.sizeKB > 0 ? Math.round(b.sizeKB * 1000) : null, timestamp: b.timestamp } : null;
-    };
+    const held = (height: number) => blockFacts(height, blocks, look.blocks.get(height));
     const row = (id: string) => {
       onRow(id);
-      say(pendingWords(id, answer) ?? "", id);
+      say(pendingWords(id, answer) ?? "", { id, open: { kind: "tx", id } });
     };
 
     switch (e.kind) {
@@ -133,8 +142,8 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow
       case "other":
         return say(FIND_WORDS[e.kind]);
       case "height": {
-        // where the pool's answer knows the newest one, the block list's age does not matter
-        if (newest && e.height > newest) return say(aheadWords(e.height, newest, staleAt === null || answer?.tip === newest ? null : nowS() - staleAt));
+        // one node may have it already: then it is asked, and its word on the height goes no further than that
+        if (newest && e.height > newest && e.height > (answer?.tip ?? 0)) return say(aheadWords(e.height, newest, staleAt === null ? null : nowS() - staleAt));
         const b = held(e.height);
         if (b) return block(b);
         say(FIND_WORDS.asking);
@@ -154,17 +163,19 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow
         const t = await look.tx(e.hex);
         // the box has changed since: this entry is not asked about any further
         if (!live()) return;
-        if (typeof t.got === "object") return say(chainWords(t.got, tip.current), e.hex);
-        if (t.got === "failed") return say(failed(t));
+        const tx = t.got;
+        if (typeof tx === "object") return say((n) => chainWords(tx, n), { height: tx.height, id: e.hex, open: { kind: "tx", id: e.hex } });
+        if (tx === "failed") return say(failed(t));
         const b = await look.block(e.hex);
         if (typeof b.got === "object") return block(b.got);
         // a payment sent a moment ago reads like this, so it can be tracked too
-        return b.got === "none" ? say(FIND_WORDS.none, e.hex) : say(failed(b));
+        return b.got === "none" ? say(FIND_WORDS.none, { id: e.hex }) : say(failed(b));
       }
     }
   };
 
   const gauge = gaugeOf(text);
+  const { open } = said ?? {};
   const n = said?.id ? follow.tracks.find((t) => t.id === said.id)?.n : undefined;
   return (
     <>
@@ -214,7 +225,7 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow
           {FIND_WARNING}
         </span>
         <span className="mm-said" role="status" data-mm-said="">
-          {said?.words}
+          {said?.words(said.newest)}
         </span>
         {said && now - said.at >= 60 ? <span className="mm-dim">answered {fAge(now - said.at)} ago</span> : null}
         {said?.id ? (
@@ -232,9 +243,14 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, onRow
                 follow.track(said.id as string, "find");
               }}
             >
-              {said.words === FIND_WORDS.none ? "track anyway" : "track"}
+              {open ? "track" : "track anyway"}
             </button>
           )
+        ) : null}
+        {open ? (
+          <button type="button" className="mm-btn" data-mm-find-open="" onClick={(e) => onOpen(open, e.currentTarget)}>
+            open
+          </button>
         ) : null}
         {said?.id && follow.refused?.from === "find" ? (
           <span className="mm-note" data-mm-refused="find">

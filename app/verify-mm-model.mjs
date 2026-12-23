@@ -23,6 +23,11 @@
    WHAT THEY CANNOT SEE: whether the page draws and asks what these decide.
    `verify-mm-list` does that in a browser.
 
+   Sections 29 to 34 (MM-4, XMRIRISH-20261222-36) do the same for who mined a block
+   (`who.ts`), the first sightings (`seen.ts`), the wait when two blocks come
+   together, and what the inspector says (`insp.ts`, `track.ts`). Its pages, its
+   focus and its requests are `verify-mm-insp`'s.
+
    Every fixture is a literal. Nothing here is random and nothing reads a clock. */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -38,7 +43,7 @@ import {
 import {
   PAD, TILE_COLS,
   drawnSet, geometryOf, seatOf, strengthOf, txAtSeat, nextEndRows, labelTops, tileParts, flightList, layoutHash,
-  restWords, stateWord, figuresOf, faceLabel, pointWords, waitingSet, waitWords, joinSeat, markTops, placeBeside,
+  restWords, stateWord, figuresOf, faceLabel, pointWords, waitingSet, waitWords, waitOver, waitWord, joinSeat, markTops, placeBeside,
 } from './src/moneromempool/field.ts';
 import {
   DEFAULT_SHAPE, MORE_ROWS, TX_SHAPES,
@@ -48,7 +53,14 @@ import {
   FIND_WARNING, FIND_WORDS,
   readEntry, gaugeOf, failedWords, findHere, manyWords, noneHereWords, aheadWords, parseFoundBlock, parseChainTx, blockWords, pendingWords, chainWords,
   laneAdd, laneSee, lastOf, askDue, laneState, measuresOf, sightedWords, railOf, laneNews,
+  blockFacts, confirmationsOf, droppedWords, fUTC, keepRead, lockWords, replaced,
 } from './src/moneromempool/track.ts';
+import { ATTR_FIELDS, CLAIM_FIELDS, MARK_WORDS, namesDue, parseNames, payoutWords, whoMined, whoWords } from './src/moneromempool/who.ts';
+import { NO_SIGHTINGS, sighted } from './src/moneromempool/seen.ts';
+import {
+  MOSAIC_COLS, blockSeat, curveMarks, curveScale, curveSteps, curveY, dotsOf, fBand, fDur, fExact, feeRowWords, fewWords, fieldTiles, funnelOf, gq, intervalWords, mosaicOf, mosaicShapes, nextFacts,
+  rctWords, rewardOf, seatWords, slotsOf, tileWords, unlockOf,
+} from './src/moneromempool/insp.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
 
 const require = createRequire(import.meta.url);
@@ -333,11 +345,11 @@ R.group('8 · mined slabs — node figures, fee rows, never a neighbour\'s value
   R.ok(m0.fees === fXMR(500_000_000) && m0.rate === fI(40_000), `H: fees ${m0.fees} XMR, rate ${m0.rate} pcn/B (the fee row's median)`);
   R.ok(byH(buildPage(input({ agg: 'mean' })), H).rate === fI(Math.floor(500_000_000 / 10_000)), 'MEAN prints fees ÷ bytes on a mined slab');
   R.ok(m1.rate === 'empty' && m1.band.total === 0, 'a block with no transactions reads "empty"');
-  R.ok(m2.fees === DASH && m2.rate === DASH && m2.band === null && m2.payouts === null && m2.audit === null,
+  R.ok(m2.fees === DASH && m2.rate === DASH && m2.band === null && m2.audit === null,
     'H−2 has no fee row and no record row: em-dashes and no band, never a neighbour\'s value');
   R.ok(m3.fees === fXMR(80_000_000), 'H−3 keeps its own fee row');
   R.ok(m4.delta === DASH, 'a Δ that is not positive is an em-dash');
-  R.ok(m1.payouts === '717 payouts' && m0.payouts === '1 payout', 'payouts come from the block record');
+  R.ok(input().record.rows.get(H - 1).payouts === 717 && !JSON.stringify(mined(p)).includes('payout'), "a block's payouts are in its record, for the inspector, and on no slab");
   R.ok(m0.band.ranks.join('') === '00123' && m0.band.total === 5,
     `mined bands come from n3..n0, highest tier first (${m0.band.ranks.join('')})`);
   R.ok(m0.heat > 0 && m0.heat === heatOf(40_000) && byH(p, H - 2).heat === null, `heat is from the fee row's median rate (${m0.heat.toFixed(3)}), and none with no row`);
@@ -353,8 +365,8 @@ R.group('8 · mined slabs — node figures, fee rows, never a neighbour\'s value
   const noLimit = byH(buildPage(input({ weightLimit: 0 })), H);
   R.ok(noLimit.fill === null, 'with no limit there is no fill, not a full or an empty one');
   const off = buildPage(input({ record: null, fees: null }));
-  R.ok(mined(off).every((x) => x.fees === DASH && x.rate === DASH && x.payouts === null && x.audit === null && x.band === null),
-    'both record feeds unavailable: every fee, rate, payout, audit and band is absent');
+  R.ok(mined(off).every((x) => x.fees === DASH && x.rate === DASH && x.audit === null && x.band === null),
+    'both record feeds unavailable: every fee, rate, audit and band is absent');
   R.ok(!JSON.stringify(p).includes('PoolNameMustNotAppear'), 'no pool name reaches the page model');
   R.ok(tierRank('fastest') === 0 && tierRank('slow') === 3, 'tier rank 0 is the highest tier');
 }
@@ -443,6 +455,7 @@ R.group('13 · source — no replay data, no network in the model, no pool names
   R.ok(hits.length === 0, 'no number from the mockup\'s replay data appears in src/moneromempool/', hits.join(', '));
   R.ok(!/fetch\(|getJSON|XMLHttpRequest|Date\.now|performance\.now/.test(code['model.ts']), 'model.ts makes no request and reads no clock');
   R.ok(!/\.pool\b|pool_name/.test(code['model.ts'] + code['mm.tsx']), 'neither the model nor the page reads a pool name');
+  R.ok(!/pool_name|\bsources\b|viewKey/.test(Object.values(code).join('\n')), "and no file of the page reads `pool_name`, the claims' `sources` or a view key");
   R.ok(!/Math\.random/.test(Object.values(code).join('\n')), 'no Math.random()');
   R.ok(files.includes('Field.tsx') && !/(fill|stroke)Text/.test(Object.values(code).join('\n')), 'no text is drawn on a canvas: neither fillText nor strokeText');
   // walk the sheet: every selector outside @keyframes must start at the root class
@@ -688,7 +701,7 @@ R.group('21 · the words — the state, the foot, the label, the pointer');
     'the canvas label says the figures in words, by tier', faceLabel('block', '3,800,001', f, ''));
   R.ok(/: nothing pending$/.test(faceLabel('tiles', '3,800,001', e, 'nothing pending')) && /of the 12 listed: /.test(faceLabel('block', '1', figuresOf(answerOf({ truncated: true })), '')), 'with no picture it says why, and a cut list says how many it counts');
   const d = drawnSet(answerOf({ rows: [row(1, 1, 3_000, 900_000, 'fastest'), row(2, 3, 4_500, 1_234, null), row(3, null, 2_000, 9, 'slow')] }));
-  R.ok(d.txs.map(pointWords).join(' / ') === `${id(1).slice(0, 10)}… · 900,000 pcn/wt · 3.0 KB · fastest · next block / ${id(2).slice(0, 10)}… · 1,234 pcn/wt · 4.5 KB · no tier · block +3 / ${id(3).slice(0, 10)}… · 9 pcn/wt · 2.0 KB · slow · past block +8`,
+  R.ok(d.txs.map(pointWords).join(' / ') === `${id(1).slice(0, 10)}… · 900,000 pcn/wt · 3,000 wt · fastest · next block / ${id(2).slice(0, 10)}… · 1,234 pcn/wt · 4,500 wt · no tier · block +3 / ${id(3).slice(0, 10)}… · 9 pcn/wt · 2,000 wt · slow · past block +8`,
     'the pointer line: ten characters of the id, the rate, the weight, the tier, the block', d.txs.map(pointWords).join(' / '));
 }
 
@@ -799,7 +812,7 @@ R.group('25 · the pending table — the groups, what is shown, and the foot');
   R.ok(pendingFees(plain) === sum, 'the pending fees are the sum of every listed fee');
   const hole = rawQueue(); hole.txs[2].fee = null;
   same([answerOf({ truncated: true }), answerOf({ complete: false }), answerOf({ complete: null }), okQ(hole)].map(pendingFees), [null, null, null, null], 'a part of the sum is not given as the sum: not for a cut list, a list read in part, or one with a fee missing');
-  same([rangeWords(plain, 12), rangeWords(answerOf({ truncated: true }), 22), rangeWords(answerOf({ rows: [] }), 0)], ['1–12 of 12 · by fee', '1–22 of 4,200 · by fee', '0 of 0 · by fee'], 'the foot counts what is shown, of everything pending');
+  same([rangeWords(plain, 12), rangeWords(answerOf({ truncated: true }), 22), rangeWords(answerOf({ rows: [] }), 0)], ['12 of 12 shown · by fee', '22 of 4,200 shown · by fee', '0 of 0 shown · by fee'], 'the foot counts what is shown, of everything pending');
   const xmr = (sum / 1e12).toFixed(4);
   const single = answerOf({ rows: [row(1, 1, 2_000, 500_000)] });
   same([sentenceOf(plain, [{ n: 1, seat: 2 }, { n: 3, seat: 11 }]), sentenceOf(single, []), sentenceOf(answerOf({ rows: light(3, 1, 1) }), [{ n: 2, seat: 3 }]), sentenceOf(answerOf({ truncated: true }), []), sentenceOf(answerOf({ rows: [] }), []), sentenceOf(answerOf({ model: false }), [])], [
@@ -856,7 +869,7 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
 {
   const none = new Map();
   const see = (over = {}) => ({ answer: plain, at: T0, newest: H, mined: none, asked: none, ...over });
-  const say9 = (over = {}) => ({ newest: H, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
   const due = (over = {}) => ({ newest: H, settled: H, now: T0, ...over });
   const A = (over = {}) => ({ at: T0, newest: H, got: 'none', busy: false, ...over });
   const at = (l, i = 0) => l[i];
@@ -878,6 +891,9 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   'pending, left, mined, 1 to 10 of 10, unlocked');
   same(asks.filter(Boolean).length, 0, `and in all ${asks.length} of those states nobody is asked about it`);
   R.ok(laneSee(l, see({ answer: plain, newest: H + 3 })) === l, 'a late answer that still lists a mined one does not bring it back');
+  // the list of the block that has it, and an answer from a moment before that still has it, in one look
+  const both = at(laneSee(laneSee(laneAdd([], id(101)), see()), see({ newest: H + 1, mined: new Map([[H + 1, [id(101)]]]) })));
+  same([both.height, both.here, laneState(both, undefined, say9({ newest: H + 1 })).kind], [H + 1, false, 'mined'], "and where both are there at once, the block's own list counts and not the pool's answer");
 
   // the first block that comes has only others, the second has it
   const away = (over) => at(laneSee(laneSee(laneAdd([], id(101)), see()), see({ answer: later(), at: T0 + 3, ...over })));
@@ -931,6 +947,7 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   const [mem] = laneSee(laneAdd([], id(101)), see());
   const chain = A({ got: { ...inPool, height: H - 2 } });
   same([measuresOf(mem, undefined), measuresOf(u, chain), measuresOf(u, A())], [{ rate: '200,000 pcn/wt', size: '30,000 wt', tier: 'normal' }, { rate: '20,039 pcn/B', size: '1,536 B', tier: null }, { rate: '—', size: '—', tier: null }], 'what was pending here keeps weight and pcn/wt; what only the chain knows has bytes and pcn/B');
+  same([{ ...mem, last: { ...mem.last, row: { ...mem.last.row, rate: null } } }, u].map((t) => measuresOf(t, A({ got: { ...inPool, fee: null } })).rate), ['— pcn/wt', '— pcn/B'], 'a rate that nobody gave is an em-dash and not a zero, in either unit');
   const [here] = laneSee(laneAdd([], id(101)), see({ answer: answerOf({ source: 'first_seen' }) }));
   same([sightedWords(mem, undefined, T0), sightedWords(here, undefined, T0), sightedWords(u, chain, T0), sightedWords(u, A(), T0)], ['received 3 m ago', 'seen here 3 m ago', 'received 3 m ago', 'seen here —'], '`received` when the time is the node\'s, `seen here` when it is this site\'s');
   const rail = (t, s, model = true) => { const r = railOf(t, s, model, CONF_UNLOCK); return `${r.mid} ${r.stage} ${r.ticks} ${r.count}`; };
@@ -954,6 +971,337 @@ R.group('28 · the marks — where a number, a label and the rate line stand');
   const d = drawnSet(answerOf({ rows: [row(1, 1, 3_000, 900), row(2, 1, 3_000, 500), row(3, 2, 3_000, 800), row(4, null, 3_000, 10)] }));
   same([{ rate: 600, block: 1 }, { rate: 500, block: 1 }, { rate: 100, block: 1 }, { rate: 900, block: 2 }, { rate: 5, block: 4 }, { rate: 5, block: null }].map((t) => joinSeat(d, t)), [30, 60, 60, 60, 90, 120], 'a tier joins before the first row that comes after it, by block and then by rate');
   R.ok(joinSeat(drawnSet(answerOf({ rows: [...light(100, 1, 1), ...light(110, 2, 1001)] })), { rate: 1, block: 3 }) === null, 'and nowhere when that is past what is drawn');
+}
+
+/* ══ 29-34 · who mined it, first sightings, and the inspector (MM-4) ══════ */
+
+const ADDRESS = `4${'A1b2C3d4E5'.repeat(9)}Fake`;
+const HASH = 'ab'.repeat(32);
+const REGISTRY = [{ id: 'alder', name: 'Alder', site: 'alder.example', address: ADDRESS, source: null }, { id: 'aspen', name: 'Aspen', site: 'aspen.example', address: 'too short', source: 'https://aspen.example/proof' }];
+const LISTS = [{ id: 'birch', name: 'Birch', site: 'birch.example' }, { id: 'p2pool', name: 'P2Pool', site: 'p2pool.io' }];
+/** The feed, with something in it that no page may show. */
+const rawNames = (rows, claimed = [], over = {}, claims = {}) => ({
+  source: 'blockattr', status: 'live', updatedAt: T0, rule: ['r'], fields: [...ATTR_FIELDS], rows, registry: REGISTRY, summary: {}, viewKey: 'PLANTED',
+  claims: { status: 'live', updatedAt: T0, rule: ['r'], fields: [...CLAIM_FIELDS], rows: claimed, pools: LISTS, sources: [{ id: 'p2poolMain', kind: 'observer', name: 'P2Pool observer, main', address: 'https://observer.example/PLANTED', lastOk: T0, listed: 20, ok: true }], summary: {}, ...claims }, ...over,
+});
+const attrRow = (h, evidence, pool = null, outputs = 1) => [h, pool, evidence, null, outputs, null, null, null, null];
+const claimRow = (h, how, pool = null, hash = HASH) => [h, hash.slice(0, 16), pool, how, T0];
+const held = (raw, at = T0) => ({ feed: parseNames(raw), at });
+const BY = { viewkey: 'alder', shape: 'p2pool', list: 'birch', sidechain: 'p2pool' };
+
+R.group('29 · who mined a block — the evidence, its order and its words');
+{
+  const who = (evidence, how, now = T0) => whoMined(held(rawNames([attrRow(H, evidence, BY[evidence] ?? null, 717)], how === undefined ? [] : [claimRow(H, how, BY[how] ?? null)])), now, H, HASH);
+  const said = (w) => `${w.how}${w.pool ? ` ${w.pool.name}` : ''}`;
+  // every pair of what the rows and what the claims can say. A claims row with `how` null says that nobody claims it
+  const PAIRS = {
+    viewkey: ['viewkey Alder', 'viewkey Alder', 'viewkey Alder', 'viewkey Alder', 'viewkey Alder'],
+    shape: ['shape P2Pool', 'sidechain P2Pool', 'list Birch', 'disputed', 'shape P2Pool'],
+    null: ['nobody', 'sidechain P2Pool', 'list Birch', 'disputed', 'nobody'],
+  };
+  for (const [evidence, want] of Object.entries(PAIRS)) {
+    same([undefined, 'sidechain', 'list', 'disputed', null].map((how) => said(who(evidence === 'null' ? null : evidence, how))), want, `${evidence === 'null' ? 'no evidence' : evidence} in the rows, against no claims row, a side chain, a list, a dispute, and an empty one: ${want.join(' · ')}`);
+  }
+  R.ok(who('viewkey', 'disputed').pool?.name === 'Alder' && whoWords(who('viewkey', 'disputed')).how === 'proven · view key', 'a block that a view key proves stays proven when its claims row says `disputed`');
+
+  const all = [who('viewkey'), who(null, 'sidechain'), who(null, 'list'), who('shape'), who(null, 'disputed'), who(null), whoMined(null, T0, H, HASH), who('viewkey', undefined, T0 + 481), whoMined(held(rawNames([attrRow(H, null)])), T0, H - 1, HASH)].map(whoWords);
+  same(all.map((w) => [w.mark, w.name, w.label, w.how, w.say]), [
+    ['proof', 'Alder', 'mined by Alder, proven by view key', 'proven · view key', ''],
+    ['proof', 'P2Pool', 'mined by P2Pool, proven by its side chain', 'proven · side chain', 'The key and the root that P2Pool publishes for this block both fit it.'],
+    ['claim', 'Birch', 'claimed by Birch', "claimed · the pool's own list", 'Birch lists this block as its own. Nothing on the block proves it.'],
+    ['form', 'P2Pool', "P2Pool, inferred from the block's form", 'inferred · its form', 'It has the form P2Pool builds. The proof usually follows within ten minutes.'],
+    ['none', 'unattributed', 'unattributed, more than one pool has a claim to it', '', 'More than one pool has a claim to this block, so none is named.'],
+    ['none', 'unattributed', 'unattributed', '', 'No pool has a claim to it. A name can come minutes or hours after the block, and some miners publish nothing.'],
+    [null, '—', 'miner: not looked at yet', '', 'not looked at yet'],
+    [null, '—', 'miner: the recorded names are unavailable', '', 'the recorded names are unavailable'],
+    [null, '—', 'miner: the recorded names do not go back that far', '', 'the recorded names do not go back that far'],
+  ], 'each kind of evidence has its own mark and words');
+  R.ok(all.slice(2).every((w) => w.mark !== 'proof' && !/proven|mined by/.test(w.name + w.label + w.how)) && !/solo/i.test(JSON.stringify([all, MARK_WORDS])), "what is no proof has neither a proof's mark nor its words, and `Solo` stands nowhere");
+  same(MARK_WORDS, [['proof', 'proven'], ['claim', "the pool's own claim"], ['form', 'inferred from its form'], ['none', 'no pool named']], "the ribbon's legend names the four marks");
+
+  same([who('viewkey', undefined, T0 + 480).how, who('viewkey', undefined, T0 + 481).how, whoMined(held(rawNames([])), T0, H, HASH).how, whoMined({ feed: null, at: T0 }, T0, H, HASH).how], ['viewkey', 'out', 'unread', 'out'], 'an answer counts for eight minutes; a block without a row is not looked at yet, which is not the same as a feed that is out');
+  const gap = held(rawNames([attrRow(H - 1, null), attrRow(H - 3, null)]));
+  same([H, H - 1, H - 2, H - 3, H - 4].map((h) => whoMined(gap, T0, h, HASH).how), ['unread', 'nobody', 'unread', 'nobody', 'old'], 'a block above the recorded rows or between them may still be looked at; one below them all will not, and is told apart');
+  const half = held(rawNames([attrRow(H, 'viewkey', 'alder'), attrRow(H - 1, 'shape', 'p2pool'), attrRow(H - 2, null)], [], {}, { status: 'unavailable' }));
+  same([H, H - 1, H - 2].map((h) => whoMined(half, T0, h, HASH).how), ['viewkey', 'shape', 'out'], 'with the claims half out nobody can say that no pool claims a block');
+  same([HASH, 'cd'.repeat(32), HASH.toUpperCase(), null].map((hash) => whoMined(held(rawNames([attrRow(H, null)], [claimRow(H, 'list', 'birch')])), T0, H, hash).how), ['list', 'nobody', 'list', 'list'], 'a claim on another block at that height says nothing about this one');
+
+  // rows that say what they cannot: each is dropped alone
+  const odd = parseNames(rawNames(
+    [attrRow(H, 'viewkey', 'p2pool'), attrRow(H - 1, 'viewkey', 'birch'), attrRow(H - 2, 'shape', 'alder'), attrRow(H - 3, null, 'alder'), attrRow(H - 4, 'viewkey', 'alder', 0), attrRow(H - 5, 'list', 'birch'), [H - 6], attrRow(H - 7, 'viewkey', 'alder')],
+    [claimRow(H, 'list', 'p2pool'), claimRow(H - 1, 'sidechain', 'birch'), claimRow(H - 2, 'disputed', 'birch'), claimRow(H - 3, 'list', 'nobody'), claimRow(H - 4, 'viewkey', 'alder'), claimRow(H - 5, 'list', 'birch', 'XY'), claimRow(H - 7, 'list', 'birch')]));
+  same([[...odd.rows.keys()], [...odd.claims.keys()]], [[H - 7], [H - 7]], 'a row with evidence, a pool or a count that cannot be is dropped, and the others stay');
+  same([null, {}, rawNames([], [], { status: 'unavailable' }), rawNames([], [], { fields: ATTR_FIELDS.slice(1) })].map(parseNames), [null, null, null, null], 'a feed that is not live, or has other fields, is no answer');
+  same(parseNames(rawNames([], [], {}, { fields: ['height'] })).claims, null, 'claims with other fields are out, alone');
+
+  const names = parseNames(rawNames([attrRow(H, 'viewkey', 'alder')], [claimRow(H, 'disputed')]));
+  const flat = JSON.stringify(names, (_, v) => (v instanceof Map ? [...v] : v));
+  R.ok(flat.includes(ADDRESS) && !/PLANTED|observer/.test(flat), 'nothing of `claims.sources` is taken over, and no field that nobody expected');
+
+  // the server's own answer, with every evidence a row can have against every claim there can be on it
+  const claimsCore = require('../api/_claims-core.js');
+  const wire = (x) => JSON.parse(JSON.stringify(x));
+  const PROOFS = [{ pool: 'alder', evidence: 'viewkey', wallet: 0, outputs: 1, tags: '1.2', nonce: 4, mm: 0 }, { pool: 'p2pool', evidence: 'shape', wallet: null, outputs: 740, tags: '1.2.3', nonce: 9, mm: 1 }, { pool: null, evidence: null, wallet: null, outputs: 1, tags: '1.2', nonce: 8, mm: 0 }];
+  const CLAIMS = [['p2pool', 'sidechain', T0], ['kryptex', 'list', T0], [null, 'disputed', T0], [null, null, null]];
+  const every = PROOFS.flatMap((proof, i) => CLAIMS.map((claim, j) => ({ h: H - 4 * i - j, proof, claim })));
+  const attr = core.attrEnvelope({ ...core.newAttr(), rows: every.map((x) => core.attrRow(x.h, x.proof, 1)) }, core.attrRegistry([{ id: 'alder', name: 'Alder', site: 'alder.example', viewKey: 'PLANTED', wallets: [{ address: ADDRESS }], enabled: true }], 1));
+  const said9 = claimsCore.claimsEnvelope({ ...claimsCore.newClaims(), rows: every.map((x) => [x.h, HASH.slice(0, 16), ...x.claim]) }, attr.rows);
+  const theirs = parseNames(wire({ ...attr, claims: said9 }));
+  // three of the twelve claims rows say that nobody claims the block: there is nothing in them to keep
+  const tally = { blocks: 0, viewkey: 0, sidechain: 0, list: 0, shape: 0, disputed: 0, unnamed: 0 };
+  for (const x of every) {
+    const { how } = whoMined({ feed: theirs, at: T0 }, T0, x.h, HASH);
+    tally.blocks++;
+    tally[how === 'nobody' ? 'unnamed' : how]++;
+  }
+  same([tally, theirs?.rows.size, theirs?.claims?.size, theirs?.pools.get('kryptex')?.name], [said9.summary, 12, 9, 'Kryptex'], "the server's own answer parses whole, and the page finds as many blocks named by each kind of evidence as the server's own summary counts");
+  R.ok(said9.sources.length > 4 && said9.sources.every((x) => x.address && !JSON.stringify(theirs, (_, v) => (v instanceof Map ? [...v] : v)).includes(x.address)), `none of the ${said9.sources.length} addresses that its claims were read from is taken over`);
+  same([parseNames(wire({ ...core.attrDegraded([]), claims: claimsCore.claimsDegraded() })), parseNames(wire({ ...attr, claims: claimsCore.claimsDegraded() })).claims], [null, null], 'and its two degraded forms read as out: the whole feed, and the claims alone');
+
+  const page = (source, site) => parseNames(rawNames([], [], { registry: [{ id: 'x', name: 'X', site, source }] })).pools.get('x').page;
+  same([page('https://x.example/key', 'x.example'), page(null, 'x.example'), page('javascript:alert(1)', 'x.example'), page('http://x.example', 'x.example'), page(null, 'x.example/a?b'), page(null, null), parseNames(rawNames([])).pools.get('p2pool').page], ['https://x.example/key', 'https://x.example', 'https://x.example', 'https://x.example', null, null, 'https://p2pool.io'], "a pool's link is its published source, else its site, and never anything but https");
+  same([parseNames(rawNames([])).pools.get('alder').address, parseNames(rawNames([])).pools.get('aspen').address], [ADDRESS, null], 'an address is one of 95 characters or none');
+
+  const newest = { height: H, hash: HASH };
+  const due = (raw, dt, n = newest, asked = 0) => namesDue(held(raw), n, T0 + dt, asked);
+  const [named, bare, claimed] = [rawNames([attrRow(H, 'viewkey', 'alder')]), rawNames([attrRow(H, null)]), rawNames([attrRow(H, null)], [claimRow(H, 'list', 'birch')])];
+  same([namesDue(null, newest, T0, 0), due(named, 299), due(named, 300), due(claimed, 60), due(bare, 60), due(named, 60, { height: H + 1, hash: HASH })], [true, false, true, false, true, true], 'the names are due when the newest block has none, or after five minutes');
+  same([[null, 59], [null, 60], [bare, 59], [bare, 60], [named, 301]].map(([raw, dt]) => (raw ? due(raw, dt, newest, T0) : namesDue(null, newest, T0 + dt, T0))), [false, true, false, true, true], 'and they are asked for once a minute at most, whether or not an answer came');
+  same([1, 740, 1204].map(payoutWords), ['1 payout', '740 payouts', '1,204 payouts'], 'payouts are counted in words');
+}
+
+R.group('30 · first sightings — the earliest one stays, and two clocks are never mixed');
+{
+  const nobody = () => false;
+  /** Rows by number, with the time each answer gives them. */
+  const ans = (times, source = 'first_seen', over = {}) => answerOf({ source, rows: Object.entries(times).map(([n, seen]) => ({ ...row(Number(n), 1, 3_000, 900 - n), seen })), ...over });
+  const run = (steps, tracked = nobody) => {
+    let s = NO_SIGHTINGS;
+    return steps.map(([at, a]) => { const r = sighted(s, a, at, tracked); s = r.held; return r.answer; });
+  };
+  const seen = (a) => a.rows.map((r) => r.seen);
+
+  same(run([[T0, ans({ 1: T0 - 60, 2: T0 - 50 })], [T0 + 3, ans({ 1: null, 2: null })], [T0 + 6, ans({ 1: T0 + 5, 2: T0 - 55 })]]).map(seen), [[T0 - 60, T0 - 50], [T0 - 60, T0 - 50], [T0 - 60, T0 - 55]], 'an answer from a fresh server blanks nothing, and a later time never takes the place of an earlier one');
+  same(run([[T0, ans({ 1: null })], [T0 + 3, ans({ 1: null, 2: null })]]).map(seen), [[null], [null, T0 + 3]], "what an earlier whole answer did not list is seen by this page, now; what was there at the first one stays unknown");
+  same([{ truncated: true }, { complete: false }].map((over) => run([[T0, ans({ 1: T0 - 9 }, 'first_seen', over)], [T0 + 3, ans({ 1: T0 - 9, 2: null })]]).at(-1)).map(seen), [[T0 - 9, null], [T0 - 9, null]], 'after a cut list, or one read in part, the page cannot say that it was not there before');
+  same(run([[T0, ans({ 1: T0 - 60 })], [T0 + 3, ans({ 1: null, 2: null })], [T0 + 6, ans({ 1: null, 2: T0 - 2 })]]).map(seen).at(-1), [T0 - 60, T0 - 2], "the site's own earlier time replaces the page's");
+
+  const two = run([[T0, ans({ 1: T0 - 60, 2: T0 - 50 }, 'node')], [T0 + 3, ans({ 1: T0 - 58, 2: T0 - 48, 3: T0 + 2 })], [T0 + 6, ans({ 1: T0 - 60, 2: T0 - 50, 3: T0 + 1 }, 'node')]]);
+  same(two.map((a) => [a.seenSource, seen(a)]), [['node', [T0 - 60, T0 - 50]], ['node', [T0 - 60, T0 - 50, null]], ['node', [T0 - 60, T0 - 50, T0 + 1]]], "the node's times stay the node's: a time of the site's does not stand among them");
+  const over = run([[T0, ans({ 1: T0 - 60 }, 'node')], [T0 + 3, ans({ 2: T0 + 1 })], [T0 + 70, ans({ 2: T0 + 1 })]]);
+  same(over.map((a) => [a.seenSource, seen(a)]), [['node', [T0 - 60]], ['node', [null]], ['first_seen', [T0 + 1]]], 'the clock changes only when nothing in the pool has a time by the old one');
+  const kept = run([[T0, ans({ 1: T0 - 60 }, 'node')], [T0 + 3, ans({ 2: T0 + 1 })], [T0 + 63, ans({ 2: T0 + 1 })], [T0 + 64, ans({ 2: T0 + 1 })]], (x) => x === id(1));
+  same(kept.map((a) => a.seenSource), ['node', 'node', 'node', 'first_seen'], 'one that is tracked and left over a minute ago holds that clock back for nobody');
+
+  const turn = run([[T0, ans({ 1: T0 - 60, 2: T0 - 50 })], [T0 + 3, ans({ 1: T0 - 65, 2: T0 - 55, 3: T0 - 1 }, 'node')], [T0 + 6, ans({ 1: T0 - 61, 2: T0 - 50, 3: T0 - 2 })]]);
+  same(turn.map((a) => [a.seenSource, seen(a)]), [['first_seen', [T0 - 60, T0 - 50]], ['first_seen', [T0 - 60, T0 - 50, T0 + 3]], ['first_seen', [T0 - 61, T0 - 50, T0 - 2]]], "and the site's stay the site's when a node's come after them: an earlier one by the other clock takes nobody's place");
+
+  // it leaves at 3 s, one more answer comes without it `dt` later, and then it is back
+  const gone = (dt, tracked) => run([[T0, ans({ 1: T0 - 60, 2: T0 - 50 })], [T0 + 3, ans({ 2: T0 - 50 })], [T0 + 3 + dt, ans({ 2: T0 - 50 })], [T0 + 6 + dt, ans({ 1: null, 2: T0 - 50 })]], tracked).at(-1).rows[0].seen;
+  same([gone(60, nobody), gone(61, nobody), gone(6_000, (x) => x === id(1))], [T0 - 60, T0 + 67, T0 - 60], 'one that left is remembered for a minute, and for as long as it is tracked');
+  const same1 = ans({ 1: T0 - 60 });
+  R.ok(run([[T0, same1]])[0].rows[0] === same1.rows[0], 'a row whose time stands is handed on as it is');
+}
+
+R.group('31 · two blocks at once, and whose height counts');
+{
+  const x = (over = {}) => ({ at: 0, known: H, later: true, ...over });
+  const b = (tip, newest, settled) => ({ tip, newest, settled });
+  // two blocks came: the page hears of both, then reads their lists, the older first
+  const course = [b(H + 2, H, H), b(H + 2, H + 2, H), b(H + 2, H + 2, H + 1), b(H + 2, H + 2, H + 2)];
+  same(course.map((c) => waitOver(x(), c, 30_000)), [false, false, false, true], 'one that left waits until the lists of all blocks up to the newest answer\'s tip are in');
+  same(course.map((c) => waitWord(42, c)), ['a block took 42 · waiting for it', '42 left · waiting for the block', '42 left · waiting for the block', ''], 'and the state word waits with it, and no longer');
+  same([waitOver(x(), course[1], 60_000), waitOver(x(), course[1], 60_001)], [false, true], 'it waits a minute at most');
+  same([waitOver(x({ later: false }), course[3], 30_000), waitOver(x({ later: false }), b(H, H, H), 30_000), waitOver(x(), b(H, H, H), 30_000)], [false, false, true], 'the first answer without it decides nothing: its tip can be from a node that is behind');
+  same([waitOver(x(), b(H + 1, H + 2, H + 1), 30_000), waitOver(x(), b(H + 1, H + 2, H + 2), 30_000)], [false, true], 'a block that the page has and that answer has not is waited for as well');
+  same([b(null, H, H), b(null, H + 1, H), b(null, H + 1, H + 1), b(null, H + 2, H + 1)].map((c) => [waitOver(x(), c, 30_000), waitWord(3, c)]), [[false, '3 left · waiting for the block'], [false, '3 left · waiting for the block'], [true, '3 left · waiting for the block'], [false, '3 left · waiting for the block']], 'where no answer names a tip, the lists of the blocks since it left decide');
+  same([waitOver(x({ known: null }), b(null, H, H), 30_000), waitOver(x({ known: null }), b(null, H, H), 60_001), waitOver(x({ known: null }), b(H, H, H), 30_000)], [false, true, true], 'and where the block list was not there yet when it left, the first one that comes is no block since then');
+  same([waitWord(0, course[0]), waitWord(0, b(null, null, null))], ['', ''], 'with nothing waiting there is no such word');
+  const away = { n: 1, id: id(101), last: lastOf(answerOf(), 6, H), here: false, left: T0, height: null, lock: null };
+  const lane = (c, over = {}) => laneState(away, undefined, { ...c, now: T0 + 30, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0 + 27, ...over }).words;
+  const [WAITS, NONE] = ['left the pool · waiting for the block', 'left the pool · in no block seen here'];
+  same([...course.map((c) => lane(c)), lane(course[3], { listAt: T0 }), lane(course[1], { now: T0 + 61 }), lane(b(null, H, H)), lane(b(null, H + 1, H + 1))], [WAITS, WAITS, WAITS, NONE, WAITS, NONE, WAITS, NONE], 'the lane and the inspector wait for one that left by the same rule');
+
+  same([confirmationsOf(H, H), confirmationsOf(H - 9, H), confirmationsOf(H + 1, H), confirmationsOf(H, null)], [1, 10, null, null], 'confirmations count from the block list, and a height it has not reached has none');
+  const t = (height) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock: null });
+  const st = (height, newest) => laneState(t(height), undefined, { newest, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0 });
+  same([st(H, H).words, st(H + 3, H).words, st(H + 3, H).kind, railOf(t(H + 3), st(H + 3, H), true, CONF_UNLOCK).count, st(H, null).words], ['in 3,800,000 · 1 of 10 · ~18 min to go', 'in 3,800,003 · — of 10', 'mined', '—/10', 'in 3,800,000 · — of 10'], 'one mined above the block list is mined, with an em-dash for its confirmations');
+  const B = { height: H + 3, hash: HASH, tx_count: 1, tx_hashes: [id(1)], block_weight: 9_000, timestamp: T0 - 5 };
+  same([blockWords(parseFoundBlock(B, H + 3), H, T0), chainWords(parseChainTx({ txid: id(1), confirmed: true, block_height: H + 3, blob_size: 1500, fee: 30_000_000, input_count: 1, output_count: 2 }, id(1)), H)], ['block 3,800,003 · — confirmations · 1 tx · 9.0 KB · 5 s ago', 'mined in 3,800,003 · — confirmations · 1 in · 2 out · 1,500 B · 20,000 pcn/B'], "find's line says the same of a block or a transaction up there");
+}
+
+R.group('32 · the inspector: a transaction — what it still needs, its slots, its rings');
+{
+  /** The share of tries in which `k` blocks have come by `x` mean intervals: Erlang's own sum. */
+  const by = (k, x) => { let term = Math.exp(-x), sum = term; for (let i = 1; i < k; i++) { term *= x / i; sum += term; } return 1 - sum; };
+  const off = [1, 2, 3, 5, 10, 11, 17, 60, 100].flatMap((k) => [[-1.2816, 0.1], [1.2816, 0.9]].map(([z, p]) => [k, p, by(k, gq(k, z, SP) / SP)])).filter(([, p, got]) => Math.abs(got - p) > 0.004);
+  same(off, [], 'the span really holds eight tries in ten, for 1 to 100 blocks: by Erlang\'s sum, within 0.4 points');
+
+  same([45, 59.6, 65, 1230, 3599.6, 7_199, 11_220, 90_000, 172_800, 259_200].map(fDur), ['45 s', '1 m 00 s', '1 m 05 s', '20 m 30 s', '1 h 00 m', '2 h 00 m', '3 h 07 m', '25 h 00 m', '2 d', '3 d'], 'a wait in words, from seconds to days');
+  same([[13, 80], [40, 300], [765, 1748], [95, 300], [11_000, 18_000], [260_000, 350_000]].map(([a, z]) => fBand(a, z)), ['13–80 s', '40 s–5 min', '13–29 min', '2–5 min', '3–5 h', '3–4 d'], 'and a span of two, in one unit where it can be');
+
+  const at = { newest: H, now: T0, ref: SP, modelled: true };
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
+  const pend = (n) => laneSee(laneAdd([], id(n)), { answer: plain, at: T0, newest: H, mined: new Map(), asked: new Map() })[0];
+  const un = (t, over = {}, s = {}) => { const u = unlockOf(t, laneState(t, undefined, say9(over)), { ...at, ...over, ...s }); return [u.needs, u.at, u.when, u.span]; };
+  const mined1 = (height, lock = null) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock });
+  // 10 blocks of 123 s are 1,230 s; the tenth part of them is by 772 s, nine tenths by 1,748 s
+  same([un(pend(1)), un(pend(101)), un(pend(201))], [['10 blocks', '#3,800,010', '~20 m 30 s', '13–29 min'], ['11 blocks', '#3,800,011', '~22 m 33 s', '14–32 min'], ['18 or more', '—', '—', '—']], 'pending: ten blocks counted from the one it is projected into, and no date past the eighth');
+  same([un(mined1(H)), un(mined1(H - 8)), un(mined1(H - 9)), un(mined1(H + 3))], [['9 blocks', '#3,800,009', '~18 m 27 s', '11–27 min'], ['1 block', '#3,800,001', '~2 m 03 s', '13 s–5 min'], ['done', '#3,800,000', 'now', '—'], ['—', '#3,800,012', '—', '—']], 'mined: what is left of ten, down to the last one; unlocked; and one above the block list');
+  same([un(mined1(H - 20, H + 40)), un(mined1(H - 20, T0 + 12 * 86_400)), un(mined1(H - 20, T0 - 5))], [['39 blocks', '#3,800,039', '~1 h 20 m', '64–97 min'], ['its date', '—', 'in 12 d', '—'], ['done', '#3,799,989', 'now', '—']], 'a lock of its own is kept to: a height, a date, and one that is over');
+  same([un(pend(1), { unlisted: 'the pool read failed' }), un(pend(1), {}, { modelled: false }), un(pend(1), { ref: null })], [['—', '—', '—', '—'], ['—', '—', '—', '—'], ['10 blocks', '#3,800,010', '—', '—']], 'without a current list, or without a model, nothing is said; without a time a block, no time');
+
+  const slots = (t, over = {}, modelled = true) => slotsOf(t, laneState(t, undefined, say9(over)), CONF_UNLOCK, modelled).map((s) => `${s.state || '.'}${s.label}`).join(' ');
+  same([slots(pend(1)), slots(pend(101)), slots(pend(201)), slots(pend(1), {}, false)], ['cur+1 . . . . . . . . .', 'cur+2 . . . . . . . . .', 'cur>8 . . . . . . . . .', 'cur— . . . . . . . . .'], 'pending: ten empty slots, and in the first, the next one to fill, the block it is projected into');
+  same([slots(mined1(H)), slots(mined1(H - 8)), slots(mined1(H - 9)), slots(mined1(H + 3))], [
+    'on·000 cur·001 .·002 .·003 .·004 .·005 .·006 .·007 .·008 .·009', 'on·992 on·993 on·994 on·995 on·996 on·997 on·998 on·999 on·000 cur·001',
+    'done·991 done·992 done·993 done·994 done·995 done·996 done·997 done·998 done·999 done·000', '.·003 .·004 .·005 .·006 .·007 .·008 .·009 .·010 .·011 .·012',
+  ], 'mined: one slot per confirmation, the next one marked, each with the end of its height');
+  same([slots(mined1(H - 20, H + 40)), slots(mined1(H - 20, T0 + 9e6))], ['on on on cur . . . . . .', 'cur . . . . . . . . .'], 'a longer lock: a slot per tenth of it, 21 of 60 fill three, and none has a height, for it stands for several; a date fills none');
+
+  same([fExact(6e11), fExact(600_012_300_000), fExact(1e12), fExact(0), fExact(1), fExact(12_345_678_900_000)], ['0.6', '0.6000123', '1', '0', '0.000000000001', '12.3456789'], 'an amount with every decimal it has, and no zero after the last');
+  same([lockWords(null), lockWords(H + 40), lockWords(T0), lockWords(2 ** 64), fUTC(T0)], ['none', 'until block 3,800,040', 'until 2027-01-15 08:00:00 UTC', 'for good', '2027-01-15 08:00:00 UTC'], 'a lock in words: a height, a date, for good');
+  same([seatWords(plain, id(101)), seatWords(answerOf({ truncated: true }), id(1)), seatWords(plain, id(999)), rctWords(6), rctWords(5), rctWords(99), rctWords(null)], ['seat 7 of 12', 'seat 1 of 4,200', '', 'CLSAG · Bulletproofs+', 'CLSAG · Bulletproofs', '', ''], 'its seat is among everything pending, and a signature type nobody knows is not named');
+
+  const art = funnelOf([16, 11], 2);
+  const kinds = (a) => Object.fromEntries(['member', 'image', 'out', 'fee'].map((k) => [k, a.strands.filter((s) => s.kind === k).length]));
+  same([kinds(art), kinds(funnelOf([16, 16, 16, 16, 16, 16], 11)), kinds(funnelOf([16], 1)), kinds(funnelOf([], 0))], [{ member: 27, image: 2, out: 2, fee: 1 }, { member: 64, image: 4, out: 4, fee: 1 }, { member: 16, image: 1, out: 1, fee: 1 }, { member: 0, image: 0, out: 0, fee: 1 }], 'the funnel has a strand for each ring member, image and output it is given, four inputs and four outputs at the most');
+  const spread = art.strands.filter((s) => s.kind === 'member');
+  R.ok(art.strands.every((s) => Object.keys(s).join() === 'kind,p' && s.p.length === 8) && new Set(spread.slice(0, 16).map((s) => s.p.slice(4).join())).size === 1 && new Set(spread.slice(0, 16).map((s) => s.p[1])).size === 16 && spread.every((s) => s.p[0] === 6),
+    'a strand is its kind and its path: by nothing in it could one member of a ring be told from another');
+  const rings = [[16], [16, 11], [16, 16, 16], [11, 16, 16, 128]].flatMap((sizes) => { const m = funnelOf(sizes, 2).strands.filter((s) => s.kind === 'member'); return sizes.map((n) => m.splice(0, n).map((s) => s.p[1])); });
+  R.ok(rings.every((ys) => { const by = ys.slice(1).map((y, i) => y - ys[i]); return Math.max(...by) - Math.min(...by) < 1e-9 && by[0] > 0; }), `and the strands of each of ${rings.length} rings are equally far apart: none stands off from the others`);
+  /** For each dot of a kind, in ms: how long it goes from `a` px to `b` px, and from one passing of `a` to the next. */
+  const laps = (list, kind, a, b) => list.flatMap((s, i) => (s.kind !== kind ? [] : [...dotsOf(s, i, 0).keys()].map((q) => {
+    // one that never comes by, as when it stands still, is no number, and nothing below holds for it
+    const x = (t) => dotsOf(s, i, t / 1000)[q][0], pass = (at, t) => { for (const end = t + 20_000; t < end; t += 2) if (x(t) < at && x(t + 2) >= at) return t; return NaN; };
+    const first = pass(a, 0);
+    return [pass(b, first) - first, pass(a, first + 10) - first];
+  })));
+  const moving = funnelOf([16, 16], 2).strands, went = [['member', 40, 90], ['image', 130, 165], ['out', 225, 270]].map((x) => laps(moving, ...x));
+  const even = (l) => [0, 1].every((k) => { const v = l.map((x) => x[k]); return Math.max(...v) - Math.min(...v) <= 4 && Math.min(...v) > 300; });
+  same([went.map((l) => l.length), went.map(even)], [[32, 6, 6], [true, true, true]], 'one dot goes along each member of a ring, and three along each key image and output: all of a kind at one pace, again and again, so by no dot could a member be told from another either');
+  same(moving.map((s, i) => dotsOf(s, i, null).map(String)).map((l) => l.length === 1 && l[0]).filter(Boolean).length, moving.length, 'and where nothing may move, one stands on each');
+
+  // what one read of a transaction brings
+  const K = (n) => (0xe0000000 + n).toString(16).repeat(8);
+  const tx = parseChainTx({ txid: id(9), confirmed: true, block_height: H, rct_type: 6, unlock_time: 0, inputs: [{ key_image: K(1).toUpperCase(), ring_member_count: 16 }, { key_image: 'zz' }], outputs: [{ stealth_key: K(2), view_tag: 'A7' }, 7], extra_hex: `01${K(3)}` }, id(9));
+  same([tx.spends, tx.outs, tx.rct, tx.lock, tx.pub], [[{ ring: 16, image: K(1) }, { ring: null, image: null }], [{ key: K(2), tag: 'a7' }], 6, null, K(3)], 'its key images, its one-time keys and view tags, its signature type and its public key; what cannot be read is nothing');
+  const pub = (extra) => parseChainTx({ txid: id(9), confirmed: true, block_height: H, extra_hex: extra }, id(9)).pub;
+  same([pub(`020901${'11'.repeat(8)}01${K(3)}`), pub(`0321${'00'}${'22'.repeat(32)}01${K(3)}`), pub(`0402${K(4)}${K(5)}01${K(3)}`), pub(`01${K(3).slice(2)}`), pub(`ff01${K(3)}`), pub(''), pub(null)], [K(3), K(3), K(3), null, null, null, null], 'the public key is found behind a nonce, a merge mining tag and more keys, and not guessed behind anything else');
+  const t0 = { ...mined1(H), lock: null };
+  const told = (lock, height = H) => laneSee([t0], { answer: null, at: T0, newest: H, mined: new Map(), asked: new Map([[id(1), { at: T0, newest: H, busy: false, got: parseChainTx({ txid: id(1), confirmed: true, block_height: height, unlock_time: lock }, id(1)) }]]) })[0].lock;
+  same([told(H + 60), told(H + 60, H - 1), told(0)], [H + 60, null, null], "a lock that is read after its block's list named it still counts");
+}
+
+R.group('33 · the inspector: a mined block — its facts, its reward, its mosaic');
+{
+  const B = { height: H, hash: HASH.toUpperCase(), tx_count: 2, tx_hashes: [id(1).toUpperCase(), id(2)], block_weight: 117_000, timestamp: T0 - 41, reward: 600_300_000_000, difficulty: 7.7e11, miner_tx_hash: id(77), pool_name: 'Solo/Unknown' };
+  const got = parseFoundBlock(B, H);
+  same(got, { height: H, hash: HASH, txs: 2, weight: 117_000, timestamp: T0 - 41, reward: 600_300_000_000, difficulty: 7.7e11, coinbase: id(77), ids: [id(1), id(2)], dropped: false }, 'a read brings the hash, the reward, the difficulty, the coinbase and the list, in order; `pool_name` is not taken over');
+  same([{ tx_hashes: [] }, { tx_hashes: undefined }, { tx_hashes: [id(1), 'x'] }, { tx_count: 0, tx_hashes: [] }].map((o) => parseFoundBlock({ ...B, ...o }, H).ids), [null, null, null, []], 'a list that is not the whole one is none; an empty block has an empty one');
+  const zero = parseFoundBlock({ ...B, block_weight: 0, timestamp: 0, reward: 0, difficulty: 0, miner_tx_hash: '' }, H);
+  same([zero.weight, zero.timestamp, zero.reward, zero.difficulty, zero.coinbase], [null, null, null, null, null], 'a weight, a time, a reward or a difficulty of 0 is one the node did not give');
+
+  const feed = [{ height: H, hash: HASH, txs: 2, sizeKB: 117, reward: 0.6003, difficulty: 7.7e11, timestamp: T0 - 41 }];
+  same(blockFacts(H, feed, undefined), { ...got, coinbase: null, ids: null }, 'the block list alone gives all but the coinbase and the list');
+  same([blockFacts(H, feed, got)?.ids, blockFacts(H, [], got)?.ids, blockFacts(H + 1, feed, undefined)], [got.ids, got.ids, null], 'a read adds them; of a block that neither has, nothing is known');
+  const other = [{ ...feed[0], hash: 'cd'.repeat(32) }];
+  same([replaced(got, feed[0]), replaced(got, other[0]), replaced(got, undefined), blockFacts(H, other, got).ids], [false, true, false, null], 'when the list shows another block at that height, what was read is not about it');
+  const gone = parseFoundBlock({ ...B, orphan: true }, HASH);
+  same([gone.dropped, parseFoundBlock({ ...B, orphan: false }, HASH).dropped, replaced(gone, undefined), replaced(gone, feed[0]), blockFacts(H, [], gone), droppedWords(H)], [true, false, true, true, null, 'the node knows this block, but the chain has another one at 3,800,000'], 'a block that the node knows and that is not in its chain says nothing about the one at its height, in the block list or far below it');
+
+  const kept = (hs, stays = () => false) => hs.reduce((m, h) => keepRead(m, { ...got, height: h }, stays), new Map());
+  const many = Array.from({ length: 30 }, (_, i) => H - i);
+  const [last24, old] = [kept(many), kept([...many.slice(0, 23), H - 900, H + 1, H + 2])];
+  same([[...last24.keys()], [...old.keys()].slice(-3), old.size, [...kept([1, 2, 3, 1]).keys()]], [many.slice(6), [H - 900, H + 1, H + 2], 24, [2, 3, 1]], 'what was read of a block is kept for the last 24 that were read, in the order they were read: an old one that a reader opens is not the first to go');
+  R.ok(keepRead(last24, last24.get(H - 10), () => false) === last24, 'and the same answer a second time changes nothing');
+  same([[...kept(many, (h) => h === H - 2).keys()], [...kept(many.slice(0, 24), () => true).keys()].length], [[H - 2, ...many.slice(7)], 24], 'one that is open, or in what find says, stays however many are read after it, and the next one makes room instead');
+
+  same([rewardOf(600_300_000_000, 300_000_000, false), rewardOf(600_290_000_000, 300_000_000, true), rewardOf(6e11, 0, false), rewardOf(600_300_000_000, null, true), rewardOf(null, 5, true), rewardOf(700_000_000_000, 300_000_000, true), rewardOf(600_290_000_000, 300_000_000, false)], [
+    { total: '0.6003', tail: '0.6', fees: '0.0003' }, { total: '0.60029', tail: '0.6', fees: '0.0003', penalty: '0.00001' }, { total: '0.6', tail: '0.6', fees: '0' }, { total: '0.6003' }, { total: '—' }, { total: '0.7' }, { total: '0.60029' },
+  ], 'the reward is the tail and the fees, less a penalty where the block weighs more than the median; figures that do not add up are not split');
+  same([intervalWords(T0, T0 - 134), intervalWords(T0, T0), intervalWords(T0 - 12, T0), intervalWords(null, T0), intervalWords(T0, null)], ['2:14', '0:00', '−0:12', '—', '—'], "the interval is by two miners' clocks, so it can be negative");
+
+  // three seen pending, and the miner's own transaction with 740 payouts
+  const rows = answerOf({ rows: [row(1, 1, 40_000, 9_000, 'slow'), row(2, 1, 30_000, 900_000, 'fastest'), row(3, 1, 18_000, 80_000, 'normal')] }).rows;
+  const saw = new Map(rows.map((r) => [r.txid, r]));
+  const ids = [3, 1, 2].map(id);
+  const m = mosaicOf(ids, saw, 117_000);
+  same([m.rows.map((r) => parseInt(r.txid.slice(0, 8), 16)), m.rest, m.enough], [[2, 3, 1], 29_000, true], 'with every transaction seen, a coinbase of 29 KB is still the quarter that is left over; the highest fee comes first');
+  same([mosaicOf([id(1), id(8)], saw, 80_000).enough, mosaicOf([id(1), id(8)], saw, 80_001).enough, mosaicOf([id(8)], saw, 9_000).rest, mosaicOf(ids, saw, null), mosaicOf(ids, saw, 0)], [true, false, 9_000, null, null], 'half of the weight is enough for a mosaic, and less is not; without a weight there is none');
+  same([mosaicOf(ids, saw, 88_000).rest, mosaicOf(ids, saw, 87_999)], [0, null], 'and none from weights that do not add up: a part cannot weigh more than the block');
+  const NODE = ' A node does not say what a mined one weighs, so there is no mosaic.';
+  same([fewWords(0, 44), fewWords(0, 1), fewWords(12, 1044), fewWords(5, 5), fewWords(1, 1)], [
+    `This page saw none of its 44 transactions pending.${NODE}`, `This page did not see its transaction pending.${NODE}`, `This page saw 12 of its 1,044 transactions pending, less than half of its weight.${NODE}`,
+    ...[0, 1].map(() => "This page saw all of its transactions pending, but they are less than half of its weight: the rest is the miner's own. So there is no mosaic."),
+  ], 'the sentence that says why there is none: how many were seen, and where all were, that the rest is the miner\'s own');
+  const paid = (...hs) => ({ rows: new Map(hs.map((h) => [h, { height: h, txs: h - 9 }])), count: hs.length });
+  same([10, 9, 11, 8].map((h) => feeRowWords(paid(12, 10, 9), h)).concat(feeRowWords(paid(), 5), feeRowWords(null, 10)), [
+    'The bar is from the recorded fee row.', 'Its recorded fee row has no transaction in it.', 'No fee row is recorded for it.', 'The recorded fee rows do not go back that far.', 'No fee row is recorded for it.', 'There are no recorded fee rows to go by.',
+  ], 'and the one about the fee rows: there, one of an empty block, missing, further back than they go, or none to go by, when nobody can say that a block has none');
+  /** Its share of the picture, by its corners; and whether a point is in it. */
+  const area = ({ at }) => Math.abs(at.reduce((s, [x, y], i) => { const [u, v] = at[(i + 1) % at.length]; return s + x * v - u * y; }, 0)) / 2 / MOSAIC_COLS;
+  const holds = ({ at }, x, y) => at.reduce((on, [a, b], i) => { const [c, d] = at[(i + 1) % at.length]; return b > y !== d > y && x < a + ((y - b) * (c - a)) / (d - b) ? !on : on; }, false);
+  // the middle of each column, at 200 heights
+  const spots = Array.from({ length: MOSAIC_COLS * 200 }, (_, i) => [(i % MOSAIC_COLS) + 0.5, (Math.floor(i / MOSAIC_COLS) + 0.5) / 200]);
+  /** What is wrong with the shapes of `list` in a block of `weight`. */
+  const wrong = (list, weight) => {
+    const got = mosaicShapes(list, weight), on = spots.map(([x, y]) => got.filter((s) => holds(s, x, y)).map((s) => s.id));
+    const part = (r) => r.weight / weight, out = [];
+    let sum = 0;
+    list.forEach((r, i) => {
+      const s = got[i];
+      if (s?.id !== r.txid || Math.abs(area(s) - part(r)) > 1e-9) out.push(`${i}: ${s && area(s)} for ${part(r)}`);
+      if (Math.abs(on.filter((ids) => ids.includes(r.txid)).length / spots.length - part(r)) > 1e-3) out.push(`${i} covers another share`);
+      if (Math.abs(s.at[0][0] + s.at[0][1] - (sum * MOSAIC_COLS) / weight) > 1e-9) out.push(`${i} does not begin where the one before it ends`);
+      if (s.at.some(([, y]) => y < 0 || y > 1)) out.push(`${i} leaves the picture`);
+      const xs = s.at.map(([x]) => x), from = Math.floor((sum * MOSAIC_COLS) / weight + 1e-9);
+      sum += r.weight;
+      if (Math.min(...xs) !== from || Math.max(...xs) !== Math.ceil((sum * MOSAIC_COLS) / weight - 1e-9)) out.push(`${i} reaches into a column that it has nothing in`);
+    });
+    if (got.length !== list.length || on.some((ids) => ids.length > 1)) out.push('two on one spot');
+    return [out, Math.round((on.filter((ids) => !ids.length).length / spots.length) * 1000) / 1000];
+  };
+  same(wrong(m.rows, 117_000), [[], Math.round((29 / 117) * 1000) / 1000], "each is one shape with the share of the picture that it has of the block, begins where the one before it ends, and lies on no other and in no column that it has nothing in; what stays free is the block's weight less theirs");
+  const edge = [1000, 1000, 2000, 36_000].map((weight, i) => ({ ...rows[0], txid: id(50 + i), weight }));
+  same([wrong(edge, 40_000), wrong(edge.slice(0, 2), 40_000), wrong([], 40_000)], [[[], 0], [[], 0.95], [[], 1]], 'also where one ends at the foot of a column, and in a block that is full of them or has none');
+}
+
+R.group('34 · the inspector: a projected block — the model\'s figures, its curve and its tiles');
+{
+  const f1 = nextFacts(plain, 1);
+  same([f1.block.txCount, f1.block.weight, f1.rows.length, f1.span, f1.behind, f1.queued], [6, 255_000, 6, '650,000–900,000', { txs: 6, weight: 160_000 }, 2], 'block +1: what is in it, its span, and what waits deeper');
+  same([nextFacts(plain, 2).behind, nextFacts(plain, 3).block.txCount, nextFacts(plain, 3).span, nextFacts(plain, 8).behind], [{ txs: 2, weight: 40_000 }, 0, '—', { txs: 2, weight: 40_000 }], 'an empty one has no span, and only what is past the eighth waits behind it');
+  const raw = rawQueue({ truncated: true });
+  raw.blocks[1] = { ...raw.blocks[1], tx_count: 900, weight: 299_000, fees: 77_000_000_000 };
+  const cut = nextFacts(okQ(raw), 2);
+  same([cut.block.txCount, cut.block.weight, cut.block.fees, cut.rows.length, nextFacts(okQ(raw), 1).behind], [900, 299_000, 77_000_000_000, 4, { txs: 900 + 4_190, weight: 299_000 + 40_000 }], "on a cut list every figure is the model's, and nothing is added up from the rows");
+  same([nextFacts(answerOf({ model: false }), 1), blockSeat(cut, id(102)), blockSeat(cut, id(1))], [null, 'seat 2 of 900', ''], 'without a model there is nothing to say; a seat counts among what the model put there');
+  same([tileWords(plain.rows[0], 'seat 1 of 6'), tileWords({ ...plain.rows[0], tier: null, weight: null, rate: null, inputs: null })], ['seat 1 of 6 · fastest · 40,000 wt · 900,000 pcn/wt · 2 in → 2 out', 'no tier · — wt · — pcn/wt'], 'a tile in words');
+
+  const crowd = answerOf({ rows: light(120, 1, 1, 2_500) });
+  const tiles = fieldTiles(nextFacts(crowd, 1).rows, MEDIAN);
+  const cell = 1 / 48;
+  const hit = (a, b) => a.x < b.x + b.w - 1e-9 && b.x < a.x + a.w - 1e-9 && a.y < b.y + b.h - 1e-9 && b.y < a.y + a.h - 1e-9;
+  R.ok(tiles.length === 120 && tiles.every((t) => t.w === t.h && t.x >= -1e-9 && t.y >= -1e-9 && t.x + t.w <= 1 + 1e-9 && t.y + t.h <= 1 + 1e-9) && !tiles.some((a, i) => tiles.slice(i + 1).some((b) => hit(a, b))), '120 transactions: 120 squares, all inside, and none on another');
+  R.ok(Math.abs(tiles[0].x + tiles[0].w - 1) < 1e-9 && tiles[0].y === 0, 'the first in line stands at the right, where a block is mined first');
+  const mix = fieldTiles(answerOf({ rows: [row(1, 1, 40_000, 9), row(2, 1, 10_000, 8), row(3, 1, 2_500, 7)] }).rows, MEDIAN);
+  const side = (w) => Math.sqrt((w / MEDIAN) * (48 * 48) / 1.175) * cell;
+  R.ok(mix.every((t, i) => Math.abs(t.w - side([40_000, 10_000, 2_500][i])) <= cell / 2 + 1e-9) && mix[0].name === '40.0 KB' && !mix[2].name, 'the area is by weight, to the nearest cell, and a big one says its weight', say(mix));
+  // six of 40 to 45 KB: at the usual scale the squares leave no place for the last ones
+  const few = fieldTiles(f1.rows, MEDIAN), sides = few.map((t) => Math.round(t.w * 48));
+  const from = Math.max(...sides.map((s, i) => f1.rows[i].weight / (s + 0.5) ** 2)), to = Math.min(...sides.map((s, i) => f1.rows[i].weight / (s - 0.5) ** 2));
+  R.ok(few.length === 6 && from <= to && from > (1.175 * MEDIAN) / 48 ** 2 && !few.some((a, i) => few.slice(i + 1).some((b) => hit(a, b))), 'where they do not fit at that scale, one smaller scale holds for all of them, not for the last ones alone', say([sides, from, to]));
+  same([fieldTiles(crowd.rows, 100_000).length, fieldTiles([], MEDIAN)], [120, []], 'and none is left out');
+
+  const tiers = RATES.map((rate, i) => ({ tier: ['slow', 'normal', 'fast', 'fastest'][i], rate, block: 1 }));
+  const scale = curveScale(f1.rows, tiers);
+  same([curveY(scale.lo, scale), curveY(scale.hi, scale), scale.lo < 20_000, scale.hi > 4_000_000, curveScale([], null)], [0, 1, true, true, null], 'the curve reaches from below the lowest rate to above the highest, on a log scale');
+  same(curveMarks(tiers, scale).map((x) => x.words), ['20k', '80k', '320k', '4M'], "its lines are the node's four rates");
+  R.ok(curveMarks(tiers.map((t, i) => ({ ...t, rate: 20_000 + i })), scale).length === 1, 'two that would stand on each other are one');
+  const steps = curveSteps(f1.rows, MEDIAN, scale);
+  R.ok(steps.length === 6 && Math.abs(steps[0].x + steps[0].w - 1) < 1e-9 && steps.slice(1).every((s, i) => Math.abs(s.x + s.w - steps[i].x) < 1e-9) && Math.abs(1 - steps.at(-1).x - 0.85) < 1e-9 && steps.slice(1).every((s, i) => s.y >= steps[i].y), 'one step for each transaction, from the right, as wide as its weight; 255 of 300 KB reach to 85 %');
 }
 
 process.exit(R.finish());

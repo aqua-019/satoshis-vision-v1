@@ -13,14 +13,27 @@
 
 import { DASH, blockName, fAge, fI, fKB, type QueueAnswer, type QueueRow, type TierLabel } from "./model.ts";
 import { inMinutes, seenBy } from "./list.ts";
+import { REMEMBER_MS, waitOver, type Blocks } from "./field.ts";
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
-const plural = (n: number, word: string): string => `${fI(n)} ${word}${n === 1 ? "" : "s"}`;
+const hexOf = (v: unknown, chars: number): string | null => (typeof v === "string" && v.length === chars && /^[0-9a-f]+$/i.test(v) ? v.toLowerCase() : null);
+export const plural = (n: number, word: string): string => `${fI(n)} ${word}${n === 1 ? "" : "s"}`;
+/** `2026-12-22 14:03:22 UTC` */
+export const fUTC = (s: number): string => `${new Date(s * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC`;
 /** An age that can be years: whole days from two days up. */
-const fSpan = (s: number): string => (s < 172_800 ? fAge(s) : `${fI(s / 86_400)} d`);
+export const fSpan = (s: number): string => (s < 172_800 ? fAge(s) : `${fI(s / 86_400)} d`);
 
-export const confirmationsOf = (height: number, newest: number): number => Math.max(1, newest - height + 1);
+/**
+ * How many blocks have confirmed `height`. `newest` is the newest one of the page's own
+ * block list, which two nodes agree on, and never the `tip` of a queue answer, which is
+ * one node's word (I-08). Null when that list has not reached the height.
+ */
+export const confirmationsOf = (height: number, newest: number | null): number | null => (newest === null || height > newest ? null : newest - height + 1);
+export function confWords(height: number, newest: number | null): string {
+  const n = confirmationsOf(height, newest);
+  return n === null ? `${DASH} confirmations` : plural(n, "confirmation");
+}
 
 /* ── the entry ─────────────────────────────────────────────────────────── */
 
@@ -91,11 +104,32 @@ export function aheadWords(height: number, tip: number, old: number | null = nul
 
 /* ── what the two lookups answer ───────────────────────────────────────── */
 
+/** What the live feed's block list holds of a block. */
+export interface FeedBlock {
+  height: number;
+  hash: string;
+  txs: number;
+  sizeKB: number;
+  /** XMR. */
+  reward: number;
+  difficulty: number;
+  timestamp: number | null;
+}
 export interface FoundBlock {
   height: number;
+  hash: string | null;
   txs: number | null;
   weight: number | null;
   timestamp: number | null;
+  /** Piconero. */
+  reward: number | null;
+  difficulty: number | null;
+  /** The miner's own transaction, which `ids` leaves out. */
+  coinbase: string | null;
+  /** The block's transactions in its own order, or null when the list is not the whole one. */
+  ids: readonly string[] | null;
+  /** The chain has another block at that height, by the node's own word or by the block list. A node gives such a one by its hash, and by its height when it is not where the others are. */
+  dropped: boolean;
 }
 
 /** `/api/xmr/block/<height or hash>`, or null when it is not the block that was asked for. */
@@ -103,7 +137,57 @@ export function parseFoundBlock(raw: unknown, want: number | string): FoundBlock
   if (!isObj(raw)) return null;
   const height = count(raw.height);
   if (height === null || (typeof want === "number" ? height !== want : String(raw.hash).toLowerCase() !== want)) return null;
-  return { height, txs: count(raw.tx_count), weight: count(raw.block_weight), timestamp: count(raw.timestamp) };
+  const txs = count(raw.tx_count);
+  // a list that is missing reads as [] on the wire, so its length is held against the header's count
+  const ids = Array.isArray(raw.tx_hashes) && raw.tx_hashes.length === txs ? raw.tx_hashes.map((x) => hexOf(x, 64)) : [null];
+  return {
+    height,
+    hash: hexOf(raw.hash, 64),
+    txs,
+    weight: count(raw.block_weight) || null,
+    timestamp: count(raw.timestamp) || null,
+    reward: count(raw.reward) || null,
+    difficulty: typeof raw.difficulty === "number" && raw.difficulty > 0 ? raw.difficulty : null,
+    coinbase: hexOf(raw.miner_tx_hash, 64),
+    ids: ids.every((x): x is string => x !== null) ? ids : null,
+    dropped: raw.orphan === true,
+  };
+}
+
+/** The chain has another block at the height of `r`, by the node's word or by the block list: what was read says nothing about that one. */
+export const replaced = (r: FoundBlock, b: FeedBlock | undefined): boolean => r.dropped || (!!b && r.hash !== null && b.hash.toLowerCase() !== r.hash);
+export const droppedWords = (height: number): string => `the node knows this block, but the chain has another one at ${fI(height)}`;
+
+/** Blocks whose own answer is kept. */
+const READS_KEPT = 24;
+/** `m` with `b` as the last one read. Past 24, the one that was read longest ago goes, unless it is `kept`: open, or in what find says. */
+export function keepRead(m: ReadonlyMap<number, FoundBlock>, b: FoundBlock, kept: (height: number) => boolean): ReadonlyMap<number, FoundBlock> {
+  if (m.get(b.height) === b) return m;
+  const next = new Map(m);
+  next.delete(b.height);
+  next.set(b.height, b);
+  const first = next.size > READS_KEPT ? [...next.keys()].find((h) => !kept(h)) : undefined;
+  if (first !== undefined) next.delete(first);
+  return next;
+}
+
+/** What the page knows about a block, from the block list and from what was read about it. Null when neither has it. */
+export function blockFacts(height: number, list: readonly FeedBlock[], read: FoundBlock | undefined): FoundBlock | null {
+  const b = list.find((x) => x.height === height);
+  const r = read && !replaced(read, b) ? read : null;
+  if (!b) return r;
+  return {
+    height,
+    hash: r?.hash ?? hexOf(b.hash, 64),
+    txs: r?.txs ?? b.txs,
+    weight: r?.weight ?? (Math.round(b.sizeKB * 1000) || null),
+    timestamp: r?.timestamp ?? b.timestamp,
+    reward: r?.reward ?? (Math.round(b.reward * 1e12) || null),
+    difficulty: r?.difficulty ?? (b.difficulty || null),
+    coinbase: r?.coinbase ?? null,
+    ids: r?.ids ?? null,
+    dropped: false,
+  };
 }
 
 /** A transaction as the chain knows it: its bytes, and no weight. */
@@ -119,6 +203,38 @@ export interface ChainTx {
   coinbase: boolean;
   /** Until when it is locked, where the chain says so: a height, or a time from `LOCK_IS_TIME` on. */
   lock: number | null;
+  /** Each input: how many outputs its ring has, and its key image. None in a miner's own transaction. */
+  spends: readonly { ring: number | null; image: string | null }[];
+  /** Each output: its one-time key and its view tag. */
+  outs: readonly { key: string | null; tag: string | null }[];
+  /** `rct_type`: how its amounts are hidden and its rings signed. */
+  rct: number | null;
+  /** The transaction's public key, out of its `extra`. */
+  pub: string | null;
+}
+
+/** The public key in a transaction's `extra`: field 1, wherever it stands. Null when what comes before it cannot be read. */
+function pubOf(extra: unknown): string | null {
+  const b = typeof extra === "string" && /^(?:[0-9a-f]{2})+$/i.test(extra) ? (extra.toLowerCase().match(/../g) as string[]) : [];
+  let i = 0;
+  const varint = (): number => {
+    let n = 0;
+    for (let k = 1; i < b.length; k *= 128) {
+      const x = parseInt(b[i++], 16);
+      n += (x & 127) * k;
+      if (x < 128) break;
+    }
+    return n;
+  };
+  while (i < b.length) {
+    const tag = b[i++];
+    if (tag === "01") return hexOf(b.slice(i, i + 32).join(""), 64);
+    // a nonce, the merge mining tag, and more public keys: a length, or a number of keys
+    if (tag !== "02" && tag !== "03" && tag !== "04") return null;
+    const n = varint();
+    i += tag === "04" ? 32 * n : n;
+  }
+  return null;
 }
 
 /** `/api/xmr/tx/<id>`, or null when it is not about this id or says neither pool nor block. */
@@ -136,8 +252,13 @@ export function parseChainTx(raw: unknown, id: string): ChainTx | null {
     coinbase: raw.is_coinbase === true,
     // of any size: one for good is far past the safe integers
     lock: typeof raw.unlock_time === "number" && raw.unlock_time > 0 ? raw.unlock_time : null,
+    spends: listOf(raw.inputs, (x) => ({ ring: count(x.ring_member_count), image: hexOf(x.key_image, 64) })),
+    outs: listOf(raw.outputs, (x) => ({ key: hexOf(x.stealth_key, 64), tag: hexOf(x.view_tag, 2) })),
+    rct: count(raw.rct_type),
+    pub: pubOf(raw.extra_hex),
   };
 }
+const listOf = <T,>(v: unknown, read: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.filter(isObj).map(read) : []);
 /** `20,039 pcn/B`: fee ÷ bytes, never mixed with the pool's fee ÷ weight. */
 export const chainRate = (t: ChainTx): string =>
   t.coinbase ? "coinbase" : `${t.fee === null || t.bytes === null ? DASH : fI(t.fee / t.bytes)} pcn/B`;
@@ -149,7 +270,7 @@ export const bytesWords = (t: ChainTx): string => `${t.bytes === null ? DASH : f
 export function blockWords(b: FoundBlock, newest: number | null, now: number): string {
   return [
     `block ${fI(b.height)}`,
-    newest === null ? `${DASH} confirmations` : plural(confirmationsOf(b.height, newest), "confirmation"),
+    confWords(b.height, newest),
     `${b.txs === null ? DASH : fI(b.txs)} tx`,
     `${b.weight ? fKB(b.weight) : DASH} KB`,
     `${b.timestamp === null ? DASH : fSpan(now - b.timestamp)} ago`,
@@ -176,7 +297,7 @@ export function chainWords(t: ChainTx, newest: number | null): string {
   const where =
     t.height === null
       ? "in the node's pool, but not in the list here"
-      : `mined in ${fI(t.height)} · ${newest === null ? `${DASH} confirmations` : plural(confirmationsOf(t.height, newest), "confirmation")}`;
+      : `mined in ${fI(t.height)} · ${confWords(t.height, newest)}`;
   return [where, io, bytesWords(t), chainRate(t)].join(" · ");
 }
 
@@ -187,15 +308,15 @@ export const LANE_FULL_WORDS = "five tracked already · stop one first";
 export const NONE_TO_TRY_WORDS = "nothing untracked in the next block";
 /** The same id is never asked for twice within this, by find and the lane together. */
 export const ASK_GAP_S = 15;
-/** How long one that left is waited for: as long as the field keeps its grains. */
-export const LEFT_WAIT_S = 60;
+/** How long one that left is waited for at most: as long as the field keeps its grains. */
+export const LEFT_WAIT_S = REMEMBER_MS / 1000;
 
 export interface Tracked {
   /** Its number, 1 to 5, kept for as long as it is tracked. */
   n: number;
   id: string;
   /** The last row an answer listed it in, where that row stood, whose clock its `seen` is, and the newest
-   *  block that answer knew of: the ones since may hold it. */
+   *  block of the block list then: the ones since may hold it. */
   last: { row: QueueRow; place: string; source: QueueAnswer["seenSource"]; newest: number | null } | null;
   /** The newest answer lists it. */
   here: boolean;
@@ -226,19 +347,19 @@ export const lastOf = (answer: QueueAnswer, i: number, newest: number | null): N
   newest,
 });
 
-/** The lane with `id` in it under the lowest free number, or null when all five are taken. */
-export function laneAdd(lane: readonly Tracked[], id: string, last: Tracked["last"] = null): readonly Tracked[] | null {
+/** The lane with `id` in it under the lowest free number, or null when all five are taken. `known`: what the inspector has on it, if it is open there. */
+export function laneAdd(lane: readonly Tracked[], id: string, last: Tracked["last"] = null, known: Tracked | null = null): readonly Tracked[] | null {
   if (lane.some((t) => t.id === id)) return lane;
   if (lane.length >= LANE_MAX) return null;
   let n = 1;
   while (lane.some((t) => t.n === n)) n++;
   // picked from a row, it was there, although the newest answer may have come without it since
-  return [...lane, { n, id, last, here: last !== null, left: null, height: null, lock: null }].sort((a, b) => a.n - b.n);
+  return [...lane, { ...(known ?? { last, here: last !== null, left: null, height: null, lock: null }), n, id }].sort((a, b) => a.n - b.n);
 }
 
 /** Everything the page reads that can say something about a tracked transaction. */
 export interface LaneSees {
-  /** The newest answer whose list could be read, when it came (unix s), and the newest block it knew of. */
+  /** The newest answer whose list could be read, when it came (unix s), and the newest block of the block list then. */
   answer: QueueAnswer | null;
   at: number;
   newest: number | null;
@@ -251,11 +372,16 @@ export interface LaneSees {
 export function laneSee(lane: readonly Tracked[], s: LaneSees): readonly Tracked[] {
   let moved = false;
   const next = lane.map((t): Tracked => {
-    if (t.height !== null) return t;
-    let height: number | null = null;
-    for (const [h, ids] of s.mined) if (ids.some((x) => x.toLowerCase() === t.id)) height = h;
     const got = s.asked.get(t.id)?.got;
     const told = got && typeof got === "object" ? got : null;
+    if (t.height !== null) {
+      // a block's list names no lock, so an answer about the transaction can still bring one
+      if (t.lock !== null || told?.height !== t.height || told.lock === null) return t;
+      moved = true;
+      return { ...t, lock: told.lock };
+    }
+    let height: number | null = null;
+    for (const [h, ids] of s.mined) if (ids.some((x) => x.toLowerCase() === t.id)) height = h;
     height ??= told?.height ?? null;
     if (height !== null) {
       moved = true;
@@ -295,8 +421,8 @@ export type LaneKind = "pending" | "pool" | "left" | "lost" | "mined" | "unlocke
 export interface LaneState {
   kind: LaneKind;
   words: string;
-  /** 0 before it is mined. */
-  conf: number;
+  /** 0 before it is mined; null while the block list has not reached its block. */
+  conf: number | null;
   /** How many of them unlock it. */
   need: number;
   /** It is there now, and not only last known there. */
@@ -305,6 +431,13 @@ export interface LaneState {
 
 /** Monero's own border: a lock below it is a height. */
 const LOCK_IS_TIME = 500_000_000;
+/** Until when an output is locked, from what the chain says: a height or a time. */
+export function lockWords(lock: number | null): string {
+  if (lock === null) return "none";
+  if (lock < LOCK_IS_TIME) return `until block ${fI(lock)}`;
+  // past the last year of four digits it is one for good
+  return lock < 253_402_300_800 ? `until ${fUTC(lock)}` : "for good";
+}
 const CENTURY_S = 36_525 * 86_400;
 /** What is left of a long lock. `about`: `~` before an estimate. */
 const longWait = (s: number, about = ""): string => (s > CENTURY_S ? "over 100 years" : about + fSpan(s));
@@ -319,19 +452,21 @@ function needOf(t: Tracked, now: number, unlock: number): number {
  * Where a tracked transaction is, in the lane's words. `unlisted` says why there
  * is no usable pool list and is "" when there is one; `listAt` is when the last
  * one came. The newer word wins: what a lookup said before the transaction left,
- * or before that list, is out of date.
+ * or before that list, is out of date. One that left is waited for until no block's
+ * list is left that could name it, by the field's own rule.
  */
 export function laneState(
   t: Tracked,
   asked: Asked | undefined,
-  s: { newest: number | null; now: number; unlock: number; ref: number | null; unlisted: string; listAt: number },
+  s: Blocks & { now: number; unlock: number; ref: number | null; unlisted: string; listAt: number },
 ): LaneState {
   if (t.height !== null) {
-    const conf = s.newest === null ? 1 : confirmationsOf(t.height, s.newest);
+    const conf = confirmationsOf(t.height, s.newest);
     const need = needOf(t, s.now, s.unlock);
     const mined = { conf, need, now: true };
-    if (conf >= need) return { kind: "unlocked", words: `unlocked · in ${fI(t.height)}`, ...mined };
-    if (need === Infinity) return { kind: "mined", words: `in ${fI(t.height)} · ${plural(conf, "confirmation")} · locked for ${longWait((t.lock as number) - s.now)}`, ...mined };
+    if (conf !== null && conf >= need) return { kind: "unlocked", words: `unlocked · in ${fI(t.height)}`, ...mined };
+    if (need === Infinity) return { kind: "mined", words: `in ${fI(t.height)} · ${confWords(t.height, s.newest)} · locked for ${longWait((t.lock as number) - s.now)}`, ...mined };
+    if (conf === null) return { kind: "mined", words: `in ${fI(t.height)} · ${DASH} of ${fI(need)}`, ...mined };
     const blocks = need - conf;
     const wait = blocks > 120 && s.ref !== null ? longWait(blocks * s.ref, "~") : inMinutes(blocks, s.ref);
     return { kind: "mined", words: `in ${fI(t.height)} · ${fI(conf)} of ${fI(need)}${wait && ` · ${wait} to go`}`, ...mined };
@@ -344,7 +479,10 @@ export function laneState(
   if (t.here) return say("pending", `last seen pending · ${s.unlisted}`);
   // a block that came since may hold it, so this comes before any word on the blocks
   if (got) return say("failed", "the read failed · asked again at the next block");
-  if (t.left !== null) return s.now - t.left <= LEFT_WAIT_S ? say("left", "left the pool · waiting for the block") : say("lost", "left the pool · in no block seen here");
+  if (t.left !== null) {
+    const over = waitOver({ at: t.left * 1000, known: t.last?.newest ?? null, later: s.listAt > t.left }, s, s.now * 1000);
+    return over ? say("lost", "left the pool · in no block seen here") : say("left", "left the pool · waiting for the block");
+  }
   return say("asking", "asking the node");
 }
 
@@ -377,9 +515,10 @@ export interface Rail {
 export function railOf(t: Tracked, st: LaneState, modelled: boolean, unlock: number): Rail {
   const block = t.last && modelled ? t.last.row.block : undefined;
   const mid = block === null ? ">8" : block && block > 2 ? `+${block}` : "+2";
-  const stage = st.conf ? 3 : t.last ? (block === undefined ? 0 : block === 1 ? 2 : 1) : st.kind === "pool" ? 0 : null;
+  const stage = t.height !== null ? 3 : t.last ? (block === undefined ? 0 : block === 1 ? 2 : 1) : st.kind === "pool" ? 0 : null;
   if (st.kind === "unlocked") return { mid, stage, ticks: unlock, count: "unlocked" };
-  return { mid, stage, ticks: Math.floor((unlock * st.conf) / st.need), count: fI(st.conf) + (st.need === Infinity ? "" : `/${fI(st.need)}`) };
+  const conf = st.conf === null ? DASH : fI(st.conf);
+  return { mid, stage, ticks: Math.floor((unlock * (st.conf ?? 0)) / st.need), count: conf + (st.need === Infinity ? "" : `/${fI(st.need)}`) };
 }
 
 /** What to announce: every tracked transaction whose kind of state is a new one. "" when there is none. */
