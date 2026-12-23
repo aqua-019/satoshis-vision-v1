@@ -362,6 +362,7 @@ verify-releases-pipe.mjs
 *Held answers in the tests.* `verify-codebase.mjs`, `verify-feeds.mjs`, `verify-poolclaims.mjs`, `verify-record.mjs`, `verify-releases-pipe.mjs` and `verify-x.mjs` ask one address many times with another store behind it. Their helper clears what is held before each call, so each still sees the answer that it is about.
 
 DECISIONS:
+- **2026-12-23, ruled by Aqua: the two open checks are L2's.** That is an `Authorization` header sent to a deployment, which has to give 400, and the seven pages in a browser. It covers these two checks and nothing else, and the box stays open until they are made.
 - **What is refused says what it said, and the new refusals say `unknown address`.** A parameter or value that no address has keeps its text from before. What was clamped, tidied up or replaced by a default says `unknown address`.
 - **Every 400 has `no-store`.** Until now most had no `Cache-Control` at all, and that of `releases.js` could be kept for 30 s.
 - **The check stands before everything else,** before the answer to `OPTIONS` and to a wrong method too. On a plain address both are as before.
