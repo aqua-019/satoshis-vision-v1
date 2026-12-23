@@ -321,6 +321,7 @@ async function runFeeds({
   };
   applyEnv({ ...defaultEnv, ...env });
   globalThis.fetch = router.stubFetch;
+  feedsHandler._resetHeld(); // each call asks for itself
   try {
     await feedsHandler(req, res);
   } finally {
@@ -1334,13 +1335,13 @@ R.group('§11 · Serving (/api/feeds)');
     'src=x default n=10, newest-first ordering, exact item keys',
   );
 
-  // Handle filtering (canonical + lowercase) & n parameter (1..30)
-  const rHandleUpper = await runFeeds({
-    url: '/api/feeds?src=x&handle=MoneroResearchL',
-    query: { src: 'x', handle: 'MoneroResearchL' },
+  // Handle filtering (in small letters, the one way to write it) & n parameter (1..30)
+  const rHandle = await runFeeds({
+    url: '/api/feeds?src=x&handle=moneroresearchl',
+    query: { src: 'x', handle: 'moneroresearchl' },
     router: makeServingRouter(),
   });
-  const rHandleLower = await runFeeds({
+  const rHandle3 = await runFeeds({
     url: '/api/feeds?src=x&handle=moneroresearchl&n=3',
     query: { src: 'x', handle: 'moneroresearchl', n: '3' },
     router: makeServingRouter(),
@@ -1356,21 +1357,21 @@ R.group('§11 · Serving (/api/feeds)');
     router: makeServingRouter(),
   });
   R.ok(
-    rHandleUpper.statusCode === 200 &&
-      rHandleUpper.json?.accounts?.length === 1 &&
-      rHandleUpper.json.accounts[0].username === 'MoneroResearchL' &&
-      rHandleUpper.json.items.length === 10 &&
-      rHandleUpper.json.items.every((it) => it.username === 'MoneroResearchL'),
-    'src=x&handle=MoneroResearchL filters to that one account',
+    rHandle.statusCode === 200 &&
+      rHandle.json?.accounts?.length === 1 &&
+      rHandle.json.accounts[0].username === 'MoneroResearchL' &&
+      rHandle.json.items.length === 10 &&
+      rHandle.json.items.every((it) => it.username === 'MoneroResearchL'),
+    'src=x&handle=moneroresearchl filters to that one account',
   );
   R.ok(
-    rHandleLower.statusCode === 200 &&
-      rHandleLower.json?.accounts?.[0]?.username === 'MoneroResearchL' &&
-      rHandleLower.json?.items?.length === 3 &&
-      rHandleLower.json.items.every((it) => it.username === 'MoneroResearchL') &&
+    rHandle3.statusCode === 200 &&
+      rHandle3.json?.accounts?.[0]?.username === 'MoneroResearchL' &&
+      rHandle3.json?.items?.length === 3 &&
+      rHandle3.json.items.every((it) => it.username === 'MoneroResearchL') &&
       rLimit30.json?.items?.length === 30 &&
       rLimit1.json?.items?.length === 1,
-    'src=x lowercase handle=moneroresearchl works and n respected (1..30, default 10)',
+    'src=x handle and n together, and n respected (1..30, default 10)',
   );
 
   // Unknown handle & prototype keys -> 400 with 0 fetches
@@ -1431,8 +1432,8 @@ R.group('§11 · Serving (/api/feeds)');
 
   // src=xavatar missing in store -> 404
   const resAvMissing = await runFeeds({
-    url: '/api/feeds?src=xavatar&handle=MoneroResearchL',
-    query: { src: 'xavatar', handle: 'MoneroResearchL' },
+    url: '/api/feeds?src=xavatar&handle=moneroresearchl',
+    query: { src: 'xavatar', handle: 'moneroresearchl' },
     router: makeServingRouter(),
   });
   R.ok(

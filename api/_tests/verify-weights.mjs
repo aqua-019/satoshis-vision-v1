@@ -121,8 +121,10 @@ async function get(path, { block, txs = [], tip = TIP, node = () => undefined, q
     status(code) { out.status = code; return res; },
     json(body) { out.body = body; return res; },
   };
+  const rest = `block/${path}`;
+  const pairs = [...Object.entries(query), ['_p', rest], ['path', rest]]; // the rewrite's two, behind the caller's
   try {
-    await handler({ method: 'GET', query: { _p: `block/${path}`, ...query }, url: `/api/xmr/block/${path}?${new URLSearchParams(query)}` }, res);
+    await handler({ method: 'GET', query: Object.fromEntries(pairs), url: `/api/xmr/${rest}?${new URLSearchParams(pairs)}` }, res);
   } finally {
     globalThis.fetch = saved.fetch;
     globalThis.setTimeout = saved.setTimeout;
@@ -189,8 +191,8 @@ const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK'
   is(r.log, [], 'and nothing is logged');
   is(r.asked.map(({ node, what, ids }) => [node, what, ids?.length]), [[0, 'get_info', undefined], [1, 'get_info', undefined], [0, 'get_block', undefined], [0, '/get_transactions', 5]], 'it costs 2 get_info, 1 get_block and 1 get_transactions');
   R.ok(!/"amount"/.test(JSON.stringify(r.body)), 'no key is named amount');
-  const byHash = await get(`${hashOf(OLD).toUpperCase()}/weights`, { block, txs });
-  is([byHash.status, byHash.body, byHash.asked[2].params], [200, body, { hash: hashOf(OLD).toUpperCase() }], 'by hash, in capitals too: the same');
+  const byHash = await get(`${hashOf(OLD)}/weights`, { block, txs });
+  is([byHash.status, byHash.body, byHash.asked[2].params], [200, body, { hash: hashOf(OLD) }], 'by hash: the same');
 }
 {
   /* Block 2,751,506 of the main chain, as monerod's documentation shows it. */

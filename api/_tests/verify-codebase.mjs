@@ -291,6 +291,7 @@ async function runFeeds({
   };
   applyEnv({ ...defaultEnv, ...env });
   globalThis.fetch = router.stubFetch;
+  feedsHandler._resetHeld(); // each call asks for itself
   try {
     await feedsHandler(req, res);
   } finally {

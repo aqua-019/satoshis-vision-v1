@@ -26,8 +26,9 @@
  * nothing ever checked that the answer matched the question. Two echoes fix
  * that, and both are in EVERY response including the failures:
  *
- *   `source` — the `src` the caller asked for. A deployment answering a
- *              different source is now a named client state, not a silent
+ *   `source` — the `src` that is answered, null when there is none like the one
+ *              asked for: what was typed is not repeated. A deployment answering
+ *              a different source is now a named client state, not a silent
  *              empty list.
  *   `rev`    — a hand-bumped integer in `_releases-core.js`. Derived version
  *              identity (a git sha, a build stamp) would have been prettier
@@ -49,6 +50,13 @@
  * it would do so only on the unlucky visitor who happens to arrive first.
  * A cold store renders honestly instead — see the `empty` state.
  *
+ * ── ONE ADDRESS, AND AN ANSWER THAT IS HELD (XMRIRISH-20261223-38) ───────
+ * `/api/releases?src=ledger`, or `/api/releases` alone. Any other way to write
+ * it is 400 `unknown address`, no-store, and the store is not read (see
+ * _query.js). An answer is held for as long as its own s-maxage says, 300 s
+ * and 30 s for a degraded one: asked for again, it is the same bytes with what
+ * is left of the s-maxage (see _held.js).
+ *
  * CommonJS, matching xmr.js / feeds.js / _nodes.js. See _releases-core.js.
  */
 
@@ -57,7 +65,8 @@ const {
   buildEnvelope,
   storeRead,
 } = require('./_releases-core.js');
-const { hasUnknownKey } = require('./_query.js');
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues, oneOf } = require('./_query.js');
+const { heldAnswers } = require('./_held.js');
 const RELEASES_ALLOWED_KEYS = new Set(['src']);
 
 /* The store IS the cache, so the edge TTL is short on purpose: it exists to
@@ -80,7 +89,19 @@ const CACHE_CONTROL = 's-maxage=300';
    `api/feeds.js` already records against itself for the ghrepo path. */
 const CACHE_CONTROL_DEGRADED = 's-maxage=30';
 
+const held = heldAnswers();
+
 module.exports = async (req, res) => {
+  const refuse = (body) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.statusCode = 400;
+    return res.end(JSON.stringify(body));
+  };
+
+  const typed = typedAddress(req, '/api/releases');
+  if (!typed) return refuse({ error: UNKNOWN_ADDRESS });
+
   if (req.method === 'OPTIONS') {
     res.statusCode = 200;
     return res.end();
@@ -91,34 +112,31 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify({ error: 'GET only' }));
   }
 
+  if (hasUnknownKey(req, RELEASES_ALLOWED_KEYS)) return refuse({ error: 'unknown parameter' });
+
+  /* Unknown src is a 400 — and it still carries `rev`. An error envelope that
+     drops it is useless for exactly the diagnosis this endpoint exists to
+     support: a caller getting a 400 from something that is not this function
+     looks identical to a caller getting a 400 from this function, unless the
+     400 says which revision refused it. */
+  if (String(req.query?.src || SOURCE).toLowerCase() !== SOURCE) {
+    return refuse({
+      ...buildEnvelope({ store: 'error', note: 'unknown src' }),
+      source: null,
+      error: 'unknown src',
+      allowed: [SOURCE],
+    });
+  }
+
+  const asked = plainValues(typed.pairs, { src: oneOf([SOURCE], SOURCE) });
+  if (!asked) return refuse({ error: UNKNOWN_ADDRESS });
+
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  return held.answer(asked.src, res, answer);
+};
 
-  if (hasUnknownKey(req, RELEASES_ALLOWED_KEYS)) {
-    res.statusCode = 400;
-    res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);
-    return res.end(JSON.stringify({ error: 'unknown parameter' }));
-  }
-
-  const src = String(req.query?.src || SOURCE).toLowerCase();
-
-  /* Unknown src is a 400 — and it still carries `rev` and the requested
-     `source`. An error envelope that drops the echoes is useless for exactly
-     the diagnosis this endpoint exists to support: a caller getting a 400 from
-     something that is not this function looks identical to a caller getting a
-     400 from this function, unless the 400 says which revision refused it. */
-  if (src !== SOURCE) {
-    res.statusCode = 400;
-    res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);
-    return res.end(
-      JSON.stringify({
-        ...buildEnvelope({ store: 'error', note: 'unknown src' }),
-        source: src,
-        error: 'unknown src',
-        allowed: [SOURCE],
-      }),
-    );
-  }
-
+/* What the plain address is answered with. */
+async function answer(res) {
   const hit = await storeRead();
 
   if (hit.state === 'live') {
@@ -162,9 +180,10 @@ module.exports = async (req, res) => {
   res.statusCode = 200;
   res.setHeader('Cache-Control', CACHE_CONTROL_DEGRADED);
   return res.end(JSON.stringify(buildEnvelope({ store: hit.state, note })));
-};
+}
 
 /* Exported for the offline gate. The handler above is the only thing Vercel
    invokes; these are the seams a unit test needs. */
+module.exports._resetHeld = held.clear;
 module.exports.CACHE_CONTROL = CACHE_CONTROL;
 module.exports.CACHE_CONTROL_DEGRADED = CACHE_CONTROL_DEGRADED;

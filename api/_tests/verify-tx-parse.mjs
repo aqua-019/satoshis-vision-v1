@@ -22,6 +22,15 @@ const { REFERENCE_MAINNET, markNodeDown, markNodeUp, isNodeCold, _resetHealth } 
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('../_bounded.js');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/* The request that the function gets for an address as it is typed: the rewrite of vercel.json adds
+   the rest of the path as `_p`, the platform once more as `path`, both behind what the caller wrote. */
+const asGiven = (address) => {
+  const [path, typed] = address.split('?');
+  const rest = path.slice('/api/xmr/'.length);
+  const pairs = [...new URLSearchParams(typed), ['_p', rest], ['path', rest]];
+  return { method: 'GET', url: `${path}?${new URLSearchParams(pairs)}`, query: Object.fromEntries(pairs), headers: {} };
+};
+
 let failed = 0;
 function check(label, cond) {
   if (cond) {
@@ -926,7 +935,7 @@ console.log('\n— S-05 one node is wrong about the height —');
     console.warn = () => {};
     globalThis.fetch = nodesOf(offs, asked);
     try {
-      await xmrHandler({ method: 'GET', url: `/api/xmr/${sub}`, query: { _p: sub, ...(sub === 'blocks' ? { limit: '100' } : {}) }, headers: {} }, res);
+      await xmrHandler(asGiven(`/api/xmr/${sub}${sub === 'blocks' ? '?limit=100' : ''}`), res);
     } finally {
       globalThis.fetch = keep.fetch;
       console.warn = keep.warn;
@@ -1425,7 +1434,7 @@ console.log('\n— L transaction lists over 2 MB —');
       const out = {};
       const res = { setHeader(k, v) { out[k] = v; }, status() { return res; }, json(d) { out.body = d; }, end() {} };
       try {
-        await xmrHandler({ method: 'GET', url: `/api/xmr/${sub}`, query: { _p: sub }, headers: {} }, res);
+        await xmrHandler(asGiven(`/api/xmr/${sub}`), res);
       } finally {
         globalThis.fetch = keep.fetch;
         console.warn = keep.warn;
@@ -1946,40 +1955,40 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     // Unknown global key
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'mempool', rogue: '1' }, url: '/api/xmr/mempool?rogue=1' }, res);
+      await xmrHandler(asGiven('/api/xmr/mempool?rogue=1'), res);
       check('xmr unknown global query key → 400 { error: "unknown parameter" } without echoing input',
         state.status === 400 && state.body?.error === 'unknown parameter' && !JSON.stringify(state.body).includes('rogue'));
     }
     // Valid global key used on wrong subroute (e.g. ?page=1 on mempool, ?range=1d on blocks)
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'mempool', page: '1' }, url: '/api/xmr/mempool?page=1' }, res);
+      await xmrHandler(asGiven('/api/xmr/mempool?page=1'), res);
       check('xmr disallowed per-subroute key (?page=1 on mempool) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'blocks', limit: '10', range: '1d' }, url: '/api/xmr/blocks?limit=10&range=1d' }, res);
+      await xmrHandler(asGiven('/api/xmr/blocks?limit=10&range=1d'), res);
       check('xmr disallowed per-subroute key (?range=1d on blocks) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'network/difficulty', range: '1d', limit: '5' }, url: '/api/xmr/network/difficulty?range=1d&limit=5' }, res);
+      await xmrHandler(asGiven('/api/xmr/network/difficulty?range=1d&limit=5'), res);
       check('xmr disallowed per-subroute key (?limit=5 on network/difficulty) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     // _p rewrite param stays allowed and routes into subroute validation
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid' }, url: '/api/xmr?_p=tx/not-a-txid' }, res);
+      await xmrHandler(asGiven('/api/xmr/tx/not-a-txid'), res);
       check('xmr _p rewrite param stays accepted and reaches txid validation (400 Invalid txid)',
         state.status === 400 && state.body?.error === 'Invalid txid' && !JSON.stringify(state.body).includes('not-a-txid'));
     }
     // Unknown subroute → fixed 404 with no echoed sub-path
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'secret-probe-path' }, url: '/api/xmr?_p=secret-probe-path' }, res);
+      await xmrHandler(asGiven('/api/xmr/secret-probe-path'), res);
       check('xmr unknown subroute → fixed 404 { error: "Unknown endpoint" } echoing no path',
         state.status === 404 && state.body?.error === 'Unknown endpoint' && !JSON.stringify(state.body).includes('secret-probe-path'));
     }
@@ -1993,7 +2002,7 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
   {
     const savedFetch = globalThis.fetch;
     let echoFetchCalls = 0;
-    const isUnknownParam400 = (st) => st.status === 400 && st.body?.error === 'unknown parameter';
+    const isRefused = (st) => st.status === 400;
     globalThis.fetch = async (url, opts) => {
       echoFetchCalls++;
       if (String(url).endsWith('/get_transaction_pool_stats')) {
@@ -2020,52 +2029,54 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     try {
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr/tip' }, res);
-        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not unknown-parameter 400)',
-          !isUnknownParam400(state));
+        await xmrHandler(asGiven('/api/xmr/tip'), res);
+        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not a 400)',
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool' }, url: '/api/xmr/mempool' }, res);
+        await xmrHandler(asGiven('/api/xmr/mempool'), res);
         check('xmr rewrite echo {_p:"mempool", path:"mempool"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'blocks', path: 'blocks', limit: '100' }, url: '/api/xmr/blocks?limit=100' }, res);
+        await xmrHandler(asGiven('/api/xmr/blocks?limit=100'), res);
         check('xmr rewrite echo {_p:"blocks", path:"blocks", limit:"100"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: 'block/3828631/txs', page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        await xmrHandler(asGiven('/api/xmr/block/3828631/txs?page=1&limit=25'), res);
         check('xmr rewrite echo {_p:"block/3828631/txs", path:"block/3828631/txs", page:"1", limit:"25"} passes query-key check',
-          !isUnknownParam400(state));
-      }
-      {
-        const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
-        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"] passes query-key check',
-          !isUnknownParam400(state));
-      }
-      {
-        const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'network/hashrate', path: 'network/hashrate', range: '1d' }, url: '/api/xmr/network/hashrate?range=1d' }, res);
-        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const beforeCalls = echoFetchCalls;
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid', path: 'tx/not-a-txid' }, url: '/api/xmr/tx/not-a-txid' }, res);
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25&_p=block%2F3828631%2Ftxs&path=block&path=3828631&path=txs' }, res);
+        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"], which the platform does not write → 400 { error: "unknown address" } (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown address' && echoFetchCalls === beforeCalls);
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler(asGiven('/api/xmr/network/hashrate?range=1d'), res);
+        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
+          !isRefused(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler(asGiven('/api/xmr/tx/not-a-txid'), res);
         check('xmr rewrite echo {_p:"tx/not-a-txid", path:"tx/not-a-txid"} reaches txid validation (400 Invalid txid)',
           state.status === 400 && state.body?.error === 'Invalid txid' && echoFetchCalls === beforeCalls);
       }
       {
+        const beforeCalls = echoFetchCalls;
         const { res, state } = makeMockRes();
         await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr?_p=tip&path=tip' }, res);
-        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" passes query-key check',
-          !isUnknownParam400(state));
+        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" → 400 { error: "unknown address" } (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown address' && echoFetchCalls === beforeCalls);
       }
       {
         const beforeCalls = echoFetchCalls;
@@ -2287,7 +2298,7 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
       json(b) { out.body = b; return res; },
     };
     try {
-      await xmrHandler({ method: 'GET', query: { _p: path }, url: `/api/xmr/${path}` }, res);
+      await xmrHandler(asGiven(`/api/xmr/${path}`), res);
     } finally {
       globalThis.fetch = saved.fetch;
       globalThis.setTimeout = saved.setTimeout;
@@ -2312,6 +2323,7 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
       'a busy node, that fills in nothing': { result: { status: 'BUSY', blob: '', json: '', miner_tx_hash: '', block_header: { height: 0, hash: '', num_txes: 0, block_weight: 0 } } },
       'a block that is not OK': { result: { ...blockOf().result, status: 'PAYMENT REQUIRED' } },
       'a block without its hash': blockOf({ hash: undefined }), 'a block without its height': blockOf({ height: undefined }), 'a block below zero': blockOf({ height: -1 }),
+      'a block whose height is text': blockOf({ height: String(HEIGHT) }),
     },
   };
   const byHeight = { ...block, no: noBlock(-2), notFound: 'Block not found', cache: 'no-store', broken: { ...block.broken, 'the error for a hash': noBlock(-5) } };

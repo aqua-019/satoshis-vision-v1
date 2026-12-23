@@ -142,14 +142,15 @@ R.group('§2 · runtime handler responses omit Access-Control-Allow-* for cross-
       ['api/markets.js', marketsHandler],
     ];
     for (const [label, h] of handlers) {
+      const url = `/${label.slice(0, -'.js'.length)}`;
       const before = upstreamCalls;
       const opt = makeMockRes();
-      await h({ method: 'OPTIONS', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, opt.res);
+      await h({ method: 'OPTIONS', url, query: {}, headers: { origin: 'https://evil.example' } }, opt.res);
       R.ok(opt.state.statusCode === 200 && findCorsResponseHeaders(opt.headers).length === 0 && upstreamCalls === before,
         `${label} OPTIONS → 200 empty with zero CORS headers and 0 upstream calls`);
 
       const post = makeMockRes();
-      await h({ method: 'POST', url: '/api/test', query: {}, headers: { origin: 'https://evil.example' } }, post.res);
+      await h({ method: 'POST', url, query: {}, headers: { origin: 'https://evil.example' } }, post.res);
       const parsedPost = typeof post.state.body === 'string' ? JSON.parse(post.state.body) : post.state.body;
       R.ok(post.state.statusCode === 405 && parsedPost?.error === 'GET only' &&
            findCorsResponseHeaders(post.headers).length === 0 && upstreamCalls === before,

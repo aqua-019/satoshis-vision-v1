@@ -171,12 +171,21 @@
 //       slug). ONE upstream request, versus up to MAX_PAGES for src=commits.
 //       No caller-supplied repo param — SELF_REPO again, so GH_ALLOWED does
 //       not apply here either.
+//
+// One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/feeds, then the
+// parameters in the order they have above, each once and in small letters, a number as it is
+// printed and inside its range, `repo` as GH_ALLOWED spells it. `src` left out is getmonero. Any
+// other way to write it is 400 { error: "unknown address" }, no-store, and asks nobody.
+// Every answer is held for as long as its own s-maxage says (api/_held.js), a degraded one too:
+// asked for again, it is the same bytes with what is left of its s-maxage, and nobody is asked.
 
 const { boundedJson, boundedText, MAX_UPSTREAM_BYTES } = require("./_bounded.js");
 const { storeRead, mapAllCommits } = require("./_releases-core.js");
-const { hasUnknownKey } = require("./_query.js");
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues, whole, oneOf } = require("./_query.js");
+const { heldAnswers } = require("./_held.js");
 const {
   X_ACCOUNTS,
+  X_HANDLE_MAP,
   X_FEED_KEY,
   DISPLAY_MAX,
   AVATAR_TYPES,
@@ -216,37 +225,9 @@ const { BLOCKCLAIMS_KEY, claimsEnvelope, claimsDegraded } = require("./_claims-c
    never carries a view key or the wallet list (see attrRegistry). */
 const ATTR_REGISTRY = attrRegistry(POOL_KEYS, POOL_KEYS_VERSION);
 
-const FEEDS_ALLOWED_KEYS = new Set(["src", "n", "repo", "handle", "res"]);
-const FEEDS_SRC_KEYS = {
-  getmonero: new Set(["src", "n"]),
-  mrl: new Set(["src", "n"]),
-  commits: new Set(["src", "n"]),
-  pulls: new Set(["src", "n"]),
-  ghrepo: new Set(["src", "repo"]),
-  x: new Set(["src", "handle", "n"]),
-  xavatar: new Set(["src", "handle"]),
-  codebase: new Set(["src"]),
-  poolrecord: new Set(["src", "res"]),
-  chainrecord: new Set(["src"]),
-  blockrecord: new Set(["src"]),
-  blockfees: new Set(["src"]),
-  blockattr: new Set(["src"]),
-};
-const VALID_SRCS = Object.keys(FEEDS_SRC_KEYS);
-
 const FEEDS = {
   getmonero: "https://www.getmonero.org/feed.xml",
 };
-
-/** True if `req.url` carries `key` in its raw query string. */
-function hasRawQueryKey(req, key) {
-  const url = typeof req?.url === "string" ? req.url : "";
-  const qIdx = url.indexOf("?");
-  if (qIdx === -1) return false;
-  const raw = url.slice(qIdx + 1).split("#", 1)[0];
-  if (!raw) return false;
-  return new URLSearchParams(raw).has(key);
-}
 
 /** Only emit links with an explicit https: scheme (X4 / L4). */
 function isHttpsUrl(u) {
@@ -289,8 +270,9 @@ const GH_HEADERS = {
 };
 
 /* Hard allowlist — this endpoint must not become an open GitHub proxy.
-   Canonical case as GitHub reports it; matching against the caller's repo
-   param is case-insensitive (see canonicalRepo). */
+   Canonical case as GitHub reports it, and the one spelling an address may
+   use. A name of this list in other letters is `unknown address`, any other
+   name is `invalid repo` (see canonicalRepo). */
 const GH_ALLOWED = [
   "kayabaNerve/fcmp-plus-plus",
   "seraphis-migration/wallet3",
@@ -301,10 +283,30 @@ const GH_ALLOWED = [
   "monero-project/research-lab",
   SELF_REPO,
   // Exact case matters upstream: github.com/brainchainz/monero-superbrain
-  // redirects in a browser, but api.github.com paths do not. canonicalRepo()
-  // matches the caller case-insensitively and forwards THIS spelling.
+  // redirects in a browser, but api.github.com paths do not.
   "brainchainz/Monero-Superbrain",
 ];
+
+/* What each `src` takes, in the order the pages send it (see api/_query.js), and what a parameter
+   is when it was left out. One that has no such value has to be there. */
+const SRC_PARAMS = {
+  getmonero: { n: whole(1, 20, 5) },
+  mrl: { n: whole(1, 20, 5) },
+  commits: { n: whole(1, 20, RELEASES_CAP) },
+  pulls: { n: whole(1, 20, RELEASES_CAP) },
+  ghrepo: { repo: oneOf(GH_ALLOWED) },
+  x: { handle: oneOf(Object.keys(X_HANDLE_MAP), null), n: whole(1, DISPLAY_MAX, 10) },
+  xavatar: { handle: oneOf(Object.keys(X_HANDLE_MAP)) },
+  codebase: {},
+  poolrecord: { res: oneOf(["1m", "10m"], "1m") },
+  chainrecord: {},
+  blockrecord: {},
+  blockfees: {},
+  blockattr: {},
+};
+const VALID_SRCS = Object.keys(SRC_PARAMS);
+const DEFAULT_SRC = "getmonero";
+const FEEDS_ALLOWED_KEYS = new Set(["src", ...Object.values(SRC_PARAMS).flatMap(Object.keys)]);
 
 /* ── minimal Atom parser ──────────────────────────────────────────
    getmonero.org is Jekyll-generated Atom: <entry> with <title>,
@@ -657,7 +659,34 @@ async function getSelfCommitsFallback(cap) {
   return mapLedgerCommits(mapAllCommits(batch, limit), limit);
 }
 
+const held = heldAnswers();
+
+/* The 400s of this function that say more than `unknown address`. None repeats what was typed. */
+function wrongValue(src, query) {
+  if (src === "ghrepo") {
+    const repo = parseRepoParam(Array.isArray(query.repo) ? query.repo[0] : query.repo);
+    return repo && canonicalRepo(repo) ? null : "invalid repo";
+  }
+  if (src === "xavatar" || (src === "x" && query.handle !== undefined)) {
+    return resolveXHandle(query.handle) ? null : "unknown handle";
+  }
+  if (src === "poolrecord") {
+    return [undefined, "1m", "10m"].includes(query.res) ? null : "unknown res";
+  }
+  return null;
+}
+
 module.exports = async (req, res) => {
+  const refuse = (error) => {
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.statusCode = 400;
+    return res.end(JSON.stringify({ error }));
+  };
+
+  const typed = typedAddress(req, "/api/feeds");
+  if (!typed) return refuse(UNKNOWN_ADDRESS);
+
   if (req.method === "OPTIONS") {
     res.statusCode = 200;
     return res.end();
@@ -668,44 +697,26 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify({ error: "GET only" }));
   }
 
+  if (hasUnknownKey(req, FEEDS_ALLOWED_KEYS)) return refuse("unknown parameter");
+  const src = String(req.query?.src || DEFAULT_SRC).toLowerCase();
+  if (!Object.hasOwn(SRC_PARAMS, src)) return refuse("unknown src");
+  if (hasUnknownKey(req, new Set(["src", ...Object.keys(SRC_PARAMS[src])]))) return refuse("unknown parameter");
+  const wrong = wrongValue(src, req.query ?? {});
+  if (wrong) return refuse(wrong);
+
+  const asked = plainValues(typed.pairs, { src: oneOf([src], DEFAULT_SRC), ...SRC_PARAMS[src] });
+  if (!asked) return refuse(UNKNOWN_ADDRESS);
+
   res.setHeader("Content-Type", "application/json; charset=utf-8");
+  return held.answer(JSON.stringify(asked), res, (out) => answer(asked, out));
+};
 
-  if (hasUnknownKey(req, FEEDS_ALLOWED_KEYS)) {
-    res.statusCode = 400;
-    return res.end(JSON.stringify({ error: "unknown parameter" }));
-  }
-
-  const src = String(req.query?.src || "getmonero").toLowerCase();
-  if (!Object.hasOwn(FEEDS_SRC_KEYS, src)) {
-    res.statusCode = 400;
-    return res.end(JSON.stringify({ error: "unknown src" }));
-  }
-  if (hasUnknownKey(req, FEEDS_SRC_KEYS[src])) {
-    res.statusCode = 400;
-    return res.end(JSON.stringify({ error: "unknown parameter" }));
-  }
-
-  const n = Math.min(Math.max(parseInt(req.query?.n, 10) || 5, 1), 20);
-  let canonicalForError = null;
-  let poolResolution = "1m";
-
+/* What a plain address is answered with. Every value has been checked, and is there. */
+async function answer({ src, n, repo, handle, res: resolution }, res) {
   try {
     if (src === "ghrepo") {
-      // Single-object response — no items[]. Validate before touching the network.
-      const rawRepo = req.query?.repo;
-      const repoParam = typeof rawRepo === "string" ? rawRepo : Array.isArray(rawRepo) ? rawRepo[0] : "";
-      const parsed = parseRepoParam(repoParam);
-      if (!parsed) {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "invalid repo" }));
-      }
-      const canonical = canonicalRepo(parsed);
-      if (!canonical) {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "invalid repo" }));
-      }
-      canonicalForError = canonical;
-      const { fields, issuesDegraded } = await getGhRepo(canonical);
+      // Single-object response — no items[].
+      const { fields, issuesDegraded } = await getGhRepo(repo);
       // A transiently issue-less payload gets the short negative TTL instead
       // of 24h, so one blipped upstream can't blank a repo's issue age for a
       // whole day. The browser's own 24h localStorage cache is written either
@@ -718,25 +729,13 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify({
         source: src,
         fetchedAt: new Date().toISOString(),
-        repo: canonical,
+        repo,
         ...fields,
       }));
     }
 
     if (src === "x") {
-      const hasHandle =
-        (req.query && Object.hasOwn(req.query, "handle") && req.query.handle !== undefined) ||
-        hasRawQueryKey(req, "handle");
-      let canonicalHandle = null;
-      if (hasHandle) {
-        canonicalHandle = resolveXHandle(typeof req.query?.handle === "string" ? req.query.handle : "");
-        if (!canonicalHandle) {
-          res.statusCode = 400;
-          return res.end(JSON.stringify({ error: "unknown handle" }));
-        }
-      }
-      const rawN = parseInt(req.query?.n, 10);
-      const xLimit = Number.isFinite(rawN) ? Math.min(Math.max(rawN, 1), DISPLAY_MAX) : 10;
+      const canonicalHandle = resolveXHandle(handle);
       const hit = await storeRead(X_FEED_KEY);
       if (hit.state !== "live" || !hit.value || typeof hit.value !== "object" || !Array.isArray(hit.value.posts)) {
         res.setHeader("Cache-Control", "s-maxage=30");
@@ -780,7 +779,7 @@ module.exports = async (req, res) => {
           return true;
         })
         .sort((a, b) => comparePostIdsDesc(a.id, b.id))
-        .slice(0, xLimit)
+        .slice(0, n)
         .map((p) => ({
           id: p.id,
           username: p.username,
@@ -801,12 +800,7 @@ module.exports = async (req, res) => {
     }
 
     if (src === "xavatar") {
-      const canonicalHandle = resolveXHandle(typeof req.query?.handle === "string" ? req.query.handle : "");
-      if (!canonicalHandle) {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "unknown handle" }));
-      }
-      const hit = await storeRead(avatarStoreKey(canonicalHandle));
+      const hit = await storeRead(avatarStoreKey(resolveXHandle(handle)));
       if (
         hit.state === "live" &&
         typeof hit.value?.mime === "string" &&
@@ -922,21 +916,7 @@ module.exports = async (req, res) => {
     }
 
     if (src === "poolrecord") {
-      /* Store-only: `res` is an allowlist of two values. Anything else —
-         an empty string, an array, "1M", "2m" — is a fixed 400 that echoes
-         nothing. The query value is `resolution`; `res` is the response. */
-      const rawRes = req.query?.res;
-      let resolution;
-      if (rawRes === undefined) {
-        resolution = "1m";
-      } else if (rawRes === "1m" || rawRes === "10m") {
-        resolution = rawRes;
-      } else {
-        res.statusCode = 400;
-        return res.end(JSON.stringify({ error: "unknown res" }));
-      }
-      poolResolution = resolution;
-
+      /* Store-only. The query's `res` is `resolution` here; `res` is the response. */
       const hit = await storeRead(resolution === "10m" ? POOL_10M_KEY : POOL_1M_KEY);
       const env = hit.state === "live" ? poolEnvelope(hit.value, resolution) : null;
       if (env === null) {
@@ -1035,11 +1015,9 @@ module.exports = async (req, res) => {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
       // unavailable absence when both fail. SELF_REPO is a fixed constant.
-      const rawN = parseInt(req.query?.n, 10);
-      const cap = Number.isFinite(rawN) ? Math.min(Math.max(rawN, 1), 20) : RELEASES_CAP;
       const hit = await storeRead();
       if (hit.state === "live" && Array.isArray(hit.value?.commits)) {
-        const items = mapLedgerCommits(hit.value.commits, cap);
+        const items = mapLedgerCommits(hit.value.commits, n);
         if (items.length > 0) {
           res.setHeader("Cache-Control", "s-maxage=300");
           res.statusCode = 200;
@@ -1053,7 +1031,7 @@ module.exports = async (req, res) => {
         }
       }
       try {
-        const items = await getSelfCommitsFallback(cap);
+        const items = await getSelfCommitsFallback(n);
         if (items.length > 0) {
           res.setHeader("Cache-Control", "s-maxage=300");
           res.statusCode = 200;
@@ -1082,9 +1060,7 @@ module.exports = async (req, res) => {
       // Same envelope as src=commits — repo-stamped, not the generic items
       // envelope — so the two release sources are interchangeable to the
       // client and swapping between them needs no client-side reshaping.
-      const rawN = parseInt(req.query?.n, 10);
-      const cap = Number.isFinite(rawN) ? Math.min(Math.max(rawN, 1), 20) : RELEASES_CAP;
-      const items = await getSelfPulls(cap);
+      const items = await getSelfPulls(n);
       res.setHeader("Cache-Control", `s-maxage=${DAY}, stale-while-revalidate=${DAY}`);
       res.statusCode = 200;
       return res.end(JSON.stringify({
@@ -1118,7 +1094,7 @@ module.exports = async (req, res) => {
         source: src,
         status: "unavailable",
         fetchedAt: new Date().toISOString(),
-        repo: canonicalForError,
+        repo,
       }));
     }
     if (src === "pulls" || src === "commits") {
@@ -1138,7 +1114,7 @@ module.exports = async (req, res) => {
       }));
     }
     if (src === "poolrecord") {
-      return res.end(JSON.stringify(poolDegraded(poolResolution)));
+      return res.end(JSON.stringify(poolDegraded(resolution)));
     }
     if (src === "chainrecord") {
       return res.end(JSON.stringify(chainDegraded()));
@@ -1159,8 +1135,9 @@ module.exports = async (req, res) => {
       items: [],
     }));
   }
-};
+}
 
+module.exports._resetHeld = held.clear;
 module.exports.isHttpsUrl = isHttpsUrl;
 module.exports.VALID_SRCS = VALID_SRCS;
 
