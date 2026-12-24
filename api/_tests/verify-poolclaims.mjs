@@ -239,9 +239,11 @@ const run = (w, minute = 0, { headers = { authorization: `Bearer ${SECRET}` }, e
       ...inject,
     }));
 
-const feed = (w, { env = {}, spoil = (res) => res } = {}) =>
-  under(w, { ...FEED_ENV, ...env }, (res) =>
+const feed = (w, { env = {}, spoil = (res) => res } = {}) => {
+  feedsHandler._resetHeld(); // each call asks for itself
+  return under(w, { ...FEED_ENV, ...env }, (res) =>
     feedsHandler({ method: 'GET', url: '/api/feeds?src=blockattr', query: { src: 'blockattr' }, headers: {} }, spoil(res)), FEEDS);
+};
 
 /** `fn` with every timer 200 times faster, and the delays that were asked for. */
 async function hurried(fn) {

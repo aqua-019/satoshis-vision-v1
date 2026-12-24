@@ -4,29 +4,55 @@
    expects, calling monerod directly via the existing cascade pattern.
    This is the no-VPS fallback — all REST data works, WebSocket push
    requires relay.xmr.irish once it is deployed.
+
+   Looking one thing up (XMRIRISH-20261223-34), and what it asks of a node:
+     block/<height or hash>, and its /txs   1 get_block
+     block/<height or hash>/weights         what every transaction of one of the
+                                            newest 720 blocks weighs (an older one
+                                            is 404): 2 get_info, 1 get_block and 1
+                                            get_transactions for every 100 of them,
+                                            together 9.6 to 9.9 bytes for each byte
+                                            they have
+     tx/<id>                                1 get_transactions. `coinbase_outputs`
+                                            is what a miner's transaction pays, one
+                                            by one
+     decoys/<id>                            1 get_transactions, 1 get_outs, 2 get_info
+   Otherwise 404 is a node's word: it does not have it, or it sends another one than the one
+   asked for. When none answers it is 503, never cached. A node that gives no answer is followed
+   by the next, so what nobody answers reaches all of them.
+
+   One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/xmr/<path> as it is
+   written here, then its parameters, each once, in their order and as they are printed:
+     blocks                                 ?limit=1..100
+     block/<height or hash>/txs             ?page=0.. &limit=1..100
+     network/hashrate, network/difficulty   ?range=1h|6h|12h|1d
+   A height is written as it is printed. A hash may have capitals, but not before /weights, which
+   is kept for a day. Any other way to write an address is 400 `unknown address`, never cached,
+   and no node is asked.
    ═══════════════════════════════════════════════════════════════ */
 
 const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, isNodeCold, REFERENCE_MAINNET } = require('./_nodes.js');
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('./_bounded.js');
-const { hasUnknownKey } = require('./_query.js');
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues, whole, oneOf } = require('./_query.js');
 const queueModel = require('./_queue.js');
+const { weightBatch, weighBlock } = require('./_weights.js');
 
-// Vercel passes the rewrite's named parameter (`:path*` in vercel.json) as
-// `path` in the query string, next to `_p`; it is allowed and ignored.
-const REWRITE_ECHO_KEY = 'path';
-const XMR_GLOBAL_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit', 'page', 'range']);
-const XMR_PATH_ONLY_KEYS = new Set(['_p', REWRITE_ECHO_KEY]);
-const XMR_BLOCKS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'limit']);
-const XMR_BLOCK_TXS_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'page', 'limit']);
-const XMR_HISTORY_KEYS = new Set(['_p', REWRITE_ECHO_KEY, 'range']);
+/* What a sub-path takes, in the order of the address, and what it is when it was left out. Most
+   take nothing: the queue model has no parameter (D5), and a seat's txid is a path segment. */
+function paramsOf(sub) {
+  if (sub === 'blocks') return { limit: whole(1, 100, 22) };
+  if (sub.startsWith('block/') && sub.endsWith('/txs')) return { page: whole(0, Number.MAX_SAFE_INTEGER, 0), limit: whole(1, 100, 25) };
+  if (sub === 'network/hashrate' || sub === 'network/difficulty') return { range: oneOf(Object.keys(HISTORY_RANGES), null) };
+  return {};
+}
 
-function xmrAllowedKeysForSub(sub) {
-  /* D5: the queue model takes no parameter; the seat's txid is a path segment. */
-  if (sub === 'mempool/queue' || sub === 'mempool/seat' || sub.startsWith('mempool/seat/')) return XMR_PATH_ONLY_KEYS;
-  if (sub === 'blocks') return XMR_BLOCKS_KEYS;
-  if (sub.startsWith('block/') && sub.endsWith('/txs')) return XMR_BLOCK_TXS_KEYS;
-  if (sub === 'network/hashrate' || sub === 'network/difficulty') return XMR_HISTORY_KEYS;
-  return XMR_PATH_ONLY_KEYS;
+/* Whether the block in `sub` is written in its one form. What is no block at all is left to the
+   404, which says more. */
+function plainBlock(sub) {
+  const [, ref, part] = /^block\/([^/]*)(\/weights|\/txs)?$/.exec(sub) ?? [];
+  const query = ref === undefined ? null : blockQuery(ref);
+  if (query === null) return true;
+  return query.hash === undefined ? ref === String(query.height) : part !== '/weights' || ref === ref.toLowerCase();
 }
 
 const POOLS_CACHE_TTL_MS = 300_000;
@@ -181,7 +207,7 @@ async function fetchOneNodeRpc(node, method, params, timeoutMs, deps = {}) {
        found"). Marking it down here would evict good nodes for admin-only
        methods. */
     markUp(node);
-    return { ok: true, result: hasResult ? json.result : null };
+    return { ok: true, result: hasResult ? json.result : null, code: hasResult ? null : json.error.code };
   } catch (err) {
     /* `deps.signal` aborted: the caller no longer wants the answer. Nothing against the node. */
     if (deps.signal?.aborted) return { ok: false, result: null };
@@ -195,17 +221,27 @@ async function fetchOneNodeRpc(node, method, params, timeoutMs, deps = {}) {
   }
 }
 
-async function rpc(method, params = {}, deps = {}) {
+/* One question, node by node until one gives a result; `node` is who gave it. `saidNo`: a node
+   answered with the error `noCode`, its word that it does not have what was asked for. Any other
+   error, a method it does not have for one, says as little as silence does, and so does a result
+   that is no answer (`isAnswer`). */
+async function askNodes(method, params = {}, deps = {}, { noCode = null, isAnswer = () => true } = {}) {
   const nodesImpl = deps.nodes || nodes;
   const deadline = Date.now() + CASCADE_BUDGET_MS;
+  let saidNo = false;
   for (const node of nodesImpl()) {
     if (Date.now() >= deadline) break;
     const out = await fetchOneNodeRpc(
       node, method, params, Math.min(NODE_ANSWER_MS, Math.max(1, deadline - Date.now())), deps,
     );
-    if (out.result) return out.result;
+    if (out.result && isAnswer(out.result)) return { result: out.result, node, saidNo };
+    if (noCode !== null && out.code === noCode) saidNo = true;
   }
-  return null;
+  return { result: null, node: null, saidNo };
+}
+
+async function rpc(method, params = {}, deps = {}) {
+  return (await askNodes(method, params, deps)).result;
 }
 
 /** The tip height (X2, I-08): `get_info` is asked node by node until two answers
@@ -551,7 +587,7 @@ function poolTxParts(t, tiers, firstSeenHere) {
    pool attribution are minutes-stale by nature and cost 100+ RPC calls.
 
    Routes absent from this table keep the handler's default `no-store` — that is
-   deliberate for per-user/one-shot lookups (block/*, decoys/*, health, stale).
+   deliberate for per-user/one-shot lookups (block/* but for its weights, health, stale).
 
    vercel.json declares no `Cache-Control` header rule for any `/api/*` path, so
    these are not overridden. */
@@ -617,6 +653,8 @@ function cacheControlFor(sub, data) {
   if (Object.prototype.hasOwnProperty.call(CACHE_CONTROL, sub)) return CACHE_CONTROL[sub];
   if (sub.startsWith('tx/')) return 's-maxage=5, stale-while-revalidate=15';
   if (sub.startsWith('decoys/')) return 's-maxage=60, stale-while-revalidate=300';
+  /* What a block weighs stays, but not which block has a height until it is ten deep. */
+  if (sub.startsWith('block/') && sub.endsWith('/weights')) return data.confirmations >= 10 ? 's-maxage=86400' : 's-maxage=60';
   return null;
 }
 
@@ -1064,6 +1102,9 @@ function batchNodeOrder(candidateNodes, plan, unsupportedState, nowMs) {
     .map((n) => [rank(n), n]).sort((a, b) => a[0] - b[0]).map(([, n]) => n);
 }
 
+/* The answer to a batch of transactions, the pool's or a block's. */
+const readTxBatch = (res, signal) => boundedJson(res, { maxBytes: MAX_TX_LIST_BYTES, signal });
+
 async function hydratePoolHashes(
   hashes,
   candidateNodes,
@@ -1131,7 +1172,7 @@ async function hydratePoolHashes(
           warnNode(warnImpl, node, '/get_transactions', `http-${res.status}`);
           continue;
         }
-        const j = await boundedJson(res, { maxBytes: MAX_TX_LIST_BYTES, signal: ctrl.signal });
+        const j = await readTxBatch(res, ctrl.signal);
         const txs = Array.isArray(j?.txs) ? j.txs : null;
         if (!txs) {
           markDown(node);
@@ -1421,7 +1462,8 @@ async function readPool(deps = {}) {
      is still in the pool, and dropping it would date it anew on the next whole read. Nor from a
      list in doubt: one that is short would do the same to every transaction it leaves out. */
   const readInPart = poolSource === 'hashes+txs' && pool.hashes_read < pool.hashes_total;
-  if (rawTxs && !doubtful) noteFirstSightings(firstSeenState, [...rawTxs.map(t => t.id_hash), ...(readInPart ? pool.hashes : [])], nowS);
+  const listed = rawTxs && [...rawTxs.map(t => t.id_hash), ...(readInPart ? pool.hashes : [])];
+  if (listed && !doubtful) noteFirstSightings(firstSeenState, listed, nowS);
   const parts = listAvailable
     ? rawTxs.map(t => poolTxParts(t, tiers, firstSeenState.seen.get(t.id_hash) ?? null))
     : [];
@@ -1450,7 +1492,7 @@ async function readPool(deps = {}) {
 
   return {
     info, poolStats, tiers, nowMs, nowS,
-    rawTxs, parts, txs, listAvailable, poolSource, receiveTimeSource, poolComplete, hashesTotal,
+    rawTxs, listed, parts, txs, listAvailable, poolSource, receiveTimeSource, poolComplete, hashesTotal,
     reportedTxCount, reportedBytes, reportedFees,
     emptyState, unsupportedState, firstSeenState,
   };
@@ -1880,8 +1922,7 @@ async function rpcRetry(method, params, attempts = 3) {
   return null;
 }
 
-async function handleBlocks(limit) {
-  const want = Math.max(1, Math.min(100, parseInt(limit, 10) || 22));
+async function handleBlocks(want) {
   const info = await getVerifiedTipInfoRetry();
   if (!info?.height) return [];
   const tip = info.height - 1;
@@ -1903,19 +1944,41 @@ async function handleBlocks(limit) {
   }));
 }
 
-async function handleBlockDetail(hashOrHeight) {
-  if (typeof hashOrHeight !== 'string' || !hashOrHeight) return null;
-  let res;
-  if (/^\d+$/.test(hashOrHeight)) {
-    const height = parseInt(hashOrHeight, 10);
-    if (!Number.isSafeInteger(height) || height < 0) return null;
-    res = await rpc('get_block', { height });
-  } else if (/^[0-9a-f]{64}$/i.test(hashOrHeight)) {
-    res = await rpc('get_block', { hash: hashOrHeight });
-  } else {
-    return null;
-  }
-  if (!res?.block_header) return null;
+/* How monerod says that there is no such block: one error for a height above its chain, one for a
+   hash it does not know. (For a height, -5 is an error inside the node.) */
+const NO_SUCH_HEIGHT = -2;
+const NO_SUCH_HASH = -5;
+
+/* What get_block is asked with for `ref`: `{ hash }`, `{ height }`, or null when it is neither.
+   64 digits are a hash, never a height: the zero hash would be block 0. */
+function blockQuery(ref) {
+  if (isTxid(ref)) return { hash: ref };
+  const height = /^\d+$/.test(ref) ? Number(ref) : NaN;
+  return Number.isSafeInteger(height) ? { height } : null;
+}
+
+/* Whether a `get_block` result names a block. A node that is busy or wants to be paid sends one too,
+   with nothing filled in and a status that is not OK. */
+const namesBlock = ({ status, block_header: header }) =>
+  (status === undefined || status === 'OK') && isTxid(header?.hash) && Number.isSafeInteger(header.height) && header.height >= 0;
+
+/** The block a height or a hash names: `{ block, node }`, a node's own `get_block` result, or
+ *  `{ block: null, missing }`. `missing`: there is no such block, because a node said so, because it
+ *  sent another one than the one asked for, or because `ref` is neither a height nor a hash. Else
+ *  nobody answered, and nothing is known. */
+async function findBlock(ref) {
+  const query = blockQuery(ref);
+  if (query === null) return { block: null, missing: true };
+  const { hash, height } = query;
+  const { result, node, saidNo } = await askNodes('get_block', query, {}, { noCode: hash ? NO_SUCH_HASH : NO_SUCH_HEIGHT, isAnswer: namesBlock });
+  if (!result) return { block: null, missing: saidNo };
+  const header = result.block_header;
+  const isIt = hash ? header.hash.toLowerCase() === hash.toLowerCase() : header.height === height;
+  return isIt ? { block: result, node } : { block: null, missing: true };
+}
+
+/** /api/xmr/block/<ref> from a node's own `get_block` result. */
+function shapeBlock(res) {
   const bh = res.block_header;
   // Try to identify pool from miner_tx.extra
   let pool = { name: 'Unknown', type: 'solo', url: null };
@@ -1952,7 +2015,7 @@ function txSizeFromEntry(raw) {
 }
 
 /* Pure parser for a single monerod get_transactions tx entry → API shape.
-   Extracted from handleTx so it can be unit-tested without network access.
+   Apart from findTx so it can be unit-tested without network access.
    Handles both regular RingCT transactions and Coinbase (miner reward)
    transactions without ever emitting a banned "amount" property key. */
 function parseTransaction(raw, txid) {
@@ -1977,6 +2040,10 @@ function parseTransaction(raw, txid) {
      is safe as long as no `amount` key is emitted on the returned payload. */
   const sumOutPiconero = vout.reduce((sum, o) => sum + (typeof o?.amount === 'number' ? o.amount : 0), 0);
   const minerReward = isCoinbase ? sumOutPiconero : null;
+  /* The single payouts, one for each of `outputs` and in their order. All of them or none: a number
+     that JavaScript cannot hold exactly would be a wrong payout, and a gap would shift the rest. */
+  const payouts = vout.map((o) => o?.amount);
+  const coinbaseOutputs = isCoinbase && payouts.every((p) => Number.isSafeInteger(p) && p >= 0) ? payouts : null;
 
   const inputs = isCoinbase
     ? []
@@ -2014,6 +2081,7 @@ function parseTransaction(raw, txid) {
     is_coinbase: isCoinbase,
     gen_height: genHeight,
     miner_reward: minerReward,
+    coinbase_outputs: coinbaseOutputs,
 
     block_height: raw.block_height != null ? raw.block_height : null,
     block_hash: raw.block_hash || null,
@@ -2040,56 +2108,128 @@ function parseTransaction(raw, txid) {
   };
 }
 
-async function handleTx(txid) {
-  const res = await (async () => {
-    const deadline = Date.now() + CASCADE_BUDGET_MS;
-    for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
-      if (Date.now() >= deadline) break;
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
-      try {
-        const r = await fetch(`${node}/get_transactions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ txs_hashes: [txid], decode_as_json: true }),
-          signal: ctrl.signal,
-        });
-        if (r.status === 404) {
-          recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
-          markNodeUp(node);
-          continue;
-        }
-        if (!r.ok) {
-          markNodeDown(node);
-          warnNode(console.warn, node, '/get_transactions', `http-${r.status}`);
-          continue;
-        }
-        const data = await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
-        if (!data || typeof data !== 'object' || (!Array.isArray(data.txs) && !Array.isArray(data.txs_as_json) && typeof data.status !== 'string')) {
-          markNodeDown(node);
-          warnNode(console.warn, node, '/get_transactions', 'bad-shape');
-          continue;
-        }
-        /* Answered with validly parsed payload ⇒ healthy. An empty list just
-           means this node doesn't have the tx (unindexed / already mined out
-           of its pool), not a fault. */
-        clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
+/* `/get_transactions` for `ids`, asked of the nodes in `order`, for `nodeMs` each at the most and
+   until `deadline`, until `take` says of an answer that it has what it came for. A node that gives
+   none, or one of the wrong shape, is marked down. One that answers is up, whatever it has. */
+async function askForTxs(ids, { order, nodeMs, deadline, read }, take) {
+  for (const node of order) {
+    if (Date.now() >= deadline) break;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(nodeMs, Math.max(1, deadline - Date.now())));
+    let answer = null;
+    try {
+      const r = await fetch(`${node}/get_transactions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ txs_hashes: ids, decode_as_json: true }),
+        signal: ctrl.signal,
+      });
+      if (r.status === 404) {
+        recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
         markNodeUp(node);
-        const list = data.txs || data.txs_as_json || [];
-        if (list.length > 0) return data;
-      } catch (err) {
-        markNodeDown(node);
-        warnNode(console.warn, node, '/get_transactions', classifyFetchError(err));
-      } finally {
-        clearTimeout(timer);
+        continue;
       }
+      if (!r.ok) {
+        markNodeDown(node);
+        warnNode(console.warn, node, '/get_transactions', `http-${r.status}`);
+        continue;
+      }
+      const data = await read(r, ctrl.signal);
+      if (!data || typeof data !== 'object' || (!Array.isArray(data.txs) && !Array.isArray(data.txs_as_json) && typeof data.status !== 'string')) {
+        markNodeDown(node);
+        warnNode(console.warn, node, '/get_transactions', 'bad-shape');
+        continue;
+      }
+      clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
+      markNodeUp(node);
+      answer = data;
+    } catch (err) {
+      markNodeDown(node);
+      warnNode(console.warn, node, '/get_transactions', classifyFetchError(err));
+      continue;
+    } finally {
+      clearTimeout(timer);
     }
-    return null;
-  })();
+    if (take(answer, node)) return;
+  }
+}
 
-  const txList = res?.txs || res?.txs_as_json || [];
-  if (!txList.length) return null;
-  return parseTransaction(txList[0], txid);
+/** One transaction as a node gives it: `{ entry }`, or `{ entry: null, missing }`. `missing`: a node
+ *  said that it does not have it. That is an answer with status OK whose list of transactions is
+ *  without it, or that has no list and names the id in `missed_tx` (monerod leaves out an empty
+ *  one). Anything else says nothing, and when all of them do, nobody answered.
+ *  Some versions of monerod send an id back as it was typed: its case is no difference. */
+async function findTx(txid) {
+  const isIt = (id) => typeof id === 'string' && id.toLowerCase() === txid.toLowerCase();
+  let entry = null;
+  let missing = false;
+  await askForTxs([txid], {
+    order: endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS),
+    nodeMs: NODE_ANSWER_MS,
+    deadline: Date.now() + CASCADE_BUDGET_MS,
+    read: (r, signal) => boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal }),
+  }, ({ status, txs, missed_tx: missed }) => {
+    entry = (Array.isArray(txs) && txs.find((t) => isIt(t?.tx_hash))) || null;
+    const without = txs === undefined
+      ? Array.isArray(missed) && missed.some(isIt)
+      : Array.isArray(txs) && txs.every((t) => isTxid(t?.tx_hash));
+    if (!entry && status === 'OK' && without) missing = true;
+    return entry !== null;
+  });
+  return { entry, missing };
+}
+
+/* A block's weights: for the newest ones only, or anybody could walk the whole chain at the nodes'
+   expense. All of it within the 30 s that vercel.json gives this file. */
+const WEIGHTS_BLOCKS = 720;
+const WEIGHTS_BUDGET_MS = 25_000;
+const WEIGHTS_BATCH_MS = 8000; // a node's time for one batch, as in the pool's read
+
+/* The facts of the transactions `ids`, mined at `height`, by id, or null when not all of them came.
+   Asked for TX_BATCH_SIZE at a time, one batch after the other: first of `node`, which gave the block,
+   then of whoever gave the last batch. An answer that is not whole goes to the next node. */
+async function readMinedTxs(ids, height, node, deadline) {
+  const facts = new Map();
+  for (let i = 0; i < ids.length; i += TX_BATCH_SIZE) {
+    const batch = ids.slice(i, i + TX_BATCH_SIZE);
+    const others = endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS).filter((n) => n !== node);
+    let got = null;
+    await askForTxs(batch, { order: [node, ...others], nodeMs: WEIGHTS_BATCH_MS, deadline, read: readTxBatch }, (answer, from) => {
+      got = weightBatch(answer, batch, height);
+      if (got !== null) node = from;
+      return got !== null;
+    });
+    if (got === null) return null;
+    for (const [id, t] of got) facts.set(id, t);
+  }
+  return facts;
+}
+
+/** /api/xmr/block/<ref>/weights: `{ body, confirmations }`, or `{ status, error }`. */
+async function handleBlockWeights(ref) {
+  const deadline = Date.now() + WEIGHTS_BUDGET_MS;
+  const notFound = { status: 404, error: 'Block not found' };
+  const noNode = { status: 503, error: 'Node unavailable' };
+  const tooOld = { status: 404, error: `Only the newest ${WEIGHTS_BLOCKS} blocks` };
+  const query = blockQuery(ref);
+  if (query === null) return notFound;
+  const tip = await getVerifiedTipInfo();
+  if (!tip) return noNode;
+  const oldest = tip.height - WEIGHTS_BLOCKS; // `tip.height` is how many blocks there are: the newest is one below
+  if (query.height < oldest) return tooOld;
+
+  const { block, node, missing } = await findBlock(ref);
+  if (!block) return missing ? notFound : noNode;
+  const { height, orphan_status: replaced } = block.block_header;
+  if (height < oldest) return tooOld;
+  if (replaced === true) return notFound; // a block beside the chain: nothing was mined in it
+
+  const { body, failed } = await weighBlock(block, (ids) => readMinedTxs(ids, height, node, deadline));
+  if (failed) {
+    console.warn(`[api/xmr] weights of block ${height}: check failed: ${failed}`);
+    return { status: 503, error: 'Weights unavailable' };
+  }
+  return { body, confirmations: tip.height - height };
 }
 
 async function handleNetwork() {
@@ -2164,11 +2304,12 @@ const HISTORY_RANGES = { '1h': 30, '6h': 180, '12h': 360, '1d': 720 };
 const HISTORY_DEFAULT = '1d';
 
 /* D3: resolve a requested range key against HISTORY_RANGES. Pure — no
-   network, never throws. api/ and app/ cannot share a module (CommonJS vs
-   the Vite graph), so their two range tables can drift; an unknown/missing
-   key degrades to HISTORY_DEFAULT rather than 400ing, so drift blanks
-   nothing. The envelope's `requested` vs `range` fields (D4) let the client
-   see that a substitution happened instead of hiding it. */
+   network, never throws. An address without a range gets HISTORY_DEFAULT. One
+   with a key that is not in the table is refused before this
+   (XMRIRISH-20261223-38), so a page and this table have to agree:
+   api/_tests/verify-addresses.mjs reads the addresses out of app/src and asks.
+   The envelope's `requested` vs `range` fields (D4) let the client see that a
+   default was used instead of hiding it. */
 function resolveHistoryRange(requestedRange) {
   const requested = requestedRange == null ? null : String(requestedRange);
   const range = Object.prototype.hasOwnProperty.call(HISTORY_RANGES, requested) ? requested : HISTORY_DEFAULT;
@@ -2401,30 +2542,30 @@ async function handleStale() {
 
 // ── Main handler ──────────────────────────────────────────────────────────
 
+/* A lookup that found nothing. 404 is a statement about the chain and needs a node that made it;
+   when none answered, that is what is said. Neither is cached (the handler begins with no-store). */
+function sendMissing(res, missing, notFound) {
+  if (missing) res.status(404).json({ error: notFound });
+  else res.status(503).json({ error: 'Node unavailable' });
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
+
+  const typed = typedAddress(req, '/api/xmr', { rewritten: true });
+  if (!typed) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
 
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'GET')     { res.status(405).json({ error: 'GET only' }); return; }
 
-  if (hasUnknownKey(req, XMR_GLOBAL_KEYS)) {
+  const sub = typed.rest;
+  const params = paramsOf(sub);
+  if (hasUnknownKey(req, new Set(['_p', 'path', ...Object.keys(params)]))) {
     res.status(400).json({ error: 'unknown parameter' });
     return;
   }
-
-  // Parse sub-path — Vercel passes it as ?_p= from the rewrite rule,
-  // with req.url as a safety fallback.
-  const url = req.url || '';
-  const urlSub = url.replace(/^\/api\/xmr\/?/, '').replace(/\?.*$/, '').replace(/^\//, '');
-  const sub = (req.query && req.query._p
-    ? (Array.isArray(req.query._p) ? req.query._p.join('/') : String(req.query._p))
-    : urlSub).replace(/^\//, '');
-  const qs = req.query || {};
-
-  if (hasUnknownKey(req, xmrAllowedKeysForSub(sub))) {
-    res.status(400).json({ error: 'unknown parameter' });
-    return;
-  }
+  const asked = plainValues(typed.pairs, params);
+  if (!asked || !plainBlock(sub)) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
 
   try {
     let data;
@@ -2456,7 +2597,7 @@ module.exports = async function handler(req, res) {
       data = await handleMempoolSeat(txid.toLowerCase());
 
     } else if (sub === 'blocks') {
-      data = await handleBlocks(qs.limit);
+      data = await handleBlocks(asked.limit);
 
     } else if (sub === 'blocks/tip') {
       const info = await getVerifiedTipInfo();
@@ -2523,22 +2664,26 @@ module.exports = async function handler(req, res) {
       if (rest.endsWith('/txs')) {
         // Paginated tx list for a block: /block/HASH/txs?page=0&limit=25
         const ref = rest.slice(0, -4);
-        const parsedPage  = parseInt(qs.page  || '0', 10);
-        const parsedLimit = parseInt(qs.limit || '25', 10);
-        const page  = Number.isFinite(parsedPage)  ? Math.max(0, parsedPage) : 0;
-        const limit = Number.isFinite(parsedLimit) ? Math.max(1, Math.min(100, parsedLimit)) : 25;
-        const block = await handleBlockDetail(ref);
-        if (!block) { res.status(404).json({ error: 'Block not found' }); return; }
+        const { page, limit } = asked;
+        const found = await findBlock(ref);
+        if (!found.block) { sendMissing(res, found.missing, 'Block not found'); return; }
+        const block = shapeBlock(found.block);
         const allTxs   = block.tx_hashes || [];
         const total    = allTxs.length;
         const pageSlice = allTxs.slice(page * limit, page * limit + limit);
         data = { tx_hashes: pageSlice, total, page, limit,
                  block_height: block.height, block_hash: block.hash,
                  miner_tx_hash: page === 0 ? block.miner_tx_hash : null };
+      } else if (rest.endsWith('/weights')) {
+        const { body, confirmations, status, error } = await handleBlockWeights(rest.slice(0, -'/weights'.length));
+        if (!body) { res.status(status).json({ error }); return; }
+        data = body;
+        judged = { confirmations };
       } else {
         // Block detail: /block/HASH  or  /block/HEIGHT
-        data = await handleBlockDetail(rest);
-        if (!data) { res.status(404).json({ error: 'Block not found' }); return; }
+        const found = await findBlock(rest);
+        if (!found.block) { sendMissing(res, found.missing, 'Block not found'); return; }
+        data = shapeBlock(found.block);
       }
 
     } else if (sub.startsWith('tx/')) {
@@ -2546,8 +2691,9 @@ module.exports = async function handler(req, res) {
       if (!/^[0-9a-f]{64}$/i.test(txid)) {
         res.status(400).json({ error: 'Invalid txid' }); return;
       }
-      data = await handleTx(txid);
-      if (!data) { res.status(404).json({ error: 'Transaction not found' }); return; }
+      const { entry, missing } = await findTx(txid);
+      if (!entry) { sendMissing(res, missing, 'Transaction not found'); return; }
+      data = parseTransaction(entry, txid);
 
     } else if (sub.startsWith('decoys/')) {
       /* Real decoy age analysis. Fetches the tx to read its ring members'
@@ -2562,50 +2708,8 @@ module.exports = async function handler(req, res) {
         res.status(400).json({ error: 'invalid txid' }); return;
       }
 
-      const txData = await (async () => {
-        const deadline = Date.now() + CASCADE_BUDGET_MS;
-        for (const node of endpointNodeOrder(nodes(), '/get_transactions', UNSUPPORTED_ENDPOINTS)) {
-          if (Date.now() >= deadline) break;
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), Math.min(6000, Math.max(1, deadline - Date.now())));
-          try {
-            const r = await fetch(`${node}/get_transactions`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ txs_hashes: [decTxid], decode_as_json: true }),
-              signal: ctrl.signal,
-            });
-            if (r.status === 404) {
-              recordUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
-              markNodeUp(node);
-              continue;
-            }
-            if (!r.ok) {
-              markNodeDown(node);
-              warnNode(console.warn, node, '/get_transactions', `http-${r.status}`);
-              continue;
-            }
-            const j = await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES, signal: ctrl.signal });
-            if (!j || typeof j !== 'object' || (!Array.isArray(j.txs) && !Array.isArray(j.txs_as_json) && typeof j.status !== 'string')) {
-              markNodeDown(node);
-              warnNode(console.warn, node, '/get_transactions', 'bad-shape');
-              continue;
-            }
-            clearUnsupportedEndpoint(UNSUPPORTED_ENDPOINTS, node, '/get_transactions');
-            markNodeUp(node);
-            if (j?.txs?.length || j?.txs_as_json?.length) return j;
-          } catch (err) {
-            markNodeDown(node);
-            warnNode(console.warn, node, '/get_transactions', classifyFetchError(err));
-          } finally {
-            clearTimeout(timer);
-          }
-        }
-        return null;
-      })();
-
-      const decTx = txData?.txs?.[0] || null;
-      if (!decTx) { res.status(404).json({ error: 'tx not found' }); return; }
+      const { entry: decTx, missing } = await findTx(decTxid);
+      if (!decTx) { sendMissing(res, missing, 'tx not found'); return; }
       let decJson;
       try { decJson = typeof decTx.as_json === 'string' ? JSON.parse(decTx.as_json) : decTx.as_json; }
       catch { res.status(500).json({ error: 'tx json parse failed' }); return; }
@@ -2630,19 +2734,25 @@ module.exports = async function handler(req, res) {
           outputs: allOutputs.map(o => ({ amount: 0, index: o.abs_idx })),
           get_txid: false,
         });
-        const outs = outsRes?.outs || [];
+        /* An age needs the output's height and the tip's. Without them this is no answer, and it
+           would be cached as one. */
+        const outs = outsRes?.outs;
+        const whole = Array.isArray(outs) && outs.length === allOutputs.length
+          && outs.every((o) => Number.isSafeInteger(o?.height) && o.height >= 0);
+        if (!whole) { sendMissing(res, false); return; }
 
         const tipInfo = await getVerifiedTipInfoRetry();
-        const tipHeight = tipInfo?.height ? tipInfo.height - 1 : null;
+        if (!tipInfo?.height) { sendMissing(res, false); return; }
+        const tipHeight = tipInfo.height - 1;
 
         const inputsResult = decInputs.map((_, i) => ({ inputIdx: i, ring: [] }));
         for (let k = 0; k < allOutputs.length; k++) {
           const meta = allOutputs[k];
-          const out = outs[k] || {};
+          const out = outs[k];
           inputsResult[meta.inputIdx].ring.push({
             ringIdx: meta.ringIdx,
-            block_height: out.height != null ? Number(out.height) : null,
-            age_blocks: tipHeight != null && out.height != null ? tipHeight - Number(out.height) : null,
+            block_height: out.height,
+            age_blocks: tipHeight - out.height,
             unlocked: !!out.unlocked,
           });
         }
@@ -2660,10 +2770,10 @@ module.exports = async function handler(req, res) {
       if (!data) { res.status(503).json({ error: 'Node unavailable' }); return; }
 
     } else if (sub === 'network/hashrate') {
-      data = await handleHashrate(qs.range);
+      data = await handleHashrate(asked.range);
 
     } else if (sub === 'network/difficulty') {
-      data = await handleDifficulty(qs.range);
+      data = await handleDifficulty(asked.range);
 
     } else if (sub === 'mining/pools') {
       data = await handlePools();
@@ -2813,6 +2923,10 @@ module.exports = async function handler(req, res) {
          nothing — see the paused peer panel on /network. Peer data returns only
          when an unrestricted primary node is configured (MONERO_PRIMARY_NODE). */
       data = { ok: !!info, height: info?.height ?? null };
+
+    } else if (sub !== sub.toLowerCase()) {
+      /* All that is answered here is named in small letters: another way to write it, or nothing. */
+      res.status(400).json({ error: UNKNOWN_ADDRESS }); return;
 
     } else {
       res.status(404).json({ error: 'Unknown endpoint' }); return;

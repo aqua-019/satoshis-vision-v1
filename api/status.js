@@ -3,6 +3,9 @@
    never node HEALTH or LIVENESS.
    ═══════════════════════════════════════════════════════════════
 
+   Its address is /api/status and nothing else. Any other way to write it
+   is 400 `unknown address` (api/_query.js).
+
    CommonJS, matching api/xmr.js:578's house pattern — this file
    `require('./_nodes.js')`, which is itself CommonJS (api/_nodes.js:140),
    and Vercel's api/ runtime default is CommonJS. Do NOT copy
@@ -62,7 +65,7 @@
    infer it. */
 
 const { referenceNodes, primaryNode, REFERENCE_MAINNET } = require('./_nodes.js');
-const { hasUnknownKey } = require('./_query.js');
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress } = require('./_query.js');
 const ALLOWED_KEYS = new Set();
 
 /* Strip credentials and scheme, keep host:port. Reference hosts drawn from
@@ -124,6 +127,7 @@ module.exports = async function handler(req, res) {
   // `functions` block is optional (api/coingecko.js has no entry there either).
   res.setHeader('Cache-Control', 'no-store');
 
+  if (!typedAddress(req, '/api/status')) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
   if (req.method === 'OPTIONS') { res.status(200).end(); return; }
   if (req.method !== 'GET') { res.status(405).json({ error: 'GET only' }); return; }
   if (hasUnknownKey(req, ALLOWED_KEYS)) { res.status(400).json({ error: 'unknown parameter' }); return; }

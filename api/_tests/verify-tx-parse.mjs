@@ -22,6 +22,15 @@ const { REFERENCE_MAINNET, markNodeDown, markNodeUp, isNodeCold, _resetHealth } 
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('../_bounded.js');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/* The request that the function gets for an address as it is typed: the rewrite of vercel.json adds
+   the rest of the path as `_p`, the platform once more as `path`, both behind what the caller wrote. */
+const asGiven = (address) => {
+  const [path, typed] = address.split('?');
+  const rest = path.slice('/api/xmr/'.length);
+  const pairs = [...new URLSearchParams(typed), ['_p', rest], ['path', rest]];
+  return { method: 'GET', url: `${path}?${new URLSearchParams(pairs)}`, query: Object.fromEntries(pairs), headers: {} };
+};
+
 let failed = 0;
 function check(label, cond) {
   if (cond) {
@@ -926,7 +935,7 @@ console.log('\n— S-05 one node is wrong about the height —');
     console.warn = () => {};
     globalThis.fetch = nodesOf(offs, asked);
     try {
-      await xmrHandler({ method: 'GET', url: `/api/xmr/${sub}`, query: { _p: sub, ...(sub === 'blocks' ? { limit: '100' } : {}) }, headers: {} }, res);
+      await xmrHandler(asGiven(`/api/xmr/${sub}${sub === 'blocks' ? '?limit=100' : ''}`), res);
     } finally {
       globalThis.fetch = keep.fetch;
       console.warn = keep.warn;
@@ -1425,7 +1434,7 @@ console.log('\n— L transaction lists over 2 MB —');
       const out = {};
       const res = { setHeader(k, v) { out[k] = v; }, status() { return res; }, json(d) { out.body = d; }, end() {} };
       try {
-        await xmrHandler({ method: 'GET', url: `/api/xmr/${sub}`, query: { _p: sub }, headers: {} }, res);
+        await xmrHandler(asGiven(`/api/xmr/${sub}`), res);
       } finally {
         globalThis.fetch = keep.fetch;
         console.warn = keep.warn;
@@ -1946,40 +1955,40 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     // Unknown global key
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'mempool', rogue: '1' }, url: '/api/xmr/mempool?rogue=1' }, res);
+      await xmrHandler(asGiven('/api/xmr/mempool?rogue=1'), res);
       check('xmr unknown global query key → 400 { error: "unknown parameter" } without echoing input',
         state.status === 400 && state.body?.error === 'unknown parameter' && !JSON.stringify(state.body).includes('rogue'));
     }
     // Valid global key used on wrong subroute (e.g. ?page=1 on mempool, ?range=1d on blocks)
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'mempool', page: '1' }, url: '/api/xmr/mempool?page=1' }, res);
+      await xmrHandler(asGiven('/api/xmr/mempool?page=1'), res);
       check('xmr disallowed per-subroute key (?page=1 on mempool) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'blocks', limit: '10', range: '1d' }, url: '/api/xmr/blocks?limit=10&range=1d' }, res);
+      await xmrHandler(asGiven('/api/xmr/blocks?limit=10&range=1d'), res);
       check('xmr disallowed per-subroute key (?range=1d on blocks) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'network/difficulty', range: '1d', limit: '5' }, url: '/api/xmr/network/difficulty?range=1d&limit=5' }, res);
+      await xmrHandler(asGiven('/api/xmr/network/difficulty?range=1d&limit=5'), res);
       check('xmr disallowed per-subroute key (?limit=5 on network/difficulty) → 400 { error: "unknown parameter" }',
         state.status === 400 && state.body?.error === 'unknown parameter');
     }
     // _p rewrite param stays allowed and routes into subroute validation
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid' }, url: '/api/xmr?_p=tx/not-a-txid' }, res);
+      await xmrHandler(asGiven('/api/xmr/tx/not-a-txid'), res);
       check('xmr _p rewrite param stays accepted and reaches txid validation (400 Invalid txid)',
         state.status === 400 && state.body?.error === 'Invalid txid' && !JSON.stringify(state.body).includes('not-a-txid'));
     }
     // Unknown subroute → fixed 404 with no echoed sub-path
     {
       const { res, state } = makeMockRes();
-      await xmrHandler({ method: 'GET', query: { _p: 'secret-probe-path' }, url: '/api/xmr?_p=secret-probe-path' }, res);
+      await xmrHandler(asGiven('/api/xmr/secret-probe-path'), res);
       check('xmr unknown subroute → fixed 404 { error: "Unknown endpoint" } echoing no path',
         state.status === 404 && state.body?.error === 'Unknown endpoint' && !JSON.stringify(state.body).includes('secret-probe-path'));
     }
@@ -1993,7 +2002,7 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
   {
     const savedFetch = globalThis.fetch;
     let echoFetchCalls = 0;
-    const isUnknownParam400 = (st) => st.status === 400 && st.body?.error === 'unknown parameter';
+    const isRefused = (st) => st.status === 400;
     globalThis.fetch = async (url, opts) => {
       echoFetchCalls++;
       if (String(url).endsWith('/get_transaction_pool_stats')) {
@@ -2020,52 +2029,54 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     try {
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr/tip' }, res);
-        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not unknown-parameter 400)',
-          !isUnknownParam400(state));
+        await xmrHandler(asGiven('/api/xmr/tip'), res);
+        check('xmr rewrite echo {_p:"tip", path:"tip"} passes query-key check (not a 400)',
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'mempool', path: 'mempool' }, url: '/api/xmr/mempool' }, res);
+        await xmrHandler(asGiven('/api/xmr/mempool'), res);
         check('xmr rewrite echo {_p:"mempool", path:"mempool"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'blocks', path: 'blocks', limit: '100' }, url: '/api/xmr/blocks?limit=100' }, res);
+        await xmrHandler(asGiven('/api/xmr/blocks?limit=100'), res);
         check('xmr rewrite echo {_p:"blocks", path:"blocks", limit:"100"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: 'block/3828631/txs', page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
+        await xmrHandler(asGiven('/api/xmr/block/3828631/txs?page=1&limit=25'), res);
         check('xmr rewrite echo {_p:"block/3828631/txs", path:"block/3828631/txs", page:"1", limit:"25"} passes query-key check',
-          !isUnknownParam400(state));
-      }
-      {
-        const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25' }, res);
-        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"] passes query-key check',
-          !isUnknownParam400(state));
-      }
-      {
-        const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'network/hashrate', path: 'network/hashrate', range: '1d' }, url: '/api/xmr/network/hashrate?range=1d' }, res);
-        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
-          !isUnknownParam400(state));
+          !isRefused(state));
       }
       {
         const beforeCalls = echoFetchCalls;
         const { res, state } = makeMockRes();
-        await xmrHandler({ method: 'GET', query: { _p: 'tx/not-a-txid', path: 'tx/not-a-txid' }, url: '/api/xmr/tx/not-a-txid' }, res);
+        await xmrHandler({ method: 'GET', query: { _p: 'block/3828631/txs', path: ['block', '3828631', 'txs'], page: '1', limit: '25' }, url: '/api/xmr/block/3828631/txs?page=1&limit=25&_p=block%2F3828631%2Ftxs&path=block&path=3828631&path=txs' }, res);
+        check('xmr rewrite echo multi-segment array path:["block","3828631","txs"], which the platform does not write → 400 { error: "unknown address" } (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown address' && echoFetchCalls === beforeCalls);
+      }
+      {
+        const { res, state } = makeMockRes();
+        await xmrHandler(asGiven('/api/xmr/network/hashrate?range=1d'), res);
+        check('xmr rewrite echo {_p:"network/hashrate", path:"network/hashrate", range:"1d"} passes query-key check',
+          !isRefused(state));
+      }
+      {
+        const beforeCalls = echoFetchCalls;
+        const { res, state } = makeMockRes();
+        await xmrHandler(asGiven('/api/xmr/tx/not-a-txid'), res);
         check('xmr rewrite echo {_p:"tx/not-a-txid", path:"tx/not-a-txid"} reaches txid validation (400 Invalid txid)',
           state.status === 400 && state.body?.error === 'Invalid txid' && echoFetchCalls === beforeCalls);
       }
       {
+        const beforeCalls = echoFetchCalls;
         const { res, state } = makeMockRes();
         await xmrHandler({ method: 'GET', query: { _p: 'tip', path: 'tip' }, url: '/api/xmr?_p=tip&path=tip' }, res);
-        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" passes query-key check',
-          !isUnknownParam400(state));
+        check('xmr rewrite echo raw-URL "/api/xmr?_p=tip&path=tip" → 400 { error: "unknown address" } (0 fetches)',
+          state.status === 400 && state.body?.error === 'unknown address' && echoFetchCalls === beforeCalls);
       }
       {
         const beforeCalls = echoFetchCalls;
@@ -2213,6 +2224,231 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
     cacheControlFor('mining/pools', pGoodAfterPartial) === 's-maxage=300, stale-while-revalidate=600');
 
   _resetPoolsCache();
+}
+
+/* ── XMRIRISH-20261223-34 · looking one thing up: found, not found, or no answer; and what a coinbase pays ── */
+console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody answered —');
+{
+  const HEIGHT = 3828631;
+  const HASH = 'c1'.repeat(32);
+  const ID = 'a7'.repeat(32);
+  const OTHER = 'b8'.repeat(32);
+  const ZERO = '0'.repeat(64);
+  const SILENT = Symbol('no answer');
+  const HANGS = Symbol('no answer until it is cut off');
+  const TRICKLES = Symbol('an answer that begins and never ends');
+  const RING = 4;
+  const vin = [0, 1].map((i) => ({ key: { amount: 0, k_image: 'e' + i, key_offsets: [100 + i, 1, 1, 1] } }));
+  const entryOf = (id, json = {}) => ({ tx_hash: id, as_hex: 'ab'.repeat(1500), in_pool: false, block_height: HEIGHT, as_json: JSON.stringify({ version: 2, vin, vout: [{ amount: 0, target: {} }, { amount: 0, target: {} }], extra: [], rct_signatures: { type: 6, txnFee: 5 }, ...json }) });
+  const blockOf = (header = {}) => ({ result: { block_header: { height: HEIGHT, hash: HASH, num_txes: 1, block_weight: 5000, ...header }, miner_tx_hash: OTHER, tx_hashes: [ID], json: '{"miner_tx":{"extra":[]}}' } });
+  const outsOf = (n, over = {}) => ({ status: 'OK', outs: Array.from({ length: n }, (_, k) => ({ height: HEIGHT - 10 * k, unlocked: true, ...over })) });
+  const http = (status) => ({ http: status });
+
+  /* One GET of /api/xmr/<path>. `node(i, what)` answers for node i, or leaves it to the usual: a node
+     that has everything. The clock moves only while a node hangs, by the time it is given (`given`, a
+     list; `took`, the whole). Each GET has a day of its own, so that no mark a node got in the one
+     before counts, unless it is to go `on` from there. */
+  let clock = Date.now();
+  const get = async (path, node = () => undefined, { on = false } = {}) => {
+    if (!on) {
+      _resetHealth();
+      clock += 86_400_000;
+    }
+    const asked = [];
+    const given = [];
+    const began = clock;
+    /* A question that hangs ends when the timer that was set for it cuts it off. If that timer cuts
+       nothing off, or there is none any more, nobody does: an hour. */
+    let timer = null; // the last one set, until it is cleared
+    const hang = async (signal) => {
+      given.push(timer?.ms);
+      clock += timer?.ms ?? 0;
+      timer?.run();
+      signal?.throwIfAborted();
+      clock += 3_600_000;
+      throw new Error('nobody cut it off');
+    };
+    const saved = { fetch: globalThis.fetch, warn: console.warn, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, now: Date.now };
+    const usual = (what, { decode_as_json: decoded }) => ({
+      get_info: { result: { nettype: 'mainnet', synchronized: true, height: HEIGHT + 1 } },
+      get_block: blockOf(),
+      '/get_transactions': { status: 'OK', txs: [decoded === true ? entryOf(ID) : { ...entryOf(ID), as_json: '' }] },
+      '/get_outs': outsOf(2 * RING),
+    })[what];
+    console.warn = () => {};
+    Date.now = () => clock;
+    globalThis.setTimeout = (run, ms) => { const id = saved.setTimeout(run, ms); timer = { id, run, ms }; return id; };
+    globalThis.clearTimeout = (id) => { if (timer?.id === id) timer = null; saved.clearTimeout(id); };
+    globalThis.fetch = async (url, init) => {
+      const i = REFERENCE_MAINNET.findIndex((n) => String(url).startsWith(n));
+      const body = JSON.parse(init.body);
+      const what = body.method ?? String(url).slice(REFERENCE_MAINNET[i].length);
+      asked.push([i, what]);
+      const own = node(i, what);
+      if (own === SILENT) throw new Error('no answer');
+      if (own === HANGS) return hang(init.signal);
+      if (own === TRICKLES) return { ok: true, status: 200, json: () => hang(init.signal) };
+      if (own?.http) return { ok: false, status: own.http, json: async () => own.says ?? {} };
+      return { ok: true, status: 200, json: async () => (own === undefined ? usual(what, body) : own) };
+    };
+    const out = { status: null, body: null, cache: null, asked, given };
+    const res = {
+      setHeader(k, v) { if (k === 'Cache-Control') out.cache = v; return res; },
+      status(c) { out.status = c; return res; },
+      json(b) { out.body = b; return res; },
+    };
+    try {
+      await xmrHandler(asGiven(`/api/xmr/${path}`), res);
+    } finally {
+      globalThis.fetch = saved.fetch;
+      globalThis.setTimeout = saved.setTimeout;
+      globalThis.clearTimeout = saved.clearTimeout;
+      Date.now = saved.now;
+      console.warn = saved.warn;
+    }
+    out.took = clock - began;
+    return out;
+  };
+  const is = (r, status, error) => r.status === status && same(r.body, { error }) && r.cache === 'no-store';
+  const noNode = (r) => is(r, 503, 'Node unavailable');
+  const says = (r) => `${r.status} ${JSON.stringify(r.body)?.slice(0, 80)} ${r.cache}`;
+
+  /* What monerod says of something it does not have, and what is no such word. */
+  const noBlock = (code) => ({ error: { code, message: 'no' } });
+  const alwaysNo = { 'a method it does not have': noBlock(-32601), 'a busy node': noBlock(-9), 'an HTTP 500': http(500), 'an HTTP 404': http(404), 'a null': null, 'an empty answer': {} };
+  const block = {
+    what: 'get_block',
+    broken: {
+      ...alwaysNo, 'an error without a code': { error: { message: 'no' } }, 'a result without a block': { result: { status: 'OK' } },
+      'a busy node, that fills in nothing': { result: { status: 'BUSY', blob: '', json: '', miner_tx_hash: '', block_header: { height: 0, hash: '', num_txes: 0, block_weight: 0 } } },
+      'a block that is not OK': { result: { ...blockOf().result, status: 'PAYMENT REQUIRED' } },
+      'a block without its hash': blockOf({ hash: undefined }), 'a block without its height': blockOf({ height: undefined }), 'a block below zero': blockOf({ height: -1 }),
+      'a block whose height is text': blockOf({ height: String(HEIGHT) }),
+    },
+  };
+  const byHeight = { ...block, no: noBlock(-2), notFound: 'Block not found', cache: 'no-store', broken: { ...block.broken, 'the error for a hash': noBlock(-5) } };
+  const byHash = { ...block, no: noBlock(-5), notFound: 'Block not found', cache: 'no-store', broken: { ...block.broken, 'the error for a height': noBlock(-2) } };
+  const txLookup = {
+    what: '/get_transactions',
+    no: { status: 'OK', missed_tx: [ID] },
+    broken: {
+      'an HTTP 500': http(500), 'an HTTP 404': http(404), 'a null': null, 'an empty answer': {}, 'a busy node': { status: 'BUSY' },
+      'an OK and nothing else': { status: 'OK' }, 'a list that is no OK': { status: 'Failed', txs: [] }, 'a list without a status': { txs: [] },
+      'a list of what cannot be read': { status: 'OK', txs: [{}] }, 'another id that is missed': { status: 'OK', missed_tx: [OTHER] }, 'a list that is none': { status: 'OK', txs: 'none', missed_tx: [ID] },
+    },
+  };
+  const lookups = {
+    [`block/${HEIGHT}`]: byHeight,
+    [`block/${HASH}`]: byHash,
+    [`block/${HEIGHT}/txs`]: byHeight,
+    [`tx/${ID}`]: { ...txLookup, notFound: 'Transaction not found', cache: 's-maxage=5, stale-while-revalidate=15' },
+    [`decoys/${ID}`]: { ...txLookup, notFound: 'tx not found', cache: 's-maxage=60, stale-while-revalidate=300' },
+  };
+  for (const [path, { what, no, notFound, cache, broken }] of Object.entries(lookups)) {
+    const name = path.replace(ID, '<id>').replace(HASH, '<hash>');
+    const on = (answer) => get(path, (i, w) => (w === what ? answer(i) : undefined));
+    const one = await on((i) => (i === 3 ? no : SILENT));
+    check(`34a ${name}: one node says no, the others are silent → 404 (${says(one)})`, is(one, 404, notFound));
+    const silent = await on(() => SILENT);
+    check(`34b ${name}: all are silent → 503, not cached (${says(silent)})`, noNode(silent));
+    check(`34c ${name}: and each of the six was asked once, in order`, same(silent.asked, [0, 1, 2, 3, 4, 5].map((i) => [i, what])));
+    const late = await on((i) => (i < 4 ? no : undefined));
+    check(`34d ${name}: a node that has it after four said no → 200, cached as ever (${late.status} ${late.cache})`, late.status === 200 && late.cache === cache && late.asked.filter(([, w]) => w === what).length === 5);
+    const afterNo = [];
+    for (const [label, sent] of Object.entries(broken)) {
+      const answer = sent?.http ? { ...sent, says: no } : sent; // what an HTTP error says beside it does not count
+      const r = await on(() => answer);
+      check(`34e ${name}: ${label} is no "no" → 503 (${says(r)})`, noNode(r));
+      afterNo.push(await on((i) => (i === 0 ? no : answer)));
+      const first = await on((i) => (i === 0 ? answer : undefined));
+      check(`34e ${name}: and after ${label} the next node is asked → 200 (${first.status})`, first.status === 200 && same(first.asked.filter(([, w]) => w === what).map(([i]) => i), [0, 1]));
+    }
+    check(`34e ${name}: and none of these takes back the "no" of the node before → 404 (${afterNo.map((r) => r.status)})`, afterNo.every((r) => is(r, 404, notFound)));
+    for (const [label, how] of [['that hangs', HANGS], ['whose answer never ends', TRICKLES]]) {
+      const r = await on(() => how);
+      check(`34t ${name}: a node ${label} is given 6 s, and all of them together 12 → 503 (${r.given}, ${r.took} ms)`, noNode(r) && same(r.given, [6000, 6000]) && r.took === 12_000);
+    }
+    const noThenHangs = await on((i) => (i === 0 ? no : HANGS));
+    check(`34t ${name}: the first says no and the others hang: 404 after 12 s (${says(noThenHangs)}, ${noThenHangs.took} ms)`, is(noThenHangs, 404, notFound) && noThenHangs.took === 12_000);
+  }
+
+  /* Another one than the one that was asked for. */
+  for (const suffix of ['', '/txs']) {
+    const zero = await get(`block/${ZERO}${suffix}`, (_, what) => (what === 'get_block' ? blockOf({ height: 0, hash: 'd2'.repeat(32) }) : undefined));
+    check(`34f block/<zero hash>${suffix}: the node sends block 0 → 404 (${says(zero)})`, is(zero, 404, 'Block not found') && zero.asked.length === 1);
+    const wrongHeight = await get(`block/${HEIGHT}${suffix}`, () => blockOf({ height: HEIGHT + 1 }));
+    const wrongHash = await get(`block/${HASH}${suffix}`, () => blockOf({ hash: OTHER }));
+    check(`34g block/<ref>${suffix}: a node that sends another block → 404 (${says(wrongHeight)} · ${says(wrongHash)})`, is(wrongHeight, 404, 'Block not found') && is(wrongHash, 404, 'Block not found'));
+    for (const ref of ['nonsense', '', '1e3', '0x10', '-5']) {
+      const none = await get(`block/${ref}${suffix}`);
+      check(`34h block/${ref || '<nothing>'}${suffix}: 404, and no node is asked`, is(none, 404, 'Block not found') && none.asked.length === 0);
+    }
+  }
+  const capitals = await get(`block/${HASH.toUpperCase()}`);
+  check('34i a block hash in capitals is the same hash', capitals.status === 200 && capitals.body.hash === HASH);
+  for (const [path, notFound] of [['tx', 'Transaction not found'], ['decoys', 'tx not found']]) {
+    const upper = (answer) => get(`${path}/${ID.toUpperCase()}`, (_, what) => (what === '/get_transactions' ? answer : undefined));
+    const lower = await upper({ status: 'OK', txs: [entryOf(ID)] });
+    const typed = await upper({ status: 'OK', txs: [entryOf(ID.toUpperCase())] });
+    check(`34i ${path}/<id in capitals>: the same transaction, whether the node sends its id in small letters or as it was typed`, lower.status === 200 && typed.status === 200);
+    const without = await upper({ status: 'OK', missed_tx: [ID] });
+    check(`34i ${path}/<id in capitals>: and missed is missed (${says(without)})`, is(without, 404, notFound));
+  }
+  for (const [path, notFound] of [[`tx/${ID}`, 'Transaction not found'], [`decoys/${ID}`, 'tx not found']]) {
+    const stranger = await get(path, (_, what) => (what === '/get_transactions' ? { status: 'OK', txs: [entryOf(OTHER)] } : undefined));
+    check(`34j ${path.replace(ID, '<id>')}: a node that sends another transaction → 404 (${says(stranger)})`, is(stranger, 404, notFound));
+  }
+  const second = await get(`tx/${ID}`, () => ({ status: 'OK', txs: [{ ...entryOf(OTHER), block_height: 1 }, entryOf(ID)] }));
+  check('34k tx/<id>: of two transactions the one that was asked for is read', second.status === 200 && second.body.block_height === HEIGHT);
+
+  /* Whom the next one is asked of. */
+  const order = (r) => r.asked.map(([i]) => i);
+  await get(`tx/${ID}`, (i) => (i === 0 ? http(404) : undefined));
+  const other = await get(`block/${HEIGHT}`, undefined, { on: true });
+  const without = await get(`tx/${ID}`, () => txLookup.no, { on: true });
+  const cleared = await get(`tx/${ID}`, () => txLookup.no, { on: true });
+  check(`34u tx/<id>: a node that does not have the method is asked last (${order(without)}), for a block first as ever (${order(other)})`, same(order(without), [1, 2, 3, 4, 5, 0]) && same(order(other), [0]));
+  check(`34u tx/<id>: and first again once it has answered (${order(cleared)})`, same(order(cleared), [0, 1, 2, 3, 4, 5]));
+  await get(`tx/${ID}`, (i) => (i === 0 ? {} : undefined));
+  const misshapen = await get(`tx/${ID}`, () => txLookup.no, { on: true });
+  check(`34u tx/<id>: one that sent something else is asked last (${order(misshapen)})`, same(order(misshapen), [1, 2, 3, 4, 5, 0]));
+  await get(`tx/${ID}`, (i) => (i === 0 ? SILENT : undefined));
+  const down = await get(`tx/${ID}`, () => txLookup.no, { on: true });
+  const again = await get(`tx/${ID}`, () => txLookup.no, { on: true });
+  check(`34u tx/<id>: so is one that was silent, until it answers, if only with a no (${order(down)} · ${order(again)})`, same(order(down), [1, 2, 3, 4, 5, 0]) && same(order(again), [0, 1, 2, 3, 4, 5]));
+
+  /* Ring ages: all of them, or none. */
+  const decoys = (outs, more = () => undefined) => get(`decoys/${ID}`, (i, what) => (what === '/get_outs' ? outs : more(i, what)));
+  const whole = await decoys(outsOf(2 * RING));
+  check(`34l decoys/<id>: every member has its age (${whole.status} ${whole.cache})`, whole.status === 200 && whole.cache === 's-maxage=60, stale-while-revalidate=300' &&
+    same(whole.body.inputs.map((x) => x.ring.map((m) => m.age_blocks)), [[0, 10, 20, 30], [40, 50, 60, 70]]) && same(whole.body.inputs[1].ring[0], { ringIdx: 0, block_height: HEIGHT - 40, age_blocks: 40, unlocked: true }));
+  const partOuts = { 'no answer': SILENT, 'an HTTP 500': { ...http(500), says: outsOf(2 * RING) }, 'no outputs': { status: 'OK' }, 'one output too few': outsOf(2 * RING - 1), 'one too many': outsOf(2 * RING + 1), 'outputs without a height': outsOf(2 * RING, { height: null }), 'outputs below zero': outsOf(2 * RING, { height: -1 }), 'an output that is none': { status: 'OK', outs: [...outsOf(2 * RING - 1).outs, null] } };
+  for (const [label, outs] of Object.entries(partOuts)) {
+    const r = await decoys(outs);
+    check(`34m decoys/<id>: ${label} to /get_outs → 503, not cached (${says(r)})`, noNode(r));
+  }
+  for (const [label, how] of [['that hangs', HANGS], ['whose answer never ends', TRICKLES]]) {
+    const r = await decoys(how);
+    check(`34m decoys/<id>: for /get_outs a node ${label} is given 8 s, and all of them together 12 → 503 (${r.given}, ${r.took} ms)`, noNode(r) && same(r.given, [8000, 4000]) && r.took === 12_000);
+  }
+  const noTip = await decoys(outsOf(2 * RING), (_, what) => (what === 'get_info' ? SILENT : undefined));
+  check(`34n decoys/<id>: without a height that two nodes give there is no age → 503 (${says(noTip)})`, noNode(noTip));
+
+  /* What a coinbase pays. */
+  const pays = (amounts, more = {}) => parseTransaction(entryOf(ID, { vin: [{ gen: { height: HEIGHT } }], vout: amounts.map((amount) => ({ amount, target: {} })), rct_signatures: { type: 0 }, ...more }), ID);
+  const three = pays([350_000_000_000, 7, 250_000_000_000]);
+  check('34o coinbase_outputs: one entry for each output, in their order, and miner_reward is their sum',
+    same(three.coinbase_outputs, [350_000_000_000, 7, 250_000_000_000]) && three.miner_reward === 600_000_000_007 && three.outputs.length === 3);
+  const p2pool = pays(Array.from({ length: 740 }, (_, i) => 800_000_000 + i));
+  check('34p coinbase_outputs: all 740 of a P2Pool block', p2pool.coinbase_outputs?.length === 740 && p2pool.coinbase_outputs.reduce((a, b) => a + b, 0) === p2pool.miner_reward);
+  for (const [label, amount] of [['too big to hold exactly', 2 ** 53], ['not whole', 0.5], ['below zero', -1], ['a string', '7'], ['not there', undefined]]) {
+    check(`34q coinbase_outputs: one that is ${label} makes it null as a whole`, pays([5, amount, 6]).coinbase_outputs === null);
+  }
+  const ordinary = parseTransaction(entryOf(ID), ID);
+  check('34r coinbase_outputs: null for a transaction that is no coinbase', ordinary.coinbase_outputs === null && ordinary.miner_reward === null && ordinary.is_coinbase === false);
+  const overHttp = await get(`tx/${ID}`, () => ({ status: 'OK', txs: [entryOf(ID, { vin: [{ gen: { height: HEIGHT } }], vout: [{ amount: 9, target: {} }, { amount: 0, target: {} }, { amount: 8, target: {} }] })] }));
+  check('34s /api/xmr/tx/<id> gives them, one of nothing too, and no key of the answer is named amount', same(overHttp.body?.coinbase_outputs, [9, 0, 8]) && !/"amount"/.test(JSON.stringify(overHttp.body)));
+  _resetHealth();
 }
 
 if (failed > 0) {

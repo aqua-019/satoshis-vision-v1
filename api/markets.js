@@ -19,6 +19,11 @@
                                        handoff brief for the full
                                        response contract.
 
+   One answer has one address (XMRIRISH-20261223-38, api/_query.js):
+   `days` once, as 7, 30, 90 or 365, or left out for 30. Any other way to
+   write it is 400 `unknown address`, never cached, and CoinGecko is not
+   asked.
+
    No other query params are accepted — group composition (which coins,
    how many) is entirely server-controlled, which keeps the cache key
    space at exactly 4 entries (days ∈ {7,30,90,365}).
@@ -42,7 +47,7 @@
 import bounded from './_bounded.js';
 import queryUtils from './_query.js';
 const { boundedJson, MAX_UPSTREAM_BYTES } = bounded;
-const { hasUnknownKey } = queryUtils;
+const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues } = queryUtils;
 
 const MARKETS_ALLOWED_KEYS = new Set(['days']);
 
@@ -95,22 +100,10 @@ const payloadCache = new Map(); // days -> { body, at }
    exercises offline (no network in this sandbox reaches CoinGecko).
    ═══════════════════════════════════════════════════════════════ */
 
-/** Clamp an arbitrary `days` query value to the nearest allowed range.
- *  Never throws / never yields a 400 — an unparseable range must not
- *  blank the page, it just falls back to the closest (or default 30). */
+/** The range that `days` names: one of the four as it is printed, and 30 when it was left out.
+ *  Anything else is undefined, and its address is refused with a 400: each range has one address. */
 export function parseDays(raw) {
-    const n = parseInt(raw, 10);
-    if (!Number.isFinite(n)) return 30;
-    let best = ALLOWED_DAYS[0];
-    let bestDiff = Math.abs(n - best);
-    for (const d of ALLOWED_DAYS) {
-        const diff = Math.abs(n - d);
-        if (diff < bestDiff) {
-            best = d;
-            bestDiff = diff;
-        }
-    }
-    return best;
+    return raw === undefined ? 30 : ALLOWED_DAYS.find((days) => String(days) === raw);
 }
 
 /** Edge cache window per range. swr is always 86400 (brief §Cache tiers). */
@@ -588,6 +581,13 @@ function unavailableEnvelope(days) {
 }
 
 export default async function handler(req, res) {
+    const refuse = (error) => {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(400).json({ error });
+    };
+    const typed = typedAddress(req, '/api/markets');
+    if (!typed) { refuse(UNKNOWN_ADDRESS); return; }
+
     if (req.method === 'OPTIONS') {
         res.status(200).end();
         return;
@@ -596,14 +596,13 @@ export default async function handler(req, res) {
         res.status(405).json({ error: 'GET only' });
         return;
     }
-    if (hasUnknownKey(req, MARKETS_ALLOWED_KEYS)) {
-        res.status(400).json({ error: 'unknown parameter' });
-        return;
-    }
+    if (hasUnknownKey(req, MARKETS_ALLOWED_KEYS)) { refuse('unknown parameter'); return; }
+    const asked = plainValues(typed.pairs, { days: parseDays });
+    if (!asked) { refuse(UNKNOWN_ADDRESS); return; }
 
     const start = Date.now();
     const deadlineAt = start + DEADLINE_MS;
-    const days = parseDays(req.query?.days);
+    const { days } = asked;
 
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
 
