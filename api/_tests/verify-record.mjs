@@ -533,6 +533,7 @@ async function runFeeds(query, { seed = {}, routerOpts = {}, env = {}, throwFirs
     ...env,
   });
   globalThis.fetch = router.stubFetch;
+  feedsHandler._resetHeld(); // each call asks for itself
   let thrown = null;
   try {
     await feedsHandler(req, res);
@@ -3572,6 +3573,8 @@ await runCase('M12 job · a duplicate, an in-pool, an other-block or a fee-less 
   const both = await run((t) => { t[2].pruned_as_hex = 'ab'.repeat(1000); t[2].prunable_as_hex = 'ab'.repeat(500); delete t[2].as_hex; });
   const want = refRow(N, 5);
   c.eq([both.json?.fees, both.router.stored(KFEES)?.rows?.[0]?.[3]], [1, want[3] - txSize(FTX(N, 2)) + 1500], 'positive control: both pruned halves present (1000 + 500 bytes) → a row whose bytes use the sum');
+  const unsaid = await run((t) => { delete t[2].block_height; });
+  c.eq([unsaid.json?.fees, unsaid.router.stored(KFEES)?.rows], [1, [want]], 'positive control: a node may leave out which block a transaction is in (/api/xmr/block/<ref>/weights does not take that)');
   const zero = await run((t) => { t[1].as_json = feeJson(0); });
   c.eq([zero.json?.fees, zero.router.stored(KFEES)?.rows?.[0]?.[12], zero.router.stored(KFEES)?.rows?.[0]?.[2]], [1, 0, want[2] - txFee(FTX(N, 1))], 'positive control: a fee of 0 is a real fee → a row with rate_min 0');
 });
@@ -3917,7 +3920,7 @@ await runCase('V1 serve · live store → envelope, store calls only', async (c)
   /* poolrecord 1m — with BOTH tokens set, the serving path must use the read-only one */
   const p = await runFeeds({ src: 'poolrecord' }, { seed: { [K1M]: poolBlob() }, env: { KV_REST_API_TOKEN: KV_WRITE_TOKEN } });
   c.t(p.status === 200 && p.json?.status === 'live' && p.json?.source === 'poolrecord', `poolrecord → 200 live (${p.status} ${show(p.json)?.slice(0, 80)})`);
-  c.eq(sortedKeys(p.json), POOL_ENV_KEYS, 'poolrecord: exact envelope keys');
+  c.eq(sortedKeys(p.json), [...POOL_ENV_KEYS, 'first'].sort(), 'poolrecord: exact envelope keys');
   c.eq(p.json?.fields, ['t', 'height', 'b0', 'b1', 'b2', 'b3', 'n0', 'n1', 'n2', 'n3', 'r0', 'r1', 'r2', 'r3'], 'poolrecord: fields array');
   c.t(typeof p.json?.rule === 'string' && p.json.rule === core.POOL_RULE && p.json.rule.length > 0, 'poolrecord: rule string present (the core\'s)');
   c.t(p.json?.res === '1m' && p.json?.updatedAt === '2026-12-21T12:29:00.000Z', 'poolrecord: res "1m" (default) and updatedAt from the blob');
@@ -5613,6 +5616,225 @@ await runCase('L4 fees catch-up · from 800 behind the record is current after 1
   c.eq(j.router.stored(K1M)?.meta?.lastFees, L, 'the cursor is the newest block');
   const quiet = await runJob({ nowMs: NOW_MS + 60_000 * 120, stubs: feeNode({}), seed: carry(j) });
   c.eq([quiet.json?.fees, quiet.stubs.blockCalls().length], ['notdue', 0], 'and the run after that has nothing to do');
+});
+
+/* ═════════════════════════════════════════════════════════════════════════
+   F · the first times (XMRIRISH-20261223-34): `first` in the 1-minute blob
+   ═════════════════════════════════════════════════════════════════════════ */
+R.group('F · the first times');
+
+const T0 = NOW_S;
+const idsOf = (ns) => ns.map((n) => TXID(n));
+const run16 = (ns) => ns.map(PFX).join('');
+/* `first` after a row of runs from minute 0 on. A run is the numbers of the transactions its node listed,
+   or null when it could not list the pool; `part(...)` is a list that is not the whole pool. `snap` is
+   what the job hands over: the audit snapshot of the run before, all of its list. */
+const part = (...ns) => Object.assign(ns, { part: true });
+const snapOf = (ns, t) => mkSnap({ t, b1: ns.slice(0, 40).map(PFX), rest: ns.slice(40).map(PFX) });
+const firstOver = (runs, first = null, from = 0) =>
+  runs.reduce((f, ns, i) => {
+    const prev = runs[i - 1];
+    const snap = prev && !prev.part ? snapOf(prev, T0 + 60 * (from + i - 1)) : null;
+    return core.firstAfter(clone(f), ns && idsOf(ns), ns !== null && ns.part !== true, T0 + 60 * (from + i), snap);
+  }, first);
+/* The answer's rows as `[number, minute]`. */
+const minutes = (first) => core.firstFeed(first)?.rows.map(([id, t]) => [parseInt(id, 16), (t - T0) / 60]) ?? null;
+const times = (n, x) => Array.from({ length: n }, () => x);
+
+await runCase('F1 core · a pending id keeps the time of the run that first listed it', async (c) => {
+  c.eq([core.FIRST_IDS_MAX, core.FIRST_GONE_S, [...core.FIRST_FIELDS]], [1500, 600, ['id16', 't']], '1,500 ids, ten minutes, two fields');
+  const three = firstOver([[1, 2], [1, 2, 3], [3, 1, 2, 4]]);
+  c.eq(three, { since: T0, ids: { 0: run16([1, 2]), 60: run16([3]), 120: run16([4]) }, gone: {} }, 'stored: the ids of one run as one string, under its seconds from since');
+  c.eq(core.firstFeed(three), { since: T0, fields: ['id16', 't'], rows: [[PFX(1), T0], [PFX(2), T0], [PFX(3), T0 + 60], [PFX(4), T0 + 120]] }, 'answered: one row an id, the longest waiting first');
+  c.eq(minutes(firstOver([[1], ...times(200, [1])])), [[1, 0]], 'over two hundred later runs it keeps its time');
+  c.eq(firstOver([[1], null, null, [1, 2]]), { since: T0, ids: { 0: PFX(1), 180: PFX(2) }, gone: {} }, 'over runs that could not list the pool too');
+  c.eq(firstOver([[1, 2], null]), firstOver([[1, 2]]), 'such a run changes nothing at all');
+  c.eq(minutes(firstOver([[1, 2], ...times(30, null), [1]])), [[1, 0], [2, 0]], 'and half an hour of them takes nothing away');
+  c.eq(firstOver([[]]), { since: T0, ids: {}, gone: {} }, 'an empty pool, listed whole, begins the record');
+  c.eq([firstOver([null]), firstOver([part(1, 2)])], [null, null], 'a run without a list does not, nor does a part of one');
+  c.eq(minutes(firstOver([part(1, 2), [1, 2]])), [[1, 1], [2, 1]], 'no time is made earlier: since is the first run that kept them');
+  const two = firstOver([[1, 2]]);
+  c.eq(core.firstAfter(two, [...idsOf([1, 2]), 'no id', null, undefined], true, T0 + 60, null), two, 'a listed entry without a usable id is passed over, and spoils nothing');
+});
+
+await runCase('F2 core · an id that left the pool stays for ten minutes, and only a whole list says that it left', async (c) => {
+  const away = (n) => [[1, 2], ...times(n, [2])]; // 1 is missed by n runs from minute 1 on
+  c.eq(firstOver(away(3)), { since: T0, ids: { 0: PFX(2) }, gone: { 60: { 0: PFX(1) } } }, 'stored apart, under the first run that missed it');
+  c.eq(minutes(firstOver(away(10))), [[1, 0], [2, 0]], 'nine minutes after that run it is still there, with its time');
+  c.eq(minutes(firstOver(away(11))), [[2, 0]], 'ten minutes after it is not');
+  c.eq(minutes(firstOver([...away(9), [1, 2]])), [[1, 0], [2, 0]], 'back after nine minutes: its first time, not a later one');
+  c.eq(minutes(firstOver([...away(10), [1, 2]])), [[2, 0], [1, 11]], 'back after ten: new');
+  c.eq(minutes(firstOver([...away(9), [1, 2], ...times(10, [2])])), [[1, 0], [2, 0]], 'the ten minutes begin again when it has been back');
+  c.eq(minutes(firstOver([...away(9), [1, 2], ...times(11, [2])])), [[2, 0]], 'and end again');
+  c.eq(minutes(firstOver([...away(10), null, null, part(2), part(2)])), [[1, 0], [2, 0]], 'past the ten minutes a run without a list removes nothing, nor does a part');
+  c.eq(minutes(firstOver([...away(10), null, part(2), [2]])), [[2, 0]], 'the next whole list does');
+  c.eq(minutes(firstOver([[1, 2], ...times(30, part(2))])), [[1, 0], [2, 0]], 'half an hour of parts without it: still there');
+  c.eq(firstOver([[1, 2], part(2, 3)]), { since: T0, ids: { 0: run16([1, 2]), 60: PFX(3) }, gone: {} }, 'a part adds what is new and calls nothing gone');
+  const back = firstOver([[1, 2], [2], part(1)]);
+  c.eq([minutes(back), back.gone], [[[1, 0], [2, 0]], {}], 'a part that has it brings it back');
+});
+
+await runCase('F3 core · 1,500 ids at most, the longest waiting kept, and none is given a later time', async (c) => {
+  const old = range(1, 1490);
+  const late = range(2001, 2020);
+  const full = firstOver([old, [...old, ...late]]);
+  c.eq([minutes(full).length, minutes(full).filter(([n]) => n > 2000).map(([n]) => n), full.cut], [1500, range(2001, 2010), true], '1,490 are waiting and 20 come: the 1,490 stay, ten of the new ones find room');
+  const reversed = firstOver([old, [...late, ...old]]);
+  c.eq(minutes(reversed).filter(([n]) => n <= 2000).length, 1490, 'whatever the order of the list');
+  /* 200 of the old ones leave; ten minutes later there is room, and the ten without a time are pending still */
+  const left = [...old.slice(200), ...late];
+  const later = firstOver([old, [...old, ...late], ...times(12, left)]);
+  c.eq([minutes(later).length, minutes(later).filter(([n]) => n > 2000)], [1300, range(2001, 2010).map((n) => [n, 1])], 'when there is room again, the ones that had none have no time: a later one would be wrong');
+  const more = firstOver([old, [...old, ...late], ...times(12, left), [...left, 3001]]);
+  c.eq([minutes(more).filter(([n]) => n > 2010), more.cut], [[[3001, 14]], true], 'one that was not pending a minute before gets its time');
+  const unsure = firstOver([old, [...old, ...late], ...times(12, left), null, [...left, 3001]]);
+  c.eq(minutes(unsure).filter(([n]) => n > 2010), [], 'without the list of the run before nobody can tell: no time');
+  const half = (partial) => core.firstAfter(clone(later), idsOf([...left, 3001]), true, T0 + 60 * 14, { ...snapOf(left.filter((n) => n < 2011), T0 + 60 * 13), partial });
+  c.eq([minutes(half(true)).filter(([n]) => n > 2010), minutes(half(false)).filter(([n]) => n > 2010).length], [[], 11], 'nor when it was only a part: the ones it is without may have waited all along');
+  const gone = firstOver([old, [...old, ...late], ...times(12, left), left.filter((n) => n < 2011), [...left.filter((n) => n < 2011), 3001]]);
+  c.eq([minutes(gone).filter(([n]) => n > 2010), gone.cut], [[[3001, 15]], undefined], 'once they have left, the record has everybody\'s time again');
+});
+
+await runCase('F4 core · at most 30 bytes an id', async (c) => {
+  /* the dearest while they wait: 1,500 ids, each with a time of its own, more than three years after since */
+  const since = T0 - 99_990_000;
+  const ids = range(1, 1500);
+  const own = { since, ids: Object.fromEntries(ids.map((n) => [99_900_000 + n, PFX(n)])), gone: {} };
+  const kept = core.firstAfter(own, idsOf(ids), true, T0, null);
+  c.eq(kept, own, 'precondition: all 1,500 are kept as they are');
+  const frame = JSON.stringify({ since, ids: {}, gone: {} }).length;
+  const bytes = JSON.stringify(kept).length - frame;
+  c.t(bytes <= 30 * 1500, `every id with a time of its own: ${bytes} bytes for 1,500 ids`);
+  /* and when they have left: the last ten runs, a minute apart, each of which missed one */
+  const gone = { since, ids: Object.fromEntries(ids.slice(10).map((n) => [99_900_000 + n, PFX(n)])), gone: Object.fromEntries(range(1, 10).map((n) => [99_990_000 - 60 * (n - 1), { [99_900_000 + n]: PFX(n) }])) };
+  const left = core.firstAfter(gone, idsOf(ids.slice(10)), true, T0, null);
+  c.eq(minutes(left).length, 1500, 'precondition: all 1,500 are kept');
+  c.t(JSON.stringify(left).length - frame <= 30 * 1500 + 14 * 10, `ten of them missed since, by a run each: ${JSON.stringify(left).length - frame} bytes, at most 14 more for each of those runs`);
+  /* and as it is: a run a minute, 17 new ones each */
+  const usual = firstOver(range(1, 60).map((m) => range(17 * Math.max(0, m - 6) + 1, 17 * m)));
+  const n = minutes(usual).length;
+  const each = (JSON.stringify(usual).length - frame) / n;
+  c.t(n > 200 && each < 20, `an hour of 17 new ones a minute: ${each.toFixed(1)} bytes an id, ${n} ids`);
+});
+
+await runCase('F5 core · a first that is broken is none, and is begun again', async (c) => {
+  const good = { since: T0, ids: { 0: run16([1, 2]) }, gone: { 60: { 0: PFX(3) } } };
+  c.eq(minutes(good), [[1, 0], [2, 0], [3, 0]], 'positive control: the good one is read');
+  const fresh = { since: T0 + 60, ids: { 0: run16([1, 2]) }, gone: {} };
+  const broken = {
+    'a text': 'x', 'a number': 5, 'a list': [], 'an empty object': {}, 'no since': { ...good, since: undefined }, 'a since that is a text': { ...good, since: String(T0) }, 'no since and nothing else': { since: null, ids: {}, gone: {} },
+    'no ids': { ...good, ids: undefined }, 'ids that are a list': { ...good, ids: [PFX(1)] }, 'ids that are no text': { ...good, ids: { 0: 5 } }, 'a list of ids': { ...good, ids: { 0: [PFX(1)] } }, 'no gone': { ...good, gone: undefined }, 'gone with a text': { ...good, gone: { 60: 'x' } },
+    'a time that is none': { ...good, ids: { x: PFX(1) } }, 'a time with a part': { ...good, ids: { 1.5: PFX(1) } }, 'a time with a zero before it': { ...good, ids: { '060': PFX(1) } }, 'half an id': { ...good, ids: { 0: PFX(1).slice(1) } }, 'an id in capitals': { ...good, ids: { 0: 'ABCDEF0123456789' } },
+    'an empty text': { ...good, ids: { 0: '' } }, 'an id twice': { ...good, ids: { 0: run16([1, 1]) } }, 'an id here and gone': { ...good, ids: { 0: PFX(3) } }, 'a cut that is none': { ...good, cut: 'yes' },
+  };
+  for (const [name, first] of Object.entries(broken)) {
+    c.eq(core.firstFeed(first), null, `${name}: the feed has none`);
+    c.eq(core.firstAfter(first, idsOf([1, 2]), true, T0 + 60, null), fresh, `${name}: a whole list begins it again`);
+    c.eq([core.firstAfter(first, idsOf([1, 2]), false, T0 + 60, null), core.firstAfter(first, null, false, T0 + 60, null)], [null, null], `${name}: a part or no list leaves none`);
+  }
+  const seen = clone(good);
+  core.firstAfter(seen, idsOf([4]), true, T0 + 120, null);
+  c.eq(seen, good, 'and what is handed in is not changed');
+});
+
+/* The job over the real pool read: `pool` is the numbers of the transactions the node holds. */
+const poolRun = (ns, seed, o = {}) => runJob({ seed, ...o, inject: { readPool: () => xmr.readPool(poolDeps({ txs: ns.map((n) => pentry(n)) })), shapeMempool: undefined } });
+const commands = (j) => j.router.calls.map((x) => `${x.kind}:${x.key}`);
+const withoutFirst = (blob) => { const { first, ...rest } = blob ?? {}; return rest; };
+
+await runCase('F6 job · a blob from before this change runs cleanly, minute after minute, with the same store commands', async (c) => {
+  const old = { v: 1, updatedAt: '2026-12-21T12:29:00.000Z', samples: mkRing(5, NOW_S - 60), meta: mk1m([]).meta, snap: null };
+  c.t(!('first' in old), 'precondition: the fixture has no such key');
+  const lists = [[1, 2], [1, 2, 3], [2, 3], [2, 3], [1, 2, 3]];
+  let seed = { [K1M]: old };
+  let j = null;
+  for (const [i, ns] of lists.entries()) {
+    j = await poolRun(ns, seed, { nowMs: NOW_MS + 60_000 * i });
+    c.eq([j.status, j.json?.pool, commands(j)], [200, 'appended', [`get:${K1M}`, `set:${K1M}`]], `minute ${i}: 200, a sample, one read and one write as ever`);
+    c.eq([j.warns, j.errors, j.logs.length], [[], [], 1], `minute ${i}: nothing but its one line is logged`);
+    seed = carry(j);
+  }
+  const w = j.router.stored(K1M);
+  c.eq(minutes(w.first), [[1, 0], [2, 0], [3, 1]], 'after five of them each id has the time of the run that first listed it');
+  c.eq([w.first.since, w.samples.length, w.snap?.b1.length], [NOW_S, 10, 3], 'since is the first of them; five more samples, and the snapshot of the last list');
+  c.eq(minutes((await runJob({})).router.stored(K1M).first), null, 'a read that hands out no list begins none');
+  /* 2 had no room when it came: it is in the snapshot of the run before, and 3 is not */
+  const before = { first: { since: NOW_S - 3600, ids: { 0: PFX(1) }, gone: {}, cut: true }, snap: mkSnap({ b1: [1, 2].map(PFX) }) };
+  const late = await poolRun([1, 2, 3], { [K1M]: mk1m(mkRing(5, NOW_S - 60), undefined, before) });
+  c.eq(late.router.stored(K1M).first, { since: NOW_S - 3600, ids: { 0: PFX(1), 3600: PFX(3) }, gone: {}, cut: true }, 'while one is without a time, the snapshot of the run before tells who is new');
+});
+
+await runCase('F7 job · a broken first costs no sample, no snapshot and no audit', async (c) => {
+  /* a new block to audit against the stored snapshot, and a pool to list */
+  const mined = { [NEWEST]: 2 };
+  const pool = ftxs(NEWEST, 2).map(txNum);
+  const seedOf = (more) => {
+    const seed = blockSeed({ last: NEWEST - 1, snap: mkSnap({ t: NOW_S - 60, height: NEWEST, b1: pool.map(PFX) }) });
+    Object.assign(seed[K1M], more);
+    return seed;
+  };
+  const run = (more) => poolRun([1, 2, 3], seedOf(more), { stubs: mkStubs({ rpc: blockTxs(mined) }) });
+  const good = await run({ first: { since: NOW_S - 60, ids: { 0: PFX(1) }, gone: {} } });
+  const w = good.router.stored(K1M);
+  c.eq([good.json?.pool, good.json?.blocks, good.json?.audit, w.samples.length, w.snap?.b1.length], ['appended', 1, 1, 6, 3], 'a run with a good one: a sample, a block with its audit, and the next snapshot');
+  c.eq(w.first, { since: NOW_S - 60, ids: { 0: PFX(1), 60: run16([2, 3]) }, gone: {} }, 'which goes on with it');
+  for (const [name, first] of Object.entries({ 'none, as before this change': undefined, null: null, 'a text': 'broken', 'a list': [1], 'half a record': { since: NOW_S - 60 }, 'ids that are none': { since: NOW_S - 60, ids: { 0: 'zz' }, gone: {} } })) {
+    const j = await run({ first });
+    c.eq([j.status, j.body, commands(j)], [200, good.body, commands(good)], `${name}: the same answer and the same store commands`);
+    c.eq(withoutFirst(j.router.stored(K1M)), withoutFirst(w), `${name}: the same samples, snapshot and meta`);
+    c.eq(j.router.stored(KBLOCKS), good.router.stored(KBLOCKS), `${name}: the same audited row`);
+    c.eq(j.router.stored(K1M).first, { since: NOW_S, ids: { 0: run16([1, 2, 3]) }, gone: {} }, `${name}: and the first times begin with this run`);
+  }
+});
+
+await runCase('F8 job · a run that cannot list the pool, or only a part, removes nothing, and first alone is never a reason to write', async (c) => {
+  const first = { since: NOW_S - 3600, ids: { 0: run16([1, 2]) }, gone: { 600: { 0: PFX(3) } } }; // 3 is long due to go
+  const seed = (more = {}) => ({ [K1M]: mk1m(mkRing(5, NOW_S - 60), undefined, { first, ...more }) });
+  const down = await runJob({ stubs: mkStubs({ mempool: null }), seed: seed({ snap: mkSnap() }) });
+  c.eq([down.json?.pool, down.router.stored(K1M)?.first, down.router.stored(K1M)?.snap], ['unavailable', first, null], 'no list: the blob is written for its snapshot, the first times are as they were');
+  const idle = await runJob({ stubs: mkStubs({ mempool: null }), seed: seed() });
+  c.eq([idle.json?.pool, commands(idle)], ['unavailable', [`get:${K1M}`]], 'no list and nothing to store: no write');
+  /* 1,040 ids are listed and 1,000 of them read */
+  const deps = partDeps(1040);
+  const read = await xmr.readPool(deps);
+  c.eq([read.poolComplete, read.txs.length, new Set(read.listed).size], [false, 1000, 1040], 'precondition: a pool read in part, of which every id is known');
+  const inPart = (more) => runJob({ inject: { readPool: () => xmr.readPool(partDeps(1040)), shapeMempool: undefined }, seed: seed(more) });
+  const some = await inPart({ snap: mkSnap() });
+  const w = core.firstFeed(some.router.stored(K1M)?.first);
+  c.eq([some.json?.pool, w?.rows.length, w?.rows.slice(0, 3)], ['unavailable', 1043, [[PFX(1), NOW_S - 3600], [PFX(2), NOW_S - 3600], [PFX(3), NOW_S - 3600]]], 'a part: what is stored stays, and every id that was listed is added, read or not');
+  c.eq(new Set(w?.rows.slice(3).map(([id]) => id)), new Set(read.listed.map((id) => id.slice(0, 16))), 'those and no others');
+  c.eq(commands(await inPart({})), [`get:${K1M}`], 'a part and nothing else to store: no write, its ids wait for the next run');
+  /* a whole list, but no node gives fee tiers or a tip: no sample, no snapshot */
+  const bare = { ...poolDeps({ txs: [1, 2].map((n) => pentry(n)), info: null }), rpc: async () => null };
+  const listed = await xmr.readPool(bare);
+  c.eq([listed.listAvailable, listed.poolComplete, listed.listed.length], [true, true, 2], 'precondition: a pool read whole');
+  const alone = await runJob({ inject: { readPool: () => xmr.readPool(bare), shapeMempool: undefined }, stubs: mkStubs({ tip: null }), seed: seed() });
+  c.eq([alone.json?.pool, commands(alone)], ['unavailable', [`get:${K1M}`]], 'a whole list and nothing else to store: no write either');
+  /* a run whose pool minute is not due writes the blob for another part: the first times ride along */
+  const other = await runJob({ seed: { [K1M]: mk1m(mkRing(5, NOW_S - 10), { last10m: NOW_S - 10, lastChain: NOW_S - 3600 }, { first }), [KCHAIN]: mkChain({ hourly: [prevRow(30)] }) } });
+  c.eq([other.json?.pool, other.json?.chain, other.router.stored(K1M)?.first], ['recent', 'appended', first], 'a run that does not read the pool carries them on');
+});
+
+await runCase('F9 serve · poolrecord gives them in its 1-minute answer, and nothing else in it changes', async (c) => {
+  const samples = mkRing(3, NOW_S);
+  const blob = (more) => mk1m(samples, undefined, more);
+  const today = { source: 'poolrecord', status: 'live', res: '1m', updatedAt: '2026-12-21T12:29:00.000Z', rule: core.POOL_RULE, fields: [...core.POOL_FIELDS], samples };
+  const feed = (stored, query = {}) => runFeeds({ src: 'poolrecord', ...query }, { seed: stored });
+  for (const [name, more] of Object.entries({ 'no such key': {}, null: { first: null }, 'a broken one': { first: { since: 'x' } } })) {
+    const r = await feed({ [K1M]: blob(more) });
+    c.eq(r.body, JSON.stringify({ ...today, first: null }), `${name} in the store: today's answer to the byte, and first: null`);
+  }
+  const first = { since: NOW_S - 600, ids: { 0: run16([2, 1]), 300: PFX(4) }, gone: { 540: { 60: PFX(3) } } };
+  const r = await feed({ [K1M]: blob({ first }) });
+  c.eq(r.json?.first, { since: NOW_S - 600, fields: ['id16', 't'], rows: [[PFX(1), NOW_S - 600], [PFX(2), NOW_S - 600], [PFX(3), NOW_S - 540], [PFX(4), NOW_S - 300]] }, 'one row an id, those that left less than ten minutes ago too');
+  c.eq(r.body, JSON.stringify({ ...today, rule: `${core.POOL_RULE} ${core.FIRST_RULE}`, first: r.json?.first }), 'the rule gets a sentence, everything else is as today to the byte');
+  c.t(/^first: t is [^.]+\.$/.test(core.FIRST_RULE), 'one sentence, that says what t is');
+  c.eq([r.headers['cache-control'], commands(r)], ['s-maxage=30, stale-while-revalidate=120', [`get:${K1M}`]], 'the same caching, and one read of the store');
+  const ten = await feed({ [K1M]: blob({ first }), [K10M]: { ...mk10m(samples), first } }, { res: '10m' });
+  c.eq(ten.body, JSON.stringify({ ...today, res: '10m', updatedAt: '2026-12-21T12:20:00.000Z' }), 'the 10-minute answer is today\'s, whatever the store holds');
+  const none = { source: 'poolrecord', status: 'unavailable', res: '1m', updatedAt: null, rule: core.POOL_RULE, fields: [...core.POOL_FIELDS], samples: [] };
+  c.eq((await feed({})).body, JSON.stringify({ ...none, first: null }), 'an empty store: today\'s answer and first: null');
+  c.eq((await feed({}, { res: '10m' })).body, JSON.stringify({ ...none, res: '10m' }), 'and for 10 minutes today\'s');
 });
 
 process.exit(R.finish());

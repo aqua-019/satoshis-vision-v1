@@ -188,6 +188,21 @@ jobs:
         if: always()
         run: node ../api/_tests/verify-queue.mjs
 
+      # Offline gate for /api/xmr/block/<height or hash>/weights (api/_weights.js):
+      # the weight rule, and that a block's rows are sent whole or not at all.
+      # `fetch` is a stub: no node, no store, no network.
+      - name: "Gate: block weights"
+        if: always()
+        run: node ../api/_tests/verify-weights.mjs
+
+      # Offline gate for the addresses of the public API (api/_query.js) and for the
+      # answers that are given again (api/_held.js). It also reads every /api/ address
+      # out of app/src and asks the seven functions for it, so a page and the API
+      # cannot come apart. `fetch` is a stub: no node, no store, no network.
+      - name: "Gate: API addresses and held answers"
+        if: always()
+        run: node ../api/_tests/verify-addresses.mjs
+
       # Offline unit gate for the release-ledger pipe (api/_releases-core.js,
       # api/releases.js, api/cron/releases.js). Every upstream and store call is
       # stubbed by replacing globalThis.fetch, and an unstubbed URL THROWS, so

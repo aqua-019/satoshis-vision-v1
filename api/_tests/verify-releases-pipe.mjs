@@ -51,7 +51,8 @@ function mkRes() {
 
 async function callReleases(query = {}, method = 'GET') {
   const res = mkRes();
-  await releases({ method, query, headers: {} }, res);
+  releases._resetHeld(); // each call asks for itself
+  await releases({ method, url: `/api/releases?${new URLSearchParams(query)}`, query, headers: {} }, res);
   let json = null;
   try { json = JSON.parse(res.rec.body); } catch { /* leave null — asserted */ }
   return { ...res.rec, json };
@@ -162,7 +163,7 @@ R.group('2 · unknown src');
   const bad = await callReleases({ src: 'getmonero' });
   R.ok(bad.statusCode === 400, `unknown src is a 400 (got ${bad.statusCode})`);
   R.ok(bad.json?.rev === core.REV, '400 still carries rev — a refusal must say which revision refused');
-  R.ok(bad.json?.source === 'getmonero', `400 echoes the REQUESTED src, not the served one (got ${bad.json?.source})`);
+  R.ok(bad.json?.source === null, `400 names no source: not the served one, and not what was typed (got ${bad.json?.source})`);
   R.ok(Array.isArray(bad.json?.allowed) && bad.json.allowed.includes('ledger'), '400 names what is allowed');
 
   /* The default. A caller that sends no src at all gets the ledger, so the

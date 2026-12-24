@@ -395,7 +395,8 @@ ok(!/GH_ALLOWED/.test(
 
   async function callFeeds(query = { src: 'commits' }, method = 'GET') {
     const res = mkRes();
-    await feedsHandler({ method, query, headers: {} }, res);
+    feedsHandler._resetHeld(); // each call asks for itself
+    await feedsHandler({ method, url: `/api/feeds?${new URLSearchParams(query)}`, query, headers: {} }, res);
     return { ...res.rec, json: res.rec.body ? JSON.parse(res.rec.body) : null };
   }
   const callCommits = (query = { src: 'commits' }) => callFeeds(query, 'GET');
