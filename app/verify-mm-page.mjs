@@ -1,5 +1,6 @@
 /* verify-mm-page.mjs — the world and the page helpers that the browser gates of the
-   MoneroMempool page share: verify-mm, verify-mm-list, verify-mm-insp and verify-mm-cells.
+   MoneroMempool page share: verify-mm, verify-mm-list, verify-mm-insp, verify-mm-cells and
+   verify-mm-pics.
    Not a gate: it asserts nothing, and nothing runs it.
 
    Every /api/* answer is a fixture built here, and every figure a gate expects
@@ -100,8 +101,10 @@ export const newestAt = (t) => H - Math.ceil((T0 - 41 - t) / SP);
 export const poolRow = (t, { bytes, txs } = minuteOf(t)) => [t, newestAt(t) + 1, ...bytes, ...txs, 0, 0, 0, 0];
 /** Six hours of minutes. The newest is 20 s old at load. */
 export const MINUTES = Array.from({ length: 360 }, (_, i) => T0 - 20 - (359 - i) * 60);
-/** `minutes`: other rows, or `out` for an answer that is not live. */
-export const mkPool = (w) => ({ source: 'poolrecord', status: w.minutes === 'out' ? 'unavailable' : 'live', res: '1m', updatedAt: null, rule: 'r', fields: POOL_FIELDS, samples: w.minutes === 'out' ? [] : (w.minutes ?? MINUTES.map((t) => poolRow(t))) });
+/** Since when the recorder has listed what is pending: `{ since, rows: [[id, t], …] }`, as the feed says it. */
+export const firstOf = ({ since, rows }) => ({ since, fields: ['id16', 't'], rows: rows.map(([x, t]) => [x.slice(0, 16), t]).sort((a, b) => a[1] - b[1]) });
+/** `minutes`: other rows, or `out` for an answer that is not live. `first`: what `firstOf` gives, or anything else that is to stand in its place. */
+export const mkPool = (w) => ({ source: 'poolrecord', status: w.minutes === 'out' ? 'unavailable' : 'live', res: '1m', updatedAt: null, rule: 'r', fields: POOL_FIELDS, samples: w.minutes === 'out' ? [] : (w.minutes ?? MINUTES.map((t) => poolRow(t))), first: w.first ?? null });
 
 const along = (points, x) => {
   const i = Math.max(1, points.findIndex((q) => q[0] >= x)), [a, b] = [points[i - 1], points[i]];
@@ -142,10 +145,19 @@ export const txIn = (txid, h, over = {}) => ({
   txid, status: 'confirmed', confirmed: true, in_pool: false, is_coinbase: false, block_height: h, block_hash: null, block_timestamp: tsOf(h), confirmations: null, receive_time: null,
   blob_size: 2_348, fee: 46_960_000, fee_rate: 20_000, rct_type: 6, unlock_time: 0, input_count: 2, output_count: 2, inputs: insOf(2), outputs: outsOf(2), extra_hex: `01${keyOf(1)}`, ...over,
 });
+/** One that the node has in its pool. */
+export const poolTx = (n, over = {}) => txIn(id(n), H, { status: 'pending', confirmed: false, in_pool: true, block_height: null, block_hash: null, block_timestamp: null, receive_time: T0 - 280, ...over });
 /** What a pool paid out: `n` amounts, piconero, no two alike, a few big ones and many small. */
 export const amountsOf = (n) => Array.from({ length: n }, (_, i) => Math.round(3e10 / (1 + ((i * 389) % n) / 6) ** 1.6) + 300_000 + i);
 /** A block's own transaction with `n` payouts. As a pool's do, its extra begins with a merge mining tag, and the public key comes after it. */
 export const coinbaseIn = (h, n = 1) => txIn(coinbaseOf(h), h, { is_coinbase: true, gen_height: h, fee: 0, fee_rate: 0, rct_type: 0, unlock_time: h + 60, input_count: 0, inputs: [], output_count: n, outputs: outsOf(n), blob_size: 60 + n * 38, extra_hex: `032100${keyOf(2)}01${keyOf(1)}020400000000` });
+
+/** Where the members of a transaction's rings come from: `rings` holds their heights, by input. */
+export const decoysOf = (txid, rings, cut = false) => ({ txid, tip_height: H + 1, inputs: rings.map((ring, inputIdx) => ({ inputIdx, ring: ring.map((block_height, ringIdx) => ({ ringIdx, block_height, age_blocks: H + 1 - block_height, unlocked: true })) })), truncated_inputs: cut });
+/** Sixteen heights, no two alike, from a thousand blocks back on. */
+export const ringOf = (i = 0) => Array.from({ length: 16 }, (_, k) => H - 1_000 - i * 37 - k ** 3 * 311);
+/** What the transactions of a block weigh, `rows` by the block's own list: `[weight, rate, inputs, outputs]`. The miner's own has what is left. */
+export const weightsOf = (h, rows, outputs = 1, whole = wOf(h)) => ({ height: h, hash: hashOf(h), block_weight: whole, fields: ['size', 'weight', 'fee', 'inputs', 'outputs'], rows: rows.map(([w, rate, ins = 2, outs = 2]) => [w - 30, w, w * rate, ins, outs]), miner: { size: whole - rows.reduce((s, r) => s + r[0], 0), outputs } });
 
 /* who mined what: a pool whose view key proves its blocks, two that only list theirs, and one block that two of them list */
 export const ADDRESS = `4${'A1b2C3d4E5'.repeat(9)}Fake`;
@@ -185,10 +197,10 @@ export const WHO = [
 export const world = (over = {}) => ({ head: H, t: T0, queue: 'ok', chain: 'ok', blockDelay: 0, blockReads: [], api: [], known: {}, asked: [], ...over });
 
 export function handler(w) {
-  const answer = (route) => {
+  const answer = async (route) => {
     const u = new URL(route.request().url());
     const p = u.pathname;
-    w.api.push(p === '/api/feeds' ? `${p}?src=${u.searchParams.get('src')}` : p.replace(/\/\d+$/, '/<h>'));
+    w.api.push(p === '/api/feeds' ? `${p}?src=${u.searchParams.get('src')}` : p.replace(/\/\d+(?=\/weights$|$)/, '/<h>'));
     const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
     if (p === '/api/xmr/mempool/queue') return w.queue === 'silent' ? undefined : json(mkQueue(w));
     if (p === '/api/xmr/mempool') return json(mkMempool());
@@ -198,24 +210,31 @@ export function handler(w) {
     if (p === '/api/xmr/tip') return json({ height: w.head });
     if (p === '/api/xmr/network') return json(mkNetwork(w));
     if (p === '/api/xmr/blocks') return json(mkBlocks(w));
-    // one thing by its id or height. `known` says what the node has: a body, or 500; a height it does not name is a block, `cb…` that block's own transaction, anything else it does not name a 404.
-    // `asked` holds whatever was sent here, also what is neither an id nor a height
-    const one = /^\/api\/xmr\/(tx|block)\/(.*)$/.exec(p);
+    // one thing by its id or height. `known` says what the node has: a body, or 500; a height it does not name is a block, `cb…` that block's own transaction, any id it does not name has rings, and anything
+    // else it does not name, also what a block's transactions weigh, is a 404. `asked` holds whatever was sent here, also what is neither an id nor a height
+    const one = /^\/api\/xmr\/(tx|block|decoys)\/(.*)$/.exec(p);
     if (one) {
-      const [, what, ref] = one, h = /^\d{1,10}$/.test(ref) ? Number(ref) : null;
+      const [, what, ref] = one, h = what === 'block' && /^\d{1,10}$/.test(ref) ? Number(ref) : null;
       w.asked.push(`${what}/${ref}`);
       if (h !== null) w.blockReads.push(h);
       const ids = w.mined?.[h] ?? MINED_IDS;
       const own = what === 'tx' ? /^cb([0-9a-f]{14})/.exec(ref) : null, by = own && parseInt(own[1], 16);
-      const body = w.known[`${what}/${ref}`] ?? (own ? coinbaseIn(by, paidOut(w, by)) : h === null ? 404 : { ...blockOf(h, ids, !w.noList), ...w.over?.[h] });
+      const spent = w.known[`tx/${ref}`]?.inputs?.length ?? 2;
+      const body = w.known[`${what}/${ref}`] ?? (what === 'decoys' ? decoysOf(ref, Array.from({ length: Math.min(32, spent) }, (_, i) => ringOf(i)), spent > 32) : own ? coinbaseIn(by, paidOut(w, by)) : h === null ? 404 : { ...blockOf(h, ids, !w.noList), ...w.over?.[h] });
       const send = () => (typeof body === 'number' ? route.fulfill({ status: body, contentType: 'application/json', body: '{"error":"no"}' }) : json(body)).catch(() => {});
+      // `wait`: a promise for one of them, or for the pool's record. Until it is kept that one is not answered
+      const until = w.wait?.[`${what}/${ref}`];
+      if (until) return void until.then(send);
       return w.blockDelay ? void setTimeout(send, w.blockDelay) : send();
     }
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockrecord') return json(mkRecord(w));
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockfees') return json(mkFees(w));
     // `never`: the request stays open, as over a line that has died
     if (p === '/api/feeds' && u.searchParams.get('src') === 'blockattr') return w.attr === 'never' ? undefined : json(w.attr === 'silent' ? null : mkAttr(w));
-    if (p === '/api/feeds' && u.searchParams.get('src') === 'poolrecord') return w.minutes === 'never' ? undefined : json(w.minutes === 'silent' ? null : mkPool(w));
+    if (p === '/api/feeds' && u.searchParams.get('src') === 'poolrecord') {
+      if (w.wait?.poolrecord) await w.wait.poolrecord;
+      return w.minutes === 'never' ? undefined : json(w.minutes === 'silent' ? null : mkPool(w));
+    }
     if (p === '/api/feeds' && u.searchParams.get('src') === 'chainrecord') return w.past === 'never' ? undefined : json(w.past === 'silent' ? null : mkChain(w));
     if (p === '/api/coingecko') return json(w.price === undefined ? PRICE : w.price);
     return json({});
@@ -369,9 +388,53 @@ export const faults = (page, parts, skip = '.sr-only') => page.evaluate(([PARTS,
 /** Closes the inspector where one is open, with Escape or, as on a phone, with a tap on its ×. */
 export const shut = async (page, tap = false) => { if (await page.$('[data-mm-close]')) { await (tap ? page.tap('[data-mm-close]') : page.keyboard.press('Escape')); await page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 }); } };
 
+/* what is in the inspector, and what opens it */
+export const slab = (h) => `.mm-rib [data-stop="${h}"]`;
+export const BOX = '.mm-in input', FOUND = '[data-mm-find-open]';
+/** Its rows by their key: the words of each. */
+export const facts = (page) => page.$$eval('[data-mm-insp] [data-mm-i]', (es) => Object.fromEntries(es.map((e) => [e.dataset.mmI, e.textContent.trim().replace(/\s+/g, ' ')])));
+export const gone = (page) => page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 });
+export const escape = async (page) => { await page.keyboard.press('Escape'); await gone(page); };
+/** Opens block `h`, and then number `n` of its list. */
+export const pick = async (page, h, n) => { await press(page, slab(h)); await page.waitForFunction((x) => document.querySelector('[data-mm-heading]').textContent.includes(x) && document.querySelector('[data-mm-i-tx]'), fI(h)); await page.$$eval('[data-mm-i-tx]', (es, n) => es[n].click(), n); };
+/** Asks find for `x`, until its line has an `open`; whether it has one is for the assertion to say. */
+export const find = async (page, x) => { await page.fill(BOX, x); await page.press(BOX, 'Enter'); await page.waitForSelector(FOUND, { timeout: 5000 }).catch(() => {}); };
+/** Who asks for animation frames in the next `ms`: how often, by the place in the scripts. The site's own background asks all the time. */
+export const asking = async (page, ms) => {
+  await page.evaluate(() => {
+    if (!window.__raf) {
+      const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = function (cb) { const s = /\/assets\/([^)\s]+)/.exec(new Error().stack)?.[1] ?? 'the browser'; window.__raf[s] = (window.__raf[s] ?? 0) + 1; return raf.call(window, cb); };
+    }
+    window.__raf = {};
+  });
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => window.__raf);
+};
+
 /** A section that throws (a wait that timed out) is one named red, not a crash that hides the rest. */
 export async function sect(fn) {
   try { await fn(); } catch (e) { R.ok(false, 'section did not finish', String(e?.message ?? e).split('\n')[0]); }
+}
+
+/* what verify-mm-cells and verify-mm-pics are made of: sections whose parts run six pages at a time, and are told in their order */
+const JOBS = [];
+export const section = (title, ...parts) => parts.forEach((run, i) => JOBS.push({ title: i ? null : title, run, said: [] }));
+export const say = (x) => JSON.stringify(x)?.slice(0, 460);
+/** What a part is given: `ok`, and `same` for two things that must be equal. */
+const teller = (said) => ({
+  ok: (good, words, detail = '') => said.push([good, words, detail]),
+  same: (got, want, words) => said.push([JSON.stringify(got) === JSON.stringify(want), words, `got ${say(got)} · want ${say(want)}`]),
+});
+/** The first `alone` of them run one by one, with the machine to themselves. */
+export async function runAll(alone) {
+  for (const [jobs, abreast] of [[JOBS.slice(0, alone), 1], [JOBS.slice(alone), 6]]) {
+    const left = jobs.values();
+    await Promise.all(Array.from({ length: abreast }, async () => {
+      for (const j of left) await j.run(teller(j.said)).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
+    }));
+  }
+  for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); }
 }
 
 export const FACES = ['block', 'storm', 'tiles'];

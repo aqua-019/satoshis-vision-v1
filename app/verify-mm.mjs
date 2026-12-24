@@ -438,8 +438,8 @@ await sect(async () => {
   await ready(page);
   await page.waitForTimeout(3000);
   const added = [...new Set(w.api)].filter((p) => !classic.has(p)).sort();
-  R.ok(added.join() === ['/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/xmr/mempool/queue'].join(),
-    `against Classic the page adds exactly the queue and the three feeds (${added.join(', ')})`);
+  R.ok(added.join() === ['/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=poolrecord', '/api/xmr/mempool/queue'].join() && w.api.filter((p) => p === '/api/feeds?src=poolrecord').length === 1,
+    `against Classic the page adds exactly the queue and four feeds, and of these it reads the pool's record once (${added.join(', ')})`);
   const n0 = w.api.length;
   await page.waitForTimeout(4000);
   const win = w.api.slice(n0);
@@ -882,9 +882,9 @@ await sect(async () => {
   // every request since before the arrival, by path and query: what a new tip asks for once, and the rest at its tier's own pace
   const by = {};
   for (const [p, t] of (await page.evaluate(() => window.__rq)).filter(([, t]) => t >= t0)) (by[p.replace(/\/\d{6,}$/, '/<h>')] ??= []).push(t);
-  const once = ['/api/xmr/block/<h>', '/api/xmr/blocks?limit=100', '/api/xmr/network'], names = '/api/feeds?src=blockattr', slow = ['/api/feeds?src=blockfees', '/api/feeds?src=blockrecord'], quick = ['/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/tip'];
+  const once = ['/api/xmr/block/<h>', '/api/xmr/blocks?limit=100', '/api/xmr/network'], alone = ['/api/feeds?src=blockattr', '/api/feeds?src=poolrecord&res=1m'], slow = ['/api/feeds?src=blockfees', '/api/feeds?src=blockrecord'], quick = ['/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/tip'];
   const pace = Object.fromEntries(Object.entries(by).map(([p, t]) => [p, t.length > 1 ? Math.floor(Math.min(...t.slice(1).map((v, i) => v - t[i]))) : null]));
-  R.ok(Object.keys(by).sort().join() === [...once, names, ...slow, ...quick].sort().join() && [...once, names].every((p) => by[p].length === 1) && slow.every((p) => pace[p] >= 960) && quick.every((p) => pace[p] >= 480), `and no other request is made for it: ${once.length} once, as the tip's own, the names once, as their minute is over, and ${slow.length + quick.length} at their tier's pace (never within ${Math.min(...quick.map((p) => pace[p]))} and ${Math.min(...slow.map((p) => pace[p]))} ms)`, JSON.stringify(Object.fromEntries(Object.entries(by).map(([p, t]) => [p, `${t.length}× ${pace[p]}`]))));
+  R.ok(Object.keys(by).sort().join() === [...once, ...alone, ...slow, ...quick].sort().join() && [...once, ...alone].every((p) => by[p].length === 1) && slow.every((p) => pace[p] >= 960) && quick.every((p) => pace[p] >= 480), `and no other request is made for it: ${once.length} once, as the tip's own, the names once, as their minute is over, the pool's record once, as the clock went on by over 90 s, and ${slow.length + quick.length} at their tier's pace (never within ${Math.min(...quick.map((p) => pace[p]))} and ${Math.min(...slow.map((p) => pace[p]))} ms)`, JSON.stringify(Object.fromEntries(Object.entries(by).map(([p, t]) => [p, `${t.length}× ${pace[p]}`]))));
   await ctx.close();
 });
 await sect(async () => {
