@@ -187,14 +187,21 @@ export function dotsOf(s: Strand, i: number, t: number | null): [number, number]
 /** The block reward without fees, for good since 2022: 0.6 XMR, in piconero. */
 export const TAIL = 6e11;
 
-/** What the miner took, and what it is made of where the fees are recorded. `over`: the block weighs more than the median, which costs its miner. */
+/**
+ * The new coins in a block, and what its miner gave up of them, piconero. `over`: the block weighs more than the median,
+ * which costs its miner. Null without the fees, and where the figures do not add up: then they are not of the same block,
+ * or not whole.
+ */
+export function coinsOf(reward: number | null, fees: number | null, over: boolean): { coins: number; lost: number } | null {
+  const lost = reward === null || fees === null ? -1 : TAIL + fees - reward;
+  return lost < 0 || (lost > 0 && !over) ? null : { coins: TAIL - lost, lost };
+}
+/** What the miner took, and what it is made of where the fees are recorded. */
 export function rewardOf(reward: number | null, fees: number | null, over: boolean): { total: string; tail?: string; fees?: string; penalty?: string } {
   if (reward === null) return { total: DASH };
   const total = fExact(reward);
-  const penalty = fees === null ? -1 : TAIL + fees - reward;
-  // figures that do not add up are not of the same block, or not whole
-  if (penalty < 0 || (penalty > 0 && !over)) return { total };
-  return { total, tail: fExact(TAIL), fees: fExact(fees as number), ...(penalty ? { penalty: fExact(penalty) } : null) };
+  const made = coinsOf(reward, fees, over);
+  return made ? { total, tail: fExact(TAIL), fees: fExact(fees as number), ...(made.lost ? { penalty: fExact(made.lost) } : null) } : { total };
 }
 
 /** `2:14`, by the two miners' own clocks. One can be behind the other. */

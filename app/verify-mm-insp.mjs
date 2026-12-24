@@ -354,7 +354,7 @@ await sect(async () => {
     'the Tab key goes on to something behind it: where less than 24 px of that can be seen, the panel closes and the focus stays there; where more can, or a mouse was there, it stays open; and beside its own column nothing is hidden');
   // on a phone the × comes before the heading, and before that the last control of the page
   const phone = [await go(390, null, 'Shift+Tab'), await go(390, null, 'Shift+Tab', 'Shift+Tab')];
-  same(phone, [['×', true, 'open'], ['track', true, 'closed']], "and on a phone the sheet closes for the page's own controls, and not for its own");
+  same(phone, [['×', true, 'open'], ['reproduce this', true, 'closed']], "and on a phone the sheet closes for the page's own controls, and not for its own");
   await ctx.close();
 });
 
@@ -496,7 +496,8 @@ await sect(async () => {
     claims: { sources: [{ ...sourceOf(`https://observer.example/api/found_blocks?key=${PLANT}`), privateKey: PLANT }] },
     known: { [CB(H)]: coinbaseIn(H), [CB(H - 1)]: coinbaseIn(H - 1, 2), [CB(H - 4)]: 500, [`block/${H - 6}`]: 500, [`block/${H - 7}`]: { ...blockOf(H - 7), hash: hex('9') } }, over: { [H - 5]: { miner_tx_hash: null } },
   });
-  const { ctx, page, log } = await open(w, { init: () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__clip.push(t); return Promise.resolve(); } } }); } });
+  // so low that the payouts, which read a block themselves, stay far from the screen
+  const { ctx, page, log } = await open(w, { height: 600, init: () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__clip.push(t); return Promise.resolve(); } } }); } });
   await ready(page);
   await page.waitForSelector('.mm-rib .mm-pip');
   await press(page, slab(H));
@@ -578,8 +579,9 @@ R.group('§6 · a mined block — its rows, what nobody recorded, and one read')
 const FOUR = [911, 912, 913, 914].map(id);
 await Promise.all([
   sect(async () => {
-    const w = world({ mined: { [H - 1]: FOUR, [H - 10]: Array.from({ length: 73 }, (_, i) => id(2000 + i)) }, over: { [H - 10]: { tx_count: 73 } } });
-    const { ctx, page } = await open(w);
+    const w = world({ mined: { [H - 1]: FOUR, [H - 10]: Array.from({ length: 73 }, (_, i) => id(2000 + i)) }, over: { [H - 10]: { tx_count: 73 } }, paid: { [H - 1]: 717 } });
+    // so low that the payouts, which read a block themselves, stay far from the screen
+    const { ctx, page } = await open(w, { height: 600 });
     await ready(page);
     await page.waitForSelector('.mm-rib .mm-pip');
     await press(page, slab(H - 1));
@@ -599,7 +601,7 @@ await Promise.all([
     await page.waitForSelector('[data-mm-i-tx]');
     await answers(page, w, 1);
     same(w.asked, [`block/${H - 1}`], 'opened a second time, more than 15 s later, it is not read again');
-    const cut = await page.$$eval('.mm-asm[data-mm-repro] pre', (es) => es.map((e) => e.textContent));
+    const cut = await page.$$eval('[data-mm-insp] .mm-asm[data-mm-repro] pre', (es) => es.map((e) => e.textContent));
     same(cut, [`curl -s ${ORIGIN}/api/xmr/block/${H - 1}`], "`reproduce this figure` gives the site's own address for this block");
     // a long list: six, then fifty more a press
     await press(page, slab(H - 10));
@@ -736,7 +738,7 @@ const shapes = (page, sel) => page.$$eval(`${sel} path[data-id]`, (es) => es.map
 }));
 await sect(async () => {
   // a block of 740 payouts takes the four that are known here: 153 KB of 204, so the miner's own transaction is a quarter of it
-  const GO = [1, 2, 3, 101], h = H + 1;
+  const GO = [1, 2, 3, 101], h = H + 1, PAID = [`block/${h}`, `tx/${coinbaseOf(h)}`];
   const w = world({ mined: { [h]: GO.map(id), [H]: LISTED }, over: { [h]: { tx_count: 4, block_weight: 204_000 }, [H - 3]: { block_weight: 0 } }, attr: [[h, 'shape', 740, 'sidechain'], [H, null, 1]], known: { [`tx/${id(101)}`]: txIn(id(101), h) } });
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
@@ -752,7 +754,7 @@ await sect(async () => {
   await page.waitForSelector('[data-mm-pic="mosaic"]');
   const f = await facts(page), M = '[data-mm-pic="mosaic"]';
   const drawn = await shapes(page, M);
-  same([read, w.asked, f.payouts, f.rest, drawn.map((s) => s[0]), Math.round(drawn.reduce((s, x) => s + x[1], 0) * 1000) / 1000], [[`block/${h}`], [`block/${h}`], '740 payouts', "51.0 KB: the miner's own transaction, and what this page did not see pending", GO, 0.75], 'a block that was read when it came is not read again when it is opened. All four of its transactions were seen: they fill three quarters of it, highest fee first, and the rest is the weight that they do not explain');
+  same([read, w.asked, f.payouts, f.rest, drawn.map((s) => s[0]), Math.round(drawn.reduce((s, x) => s + x[1], 0) * 1000) / 1000], [PAID, PAID, '740 payouts', "51.0 KB: the miner's own transaction, and what this page did not see pending", GO, 0.75], 'a block that was read when it came, and whose own transaction the payouts have read, is not read again when it is opened. All four of its transactions were seen: they fill three quarters of it, highest fee first, and the rest is the weight that they do not explain');
   const free = await page.$eval(M, (e) => {
     const b = document.querySelector('[data-mm-body]');
     b.scrollTop += e.getBoundingClientRect().top - b.getBoundingClientRect().top - 60;
@@ -781,7 +783,7 @@ await sect(async () => {
   const t = await facts(page), offer = await text(page, ASK), before = [...w.asked];
   await press(page, `${ASK} button`).catch(() => {});
   await told(page, fig('lock'), 'none');
-  same([before, t.rate, t.size, t.line, t.ring, offer, w.asked], [[`block/${h}`], '200,000 pcn/wt normal', '30,000 wt · 2 in → 2 out', `1 of 10 · mined in ${fI(h)} · 9 morespendable at 10`, 'not read', "read it from the nodeThis names the id to this site's server.", [`block/${h}`, `tx/${id(101)}`]], 'the page saw it pending, so it opens with what was known of it then and without a request; one button offers the rest');
+  same([before, t.rate, t.size, t.line, t.ring, offer, w.asked], [PAID, '200,000 pcn/wt normal', '30,000 wt · 2 in → 2 out', `1 of 10 · mined in ${fI(h)} · 9 morespendable at 10`, 'not read', "read it from the nodeThis names the id to this site's server.", [...PAID, `tx/${id(101)}`]], 'the page saw it pending, so it opens with what was known of it then and without a request; one button offers the rest');
   await escape(page);
   // nobody here saw these pending: no weight is guessed
   await press(page, slab(H));
@@ -1560,7 +1562,7 @@ await sect(async () => {
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 30 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
   const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
-  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one: the reads the page always makes, a block by its height or its hash and a transaction by its id, and nothing else');
+  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one: the reads the page always makes, a block by its height or its hash and a transaction by its id, and nothing else');
   // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));

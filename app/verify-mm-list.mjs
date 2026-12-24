@@ -250,6 +250,8 @@ await Promise.all([
 ]);
 
 /* ══ §3 · it holds still ══════════════════════════════════════════════════ */
+/** The focus on the last stop before the table, whichever cell that is in. */
+const toTable = (page) => page.evaluate(() => { const t = document.querySelector('.mm-table'); [...document.querySelectorAll('[data-mm-root] :is(button, select, input, summary, [tabindex])')].filter((e) => e.compareDocumentPosition(t) & 4 && e.tabIndex === 0 && !e.disabled && e.getClientRects().length).at(-1).focus(); });
 R.group('§3 · the table holds still while it is read');
 await sect(async () => {
   const w = world();
@@ -276,7 +278,7 @@ await sect(async () => {
   same([await page.evaluate(() => window.__said), await text(page, '[data-mm-changed]')], [['The list has changed. The button before it shows the new one.'], ''], 'that the list has changed was said out loud once, and not again with each answer');
 
   // by keyboard: from the control before it into the table, along its rows, and back out
-  await page.focus('[data-mm-shape]');
+  await toTable(page);
   await page.keyboard.press('Tab');
   const here = () => page.evaluate(() => { const e = document.activeElement; return e.dataset.mmRow ? parseInt(e.dataset.mmRow.slice(0, 8), 16) : e.dataset.mmOpen ? 'more' : 'mmShow' in e.dataset ? 'show' : e.closest('.mm-tw') ? 'inside' : 'outside'; });
   const walk = [await here()];
@@ -342,7 +344,7 @@ await sect(async () => {
   await ctx.close();
 });
 await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width, height]) => sect(async () => {
-  // what stands above the table grows and shrinks while a row is read: three rows are tracked, one fee card becomes four, and all of it back
+  // what stands above the table grows and shrinks while a row is read: three rows are tracked, and some of it back. One fee card becomes four, which moves nothing
   const touch = width < 700, sel = row(2);
   const w = world({ rows: rowsOf(40, 1, 1, 7000, 900_000, 'fast') });
   const { ctx, page } = await open(w, { width, height, touch });
@@ -353,6 +355,8 @@ await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width
   const where = async (s) => { await page.waitForTimeout(150); return page.$eval(s, (e) => [e.getBoundingClientRect().top, document.querySelector('.mm').scrollTop + scrollY]); };
   const cards = async (kind) => { w.tiers = kind === 'four' ? tiersAt(null, 3, 1, 1) : tiersAt(1, 1, 1, 1); await page.waitForSelector(`[data-mm-tiers="${kind}"]`, { timeout: 4000 }); };
   const act = (n) => page[touch ? 'tap' : 'click'](`${row(n)} [data-mm-act]`);
+  /** All three tracked, or none of them, without the pointer or the focus. */
+  const track = (on) => page.$$eval([4, 5, 6].map((n) => `${row(n)} [data-mm-act]`).join(), (es, on) => { for (const e of es) if ((e.textContent.trim() === 'stop') !== on) e.click(); }, on);
   const rows = (await rowsNow(page)).join(), off = [], pushed = [];
   /** Does it, and notes how far the row has moved in the window, and how far on the page. */
   const step = async (from, fn) => { await fn(); const [top, y] = await where(sel); off.push(top - from[0]); pushed.push(Math.abs(top + y - from[0] - from[1])); };
@@ -365,7 +369,8 @@ await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width
   await point();
   w.rows = w.rows.filter((r) => r.n !== 8 && r.n !== 9);
   await step(a, () => cards('four'));
-  // at the end of the page, where a page that gets shorter goes back by itself
+  // at the end of the page, where a page that gets shorter goes back by itself. In one column the nodes stand under the table: there the window is made so high that the table is at its middle then
+  if (width < 1136) await page.setViewportSize({ width, height: touch ? 2000 : 1500 });
   await page.evaluate(() => { document.querySelector('.mm').scrollTop = 1e6; scrollTo(0, 1e6); });
   const b = await where(sel);
   await step(b, () => act(6));
@@ -375,30 +380,32 @@ await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width
   const t = await readTable(page), by = Math.max(...pushed);
   R.ok(by > 30 && off.every((d) => Math.abs(d) < 1.5), `${width} px: what stands above the table changes its height by up to ${by.toFixed(0)} px while a row is read, and the row stays under the ${touch ? 'finger' : 'pointer'}`, `moved ${off.map((d) => d.toFixed(1)).join(', ')} · pushed ${pushed.map((d) => d.toFixed(0)).join(', ')}`);
   R.ok(t.held === '1' && t.g.flatMap((g) => g.rows).join() === rows && t.pill === '2 gone · show', `${width} px: and the table has kept its rows all the while`, `${t.held} ${t.pill} ${t.g.flatMap((g) => g.rows).join()}`);
+  await page.setViewportSize({ width, height });
   if (touch) {
-    // the tap has left the focus in the table; the reader has gone up to the fee cards
+    // the tap has left the focus in the table; the reader has gone up
     await to('.mm-tw', height * 0.7);
     const c = await where('.mm-tw');
-    await cards('one');
+    await track(false);
     const d = await where('.mm-tw');
-    R.ok(c[0] - d[0] > 100 && c[1] === d[1], `${width} px: tapped, and then scrolled up to the fee cards: they change, and the page does not scroll by itself`, `${c} / ${d}`);
+    R.ok(c[0] - d[0] > 100 && c[1] === d[1], `${width} px: tapped, and then scrolled up: the lane gets shorter, and the page does not scroll by itself`, `${c} / ${d}`);
   }
   if (width === 800) {
     // by keyboard, with the pointer elsewhere: a row that is in view stays, and one that is not says nothing
     await page.mouse.move(1, 1);
-    await page.focus('[data-mm-shape]');
+    await toTable(page);
     await page.keyboard.press('Tab');
     const on = () => page.evaluate(() => document.activeElement.dataset.mmRow ?? null), was = await on();
     await page.hover(`${row(6)} .mm-c-id`);
     await page.mouse.move(1, 1);
     R.ok(was !== null && await on() === was, `${width} px: a row was clicked before, then the keys came in, and then the pointer passes over the table: the focus stays on its row`);
+    await track(true);
     await to('.mm-tw', height * 0.7);
     const c = await where('.mm-tw');
-    await cards('one');
+    await track(false);
     const d = await where('.mm-tw');
     await to('.mm-tiers', 10_000);
     const e = await where('.mm-tw');
-    await cards('four');
+    await track(true);
     const f = await where('.mm-tw');
     R.ok(Math.abs(c[0] - d[0]) < 1.5 && c[1] - d[1] > 100 && e[1] === 0 && f[1] === 0 && f[0] - e[0] > 100 && (await readTable(page)).held === '1', `${width} px: the keys are on a row in view: it stays as well; and with the row out of view the page does not scroll by itself`, `${c} / ${d} / ${e} / ${f}`);
   }
@@ -1140,10 +1147,10 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
     const box = (e) => { const r = (typeof e === 'string' ? document.querySelector(e) : e).getBoundingClientRect(); return { t: r.top, b: r.bottom, l: Math.round(r.left), r: Math.round(r.right) }; };
     const row = box('.mm-row'), chain = box('.mm-row > .mm-cell'), lane = box('.mm-lane'), tiers = box('.mm-tiers'), table = box('.mm-table'), find = box('.mm-find'), chr = document.querySelector('.mm-chr');
     const forecast = Math.max(...[...document.querySelectorAll('[data-mm-fc]')].map((e) => box(e).b));
-    return [lane.t >= forecast && lane.b <= chain.b && lane.l >= chain.l && lane.r <= chain.r, tiers.t >= row.b && table.t >= tiers.b, [tiers, table].every((x) => x.l === row.l && x.r === row.r),
+    return [lane.t >= forecast && lane.b <= chain.b && lane.l >= chain.l && lane.r <= chain.r, tiers.t >= row.b && table.t >= tiers.b, [tiers, table].map((x) => [x.l - row.l, Math.round((100 * (x.r - x.l)) / (row.r - row.l))]),
       [...chr.children].filter((e) => !e.matches('.mm-find') && box(e).t < find.b && box(e).b > find.t).length];
   });
-  same(laid, [true, true, true, width === 390 ? 0 : 2], `${width} px: the lane is under the forecast in the chain's cell, the tiers and then the table are under both cells and as wide as they are, and find ${width === 390 ? 'has a row of its own' : 'shares the row of the path and the switch'}`);
+  same(laid, [true, true, width === 1440 ? [[0, 50], [0, 67]] : [[0, 100], [0, 100]], width === 390 ? 0 : 2], `${width} px: the lane is under the forecast in the chain's cell, the tiers and then the table are under both cells, ${width === 1440 ? 'half and two thirds as wide as they are' : 'and as wide as they are'}, and find ${width === 390 ? 'has a row of its own' : 'shares the row of the path and the switch'}`);
   w.unlisted = 40;
   await is('cut', list('first 12 of 52 listed'));
   w.unlisted = undefined; w.complete = false;
@@ -1177,7 +1184,7 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   await page.mouse.move(1, 1);
   await page.focus(BOX);
   const stops = [];
-  for (let i = 0; i < 80 && !(stops.length && stops.at(-1) === null && stops.some((s) => s?.part === 'mm-cell mm-table')); i++) {
+  for (let i = 0; i < 80 && !(stops.length && stops.at(-1) === null && stops.some((s) => /mm-table/.test(s?.part))); i++) {
     stops.push(await page.evaluate((PARTS) => {
       const e = document.activeElement, part = e.closest(PARTS);
       if (!part) return null;
@@ -1382,7 +1389,7 @@ await sect(async () => {
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 26 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
   const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
-  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, and nothing else');
+  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, and nothing else');
   // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));

@@ -48,8 +48,8 @@ import {
   ORIGIN, H, SP, T0, id, hex, txsOf, wOf, MISSING, QROWS, feeRowOf, world, fI, fKB, fAge, fClk, R, boot, LOGS, open,
   ready, readStrip, readRibbon, readForecast, chunkReqs, MM_TEXT, sect, FACES, readField, pickFace, cellReady, says,
   settled, ALL, GO, LEFT, HEAVY, expectField, pixels, lit, warm, RGB, across, hatched, some, pale, rec, tape, sortOut,
-  ranFor, painted, rowsOf, tick, land, strokeOver, slabAt, grainsOf, flight, said, inTime, count, frames, setHidden,
-  labelCheck, shut, again, WHO, browser,
+  ranFor, painted, rowsOf, tick, land, strokeOver, slabAt, grainsOf, flight, said, inTime, count, counted, frames,
+  setHidden, labelCheck, shut, again, WHO, browser,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm');
@@ -1124,7 +1124,7 @@ await sect(async () => {
   const busy = [];
   for (const [i, face] of ['block', 'tiles'].entries()) {
     await page.evaluate((face) => document.querySelector(`[data-mm-face="${face}"]`).click(), face);
-    const a = await page.evaluate(() => window.__fr.raf);
+    const { raf: a } = await counted(page);
     w.rows = [...(w.rows ?? QROWS), ...rowsOf(3, null, 301 + i * 10, 20_000, 20_000 - i, 'slow')];
     await page.waitForFunction((n) => document.querySelector('[data-mm-f="foot"]').textContent.includes(` ${n} pending`), w.rows.length, { timeout: 4000 });
     await page.waitForTimeout(500);
@@ -1163,7 +1163,7 @@ await sect(async () => {
   await pickFace(page, 'block');
   const f = await readField(page);
   const x = expectField(QROWS, f.w, f.h);
-  const a = await page.evaluate(() => window.__fr.raf);
+  const { raf: a } = await counted(page);
   // no more answers: the arrival alone has to redraw it
   await tick(page, w);
   w.queue = 'malformed';

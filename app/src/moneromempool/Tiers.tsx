@@ -7,7 +7,8 @@ import * as React from "react";
 import type { FieldLink } from "./Field";
 import { fI, tierRank, type QueueAnswer } from "./model";
 import { TX_SHAPES, UNITS, buildTiers, costOf, rateIn, type TierCard, type Unit } from "./list";
-import { Chip, Tier } from "./bits";
+import { Tier } from "./bits";
+import { Head } from "./Plot";
 
 export interface TiersProps {
   answer: QueueAnswer | null;
@@ -68,26 +69,17 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
     );
   };
   return (
-    <section className="mm-cell mm-tiers" aria-labelledby={`${id}-t`} data-mm-tiers={view?.kind ?? "none"} data-unit={unit}>
-      <div className="mm-hd">
-        <h2 className="mm-t" id={`${id}-t`}>
-          fee tiers
-        </h2>
-        <span className="mm-from" role="group" aria-label="Sources: rates from the node, positions from the model">
-          <Chip src="node" />
-          <Chip src="model" />
+    <section className="mm-cell mm-c mm-tiers" aria-labelledby={`${id}-t`} data-mm-tiers={view?.kind ?? "none"} data-unit={unit}>
+      <Head id={`${id}-t`} title="fee tiers" src={["node", "model"]} from="Sources: rates from the node, positions from the model" gloss="by block position, minutes second" note={note}>
+        <span className="mm-seg" role="group" aria-label="Unit of the rates">
+          {(Object.keys(UNITS) as Unit[]).map((u) => (
+            <button key={u} type="button" aria-pressed={unit === u} data-mm-unit={u} onClick={() => setUnit(u)}>
+              {UNITS[u]}
+            </button>
+          ))}
         </span>
-        {note ? <span className="mm-note">{note}</span> : null}
-        <span className="mm-rt">
-          <span className="mm-seg" role="group" aria-label="Unit of the rates">
-            {(Object.keys(UNITS) as Unit[]).map((u) => (
-              <button key={u} type="button" aria-pressed={unit === u} data-mm-unit={u} onClick={() => setUnit(u)}>
-                {UNITS[u]}
-              </button>
-            ))}
-          </span>
-        </span>
-      </div>
+      </Head>
+      <div className="mm-tb">
       {!view || view.kind === "words" ? (
         <p className="mm-fc-words" data-mm-tiers-words="">
           {view ? view.words : unlisted}
@@ -157,6 +149,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
           </p>
         </>
       )}
+      </div>
     </section>
   );
 });

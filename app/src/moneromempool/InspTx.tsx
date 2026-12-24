@@ -59,9 +59,7 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
   if (asked?.got && typeof asked.got === "object") told.current = asked.got;
   const chain = told.current;
 
-  const said = laneState(t, asked, { ...follow.chain, now, unlock, ref: refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
-  // before there is an answer nobody knows its confirmations, not even that it has none
-  const state: LaneState = said.kind === "asking" || said.kind === "failed" ? { ...said, conf: null } : said;
+  const state = laneState(t, asked, { ...follow.chain, now, unlock, ref: refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
   const modelled = answer ? answer.model !== null : true;
   const u = unlockOf(t, state, { newest, now, ref: refS, modelled });
   const m = measuresOf(t, asked);

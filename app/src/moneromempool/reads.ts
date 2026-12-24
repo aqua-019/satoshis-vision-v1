@@ -1,7 +1,8 @@
 /**
  * moneromempool/reads.ts — every request the MoneroMempool page makes (MM-1; the
  * lookups are MM-3's; the names, the lists of several blocks and what is kept of a
- * read are MM-4's, XMRIRISH-20261222-36).
+ * read are MM-4's; the recorder's two series and the payouts are MM-5's,
+ * XMRIRISH-20261223-37).
  *
  * What the page reads by itself (`useMmReads`), and nothing else:
  *
@@ -18,13 +19,22 @@
  *                                             session holds a projection FOR H; or when
  *                                             several arrive together, for the first five
  *
+ * What a cell reads by itself while it is near the screen, and at no other time:
+ *
+ *   /api/feeds?src=poolrecord&res=1m         the fee strata, once a minute
+ *   /api/feeds?src=chainrecord               the hashrate, once an hour
+ *   /api/xmr/block/<H>, /api/xmr/tx/<64 hex>  the payouts: block H, unless it is held, then
+ *                                             its own transaction. Once for each newest block
+ *                                             that pays more than two outputs, and anew when
+ *                                             the block list has another block there
+ *
  * Every timer belongs to `usePolling`, which stops on `visibilitychange`; the
  * block read is a one-off fetch started by an arrival, not a timer. Parsing
  * and every judgement about what an answer means live in `model.ts`, `who.ts` and
  * `track.ts`, which have no network; this file only holds answers and the time each
  * arrived.
  *
- * What a reader asks for (`useLookups`, which sends the block reads above as well):
+ * What a reader asks for (`useLookups`, which sends the reads of blocks above as well):
  *
  *   /api/xmr/tx/<64 hex>                      find, for an id that is not on the page;
  *                                             the lane, when `track.ts` says it is due;
@@ -32,7 +42,8 @@
  *                                             block's list that was not seen pending here,
  *                                             when `read it from the node` is pressed, and
  *                                             for a block's own transaction when its proof
- *                                             is opened
+ *                                             is opened; the payouts, when `read them again`
+ *                                             is pressed
  *   /api/xmr/block/<height or 64 hex>         find, for a block the feed does not hold;
  *                                             the inspector, for the block that is open
  *
@@ -45,6 +56,8 @@ import * as React from "react";
 import { usePolling } from "@/data/usePolling";
 import { getJSON } from "@/data/http";
 import { ASK_GAP_S, keepRead, parseChainTx, parseFoundBlock, replaced, type Asked, type ChainTx, type FeedBlock, type FoundBlock } from "./track";
+import { parseChainRecord, parsePoolRecord, readDue, type ChainPast, type Minute } from "./past";
+import { payoutBlock } from "./cells";
 import { NO_SIGHTINGS, sighted } from "./seen";
 import { namesDue, parseNames, type HeldNames } from "./who";
 import {
@@ -78,6 +91,8 @@ export interface MmReads {
   queue: QueueHeld;
   record: Held<BlockRecRow> | null;
   fees: Held<FeeRow> | null;
+  /** The first read of those two has ended, well or not: where there is still none, there is none for now. */
+  looked: boolean;
   names: HeldNames;
   sessionAudits: ReadonlyMap<number, Audit>;
   /** Each block that arrived this session, by height, with its own list of ids: the
@@ -119,6 +134,7 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
   const [queue, setQueue] = React.useState<QueueHeld>({ last: null, outcome: null });
   const [record, setRecord] = React.useState<Held<BlockRecRow> | null>(null);
   const [fees, setFees] = React.useState<Held<FeeRow> | null>(null);
+  const [looked, setLooked] = React.useState(false);
   const [names, setNames] = React.useState<HeldNames>(null);
   const [sessionAudits, setSessionAudits] = React.useState<ReadonlyMap<number, Audit>>(() => new Map());
   const [mined, setMined] = React.useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
@@ -176,6 +192,7 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
     // list is not the expected one, IS an answer: that feed is unavailable now.
     if (br !== null) setRecord({ feed: parseBlockRecord(br), at });
     if (bf !== null) setFees({ feed: parseBlockFees(bf), at });
+    setLooked(true);
     return br !== null && bf !== null;
   });
 
@@ -225,8 +242,47 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
     }
   }, [newest, block]);
 
-  return { queue, record, fees, names, sessionAudits, mined, settled, saw };
+  return { queue, record, fees, looked, names, sessionAudits, mined, settled, saw };
 }
+
+/* ── the recorder's two series ─────────────────────────────────────────── */
+
+/**
+ * What the recorder has kept, and whether its last read could be used: null before the first one has ended.
+ * What was recorded once stays true, so the last answer stays when a later read fails.
+ */
+export interface Past<T> {
+  last: T | null;
+  ok: boolean | null;
+}
+/** A read that failed is made again after a minute, whatever its pace. */
+const PAST_AGAIN_S = 60;
+
+/**
+ * `near`: its cell is near the screen. The loop below only looks whether a read is due, so that scrolling to and fro
+ * starts none before its time. A read that is on its way is let come home, for the same reason.
+ */
+function usePast<T>(src: string, every: number, read: (raw: unknown) => T | null, near: boolean): Past<T> {
+  const [past, setPast] = React.useState<Past<T>>({ last: null, ok: null });
+  const sent = React.useRef({ at: 0, wait: 0, busy: false });
+  usePolling(
+    "chain",
+    async () => {
+      const at = nowS();
+      if (sent.current.busy || !readDue(sent.current.at, sent.current.wait, at)) return true;
+      sent.current = { at, wait: every, busy: true };
+      const raw = await getJSON<unknown>(`/api/feeds?src=${src}`, { signal: AbortSignal.timeout(LOOKUP_LIMIT_MS) });
+      const last = raw === null ? null : read(raw);
+      sent.current = { at, wait: last ? every : PAST_AGAIN_S, busy: false };
+      setPast((p) => ({ last: last ?? p.last, ok: last !== null }));
+      return true;
+    },
+    near,
+  );
+  return past;
+}
+export const usePoolPast = (near: boolean): Past<readonly Minute[]> => usePast("poolrecord&res=1m", 60, parsePoolRecord, near);
+export const useChainPast = (near: boolean): Past<ChainPast> => usePast("chainrecord", 3_600, parseChainRecord, near);
 
 /* ── one id at a time ──────────────────────────────────────────────────── */
 
@@ -282,15 +338,16 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
 
   // made once: an answer must not hand every component that can ask a new function
   const ways = React.useMemo(() => {
-    /** The one place a lookup is sent from. */
-    const once = <T,>(path: string, read: (raw: unknown) => T | null) => {
+    /** The one place a lookup is sent from. `of`: what the path leads to, where that can change: the block at a height. */
+    const once = <T,>(path: string, read: (raw: unknown) => T | null, of = "") => {
       const t = nowS();
-      for (const [p, s] of sent.current) if (s.done && t - s.at >= ASK_GAP_S) sent.current.delete(p);
-      const had = sent.current.get(path);
+      const key = `${path} ${of}`;
+      for (const [k, s] of sent.current) if (s.done && t - s.at >= ASK_GAP_S) sent.current.delete(k);
+      const had = sent.current.get(key);
       if (had) return { at: had.at, got: had.got as Promise<Heard<T>>, fresh: false };
       const got = ask(path, read);
       const s = { at: t, done: false, got };
-      sent.current.set(path, s);
+      sent.current.set(key, s);
       void got.then(() => (s.done = true));
       return { at: t, got, fresh: true };
     };
@@ -312,13 +369,14 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
         return { at: s.at, got };
       },
       async block(ref: number | string) {
-        const had = [...now.current.blocks.values()].find((b) => b.height === ref || b.hash === ref);
+        const listed = (height: number) => now.current.list.find((b) => b.height === height);
+        const had = [...now.current.blocks.values()].find((b) => (b.height === ref || b.hash === ref) && !replaced(b, listed(b.height)));
         if (had) return { at: nowS(), got: had };
-        const s = once(`/api/xmr/block/${ref}`, (raw) => parseFoundBlock(raw, ref));
+        const s = once(`/api/xmr/block/${ref}`, (raw) => parseFoundBlock(raw, ref), typeof ref === "number" ? listed(ref)?.hash : undefined);
         const got = await s.got;
         if (typeof got === "string") return { at: s.at, got };
         // the node can be behind the block list or before it, and give the block that it has there itself
-        const dropped = replaced(got, now.current.list.find((b) => b.height === got.height));
+        const dropped = replaced(got, listed(got.height));
         if (!dropped) setBlocks((m) => keepRead(m, got, kept.current));
         return { at: s.at, got: dropped ? { ...got, dropped } : got };
       },
@@ -334,4 +392,88 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
     };
   }, [kept]);
   return { ...ways, asked, blocks };
+}
+
+/* ── what a block paid out ─────────────────────────────────────────────── */
+
+/** A block that was read, how many payouts it has, and `pays`: each of them, piconero, or null where the node's answer does not say. */
+export interface Paid {
+  block: FoundBlock;
+  payouts: number | null;
+  pays: readonly number[] | null;
+}
+export interface Payouts {
+  /** The newest block that pays its miners in itself. Its number is null while it is only known that another one has taken the place of the recorded one. */
+  of: { height: number; payouts: number | null } | null;
+  /** The one that is shown: that block once it is read, and until then the one before. */
+  shown: Paid | null;
+  busy: boolean;
+  /** When the read of `of` was sent that failed, unix s, or null. */
+  failed: number | null;
+  again(): void;
+}
+/**
+ * `list`: the block list. `held`: a reader is at one of the payouts, so another block does not take the place of this one.
+ *
+ * Its two reads are made once for each block, and not for each height: the list says when another one stands there. A
+ * read that failed is made again when a reader asks for it, or when the list has another block there by then.
+ */
+export function usePayouts(record: RecordFeed<BlockRecRow> | null, list: readonly { height: number; hash: string }[], look: Lookups, near: boolean, held: boolean): Payouts {
+  const { block, tx } = look;
+  const [read, setRead] = React.useState<ReadonlyMap<number, Paid>>(() => new Map());
+  const [failed, setFailed] = React.useState<{ height: number; hash: string | undefined; at: number } | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const listed = (height: number) => list.find((b) => b.height === height);
+  /** What was read at a height, unless the chain has another block there since. */
+  const own = (height: number): Paid | null => {
+    const p = read.get(height);
+    return p && !replaced(p.block, listed(height)) ? p : null;
+  };
+  // what a block paid stays true when the record goes out
+  const kept = React.useRef(record);
+  const rows = (kept.current = record ?? kept.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `own` goes by the other two
+  const newest = React.useMemo(() => payoutBlock(rows, (height) => own(height)?.payouts ?? null), [rows, list, read]);
+  const mine = newest && own(newest.height);
+  // without its own word on a height that was read, the number that was recorded is that of a block that is gone
+  const of = newest && read.has(newest.height) && !mine ? { height: newest.height, payouts: null } : newest;
+
+  const last = React.useRef<Paid | null>(null);
+  if (last.current && own(last.current.block.height) !== last.current) last.current = null;
+  if (mine && !(held && last.current)) last.current = mine;
+
+  const here = React.useRef(near);
+  here.current = near;
+  const send = async () => {
+    if (!of) return;
+    const { height, payouts } = of;
+    const hash = listed(height)?.hash;
+    setBusy(true);
+    const { at, got } = await block(height);
+    // another node can give another block at this height: its payouts are not those of the one in the list
+    const b = typeof got === "object" && !got.dropped ? got : null;
+    // whoever has scrolled on by now gets the second one when the cell comes back
+    const heard = b?.coinbase ? (here.current ? await tx(b.coinbase) : null) : ({ at, got: "failed" } as const);
+    setBusy(false);
+    if (!heard) return;
+    const t = typeof heard.got === "object" ? heard.got : null;
+    if (b && t) setRead((m) => new Map(m).set(height, { block: b, payouts: t.outputs ?? payouts, pays: t.pays }));
+    setFailed(t ? null : { height, hash, at: heard.at });
+  };
+  const now = React.useRef(send);
+  now.current = send;
+  const missed = of !== null && failed?.height === of.height && (listed(of.height)?.hash ?? failed.hash) === failed.hash ? failed.at : null;
+  const due = near && of !== null && !busy && missed === null && !mine ? of.height : null;
+  React.useEffect(() => {
+    if (due !== null) void now.current();
+  }, [due]);
+  return {
+    of,
+    shown: last.current,
+    busy,
+    failed: missed,
+    again: () => {
+      if (!busy) void send();
+    },
+  };
 }

@@ -53,11 +53,13 @@
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none; /* the page holds what is read itself: useSteady in bits.tsx */
   background: var(--bg);
   color: var(--tx);
   font: 14px/1.5 var(--fs);
 }
-/* the page's cells: laid out by the width that is left to them, which is less beside the inspector */
+/* the page's cells: laid out by the width that is left to them, which is less beside the inspector. Those under the
+   first row go by their own width (.mm-c), which is less again beside one another */
 .mm .mm-main {
   container: mm / inline-size;
   grid-area: 1 / 1;
@@ -262,6 +264,7 @@
 .mm summary:focus-visible,
 .mm .mm-n:focus-visible,
 .mm select:focus-visible,
+.mm .mm-plot:focus-visible,
 .mm .mm-insp :focus-visible {
   outline: 2px solid var(--fo);
   outline-offset: 1px;
@@ -1308,6 +1311,24 @@
   background: var(--ln);
   box-shadow: inset 0 0 0 1px var(--ln);
 }
+/* The cell is as high with one card, or with none, as with four: --hc is their height in each of the forms that
+   go by the cell's own width, --hy that of the line under them, and --hl that of the last one. */
+.mm .mm-tiers .mm-tb {
+  --hc: 318px;
+  --hy: 64px;
+  --hl: 39px;
+  min-height: calc(var(--hc) + var(--hy) + var(--hl) + 18px);
+}
+.mm .mm-four,
+.mm .mm-one,
+.mm .mm-tiers .mm-fc-words {
+  min-height: var(--hc);
+}
+.mm .mm-tiers .mm-fc-words {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
 .mm .mm-card,
 .mm .mm-one {
   position: relative;
@@ -1376,10 +1397,8 @@
 }
 .mm .mm-one {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 32px;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 10px;
   overflow: hidden;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--ln);
@@ -1390,19 +1409,27 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+/* a line for each, down the card, and side by side where the cards are */
 .mm .mm-rates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  display: grid;
+  flex: 1;
   color: var(--i60);
   font: 12px var(--fm);
   font-variant-numeric: tabular-nums;
+}
+.mm .mm-rates li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: inset 0 1px 0 var(--ln);
 }
 .mm .mm-your {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+  align-content: start;
+  min-height: var(--hy);
   margin-top: 10px;
   color: var(--i50);
   font: 12px var(--fm);
@@ -1418,6 +1445,7 @@
   font: 12px var(--fm);
 }
 .mm .mm-why {
+  min-height: var(--hl);
   margin-top: 8px;
   color: var(--i50);
   font-size: 13px;
@@ -1426,16 +1454,24 @@
 /* ── the pending table ─────────────────────────────────────────────────────
    Two lines a row, under two lines of heads in the same places. From 700px, one. */
 .mm .mm-keys {
+  display: inline;
   margin-left: auto;
   letter-spacing: 0.02em;
   text-transform: none;
+}
+.mm .mm-keys[hidden] {
+  visibility: hidden;
 }
 .mm .mm-tw {
   font: 13px var(--fm);
   font-variant-numeric: tabular-nums;
 }
+/* the place of two groups as they start, of ten rows and of five: a list that is shorter, or none, leaves it as high */
+.mm .mm-table .mm-tb {
+  min-height: 1100px;
+}
 /* a phone's table has no empty place for the show button, so it gets one over the column names */
-.mm .mm-table .mm-hd {
+.mm .mm-table .mm-gs {
   margin-bottom: 24px;
 }
 /* no height of its own, so the button moves no row when it comes */
@@ -1607,6 +1643,446 @@
   margin-top: 10px;
   color: var(--i85);
   font: italic 15px/1.5 var(--fv);
+}
+
+/* ── the cells under the first row ─────────────────────────────────────────
+   One under the other, and from 1100px of page a row of three and two rows of two. Each cell keeps its
+   height from the first paint: a picture's stands here (--h), and so does the number of lines that what
+   is said can come to (--n). In a row the pictures take up what their neighbours are higher by. */
+.mm .mm-r2,
+.mm .mm-r3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mm .mm-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mm .mm-c {
+  container: mc / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* the heads as high with a switch as without, so that the cells of a row begin alike */
+.mm .mm-c > .mm-hd {
+  min-height: 26px;
+}
+.mm .mm-c dl,
+.mm .mm-c dd,
+.mm .mm-c h3 {
+  margin: 0;
+}
+/* what is read for a cell is read once this reaches the screen */
+.mm .mm-near {
+  position: absolute;
+  inset: -300px 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mm .mm-gs,
+.mm .mm-ro,
+.mm .mm-dw,
+.mm .mm-by,
+.mm .mm-am,
+.mm .mm-rows,
+.mm .mm-sum,
+.mm .mm-ks {
+  color: var(--i50);
+  font: 12px/18px var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-gs,
+.mm .mm-ro,
+.mm .mm-by,
+.mm .mm-am,
+.mm .mm-sum,
+.mm .mm-cp {
+  min-height: calc(var(--n, 1) * 18px);
+}
+.mm .mm-gs {
+  margin-bottom: 8px;
+}
+.mm .mm-gs .mm-note {
+  letter-spacing: 0;
+}
+/* a line that is read out, and not a text */
+.mm .mm-gs,
+.mm .mm-ro,
+.mm .mm-am,
+.mm .mm-c .mm-pt {
+  max-width: none;
+}
+.mm .mm-c .mm-pt {
+  min-height: calc(var(--n, 1) * 18px);
+}
+.mm .mm-ro,
+.mm .mm-am {
+  margin-top: 6px;
+}
+.mm .mm-c .mm-gl {
+  margin-top: 8px;
+}
+.mm .mm-by b,
+.mm .mm-am b,
+.mm .mm-dw b,
+.mm .mm-ring b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.mm .mm-am .mm-voice,
+.mm .mm-dw .mm-voice {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1;
+}
+.mm .mm-c .mm-t3 {
+  margin: 12px 0 6px;
+  color: var(--i50);
+  font: 12px/18px var(--fm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mm .mm-ks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
+  gap: 2px 14px;
+  margin-top: 2px;
+  padding: 0;
+  list-style: none;
+}
+.mm .mm-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 25px;
+  box-shadow: inset 0 -1px 0 var(--ln);
+}
+.mm .mm-rows dd,
+.mm .mm-sum dd {
+  color: var(--tx);
+}
+/* level with its name also where its row has a second line in reserve */
+.mm .mm-rows dd {
+  align-content: center;
+  text-align: right;
+}
+.mm .mm-rows dd span {
+  color: var(--i50);
+}
+.mm .mm-rows button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ln2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.mm .mm-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0 18px;
+}
+.mm .mm-c .mm-sum {
+  margin-top: 4px;
+}
+.mm .mm-sum > div {
+  display: flex;
+  gap: 7px;
+}
+
+/* a picture, and the words in it */
+.mm .mm-plw {
+  position: relative;
+  flex: 1 0 var(--h);
+  min-height: var(--h);
+  border-radius: 5px;
+  background: var(--sk);
+  box-shadow: inset 0 0 0 1px var(--ln);
+}
+.mm .mm-plot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.mm button.mm-plot {
+  cursor: pointer;
+}
+.mm .mm-plot svg {
+  position: absolute;
+  inset: 0;
+}
+.mm .mm-nil {
+  display: grid;
+  height: 100%;
+  min-height: inherit;
+  place-content: center;
+  padding: 8px 12px;
+  color: var(--i60);
+  font: 12px/18px var(--fm);
+  text-align: center;
+}
+.mm .mm-w {
+  position: absolute;
+  color: var(--i50);
+  font: 12px/16px var(--fm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* around its left edge, without a transform */
+.mm .mm-w[data-mid] {
+  width: 60px;
+  margin-left: -30px;
+  text-align: center;
+}
+.mm .mm-w[data-over] {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(9, 9, 11, 0.78);
+  color: var(--i85);
+}
+.mm .mm-gap {
+  position: absolute;
+  background: repeating-linear-gradient(135deg, rgba(var(--ink), 0.2) 0 1px, transparent 1px 6px);
+}
+/* the part that is read out: a stretch of it, or a point */
+.mm .mm-here {
+  position: absolute;
+  background: rgba(var(--ink), 0.24);
+}
+.mm .mm-spot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--tx);
+  box-shadow: 0 0 0 2px var(--sk);
+}
+.mm .mm-plot path,
+.mm .mm-ring path,
+.mm .mm-dg path {
+  fill: none;
+}
+.mm .mm-hair {
+  stroke: var(--ln);
+}
+.mm .mm-dash,
+.mm .mm-fork {
+  stroke: var(--i60);
+  stroke-dasharray: 4 4;
+}
+.mm .mm-own {
+  fill: var(--trk);
+  stroke: var(--sk);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.mm .mm-strata path[data-tier] {
+  fill: var(--c);
+}
+.mm .mm-edge {
+  stroke: rgba(var(--ink), 0.5);
+}
+.mm .mm-line,
+.mm .mm-beat,
+.mm .mm-stair {
+  stroke: var(--ac);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.mm .mm-hairs {
+  stroke: var(--i35);
+}
+.mm .mm-c .mm-iv {
+  fill: rgba(var(--drgb), 0.5);
+}
+.mm .mm-c .mm-iv[data-long] {
+  fill: var(--ac);
+}
+.mm .mm-std {
+  fill: rgba(var(--drgb), 0.18);
+}
+.mm .mm-c .mm-under {
+  fill: rgba(var(--drgb), 0.16);
+}
+.mm .mm-c .mm-bub {
+  fill: var(--t1);
+}
+.mm .mm-c .mm-bub[data-at="1"] {
+  fill: var(--t2);
+}
+.mm .mm-c .mm-bub[data-at="2"] {
+  fill: var(--t3);
+}
+.mm .mm-c .mm-bub[data-at="3"] {
+  fill: var(--t4);
+}
+.mm .mm-out {
+  stroke: var(--tx);
+  stroke-width: 2;
+}
+
+/* the wait's ring, and the dial of the next block's weight */
+.mm .mm-dials {
+  display: grid;
+  grid-template-columns: clamp(84px, 34cqw, 104px) minmax(0, 230px);
+  gap: 14px;
+  align-items: center;
+  justify-content: space-evenly;
+}
+.mm .mm-ring,
+.mm .mm-dg {
+  position: relative;
+}
+.mm .mm-ring svg,
+.mm .mm-dg svg {
+  display: block;
+  width: 100%;
+}
+.mm .mm-ring {
+  aspect-ratio: 1;
+}
+.mm .mm-dg {
+  aspect-ratio: 2;
+  margin-bottom: 12px;
+}
+.mm .mm-ring p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--i50);
+  font: 12px/16px var(--fm);
+  text-align: center;
+}
+.mm .mm-ring b {
+  font-size: 19px;
+  line-height: 24px;
+}
+.mm .mm-rg,
+.mm .mm-ra {
+  stroke: var(--i10);
+  stroke-width: 4;
+}
+.mm .mm-rp {
+  stroke: rgba(var(--drgb), 0.3);
+  stroke-width: 11;
+}
+.mm .mm-ra {
+  stroke: var(--d);
+}
+.mm .mm-ra[data-late] {
+  stroke: var(--i60);
+}
+.mm .mm-g0,
+.mm .mm-g1 {
+  stroke: var(--i20);
+  stroke-width: 10;
+}
+.mm .mm-g1 {
+  stroke: var(--t4);
+}
+.mm .mm-g1[data-at="1"] {
+  stroke: var(--t3);
+}
+.mm .mm-g1[data-at="2"] {
+  stroke: var(--t2);
+}
+.mm .mm-g1[data-at="3"] {
+  stroke: var(--t1);
+}
+.mm .mm-gt {
+  stroke: var(--i35);
+}
+.mm .mm-gm {
+  stroke: var(--trk);
+  stroke-width: 3;
+}
+.mm .mm-gn {
+  stroke: var(--tx);
+  stroke-width: 2;
+}
+.mm .mm-gh {
+  fill: var(--d);
+}
+.mm .mm-dg span {
+  position: absolute;
+  top: 95%;
+  left: 15%;
+  width: 40px;
+  margin-left: -20px;
+  color: var(--i50);
+  font: 12px/16px var(--fm);
+  text-align: center;
+}
+.mm .mm-dg [data-at="1"] {
+  top: 41%;
+  left: 50%;
+}
+.mm .mm-dg [data-at="2"] {
+  left: 85%;
+}
+.mm .mm-dw {
+  text-align: center;
+}
+
+.mm .mm-paid {
+  display: grid;
+  gap: 4px 14px;
+  align-items: center;
+  justify-items: start;
+  margin-bottom: 8px;
+}
+
+/* how high each picture is, and how many lines a cell's words can come to at its narrowest */
+.mm [data-plot="strata"] {
+  --h: 172px;
+}
+.mm [data-plot="beats"] {
+  --h: 66px;
+  max-height: 190px;
+}
+/* what the row leaves over goes to the heartbeat first, and then round the dials and what is said of them */
+.mm .mm-nx .mm-dials {
+  margin-top: auto;
+}
+.mm .mm-nx .mm-dials + .mm-gl {
+  margin-bottom: auto;
+}
+.mm [data-plot="payouts"] {
+  --h: 178px;
+}
+.mm [data-plot="cadence"],
+.mm [data-plot="emission"] {
+  --h: 210px;
+}
+.mm [data-plot="years"] {
+  --h: 158px;
+}
+.mm [data-plot="hours"] {
+  --h: 112px;
+}
+.mm .mm-cp {
+  --n: 2;
+}
+.mm .mm-by .mm-pip {
+  vertical-align: -2px;
 }
 
 /* ── the inspector ─────────────────────────────────────────────────────────
@@ -2207,7 +2683,7 @@
   }
 }
 /* the unit and the dollars go under all four figures, not only under those they have no room beside */
-@container mm (max-width: 480px) {
+@container mc (max-width: 448px) {
   .mm .mm-four .mm-big small,
   .mm .mm-four .mm-cost span {
     display: block;
@@ -2216,18 +2692,119 @@
     display: none;
   }
 }
+@container mc (min-width: 332px) {
+  .mm .mm-tiers .mm-tb {
+    --hl: 20px;
+  }
+}
+@container mc (min-width: 340px) {
+  .mm .mm-tiers .mm-tb {
+    --hy: 48px;
+  }
+}
+@container mc (min-width: 449px) {
+  .mm .mm-tiers .mm-tb {
+    --hc: 251px;
+  }
+}
+/* the lines that a cell's words come to where it is as narrow as this */
+@container mc (max-width: 650px) {
+  .mm .mm-cad .mm-pt,
+  .mm .mm-hash-c .mm-pt {
+    --n: 2;
+  }
+}
+@container mc (max-width: 540px) {
+  .mm .mm-tiers .mm-gs,
+  .mm .mm-table .mm-gs,
+  .mm .mm-strata .mm-am,
+  .mm .mm-cad .mm-sum {
+    --n: 2;
+  }
+  .mm .mm-cp {
+    --n: 3;
+  }
+}
+@container mc (max-width: 446px) {
+  .mm .mm-nx .mm-pt {
+    --n: 2;
+  }
+}
+@container mc (max-width: 430px) {
+  .mm .mm-nx .mm-gs {
+    --n: 2;
+  }
+  /* on a line of its own, so that the second source of the other face moves nothing */
+  .mm .mm-cad .mm-rt {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+@container mc (max-width: 370px) {
+  .mm .mm-cp {
+    --n: 4;
+  }
+}
+@container mc (max-width: 332px) {
+  .mm .mm-strata .mm-gs,
+  .mm .mm-cad .mm-gs,
+  .mm .mm-ro,
+  .mm .mm-by {
+    --n: 2;
+  }
+  .mm .mm-hash-c .mm-pt {
+    --n: 3;
+  }
+  .mm .mm-nodes [data-mm-k="pool"] {
+    min-height: 36px;
+  }
+}
+@container mc (max-width: 306px) {
+  .mm .mm-hash-c .mm-gs,
+  .mm .mm-pay .mm-pt {
+    --n: 2;
+  }
+  .mm .mm-cad .mm-pt,
+  .mm .mm-cad .mm-sum {
+    --n: 3;
+  }
+}
+@container mc (max-width: 298px) {
+  .mm .mm-tiers .mm-gs,
+  .mm .mm-table .mm-gs {
+    --n: 3;
+  }
+  .mm .mm-nodes [data-mm-k="pace-records"] {
+    min-height: 36px;
+  }
+}
+@container mc (max-width: 281px) {
+  .mm .mm-cp {
+    --n: 5;
+  }
+  .mm .mm-strata .mm-am {
+    --n: 3;
+  }
+}
 @container mm (max-width: 340px) {
+  .mm .mm-in kbd {
+    display: none;
+  }
+}
+@container mm (max-width: 330px) {
+  .mm .mm-in input::placeholder {
+    letter-spacing: -0.04em;
+  }
+}
+@container mc (max-width: 308px) {
   .mm .mm-th,
   .mm .mm-tr {
     grid-template-columns: auto minmax(0, 1fr) 72px 66px 60px;
     column-gap: 4px;
   }
-  .mm .mm-in kbd {
-    display: none;
-  }
 }
 /* 320 px: every figure still whole, the names in the head as near to their columns as they fit */
-@container mm (max-width: 330px) {
+@container mc (max-width: 298px) {
   .mm .mm-th,
   .mm .mm-tr {
     grid-template-columns: auto minmax(0, 1fr) 69px 62px 36px;
@@ -2242,8 +2819,15 @@
   .mm .mm-tr button {
     padding: 0;
   }
-  .mm .mm-in input::placeholder {
-    letter-spacing: -0.04em;
+}
+@container mc (min-width: 306px) {
+  .mm .mm-table .mm-tb {
+    min-height: 1041px;
+  }
+}
+@container mc (min-width: 390px) {
+  .mm .mm-table .mm-tb {
+    min-height: 1020px;
   }
 }
 @container mm (min-width: 640px) {
@@ -2280,6 +2864,8 @@
     align-items: center;
     white-space: nowrap;
   }
+}
+@container mc (min-width: 668px) {
   .mm .mm-th,
   .mm .mm-tr {
     grid-template: "id wt fee rate tier io age act" 26px / minmax(150px, 2.4fr) minmax(52px, 1fr) minmax(84px, 1.3fr) minmax(76px, 1.3fr) minmax(74px, 1.3fr) minmax(46px, 0.8fr) minmax(64px, 1fr) 52px;
@@ -2298,14 +2884,17 @@
     line-height: 24px;
   }
   /* in the empty part of the first group's head: the middle, or right of it when the words come that far */
-  .mm .mm-table .mm-hd {
-    margin-bottom: 6px;
+  .mm .mm-table .mm-gs {
+    margin-bottom: 8px;
+  }
+  .mm .mm-table .mm-tb {
+    min-height: 575px;
   }
   .mm .mm-pw {
     top: 8px;
   }
   .mm .mm-pill {
-    margin: 27px 0 0 max(0px, 840px - 100cqw);
+    margin: 27px 0 0 max(0px, 808px - 100cqw);
   }
   .mm .mm-th {
     letter-spacing: 0.04em;
@@ -2322,23 +2911,75 @@
   .mm .mm-in input::placeholder {
     font-size: inherit;
   }
+}
+@container mc (min-width: 768px) {
   /* below this, a tracked row's id would run into its weight */
   .mm .mm-tr {
     font-size: 13px;
   }
 }
-/* four in a row from where each cost fits on one line. One card is as high, so that the table under them stays where it is */
-@container mm (min-width: 860px) {
+/* four in a row from where ten figures fit in a card, and from 828 px with the unit and the dollars beside them */
+@container mc (min-width: 512px) {
+  .mm .mm-tiers .mm-tb {
+    --hc: 172px;
+  }
   .mm .mm-four {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .mm .mm-card,
   .mm .mm-one {
-    min-height: 125px;
+    flex-flow: row wrap;
+    gap: 10px 32px;
+    align-content: center;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mm .mm-rates {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .mm .mm-rates li {
+    display: block;
+    box-shadow: none;
+  }
+}
+@container mc (min-width: 560px) {
+  .mm .mm-paid {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+@container mc (min-width: 588px) {
+  .mm .mm-tiers .mm-tb {
+    --hc: 159px;
+  }
+}
+@container mc (min-width: 612px) {
+  .mm .mm-tiers .mm-tb {
+    --hy: 26px;
+  }
+}
+@container mc (min-width: 828px) {
+  .mm .mm-tiers .mm-tb {
+    --hc: 125px;
+  }
+}
+@container mc (max-width: 298px), mc (min-width: 512px) and (max-width: 587.98px) {
+  .mm .mm-four .mm-big {
+    font-size: 17px;
+  }
+}
+@container mc (min-width: 512px) and (max-width: 827.98px) {
+  .mm .mm-four .mm-big small,
+  .mm .mm-four .mm-cost span {
+    display: block;
+  }
+  .mm .mm-four .mm-cost .mm-dot {
+    display: none;
   }
 }
 /* ten figures and their unit on one line of a narrow card, so that no card grows with the unit */
-@container mm (min-width: 860px) and (max-width: 939.98px) {
+@container mc (min-width: 828px) and (max-width: 907.98px) {
   .mm .mm-tiers[data-unit="xmr"] .mm-four .mm-big {
     font-size: 17px;
   }
@@ -2351,14 +2992,27 @@
     order: 2;
   }
 }
+@container mc (min-width: 1068px) {
+  .mm .mm-no {
+    grid-column-start: tier;
+  }
+}
 @container mm (min-width: 1100px) {
   .mm .mm-row {
     grid-template-columns: minmax(0, 1.96fr) minmax(0, 1fr);
   }
-  .mm .mm-no {
-    grid-column-start: tier;
+  .mm .mm-r3 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   }
-  .mm .mm-proj {
+  .mm .mm-r2 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .mm .mm-strata {
+    flex: 1 0 auto;
+  }
+  .mm .mm-proj,
+  .mm .mm-r3 > .mm-c,
+  .mm .mm-r2 > .mm-c + .mm-c {
     box-shadow: inset 1px 0 0 var(--ln), inset 0 -1px 0 var(--ln);
   }
   .mm .mm-ves {
@@ -2384,6 +3038,17 @@
   .mm {
     height: auto;
     overflow: visible;
+  }
+  /* the site gives a small window's select larger letters */
+  @container mc (max-width: 313.98px) {
+    .mm .mm-tiers .mm-tb {
+      --hy: 86px;
+    }
+  }
+  @container mc (min-width: 612px) and (max-width: 663.98px) {
+    .mm .mm-tiers .mm-tb {
+      --hy: 48px;
+    }
   }
 }
 @media (max-width: 699px) {
