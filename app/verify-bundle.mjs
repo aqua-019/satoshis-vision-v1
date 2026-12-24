@@ -2442,7 +2442,7 @@ const CHUNK_BAND = 4;
  * and each ceiling is that × 1.15, rounded up. MM-5c (XMRIRISH-20261224-42: the fee
  * weather) moved none of them: raw 220,623 · gzip 79,113, and 10,333 for the sheet. Nor did
  * MM-6a (XMRIRISH-20261224-43: the addresses, the whole record of a transaction, the locks):
- * raw 230,332 · gzip 82,825, and 10,580 for the sheet. */
+ * raw 230,378 · gzip 82,842, and 10,580 for the sheet. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {

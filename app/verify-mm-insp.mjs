@@ -493,7 +493,7 @@ section('§5 · a proof to check — one read, once it is opened, and no key tha
     known: { [CB(H)]: coinbaseIn(H), [CB(H - 1)]: coinbaseIn(H - 1, 2), [CB(H - 4)]: 500, [`block/${H - 6}`]: 500, [`block/${H - 7}`]: { ...blockOf(H - 7), hash: hex('9') } }, over: { [H - 5]: { miner_tx_hash: null } },
   });
   // so low that the payouts, which read a block themselves, stay far from the screen
-  const { ctx, page, log } = await open(w, { height: 600, init: () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__clip.push(t); return Promise.resolve(); } } }); } });
+  const { ctx, page, log } = await open(w, { height: 500, init: () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__clip.push(t); return Promise.resolve(); } } }); } });
   await ready(page);
   await page.waitForSelector('.mm-rib .mm-pip');
   await press(page, slab(H));
@@ -1771,6 +1771,24 @@ section('§17 · the address and the history — what an address names is opened
     const back = [await shows(page, FIRM(H - 4)), await here()];
     load();
     same([left, back, w.asked], [['/learn', 1, 2, false], [['block', FIRM(H - 4), null, true], [`/live/mempool?mm=1&block=${H - 4}`, 0, 2, true]], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`]], 'the same while the script of that page is on its way and this one is still there, hidden: its address is left alone, and back opens the block that the id is of');
+    await ctx.close();
+  },
+  async ({ same }) => {
+    const [script, load] = promise(), w = world({ mined: { [H - 2]: [id(701), id(702)] }, known: { [`block/${H - 2}/weights`]: alike(H - 2, 2) } });
+    const { ctx, page } = await open(w);
+    await ready(page);
+    await pick(page, H - 2, 1);
+    const was = await shows(page, 'Mined');
+    await askedFor(page, w, 2);
+    await page.route(/\/assets\/.*\.js$/, async (route) => { await script; await route.continue().catch(() => {}); });
+    await page.$eval('a[href="/learn"]', (e) => e.click());
+    await page.waitForSelector('.route-loading');
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('.mm')?.offsetParent);
+    await pause(page, 100);
+    const back = await shows(page, 'Mined');
+    load();
+    same([was[1], back, w.asked], ['Mined', was, [`block/${H - 2}`, `block/${H - 2}/weights`]], "one out of a block's list is still open when the reader comes back before the next page's script was there, and nobody was asked about it");
     await ctx.close();
   },
 );
