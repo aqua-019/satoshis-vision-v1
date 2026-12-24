@@ -60,6 +60,7 @@ import type { Facts } from "./Sheet";
 import { Strata } from "./Strata";
 import { Table } from "./Table";
 import { Tiers } from "./Tiers";
+import { Sky, fullness } from "./Weather";
 import { MARK_WORDS, whoMined, whoWords, type Who } from "./who";
 import {
   DASH,
@@ -117,6 +118,7 @@ const MODEL_CHIP = <Chip src="model" />;
 function Strip({ cells }: { cells: StripCell[] }) {
   return (
     <div className="mm-vit" role="list" aria-label="Vitals">
+      <Sky seed={1} />
       {cells.map((c) => (
         <div className="mm-vt" role="listitem" key={c.key} data-mm-fig={c.key} data-src={c.src}>
           <div className="mm-l">
@@ -827,6 +829,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             link={link}
             shape={shape}
             onShape={setShape}
+            full={fullness(qs, facts.median)}
           />
           <Strata f={facts} record={record} near={strata} />
         </div>

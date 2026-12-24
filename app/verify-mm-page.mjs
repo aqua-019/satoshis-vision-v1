@@ -277,6 +277,10 @@ export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce
     window.__nextFrame = window.requestAnimationFrame.bind(window);
     window.__rq = [];
     window.fetch = (...a) => { const u = new URL(a[0]?.url ?? a[0], location.href); window.__rq.push([u.pathname + u.search, now(), a[1]?.cache ?? null]); return f(...a); };
+    // who takes the frames of the clock that the site shares, and how many a second each asks for
+    const { add, delete: drop } = Set.prototype, seats = (window.__seats = new Map());
+    Set.prototype.add = function (x) { if (x !== null && typeof x === 'object' && 'fps' in x && 'cb' in x) seats.set(x, x.fps); return add.call(this, x); };
+    Set.prototype.delete = function (x) { seats.delete(x); return drop.call(this, x); };
   });
   if (init) await page.addInitScript(init);
   await page.clock.setFixedTime(w.t * 1000);
@@ -344,8 +348,10 @@ export const at = (page, s) => page.clock.setFixedTime((T0 + s) * 1000);
 export const row = (n) => `[data-mm-row="${id(n)}"]`;
 export const laneSays = (page, n, words) => told(page, `[data-mm-tracked="${n}"] [data-mm-k="state"]`, words);
 export const press = (page, sel) => page.$eval(sel, (e) => e.click());
-/** What is wrong with `parts` of the page: a text under 12 px or 4.5:1 or cut off, anything past the edge. And a control under 24 px, anywhere on the page. `skip`: what is not meant to be read. */
-export const faults = (page, parts, skip = '.sr-only') => page.evaluate(([PARTS, SKIP]) => {
+/** Pauses the fee weather by its own button: what else is on the page can only then be seen to rest. On a device of the low tier, as a phone is, it stands anyway. */
+export const calm = async (page) => { if (await page.$('[data-mm-wx="on"]')) await press(page, '[data-mm-sky-stop]'); await page.waitForSelector('[data-mm-wx="stopped"], [data-mm-wx="still"]'); };
+/** What is wrong with `parts` of the page: a text under 12 px or 4.5:1 or cut off, anything past the edge. And a control under 24 px, anywhere on the page. `skip`: what is not meant to be read. `streaks`: colours that are laid on the ground of the cells with the fee weather, as where two streaks cross. */
+export const faults = (page, parts, skip = '.sr-only', streaks = []) => page.evaluate(([PARTS, SKIP, STREAKS]) => {
   const root = document.querySelector('[data-mm-root]'), cv = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const paint = (layers) => { cv.clearRect(0, 0, 1, 1); for (const l of layers) { cv.fillStyle = l; cv.fillRect(0, 0, 1, 1); } return [...cv.getImageData(0, 0, 1, 1).data]; };
   const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
@@ -355,7 +361,7 @@ export const faults = (page, parts, skip = '.sr-only') => page.evaluate(([PARTS,
   const read = (e, color, size = getComputedStyle(e).fontSize) => {
     const ground = [];
     // the bar behind a rate is a gradient: counted as if it filled the cell
-    for (let p = e; p; p = p === root ? null : p.parentElement) { const s = getComputedStyle(p), bar = /rgba?\([^)]*\)/.exec(s.backgroundImage)?.[0]; if (bar) ground.unshift(bar); ground.unshift(s.backgroundColor); if (Number(s.opacity) < 1) bad.push(`${name(p)} see-through`); }
+    for (let p = e; p; p = p === root ? null : p.parentElement) { const s = getComputedStyle(p), bar = /rgba?\([^)]*\)/.exec(s.backgroundImage)?.[0]; if (p.querySelector(':scope > .mm-sky')) ground.unshift(...STREAKS); if (bar) ground.unshift(bar); ground.unshift(s.backgroundColor); if (Number(s.opacity) < 1) bad.push(`${name(p)} see-through`); }
     const a = lum(paint([...ground, color])), b = lum(paint(ground)), c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     n++; min = Math.min(min, c);
     if (c < 4.5) bad.push(`${name(e)} ${c.toFixed(2)}:1`);
@@ -384,7 +390,7 @@ export const faults = (page, parts, skip = '.sr-only') => page.evaluate(([PARTS,
   }
   for (const e of [document.documentElement, document.querySelector('.main')]) if (e && e.scrollWidth > e.clientWidth) bad.push(`${e.className || e.tagName} scrolls sideways by ${e.scrollWidth - e.clientWidth}`);
   return { n, min, bad: [...new Set(bad)] };
-}, [parts, skip]);
+}, [parts, skip, streaks]);
 /** Closes the inspector where one is open, with Escape or, as on a phone, with a tap on its ×. */
 export const shut = async (page, tap = false) => { if (await page.$('[data-mm-close]')) { await (tap ? page.tap('[data-mm-close]') : page.keyboard.press('Escape')); await page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 }); } };
 
@@ -426,9 +432,12 @@ const teller = (said) => ({
   ok: (good, words, detail = '') => said.push([good, words, detail]),
   same: (got, want, words) => said.push([JSON.stringify(got) === JSON.stringify(want), words, `got ${say(got)} · want ${say(want)}`]),
 });
-/** The first `alone` of them run one by one, with the machine to themselves. */
-export async function runAll(alone) {
-  for (const [jobs, abreast] of [[JOBS.slice(0, alone), 1], [JOBS.slice(alone), 6]]) {
+/** A part that measures time, and has the machine to itself. */
+export const alone = (run) => Object.assign(run, { alone: true });
+/** The first `n` of them run one by one, with the machine to themselves, and so do those marked `alone`. */
+export async function runAll(n) {
+  const one = (j, i) => i < n || Boolean(j.run.alone);
+  for (const [jobs, abreast] of [[JOBS.filter(one), 1], [JOBS.filter((j, i) => !one(j, i)), 6]]) {
     const left = jobs.values();
     await Promise.all(Array.from({ length: abreast }, async () => {
       for (const j of left) await j.run(teller(j.said)).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
@@ -489,7 +498,7 @@ export const pixels = (page, pts) => page.evaluate((pts) => { const cv = documen
 export const lit = ([r, g, b]) => Math.max(r, g, b) > 60;
 export const warm = ([r, , b]) => r > b + 30;
 /** The tiers' own colours in the page's stylesheet, highest first. */
-export const RGB = [[255, 102, 0], [255, 140, 59], [201, 106, 31], [138, 90, 43]];
+export const RGB = [[255, 102, 0], [255, 168, 102], [201, 106, 31], [138, 90, 43]];
 /** How many of a line's pixels are painted, at a height in the vessel. */
 export const across = async (page, f, y, is) => { const p = await pixels(page, Array.from({ length: f.w - 26 }, (_, i) => [9.5 + i, Math.round(y) + 0.5])); return p.filter(is).length / p.length; };
 /** The share of a patch that stands out from its own ground: a hatch is some of it, never none and never all. */
@@ -521,7 +530,7 @@ export const rec = (page) => page.evaluate(() => {
     was = on;
   }).observe(document.querySelector('.mm-rib'), { subtree: true, attributes: true, childList: true });
 });
-export const HUES = ['#ff6600', '#ff8c3b', '#c96a1f', '#8a5a2b'];
+export const HUES = ['#ff6600', '#ffa866', '#c96a1f', '#8a5a2b'];
 export const tape = async (page) => {
   const t = await page.evaluate((H) => { const n = window.__tape.length; return { end: window.__strokeEnd, ts: window.__tape.map((f) => f.t), f: window.__tape.filter((_, i) => i < 2 || i % 2 === 0 || i > n - 3).map((f) => ({ t: f.t, q: f.q.map(([x, y, c, a]) => [x, y, H.indexOf(c), Math.round(a * 1000) / 1000]) })) }; }, HUES);
   return t;
@@ -566,10 +575,11 @@ export const said = (o) => `${o.air.length} drawings, ${o.ms.toFixed(0)} ms, ${o
 export const inTime = (o) => o.ms > 900 && o.late > -400 && o.late < 200;
 
 /** Counts from here on. Installed after the load: Playwright's pinned clock puts its own requestAnimationFrame in at boot. */
+/** Counts the page's own frames from now on: those that its script asks for, and any while something on it takes those of the site's clock, for which another script asks. */
 export const count = (page) => page.evaluate(() => {
   window.__fr = { raf: 0, draw: 0 };
   const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (cb) => { if (/\/assets\/mm-/.test(new Error().stack)) window.__fr.raf++; return raf(cb); };
+  window.requestAnimationFrame = (cb) => { if (window.__seats.size || /\/assets\/mm-/.test(new Error().stack)) window.__fr.raf++; return raf(cb); };
   const st = CanvasRenderingContext2D.prototype.setTransform;
   CanvasRenderingContext2D.prototype.setTransform = function (...a) { if (this.canvas.closest?.('.mm-ves')) window.__fr.draw++; return st.apply(this, a); };
 });

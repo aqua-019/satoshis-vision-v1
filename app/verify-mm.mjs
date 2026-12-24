@@ -49,7 +49,7 @@ import {
   ready, readStrip, readRibbon, readForecast, chunkReqs, MM_TEXT, sect, FACES, readField, pickFace, cellReady, says,
   settled, ALL, GO, LEFT, HEAVY, expectField, pixels, lit, warm, RGB, across, hatched, some, pale, rec, tape, sortOut,
   ranFor, painted, rowsOf, tick, land, strokeOver, slabAt, grainsOf, flight, said, inTime, count, counted, frames,
-  setHidden, labelCheck, shut, again, WHO, browser,
+  setHidden, labelCheck, shut, again, WHO, browser, calm,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm');
@@ -1070,6 +1070,7 @@ await sect(async () => {
   const w = world();
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
+  await calm(page);
   await count(page);
   await page.waitForTimeout(900);
   const block = await frames(page, 1500);
@@ -1113,6 +1114,7 @@ await sect(async () => {
   const w = world();
   const { ctx, page } = await open(w, { width: 390, height: 420 });
   await ready(page); await cellReady(page);
+  await calm(page);
   await count(page);
   await page.evaluate(() => document.querySelector('[data-mm-face="storm"]').click());
   await page.waitForTimeout(500);

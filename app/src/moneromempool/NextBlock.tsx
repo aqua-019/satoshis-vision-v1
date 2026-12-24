@@ -11,6 +11,7 @@ import { beatsOf, dialOf, fGap, gapsOf, waitOf } from "./cells";
 import { nearest, px } from "./past";
 import { Drawn, Head, Plot, Word, useSeen, type Draw } from "./Plot";
 import type { Facts } from "./Sheet";
+import { Sky } from "./Weather";
 
 /** Round from the top, `from` and `to` as shares of the ring. */
 const RING = "M52 6a46 46 0 1 1 0 92a46 46 0 1 1 0 -92";
@@ -104,6 +105,7 @@ export function NextBlock({ f, over, note, out }: { f: Facts; over: number | nul
   const none = !blocks.length ? (out ? "no block list" : "reading the blocks") : !beats.length ? "no block in twenty minutes" : undefined;
   return (
     <section className="mm-cell mm-c mm-nx" aria-labelledby={id} data-mm-next="">
+      <Sky seed={3} />
       <Head id={id} title="next block" src={["model"]} gloss="when it comes, and how full" note={note} />
       <div className="mm-dials" ref={box}>
         <div className="mm-ring" role="img" aria-label={`${elapsed} ${wait.span ? `Eight blocks of ten come between ${wait.most.replace("–", " and ")}.` : ""}`} data-mm-k="ring">

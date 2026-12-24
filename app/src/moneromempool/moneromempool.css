@@ -25,7 +25,7 @@
   --drgb: 255, 102, 0;
   --ac: #ff8c3b;
   --t1: #ff6600;
-  --t2: #ff8c3b;
+  --t2: #ffa866;
   --t3: #c96a1f;
   --t4: #8a5a2b;
   --fo: #5b9dff;
@@ -34,6 +34,7 @@
   --i85: rgba(var(--ink), 0.88);
   --i60: rgba(var(--ink), 0.8);
   --i50: rgba(var(--ink), 0.72);
+  --i42: rgba(var(--ink), 0.64);
   --i35: rgba(var(--ink), 0.58);
   --i20: rgba(var(--ink), 0.2);
   --i10: rgba(var(--ink), 0.1);
@@ -140,7 +141,7 @@
 .mm .mm-v {
   font: 500 18px var(--fm);
   line-height: 1.15;
-  color: var(--d);
+  color: var(--ac);
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -150,7 +151,7 @@
 }
 .mm .mm-v small {
   font-size: 12px;
-  color: var(--i35);
+  color: var(--i42);
   font-weight: 400;
 }
 .mm .mm-v--voice {
@@ -158,16 +159,38 @@
   color: var(--tx);
 }
 .mm .mm-v--na {
-  color: var(--i35);
+  color: var(--i42);
 }
 .mm .mm-s {
   font: 12px/1.35 var(--fm);
-  color: var(--i35);
+  color: var(--i42);
   margin-top: 4px;
   text-wrap: balance;
 }
 .mm .mm-stale {
   color: var(--ac);
+}
+/* The fee weather (Weather.tsx), behind everything in its cell. What is read over it has 4.5:1 or more also where two
+   streaks cross: neither --i35 nor --d has that there, --i42 and --ac do. */
+.mm .mm-vit,
+.mm .mm-tiers,
+.mm .mm-nx {
+  position: relative;
+  isolation: isolate;
+}
+.mm .mm-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(0 0 1px 1px); /* the cell's own lines are shadows, which lie under it */
+  pointer-events: none;
+}
+/* as wide as its eight tiles, which are pushed aside with it */
+.mm .mm-vit .mm-sky {
+  width: 1408px;
+  max-width: none;
 }
 
 /* ── the chrome row ────────────────────────────────────────────────────── */
@@ -1450,6 +1473,52 @@
   color: var(--i50);
   font-size: 13px;
 }
+/* The tiers' last line, and at its end what the streaks say with their button. Where there is no room for both they go
+   under it, into the 14 px that the cell has there, so that it is as high with them as without. */
+.mm .mm-last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  min-height: var(--hl);
+  margin-top: 8px;
+}
+.mm .mm-tiers .mm-fc-words + .mm-last {
+  margin-top: calc(var(--hy) + 18px);
+}
+.mm .mm-last .mm-why {
+  min-height: 0;
+  margin: 0;
+}
+.mm .mm-wx {
+  display: flex;
+  margin: -2px 0 -12px auto;
+  color: var(--i50);
+  font: 12px/14px var(--fs);
+  white-space: nowrap;
+}
+/* 24 px high, and its ring close to the word, clear of what stands over it */
+.mm .mm-wx button {
+  height: 24px;
+  margin: -5px -7px -5px 3px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--i85);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--i35);
+  text-underline-offset: 1px;
+  cursor: pointer;
+}
+.mm .mm-wx button:focus-visible {
+  outline-offset: -5px;
+}
+.mm .mm-wx button:hover {
+  color: var(--tx);
+  text-decoration-color: var(--tx);
+}
 
 /* ── the pending table ─────────────────────────────────────────────────────
    Two lines a row, under two lines of heads in the same places. From 700px, one. */
@@ -1929,7 +1998,7 @@
   fill: var(--t1);
 }
 .mm .mm-plot .mm-bub[data-at="1"] {
-  fill: var(--t2);
+  fill: var(--ac);
 }
 .mm .mm-plot .mm-bub[data-at="2"] {
   fill: var(--t3);
@@ -2006,7 +2075,7 @@
   stroke: var(--t3);
 }
 .mm .mm-g1[data-at="2"] {
-  stroke: var(--t2);
+  stroke: var(--ac);
 }
 .mm .mm-g1[data-at="3"] {
   stroke: var(--t1);
@@ -2068,6 +2137,9 @@
 }
 .mm .mm-nx .mm-dials + .mm-gl {
   margin-bottom: auto;
+}
+.mm .mm-nx .mm-gl {
+  color: var(--i42);
 }
 .mm [data-plot="payouts"],
 .mm [data-plot="paid"] {
@@ -2464,11 +2536,13 @@
 .mm .mm-pic i[data-tier="3"] {
   color: var(--tx);
 }
+/* its ring, with a dark line inside it: the ring alone does not stand out from `fast` */
 .mm .mm-pic i[data-tracked],
 .mm .mm-pic i[data-on] {
   z-index: 1;
   outline: 2px solid var(--trk);
   outline-offset: -1px;
+  box-shadow: inset 0 0 0 2px var(--sk);
 }
 .mm .mm-pic i[data-on] {
   z-index: 2;
@@ -2532,6 +2606,9 @@
   stroke: var(--sk);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
+}
+.mm .mm-mos path[data-tracked] {
+  stroke-width: 4;
 }
 .mm .mm-mos .mm-ol {
   fill: none;
@@ -3004,6 +3081,9 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     overflow: visible;
+  }
+  .mm .mm-vit .mm-sky {
+    width: 100%;
   }
 }
 @container mm (min-width: 700px) {
