@@ -98,6 +98,8 @@ export interface QueueRow {
   /** unix s the route used for the tie-break: the node's own receive time or this
    *  site's first sighting (`QueueAnswer.seenSource`), or null when it has neither. */
   seen: number | null;
+  /** It was pending when the time in `seen` was noted first, so it may be longer (`seen.ts`). */
+  longer?: true;
   /** 1..8, or null past the eighth / when the model is null. */
   block: number | null;
   /** As the node parsed them; null when it gave none. */
@@ -133,6 +135,8 @@ export interface QueueAnswer {
   complete: boolean | null;
   /** `receive_time_source`: whose clock the `seen` times are, or null when not said. */
   seenSource: "node" | "first_seen" | null;
+  /** The recorder's first times are in the `seen` times too (`seen.ts`). */
+  recorded?: true;
   model: QueueModel | null;
   total: number;
   truncated: boolean;
@@ -524,6 +528,8 @@ export interface StripCell {
   value: string;
   unit: string;
   sub: string;
+  /** What `sub` says shortly, in full after it: for a title and to be read out. */
+  rest?: string;
   /** The value reads as missing (dimmed). */
   na: boolean;
   /** "45 s old" when the read the figure comes from is failing or past its stale limit. */
@@ -608,24 +614,25 @@ export function pendingMedianRate(a: QueueAnswer): number | null {
   return medianOf(a.rows.map((r) => r.rate).filter((x): x is number => x !== null));
 }
 
-/** The oldest `seen`, only when EVERY listed row has one: with some missing, the oldest of the rest is not
- *  the pool's oldest (on live data 4 of 26 rows had a time, all from this site's own first sighting). */
-export function oldestSeen(a: QueueAnswer): number | null {
+/** The oldest `seen`. With some rows missing, the oldest of the rest is not the pool's oldest (on live data 4 of 26
+ *  had a time, all from this site's own first sighting), so there is none. With the recorder's times only those are
+ *  missing that came since its last minute, and the oldest of the rest is said as what it is: so long, or longer. */
+export function oldestSeen(a: QueueAnswer): { at: number; longer: boolean } | null {
   if (a.truncated) return null;
-  let o: number | null = null;
+  let o: QueueRow | null = null, every = true;
   for (const r of a.rows) {
-    if (r.seen === null) return null;
-    if (o === null || r.seen < o) o = r.seen;
+    if (r.seen === null) every = false;
+    else if (o === null || r.seen < (o.seen as number) || (r.seen === o.seen && r.longer)) o = r;
   }
-  return o;
+  return o === null || (!every && !a.recorded) ? null : { at: o.seen as number, longer: !every || o.longer === true };
 }
 
 /** The pool's age in words. A `first_seen` time is when THIS SITE first listed the transaction, not when the
  *  node received it, so it never reads as the transaction's own age. */
 function ageWords(a: QueueAnswer, now: number): string {
   const old = oldestSeen(a);
-  const age = old === null ? DASH : fAge(now - old);
-  return a.seenSource === "first_seen" ? `first seen here ${old === null ? DASH : `${age} ago`}` : `old ${age}`;
+  const age = old === null ? DASH : fAge(now - old.at);
+  return a.seenSource === "first_seen" ? `first seen here ${old === null ? DASH : `${age}${old.longer ? "+" : ""} ago`}` : `old ${age}`;
 }
 
 export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): StripCell[] {
@@ -648,6 +655,7 @@ export function buildStrip(i: PageInput, qs: QueueStatus, mean: number | null): 
       sub: a.truncated
         ? `first ${fI(a.rows.length)} of ${fI(a.total)}`
         : `${pw === null ? DASH : `${fKB(pw)} KB`} · ${ageWords(a, i.now)}`,
+      ...(oldestSeen(a)?.longer ? { rest: " or longer" } : null),
     };
     const med = pendingMedianRate(a);
     if (med !== null) {

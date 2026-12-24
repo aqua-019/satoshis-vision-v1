@@ -1909,6 +1909,10 @@
 .mm .mm-hairs {
   stroke: var(--i35);
 }
+.mm .mm-stay {
+  stroke: var(--trk);
+  stroke-width: 2;
+}
 .mm .mm-c .mm-iv {
   fill: rgba(var(--drgb), 0.5);
 }
@@ -1921,16 +1925,16 @@
 .mm .mm-c .mm-under {
   fill: rgba(var(--drgb), 0.16);
 }
-.mm .mm-c .mm-bub {
+.mm .mm-plot .mm-bub {
   fill: var(--t1);
 }
-.mm .mm-c .mm-bub[data-at="1"] {
+.mm .mm-plot .mm-bub[data-at="1"] {
   fill: var(--t2);
 }
-.mm .mm-c .mm-bub[data-at="2"] {
+.mm .mm-plot .mm-bub[data-at="2"] {
   fill: var(--t3);
 }
-.mm .mm-c .mm-bub[data-at="3"] {
+.mm .mm-plot .mm-bub[data-at="3"] {
   fill: var(--t4);
 }
 .mm .mm-out {
@@ -2065,7 +2069,8 @@
 .mm .mm-nx .mm-dials + .mm-gl {
   margin-bottom: auto;
 }
-.mm [data-plot="payouts"] {
+.mm [data-plot="payouts"],
+.mm [data-plot="paid"] {
   --h: 178px;
 }
 .mm [data-plot="cadence"],
@@ -2164,8 +2169,13 @@
   letter-spacing: -0.01em;
 }
 .mm .mm-ib h2:not(:focus-visible),
-.mm .mm-ask:not(:focus-visible) {
+.mm .mm-ib .mm-ask {
   outline: none;
+}
+/* round its words, and not round the room that is kept for them */
+.mm .mm-ask:focus-visible > span {
+  outline: 2px solid var(--fo);
+  outline-offset: 2px;
 }
 .mm .mm-ib h2 .mm-voice {
   color: var(--i60);
@@ -2225,6 +2235,11 @@
 .mm .mm-ask {
   /* as high without its button as with it */
   min-height: 24px;
+}
+/* it stands over the rows of a transaction: as high as its longest words from the start, so that no answer moves them */
+.mm .mm-ask[data-mm-ask="tx"] {
+  min-height: 66px;
+  align-content: flex-start;
 }
 .mm .mm-btn[aria-disabled] {
   background: none;
@@ -2503,6 +2518,10 @@
 .mm .mm-mos {
   height: 132px;
 }
+/* the whole part of a block whose weights are on their way: with the mosaic's words, so nothing under it moves */
+.mm .mm-mz {
+  min-height: 225.5px;
+}
 .mm .mm-mos svg {
   display: block;
   width: 100%;
@@ -2615,12 +2634,158 @@
   /* a strand that passes behind a label does not run into its letters */
   text-shadow: 0 0 2px var(--sk), 0 0 2px var(--sk), 0 0 3px var(--sk), 0 0 3px var(--sk);
 }
+
+/* a transaction's six pictures: as high before an answer as after it, and so is what is said under them */
+.mm .mm-pics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mm .mm-pics figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--bg);
+  box-shadow: var(--ring);
+}
+.mm .mm-pics figcaption {
+  padding: 4px 8px 6px;
+  box-shadow: inset 0 1px 0 var(--ln);
+  color: var(--i50);
+  font: 12px/18px var(--fm);
+}
+.mm .mm-pc {
+  position: relative;
+  height: 84px;
+}
+.mm .mm-pc canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mm .mm-pc > p {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  padding: 0 8px;
+  color: var(--i60);
+  font: 12px/18px var(--fm);
+  text-align: center;
+}
+/* the words in them */
+.mm .mm-pl {
+  position: absolute;
+  color: var(--i50);
+  font: 12px/16px var(--fm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mm .mm-pl--b {
+  bottom: 1px;
+}
+.mm .mm-pl--r {
+  right: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(13, 13, 15, 0.8);
+}
+.mm .mm-pl--r:not(.mm-pl--b),
+.mm .mm-pl--e {
+  top: 3px;
+}
+.mm .mm-pl--o {
+  left: 8px;
+  right: 4px;
+  display: flex;
+  gap: 8px;
+}
+/* a long fee begins nearer to its name */
+.mm .mm-pl--o span {
+  flex: 0 1 72px;
+}
+.mm .mm-pl--o b {
+  flex: none;
+  color: var(--tx);
+  font-weight: 500;
+}
+/* a tag over its dot, and the beginning of the key under it */
+.mm .mm-pl--k {
+  top: 1px;
+  display: grid;
+  grid-template-rows: 32px 16px;
+  gap: 13px;
+  text-align: center;
+  white-space: normal;
+}
+.mm .mm-pl--k > * {
+  padding: 0 3px;
+}
+.mm .mm-pl--k > :first-child {
+  align-self: end;
+}
+.mm .mm-pl--k > :last-child {
+  white-space: nowrap;
+}
+.mm .mm-pl--n {
+  top: 46px;
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.mm .mm-al {
+  min-height: 19.5px;
+}
+.mm .mm-al[data-two] {
+  min-height: 39px;
+}
+.mm .mm-rcp {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 9px 11px;
+  border-radius: 5px;
+  background: var(--sf2);
+  box-shadow: var(--ring);
+  color: var(--tx);
+  font: 12px/1.5 var(--fm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mm .mm-rcp canvas {
+  width: 48px;
+  height: 48px;
+  border-radius: 3px;
+  background: var(--sk);
+  box-shadow: var(--ring);
+}
+.mm [data-mm-paid] .mm-pt {
+  min-height: 18px;
+}
 @container mi (max-width: 400px) {
   .mm .mm-kv > div {
     grid-template-columns: 104px minmax(0, 1fr);
   }
   .mm .mm-k4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mm .mm-pics [data-mm-p="outputs"] figcaption {
+    min-height: 46px;
+  }
+}
+@container mi (max-width: 344px) {
+  .mm .mm-pics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mm .mm-al {
+    min-height: 39px;
+  }
+  .mm .mm-pics [data-mm-p="outputs"] figcaption {
+    min-height: 0;
+  }
+  .mm [data-mm-paid] .mm-pt {
+    min-height: 36px;
   }
 }
 @container mi (max-width: 320px) {
@@ -2631,6 +2796,10 @@
   .mm .mm-slots {
     gap: 2px;
     letter-spacing: -0.05em;
+  }
+  /* so that its rate has room beside it, and the row stays one line when that comes */
+  .mm .mm-txl .mm-go span {
+    display: none;
   }
 }
 @media (max-width: 720px) {

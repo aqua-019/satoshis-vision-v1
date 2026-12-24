@@ -40,12 +40,14 @@ interface RowProps {
   tier: TierLabel | null;
   io: string;
   age: string;
+  /** It was pending when that time was noted first. */
+  longer: boolean;
   /** The one row the Tab key stops at. */
   stop: boolean;
   /** Its `track` was refused. */
   full: boolean;
 }
-const Row = React.memo(function Row({ id, n, weight, fee, rate, tier, io, age, stop, full }: RowProps) {
+const Row = React.memo(function Row({ id, n, weight, fee, rate, tier, io, age, longer, stop, full }: RowProps) {
   const tab = stop ? 0 : -1;
   return (
     <div role="row" className="mm-tr" tabIndex={tab} data-mm-row={id} data-n={n}>
@@ -68,8 +70,14 @@ const Row = React.memo(function Row({ id, n, weight, fee, rate, tier, io, age, s
       <span role="gridcell" className="mm-c-io">
         {io}
       </span>
-      <span role="gridcell" className="mm-c-age">
+      <span role="gridcell" className="mm-c-age" title={longer ? `${age} or longer` : undefined}>
         {age}
+        {longer ? (
+          <>
+            <span aria-hidden="true">+</span>
+            <span className="sr-only"> or longer</span>
+          </>
+        ) : null}
       </span>
       <span role="gridcell" className="mm-c-act">
         <button type="button" tabIndex={tab} data-mm-act="" aria-label={`${n ? "stop" : "track"} ${id.slice(0, 10)}`}>
@@ -383,6 +391,7 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
                     tier={r.tier}
                     io={`${r.inputs ?? DASH}/${r.outputs ?? DASH}`}
                     age={r.seen === null ? DASH : fAge(drawn.at - r.seen)}
+                    longer={r.longer === true}
                     stop={r.txid === stops}
                     full={r.txid === full}
                   />

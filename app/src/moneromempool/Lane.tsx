@@ -9,6 +9,7 @@
  *
  * The transaction that is open in the inspector is followed here as well, whether it
  * is tracked or not (`guest`). Nobody asks the node about it unless it is tracked.
+ * The fee strata show the one that was tracked last (`latest`).
  */
 
 import * as React from "react";
@@ -29,6 +30,7 @@ import {
   railOf,
   sightedWords,
   type Asked,
+  type First,
   type LaneKind,
   type LaneState,
   type Tracked,
@@ -43,6 +45,8 @@ export interface Following {
   guest: Tracked | null;
   /** The same array until one is added or removed. */
   tracks: readonly Track[];
+  /** Of those in the lane the one that was tracked last. */
+  latest: Tracked | null;
   look: Lookups;
   /** How far the chain and its lists have come. */
   chain: Blocks;
@@ -66,6 +70,8 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
   const [refused, setRefused] = React.useState<Following["refused"]>(null);
   const current = React.useRef(lane);
   current.current = lane;
+  /** The ids in the order in which they were tracked, the last one first. */
+  const order = React.useRef<readonly string[]>([]);
   const { asked, tx, renew } = look;
 
   const { last } = reads.queue;
@@ -101,6 +107,7 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
       setRefused(next ? null : { from, id, words: LANE_FULL_WORDS });
       if (!next) return;
       renew(id);
+      order.current = [id, ...order.current.filter((x) => x !== id)];
       // a second press can come before this one is drawn, and so can an update made without it
       current.current = next;
       setLane((l) => laneAdd(l, id, last, known) ?? l);
@@ -142,7 +149,8 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the lane is a new array with every answer; its numbers and ids are not
   const tracks = React.useMemo(() => lane.map(({ n, id }) => ({ n, id })), [sig]);
   const chain: Blocks = { tip: page.answer?.tip ?? null, newest, settled: reads.settled };
-  return { lane: seen, guest: visitor, tracks, look, chain, refused, ...ways };
+  const latest = order.current.flatMap((id) => seen.filter((t) => t.id === id))[0] ?? null;
+  return { lane: seen, guest: visitor, tracks, latest, look, chain, refused, ...ways };
 }
 
 /** `seen`, `+2`, `+1`, `mined`, ten ticks and `3/10`. The state beside it says the same in words. */
@@ -187,13 +195,14 @@ export interface LaneProps {
   unlisted: string;
   /** How old the list is, once it is worth saying. */
   held: string;
+  first: First | null;
   onOpen: OnOpen;
 }
 
 /** How long the hidden status line keeps what it said: a place in the pool is soon another one. */
 const NEWS_MS = 6_000;
 
-export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held, onOpen }: LaneProps) {
+export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held, first, onOpen }: LaneProps) {
   const { lane, look, chain, refused, stop, tryOne } = follow;
   const titleId = React.useId();
   const box = React.useRef<HTMLElement>(null);
@@ -293,7 +302,7 @@ export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held
                 </button>
                 <span className="mm-l2">
                   <span data-mm-k="size">{m.size}</span>
-                  <span data-mm-k="seen">{sightedWords(t, asked, now)}</span>
+                  <span data-mm-k="seen">{sightedWords(t, asked, now, first)}</span>
                   <RailView t={t} state={state} modelled={answer ? answer.model !== null : true} unlock={unlock} />
                 </span>
               </li>

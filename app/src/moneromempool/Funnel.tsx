@@ -75,9 +75,11 @@ export interface FunnelProps {
   tags: readonly (string | null)[];
   /** Piconero. */
   fee: number | null;
+  /** From before RingCT, when amounts were public. */
+  old: boolean;
 }
 
-export function Funnel({ rings, tags, fee }: FunnelProps) {
+export function Funnel({ rings, tags, fee, old }: FunnelProps) {
   const cv = React.useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion() || readReducedMotion();
   const [seen, setSeen] = React.useState(false);
@@ -109,7 +111,7 @@ export function Funnel({ rings, tags, fee }: FunnelProps) {
       <canvas
         ref={cv}
         role="img"
-        aria-label={`Ring funnel: ${plural(rings.length, "input")}, each a ring${same ? ` of ${same} members` : ""} drawn alike; their key images and ${plural(tags.length, "one-time output")} leave; the fee is the only public number`}
+        aria-label={`Ring funnel: ${plural(rings.length, "input")}, each a ring${same ? ` of ${same} members` : ""} drawn alike; their key images and ${plural(tags.length, "one-time output")} leave; ${old ? "the amounts are public and not read here" : "the fee is the only public number"}`}
       />
       <span className="mm-fl" style={{ top: 3 }}>
         {plural(rings.length, "input")} × {same ?? "its ring's"} members{drawn(rings.length)}

@@ -2,7 +2,8 @@
  * moneromempool/reads.ts — every request the MoneroMempool page makes (MM-1; the
  * lookups are MM-3's; the names, the lists of several blocks and what is kept of a
  * read are MM-4's; the recorder's two series and the payouts are MM-5's,
- * XMRIRISH-20261223-37).
+ * XMRIRISH-20261223-37; the ages of ring members, the weights of a mined block's
+ * transactions and the recorder's first sightings are MM-5b's, XMRIRISH-20261223-40).
  *
  * What the page reads by itself (`useMmReads`), and nothing else:
  *
@@ -18,15 +19,29 @@
  *   /api/xmr/block/<H>                       once, when block H arrives alone and this
  *                                             session holds a projection FOR H; or when
  *                                             several arrive together, for the first five
+ *   /api/feeds?src=poolrecord&res=1m         since when each transaction waits: once, and
+ *                                             again when two lists of the pool came more
+ *                                             than 90 s apart
  *
  * What a cell reads by itself while it is near the screen, and at no other time:
  *
- *   /api/feeds?src=poolrecord&res=1m         the fee strata, once a minute
+ *   /api/feeds?src=poolrecord&res=1m         the fee strata, once a minute. It is the read
+ *                                             above, so there are never two in one minute
  *   /api/feeds?src=chainrecord               the hashrate, once an hour
  *   /api/xmr/block/<H>, /api/xmr/tx/<64 hex>  the payouts: block H, unless it is held, then
  *                                             its own transaction. Once for each newest block
  *                                             that pays more than two outputs, and anew when
  *                                             the block list has another block there
+ *
+ * What the inspector reads by itself for what is open in it:
+ *
+ *   /api/xmr/decoys/<64 hex>                  how old the ring members are, once the page has
+ *                                             the transaction's own record, and so named its id
+ *                                             to this site's server already
+ *   /api/xmr/block/<H>/weights                what each transaction of a block weighs, right
+ *                                             after the block, if it is one of the newest 720
+ *   /api/xmr/tx/<64 hex>                      a block's own transaction, if it pays more than
+ *                                             two outputs
  *
  * Every timer belongs to `usePolling`, which stops on `visibilitychange`; the
  * block read is a one-off fetch started by an arrival, not a timer. Parsing
@@ -39,7 +54,9 @@
  *   /api/xmr/tx/<64 hex>                      find, for an id that is not on the page;
  *                                             the lane, when `track.ts` says it is due;
  *                                             the inspector, for a transaction out of a
- *                                             block's list that was not seen pending here,
+ *                                             block's list of which the page holds nothing:
+ *                                             neither its last row in the pool nor what the
+ *                                             block's transactions weigh. Any other one only
  *                                             when `read it from the node` is pressed, and
  *                                             for a block's own transaction when its proof
  *                                             is opened; the payouts, when `read them again`
@@ -48,17 +65,19 @@
  *                                             the inspector, for the block that is open
  *
  * None of these is sent twice within 15 s, whoever asks. A block that was read is not
- * read again, and neither is its own transaction. Ids and answers stay in memory:
- * nothing is stored or logged, and `no-store` keeps them out of the browser's own cache.
+ * read again, and neither are its weights, its own transaction, or the ages of a
+ * transaction's ring members; `read it again` asks for what is missing. Ids and answers
+ * stay in memory: nothing is stored or logged, and `no-store` keeps them out of the
+ * browser's own cache.
  */
 
 import * as React from "react";
 import { usePolling } from "@/data/usePolling";
 import { getJSON } from "@/data/http";
-import { ASK_GAP_S, keepRead, parseChainTx, parseFoundBlock, replaced, type Asked, type ChainTx, type FeedBlock, type FoundBlock } from "./track";
+import { ASK_GAP_S, READS_KEPT, keepRead, parseChainTx, parseFoundBlock, parseRings, parseWeights, replaced, type Asked, type ChainTx, type FeedBlock, type First, type FoundBlock, type Rings, type Weights } from "./track";
 import { parseChainRecord, parsePoolRecord, readDue, type ChainPast, type Minute } from "./past";
 import { payoutBlock } from "./cells";
-import { NO_SIGHTINGS, sighted } from "./seen";
+import { NO_SIGHTINGS, parseFirst, sighted } from "./seen";
 import { namesDue, parseNames, type HeldNames } from "./who";
 import {
   QUEUE_MAX_AGE_S,
@@ -102,6 +121,10 @@ export interface MmReads {
   settled: number | null;
   /** The last row of each transaction that was seen pending here: a node does not say what a mined one weighs. */
   saw: ReadonlyMap<string, Saw>;
+  /** Since when the recorder has listed what is pending, or was until ten minutes ago. Null when it does not say. */
+  first: First | null;
+  /** The recorder's minutes, for the fee strata. */
+  minutes: Past<readonly Minute[]>;
 }
 
 export const nowS = () => Date.now() / 1000;
@@ -114,6 +137,8 @@ const MAX_BLOCKS = 24;
 const MAX_LISTS = 5;
 /** `saw`: four whole answers. */
 const MAX_SAW = 6_000;
+/** Two lists of the pool that came further apart than this, s: nobody looked in between, as after sleep. */
+const APART_S = 90;
 
 /** `m` with `h` set, holding the newest MAX_BLOCKS heights. */
 function withHeight<T>(m: ReadonlyMap<number, T>, h: number, v: T): ReadonlyMap<number, T> {
@@ -128,9 +153,9 @@ function withHeight<T>(m: ReadonlyMap<number, T>, h: number, v: T): ReadonlyMap<
  * `top` is the newest mined block the live feed holds (null before its first
  * block list). It is read through a ref, so a queue answer is tagged with the
  * height that was newest when it ARRIVED — which is what makes it a projection
- * for the block after that one.
+ * for the block after that one. `near`: the fee strata are near the screen.
  */
-export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept: Kept): MmReads {
+export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept: Kept, near: boolean): MmReads {
   const [queue, setQueue] = React.useState<QueueHeld>({ last: null, outcome: null });
   const [record, setRecord] = React.useState<Held<BlockRecRow> | null>(null);
   const [fees, setFees] = React.useState<Held<FeeRow> | null>(null);
@@ -140,12 +165,49 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
   const [mined, setMined] = React.useState<ReadonlyMap<number, readonly string[]>>(() => new Map());
   const [settled, setSettled] = React.useState<number | null>(null);
   const [saw] = React.useState(() => new Map<string, Saw>());
+  const [first, setFirst] = React.useState<First | null>(null);
+  // the opening of the page counts as the first time that nobody had looked
+  const [gaps, setGaps] = React.useState(1);
 
   const newest = top?.height ?? null;
-  const now = React.useRef({ top, names });
-  now.current = { top, names };
+  const now = React.useRef({ top, names, queue });
+  now.current = { top, names, queue };
   const projections = React.useRef<Projection[]>([]);
   const sightings = React.useRef(NO_SIGHTINGS);
+
+  /** A list of the pool with the times the page knows. */
+  const join = (list: QueueAnswer, at: number): QueueAnswer => {
+    const { held, answer } = sighted(sightings.current, list, at, kept.current, first);
+    sightings.current = held;
+    for (const r of answer.rows) {
+      saw.delete(r.txid);
+      saw.set(r.txid, { ...r, by: answer.seenSource });
+    }
+    for (const id of saw.keys()) {
+      if (saw.size <= MAX_SAW) break;
+      saw.delete(id);
+    }
+    return answer;
+  };
+  const minutes = usePast(
+    "poolrecord&res=1m",
+    60,
+    (raw) => {
+      const said = parseFirst(raw);
+      if (said) setFirst(said);
+      return parsePoolRecord(raw);
+    },
+    near,
+    gaps,
+  );
+  // what the recorder knows counts at once, and not from the next list on
+  React.useEffect(() => {
+    const { last } = now.current.queue;
+    if (!first || !last) return;
+    const answer = join(last.answer, last.at);
+    setQueue((q) => (q.last === last ? { ...q, last: { ...last, answer } } : q));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `join` is made anew for each render
+  }, [first]);
 
   usePolling("fast", async (signal) => {
     const raw = await getJSON<unknown>("/api/xmr/mempool/queue", { signal });
@@ -156,16 +218,9 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
       setQueue((q) => ({ last: q.last, outcome: parsed.why }));
       return false;
     }
-    const { held, answer } = sighted(sightings.current, parsed.answer, at, kept.current);
-    sightings.current = held;
-    for (const r of answer.rows) {
-      saw.delete(r.txid);
-      saw.set(r.txid, { ...r, by: answer.seenSource });
-    }
-    for (const id of saw.keys()) {
-      if (saw.size <= MAX_SAW) break;
-      saw.delete(id);
-    }
+    const { last } = now.current.queue;
+    if (last && at - last.at > APART_S) setGaps((n) => n + 1);
+    const answer = join(parsed.answer, at);
     // its own `tip` is one node's word, so no height is taken from it
     const h = now.current.top?.height ?? null;
     setQueue({ last: { answer, at, newest: h }, outcome: "ok" });
@@ -242,7 +297,7 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
     }
   }, [newest, block]);
 
-  return { queue, record, fees, looked, names, sessionAudits, mined, settled, saw };
+  return { queue, record, fees, looked, names, sessionAudits, mined, settled, saw, first, minutes };
 }
 
 /* ── the recorder's two series ─────────────────────────────────────────── */
@@ -255,15 +310,17 @@ export interface Past<T> {
   last: T | null;
   ok: boolean | null;
 }
-/** A read that failed is made again after a minute, whatever its pace. */
+/** A read that failed, or whose answer cannot be used, is made again after a minute, whatever its pace. */
 const PAST_AGAIN_S = 60;
 
 /**
  * `near`: its cell is near the screen. The loop below only looks whether a read is due, so that scrolling to and fro
  * starts none before its time. A read that is on its way is let come home, for the same reason.
+ * `calls`: how many times it was wanted beside that. One answer serves for all of them that came before it was sent.
  */
-function usePast<T>(src: string, every: number, read: (raw: unknown) => T | null, near: boolean): Past<T> {
+function usePast<T>(src: string, every: number, read: (raw: unknown) => T | null, near: boolean, calls = 0): Past<T> {
   const [past, setPast] = React.useState<Past<T>>({ last: null, ok: null });
+  const [served, setServed] = React.useState(0);
   const sent = React.useRef({ at: 0, wait: 0, busy: false });
   usePolling(
     "chain",
@@ -275,13 +332,13 @@ function usePast<T>(src: string, every: number, read: (raw: unknown) => T | null
       const last = raw === null ? null : read(raw);
       sent.current = { at, wait: last ? every : PAST_AGAIN_S, busy: false };
       setPast((p) => ({ last: last ?? p.last, ok: last !== null }));
+      if (last !== null) setServed(calls);
       return true;
     },
-    near,
+    near || served < calls,
   );
   return past;
 }
-export const usePoolPast = (near: boolean): Past<readonly Minute[]> => usePast("poolrecord&res=1m", 60, parsePoolRecord, near);
 export const useChainPast = (near: boolean): Past<ChainPast> => usePast("chainrecord", 3_600, parseChainRecord, near);
 
 /* ── one id at a time ──────────────────────────────────────────────────── */
@@ -293,15 +350,27 @@ export interface Lookup<T> {
   at: number;
   got: Heard<T>;
 }
+/** What was heard about something that never changes, and when it was asked for. Null while the answer is on its way. */
+export interface Told<T> {
+  at: number;
+  got: Heard<T> | null;
+}
 export interface Lookups {
   /** The last word on each id as a transaction. */
   asked: ReadonlyMap<string, Asked>;
   /** What each block that was read said, by height: the last 24 of them. */
   blocks: ReadonlyMap<number, FoundBlock>;
+  /** Where the members of a transaction's rings come from, by its id: the last 24 again. */
+  rings: ReadonlyMap<string, Told<Rings>>;
+  /** What the transactions of a block weigh, by its hash: the last 24. */
+  weights: ReadonlyMap<string, Told<Weights>>;
   /** Nothing is sent for the own transaction of a block in `blocks` when it was read: nothing about it changes. */
   tx(id: string): Promise<Lookup<ChainTx>>;
   /** Nothing is sent for a block that is in `blocks`. */
   block(ref: number | string): Promise<Lookup<FoundBlock>>;
+  /** Nothing is sent for the rings of a transaction, or the weights of a block, that are held. An answer that does not `fit` has failed. */
+  readRings(id: string, fits: (r: Rings) => boolean): void;
+  readWeights(b: FoundBlock): void;
   /** An id is tracked now: a word on it from over 15 s ago does not count, unless it named the block. */
   renew(id: string): void;
 }
@@ -325,8 +394,10 @@ async function ask<T>(path: string, read: (raw: unknown) => T | null): Promise<H
 export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
   const [asked, setAsked] = React.useState<ReadonlyMap<string, Asked>>(() => new Map());
   const [blocks, setBlocks] = React.useState<ReadonlyMap<number, FoundBlock>>(() => new Map());
-  const now = React.useRef({ list, blocks, asked });
-  now.current = { list, blocks, asked };
+  const [rings, setRings] = React.useState<Lookups["rings"]>(() => new Map());
+  const [weights, setWeights] = React.useState<Lookups["weights"]>(() => new Map());
+  const now = React.useRef({ list, blocks, asked, rings, weights });
+  now.current = { list, blocks, asked, rings, weights };
   const sent = React.useRef(new Map<string, { at: number; done: boolean; got: Promise<unknown> }>());
 
   React.useEffect(() => {
@@ -358,7 +429,29 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
         next.set(id, { at: t, newest: null, got: null, busy: false, ...m.get(id), ...a });
         return next;
       });
+    /** What never changes: it is asked for until it is held. */
+    const learn = <T,>(held: ReadonlyMap<string, Told<T>>, set: (to: (m: ReadonlyMap<string, Told<T>>) => ReadonlyMap<string, Told<T>>) => void, key: string, path: string, read: (raw: unknown) => T | null) => {
+      const had = held.get(key);
+      if (had?.got && typeof had.got === "object") return;
+      const { at, got } = once(path, read, key);
+      // it was asked for, and is on its way or has failed
+      if (had?.at === at) return;
+      const put = (told: Heard<T> | null) =>
+        set((m) => new Map([...[...m].filter(([k]) => k !== key).slice(1 - READS_KEPT), [key, { at, got: told }]]));
+      put(null);
+      void got.then(put);
+    };
     return {
+      readRings(id: string, fits: (r: Rings) => boolean) {
+        learn(now.current.rings, setRings, id, `/api/xmr/decoys/${id}`, (raw) => {
+          const r = parseRings(raw, id);
+          return r && fits(r) ? r : null;
+        });
+      },
+      readWeights(b: FoundBlock) {
+        const { height, hash } = b;
+        if (hash) learn(now.current.weights, setWeights, hash, `/api/xmr/block/${height}/weights`, (raw) => parseWeights(raw, b));
+      },
       async tx(id: string) {
         const had = now.current.asked.get(id);
         if (had && typeof had.got === "object" && had.got && isOwn(id)) return { at: had.at, got: had.got };
@@ -391,7 +484,7 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
       },
     };
   }, [kept]);
-  return { ...ways, asked, blocks };
+  return { ...ways, asked, blocks, rings, weights };
 }
 
 /* ── what a block paid out ─────────────────────────────────────────────── */

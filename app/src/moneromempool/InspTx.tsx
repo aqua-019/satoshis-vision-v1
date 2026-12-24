@@ -1,11 +1,15 @@
 /**
- * moneromempool/InspTx.tsx — one transaction in the inspector (MM-4, XMRIRISH-20261222-36).
+ * moneromempool/InspTx.tsx — one transaction in the inspector (MM-4, XMRIRISH-20261222-36;
+ * its pictures, `Pics.tsx`, are MM-5b's, XMRIRISH-20261223-40).
  *
  * OPENING ONE SENDS NOTHING when it is on the page. What the page does not hold stands as
  * `not read` until the reader asks for it, because asking names the id to this site's
- * server. The exception is one out of a mined block's list that this page did not see
- * pending, because it holds nothing else about it: `Inspector.tsx` asks for it at once.
- * Every request goes through `Lookups`.
+ * server. The exception is one out of a mined block's list of which the page holds nothing:
+ * it did not see it pending, and cannot say what the block's transactions weigh.
+ * `Inspector.tsx` asks for that one at once, and `Lane.tsx` for one that is tracked, because
+ * its own record alone says whether it has a lock of its own.
+ * How old its ring members are is asked for once its own record is here, and so its id was
+ * named already. Every request goes through `Lookups`.
  *
  * What is hidden on the chain is drawn as fog. What is public is shown, but no word here
  * ties a key to a person: a key image is not a sender, and a one-time key no recipient.
@@ -14,14 +18,25 @@
 import * as React from "react";
 import { R } from "../../scripts/routes.mjs";
 import { DASH, blockName, fClk, fI } from "./model";
-import { fUSD } from "./list";
-import { RING_SIZE, fExact, rctWords, seatWords, slotsOf, unlockOf } from "./insp";
-import { ASK_GAP_S, fUTC, laneState, lockWords, measuresOf, plural, sightedWords, type ChainTx, type LaneState, type Tracked } from "./track";
+import { fUSD, seenBy } from "./list";
+import { RING_SIZE, fExact, filledOf, rctWords, seatWords, slotsOf, unlockOf } from "./insp";
+import { agesOf } from "./pics";
+import { ASK_GAP_S, agoWords, fUTC, laneState, lockWords, measuresOf, plural, seenAt, type ChainTx, type LaneState, type Rings, type Tracked } from "./track";
 import { Chip, Copy, Tier } from "./bits";
 import { Funnel } from "./Funnel";
-import { Ask, Hash, Note, Repro, Row, Rows, Sheet, type Facts } from "./Sheet";
+import { NOT_READ, Pics, Receipt } from "./Pics";
+import { Ask, Hash, Note, Repro, Row, Rows, Sheet, useWeighed, type Facts } from "./Sheet";
 
-const NOT_READ = "not read";
+const ASKING = "asking the node";
+const UNREAD = "could not be read";
+/**
+ * What is known of a lock of its own while its record is not here. Each is as long as `spendable since #3,700,122`, and the
+ * type has one width: so no line comes or goes with the record.
+ */
+const LOCK: Record<string, string> = { [ASKING]: "its lock is being read now", [UNREAD]: "its lock could not be read", [NOT_READ]: "its lock was not read here" };
+const NO_LIST = "no block list to count from";
+/** What the node is asked for holds for hidden amounts only. */
+const OLD_KIND = "not given for one from before RingCT";
 /** Public, and too long to read: both ends are enough to compare. */
 const short = (hex: string | null): string => (hex === null ? DASH : `${hex.slice(0, 8)}…${hex.slice(-4)}`);
 const MOST_KEYS = 4;
@@ -59,11 +74,17 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
   if (asked?.got && typeof asked.got === "object") told.current = asked.got;
   const chain = told.current;
 
-  const state = laneState(t, asked, { ...follow.chain, now, unlock, ref: refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
+  const found = laneState(t, asked, { ...follow.chain, now, unlock, ref: refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
+  /** Neither the pool's list nor a block's says whether it has a lock of its own, so ten confirmations do not make it unlocked. */
+  const unread = !chain && t.lock === null;
+  const unsure = unread && found.kind === "unlocked";
+  const state: LaneState = unsure ? { ...found, kind: "mined", conf: found.need } : found;
   const modelled = answer ? answer.model !== null : true;
-  const u = unlockOf(t, state, { newest, now, ref: refS, modelled });
-  const m = measuresOf(t, asked);
-  const row = t.last?.row;
+  const u = unlockOf(t, state, { newest, now, ref: refS, modelled, unread });
+  const block = useWeighed(f, t.height);
+  const mine = block?.find((r) => r.txid === id) ?? null;
+  const m = measuresOf(t, asked, mine);
+  const row = mine ?? t.last?.row;
   // the lane asks about what it follows, and asks again; about any other one nobody does
   const words = n ? state.words : state.kind === "failed" ? "the read failed" : state.kind === "asking" && !asked?.busy ? "not looked up yet" : state.words;
   const { conf, need } = state;
@@ -74,29 +95,54 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
   const fee = row?.fee ?? chain?.fee ?? null;
   const ins = chain?.inputs ?? row?.inputs ?? null;
   const outs = chain?.outputs ?? row?.outputs ?? null;
-  const seen = t.last ? t.last.row.seen : (chain?.received ?? null);
+  const seen = seenAt(t, chain?.received ?? null, reads.first);
   const reward = chain?.coinbase === true;
-  const rings = chain ? chain.spends.map((s) => s.ring ?? RING_SIZE) : Array.from({ length: ins ?? 0 }, () => RING_SIZE);
+  const paid = chain?.pays?.reduce((a, b) => a + b, 0) ?? null;
+  const spends = chain?.spends ?? null;
+  const rings = React.useMemo(() => spends?.map((s) => s.ring ?? RING_SIZE) ?? Array.from({ length: ins ?? 0 }, () => RING_SIZE), [spends, ins]);
   const tags = chain ? chain.outs.map((o) => o.tag) : Array.from({ length: outs ?? 0 }, () => null);
 
-  const wait = asked && !asked.busy ? Math.max(0, Math.ceil(ASK_GAP_S - (now - asked.at))) : 0;
+  // where its ring members come from is asked for once, and only when its id was named already
+  const old = chain?.rct === 0;
+  const ringed = chain !== null && !reward && !old;
+  const heard = look.rings.get(id);
+  const due = ringed && !heard;
+  const { readRings } = look;
+  const fits = React.useCallback((r: Rings) => newest === null || agesOf(r, rings, newest, t.height) !== null, [rings, newest, t.height]);
+  React.useEffect(() => {
+    if (due) readRings(id, fits);
+  }, [due, id, fits, readRings]);
+  const members = heard?.got && typeof heard.got === "object" ? heard.got : null;
+  const ages = React.useMemo(() => members && agesOf(members, rings, newest, t.height), [members, rings, newest, t.height]);
+  const lost = ringed && (heard?.got === "failed" || heard?.got === "none");
+
   // one that nobody follows and that left the pool can be asked about again: its block is not known
-  const offer = !chain || (!mined && !t.here && !n && state.kind !== "pool");
-  const say = asked?.busy
-    ? ""
-    : asked?.got === "failed" || (asked && asked.got === null)
-      ? "the read failed"
-      : asked?.got === "none"
-        ? "this node knows it neither in its pool nor in a block"
-        : chain
-          ? "read from the node"
-          : "";
+  const again = !chain || (!mined && !t.here && !n && state.kind !== "pool");
+  const going = due || (ringed && heard?.got === null);
+  const busy = going || (again && asked?.busy === true);
+  const offer = again || busy || lost;
+  const since = again ? asked?.at : heard?.at;
+  const wait = offer && !busy && since !== undefined ? Math.max(0, Math.ceil(ASK_GAP_S - (now - since))) : 0;
+  const say =
+    going || asked?.busy
+      ? ""
+      : asked?.got === "failed" || (asked && asked.got === null)
+        ? "the read failed"
+        : asked?.got === "none"
+          ? "this node knows it neither in its pool nor in a block"
+          : lost
+            ? "ring ages failed"
+            : chain
+              ? "read from the node"
+              : "";
+  /** What stands where its own record would, while that is not here. */
+  const blank = asked?.busy ? ASKING : asked ? UNREAD : NOT_READ;
 
   return (
     <Sheet
       kind="transaction"
       src="node"
-      state={state.kind === "unlocked" ? "unlocked" : mined ? `${conf === null ? DASH : fI(conf)} conf` : state.now ? `0-conf${m.tier ? ` · ${m.tier}` : ""}` : ""}
+      state={state.kind === "unlocked" ? "unlocked" : mined ? `${found.conf === null ? DASH : fI(found.conf)} conf` : state.now ? `0-conf${m.tier ? ` · ${m.tier}` : ""}` : ""}
       titleId={titleId}
       title={
         <>
@@ -147,13 +193,15 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
           </b>
           {state.kind === "unlocked"
             ? ` · spendable since ${u.at}`
-            : mined
-              ? ` · mined in ${height}${conf === null ? "" : need === Infinity ? " · its lock is a date" : ` · ${fI(need - conf)} more`}`
-              : pending && answer
-                ? ` · ${seatWords(answer, id)}${modelled ? ` · lands in ${blockName(row?.block ?? null)}` : ""}`
-                : ` · ${words}`}
+            : unsure
+              ? ` · ${LOCK[blank]}`
+              : mined
+                ? ` · mined in ${height}${conf === null ? "" : need === Infinity ? " · its lock is a date" : ` · ${fI(need - conf)} more`}`
+                : pending && answer
+                  ? ` · ${seatWords(answer, id)}${modelled ? ` · lands in ${blockName(row?.block ?? null)}` : ""}`
+                  : ` · ${words}`}
         </span>
-        <span>{need === Infinity ? "spendable at that date" : `spendable at ${fI(need)}`}</span>
+        <span>{need === Infinity ? "spendable at that date" : unsure ? `${fI(need)} at the least` : `spendable at ${fI(need)}`}</span>
       </p>
       <dl className="mm-k4">
         {(
@@ -174,12 +222,46 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
         <Chip src="model" />{" "}
         {state.kind === "unlocked"
           ? "nothing is left to wait for"
-          : need === Infinity
-            ? "its lock is a date, so no block brings it closer"
-            : refS === null
-              ? "no time a block is known"
-              : `${fClk(refS)} a block, ${f.refWords}${u.span === DASH ? "" : " · each block is memoryless, so the span widens with every block still needed"}`}
+          : unsure
+            ? "if it has none, it is unlocked"
+            : need === Infinity
+              ? "its lock is a date, so no block brings it closer"
+              : refS === null
+                ? "no time a block is known"
+                : `${fClk(refS)} a block, ${f.refWords}${u.span === DASH ? "" : " · each block is memoryless, so the span widens with every block still needed"}`}
       </p>
+
+      <h3>pictures · what the chain says of it</h3>
+      <Pics
+        id={id}
+        parts={filledOf(state, unlock)}
+        hard={state.kind === "unlocked" ? 1 : unsure ? 0.9 : (conf ?? 0) / need}
+        done={state.kind === "unlocked"}
+        waits={state.kind === "unlocked" ? "unlocked, and complete" : conf === null ? "nobody here knows how many confirmations it has" : need === Infinity ? "locked until a date" : `${fI(conf)} of ${fI(need)} confirmations${unsure ? `, ${LOCK[blank]}` : ""}`}
+        reward={reward}
+        rings={rings}
+        blank={blank}
+        ages={ages ?? (old ? OLD_KIND : going ? ASKING : members && newest === null ? NO_LIST : heard ? UNREAD : blank)}
+        cut={members?.cut === true}
+        old={old}
+        fee={fee}
+        outs={outs}
+        keys={chain && chain.outs}
+        among={mined ? (block ?? `mined in ${height}`) : pending && answer ? answer : words}
+      />
+
+      <Ask
+        name="tx"
+        label={offer ? (lost || (asked && !asked.busy) ? "read it again" : "read it from the node") : null}
+        busy={busy}
+        wait={wait}
+        onAsk={() => {
+          if (again) void look.tx(id);
+          if (lost) readRings(id, fits);
+        }}
+      >
+        {say || (offer && !busy ? "This names the id to this site's server." : "")}
+      </Ask>
 
       <Rows>
         <Row k="rate" label="fee rate">
@@ -217,12 +299,20 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
           )}
         </Row>
         <Row k="seen" label="first seen">
-          {seen === null ? DASH : sightedWords(t, asked ?? (chain ? { at: 0, newest: null, got: chain, busy: false } : undefined), now)}
-          <Note>{seen !== null ? fUTC(seen) : t.last ? "nobody here saw it arrive" : "not seen pending here"}</Note>
+          {seen.at === null ? DASH : `${seenBy(seen.by)} ${agoWords(seen, now)}`}
+          <Note>{seen.at !== null ? fUTC(seen.at) : t.last ? "nobody here saw it arrive" : "not seen pending here"}</Note>
         </Row>
         <Row k="amount" label="amount">
           {reward ? (
-            "public in a miner's own transaction, but not read here"
+            <>
+              {paid === null ? DASH : `${fExact(paid)} XMR`} in all
+              <Note>{outs === null ? "to an unknown number of outputs" : `to ${plural(outs, "output")}`}</Note>
+            </>
+          ) : old ? (
+            <>
+              {NOT_READ}
+              <Note>public, because it is from before RingCT</Note>
+            </>
           ) : (
             <>
               <span className="mm-fog" aria-hidden="true" /> <span className="mm-f">hidden by RingCT: fog means private, not missing</span>
@@ -263,20 +353,23 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
           {need > unlock && need !== Infinity ? <Note>the first block that may spend it</Note> : null}
         </Row>
       </Rows>
-      <Ask name="tx" label={offer ? (asked && !asked.busy ? "read it again" : "read it from the node") : null} busy={asked?.busy === true} wait={offer ? wait : 0} onAsk={() => void look.tx(id)}>
-        {say || (offer && !asked?.busy ? "This names the id to this site's server." : "")}
-      </Ask>
-
       {rings.length && tags.length ? (
         <>
           <h3>ring funnel · {plural(rings.reduce((a, b) => a + b, 0), "strand")} enter and none is marked</h3>
-          <Funnel rings={rings} tags={tags} fee={fee} />
-          <p className="mm-why">Every strand is as wide as the next, because amounts are hidden. The fee is the only public number.</p>
+          <Funnel rings={rings} tags={tags} fee={fee} old={old} />
+          <p className="mm-why">
+            {old ? "Every strand is as wide as the next. The amounts are public, as it is from before RingCT, and not read here." : "Every strand is as wide as the next, because amounts are hidden. The fee is the only public number."}
+          </p>
         </>
       ) : null}
 
+      {state.kind === "unlocked" ? <Receipt id={id} line={`unlocked\u00a0· spendable\u00a0· mined in\u00a0${height}\u00a0· receipt art from the txid`} /> : null}
+
       <Repro path={`/api/xmr/tx/${id}`}>
-        The node&apos;s own record of this transaction: its fee, its size in bytes, its rings, its key images and its one-time keys. It holds no weight and no amount.
+        {reward
+          ? "The node's own record of this transaction: its size in bytes, its one-time keys and what each of them was paid. It holds no weight."
+          : "The node's own record of this transaction: its fee, its size in bytes, its rings, its key images and its one-time keys. It holds no weight and no amount."}
+        {ringed ? " How old its ring members are is at the same address, with decoys in place of tx." : null}
       </Repro>
     </Sheet>
   );

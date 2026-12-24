@@ -12,6 +12,7 @@
  */
 
 import { DASH, fAge, fI, fKB, isCount, isObj, isPos, sameFields } from "./model.ts";
+import type { Asked, Tracked } from "./track.ts";
 
 /** `14:03` */
 export const fHM = (t: number): string => new Date(t * 1000).toISOString().slice(11, 16);
@@ -212,6 +213,53 @@ export function pastGaps(gaps: StrataArt["gaps"], x0: number, x1: number, y: num
 export const stratumAt = (parts: readonly Stratum[], t: number): Stratum | undefined => parts.find((p) => t < p.to) ?? parts[parts.length - 1];
 /** It names a part of the window for as long as that is in it. */
 export const stratumId = (p: Stratum): string => (p.m ? String(p.m.t) : `-${p.from}`);
+
+/** The way of a transaction through the pool, on the ground of the strata: from first seen to its end, or to now. */
+export interface Stay {
+  x0: number;
+  x1: number;
+  /** Where it begins, and where it ends, is known and in the picture. There the line has a mark. */
+  from: boolean;
+  to: boolean;
+  words: string;
+  /** Where the words begin, px. Null where they have no room. */
+  left: number | null;
+}
+/** Until when it was there, and what is known of that time. Null while it is pending. */
+export type Until = { t: number; how: "mined" | "left" | "last list" } | null;
+/**
+ * `got`: what the node said last of it. `mined`: the time of its block. `list`: when the newest list of the pool came, if
+ * that is too long ago to speak of now. Undefined where nobody here can say until when it was there.
+ */
+export function untilOf(t: Tracked, got: Asked["got"], mined: number | null, list: number | null): Until | undefined {
+  if (t.height !== null) return mined === null ? undefined : { t: mined, how: "mined" };
+  if (t.left !== null) return { t: t.left, how: "left" };
+  if (t.here) return list === null ? null : { t: list, how: "last list" };
+  return got && typeof got === "object" ? null : undefined;
+}
+/** A character of the 12 px mono face, and the least that a line is long before it has words, px. */
+const [CH, WORTH] = [7.2, 150];
+/**
+ * `n`: its number in the lane. The window of `span` seconds ends at `end` and is `w` px wide. `clear`: so much of it is
+ * taken at the left, where the words would stand. Null where nothing of it is in the window, or nobody knows since when.
+ */
+export function stayOf(n: number, seen: { at: number | null; longer: boolean }, until: Until, end: number, span: number, w: number, clear = 0): Stay | null {
+  if (seen.at === null) return null;
+  const x = (t: number) => acrossOf(t, end, span) * w;
+  const a = x(seen.at);
+  // a miner's clock can be behind the one that saw it. What is there now ends beside the dot that is now
+  const b = Math.max(a, until ? x(until.t) : w - 10);
+  if (b < 0) return null;
+  const [x0, x1] = [Math.min(w, Math.max(0, a)), Math.min(w, b)];
+  const words = `tracked ${n} · seen → ${until?.how ?? "now"}`;
+  const wide = words.length * CH + 8;
+  const most = w - 5 - wide;
+  const left = x1 - x0 > WORTH && clear <= most ? Math.min(most, Math.max(clear, (x0 + x1 - wide) / 2)) : null;
+  return { x0, x1, from: a >= 0 && !seen.longer, to: until !== null && until.how !== "last list", words, left };
+}
+/** The same for a reader who does not see it: `Tracked 2: first seen 14:03, mined 14:21` */
+export const stayWords = (n: number, seen: { at: number; longer: boolean }, until: Until): string =>
+  `Tracked ${n}: first seen ${fHM(seen.at)}${seen.longer ? " or before" : ""}, ${until ? `${until.how === "last list" ? "in the last list" : until.how} ${fHM(until.t)}` : "pending now"}`;
 
 /* ══ /api/feeds?src=chainrecord ═══════════════════════════════════════════ */
 

@@ -7,11 +7,12 @@
  *
  * WHAT NOBODY RECORDED IS AN EM-DASH, and a zero is a zero. Nothing here guesses a
  * weight: a node does not say what a mined transaction weighs, so the page knows it
- * only for those it saw pending. A projected block's figures are the model's own.
+ * for those it saw pending, and for all of a block where this site's server has worked
+ * them out (`Weights`). A projected block's figures are the model's own.
  */
 
-import { DASH, FORECAST_BLOCKS, fClk, fI, fKB, tierRank, type FeeRow, type QueueAnswer, type QueueBlock, type QueueRow, type QueueTier, type RecordFeed } from "./model.ts";
-import { fSpan, plural, type LaneState, type Tracked } from "./track.ts";
+import { DASH, FORECAST_BLOCKS, fClk, fI, fKB, tierRank, type FeeRow, type QueueAnswer, type QueueBlock, type QueueRow, type QueueTier, type RecordFeed, type TierLabel } from "./model.ts";
+import { fSpan, plural, type LaneState, type Tracked, type Weights } from "./track.ts";
 
 /* ── formats ───────────────────────────────────────────────────────────── */
 
@@ -61,10 +62,15 @@ export interface Unlock {
   when: string;
   span: string;
 }
-/** What is still needed, for a transaction in state `st`. `ref`: seconds a block, the page's mean or the target. */
-export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; now: number; ref: number | null; modelled: boolean }): Unlock {
+/**
+ * What is still needed, for a transaction in state `st`. `ref`: seconds a block, the page's mean or the target. `unread`:
+ * nobody has read whether it has a lock of its own. Then a mined one needs so many or more, and once these are there nobody can say.
+ */
+export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; now: number; ref: number | null; modelled: boolean; unread?: boolean }): Unlock {
   const none: Unlock = { needs: DASH, at: DASH, when: DASH, span: DASH };
   const { conf, need } = st;
+  const more = s.unread === true && t.height !== null;
+  if (more && conf !== null && conf >= need) return none;
   if (st.kind === "unlocked") return { ...none, needs: "done", at: need === Infinity ? DASH : `#${fI((t.height as number) + need - 1)}`, when: "now" };
   if (need === Infinity) return { ...none, needs: "its date", when: `in ${fSpan((t.lock as number) - s.now)}` };
   let blocks: number;
@@ -81,7 +87,7 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
     at = s.newest + blocks;
   }
   return {
-    needs: plural(blocks, "block"),
+    needs: more ? `${fI(blocks)} or more` : plural(blocks, "block"),
     at: `#${fI(at)}`,
     when: s.ref === null ? DASH : `~${fDur(blocks * s.ref)}`,
     span: s.ref === null ? DASH : fBand(gq(blocks, -Z, s.ref), gq(blocks, Z, s.ref)),
@@ -94,10 +100,12 @@ export interface Slot {
   /** The last three digits of the block that fills it, where that is one block; `+2` while it is projected into one; or "". */
   label: string;
 }
+/** How many of `unlock` parts are filled: one per confirmation, or per tenth of a longer lock. None without a known number. */
+export const filledOf = ({ conf, need, kind }: LaneState, unlock: number): number => (kind === "unlocked" ? unlock : Math.floor((unlock * (conf ?? 0)) / need));
 /** `unlock` slots: one per confirmation, or per tenth of a longer lock. */
 export function slotsOf(t: Tracked, st: LaneState, unlock: number, modelled: boolean): Slot[] {
   const { conf, need, kind } = st;
-  const filled = kind === "unlocked" ? unlock : Math.floor((unlock * (conf ?? 0)) / need);
+  const filled = filledOf(st, unlock);
   const b = seatedIn(t, st, modelled);
   return Array.from({ length: unlock }, (_, i) => {
     const state = kind === "unlocked" ? "done" : i < filled ? "on" : i === filled && conf !== null ? "cur" : "";
@@ -210,6 +218,18 @@ export function intervalWords(at: number | null, before: number | null): string 
   return at >= before ? fClk(at - before) : `−${fClk(before - at)}`;
 }
 
+/** The tier of a rate, by the node's own four in the pool's answer: from the second on, each begins at its rate. */
+export const tierAt = (rate: number | null, tiers: readonly QueueTier[] | null): TierLabel | null =>
+  rate === null || !tiers ? null : (tiers.at(tiers.slice(1).findIndex((t) => rate < t.rate))?.tier ?? null);
+/** Every transaction of a block whose weights are known, as a row of the pool's answer, highest fee first. */
+export const weighedRows = (ids: readonly string[], w: Weights, tiers: readonly QueueTier[] | null): QueueRow[] =>
+  w.rows
+    .map(({ weight, fee, inputs, outputs }, i) => {
+      const rate = fee === null ? null : fee / weight;
+      return { txid: ids[i], weight, fee, rate, tier: tierAt(rate, tiers), seen: null, block: null, inputs, outputs };
+    })
+    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
+
 /** What a block holds of what the page saw pending. */
 export interface Mosaic {
   /** Highest fee first. */
@@ -228,10 +248,14 @@ export function mosaicOf(ids: readonly string[], saw: { get(id: string): QueueRo
   rows.sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
   return { rows, rest: weight - known, enough: known * 2 >= weight };
 }
-/** Why there is none although the block's list and weight are known: `seen` of its `all` transactions were seen pending, and that is less than half of its weight. */
-export function fewWords(seen: number, all: number): string {
+/**
+ * Why there is none although the block's list and weight are known: `seen` of its `all` transactions were seen pending,
+ * and that is less than half of its weight. `lost`: what they weigh could be known, but the read of it failed.
+ */
+export function fewWords(seen: number, all: number, lost = false): string {
   if (seen === all) return "This page saw all of its transactions pending, but they are less than half of its weight: the rest is the miner's own. So there is no mosaic.";
   const saw = seen ? `saw ${fI(seen)} of its ${fI(all)} transactions pending, less than half of its weight` : all === 1 ? "did not see its transaction pending" : `saw none of its ${fI(all)} transactions pending`;
+  if (lost) return `This page ${saw}. Without ${all === 1 ? "its weight" : "their weights"} there is no mosaic.`;
   return `This page ${saw}. A node does not say what a mined one weighs, so there is no mosaic.`;
 }
 
@@ -255,7 +279,7 @@ export interface Tile {
   /** What stands on it, where there is room. */
   name?: string;
 }
-const rankOf = (r: QueueRow): number | null => (r.tier === null ? null : tierRank(r.tier));
+export const rankOf = (r: QueueRow): number | null => (r.tier === null ? null : tierRank(r.tier));
 
 /** Columns of the mosaic. Each is 1 wide and 1 high. */
 export const MOSAIC_COLS = 40;
