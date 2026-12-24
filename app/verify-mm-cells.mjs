@@ -19,7 +19,7 @@
      §13 the reads — each at its pace, and none for a cell that is far from the screen
      §14 drawing — nothing off the screen, no animation frame, nothing that moves
      §16 the fee weather — against a reckoning of this file's own, and when it stands
-     §17 the missing times — one more reading of the record, and never two within a minute
+     §17 the missing times — the record is read again, three times at most and never twice within a minute
      §18 `fast` — its colour in every place that has a tier's
      §19 what a frame of the weather takes, with the machine to itself
      §15 hygiene over every load
@@ -1304,14 +1304,27 @@ section(null, ...[1440, 390].map((width) => async ({ ok, same }) => {
     return out;
   }), Object.values(SKY));
   ok(lies.every(([good, bad]) => good > 200 && bad === 0), `${width} px: at every one of ${sum(lies.map(([n]) => n))} points of the three cells the streaks lie on the cell's own ground and under everything else in it`, say(lies));
-  // both at one go, so that nothing else can change in between
-  const [parts, moved] = await page.evaluate(() => {
-    const boxes = () => [...document.querySelectorAll('.mm *')].filter((e) => !e.closest('.mm-sky, .mm-wx')).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('class') ?? e.tagName, r.left, r.top, r.width, r.height].join(' '); }), was = boxes();
-    document.head.appendChild(document.createElement('style')).textContent = '.mm .mm-sky, .mm .mm-wx { display: none }';
-    const now = boxes();
-    return [now.length, was.filter((x, i) => x !== now[i])];
-  });
-  ok(parts > 500 && moved.length === 0, `${width} px: with them and without, each of the ${parts} parts of the page is at the same place and as big`, say(moved));
+  const feet = [];
+  for (const px of width === 390 ? [390, 320, 700] : [1440, 1136]) {
+    await page.setViewportSize({ ...page.viewportSize(), width: px });
+    await pause(page, 100);
+    // with them and without at one go, so that nothing else can change in between
+    feet.push(await page.evaluate((px) => {
+      const boxes = () => [...document.querySelectorAll('.mm *')].filter((e) => !e.closest('.mm-sky, .mm-wx')).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('class') ?? e.tagName, r.left, r.top, r.width, r.height].join(' '); }), was = boxes();
+      const line = document.createRange(), [says, stop, cell] = ['.mm-wx span', '.mm-wx button', '.mm-tiers'].map((s) => document.querySelector(s).getBoundingClientRect());
+      line.selectNodeContents(document.querySelector('[data-mm-tiers-note]'));
+      const note = [...line.getClientRects()].at(-1), beside = says.top < note.bottom - 4;
+      const clear = (beside ? says.left - note.right >= 12 : says.top > note.bottom - 1 && says.bottom < cell.bottom - 1) && stop.left >= says.right && Math.abs(cell.right - stop.right - 9) < 0.5;
+      const none = document.head.appendChild(document.createElement('style'));
+      none.textContent = '.mm .mm-sky, .mm .mm-wx { display: none }';
+      const now = boxes();
+      none.remove();
+      return { px, parts: now.length, moved: was.filter((x, i) => x !== now[i]), where: beside ? 'beside' : 'under', clear };
+    }, px));
+  }
+  const wides = feet.map((f) => f.px).join(', ');
+  ok(feet.every((f) => f.parts > 500 && f.moved.length === 0), `${wides} px: with them and without, each of the ${feet[0].parts} parts of the page is at the same place and as big`, say(feet));
+  ok(feet.every((f) => f.clear) && say(feet.map((f) => f.where)) === say(width === 390 ? ['under', 'under', 'beside'] : ['beside', 'under']), `${wides} px: what they say stands at the right end of the tiers' last line, and where there is no room for both under it, clear of its letters`, say(feet.map((f) => [f.px, f.where, f.clear])));
   await ctx.close();
 }));
 
@@ -1431,29 +1444,73 @@ section(null, async ({ ok, same }) => {
   }
   same(run, ways.map(() => ['1,0,pause the streaks', '0,1,play the streaks', true, '', true, '1,0,pause the streaks', true, true, true]), `${width} px, ${ways.map(([how]) => how).join(' and ')}: \`pause\` stops all three where they are, without another drawing, \`play\` goes on from there, the button's name says which of the two it does, and nothing is written into the browser`);
   await ctx.close();
-}));
+}), async ({ same }) => {
+  const w = world({ median: 2_075_000 }), { ctx, page } = await sky(w), few = await blown(page, 0.2), lots = await due(page, 1);
+  // pressed in the page itself, at the first drawing in which there are neither as many as before nor as many as there will be
+  const cut = page.evaluate(([few, lots, STOP]) => new Promise((pressed) => {
+    const next = () => {
+      const all = Object.values(window.__sky), n = all.map((l) => l.at(-1).strokes.reduce((n, s) => n + s.n, 0));
+      if (n.some((x, i) => x < few[i].n + 1)) return window.__nextFrame(next);
+      const was = [all.map((l) => l.length), n, n.every((x, i) => x < lots[i].n - 1)];
+      document.querySelector(STOP).click();
+      pressed(was);
+    };
+    next();
+  }), [few, lots, STOP]);
+  w.median = 415_000;
+  await told(page, '.mm-wx span', pending(100));
+  const [drawn3, n, between] = await cut;
+  await pause(page, 100);
+  const stand = [await drawings(page), await many(page)];
+  await press(page, STOP);
+  await blown(page, 1);
+  const first = await page.evaluate((from) => Object.values(window.__sky).map((l, i) => l[from[i]].strokes.reduce((n, s) => n + s.n, 0)), drawn3);
+  same([between, stand, first, (await many(page)).every((x, i) => near(x, lots[i].n, 1))], [true, [drawn3, n], n, true], 'pressed on the way from 0.2 blocks to a whole one, `pause` leaves them as they are at that moment, and `play` takes them on from there to the whole one');
+  await ctx.close();
+});
 
 /* ══ §17 · the missing times ══════════════════════════════════════════════ */
-/** What the recorder knows: all twelve but these. */
+/** What the recorder knows: all but these. */
 const knows = (...ns) => firstOf({ since: T0 - 7_200, rows: [...QROWS, { n: 7 }].filter((r) => !ns.includes(r.n)).map((r) => [id(r.n), T0 - 640]) });
+/** The record as it comes over the site's edge, which gives an answer again for 30 s, and for 120 s more while it fetches the next one (`poolrecord` in api/feeds.js). `known`: what the recorder knows at so many seconds. */
+const edged = (w, known) => {
+  let kept;
+  return Object.defineProperty(Object.assign(w, { now: 0 }), 'first', { get: () => {
+    const was = kept, age = was ? w.now - was.at : Infinity;
+    if (age > 30) kept = { at: w.now, first: known(w.now) };
+    return (age > 150 ? kept : was).first;
+  } });
+};
 const unseen = (rows) => rows.map((r) => ({ ...r, seen: null }));
 const ages = (page, ...ns) => Promise.all(ns.map((n) => text(page, `${row(n)} .mm-c-age`)));
 const readings = (log) => asks(log, 'poolrecord&res=1m');
-section('§17 · the missing times — the record is read once more, a minute after it was read', async ({ same }) => {
-  // the strata are far. 1 and 2 have come since the recorder's last minute, and it never sees 2. The list is a part of the pool: of a whole one the page would know itself when a later one came
-  const w = world({ answer: { receive_time_source: 'first_seen' }, complete: false, rows: unseen(QROWS), first: knows(1, 2, 7) }), { ctx, page, log } = await open(w), run = [];
+/** Goes to `s` seconds, waits for as many readings as are due by then, and as long again as the page takes to ask for one more. */
+const due17 = async (page, log, s, due) => { await at(page, s); for (let i = 0; i < 40 && readings(log) < due; i++) await page.waitForTimeout(100); await mid(page); return [s, readings(log)]; };
+section('§17 · the missing times — the record is read again a minute after it was read, and three times at most', async ({ same }) => {
+  // the strata are far. The recorder looks at 20 s, 80 s and so on: 1 has come just before the page opened, 7 comes after 240 s, and it never sees 2. The list is a part of the pool: of a whole one the page would know itself when a later one came
+  const w = edged(world({ answer: { receive_time_source: 'first_seen' }, complete: false, rows: unseen(QROWS) }), (s) => knows(2, ...(s < 20 ? [1] : []), ...(s < 260 ? [7] : [])));
+  const { ctx, page, log } = await open(w), run = [], late = { n: 7, block: 1, w: 9_000, rate: 990_000, tier: 'fastest' };
   await ready(page);
   await told(page, `${row(3)} .mm-c-age`, '10 m');
-  const look = async (s, due, o = {}) => { Object.assign(w, o); await at(page, s); for (let i = 0; i < 40 && readings(log) < due; i++) await page.waitForTimeout(100); await mid(page); run.push([s, readings(log), ...(await ages(page, 1, 2))]); };
+  const look = async (s, due, rows) => { w.now = s; if (rows) { await at(page, s); w.rows = unseen(rows); await answers(page, w, 1); } run.push([...(await due17(page, log, s, due)), ...(await ages(page, 1, 2, 7))]); };
+  for (const [s, due] of [[1, 1], [59, 1], [60, 2], [119, 2], [120, 3], [179, 3], [180, 4], [240, 4]]) await look(s, due);
+  await look(250, 5, [...QROWS.filter((r) => r.n !== 2), late]);
+  await look(310, 6); await look(370, 7);
+  await look(431, 7, [...QROWS, late]);
+  same(run, [[1, 1, '—', '—', null], [59, 1, '—', '—', null], [60, 2, '—', '—', null], [119, 2, '—', '—', null], [120, 3, '12 m', '—', null], [179, 3, '13 m', '—', null], [180, 4, '13 m', '—', null], [240, 4, '14 m', '—', null], [250, 5, '14 m', null, '—'], [310, 6, '15 m', null, '—'], [370, 7, '16 m', null, '16 m'], [431, 7, '17 m', '—', '17 m']], "over the site's edge, which gives an answer again, one that had just come when the page opened has its time from the third reading, two minutes after the first, and so has one that comes later. One that the record does not know is looked for three times, a minute apart, and not again, also when it left the list and is back");
+  await ctx.close();
+}, async ({ same }) => {
+  const w = edged(world({ answer: { receive_time_source: 'first_seen' }, rows: unseen(QROWS) }), (s) => knows(...(s < 20 ? [1] : [])));
+  const { ctx, page, log } = await open(w), run = [];
+  await ready(page);
+  await told(page, `${row(3)} .mm-c-age`, '10 m');
+  const look = async (s, due) => { w.now = s; run.push([...(await due17(page, log, s, due)), ...(await ages(page, 1))]); };
   await look(1, 1);
-  await look(59, 1, { first: knows(2, 7) });
-  await look(60, 2);
-  for (const s of [119, 120, 181]) await look(s, 2);
-  // another one without a time: the last reading is over a minute old, so there is one more. And no more than that
-  await look(190, 3, { rows: unseen([...QROWS, { n: 7, block: 1, w: 9_000, rate: 990_000, tier: 'fastest' }]), first: knows(2) });
-  run.push(await ages(page, 7));
-  for (const s of [249, 250, 311]) await look(s, 3);
-  same(run, [[1, 1, '—', '—'], [59, 1, '—', '—'], [60, 2, '11 m', '—'], [119, 2, '12 m', '—'], [120, 2, '12 m', '—'], [181, 2, '13 m', '—'], [190, 3, '13 m', '—'], ['13 m'], [249, 3, '14 m', '—'], [250, 3, '14 m', '—'], [311, 3, '15 m', '—']], 'one that had just come when the page opened has its time a minute later, from a second reading. One that the record does not know is looked for once more and not again; for the next one without a time there is one more');
+  // another reader asks at 35 s, and by that the edge has a newer answer for this one
+  w.now = 35;
+  run.push(w.first.rows.length);
+  for (const [s, due] of [[59, 1], [60, 2], [121, 2], [182, 2]]) await look(s, due);
+  same(run, [[1, 1, '—'], QROWS.length, [59, 1, '—'], [60, 2, '11 m'], [121, 2, '12 m'], [182, 2, '13 m']], 'where another reader has asked in the meantime it has its time from the second reading, a minute after the first, and there is no third');
   await ctx.close();
 }, async ({ same }) => {
   const w = world({ answer: { receive_time_source: 'first_seen' }, rows: unseen(QROWS), first: knows() }), { ctx, page, log } = await open(w), run = [];
@@ -1466,14 +1523,14 @@ section('§17 · the missing times — the record is read once more, a minute af
   const w = world({ answer: { receive_time_source: 'first_seen' }, complete: false, rows: unseen(QROWS), first: knows(1, 2, 7) }), { ctx, page, log } = await open(w), run = [];
   await ready(page);
   await told(page, `${row(3)} .mm-c-age`, '10 m');
-  const look = async (s, due) => { await at(page, s); for (let i = 0; i < 40 && readings(log) < due; i++) await page.waitForTimeout(100); await mid(page); run.push([s, readings(log)]); };
+  const look = async (s, due) => run.push(await due17(page, log, s, due));
   await look(60, 2);
   await show(page, '.mm-strata'); await pause(page, 100);
   await look(70, 2); await look(119, 2); await look(120, 3); await look(179, 3); await look(180, 4);
   await top(page); await pause(page, 100);
   w.rows = unseen([...QROWS, { n: 7, block: 1, w: 9_000, rate: 990_000, tier: 'fastest' }]);
-  await look(200, 4); await look(239, 4); await look(240, 5); await look(301, 5);
-  same(run, [[60, 2], [70, 2], [119, 2], [120, 3], [179, 3], [180, 4], [200, 4], [239, 4], [240, 5], [301, 5]], 'with the strata near they read it once a minute, and the missing times take those readings; when they are gone again the next one without a time waits until a minute is over');
+  await look(200, 4); await look(239, 4); await look(240, 5); await look(299, 5);
+  same(run, [[60, 2], [70, 2], [119, 2], [120, 3], [179, 3], [180, 4], [200, 4], [239, 4], [240, 5], [299, 5]], 'with the strata near they read it once a minute, and the missing times take those readings; when they are gone again the next one without a time waits until a minute is over');
   await ctx.close();
 });
 

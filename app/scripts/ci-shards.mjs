@@ -95,7 +95,7 @@ export const CI_SHARDS = Object.freeze([
   // verify-mm-cells (~80s) here and moved verify-reduce (~40s) and verify-csp-dom (~10s)
   // to shards 1 and 5; ~445s in run 51492613271, before MM-5b moved verify-failure
   // (~10s) here; ~429s in run 51581736996, where verify-mm-cells took 61s, before the fee
-  // weather's checks of MM-5c came into it (~+35s) and verify-degraded (~27s) went to
+  // weather's checks of MM-5c came into it (~+44s) and verify-degraded (~27s) went to
   // shard 2; anchors: verify-hydrate 172s, verify-mobile 95s)
   Object.freeze([
     'node verify-hydrate.mjs',
