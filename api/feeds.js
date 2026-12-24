@@ -58,7 +58,7 @@
 //       and stored it, the longest waiting one first, up to ten minutes after it left the pool; `since`
 //       is the first run that kept them. It is null when the store has none, and `rule` says what `t` is
 //       when it has.
-//       Cache-Control: s-maxage=30, stale-while-revalidate=120 for 1m; s-maxage=300,
+//       Cache-Control: s-maxage=60, stale-while-revalidate=120 for 1m; s-maxage=300,
 //       stale-while-revalidate=1200 for 10m.
 //       Returns 200 + { source: "poolrecord", status: "unavailable", res, updatedAt: null, rule, fields, samples: [] }
 //       (and first: null for 1m) with s-maxage=30 when the store is empty, unconfigured, unreachable, or
@@ -928,7 +928,7 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
         "Cache-Control",
         resolution === "10m"
           ? "s-maxage=300, stale-while-revalidate=1200"
-          : "s-maxage=30, stale-while-revalidate=120"
+          : "s-maxage=60, stale-while-revalidate=120"
       );
       res.statusCode = 200;
       return res.end(JSON.stringify(env));

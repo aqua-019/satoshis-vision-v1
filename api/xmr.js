@@ -12,14 +12,21 @@
                                             is 404): 2 get_info, 1 get_block and 1
                                             get_transactions for every 100 of them,
                                             together 9.6 to 9.9 bytes for each byte
-                                            they have
+                                            they have. `locks` is which of them have an
+                                            `unlock_time`
      tx/<id>                                1 get_transactions. `coinbase_outputs`
                                             is what a miner's transaction pays, one
                                             by one
      decoys/<id>                            1 get_transactions, 1 get_outs, 2 get_info
    Otherwise 404 is a node's word: it does not have it, or it sends another one than the one
    asked for. When none answers it is 503, never cached. A node that gives no answer is followed
-   by the next, so what nobody answers reaches all of them.
+   by the next, so what nobody answers reaches all of them. A ring is 503 too when an amount in it
+   cannot be told, or when a member would not be older than the transaction.
+
+   Asked again (XMRIRISH-20261224-41): the six addresses that show the pool share one reading of it
+   for 3 seconds (sharedPool). What is said of the chain under a fixed address is held for as long
+   as its `s-maxage` (HELD, api/_held.js). Both go out with what is left of that time. All else is
+   asked for each time.
 
    One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/xmr/<path> as it is
    written here, then its parameters, each once, in their order and as they are printed:
@@ -34,6 +41,7 @@
 const { nodesFor, markNodeDown, markNodeUntrusted, markNodeUp, isNodeCold, REFERENCE_MAINNET } = require('./_nodes.js');
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('./_bounded.js');
 const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress, plainValues, whole, oneOf } = require('./_query.js');
+const { heldAnswers, onceAtATime, secondsLeft, withLeft } = require('./_held.js');
 const queueModel = require('./_queue.js');
 const { weightBatch, weighBlock } = require('./_weights.js');
 
@@ -588,6 +596,8 @@ function poolTxParts(t, tiers, firstSeenHere) {
 
    Routes absent from this table keep the handler's default `no-store` — that is
    deliberate for per-user/one-shot lookups (block/* but for its weights, health, stale).
+
+   Given again, an answer has what is left of its time (sharedPool, HELD).
 
    vercel.json declares no `Cache-Control` header rule for any `/api/*` path, so
    these are not overridden. */
@@ -1889,6 +1899,45 @@ async function handleMempoolSeat(txid, deps = {}) {
   return shapeSeat(await readPool(deps), txid);
 }
 
+/* ── One reading for all who ask (XMRIRISH-20261224-41) ────────────────────
+
+   The addresses that show the pool share a reading. Who asks while one is under way waits for it, and
+   who asks while it is still good gets it again. It is good for the fast tier's `s-maxage`, counted
+   from its end, and an answer made of it has no more than what is left of that. So none gets older
+   than one that was read for itself. With less than a whole second left the pool is read anew, and so
+   it is after a reading that threw.
+
+   The recorder is not one of them. It calls readPool, which asks the nodes every time. */
+const POOL_GOOD_FOR = 3;
+const POOL_GOOD_FOR_WITHOUT_LIST = 1;
+const readPoolOnce = onceAtATime();
+let lastPool = null; // { read, at, life }
+
+/* A reading, to be kept: without the nodes' own rows, which are most of it and which no shape looks
+   at, and with what is known of the nodes, and since when the pool is watched, as they are at its
+   end. These go on changing. */
+function finished({ rawTxs, listed, ...read }) {
+  return {
+    ...read,
+    emptyState: new Map(read.emptyState),
+    unsupportedState: new Map(read.unsupportedState),
+    firstSeenState: { since: read.firstSeenState.since },
+  };
+}
+
+/** `{ read, left }`: the shared reading, and a function that says how many seconds it is still good. */
+async function sharedPool() {
+  let first = false;
+  const good = lastPool !== null && secondsLeft(lastPool) >= 1;
+  const pool = good ? lastPool : await readPoolOnce('pool', async () => {
+    first = true;
+    const read = finished(await readPool());
+    lastPool = { read, at: Date.now(), life: read.listAvailable ? POOL_GOOD_FOR : POOL_GOOD_FOR_WITHOUT_LIST };
+    return lastPool;
+  });
+  return { read: pool.read, left: () => (first ? pool.life : Math.max(1, secondsLeft(pool))) };
+}
+
 async function handleFees() {
   const feeEst = await rpc('get_fee_estimate');
   /* No invented tiers. The old `|| [20000, 80000, 320000, 4000000]` fallback
@@ -2549,6 +2598,26 @@ function sendMissing(res, missing, notFound) {
   else res.status(503).json({ error: 'Node unavailable' });
 }
 
+/* A transaction's JSON with its long amounts as text. From 16 digits on one can be past 2^53, where
+   JSON.parse may make another number of it. */
+const longAmountsAsText = (json) => json.replace(/("amount"\s*:\s*)(\d{16,})/g, '$1"$2"');
+
+/* The amount that an input's ring is drawn from, as /get_outs wants it: 0 for RingCT outputs. Null
+   when nobody can tell, or when a number does not hold it. */
+function ringAmount(amount, version) {
+  if (typeof amount === 'string' && /^\d+$/.test(amount)) return String(Number(amount)) === amount ? Number(amount) : null;
+  if (Number.isInteger(amount) && amount >= 0) return Number.isSafeInteger(amount) ? amount : null;
+  return version === 2 ? 0 : null;
+}
+
+/* What is said of the chain under a fixed address. Not an address with an id, a hash or a height in
+   it: there is no end to those. */
+const HELD = new Set([
+  'tip', 'blocks/tip', 'network', 'blocks', 'block_intervals', 'network/hashrate', 'network/difficulty',
+  'emission', 'mining/pools', 'mining/pools/live',
+]);
+const held = heldAnswers();
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
@@ -2567,41 +2636,56 @@ module.exports = async function handler(req, res) {
   const asked = plainValues(typed.pairs, params);
   if (!asked || !plainBlock(sub)) { res.status(400).json({ error: UNKNOWN_ADDRESS }); return; }
 
+  if (HELD.has(sub)) await held.answer(JSON.stringify([sub, asked]), res, (out) => answer(sub, asked, out));
+  else await answer(sub, asked, res);
+};
+
+/* Answers the path `sub` with its parameters `asked`. Gives back false when it is an answer that no
+   node stands behind. */
+async function answer(sub, asked, res) {
   try {
     let data;
     let judged; // what the cache rule looks at, where that is not the body itself
+    let pool; // the shared reading, where it was made of that
+    let stands = true;
 
     if (sub === '' || sub === 'mempool') {
-      data = await handleMempool();
+      pool = await sharedPool();
+      data = shapeMempool(pool.read);
 
     } else if (sub === 'mempool/fees' || sub === 'fees') {
       data = await handleFees();
 
     } else if (sub === 'mempool/recent') {
-      const m = await handleMempool();
-      data = m.recent_txs;
+      pool = await sharedPool();
+      data = shapeMempool(pool.read).recent_txs;
 
     } else if (sub === 'mempool/projected') {
-      const m = await handleMempool();
+      pool = await sharedPool();
+      const m = shapeMempool(pool.read);
       data = m.projected_block;
       if (m.pool_complete === false) judged = m; // null because the list is a part, not because it failed: cached as ever
 
     } else if (sub === 'mempool/queue') {
-      data = await handleMempoolQueue();
+      pool = await sharedPool();
+      data = shapeQueue(pool.read);
 
     } else if (sub === 'mempool/seat' || sub.startsWith('mempool/seat/')) {
       const txid = sub.slice('mempool/seat/'.length);
       if (!/^[0-9a-f]{64}$/i.test(txid)) {
         res.status(400).json({ error: 'invalid txid' }); return;
       }
-      data = await handleMempoolSeat(txid.toLowerCase());
+      pool = await sharedPool();
+      data = shapeSeat(pool.read, txid.toLowerCase());
 
     } else if (sub === 'blocks') {
       data = await handleBlocks(asked.limit);
+      stands = data.length > 0;
 
     } else if (sub === 'blocks/tip') {
       const info = await getVerifiedTipInfo();
       data = info ? { height: info.height, hash: info.top_block_hash } : {};
+      stands = Boolean(info);
 
     } else if (sub === 'tip') {
       /* Lightweight tip-watch endpoint. One RPC call vs handleBlocks's 22+.
@@ -2616,6 +2700,7 @@ module.exports = async function handler(req, res) {
         target: typeof info?.target === 'number' && info.target > 0 ? info.target : null,
         difficulty: info?.difficulty || 0,
       };
+      stands = Boolean(info?.height);
 
     } else if (sub === 'block_intervals') {
       /* Average block interval over the last 100 blocks. Used by the explorer
@@ -2701,8 +2786,8 @@ module.exports = async function handler(req, res) {
          then issues a single batched /get_outs HTTP RPC to resolve all ring
          members across all inputs. ~200-500ms per call.
 
-         Note: /get_outs uses amount=0 for RingCT outputs (post-HF13 — every
-         modern Monero tx). Pre-RingCT outputs are not currently surfaced here. */
+         An output is counted among those of its own amount, so each member is asked for
+         within the amount that its input names. All RingCT outputs count as 0. */
       const decTxid = sub.slice('decoys/'.length);
       if (!/^[0-9a-f]{64}$/i.test(decTxid)) {
         res.status(400).json({ error: 'invalid txid' }); return;
@@ -2711,7 +2796,7 @@ module.exports = async function handler(req, res) {
       const { entry: decTx, missing } = await findTx(decTxid);
       if (!decTx) { sendMissing(res, missing, 'tx not found'); return; }
       let decJson;
-      try { decJson = typeof decTx.as_json === 'string' ? JSON.parse(decTx.as_json) : decTx.as_json; }
+      try { decJson = typeof decTx.as_json === 'string' ? JSON.parse(longAmountsAsText(decTx.as_json)) : decTx.as_json; }
       catch { res.status(500).json({ error: 'tx json parse failed' }); return; }
 
       const allDecInputs = (decJson?.vin || []).filter(v => v.key);
@@ -2722,20 +2807,24 @@ module.exports = async function handler(req, res) {
       } else {
         const allOutputs = [];
         for (let i = 0; i < decInputs.length; i++) {
+          const amount = ringAmount(decInputs[i].key.amount, decJson.version);
+          if (amount === null) { sendMissing(res, false); return; }
           const offs = decInputs[i].key.key_offsets || [];
           let cum = 0;
           for (let j = 0; j < offs.length; j++) {
             cum += Number(offs[j]);
-            allOutputs.push({ inputIdx: i, ringIdx: j, abs_idx: cum });
+            allOutputs.push({ inputIdx: i, ringIdx: j, amount, abs_idx: cum });
           }
         }
 
         const outsRes = await rpcHttp('/get_outs', {
-          outputs: allOutputs.map(o => ({ amount: 0, index: o.abs_idx })),
+          outputs: allOutputs.map(o => ({ amount: o.amount, index: o.abs_idx })),
           get_txid: false,
         });
         /* An age needs the output's height and the tip's. Without them this is no answer, and it
-           would be cached as one. */
+           would be cached as one. Nor is it one when a member is not older than the transaction:
+           what a ring is drawn from is in the chain before the block it is mined in, so another
+           output was read than the one meant. For a pending one the newest block counts. */
         const outs = outsRes?.outs;
         const whole = Array.isArray(outs) && outs.length === allOutputs.length
           && outs.every((o) => Number.isSafeInteger(o?.height) && o.height >= 0);
@@ -2744,6 +2833,8 @@ module.exports = async function handler(req, res) {
         const tipInfo = await getVerifiedTipInfoRetry();
         if (!tipInfo?.height) { sendMissing(res, false); return; }
         const tipHeight = tipInfo.height - 1;
+        const ownHeight = decTx.in_pool ? tipHeight : Math.min(decTx.block_height, tipHeight + 1);
+        if (!outs.every((o) => o.height < ownHeight)) { sendMissing(res, false); return; }
 
         const inputsResult = decInputs.map((_, i) => ({ inputIdx: i, ring: [] }));
         for (let k = 0; k < allOutputs.length; k++) {
@@ -2904,6 +2995,7 @@ module.exports = async function handler(req, res) {
         pools,
         timestamp: Date.now()
       };
+      stands = Boolean(networkInfo);
 
     } else if (sub === 'emission') {
       const info = await getVerifiedTipInfo();
@@ -2933,15 +3025,16 @@ module.exports = async function handler(req, res) {
     }
 
     const cc = cacheControlFor(sub, judged ?? data);
-    if (cc) res.setHeader('Cache-Control', cc);
+    if (cc) res.setHeader('Cache-Control', pool ? withLeft(cc, pool.left()) : cc);
 
     res.status(200).json(data);
+    return stands;
 
   } catch (err) {
     console.error('[api/xmr] error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
-};
+}
 
 module.exports.parseTransaction = parseTransaction;
 module.exports.txSizeFromEntry = txSizeFromEntry;
@@ -2956,7 +3049,8 @@ module.exports.noteFirstSightings = noteFirstSightings;
 module.exports.newFirstSeenState = newFirstSeenState;
 module.exports.handleMempool = handleMempool;
 /* D5 — the queue model's two routes and their shared read, for
-   api/_tests/verify-queue.mjs. */
+   api/_tests/verify-queue.mjs. Each of the three handlers reads the pool for
+   itself; the addresses share a reading (sharedPool). */
 module.exports.readPool = readPool;
 module.exports.shapeMempool = shapeMempool;
 module.exports.shapeQueue = shapeQueue;
@@ -3001,3 +3095,4 @@ module.exports.DEGRADED_HISTORY_S_MAXAGE = DEGRADED_HISTORY_S_MAXAGE;
 module.exports.handlePools = handlePools;
 module.exports.POOLS_CACHE_TTL_MS = POOLS_CACHE_TTL_MS;
 module.exports._resetPoolsCache = _resetPoolsCache;
+module.exports._resetHeld = () => { held.clear(); lastPool = null; };

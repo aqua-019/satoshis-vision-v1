@@ -15,7 +15,8 @@
  *
  * Every named case of the handoff (§3 item 7) is ONE assertion whose label
  * starts with its case ID (Q1…Q23), so the record can map them 1:1; X1…X8
- * are this gate's own additions, named the same way. A case's sub-checks are
+ * are this gate's own additions, named the same way. Q24 and Q25 belong to
+ * XMRIRISH-20261224-41: one reading for all who ask. A case's sub-checks are
  * aggregated and every failing one is printed, and a throw inside a case is
  * that case's failure, never a skip.
  *
@@ -535,7 +536,7 @@ await runCase('Q16 tiers · no fee estimate → tiers: null; the rest still answ
 /* ── Q17–Q22 · routes ──────────────────────────────────────────────────── */
 
 /* The router itself, with globalThis.fetch as a fake monerod. */
-const FAKE = { pool: [], limit: LIMIT, fees: NODE_TIERS, poolStatus: 200, calls: [] };
+const FAKE = { pool: [], limit: LIMIT, fees: NODE_TIERS, poolStatus: 200, oldest: undefined, calls: [] };
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (url, init) => {
   FAKE.calls.push(url);
@@ -550,15 +551,21 @@ globalThis.fetch = async (url, init) => {
   if (url.endsWith('/get_transaction_pool')) {
     return FAKE.poolStatus === 200 ? json({ status: 'OK', transactions: FAKE.pool }) : { ok: false, status: FAKE.poolStatus };
   }
-  if (url.endsWith('/get_transaction_pool_stats')) return json({ status: 'OK', pool_stats: { txs_total: FAKE.pool.length, bytes_total: 1 } });
+  if (url.endsWith('/get_transaction_pool_stats')) return json({ status: 'OK', pool_stats: { txs_total: FAKE.pool.length, bytes_total: Math.min(1, FAKE.pool.length), oldest: FAKE.oldest } });
+  if (url.endsWith('/get_transaction_pool_hashes')) return json({ status: 'OK', tx_hashes: FAKE.pool.map((t) => t.id_hash) });
+  if (url.endsWith('/get_transactions')) {
+    return json({ status: 'OK', txs: FAKE.pool.filter((t) => body.txs_hashes.includes(t.id_hash)).map((t) => ({ tx_hash: t.id_hash, as_hex: '00'.repeat(t.blob_size), as_json: t.tx_json, in_pool: true, relayed: true, double_spend_seen: t.double_spend_seen, received_timestamp: 0 })) });
+  }
   throw new Error(`verify-queue: unstubbed fetch ${url}`);
 };
 /* One GET of an address as it is typed. The function gets the rest of its path twice more, behind
-   what the caller wrote: the rewrite of vercel.json adds it as `_p`, the platform as `path`. */
-async function route(address) {
+   what the caller wrote: the rewrite of vercel.json adds it as `_p`, the platform as `path`. Unless it
+   is `held`, no earlier reading of the pool is given again. */
+async function route(address, { held = false } = {}) {
+  if (!held) xmr._resetHeld();
   const [path, typed] = address.split('?');
   const rest = path.slice('/api/xmr/'.length);
-  const pairs = [...new URLSearchParams(typed), ['_p', rest], ['path', rest]];
+  const pairs = [...new URLSearchParams(typed), ...(path === '/api/xmr' ? [] : [['_p', rest], ['path', rest]])];
   const res = {
     headers: {}, code: null, body: undefined,
     setHeader(k, v) { this.headers[k.toLowerCase()] = v; return this; },
@@ -722,6 +729,82 @@ await runCase('Q23 unchanged · handleMempool deep-equal to its pre-split result
   const deps = MEMPOOL_FIXTURES[0][1];
   c.t(isDeepStrictEqual(xmr.shapeMempool(await readPool(deps())), await handleMempool(deps())), 'shapeMempool(readPool) = handleMempool');
 });
+
+/* ── Q24–Q25 · one reading for all who ask (XMRIRISH-20261224-41) ──────── */
+
+const SHOW_THE_POOL = ['', '/mempool', '/mempool/recent', '/mempool/projected', '/mempool/queue', `/mempool/seat/${hex64(2)}`].map((rest) => `/api/xmr${rest}`);
+const tx = (i, over) => poolEntry(i, { rt: T0_S - 100 * i, rate: 20000 + 15000 * i, ...over });
+
+/* Runs `fn` on a clock of its own. `later()` puts it a day on: by then no node is known any more for
+   what it did not have. Afterwards the fake monerod is as it was. */
+async function onAClock(fn) {
+  const [realNow, realWarn] = [Date.now, console.warn];
+  let at = realNow();
+  Date.now = () => at;
+  console.warn = () => {};
+  try { await fn((ms = 86_400_000) => { at += ms; }); } finally {
+    [Date.now, console.warn] = [realNow, realWarn];
+    Object.assign(FAKE, { limit: LIMIT, fees: NODE_TIERS, poolStatus: 200, oldest: undefined });
+  }
+}
+
+await runCase('Q24 routes · one reading makes the answers of all six addresses, each what it would be alone', (c) => onAClock(async (later) => {
+  const pool = [tx(1), tx(2, { weight: 2600, blob: 2500 }), tx(3, { rt: 0 }), tx(4, { ds: true }), tx(5, { rate: 5000000, vin: 1, vout: 16 }), tx(6)];
+  const states = {
+    'a pool': { oldest: T0_S - 600 }, 'a pool without a limit': { limit: null }, 'without a fee estimate': { fees: null },
+    'read by ids and batches': { poolStatus: 404 }, 'an empty pool': { pool: [] }, 'no list': { poolStatus: 503 },
+  };
+  for (const [name, state] of Object.entries(states)) {
+    later();
+    Object.assign(FAKE, { pool, limit: LIMIT, fees: NODE_TIERS, poolStatus: 200, oldest: undefined }, state);
+    xmr._resetHeld();
+    const shared = [];
+    for (const address of SHOW_THE_POOL) shared.push(await route(address, { held: true }));
+    const m = await handleMempool();
+    const alone = [m, m, m.recent_txs, m.projected_block, await handleMempoolQueue(), await handleMempoolSeat(hex64(2))];
+    c.t(m.pool_list === (name === 'no list' ? 'unavailable' : 'ok'), `fixture: ${name} (${m.pool_list}, ${m.pool_source})`);
+    c.t(shared[0].calls.length >= 4 && shared.slice(1).every((r) => r.calls.length === 0), `${name}: only the first one asks (${shared.map((r) => r.calls.length)})`);
+    SHOW_THE_POOL.forEach((address, i) => c.t(JSON.stringify(shared[i].body) === JSON.stringify(alone[i]), `${name}: ${address} — got ${show(shared[i].body)}, want ${show(alone[i])}`));
+  }
+}));
+
+await runCase('Q25 routes · the answers of one reading fit together, whatever has happened since', (c) => onAClock(async (later) => {
+  later();
+  Object.assign(FAKE, { pool: [tx(1), tx(2), tx(3)], oldest: T0_S - 600 });
+  xmr._resetHeld();
+  const first = await route('/api/xmr/mempool', { held: true });
+  /* A second later the pool is another one, the nodes no longer give it in one piece, and the recorder
+     has read it for itself in the same process. */
+  later(1000);
+  Object.assign(FAKE, { pool: [tx(2), tx(7)], poolStatus: 404, oldest: T0_S - 200 });
+  const own = await readPool();
+  c.eq([own.poolSource, own.txs.map((t) => t.txid)], ['hashes+txs', [hex64(2), hex64(7)]], 'fixture: another pool, read another way');
+  const again = await route('/api/xmr/mempool', { held: true });
+  const queue = await route('/api/xmr/mempool/queue', { held: true });
+  const seat = await route(`/api/xmr/mempool/seat/${hex64(1)}`, { held: true });
+  c.eq([first, again, queue, seat].map((r) => r.calls.length), [4, 0, 0, 0], 'who asks');
+  c.eq(again.body, first.body, 'the same address again');
+  const facts = (rows, seen) => rows.map((t) => [t.txid, t.weight, t.fee, t[seen]]).sort();
+  c.eq(facts(queue.body.txs, 'seen'), facts(first.body.recent_txs, 'receive_time'), 'the same transactions at the same times');
+  c.eq([seat.body.in_pool, seat.body.seat, seat.body.txs_total], [true, queue.body.txs.findIndex((t) => t.txid === hex64(1)) + 1, first.body.tx_count], 'and a seat among them');
+  later(2000);
+  const next = await route('/api/xmr/mempool/queue', { held: true });
+  c.eq([next.calls.length > 0, next.body.txs.map((t) => t.txid).sort()], [true, [hex64(2), hex64(7)]], 'control: three seconds after it the other pool is read');
+
+  /* A reading without a list, made before this instance has seen any. Then the recorder reads one, and
+     from there on the pool is watched. */
+  later();
+  FAKE.poolStatus = 200;
+  Object.assign((await readPool()).firstSeenState, newFirstSeenState());
+  FAKE.poolStatus = 503;
+  xmr._resetHeld();
+  const before = await route('/api/xmr/mempool', { held: true });
+  FAKE.poolStatus = 200;
+  const watched = (await readPool()).firstSeenState.since;
+  c.eq([before.body.pool_list, before.body.first_seen_since, watched === null], ['unavailable', null, false], 'fixture: the pool is watched since after that reading');
+  const after = await route('/api/xmr/mempool', { held: true });
+  c.eq([after.calls.length, after.body], [0, before.body], 'and that reading says what it said');
+}));
 
 /* ── X1–X8 · this gate's own ───────────────────────────────────────────── */
 

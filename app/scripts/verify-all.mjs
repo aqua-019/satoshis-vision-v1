@@ -26,7 +26,8 @@
 // the rest, so one broken gate hides every gate after it and you learn about
 // them one twenty-minute cycle at a time. This file reads those chains out of
 // package.json, plus a hardcoded list of offline api/ gates, and runs each
-// command separately, reporting the whole picture in one pass.
+// command separately, once, reporting the whole picture in one pass. The list
+// names every gate in api/_tests/: verify-shards.mjs §4 fails when it does not.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -53,18 +54,29 @@ const PHASES = [
     n: 1,
     name: 'offline gates',
     needsServer: false,
-    cmds: [
+    cmds: [...new Set([
       ...chain('verify:static'),
       'node verify-tiers.mjs',
-      'node ../api/_tests/verify-nodehealth.mjs',
-      'node ../api/_tests/verify-tx-parse.mjs',
+      'node ../api/_tests/verify-addresses.mjs',
+      'node ../api/_tests/verify-bounded.mjs',
+      'node ../api/_tests/verify-codebase.mjs',
+      'node ../api/_tests/verify-cors.mjs',
       'node ../api/_tests/verify-feeds.mjs',
-      'node ../api/_tests/verify-releases-pipe.mjs',
+      'node ../api/_tests/verify-history.mjs',
       'node ../api/_tests/verify-markets.mjs',
-      'node ../api/_tests/verify-status.mjs',
+      'node ../api/_tests/verify-nodehealth.mjs',
       'node ../api/_tests/verify-nodes.mjs',
+      'node ../api/_tests/verify-poolclaims.mjs',
+      'node ../api/_tests/verify-queue.mjs',
+      'node ../api/_tests/verify-record.mjs',
+      'node ../api/_tests/verify-releases-pipe.mjs',
+      'node ../api/_tests/verify-status.mjs',
+      'node ../api/_tests/verify-tx-parse.mjs',
+      'node ../api/_tests/verify-viewkey.mjs',
+      'node ../api/_tests/verify-weights.mjs',
+      'node ../api/_tests/verify-x.mjs',
       'node verify-bundle.mjs',
-    ],
+    ])],
   },
   { n: 2, name: 'browser gates', needsServer: true, cmds: chain('verify:e2e') },
 ];
