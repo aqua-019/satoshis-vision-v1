@@ -147,8 +147,11 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       visit(null);
     });
   }, [unknown, visit, readBlock, put]);
+  /** What came with the address has been looked up. React runs this again when the page is shown after it was hidden, and by then the reader may have opened another one. */
+  const came = React.useRef(false);
   React.useLayoutEffect(() => {
-    if (current.current?.kind === "tx") seek(current.current.id);
+    if (!came.current && current.current?.kind === "tx") seek(current.current.id);
+    came.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once: only what is open from the start came with the address
   }, []);
 
