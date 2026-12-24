@@ -9,9 +9,9 @@
    transaction the weights add up to the `block_weight` in the block's own header.
    An answer that does not is not given. So a wrong size, a missing transaction and
    a rule that has changed all show. What leaves the sum right does not: a wrong
-   fee, a wrong number of inputs, two wrong sizes that cancel out, or a size and a
-   `block_weight` that are wrong by as much, from a node that gave both. There it
-   is one node's word.
+   fee, a wrong lock, a wrong number of inputs, two wrong sizes that cancel out, or
+   a size and a `block_weight` that are wrong by as much, from a node that gave
+   both. There it is one node's word.
 
    Underscore-prefixed so Vercel excludes it from serverless routing. */
 
@@ -57,7 +57,8 @@ function openFee({ vin, vout }) {
 }
 
 /** What one `/get_transactions` entry says of a mined transaction: the recorder's facts (`txFeeFacts`)
- *  and its inputs, outputs and weight, or null when it cannot be read. */
+ *  and its inputs, outputs and weight, or null when it cannot be read. `lock` is its `unlock_time`,
+ *  null when that cannot be read or is past what a number holds. */
 function txWeightFacts(raw) {
   const json = decodedTx(raw);
   if (json === null || !Array.isArray(json.vin) || !Array.isArray(json.vout)) return null;
@@ -69,6 +70,7 @@ function txWeightFacts(raw) {
     inputs: json.vin.length,
     outputs: json.vout.length,
     weight: txWeight(facts.size, json.vout.length, open ? RCT_NONE : json.rct_signatures?.type),
+    lock: isCount(json.unlock_time) ? json.unlock_time : null,
   };
 }
 
@@ -101,6 +103,8 @@ function minerTxBytes(block, txs) {
  *   transactions  every one of them came, once, mined in this block and with all of its bytes
  *   weight        there is a rule for what each of them weighs
  *   sum           the weights add up to the block's
+ * `locks` has `[index in rows, unlock_time]` for each transaction with a lock of its own. It is empty
+ * when none has one, and null when one of them could not be read: then nobody can say which have none.
  * `readTxs(ids, height)` gives the facts of the transactions by id (`weightBatch`), or null when not all
  * of them came. It is not called for a block that fails before.
  */
@@ -119,7 +123,8 @@ async function weighBlock(block, readTxs) {
   if (txs.reduce((sum, t) => sum + t.weight, miner.size) !== blockWeight) return { failed: 'sum' };
 
   const rows = txs.map((t) => WEIGHT_FIELDS.map((field) => t[field]));
-  return { body: { height, hash, block_weight: blockWeight, fields: [...WEIGHT_FIELDS], rows, miner } };
+  const locks = txs.some((t) => t.lock === null) ? null : txs.map((t, i) => [i, t.lock]).filter(([, lock]) => lock !== 0);
+  return { body: { height, hash, block_weight: blockWeight, fields: [...WEIGHT_FIELDS], rows, locks, miner } };
 }
 
 module.exports = { WEIGHT_FIELDS, txWeight, txWeightFacts, weightBatch, weighBlock };

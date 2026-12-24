@@ -5,13 +5,14 @@
  * Ensures that sharding CI's hardening job cannot silently drop a gate, lose
  * a CLI flag (such as `verify-redirects.mjs --live`), duplicate a gate, point
  * to a missing script, separate `verify-vitals` from `verify-perf`, or drift
- * from `.github/workflows/ci.yml`.
+ * from `.github/workflows/ci.yml`. And that `scripts/verify-all.mjs` names every
+ * gate in `api/_tests/` (XMRIRISH-20261224-41).
  *
  * Wired into `npm run verify:static` (25 → 26 gates). Offline, no browser.
  * Run: node verify-shards.mjs
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
@@ -215,6 +216,26 @@ R.group('§3 · planted controls prove dropped gates, stripped flags, duplicates
   const rSplit = auditShards({ shards: splitPerf, expectedInvocations: expected, appDir: APP_DIR });
   R.ok(!rSplit.ok && !rSplit.vitalsPerfPaired,
     'CONTROL 5: moving verify-perf out of the verify-vitals shard goes RED');
+}
+
+// ── §4 · verify-all.mjs names every gate in api/_tests/ ──────────────────
+R.group('§4 · scripts/verify-all.mjs names every gate in api/_tests/');
+{
+  const gates = readdirSync(join(REPO_ROOT, 'api', '_tests')).filter((name) => /^verify-.+\.mjs$/.test(name));
+  const source = readFileSync(join(APP_DIR, 'scripts', 'verify-all.mjs'), 'utf8');
+  /* It runs everything when it is imported, so its text is read: one command a line, not commented out. */
+  const missingIn = (text) => {
+    const named = new Set([...text.matchAll(/^ *'node \.\.\/api\/_tests\/(\S+)',$/gm)].map(([, name]) => name));
+    return gates.filter((name) => !named.has(name));
+  };
+  R.ok(gates.length >= 18 && missingIn(source).length === 0,
+    `each of the ${gates.length} gates in api/_tests/ is named`,
+    missingIn(source).join(', '));
+  const [one] = gates;
+  const without = source.replace(`      'node ../api/_tests/${one}',\n`, '');
+  R.ok(missingIn(without).join() === one,
+    `CONTROL 6: taking ${one} out of the list goes RED`,
+    missingIn(without).join(', '));
 }
 
 process.exit(R.finish());
