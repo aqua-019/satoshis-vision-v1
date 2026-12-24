@@ -279,7 +279,7 @@ section('§3 · the frame — a column from 1,700 px, a panel from 700, a sheet 
   R.ok(bad.length === 0, `window ${height} px high: 480 px beside the page's cells from 1,700 px, at rest and open; 460 px over its right edge from 700, as high as the page shows; below that as wide as the window, at most 76 % of its height, above the tab bar, with a × of 44 px. Nothing scrolls sideways`, bad.slice(0, 3).join(' | '));
   await frame(1760);
   await escape(page);
-  same([rest, await text(page, '[data-mm-insp="rest"] [data-mm-heading]')], [NEXT, NEXT], `window ${height} px high: the column shows the next block at rest, and again after closing something`);
+  same([rest, await told(page, '[data-mm-insp="rest"] [data-mm-heading]', NEXT)], [NEXT, NEXT], `window ${height} px high: the column shows the next block at rest, and again after closing something`);
   // on a phone the window scrolls under it, and it stays where it is
   await frame(390);
   await press(page, slab(H - 1));
@@ -1751,6 +1751,26 @@ section('§17 · the address and the history — what an address names is opened
     await (await come).finished();
     await pause(page, 100);
     same([w.asked, was, await here()], [[`tx/${HASH4}`, `block/${HASH4}`], ['/learn', 1, 2], ['/learn', 1, 2]], 'an answer that comes once the reader has gone to another page of the site leaves the address of that one alone');
+    await ctx.close();
+  },
+  async ({ same }) => {
+    const [held, send] = promise(), [script, load] = promise(), w = world({ known: { ...KNOWN }, wait: { [`block/${HASH4}`]: held } });
+    const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${HASH4}` });
+    log.lookups = true;
+    await ready(page);
+    await askedFor(page, w, 2);
+    await page.route(/\/assets\/.*\.js$/, async (route) => { await script; await route.continue().catch(() => {}); });
+    await page.$eval('a[href="/learn"]', (e) => e.click());
+    await page.waitForSelector('.route-loading');
+    const here = () => page.evaluate(() => [location.pathname + location.search, navigation.currentEntry.index, navigation.entries().length, !!document.querySelector('.mm')?.offsetParent]), come = page.waitForResponse((r) => r.url().endsWith(`/block/${HASH4}`));
+    send();
+    await (await come).finished();
+    await pause(page, 100);
+    const left = await here();
+    await page.goBack();
+    const back = [await shows(page, FIRM(H - 4)), await here()];
+    load();
+    same([left, back, w.asked], [['/learn', 1, 2, false], [['block', FIRM(H - 4), null, true], [`/live/mempool?mm=1&block=${H - 4}`, 0, 2, true]], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`]], 'the same while the script of that page is on its way and this one is still there, hidden: its address is left alone, and back opens the block that the id is of');
     await ctx.close();
   },
 );

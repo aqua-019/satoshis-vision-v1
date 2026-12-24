@@ -2009,6 +2009,7 @@ R.group('51 · the address — what it names, and what becomes of it');
   const steps = (marked) => [[null, null], [null, tx], [null, next], [null, block(5)], [block(5), block(5)], [block(5), block(6)], [block(5), null], [block(5), tx], [block(5), next], [tx, tx], [tx, null], [tx, other], [tx, block(5)]].map(([named, open]) => stepsTo(named, marked, open).join(' and '));
   same(steps(false), ['', '', '', 'add', '', 'set', 'clear', 'clear', 'clear', '', 'clear', 'clear', 'clear and add'], 'an entry that came with the page: a block that is opened gets one of its own, unless one is named already; what is open no more is taken out of it');
   same(steps(true), ['', '', '', 'add', '', 'set', 'back', 'back', 'back', '', 'back', 'back', 'clear and add'], 'an entry that the page added for a block: from block to block it changes, and when nothing in it is open any more the page goes back over it');
+  same([tx, other].map((named) => stepsTo(named, false, { ...block(5), hash: X }).join(' and ')), ['set', 'clear and add'], 'an id in it that turned out to be the hash of a block is replaced by its height, in the same entry');
 }
 
 process.exit(R.finish());
