@@ -148,13 +148,17 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
               </span>
             )}
           </div>
-          <p className="mm-why" data-mm-tiers-note="">
-            {view.note}
-          </p>
         </>
       )}
+        <div className="mm-last">
+          {!view || view.kind === "words" ? null : (
+            <p className="mm-why" data-mm-tiers-note="">
+              {view.note}
+            </p>
+          )}
+          <Weather full={full} />
+        </div>
       </div>
-      <Weather full={full} />
     </section>
   );
 });

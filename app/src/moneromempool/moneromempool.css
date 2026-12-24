@@ -1473,24 +1473,37 @@
   color: var(--i50);
   font-size: 13px;
 }
-/* What the streaks say, and their button: in the foot of the cell, which is no higher for it, and beside the last line
-   where there is room. */
-.mm .mm-wx {
-  position: absolute;
-  bottom: 1px;
-  left: 16px;
+/* The tiers' last line, and at its end what the streaks say with their button. Where there is no room for both they go
+   under it, into the 14 px that the cell has there, so that it is as high with them as without. */
+.mm .mm-last {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  min-height: var(--hl);
+  margin-top: 8px;
+}
+.mm .mm-tiers .mm-fc-words + .mm-last {
+  margin-top: calc(var(--hy) + 18px);
+}
+.mm .mm-last .mm-why {
+  min-height: 0;
+  margin: 0;
+}
+.mm .mm-wx {
+  display: flex;
+  margin: -2px 0 -12px auto;
   color: var(--i50);
-  font: 12px/16px var(--fs);
+  font: 12px/14px var(--fs);
   white-space: nowrap;
 }
+/* 24 px high, and its ring close to the word, clear of what stands over it */
 .mm .mm-wx button {
   height: 24px;
-  margin-top: -8px;
-  padding: 8px 0 0;
+  margin: -5px -7px -5px 3px;
+  padding: 0 7px;
   border: 0;
-  border-radius: 2px;
+  border-radius: 6px;
   background: none;
   color: var(--i85);
   font: inherit;
@@ -1498,6 +1511,9 @@
   text-decoration-color: var(--i35);
   text-underline-offset: 1px;
   cursor: pointer;
+}
+.mm .mm-wx button:focus-visible {
+  outline-offset: -5px;
 }
 .mm .mm-wx button:hover {
   color: var(--tx);
@@ -2520,11 +2536,13 @@
 .mm .mm-pic i[data-tier="3"] {
   color: var(--tx);
 }
+/* its ring, with a dark line inside it: the ring alone does not stand out from `fast` */
 .mm .mm-pic i[data-tracked],
 .mm .mm-pic i[data-on] {
   z-index: 1;
   outline: 2px solid var(--trk);
   outline-offset: -1px;
+  box-shadow: inset 0 0 0 2px var(--sk);
 }
 .mm .mm-pic i[data-on] {
   z-index: 2;
@@ -2588,6 +2606,9 @@
   stroke: var(--sk);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
+}
+.mm .mm-mos path[data-tracked] {
+  stroke-width: 4;
 }
 .mm .mm-mos .mm-ol {
   fill: none;
@@ -3180,17 +3201,6 @@
 @container mc (min-width: 588px) {
   .mm .mm-tiers .mm-tb {
     --hc: 159px;
-  }
-  .mm .mm-wx {
-    right: 16px;
-    bottom: 12px;
-    left: auto;
-    line-height: 24px;
-  }
-  .mm .mm-wx button {
-    margin: 0;
-    padding: 0;
-    text-underline-offset: 3px;
   }
 }
 @container mc (min-width: 612px) {

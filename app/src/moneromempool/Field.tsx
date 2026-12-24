@@ -1131,10 +1131,15 @@ class Painter {
       c.fillRect(p.col * cw + 0.5, top + p.y * k + 0.5, cw - e, Math.max(1, p.h * k - e));
       const at = t.id === this.hover || t.id === this.lit;
       if (!at && !tracked.has(t.id)) return;
+      const rim = (ink: string, wide: number, inset: number) => {
+        c.strokeStyle = ink;
+        c.lineWidth = wide;
+        c.strokeRect(p.col * cw + inset, top + p.y * k + inset, cw - 2 * inset, Math.max(1, p.h * k - 2 * inset));
+      };
       c.globalAlpha = 1;
-      c.strokeStyle = at ? this.ink : this.trk;
-      c.lineWidth = at ? 1 : 2;
-      c.strokeRect(p.col * cw + 1, top + p.y * k + 1, cw - 2, Math.max(1, p.h * k - 2));
+      rim(at ? this.ink : this.trk, at ? 1 : 2, 1);
+      // a dark line inside it: the ring alone does not stand out from `fast`
+      if (!at && p.h * k > 6) rim(this.ground, 1, 2.5);
     });
     c.lineWidth = 1;
     c.globalAlpha = 0.9;

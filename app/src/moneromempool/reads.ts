@@ -21,8 +21,9 @@
  *                                             several arrive together, for the first five
  *   /api/feeds?src=poolrecord&res=1m         since when each transaction waits: once, and
  *                                             again when two lists of the pool came more
- *                                             than 90 s apart; and once more for one that is
- *                                             listed without a time a minute after that
+ *                                             than 90 s apart; and a minute after a reading,
+ *                                             three times at most, while one that is listed
+ *                                             has no time
  *
  * What a cell reads by itself while it is near the screen, and at no other time:
  *
@@ -142,6 +143,10 @@ const MAX_SAW = 6_000;
 const APART_S = 90;
 /** The recorder looks once a minute: what had just come when it was read is there after that. */
 const RECORDED_S = 60;
+/** How often it is read again for one that has no time. The site's edge gives an answer again for up to 150 s after it was made, so the next one can be the one before. */
+const MORE_READS = 3;
+/** For how many of them the page remembers how often that was. */
+const MAX_SOUGHT = 1_000;
 
 /** `m` with `h` set, holding the newest MAX_BLOCKS heights. */
 function withHeight<T>(m: ReadonlyMap<number, T>, h: number, v: T): ReadonlyMap<number, T> {
@@ -171,9 +176,9 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
   const [first, setFirst] = React.useState<First | null>(null);
   // the opening of the page counts as the first time that nobody had looked
   const [calls, setCalls] = React.useState(1);
-  /** When the record was read, or never while it is wanted again. And what it was read once more for. */
+  /** When the record was read, or never while it is wanted again. And how often it was read again for each that had no time, listed or not. */
   const recorded = React.useRef(Infinity);
-  const sought = React.useRef<ReadonlySet<string>>(new Set());
+  const sought = React.useRef(new Map<string, number>());
   const readAgain = () => {
     recorded.current = Infinity;
     setCalls((n) => n + 1);
@@ -235,9 +240,11 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
     const answer = join(parsed.answer, at);
     // while the strata are near they read it once a minute themselves
     if (!near && at - recorded.current >= RECORDED_S) {
-      const bare = answer.rows.filter((r) => r.seen === null).map((r) => r.txid);
-      if (bare.some((id) => !sought.current.has(id))) {
-        sought.current = new Set(bare);
+      const reads = sought.current;
+      const bare = answer.rows.filter((r) => r.seen === null && (reads.get(r.txid) ?? 0) < MORE_READS);
+      if (bare.length) {
+        if (reads.size > MAX_SOUGHT) reads.clear();
+        for (const { txid } of bare) reads.set(txid, (reads.get(txid) ?? 0) + 1);
         readAgain();
       }
     }
