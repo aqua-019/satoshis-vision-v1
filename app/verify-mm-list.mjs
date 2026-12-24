@@ -29,7 +29,7 @@
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, ready, sect,
   readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, rec, tape,
-  painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser,
+  painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser, calm,
   same, text, told, reads, answers, again, at, row, laneSays, press, faults,
 } from './verify-mm-page.mjs';
 
@@ -1121,7 +1121,8 @@ const partsAre = async (page, want) => {
 };
 await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => sect(async () => {
   const w = world({ queue: 'silent' });
-  const { ctx, page, log } = await open(w, { width, height });
+  // on a fast device, so that the weather has its button at each width
+  const { ctx, page, log } = await open(w, { qs: '?mm=1&tier=high', width, height });
   log.lookups = true;
   const wrong = [], ill = [];
   let n = 0, min = 99, states = 0;
@@ -1194,8 +1195,10 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
     }, PARTS));
     await page.keyboard.press('Tab');
   }
-  const met = stops.filter(Boolean);
+  // the weather's button is looked at by itself, below
+  const met = stops.filter((s) => s && s.what !== 'mmSkyStop');
   same([met.map((s) => s.what), met.filter((s) => !s.ok)], [['INPUT', 'BUTTON', 'mmFindTrack', 'mmTry', ...Array(5).fill(['mmLaneOpen', 'mmStop']).flat(), 'mmUnit', 'mmUnit', 'mmUnit', 'mmShape', 'mmRow', 'mmAct'], []], `${width} px: the Tab key goes from the box through the lane, where each row has its id and \`stop\`, and the tiers to one row and its button, each with a ring, in view and 24 px high or more`);
+  same(stops.flatMap((s, i) => (s?.what === 'mmSkyStop' ? [[stops[i - 1]?.what, s.part.includes('mm-tiers'), s.ok]] : [])), [['mmShape', true, true]], `${width} px: and once to the weather's button, the last one of the tiers, with a ring, in view and 24 px high or more`);
   await ctx.close();
 })));
 
@@ -1367,6 +1370,7 @@ await sect(async () => {
   await page.focus(row(3));
   await page.hover('[data-mm-tier="fast"]');
   await settled(page);
+  await calm(page);
   await count(page);
   const still = await frames(page, 1500);
   const css = await page.evaluate(() => {

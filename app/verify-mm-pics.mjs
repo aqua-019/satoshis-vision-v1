@@ -29,7 +29,7 @@
 
 import {
   ORIGIN, H, SP, T0, MINED_IDS, id, hashOf, tsOf, QROWS, TIERS, coinbaseOf, coinbaseIn, amountsOf, txIn, poolTx, insOf, outsOf, keyOf, decoysOf, ringOf, weightsOf, firstOf, world, fI, fKB, R, boot, LOGS,
-  open, ready, settled, browser, text, told, answers, again, at, row, press, pause, faults, setHidden, section, runAll, say, slab, FOUND, facts, escape, pick, find, asking, laneSays,
+  open, ready, settled, browser, text, told, answers, again, at, row, press, calm, pause, faults, setHidden, section, runAll, say, slab, FOUND, facts, escape, pick, find, asking, laneSays,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-pics');
@@ -159,6 +159,7 @@ section('§2 · the clock — at most 30 drawings a second of what is in view, a
   // so low that there is a place in the sheet with neither the pictures nor the funnel, which runs on the same clock
   const w = world(having({ 1: [2, 2] })), { ctx, page } = await go(w, { height: 600 });
   await settled(page);
+  await calm(page);
   const { who: usual } = await busy(page, 500);
   await press(page, row(1));
   await page.waitForSelector(ASK);

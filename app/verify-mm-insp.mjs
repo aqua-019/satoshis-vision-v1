@@ -32,7 +32,7 @@
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, coinbaseOf, coinbaseIn, keyOf, ADDRESS, sourceOf, claimRow, QROWS, world, fI, R, boot, LOGS, open, ready, sect, MM_TEXT,
   readRibbon, readField, cellReady, settled, setHidden, expectField, rec, tape, sortOut, painted, rowsOf, strokeOver, browser, same, text, told, reads, answers,
-  again, at, row, laneSays, press, shut, faults, slab, BOX, FOUND, facts, gone, escape, pick, find, asking, poolTx,
+  again, at, row, laneSays, press, calm, shut, faults, slab, BOX, FOUND, facts, gone, escape, pick, find, asking, poolTx,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-insp');
@@ -1061,6 +1061,7 @@ await Promise.all([
     // so low that there is a place in the sheet with neither the funnel nor the six pictures, which run on the same clock
     const { ctx, page } = await open(w, { init: watchFunnel, height: 600 });
     await ready(page); await settled(page);
+    await calm(page);
     const closed = await busy(page, 700), got = [];
     for (const n of [1, 101, 2]) {
       await press(page, row(n));
