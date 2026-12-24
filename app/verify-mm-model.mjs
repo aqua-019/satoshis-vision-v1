@@ -945,6 +945,11 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   // it went while nobody looked, and two blocks came: the list of the one in between is never read
   const two = { newest: H + 2, settled: H + 2, now: T0 + 140 };
   same([askDue(away(two), undefined, due({ ...two, settled: H + 1 })), askDue(away(two), undefined, due(two)), askDue(away(two), A({ at: T0 + 140, newest: H + 2 }), due({ ...two, now: T0 + 400 }))], [false, true, false], 'one that went while nobody looked is asked about once, when the newest block has been read');
+  // …unless the reader has opened the block that has it
+  const opened = readOf(H + 1, [id(7), id(101)]), [there] = laneSee([away(two)], see({ ...two, answer: later(), read: opened }));
+  same([there.height, askDue(there, undefined, due(two)), lockDue(there, undefined, opened, H + 2)?.height], [H + 1, false, H + 1], 'but one that the list of a block names, which was read since, is in that block: that is asked what it weighs, and nobody about the transaction');
+  const still = (newest) => laneSee(laneSee(laneAdd([], id(101)), see()), see({ newest, read: opened }))[0].height;
+  same([still(H), still(H + 1), still(null)], [H + 1, null, null], "that counts for one that the pool's last list still has as well, but only if the block came after that list");
 
   const back = laneSee(laneSee(laneSee(laneAdd([], id(101)), see()), see({ answer: later(), at: T0 + 3 })), see({ at: T0 + 9 }));
   R.ok(at(back).here && at(back).left === null && laneState(at(back), undefined, say9()).kind === 'pending', 'one that left and is listed again is pending again');
@@ -968,7 +973,7 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   same(asks7(H - 800), [true, false, false, false, false, true, false], "one out of an old block's list that nobody here saw pending is asked for once, for its lock, and again at the next block after a read that failed; one that was seen pending is not");
   same(asks7(H - 3), Array(7).fill(false), 'and out of the list of one of the newest 720 blocks it is never asked for: what that block weighs says the same, and names no transaction');
   const st = (asked, over) => laneState(u, asked, say9(over)).words;
-  const inPool = { height: null, bytes: 1536, fee: 30_779_904, inputs: 2, outputs: 2, received: T0 - 200, coinbase: false, lock: null };
+  const inPool = { height: null, bytes: 1536, fee: 30_779_904, inputs: 2, outputs: 2, received: T0 - 200, coinbase: false, lock: 0 };
   same([st(undefined), st(A({ got: null, busy: true })), st(A()), st(A({ got: 'failed' })), st(A({ got: inPool }))], ['asking the node', 'asking the node', "not in this node's pool", 'the read failed · asked again at the next block', 'pending · not in the list here'], 'a 404 is `not in this node\'s pool`, and a read that failed is not');
   const found = laneSee([u], see({ asked: new Map([[u.id, A({ got: { ...inPool, height: H - 2 } })]]) }));
   R.ok(at(found).height === H - 2 && laneState(at(found), undefined, say9()).words === 'in 3,799,998 · 3 of 10 · ~14 min to go', "the height it is told is kept, and counted from the newest one", laneState(at(found), undefined, say9()).words);
@@ -1242,7 +1247,7 @@ R.group('32 · the inspector: a transaction — what it still needs, its slots, 
   // what one read of a transaction brings
   const K = (n) => (0xe0000000 + n).toString(16).repeat(8);
   const tx = parseChainTx({ txid: id(9), confirmed: true, block_height: H, rct_type: 6, unlock_time: 0, inputs: [{ key_image: K(1).toUpperCase(), ring_member_count: 16 }, { key_image: 'zz' }], outputs: [{ stealth_key: K(2), view_tag: 'A7' }, 7], extra_hex: `01${K(3)}` }, id(9));
-  same([tx.spends, tx.outs, tx.rct, tx.lock, tx.pub], [[{ ring: 16, image: K(1) }, { ring: null, image: null }], [{ key: K(2), tag: 'a7' }], 6, null, K(3)], 'its key images, its one-time keys and view tags, its signature type and its public key; what cannot be read is nothing');
+  same([tx.spends, tx.outs, tx.rct, tx.lock, tx.pub], [[{ ring: 16, image: K(1) }, { ring: null, image: null }], [{ key: K(2), tag: 'a7' }], 6, 0, K(3)], 'its key images, its one-time keys and view tags, its signature type and its public key; what cannot be read is nothing');
   const pub = (extra) => parseChainTx({ txid: id(9), confirmed: true, block_height: H, extra_hex: extra }, id(9)).pub;
   same([pub(`020901${'11'.repeat(8)}01${K(3)}`), pub(`0321${'00'}${'22'.repeat(32)}01${K(3)}`), pub(`0402${K(4)}${K(5)}01${K(3)}`), pub(`01${K(3).slice(2)}`), pub(`ff01${K(3)}`), pub(''), pub(null)], [K(3), K(3), K(3), null, null, null, null], 'the public key is found behind a nonce, a merge mining tag and more keys, and not guessed behind anything else');
   const t0 = { ...mined1(H), lock: null };
@@ -1953,7 +1958,9 @@ R.group('49 · whether one has a lock of its own — by its record, or by its bl
   same([words(readOf(M, ids)), words(readOf(M, ids, null)), words(READ_NONE, A({ got: null, busy: true }))], Array(3).fill(open('is being read now')), 'while its block, or its own record, is being read, it has so many of ten and no more, and is not unlocked');
   same([words(readOf(M, ids, 'failed')), words(readOf(M, ids, 'none')), words(readOf(M, ids, weighed(ids, null))), words(READ_NONE, A({ got: 'failed' }))], Array(4).fill(open('could not be read')), 'where nobody could read it, that is said instead, before ten and after');
   same([words(READ_NONE), words(readOf(M, [id(7), id(8)]))], Array(2).fill(open('was not read here')), 'and where nobody has its block, or the block does not name it, it was not read here');
-  same([words(readOf(M, ids, weighed(ids, []))), words(readOf(M, ids, weighed(ids, [[0, M + 900], [2, M + 60]]))), words(READ_NONE, A({ got: { height: M, lock: null } }))], Array(3).fill(free), 'one that has none is counted to ten and is unlocked then, whoever said so: its block, also where others in it have one, or its own record');
+  same([words(readOf(M, ids, weighed(ids, []))), words(readOf(M, ids, weighed(ids, [[0, M + 900], [2, M + 60]]))), words(READ_NONE, A({ got: { height: M, lock: 0 } }))], Array(3).fill(free), 'one that has none is counted to ten and is unlocked then, whoever said so: its block, also where others in it have one, or its own record');
+  const own = (over) => A({ got: parseChainTx({ txid: t.id, confirmed: true, block_height: M, ...over }, t.id) });
+  same([{}, { unlock_time: null }, { unlock_time: '0' }, { unlock_time: -1 }].map((x) => [words(READ_NONE, own(x)), words(readOf(M, ids, weighed(ids, [])), own(x))]), Array(4).fill([open('could not be read'), free]), 'its own record can also leave out whether it has one: then that is not known by it, and it is unlocked only where its block says that it has none');
   same([words(readOf(M, ids, weighed(ids, [[L, M + 60]]))), words(READ_NONE, A({ got: { height: M, lock: M + 60 } })), words(readOf(M, ids, weighed(ids, [[L, T0 + 12 * 86_400]])))], [...Array(2).fill([M + 60, 'in 3,799,998 · 3 of 60 · ~117 min to go', 'in 3,799,998 · 11 of 60 · ~100 min to go']), [T0 + 12 * 86_400, 'in 3,799,998 · 3 confirmations · locked for 12 d', 'in 3,799,998 · 11 confirmations · locked for 12 d']], 'one that has a lock is counted to it, or held by its date, by its block as by its own record');
   const rail = (read, newest = H + 8) => { const [x] = laneSee([t], see({ read })), s = laneState(x, undefined, say9({ newest, read })), r = railOf(x, s, true, CONF_UNLOCK); return [s.kind, r.ticks, r.count, slotsOf(x, s, CONF_UNLOCK, true).map((k) => k.state).join(), filledOf(s, CONF_UNLOCK)]; };
   same([rail(readOf(M, ids, 'failed')), rail(readOf(M, ids, weighed(ids, [])))], [['mined', 10, '10/10', Array(10).fill('on').join(), 10], ['unlocked', 10, 'unlocked', Array(10).fill('done').join(), 10]], 'in the pictures as well: ten ticks and ten slots, and `unlocked` on neither');

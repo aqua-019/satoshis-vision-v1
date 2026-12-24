@@ -825,16 +825,16 @@ const given = (page) => page.$eval(GIVEN, (g) => {
   const q = (k) => g.querySelector(`[data-mm-g="${k}"]`), t = (e) => e?.textContent ?? null, each = (k, f) => [...(q(k)?.children ?? [])].map(f);
   return {
     rows: Object.fromEntries([...g.querySelectorAll('[data-mm-i]')].map((e) => [e.dataset.mmI, t(e)])),
-    inputs: each('inputs', (_, i) => [t(q(`image-${i + 1}`)), t(q(`size-${i + 1}`)), each(`ring-${i + 1}`, (r) => [...r.children].map(t))]),
+    inputs: each('inputs', (_, i) => [t(q(`image-${i + 1}`)), t(q(`size-${i + 1}`)), q(`ring-${i + 1}`)?.closest('table').ariaLabel, each(`ring-${i + 1}`, (r) => [...r.children].map(t))]),
     outputs: each('outputs', (_, i) => [t(q(`key-${i + 1}`)), t(q(`tag-${i + 1}`))]),
     extra: [t(q('extra')), t(q('extra-bytes'))], members: t(q('members')), answer: t(q('answer')),
   };
 });
-const TYPES = { 0: '', 6: ' · CLSAG · Bulletproofs+' };
+const TYPES = { 0: ' · no RingCT signature', 6: ' · CLSAG · Bulletproofs+' };
 /** …as it must stand there, from the answer itself and from the heights of its members. */
 const givenAs = (raw, heights, from) => ({
   rows: { 'g-version': String(raw.version), 'g-type': `${raw.rct_type}${TYPES[raw.rct_type]}`, 'g-bytes': fI(raw.blob_size), 'g-fee': `${fI(raw.fee)} · piconero`, 'g-lock': fI(raw.unlock_time) },
-  inputs: raw.inputs.map((x, i) => [x.key_image, `ring of ${x.ring_member_count}`, x.key_offsets.map((o, j) => [fI(o), ...(heights[i] ? [fI(heights[i][j]), agoOf(oldAs(H - heights[i][j]))] : ['—', '—'])])]),
+  inputs: raw.inputs.map((x, i) => [x.key_image, `ring of ${x.ring_member_count}`, `ring of input ${i + 1}`, x.key_offsets.map((o, j) => [fI(o), ...(heights[i] ? [fI(heights[i][j]), agoOf(oldAs(H - heights[i][j]))] : ['—', '—'])])]),
   outputs: raw.outputs.map((x) => [x.stealth_key, x.view_tag || '—']),
   extra: [raw.extra_hex, `${raw.extra_hex.length / 2} bytes in hex`], members: raw.inputs.length ? `blocks and ages: ${from}` : null, answer: JSON.stringify(raw, null, 2),
 });
@@ -899,7 +899,7 @@ section('§13 · everything the node gave — each field as the answer has it, a
   await page.waitForSelector(GIVEN);
   await unfold(page);
   await pause(page);
-  const stand = () => page.$eval('[data-mm-body]', (b) => [b.scrollHeight, ...[...b.querySelectorAll('[data-mm-given] :is(h4, li, tr, p, pre, button)')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top + b.scrollTop, r.width, r.height].map(Math.round).join(); })]);
+  const stand = () => page.$eval('[data-mm-body]', (b) => [b.scrollHeight, ...[...b.querySelectorAll('[data-mm-given] :is(h4, li, tr, th, td, p, pre, button)')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top + b.scrollTop, r.width, r.height].map(Math.round).join(); })]);
   const cells = () => page.$$eval(`${part('ring-2')} tr`, (es) => es.map((e) => [...e.children].map((c) => c.textContent).join(' ')));
   const [was, before, why] = [await stand(), await cells(), await text(page, part('members'))];
   send();
@@ -911,6 +911,17 @@ section('§13 · everything the node gave — each field as the answer has it, a
     ['90,000,001 1,009,826 11.7 y'.replace('11.7 y', agoOf(oldAs(H - 1_009_826))), `2,001 1,009,827 ${agoOf(H - 1_009_827)}`, `2,002 1,199,988 ${agoOf(H - 1_199_988)}`], true, [], 0,
   ], `${width} px: while the ages are on their way an em-dash stands for each and it says why; they come into their places and move nothing`);
   same(bad, [], `${width} px: nothing in it is cut, under 12 px or fainter than 4.5:1, and nothing scrolls sideways`);
+  // one of each kind, in a browser that refuses and in one that does not
+  const FIVE = ['image-1', 'offsets-1', 'key-1', 'extra', 'answer'], told5 = [];
+  for (const words of ['refused', 'copied']) {
+    await page.evaluate((ok) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => (ok ? Promise.resolve() : Promise.reject(new Error('no'))) } }), words === 'copied');
+    await page.evaluate((names) => names.forEach((n) => document.querySelector(`[data-mm-given] [data-mm-copy="${n}"]`).click()), FIVE);
+    for (const n of FIVE) await told(page, `${GIVEN} [data-mm-copied="${n}"]`, words);
+    const off = await page.$$eval(`${GIVEN} [data-mm-copied]:not(:empty)`, (es) => es.filter((e) => { const g = document.createRange(); g.selectNodeContents(e); const [t, b] = [g, e.previousElementSibling].map((x) => x.getBoundingClientRect()); return t.left < b.left || t.right > b.right || t.top < b.top || t.bottom > b.bottom; }).map((e) => e.dataset.mmCopied));
+    const then = await stand();
+    told5.push([words, await page.$$eval(`${GIVEN} [data-mm-copied]:not(:empty)`, (es) => es.length), off, now.filter((x, i) => x !== then[i])]);
+  }
+  same(told5, ['refused', 'copied'].map((words) => [words, 5, [], []]), `${width} px: what is said of a copy, refused or done, stands on its button and moves nothing`);
   // the oldest member, in the picture and here. 3,480,250 blocks, of which 789,954 took a minute
   const first = await page.$eval(`${part('ring-1')} tr`, (e) => [...e.children].map((c) => c.textContent)), words = await text(page, '[data-mm-i="ages"]');
   same([first, words], [['90,000,000', '219,873', `${(3_085_273 / 262_800).toFixed(1)} y`], `23 ages, from ${agoOf(H - 1_199_988)} to ${(3_085_273 / 262_800).toFixed(1)} y, half of them under ${agoOf(oldAs(H - 1_080_000))}`], `${width} px: the member from block 219,873 is as old in the pictures' words as here, and its blocks before 1,009,827 count one minute`);
@@ -918,17 +929,17 @@ section('§13 · everything the node gave — each field as the answer has it, a
 }));
 
 /* ══ §14 · locks ══════════════════════════════════════════════════════════ */
-/** One that is tracked, as the lane has it: its words, and what its rail counts. */
-const laneOf = (page, n) => page.$eval(`[data-mm-tracked="${n}"]`, (e) => [e.querySelector('[data-mm-k="state"]').textContent.trim(), e.querySelector('.mm-rn').textContent]);
+/** One that is tracked, as the lane has it: its words, what its rail counts, and whether that has the colour of one that is unlocked. */
+const laneOf = (page, n) => page.$eval(`[data-mm-tracked="${n}"]`, (e) => [e.querySelector('[data-mm-k="state"]').textContent.trim(), e.querySelector('.mm-rn').textContent, getComputedStyle(e.querySelector('.mm-rk i')).backgroundColor === 'rgb(255, 217, 184)']);
 /** The one that is open, as its sheet has it: its heading, its state, the line under its slots, its lock, the picture, and how many receipts it has. */
 const sheetOf = async (page) => { const f = await facts(page); return [(await text(page, '[data-mm-heading]')).split(' tracked')[0], f.state ?? '', f.line, f.lock, await label(page, 'status'), (await page.$$('[data-mm-receipt]')).length]; };
-/** What both must say of one in block `h`, by what is known of its lock: the lane's two and the sheet's six. */
+/** What both must say of one in block `h`, by what is known of its lock: the lane's three and the sheet's six. */
 const both = (h) => ({
-  counts: (conf, need, min, lock) => [`in ${fI(h)} · ${conf} of ${need} · ~${min} min to go`, `${conf}/${need}`, 'Mined', `${conf} conf`, `${conf} of ${need} · mined in ${fI(h)} · ${need - conf} morespendable at ${need}`, lock ? `until block ${fI(lock)} · the first block that may spend it` : 'none', `Status: ${conf} of ${need} confirmations`, 0],
-  dated: (conf) => [`in ${fI(h)} · ${conf} confirmation${conf > 1 ? 's' : ''} · locked for 30 d`, String(conf), 'Mined', `${conf} conf`, `${conf} · mined in ${fI(h)} · its lock is a datespendable at that date`, 'until 2027-02-14 08:00:00 UTC', 'Status: locked until a date', 0],
-  free: [`unlocked · in ${fI(h)}`, 'unlocked', 'Unlocked', 'unlocked', `10 of 10 · spendable since #${fI(h + 9)}spendable at 10`, 'none', 'Status: unlocked, and complete', 1],
+  counts: (conf, need, min, lock) => [`in ${fI(h)} · ${conf} of ${need} · ~${min} min to go`, `${conf}/${need}`, false, 'Mined', `${conf} conf`, `${conf} of ${need} · mined in ${fI(h)} · ${need - conf} morespendable at ${need}`, lock ? `until block ${fI(lock)} · the first block that may spend it` : 'none', `Status: ${conf} of ${need} confirmations`, 0],
+  dated: (conf) => [`in ${fI(h)} · ${conf} confirmation${conf > 1 ? 's' : ''} · locked for 30 d`, String(conf), false, 'Mined', `${conf} conf`, `${conf} · mined in ${fI(h)} · its lock is a datespendable at that date`, 'until 2027-02-14 08:00:00 UTC', 'Status: locked until a date', 0],
+  free: [`unlocked · in ${fI(h)}`, 'unlocked', true, 'Unlocked', 'unlocked', `10 of 10 · spendable since #${fI(h + 9)}spendable at 10`, 'none', 'Status: unlocked, and complete', 1],
   // ten at the least: more than that is no more
-  unsaid: (all, why) => { const conf = Math.min(10, all); return [`in ${fI(h)} · ${conf} of 10 · its lock ${why}`, `${conf}/10`, 'Mined', `${all} conf`, `${conf} of 10 · its lock ${why}10 at the least`, why, `Status: ${conf} of 10 confirmations, its lock ${why}`, 0]; },
+  unsaid: (all, why) => { const conf = Math.min(10, all); return [`in ${fI(h)} · ${conf} of 10 · its lock ${why}`, `${conf}/10`, false, 'Mined', `${all} conf`, `${conf} of 10 · its lock ${why}10 at the least`, why, `Status: ${conf} of 10 confirmations, its lock ${why}`, 0]; },
 });
 const LOCK_TO = H + 61, FAILS = 'could not be read';
 section('§14 · locks — out of what a block weighs, and the same in the lane and in the sheet', ...[
@@ -958,7 +969,7 @@ section('§14 · locks — out of what a block weighs, and the same in the lane 
     return out;
   };
   w.rows = without(1, 2, 3);
-  const LEFT = Array(3).fill(['left the pool · waiting for the block', '—/10', 'Left the pool · waiting for the block', '', '— of 10 · left the pool · waiting for the blockspendable at 10', 'not read', 'Status: nobody here knows how many confirmations it has', 0]);
+  const LEFT = Array(3).fill(['left the pool · waiting for the block', '—/10', false, 'Left the pool · waiting for the block', '', '— of 10 · left the pool · waiting for the blockspendable at 10', 'not read', 'Status: nobody here knows how many confirmations it has', 0]);
   same(await look(LEFT), LEFT, `${words}: before anybody has found their block, an em-dash stands for the confirmations in both, and not a 0`);
   await press(page, row(4));
   await at(page, SP); Object.assign(w, { rows: without(1, 2, 3, 4), head: IN });
@@ -972,7 +983,7 @@ section('§14 · locks — out of what a block weighs, and the same in the lane 
   const one = await look(want(b, 1));
   await at(page, 11 * SP); w.head = H + 11;
   const past = await look(want(b, 11));
-  same(unlike({ asks, guest }, { asks: ASKS, guest: [ASKS[0].slice(2), want(b, 1)[2].slice(2)] }), [], `${words}: while that is read both say so, of a tracked one and of one that is only open`);
+  same(unlike({ asks, guest }, { asks: ASKS, guest: [ASKS[0].slice(3), want(b, 1)[2].slice(3)] }), [], `${words}: while that is read both say so, of a tracked one and of one that is only open`);
   same(unlike({ one, past }, { one: want(b, 1), past: want(b, 11) }), [], `${words}: ${locks === 503 || !locks ? 'both say of all three that their lock could not be read, and ten confirmations do not make them unlocked' : 'both count to the lock, name the date, or call it unlocked, each where it is right'}, after one confirmation and after eleven`);
   same([w.asked.filter((x) => !/^block\/\d+$/.test(x)), log.reqs.filter((u) => /[0-9a-f]{64}/.test(new URL(u).pathname))], [[READ], []], `${words}: that took one read of what their block weighs, for all four, and no id is in any request`);
   await ctx.close();
@@ -983,7 +994,7 @@ section('§14 · locks — out of what a block weighs, and the same in the lane 
   for (const [i, [x, n]] of [[SOON, 2], [SOON, 1], [DEEP, 3], [DEEP, 2]].entries()) {
     await pick(page, x.h, n);
     await page.waitForFunction((x) => document.querySelector('[data-mm-i="id"]')?.textContent === x, x.ids[n]);
-    await page.waitForFunction((l) => document.querySelector('[data-mm-i="line"]')?.textContent.replace(/\s+/g, ' ').trim() === l, WANT[i][4], { timeout: 4000 }).catch(() => {});
+    await page.waitForFunction((l) => document.querySelector('[data-mm-i="line"]')?.textContent.replace(/\s+/g, ' ').trim() === l, WANT[i][5], { timeout: 4000 }).catch(() => {});
     const sheet = await sheetOf(page);
     await press(page, '[data-mm-i-track]');
     await laneSays(page, i + 1, WANT[i][0]);

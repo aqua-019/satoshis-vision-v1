@@ -460,7 +460,8 @@ export async function runAll(n) {
       for (const j of left) await SAYS.run(j.said, () => j.run(teller(j.said))).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
     }));
   }
-  for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); }
+  // what a part says after it has ended is told at once from here on, so that a late red is not lost
+  for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); j.said.push = (s) => SAYS.run(undefined, () => R.ok(...s)); }
 }
 
 export const FACES = ['block', 'storm', 'tiles'];

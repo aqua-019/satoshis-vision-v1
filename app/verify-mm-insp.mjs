@@ -325,8 +325,8 @@ section(null, async () => {
   const w = world();
   const { ctx, page } = await open(w, { width: 1760 });
   await ready(page); await cellReady(page);
-  /** With a block open: from `from`, these keys, or a click on the first px of it. Then what has the focus, whether the middle of what is left of it can be seen, and whether the panel is still there. */
-  const go = async (width, from, ...keys) => {
+  /** With a block open: from `from`, these keys, or a click on the first px of it. Then what has the focus, whether the middle of what is left of it can be seen, and whether the panel is still there: once that is as `want` has it, or how it is after three seconds. */
+  const go = async (want, width, from, ...keys) => {
     await shut(page);
     await page.setViewportSize({ width, height: 844 });
     await press(page, slab(H - 1));
@@ -336,19 +336,23 @@ section(null, async () => {
       if (from) await page.focus(from);
       for (const k of keys) { await page.keyboard.press(k); await page.waitForTimeout(120); }
     }
-    return page.evaluate(() => {
+    const see = () => page.evaluate(() => {
       const e = document.activeElement, r = e.getBoundingClientRect(), p = document.querySelector('[data-mm-insp]:not([data-mm-insp="rest"])')?.getBoundingClientRect();
       const right = p && p.left < r.right && !e.closest('[data-mm-insp]') ? p.left : r.right, hit = document.elementFromPoint((r.left + right) / 2, r.top + r.height / 2);
       return [e.tagName === 'INPUT' ? 'the field' : e.textContent.trim().replace(/\s+/g, ' ').slice(0, 14), e.contains(hit), p ? 'open' : 'closed'];
     });
+    let is = await see();
+    for (let i = 0; i < 60 && JSON.stringify(is) !== JSON.stringify(want); i++) { await page.waitForTimeout(50); is = await see(); }
+    return is;
   };
   const MEDIAN = '[data-mm-agg="median"]', TRY = '[data-mm-try]', BLOCK = '[data-mm-face="block"]';
-  const got = [await go(1440, MEDIAN, 'Tab'), await go(1440, MEDIAN, 'Tab', 'Tab'), await go(1440, TRY, 'Tab'), await go(1500, TRY, 'Tab'), await go(1440, BLOCK, 'click'), await go(1760, MEDIAN, 'Tab', 'Tab')];
-  same(got, [['the field', true, 'open'], ['find', true, 'closed'], ['block', true, 'closed'], ['block', true, 'open'], ['block', true, 'open'], ['find', true, 'open']],
+  const WANT = [['the field', true, 'open'], ['find', true, 'closed'], ['block', true, 'closed'], ['block', true, 'open'], ['block', true, 'open'], ['find', true, 'open']];
+  const got = [await go(WANT[0], 1440, MEDIAN, 'Tab'), await go(WANT[1], 1440, MEDIAN, 'Tab', 'Tab'), await go(WANT[2], 1440, TRY, 'Tab'), await go(WANT[3], 1500, TRY, 'Tab'), await go(WANT[4], 1440, BLOCK, 'click'), await go(WANT[5], 1760, MEDIAN, 'Tab', 'Tab')];
+  same(got, WANT,
     'the Tab key goes on to something behind it: where less than 24 px of that can be seen, the panel closes and the focus stays there; where more can, or a mouse was there, it stays open; and beside its own column nothing is hidden');
   // on a phone the × comes before the heading, and before that the last control of the page
-  const phone = [await go(390, null, 'Shift+Tab'), await go(390, null, 'Shift+Tab', 'Shift+Tab')];
-  same(phone, [['×', true, 'open'], ['reproduce this', true, 'closed']], "and on a phone the sheet closes for the page's own controls, and not for its own");
+  const PHONE = [['×', true, 'open'], ['reproduce this', true, 'closed']], phone = [await go(PHONE[0], 390, null, 'Shift+Tab'), await go(PHONE[1], 390, null, 'Shift+Tab', 'Shift+Tab')];
+  same(phone, PHONE, "and on a phone the sheet closes for the page's own controls, and not for its own");
   await ctx.close();
 });
 
@@ -768,7 +772,7 @@ section('§7 · the mosaic — what was seen pending, and the rest of the block'
   await page.focus(M);
   await page.keyboard.press('End');
   const point = await text(page, '[data-mm-point="mosaic"]');
-  same(await page.$$eval(`${M} path`, (es) => es.filter((e) => e.matches('.mm-ol, [data-tracked], [data-on]')).map((e) => [parseInt(e.dataset.id?.slice(0, 8), 16) || null, getComputedStyle(e).strokeWidth])), [[3, '4px'], [101, '4px'], [null, '2px'], [null, '2px']], 'the one they stand on has a dark edge under its light outline, as the tracked one has');
+  same(await page.$$eval(`${M} path`, (es) => es.filter((e) => e.matches('.mm-ol, [data-tracked], [data-on]')).map((e) => [parseInt(e.dataset.id?.slice(0, 8), 16) || null, getComputedStyle(e).strokeWidth, getComputedStyle(e).strokeDasharray])), [[3, '4px', 'none'], [101, '4px', 'none'], [null, '2px', 'none'], [null, '2px', '5px, 3px']], 'the one they stand on has a dark edge under its light outline, as the tracked one has, and its outline is dashed and the other one is not');
   await page.keyboard.press('Enter');
   same([point, await shows(page, 'Mined')], ['normal · 30,000 wt · 200,000 pcn/wt · 2 in → 2 out', ['tx', 'Mined', 101, true]], 'the arrow keys step through it, and Enter opens the one they stand on');
   await answers(page, w, 1);
@@ -833,7 +837,7 @@ section("§8 · a projected block — the model's own figures, for a cut list to
     await answers(page, w, 2);
     const still = [await drawn(), (await facts(page)).tracked];
     await page.mouse.move(1, 1);
-    await page.waitForTimeout(150);
+    for (let i = 0; i < 60 && (await drawn()) !== '2,3,4,5,6'; i++) await page.waitForTimeout(50);
     same([a, point, still, await drawn()], ['1,2,3,4,5,6', 'seat 2 of 130 · fastest · 41,000 wt · 850,000 pcn/wt · 2 in → 2 out', ['1,2,3,4,5,6', '1 · seat 2 of 1301 elsewhere'], '2,3,4,5,6'], 'the tiles stand still while the pointer is on them, and the figures above go on; once it has left, they catch up');
     await ctx.close();
   },
@@ -945,7 +949,9 @@ section('§9 · a transaction — opening one that is on the page sends nothing'
     await at(page, 40);
     w.head = H + 1;
     const mined = await shows(page, 'Mined', 6000);
-    same([left[1], mined[1], (await facts(page)).line, (await facts(page)).rate], ['Left the pool · waiting for the block', 'Mined', `1 of 10 · mined in ${fI(H + 1)} · 9 morespendable at 10`, '900,000 pcn/wt fastest'], 'an open one is followed out of the pool into its block, and keeps the rate it had by weight');
+    // its block's weights, and its lock with them, come a read later
+    const LINE = `1 of 10 · mined in ${fI(H + 1)} · 9 morespendable at 10`, line = await told(page, fig('line'), LINE);
+    same([left[1], mined[1], line, (await facts(page)).rate], ['Left the pool · waiting for the block', 'Mined', LINE, '900,000 pcn/wt fastest'], 'an open one is followed out of the pool into its block, and keeps the rate it had by weight');
     log.lookups = true;
     await ctx.close();
   },
@@ -1545,6 +1551,8 @@ const steps = (page) => page.evaluate((n) => [navigation.currentEntry?.index ?? 
 /** …once the reader is at step `i`, or where they are instead. */
 const stepped = async (page, i) => { await page.waitForFunction((i) => navigation.currentEntry?.index === i, i, { timeout: 3000 }).catch(() => {}); return steps(page); };
 const go = (page, by) => page.evaluate((by) => history.go(by), by);
+/** Until `n` of the page's lookups that match `rx` have been asked, or not in time: how many there are then is said by the checks. */
+const askedFor = async (page, w, n, rx = /./) => { for (let i = 0; i < 80 && w.asked.filter((x) => rx.test(x)).length < n; i++) await page.waitForTimeout(50); };
 /** An address at both widths. */
 const both = (path, keys) => [1440, 390].map((width) => [width, path, keys]);
 /** Everything that keeps or sends something, and names one of these. A document's own address is one of them. */
@@ -1575,7 +1583,7 @@ section('§17 · the address and the history — what an address names is opened
       }) });
       log.lookups = true;
       const got = want[1] ? await shows(page, want[1], 8000) : (await ready(page), await shown(page));
-      for (let i = 0; i < 60 && w.asked.length < asks.length; i++) await page.waitForTimeout(50);
+      await askedFor(page, w, asks.length);
       const sel = say ? fig(say[0]) : ask && `[data-mm-ask="${ask[0]}"]`;
       each.push([got, sel ? await told(page, sel, (say ?? ask)[1]) : null, await pause(page, 100).then(() => w.asked), await steps(page)]);
       await ctx.close();
@@ -1601,6 +1609,8 @@ section('§17 · the address and the history — what an address names is opened
     same(one, [OPEN, SHUT, OPEN, SHUT], `${width} px: a block that is opened is written into the address, beside every key that was there, and is one step of the history. Back closes it, forward opens it again. The focus goes with that, the page stays where it was scrolled to, and nothing is said of another page`);
     for (const n of [1, 2, 3]) { await press(page, slab(H - n)); await shows(page, FIRM(H - n)); }
     const three = await steps(page);
+    // the third is asked what it weighs once it is there. Closed before that it would not be
+    await askedFor(page, w, 6);
     await go(page, -1);
     await left();
     same([three, await stepped(page, 0), w.asked.length], [[1, B, WITH(H - 3)], [0, B, WITH(H - 3)], 6], `${width} px: from block to block no step is added, so back closes the third of three at once; and none was read twice`);
@@ -1631,6 +1641,7 @@ section('§17 · the address and the history — what an address names is opened
     for (const i of [0, 1, 2]) { await pick(page, H, i); await note('Mined'); }
     // the first seven were opened with no block before them, and each of the others out of the list of block H
     const urls = [...new Set(seen.map((s) => s.join(' ')))];
+    await askedFor(page, w, 8, /^(tx|decoys)\//);
     const ids = TEN.map(id), names = await naming(page, log, ...ids);
     same([opened, urls, names.filter((s) => !/^\/api\/xmr\/(tx|decoys)\/[0-9a-f]{64}$/.test(s)), new Set(names).size], [TEN, [`0 ${Q}`, `0 ${Q} ${Q}&block=${H}`], [], 8], 'ten transactions, opened from the table, the lane, find and the list of a block: no id is in the address, in any step of the history or its state, the title, storage, a cookie or the console. Four of them were asked for, each with two requests, and the other key is still there');
     await ctx.close();
@@ -1705,6 +1716,42 @@ section('§17 · the address and the history — what an address names is opened
     same([got, [`tx/${OURS}`, `tx/${STRANGER}`, `block/${STRANGER}`].map(n)], [[`${FAILED} · again in 15 s`, `${FAILED} · again in 15 s`, FAILED, FAILED, 'Mined', `${NONE} · again in 15 s`], [2, 2, 2]], 'a first read that fails says so, for an id as a transaction and as a block\'s hash, and nothing is said of what does not exist. After 15 s it can be asked for again, as both');
     await a.ctx.close();
     await b.ctx.close();
+  },
+  async ({ same }) => {
+    // the pool's list has come before the node's word on the one that the address names
+    const X = `tx/${id(1)}`, got = [], WHY = [[500, 'the read failed'], [404, 'this node knows it neither in its pool nor in a block']];
+    for (const [word, why] of WHY) {
+      const [held, send] = promise(), w = world({ known: { ...KNOWN, [X]: word }, wait: { [X]: held } });
+      const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${id(1)}` });
+      log.lookups = true;
+      const said = [(await shows(page, 'Pending', 8000))[1]];
+      send();
+      said.push(await told(page, ASK, `read it again${why} · again in 15 s`));
+      w.known[X] = poolTx(1);
+      await at(page, 16);
+      said.push(await told(page, ASK, `read it again${why}`));
+      await enter(page, `${ASK} button`);
+      said.push(await told(page, ASK, 'read from the node'));
+      await askedFor(page, w, 3);
+      got.push([said, w.asked]);
+      await ctx.close();
+    }
+    same(got, WHY.map(([, why]) => [['Pending', `read it again${why} · again in 15 s`, `read it again${why}`, 'read from the node'], [X, X, `decoys/${id(1)}`]]), 'one that the pool has, and for which the node fails or knows nothing: it says so, and is not asked for as a block. After 15 s the button asks for it again, once');
+  },
+  async ({ same }) => {
+    const [held, send] = promise(), w = world({ known: { ...KNOWN }, wait: { [`block/${HASH4}`]: held } });
+    const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${HASH4}` });
+    log.lookups = true;
+    await ready(page);
+    await askedFor(page, w, 2);
+    await page.$eval('a[href="/learn"]', (e) => e.click());
+    await page.waitForSelector('.mm', { state: 'detached' });
+    const here = () => page.evaluate(() => [location.pathname + location.search, navigation.currentEntry.index, navigation.entries().length]), was = await here(), come = page.waitForResponse((r) => r.url().endsWith(`/block/${HASH4}`));
+    send();
+    await (await come).finished();
+    await pause(page, 100);
+    same([w.asked, was, await here()], [[`tx/${HASH4}`, `block/${HASH4}`], ['/learn', 1, 2], ['/learn', 1, 2]], 'an answer that comes once the reader has gone to another page of the site leaves the address of that one alone');
+    await ctx.close();
   },
 );
 await runAll(0);

@@ -916,7 +916,7 @@ const PAST = 2003;                    // past the collar
 const peach = ([r, g, b]) => r > 110 && Math.abs(g / r - 0.85) < 0.06 && Math.abs(b / r - 0.73) < 0.08;
 section('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three faces', ...[[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => async () => {
   // reduced motion: everything stands where this gate can work out that it stands
-  const { ctx, page } = await open(world({ rows: HEAVY }), { width, height, reduce: true });
+  const { ctx, page } = await open(world({ rows: HEAVY }), { width, height, reduce: true, dpr: width < 700 ? 3 : 1 });
   await ready(page); await cellReady(page);
   await follow(page, ...MARKED);
   const f = await readField(page), x = expectField(HEAVY, f.w, f.h);
@@ -940,12 +940,14 @@ section('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three f
   await page.waitForTimeout(150);
   const cw = f.w / 40, deep = f.h - 52;
   const tile = (n) => { const at = HEAVY.slice(0, HEAVY.findIndex((r) => r.n === n)).reduce((a, r) => a + r.w, 0); return [Math.floor(at / 15_000) * cw, 46 + (at % 15_000) / 15_000 * deep, 3000 / 15_000 * deep]; };
-  const edge = await pixels(page, [...MARKED, 30].flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + 1, ty + th / 2], [tx + cw / 2, ty + 1]]; }));
+  // the middle of the outline and of the dark line in it: 2 and 1 px wide, or 1 and 1 in a narrow column
+  const [out, line] = cw > 9 ? [1, 2.5] : [0.5, 1.5];
+  const edge = await pixels(page, [...MARKED, 30].flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + out, ty + th / 2], [tx + cw / 2, ty + out]]; }));
   R.ok(edge.slice(0, 10).every(peach) && !edge.slice(10).some(peach), `${width} · tiles: an outline round each, and round no other`, JSON.stringify(edge));
   // the first three stand before the lip, so their colours are the tiers' own
-  const inside = await pixels(page, MARKED.slice(0, 3).flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + 2.5, ty + th / 2], [tx + cw / 2, ty + th / 2]]; }));
-  const own = (p, i) => RGB[Math.floor(i / 2)].every((v, k) => Math.abs(v - p[k]) < 12), dark = ([r, g, b]) => Math.max(r, g, b) < 40;
-  R.ok(inside.every((p, i) => (i % 2 || cw <= 9 ? own(p, i) : dark(p))), `${width} · tiles: inside it ${cw > 9 ? "a dark line, and then the tier's own colour" : "the tier's own colour at once, because the column is narrow"}`, JSON.stringify([cw, inside]));
+  const inside = await pixels(page, MARKED.slice(0, 3).flatMap((n) => { const [tx, ty, th] = tile(n); return [line, line + 1, cw / 2].map((x) => [tx + x, ty + th / 2]); }));
+  const own = (p, i) => RGB[Math.floor(i / 3)].every((v, k) => Math.abs(v - p[k]) < 12), dark = ([r, g, b]) => Math.max(r, g, b) < 40;
+  R.ok(inside.every((p, i) => (i % 3 ? own(p, i) : dark(p))), `${width} · tiles: inside it a dark line${cw > 9 ? '' : ', the two together as wide as the outline is in a wider column'}, and then the tier's own colour`, JSON.stringify([cw, inside]));
 
   await press(page, '[data-mm-stop="5"]');
   await follow(page, PAST);
