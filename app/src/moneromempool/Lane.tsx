@@ -9,27 +9,33 @@
  *
  * The transaction that is open in the inspector is followed here as well, whether it
  * is tracked or not (`guest`). Nobody asks the node about it unless it is tracked.
+ * Once one of them is in a block, that block's weights say whether it has a lock of its
+ * own, and they are read for it (`lockDue`). `stateOf` says what the lane and the
+ * inspector show of one, so both say the same.
  * The fee strata show the one that was tracked last (`latest`).
  */
 
 import * as React from "react";
 import type { Track } from "./Field";
 import type { Blocks } from "./field";
-import type { QueueAnswer } from "./model";
+import type { QueueAnswer, QueueTier } from "./model";
+import { weighedRow } from "./insp";
 import { nowS, type Lookups, type MmReads } from "./reads";
 import {
   LANE_FULL_WORDS,
   NONE_TO_TRY_WORDS,
   askDue,
+  inQuestion,
   laneAdd,
   laneNews,
   laneSee,
   laneState,
   lastOf,
+  lockDue,
   measuresOf,
   railOf,
   sightedWords,
-  type Asked,
+  weighedIn,
   type First,
   type LaneKind,
   type LaneState,
@@ -50,6 +56,8 @@ export interface Following {
   look: Lookups;
   /** How far the chain and its lists have come. */
   chain: Blocks;
+  /** The node's own four, in the newest answer. */
+  tiers: readonly QueueTier[] | null;
   /** `id`: what was asked for. A new object for each try. */
   refused: { from: From; id: string | null; words: string } | null;
   /** `last`: the row it was picked from, if a row was. */
@@ -63,6 +71,10 @@ export interface Following {
   visit(id: string | null, height?: number): boolean;
 }
 
+/** What the lane says of `t`, and the inspector as well. `refS`: seconds a block, `listAt` and `unlisted`: as in `LaneProps`. */
+export const stateOf = ({ look, chain }: Following, t: Tracked, { refS, ...s }: Pick<LaneProps, "now" | "unlock" | "refS" | "listAt" | "unlisted">): LaneState =>
+  laneState(t, look.asked.get(t.id), { ...chain, ...s, ref: refS, read: look });
+
 /** `newest`: the newest block of the block list. */
 export function useLane(reads: MmReads, newest: number | null, look: Lookups): Following {
   const [lane, setLane] = React.useState<readonly Tracked[]>([]);
@@ -72,12 +84,13 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
   current.current = lane;
   /** The ids in the order in which they were tracked, the last one first. */
   const order = React.useRef<readonly string[]>([]);
-  const { asked, tx, renew } = look;
+  const { asked, blocks, weights, tx, readWeights, renew } = look;
 
   const { last } = reads.queue;
+  const read = React.useMemo(() => ({ blocks, weights }), [blocks, weights]);
   const page = React.useMemo(
-    () => ({ answer: last?.answer ?? null, at: last?.at ?? 0, newest: last?.newest ?? null, mined: reads.mined, asked }),
-    [last, reads.mined, asked],
+    () => ({ answer: last?.answer ?? null, at: last?.at ?? 0, newest: last?.newest ?? null, mined: reads.mined, asked, read }),
+    [last, reads.mined, asked, read],
   );
   /** What the page itself can say, shown at once and kept a moment later. */
   const seen = React.useMemo(() => laneSee(lane, page), [lane, page]);
@@ -98,6 +111,12 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
     for (const t of lane) if (askDue(t, asked.get(t.id), sees)) void tx(t.id);
     // the queue itself, because a wait of 15 s ends with an answer and not with a change
   }, [lane, seen, page, reads.queue, reads.settled, asked, newest, tx]);
+  React.useEffect(() => {
+    for (const t of [...seen, visitor]) {
+      const b = t && lockDue(t, asked.get(t.id), read, newest);
+      if (b) readWeights(b);
+    }
+  }, [seen, visitor, asked, read, newest, readWeights]);
 
   const ways = React.useMemo(() => {
     const track: Following["track"] = (id, from, last = null) => {
@@ -150,7 +169,7 @@ export function useLane(reads: MmReads, newest: number | null, look: Lookups): F
   const tracks = React.useMemo(() => lane.map(({ n, id }) => ({ n, id })), [sig]);
   const chain: Blocks = { tip: page.answer?.tip ?? null, newest, settled: reads.settled };
   const latest = order.current.flatMap((id) => seen.filter((t) => t.id === id))[0] ?? null;
-  return { lane: seen, guest: visitor, tracks, latest, look, chain, refused, ...ways };
+  return { lane: seen, guest: visitor, tracks, latest, look, chain, tiers: page.answer?.tiers ?? null, refused, ...ways };
 }
 
 /** `seen`, `+2`, `+1`, `mined`, ten ticks and `3/10`. The state beside it says the same in words. */
@@ -203,22 +222,20 @@ export interface LaneProps {
 const NEWS_MS = 6_000;
 
 export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held, first, onOpen }: LaneProps) {
-  const { lane, look, chain, refused, stop, tryOne } = follow;
+  const { lane, look, tiers, refused, stop, tryOne } = follow;
   const titleId = React.useId();
   const box = React.useRef<HTMLElement>(null);
-  const rows = lane.map((t) => {
-    const asked: Asked | undefined = look.asked.get(t.id);
-    return { n: t.n, id: t.id, t, asked, state: laneState(t, asked, { ...chain, now, unlock, ref: refS, unlisted, listAt }) };
-  });
+  const rows = lane.map((t) => ({ n: t.n, id: t.id, t, asked: look.asked.get(t.id), state: stateOf(follow, t, { now, unlock, refS, unlisted, listAt }) }));
 
   // each change of state is said once, and so is each refusal, wherever it was made. `k`: the same words again are new ones
   const [news, setNews] = React.useState({ words: "", k: 0 });
   const say = React.useCallback((words: string) => setNews((n) => ({ words, k: n.k + 1 })), []);
   const was = React.useRef<ReadonlyMap<string, LaneKind>>(new Map());
-  const kinds = rows.map((r) => r.id + r.state.kind).join();
+  const kinds = rows.map((r) => r.id + r.state.kind + inQuestion(r.state)).join();
   React.useEffect(() => {
     const words = laneNews(was.current, rows);
-    was.current = new Map(rows.map((r) => [r.id, r.state.kind]));
+    // what is not announced yet does not count as said
+    was.current = new Map(rows.flatMap((r) => (inQuestion(r.state) ? [...was.current].filter(([id]) => id === r.id) : [[r.id, r.state.kind]])));
     if (words) say(words);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new kind of state is news, not every second of it
   }, [kinds]);
@@ -271,7 +288,8 @@ export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held
       {rows.length ? (
         <ul className="mm-ll">
           {rows.map(({ t, asked, state }, i) => {
-            const m = measuresOf(t, asked);
+            const mine = weighedIn(t, look);
+            const m = measuresOf(t, asked, mine && weighedRow(t.id, mine, tiers));
             return (
               <li key={t.id} className="mm-lr" data-mm-tracked={t.n} data-state={state.kind} data-now={state.now ? 1 : 0}>
                 <b className="mm-n">{t.n}</b>

@@ -13,8 +13,9 @@
  * THE ROOT IS THE SCROLLER, and it holds two things: `.mm-main`, whose width every
  * cell is laid out by, and the inspector over or beside it.
  *
- * Reached ONLY through `/live/mempool?mm=1` (pages/MempoolPage.tsx), as its own
- * lazy chunk with its own stylesheet; nothing links to it. Every rule in
+ * Reached only by its key (`isV7` in routes/shell.ts; the door is in App.tsx), at
+ * `/live/mempool` and at `/live/mempool/tx/<id>`, as its own lazy chunk with its
+ * own stylesheet; nothing links to it. Every rule in
  * `moneromempool.css` sits under `.mm`, and the mockup's palette is variables
  * on that root — the site's stylesheet does not grow.
  *
@@ -577,7 +578,7 @@ function ForecastRow({ cells, open, onOpen }: { cells: ForecastCell[]; open: Ope
 
 /* ── the page ──────────────────────────────────────────────────────────── */
 
-/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by the door. */
+/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by the door (App.tsx). */
 export default function MoneroMempool({ unlock }: { unlock: number }) {
   const data = useMoneroLive();
   const top = data.blocks[0] ?? null;
@@ -591,7 +592,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const { open, show } = inspected;
   const about = React.useRef<string | number | null>(null);
   const shown = open?.kind === "tx" ? open.id : open?.kind === "block" ? open.height : null;
-  kept.current = (what) => what === about.current || what === shown || follow.lane.some((t) => t.id === what);
+  kept.current = (what) => what === about.current || what === shown || [...follow.lane, follow.guest].some((t) => t !== null && (t.id === what || t.height === what));
   const now = useNow();
   const [agg, setAgg] = React.useState<Agg>("median");
   const [shape, setShape] = React.useState(DEFAULT_SHAPE);
@@ -675,6 +676,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const facts: Facts = {
     now,
     newest,
+    staleAt: blocksStaleAt,
     unlock,
     refS,
     refWords: page.mean === null ? "the network's target" : "the mean of the recorded blocks",

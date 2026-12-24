@@ -6,9 +6,8 @@
  * counts there is no weather: not from none, from an empty one, or from one that is over 30 s old.
  *
  * All three run on one subscription to the site's shared clock. It draws those that are in view, at most 30 times a
- * second. They stand, and no frame is asked for, while a reader has stopped them, under reduced motion, on a device of
- * the low tier, and while none is in view. What stands is drawn anew when a list with another weight comes, and then no
- * streak goes on along its way.
+ * second. They stand, and no frame is asked for, while a reader has stopped them, under reduced motion, and while none
+ * is in view. What stands is drawn anew when a list with another weight comes, and then no streak goes on along its way.
  */
 
 import * as React from "react";
@@ -127,9 +126,14 @@ export function Sky({ seed }: { seed: number }) {
   return <canvas ref={ref} className="mm-sky" data-mm-sky={seed} aria-hidden="true" />;
 }
 
+/**
+ * The shared clock gives a slower device a part of what it is asked for, so it is asked for more there: 30 drawings a
+ * second on each. A phone at 9 a second saves next to nothing, since the clock asks for every frame anyway.
+ */
+const ASKED = { high: 30, mid: 50, low: 100 };
 /** It has nothing on the page, so that a frame lays out nothing anew. */
 function Clock({ on, tick }: { on: boolean; tick: () => void }) {
-  const t = useAnimationSeconds({ fps: 30, enabled: on });
+  const t = useAnimationSeconds({ fps: ASKED[getDeviceTier()], enabled: on });
   React.useEffect(() => {
     if (on) tick();
   }, [on, t, tick]);
@@ -138,8 +142,7 @@ function Clock({ on, tick }: { on: boolean; tick: () => void }) {
 
 /** What the streaks say, in words, and what stops them. `full`: how much of one block is pending, or null. */
 export function Weather({ full }: { full: number | null }) {
-  const reduced = useReducedMotion() || readReducedMotion();
-  const still = reduced || getDeviceTier() === "low";
+  const still = useReducedMotion() || readReducedMotion();
   React.useSyncExternalStore(hear, () => turns);
   const p = full === null ? null : Math.min(1, full);
   const on = p !== null && inView.size > 0 && !stopped && !still;
@@ -148,18 +151,19 @@ export function Weather({ full }: { full: number | null }) {
   /** When they were drawn last, s, or 0 while they stand: what comes first after that takes them no further. */
   const last = React.useRef(0);
 
-  // another weight while they stand. A press of the button is none: it leaves them as they are, also on the way to one
+  // Another weight while they stand. A press of the button is none: it leaves them as they are, also on the way to one.
+  // Without motion they are never on the way.
   const given = React.useRef<number | null>();
   React.useEffect(() => {
     if (!on) {
       last.current = 0;
-      if (given.current !== p) {
+      if ((still ? air.p : given.current) !== p) {
         air.p = p;
         paint();
       }
     }
     given.current = p;
-  }, [on, p]);
+  }, [on, p, still]);
 
   const tick = React.useCallback(() => {
     // when this frame began. The shared clock's own seconds run ahead at each start

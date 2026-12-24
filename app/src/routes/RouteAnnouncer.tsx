@@ -67,6 +67,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
+import { pageOf } from "./shell";
 
 /** ~0.5s at 60fps. Long enough for a lazy chunk that is already in the HTTP
  *  cache, short enough that a failed chunk still gets announced promptly. */
@@ -80,7 +81,7 @@ function pathLabel(pathname: string): string {
 }
 
 export function RouteAnnouncer(): React.ReactElement {
-  const location = useLocation();
+  const location = pageOf(useLocation());
   const [msg, setMsg] = React.useState("");
   const firstRef = React.useRef(true);
   /** The heading this component last read — node identity AND text. See the

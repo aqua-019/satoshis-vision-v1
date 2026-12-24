@@ -17,6 +17,7 @@
 import { DASH, fI, type QueueAnswer, type QueueRow } from "./model.ts";
 import { fnv } from "./field.ts";
 import { rankOf } from "./insp.ts";
+import { TWO_MINUTES_FROM } from "./past.ts";
 import { RINGS_READ, plural, type Rings } from "./track.ts";
 
 /** Every picture is as high, px. */
@@ -115,17 +116,19 @@ export function statusArt(id: string, { parts, hard, done }: { parts: number; ha
 
 /* ── the ring members' ages ────────────────────────────────────────────── */
 
-/** The network aims for a block in two minutes. */
+/** The network aims for a block in two minutes, so an age is counted in blocks of two minutes. */
 const [DAY, YEAR] = [720, 262_800];
+/** So many of them passed before block `h`: one from the time when a block took one minute is half of one. */
+const passed = (h: number): number => h - Math.min(h, TWO_MINUTES_FROM) / 2;
 /**
- * How many blocks ago each member was mined, counted from the page's newest block, by input. Null where nobody can say,
- * and where these are not the members of its `rings` (how many each input has): one is missing or too many, or not
- * older than the transaction itself (`mined`: its block).
+ * How old each member is, counted from the page's newest block, by input. Null where nobody can say, and where these are
+ * not the members of its `rings` (how many each input has): one is missing or too many, or not older than the
+ * transaction itself (`mined`: its block).
  */
 export function agesOf({ heights }: Rings, rings: readonly number[], newest: number | null, mined: number | null): readonly (readonly number[])[] | null {
   if (newest === null || heights.length !== Math.min(RINGS_READ, rings.length)) return null;
   const before = Math.min(newest, mined ?? newest);
-  return heights.every((ring, i) => ring.length === rings[i] && ring.every((h) => h < before)) ? heights.map((ring) => ring.map((h) => newest - h)) : null;
+  return heights.every((ring, i) => ring.length === rings[i] && ring.every((h) => h < before)) ? heights.map((ring) => ring.map((h) => passed(newest) - passed(h))) : null;
 }
 /** Half-decades of blocks, from one block to ten million. */
 export const AGE_BINS = 14;

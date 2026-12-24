@@ -16,6 +16,8 @@ export interface Facts {
   now: number;
   /** The newest block of the block list: every height and every confirmation is counted from it. */
   newest: number | null;
+  /** When the block list was last read, unix s, once that read is an old one. */
+  staleAt: number | null;
   unlock: number;
   /** Seconds a block, and where that comes from. */
   refS: number | null;
@@ -41,10 +43,9 @@ export interface Facts {
 }
 
 /** Every transaction of a mined block, highest fee first, once the page holds the block and what they weigh. The same rows until something of that is another. */
-export function useWeighed({ answer, reads, follow: { look } }: Facts, height: number | null): readonly QueueRow[] | null {
+export function useWeighed({ follow: { look, tiers } }: Facts, height: number | null): readonly QueueRow[] | null {
   const block = height === null ? undefined : look.blocks.get(height);
   const got = block?.hash ? look.weights.get(block.hash)?.got : null;
-  const tiers = (answer ?? reads.queue.last?.answer)?.tiers ?? null;
   const floors = tiers?.map((t) => t.rate).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- each answer brings a new list of the tiers, and what counts of it is their rates
   return React.useMemo(() => (block?.ids && got && typeof got === "object" ? weighedRows(block.ids, got, tiers) : null), [block, got, floors]);

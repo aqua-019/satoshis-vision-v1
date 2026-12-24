@@ -63,13 +63,13 @@ export interface Unlock {
   span: string;
 }
 /**
- * What is still needed, for a transaction in state `st`. `ref`: seconds a block, the page's mean or the target. `unread`:
- * nobody has read whether it has a lock of its own. Then a mined one needs so many or more, and once these are there nobody can say.
+ * What is still needed, for a transaction in state `st`. `ref`: seconds a block, the page's mean or the target. A mined
+ * one of which nobody can say whether it has a lock of its own needs so many or more, and once these are there nobody knows.
  */
-export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; now: number; ref: number | null; modelled: boolean; unread?: boolean }): Unlock {
+export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; now: number; ref: number | null; modelled: boolean }): Unlock {
   const none: Unlock = { needs: DASH, at: DASH, when: DASH, span: DASH };
   const { conf, need } = st;
-  const more = s.unread === true && t.height !== null;
+  const more = st.unread !== "";
   if (more && conf !== null && conf >= need) return none;
   if (st.kind === "unlocked") return { ...none, needs: "done", at: need === Infinity ? DASH : `#${fI((t.height as number) + need - 1)}`, when: "now" };
   if (need === Infinity) return { ...none, needs: "its date", when: `in ${fSpan((t.lock as number) - s.now)}` };
@@ -221,14 +221,14 @@ export function intervalWords(at: number | null, before: number | null): string 
 /** The tier of a rate, by the node's own four in the pool's answer: from the second on, each begins at its rate. */
 export const tierAt = (rate: number | null, tiers: readonly QueueTier[] | null): TierLabel | null =>
   rate === null || !tiers ? null : (tiers.at(tiers.slice(1).findIndex((t) => rate < t.rate))?.tier ?? null);
-/** Every transaction of a block whose weights are known, as a row of the pool's answer, highest fee first. */
+/** A transaction whose block says what it weighs, as a row of the pool's answer. */
+export function weighedRow(txid: string, { weight, fee, inputs, outputs }: Weights["rows"][number], tiers: readonly QueueTier[] | null): QueueRow {
+  const rate = fee === null ? null : fee / weight;
+  return { txid, weight, fee, rate, tier: tierAt(rate, tiers), seen: null, block: null, inputs, outputs };
+}
+/** Every transaction of such a block, highest fee first. */
 export const weighedRows = (ids: readonly string[], w: Weights, tiers: readonly QueueTier[] | null): QueueRow[] =>
-  w.rows
-    .map(({ weight, fee, inputs, outputs }, i) => {
-      const rate = fee === null ? null : fee / weight;
-      return { txid: ids[i], weight, fee, rate, tier: tierAt(rate, tiers), seen: null, block: null, inputs, outputs };
-    })
-    .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
+  w.rows.map((r, i) => weighedRow(ids[i], r, tiers)).sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0));
 
 /** What a block holds of what the page saw pending. */
 export interface Mosaic {

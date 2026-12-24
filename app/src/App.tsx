@@ -17,6 +17,8 @@ import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
 import { SiteLayout } from "@/layout/SiteLayout";
+import { isV7 } from "@/routes/shell";
+import { CONF_UNLOCK } from "@/mempool/conf";
 // R (named route constants) + REDIRECTS (the 13 old->new pairs) are the
 // single authority scripts/routes.mjs declares — see that file's header.
 // Every <Route path> below reads through R rather than restating a path
@@ -59,6 +61,21 @@ const SitePage              = lazyRoute(R.ABOUT_SITE, () => import("@/pages/Site
 const TermsPage             = lazyRoute(R.ABOUT_TERMS, () => import("@/pages/TermsPage"));
 const NotFoundPage          = lazyRoute("*", () => import("@/pages/NotFoundPage"));
 const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/SimulatePage"));
+
+// The V7 mempool page (MM-1), from its own lazy chunk, behind its key (routes/shell.ts).
+// Nothing links to it: not the nav, not ⌘K, not the no-JS list, not the sitemap, not the
+// route table. main.tsx hydrates only an address without a query, and the prerender has
+// none, so neither ever meets it.
+//
+// ONE DOOR STANDS IN BOTH OF ITS ROUTES, so React keeps the page and all that it knows
+// when its address goes from the one path to the other. And it is plain `React.lazy`:
+// lazyRoute writes the path into sessionStorage when a chunk fails twice, and the path
+// can name a transaction.
+const MoneroMempool = React.lazy(() => import("@/moneromempool/mm"));
+function Mempool({ classic }: { classic: React.ReactElement }) {
+  const { pathname, search } = useLocation();
+  return isV7(pathname, search) ? <MoneroMempool unlock={CONF_UNLOCK} /> : classic;
+}
 
 // D1911: preload nested lazy chunks alongside their parent page chunk on cold boot.
 // (/learn/sim is already in LOADERS above; all /learn/:tab tabs are static in
@@ -172,8 +189,8 @@ export function App({ useFeed }: AppProps = {}) {
           <Route element={<SiteLayout />}>
             {/* ── Live ─────────────────────────────────────────────── */}
             <Route path={R.HOME}                            element={<HomePage />} />
-            <Route path={R.LIVE_MEMPOOL}                     element={<MempoolPage />} />
-            <Route path={`${R.LIVE_MEMPOOL}/tx/:txid`}       element={<MempoolTxPage />} />
+            <Route path={R.LIVE_MEMPOOL}                     element={<Mempool classic={<MempoolPage />} />} />
+            <Route path={`${R.LIVE_MEMPOOL}/tx/:txid`}       element={<Mempool classic={<MempoolTxPage />} />} />
             <Route path={R.LIVE_MARKETS}                     element={<MarketsPage />} />
             <Route path={R.MARKETS_THESIS}                   element={<MarketsThesisPage />} />
             <Route path={R.LIVE_NETWORK}                     element={<NetworkPage />} />

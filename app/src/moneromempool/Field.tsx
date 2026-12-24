@@ -1138,8 +1138,8 @@ class Painter {
       };
       c.globalAlpha = 1;
       rim(at ? this.ink : this.trk, at ? 1 : 2, 1);
-      // a dark line inside it: the ring alone does not stand out from `fast`
-      if (!at && p.h * k > 6) rim(this.ground, 1, 2.5);
+      // a dark line inside it: the ring alone does not stand out from `fast`. In a narrow column both would hide the tier
+      if (!at && cw > 9 && p.h * k > 6) rim(this.ground, 1, 2.5);
     });
     c.lineWidth = 1;
     c.globalAlpha = 0.9;
