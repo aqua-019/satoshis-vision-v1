@@ -17,7 +17,9 @@
      §10 a block from before the page was opened — every transaction by weight, and the miner's own to the byte
      §11 the payouts — the same in the cell and in the sheet
      §12 the strata's line — from first seen to mined, or to now
-     §13 hygiene over every load
+     §13 everything the node gave — each field as the answer has it, and nothing before it is opened (MM-6a, XMRIRISH-20261224-43)
+     §14 locks — out of what a block weighs, and the same in the lane and in the sheet
+     §15 hygiene over every load
 
    The world and the page helpers are shared (`verify-mm-page.mjs`). A picture is judged by the
    rectangles that its canvas is given, and not by what the page says of it. All ids, hashes and
@@ -28,8 +30,8 @@
    whether the figures that the server gives are true. */
 
 import {
-  ORIGIN, H, SP, T0, MINED_IDS, id, hashOf, tsOf, QROWS, TIERS, coinbaseOf, coinbaseIn, amountsOf, txIn, poolTx, insOf, outsOf, keyOf, decoysOf, ringOf, weightsOf, firstOf, world, fI, fKB, R, boot, LOGS,
-  open, ready, settled, browser, text, told, answers, again, at, row, press, calm, pause, faults, setHidden, section, runAll, say, slab, FOUND, facts, escape, pick, find, asking, laneSays,
+  ORIGIN, H, SP, T0, MINED_IDS, id, hashOf, tsOf, QROWS, TIERS, coinbaseOf, coinbaseIn, amountsOf, txIn, poolTx, insOf, outsOf, keyOf, decoysOf, ringOf, weightsOf, alike, firstOf, world, fI, fKB, R, boot, LOGS,
+  open, ready, settled, browser, text, told, answers, again, at, row, press, calm, pause, faults, setHidden, promise, section, runAll, say, slab, FOUND, facts, escape, pick, find, asking, laneSays,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-pics');
@@ -89,12 +91,12 @@ const having = (io, over = {}) => ({
 
 /** `n` of them in the block's own order, which is not by fee, no two at one rate: [weight, rate, inputs, outputs]. */
 const listOf = (n, from = 0) => range(n, (i) => [1_500 + (((i + from) * 613) % 900), [20_000, 4_100_000, 80_000, 330_000][i % 4] + ((i * 37) % n) * 100 + (i % 4), 1 + (i % 3), 2 + (i % 2)]);
-/** Block `h` with those of `list`, a miner's own transaction of `own` bytes and `outs` payouts. `said`: what the node says of the weights, if not that. */
-const blockWith = (h, list, { own = 4_321, outs = 1, amounts = amountsOf(outs), from = 700, said } = {}) => {
+/** Block `h` with those of `list`, a miner's own transaction of `own` bytes and `outs` payouts. `locks`: as the weights have them. `said`: what the node says of the weights, if not that. */
+const blockWith = (h, list, { own = 4_321, outs = 1, amounts = amountsOf(outs), from = 700, locks = [], said } = {}) => {
   const whole = sum(list.map((r) => r[0])) + own, ids = list.map((_, i) => id(from + i));
   return { h, list, ids, whole, own, world: {
     mined: { [h]: ids }, over: { [h]: { block_weight: whole, tx_count: ids.length } }, paid: { [h]: outs },
-    known: { [`block/${h}/weights`]: said ?? weightsOf(h, list, outs, whole), [`tx/${coinbaseOf(h)}`]: { ...coinbaseIn(h, outs), coinbase_outputs: amounts } },
+    known: { [`block/${h}/weights`]: said ?? weightsOf(h, list, outs, whole, locks), [`tx/${coinbaseOf(h)}`]: { ...coinbaseIn(h, outs), coinbase_outputs: amounts } },
   } };
 };
 /** One world of several blocks, and what else is to be in it. */
@@ -233,10 +235,8 @@ const wrong = async (page) => [
     return out;
   }),
 ];
-/** A promise and what keeps it. */
-const promise = () => { let keep; return [new Promise((r) => { keep = r; }), () => keep()]; };
 section('§3 · both sheets at five widths — in their order, two across, nothing cut, and nothing that is read moves', ...[[1760, 1000], [1440, 900], [768, 900], [390, 844], [320, 700]].map(([width, height]) => async ({ ok, same }) => {
-  const LOW = blockWith(H - 1, listOf(12), { said: 503, from: 900 }), DEEP = blockWith(H - 10, listOf(12), { from: 2_000 });
+  const LOW = blockWith(H - 1, listOf(12), { said: 503, from: 900 }), DEEP = blockWith(H - 10, listOf(12), { from: 2_000, locks: null });
   const over = having({ 1: [2, 2], 2: [9, 16], 3: [146, 5], 101: [2, 2] }, { known: { [`decoys/${id(101)}`]: 503, [`tx/${id(4)}`]: 503, [`tx/${DEEP.ids[2]}`]: txIn(DEEP.ids[2], DEEP.h) }, wait: {} });
   const w = worldOf([OLD, LOW, DEEP], over), { ctx, page, log } = await go(w, { width, height });
   log.lookups = true;
@@ -275,10 +275,10 @@ section('§3 · both sheets at five widths — in their order, two across, nothi
   }
   // from a sheet over the page the slabs under it cannot be reached; `mined in` leads to the block
   await escape(page);
-  // out of its block's list, ten deep and more: whether it has a lock of its own is not known before its record is there
-  await pick(page, DEEP.h, 2); await page.waitForFunction(() => /its lock was not read/.test(document.querySelector('[data-mm-i="line"]')?.textContent)).catch(() => {}); await pause(page);
+  // out of its block's list, ten deep and more: whether it has a lock of its own its block could not say, so that is not known before its record is there
+  await pick(page, DEEP.h, 2); await page.waitForFunction(() => /its lock could not be read/.test(document.querySelector('[data-mm-i="line"]')?.textContent)).catch(() => {}); await pause(page);
   const deep = await places(page);
-  await look('one whose lock was not read');
+  await look('one whose lock could not be read');
   await readIt(page); await page.waitForSelector('[data-mm-receipt]'); await pause(page);
   failing.push(moved(deep, await places(page), 'amount'));
   await look('an unlocked one');
@@ -357,17 +357,19 @@ section('§4 · status — the ten parts by what is known of the wait, and the r
 });
 
 /* ══ §5 · the rings and their ages ════════════════════════════════════════ */
-/** How old the members of two rings are, in blocks: from 9 to over eight years, by input. */
+/** How many blocks ago the members of two rings were mined, by input: from 9 to 3,000,000, which was before 1,009,827. */
 const AGES = [
   [9, 14, 31, 100, 316, 720, 2_300, 5_000, 8_000, 9_280, 40_000, 90_000, 262_800, 700_000, 1_500_000, 2_190_221],
   [11, 23, 60, 180, 500, 1_100, 3_300, 7_000, 9_500, 12_000, 30_000, 120_000, 400_000, 880_000, 1_200_000, 3_000_000],
 ];
 const LG = (age) => Math.min(1, (2 * Math.log10(age)) / 14);
+/** How old a member is that was mined `n` blocks ago, in blocks of two minutes: one from before block 1,009,827 took a minute. */
+const oldAs = (n, tip = H) => n - Math.max(0, 1_009_827 - (tip - n)) / 2;
 /** How far from its input each member is, in a picture `w` px wide with `n` inputs: the nearest first. */
 const farOf = (ages, w, n) => ages.map((age) => 5 + (Math.min(w / n, HIGH) / 2 - 7.2) * LG(age)).sort((a, b) => a - b);
 /** …as they are drawn, by input. */
 const farDrawn = ({ w, last }, n) => { const out = range(n, () => []); for (const r of last.filter((r) => r[2] < 4)) { const [x, y] = mid(r), i = Math.min(n - 1, Math.floor((x * n) / w)); out[i].push(Math.hypot(x - (w * (i + 0.5)) / n, y - MID)); } return out.map((l) => l.sort((a, b) => a - b)); };
-const alike = (a, b) => a.length === b.length && a.every((x, i) => x.length === b[i].length && x.every((v, j) => near(v, b[i][j])));
+const sameRings = (a, b) => a.length === b.length && a.every((x, i) => x.length === b[i].length && x.every((v, j) => near(v, b[i][j])));
 /** The piles: how many grains lie in each of the 14 bins, and how high they reach over the ground. */
 const pilesOf = ({ w, last }) => { const out = range(14, () => ({ n: 0, high: 0 })); for (const r of last.filter((r) => near(r[2], 1.6))) { const [x, y] = mid(r), p = out[Math.floor(((x - 6) * 14) / (w - 12))]; p.n++; p.high = Math.max(p.high, HIGH - 18 - y); } return out; };
 section('§5 · the rings and their ages — against a reckoning of this file, every member like every other', async ({ ok, same }) => {
@@ -378,25 +380,26 @@ section('§5 · the rings and their ages — against a reckoning of this file, e
   await page.waitForSelector(ASK);
   await readIt(page);
   const rings = await art(page, 'rings'), members = rings.last.filter((r) => r[2] < 4), hubs = rings.last.filter((r) => r[2] === 4).map(mid);
-  ok(alike(farDrawn(rings, 2), AGES.map((l) => farOf(l, rings.w, 2))) && say(hubs) === say([[rings.w / 4, MID], [(rings.w * 3) / 4, MID]]), "each of the 32 members is as far from its input as the logarithm of its age says, from 9 blocks to 3,000,000", say([rings.w, farDrawn(rings, 2)[0].map((x) => x.toFixed(1)), farOf(AGES[0], rings.w, 2).map((x) => x.toFixed(1))]));
+  ok(sameRings(farDrawn(rings, 2), AGES.map((l) => farOf(l.map((n) => oldAs(n)), rings.w, 2))) && say(hubs) === say([[rings.w / 4, MID], [(rings.w * 3) / 4, MID]]), "each of the 32 members is as far from its input as the logarithm of its age says, from 9 blocks to 3,000,000, and of those before 1,009,827 two count as one", say([rings.w, farDrawn(rings, 2)[1].map((x) => x.toFixed(2)), farOf(AGES[1].map((n) => oldAs(n)), rings.w, 2).map((x) => x.toFixed(2))]));
   same([looks(members), looks(rings.last.filter((r) => r[2] === 4))], [[32], [2]], 'all of them have one size, one colour and one strength');
-  const piles = await art(page, 'ages'), bins = pilesOf(piles), want = range(14, (j) => AGES.flat().filter((a) => Math.min(13, Math.floor(2 * Math.log10(a))) === j).length), most = Math.max(...want), each = sum(bins.map((b) => b.n)) / 32;
+  const piles = await art(page, 'ages'), bins = pilesOf(piles), want = range(14, (j) => AGES.flat().filter((n) => Math.min(13, Math.floor(2 * Math.log10(oldAs(n)))) === j).length), most = Math.max(...want), each = sum(bins.map((b) => b.n)) / 32;
   // a pile of n of the most: its uppermost grain is the last of n × `each` that lie evenly up to 1 px under the highest place there is
   ok(bins.every((b, j) => b.n === want[j] * each && (want[j] ? near(b.high, 1 + ((want[j] * each - 1) / (most * each)) * (HIGH - 18 - 12)) : b.high === 0)), `the ages lie in half-decades of blocks, ${want.join(' ')}, each pile as high as it has members`, say([each, bins.map((b) => `${b.n}:${b.high.toFixed(1)}`)]));
   same([looks(piles.last.filter((r) => near(r[2], 1.6))).length, piles.last.filter((r) => r[2] === 1).map(([x]) => ((x - 6) / (piles.w - 12)).toFixed(4))], [1, [720, 262_800].map((a) => LG(a).toFixed(4))], 'every grain looks the same, also the young ones; two lines stand at a day and at a year');
   // the names stand where the lines and the ends are: each one's own edge beside its line, px
   const beside = await page.$eval(pic('ages'), (e, [d, y]) => { const F = e.querySelector('.mm-pc').getBoundingClientRect(); return [...e.querySelectorAll('.mm-pl')].map((s) => { const r = s.getBoundingClientRect(), t = s.textContent; return [t, Math.round(t === 'new' ? r.left - F.left : t === 'old' ? F.right - r.right : F.left + 6 + (F.width - 12) * (t === '1 d' ? d : y) - r.right)]; }); }, [720, 262_800].map(LG));
   same(beside, [['new', 3], ['1 d', 4], ['1 y', 4], ['old', 3]], '`new`, `1 d`, `1 y` and `old` stand at the two ends and beside those lines');
-  const WORDS = '32 ages, from 18 min to 11.4 y, half of them under 10 d';
+  // 2,990,296 blocks of two minutes and 309,704 of one
+  const WORDS = `32 ages, from 18 min to ${(oldAs(3_000_000) / 262_800).toFixed(1)} y, half of them under 10 d`;
   same([await text(page, '[data-mm-i="ages"]'), await labels(page, ['rings', 'ages']), await text(page, '.mm-pics + .mm-why')], [WORDS, [`rings · 2 inputs × 16, every member drawn alike, the farther out the older: ${WORDS}`, `Ring ages on a log scale: ${WORDS}`], 'Every ring member is drawn alike: its distance is its age and nothing else. Nothing here marks the true spend.'], 'the words count them and name none, and under the pictures it says that nothing marks the true spend');
   // the members of a transaction count from the page's newest block, so they grow older by themselves
   const asked = [...w.asked];
   await at(page, SP); w.head = H + 1;
-  same([await told(page, '[data-mm-i="ages"]', WORDS.replace('18 min', '20 min'), 8000), alike(farDrawn(await art(page, 'rings'), 2), AGES.map((l) => farOf(l.map((a) => a + 1), rings.w, 2))), w.asked.filter((x) => !asked.includes(x) && !x.startsWith('block/'))], [WORDS.replace('18 min', '20 min'), true, []], 'with a new block all of them are a block older, in the picture and in words, and nothing was asked for');
+  same([await told(page, '[data-mm-i="ages"]', WORDS.replace('18 min', '20 min'), 8000), sameRings(farDrawn(await art(page, 'rings'), 2), AGES.map((l) => farOf(l.map((n) => oldAs(n) + 1), rings.w, 2))), w.asked.filter((x) => !asked.includes(x) && !x.startsWith('block/'))], [WORDS.replace('18 min', '20 min'), true, []], 'with a new block all of them are a block older, in the picture and in words, and nothing was asked for');
   await press(page, row(2));
   await readIt(page);
   const five = await art(page, 'rings');
-  same([five.last.filter((r) => r[2] === 4).map((r) => ((mid(r)[0] * 5) / five.w).toFixed(2)), looks(five.last.filter((r) => r[2] < 4)), await inside(page, 'rings'), (await names(page))[1], alike(farDrawn(five, 5), range(5, (i) => farOf(ringOf(i).map((h) => H + 1 - h), five.w, 5)))], [['0.50', '1.50', '2.50', '3.50', '4.50'], [80], ['+2 more'], 'rings · 7 inputs × 16', true], 'of seven inputs five are drawn, and `+2 more`');
+  same([five.last.filter((r) => r[2] === 4).map((r) => ((mid(r)[0] * 5) / five.w).toFixed(2)), looks(five.last.filter((r) => r[2] < 4)), await inside(page, 'rings'), (await names(page))[1], sameRings(farDrawn(five, 5), range(5, (i) => farOf(ringOf(i).map((h) => H + 1 - h), five.w, 5)))], [['0.50', '1.50', '2.50', '3.50', '4.50'], [80], ['+2 more'], 'rings · 7 inputs × 16', true], 'of seven inputs five are drawn, and `+2 more`');
   await ctx.close();
 });
 
@@ -416,7 +419,9 @@ section('§6 · what an observer sees, the outputs, and what there is no picture
   same([keys.map((r) => ((mid(r)[0] * 4) / outs.w).toFixed(2)), looks(keys), await inside(page, 'outputs'), (await names(page))[4], await label(page, 'outputs')], [['0.50', '1.50', '2.50', '3.50'], [4], [...range(4, (i) => `tag a${i} ${keyOf(256 + i).slice(0, 4)}…`), '+1 more'], 'outputs · 5 one-time keys', '5 one-time keys, view tags a0, a1, a2, a3'], 'of five outputs four keys are drawn, each with its view tag and the beginning of its key, and `+1 more`');
   await show(page, OLDEN);
   await labelled(page, 'observer', '(its amounts are public: it is from before RingCT)');
-  same([await labels(page, ['rings', 'ages', 'observer']), w.asked.filter((x) => x.startsWith('decoys/')), (await facts(page)).amount], [['(not given for one from before RingCT)', '(not given for one from before RingCT)', '(its amounts are public: it is from before RingCT)'], [`decoys/${id(1)}`], 'not read · public, because it is from before RingCT'], 'one from before RingCT has no fog, and the ages in its rings are not asked for: the node would give those of other outputs');
+  await page.waitForFunction(() => /^32 ages/.test(document.querySelector('[data-mm-i="ages"]')?.textContent)).catch(() => {});
+  const aged = await text(page, '[data-mm-i="ages"]');
+  same([await labels(page, ['rings', 'ages', 'observer']), aged?.split(',')[0], w.asked.filter((x) => x.startsWith('decoys/')), (await facts(page)).amount], [[`rings · 2 inputs × 16, every member drawn alike, the farther out the older: ${aged}`, `Ring ages on a log scale: ${aged}`, '(its amounts are public: it is from before RingCT)'], '32 ages', [`decoys/${id(1)}`, `decoys/${OLDEN}`], 'not read · public, because it is from before RingCT'], 'one from before RingCT has no fog, and the ages in its rings are read and drawn like any other one\'s');
   await show(page, OWN);
   await page.waitForFunction(() => document.querySelectorAll('.mm-pics figure').length === 2);
   same([await names(page), (await facts(page)).amount, await page.$('[data-mm-i="ages"]'), w.asked.includes(`decoys/${OWN}`)], [['status', 'outputs · 2 one-time keys'], '0.612346678901 XMR in all · to 2 outputs', null, false], "a miner's own transaction has two pictures and no word of rings; its amount is what it paid in all, and to how many outputs");
@@ -597,9 +602,11 @@ const waitOf = async (page) => {
 /** Why there is no mosaic, in its first two sentences. */
 const noMosaic = async (page) => (await text(page, '[data-mm-i="nomosaic"]'))?.split('. ').slice(0, 2).join('. ');
 section('§10 · a block from before the page was opened — every transaction by weight, and the miner\'s own to the byte', async ({ ok, same }) => {
+  // the server could read not every lock in the two blocks, and says so of the whole block
+  const HERE = blockWith(OLD.h, OLD.list, { outs: 38, locks: null });
   const TX = OLD.ids[5], [w5, r5, in5, out5] = OLD.list[5], READ = [`block/${OLD.h}`, `tx/${coinbaseOf(OLD.h)}`, `block/${OLD.h}/weights`];
-  const DEEP = blockWith(H - 10, listOf(12), { from: 2_000 }), [, , DX, LX] = DEEP.ids;
-  const w = worldOf([OLD, DEEP], { known: { [`tx/${DX}`]: txIn(DX, DEEP.h), [`tx/${LX}`]: txIn(LX, DEEP.h, { unlock_time: DEEP.h + 130 }), [`tx/${TX}`]: txIn(TX, OLD.h, { input_count: in5, inputs: insOf(in5), output_count: out5, outputs: outsOf(out5) }) } }), { ctx, page } = await go(w);
+  const DEEP = blockWith(H - 10, listOf(12), { from: 2_000, locks: null }), [, , DX, LX] = DEEP.ids;
+  const w = worldOf([HERE, DEEP], { known: { [`tx/${DX}`]: txIn(DX, DEEP.h), [`tx/${LX}`]: txIn(LX, DEEP.h, { unlock_time: DEEP.h + 130 }), [`tx/${TX}`]: txIn(TX, OLD.h, { input_count: in5, inputs: insOf(in5), output_count: out5, outputs: outsOf(out5) }) } }), { ctx, page } = await go(w);
   await press(page, slab(OLD.h));
   await page.waitForSelector('[data-mm-pic="mosaic"]');
   const got = await tiles(page, OLD.whole), want = OLD.list.map((r, i) => [OLD.ids[i], tierAt(r[1]), r[0], r[1]]).sort((a, b) => b[3] - a[3]);
@@ -621,20 +628,24 @@ section('§10 · a block from before the page was opened — every transaction b
   const deep = await waitOf(page);
   await readIt(page).catch(() => {});
   same([few, deep, await waitOf(page)], [
-    ['Mined', '5 conf', `5 of 10 · mined in ${fI(OLD.h)} · 5 morespendable at 10`, 'on,cur,none', '5 or more', `#${fI(OLD.h + 9)}`, 'not read', 'Status: 5 of 10 confirmations', lit(5), 0],
-    ['Mined', '11 conf', '10 of 10 · its lock was not read here10 at the least', 'on', '—', '—', 'not read', 'Status: 10 of 10 confirmations, its lock was not read here', lit(10), 0],
+    ['Mined', '5 conf', '5 of 10 · its lock could not be read10 at the least', 'on,cur,none', '5 or more', `#${fI(OLD.h + 9)}`, 'could not be read', 'Status: 5 of 10 confirmations, its lock could not be read', lit(5), 0],
+    ['Mined', '11 conf', '10 of 10 · its lock could not be read10 at the least', 'on', '—', '—', 'could not be read', 'Status: 10 of 10 confirmations, its lock could not be read', lit(10), 0],
     ['Unlocked', 'unlocked', `10 of 10 · spendable since #${fI(DEEP.h + 9)}spendable at 10`, 'done', 'done', `#${fI(DEEP.h + 9)}`, 'none', 'Status: unlocked, and complete', lit(10, 'w'), 1],
-  ], 'while nobody has read whether it has a lock of its own it needs so many or more, and after ten confirmations it is not called unlocked and has no receipt; once its record is there it is and has');
-  // one that has such a lock looks the same. Tracked, it is read for that, once
+  ], 'while nobody could read whether it has a lock of its own it needs so many or more, and after ten confirmations it is not called unlocked and has no receipt; once its record is there it is and has');
+  // one that has such a lock looks the same. Tracked, it is named to nobody for that
   await pick(page, DEEP.h, 3);
   await page.waitForFunction((r) => document.querySelector('[data-mm-i="rate"]')?.textContent.startsWith(r), fI(DEEP.list[3][1]));
   const sure = await waitOf(page), from = w.asked.length;
   await press(page, '[data-mm-i-track]');
-  const lane = await laneSays(page, 1, `in ${fI(DEEP.h)} · 11 of 130 · ~244 min to go`);
-  await page.waitForFunction(() => /^\d+ ages/.test(document.querySelector('[data-mm-i="ages"]').textContent)).catch(() => {});
-  same([sure, lane, (await waitOf(page)).filter((_, i) => i !== 3), w.asked.slice(from)], [deep, `in ${fI(DEEP.h)} · 11 of 130 · ~244 min to go`,
+  const NOBODY = `in ${fI(DEEP.h)} · 10 of 10 · its lock could not be read`, COUNTS = `in ${fI(DEEP.h)} · 11 of 130 · ~244 min to go`;
+  const lane = [await laneSays(page, 1, NOBODY)];
+  await page.waitForTimeout(350);
+  const unasked = w.asked.length - from;
+  await readIt(page).catch(() => {});
+  lane.push(await laneSays(page, 1, COUNTS));
+  same([sure, lane, unasked, (await waitOf(page)).filter((_, i) => i !== 3), w.asked.slice(from)], [deep, [NOBODY, COUNTS], 0,
     ['Mined tracked 1', '11 conf', `11 of 130 · mined in ${fI(DEEP.h)} · 119 morespendable at 130`, '119 blocks', `#${fI(DEEP.h + 129)}`, `until block ${fI(DEEP.h + 130)} · the first block that may spend it`, 'Status: 11 of 130 confirmations', '..........', 0], [`tx/${LX}`, `decoys/${LX}`]],
-  'one that has such a lock looks the same until it is read. Tracked out of the list, its record is asked for once, and the lane and the sheet count to its lock');
+  'one that has such a lock looks the same until it is read. Tracked out of the list it is named to nobody, and the lane says what the sheet says; once the reader has asked for its record, both count to its lock');
   await ctx.close();
 }, async ({ same }) => {
   // weights that cannot be the block's own: of another hash, one missing though they add up, one byte too many
@@ -769,7 +780,7 @@ const STAY = '[data-mm-stay]';
 /** The strata: how high the picture is, and the line in it, if there is one: which number, from where to where, whether each end has a mark, and its words. */
 const stay = (page) => page.$eval('[data-mm-plot="strata"]', (e) => { const p = e.querySelector('[data-mm-stay]'), m = p && /^M(\S+) (\S+)H(\S+?)(M.*)?$/.exec(p.getAttribute('d')); return { w: e.clientWidth, h: e.getBoundingClientRect().height, line: p ? [p.dataset.mmStay, Number(m[1]), Number(m[3]), (m[4]?.match(/M/g) ?? []).length] : [], words: [...e.querySelectorAll('.mm-w')].map((s) => s.textContent).find((t) => t.startsWith('tracked')) ?? null, label: e.getAttribute('aria-label').split('. ').at(-1) }; });
 section("§12 · the strata's line — from first seen to mined, or to now", async ({ ok, same }) => {
-  const w = world({ mined: { [H + 1]: [id(101), id(1)] }, first: firstOf({ since: T0 - 90_000, rows: [[id(101), T0 - 1_500], [id(2), T0 - 90_000]] }), answer: { receive_time_source: 'first_seen' } }), { ctx, page } = await go(w);
+  const w = world({ mined: { [H + 1]: [id(101), id(1)] }, known: { [`block/${H + 1}/weights`]: alike(H + 1, 2) }, first: firstOf({ since: T0 - 90_000, rows: [[id(101), T0 - 1_500], [id(2), T0 - 90_000]] }), answer: { receive_time_source: 'first_seen' } }), { ctx, page } = await go(w);
   await page.waitForSelector('[data-mm-strata="ok"]');
   await page.$eval('[data-mm-strata]', (e) => e.scrollIntoView({ block: 'center' }));
   await page.waitForSelector('[data-mm-plot="strata"] svg');
@@ -805,10 +816,187 @@ section("§12 · the strata's line — from first seen to mined, or to now", asy
   await ctx.close();
 });
 
+/* ══ §13 · everything the node gave ═══════════════════════════════════════ */
+const GIVEN = '[data-mm-given]', part = (k) => `${GIVEN} [data-mm-g="${k}"]`;
+/** The same as the node writes a time, in blocks of two minutes. */
+const agoOf = (n) => (n < 45 ? `${2 * n} min` : n < 1_440 ? `${fI(n / 30)} h` : n < 262_800 ? `${fI(n / 720)} d` : `${+(n / 262_800).toFixed(1)} y`);
+/** What stands in the fold-out, by the names that its parts have. */
+const given = (page) => page.$eval(GIVEN, (g) => {
+  const q = (k) => g.querySelector(`[data-mm-g="${k}"]`), t = (e) => e?.textContent ?? null, each = (k, f) => [...(q(k)?.children ?? [])].map(f);
+  return {
+    rows: Object.fromEntries([...g.querySelectorAll('[data-mm-i]')].map((e) => [e.dataset.mmI, t(e)])),
+    inputs: each('inputs', (_, i) => [t(q(`image-${i + 1}`)), t(q(`size-${i + 1}`)), each(`ring-${i + 1}`, (r) => [...r.children].map(t))]),
+    outputs: each('outputs', (_, i) => [t(q(`key-${i + 1}`)), t(q(`tag-${i + 1}`))]),
+    extra: [t(q('extra')), t(q('extra-bytes'))], members: t(q('members')), answer: t(q('answer')),
+  };
+});
+const TYPES = { 0: '', 6: ' · CLSAG · Bulletproofs+' };
+/** …as it must stand there, from the answer itself and from the heights of its members. */
+const givenAs = (raw, heights, from) => ({
+  rows: { 'g-version': String(raw.version), 'g-type': `${raw.rct_type}${TYPES[raw.rct_type]}`, 'g-bytes': fI(raw.blob_size), 'g-fee': `${fI(raw.fee)} · piconero`, 'g-lock': fI(raw.unlock_time) },
+  inputs: raw.inputs.map((x, i) => [x.key_image, `ring of ${x.ring_member_count}`, x.key_offsets.map((o, j) => [fI(o), ...(heights[i] ? [fI(heights[i][j]), agoOf(oldAs(H - heights[i][j]))] : ['—', '—'])])]),
+  outputs: raw.outputs.map((x) => [x.stealth_key, x.view_tag || '—']),
+  extra: [raw.extra_hex, `${raw.extra_hex.length / 2} bytes in hex`], members: raw.inputs.length ? `blocks and ages: ${from}` : null, answer: JSON.stringify(raw, null, 2),
+});
+/** Which of its parts are not as they must be, each with the first thing in it that differs. */
+const unlike = (got, want) => Object.keys(want).flatMap((k) => { const [a, b] = [got[k], want[k]].map((x) => [x].flat(1)), i = range(Math.max(a.length, b.length), (i) => i).find((i) => JSON.stringify(a[i]) !== JSON.stringify(b[i])); return i === undefined ? [] : [[k, i, a[i] ?? null, b[i] ?? null]]; });
+/** Inputs, each with a key image and offsets of its own. `sizes`: how many members each ring has. */
+const inputsOf = (sizes) => sizes.map((size, i) => ({ key_image: keyOf(16 + i), ring_member_count: size, key_offsets: range(size, (k) => (k ? 1_000 * (i + 1) + k : 90_000_000 + i)) }));
+/** Notes what is copied instead of copying it. */
+const clip = () => { window.__clip = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => (window.__clip.push(t), Promise.resolve()) } }); };
+const OLDEST = id(964), KINDS = (() => {
+  const plain = txIn(id(961), H - 30, { version: 2, inputs: inputsOf([16, 16]) }), many = txIn(id(962), H - 40, { version: 2, unlock_time: H + 900, input_count: 139, inputs: inputsOf(Array(139).fill(16)), output_count: 16, outputs: outsOf(16) });
+  // a ring of the time could be of any size
+  const olden = txIn(OLDEST, 1_200_000, { version: 1, rct_type: 0, input_count: 2, inputs: inputsOf([20, 3]), output_count: 9, outputs: outsOf(9).map((o) => ({ ...o, view_tag: '' })) });
+  return [
+    ['an ordinary one', plain, range(2, ringOf), false],
+    ["a miner's own with 750 outputs", { ...coinbaseIn(H - 7, 750), version: 2 }, null, false],
+    ['one with 139 inputs', many, range(32, ringOf), true],
+    ['one from before RingCT', olden, [[219_873, ...range(19, (i) => 1_000_000 + i * 10_000)], [1_009_826, 1_009_827, 1_199_988]], false],
+  ].map(([name, raw, heights, cut]) => ({ name, raw, heights, known: { [`tx/${raw.txid}`]: raw, ...(heights && { [`decoys/${raw.txid}`]: decoysOf(raw.txid, heights, cut) }) } }));
+})();
+/** Opens the sheet of one by its address, and waits for its rings if it has any. */
+const given1 = async ({ raw, heights, known }, o = {}) => {
+  const w = world({ known: { ...known } }), p = await go(w, { qs: `?mm=1&tx=${raw.txid}`, reduce: true, init: () => {}, ...o });
+  await p.page.waitForSelector(GIVEN);
+  if (heights) await p.page.waitForFunction(() => /^\d+ ages/.test(document.querySelector('[data-mm-i="ages"]')?.textContent ?? ''));
+  return { w, ...p };
+};
+const unfold = async (page) => { await page.click(`${GIVEN} > summary`); await page.waitForSelector(part('answer')); };
+section('§13 · everything the node gave — each field as the answer has it, and nothing before it is opened', ...KINDS.map((kind) => async ({ same }) => {
+  const { name, raw, heights } = kind, { w, ctx, page } = await given1(kind, { init: clip });
+  const made = () => page.$eval(GIVEN, (e) => [e.open, [...e.children].map((c) => c.tagName)]), shut = [await made()], asked = [...w.asked];
+  await unfold(page);
+  // sixteen of each list, and a button for the rest. That goes with its press, and the first of the new ones has the focus
+  const lists = [['input', 'inputs', raw.inputs.length], ['member', 'ring-1', raw.inputs[0]?.key_offsets.length ?? 0], ['output', 'outputs', raw.outputs.length]].filter(([, , n]) => n), steps = [];
+  for (const [what, list, n] of lists) {
+    const long = `${GIVEN} [data-mm-rest="${what}"]`, count = () => page.$eval(part(list), (e) => e.children.length), first = await count(), words = await page.$eval(long, (e) => e.textContent).catch(() => null);
+    if (words) await page.$eval(long, (e) => { e.focus(); e.click(); });
+    steps.push([what, first, words, await count(), words && await page.$eval(part(list), (e) => [...e.children].indexOf(document.activeElement)), Boolean(await page.$(long))]);
+  }
+  same(steps, lists.map(([what, , n]) => [what, Math.min(16, n), n > 16 ? `show the other ${n - 16} ${what}s` : null, n, n > 16 ? 16 : null, false]), `${name}: of each long list 16 stand there at first; the button shows the rest, and the first of those has the focus`);
+  const got = await given(page), want = givenAs(raw, heights ?? [], raw.inputs.length > 32 ? 'of the first 32 inputs' : 'read from the node');
+  same(unlike(got, want), [], `${name}: version, signature type, bytes, fee and unlock_time, every key image, ring and offset with the block and the age of its member, every one-time key and view tag, extra with its length, and the answer itself: each as the node gave it`);
+  // each long value has a button of its own
+  await page.evaluate(() => { document.querySelectorAll('[data-mm-given] [data-mm-copy]').forEach((e) => e.click()); });
+  await page.waitForFunction((n) => window.__clip.length === n, want.inputs.length * 2 + want.outputs.length + 2).catch(() => {});
+  same(await page.evaluate(() => window.__clip.map((t) => `${t.length} ${t.slice(0, 40)}`)), [...raw.inputs.flatMap((x) => [x.key_image, x.key_offsets.join()]), ...raw.outputs.map((x) => x.stealth_key), raw.extra_hex, want.answer].map((t) => `${t.length} ${t.slice(0, 40)}`), `${name}: each of the long values can be copied, whole`);
+  await page.click(`${GIVEN} > summary`);
+  await page.waitForFunction((s) => !document.querySelector(s).open, GIVEN);
+  await pause(page);
+  shut.push(await made());
+  same([shut, w.asked], [[[false, ['SUMMARY']], [false, ['SUMMARY']]], asked], `${name}: it is closed at first and sends nothing, and closed, before and after, it has none of its content`);
+  await unfold(page);
+  // what its words say of a key image, a key and a member. The answer itself is the node's
+  const said = await page.evaluate(() => { const s = document.querySelector('[data-mm-insp]').cloneNode(true), g = s.querySelector('[data-mm-given]'); g.querySelector('[data-mm-g="answer"]').remove(); return [g.textContent, s.textContent]; });
+  const old = raw.rct_type === 0 && raw.version === 1, WRONG = /\b(sender|spender|recipient|receiver|payee|owner|address|decoys?|mixins?|real|true|actual|change)\b/i;
+  same([WRONG.exec(said[0])?.[0] ?? null, old ? (/hidden|fog/i.exec(said[1])?.[0] ?? null) : null, /Their amounts are public, because it is from before RingCT\. This site's server does not give them\./.test(said[0])], [null, null, old], `${name}: no word in it makes a key image a sender, a key a recipient, or one member the real one${old ? ', and nothing in the whole sheet says that an amount is hidden: they are public, and this server does not give them' : ''}`);
+  await ctx.close();
+}), ...[[1440, 900], [390, 844]].map(([width, height]) => async ({ same }) => {
+  // it is open while the read of the ages is under way
+  const [ages, send] = promise(), kind = KINDS[3], w = world({ known: { ...kind.known }, wait: { [`decoys/${OLDEST}`]: ages } });
+  const { ctx, page } = await go(w, { qs: `?mm=1&tx=${OLDEST}`, reduce: true, width, height, init: () => {} });
+  await page.waitForSelector(GIVEN);
+  await unfold(page);
+  await pause(page);
+  const stand = () => page.$eval('[data-mm-body]', (b) => [b.scrollHeight, ...[...b.querySelectorAll('[data-mm-given] :is(h4, li, tr, p, pre, button)')].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top + b.scrollTop, r.width, r.height].map(Math.round).join(); })]);
+  const cells = () => page.$$eval(`${part('ring-2')} tr`, (es) => es.map((e) => [...e.children].map((c) => c.textContent).join(' ')));
+  const [was, before, why] = [await stand(), await cells(), await text(page, part('members'))];
+  send();
+  await told(page, part('members'), 'blocks and ages: read from the node');
+  await pause(page);
+  const now = await stand(), after = await cells(), bad = await wrong(page);
+  same([why, before, after, was.length > 60, was.filter((x, i) => x !== now[i]), now.length - was.length], [
+    'blocks and ages: asking the node', ['90,000,001 — —', '2,001 — —', '2,002 — —'],
+    ['90,000,001 1,009,826 11.7 y'.replace('11.7 y', agoOf(oldAs(H - 1_009_826))), `2,001 1,009,827 ${agoOf(H - 1_009_827)}`, `2,002 1,199,988 ${agoOf(H - 1_199_988)}`], true, [], 0,
+  ], `${width} px: while the ages are on their way an em-dash stands for each and it says why; they come into their places and move nothing`);
+  same(bad, [], `${width} px: nothing in it is cut, under 12 px or fainter than 4.5:1, and nothing scrolls sideways`);
+  // the oldest member, in the picture and here. 3,480,250 blocks, of which 789,954 took a minute
+  const first = await page.$eval(`${part('ring-1')} tr`, (e) => [...e.children].map((c) => c.textContent)), words = await text(page, '[data-mm-i="ages"]');
+  same([first, words], [['90,000,000', '219,873', `${(3_085_273 / 262_800).toFixed(1)} y`], `23 ages, from ${agoOf(H - 1_199_988)} to ${(3_085_273 / 262_800).toFixed(1)} y, half of them under ${agoOf(oldAs(H - 1_080_000))}`], `${width} px: the member from block 219,873 is as old in the pictures' words as here, and its blocks before 1,009,827 count one minute`);
+  await ctx.close();
+}));
+
+/* ══ §14 · locks ══════════════════════════════════════════════════════════ */
+/** One that is tracked, as the lane has it: its words, and what its rail counts. */
+const laneOf = (page, n) => page.$eval(`[data-mm-tracked="${n}"]`, (e) => [e.querySelector('[data-mm-k="state"]').textContent.trim(), e.querySelector('.mm-rn').textContent]);
+/** The one that is open, as its sheet has it: its heading, its state, the line under its slots, its lock, the picture, and how many receipts it has. */
+const sheetOf = async (page) => { const f = await facts(page); return [(await text(page, '[data-mm-heading]')).split(' tracked')[0], f.state ?? '', f.line, f.lock, await label(page, 'status'), (await page.$$('[data-mm-receipt]')).length]; };
+/** What both must say of one in block `h`, by what is known of its lock: the lane's two and the sheet's six. */
+const both = (h) => ({
+  counts: (conf, need, min, lock) => [`in ${fI(h)} · ${conf} of ${need} · ~${min} min to go`, `${conf}/${need}`, 'Mined', `${conf} conf`, `${conf} of ${need} · mined in ${fI(h)} · ${need - conf} morespendable at ${need}`, lock ? `until block ${fI(lock)} · the first block that may spend it` : 'none', `Status: ${conf} of ${need} confirmations`, 0],
+  dated: (conf) => [`in ${fI(h)} · ${conf} confirmation${conf > 1 ? 's' : ''} · locked for 30 d`, String(conf), 'Mined', `${conf} conf`, `${conf} · mined in ${fI(h)} · its lock is a datespendable at that date`, 'until 2027-02-14 08:00:00 UTC', 'Status: locked until a date', 0],
+  free: [`unlocked · in ${fI(h)}`, 'unlocked', 'Unlocked', 'unlocked', `10 of 10 · spendable since #${fI(h + 9)}spendable at 10`, 'none', 'Status: unlocked, and complete', 1],
+  // ten at the least: more than that is no more
+  unsaid: (all, why) => { const conf = Math.min(10, all); return [`in ${fI(h)} · ${conf} of 10 · its lock ${why}`, `${conf}/10`, 'Mined', `${all} conf`, `${conf} of 10 · its lock ${why}10 at the least`, why, `Status: ${conf} of 10 confirmations, its lock ${why}`, 0]; },
+});
+const LOCK_TO = H + 61, FAILS = 'could not be read';
+section('§14 · locks — out of what a block weighs, and the same in the lane and in the sheet', ...[
+  ['one with a height, one with a date and two without', [[0, LOCK_TO], [1, T0 + 2_592_000]], (b, n) => (n < 10 ? [b.counts(1, 60, 118, LOCK_TO), b.dated(1), b.counts(1, 10, 18)] : [b.counts(11, 60, 98, LOCK_TO), b.dated(11), b.free])],
+  ['a block of which the server could not read every lock', null, (b, n) => Array(3).fill(b.unsaid(n, FAILS))],
+  ['a block whose weights could not be read', 503, (b, n) => Array(3).fill(b.unsaid(n, FAILS))],
+].map(([words, locks, want]) => async ({ same }) => {
+  // three are tracked and a fourth is only open. All leave the pool, are mined in one block, and are followed past ten confirmations
+  const IN = H + 1, READ = `block/${IN}/weights`, [held, send] = promise(), b = both(IN), without = (...gone) => QROWS.filter((r) => !gone.includes(r.n));
+  // the recorded blocks took two minutes each. So the time to go is the same while the page has no record, as in the second after its clock has moved so far
+  const w = world({ sp: 120, mined: { [IN]: [1, 2, 3, 4].map(id), ...Object.fromEntries(range(10, (i) => [IN + 1 + i, [id(900 + i)]])) }, wait: { [READ]: held }, known: { [READ]: locks === 503 ? 503 : alike(IN, 4, locks) } });
+  const { ctx, page, log } = await go(w, { reduce: true, init: () => {} });
+  log.lookups = true;
+  for (const n of [1, 2, 3]) await press(page, `${row(n)} [data-mm-act]`);
+  // one more list that has them, now that the block list is there: of one that nobody saw since then the page would ask at once
+  await answers(page, w, 1);
+  /** What both say of the three, once the lane says that. */
+  const look = async (want) => {
+    const out = [];
+    for (const [i, [lane]] of want.entries()) {
+      await laneSays(page, i + 1, lane);
+      await press(page, `[data-mm-tracked="${i + 1}"] [data-mm-lane-open]`);
+      await page.waitForFunction((x) => document.querySelector('[data-mm-i="id"]')?.textContent === x, id(i + 1));
+      await pause(page);
+      out.push([...await laneOf(page, i + 1), ...await sheetOf(page)]);
+    }
+    return out;
+  };
+  w.rows = without(1, 2, 3);
+  const LEFT = Array(3).fill(['left the pool · waiting for the block', '—/10', 'Left the pool · waiting for the block', '', '— of 10 · left the pool · waiting for the blockspendable at 10', 'not read', 'Status: nobody here knows how many confirmations it has', 0]);
+  same(await look(LEFT), LEFT, `${words}: before anybody has found their block, an em-dash stands for the confirmations in both, and not a 0`);
+  await press(page, row(4));
+  await at(page, SP); Object.assign(w, { rows: without(1, 2, 3, 4), head: IN });
+  await page.waitForFunction(() => /being read now/.test(document.querySelector('[data-mm-i="line"]')?.textContent)).catch(() => {});
+  const guest = [await sheetOf(page)], ASKS = Array(3).fill(b.unsaid(1, 'is being read now')), asks = await look(ASKS);
+  await press(page, slab(IN)); await page.waitForSelector('[data-mm-i-tx]'); await page.$$eval('[data-mm-i-tx]', (es) => es[3].click());
+  await page.waitForFunction((x) => document.querySelector('[data-mm-i="id"]')?.textContent === x, id(4));
+  send();
+  await page.waitForFunction(() => !/being read now/.test(document.querySelector('[data-mm-i="line"]')?.textContent)).catch(() => {});
+  guest.push(await sheetOf(page));
+  const one = await look(want(b, 1));
+  await at(page, 11 * SP); w.head = H + 11;
+  const past = await look(want(b, 11));
+  same(unlike({ asks, guest }, { asks: ASKS, guest: [ASKS[0].slice(2), want(b, 1)[2].slice(2)] }), [], `${words}: while that is read both say so, of a tracked one and of one that is only open`);
+  same(unlike({ one, past }, { one: want(b, 1), past: want(b, 11) }), [], `${words}: ${locks === 503 || !locks ? 'both say of all three that their lock could not be read, and ten confirmations do not make them unlocked' : 'both count to the lock, name the date, or call it unlocked, each where it is right'}, after one confirmation and after eleven`);
+  same([w.asked.filter((x) => !/^block\/\d+$/.test(x)), log.reqs.filter((u) => /[0-9a-f]{64}/.test(new URL(u).pathname))], [[READ], []], `${words}: that took one read of what their block weighs, for all four, and no id is in any request`);
+  await ctx.close();
+}), async ({ same }) => {
+  // out of the list of a block five deep, and of one eleven deep: one that has a lock and one that has none
+  const SOON = blockWith(H - 4, listOf(12), { locks: [[2, H + 50]] }), DEEP = blockWith(H - 10, listOf(12), { from: 2_000, locks: [[3, H + 120]] }), [s, d] = [SOON, DEEP].map((x) => both(x.h));
+  const w = worldOf([SOON, DEEP]), { ctx, page } = await go(w, { reduce: true, init: () => {} }), got = [], WANT = [s.counts(5, 54, 100, H + 50), s.counts(5, 10, 10), d.counts(11, 130, 244, H + 120), d.free];
+  for (const [i, [x, n]] of [[SOON, 2], [SOON, 1], [DEEP, 3], [DEEP, 2]].entries()) {
+    await pick(page, x.h, n);
+    await page.waitForFunction((x) => document.querySelector('[data-mm-i="id"]')?.textContent === x, x.ids[n]);
+    await page.waitForFunction((l) => document.querySelector('[data-mm-i="line"]')?.textContent.replace(/\s+/g, ' ').trim() === l, WANT[i][4], { timeout: 4000 }).catch(() => {});
+    const sheet = await sheetOf(page);
+    await press(page, '[data-mm-i-track]');
+    await laneSays(page, i + 1, WANT[i][0]);
+    got.push([...await laneOf(page, i + 1), ...sheet]);
+  }
+  same([got, w.asked], [WANT, [SOON, DEEP].flatMap((x) => [`block/${x.h}`, `block/${x.h}/weights`])], 'one that is opened out of a block of before has its lock from the same weights: its sheet says so before anybody tracks it, the lane says the same then, and it is named to nobody');
+  await ctx.close();
+});
+
 await runAll(2);
 
-/* ══ §13 · hygiene ════════════════════════════════════════════════════════ */
-R.group('§13 · hygiene over every load');
+/* ══ §15 · hygiene ════════════════════════════════════════════════════════ */
+R.group('§15 · hygiene over every load');
 {
   const urls = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:')).map((u) => new URL(u)), foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 20 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));

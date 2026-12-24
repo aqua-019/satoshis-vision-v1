@@ -7,6 +7,8 @@
    is worked out from the same numbers. All ids, hashes, keys, addresses and pools are
    made up. */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { availableParallelism } from 'node:os';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 export const ORIGIN = new URL(BASE).origin;
@@ -156,8 +158,10 @@ export const coinbaseIn = (h, n = 1) => txIn(coinbaseOf(h), h, { is_coinbase: tr
 export const decoysOf = (txid, rings, cut = false) => ({ txid, tip_height: H + 1, inputs: rings.map((ring, inputIdx) => ({ inputIdx, ring: ring.map((block_height, ringIdx) => ({ ringIdx, block_height, age_blocks: H + 1 - block_height, unlocked: true })) })), truncated_inputs: cut });
 /** Sixteen heights, no two alike, from a thousand blocks back on. */
 export const ringOf = (i = 0) => Array.from({ length: 16 }, (_, k) => H - 1_000 - i * 37 - k ** 3 * 311);
-/** What the transactions of a block weigh, `rows` by the block's own list: `[weight, rate, inputs, outputs]`. The miner's own has what is left. */
-export const weightsOf = (h, rows, outputs = 1, whole = wOf(h)) => ({ height: h, hash: hashOf(h), block_weight: whole, fields: ['size', 'weight', 'fee', 'inputs', 'outputs'], rows: rows.map(([w, rate, ins = 2, outs = 2]) => [w - 30, w, w * rate, ins, outs]), miner: { size: whole - rows.reduce((s, r) => s + r[0], 0), outputs } });
+/** What the transactions of a block weigh, `rows` by the block's own list: `[weight, rate, inputs, outputs]`. The miner's own has what is left. `locks`: `[index in rows, unlock_time]` for each that has one, null where one could not be read. */
+export const weightsOf = (h, rows, outputs = 1, whole = wOf(h), locks = []) => ({ height: h, hash: hashOf(h), block_weight: whole, fields: ['size', 'weight', 'fee', 'inputs', 'outputs'], rows: rows.map(([w, rate, ins = 2, outs = 2]) => [w - 30, w, w * rate, ins, outs]), miner: { size: whole - rows.reduce((s, r) => s + r[0], 0), outputs }, locks });
+/** The same of `n` that weigh the same, for a test that is about something else. */
+export const alike = (h, n, locks = []) => weightsOf(h, Array(n).fill([Math.floor(wOf(h) / (n + 1)), 20_000]), 1, wOf(h), locks);
 
 /* who mined what: a pool whose view key proves its blocks, two that only list theirs, and one block that two of them list */
 export const ADDRESS = `4${'A1b2C3d4E5'.repeat(9)}Fake`;
@@ -207,6 +211,8 @@ export function handler(w) {
     if (p === '/api/xmr/fees') return json({ tiers: TIERS });
     // a failing chain read: `null` is what the feed sees, without the console noise of a 5xx
     if (w.chain === 'down' && ['/api/xmr/tip', '/api/xmr/network', '/api/xmr/blocks'].includes(p)) return json(null);
+    // `wait.chain`: a promise. Until it is kept nobody knows how far the chain is
+    if (w.wait?.chain && ['/api/xmr/tip', '/api/xmr/network', '/api/xmr/blocks'].includes(p)) await w.wait.chain;
     if (p === '/api/xmr/tip') return json({ height: w.head });
     if (p === '/api/xmr/network') return json(mkNetwork(w));
     if (p === '/api/xmr/blocks') return json(mkBlocks(w));
@@ -253,16 +259,21 @@ export const fClk = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '
 /* ── the page ──────────────────────────────────────────────────────────── */
 
 export let R, browser;
+/** Where the part of a section that runs now keeps what it says, until all of them are done (`section`). */
+const SAYS = new AsyncLocalStorage();
 /** Once per gate, before anything else. */
 export async function boot(name) {
   R = makeReporter(name);
+  const { ok } = R;
+  R.ok = (good, ...words) => { const said = SAYS.getStore(); if (said) said.push([good, ...words]); else ok(good, ...words); return good; };
   let engine;
   ({ browser, engine } = await launchChromium());
   R.info(`engine: ${engine} · base ${BASE}`);
 }
 export const LOGS = [];   // every ?mm=1 load, for §11
 
-export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false } = {}) {
+/** `before`: what is done with the page before it is asked for. */
+export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const log = { qs, reqs: [], console: [], errors: [] };
@@ -285,11 +296,12 @@ export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce
   if (init) await page.addInitScript(init);
   await page.clock.setFixedTime(w.t * 1000);
   await page.route('**/api/**', handler(w));
+  if (before) await before(page);
   await page.goto(`${BASE}${path}${qs}`, { waitUntil: 'load' });
   if (mm) {
     LOGS.push(log);
     const close = ctx.close.bind(ctx);
-    ctx.close = async () => { log.boot = await page.evaluate(() => window.__XMR_BOOT__).catch(() => null); await close(); };
+    ctx.close = async () => { log.boot ??= await page.evaluate(() => window.__XMR_BOOT__).catch(() => null); await close(); };
   }
   return { ctx, page, log };
 }
@@ -321,6 +333,8 @@ export const MM_TEXT = (page) => page.evaluate(() => document.querySelector('[da
 
 /* what verify-mm-list and verify-mm-insp both ask of a page */
 export const same = (got, want, text) => R.ok(JSON.stringify(got) === JSON.stringify(want), text, `got ${JSON.stringify(got)?.slice(0, 420)}`);
+/** A promise, and what keeps it. */
+export const promise = () => { let keep; return [new Promise((r) => { keep = r; }), () => keep()]; };
 export const text = (page, sel) => page.evaluate((s) => document.querySelector(s)?.textContent.trim().replace(/\s+/g, ' ') ?? null, sel);
 /** What the element says once it says `words`, or what it says instead. */
 export const told = async (page, sel, words, ms = 4000) => {
@@ -348,7 +362,7 @@ export const at = (page, s) => page.clock.setFixedTime((T0 + s) * 1000);
 export const row = (n) => `[data-mm-row="${id(n)}"]`;
 export const laneSays = (page, n, words) => told(page, `[data-mm-tracked="${n}"] [data-mm-k="state"]`, words);
 export const press = (page, sel) => page.$eval(sel, (e) => e.click());
-/** Pauses the fee weather by its own button: what else is on the page can only then be seen to rest. On a device of the low tier, as a phone is, it stands anyway. */
+/** Pauses the fee weather by its own button: what else is on the page can only then be seen to rest. Under reduced motion it stands anyway. */
 export const calm = async (page) => { if (await page.$('[data-mm-wx="on"]')) await press(page, '[data-mm-sky-stop]'); await page.waitForSelector('[data-mm-wx="stopped"], [data-mm-wx="still"]'); };
 /** What is wrong with `parts` of the page: a text under 12 px or 4.5:1 or cut off, anything past the edge. And a control under 24 px, anywhere on the page. `skip`: what is not meant to be read. `streaks`: colours that are laid on the ground of the cells with the fee weather, as where two streaks cross. */
 export const faults = (page, parts, skip = '.sr-only', streaks = []) => page.evaluate(([PARTS, SKIP, STREAKS]) => {
@@ -423,7 +437,7 @@ export async function sect(fn) {
   try { await fn(); } catch (e) { R.ok(false, 'section did not finish', String(e?.message ?? e).split('\n')[0]); }
 }
 
-/* what verify-mm-cells and verify-mm-pics are made of: sections whose parts run six pages at a time, and are told in their order */
+/* what these gates but verify-mm are made of: sections whose parts run side by side, and are told in their order */
 const JOBS = [];
 export const section = (title, ...parts) => parts.forEach((run, i) => JOBS.push({ title: i ? null : title, run, said: [] }));
 export const say = (x) => JSON.stringify(x)?.slice(0, 460);
@@ -433,14 +447,17 @@ const teller = (said) => ({
   same: (got, want, words) => said.push([JSON.stringify(got) === JSON.stringify(want), words, `got ${say(got)} · want ${say(want)}`]),
 });
 /** A part that measures time, and has the machine to itself. */
-export const alone = (run) => Object.assign(run, { alone: true });
-/** The first `n` of them run one by one, with the machine to themselves, and so do those marked `alone`. */
+export const alone = (run) => Object.assign(run, { abreast: 1 });
+/** How many run at once, and how many of those with a large page that moves all the time: six and three on four processor cores, four and two on two. To draw such a page takes a core and a fifth of another. */
+const CORES = availableParallelism(), ABREAST = Math.min(6, CORES + 2), MOVING = Math.min(ABREAST, Math.max(1, Math.round(CORES * 0.75)));
+/** A part with such a page. */
+export const moving = (run) => Object.assign(run, { abreast: MOVING });
+/** The first `n` of them run one by one, with the machine to themselves, and so do those marked `alone`; then those marked `moving`, and then the others. */
 export async function runAll(n) {
-  const one = (j, i) => i < n || Boolean(j.run.alone);
-  for (const [jobs, abreast] of [[JOBS.filter(one), 1], [JOBS.filter((j, i) => !one(j, i)), 6]]) {
-    const left = jobs.values();
+  for (const abreast of new Set([1, MOVING, ABREAST])) {
+    const left = JOBS.filter((j, i) => (i < n ? 1 : j.run.abreast ?? ABREAST) === abreast).values();
     await Promise.all(Array.from({ length: abreast }, async () => {
-      for (const j of left) await j.run(teller(j.said)).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
+      for (const j of left) await SAYS.run(j.said, () => j.run(teller(j.said))).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
     }));
   }
   for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); }

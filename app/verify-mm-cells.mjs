@@ -18,7 +18,7 @@
      §12 confirmations that nobody knows — an em-dash in the lane and in the inspector
      §13 the reads — each at its pace, and none for a cell that is far from the screen
      §14 drawing — nothing off the screen, no animation frame, nothing that moves
-     §16 the fee weather — against a reckoning of this file's own, and when it stands
+     §16 the fee weather — against a reckoning of this file's own, on a phone too, and when it stands
      §17 the missing times — the record is read again, three times at most and never twice within a minute
      §18 `fast` — its colour in every place that has a tier's
      §19 what a frame of the weather takes, with the machine to itself
@@ -33,7 +33,7 @@
 
 import {
   ORIGIN, H, T0, SP, id, hashOf, txsOf, wOf, blockOf, coinbaseOf, coinbaseIn, amountsOf, tiersAt, rowsOf, QROWS, HEAVY, minuteOf, newestAt, poolRow, MINUTES, targetOf, SEED, HOURS, DAILY, firstOf, weightsOf,
-  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, answers, again, at, row, slab, laneSays, press, calm, done, pause, faults, asking, shut, section, alone, runAll, sect, say,
+  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, answers, again, at, row, slab, laneSays, press, calm, done, pause, faults, asking, shut, section, alone, moving, runAll, sect, say,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-cells');
@@ -1143,7 +1143,7 @@ const skies = () => {
   tap('stroke', (l, a, b, c) => l.at(-1).strokes.push({ ink: c.strokeStyle, wide: (c.lineWidth * c.getTransform().a * c.canvas.clientWidth) / c.canvas.width, ...cur }));
 };
 const keep = (page, on) => page.evaluate((on) => { window.__keep = on; }, on);
-/** A page just high enough to have all three in view over the site's own bar, on a fast device: a low window would pass for a phone, on which they stand. */
+/** A page just high enough to have all three in view over the site's own bar, on a fast device unless `qs` says another. */
 const sky = async (w, { width = 1440, ...o } = {}) => {
   const p = await open(w, { init: skies, qs: '?mm=1&tier=high', width, height: 1500, ...o });
   p.page.setDefaultTimeout(9000);
@@ -1198,7 +1198,7 @@ const amiss = (p, { w, h, n }, { a, b, went }) => {
   is('across the wave by', Math.max(...on.map(([[x, y, u, v]]) => Math.abs((v - y) / (u - x) - WAVE * (f * Math.cos(WAVE * x) - g * Math.sin(WAVE * x))))), 0, 0.01);
   return bad;
 };
-section('§16 · the fee weather — as many, as long and as fast as the pool is full', ...[1760, 1440, 768, 390].map((width) => async ({ ok }) => {
+section('§16 · the fee weather — as many, as long and as fast as the pool is full', ...[1760, 1440, 768, 390].map((width) => moving(async ({ ok, same }) => {
   // 415.0 KB are pending. The last is more than one block, and counts as a full one
   const w = world({ median: 415e9 }), { ctx, page } = await sky(w, { width, qs: `?mm=1&tier=${width === 768 ? 'mid' : 'high'}` }), bad = [], seen = [];
   for (const [p, median, words] of [[0, 415e9, 0], [0.2, 2_075_000, 20], [0.75, 553_333, 75], [1, 300_000, 138]]) {
@@ -1210,10 +1210,11 @@ section('§16 · the fee weather — as many, as long and as fast as the pool is
   }
   const cells = await page.evaluate((S) => S.map((sel, i) => { const e = document.querySelector(sel), c = e.querySelector(`:scope > [data-mm-sky="${i + 1}"]`), r = c.getBoundingClientRect(), q = e.getBoundingClientRect(); return [r.left - q.left, r.top - q.top, c.clientWidth - e.scrollWidth, c.clientHeight - e.clientHeight, c.width / c.clientWidth]; }), Object.values(SKY));
   ok(bad.length === 0 && say(cells) === say(Array(3).fill([0, 0, 0, 0, 1])), `${width} px${width === 768 ? ', on a slower device' : ''}: ${seen.join(', ')} of them in the three cells for a pool of 0, 0.2, 0.75 and more than 1 block, all over each cell; how many are orange, how long each is, how far it comes in 5 drawings and the wave it is on are those reckoned here, and the words say how full it is`, [...bad.slice(0, 4), say(cells)].join(' | '));
+  if (width === 768) same(await taken(page), [30], 'and that slower device draws them as often as a fast one: 30 times a second');
   await ctx.close();
-}));
+})));
 
-section(null, async ({ ok }) => {
+section(null, moving(async ({ ok }) => {
   const w = world({ median: 2_075_000 }), { ctx, page } = await sky(w);
   await told(page, '.mm-wx span', pending(20));
   await blown(page, 0.2);
@@ -1250,7 +1251,7 @@ section(null, async ({ ok }) => {
   ok(got.every((g) => g.met === 1 && g.far <= 1 && g.back > -0.01 && g.high <= 1), 'from a list of 0.2 blocks to one of a whole block no streak goes further between two drawings than its speed takes it, none goes back, and none is lost', say(got));
   ok(got.every((g) => g.up && near(g.end, 1, 1e-6) && g.leap <= 1 && g.after <= 2_000), `they get there by no more than one block in a second, and within two seconds of the words (${got.map((g) => g.after?.toFixed(0)).join(', ')} ms)`, say(got));
   await ctx.close();
-}, async ({ ok, same }) => {
+}), moving(async ({ same }) => {
   const w = world({ queue: 'unlisted', network: { block_weight_median: null } }), { ctx, page } = await sky(w), run = [];
   /** How many of the three have anything painted, and what the tiers' last line says. */
   const look = async () => page.evaluate(() => [[...document.querySelectorAll('.mm-sky')].map((c) => (c.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v) ? 1 : 0)).join(''), document.querySelector('.mm-wx')?.textContent ?? null]);
@@ -1270,10 +1271,12 @@ section(null, async ({ ok }) => {
   await told(page, '.mm-wx span', pending(138), 9000); await pause(page); late.push(await look());
   same(late, [here, here, ['000', null], here], 'there are some from a list that counts, also when it is 30 s old and later reads have failed; from an older one there are none, and with the next good one they are back');
   await ctx.close();
-});
+}));
 
+/** For how many frames a second each of those asks that take the frames of the clock the site shares. */
+const taken = (page) => page.evaluate(() => [...window.__seats.values()]);
 const CONTROLS = Object.values(SKY).map((s) => `${s} :is(button, select, a, input, summary, [tabindex="0"])`).join(', ');
-section(null, ...[1440, 390].map((width) => async ({ ok, same }) => {
+section(null, ...[1440, 390].map((width) => moving(async ({ ok, same }) => {
   const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width });
   await told(page, '.mm-wx span', pending(230));
   await blown(page, 1);
@@ -1326,7 +1329,7 @@ section(null, ...[1440, 390].map((width) => async ({ ok, same }) => {
   ok(feet.every((f) => f.parts > 500 && f.moved.length === 0), `${wides} px: with them and without, each of the ${feet[0].parts} parts of the page is at the same place and as big`, say(feet));
   ok(feet.every((f) => f.clear) && say(feet.map((f) => f.where)) === say(width === 390 ? ['under', 'under', 'beside'] : ['beside', 'under']), `${wides} px: what they say stands at the right end of the tiers' last line, and where there is no room for both under it, clear of its letters`, say(feet.map((f) => [f.px, f.where, f.clear])));
   await ctx.close();
-}));
+})));
 
 /** In the next 20 frames of the browser: how often each of the three is drawn, and how many places ask for frames beside those in `usual`. */
 const blows = async (page, usual = {}) => {
@@ -1350,13 +1353,13 @@ const screened = (page, n) => page.evaluate(async (n) => {
   }
   for (; n; n--) { window.__screen(); for (let i = 0; i < 5; i++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); }
 }, n);
-section(null, async ({ ok, same }) => {
-  const { ctx, page } = await sky(world()), taken = () => page.evaluate(() => [...window.__seats.values()]);
+section(null, moving(async ({ ok, same }) => {
+  const { ctx, page } = await sky(world());
   await blown(page, 1);
-  const on = await taken();
+  const on = await taken(page);
   await calm(page);
   await pause(page);
-  same([on, await taken()], [[30], []], 'all three have one subscription to the clock that the site shares, for 30 frames a second, and with them paused nobody has one');
+  same([on, await taken(page)], [[30], []], 'all three have one subscription to the clock that the site shares, for 30 frames a second, and with them paused nobody has one');
   // from now on the frames are those above. The last one that was asked for before is waited for
   await screened(page, 0);
   await pause(page, 100);
@@ -1368,7 +1371,7 @@ section(null, async ({ ok, same }) => {
   // 31 of them take a second, less the one frame of that screen by which each can come late or in time
   ok(took.every((x) => x > 991 && x < 1_010) && ts.every((t) => near(t.length, 75, 1) && t.join() === ts[0].join()), `on a screen of 120 frames a second they are drawn in 30 of them, from the first one on (31 drawings take ${took.map((x) => x.toFixed(0)).join(', ')} ms), and all three in the same ones`, say([took, ts.map((t) => [t.length, ...t.slice(0, 4).map((x) => x - t[0])])]));
   await ctx.close();
-}, alone(async ({ same }) => {
+}), alone(async ({ same }) => {
   const w = world({ median: 415_000 }), { ctx, page } = await sky(w);
   await blown(page, 1);
   await calm(page);
@@ -1406,7 +1409,7 @@ section(null, async ({ ok, same }) => {
   await ctx.close();
 }, async ({ same }) => {
   const got = [], shots = [];
-  for (const o of [{ reduce: true }, { qs: '?mm=1&tier=low' }]) {
+  for (const o of [{ reduce: true }, { reduce: true, qs: '?mm=1&tier=low' }]) {
     const w = world({ median: 2_075_000 }), { ctx, page } = await sky(w, o), like = async (p) => { const [a, b] = [await many(page), await due(page, p)]; return a.every((n, i) => near(n, b[i].n, 1)); };
     await told(page, '.mm-wx span', pending(20));
     const still = await blows(page), first = await like(0.2), from = await drawings(page);
@@ -1417,8 +1420,8 @@ section(null, async ({ ok, same }) => {
     got.push([which(still), Object.values(still.who).filter((n) => n > 4).length, first, (await drawings(page)).map((n, i) => n - from[i]), await like(1), words, Boolean(await page.$(STOP))]);
     await ctx.close();
   }
-  same([got, shots[0].map((x, i) => x === shots[1][i])], [Array(2).fill(['', 0, true, [1, 1, 1], true, pending(100), false]), [true, true, true]], 'under reduced motion, and on a device of the low tier, they stand, without a frame and without a button; another list is drawn once, and two loads give the same picture');
-}, ...[[1440, ['by mouse', (page) => page.click(STOP)], ['with Enter', (page) => page.keyboard.press('Enter')]], [390, ['by touch', (page) => page.tap(STOP)], ['with the space bar', (page) => page.keyboard.press(' ')]]].map(([width, ...ways]) => async ({ same }) => {
+  same([got, shots[0].map((x, i) => x === shots[1][i])], [Array(2).fill(['', 0, true, [1, 1, 1], true, pending(100), false]), [true, true, true]], 'under reduced motion they stand, on a fast device and on one of the low tier, without a frame and without a button; another list is drawn once, and two loads give the same picture');
+}, ...[[1440, ['by mouse', (page) => page.click(STOP)], ['with Enter', (page) => page.keyboard.press('Enter')]], [390, ['by touch', (page) => page.tap(STOP)], ['with the space bar', (page) => page.keyboard.press(' ')]]].map(([width, ...ways]) => moving(async ({ same }) => {
   const { ctx, page } = await sky(world({ median: 553_333 }), { width, touch: width === 390 });
   await blown(page, 0.75);
   await keep(page, true);
@@ -1444,7 +1447,7 @@ section(null, async ({ ok, same }) => {
   }
   same(run, ways.map(() => ['1,0,pause the streaks', '0,1,play the streaks', true, '', true, '1,0,pause the streaks', true, true, true]), `${width} px, ${ways.map(([how]) => how).join(' and ')}: \`pause\` stops all three where they are, without another drawing, \`play\` goes on from there, the button's name says which of the two it does, and nothing is written into the browser`);
   await ctx.close();
-}), async ({ same }) => {
+})), moving(async ({ same }) => {
   const w = world({ median: 2_075_000 }), { ctx, page } = await sky(w), few = await blown(page, 0.2), lots = await due(page, 1);
   // pressed in the page itself, at the first drawing in which there are neither as many as before nor as many as there will be
   const cut = page.evaluate(([few, lots, STOP]) => new Promise((pressed) => {
@@ -1467,18 +1470,61 @@ section(null, async ({ ok, same }) => {
   const first = await page.evaluate((from) => Object.values(window.__sky).map((l, i) => l[from[i]].strokes.reduce((n, s) => n + s.n, 0)), drawn3);
   same([between, stand, first, (await many(page)).every((x, i) => near(x, lots[i].n, 1))], [true, [drawn3, n], n, true], 'pressed on the way from 0.2 blocks to a whole one, `pause` leaves them as they are at that moment, and `play` takes them on from there to the whole one');
   await ctx.close();
-});
+}), ...[360, 390, 430].map((width) => moving(async ({ same }) => {
+  // a phone. All three are in view at once here, as they never are on one
+  const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width, touch: true, qs: '?mm=1&tier=low' });
+  await told(page, '.mm-wx span', pending(230));
+  await blown(page, 1);
+  // what lies where on the tiers' last line. Everywhere in each of them, but for the button's round corners, it is what a tap reaches
+  const there = await page.evaluate((STOP) => {
+    const [note, says, stop, cell] = ['[data-mm-tiers-note]', '.mm-wx span', STOP, '.mm-tiers'].map((s) => document.querySelector(s)), bad = [];
+    const texts = (e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; };
+    const all = [[note, texts(note)], [says, texts(says)], [stop, [stop.getBoundingClientRect()]]], box = cell.getBoundingClientRect(), foot = Math.max(...all[0][1].map((r) => r.bottom)), [S, B] = [all[1][1], all[2][1][0]];
+    for (const [e, rs] of all) for (const r of rs) {
+      if (r.left < box.left + 9 || r.right > box.right - 8 || r.right > innerWidth || r.bottom > box.bottom - 9) bad.push(`${e.textContent} leaves the cell`);
+      for (let x = r.left + 2; x < r.right - 1; x += 3) for (let y = r.top + 2; y < r.bottom - 1; y += 3) { const t = document.elementFromPoint(x, y); if (!e.contains(t)) bad.push(`${t?.className} on ${e.textContent} at ${x.toFixed()} ${y.toFixed()}`); }
+    }
+    if (new Set(S.map((r) => r.top)).size !== 1 || S[0].top < foot || B.top < foot) bad.push(`not on one line under the note: ${[foot, ...S.map((r) => r.top), B.top]}`);
+    if (B.left < S.at(-1).right || Math.abs(S[0].top + S[0].bottom - B.top - B.bottom) > 2 || B.height < 24) bad.push('no control of 24 px right after the words');
+    window.__hit = [];
+    document.addEventListener('pointerdown', (e) => window.__hit.push(e.target), true);
+    return bad.slice(0, 4);
+  }, STOP), taps = [], state = () => page.$eval('.mm-wx', (e) => e.dataset.mmWx), run = [];
+  const tap = async (sel) => { const b = await (await page.$(sel)).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await pause(page, 50); taps.push(await page.$eval(sel, (e) => window.__hit.splice(0).map((t) => e.contains(t)).join())); };
+  const look = async () => run.push([await state(), await taken(page), which(await blows(page))]);
+  for (const sel of ['[data-mm-tiers-note]', '.mm-wx span']) await tap(sel);
+  await look();
+  for (let i = 0; i < 2; i++) { await tap(STOP); await look(); }
+  same([there, taps], [[], Array(4).fill('true')], `${width} px, on a device of the low tier: the note of the tiers, and under it on a line of their own the streaks' words and the button of 24 px, lie clear of one another, and a tap on each arrives there`);
+  same(run, [['on', [30], '123'], ['stopped', [], ''], ['on', [30], '123']], `${width} px there: all three move, 30 times a second as on any other. A tap on the button stops them, and the next one lets them go on`);
+  // from now on a frame comes when it is sent, and the first ones after a leap of the clock. Half a second after another list has come, and before they are as few as that is due, motion is switched off
+  await screened(page, 0);
+  await pause(page, 100);
+  await screened(page, 12);
+  const lots = await many(page);
+  w.median = 3_450_000;
+  await told(page, '.mm-wx span', pending(20));
+  await screened(page, 60);
+  const on = await many(page), from = await drawings(page), few = await due(page, 0.2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForSelector('[data-mm-wx="still"]', { timeout: 4000 }).catch(() => {});
+  await pause(page);
+  const still = await many(page), once = (await drawings(page)).map((n, i) => n - from[i]);
+  await screened(page, 30);
+  same([on.map((n, i) => n < lots[i] - 1 && n > few[i].n + 1), still.map((n, i) => near(n, few[i].n, 1)), once, (await drawings(page)).map((n, i) => n - from[i]), await text(page, '.mm-wx'), await page.$$eval(STOP, (es) => es.length)], [Array(3).fill(true), Array(3).fill(true), [1, 1, 1], [1, 1, 1], pending(20), 0], `${width} px there: motion that the reader's device switches off on the way from a full block to 0.2 leaves them as many as 0.2 are due, in one drawing, and without the button; none is drawn after it`);
+  await ctx.close();
+})));
 
 /* ══ §17 · the missing times ══════════════════════════════════════════════ */
 /** What the recorder knows: all but these. */
 const knows = (...ns) => firstOf({ since: T0 - 7_200, rows: [...QROWS, { n: 7 }].filter((r) => !ns.includes(r.n)).map((r) => [id(r.n), T0 - 640]) });
-/** The record as it comes over the site's edge, which gives an answer again for 30 s, and for 120 s more while it fetches the next one (`poolrecord` in api/feeds.js). `known`: what the recorder knows at so many seconds. */
-const edged = (w, known) => {
-  let kept;
+/** The record as it comes over the site's edge, which gives an answer again for 60 s, and for 120 s more while it fetches the next one (`poolrecord` in api/feeds.js). `known`: what the recorder knows at so many seconds. `from`: when the edge has an answer from already, before the page opens. */
+const edged = (w, known, from = null) => {
+  let kept = from === null ? null : { at: from, first: known(from) };
   return Object.defineProperty(Object.assign(w, { now: 0 }), 'first', { get: () => {
     const was = kept, age = was ? w.now - was.at : Infinity;
-    if (age > 30) kept = { at: w.now, first: known(w.now) };
-    return (age > 150 ? kept : was).first;
+    if (age >= 60) kept = { at: w.now, first: known(w.now) };
+    return (age > 180 ? kept : was).first;
   } });
 };
 const unseen = (rows) => rows.map((r) => ({ ...r, seen: null }));
@@ -1518,14 +1564,14 @@ section('§17 · the missing times — the record is read again a minute after i
   same(run, want, "over the site's edge, which gives an answer again, one that had just come when the page opened has its time from the third reading, two minutes after the first, and so has one that comes later. One that the record does not know is looked for three times, a minute apart, and not again, also when it left the list and is back");
   await ctx.close();
 }, async ({ same }) => {
-  const w = edged(world({ answer: { receive_time_source: 'first_seen' }, rows: unseen(QROWS) }), (s) => knows(...(s < 20 ? [1] : [])));
+  const w = edged(world({ answer: { receive_time_source: 'first_seen' }, rows: unseen(QROWS) }), (s) => knows(...(s < 20 ? [1] : [])), -40);
   const { ctx, page, log } = await open(w), run = [];
   await ready(page);
   await told(page, `${row(3)} .mm-c-age`, '10 m');
   const want = [[1, 1, '—'], [59, 1, '—'], [60, 2, '11 m'], [121, 2, '12 m'], [182, 2, '13 m']];
   let theirs;
   for (const x of want) {
-    // another reader asks at 35 s, and by that the edge has a newer answer for this one
+    // the edge had its answer before the page opened. Another reader asks at 35 s, and by that it has a newer one for this page
     if (x[0] === 59) { w.now = 35; theirs = w.first.rows.length; }
     w.now = x[0];
     run.push(await look17(page, w, log, x, 1));
@@ -1551,6 +1597,13 @@ section('§17 · the missing times — the record is read again a minute after i
   w.rows = unseen([...QROWS, { n: 7, block: 1, w: 9_000, rate: 990_000, tier: 'fastest' }]);
   await look(200, 4); await look(239, 4); await look(240, 5); await look(299, 5);
   same(run, [[60, 2], [70, 2], [119, 2], [120, 3], [179, 3], [180, 4], [200, 4], [239, 4], [240, 5], [299, 5]], 'with the strata near they read it once a minute, and the missing times take those readings; when they are gone again the next one without a time waits until a minute is over');
+  await ctx.close();
+}, async ({ same }) => {
+  // more than the 1,000 from which on the page forgets some: those that are listed no more, and here all are
+  const w = world({ answer: { receive_time_source: 'first_seen' }, complete: false, rows: unseen(rowsOf(1_100, 1, 1_000, 2_000, 900_000, 'fast')), first: knows() }), { ctx, page, log } = await open(w), run = [], want = [[1, 1], [60, 2], [120, 3], [180, 4], [240, 4], [300, 4]];
+  await ready(page);
+  for (const x of want) run.push(await look17(page, w, log, x));
+  same(run, want, 'and 1,100 that never get a time are looked for three times and not again, as one is');
   await ctx.close();
 });
 
