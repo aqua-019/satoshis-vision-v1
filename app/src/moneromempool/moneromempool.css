@@ -53,6 +53,7 @@
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  overflow-anchor: none; /* the page holds what is read itself: useSteady in bits.tsx */
   background: var(--bg);
   color: var(--tx);
   font: 14px/1.5 var(--fs);
@@ -3037,7 +3038,6 @@
   .mm {
     height: auto;
     overflow: visible;
-    overflow-anchor: none; /* the page holds what is read itself: useSteady in bits.tsx */
   }
   /* the site gives a small window's select larger letters */
   @container mc (max-width: 313.98px) {

@@ -510,8 +510,10 @@ export const count = (page) => page.evaluate(() => {
   const st = CanvasRenderingContext2D.prototype.setTransform;
   CanvasRenderingContext2D.prototype.setTransform = function (...a) { if (this.canvas.closest?.('.mm-ves')) window.__fr.draw++; return st.apply(this, a); };
 });
+/** What the page has counted so far, once the two frames are over that it asks for after each click (`useSteady`): they come before these two. */
+export const counted = (page) => page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r({ ...window.__fr }))); }));
 // a settled face still draws once for each answer (one every 500 ms here), outside any animation frame
-export const frames = async (page, ms) => { const a = await page.evaluate(() => ({ ...window.__fr })); await page.waitForTimeout(ms); const b = await page.evaluate(() => ({ ...window.__fr })); return { raf: b.raf - a.raf, draw: b.draw - a.draw }; };
+export const frames = async (page, ms) => { const a = await counted(page); await page.waitForTimeout(ms); const b = await page.evaluate(() => ({ ...window.__fr })); return { raf: b.raf - a.raf, draw: b.draw - a.draw }; };
 export const setHidden = (page, on) => page.evaluate((on) => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') });
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => on });

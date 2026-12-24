@@ -34,16 +34,17 @@ export function scrollPage(page: HTMLElement, by: number) {
   window.scrollBy(0, by);
 }
 
-/** After a click the reader waits for a change: what is under it may move. ms. */
+/** After a click the reader waits for a change: until it is drawn, and this long after, what is under it may move. ms. */
 const OWN_MS = 400;
 
 /**
  * What is read stays where it is when something above it changes its height: the first row has more to say, or the
  * table has more rows. The page is scrolled by as much as the cell in the middle of the window was moved.
  *
- * A page that scrolls itself is held like that by the browser, where it can. Where the window scrolls (up to 768px)
- * it is not: the browser holds on to the first thing it finds there, a part of the site's frame that never moves.
- * And while the table is read it holds itself (`useStill` in Table.tsx).
+ * The page does this alone. A browser's own scroll anchoring is off at every width (`.mm` in the stylesheet), because it
+ * holds on to what is first in view and not to what is read: to the end of the table while the nodes are in the middle,
+ * or to `+ 10 more`, and then the rows it brings are out of sight. And Chromium 148 lets go of the page when an answer
+ * replaces every row of the table. Only while the table is read it holds itself (`useStill` in Table.tsx).
  */
 export function useSteady(main: React.RefObject<HTMLElement>) {
   React.useLayoutEffect(() => {
@@ -54,7 +55,8 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
     const top = (e: Element) => e.getBoundingClientRect().top;
     const tops = () => cells.map((c) => top(c) - top(el));
     const scrolled = () => page.scrollTop + window.scrollY;
-    const held = () => page.style.overflowAnchor === "none" || (page.scrollHeight > page.clientHeight && CSS.supports("overflow-anchor", "auto"));
+    /** By the table: that is its sign. */
+    const held = () => page.style.overflowAnchor === "none";
     let was = tops();
     let high = el.offsetHeight;
     let y = scrolled();
@@ -64,7 +66,14 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
       if (el.offsetHeight === high) y = scrolled();
     };
     const onClick = () => {
-      clicked = performance.now();
+      // from when it is drawn: that alone can take longer
+      clicked = Infinity;
+      // D0699-EXEMPT: double-rAF after a click, ends on its own
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          clicked = performance.now();
+        }),
+      );
     };
     const ro = new ResizeObserver(() => {
       const now = tops();

@@ -230,15 +230,10 @@ section('§2 · the grid — two thirds and a third, or one column, by the page\
 /* ══ §3 · the heights ═════════════════════════════════════════════════════ */
 /** Sixty transactions for five blocks: 22 rows of the table, where the usual twelve for two blocks are 12. */
 const CROWD = Array.from({ length: 60 }, (_, i) => ({ n: 5_000 + i, block: 1 + Math.floor(i / 12), w: 24_000, rate: 900_000 - i * 1_000, tier: 'fast', seen: -300 + i }));
+/** The same with four for a sixth block: the table gets higher at its end, and nothing over that changes. */
+const NEXT = [...CROWD, ...Array.from({ length: 4 }, (_, i) => ({ n: 6_000 + i, block: 6, w: 24_000, rate: 100_000 - i, tier: 'normal', seen: -10 }))];
 /** Something scrolls in the same frame as each change, as the ribbon can: by then a page that got too short has gone back, and no new size is reported yet. */
 const early = () => { new MutationObserver(() => dispatchEvent(new Event('scroll'))).observe(document, { subtree: true, childList: true, characterData: true }); };
-/** A browser that holds no page by itself, as Safari. */
-const loose = () => {
-  const says = CSS.supports.bind(CSS), sheet = document.createElement('style');
-  CSS.supports = (...a) => a[0] !== 'overflow-anchor' && says(...a);
-  sheet.textContent = '.mm { overflow-anchor: none }';
-  addEventListener('DOMContentLoaded', () => document.head.append(sheet));
-};
 /** The page, or the window, whichever of the two scrolls. */
 const scroll = async (page, by) => { await page.evaluate((by) => { document.querySelector('.mm').scrollBy(0, by); window.scrollBy(0, by); }, by); await pause(page, 60); };
 const middle = async (page, cell) => scroll(page, await page.$eval(cell, (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom - innerHeight) / 2; }));
@@ -283,24 +278,35 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
   const went = words.join(' | ') === `2:09 | 12,357 tx · 12450.0 KB · may be in part | 12450.0 KB pending, by weight: the dot · pool list 2 m old, may be in part | — | the nodes last answered 2 m ago | the record does not answer | 740 payouts in ${fI(H - 1)} | nothing recorded in this time | the amounts are not known here`;
   ok(went && seen.length === 14 && moved.length === 0, `${width} px: while everything loads, once it is here, when it goes and ages, with a big pool that is old and a part, when it is back with other figures and when there is nothing, each cell is as high as at the first paint, on both faces`, went ? moved.slice(0, 5).join(' | ') : words.join(' | '));
   await ctx.close();
-}), ...[[390, 844], [390, 844, early], [1000, 900], [1000, 900, loose]].map(([width, height, init]) => async ({ ok }) => {
+}), ...[[390, 844], [390, 844, early], [1000, 900], [1000, 900, early]].map(([width, height, init]) => async ({ ok }) => {
   // the table grows with the pool, and in one column the nodes are under it
   const w = world({ long: 100 }), { ctx, page } = await open(w, { width, height, init });
   page.setDefaultTimeout(9000);
   await ready(page); await listed(page, 12);
   const high = (sel) => page.$eval(sel, (e) => e.getBoundingClientRect().height), moved = [], grew = [];
   for (const end of [0, 1e5]) {
+    if (end) {
+      // the second time after the table was read and something was clicked: the page holds again once both are over, the click two frames and 0.4 s later
+      await page.focus(`${row(4)} [data-mm-act]`);
+      await page.evaluate(() => new Promise((over) => {
+        document.activeElement.blur();
+        document.querySelector('.mm-nodes').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(over, 450)));
+      }));
+    }
     await middle(page, '.mm-nodes'); await scroll(page, end);
     const from = await topOf(page, '.mm-nodes'), was = await high('.mm-table');
-    for (const [rows, n] of [[CROWD, 22], [QROWS, 12]]) { w.rows = rows; await listed(page, n); moved.push(await topOf(page, '.mm-nodes') - from); grew.push(await high('.mm-table') - was); }
+    for (const [rows, n] of [[CROWD, 22], [NEXT, 24], [QROWS, 12]]) { w.rows = rows; await listed(page, n); moved.push(await topOf(page, '.mm-nodes') - from); grew.push(await high('.mm-table') - was); }
   }
-  // and the first row has a word more to say about a list that is cut
-  await middle(page, '.mm-strata');
-  const from = await topOf(page, '.mm-strata'), was = await high('.mm-row');
-  w.unlisted = 4_010;
-  await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
-  moved.push(await topOf(page, '.mm-strata') - from); grew.push(await high('.mm-row') - was);
-  ok(moved.every((v) => Math.abs(v) < 1) && grew[0] > 300 && grew[2] > 300 && (width > 390 || grew[4] > 9), `${width} px${init === loose ? ', in a browser that holds no page by itself' : init ? ', and something scrolls in the same frame' : ''}: what is read stays where it is, also at the end of the page: the nodes while the table over them grows by ${Math.round(grew[0])} px and goes back, the strata while the first row has a word more to say`, say([moved, grew]));
+  if (width === 390) {
+    // and the first row gets higher, because it has a word more to say about a list that is cut
+    await middle(page, '.mm-strata');
+    const from = await topOf(page, '.mm-strata'), was = await high('.mm-row');
+    w.unlisted = 4_010;
+    await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
+    moved.push(await topOf(page, '.mm-strata') - from); grew.push(await high('.mm-row') - was);
+  }
+  ok(moved.every((v) => Math.abs(v) < 1) && [0, 3].every((i) => grew[i] > 300 && grew[i + 1] > grew[i] + 90) && (width > 390 || grew[6] > 9), `${width} px${init ? ', and something scrolls in the same frame' : ''}: what is read stays where it is, also at the end of the page, and once the table was read and a click is over: the nodes while the table over them grows by ${Math.round(grew[0])} px with other rows, by ${Math.round(grew[1] - grew[0])} px at its end, and goes back${width > 390 ? '' : `, the strata while the first row gets ${Math.round(grew[6])} px higher`}`, say([moved, grew]));
   await ctx.close();
 }), async ({ ok }) => {
   // while the table is read it holds itself, and the page is not to do the same once more
@@ -327,17 +333,29 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
   for (const [i, width] of [390, 1440].entries()) { await page.setViewportSize({ width, height: 900 }); await at(page, 152 + i); await told(page, k('nx', 'elapsed'), `3:${13 + i}`); await look(); }
   same([words, high[0] > 900, high.slice(1)], ['no pool list for over 150 s', true, [high[0], 1177, high[0]]], 'a list that goes leaves the table as high as it was, and in another width as high as two groups are there');
   await ctx.close();
-}, async ({ ok }) => {
-  const { ctx, page } = await open(world({ long: 100, rows: CROWD }), { width: 390, height: 844 });
-  await ready(page); await listed(page, 22);
-  await scroll(page, await topOf(page, '.mm-nodes') - 260);
-  // without a pointer and without the focus, as Safari sends a tap on a button
-  const was = await page.evaluate(() => { const b = [...document.querySelectorAll('.mm-table [data-mm-open]')].at(-1), { top } = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return top; });
-  await listed(page, 32);
-  const now = await page.$$eval('[data-mm-row]', (es) => es[22].getBoundingClientRect().top);
-  ok(was > 0 && Math.abs(now - was) < 12, 'but what a reader asks for moves what is under it: the rows of `+ 10 more` come where the button was', say([was, now]));
-  await ctx.close();
-});
+}, ...[[390, 844, 1], [390, 844, 45], [1000, 500, 1]].map(([width, height, rate]) => async ({ ok }) => {
+  let got;
+  do {
+    const { ctx, page } = await open(world({ long: 100, rows: CROWD }), { width, height });
+    await ready(page); await listed(page, 22);
+    // in a page that scrolls itself, half of the button is the first thing in view
+    await scroll(page, width === 390 ? await topOf(page, '.mm-nodes') - 260 : await page.evaluate(() => [...document.querySelectorAll('.mm-table [data-mm-open]')].at(-1).getBoundingClientRect().top - document.querySelector('.mm').getBoundingClientRect().top + 12));
+    const cpu = await ctx.newCDPSession(page), slower = (rate) => cpu.send('Emulation.setCPUThrottlingRate', { rate });
+    await slower(rate);
+    // without a pointer and without the focus, as Safari sends a tap on a button. The frames are the browser's own, not the pinned clock's
+    got = await page.evaluate(async () => {
+      window.requestAnimationFrame = window.__nextFrame;
+      const b = [...document.querySelectorAll('.mm-table [data-mm-open]')].at(-1), { top } = b.getBoundingClientRect(), at = window.__now();
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      await new Promise((drawn) => { new ResizeObserver(drawn).observe(b.closest('.mm-table')); });
+      return [top, Math.round(window.__now() - at)];
+    });
+    await slower(1); await listed(page, 32);
+    got.push(await page.$$eval('[data-mm-row]', (es) => es[22].getBoundingClientRect().top));
+    await ctx.close();
+  } while (rate > 1 && got[1] <= 500 && rate < 700 && (rate *= 2)); // a faster machine is slowed down more
+  ok(got[0] > 0 && Math.abs(got[2] - got[0]) < 12 && (rate === 1 || got[1] > 500), `but what a reader asks for moves what is under it: the rows of \`+ 10 more\` come where the button was${width > 390 ? ', also when it is the first thing in view, which a browser would hold on to' : rate > 1 ? ', also with the CPU so slow that drawing them takes over 0.5 s' : ''}`, say([rate, ...got]));
+}));
 
 /* ══ §4 · the strata ══════════════════════════════════════════════════════ */
 const GONE = [T0 - 1_280, T0 - 1_220];

@@ -152,7 +152,7 @@ function useStill(box: React.RefObject<HTMLElement>, read: boolean, over: React.
       if (over.current || stood(el, h / 2, h / 2) || (at && el.contains(at) && !(gone && byMouse.current) && stood(at, 0, h))) scrollPage(page, by);
       y = scrolled();
     });
-    page.style.overflowAnchor = "none"; // or a browser that does it too would do it twice
+    page.style.overflowAnchor = "none"; // the sign for `useSteady`, which would do it once more
     mo.observe(page, { childList: true, characterData: true, subtree: true });
     el.addEventListener("pointerdown", onDown);
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });

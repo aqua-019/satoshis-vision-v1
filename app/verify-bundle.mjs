@@ -2436,15 +2436,15 @@ const CHUNK_BAND = 4;
  *
  * Measured on the final MM-5 tree (XMRIRISH-20261223-37: the six cells round the pool
  * joined the same chunk and the same sheet; Node 22, zlib level 9):
- *   assets/mm-*.js    raw 194,914 · gzip 68,868   (MM-4: 152,508 · 53,337)
- *   assets/mm-*.css   gzip 9,711                 (MM-4: 8,030)
+ *   assets/mm-*.js    raw 194,903 · gzip 68,842   (MM-4: 152,508 · 53,337)
+ *   assets/mm-*.css   gzip 9,706                 (MM-4: 8,030)
  * and each ceiling is that × 1.15, rounded up. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
-  jsRaw: 224_152,
-  jsGz: 79_199,
-  cssGz: 11_168,
+  jsRaw: 224_139,
+  jsGz: 79_169,
+  cssGz: 11_162,
 };
 const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'string'
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));
