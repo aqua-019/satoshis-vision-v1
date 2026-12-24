@@ -50,14 +50,15 @@ const Everything = React.memo(function Everything({ raw, reward, old, members }:
   const text = React.useMemo(() => textOf(raw), [raw]);
   // one line says of every button what became of it. `k`: the same words again are new ones
   const [news, setNews] = React.useState({ words: "", k: 0 });
-  const say = React.useCallback((words: string) => setNews((n) => ({ words, k: n.k + 1 })), []);
+  // what is said on the button itself has to fit there
+  const told = { say: (words: string) => setNews((n) => ({ words, k: n.k + 1 })), refused: "refused" };
   const known = typeof members === "string" ? null : members;
   /** A long value and its button. `name`: for the button. */
   const hex = (value: string | null, name: string, what: string, head: React.ReactNode) => (
     <>
       <p className="mm-gk">
         <span>{head}</span>
-        {value ? <Copy text={() => value} name={name} what={what} say={say} /> : null}
+        {value ? <Copy text={() => value} name={name} what={what} {...told} /> : null}
       </p>
       <p className="mm-gx" data-mm-g={name}>
         {value ?? DASH}
@@ -72,7 +73,7 @@ const Everything = React.memo(function Everything({ raw, reward, old, members }:
         </Row>
         <Row k="g-type" label="signature type">
           {said(g.type)}
-          <Note>{rctWords(g.type)}</Note>
+          <Note>{g.type === 0 ? "no RingCT signature" : rctWords(g.type)}</Note>
         </Row>
         <Row k="g-bytes" label="bytes">
           {said(g.bytes)}
@@ -92,8 +93,8 @@ const Everything = React.memo(function Everything({ raw, reward, old, members }:
       ) : (
         <>
           <p>
-            A ring&apos;s first offset is the place of an output among all on the chain, and each later one counts on from the one before. No member stands out: which one is spent, the
-            chain does not say.
+            A ring&apos;s first offset is a place in a count of outputs, and each later one counts on from the one before. The outputs of RingCT share one count, and before it each amount
+            had its own. No member stands out: which one is spent, the chain does not say.
           </p>
           <p data-mm-g="members">blocks and ages: {known === null ? (members as string) : known.cut ? `of the first ${fI(RINGS_READ)} inputs` : "read from the node"}</p>
         </>
@@ -106,11 +107,11 @@ const Everything = React.memo(function Everything({ raw, reward, old, members }:
                 {hex(image, `image-${i + 1}`, `key image ${fI(i + 1)}`, `${fI(i + 1)} · key image`)}
                 <p className="mm-gk">
                   <span data-mm-g={`size-${i + 1}`}>ring of {said(size)}</span>
-                  {offsets.length ? <Copy text={() => offsets.join()} label="copy offsets" name={`offsets-${i + 1}`} what={`of ring ${fI(i + 1)}`} say={say} /> : null}
+                  {offsets.length ? <Copy text={() => offsets.join()} label="copy offsets" name={`offsets-${i + 1}`} what={`of ring ${fI(i + 1)}`} {...told} /> : null}
                 </p>
                 <Long count={offsets.length} what="member">
                   {(shown, seventeenth) => (
-                    <table>
+                    <table aria-label={`ring of input ${fI(i + 1)}`}>
                       <thead>
                         <tr>
                           <th scope="col">offset</th>
@@ -166,7 +167,7 @@ const Everything = React.memo(function Everything({ raw, reward, old, members }:
       <h4>the answer itself</h4>
       <p className="mm-gk">
         <span>as this site&apos;s server gave it</span>
-        <Copy text={() => text} name="answer" what="the answer" say={say} />
+        <Copy text={() => text} name="answer" what="the answer" {...told} />
       </p>
       <pre tabIndex={0} role="region" aria-label="the answer itself" data-mm-g="answer">
         {text}

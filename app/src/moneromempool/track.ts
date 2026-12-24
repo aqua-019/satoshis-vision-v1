@@ -203,7 +203,7 @@ export interface ChainTx {
   /** When the node received it, unix s. */
   received: number | null;
   coinbase: boolean;
-  /** Until when it is locked, where the chain says so: a height, or a time from `LOCK_IS_TIME` on. */
+  /** Until when it is locked: a height, or a time from `LOCK_IS_TIME` on. 0: it has no lock of its own. Null: the record does not say. */
   lock: number | null;
   /** Each input: how many outputs its ring has, and its key image. None in a miner's own transaction. */
   spends: readonly { ring: number | null; image: string | null }[];
@@ -261,7 +261,7 @@ export function parseChainTx(raw: unknown, id: string): ChainTx | null {
     received: count(raw.receive_time) || null,
     coinbase: raw.is_coinbase === true,
     // of any size: one for good is far past the safe integers
-    lock: typeof raw.unlock_time === "number" && raw.unlock_time > 0 ? raw.unlock_time : null,
+    lock: typeof raw.unlock_time === "number" && raw.unlock_time >= 0 ? raw.unlock_time : null,
     spends: listOf(raw.inputs, (x) => ({ ring: count(x.ring_member_count), image: hexOf(x.key_image, 64) })),
     outs: listOf(raw.outputs, (x) => ({ key: hexOf(x.stealth_key, 64), tag: hexOf(x.view_tag, 2) })),
     rct: count(raw.rct_type),
@@ -480,16 +480,18 @@ export function laneSee(lane: readonly Tracked[], s: LaneSees): readonly Tracked
   const next = lane.map((was): Tracked => {
     const got = s.asked.get(was.id)?.got;
     const told = got && typeof got === "object" ? got : null;
+    const i = s.answer ? s.answer.rows.findIndex((r) => r.txid === was.id) : -1;
     let height = was.height;
     if (height === null) for (const [h, ids] of s.mined) if (ids.some((x) => x.toLowerCase() === was.id)) height = h;
+    // a block that was read for another reason names it too, as when the reader has opened it. Not where a newer list of the pool still has it: the chain may have dropped that block since
+    if (height === null) for (const b of s.read.blocks.values()) if (b.ids?.includes(was.id) && (i < 0 || (s.newest !== null && b.height > s.newest))) height = b.height;
     height ??= told?.height ?? null;
     let t = height === was.height ? was : { ...was, height, here: false, left: null };
     // its lock is its own, whatever block it is in: its own record says it, or the block's weights do
-    const lock = t.lock ?? (told ? (told.lock ?? 0) : lockIn(t, s.read));
+    const lock = t.lock ?? told?.lock ?? lockIn(t, s.read);
     if (lock !== t.lock) t = { ...t, lock };
     if (t !== was) moved = true;
     if (height !== null) return t;
-    const i = s.answer ? s.answer.rows.findIndex((r) => r.txid === t.id) : -1;
     if (s.answer && i >= 0) {
       const last = lastOf(s.answer, i, s.newest);
       if (t.here && t.last?.row === last.row && t.last.place === last.place) return t;

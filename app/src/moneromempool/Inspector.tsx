@@ -133,10 +133,13 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
   const said = sought && sought.words === null ? asked.get(sought.id) : undefined;
   const unknown = sought && said?.got === "none" && !said.busy ? sought.id : null;
   React.useEffect(() => {
+    if (!unknown) return;
     // the pool's list may have come meanwhile, with it
-    if (!unknown || visit(unknown)) return;
+    if (visit(unknown)) return setSought(null);
+    // the reader may have gone to another page before the answer comes, and that one has an address of its own
+    let here = true;
     void readBlock(unknown).then(({ got }) => {
-      if (current.current?.kind !== "tx" || current.current.id !== unknown) return;
+      if (!here || current.current?.kind !== "tx" || current.current.id !== unknown) return;
       const words = got === "none" ? FIND_WORDS.none : got === "failed" ? READ_FAILED : got.dropped ? droppedWords(got.height) : null;
       if (typeof got === "string" || words) return setSought({ id: unknown, words });
       // it was the block that the address meant, so nothing new is opened
@@ -144,6 +147,9 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       put({ kind: "block", height: got.height });
       visit(null);
     });
+    return () => {
+      here = false;
+    };
   }, [unknown, visit, readBlock, put]);
   React.useLayoutEffect(() => {
     if (current.current?.kind === "tx") seek(current.current.id);

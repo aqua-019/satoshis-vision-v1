@@ -1137,9 +1137,10 @@ class Painter {
         c.strokeRect(p.col * cw + inset, top + p.y * k + inset, cw - 2 * inset, Math.max(1, p.h * k - 2 * inset));
       };
       c.globalAlpha = 1;
-      rim(at ? this.ink : this.trk, at ? 1 : 2, 1);
-      // a dark line inside it: the ring alone does not stand out from `fast`. In a narrow column both would hide the tier
-      if (!at && cw > 9 && p.h * k > 6) rim(this.ground, 1, 2.5);
+      // a dark line inside the ring, which alone does not stand out from `fast`. In a narrow column the two are as wide as the ring, or they would hide the tier
+      const lined = !at && p.h * k > 6, slim = lined && cw <= 9;
+      rim(at ? this.ink : this.trk, at || slim ? 1 : 2, slim ? 0.5 : 1);
+      if (lined) rim(this.ground, 1, slim ? 1.5 : 2.5);
     });
     c.lineWidth = 1;
     c.globalAlpha = 0.9;

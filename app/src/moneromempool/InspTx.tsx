@@ -258,7 +258,8 @@ export function InspTx({ id, from, sought, onSeek, f, titleId, onClose }: InspTx
         busy={busy}
         wait={wait}
         onAsk={() => {
-          if (again && sought) onSeek(id);
+          // one that the pool has is no block's hash
+          if (again && sought && !t.last) onSeek(id);
           else if (again) void look.tx(id);
           if (lost) readRings(id, fits);
         }}

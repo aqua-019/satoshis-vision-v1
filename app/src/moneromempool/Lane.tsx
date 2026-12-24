@@ -177,7 +177,7 @@ function RailView({ t, state, modelled, unlock }: { t: Tracked; state: LaneState
   const r = railOf(t, state, modelled, unlock);
   const at = (k: number) => (r.stage === k ? 1 : undefined);
   return (
-    <span className="mm-rail" data-stage={r.stage ?? "none"} data-done={r.ticks >= unlock ? 1 : undefined} aria-hidden="true">
+    <span className="mm-rail" data-stage={r.stage ?? "none"} data-done={state.kind === "unlocked" ? 1 : undefined} aria-hidden="true">
       <span className="mm-rs" data-on={at(0)}>
         seen
       </span>
