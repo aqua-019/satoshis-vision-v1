@@ -3926,7 +3926,7 @@ await runCase('V1 serve · live store → envelope, store calls only', async (c)
   c.t(p.json?.res === '1m' && p.json?.updatedAt === '2026-12-21T12:29:00.000Z', 'poolrecord: res "1m" (default) and updatedAt from the blob');
   c.t(p.json?.samples?.length === 4 && p.json.samples.every((s) => s.length === 14), `poolrecord: the malformed row is filtered, the null-height row kept (${p.json?.samples?.length} rows)`);
   c.eq(p.json?.samples?.[2]?.[1], null, 'poolrecord: a null height survives as null');
-  c.eq(p.headers['cache-control'], 's-maxage=30, stale-while-revalidate=120', 'poolrecord 1m: Cache-Control exact');
+  c.eq(p.headers['cache-control'], 's-maxage=60, stale-while-revalidate=120', 'poolrecord 1m: Cache-Control exact');
   c.eq(p.router.calls.map((x) => `${x.kind}:${x.key}`), [`get:${K1M}`], 'poolrecord: exactly one KV GET of the 1m key');
   c.t(p.router.calls.every((x) => x.kind === 'get' && x.auth === `Bearer ${KV_READ_TOKEN}`), 'poolrecord: every call is a GET with the READ-ONLY token');
   c.eq([p.router.sets().length, p.router.offKv.length], [0, 0], 'poolrecord: zero SETs, zero non-KV fetches (no node, no GitHub)');
@@ -5829,7 +5829,7 @@ await runCase('F9 serve · poolrecord gives them in its 1-minute answer, and not
   c.eq(r.json?.first, { since: NOW_S - 600, fields: ['id16', 't'], rows: [[PFX(1), NOW_S - 600], [PFX(2), NOW_S - 600], [PFX(3), NOW_S - 540], [PFX(4), NOW_S - 300]] }, 'one row an id, those that left less than ten minutes ago too');
   c.eq(r.body, JSON.stringify({ ...today, rule: `${core.POOL_RULE} ${core.FIRST_RULE}`, first: r.json?.first }), 'the rule gets a sentence, everything else is as today to the byte');
   c.t(/^first: t is [^.]+\.$/.test(core.FIRST_RULE), 'one sentence, that says what t is');
-  c.eq([r.headers['cache-control'], commands(r)], ['s-maxage=30, stale-while-revalidate=120', [`get:${K1M}`]], 'the same caching, and one read of the store');
+  c.eq([r.headers['cache-control'], commands(r)], ['s-maxage=60, stale-while-revalidate=120', [`get:${K1M}`]], 'the same caching, and one read of the store');
   const ten = await feed({ [K1M]: blob({ first }), [K10M]: { ...mk10m(samples), first } }, { res: '10m' });
   c.eq(ten.body, JSON.stringify({ ...today, res: '10m', updatedAt: '2026-12-21T12:20:00.000Z' }), 'the 10-minute answer is today\'s, whatever the store holds');
   const none = { source: 'poolrecord', status: 'unavailable', res: '1m', updatedAt: null, rule: core.POOL_RULE, fields: [...core.POOL_FIELDS], samples: [] };
