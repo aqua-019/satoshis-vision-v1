@@ -58,6 +58,7 @@ export type Step = "add" | "set" | "clear" | "back";
 /** What is to be done, in this order, so that an address that names `named` says what is open. `marked`: its entry was added by the page. */
 export function stepsTo(named: Named, marked: boolean, open: Open | null): readonly Step[] {
   if (isNamed(named, open)) return [];
-  if (open?.kind === "block") return named?.kind === "block" ? ["set"] : named ? ["clear", "add"] : ["add"];
+  // where the id in the address is this block's own hash, its height takes the place of it
+  if (open?.kind === "block") return named?.kind === "block" || (named && named.id === open.hash) ? ["set"] : named ? ["clear", "add"] : ["add"];
   return !named ? [] : marked ? ["back"] : ["clear"];
 }

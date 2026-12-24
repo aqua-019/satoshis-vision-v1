@@ -48,6 +48,8 @@ export interface Inspected {
 const PANEL = "[data-mm-insp]";
 /** In the history's state, beside what the site's router keeps there: the page added this entry when a block was opened. */
 const MARK = "mmBlock";
+/** The address is this page's. A reader who leaves has that of the next page at once, and this one is still there, hidden, until the script of that one has come. */
+const ours = (): boolean => isV7(window.location.pathname, window.location.search);
 
 /** The own record of a transaction is here, and it was in a block by then. */
 const readMined = (a: Asked | undefined): boolean => !!a?.got && typeof a.got === "object" && a.got.height !== null;
@@ -136,20 +138,14 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
     if (!unknown) return;
     // the pool's list may have come meanwhile, with it
     if (visit(unknown)) return setSought(null);
-    // the reader may have gone to another page before the answer comes, and that one has an address of its own
-    let here = true;
     void readBlock(unknown).then(({ got }) => {
-      if (!here || current.current?.kind !== "tx" || current.current.id !== unknown) return;
+      if (current.current?.kind !== "tx" || current.current.id !== unknown) return;
       const words = got === "none" ? FIND_WORDS.none : got === "failed" ? READ_FAILED : got.dropped ? droppedWords(got.height) : null;
       if (typeof got === "string" || words) return setSought({ id: unknown, words });
-      // it was the block that the address meant, so nothing new is opened
-      window.history.replaceState(window.history.state, "", addressOf(window.location, got.height));
-      put({ kind: "block", height: got.height });
+      // it was the block that the address meant. That is said there by `settle`: the reader may have gone to another page by now
+      put({ kind: "block", height: got.height, hash: unknown });
       visit(null);
     });
-    return () => {
-      here = false;
-    };
   }, [unknown, visit, readBlock, put]);
   React.useLayoutEffect(() => {
     if (current.current?.kind === "tx") seek(current.current.id);
@@ -160,10 +156,10 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
   const named = React.useRef<Named>(null);
   /** One entry back is on its way. */
   const going = React.useRef(false);
-  /** The address is made to say what is open. */
+  /** The address is made to say what is open, here and nowhere else: in an effect, so only while the page is shown. */
   const settle = React.useCallback(() => {
     // the browser is not there yet: `popstate` goes on from there
-    if (going.current) return;
+    if (going.current || !ours()) return;
     const { history, location } = window;
     const what = current.current;
     const height = what?.kind === "block" ? what.height : null;
@@ -181,7 +177,7 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
   const arrive = React.useCallback(
     (e?: PopStateEvent) => {
       // a step to another page: this one goes
-      if (!isV7(window.location.pathname, window.location.search)) return;
+      if (!ours()) return;
       if (going.current) {
         if (!e) return;
         going.current = false;

@@ -8,8 +8,11 @@ import { MOSAIC_COLS, type Shape, type Tile } from "./insp";
 import { DASH, tierRank, type Src, type TierLabel } from "./model";
 import type { Mark } from "./who";
 
-/** What the inspector can show. `height`: the mined block whose list it was picked from. `n`: the projected block, 1 to 8. */
-export type Open = { kind: "tx"; id: string; height?: number } | { kind: "block"; height: number } | { kind: "next"; n: number };
+/**
+ * What the inspector can show. `height` of a transaction: the mined block whose list it was picked from. `hash`: the id
+ * in the address that turned out to be this block's. `n`: the projected block, 1 to 8.
+ */
+export type Open = { kind: "tx"; id: string; height?: number } | { kind: "block"; height: number; hash?: string } | { kind: "next"; n: number };
 /** `from`: what was pressed. The focus goes back to it. */
 export type OnOpen = (what: Open, from: HTMLElement) => void;
 
