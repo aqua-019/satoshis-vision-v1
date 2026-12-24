@@ -32,14 +32,12 @@
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, coinbaseOf, coinbaseIn, keyOf, ADDRESS, sourceOf, claimRow, QROWS, world, fI, R, boot, LOGS, open, ready, sect, MM_TEXT,
   readRibbon, readField, cellReady, settled, setHidden, expectField, rec, tape, sortOut, painted, rowsOf, strokeOver, browser, same, text, told, reads, answers,
-  again, at, row, laneSays, press, shut, faults,
+  again, at, row, laneSays, press, shut, faults, slab, BOX, FOUND, facts, gone, escape, pick, find, asking, poolTx,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-insp');
 
-const slab = (h) => `.mm-rib [data-stop="${h}"]`;
-const RIB = '.mm-rib [data-stop][tabindex="0"]', FIELD = '[data-mm-field-open]', BOX = '.mm-in input', TILES = '[data-mm-pic="tiles"]';
-const ASK = '[data-mm-ask="tx"]', FOUND = '[data-mm-find-open]';
+const RIB = '.mm-rib [data-stop][tabindex="0"]', FIELD = '[data-mm-field-open]', TILES = '[data-mm-pic="tiles"]', ASK = '[data-mm-ask="tx"]';
 const fig = (k) => `[data-mm-insp] [data-mm-i="${k}"]`;
 /** What it shows: [kind, heading, the number of its id, whether the heading has the focus]. */
 const shown = (page) => page.evaluate(() => {
@@ -51,10 +49,6 @@ const shows = async (page, title, ms = 3000) => {
   await page.waitForFunction((t) => document.querySelector('[data-mm-insp]:not([data-mm-insp="rest"]) [data-mm-heading]')?.textContent.trim().replace(/\s+/g, ' ') === t, title, { timeout: ms }).catch(() => {});
   return shown(page);
 };
-/** Its rows by their key: the words of each. */
-const facts = (page) => page.$$eval('[data-mm-insp] [data-mm-i]', (es) => Object.fromEntries(es.map((e) => [e.dataset.mmI, e.textContent.trim().replace(/\s+/g, ' ')])));
-const gone = (page) => page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 });
-const escape = async (page) => { await page.keyboard.press('Escape'); await gone(page); };
 /** What is scrolled around the page. Those boxes hide what they cut off, so nobody can scroll them back. */
 const strayed = (page) => page.evaluate(() => {
   const out = [];
@@ -69,10 +63,6 @@ const enter = async (page, sel) => { await page.focus(sel); await page.keyboard.
 const audits = (page, hs) => page.evaluate((hs) => hs.map((h) => { const e = document.querySelector(`.mm-rib [data-key="${h}"] [data-mm-audit]`); return e && `${e.dataset.mmAudit} ${e.textContent.trim().replace(/\s+/g, ' ')}`; }), hs);
 /** Three transactions that only block H's own list names. */
 const LISTED = [901, 902, 903].map(id);
-/** Opens block `h`, and then number `n` of its list. */
-const pick = async (page, h, n) => { await press(page, slab(h)); await page.waitForFunction((x) => document.querySelector('[data-mm-heading]').textContent.includes(x) && document.querySelector('[data-mm-i-tx]'), fI(h)); await page.$$eval('[data-mm-i-tx]', (es, n) => es[n].click(), n); };
-/** Asks find for `x`, until its line has an `open`; whether it has one is for the assertion to say. */
-const find = async (page, x) => { await page.fill(BOX, x); await page.press(BOX, 'Enter'); await page.waitForSelector(FOUND, { timeout: 5000 }).catch(() => {}); };
 
 /* ══ §1 · what opens it ═══════════════════════════════════════════════════ */
 R.group('§1 · what opens it — each thing by mouse, by touch and by keyboard, at four widths');
@@ -155,7 +145,9 @@ await Promise.all([[1760, 900], [1440, 900], [1000, 900], [390, 844]].map(([widt
     }
     R.ok(bad.length === 0, `${width} px, by ${{ keys: 'keyboard', mouse: 'mouse', touch: 'touch' }[way]}: ${things.length} things open what they say; its heading gets the focus, and closing gives it back to what was pressed`, bad.slice(0, 5).join(' | '));
   }
-  same(w.asked, [`block/${H - 1}`, `block/${H}`, `tx/${LISTED[0]}`], `${width} px: all of that together asked for the two blocks and the listed transaction, once each, and for nothing that is on the page`);
+  // a block that is left before its answer has come is asked what it weighs when it is opened the next time
+  const each = [[`block/${H - 1}`, `block/${H - 1}/weights`], [`block/${H}`, `block/${H}/weights`], [`tx/${LISTED[0]}`, `decoys/${LISTED[0]}`]];
+  same([[...w.asked].sort(), each.map((p) => p.map((x) => w.asked.indexOf(x)).every((n, i, a) => !i || a[i - 1] < n))], [each.flat().sort(), [true, true, true]], `${width} px: all of that together asked for the two blocks and then what they weigh, and for the listed transaction and then the ages in its rings, once each, and for nothing that is on the page`);
   await ctx.close();
 })));
 await sect(async () => {
@@ -510,7 +502,7 @@ await sect(async () => {
   await at(page, 16);
   await toggle(); await toggle();
   await answers(page, w, 1);
-  same([before, w.asked], [[`block/${H}`], [`block/${H}`, CB(H)]], "the block's own transaction is asked for once, when `check this proof yourself` is opened, and not again when it is opened again");
+  same([before, w.asked], [[`block/${H}`, `block/${H}/weights`], [`block/${H}`, `block/${H}/weights`, CB(H)]], "the block's own transaction is asked for once, when `check this proof yourself` is opened, and not again when it is opened again");
   // a planted key counts wherever it stands, so it is looked for while each proof is open
   const leaks = [];
   const sweep = async (when) => { for (const p of [PLANT, 'observer.example']) if (await page.evaluate((p) => document.documentElement.outerHTML.includes(p), p)) leaks.push(`${p} with ${when}`); };
@@ -600,7 +592,8 @@ await Promise.all([
     await press(page, slab(H - 1));
     await page.waitForSelector('[data-mm-i-tx]');
     await answers(page, w, 1);
-    same(w.asked, [`block/${H - 1}`], 'opened a second time, more than 15 s later, it is not read again');
+    const READ = [`block/${H - 1}`, `tx/${coinbaseOf(H - 1)}`, `block/${H - 1}/weights`];
+    same(w.asked, READ, 'opened a second time, more than 15 s later, it is not read again, and neither is what it weighs or its own transaction with the 717 payouts');
     const cut = await page.$$eval('[data-mm-insp] .mm-asm[data-mm-repro] pre', (es) => es.map((e) => e.textContent));
     same(cut, [`curl -s ${ORIGIN}/api/xmr/block/${H - 1}`], "`reproduce this figure` gives the site's own address for this block");
     // a long list: six, then fifty more a press
@@ -618,7 +611,7 @@ await Promise.all([
     await press(page, slab(H - 1));
     await page.waitForFunction(() => document.querySelectorAll('[data-mm-i-tx]').length === 4, null, { timeout: 3000 }).catch(() => {});
     await answers(page, w, 1);
-    same(w.asked, [H - 1, H - 10].map((h) => `block/${h}`), 'and what was read of the first block is still there after a second one was read');
+    same(w.asked, [...READ, `block/${H - 10}`, `block/${H - 10}/weights`], 'and what was read of the first block is still there after a second one was read');
     await ctx.close();
   }),
   sect(async () => {
@@ -705,7 +698,7 @@ await Promise.all([
     await press(page, FOUND);
     await told(page, fig('hash'), hashOf(OLD));
     await answers(page, w, 1);
-    same([more, on, await page.$$eval('[data-mm-i-tx]', (es) => es.map((e) => parseInt(e.textContent, 16))), w.asked.length], [27, true, LISTED.map((x) => parseInt(x.slice(0, 12), 16)), 27], "while 25 more blocks are read, the one that is open and the one in find's line stay read: neither is asked for again, and the focus stays in the list");
+    same([more, on, await page.$$eval('[data-mm-i-tx]', (es) => es.map((e) => parseInt(e.textContent, 16))), w.asked.length], [28, true, LISTED.map((x) => parseInt(x.slice(0, 12), 16)), 28], "while 25 more blocks are read, the one that is open and the one in find's line stay read: neither is asked for again, and the focus stays in the list");
     await ctx.close();
   }),
   sect(async () => {
@@ -738,7 +731,7 @@ const shapes = (page, sel) => page.$$eval(`${sel} path[data-id]`, (es) => es.map
 }));
 await sect(async () => {
   // a block of 740 payouts takes the four that are known here: 153 KB of 204, so the miner's own transaction is a quarter of it
-  const GO = [1, 2, 3, 101], h = H + 1, PAID = [`block/${h}`, `tx/${coinbaseOf(h)}`];
+  const GO = [1, 2, 3, 101], h = H + 1, PAID = [`block/${h}`, `tx/${coinbaseOf(h)}`], OPENED = [...PAID, `block/${h}/weights`];
   const w = world({ mined: { [h]: GO.map(id), [H]: LISTED }, over: { [h]: { tx_count: 4, block_weight: 204_000 }, [H - 3]: { block_weight: 0 } }, attr: [[h, 'shape', 740, 'sidechain'], [H, null, 1]], known: { [`tx/${id(101)}`]: txIn(id(101), h) } });
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
@@ -754,7 +747,7 @@ await sect(async () => {
   await page.waitForSelector('[data-mm-pic="mosaic"]');
   const f = await facts(page), M = '[data-mm-pic="mosaic"]';
   const drawn = await shapes(page, M);
-  same([read, w.asked, f.payouts, f.rest, drawn.map((s) => s[0]), Math.round(drawn.reduce((s, x) => s + x[1], 0) * 1000) / 1000], [PAID, PAID, '740 payouts', "51.0 KB: the miner's own transaction, and what this page did not see pending", GO, 0.75], 'a block that was read when it came, and whose own transaction the payouts have read, is not read again when it is opened. All four of its transactions were seen: they fill three quarters of it, highest fee first, and the rest is the weight that they do not explain');
+  same([read, w.asked, f.payouts, f.rest, drawn.map((s) => s[0]), Math.round(drawn.reduce((s, x) => s + x[1], 0) * 1000) / 1000], [PAID, OPENED, '740 payouts', "51.0 KB: the miner's own transaction, and what this page did not see pending", GO, 0.75], 'a block that was read when it came, and whose own transaction the payouts have read, is not read again when it is opened: it is only asked what its transactions weigh, and here nobody knows. All four of its transactions were seen: they fill three quarters of it, highest fee first, and the rest is the weight that they do not explain');
   const free = await page.$eval(M, (e) => {
     const b = document.querySelector('[data-mm-body]');
     b.scrollTop += e.getBoundingClientRect().top - b.getBoundingClientRect().top - 60;
@@ -772,7 +765,7 @@ await sect(async () => {
   same([free.bare, free.hatched, await page.$$eval(`${M} path[data-id][data-tracked]`, (es) => es.map((e) => parseInt(e.dataset.id.slice(0, 8), 16))), await page.$$eval(`${M} .mm-ol`, (es) => es.length)], [true, true, [3], 1], 'the rest is hatched, and a tracked one is marked');
   const part = (n) => QROWS.find((r) => r.n === n).w / 204_000;
   same([GO.map((n) => drawn.filter((s) => s[0] === n).length), drawn.filter(([n, share]) => Math.abs(share - part(n)) > 1e-3 || Math.abs(free.hits[n] / 400 - part(n)) > 0.01).map((s) => s[0]), free.most], [[1, 1, 1, 1], [], 1], 'each is one shape with the share of the picture that it has of the block, and none lies on another');
-  const rates = await page.$$eval('.mm-txl li', (es) => es.map((e) => e.querySelector('span')?.textContent ?? null));
+  const rates = await page.$$eval('.mm-txl li', (es) => es.map((e) => e.querySelector(':scope > span')?.textContent ?? null));
   same(rates, ['900,000 pcn/wt', '850,000 pcn/wt', '800,000 pcn/wt', '200,000 pcn/wt'], 'a rate, by weight, stands beside each that was seen pending');
   await page.focus(M);
   await page.keyboard.press('End');
@@ -783,7 +776,8 @@ await sect(async () => {
   const t = await facts(page), offer = await text(page, ASK), before = [...w.asked];
   await press(page, `${ASK} button`).catch(() => {});
   await told(page, fig('lock'), 'none');
-  same([before, t.rate, t.size, t.line, t.ring, offer, w.asked], [PAID, '200,000 pcn/wt normal', '30,000 wt · 2 in → 2 out', `1 of 10 · mined in ${fI(h)} · 9 morespendable at 10`, 'not read', "read it from the nodeThis names the id to this site's server.", [...PAID, `tx/${id(101)}`]], 'the page saw it pending, so it opens with what was known of it then and without a request; one button offers the rest');
+  await answers(page, w, 1);
+  same([before, t.rate, t.size, t.line, t.ring, offer, w.asked], [OPENED, '200,000 pcn/wt normal', '30,000 wt · 2 in → 2 out', `1 of 10 · mined in ${fI(h)} · 9 morespendable at 10`, 'not read', "read it from the nodeThis names the id to this site's server.", [...OPENED, `tx/${id(101)}`, `decoys/${id(101)}`]], 'the page saw it pending, so it opens with what was known of it then and without a request; one button offers the rest, and brings the ages in its rings too');
   await escape(page);
   // nobody here saw these pending: no weight is guessed
   await press(page, slab(H));
@@ -878,7 +872,6 @@ await Promise.all([
 
 /* ══ §9 · a transaction ═══════════════════════════════════════════════════ */
 R.group('§9 · a transaction — opening one that is on the page sends nothing');
-const poolTx = (n, over = {}) => txIn(id(n), H, { status: 'pending', confirmed: false, in_pool: true, block_height: null, block_hash: null, block_timestamp: null, receive_time: T0 - 280, ...over });
 const WHY = '[data-mm-insp] .mm-k4 + .mm-why', slots = (page) => page.$$eval('.mm-slots span', (es) => es.map((e) => `${e.dataset.slot}:${e.textContent}`).join(' '));
 await Promise.all([
   sect(async () => {
@@ -901,7 +894,7 @@ await Promise.all([
     await told(page, fig('lock'), 'none');
     await answers(page, w, 2);
     const g = await facts(page), s = (x) => `${x.slice(0, 8)}…${x.slice(-4)}`;
-    same([w.asked, g.ring, g.image, g.outs, g.lock, g.rate, await text(page, ASK), await page.evaluate(() => document.activeElement.dataset.mmAsk ?? null)], [[`tx/${id(2)}`], '16 · CLSAG · Bulletproofs+', `${s(keyOf(16))}${s(keyOf(17))}key images, never “sender”`, `${s(keyOf(256))} · tag a0${s(keyOf(257))} · tag a1one-time keys, never “to:”`, 'none', '850,000 pcn/wt fastest', 'read from the node', 'tx'], 'pressed, it is asked for once: rings, key images, one-time keys and lock are there, the rate stays the one by weight, and the focus is on the words that took the button\'s place');
+    same([w.asked, g.ring, g.image, g.outs, g.lock, g.rate, await text(page, ASK), await page.evaluate(() => document.activeElement.dataset.mmAsk ?? null)], [[`tx/${id(2)}`, `decoys/${id(2)}`], '16 · CLSAG · Bulletproofs+', `${s(keyOf(16))}${s(keyOf(17))}key images, never “sender”`, `${s(keyOf(256))} · tag a0${s(keyOf(257))} · tag a1one-time keys, never “to:”`, 'none', '850,000 pcn/wt fastest', 'read from the node', 'tx'], 'pressed, it is asked for once, and then once for the ages in its rings: rings, key images, one-time keys and lock are there, the rate stays the one by weight, and the focus is on the words that took the button\'s place');
     const why = await text(page, WHY);
     await press(page, row(4));
     await told(page, fig('id'), id(4));
@@ -916,7 +909,7 @@ await Promise.all([
     await told(page, fig('lock'), 'none');
     await answers(page, w, 1);
     const f = await facts(page);
-    same([w.asked, f.state, f.line, f.needs, f['unlocks at'], f.rate, f.size, f.position, f.fee, f.seen, await slots(page)], [[`block/${H}`, `tx/${LISTED[0]}`], '1 conf', `1 of 10 · mined in ${fI(H)} · 9 morespendable at 10`, '9 blocks', `#${fI(H + 9)}`, '20,000 pcn/B', '2,348 B · 2 in → 2 out', `mined in ${fI(H)}`, '0.00004696 XMR · $0.0151 · CoinGecko', '— · not seen pending here', `on:·123 cur:·124 none:·125 none:·126 none:·127 none:·128 none:·129 none:·130 none:·131 none:·132`], "one out of a mined block's list is read at once, and once: its rate is by bytes, and one slot of ten is filled");
+    same([w.asked, f.state, f.line, f.needs, f['unlocks at'], f.rate, f.size, f.position, f.fee, f.seen, await slots(page)], [[`block/${H}`, `block/${H}/weights`, `tx/${LISTED[0]}`, `decoys/${LISTED[0]}`], '1 conf', `1 of 10 · mined in ${fI(H)} · 9 morespendable at 10`, '9 blocks', `#${fI(H + 9)}`, '20,000 pcn/B', '2,348 B · 2 in → 2 out', `mined in ${fI(H)}`, '0.00004696 XMR · $0.0151 · CoinGecko', '— · not seen pending here', `on:·123 cur:·124 none:·125 none:·126 none:·127 none:·128 none:·129 none:·130 none:·131 none:·132`], "one out of a mined block's list is read at once, and once, and then the ages in its rings: its rate is by bytes, and one slot of ten is filled");
     await pick(page, H, 1);
     const failed = await told(page, ASK, 'read it againthe read failed · again in 15 s');
     const g = await facts(page);
@@ -938,10 +931,10 @@ await Promise.all([
     const a = await look(X[0]);
     same([a.line, a.needs, a.lock, await slots(page), await text(page, '.mm-ib h3')], [`2 of 201 · mined in ${fI(H - 1)} · 199 morespendable at 201`, '199 blocks', `until block ${fI(H + 200)} · the first block that may spend it`, `cur:${' none:'.repeat(9)}`, 'confirmations · one slot per tenth of 201 blocks'], 'a longer lock: 201 confirmations, a slot per tenth of them');
     const b = await look(X[1]);
-    same([b.rate, b.fee, b.amount, b.ring, b.image, await page.$('[data-mm-funnel]')], ["— · a miner's own transaction pays none", '—', "public in a miner's own transaction, but not read here", 'no ring: it spends nothing', 'none: its coins are new', null], "a miner's own transaction has no fee, no ring and no funnel");
+    same([b.rate, b.fee, b.amount, b.ring, b.image, await page.$('[data-mm-funnel]')], ["— · a miner's own transaction pays none", '—', '— in all · to 1 output', 'no ring: it spends nothing', 'none: its coins are new', null], "a miner's own transaction has no fee, no ring and no funnel, and where the node did not say what it paid, an em-dash stands for that");
     const c = await look(X[2]);
     same([c.line, c.needs, c['unlocks at'], c.lock, await text(page, WHY)], [`2 · mined in ${fI(H - 1)} · its lock is a datespendable at that date`, 'its date', '—', 'until 2027-02-14 08:00:00 UTC', 'model its lock is a date, so no block brings it closer'], 'one that is locked until a date: no number of blocks brings it closer');
-    same(w.asked, X.map((x) => `tx/${x}`), 'what find has just asked is not asked again by opening its answer');
+    same(w.asked, [`tx/${X[0]}`, `decoys/${X[0]}`, `tx/${X[1]}`, `tx/${X[2]}`, `decoys/${X[2]}`], 'what find has just asked is not asked again by opening its answer. The ages in its rings are, once, but for a miner\'s own, which has none');
     await press(page, row(1));
     await shows(page, 'Pending');
     await page.click(`${ASK} button`);
@@ -972,7 +965,7 @@ await sect(async () => {
   await press(page, FOUND);
   const head = (await shows(page, 'Mined'))[1], f = await facts(page);
   await answers(page, w, 1);
-  same([await text(page, '[data-mm-said]') === line, head, f.line, f.rate, f.lock, w.asked], [true, 'Mined', `2 of 10 · mined in ${fI(H - 1)} · 8 morespendable at 10`, '20,000 pcn/B', 'none', [`tx/${X}`, `block/${H}`, `tx/${LISTED[0]}`, `tx/${LISTED[1]}`]], "what find found can be opened for as long as its line stands, however much was read since: it says what it was told, and nothing is sent again");
+  same([await text(page, '[data-mm-said]') === line, head, f.line, f.rate, f.lock, w.asked], [true, 'Mined', `2 of 10 · mined in ${fI(H - 1)} · 8 morespendable at 10`, '20,000 pcn/B', 'none', [`tx/${X}`, `block/${H}`, `block/${H}/weights`, `tx/${LISTED[0]}`, `decoys/${LISTED[0]}`, `tx/${LISTED[1]}`, `decoys/${LISTED[1]}`, `decoys/${X}`]], "what find found can be opened for as long as its line stands, however much was read since: it says what it was told, and only the ages in its rings are asked for, which nobody had asked before");
   // one that find saw in the pool leaves it, and nobody follows it: then nobody has asked, and nobody knows
   await find(page, id(102));
   w.rows = QROWS.filter((r) => r.n !== 102);
@@ -1030,7 +1023,7 @@ await sect(async () => {
   await page.waitForFunction((x) => document.querySelector('[data-mm-i="id"]')?.textContent.startsWith(x), X);
   const found = naming(await kept(), X);
   await escape(page);
-  same([listed, found, naming(await kept(), L, X).length, like(await kept()), await page.evaluate(() => window.__rq.filter(([p]) => /\/api\/xmr\/(tx|block)\//.test(p)).map((r) => r[2]))], [[`${ORIGIN}/api/xmr/tx/${L}`], [`${ORIGIN}/api/xmr/tx/${X}`], 2, from, ['no-store', 'no-store', 'no-store']], "one out of a block's list and one that find looked up are named by the one request for each, which the browser does not keep, and by nothing else, open or closed");
+  same([listed, found, naming(await kept(), L, X).length, like(await kept()), await page.evaluate(() => window.__rq.filter(([p]) => /\/api\/xmr\/(tx|block|decoys)\//.test(p)).map((r) => r[2]))], [...[L, X].map((x) => [`${ORIGIN}/api/xmr/tx/${x}`, `${ORIGIN}/api/xmr/decoys/${x}`]), 4, from, Array(6).fill('no-store')], "one out of a block's list and one that find looked up are named by two requests for each, its record and then the ages in its rings, which the browser does not keep, and by nothing else, open or closed");
   await page.click(`${row(102)} .mm-c-id`);
   await shows(page, 'Pending');
   const full = [await page.click('[data-mm-i-track]').then(() => told(page, '[data-mm-refused="open"]', 'five tracked already · stop one first'))];
@@ -1055,24 +1048,18 @@ const watchFunnel = () => {
   P.stroke = function (...a) { if (own(this)) window.__fun.last?.strokes.push(`${this.strokeStyle} ${this.lineWidth} ${this.getLineDash().length} ${this.globalAlpha}`); return stroke.apply(this, a); };
   P.fillRect = function (x, y, w, h) { if (own(this) && w < 5) window.__fun.last?.dots.push([`${this.fillStyle} ${w} ${h} ${this.globalAlpha}`, Math.round(x * 10), Math.round(y * 10)]); return fillRect.call(this, x, y, w, h); };
 };
-/** In `ms` from now: who asks for animation frames, by the place in the scripts, and how many drawings of the funnel are made. */
+/** In `ms` from now: who asks for animation frames, and how many drawings of the funnel are made. */
 const busy = async (page, ms) => {
-  await page.evaluate(() => {
-    if (window.__raf) return;
-    window.__raf = {};
-    const raf = window.requestAnimationFrame;
-    window.requestAnimationFrame = function (cb) { const s = /\/assets\/([^)\s]+)/.exec(new Error().stack)?.[1] ?? 'the browser'; window.__raf[s] = (window.__raf[s] ?? 0) + 1; return raf.call(window, cb); };
-  });
-  const a = await page.evaluate(() => { window.__raf = {}; return window.__fun.draws; });
-  await page.waitForTimeout(ms);
-  return page.evaluate((a) => ({ who: window.__raf, draws: window.__fun.draws - a }), a);
+  const draws = () => page.evaluate(() => window.__fun.draws), a = await draws();
+  return { who: await asking(page, ms), draws: (await draws()) - a };
 };
 const looks = (l) => Object.values(l.reduce((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {})).sort((a, b) => b - a);
 const FUN = '[data-mm-funnel]';
 await Promise.all([
   sect(async () => {
     const w = world({ rows: QROWS.map((r) => (r.n === 1 ? { ...r, io: [1, 1] } : r.n === 2 ? { ...r, io: [6, 5] } : r)), known: { [`tx/${id(3)}`]: poolTx(3, { inputs: [{ key_image: keyOf(16), ring_member_count: 11, key_offsets: [] }], input_count: 1 }) } });
-    const { ctx, page } = await open(w, { init: watchFunnel });
+    // so low that there is a place in the sheet with neither the funnel nor the six pictures, which run on the same clock
+    const { ctx, page } = await open(w, { init: watchFunnel, height: 600 });
     await ready(page); await settled(page);
     const closed = await busy(page, 700), got = [];
     for (const n of [1, 101, 2]) {
@@ -1101,7 +1088,7 @@ await Promise.all([
     const at0 = await page.evaluate(() => window.__fun.last.dots.map((d) => d[1]).join());
     await page.waitForTimeout(200);
     const moved = at0 !== await page.evaluate(() => window.__fun.last.dots.map((d) => d[1]).join());
-    await page.$eval('[data-mm-body]', (e) => { e.scrollTop = 0; });
+    await page.$eval('[data-mm-body]', (e) => { e.scrollTop += (e.querySelector('[data-mm-pics]').getBoundingClientRect().bottom + e.querySelector('[data-mm-funnel]').getBoundingClientRect().top - e.getBoundingClientRect().top - e.getBoundingClientRect().bottom) / 2; });
     await page.waitForTimeout(250);
     const away = await busy(page, 700);
     await escape(page);
@@ -1109,7 +1096,7 @@ await Promise.all([
     const after = await busy(page, 700);
     // the site's own background asks for frames all the time. Whoever asks beside it does so for the funnel
     const more = (b) => Object.keys(b.who).filter((s) => !(s in closed.who)).length;
-    R.ok(more(view) === 1 && view.draws >= 5 && view.draws <= 33 && moved && more(away) + away.draws + more(after) + after.draws + closed.draws === 0, `in view its dots move, ${view.draws} drawings in a second, and one clock asks for frames; closed or scrolled out of view, that clock stands and nothing is drawn`, JSON.stringify([closed, view, moved, away, after]));
+    R.ok(more(view) === 1 && view.draws >= 5 && view.draws <= 33 && moved && more(away) + away.draws + more(after) + after.draws + closed.draws === 0, `in view its dots move, ${view.draws} drawings in a second, and one clock asks for frames; closed, or scrolled to where neither it nor a picture is in view, that clock stands and nothing is drawn`, JSON.stringify([closed, view, moved, away, after]));
     await press(page, row(3));
     await shows(page, 'Pending');
     await page.click(`${ASK} button`);
@@ -1308,7 +1295,7 @@ await sect(async () => {
   await page.click('[data-mm-find-open]');
   await shows(page, `Block ${fI(H + 5)}`);
   const e = await facts(page);
-  same([d, e.state, e.conf, w.asked.slice(-1)], [AHEAD, '', '— · the block list has not reached it', [`block/${H + 5}`]], 'a block above the block list may be asked for, and has an em-dash for its confirmations in find and in the inspector');
+  same([d, e.state, e.conf, w.asked.slice(-2)], [AHEAD, '', '— · the block list has not reached it', [`block/${H + 5}`, `block/${H + 5}/weights`]], 'a block above the block list may be asked for, and has an em-dash for its confirmations in find and in the inspector');
   await escape(page);
   const none = [];
   for (const sel of ['.mm', 'title']) none.push(await page.$eval(sel, (el, t) => el.textContent.includes(t) || el.outerHTML.includes(t), fI(TOP)));
@@ -1561,10 +1548,10 @@ await sect(async () => {
   const urls = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:')).map((u) => new URL(u));
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 30 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
-  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
-  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one: the reads the page always makes, a block by its height or its hash and a transaction by its id, and nothing else');
-  // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
-  const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
+  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+(?=\/weights$|$)/, '/<height>')))].sort();
+  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<height>/weights', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/decoys/<id>', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one: the reads the page always makes, a block by its height or its hash, what it weighs, a transaction by its id and the ages in its rings, and nothing else');
+  // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own, and so is what a block weighs, which is a 404 in this file; nothing else may be there
+  const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text)) && !(c.url.endsWith('/weights') && / status of 404 /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
   const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(JSON.stringify(l.boot)).slice(0, 160));

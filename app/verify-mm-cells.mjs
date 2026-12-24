@@ -29,27 +29,10 @@
 
 import {
   ORIGIN, H, T0, SP, id, hashOf, txsOf, wOf, blockOf, coinbaseOf, coinbaseIn, amountsOf, tiersAt, rowsOf, QROWS, minuteOf, newestAt, poolRow, MINUTES, targetOf, SEED, HOURS, DAILY,
-  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, again, at, row, laneSays, press, done, pause, faults,
+  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, again, at, row, laneSays, press, done, pause, faults, section, runAll, say,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-cells');
-
-/* ── sections: their parts run six pages at a time, and are told in their order ── */
-
-const JOBS = [];
-const section = (title, ...parts) => parts.forEach((run, i) => JOBS.push({ title: i ? null : title, run, said: [] }));
-const say = (x) => JSON.stringify(x)?.slice(0, 460);
-/** What a part is given: `ok`, and `same` for two things that must be equal. */
-const teller = (said) => ({
-  ok: (good, words, detail = '') => said.push([good, words, detail]),
-  same: (got, want, words) => said.push([JSON.stringify(got) === JSON.stringify(want), words, `got ${say(got)} · want ${say(want)}`]),
-});
-const runAll = async (jobs, abreast) => {
-  const left = jobs.values();
-  await Promise.all(Array.from({ length: abreast }, async () => {
-    for (const j of left) await j.run(teller(j.said)).catch((e) => j.said.push([false, 'did not finish', String(e?.message ?? e).split('\n')[0]]));
-  }));
-};
 
 /* ── a world with everything in it ─────────────────────────────────────── */
 
@@ -992,26 +975,29 @@ section('§12 · confirmations that nobody knows — an em-dash in the lane and 
 });
 
 /* ══ §13 · the reads ══════════════════════════════════════════════════════ */
-const PAGE_READS = ['/api/coingecko', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip'];
-const SERIES = ['/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m'];
+const MINUTES_READ = '/api/feeds?src=poolrecord&res=1m', PAGE_READS = ['/api/coingecko', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', MINUTES_READ, '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip'];
+const HOURS_READ = '/api/feeds?src=chainrecord';
 const show = (page, cell) => page.$eval(cell, (e) => e.scrollIntoView({ block: 'center' }));
 /** Back to the first row, far above the cells. */
 const top = (page) => page.$eval('.mm-hd', (e) => e.scrollIntoView({ block: 'end' }));
 /** Time enough for the page to look whether a read is due, which it does every half second here. */
 const mid = (page) => page.waitForTimeout(900);
-/** What is done, and then the reads so far: of the minutes, of the hours, and of the payouts' block. The strata, the payouts and the hashrate are near one another at 1,440 px; at 390 the strata are far from the other two. */
+/**
+ * What is done, and then the reads so far: of the minutes, of the hours, and of the payouts' block. The strata, the payouts and the hashrate are near one another at 1,440 px; at 390 the strata are far from the other two.
+ * The minutes also say since when each transaction waits. So they are read at the opening, and wherever the clock jumps by more than 90 s here, as after sleep.
+ */
 const PACE = [
-  ['at the top', null, 0, [0, 0, 0], [0, 0, 0]],
+  ['at the top', null, 0, [1, 0, 0], [1, 0, 0]],
   ['the strata', '.mm-strata', 0, [1, 1, 2], [1, 0, 0]],
   ['59 s later', null, 59, [1, 1, 2], [1, 0, 0]],
   ['60 s later', null, 60, [2, 1, 2], [2, 0, 0]],
-  ['back at the top', top, 200, [2, 1, 2], [2, 0, 0]],
+  ['back at the top', top, 200, [3, 1, 2], [3, 0, 0]],
   ['the strata again', '.mm-strata', 0, [3, 1, 2], [3, 0, 0]],
   ['the payouts', '.mm-pay', 0, [3, 1, 2], [3, 1, 2]],
   ['the hashrate', '.mm-hash-c', 0, [3, 1, 2], [3, 1, 2]],
   ['the payouts again', '.mm-pay', 0, [3, 1, 2], [3, 1, 2]],
-  ['the hashrate, not yet an hour later', '.mm-hash-c', 3_599, [null, 1, 2], [3, 1, 2]],
-  ['and an hour later', null, 3_800, [null, 2, 2], [3, 2, 2]],
+  ['the hashrate, not yet an hour later', '.mm-hash-c', 3_599, [null, 1, 2], [4, 1, 2]],
+  ['and an hour later', null, 3_800, [null, 2, 2], [5, 2, 2]],
 ];
 section('§13 · the reads — each at its pace, and none for a cell that is far from the screen', ...[[1440, 600], [390, 844]].map(([width, height], v) => async ({ same }) => {
   const w = whole(), { ctx, page, log } = await open(w, { width, height });
@@ -1029,8 +1015,8 @@ section('§13 · the reads — each at its pace, and none for a cell that is far
     first ??= [...new Set(sent(log))].sort();
     run.push(now().map((x, i) => (want[v][i] === null ? null : x)));
   }
-  same([first, run], [PAGE_READS, PACE.map((p) => p[3 + v])], `${width}×${height}: at the top of the page nothing new is asked for. The minutes are read when their cell comes near and then every 60 s, the hours every 3,600 s, and neither while its cell is away; the payouts' two reads are made once`);
-  same([w.asked, [...new Set(sent(log))].filter((p) => !PAGE_READS.includes(p) && !/xmr\/(block|tx)\//.test(p)).sort()], [[`block/${PAID}`, `tx/${coinbaseOf(PAID)}`], SERIES], `${width}×${height}: these two and the two series are all that the cells ask for, the minutes always with \`res=1m\``);
+  same([first, run], [PAGE_READS, PACE.map((p) => p[3 + v])], `${width}×${height}: at the top of the page only the minutes are new, read once for the first-seen times. The strata take that read too, and then one every 60 s while they are near; the hours are read every 3,600 s, and not while their cell is away; the payouts' two reads are made once`);
+  same([w.asked, [...new Set(sent(log))].filter((p) => !PAGE_READS.includes(p) && !/xmr\/(block|tx)\//.test(p)).sort()], [[`block/${PAID}`, `tx/${coinbaseOf(PAID)}`], [HOURS_READ]], `${width}×${height}: these two and the two series are all that the cells ask for, the minutes always with \`res=1m\``);
   await ctx.close();
 }), async ({ same }) => {
   const w = whole(), { ctx, page, log } = await full(w);
@@ -1135,9 +1121,7 @@ section('§14 · drawing — when something has changed, and only on the screen'
   same([quiet.moves, usual.moves], [[], []], 'and no part of the cells has an animation, a transition or a transform, with the setting or without');
 });
 
-await runAll(JOBS.slice(0, 1), 1);
-await runAll(JOBS.slice(1), 6);
-for (const j of JOBS) { if (j.title) R.group(j.title); for (const s of j.said) R.ok(...s); }
+await runAll(1);
 
 /* ══ §15 · hygiene ════════════════════════════════════════════════════════ */
 R.group('§15 · hygiene over every load');
@@ -1145,11 +1129,11 @@ R.group('§15 · hygiene over every load');
   const urls = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:')).map((u) => new URL(u));
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 35 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
-  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/\?path=simple.*$/, '').replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
-  const want = [...PAGE_READS, ...SERIES, '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/tx/<id>'].sort();
-  R.ok(say(paths) === say(want), 'and to this one: what the page has always read, the two series, and a block or a transaction that was asked for', paths.filter((p) => !want.includes(p)).join(' ') || `without ${want.filter((p) => !paths.includes(p))}`);
-  // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
-  const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
+  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/\?path=simple.*$/, '').replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+(?=\/weights$|$)/, '/<height>')))].sort();
+  const want = [...PAGE_READS, HOURS_READ, '/api/xmr/block/<height>', '/api/xmr/block/<height>/weights', '/api/xmr/block/<id>', '/api/xmr/tx/<id>'].sort();
+  R.ok(say(paths) === say(want), 'and to this one: what the page has always read, the two series, a block or a transaction that was asked for, and what the block weighs', paths.filter((p) => !want.includes(p)).join(' ') || `without ${want.filter((p) => !paths.includes(p))}`);
+  // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own, and so is what a block weighs, which is a 404 in this file; nothing else may be there
+  const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text)) && !(c.url.endsWith('/weights') && / status of 404 /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, [...new Set(errs)].slice(0, 3).join(' | '));
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
   const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(say(l.boot)).slice(0, 160));

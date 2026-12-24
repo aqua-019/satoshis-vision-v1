@@ -1,9 +1,12 @@
 /**
- * moneromempool/InspBlock.tsx — a mined block in the inspector (MM-4, XMRIRISH-20261222-36).
+ * moneromempool/InspBlock.tsx — a mined block in the inspector (MM-4, XMRIRISH-20261222-36;
+ * what its transactions weigh and what it paid out are MM-5b's, XMRIRISH-20261223-40).
  *
  * The block list, the recorded rows and what this page saw pending fill what they can.
  * One read of the block itself brings the rest, and none is made for a block that was
- * read already. What nobody recorded is an em-dash.
+ * read already. What its transactions weigh is asked for right after that, if it is one of
+ * the newest 720, and its own transaction if that pays more than two outputs: each once.
+ * What nobody recorded is an em-dash.
  *
  * `pool_name` in that read is not a finding, and it is not shown. Who mined a block comes
  * from `who.ts` alone.
@@ -12,14 +15,17 @@
 import * as React from "react";
 import { DASH, TIER_LABELS, auditMark, fI, fKB, freshFeed, tierRank, type FeeRow } from "./model";
 import { fExact, feeRowWords, fewWords, intervalWords, mosaicOf, mosaicShapes, rewardOf, tileWords } from "./insp";
-import { ASK_GAP_S, blockFacts, confirmationsOf, fSpan, fUTC, plural, type ChainTx, type FoundBlock } from "./track";
+import { ASK_GAP_S, WEIGHTS_BACK, blockFacts, confirmationsOf, fSpan, fUTC, plural, type ChainTx, type FoundBlock } from "./track";
 import { payoutWords, whoMined, whoWords, type Pool } from "./who";
 import type { Lookup } from "./reads";
 import { Copy, Picture, Pip, Tier } from "./bits";
-import { Ask, Hash, Note, Repro, Row, Rows, Sheet, type Facts } from "./Sheet";
+import { Bubbles } from "./Bubbles";
+import { Ask, Hash, Note, Repro, Row, Rows, Sheet, useWeighed, type Facts } from "./Sheet";
 
 const FIRST = 6;
 const MORE = 50;
+/** How high the list of so many will be, px: a row and the button are 24 high, with 6 between them and 9 round all. */
+const listHigh = (n: number): number => 18 + 24 * Math.min(FIRST, n) + (n > FIRST ? 30 : 0);
 const READING = "reading the block from the node";
 const OTHER = "the node gave another block";
 const short = (hex: string, tail = 6): string => `${hex.slice(0, 12)}…${hex.slice(-tail)}`;
@@ -132,6 +138,37 @@ function TierBar({ row }: { row: FeeRow }) {
   );
 }
 
+/** What the block paid out in itself. `id`: its own transaction, or null and `why` nobody has named it. The payouts cell and the proof read the same one, and it is read once. */
+function Paid({ id, why, f }: { id: string | null; why: string; f: Facts }) {
+  const { look } = f.follow;
+  const { tx } = look;
+  const [on, setOn] = React.useState<string | null>(null);
+  const asked = id === null ? undefined : look.asked.get(id);
+  const due = id !== null && !asked;
+  React.useEffect(() => {
+    if (due) void tx(id as string);
+  }, [due, id, tx]);
+  const got = asked?.got && typeof asked.got === "object" ? asked.got : null;
+  const none = id === null ? (
+    why
+  ) : got ? (
+    got.pays ? undefined : "the amounts are not known here"
+  ) : asked && !asked.busy ? (
+    <Ask name="paid" label="read them again" busy={false} wait={Math.max(0, Math.ceil(ASK_GAP_S - (f.now - asked.at)))} onAsk={() => void tx(id as string)}>
+      the read of its payouts failed
+    </Ask>
+  ) : (
+    "reading the amounts"
+  );
+  return (
+    <div data-mm-paid={got?.pays ? "ok" : "none"}>
+      <h3>coinbase payouts · paid in the block itself</h3>
+      <Bubbles name="paid" pays={got?.pays ?? null} none={none} on={on} setOn={setOn} />
+      <p className="mm-why">Coinbase payouts are the only output amounts that Monero shows.</p>
+    </div>
+  );
+}
+
 export function InspBlock({ height, f, titleId, onClose }: { height: number; f: Facts; titleId: string; onClose: () => void }) {
   const { now, newest, unlock, refS, blocks, median, reads, follow, onOpen } = f;
   const { look, tracks } = follow;
@@ -161,7 +198,20 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
   const conf = confirmationsOf(height, newest);
   const who = whoMined(reads.names, now, height, b?.hash ?? null);
   const w = whoWords(who);
-  const payouts = row?.payouts ?? who.outputs;
+
+  /* what its transactions weigh, and how many outputs its own one has: the block's own word before the recorded one */
+  const { readWeights } = look;
+  const near = newest !== null && newest - height < WEIGHTS_BACK;
+  const told = read?.hash ? look.weights.get(read.hash) : undefined;
+  const weigh = near && read?.hash && read.ids && !told ? read : null;
+  React.useEffect(() => {
+    if (weigh) readWeights(weigh);
+  }, [weigh, readWeights]);
+  const weights = told?.got && typeof told.got === "object" ? told.got : null;
+  const whole = useWeighed(f, height);
+  const own = read?.coinbase ? look.asked.get(read.coinbase)?.got : null;
+  const outputs = (own && typeof own === "object" ? own.outputs : null) ?? weights?.miner.outputs ?? null;
+  const payouts = outputs ?? row?.payouts ?? who.outputs;
   const audit = auditMark(height, reads.sessionAudits.get(height), row);
   const before = blocks.find((x) => x.height === height - 1)?.timestamp ?? look.blocks.get(height - 1)?.timestamp ?? rec?.rows.get(height - 1)?.timestamp ?? null;
   const empty = b?.txs === 0;
@@ -182,7 +232,9 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
   }, [shown, ids]);
 
   const { saw } = reads;
-  const mos = React.useMemo(() => (ids ? mosaicOf(ids, saw, weight) : null), [ids, saw, weight]);
+  const size = weights?.miner.size ?? 0;
+  const mos = React.useMemo(() => (whole ? { rows: whole, rest: size, enough: true } : ids ? mosaicOf(ids, saw, weight) : null), [whole, size, ids, saw, weight]);
+  const rates = React.useMemo(() => whole && new Map(whole.map((r) => [r.txid, r.rate])), [whole]);
   const shapes = React.useMemo(() => (mos?.enough ? mosaicShapes(mos.rows, weight as number) : []), [mos, weight]);
   const tracked = React.useMemo(() => new Set(tracks.map((t) => t.id)), [tracks]);
 
@@ -190,6 +242,7 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
   const missed = !held && last !== null && !busy;
   const reading = !held && !missed;
   const other = missed && typeof last.got === "object";
+  const unnamed = reading ? READING : other ? OTHER : missed ? "the block could not be read" : "the node did not name the block's own transaction";
   const count = b?.txs ?? null;
   const proof = who.how === "viewkey" && who.pool;
   const more = (
@@ -260,7 +313,7 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
           {count === null ? DASH : fI(count)}
           {count === null ? null : <Note>{empty ? "empty block: only the miner's own transaction" : "and the miner's own"}</Note>}
         </Row>
-        <Row k="payouts" label="payouts" src="recorded">
+        <Row k="payouts" label="payouts" src={outputs === null ? "recorded" : "node"}>
           {payouts === null ? DASH : payoutWords(payouts)}
         </Row>
         <Row k="median" label="median fee" src="recorded">
@@ -308,7 +361,7 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
           <Proof
             pool={proof}
             coinbase={b?.coinbase ?? null}
-            none={reading ? READING : other ? OTHER : missed ? "the block could not be read" : "the node did not name the block's own transaction"}
+            none={unnamed}
             ask={look.tx}
             now={now}
           />
@@ -325,11 +378,11 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
         <div className="mm-box">
           <ul className="mm-txl" ref={list} data-mm-i="list">
             {ids.slice(0, shown).map((id) => {
-              const r = saw.get(id)?.rate ?? null;
+              const r = (rates ? rates.get(id) : saw.get(id)?.rate) ?? null;
               return (
                 <li key={id}>
                   <button type="button" className="mm-go" data-mm-i-tx="" aria-label={`open transaction ${id.slice(0, 12)}`} onClick={(e) => onOpen({ kind: "tx", id, height }, e.currentTarget)}>
-                    {id.slice(0, 12)} … {id.slice(-6)}
+                    {id.slice(0, 12)} … <span>{id.slice(-6)}</span>
                   </button>
                   {r === null ? null : <span>{fI(r)} pcn/wt</span>}
                 </li>
@@ -351,52 +404,67 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
           ) : null}
         </div>
       ) : (
-        <p className="mm-box" data-mm-i="list">
+        <div className="mm-box" data-mm-i="list" style={!held && count ? { minHeight: listHigh(count) } : undefined}>
           {reading ? READING : other ? `not known: ${OTHER}` : missed ? "its list could not be read" : "the node gave no whole list of its transactions"}
-        </p>
+        </div>
       )}
 
-      {empty ? null : mos?.enough ? (
-        <>
-          <h3>block mosaic · highest fee first</h3>
-          <Picture
-            name="mosaic"
-            className="mm-mos"
-            label={`Mosaic of block ${fI(height)}: the ${plural(mos.rows.length, "transaction")} this page saw pending, and ${fKB(mos.rest)} KB of the rest. The arrow keys step through them, Enter opens one`}
-            shapes={shapes}
-            tracked={tracked}
-            words={(id) => {
-              const i = mos.rows.findIndex((r) => r.txid === id);
-              return i < 0 ? "" : tileWords(mos.rows[i]);
-            }}
-            onOpen={onOpen}
-            height={height}
-            hint={`${fI(mos.rows.length)} of ${fI(count ?? mos.rows.length)} transactions, each with the weight it had while it was pending`}
-          />
-          <p className="mm-why" data-mm-i="rest">
-            <i className="mm-hatch" aria-hidden="true" /> {fKB(mos.rest)} KB: the miner&apos;s own transaction, and what this page did not see pending
-          </p>
-        </>
-      ) : (
-        <>
-          <h3>fee tiers · by number of transactions</h3>
-          {fees && fees.txs > 0 ? <TierBar row={fees} /> : null}
-          <p className="mm-why" data-mm-i="nomosaic">
-            {!ids
-              ? `The mosaic needs the block's list${reading ? ", which is being read" : other ? `, and ${OTHER}` : missed ? ", which could not be read" : ", which the node did not give whole"}.`
-              : !weight
-                ? "The mosaic needs the block's weight, which nobody gave."
-                : !mos
-                  ? "What this page saw of it pending weighs more than the whole block, so one of the figures is wrong and there is no mosaic."
-                  : fewWords(mos.rows.length, ids.length)}{" "}
-            {feeRowWords(feeRows, height)}
-          </p>
-        </>
+      {empty ? null : (
+        // as high from the start as it is with them
+        <div className={near ? "mm-mz" : undefined}>
+          {mos?.enough ? (
+            <>
+              <h3>block mosaic · highest fee first</h3>
+              <Picture
+                name="mosaic"
+                className="mm-mos"
+                label={`Mosaic of block ${fI(height)}: ${whole ? `its ${plural(whole.length, "transaction")}` : `the ${plural(mos.rows.length, "transaction")} this page saw pending`}, and ${fKB(mos.rest)} KB of ${whole ? "the miner's own" : "the rest"}. The arrow keys step through them, Enter opens one`}
+                shapes={shapes}
+                tracked={tracked}
+                words={(id) => {
+                  const i = mos.rows.findIndex((r) => r.txid === id);
+                  return i < 0 ? "" : tileWords(mos.rows[i]);
+                }}
+                onOpen={onOpen}
+                height={height}
+                hint={whole ? "each transaction as large as it weighs" : `${fI(mos.rows.length)} of ${fI(count ?? mos.rows.length)} transactions, each with the weight it had while it was pending`}
+              />
+              <p className="mm-why" data-mm-i="rest">
+                <i className="mm-hatch" aria-hidden="true" /> {fKB(mos.rest)} KB: the miner&apos;s own transaction{whole ? "" : ", and what this page did not see pending"}
+              </p>
+            </>
+          ) : (
+            <>
+              <h3>fee tiers · by number of transactions</h3>
+              {fees && fees.txs > 0 ? <TierBar row={fees} /> : null}
+              <p className="mm-why" data-mm-i="nomosaic">
+                {!ids
+                  ? `The mosaic needs the block's list${reading ? ", which is being read" : other ? `, and ${OTHER}` : missed ? ", which could not be read" : ", which the node did not give whole"}.`
+                  : !weight
+                    ? "The mosaic needs the block's weight, which nobody gave."
+                    : weigh || told?.got === null
+                      ? "The mosaic needs what its transactions weigh, which is being read."
+                      : !mos
+                        ? "What this page saw of it pending weighs more than the whole block, so one of the figures is wrong and there is no mosaic."
+                        : fewWords(mos.rows.length, ids.length, told?.got === "failed")}{" "}
+                {feeRowWords(feeRows, height)}
+              </p>
+            </>
+          )}
+          {read && told?.got === "failed" ? (
+            <Ask name="weights" label="read it again" busy={false} wait={Math.max(0, Math.ceil(ASK_GAP_S - (now - told.at)))} onAsk={() => readWeights(read)}>
+              what its transactions weigh could not be read
+            </Ask>
+          ) : null}
+        </div>
       )}
+
+      {payouts !== null && payouts > 2 ? <Paid id={read?.coinbase ?? null} why={unnamed} f={f} /> : null}
 
       <Repro path={`/api/xmr/block/${height}`}>
-        This site&apos;s own read of the block: its hash, time, weight, reward, difficulty and the ids of its transactions. Fees, payouts, the audit and the miner come from
-        this site&apos;s records.
+        This site&apos;s own read of the block: its hash, time, weight, reward, difficulty and the ids of its transactions. With /weights behind it, the same address
+        says what each of them weighs, for the newest {fI(WEIGHTS_BACK)} blocks. The payouts are in the block&apos;s own transaction. Fees, the audit and the miner come from this
+        site&apos;s records.
       </Repro>
     </Sheet>
   );

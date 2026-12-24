@@ -1,7 +1,7 @@
 /**
  * app/scripts/ci-shards.mjs — single source of truth for CI hardening shards (V7-00b).
  *
- * Balances all 53 browser hardening gates (49 from `verify:e2e` plus the 4
+ * Balances all 54 browser hardening gates (50 from `verify:e2e` plus the 4
  * standalone gates `verify-mobile`, `verify-perf`, `verify-tracking`,
  * `verify-memstats`) across 5 parallel shards so each
  * shard finishes in ~7m50s–8m20s on ubuntu-24.04 (including ~73s setup),
@@ -29,12 +29,14 @@ export const CI_SHARDS = Object.freeze([
   // longest in run 51246140916, where it took 190s, before MM-4 moved verify-peers
   // (~29s) to shard 3 and brought verify-protocol (~13s) here; ~416s in run
   // 51338806500, before MM-5 brought verify-reduce (~40s) here and moved verify-site
-  // (~12s) to shard 3; anchor then: verify-memviews 206s)
+  // (~12s) to shard 3; ~442s in run 51492613271, before MM-5b moved verify-memdetail
+  // (~10s) here; anchor then: verify-memviews 206s)
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
     'node verify-charts.mjs',
     'node verify-memviews.mjs',
+    'node verify-memdetail.mjs',
     'node verify-mm.mjs',
     'node verify-glide.mjs',
     'node verify-memstats.mjs',
@@ -52,15 +54,17 @@ export const CI_SHARDS = Object.freeze([
   // the most room: the longest of that run was shard 4 at ~416s; ~321s in run
   // 51246140916 and again the most room, before MM-4 added verify-mm-insp (~155s) and
   // moved verify-future and verify-protocol (~13s each) to shards 5 and 1; ~435s in run
-  // 51338806500, and ~8s more with MM-5, whose cells its two mm gates load as well)
+  // 51338806500, and ~8s more with MM-5, whose cells its two mm gates load as well;
+  // ~434s in run 51492613271 and the most room, before MM-5b added verify-mm-pics
+  // (~35s) here and moved verify-memdetail (~10s) and verify-legality (~6s) to shards
+  // 1 and 5)
   Object.freeze([
-    'node verify-memdetail.mjs',
     'node verify-tor.mjs',
     'node verify-releases-dom.mjs',
-    'node verify-legality.mjs',
     'node verify-tracking.mjs',
     'node verify-mm-list.mjs',
     'node verify-mm-insp.mjs',
+    'node verify-mm-pics.mjs',
     'node verify-contrast.mjs',
     'node verify-roles.mjs',
     'node verify-nojs.mjs',
@@ -70,7 +74,8 @@ export const CI_SHARDS = Object.freeze([
 
   // Shard 3 (~401s gates, and ~401s in run 51246140916, before MM-4 moved verify-peers
   // (~29s) here; ~435s in run 51338806500, before MM-5 moved verify-site (~12s) here;
-  // anchors: verify-memphone 170s, verify-nav 87s)
+  // ~461s and the longest in run 51492613271, before MM-5b moved verify-failure (~10s)
+  // to shard 4; anchors: verify-memphone 170s, verify-nav 87s)
   Object.freeze([
     'node verify-memphone.mjs',
     'node verify-nav.mjs',
@@ -81,12 +86,12 @@ export const CI_SHARDS = Object.freeze([
     'node verify-site.mjs',
     'node verify-ground.mjs',
     'node verify-motion.mjs',
-    'node verify-failure.mjs',
   ]),
 
   // Shard 4 (~416s gates; ~407s in run 51338806500 and the most room, before MM-5 added
   // verify-mm-cells (~80s) here and moved verify-reduce (~40s) and verify-csp-dom (~10s)
-  // to shards 1 and 5; anchors: verify-hydrate 169s, verify-mobile 95s)
+  // to shards 1 and 5; ~445s in run 51492613271, before MM-5b moved verify-failure
+  // (~10s) here; anchors: verify-hydrate 169s, verify-mobile 95s)
   Object.freeze([
     'node verify-hydrate.mjs',
     'node verify-mobile.mjs',
@@ -97,10 +102,12 @@ export const CI_SHARDS = Object.freeze([
     'node verify-govern.mjs',
     'node verify-resilience-dom.mjs',
     'node verify-stream.mjs',
+    'node verify-failure.mjs',
   ]),
 
   // Shard 5 (~409s gates, and ~425s in run 51246140916, before MM-4 moved verify-future
   // (~13s) here; ~429s in run 51338806500, before MM-5 moved verify-csp-dom (~10s) here;
+  // ~447s in run 51492613271, before MM-5b moved verify-legality (~6s) here;
   // anchors: verify-coldboot 105s, verify-vitals 101s + verify-perf 44s; uploads .perf/)
   Object.freeze([
     'node verify-coldboot.mjs',
@@ -108,6 +115,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-tiers-dom.mjs',
     'node verify-future.mjs',
     'node verify-csp-dom.mjs',
+    'node verify-legality.mjs',
     'node verify-cls.mjs',
     'node verify-perf.mjs',
     'node verify-vitals.mjs',

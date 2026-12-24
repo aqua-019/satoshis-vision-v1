@@ -5,7 +5,8 @@
 
 import * as React from "react";
 import type { Following } from "./Lane";
-import type { QueueAnswer, Src } from "./model";
+import { weighedRows } from "./insp";
+import type { QueueAnswer, QueueRow, Src } from "./model";
 import type { MmReads } from "./reads";
 import type { FeedBlock } from "./track";
 import { Chip, Copy, type OnOpen } from "./bits";
@@ -37,6 +38,16 @@ export interface Facts {
   /** `your tx` of the fee tiers. */
   shape: { name: string; weight: number };
   onOpen: OnOpen;
+}
+
+/** Every transaction of a mined block, highest fee first, once the page holds the block and what they weigh. The same rows until something of that is another. */
+export function useWeighed({ answer, reads, follow: { look } }: Facts, height: number | null): readonly QueueRow[] | null {
+  const block = height === null ? undefined : look.blocks.get(height);
+  const got = block?.hash ? look.weights.get(block.hash)?.got : null;
+  const tiers = (answer ?? reads.queue.last?.answer)?.tiers ?? null;
+  const floors = tiers?.map((t) => t.rate).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- each answer brings a new list of the tiers, and what counts of it is their rates
+  return React.useMemo(() => (block?.ids && got && typeof got === "object" ? weighedRows(block.ids, got, tiers) : null), [block, got, floors]);
 }
 
 export interface SheetProps {

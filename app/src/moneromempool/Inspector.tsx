@@ -22,6 +22,7 @@ import { InspBlock } from "./InspBlock";
 import { InspNext } from "./InspNext";
 import { InspTx } from "./InspTx";
 import type { Facts } from "./Sheet";
+import { WEIGHTS_BACK, type Asked } from "./track";
 
 export interface Inspected {
   /** Null: nothing was opened, or it was closed. A new object each time something is. */
@@ -34,15 +35,33 @@ export interface Inspected {
 
 const PANEL = "[data-mm-insp]";
 
+/** The own record of a transaction is here, and it was in a block by then. */
+const readMined = (a: Asked | undefined): boolean => !!a?.got && typeof a.got === "object" && a.got.height !== null;
+
 /** What is open, how it is opened and closed, and where the focus goes then. */
-export function useInspected({ look, visit }: Following): Inspected {
+export function useInspected({ look, visit, chain }: Following): Inspected {
   const [open, setOpen] = React.useState<Open | null>(null);
   const [reading, setReading] = React.useState(false);
   /** What was pressed. `pic`: a picture of the column at rest, which is another element by the time the panel is closed. */
   const opener = React.useRef<{ el: HTMLElement; pic?: string } | null>(null);
-  const { asked, tx } = look;
+  const { asked, tx, readWeights } = look;
+  const { newest } = chain;
   const known = React.useRef(asked);
   known.current = asked;
+
+  /** One out of a mined block's list of which the page holds nothing: neither how it stood in the pool nor its own record. */
+  const [bare, setBare] = React.useState<{ id: string; height: number } | null>(null);
+  const block = bare ? look.blocks.get(bare.height) : undefined;
+  const weighed = block?.hash ? look.weights.get(block.hash)?.got : undefined;
+  React.useEffect(() => {
+    // what its block weighs says enough of it, and is waited for while it is on its way (null)
+    if (!bare || weighed === null) return;
+    // pressed in the moment in which the list came, before the block's sheet could ask for that
+    if (weighed === undefined && block?.hash && block.ids && newest !== null && newest - block.height < WEIGHTS_BACK) return readWeights(block);
+    setBare(null);
+    // the reader may have asked for it meanwhile
+    if (typeof weighed !== "object" && !readMined(known.current.get(bare.id))) void tx(bare.id);
+  }, [bare, block, weighed, newest, readWeights, tx]);
 
   const show = React.useCallback<OnOpen>(
     (what, from) => {
@@ -51,13 +70,12 @@ export function useInspected({ look, visit }: Following): Inspected {
       if (!panel || panel.dataset.mmInsp === "rest") opener.current = { el: from, pic: panel ? from.dataset.mmPic : undefined };
       setReading(!!from.closest("[data-mm-table]"));
       setOpen({ ...what });
+      setBare(null);
       if (what.kind !== "tx") return void visit(null);
       const row = visit(what.id, what.height);
-      const got = known.current.get(what.id)?.got;
-      // the page holds nothing else about one out of a mined block's list that it did not see pending
-      if (what.height !== undefined && !row && !(got && typeof got === "object" && got.height !== null)) void tx(what.id);
+      if (what.height !== undefined && !row && !readMined(known.current.get(what.id))) setBare({ id: what.id, height: what.height });
     },
-    [visit, tx],
+    [visit],
   );
 
   /** Set by closing: the focus goes back once the panel is gone. */
@@ -67,6 +85,7 @@ export function useInspected({ look, visit }: Following): Inspected {
     // a reader who has gone on to something else on the page stays there
     back.current = !at || at === document.body || !!at.closest(PANEL);
     setOpen(null);
+    setBare(null);
     setReading(false);
     visit(null);
   }, [visit]);

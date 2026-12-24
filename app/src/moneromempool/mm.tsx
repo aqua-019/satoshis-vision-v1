@@ -55,6 +55,7 @@ import { Lane, useLane } from "./Lane";
 import { NextBlock } from "./NextBlock";
 import { Nodes } from "./Nodes";
 import { Payouts } from "./Payouts";
+import { useSeen } from "./Plot";
 import type { Facts } from "./Sheet";
 import { Strata } from "./Strata";
 import { Table } from "./Table";
@@ -127,7 +128,18 @@ function Strip({ cells }: { cells: StripCell[] }) {
             {c.unit ? <small>{c.unit}</small> : null}
           </div>
           <div className="mm-s">
-            <span data-mm-sub>{c.sub}</span>
+            <span data-mm-sub title={c.rest && c.sub.replace("+", "") + c.rest}>
+              {c.rest ? (
+                <>
+                  {c.sub.split("+")[0]}
+                  <span aria-hidden="true">+</span>
+                  {c.sub.split("+")[1]}
+                  <span className="sr-only">{c.rest}</span>
+                </>
+              ) : (
+                c.sub
+              )}
+            </span>
             {c.note ? <span className="mm-stale" data-mm-note> · {c.note}</span> : null}
           </div>
         </div>
@@ -570,7 +582,8 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const newest = top?.height ?? null;
   const kept: Kept = React.useRef(() => false);
   const look = useLookups(data.blocks, kept);
-  const reads = useMmReads(top, look.block, kept);
+  const [strata, strataNear] = useSeen<HTMLElement>();
+  const reads = useMmReads(top, look.block, kept, strataNear);
   const follow = useLane(reads, newest, look);
   const inspected = useInspected(follow);
   const { open, show } = inspected;
@@ -782,6 +795,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             listAt={reads.queue.last?.at ?? 0}
             unlisted={unlisted}
             held={ageNote(qs)}
+            first={reads.first}
             onOpen={show}
           />
         </section>
@@ -814,7 +828,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
             shape={shape}
             onShape={setShape}
           />
-          <Strata f={facts} record={record} />
+          <Strata f={facts} record={record} near={strata} />
         </div>
         <NextBlock f={facts} over={page.meanOf} note={[blocksNote, gauge].filter(Boolean).join(" · ")} out={blocksOut} />
         <Payouts f={facts} record={record} out={!record && reads.looked} look={look} />

@@ -11,7 +11,7 @@
  * well and nothing tells it from an id, so the box warns while it has the focus.
  */
 
-import { DASH, blockName, fAge, fI, fKB, type QueueAnswer, type QueueRow, type TierLabel } from "./model.ts";
+import { DASH, blockName, fAge, fI, fKB, isCount, isPos, sameFields, type QueueAnswer, type QueueRow, type TierLabel } from "./model.ts";
 import { inMinutes, seenBy } from "./list.ts";
 import { REMEMBER_MS, waitOver, type Blocks } from "./field.ts";
 
@@ -159,7 +159,7 @@ export const replaced = (r: FoundBlock, b: { hash: string } | undefined): boolea
 export const droppedWords = (height: number): string => `the node knows this block, but the chain has another one at ${fI(height)}`;
 
 /** Blocks whose own answer is kept. */
-const READS_KEPT = 24;
+export const READS_KEPT = 24;
 /** `m` with `b` as the last one read. Past 24, the one that was read longest ago goes, unless it is `kept`: open, or in what find says. */
 export function keepRead(m: ReadonlyMap<number, FoundBlock>, b: FoundBlock, kept: (height: number) => boolean): ReadonlyMap<number, FoundBlock> {
   if (m.get(b.height) === b) return m;
@@ -266,6 +266,56 @@ export function parseChainTx(raw: unknown, id: string): ChainTx | null {
   };
 }
 const listOf = <T,>(v: unknown, read: (x: Record<string, unknown>) => T): T[] => (Array.isArray(v) ? v.filter(isObj).map(read) : []);
+
+/* ── what the two deeper reads answer ──────────────────────────────────── */
+
+/** The server reads the rings of so many inputs, the first ones. */
+export const RINGS_READ = 32;
+/** Where the members of a transaction's rings come from. */
+export interface Rings {
+  /** For each input, in its order: the height at which each member of its ring was mined. */
+  heights: readonly (readonly number[])[];
+  /** The transaction has more inputs than these. */
+  cut: boolean;
+}
+/** `/api/xmr/decoys/<id>`, or null when it is not about this id, or a ring or a height in it is missing. */
+export function parseRings(raw: unknown, id: string): Rings | null {
+  if (!isObj(raw) || String(raw.txid).toLowerCase() !== id || !Array.isArray(raw.inputs)) return null;
+  const heights = raw.inputs.map((x) => (isObj(x) && Array.isArray(x.ring) ? x.ring.map((m) => (isObj(m) ? count(m.block_height) : null)) : []));
+  const whole = heights.length > 0 && heights.every((ring): ring is number[] => ring.length > 0 && ring.every((h) => h !== null));
+  return whole ? { heights: heights as number[][], cut: raw.truncated_inputs === true } : null;
+}
+
+/** So many blocks, the newest of them included, for which the server says what their transactions weigh. */
+export const WEIGHTS_BACK = 720;
+const WEIGHT_FIELDS: readonly string[] = Object.freeze(["size", "weight", "fee", "inputs", "outputs"]);
+export interface Weights {
+  /** One for each id of the block's list, in its order. */
+  rows: readonly { weight: number; fee: number | null; inputs: number; outputs: number }[];
+  /** The miner's own transaction, which weighs its bytes. */
+  miner: { size: number; outputs: number };
+}
+/**
+ * `/api/xmr/block/<height>/weights` for the block `b`, or null. Its rows come without ids. So they count only where they
+ * can be nobody else's and nothing is missing: the hash is the same, there is one for each id, and with the miner's own
+ * transaction they add up to what the block weighs.
+ */
+export function parseWeights(raw: unknown, b: FoundBlock): Weights | null {
+  if (!isObj(raw) || !b.hash || !b.ids || hexOf(raw.hash, 64) !== b.hash || !sameFields(raw.fields, WEIGHT_FIELDS)) return null;
+  if (!Array.isArray(raw.rows) || raw.rows.length !== b.ids.length || !isObj(raw.miner)) return null;
+  const { size, outputs } = raw.miner;
+  if (!isPos(size) || !isPos(outputs)) return null;
+  let sum = size;
+  const rows: { weight: number; fee: number | null; inputs: number; outputs: number }[] = [];
+  for (const r of raw.rows as unknown[]) {
+    if (!Array.isArray(r) || r.length !== WEIGHT_FIELDS.length) return null;
+    const [, weight, fee, ins, outs] = r as unknown[];
+    if (!isPos(weight) || !(fee === null || isCount(fee)) || !isPos(ins) || !isPos(outs)) return null;
+    sum += weight;
+    rows.push({ weight, fee, inputs: ins, outputs: outs });
+  }
+  return sum === b.weight ? { rows, miner: { size, outputs } } : null;
+}
 /** `20,039 pcn/B`: fee ÷ bytes, never mixed with the pool's fee ÷ weight. */
 export const chainRate = (t: ChainTx): string =>
   t.coinbase ? "coinbase" : `${t.fee === null || t.bytes === null ? DASH : fI(t.fee / t.bytes)} pcn/B`;
@@ -412,14 +462,17 @@ export function laneSee(lane: readonly Tracked[], s: LaneSees): readonly Tracked
  * Whether the node is to be asked about `t` now. Never while the last pool list had
  * it, however old that is: the next one will tell. Otherwise once when nobody here
  * has seen it, then once for each block since, and after that block's own list,
- * which may already explain it.
+ * which may already explain it. Once it is in a block nobody is asked, but for one thing:
+ * when nobody here saw it pending, its own record has to say whether it has a lock of its
+ * own, so that is read, and again at the next block after a read that failed.
  *
  * `settled`: the newest height whose list has come, failed, or is not going to be read.
  */
 export function askDue(t: Tracked, asked: Asked | undefined, s: { newest: number | null; settled: number | null; now: number }): boolean {
-  if (t.height !== null || t.here) return false;
+  if (t.here) return false;
   if (asked && (asked.busy || s.now - asked.at < ASK_GAP_S)) return false;
   if (!asked && !t.last) return true;
+  if (t.height !== null && (t.last || asked?.got !== "failed")) return false;
   const since = Math.max(asked?.newest ?? 0, t.last?.newest ?? 0);
   return s.newest !== null && s.newest > since && s.settled !== null && s.settled >= s.newest;
 }
@@ -497,20 +550,50 @@ export function laneState(
   return say("asking", "asking the node", false, null);
 }
 
-/** Its rate, size and tier: the pool's when it was pending here, else what the chain says, which is in bytes. */
-export function measuresOf(t: Tracked, asked: Asked | undefined): { rate: string; size: string; tier: TierLabel | null } {
-  const r = t.last?.row;
+/** Its rate, size and tier: its block's when what that holds is known (`mined`), the pool's when it was pending here, else what the chain says, which is in bytes. */
+export function measuresOf(t: Tracked, asked: Asked | undefined, mined: QueueRow | null = null): { rate: string; size: string; tier: TierLabel | null } {
+  const r = mined ?? t.last?.row;
   if (r) return { rate: rateOf(r), size: sizeOf(r), tier: r.tier };
   const got = asked?.got;
   return got && typeof got === "object" ? { rate: chainRate(got), size: bytesWords(got), tier: null } : { rate: DASH, size: DASH, tier: null };
 }
 
+/** What this site's recorder knows: when it first listed each transaction that was pending lately, by the first 16 characters of the id. */
+export interface First {
+  /** When it began to keep these. A time equal to it means: since then, or longer. */
+  since: number;
+  times: ReadonlyMap<string, number>;
+}
+export const firstAt = (first: First | null, id: string): number | null => first?.times.get(id.slice(0, 16)) ?? null;
+/** The earlier of two times, of which either may not be known. */
+export const earlier = (a: number | null, b: number | null): number | null => (a === null ? b : b === null ? a : Math.min(a, b));
+
+export interface FirstSeen {
+  at: number | null;
+  /** Whose clock that is. */
+  by: QueueAnswer["seenSource"];
+  /** It was there when the recorder began, so it may be longer. */
+  longer: boolean;
+}
+/**
+ * When a single transaction was first seen. `received`: the node's own time for one that no list here had. Where the
+ * node's clock says nothing the recorder's word counts, also for one that has left the pool since.
+ */
+export function seenAt(t: Tracked, received: number | null, first: First | null): FirstSeen {
+  const theirs = t.last ? (t.last.source === "node" ? t.last.row.seen : null) : received;
+  if (theirs !== null) return { at: theirs, by: "node", longer: false };
+  const own = firstAt(first, t.id);
+  const here = t.last?.row.seen ?? null;
+  const at = earlier(here, own);
+  return { at, by: at === null ? (t.last?.source ?? null) : "first_seen", longer: at !== null && ((at === own && at === first?.since) || (at === here && t.last?.row.longer === true)) };
+}
+/** `2 m ago`, or `2 m ago or longer` */
+export const agoWords = (s: FirstSeen, now: number): string => (s.at === null ? DASH : `${fSpan(now - s.at)} ago${s.longer ? " or longer" : ""}`);
 /** `seen here 2 m ago`, or `received` when the time is the node's. */
-export function sightedWords(t: Tracked, asked: Asked | undefined, now: number): string {
+export function sightedWords(t: Tracked, asked: Asked | undefined, now: number, first: First | null = null): string {
   const got = asked?.got;
-  const theirs = !t.last && got && typeof got === "object" ? got.received : null;
-  const at = t.last ? t.last.row.seen : theirs;
-  return `${theirs ? "received" : seenBy(t.last?.source ?? null)} ${at === null ? DASH : `${fSpan(now - at)} ago`}`;
+  const s = seenAt(t, got && typeof got === "object" ? got.received : null, first);
+  return `${seenBy(s.by)} ${agoWords(s, now)}`;
 }
 
 /** The stage rail: `seen`, `+2`, `+1`, `mined`, then ten ticks: one per confirmation, or per tenth of a longer lock. */
