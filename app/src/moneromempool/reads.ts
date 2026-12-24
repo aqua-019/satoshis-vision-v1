@@ -21,7 +21,8 @@
  *                                             several arrive together, for the first five
  *   /api/feeds?src=poolrecord&res=1m         since when each transaction waits: once, and
  *                                             again when two lists of the pool came more
- *                                             than 90 s apart
+ *                                             than 90 s apart; and once more for one that is
+ *                                             listed without a time a minute after that
  *
  * What a cell reads by itself while it is near the screen, and at no other time:
  *
@@ -139,6 +140,8 @@ const MAX_LISTS = 5;
 const MAX_SAW = 6_000;
 /** Two lists of the pool that came further apart than this, s: nobody looked in between, as after sleep. */
 const APART_S = 90;
+/** The recorder looks once a minute: what had just come when it was read is there after that. */
+const RECORDED_S = 60;
 
 /** `m` with `h` set, holding the newest MAX_BLOCKS heights. */
 function withHeight<T>(m: ReadonlyMap<number, T>, h: number, v: T): ReadonlyMap<number, T> {
@@ -167,7 +170,14 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
   const [saw] = React.useState(() => new Map<string, Saw>());
   const [first, setFirst] = React.useState<First | null>(null);
   // the opening of the page counts as the first time that nobody had looked
-  const [gaps, setGaps] = React.useState(1);
+  const [calls, setCalls] = React.useState(1);
+  /** When the record was read, or never while it is wanted again. And what it was read once more for. */
+  const recorded = React.useRef(Infinity);
+  const sought = React.useRef<ReadonlySet<string>>(new Set());
+  const readAgain = () => {
+    recorded.current = Infinity;
+    setCalls((n) => n + 1);
+  };
 
   const newest = top?.height ?? null;
   const now = React.useRef({ top, names, queue });
@@ -195,10 +205,12 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
     (raw) => {
       const said = parseFirst(raw);
       if (said) setFirst(said);
-      return parsePoolRecord(raw);
+      const past = parsePoolRecord(raw);
+      if (past) recorded.current = nowS();
+      return past;
     },
     near,
-    gaps,
+    calls,
   );
   // what the recorder knows counts at once, and not from the next list on
   React.useEffect(() => {
@@ -219,8 +231,16 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
       return false;
     }
     const { last } = now.current.queue;
-    if (last && at - last.at > APART_S) setGaps((n) => n + 1);
+    if (last && at - last.at > APART_S) readAgain();
     const answer = join(parsed.answer, at);
+    // while the strata are near they read it once a minute themselves
+    if (!near && at - recorded.current >= RECORDED_S) {
+      const bare = answer.rows.filter((r) => r.seen === null).map((r) => r.txid);
+      if (bare.some((id) => !sought.current.has(id))) {
+        sought.current = new Set(bare);
+        readAgain();
+      }
+    }
     // its own `tip` is one node's word, so no height is taken from it
     const h = now.current.top?.height ?? null;
     setQueue({ last: { answer, at, newest: h }, outcome: "ok" });

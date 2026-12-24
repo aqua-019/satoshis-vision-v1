@@ -9,6 +9,7 @@ import { fI, tierRank, type QueueAnswer } from "./model";
 import { TX_SHAPES, UNITS, buildTiers, costOf, rateIn, type TierCard, type Unit } from "./list";
 import { Tier } from "./bits";
 import { Head } from "./Plot";
+import { Sky, Weather } from "./Weather";
 
 export interface TiersProps {
   answer: QueueAnswer | null;
@@ -26,6 +27,8 @@ export interface TiersProps {
   /** `your tx`: its place in `TX_SHAPES`. The inspector goes by it too. */
   shape: number;
   onShape(i: number): void;
+  /** How much of one block is pending, or null: for the streaks. */
+  full: number | null;
 }
 
 /** What it costs, in XMR and in dollars, or in XMR alone where the rate above it is in dollars already. */
@@ -44,7 +47,7 @@ function Cost({ words, unit }: { words: string; unit: Unit }) {
   );
 }
 
-export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, height, price, priceNote, link, shape, onShape }: TiersProps) {
+export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, height, price, priceNote, link, shape, onShape, full }: TiersProps) {
   const [unit, setUnit] = React.useState<Unit>("wt");
   const [over, setOver] = React.useState<number | null>(null);
   const id = React.useId();
@@ -70,6 +73,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
   };
   return (
     <section className="mm-cell mm-c mm-tiers" aria-labelledby={`${id}-t`} data-mm-tiers={view?.kind ?? "none"} data-unit={unit}>
+      <Sky seed={2} />
       <Head id={`${id}-t`} title="fee tiers" src={["node", "model"]} from="Sources: rates from the node, positions from the model" gloss="by block position, minutes second" note={note}>
         <span className="mm-seg" role="group" aria-label="Unit of the rates">
           {(Object.keys(UNITS) as Unit[]).map((u) => (
@@ -150,6 +154,7 @@ export const Tiers = React.memo(function Tiers({ answer, unlisted, note, refS, h
         </>
       )}
       </div>
+      <Weather full={full} />
     </section>
   );
 });
