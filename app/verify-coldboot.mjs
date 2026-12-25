@@ -1520,7 +1520,7 @@ R.group('── 10 · the phone decrypt: the mark reads, and the sequence is bou
 
   /* ── §10b · A SLOW PHONE GETS A SHORTER SEQUENCE, NOT A LONGER ONE ─────
    * The whole point of schedule.ts#WALL_CEIL_FACTOR. 6x is this repo's own
-   * throttle convention (verify-memperf, verify-perf-runtime).
+   * throttle convention (verify-cls, verify-vitals).
    *
    * ── THIS SECTION'S FIRST VERSION COULD NOT SEE ITS OWN SUBJECT, AND ONLY
    *    A BREAK TEST SAID SO ─────────────────────────────────────────────────

@@ -56,8 +56,8 @@
  * NODE and its TEXT and rejecting a match on both is what makes the read
  * mean "the new page's heading":
  *   · different node          → a route whose component subtree remounted
- *   · same node, changed text → /mempool's own `?v=` switch, where
- *                               MempoolPage stays mounted and only its
+ *   · same node, changed text → /learn/sim's own `?p=` switch, where
+ *                               SimulatePage stays mounted and only its
  *                               .sr-only heading's text changes
  *   · same node, same text    → the old page, still there. Keep waiting.
  * If the budget runs out (a chunk that genuinely failed to load), the
@@ -129,8 +129,8 @@ export function RouteAnnouncer(): React.ReactElement {
       cancelled = true;
       if (raf) cancelAnimationFrame(raf);
     };
-    // `search` is in the dep list on purpose: /mempool?v=terminal and
-    // /simulate?p=jamtis are different content on the same pathname, and both
+    // `search` is in the dep list on purpose: /learn/sim?p=stealth and
+    // /learn/sim?p=jamtis are different content on the same pathname, and both
     // are PUSHed history entries (routes/useUrlState.ts's policy block).
   }, [location.pathname, location.search]);
 

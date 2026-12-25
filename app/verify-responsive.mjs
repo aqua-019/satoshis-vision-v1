@@ -67,7 +67,6 @@ const CLIPPED_TEXT = () => {
     if (el.clientWidth === 0) continue;
     const text = (el.textContent || '').trim();
     if (!text) continue;                       // images/canvases clip legitimately
-    if (el.closest('.mp-canvas-scroll')) continue;  // the pan canvas, by design
     // .sr-only is a 1×1 clipped box ON PURPOSE — that is how it stays available
     // to a screen reader without occupying layout. Flagging it would be flagging
     // the accessibility affordance itself.

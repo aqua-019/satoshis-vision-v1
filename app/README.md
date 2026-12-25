@@ -26,8 +26,9 @@ repo/
 │   ├── layout/               NavTop, NetRail, Footer, AppShell, PageHeader
 │   ├── design/               primitives, ParticleField, ArtBackground, ProtoArtboard
 │   ├── pages/                Home · Mempool · Education · Dashboard · Monero · Simulate · Node · NotFound
-│   ├── views/index.tsx       registry of mempool views + protocol simulators (stubs until ported)
-│   ├── mempool/              ← created by `npm run port`
+│   ├── views/                registry of the protocol simulators
+│   ├── moneromempool/        the mempool page, /live/mempool
+│   ├── mempool/              the unlock depth and the block countdown that other pages use
 │   └── protocols/            ← created by `npm run port`
 ├── legacy/                   pristine copies of the five01/ JSX source
 │   ├── shared.jsx
@@ -57,7 +58,7 @@ npm run port
 ```
 
 This auto-converts the JSX in `legacy/` to TypeScript modules under
-`src/mempool/` and `src/protocols/`. Then update `src/views/index.tsx`
+`src/mempool/` and `src/protocols/`. Then update `src/views/protocols.tsx`
 to import them (instructions in that file). See **MIGRATION.md** for
 the manual fixup list.
 

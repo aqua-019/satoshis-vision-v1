@@ -442,10 +442,8 @@ R.group('§6 · SVG text in rendered space');
 }
 
 // ═══ §7 · the mempool page reflows ═════════════════════════════════════════
-/* Until MM-6b this was Classic, which opted into a layer of the stylesheet for
- * it (`.mp-canvas-scroll--reflow`). The page that stands there now has no such
- * layer: its cells stand in one column, and it hides what is too wide, so its
- * own overflow is what is measured. */
+/* Its cells stand in one column, and it hides what is too wide, so its own
+ * overflow is what is measured. */
 R.group('§7 · the mempool page reflows');
 {
   await page.goto(BASE + '/live/mempool', { waitUntil: 'networkidle' });

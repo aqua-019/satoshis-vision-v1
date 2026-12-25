@@ -226,7 +226,7 @@ export function feedDegraded(m: FeedStatusMap): boolean {
  * copy (verify-allreal-dom.mjs scenario A asserts CONNECTING on a cold total
  * outage — i.e. it asserts today's behaviour, error case included).
  */
-/** Chrome that shows chain numbers only (Footer, /network, the mempool pill). */
+/** Chrome that shows chain numbers only (Footer, /network). */
 export const CHAIN_CHROME_KEYS = ["network"] as const;
 /** Chrome that shows chain AND price together (NavTop's strip, the home hero),
  *  so either one landing is enough to stop saying CONNECTING. */
@@ -274,15 +274,8 @@ export const oldestFreshAt = (m: FeedStatusMap, keys: readonly FeedKey[]): numbe
  *
  * Deliberately NOT wired to `MoneroLive.lastUpdate`.
  * `lastUpdate` is the feed's HEARTBEAT, not a freshness stamp: map.ts stamps it
- * at each commit, and consumers use it as tick identity — a React remount key at
- * mempool-shared.tsx (which replays the `mp-beat` flash once per tick) and a dep
- * array in mem-stats.tsx and bridge.tsx. Swapping it for "newest success" would
- * be identical in the common case and would diverge exactly during an outage:
- * the heartbeat LED would stop flashing, `ageSec` would count up instead of
- * resetting, and NetRail's UTC clock would freeze at last-good.
- *
- * Every one of those is MORE honest than today, and every one is the freshness
- * work's content, not the type unification's. This exists for per-panel
+ * at each commit, whether or not anything new was heard. The two are the same in
+ * the common case and differ exactly during an outage. This exists for per-panel
  * timestamps (D0859) to build on.
  */
 export function lastOkAt(m: FeedStatusMap): number {

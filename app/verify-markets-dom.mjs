@@ -967,9 +967,8 @@ syncedCursor: {
 /* ── the annotation layer · D0833 (p3·13) ──────────────────────────────
 
    THE DATA IS PARSED FROM SOURCE, not imported. `src/data/timeline.ts` is
-   TypeScript and this gate runs under bare Node; the repo already parses
-   `mempool-meta.ts` this way in six gates, so the idiom is established rather
-   than invented here. Keep the event literals one-per-line and plainly
+   TypeScript and this gate runs under bare Node, which is how the gates read
+   the other registries too. Keep the event literals one-per-line and plainly
    double-quoted, or this regex stops seeing them — and note that it FAILS
    LOUD if the count moves, which is the difference between a parser that has
    gone blind and one that is reporting an empty set. */

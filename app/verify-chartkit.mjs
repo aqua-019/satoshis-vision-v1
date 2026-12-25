@@ -15,7 +15,7 @@
 //     `vite preview` can never catch it;
 //   - Sediment's fabricated telemetry stays deleted.
 //
-// Style follows verify-sediment.mjs: ✅/❌ per check, exit 1 on any failure.
+// ✅/❌ per check, exit 1 on any failure.
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -75,9 +75,9 @@ assert(
 );
 
 /* V7-02 — BarSeries's forced-final-label guard (#167), locked statically.
- * Its runtime coverage rode on Sediment's "Stratigraphy log" BarSeries in
- * verify-memviews scenario 6: an overlap sweep, made non-vacuous by a stride
- * >= 2 precondition. V7-02 removed Sediment — the VEHICLE. The guarded path is
+ * Its runtime coverage rode on Sediment's "Stratigraphy log" BarSeries: an
+ * overlap sweep, made non-vacuous by a stride >= 2 precondition. V7-02 removed
+ * Sediment — the VEHICLE. The guarded path is
  * still live: /live/network renders two labelled BarSeries (ivHist, feeHist),
  * and no running gate scans their x-labels. Until a runtime probe re-homes
  * there (deferred in the V7-02 handoff's §8), these two lines hold the fix:
@@ -196,47 +196,26 @@ assert(
   !!prims && /length\s*<=\s*1|n\s*<=\s*1|length\s*===\s*1/.test(prims),
 );
 
-/* ── 5 · mempool shared layer adopted by the view ───────────────── */
+/* ── 5 · the unlock depth is not the chain's slab count ──────────── */
 
-// V7-02: this read six views. The mempool has ONE view now (Classic), so the
-// fifteen assertions on reactor, bridge, sediment, constellation and terminal
-// went with those files; Classic's three stay.
-const VIEWS = ["classic"];
-for (const v of VIEWS) {
-  const s = src(`src/mempool/${v}.tsx`);
-  assert(`${v} uses MemViewShell`, !!s && s.includes("MemViewShell"));
-  assert(`${v} marks a tracked tx (data-tracked-tx)`, !!s && s.includes("data-tracked-tx"));
-}
-
-// Every view must surface the shared stats — via the strip, or (as Terminal
-// did) by carrying the hooks itself.
-for (const v of VIEWS) {
-  const s = src(`src/mempool/${v}.tsx`) || "";
-  const viaStrip = s.includes("MemViewShell") && !/stats=\{false\}/.test(s);
-  const viaOwn = s.includes("data-memstat");
-  assert(`${v} exposes shared stats`, viaStrip || viaOwn, viaStrip ? "via strip" : viaOwn ? "own hooks" : "NEITHER");
-}
-
-/* ── 6 · the unlock depth is not the ribbon's tile count ─────────── */
-
-const conf = src("src/mempool/conf.ts");
+const conf = src("src/mempool/conf.ts"), model = src("src/moneromempool/model.ts");
 assert("conf.ts exports CONF_UNLOCK", !!conf && conf.includes("export const CONF_UNLOCK"));
-assert("conf.ts exports RIBBON_BLOCKS", !!conf && conf.includes("export const RIBBON_BLOCKS"));
+assert("model.ts exports RIBBON_MINED", !!model && model.includes("export const RIBBON_MINED"));
 
 const coupled = ALL.filter(([, s]) => /slice\(\s*0\s*,\s*CONF_UNLOCK\s*\)/.test(s)).map(([r]) => r);
 assert(
-  "no ribbon slices on CONF_UNLOCK (use RIBBON_BLOCKS)",
+  "no ribbon slices on CONF_UNLOCK (use RIBBON_MINED)",
   coupled.length === 0,
   coupled.join(", "),
 );
 
-// Bare literals left behind mean a view drifted off the constant.
+// Bare literals left behind mean the page drifted off the constant.
 const bareTen = ALL
-  .filter(([r, s]) => r.startsWith("src/mempool/") && /blocks\.slice\(\s*0\s*,\s*10\s*\)/.test(s))
+  .filter(([r, s]) => r.startsWith("src/moneromempool/") && /blocks\.slice\(\s*0\s*,\s*1[01]\s*\)/.test(s))
   .map(([r]) => r);
-assert("no literal blocks.slice(0, 10) left", bareTen.length === 0, bareTen.join(", "));
+assert("no literal blocks.slice(0, 10) or (0, 11) left", bareTen.length === 0, bareTen.join(", "));
 
-/* ── 7 · rAF hygiene ─────────────────────────────────────────────── */
+/* ── 6 · rAF hygiene ─────────────────────────────────────────────── */
 
 // Scheduling the next frame INSIDE a setState updater forks the loop under
 // StrictMode, which double-invokes updaters. Dev-only, so unreachable from a
@@ -287,15 +266,6 @@ for (const lit of FABRICATED) {
   const hits = ALL.filter(([r, s]) => !r.startsWith("src/protocols/") && s.includes(lit)).map(([r]) => r);
   assert(`fabricated literal ${JSON.stringify(lit)} is gone`, hits.length === 0, hits.join(", "));
 }
-
-// verify-glide.mjs counts this animation by EXACT name and asserts exact
-// counts; a second declaration silently breaks a currently-green gate.
-const glideKf = ALL.filter(([, s]) => s.includes("glide-enter-kf")).map(([r]) => r);
-assert(
-  "glide-enter-kf not redeclared in src/ (would break verify-glide)",
-  glideKf.length === 0,
-  glideKf.join(", "),
-);
 
 /* ── report ──────────────────────────────────────────────────────── */
 

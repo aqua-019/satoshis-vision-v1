@@ -43,17 +43,6 @@ export function hashToUnit(id: string): number {
 /** Labels for get_fee_estimate's 4 tiers, slow → fastest. */
 export const FEE_TIER_LABELS = ["slow", "normal", "fast", "fastest"] as const;
 
-/** Classify a real fee rate (piconero/B) against the node's 4 fee tiers.
- *  Returns 0..3 (slow..fastest), or -1 when tiers are unknown/malformed —
- *  callers render "—" in that case. */
-export function feeTierIndex(perB: number, tiers: number[]): number {
-  if (!Array.isArray(tiers) || tiers.length !== 4 || !Number.isFinite(perB)) return -1;
-  if (perB < tiers[1]) return 0;
-  if (perB < tiers[2]) return 1;
-  if (perB < tiers[3]) return 2;
-  return 3;
-}
-
 /** Human protocol/hardfork labels keyed off monerod's major_version. */
 function hardforkLabel(major: number | undefined): string | null {
   switch (major) {

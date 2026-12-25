@@ -161,12 +161,11 @@ export const ROUTES = [
   '/live/mempool',
   /* V7-02 — the four `?v=` permutations that stood here (orbital p2·7,
      abyss p2·8, pulse p2·9, circuit p2·10, each added by the PR that
-     introduced its view) were REMOVED with their views. The page no longer
-     reads `?v=`, so each now rendered exactly what '/live/mempool' renders:
-     four duplicate walks of Classic labelled as if they covered a view.
+     introduced its view) were REMOVED with their views. The page does not
+     read `?v=`, so each rendered exactly what '/live/mempool' renders.
      Total 53 -> 49 — MEASURED with the line in the header. The standing
      "shot matrix cannot see six of the mempool views" item is closed by the
-     same cut: there is one view, and '/live/mempool' walks it. */
+     same cut: there is one page, and '/live/mempool' walks it. */
   '/live/markets',
   '/live/markets/thesis',
   '/live/network',

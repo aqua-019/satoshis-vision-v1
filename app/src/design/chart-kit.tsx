@@ -1,12 +1,10 @@
 /**
  * design/chart-kit.tsx — shared hover-inspection primitives for self-hosted
- * SVG charts (candles, area, bar, and the newer mempool detail views).
+ * SVG charts (candles, area, bar).
  *
  * Every chart in markets/charts.tsx re-implemented the same three things
  * inline: a pointer→viewBox coordinate conversion, a nearest-sample lookup,
- * and a tooltip box. That was fine while there was one chart family, but the
- * mempool detail surfaces need the identical math and would otherwise be a
- * fourth (fifth, sixth…) copy to keep in sync. This module is the one place
+ * and a tooltip box, each a copy to keep in sync. This module is the one place
  * that logic lives now.
  *
  * The coordinate conversion is deliberately NOT `offsetWidth`/`clientWidth`
@@ -84,9 +82,8 @@ export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, nu
  * and the rule would mean nothing.
  *
  * PREFERS `offsetX`/`offsetY`: per CSSOM View they resolve into the target's
- * OWN untransformed space, so an ancestor `transform: scale()` — `.mp-fit`
- * scales mempool views, measured 0.36 at 1440 — is already accounted for, and
- * there is no arithmetic to get wrong.
+ * OWN untransformed space, so an ancestor `transform: scale()` is already
+ * accounted for, and there is no arithmetic to get wrong.
  *
  * **BOTH PATHS ARE CORRECT. The rect form is NOT the unsafe one.**
  * `(clientX - rect.left) * (clientWidth / rect.width)` is transform-correct by
@@ -100,7 +97,7 @@ export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, nu
  *
  * PRECONDITION where the two paths agree: `offsetX` measures from the PADDING
  * edge, `rect.left` from the BORDER-BOX edge, so they coincide only at zero
- * border and zero padding. `.mem-canvas` has neither today. Give an
+ * border and zero padding. Give an
  * interactive canvas a focus ring — plausible on a surface that opens an
  * inspector — and the two diverge by the border width, silently, on the branch
  * nothing exercises. If you add a border, subtract it here.

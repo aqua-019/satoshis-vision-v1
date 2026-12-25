@@ -409,8 +409,8 @@ export interface UseTickOptions {
    * `true` (default) — this tick drives decoration. It may be slowed on weak
    * devices and frozen entirely under `prefers-reduced-motion`.
    *
-   * `false` — this tick drives a real elapsed-time readout (mempool-shared's
-   * "updated Ns ago", classic's block-ETA countdown). Its interval is never
+   * `false` — this tick drives a real elapsed-time readout (the countdown to
+   * the next block on the cold boot's console). Its interval is never
    * stretched and it is never frozen, because a clock that lies is a bug, not
    * a saved frame. It is still paused while the tab is hidden — nobody is
    * reading it — and fires immediately on return so it is never stale on

@@ -280,8 +280,8 @@ REPORT.group('── §5 · "sur" ranks Attacks survived above Superstress hub �
  * filtering, or a palette that rendered nothing, cannot pass as "absent". */
 REPORT.group('── §5b · V7-02 · no per-view mempool row in ⌘K ──────────────────');
 {
-  // Bridge shipped labelled 'Ops Bridge' (base mempool-meta.ts); the label
-  // match below is exact, so both spellings are typed and matched.
+  // Bridge shipped labelled 'Ops Bridge'; the label match below is exact, so
+  // both spellings are typed and matched.
   const REMOVED = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await open(page, '/');

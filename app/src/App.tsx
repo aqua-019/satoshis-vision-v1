@@ -42,7 +42,7 @@ import { HomePage } from "@/pages/HomePage";
 // whether it is safe to view-transition into (chunk already resolved) or
 // must fall back to a plain navigate (first visit — see that hook's header
 // for why a naive transition here would morph into the Suspense fallback).
-const MempoolPage           = lazyRoute(R.LIVE_MEMPOOL, () => import("@/moneromempool/mm"));
+const MoneroMempool         = lazyRoute(R.LIVE_MEMPOOL, () => import("@/moneromempool/mm"));
 const MarketsPage           = lazyRoute(R.LIVE_MARKETS, () => import("@/pages/MarketsPage"));
 const MarketsThesisPage     = lazyRoute(R.MARKETS_THESIS, () => import("@/pages/markets/MarketsThesisPage"));
 const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/NetworkPage"));
@@ -63,7 +63,7 @@ const SimulatePage          = lazyRoute(R.LEARN_SIM, () => import("@/pages/Simul
 // The mempool page has two paths: its own, and that of a link which names a transaction. The same
 // element stands in both, so React keeps the page and all that it knows when its address goes from
 // the one to the other.
-const MEMPOOL = <MempoolPage unlock={CONF_UNLOCK} />;
+const MEMPOOL = <MoneroMempool unlock={CONF_UNLOCK} />;
 
 // D1911: preload nested lazy chunks alongside their parent page chunk on cold boot.
 // (/learn/sim is already in LOADERS above; all /learn/:tab tabs are static in

@@ -121,8 +121,7 @@ ok(bannedHits.length === 0,
    one origin, this site's earlier copy claimed another, and the maintainer
    has not answered. Until they do, naming and linking the project is the
    honest maximum. These patterns are deliberately narrow — "v4 mempool" on
-   its own is NOT banned, because src/mempool/classic.tsx legitimately
-   describes itself as a take on this site's own v4 mempool-explorer. */
+   its own is NOT banned, because this site had one. */
 const LINEAGE_RX = /fork of (this site|xmr\.irish)|xmr\.irish v4'?s? mempool|this site'?s? v4 mempool|pipes its txpool|mempool\.space|first fcmp\+\+ chain/i;
 const TREE = walk(join(__dirname, '..'), ['.ts', '.tsx', '.js', '.mjs', '.css', '.json', '.md', '.html']);
 const lineageHits = TREE

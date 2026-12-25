@@ -237,9 +237,8 @@ function poolAt(tip: number, m: Model): SimTx[] {
     });
   }
 
-  // Tier by quartile over this pool — the classic view's own bucketing idiom
-  // (classic.tsx's classicComputeThresholds), so the two surfaces bucket the
-  // same way and a reader moving between them is not learning a second scheme.
+  // Tier by rank within this pool: the highest 15 % of the bids, the next 25 %,
+  // the next 30 % and the rest. There is no node here that names fee tiers.
   const sorted = [...out].map((t) => t.perB).sort((a, b) => b - a);
   const q = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
   const thr = [q(0.15), q(0.4), q(0.7)];
@@ -278,9 +277,9 @@ export const MODEL_SOURCE: ChainSource = {
   },
 };
 
-/** The four fee tiers, in the classic explorer's own vocabulary and order.
- *  Kept here rather than in the page so the bucketing above and the labels
- *  below cannot drift into two different four-tier schemes. */
+/** The four fee tiers, the highest first. Kept here rather than in the page so
+ *  the bucketing above and the labels below cannot drift into two different
+ *  four-tier schemes. */
 export const SIM_TIERS = [
   { id: "priority", label: "PRIORITY", eta: "next block", desc: "confirms in the next simulated block" },
   { id: "fast", label: "FAST", eta: "1–2 blocks", desc: "just above the median bid" },

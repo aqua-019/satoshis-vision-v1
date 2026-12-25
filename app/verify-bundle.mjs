@@ -328,13 +328,7 @@ const BUDGETS = {
      whose own comment two lines up says it deliberately runs ~2.5% where the
      JS ceilings run ~10%. 0.23% is tighter than the case that argument was
      written for. 18,557 × 1.025 = 19,021 -> 19,000, margin 443 — the same
-     method and almost exactly the ~447 p3·13 recorded.
-     THE +373 IS ONE BLOCK PLUS ONE LINE. p4·M8's phone composition is ~30
-     selectors in styles.css and 11 in styles-legibility.css; the single
-     `.mem-tbl__r { display: contents }` that fixes the transposed table on all
-     ten views, in both states it renders in, costs a handful of bytes. Comments
-     are free (Vite minifies the production sheet), so the long arguments in
-     both sheets cost 0 B. */
+     method and almost exactly the ~447 p3·13 recorded. */
   /* p4·M11 RAISE, 19,500 -> 21,700, and it is the largest single cssGz raise
      in this file's history — said out loud rather than buried, because the
      arithmetic was done BEFORE the first rule was written, which is the only
@@ -753,7 +747,7 @@ const BUDGETS = {
      to restore. */
   // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
-  // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
+  // -09 (tracking in two mempool views, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
   // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_334_250 -> 1_335_000 (measured 1,334,910 B raw, +741 B vs 506b102; Aqua approved)
   // -14 (V7-00b degraded-200 readers): raised 1_335_000 -> 1_335_750 (measured 1,335,496 B raw; Aqua approved)
@@ -926,211 +920,8 @@ const BUDGETS = {
   // lazyJsRaw — the population totalJsRaw's docstring was really describing:
   // "we shipped 200 kB of lazy code nobody has opened yet".
   //
-  // RAISED 720,000 -> 736,000 in p2·7, and the raise is LOUD BY DESIGN: this
-  // ceiling is meant to fire once per new view and be re-set deliberately, not
-  // sized once to cover a roadmap nobody has built yet.
-  //
-  // MEASURED, both endpoints, built-to-built (1887edc -> this tree):
-  //
-  //     lazyJsRaw   711,561  ->  733,772    +22,211
-  //
-  // and every byte of that delta is attributed, because one of the four terms
-  // is a chunk NOBODY WROTE:
-  //
-  //     orbital        (new view chunk)     +21,729
-  //     useMemCanvas   (new SHARED chunk)    +2,763
-  //     sediment                             -2,546
-  //     index/mapDeps  (one more lazy entry)   +265
-  //     -------------------------------------------
-  //                                         +22,211
-  //
-  // THE SHARED-CHUNK SPLIT IS THE PART WORTH READING. `useMemCanvas.ts` had
-  // exactly ONE consumer (sediment) and therefore rode inside sediment's chunk.
-  // Orbital is the second consumer, so Rollup hoisted it out into a chunk of
-  // its own: sediment got 2,546 B lighter and 2,763 B appeared somewhere new.
-  // Net cost of the hoist is +217 B, but a reader diffing per-chunk sizes sees
-  // a view they did not touch move by 2.5 kB — which is exactly the shape that
-  // gets misread as "the build is non-deterministic" or, worse, as a stale
-  // dist/. It is neither, and it was confirmed by rebuilding 1887edc's own tree
-  // in place (60 chunks, 711,561) rather than by quoting a previous report. The
-  // FIRST view to share a module with an existing view will always look like
-  // this; the next three will not, because the hoist has already happened.
-  //
-  // Budget 736,000, so the margin is 2,228 B — deliberately under one view and
-  // over one shared-chunk re-split, which is the only churn that has ever moved
-  // this number without a view being added.
-  //
-  // IT WILL FIRE AGAIN, FOUR MORE TIMES, AND IT SHOULD. Mean view chunk across
-  // the seven now shipped is 24,343 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · sediment 24,831 · bridge 28,318 ·
-  // terminal 35,969). Relay, Abyss, Circuit and Pulse remain: 4 x 24,343
-  // projects to ~831,144, which is 95,144 B over this ceiling. Raising it to
-  // cover them now would buy silence for the whole roadmap and cost the one
-  // signal this line exists to give.
-  //
-  // NAMED, NOT FIXED, AND OUT OF THIS PR'S SCOPE: `totalJsRaw` is 995,164
-  // against 1,000,000 on this build — 4,836 B of headroom, less than a fifth of
-  // one view. The next view crosses it. That is a separate budget with a
-  // separate subject (see its own note above, including why its docstring
-  // already overstates what it detects), and it is recorded here so its firing
-  // is expected rather than surprising.
-  //
-  // ── RAISED 736,000 -> 759,000 in p2·8 (Abyss). SECOND of the four firings
-  //    the paragraph above said were coming, and the prediction one paragraph
-  //    further down came true in the same build: `totalJsRaw` crossed too ──
-  //
-  // MEASURED, both endpoints, built-to-built (b8b6be6 -> this tree, same
-  // checkout, `git stash` between the two builds so nothing else could differ):
-  //
-  //     lazyJsRaw   733,233  ->  756,809    +23,576
-  //
-  // and every byte of that delta is attributed:
-  //
-  //     abyss          (new view chunk)      +23,443
-  //     index/mapDeps  (one more lazy entry)    +133
-  //     -------------------------------------------
-  //                                          +23,576
-  //
-  // A CLEAN TWO-TERM DELTA, and the absence of a third term is the interesting
-  // part. p2·7's raise had FOUR terms because `useMemCanvas.ts` gained its
-  // second consumer and Rollup hoisted it into a shared chunk, moving sediment
-  // by −2,546 B in a PR that never touched sediment. That hoist has already
-  // happened, so Abyss — a third consumer of an ALREADY-SHARED module — costs
-  // nothing beyond its own chunk. Confirmed rather than assumed: all seven
-  // pre-existing view chunks are BYTE-IDENTICAL across the two builds
-  // (reactor 19,204 · classic 19,163 · constellation 21,187 · orbital 21,729 ·
-  // sediment 24,831 · bridge 28,318 · terminal 35,969), as are mem-stats,
-  // mempool-shared and useMemCanvas. The note above predicted exactly this
-  // ("the next three will not"), and this is the first of the three.
-  //
-  // Budget 759,000, so the margin is 2,191 B — same sizing rule as last time,
-  // deliberately under one view and over one shared-chunk re-split.
-  //
-  // IT WILL FIRE AGAIN, THREE MORE TIMES, AND IT SHOULD. Mean view chunk across
-  // the EIGHT now shipped is 24,230 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · terminal 35,969 — recounted, not carried forward from the
-  // seven-view figure of 24,343). Relay, Circuit and Pulse remain: 3 x 24,230
-  // projects to ~829,499, which is 70,499 B over this ceiling.
-  //
-  // ── RAISED 759,000 -> 790,000 in p2·9 (Pulse). THIRD of the four firings the
-  //    p2·7 note predicted, and the second consecutive clean two-term delta ──
-  //
-  // MEASURED, both endpoints, built-to-built (fe4b999 -> this tree, same
-  // checkout, `git stash -u` between the two builds so nothing else could
-  // differ), and RE-MEASURED after the last src edit rather than carried from
-  // the first build — see the near-miss note at the end of this block:
-  //
-  //     lazyJsRaw   756,809  ->  787,894    +31,085
-  //
-  // and every byte of that delta is attributed, PAIRED BY MULTIPLICITY rather
-  // than by stripped basename, because TWO chunks reduce to the stem `index`
-  // (see the note at :420) and a basename-keyed diff silently pairs the wrong
-  // two:
-  //
-  //     pulse          (new view chunk)      +30,952
-  //     index/mapDeps  (one more lazy entry)    +133
-  //     -------------------------------------------
-  //                                          +31,085
-  //
-  // The `index` stem's two chunks pair 1,926 -> 2,059 (+133, LAZY, the mapDeps
-  // table) and 98,947 -> 99,030 (+83, EAGER, the mempool-meta row). The eager
-  // term is the +83 that shows up in `eagerJsRaw` below and is NOT part of this
-  // delta; splitting them is exactly what the multiplicity pairing buys.
-  //
-  // Confirmed rather than assumed: all EIGHT pre-existing view chunks are
-  // BYTE-IDENTICAL across the two builds (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · terminal 35,969), as are mem-stats, mempool-shared and
-  // useMemCanvas. Pulse is a FOURTH consumer of the already-hoisted
-  // useMemCanvas chunk, so it costs nothing beyond its own — the p2·7 note
-  // predicted "the next three will not" and this is the second of the three.
-  //
-  // Budget 790,000, so the margin is 2,106 B — same sizing rule as the last
-  // two, deliberately under one view and over one shared-chunk re-split.
-  //
-  // IT WILL FIRE AGAIN, TWICE MORE, AND IT SHOULD. Mean view chunk across the
-  // NINE now shipped is 24,977 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · pulse 30,952 · terminal 35,969 — RECOUNTED, not carried
-  // forward from the eight-view figure of 24,230; the mean rose because Pulse
-  // is the second-largest chunk in the set). Relay and Circuit remain: 2 x
-  // 24,977 projects to ~837,848, which is 47,848 B over this ceiling.
-  //
-  // WHAT REMAINS HONESTLY UNCERTAIN: Circuit is specified (spec:142-143) and
-  // will land. Relay is PARKED — its own brief records that the public
-  // restricted-RPC cascade exposes no peer topology, so it either ships as
-  // protocol illustration or stays behind a "Soon" treatment, and neither
-  // shape's chunk size is predictable from this mean. The projection above is
-  // therefore a floor for Circuit and a guess for Relay.
-  //
-  // THE NEAR-MISS THIS RAISE INHERITED, recorded because it is now a rule: p2·8
-  // measured its delta, wrote its ceilings from it, and then landed three more
-  // rounds of render-driven fixes — so both comments would have shipped
-  // describing a tree that no longer existed. This raise was re-measured after
-  // the LAST src edit (the roll-out guards in pulse-instruments.tsx), and the
-  // reds below were re-demonstrated on that same final tree rather than quoted
-  // from the first build. The first build here read 787,256; the final one
-  // reads 787,894, a 638 B drift that would have sat inside the margin and
-  // never shown itself.
-  // ── RAISED 790,000 -> 820,000 in p2·10 (Circuit). FOURTH of the four firings
-  //    the p2·7 note predicted, and the third consecutive clean two-term delta.
-  //    The prediction is now SPENT: this is the last one it named ──
-  //
-  // MEASURED, both endpoints, built-to-built — and by a DIFFERENT method from
-  // the last three, deliberately. The baseline (d388754) was built in an
-  // ISOLATED `git worktree` with its own dist/ and its own node_modules rather
-  // than by stashing in place, so the two builds could not read each other's
-  // artifacts. `git stash -u` is correct and was used three times; it is also
-  // one command away from the shared-dist race this file's siblings record,
-  // because a clean `git status` is not a clean SUBJECT while dist/ still holds
-  // the other tree's output. A worktree makes that class impossible instead of
-  // avoided.
-  //
-  //     lazyJsRaw   787,894  ->  817,281    +29,387
-  //
-  // and every byte of that delta is attributed, PAIRED BY MULTIPLICITY rather
-  // than by stripped basename, because TWO chunks reduce to the stem `index`
-  // (see the note at :420) and a basename-keyed diff silently pairs the wrong
-  // two:
-  //
-  //     circuit        (new view chunk)      +29,241
-  //     index/mapDeps  (one more lazy entry)    +146
-  //     -------------------------------------------
-  //                                          +29,387
-  //
-  // The `index` stem's two chunks pair 2,059 -> 2,205 (+146, LAZY, the mapDeps
-  // table) and 99,030 -> 99,111 (+81, EAGER, the mempool-meta row). The eager
-  // term is NOT part of this delta; splitting them is exactly what the
-  // multiplicity pairing buys, and this is the SECOND consecutive release in
-  // which the two chunks moved by different amounts — it has stopped being a
-  // hypothetical hazard and become the ordinary case.
-  //
-  // Confirmed rather than assumed: all NINE pre-existing view chunks are
-  // BYTE-IDENTICAL across the two builds (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · pulse 30,952 · terminal 35,969), as are mem-stats,
-  // mempool-shared and useMemCanvas — 3 chunks moved of 65. Circuit is a FIFTH
-  // consumer of the already-hoisted useMemCanvas chunk, so it costs nothing
-  // beyond its own.
-  //
-  // Budget 820,000, so the margin is 2,719 B — same sizing rule as the last
-  // three, deliberately under one view and over one shared-chunk re-split.
-  //
-  // AND THE PROJECTION COLLAPSES HERE, WHICH IS WORTH MORE THAN THE NUMBER.
-  // Mean view chunk across the TEN now shipped is 25,404 (classic 19,163 ·
-  // reactor 19,204 · constellation 21,187 · orbital 21,729 · abyss 23,443 ·
-  // sediment 24,831 · bridge 28,318 · circuit 29,241 · pulse 30,952 · terminal
-  // 35,969 — RECOUNTED, not carried forward from the nine-view figure of
-  // 24,977; span 19,163–35,969). Every previous note here projected "N views
-  // remain × the mean". ONLY RELAY REMAINS, AND NO MEAN PROJECTS IT: its own
-  // brief records that the public restricted-RPC cascade exposes no peer
-  // topology, so it either ships as protocol illustration or stays behind the
-  // "Soon" treatment NetworkPage's peer panel uses, and those two shapes differ
-  // by more than the span of this whole set. It is also PARKED, so there is no
-  // date to project to. The honest successor to the projection line is one
-  // sentence: this ceiling will fire once more if Relay ever ships, by an
-  // amount nobody can estimate today, and until then it should not move.
+  // p2·7 to p2·10 raised it from 720,000 to 820,000, once for each new mempool
+  // view. Those views are gone (V7-02, MM-6b), and their bytes with them.
   //
   // p3·12: 820,000 -> 831,000. Built 828,425, margin 2,575.
   //
@@ -1158,7 +949,7 @@ const BUDGETS = {
   //     reactor          +10  ┐
   //     mem-stats         +5  │ four more movers with no source change
   //     MoneroPage        +2  │
-  //     mempool-shared    -5  ┘
+  //     the views' own    -5  ┘
   //                  ────────
   //     TOTAL        +11,970   == 1,091,277 - 1,079,307, exactly
   //
@@ -1453,16 +1244,7 @@ const BUDGETS = {
      a second round-trip that no route's first load pays for. */
   /* p4·M8 RAISE, 982,000 -> 986,000, ALSO UNCROSSED and for the same stated
      reason: built 981,923 leaves 77 B, which is 0.008% — an identifier rename
-     would red it. The delta is +2,367 and it is ENTIRELY LAZY, paired per stem
-     against an ISOLATED `git worktree` build of 1ba3923 with its own dist/ and
-     node_modules: `classic` 19,163 -> 20,852 (+1,689) · `mempool` 7,054 ->
-     7,629 (+575) · `tx` 30,344 -> 30,447 (+103) = +2,367, which IS
-     `totalJsRaw`'s whole delta too. RESIDUAL ZERO on both halves.
-     72 of 75 stems SIZE-IDENTICAL. The EAGER entry is BYTE-IDENTICAL at 101,533
-     — this release adds no eager byte at all, which is what a change confined
-     to one lazy view and one lazy shared component should read as. Chunk count
-     76 = 76, nothing minted: `useLadderAnchor.ts` is a new module but every one
-     of its importers is already inside classic's chunk group. */
+     would red it. */
   /* p4·M11 RAISE, 1,001,000 -> 1,044,000. The whole delta is ONE MINTED CHUNK
      plus its wiring, and it is attributable to residual ZERO: paired per chunk
      STEM by multiset against an ISOLATED git-worktree build of 9847dfe, 75 of
@@ -1502,7 +1284,7 @@ const BUDGETS = {
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
-  //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
+  //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + a view
   //   +228 (the tier footer's spans) + V6Modal +65 (the optional variant prop)
   //   = +1,440, which IS this budget's whole delta. 72 of 76 slots are
   //   size-identical. The stem is taken with the LAST -<8 chars>.js stripped:
@@ -1710,7 +1492,7 @@ const ROUTE_BUDGET_GZ = {
                                      //  ceiling +1,000 rather than moving independently.
   '/live/mempool':          104_500, // V7-02: LOWERED 107,000 -> 104,500. Built 100,473 against the
                                      //  base's 103,143 (-2,670 B gzip: the switcher, zoom and fit code
-                                     //  left MempoolPage's chunk). The base ran 3,857 B of margin;
+                                     //  left the page's chunk). The base ran 3,857 B of margin;
                                      //  104,500 keeps at least that (4,027).
                                      // (before V7-02) 106,038 — p4·M10 RE-BASELINED FROM A BUILD OF THE BASE (cabab9c),
                                      //  the merge of #209. This row read `96,835` from p4·M6b onward
@@ -2182,11 +1964,9 @@ const ROUTE_BUDGET_GZ = {
 //    consecutive briefs because it only fires at the top of the band ──
 //
 // Measured: 64 at d388754, 65 on this tree. Every net-new view adds EXACTLY
-// one chunk — `views/index.tsx` binds each engine through its own
-// `React.lazy(() => import("@/mempool/<id>"))`, and that file's own docblock
-// records why the map is written out rather than derived (a template literal
-// would collapse the engines into one glob chunk and undo v6.0.8's
-// splitting). So a per-view chunk is the strategy working, which is precisely
+// one chunk — the registry bound each engine through its own `React.lazy`
+// import, written out rather than derived (a template literal would collapse
+// the engines into one glob chunk and undo v6.0.8's splitting). So a per-view chunk is the strategy working, which is precisely
 // the "feature, not a manualChunks accident" case this check's comment
 // distinguishes — and it is the same call the v6.1.8 note above made.
 //
@@ -2408,13 +2188,12 @@ const ROUTE_BUDGET_GZ = {
      the nine view engines   abyss · bridge · circuit · constellation · orbital ·
                              pulse · reactor · sediment · terminal
      five more stems         charts · histogram · useFeedEvents · useMemCanvas ·
-                             useRibbonGlide. Not all were the views' alone:
-                             useRibbonGlide is still used by Classic, and
-                             charts.tsx by the network, markets and Monero
-                             pages — with the views' imports gone Rollup
-                             folded each into a surviving chunk rather than
-                             minting a shared one (charts.tsx now sits in a
-                             PanelBoundary chunk).
+                             a hook of the ribbon's. Not all were the views'
+                             alone: charts.tsx is the network, markets and
+                             Monero pages' too — with the views' imports gone
+                             Rollup folded each into a surviving chunk rather
+                             than minting a shared one (charts.tsx now sits in
+                             a PanelBoundary chunk).
    §5 also asserts, by facade module, that no chunk for a removed view ships. */
 const CHUNK_COUNT = 66;
 const CHUNK_BAND = 4;
@@ -2631,7 +2410,8 @@ R.ok(Math.abs(jsFiles.length - CHUNK_COUNT) <= CHUNK_BAND,
   `chunk count ${jsFiles.length} within ${CHUNK_COUNT}±${CHUNK_BAND}`,
   'a count that moves this far is usually a manualChunks accident, not a feature');
 
-/* V7-02 · no chunk for a removed mempool view ships. Checked by FACADE MODULE
+/* V7-02 · no chunk for a removed mempool view ships, Classic and the two old
+ * pages among them since MM-6b. Checked by FACADE MODULE
  * (the view's own file) and by chunk NAME, because either alone has a hole: a
  * view file kept and imported statically by another chunk has no facade, and
  * a renamed file keeps a chunk under a new name. The control comes first —
@@ -2639,7 +2419,7 @@ R.ok(Math.abs(jsFiles.length - CHUNK_COUNT) <= CHUNK_BAND,
  * predicate — so an empty graph cannot pass the absences. */
 {
   const REMOVED_VIEWS = ['reactor', 'bridge', 'sediment', 'constellation', 'orbital',
-                         'abyss', 'pulse', 'circuit', 'terminal'];
+                         'abyss', 'pulse', 'circuit', 'terminal', 'classic', 'MempoolPage', 'MempoolTxPage'];
   // facadeModuleId is REPO-RELATIVE here (`src/moneromempool/mm.tsx`, as
   // PAGE_MODULE's own keys assume). The first draft required a leading `/`,
   // matched nothing, and the control below went red on it — which is the

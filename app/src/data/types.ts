@@ -257,13 +257,6 @@ export const fmtN = (n: number | null | undefined, d = 0): string => {
 export const fmtFee = (n: number | null | undefined): string =>
   n == null ? "—" : n.toFixed(7) + " XMR";
 
-/** Seconds → "12s", or the em-dash for an age no clock reported. The ONE
- *  formatter for the bare-seconds idiom the tx lists use; a template like
- *  `${t.age}s` renders a null as a lone "s", which is neither a number nor an
- *  absence, so every list goes through here instead (p4·M9a). */
-export const fmtAgeS = (s: number | null | undefined): string =>
-  s == null || !Number.isFinite(s) ? "—" : `${Math.max(0, Math.round(s))}s`;
-
 export const fmtBytes = (b: number | null | undefined): string =>
   b == null ? "—" : b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} KB`;
 

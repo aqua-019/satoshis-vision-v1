@@ -281,7 +281,7 @@ for (const w of WIDTHS) {
 //    combinator (`.shell > .rail`) precisely so this one is not swept up.
 //    V7-02 removed Terminal, so the nested-rail assertion went with it. The
 //    shell-level half stays: the NetRail is still collapsed at 1024, measured
-//    on /live/markets since MM-6b, because the mempool page has no rail.
+//    on /live/markets, because the mempool page has no rail.
 // ════════════════════════════════════════════════════════════════════════
 console.log('\n──────── shell rail · /live/markets@1024 ────────');
 await p.setViewportSize({ width: 1024, height: 1000 });
@@ -317,8 +317,7 @@ for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// 7. THE MEMPOOL PAGE REFLOWS on phones instead of panning. (Until MM-6b this
-//    was Classic, which opted into a layer of the stylesheet for it.)
+// 7. THE MEMPOOL PAGE REFLOWS on phones instead of panning.
 // ════════════════════════════════════════════════════════════════════════
 console.log('\n──────── mempool page @390 ────────');
 await p.setViewportSize({ width: 390, height: 844 });

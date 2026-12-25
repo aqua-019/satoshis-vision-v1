@@ -92,9 +92,9 @@ const DATA_SRC = src('src', 'pages', 'future', 'data.ts');
  * source that assertion goes RED against a correct file, because the module's
  * own docblock explains at length WHY it uses a seeded hash instead of
  * `Math.random` — the code legitimately names the pattern it is forbidden to
- * use. verify-memshell.mjs hit exactly this and strips first.
+ * use. So comments are stripped first.
  *
- * But its stripper is NOT string-aware, and the recorded defects are all in
+ * But a plain stripper is NOT string-aware, and the recorded defects are all in
  * that gap: p3·16's stripper blanked the `//` inside a URL string literal and
  * made a gate report an order mismatch against a page that was right; p4·01's
  * mangled the glob `'**{@literal /}api/**'`, a string containing both comment
@@ -293,7 +293,7 @@ try {
     const kinds = {};
     for (const el of all) {
       for (const c of el.classList) {
-        if (c.startsWith('prov--') && c !== 'prov--inline' && c !== 'prov--bare' && c !== 'prov--compact') {
+        if (c.startsWith('prov--') && c !== 'prov--bare' && c !== 'prov--compact') {
           kinds[c.slice(6)] = (kinds[c.slice(6)] || 0) + 1;
         }
       }
@@ -319,9 +319,8 @@ try {
   R.ok(!/\blive\b/i.test(provText),
     `no provenance badge carries a LIVE freshness suffix: "${provText.slice(0, 120)}"`);
 
-  /* And the live-feed heartbeat must not be here. MemViewShell renders
-   * MempoolHeartbeat unconditionally — "LIVE · updated Ns ago" — which is why
-   * this page rebuilds the classic IDIOM rather than importing the shell. */
+  /* And a live feed's heartbeat must not be here: "LIVE · updated Ns ago" would
+   * assert a feed that this page does not have. */
   R.ok(!/updated \d+s ago/i.test(pageText),
     'the live-feed heartbeat ("updated Ns ago") does not appear inside #explorer');
 
@@ -522,7 +521,7 @@ try {
   R.ok(layout.stats >= 4, `${layout.stats} explorer stat readouts render (floor 4)`);
   R.ok(layout.dial === 1, `exactly one storm dial (found ${layout.dial})`);
 
-  /* Confirmations must be a real ordering, not a constant — the classic view's
+  /* Confirmations must be a real ordering, not a constant — an explorer's
    * whole confirmation idiom is "tip − block height", and a column of
    * identical numbers is the shape that ships when the derivation breaks. */
   const confs = layout.confs;

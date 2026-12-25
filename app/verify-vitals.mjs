@@ -32,13 +32,10 @@
 // ── THE EXIT POLICY, STATED ───────────────────────────────────────────────
 // A run that cannot measure honestly reports R.skip() and exits 0. That is
 // defensible ONLY because skip is its own counter and shows up in the tally a
-// human reads: "N passed · N fixtured · N skipped · N failed". It is NOT the
-// verify-perf-classic.mjs:163-171 pattern, which prints a warning and calls
-// process.exit(0) with no counter at all — that gate has survived doing so
-// only because CI never runs it, so its exit code was never load-bearing.
-// Copying it into a CI-enforcing gate would be verify-v510 with the polarity
-// flipped: instead of teaching people to ignore red, teaching them to ignore
-// yellow.
+// human reads: "N passed · N fixtured · N skipped · N failed". To print a
+// warning and call process.exit(0) with no counter at all would be verify-v510
+// with the polarity flipped: instead of teaching people to ignore red, teaching
+// them to ignore yellow.
 // THRESHOLD: if this gate reports INCONCLUSIVE on 3 consecutive CI runs, it is
 // not a gate any more, it is a comment. Fix the runner or delete the budget.
 import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
@@ -200,18 +197,14 @@ const ROUTES = Object.keys(BUDGETS);
 const INTERACTIONS = {
   /* SELF-PAIRING IS NOT THE RULE — "stays clickable while active" is.
    *
-   * /live/mempool self-paired `.mp-switcher__trigger` and worked, because that
-   * trigger was a TOGGLE that remained clickable when open: click 1 opened,
-   * click 2 closed, both hit the same live element. V7-02 removed the switcher;
-   * the route now clicks Classic's search input, then its SEARCH button — two
-   * DIFFERENT elements, neither an overlay nor a navigation (the submit is
-   * preventDefault'd and an empty query returns before any state write).
-   * A LIGHTER interaction than the toggle, said out loud: the block tiles were
-   * the first choice and measured INERT here — FIX below answers the shapes
-   * the app stopped reading (`txs`/`id` where map.ts reads `recent_txs`/`txid`,
-   * blocks with no `hash`), so under this mock /live/mempool renders no data,
-   * every tile is a handler-less placeholder, and a tile selector SKIPS. The
-   * search form is the one control on the route that exists without data.
+   * /live/mempool once self-paired a TOGGLE that remained clickable when open:
+   * click 1 opened, click 2 closed, both hit the same live element. The route
+   * now clicks its find box, then the box's button — two DIFFERENT elements,
+   * neither an overlay nor a navigation (the submit is preventDefault'd and an
+   * empty box is not looked up).
+   * A LIGHTER interaction than the toggle, said out loud: FIX below answers no
+   * /api/xmr/mempool/queue, so the page has no pool here, and the find box is
+   * the one control that does the same with a pool and without.
    * `/` used to self-pair the same
    * way with the drawer's Open/Close buttons — two DIFFERENT elements.
    *
@@ -243,8 +236,7 @@ const INTERACTIONS = {
    * MEANING CHANGE, stated rather than slipped in: `/`'s interaction number is
    * now ONE interaction, not two. It is not comparable to a pre-v6.1.6 figure. */
   [RT.HOME]: ['.nav-kbd'],
-  [RT.LIVE_MEMPOOL]: ['main input[aria-label^="Search transaction"]',
-                     'main button.proto-btn[type="submit"]'],
+  [RT.LIVE_MEMPOOL]: ['.mm-find input', '.mm-find button[type="submit"]'],
   [RT.LIVE_MARKETS]: ['button.proto-btn[aria-pressed]'],
 };
 

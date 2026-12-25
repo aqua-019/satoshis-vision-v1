@@ -113,9 +113,7 @@ const FIXTURES = {
  * constant tip fixture the feed correctly stops asking for blocks after its
  * first success, so killing that endpoint records no failure at all and the
  * block panels never degrade — 0 of 5, which is what the first run of this gate
- * measured. That is the feed behaving as designed, not a bug, and it is the
- * same trap verify-glide hit: its blocks-only discriminator could never fire
- * until its tip fixture was driven by the block head.
+ * measured. That is the feed behaving as designed, not a bug.
  *
  * So the tip advances once per request here, which is also the honest scenario:
  * a chain that has stopped advancing and a dead /blocks endpoint are genuinely

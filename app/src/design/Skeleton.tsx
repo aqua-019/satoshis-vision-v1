@@ -62,16 +62,15 @@ export interface SkeletonBoxProps {
   /** CSS height. Numbers are px. */
   h?: number | string;
   radius?: number;
-  style?: React.CSSProperties;
 }
 
 /** One shimmering rectangle. The atom everything else is built from. */
-export function SkeletonBox({ w = "100%", h = "1em", radius = 2, style }: SkeletonBoxProps) {
+export function SkeletonBox({ w = "100%", h = "1em", radius = 2 }: SkeletonBoxProps) {
   return (
     <span
       className="sk-box"
       aria-hidden="true"
-      style={{ width: w, height: h, borderRadius: radius, ...style }}
+      style={{ width: w, height: h, borderRadius: radius }}
     />
   );
 }

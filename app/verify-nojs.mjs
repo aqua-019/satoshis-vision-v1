@@ -196,7 +196,7 @@ for (const [r, text] of bodies) {
 ok(new Set([...bodies.values()]).size === bodies.size,
    `no-JS: every route serves DISTINCT content (${new Set([...bodies.values()]).size}/${bodies.size} unique)`);
 
-// V7-02 · the mempool has ONE view, and the no-JS document says so.
+// V7-02 · the mempool has ONE page, and the no-JS document says so.
 // The prerendered /live/mempool used to carry the whole view switcher — its
 // trigger, its list and ten `.mp-switcher__item` buttons naming every view —
 // so a JS-off reader met nine views it could not open. V7-02 removed the nine

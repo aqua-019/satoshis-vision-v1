@@ -32,14 +32,13 @@ export interface StatProps {
   v: React.ReactNode;
   sub?: React.ReactNode;
   tone?: "acc" | "g" | "p" | "dn";
-  big?: boolean;
 }
 
-export function Stat({ k, v, sub, tone, big }: StatProps) {
+export function Stat({ k, v, sub, tone }: StatProps) {
   return (
-    <div className="stat" style={big ? { padding: "12px 14px" } : undefined}>
+    <div className="stat">
       <div className="lbl">{k}</div>
-      <div className={"val" + (tone ? " " + tone : "")} style={big ? { fontSize: 26 } : undefined}>{v}</div>
+      <div className={"val" + (tone ? " " + tone : "")}>{v}</div>
       {sub ? <div className="sub">{sub}</div> : null}
     </div>
   );

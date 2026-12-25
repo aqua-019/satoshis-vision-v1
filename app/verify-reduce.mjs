@@ -3,9 +3,10 @@
 // Run from app/: `npm run build && (node scripts/serve-dist.mjs &) && node verify-reduce.mjs`
 //
 // The 27 surfaces were the 21 registered simulators (`/simulate?p=<id>`) and
-// 6 mempool views (`/mempool?v=<id>`). V7-02 cut the mempool to ONE view, so
-// it is 22 now: the 21 simulators and `/live/mempool` itself (Classic). CLAUDE.md's standing rule is that "every
-// animation ships a `prefers-reduced-motion` path that loses no information."
+// 6 mempool views (`/mempool?v=<id>`). The mempool has one page now, so it is
+// 22: the 21 simulators and `/live/mempool` itself. CLAUDE.md's standing rule is
+// that "every animation ships a `prefers-reduced-motion` path that loses no
+// information."
 // Until v6.1.3 that rule was enforced nowhere: the reduced-motion audit for
 // this change hand-drove all 27 and found FIVE files where motion simply never
 // stopped — reactor, sediment and terminal in mempool/, ringct and dandelion in
@@ -33,8 +34,8 @@
 // The obvious next move on a red line is to add an exemption. Resist it, and
 // note what the audit found instead: every one of the 27 surfaces reaches zero
 // without one, because in every case the meaning was already carried by
-// something static — a `<Stat>` grid, a `MemViewShell` `table` slot, an
-// unconditional SVG label, or a colour/geometry distinction that does not blink.
+// something static — a `<Stat>` grid, a table, an unconditional SVG label, or a
+// colour/geometry distinction that does not blink.
 // "This animation must keep running" has been claimed twice in this repo and
 // been wrong twice. If a genuinely-must-move case ever appears, the honest
 // shape is a named constant here with the reason inline — not a file list.
@@ -67,20 +68,9 @@ const SIMS = [
   'skyline', 'bloodhound', 'balance',
 ];
 
-/** The mempool's ONE view since V7-02.
- *
- *  This list was SIX of the TEN registered views and its docblock recorded
- *  that four canvas views were never driven here. V7-02 removed nine views
- *  (and `?v=`, which the page no longer reads), so the hand copy and the
- *  registry now agree by having one entry each: `views/mempool-meta.ts`
- *  registers `classic` alone, and `verify-memshell` fails the build if a
- *  second registration appears. The five rows that went (reactor, bridge,
- *  sediment, constellation, terminal) measured views that no longer exist. */
-const MEM = ['classic'];
-
 const SURFACES = [
   ...SIMS.map((p) => ({ name: `simulate?p=${p}`, url: `${BASE}/learn/sim?p=${p}` })),
-  ...MEM.map((v) => ({ name: `mempool (${v})`, url: `${BASE}/live/mempool` })),
+  { name: 'mempool', url: `${BASE}/live/mempool` },
 ];
 
 /** Long enough for entrance transitions to settle and for a 1.2s-3.5s ambient
@@ -174,7 +164,7 @@ await reduceCtx.close();
  * A "no animations found" result is indistinguishable from "the page never
  * loaded" unless the same census finds animations when motion is ALLOWED. This
  * section is what stops §1 from passing green against a blank server. It is a
- * sample, not a sweep: one canvas-free simulator and one mempool view, chosen
+ * sample, not a sweep: one canvas-free simulator and the mempool page, chosen
  * because both were confirmed by hand to animate under no-preference.
  */
 
@@ -187,10 +177,9 @@ const motionCtx = await browser.newContext({
   // (deviceTier.ts folds low-core/small-viewport into it) cannot silently
   // suppress the very motion this control is looking for.
 });
-// V7-02: the mempool probe was `?v=sediment`; that view is gone and `?v=` is
-// no longer read, so it is Classic now. Measured on the V7-02 build before the
-// change: Classic runs 8 CSS animations with motion allowed and 0 under
-// reduce, so the control still separates a live page from a blank one.
+// Measured: the mempool page runs 2 CSS animations with motion allowed and 0
+// under reduce, so the control separates a live page from a blank one. (Its
+// canvases are drawn from the shared clock, which verify-mm holds.)
 for (const probe of [`${BASE}/learn/sim?p=dandelion&tier=high`, `${BASE}/live/mempool?tier=high`]) {
   const { css, smil } = await census(motionCtx, probe);
   R.ok(css.length + smil.length > 0,

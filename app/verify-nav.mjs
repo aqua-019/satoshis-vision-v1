@@ -319,9 +319,8 @@ R.group('── §3a · main.main (the desktop scroller) at 1440 ─────
 
 R.group('── §3b · the mempool page (its own scroller) at 1440 ─────────');
 {
-  /* MM-6b — SAME 400, SAME WINDOW, NEW SCROLLER. This parked Classic's pan box,
-   * `.mp-canvas-scroll`, which went with Classic. The page that stands at the
-   * address now scrolls by itself as well, and Back has to restore that. */
+  /* The page is a scroller of its own inside `.main--fluid`, which does not
+   * scroll, and Back has to restore that one. */
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
 
   await open(page, Routes.LIVE_MEMPOOL);
@@ -446,9 +445,9 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
  * present first, ?v changed, ?block= survived the change, exactly one history
  * entry pushed, Back returned to the route, Back restored the previous view.
  * The switcher and `?v=` writes are gone, so every one of them lost its
- * subject. `?block=` surviving its own arrival is still asserted, by
- * verify-tracking §8c, and `?v=<removed id>&block=` opening the block by
- * verify-memviews. */
+ * subject. What an address with `?block=` opens is held by verify-mm-insp, and
+ * that `?v=` of a removed view opens the page, with the block that stands beside
+ * it, by verify-mm. */
 
 R.group('── §4b · ?range= replaces, and 30D writes no param ───────────');
 {

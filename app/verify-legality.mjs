@@ -134,7 +134,7 @@ const dataSrc = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'mone
  *  Rows are delimited by their own `n:` fields rather than by brace matching:
  *  a note is prose and may contain any punctuation, so a brace scan over prose
  *  is a bet, while `n:` is a field this file's own convention keeps
- *  plainly-double-quoted (the `mempool-meta.ts` idiom, six gates deep). */
+ *  plainly-double-quoted (the `timeline.ts` idiom). */
 function parseMatrix(src) {
   const start = src.indexOf('LEGALITY_MATRIX');
   const body = start < 0 ? '' : src.slice(start);

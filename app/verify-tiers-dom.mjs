@@ -95,8 +95,8 @@ function bucket(url) {
      reads "1 network vs 2 tip", the branch reads 2, and the difference is
      one seed request to a DIFFERENT endpoint.
      Third instance of this exact shape in this repo: `verify-failure`'s
-     router had `sub.startsWith('network')` for the same reason, and
-     CLAUDE.md records `grep verify-perf` matching `verify-perf-classic`.
+     router had `sub.startsWith('network')` for the same reason, and a
+     search for `verify-perf` once matched another gate, whose name began so.
      A prefix test over a namespace that grows sub-paths is a trap the
      moment someone adds one. */
   if (url.includes('/api/xmr/network/difficulty')) return 'history';

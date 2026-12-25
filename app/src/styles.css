@@ -208,9 +208,7 @@
      way the duration/easing tokens above do — one scale, unscoped, because
      spacing (like duration) is not a theme decision.
 
-     MIGRATION IS BY CONTACT, NOT A SWEEP. src/mempool/** and src/views/**
-     are migrating their literal px spacing to var(--sp-*) in the same
-     revolution this token lands in; the rest of the app keeps its existing
+     MIGRATION IS BY CONTACT, NOT A SWEEP. The app keeps its existing
      literals until it is next touched, same "touch it, migrate it" policy
      the duration scale shipped under (D0651/D0652) rather than a
      repo-wide find/replace that would touch files nobody asked to review.
@@ -225,8 +223,8 @@
      opposite directions. A duration landing 50ms long is imperceptible.
      A spacing value landing a few px LARGE is not free — the overflow
      gates in this file measure real pixel budgets down to single digits
-     of headroom (.mp-fit's 200px desktop scroll cap, verify-nav's 390px
-     assertions), so rounding UP a migrated literal can silently spend
+     of headroom (verify-nav's 390px
+     assertions, for one), so rounding UP a migrated literal can silently spend
      margin a gate is already using to the last pixel. Rounding DOWN on a
      tie never can; the failure mode of "the rung was 2px smaller than the
      handwritten value" is a design table asked to review, not a red gate.
@@ -361,8 +359,8 @@ html, body {
    pure black. Inert in middle and corners; never reads as a shape. */
 html {
   /* iOS Safari inflates text inside wide or reflowed blocks unless told not
-     to — the default is `auto`. On /mempool that is what turns a 10px label
-     into oversized wrapping type on a real iPhone while every desktop and
+     to — the default is `auto`. In a dense panel that is what turns a small
+     label into oversized wrapping type on a real iPhone while every desktop and
      emulated check looks fine. */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%; background: #020202; }
@@ -988,9 +986,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .pill.acc { border-color: var(--tk-accent); color: var(--tk-accent); text-shadow: var(--glow-1); }
 }
 
-/* one-shot flash for the per-mempool heartbeat LED — replays on each new poll */
-@keyframes mp-beat { 0% { opacity: 0.4; transform: scale(0.9); } 45% { opacity: 1; transform: scale(1.05); } 100% { opacity: 1; transform: scale(1); } }
-
 @layer components {
 .hash { font-family: var(--f-mono); color: var(--c-50); }
 .hash:hover { text-shadow: 0 0 8px var(--c-50); cursor: pointer; }
@@ -1467,71 +1462,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 }
 
 @layer components {
-/* ── mempool page chrome — was inline on MempoolPage; classed so mobile
-   media queries can flatten the fixed-height flex layout into body scroll.
-   These base rules reproduce the previous inline desktop values exactly. */
-.mp-shell { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
-/* ── header row (breadcrumb | heartbeat) ─────────────────────────────────
-   Was an unclassed `<div style={{...}}>` on MempoolPage — moved here for the
-   same reason `.mp-shell`/`.mp-view` above already were, and PageShell.tsx's
-   own header states it as a rule, not a preference: "PADDING AND MAX-WIDTH
-   ARE NOT EMITTED INLINE ... an inline declaration cannot be beaten by any
-   class rule." That mattered concretely here — the view switcher that shared
-   this row until V7-02 needed the mobile band to reshape it, and an inline
-   style on the row itself would have been one more literal a media query has
-   to string-match instead of override.
-   `gap: var(--sp-3)` is an exact rung match for the row's original inline
-   `gap: 12` (D0651-style spacing ramp, declared at :root) — the horizontal
-   padding stays a plain literal because 10px/20px don't land on a rung and
-   this task is "move the geometry", not "re-quantize every value that
-   happens to be adjacent to a token declaration". */
-.mp-chrome {
-  padding: 10px 20px 0;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--sp-3); flex-wrap: wrap;
-}
-.mp-chrome__left, .mp-chrome__right {
-  display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap;
-}
-.mp-view  { flex: 1; min-height: 0; display: flex; }
-/* Desktop: make .mp-canvas-scroll the scroll container (it fills the remaining
-   height in the .mp-shell flex column: `.mp-chrome` and the legend row above
-   it size to their own content, and this rule's `flex: 1 1 auto` claims
-   whatever height is left), and let .mp-view shrink-wrap its content so
-   wide/tall views expose their true size and scroll on both axes. The
-   @media (max-width:768px) block below owns phones.
-
-   NO NUMBERS HERE ON PURPOSE. This comment used to read "(reactor 1670px,
-   sediment 2279×2495)", and the replacement is a GATE CITATION rather than
-   fresher figures, because a width here means nothing without an INSTRUMENT
-   and a FEED STATE attached to it.
-
-   verify-memviews scenario 9 prints reactor 1668 and sediment 3280, measuring
-   `.mp-view.scrollWidth` at 1440×900 under its populated-mempool fixture (where
-   reactor renders 130 readouts). The SAME measurement against an empty feed
-   gives reactor 1413 — scripts/serve-dist.mjs:78 returns 501 for every /api/*
-   by design, so any probe run against that harness reads the empty-feed layout.
-   Same selector, same property, same viewport, 255px apart.
-
-   No drift against the old figures is computed here, deliberately. They carry
-   no recorded instrument, viewport or feed state, so differencing them against
-   a characterised number would produce a quantity nobody can defend — quote
-   both endpoints or quote neither. Read the live table off scenario 9, which
-   prints it every run. */
-@media (min-width: 769px) {
-  .mp-canvas-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-  .mp-view { display: block; width: max-content; min-width: 100%; }
-}
-/* P4 — scroll cleanup: keep the canvas scrollable on both axes (wheel/trackpad
-   untouched) but hide the visible scrollbar, and offer click-and-drag panning
-   (useDragPan toggles .is-grabbing). Interactive children keep cursor:pointer. */
-.mp-canvas-scroll { scrollbar-width: none; -ms-overflow-style: none; cursor: grab; }
-.mp-canvas-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
-.mp-canvas-scroll.is-grabbing { cursor: grabbing; user-select: none; }
-/* v6.0.4 — Classic's live-tx feed. Header row and body rows share one template
-   so the two halves stay aligned when .table-scroll swipes on phones. Values are
-   the exact former inline ones from classic.tsx, so desktop is pixel-unchanged. */
-.mp-txgrid { display: grid; grid-template-columns: 1.6fr 0.8fr 1fr 0.7fr 0.9fr 0.7fr; gap: 10px; }
 /* ── D0212 bottom tab bar — container-driven, not media-query-driven ──
    `.tabbar-anchor` is BOTH `position: fixed` (viewport-pinned) and the
    `container-type` root for this instance of the `navshell` container name
@@ -1571,105 +1501,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   .tabbar { display: flex; }
 }
 
-/* ── mempool search bar — shared atom ──────────────────────── */
-.mempool-search-bar {
-  display: flex; align-items: center; gap: 14px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--rule);
-  background: linear-gradient(to bottom, rgba(0,0,0,0.6), rgba(0,0,0,0.3));
-  flex-shrink: 0;
-  /* wrap rather than overflow: the right-hand group (heartbeat + track chip)
-     is nowrap by design, so on a narrow view it has to go to its own line
-     instead of being squeezed to 45px and stacking its text vertically. */
-  flex-wrap: wrap;
-}
-/* the status group keeps its natural width; the search form is what gives */
-.mempool-search-bar > *:not(form) { flex-shrink: 0; }
-/* ── mempool view shell (v6.0.11) ────────────────────────────────
-   .mem-view is OPAQUE by construction. The page renders an ambient aurora
-   behind /mempool, and data must never be read through moving decoration. */
-.mem-view { position: relative; background: var(--bg-0, #050505); }
-
-/* Table fallback — the reduced-motion state, and the readable layer on mobile.
-   Hidden by default: on a desktop with motion the view itself is the reading,
-   and the extra height would blow Reactor's ~116px of remaining headroom under
-   verify-fit.mjs's bound. */
-.mem-table { display: none; border-top: 1px solid var(--rule); }
-@media (prefers-reduced-motion: reduce) { .mem-table { display: block; } }
-.mem-tbl { width: 100%; display: grid; font: var(--fs-mono)/1.5 var(--f-mono); font-variant-numeric: tabular-nums; }
-/* ── p4·M8 — THE ROW WRAPPERS MUST NOT BE GRID ITEMS ────────────────────────
-   `.mem-tbl` is the grid and its COLUMN TRACKS describe the fields. But its
-   children in the DOM are `.mem-tbl__r` ROW WRAPPERS (mempool-shared.tsx:500,
-   :509), and until this line nothing gave them `display: contents` — so each
-   ROW became one grid item. Row 1 landed in column 1, row 2 in column 2, row 7
-   wrapped to column 1 of the next grid row, and each row's cells stacked
-   VERTICALLY inside it. THE TABLE RENDERED TRANSPOSED, and had since it was
-   written.
-
-   MEASURED at 390×844 before this line, on the fixture's 60 rows: the six
-   header cells `txid / fee/B / tier / size / age / in/out` all sat at x=32 with
-   six DIFFERENT y values, and transactions ran across at x=160/248/322/402/470.
-   After: six DIFFERENT x values (32/52/140/214/294/362) on ONE y. `role="row"`
-   stays 61 and `role="cell"` stays 360 either way — `display: contents` keeps an
-   element with an explicit ARIA role in the accessibility tree, so the semantics
-   the transpose was mangling visually were never lost to a screen reader.
-
-   ── WHY NOBODY SAW IT, AND WHY IT IS NOT A PHONE BUG ──────────────────────
-   `.mem-table` is `display: none` above 768px (:1767), so this component's ONLY
-   rendered states are (a) ≤768px and (b) `prefers-reduced-motion: reduce` at any
-   width (:1768). Both were broken. Measured at 1440×900 under reduce: 2,008px
-   tall, header labels stacked in a 1,154px column. The static table that exists
-   SPECIFICALLY to serve reduced-motion and small-screen readers was the one
-   surface rendering scrambled, on EIGHT of the ten views (abyss · bridge ·
-   circuit · classic · constellation · orbital · pulse · reactor).
-
-   ── WHY NO GATE CAUGHT IT ─────────────────────────────────────────────────
-   `verify-memviews` scenario 3 item 10 counts columns off
-   `.mem-tbl.style.gridTemplateColumns` — the INLINE STYLE. That reads a correct
-   6 for a table that renders nothing like six columns. A declaration is not a
-   layout; count distinct rendered x positions, which is what verify-memphone
-   §1 now does in both directions. */
-.mem-tbl__r { display: contents; }
-.mem-tbl__c { padding: 5px 10px; border-bottom: 1px solid var(--ink-10); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mem-tbl__h .mem-tbl__c {
-  color: var(--ink-40); letter-spacing: 0.12em; text-transform: uppercase;
-  font-size: var(--fs-label); position: sticky; top: 0; background: rgba(5,5,5,0.94);
-}
-.mem-tbl__r.is-tracked .mem-tbl__c { background: rgba(255,122,26,0.1); color: var(--tk-accent); }
-
-/* FLIP glide (useRibbonGlide) — block tiles slide to their new slot when the
-   chain advances, instead of jumping. The hook does measure→invert→play; this
-   class supplies the play-step transition and keeps `transform` in the computed
-   transition at rest; box-shadow kept short so hover stays crisp. */
-.glide-block {
-  /* P6: smoother ease-out cubic (Penner easeOutCubic), ~0.55s, transform-only.
-     The tracked ▲ is a child of the tile, so it travels with its block.
-     D0651/D0652: 550ms is past --d-4 (500ms) with no larger token to reach
-     for — nearest available, +50ms drift. cubic-bezier(0.215, 0.61, 0.355, 1)
-     [Penner easeOutCubic] reconciled to var(--e-decel): sampled at
-     y=0.2/0.5/0.9 it lands within ~0.015-0.05 of Material's decelerate
-     curve (0,0,.2,1) in x — both are the same "fast start, long decelerate
-     tail" ease-out family, so this is a consolidation, not a re-cast. */
-  transition: transform var(--d-4) var(--e-decel), box-shadow var(--d-2) var(--e-standard);
-  will-change: transform;
-}
-/* Incoming head block: same ease-out cubic slide + fade from the head (GPU
-   transform only), so a freshly-landed block enters fluidly rather than popping. */
-.glide-enter {
-  animation: glide-enter-kf var(--d-4) var(--e-decel);
-  will-change: transform, opacity;
-}
-}
-
-@keyframes glide-enter-kf {
-  from { opacity: 0; transform: translateX(-18px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-@layer components {
 @media (prefers-reduced-motion: reduce) {
-  .glide-block { transition: none; }
-  .glide-enter { animation: none; }
   /* The status LEDs pulse forever. They carry no information the colour and
      the adjacent label don't already carry, so under reduced motion they
      hold steady at full opacity rather than blinking. Without this, eight
@@ -1809,8 +1641,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
   padding: 4px 9px; border: 1px solid var(--ink-20); border-radius: 1px;
 }
-.prov--bare .prov-tag,
-.prov--inline .prov-tag { padding: 0; border: 0; }
+.prov--bare .prov-tag { padding: 0; border: 0; }
 .prov--compact .prov-tag { padding: 2px 6px; gap: 4px; letter-spacing: 0.1em; }
 
 .prov--node      .prov-tag { color: var(--g-50);  border-color: var(--g-50); }
@@ -2460,7 +2291,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   /* ── scroll model: the VIEWPORT scrolls the document ──────────────
      Do NOT make <body> an overflow-x:hidden scroll container — on iOS that
      silently disables touch scrolling inside nested overflow-x:auto boxes
-     (the mempool canvas). Let the viewport scroll the document; clip the
+     (a wide table, a chart). Let the viewport scroll the document; clip the
      page horizontally with `clip`, which guards overflow WITHOUT creating a
      scroll container, so nested horizontal panning works. */
   html, body {
@@ -2547,18 +2378,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
     touch-action: manipulation;
   }
 
-  /* ── mempool page on phones: one column, page-level scroll ─ */
-  .mp-shell { height: auto; display: block; }
-  .mp-view  { display: block; }
-  /* V7-02: the heartbeat keeps its own row. The view switcher used to share
-     `.mp-chrome__right` with `flex: 1 1 100%`, which held the whole right
-     group on a full-width line under the breadcrumb. With the switcher gone
-     the group sat beside the crumbs while the pill was short (loading) and
-     wrapped below them once the live label widened — a 0.20 layout shift at
-     390x844 in verify-cls. The basis now sits on the group itself, so which
-     line it takes no longer depends on what the pill says. */
-  .mp-chrome__right { flex: 1 1 100%; }
-
   /* ── v5.0.2 mobile hotfix: nav reachability, overflow, simulators ── */
 
   /* FIX 1 — restore the nav: re-scope the ticker-hide above the base specificity,
@@ -2570,44 +2389,28 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      iOS). Offending layouts are INLINE, so !important is required.
      v5.0.3: this is now a FALLBACK only — un-migrated inline grids still collapse,
      but the responsive utility classes (.kpi-grid/.col-2/.col-3) and the
-     exemptions (.ob-row, .table-scroll children, .mp-canvas-scroll) are excluded
+     exemptions (.ob-row, .table-scroll children) are excluded
      so the real responsive system wins. */
-  /* The blanket grid collapse excludes: the responsive utility classes, any grid
-     explicitly marked .keep-cols (wide tables that scroll horizontally instead),
-     and everything inside the mempool pan canvas (kept at desktop proportions). */
-  .main [style*="grid-template-columns"]:not(.kpi-grid):not(.col-2):not(.col-3):not(.ob-row):not(.keep-cols):not(.mem-stat-strip):not(.mp-canvas-scroll *),
-  .proto-body [style*="grid-template-columns"]:not(.mp-canvas-scroll *),
+  /* The blanket grid collapse excludes the responsive utility classes and any grid
+     explicitly marked .keep-cols (wide tables that scroll horizontally instead). */
+  .main [style*="grid-template-columns"]:not(.kpi-grid):not(.col-2):not(.col-3):not(.ob-row):not(.keep-cols),
+  .proto-body [style*="grid-template-columns"],
   .proto-panel [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
   .main *, .proto-body * { min-width: 0 !important; }          /* let grid/flex children shrink */
   main.main { min-width: 0; }   /* complete the v5.0.2 `.main *{min-width:0}` — let the grid item itself shrink to the 1fr track (Monero page: 998 → 390) */
   /* re-assert min-width exemptions AFTER the blanket (equal specificity → later wins) */
   .table-scroll > *, .keep-cols { min-width: max-content !important; }   /* wide tables keep columns; user swipes */
-  .mp-canvas-scroll * { min-width: revert !important; }                  /* undo the 0 inside the canvas */
-  /* …but NOT the shared search row. That `revert` restores min-width:auto,
-     and !important in a stylesheet outranks an inline style, so the form's own
-     `minWidth: 0` loses and the row cannot shrink: at 390px it overflows the
-     view and the SEARCH button ends up clipped off the right edge. The search
-     bar is chrome, not part of the desktop-proportion canvas the revert exists
-     to protect. */
-  .mem-view .mempool-search-bar form,
-  .mem-view .mempool-search-bar input[type="text"] { min-width: 0 !important; }
-  /* and give the form its own row: sharing a line with the status pill left
-     ~60px of actual input, which is not a search box anyone can use. The bar
-     already wraps, so the pill simply moves below. */
-  .mem-view .mempool-search-bar form { flex: 1 0 100% !important; max-width: 100% !important; }
-  .mp-canvas-scroll > *:not(.mp-view--fit) { min-width: 900px !important; } /* desktop proportions for non-fit views */
   .main svg, .main canvas, .main img { max-width: 100%; height: auto; }
   /* …but NOT inside a simulator stage. That stage now scrolls, and a diagram
      there is either fluid (viewBox tracks the container) or fixed-pixel and
      meant to pan. `max-width: 100%` silently shaved a 200px station svg to
      198px — a 1% scale that dragged its 12px labels to 11.88px and failed the
-     floor for no visible reason. Mirrors the .mp-canvas-scroll exemption. */
+     floor for no visible reason. */
   .proto-stage svg { max-width: none; }
-  .mp-canvas-scroll svg, .mp-canvas-scroll canvas { max-width: none; }   /* but let the canvas overflow & pan */
   /* ── v6.0.4 — one class rule replaces two inline-string hacks ───────
      Two rules used to live here, each matching a page container's inline
      padding LITERAL: `.main [style*="padding: 32px 48px"]` served Home/Node/
-     Sources, and `[style*="padding: 20px 48px 60px"]` served Monero/MempoolTx.
+     Sources, and `[style*="padding: 20px 48px 60px"]` served Monero.
      They existed only because the padding was inline and no class rule can beat
      an inline declaration. With geometry in .page-shell they have nothing to
      match, so they are replaced by the class itself.
@@ -2686,127 +2489,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      the blanket collapse, this just lets the body copy wrap edge-to-edge. */
   .home-hero { padding: 16px !important; gap: 24px !important; }
 
-  /* P5 — mempool pan + pinch-zoom canvas: definite 100vw scroll box → pans internally.
-     The old rule had no width, so the 900px child expanded the page instead of
-     overflowing inside the box (no scroll region, content stuck at the left edge). */
-  .mp-canvas-scroll {
-    width: 100vw;                                                  /* definite width, independent of ancestors */
-    width: 100dvw;                                                 /* modern: excludes the classic-scrollbar gutter that makes 100vw overflow */
-    margin-left:  calc(-1 * (16px + env(safe-area-inset-left)));   /* cancel .main--fluid 16px padding → viewport edge */
-    margin-right: calc(-1 * (16px + env(safe-area-inset-right)));
-    overflow-x: auto;
-    overflow-y: hidden;           /* single-axis; height is auto so nothing is vertically clipped */
-    overscroll-behavior-x: contain;
-  }
-  .mp-canvas-scroll > *:not(.mp-view--fit) { width: 900px; min-width: 900px !important; max-width: none !important; }
-
-  /* ── mempool views on mobile ──────────────────────────────────
-     §4e asks for a 12px floor inside the views, and this is where a rebind of
-     --fs-label (clamp(10.5px, 0.74vw, 12px) → 10.5px at 390px) would go, scoped
-     to .mem-view so the :root scale verify-legibility.mjs pins stays untouched.
-
-     It is NOT here, deliberately. Two revisions tried it — first forcing 12px on
-     every .mono/.kv/.stat/.prov/.rail atom in a view, then just the token — and
-     both made Classic measurably worse rather than better: the phone layout has
-     no slack, so the extra pixels went into wrapping (the block-ribbon header
-     broke to "CONFIRMATI / ONS") rather than into readability. Raising type in a
-     layout with no room for it is not a legibility win, and shipping a visible
-     regression to satisfy a checklist item is the wrong trade.
-
-     The floor is still worth having. It needs the mempool mobile layout to be
-     reworked to absorb it, which is its own piece of work — tracked as an open
-     gap, not quietly dropped. */
-
-  /* The strip is an inline grid of five figures. Left to the blanket collapse
-     above it becomes five full-height rows — most of a phone screen to show
-     five numbers — so it takes the same `:not()` escape hatch .keep-cols uses
-     (adding an !important rule here would lose: the blanket selector carries
-     far higher specificity and is itself !important). Two columns instead. */
-  .mem-stat-strip { grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
-
-  .mem-table { display: block; overflow-x: auto !important; overflow-y: hidden; }
-  .mem-table > * { min-width: max-content; }
-
-
-  /* ── v6.0.4 — Classic reflows on phones instead of panning ──────────
-     Classic is pure DOM (no fixed-size canvas), and it is the DEFAULT mempool
-     view, so "the list/table representation" is what a phone actually lands on.
-     It was still pinned to 900px by :992/:1047 and panned horizontally, which
-     made the default view the least readable one. Views opt in via `reflow` in
-     views/mempool-meta.ts — Classic and Orbital. (This read "Classic only" and
-     named MempoolViewMeta, on both counts stale: #174 registered Orbital as a
-     second member, and p2·7b moved the flag's declaration to the pure-data
-     module.) Terminal deliberately KEEPS the pin: its
-     shell is `1fr 320px` with 8-column readouts, so unpinned it squeezes to an
-     unreadable sliver instead of panning at desktop proportions.
-     ORDER MATTERS: :991 and :1047 are equal-specificity !important rules, so
-     these must sit after them — later wins. */
-  .mp-canvas-scroll--reflow {
-    width: auto; margin-left: 0; margin-right: 0; overflow-x: visible;
-  }
-  .mp-canvas-scroll--reflow > .mp-view--reflow {
-    width: auto; min-width: 0 !important; max-width: 100% !important;
-  }
-  /* CHILD combinator, not a descendant: a blanket min-width:0 here would undo
-     .mp-block's 108px and .mp-txbody's 560px below and need two more re-assertions. */
-  .mp-view--reflow > * { min-width: 0 !important; }
-  /* the blanket collapse at :984 excludes `.mp-canvas-scroll *`, so for this one
-     view the collapse has to be re-stated positively — minus the stat strip,
-     which is five short figures rather than content that wants a full row each.
-     Collapsed it ran 352px tall, which is most of a phone screen to show five
-     numbers. */
-  /* `:not(.mem-tbl)` added in p2·7 — see the note below the .table-scroll rule.
-     `:not(.classic-depth-row):not(.classic-tiers)` added in p4·M8, for the same
-     reason and by the same remedy p2·7 recorded: this selector is (0,4,0) and
-     carries !important, so a later block CANNOT reshape one of these grids by
-     writing a rule against its own class — measured, `.classic-depth-row` stayed
-     at a single 266px track with a `!important` three-track rule sitting later
-     in the same layer. Both are TABULAR layouts (a tier's label/bar/bytes/pct,
-     and the four fee cards), not panel layouts that want a full row each, so
-     they take the same escape hatch `.mem-stat-strip` and `.mem-tbl` already do
-     and the p4·M8 block below states what they become. */
-  .mp-view--reflow [style*="grid-template-columns"]:not(.mem-stat-strip):not(.mem-tbl):not(.classic-depth-row):not(.classic-tiers) { grid-template-columns: 1fr !important; }
-  /* …except the tx feed, which stays a table and swipes inside its own box */
-  .mp-view--reflow .table-scroll { overflow-x: auto !important; }
-  /* ── p2·7: and except MemTxTable, which is a TABLE, not a panel layout ──
-     PRE-EXISTING, found by measuring Orbital and confirmed on Classic. The
-     collapse above matches ANY inline `grid-template-columns` under a
-     reflow-layer view, and `MemTxTable` sets its columns inline
-     (`mempool-shared.tsx:499`). So a 61-row x 6-column table became 366 stacked
-     cells on the DEFAULT mempool view.
-
-     The tell is that the two rules directly above at :2488-2489 —
-     `.mem-table { overflow-x: auto }` and `.mem-table > * { min-width:
-     max-content }` — exist for exactly one purpose, letting this table keep its
-     columns and swipe, and could never do it: a grid collapsed to `1fr` has no
-     columns left to preserve. They have been dead as written.
-
-     THE FIX IS A `:not(.mem-tbl)` ON THE COLLAPSE SELECTOR ITSELF, one token,
-     and the two obvious alternatives were both tried and rejected by
-     measurement rather than by taste:
-       • `grid-template-columns: revert !important` on `.mem-tbl` — REVERTS TO
-         THE UA ORIGIN, which for a grid is `none`, i.e. one implicit column.
-         It reverts the cascade ORIGIN, never "back to the inline style". It
-         measured a byte-for-byte unchanged 20,368 / cols 1.
-       • moving MemTxTable's columns to a custom property so the
-         `[style*="grid-template-columns"]` selector stops matching — correct
-         CSS, but `verify-memviews` scenario 3 item 10 counts columns off
-         `.mem-tbl.style.gridTemplateColumns`, which a custom property empties.
-         That would have turned a layout fix into a gate change for all seven
-         views.
-     Excluding the element from the selector leaves the inline declaration to
-     apply normally and touches no component and no gate.
-
-     MEASURED at 390x844 on the verify-memviews fixture (61 rows), before -> after:
-         classic  .mem-table 10,876 -> 1,965px · cols 1 -> 6 · document 13,529 -> 4,618
-         orbital  .mem-table 12,689 -> 1,875px · cols 1 -> 7 · document 20,368 -> 9,555
-     Classic is the DEFAULT mempool view, so this is 2.9x less scroll on the
-     surface a phone actually lands on. No gate asserts document height, which
-     is why a table 5.5x taller than its content had been shipping unnoticed. */
-  .mp-view--reflow .mp-txbody { min-width: 560px !important; }
-  /* the block ribbon already scrolls itself (classic.tsx ClassicRibbon overflowX:auto);
-     re-assert the card width that :991's `revert` was preserving. */
-  .mp-view--reflow .mp-block { min-width: 108px !important; flex: 0 0 auto; }
   /* v6.0.4 — the provenance badge is `white-space: nowrap` by design (it must
      read as one logical line for screen readers and string asserts). On a 390px
      phone a long `detail` string pushed it ~39px past the column. Allowing a
@@ -2851,18 +2533,11 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      pushed a 575px diagram under a clip and silently cut it off. Here the box
      itself is the scroller and the svg carries the minimum, which keeps the
      page at 390px while the diagram pans inside it. */
-  /* …but NOT inside the mempool pan canvas. Those views are already held at
-     desktop proportions and scaled to fit by useFitToView; handing them an
-     extra min-width makes the content wider, so the fit hook scales the whole
-     view DOWN to compensate (measured: reactor at "100%" came back as
-     matrix(0.847…) instead of identity, failing verify-fit). That canvas owns
-     its own sizing — mirrors the `.mp-canvas-scroll * { min-width: revert }`
-     exemption above. */
-  .main .chart-box:not(.mp-canvas-scroll *) {
+  .main .chart-box {
     overflow-x: auto; overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
   }
-  .main .chart-box:not(.mp-canvas-scroll *) > svg { min-width: var(--chart-min, 0px); }
+  .main .chart-box > svg { min-width: var(--chart-min, 0px); }
 
   /* the fade sits on the stage, not the scroller's content, so it stays put
      while the diagram moves under it */
@@ -2998,16 +2673,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      way to the phone layer's 14px/16px. */
   .main { padding: 16px 18px; }
 
-  /* ── mempool switcher — DELETED, not re-tightened ──────────────────
-     This band used to clamp the view switcher's `max-width: 240px` on the
-     stated reason "desktop pins it top-right over the canvas ... rather
-     than let it overlap the view's own header." The switcher is no longer
-     pinned over anything — it is an ordinary flow child of `.mp-chrome__right`
-     now — so there is no overlap left to guard against, and a leftover
-     240px clamp would just silently squeeze an in-flow header control
-     across the whole 769-1199px tablet band for a reason that no longer
-     applies. The unscoped `max-width: 220px` on the base rule is enough. */
-
   /* ── simulator artboard ──────────────────────────────────────────
      `.proto-body` is a two-column stage+panel split at desktop; below 1200
      the stage no longer has room to show its full diagram beside the panel. */
@@ -3060,364 +2725,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   .main, .main--fluid { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
-/* ══ p4·M8 — THE PHONE GETS A CLASSIC MEMPOOL IT CAN READ ═══════════════════
-   `/live/mempool` is the flagship surface and `?v=classic` is its DEFAULT, so
-   this is the composition a phone lands on. What was there was not a squeeze of
-   the desktop layout — it was the desktop layout with three independent
-   horizontal scrollers inside it and a transposed table.
-
-   ── WHAT WAS ACTUALLY WRONG, MEASURED AT 390x844 dpr3 BEFORE ANY OF THIS ──
-   The brief this work came from opened on a fixed 1756px canvas panned through
-   a keyhole, and that is NOT what a phone renders: `.mp-view--reflow` measures
-   **366px** and `documentElement.scrollWidth === innerWidth` at 320, 360, 390,
-   414 and 430. ZERO page overflow. The v6.0.4 block above has done that job
-   since it was written. The brief measured at desktop and says so in its own §6.
-   Five more of its asks were already satisfied: the stat strip is 2-up (:3047),
-   the telemetry rail is display:none, the footer does not render below 720, the
-   view switcher is already 304x44 in flow, and the bottom edge is BottomTabBar's.
-
-   What WAS wrong, and what this block fixes:
-     1. THREE horizontal scrollers (four at 320) where the brief asks for one.
-     2. Three NESTED horizontal gutters — 20px + var(--sp-5) + var(--sp-4) per
-        side — spending **120px of a 320px viewport**, which left panel headers
-        174px wide at BOTH 320 and 390 and shattered four of them into
-        interleaved columns ("FEE / DEPTH" beside "BY TIER · % OF / MEMPOOL
-        WEIGHT"). The headers were never the defect; the gutters were.
-     3. `LIVE · UPDATED Ns AGO` rendered TWICE, 234px apart — once in
-        `.mp-chrome__right` and again inside `.mempool-search-bar`.
-     4. Two tap targets under 44px: the search field (195x39) and SEARCH (83x30.5).
-
-   ── WHY 720 AND NOT 768 ────────────────────────────────────────────────────
-   768 is styles.css's inherited phone band and carries no claim about touch.
-   720 is D1207's threshold — the width at which BottomTabBar replaces the
-   dropdown nav — and styles-legibility.css:194 already ties the 12px type floor
-   to it for exactly this reason: it makes ONE checkable rule, "the tab bar is
-   visible if and only if the touch composition applies". This block is the
-   second consumer of that threshold and the reason is the same one. The ONE
-   rule below that sits at 768 instead is flagged there, because it must be the
-   exact complement of a 768 rule rather than agree with this one.
-
-   ORDER MATTERS, same as the v6.0.4 block above: several rules here are
-   equal-specificity `!important` against the ≤768 block, so they win by SOURCE
-   ORDER alone. This block must stay after it. ────────────────────────────── */
-
-/* ── 1 · ONE SCROLLER, AND IT IS THE LADDER ───────────────────────────────
-   Scroller 2 is `.table-scroll` inside ClassicTxFeed. It is not shrunk, it is
-   RETIRED on the phone — because `.mem-table` already exists to be the
-   small-screen representation of the same data and was rendering directly
-   beneath it. Measured: all 14 of ClassicTxFeed's txids appear among
-   `.mem-table`'s 60 rows — 100% overlap, five of six columns the same quantity
-   under a different label. Two tables of one truth is the defect this repo
-   records against itself repeatedly; the phone showed both, for ~700px.
-
-   SHRINKING IT WAS TRIED AND MEASURED AND DOES NOT WORK: `.mp-txbody`'s
-   `min-width: 560px !important` (:3119) looks like the cause, but with it
-   removed `.mp-txgrid`'s own min-content is still 371px against a 252px box, so
-   it scrolls 119px anyway. The panel has to go, not get narrower.
-
-   THIS ONE RULE IS AT 768, NOT 720, DELIBERATELY. It must be the exact
-   complement of `.mem-table { display: block }` at :3049 — above 768 the feed
-   shows and the table is hidden; at 768 and below the table shows and the feed
-   is hidden. Setting it at 720 would leave a 721-768 band rendering BOTH, which
-   is the duplication this rule exists to remove. At desktop (≥769px) under
-   `prefers-reduced-motion: reduce`, `:has(.classic-txfeed)` hides `.mem-table`
-   ONLY while the feed duplicates it (untracked state; motion-desktop parity;
-   measured 100% overlap). While tracking, `ClassicView` unmounts
-   `ClassicLanding`/`ClassicTxFeed`, so `:has(.classic-txfeed)` stops matching
-   and `.mem-table` remains visible as the only tabular reading AND the only
-   visible pending-tx marker (`.mem-tbl__r.is-tracked`). Engines without `:has()`
-   drop the rule cleanly and show both (a duplicate, never an information loss). */
-@media (max-width: 768px) {
-  [data-mem-view="classic"] .classic-txfeed { display: none; }
-}
-@media (prefers-reduced-motion: reduce) and (min-width: 769px) {
-  [data-mem-view="classic"]:has(.classic-txfeed) .mem-table { display: none; }
-}
-
-@media (max-width: 720px) {
-  /* Scroller 3 is `.mem-table`. The 512px is NOT the `min-width: max-content` at
-     :3050 — that rule is INERT, already beaten by `.mp-canvas-scroll * {
-     min-width: revert !important }` (:2880) — it is the GRID TRACK SUM of
-     MemTxTable's inline `gridTemplateColumns`. So the fix has to change the
-     TRACKS, and it needs `!important` to beat an inline declaration.
-
-     SIX COLUMNS DO NOT FIT IN ~326px AND NO TYPE SIZE MAKES THEM. Measured
-     before this block: 100 of 366 cells were clipping their own content by
-     `text-overflow: ellipsis` — a txid needs 128px and had 74. The phone
-     therefore shows FOUR fields — txid, fee/B, tier, age — selected BY FIELD
-     through `data-col` rather than by position, because the ten views order
-     their columns differently (pulse is `txid, age, perB, …` where classic is
-     `txid, perB, tier, …`), so an nth-child rule would hide a different
-     quantity on each one. Every view's list starts with `txid`, which is what
-     lets one track list serve all ten.
-
-     WHAT THIS COSTS, SAID PLAINLY: `size`, `in/out`, `ring` and `fee` are not
-     rendered in the phone list. They are one tap away — a row click calls
-     `onPickTx`, which opens the transaction detail carrying every field — and
-     the alternative was a fifth and sixth column at ~54px each, which is
-     narrower than the ellipsis they would render. This is a viewport decision,
-     not a reduced-motion one: the reduced-motion path at any width above 720
-     still renders the full column set. */
-  .mem-table { overflow-x: visible !important; overflow-y: visible !important; }
-  /* THE FIRST TRACK IS `auto`, NOT A FRACTION, AND THAT IS MEASURED RATHER THAN
-     PREFERRED. With four fractions the txid column resolved to 121.3px at 320
-     against a 125px `0087c3f9…e7b5d2` and all 60 rows ellipsised — and
-     narrowing the cell gutter did NOT fix it, because a fraction hands the
-     space back to every column proportionally: the content shrank 129 → 125 and
-     the track stayed at 121.3. `auto` sizes that track to what the hash
-     actually needs at whatever type size and face the reader has, and
-     `minmax(0, …)` keeps it able to shrink first if a future width cannot
-     afford it. The other three stay fractional because their content is short
-     and bounded. */
-  .mem-tbl {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 0.55fr) !important;
-  }
-  .mem-tbl__c[data-col="size"],
-  .mem-tbl__c[data-col="inout"],
-  .mem-tbl__c[data-col="ring"],
-  .mem-tbl__c[data-col="fee"] { display: none; }
-  /* MEASURED: with four columns at 320 the fee cell got 71.3px and needed ~106,
-     so all 60 of them clipped — and the 40px it was short of is almost exactly
-     the width of the unit it repeats 60 times. `pcn/B` is already the column's
-     heading (`FEE/B`), so the phone drops the per-cell restatement rather than
-     the reading. The number itself is never abbreviated. */
-  .mem-tbl__u { display: none; }
-  /* the empty-state cell spans every track and must survive the subset above */
-  .mem-tbl__c[data-col="empty"] { display: block; }
-  .mem-tbl__c { padding-inline: 6px; }
-  /* MEASURED at 320 with the 13px raise: the txid column resolved to 121.3px
-     against a 129px `0087c3f9…e7b5d2`, so all 60 of them ellipsised — 8px
-     short, and the four cells were spending 48px of a 296px box on gutters.
-     Four is enough to keep the columns apart at this width and hands back 16.
-     Scoped to 360 and below because 360 already measured 0 clipped at 6px, and
-     a narrower gutter is a cost the widths that do not need it should not pay. */
-  @media (max-width: 360px) { .mem-tbl__c { padding-inline: 4px; } }
-
-  /* Scroller 4 exists only at 320 and it is `.main`'s own `overflow: auto`
-     (classic.tsx's ClassicView root), driven by ONE element: the ribbon
-     caption's `tip − block height`, in a flex row with no wrap. Letting that
-     row wrap is the whole fix — measured 319 -> 296 at 320px, i.e. exactly the
-     23px that span contributed. */
-  .classic-ribbon > .mono:first-child { flex-wrap: wrap; }
-
-  /* ── 2 · ONE GUTTER, NOT THREE ──────────────────────────────────────────
-     The three paddings nest, so they compound: 20 + 24 + 16 per side. Zeroing
-     the outer two leaves each panel its own 16px and hands the content back
-     90px at every width — measured 174 -> 264 at 320 and 174 -> 334 at 390.
-     This is what un-shatters the four panel headers; nothing below restates a
-     type size to make them fit. */
-  [data-mem-view="classic"] .classic-shell,
-  .classic-shell { padding-inline: 0 !important; }
-  .classic-landing { padding-inline: 0 !important; }
-  .classic-ribbon { padding-inline: 0 !important; }
-
-  /* ── 3 · A HEADER IS A HEADER AND ITS CAPTION IS A CAPTION ───────────────
-     `justify-content: space-between` with two children is right on a desktop
-     row and wrong the moment BOTH children wrap: the reader sees a 2x2 block
-     and cannot tell which half is the heading. Measured at 320 before the
-     gutter fix: "Fee depth" on 2 lines beside "by tier · % of mempool weight"
-     on 2 lines, in 174px. Stacking them is unambiguous at any width, and it is
-     applied here rather than relied upon from the gutter fix alone because the
-     gutter fix is a SIZE change and this is a STRUCTURAL one — a longer caption
-     would re-shatter a merely-wider row. */
-  .classic-hd { flex-direction: column; align-items: flex-start !important; gap: 2px; }
-
-  /* The fee-depth row is `84px 1fr 80px 60px` — 224px of fixed track in a box
-     that has 264px at 320. It becomes two rows: the tier label and its two
-     figures on one line, the bar full width beneath. */
-  .classic-depth-row {
-    grid-template-columns: minmax(0, 1fr) auto auto !important;
-    gap: 2px var(--sp-2) !important;
-    align-items: baseline !important;
-  }
-  .classic-depth-row > *:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
-
-  /* MEASURED AFTER THE 13px RAISE, and it is the one thing that raise cost:
-     at 320 in a 2-up card, `835,804` at 22px beside `pcn/B` at 13px is 139px of
-     content in a ~128px cell, and the unit ran 16.2px past `.main`'s edge —
-     enough to make `.main` a second horizontal scroller (312/296) where the
-     brief allows exactly one. The number and its unit may stack; nothing else
-     in the card can yield. Inert above this width, where the row never fills. */
-  .classic-tier-fig { flex-wrap: wrap; }
-  /* p4·M9a — the card's figure is the node's tier RATE now (classic.tsx), and
-     the fastest tier is nine characters: "4,000,000" at 22px measures 119px,
-     wider than a 2-up card's 110px cell at 320 however the row wraps (the
-     median it replaced was six or seven characters, which is why the wrap
-     above was once enough). One step down where the cell is that narrow;
-     `!important` because the size is an inline style on the number itself.
-     verify-memphone §3b is the gate; it read `.classic-tier-fig 119/110`. */
-  @media (max-width: 360px) { .classic-tier-fig > .mono:first-child { font-size: 18px !important; } }
-  /* p4·M9b — and at 360 and below the card's own gutter comes in, because the
-     column is the binding constraint rather than the type. The card carries an
-     inline `padding: var(--sp-4)`, so this needs !important to reach it — the
-     same reason the rules around it carry one. MEASURED: at 320 the footer
-     column is 110px and "146 NEXT BLOCK" is 14 characters at 13px mono (the
-     classic view RAISES --fs-label to 13 in styles-legibility.css, so the
-     12px site floor is not the number here) — about 116px. Narrowing the
-     gutter buys the ~16px that makes it one line, and it widens every other
-     line in the card by the same amount. */
-
-  /* Four fee cards stacked is ~1000px of one number each. 2x2 halves it and
-     keeps the coloured top borders — which the brief correctly calls the
-     fastest read on the page — at the same size. */
-  .classic-tiers { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  @media (max-width: 360px) {
-    .classic-tiers > * { padding-inline: var(--sp-2) !important; }
-    /* p4·M9b — AND AT 360 AND BELOW THE CARDS GO ONE-UP, which the brief
-       provides for ("2×2 … or 1×4 if they cannot. Decide by measurement").
-       The measurement: at 320 a 2-up card gives the footer a 126px column and
-       "146 NEXT BLOCK" needs 147px at 0.12em tracking, 125.2px at 0. Even the
-       zero-tracking case clears by 0.8px, which is a dead zone rather than a
-       fit — and the type cannot come down, because verify-memphone §4 holds a
-       13px floor inside this view that p4·M8 raised deliberately. One column
-       gives ~280px and the question stops being close.
-
-       PLACED AFTER the 2-up rule above, not beside the other ≤360 rule 15
-       lines up, and that is the whole reason it works: both carry !important
-       and both are one class, so this is settled by source order alone. In its
-       first position it lost silently — the computed template still read
-       "144px 144px" at 320 while the rule sat in the sheet looking correct. */
-    .classic-tiers { grid-template-columns: 1fr !important; }
-  }
-
-  /* p4·M9b — THE TIER CARD'S TWO FOOTER READINGS STACK, and the separator
-     goes with them. MEASURED at 390: the card is 179px wide with var(--sp-4)
-     of padding a side, so the footer gets 145px, and "146 TX · 146 NEXT
-     BLOCK" is 23 uppercase characters at --fs-label (12px below 720) with
-     0.12em tracking — about 199px. It wrapped to two lines at 390 and 414 and
-     to THREE at 320, breaking mid-figure. Two readings on two lines is the
-     honest shape; one reading broken across two lines is not.
-     The tracking comes down with it because 14 characters of "146 NEXT BLOCK"
-     is still 121px against 110px of column at 320. That is NOT the
-     scale-invariant squeeze CLAUDE.md records for flex labels — there the row
-     hands the label a FRACTION of itself, so tightening shrinks the box too.
-     Here the column width is set by the 2-up grid and does not move, so the
-     space bought is real. Measured after: 1 line at every gated width. */
-  /* !important because the element carries an INLINE letterSpacing: "0.12em",
-     which no ordinary author rule can beat. Measured before the important:
-     computed letter-spacing was still 1.56px and the string still needed 147px
-     — the rule was inert and the 390 column happened to be 147px, so it passed
-     by 0.0px. A fit with no margin is a dead zone, not a fit. */
-  .classic-tier-foot { display: flex; flex-direction: column; letter-spacing: 0.04em !important; }
-  .classic-tier-sep { display: none; }
-  /* Same shape one line up: "≈ 0.000031 XMR · $0.0099" does not fit 145px
-     either, and the break landed between the "·" and the figure. */
-  .classic-tier-usd { display: block; }
-
-  /* p4·M9b — THE LADDER'S CUT EDGE.
-     The ladder is the one element the phone composition lets scroll
-     horizontally, and useLadderAnchor centres the NOW divider in it — so at
-     rest the card to its left straddles the left edge and is sliced through a
-     word. MEASURED on the base: 0.38 / 0.56 / 0.70 / 0.89 of that card cut at
-     430 / 390 / 360 / 320, which is what the report of a leftmost card reading
-     "…IATIONS" is.
-
-     WHAT THIS IS NOT: scroll-snap. The brief asked for `scroll-snap-type: x
-     mandatory` with `scroll-snap-align: start`, and that is REFUTABLE from the
-     ladder's own geometry, which is fixed content: the card starts are 0,
-     112, 248.2, 380 … and the divider's centre sits at 243.7. Snapping puts
-     the resting offset on one of those starts, and verify-memphone §5 requires
-     BOTH `dividerFrac` in [1/3, 2/3] (5c) AND `scrollLeft > 0` (5e). At 430
-     (client 406) the only candidates are 0 — which fails 5e — and 112, which
-     gives (243.7 − 112) / 406 = 0.324 and fails 5c. There is no snap point at
-     that width that satisfies both, so mandatory snap cannot ship without
-     weakening a gate that is currently correct.
-
-     WHAT THIS IS: the edge is FADED rather than sliced. §5d already guarantees
-     one whole card either side of NOW, so the cut card is the second one out —
-     genuinely off-screen content in a scroller, which a fade is the ordinary
-     and honest way to signal. It changes no geometry at all, so §5's five
-     assertions are untouched by construction rather than by luck, and it works
-     at every width instead of at three of five. Nothing is hidden that was not
-     already half off-screen; what changes is that a partly-visible card now
-     reads as "there is more this way" instead of as a broken word. */
-  [data-mem-ladder] {
-    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
-  }
-
-  /* ── 4 · SAY IT ONCE ────────────────────────────────────────────────────
-     Two `LIVE · UPDATED Ns AGO` pills, 234px apart, both pulsing. The one
-     inside `.mempool-search-bar` is the one that goes: it is the second
-     occurrence in reading order, and removing it also un-wraps that flex row
-     (measured: SEARCH at y=316 with the pill pushed to its own line at y=369).
-     The `.mp-chrome__right` instance stays because it sits with the crumbs,
-     above the fold, and is shared with every other view's chrome.
-     This is MemViewShell's markup, so it reaches all ten views — which is
-     correct: every one of them rendered the same two pills on a phone. */
-  .mempool-search-bar .pill { display: none; }
-  .mp-chrome__right .pill { display: inline-flex; }
-
-  /* ── 5 · TAP TARGETS ────────────────────────────────────────────────────
-     WCAG 2.2 AA 2.5.8 is 24px and this repo runs 44 (verify-mobile's TAP_MIN).
-     The search field measured 195x39 and its button 83x30.5 — both are the
-     primary control on the surface, and a near-miss on the button submits
-     nothing while a near-miss on the field does not focus it. */
-  .mempool-search-bar input[type="text"],
-  .mempool-search-bar .proto-btn { min-height: 44px; }
-  .mempool-search-bar .proto-btn { padding-inline: var(--sp-4); }
-
-  /* ── 5b · THE DISMISS CONTROL ──────────────────────────────────────────
-     `← Back` at the top of the detail panel is the ONLY dismiss a phone reader
-     can reach: TrackChip's `×` renders at x=511.6 in a 390px viewport, i.e.
-     121.6px past the right edge, at 7.3 x 12.5px — measured, and it is off-screen
-     on desktop too. The panel is now the first thing under the ladder (see
-     MemViewShell), so this button is the first thing in it. */
-  .mp-backbtn, .mp-ctrl { min-height: 44px; min-width: 44px; padding-inline: var(--sp-4) !important; }
-
-  /* ── 6 · THE LADDER IS THE ONE THING THAT SCROLLS ───────────────────────
-     Stated positively so the intent survives a future edit: everything above
-     removes an overflow, and this is the one that keeps it. `data-mem-ladder`
-     is the handle classic.tsx now emits; the ribbon had none before, which is
-     why no gate could address it. */
-  [data-mem-ladder] { overflow-x: auto; }
-
-  /* ── RECLAIMING THE NARROWEST LADDER, AND WHY NOT BY BLEEDING ──────────
-     Measured at 320: the ladder's viewport is 296px and the NOW divider is
-     25px, so the room either side is 135.5px against neighbouring block cards
-     of 127.6px and 135.8px. The RIGHT neighbour overran by -0.4px, and the
-     gate passed it only because its "fully visible" test allows 0.5px of slop
-     — a tolerance was the entire thing holding the claim up, which is this
-     file's own rule about what a tolerance is for. CI's Chromium (build 1223,
-     against 1194 in the development sandbox) landed the other side of it and
-     reported 0 cards either side at 320 and only at 320.
-
-     The cause is upstream of the arithmetic: p4·M8's own 13px type raise
-     widened the vertical NOW label, and the brief is explicit that .mp-block
-     is already the right size and must not shrink. So the width had to come
-     from the divider.
-
-     FULL-BLEED WAS TRIED FIRST AND IS REJECTED ON A MEASUREMENT. `width:100vw`
-     with `margin-inline: calc(50% - 50vw)` does return the 24px gutter and
-     does take the right margin to +11.6px — and it makes the view's own
-     `div.main` a SECOND horizontal scroller at every width (measured 308/296
-     at 320), which breaks the one requirement this composition is built
-     around. Note WHICH element: there are two `.main` on this page, and the
-     scroller is the DIV inside .mp-view (overflow auto, 296/296, zero slack),
-     not the <main class="main main--fluid"> shell, which computes visible and
-     sits at 320/320. A probe selecting `main.main` reads the wrong one and
-     concludes the page has no scroller to lose — measured both ways here. An earlier
-     attempt with `calc(-1 * var(--pad-main))` was worse still: --pad-main is
-     22px where the ribbon's real gutter is 12px, so the ladder spanned
-     -10..330 in a 320 viewport and a card could sit wholly inside the ladder's
-     BOX while wholly off-screen — passing the very assertion being repaired,
-     on a card no reader can see.
-
-     What ships instead costs the reader nothing: below 431px the divider keeps
-     its dashed rule (which IS the divider, and is what the gate asserts) and
-     drops the rotated NOW lettering, and the ladder's gap tightens 8px -> 4px.
-     Both are recovered width rather than lost information — the divider's
-     meaning is its position, not its caption, and the caption is aria-hidden
-     decoration at every width. */
-  @media (max-width: 430px) {
-    [data-mem-ladder] { gap: 4px !important; }
-    [data-now-divider] { padding-inline: 0 !important; }
-    [data-now-divider] .classic-now { display: none; }
-  }
-  /* The NOW divider's label is decorative chrome beside a dashed rule; at this
-     width it competes with the card it separates. */
-  .classic-now { opacity: 0.75; }
-}
 }
 
 @layer components {

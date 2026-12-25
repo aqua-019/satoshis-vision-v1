@@ -311,9 +311,8 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     (existsSync('../.github/workflows/ci.yml') ? readFileSync('../.github/workflows/ci.yml', 'utf8') : '');
 
   // Strip block and line comments before pattern-matching: several gates
-  // legitimately NAME these idioms in their own headers (verify-memshell.mjs
-  // does the same thing for the same reason), and a comment must not be read
-  // as a navigation.
+  // legitimately NAME these idioms in their own headers, and a comment must
+  // not be read as a navigation.
   // NOTE: `/*` must be preceded by line-start or whitespace to count as a
   // comment opener. Without that guard this ate live code: route globs like
   // '**/api/**' contain a literal `/*`, so the naive regex matched from

@@ -55,12 +55,11 @@ import { V6Modal } from "@/pages/future/V6Modal";
 
 /** Does this item name the URL the reader is already on?
  *
- *  An IA path is either bare (`/live/mempool`) or carries a query that IS the
- *  destination (`/live/mempool?v=orbital`, `/learn/sim?p=stealth`) — the two
- *  are different destinations that share a pathname, which is why `?` is
- *  compared rather than stripped. A bare item matches only a bare URL, so
- *  standing on `?v=orbital` marks the orbital row and not "Mempool"; and the
- *  query'd item matches only its own query. */
+ *  An IA path is either bare (`/live/markets`) or carries a query that IS the
+ *  destination (`/learn/sim?p=stealth`, `/learn/sim?p=jamtis`) — the two are
+ *  different destinations that share a pathname, which is why `?` is compared
+ *  rather than stripped. A bare item matches only a bare URL, and a query'd item
+ *  only its own query: standing on `?p=stealth` marks the stealth row alone. */
 function isCurrent(itemPath: string, pathname: string, search: string): boolean {
   const here = pathname + search;
   if (itemPath.includes("?")) return itemPath === here;

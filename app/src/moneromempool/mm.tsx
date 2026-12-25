@@ -581,7 +581,7 @@ function ForecastRow({ cells, open, onOpen }: { cells: ForecastCell[]; open: Ope
 
 /* ── the page ──────────────────────────────────────────────────────────── */
 
-/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by the door (App.tsx). */
+/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by App.tsx. */
 export default function MoneroMempool({ unlock }: { unlock: number }) {
   const data = useMoneroLive();
   const top = data.blocks[0] ?? null;

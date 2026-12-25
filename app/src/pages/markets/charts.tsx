@@ -19,10 +19,10 @@
  * it; the source/status badge is the caller's job (see SourceBadge in
  * MarketsPage). prefers-reduced-motion disables the mount fade.
  *
- * Cursor tracking, the hover tooltip box, and the crosshair rule are shared
- * with the mempool detail surfaces via @/design/chart-kit — see that module's
- * header for why (this file used to hand-roll the same three things three
- * times over; that duplication is gone now).
+ * Cursor tracking, the hover tooltip box, and the crosshair rule come from
+ * @/design/chart-kit — see that module's header for why (this file used to
+ * hand-roll the same three things three times over; that duplication is gone
+ * now).
  */
 
 import * as React from "react";
@@ -279,8 +279,8 @@ function EmptyBox({
    idiom for exactly this readout, so this matches its sibling rather than
    inventing a third convention; and `ChartTip` derives its own box size from
    its rows, which is precisely the thing that cannot work when the text is
-   written imperatively. `ChartTip` is still what BarSeries and the mempool
-   detail views use, and chart-kit still exports it. */
+   written imperatively. `ChartTip` is still what BarSeries uses, and chart-kit
+   still exports it. */
 
 interface SyncNodes {
   line: React.RefObject<SVGLineElement>;

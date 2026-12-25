@@ -116,8 +116,7 @@ else bad(`getDeviceTier() declared ${tierDecls}× — must be exactly 1 (one sou
  * positive the predicate itself manufactured. Three layers, and the middle one
  * is invisible until you look: a membership test standing in for a gating test,
  * an allowlist entry standing in for a comment-stripping step, and a comment
- * describing deleted code being counted as code. stripComments is
- * verify-memshell.mjs's, which exists for exactly this reason.
+ * describing deleted code being counted as code.
  *
  * WHAT THIS IS AND IS NOT. Even with comments gone it is a text-proximity test:
  * "this file calls setInterval and also names a gating mechanism". It cannot
@@ -157,8 +156,8 @@ const GATE_REFS = /onPageActiveChange|isPageActive|usePageActive|document\.visib
  *
  * It is kept as structure — a file whose gating genuinely cannot be spotted by
  * GATE_REFS belongs here with a one-line reason — but measurement emptied it.
- * All four real timer files (useNodePopulation, ArtBackground, useFreshClock,
- * live-detail) name a mechanism and pass on their own merits, so listing any of
+ * Every real timer file (useNodePopulation, ArtBackground, useFreshClock)
+ * names a mechanism and passes on its own merits, so listing any of
  * them would exempt a file by MEMBERSHIP that the gating test already covers,
  * which is the defect this rewrite exists to remove. The third historical
  * entry, src/data/xmrirish-feed.ts, is no longer evaluated at all once comments
@@ -512,10 +511,9 @@ const ROUTES = ['/', '/live/mempool', '/live/markets', '/live/network', '/monero
 /* ── 7. timer census ─────────────────────────────────────────────────── */
 {
   const { ctx, page } = await open('/');
-  // V7-02: this censused `?v=constellation`, and Classic after that. Both are
-  // gone, so the subject is the mempool page. The claim is the app's, not a
-  // page's — "before v6.0.8 the app armed 21 useTick intervals plus the polls"
-  // — so the ceiling is unchanged.
+  // The mempool page is the subject because it polls the most. The claim is the
+  // app's, not a page's — "before v6.0.8 the app armed 21 useTick intervals plus
+  // the polls" — so the ceiling has outlived three pages at this address.
   await page.goto(base + '/live/mempool?tier=high', { waitUntil: 'load' });
   await page.waitForTimeout(2000);
   const at7 = await page.evaluate(() => location.pathname + location.search);
