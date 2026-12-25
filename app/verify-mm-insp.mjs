@@ -33,7 +33,7 @@
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, coinbaseOf, coinbaseIn, keyOf, ADDRESS, sourceOf, claimRow, QROWS, world, fI, R, boot, LOGS, open, ready, sect, MM_TEXT,
   readRibbon, readField, cellReady, settled, setHidden, expectField, rec, tape, sortOut, painted, rowsOf, strokeOver, browser, same, text, told, reads, answers,
-  again, at, row, laneSays, press, calm, shut, faults, slab, BOX, FOUND, facts, gone, escape, pick, find, asking, poolTx, weightsOf, alike, tiersAt, pause, promise, section, alone, moving, runAll,
+  again, at, row, laneSays, press, calm, shut, faults, slab, BOX, FOUND, facts, gone, escape, pick, find, asking, poolTx, weightsOf, alike, tiersAt, pause, done, promise, section, alone, moving, runAll,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-insp');
@@ -1040,6 +1040,25 @@ section("§10 · privacy — what is opened is in this page's memory and nowhere
   await page.click('[data-mm-copy="id"]');
   full.push(await told(page, '[data-mm-copied="id"]', 'the browser refused'));
   same(full, ['five tracked already · stop one first', 'the browser refused, so nothing was copied', 'the browser refused'], 'a sixth cannot be tracked from here either; and a browser that refuses the clipboard is quoted as refusing');
+  // a timer takes such words away again. Here it is due in the very moment in which the next ones come: after the page
+  // was told of the press, or of the copy, and before it has drawn that. One that the page takes back does not come
+  await page.evaluate(() => {
+    const { setTimeout: set, clearTimeout: clear } = window, write = navigator.clipboard.writeText, due = {};
+    window.setTimeout = (f, ms, ...a) => (ms === 6000 || ms === 4000 ? ((due[ms] = f), -ms) : set(f, ms, ...a));
+    window.clearTimeout = (n) => (n < 0 ? delete due[-n] : clear(n));
+    const fire = (ms) => { const f = due[ms]; delete due[ms]; window.__fired.push(f ? ms : 0); f?.(); };
+    window.__fired = [];
+    window.__waits = () => due[6000] && due[4000];
+    window.__fire = () => {
+      addEventListener('click', () => fire(6000), { once: true });
+      navigator.clipboard.writeText = async (t) => { await new Promise((r) => { set(r); }); try { return await write(t); } finally { void (async () => { for (let i = 0; i < 20; i++) await 0; fire(4000); })(); } };
+    };
+  });
+  const both = async (until) => { await page.click('[data-mm-i-track]'); await page.click('[data-mm-copy="id"]'); await page.waitForFunction(until); await done(page); return [await text(page, '[data-mm-news]'), await text(page, '[data-mm-copied="id"]')]; };
+  const words = [await both(() => window.__waits())];
+  await page.evaluate(() => window.__fire());
+  words.push(await both(() => window.__fired.length === 2));
+  same([...words, await page.evaluate(() => window.__fired)], [...Array(2).fill(['five tracked already · stop one first', 'the browser refused']), [6000, 4000]], 'words that come in the moment in which the ones before them are taken away stay: what the lane says out loud, and what is said of a copy');
   await ctx.close();
 });
 

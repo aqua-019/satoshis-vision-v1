@@ -244,9 +244,10 @@ export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held
   }, [refused, say]);
   React.useEffect(() => {
     if (!news.words) return;
-    const t = window.setTimeout(() => say(""), NEWS_MS);
+    // its own words only: others can have come by then
+    const t = window.setTimeout(() => setNews((n) => (n === news ? { words: "", k: n.k + 1 } : n)), NEWS_MS);
     return () => clearTimeout(t);
-  }, [news, say]);
+  }, [news]);
 
   /** The place in the list whose row was just stopped: the focus goes to the one that takes it. */
   const stopped = React.useRef<number | null>(null);
