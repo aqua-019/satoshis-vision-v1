@@ -232,6 +232,16 @@ const REFUSED = {
   'a link with a port': [(d) => { d.sources[0].href = 'https://github.com:8443/x'; }, `${HREF} has a login or a port in it`],
   'a host that begins like one on the list': [(d) => { d.sources[0].href = 'https://github.com.example.org/x'; }, `${HREF} goes to a host that is not on the list`],
   'a host that ends like one on the list': [(d) => { d.sources[0].href = 'https://evil-github.com/x'; }, `${HREF} goes to a host that is not on the list`],
+  'a link to another account at github.com': [(d) => { d.sources[0].href = 'https://github.com/x/tevador'; }, `${HREF} goes to a GitHub account that is not on the list`],
+  'one to another account at gist.github.com': [(d) => { d.sources[0].href = 'https://gist.github.com/x/tevador'; }, `${HREF} goes to a GitHub account that is not on the list`],
+  'one that climbs out of an account on the list': [(d) => { d.sources[0].href = 'https://github.com/tevador/../x/y'; }, `${HREF} goes to a GitHub account that is not on the list`],
+  'an account on the list in other capitals': [(d) => { d.sources[0].href = 'https://github.com/Tevador/x'; }, `${HREF} goes to a GitHub account that is not on the list`],
+  'a link that ends with its host': [(d) => { d.sources[0].href = 'https://github.com'; }, `${HREF} is not written plainly`],
+  'a link with an empty login': [(d) => { d.sources[0].href = 'https://@github.com/tevador/x'; }, `${HREF} is not written plainly`],
+  'a link with the port that it has anyway': [(d) => { d.sources[0].href = 'https://github.com:443/tevador/x'; }, `${HREF} is not written plainly`],
+  'a repository of another account': [(d) => { d.prs[0].repo = 'x/tevador'; }, 'file.prs[0].repo is at a GitHub account that is not on the list'],
+  'a soft hyphen': [(d) => { d.messages[0].text = 'a\u00adb'; }, 'file.messages[0].text has a character that is not allowed'],
+  'an Arabic letter mark': [(d) => { d.messages[0].text = 'a\u061cb'; }, 'file.messages[0].text has a character that is not allowed'],
   '30 February': [(d) => { d.ready[0].on = '2026-02-30'; }, 'file.ready[0].on is not a day like 2026-12-25'],
   'a day in a 13th month': [(d) => { d.ready[0].on = '2026-13-01'; }, 'file.ready[0].on is not a day like 2026-12-25'],
   'a record twice': [(d) => { d.prs.push(d.prs[3]); }, 'prs has the same record twice'],
@@ -242,7 +252,7 @@ const REFUSED = {
   'a height while `set` is false': [(d) => { d.fork.height = 3_900_000; }, 'fork has a date or a height while set is false'],
   'a fork set without a date': [(d) => { Object.assign(d.fork, { set: true, href: LINK }); }, 'fork is set without a date'],
   'a fork set without a primary source': [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://monero.observer/x' }); }, 'fork is set without a primary source'],
-  'one whose source only begins like a primary one': [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero/../../x/y' }); }, 'fork is set without a primary source'],
+  'one whose source only begins like a primary one': [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero/../../tevador/y' }); }, 'fork is set without a primary source'],
   '200,001 bytes': [() => {}, 'the file has 200001 bytes, allowed 200000', { bytes: 200_001 }],
   'a file older than the last good one': [() => {}, 'checkedAt is older than the last good file', { previous: facts((d) => { d.checkedAt = '2026-12-25T14:21:00Z'; }) }],
   'one with under 70 % of its records': [records(179), 'has far fewer records than the last good file', { previous: facts() }],
@@ -284,6 +294,9 @@ const ALSO_REFUSED = [
   ...having('sources[0].href', 'is not a link', 5),
   ...having('sources[0].href', 'is not a plain https link', `https://github.com/${'x'.repeat(282)}`, 'https://github.com/a b', ...'"\'<>\\^`{|}'.split('').map((mark) => `https://github.com/${mark}`)),
   ...having('sources[0].href', 'has a login or a port in it', 'https://:x@github.com/x'),
+  ...having('sources[0].href', 'is not written plainly', 'https://GitHub.com/tevador/x', 'https://www.eff.org'),
+  ...having('sources[0].href', 'goes to a GitHub account that is not on the list', 'https://github.com/', 'https://github.com//tevador/x', 'https://github.com/tevador/%2E%2e/x/y', 'https://github.com/tevador%2f..%2fx/y', 'https://gist.github.com/tevador/../x/y'),
+  ...having('prs[0].repo', 'is at a GitHub account that is not on the list', 'Tevador/x', 'tevador-x/y'),
   ...['stages', 'decisions', 'changes', 'strength', 'releases'].map((name) => sameTwice(name, 'id')),
   ...['people', 'repos', 'ready'].map((name) => sameTwice(name, 'name')),
   ...['story', 'outside', 'targets', 'meetings'].map(backwards),
@@ -294,21 +307,22 @@ const ALSO_REFUSED = [
   [(d) => { d.messages.at(-1).at = '2026-12-25T16:03:00Z'; }, 'messages[38] is in the future'],
   [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
   [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero-site/x' }); }, 'fork is set without a primary source'],
-  [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/x/y?https://www.getmonero.org/' }); }, 'fork is set without a primary source'],
+  [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/tevador/y?https://www.getmonero.org/' }); }, 'fork is set without a primary source'],
   [() => {}, 'checkedAt is not later than the time given', { newerThan: '2026-12-25T14:20:00Z' }],
 ];
 await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rule`, () => [
   ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
   ALSO_REFUSED.map(([, problem]) => [problem]),
 ]);
-await is('the shape, its limits and patterns, the hosts and the 60 problems at most are those of the named commit', () => {
-  /* the hash of the same tables there. That the lines of the big title may end in a space is said here by
-     the shape, and there by the check */
+await is('the shape, its limits and patterns, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
+  /* the hash of the same tables in scripts/check-core.mjs of aqua-019/irishupdates at commit
+     e6f4da84d12da8e20c16ca1a8e751bbaa829b209. That the lines of the big title may end in a space is said
+     here by the shape, and there by the check */
   const [before, after, ...more] = JSON.stringify(TABLES, (_, v) => (v instanceof RegExp ? String(v) : v)).split(',"edges":true');
   const many = facts((d) => { for (const m of d.messages) Object.assign(m, { who: 5, text: 5 }); });
   return [
     [createHash('sha256').update(before + after).digest('hex'), /"head":\{"t":"object","f":\{"title":\{"t":"list","of":\{[^{}]*$/.test(before), more, problems(many).length],
-    ['9e7a6656935cb5cca6c266576f27a1fca53b57eb82d617885afdaeb7cf28c7f3', true, [], 60],
+    ['dd45b973ede506c30a13ec7fb00e660af553b40776268c1ff36f2d9e4782455a', true, [], 60],
   ];
 });
 
@@ -330,11 +344,13 @@ await is('a problem says where, and never what the file has there', () => {
     d.channels[`${MARK} `] = 1;
     d.story[0].text = `${MARK}<`;
     d.sources[0].href = `https://${MARK}.org/`;
+    d.sources[1].href = `https://github.com/${MARK}/x`;
     d.prs[0].repo = MARK;
+    d.prs[1].repo = `${MARK}/x`;
     d.stages[0].id = `${MARK} `;
   });
   const found = problems(marked);
-  return [[found.length, found.filter((text) => text.includes(MARK))], [7, []]];
+  return [[found.length, found.filter((text) => text.includes(MARK))], [9, []]];
 });
 
 /* ═════════════════════════════════════════════════════════════════════════ */
@@ -397,24 +413,25 @@ await is('numbers that GitHub does not know do not keep the others out', async (
   for (const hour of range(5)) await run(w, hour);
   return [last.map((x) => JSON.parse(w.kept).prs.states[`${MONERO}#${x.number}`]?.state), ['merged', 'merged', 'merged']];
 });
+const MADE_UP = ['tevador/a', 'plowsof/b', 'apple/c'];
 const CROWDED = JSON.stringify(facts((d) => {
-  for (const [i, repo] of ['a/a', 'b/b', 'c/c'].entries()) d.prs[i].repo = repo;
-  for (const i of range(4)) d.repos.push({ ...d.repos[0], name: `More ${i}`, href: `https://github.com/more/${i}`, events: [] });
+  for (const [i, repo] of MADE_UP.entries()) d.prs[i].repo = repo;
+  for (const i of range(4)) d.repos.push({ ...d.repos[0], name: `More ${i}`, href: `https://github.com/cake-tech/${i}`, events: [] });
 }));
 await is('a run asks GitHub 16 times at most: 3 lists, 6 pull requests and 7 repositories', async () => {
   const w = world({ file: CROWDED, lists: {}, others: {} });
   await run(w);
   const asked = github(w);
-  return [[asked.filter((path) => path.endsWith(LIST)), singles(w).length, asked.slice(9)], [['a/a', 'b/b', 'c/c'].map((repo) => repo + LIST), 6, REPOS]];
+  return [[asked.filter((path) => path.endsWith(LIST)), singles(w).length, asked.slice(9)], [MADE_UP.map((repo) => repo + LIST), 6, REPOS]];
 });
 await is('with more repositories among the pull requests than a run asks for lists, the time of the states does not move', async () => {
   const w = world({ file: CROWDED });
-  Object.assign(w.lists, { 'a/a': [], 'b/b': [], 'c/c': [] });
+  Object.assign(w.lists, Object.fromEntries(MADE_UP.map((repo) => [repo, []])));
   const { kept, reply } = await run(w);
   return [[kept.prs.readAt, reply.unread, github(w).filter((path) => path.endsWith(LIST)).length], [null, ['prs'], 3]];
 });
 await is('the last push is asked for only where the address is `https://github.com/<owner>/<name>`', async () => {
-  const others = ['https://github.com/a/b/', 'https://github.com/a/b/tree/main', 'https://github.com/a', 'https://github.com/a/b?x=1', 'https://gist.github.com/a/b'];
+  const others = ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador', 'https://github.com/tevador/b?x=1', 'https://gist.github.com/tevador/b'];
   const w = world({ file: JSON.stringify(facts((d) => { others.forEach((href, i) => { d.repos[i].href = href; }); })) });
   await run(w);
   return [github(w).filter((path) => !path.includes('/issues')), REPOS.slice(others.length)];
@@ -537,8 +554,8 @@ await is('a refused file changes no byte of `facts`, nothing of it is kept, answ
     found.push([JSON.stringify(kept) === good, JSON.stringify(body.facts) === JSON.stringify(kept), how, isDeepStrictEqual(body.file, how), outside]);
   }
   return [found, [
-    [true, true, { readAt: iso(NOW + HOUR), refusedSince: iso(NOW + HOUR), problems: 3 }, true, 0],
-    [true, true, { readAt: iso(NOW + 2 * HOUR), refusedSince: iso(NOW + HOUR), problems: 3 }, true, 0],
+    [true, true, { readAt: iso(NOW + HOUR), refusedSince: iso(NOW + HOUR), problems: 5 }, true, 0],
+    [true, true, { readAt: iso(NOW + 2 * HOUR), refusedSince: iso(NOW + HOUR), problems: 5 }, true, 0],
     [true, true, { readAt: iso(NOW + 3 * HOUR), refusedSince: iso(NOW + HOUR), problems: 1 }, true, 0],
     [false, true, { readAt: iso(NOW + 4 * HOUR), refusedSince: null, problems: 0 }, true, 0],
   ]];
@@ -553,7 +570,7 @@ await is('a file that is older or much smaller than the last good one is refused
 });
 await is('a store that cannot be read: 500, and nothing is asked or written', async () => {
   const found = [];
-  for (const failing of [{ get: () => new Response('', { status: 500 }) }, { get: () => new Response('{') }, { get: () => new Response(JSON.stringify({ result: '{' })) }, 'no address']) {
+  for (const failing of [{ get: () => new Response('', { status: 500 }) }, { get: () => new Response('{') }, { get: () => new Response(JSON.stringify({ result: '{' })) }, { get: () => new Response('{"error":"ERR"}') }, 'no address']) {
     const w = world({ kept: '{"v":1}', ...(failing === 'no address' ? {} : { failing }) });
     if (failing === 'no address') delete process.env.KV_REST_API_URL;
     const { status, reply } = await run(w);
@@ -594,16 +611,13 @@ await is('a run in which only one list answers keeps the state that it brought, 
   kept.prs.states[`${MONERO}#${moved.number}`] = { state: 'merged', updatedAt: iso(NOW) };
   return [[next.status, next.reply.written, next.kept], [200, true, kept]];
 });
-await is('without a good file nothing is written: a store that seems empty may only have failed to say what it holds', async () => {
-  const w = world();
-  const before = (await run(w), w.kept);
+await is('with nothing in the store a refused file writes nothing, and a good one begins', async () => {
   const found = [];
-  for (const file of [EVIL, NEWER]) {
-    Object.assign(w, { file, kept: before, failing: { get: () => new Response('{}') } });
-    const { status, reply } = await run(w, 1);
-    found.push([status, reply.error, w.kept === before]);
+  for (const file of [EVIL, FILE]) {
+    const { status, reply, kept } = await run(world({ file }));
+    found.push([status, reply.error, kept?.file.problems]);
   }
-  return [found, [[500, 'there is no good file', true], [200, undefined, false]]];
+  return [found, [[500, 'there is no good file', undefined], [200, undefined, 0]]];
 });
 await is('of a kept file that does not pass any more nothing is asked for, and it keeps no good one out', async () => {
   const w = world();
@@ -743,6 +757,19 @@ await is('a feed that is made to be slow to read does not hold the run up', asyn
   const slow = '<'.repeat(100 * 1024);
   const { reply, took } = await run(world({ official: atom([{ ...post(1), title: slow }]), observer: rss([item(slow)]) }));
   return [[reply.unread, reply.written, took < 3000], [['official', 'observer'], true, true]];
+});
+await is('a post of 2 MB of unfinished tags is through in under half a second, in a run and at src=getmonero, and the post after it is read', async () => {
+  const found = [];
+  for (const tag of ['<title', '<link href="', '<published>']) {
+    const w = world({ official: `<feed><entry>${tag.repeat(2_090_000 / tag.length)}</entry>${atom([post(1)])}` });
+    const { kept, took } = await run(w);
+    const from = performance.now();
+    const { body } = await read(w, 'src=getmonero&n=5');
+    const waited = performance.now() - from;
+    found.push([kept.news.official.items.map(({ link }) => link), took < 500, body.items.map(({ url }) => url), waited < 500]);
+  }
+  const link = post(1).link;
+  return [found, Array(3).fill([[link], true, [link], true])];
 });
 
 /* ═════════════════════════════════════════════════════════════════════════ */

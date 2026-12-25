@@ -401,6 +401,29 @@ R.group('9 · partial upstream failure must not blank a tier');
   R.ok(dead.statusCode === 500, `a total failure reports 500 (${dead.statusCode})`);
   R.ok(written === null, 'and writes NOTHING — last-good survives, never overwritten with empty');
 
+  /* One tier failed, and the store does not say what it had of it. */
+  const without = async (lost, stored) => {
+    written = null;
+    const tier = (name, rows) => () => { if (name === lost) throw new Error(`github ${name} HTTP 503`); return jsonRes(rows); };
+    stubFetch([
+      ['/pulls?', tier('pulls', PULLS_FIXTURE)],
+      ['/commits?', tier('commits', COMMITS_FIXTURE)],
+      ['/get/', stored],
+      ['/set/', (_u, init) => { written = JSON.parse(init.body); return jsonRes({ result: 'OK' }); }],
+    ]);
+    return callCron({ authorization: 'Bearer s3cret' });
+  };
+  for (const lost of ['pulls', 'commits']) {
+    for (const [name, stored] of [['{"error":"…"} with a 200', () => jsonRes({ error: 'ERR' })], ['an HTTP 500', () => jsonRes({}, false, 500)]]) {
+      const r = await without(lost, stored);
+      R.ok(r.statusCode === 500 && written === null && r.json?.errors?.includes('store read failed'),
+        `no ${lost}, and the store answers ${name}: 500, and nothing is written (${r.statusCode} ${JSON.stringify(r.json?.errors)})`);
+    }
+  }
+  const begun = await without('commits', () => jsonRes({ result: null }));
+  R.ok(begun.statusCode === 200 && written?.pulls.length === 3 && written?.commits.length === 0,
+    `one tier failed and there is no ledger yet: it begins with the other (${begun.statusCode})`);
+
   restoreFetch();
   delete process.env.CRON_SECRET;
   delete process.env.KV_REST_API_URL;
@@ -461,6 +484,46 @@ R.group('12 · V7-00b strictness (OPTIONS/405, unknown param, no exception leak)
   R.ok(thrown.statusCode === 200 && thrown.json?.store === 'error' &&
     !thrown.body.includes('SENSITIVE_UPSTASH_INTERNAL_ERR'),
     'store throw -> fixed note with zero exception message leaked to response body');
+
+  restoreFetch();
+  delete process.env.KV_REST_API_URL;
+  delete process.env.KV_REST_API_TOKEN;
+}
+
+/* ══ 13 · what an answer of the store counts for ══════════════════════ */
+R.group('13 · an answer of the store counts for what it says, and for no more');
+{
+  process.env.KV_REST_API_URL = 'https://stub.upstash.io';
+  process.env.KV_REST_API_TOKEN = 'stub-token';
+  /** What storeRead makes of a 200 with this body. */
+  const read = (body) => {
+    stubFetch([['/get/', () => new Response(body)]]);
+    return core.storeRead('k');
+  };
+
+  /* A job that hears `empty` begins its record anew and writes it over the old one. */
+  const ODD = ['{}', '[]', 'null', '5', '{"error":"ERR"}', '{"result":null,"error":"ERR"}', '{"result":5}', '{"result":{}}'];
+  for (const body of ODD) {
+    const { state, value } = await read(body);
+    R.ok(state === 'error' && value === null, `a 200 with ${body} is an error (got ${state})`);
+  }
+  const none = await read('{"result":null}');
+  R.ok(none.state === 'empty' && none.value === null, `a 200 with {"result":null} is an empty key (got ${none.state})`);
+  const some = await read('{"result":"{\\"a\\":[1]}"}');
+  R.ok(some.state === 'live' && some.value?.a?.[0] === 1, `a stored value is live (got ${some.state})`);
+
+  /* The same for a write: one that is taken as done and was not is lost. */
+  for (const body of ['{"result":"OK"}', '{"result":null}', '{"result":"QUEUED"}', '{"result":"OK","error":"ERR"}', ...ODD]) {
+    stubFetch([['/set/', () => new Response(body)]]);
+    const done = body === '{"result":"OK"}';
+    const { ok } = await core.storeWrite({ a: 1 }, 'k');
+    R.ok(ok === done, `a write that is answered ${body} with a 200 ${done ? 'was done' : 'was not'} (got ${ok})`);
+  }
+
+  /* `fetch` ends the body with its signal, and so does this answer, which has no end of its own. */
+  stubFetch([['/set/', (_u, { signal }) => new Response(new ReadableStream({ start(body) { signal?.addEventListener('abort', () => body.error(signal.reason)); } }))]]);
+  const late = await Promise.race([core.storeWrite({ a: 1 }, 'k', 50), new Promise((done) => { setTimeout(done, 2000, { ok: 'still waiting' }); })]);
+  R.ok(late.ok === false, `a write whose answer does not end is given up in its time (got ${late.ok})`);
 
   restoreFetch();
   delete process.env.KV_REST_API_URL;
