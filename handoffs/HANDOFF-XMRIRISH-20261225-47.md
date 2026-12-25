@@ -119,7 +119,8 @@ Dates of laws and past events stay.
 
 ## 5 · DONE-CRITERIA
 
-- [ ] After A alone, before anything else changed, the section 6 commands exit 0. A block with a lock of `2 ** 64` names it, and the block's other locks beside it.
+- [x] After A alone, before anything else changed, the section 6 commands exit 0. A block with a lock of `2 ** 64` names it, and the block's other locks beside it.
+  - On `aba0648`: every command of section 6 exits 0 (typecheck, build, static, bundle 42 passed, 18 API gates, the ten browser gates). In Chromium 148 on `/live/mempool` at 1,440, 768 and 390 px a block with a lock of `2 ** 64` is named `for good`, with the block's other locks beside it.
 - [ ] `dist/future/index.html` holds the headline, `No date set`, all 14 steps, 31 decisions, 11 cards with their 76 facts and every source, with its style linked. With scripts blocked it can be read and every fold opens, at 390 and 1,440 px. Fails when: one fact of the snapshot's `story`, `decisions`, `changes`, `targets` or `fork` is missing.
 - [ ] It is hydrated with no recoverable error at 390, 768, 1,440 and 1,760 px, and no other page's HTML links its stylesheet or loads the snapshot.
 - [ ] A newer `live` answer replaces the headline, a decision, a card's fact and `Last check` together. An older one, `unavailable`, a 400, a 500, a timeout and broken JSON each change nothing and show no error. Fails when: two versions stand on the page at once.

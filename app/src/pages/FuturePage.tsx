@@ -27,15 +27,18 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "react-router-dom";
 
-import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill } from "@/design/primitives";
+import { PageShell } from "@/layout/PageShell";
+import { Card } from "@/design/primitives";
 import { startVt } from "@/design/viewTransition";
 import { FUTURE_PROTOCOLS, ECOSYSTEM, ROADMAP, AUTOMATION_ROWS, DEV_LAB_PULSES, roadmapStatus, type FutureProtocol } from "./future/data";
 import { ProtocolCard, DevLabPulseCard, MoneroNewsCard } from "./future/cards";
 import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
 import { lazyWithRetry } from "@/nav/usePrefetch";
-import { R } from "../../scripts/routes.mjs";
+import { Clock } from "@/updates/clock";
+import { Top } from "@/updates/Top";
+import { StandingFacts } from "@/updates/useFacts";
+import "@/updates/updates.css";
 
 const OutlookTab = lazyWithRetry(
   "OutlookTab",
@@ -211,14 +214,18 @@ export function FuturePage() {
   }, []);
 
   return (
-    <PageShell width="wide">
-      <Crumbs path={R.FUTURE} status="FCMP++ stressnet live" />
-      <PageHeader
-        kicker="Roadmap · what is landing, what runs today, what comes after"
-        title='The protocol is <em style="color:var(--p-50);text-shadow:var(--glow-soft-p);font-style:normal">still being forged</em>.'
-        sub="Open any protocol for the deep dive — status, math, simulators, and the canonical community sources it stays synced against."
-        right={<><Pill tone="acc" dot>{FUTURE_PROTOCOLS.length} protocols</Pill><Pill>1 live beta</Pill></>}
-      />
+    <PageShell width="wide" className="upd">
+      <div className="u-page">
+        <StandingFacts>
+          <Clock>
+            <div className="u-wrap">
+              <Top />
+            </div>
+          </Clock>
+        </StandingFacts>
+      </div>
+
+      <div className="u-under u-wrap">
 
       {/* roadmap rail — KEPT as the section landing. It is the spine every
           band below hangs off, and the "landing next" band derives its
@@ -343,6 +350,8 @@ export function FuturePage() {
           ))}
         </div>
       </Card>
+      </div>
+
       </div>
 
       {shownP ? <ProtoPopup p={shownP} open={!!openP} onClose={closeProtocol} morphed={morph === shownP.id} /> : null}

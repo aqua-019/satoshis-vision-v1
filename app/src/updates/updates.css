@@ -1,0 +1,158 @@
+/*
+ * updates.css — the Updates page's own stylesheet. It comes with the page's script and is linked in the page's static file
+ * (scripts/prerender.mjs), never on another page. Every rule stands under `.upd`, the page's root. What is new on the page is in
+ * `.u-page` and has the mockup's palette (docs/v7-mockups/updates.html); the rail and the Outlook under it have the site's own
+ * look, on the same ground. The fonts are the site's.
+ */
+
+.upd {
+  --bg: oklch(11.6% 0.003 285.9); /* ground */
+  /* what the site's page box keeps free at its edges, and this page does not */
+  --in-y: 18px;
+  --in-x: var(--pad-main);
+  gap: 0;
+  width: auto;
+  max-width: none;
+  margin: calc(-1 * var(--in-y)) calc(-1 * var(--in-x));
+  padding: 0;
+  background: var(--bg);
+}
+.upd .u-wrap {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+}
+.upd .u-page {
+  --sf: oklch(16% 0.004 285.9); /* cards */
+  --tx: oklch(95.4% 0.014 78.3); /* text, marks, what is chosen */
+  --mut: rgba(245, 239, 230, 0.68);
+  --low: rgba(245, 239, 230, 0.56);
+  --line: rgba(245, 239, 230, 0.13);
+  --d: oklch(69.6% 0.204 43.5); /* not decided, at risk */
+  --ac: oklch(75.3% 0.166 52); /* the same on small text and lines */
+  --trk: oklch(90.9% 0.061 62.9); /* the same as text */
+  --g: oklch(77.2% 0.193 151.8); /* done, in place */
+  --g2: oklch(91.4% 0.145 155.1); /* the same as text */
+  --dim: oklch(65.4% 0.014 156.8); /* marks at rest */
+  --ease: cubic-bezier(0.165, 0.84, 0.44, 1);
+  color: var(--tx);
+  font: 15px/1.5 var(--f-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.upd :where(.u-page *, .u-page *::before, .u-page *::after) {
+  box-sizing: border-box;
+}
+.upd :where(.u-page :is(h1, h2, h3, p, ul, ol, li, dl, dt, dd, figure)) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upd :where(.u-page button) {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.upd :where(.u-page :is(a, button, summary)) {
+  transition:
+    color 0.2s linear,
+    background-color 0.2s linear,
+    box-shadow 0.2s linear;
+}
+.upd .u-page :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.upd .u-mono {
+  font: 500 12px/1.3 var(--f-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.upd .u-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the first screen */
+.upd .u-top {
+  padding: 22px 0 14px;
+}
+.upd .u-top h1 {
+  font: italic 400 clamp(30px, 3.3vw, 44px) / 1.06 var(--f-serif);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.upd .u-top em {
+  font-weight: 700;
+}
+.upd .u-verdict {
+  display: flex;
+  align-items: baseline;
+  gap: 0 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.upd .u-verdict .u-mono {
+  color: var(--low);
+}
+.upd .u-verdict b {
+  color: var(--ac);
+  font: 600 26px/1.1 var(--f-sans);
+  letter-spacing: -0.01em;
+}
+.upd .u-verdict > span:last-child {
+  color: var(--mut);
+  font-size: 14px;
+}
+.upd .u-asof {
+  margin-top: 12px;
+  color: var(--low);
+}
+.upd .u-asof b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.upd .u-asof span {
+  white-space: nowrap;
+}
+.upd .u-asof .u-late {
+  color: var(--trk);
+}
+
+/* the rail and the Outlook, in the site's own look */
+.upd .u-under {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  padding-block: 34px 64px;
+}
+
+@media (max-width: 1279px) {
+  .upd {
+    --in-y: 16px;
+    --in-x: 18px;
+  }
+}
+@media (max-width: 768px) {
+  .upd {
+    --in-y: 12px;
+    --in-x: 14px;
+  }
+}
+@media (max-width: 479px) {
+  .upd {
+    --in-y: 10px;
+    --in-x: 12px;
+  }
+}

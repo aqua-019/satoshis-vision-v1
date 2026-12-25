@@ -73,18 +73,26 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
-// The mempool page's stylesheet comes with its script, which is too late for the
-// first paint of its static page: that one file links it, after the site's own,
-// and no other file does. The address is written as Vite's loader writes it, which
-// looks for exactly that before it fetches a script's stylesheet.
+// Two pages have a stylesheet of their own, the mempool page and the Updates page.
+// It comes with the page's script, which is too late for the first paint of its
+// static file: that one file links it, after the site's own, and no other file does.
+// The address is written as Vite's loader writes it, which looks for exactly that
+// before it fetches a script's stylesheet.
 const LINK_RE = /<link rel="stylesheet"[^>]*>/g;
-const sheets = readdirSync(join(dist, "assets")).filter((f) => /^mm-.*\.css$/.test(f));
-if (sheets.length !== 1 || shell.match(LINK_RE)?.length !== 1) {
-  console.error(`prerender: expected one stylesheet of the mempool page and one link of the site's own, found [${sheets}] and ${shell.match(LINK_RE)?.length ?? 0}`);
+const assets = readdirSync(join(dist, "assets"));
+const own = {
+  [R.LIVE_MEMPOOL]: assets.filter((f) => /^mm-.*\.css$/.test(f)),
+  [R.FUTURE]: assets.filter((f) => /^FuturePage-.*\.css$/.test(f)),
+};
+const links = shell.match(LINK_RE)?.length ?? 0;
+if (links !== 1 || Object.values(own).some((sheets) => sheets.length !== 1)) {
+  console.error(`prerender: expected one link of the site's own stylesheet and one sheet of each page that has its own, found ${links} and ${JSON.stringify(own)}`);
   process.exit(1);
 }
 const shellOf = (route) =>
-  route === R.LIVE_MEMPOOL ? shell.replace(LINK_RE, (own) => `${own}\n    <link rel="stylesheet" crossorigin href="/assets/${sheets[0]}">`) : shell;
+  Object.hasOwn(own, route)
+    ? shell.replace(LINK_RE, (link) => `${link}\n    <link rel="stylesheet" crossorigin href="/assets/${own[route][0]}">`)
+    : shell;
 
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
