@@ -604,6 +604,9 @@ export function usePayouts(record: RecordFeed<BlockRecRow> | null, list: readonl
   };
   const now = React.useRef(send);
   now.current = send;
+  // sent before the list was here, it was of the block that the list then has there
+  const there = failed && listed(failed.height)?.hash;
+  if (failed && failed.hash === undefined && there) setFailed({ ...failed, hash: there });
   const missed = of !== null && failed?.height === of.height && (listed(of.height)?.hash ?? failed.hash) === failed.hash ? failed.at : null;
   const due = near && of !== null && !busy && missed === null && !mine ? of.height : null;
   React.useEffect(() => {

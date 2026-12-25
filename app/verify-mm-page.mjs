@@ -270,10 +270,10 @@ export async function boot(name) {
   ({ browser, engine } = await launchChromium());
   R.info(`engine: ${engine} · base ${BASE}`);
 }
-export const LOGS = [];   // every ?mm=1 load, for §11
+export const LOGS = [];   // every load of the page, for §11
 
-/** `before`: what is done with the page before it is asked for. */
-export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
+/** `before`: what is done with the page before it is asked for. `mm: false`: another page of the site. */
+export async function open(w, { qs = '', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const log = { qs, reqs: [], console: [], errors: [] };

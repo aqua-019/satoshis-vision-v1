@@ -1,5 +1,5 @@
 /* verify-mm-pics.mjs — browser gate for what MM-5b (XMRIRISH-20261223-40) added to the
-   MoneroMempool page behind `?mm=1`: the six pictures of a transaction, what the transactions
+   MoneroMempool page: the six pictures of a transaction, what the transactions
    of a block weigh and what it paid out, since when each pending one waits, and the strata's
    line for the one that was tracked last.
    Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm-pics.mjs
@@ -857,7 +857,7 @@ const OLDEST = id(964), KINDS = (() => {
 })();
 /** Opens the sheet of one by its address, and waits for its rings if it has any. */
 const given1 = async ({ raw, heights, known }, o = {}) => {
-  const w = world({ known: { ...known } }), p = await go(w, { qs: `?mm=1&tx=${raw.txid}`, reduce: true, init: () => {}, ...o });
+  const w = world({ known: { ...known } }), p = await go(w, { qs: `?tx=${raw.txid}`, reduce: true, init: () => {}, ...o });
   await p.page.waitForSelector(GIVEN);
   if (heights) await p.page.waitForFunction(() => /^\d+ ages/.test(document.querySelector('[data-mm-i="ages"]')?.textContent ?? ''));
   return { w, ...p };
@@ -895,7 +895,7 @@ section('§13 · everything the node gave — each field as the answer has it, a
 }), ...[[1440, 900], [390, 844]].map(([width, height]) => async ({ same }) => {
   // it is open while the read of the ages is under way
   const [ages, send] = promise(), kind = KINDS[3], w = world({ known: { ...kind.known }, wait: { [`decoys/${OLDEST}`]: ages } });
-  const { ctx, page } = await go(w, { qs: `?mm=1&tx=${OLDEST}`, reduce: true, width, height, init: () => {} });
+  const { ctx, page } = await go(w, { qs: `?tx=${OLDEST}`, reduce: true, width, height, init: () => {} });
   await page.waitForSelector(GIVEN);
   await unfold(page);
   await pause(page);

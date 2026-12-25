@@ -1,5 +1,5 @@
 /* verify-mm-insp.mjs — browser gate for what MM-4 (XMRIRISH-20261222-36) added to the
-   MoneroMempool page behind `?mm=1`: the inspector, who mined each block, and the three
+   MoneroMempool page: the inspector, who mined each block, and the three
    flaws it took out of the page's reads.
    Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm-insp.mjs
 
@@ -626,7 +626,7 @@ section('§6 · a mined block — its rows, what nobody recorded, and one read',
       mined: { [H - 2]: LISTED, [EMPTY]: [] },
       over: { [EMPTY]: { tx_count: 0, reward: 6e11, block_weight: 98 }, [PEN]: { tx_count: 5, reward: 6e11 + 2_100_000_000 - 90_000_000, block_weight: 310_000 } },
     });
-    const { ctx, page } = await open(w, { mm: true });
+    const { ctx, page } = await open(w);
     await page.waitForSelector(slab(H - 2), { timeout: 15_000 });
     await answers(page, w, 2);
     await press(page, slab(H - 2));
@@ -1562,22 +1562,22 @@ const naming = async (page, log, ...ids) => {
 };
 section('§17 · the address and the history — what an address names is opened, and only an opened block is written there',
   ...[
-    ['a block by its height is opened, with the focus on its heading, and asked for', both('', `&block=${H - 3}`), ['block', FIRM(H - 3), null, true], [`block/${H - 3}`, `block/${H - 3}/weights`]],
-    ['a transaction by its id too: as a key, in capitals, in the path, and before a block', [[1440, '', `&tx=${OURS}`], [390, '', `&tx=${OURS.toUpperCase()}`], ...both(`/tx/${OURS}`, ''), ...both('', `&block=${H - 3}&tx=${OURS}`)], ['tx', 'Mined', 955, true], [`tx/${OURS}`, `decoys/${OURS}`]],
-    ['a malformed id counts as not there, as a key and in the path: the block beside it is opened', [[1440, '', `&tx=${OURS.slice(1)}&block=${H - 3}`], [390, '/tx/abc', `&block=${H - 3}`]], ['block', FIRM(H - 3), null, true], [`block/${H - 3}`, `block/${H - 3}/weights`]],
-    ['with nothing else, or a height that is none, nothing is opened and nothing is asked for', [[1440, '', '&tx=abc'], [390, '/tx/abc', ''], [1440, '', '&block=12a']], [null, null, null, false], []],
-    ['a height that is not mined yet: it says so, and asks for nothing', both('', `&block=${UNMINED}`), ['block', `Block ${fI(UNMINED)}`, null, true], [], { say: ['ahead', `not mined yet · the tip is ${fI(H)} · block +5`], first: 'chain' }],
-    ['…and where the page does not know yet how far the chain is it asks for it at once, like for any other, and says the same as soon as it does', both('', `&block=${UNMINED}`), ['block', `Block ${fI(UNMINED)}`, null, true], [`block/${UNMINED}`], { say: ['ahead', `not mined yet · the tip is ${fI(H)} · block +5`], first: 'block' }],
-    ['a height for which the node gives no block: it says so, and offers to ask again', both('', `&block=${FAR}`), ['block', `Block ${fI(FAR)} engraved`, null, true], [`block/${FAR}`], { ask: ['block', 'read it againthe node gave no block for this height · again in 15 s'] }],
-    ["an id that no node knows is asked for as find does it, as a transaction and as a block's hash, and answered in find's words", [[1440, '', `&tx=${STRANGER}`], [390, `/tx/${STRANGER}`, '']], ['tx', "Not in this node's pool", 999, true], [`tx/${STRANGER}`, `block/${STRANGER}`], { ask: ['tx', 'read it againno transaction or block with this id at the node · again in 15 s'] }],
-    ["a block's hash: the block is opened, and the address names its height from then on", [[390, '', `&tx=${HASH4}`], [1440, `/tx/${HASH4}`, '']], ['block', FIRM(H - 4), null, true], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`], { to: `?mm=1&block=${H - 4}` }],
-    ['one in the pool is asked for at once as well, because the address has named it already', both('', `&tx=${id(1)}`), ['tx', 'Pending', 1, true], [`tx/${id(1)}`, `decoys/${id(1)}`]],
+    ['a block by its height is opened, with the focus on its heading, and asked for', both('', `block=${H - 3}`), ['block', FIRM(H - 3), null, true], [`block/${H - 3}`, `block/${H - 3}/weights`]],
+    ['a transaction by its id too: as a key, in capitals, in the path, and before a block', [[1440, '', `tx=${OURS}`], [390, '', `tx=${OURS.toUpperCase()}`], ...both(`/tx/${OURS}`, ''), ...both('', `block=${H - 3}&tx=${OURS}`)], ['tx', 'Mined', 955, true], [`tx/${OURS}`, `decoys/${OURS}`]],
+    ['a malformed id counts as not there, as a key and in the path: the block beside it is opened', [[1440, '', `tx=${OURS.slice(1)}&block=${H - 3}`], [390, '/tx/abc', `block=${H - 3}`]], ['block', FIRM(H - 3), null, true], [`block/${H - 3}`, `block/${H - 3}/weights`]],
+    ['with nothing else, or a height that is none, nothing is opened and nothing is asked for', [[1440, '', 'tx=abc'], [390, '/tx/abc', ''], [1440, '', 'block=12a']], [null, null, null, false], []],
+    ['a height that is not mined yet: it says so, and asks for nothing', both('', `block=${UNMINED}`), ['block', `Block ${fI(UNMINED)}`, null, true], [], { say: ['ahead', `not mined yet · the tip is ${fI(H)} · block +5`], first: 'chain' }],
+    ['…and where the page does not know yet how far the chain is it asks for it at once, like for any other, and says the same as soon as it does', both('', `block=${UNMINED}`), ['block', `Block ${fI(UNMINED)}`, null, true], [`block/${UNMINED}`], { say: ['ahead', `not mined yet · the tip is ${fI(H)} · block +5`], first: 'block' }],
+    ['a height for which the node gives no block: it says so, and offers to ask again', both('', `block=${FAR}`), ['block', `Block ${fI(FAR)} engraved`, null, true], [`block/${FAR}`], { ask: ['block', 'read it againthe node gave no block for this height · again in 15 s'] }],
+    ["an id that no node knows is asked for as find does it, as a transaction and as a block's hash, and answered in find's words", [[1440, '', `tx=${STRANGER}`], [390, `/tx/${STRANGER}`, '']], ['tx', "Not in this node's pool", 999, true], [`tx/${STRANGER}`, `block/${STRANGER}`], { ask: ['tx', 'read it againno transaction or block with this id at the node · again in 15 s'] }],
+    ["a block's hash: the block is opened, and the address names its height from then on", [[390, '', `tx=${HASH4}`], [1440, `/tx/${HASH4}`, '']], ['block', FIRM(H - 4), null, true], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`], { to: `?block=${H - 4}` }],
+    ['one in the pool is asked for at once as well, because the address has named it already', both('', `tx=${id(1)}`), ['tx', 'Pending', 1, true], [`tx/${id(1)}`, `decoys/${id(1)}`]],
   ].map(([words, addresses, want, asks, { say, ask, to, first } = {}]) => async ({ same }) => {
     const each = [];
     for (const [width, path, keys] of addresses) {
       // `first`: which of two answers has come before the other, where that matters. The page's own script waits for the chain's, or the chain's for the block's
       const [held, send] = promise(), w = world({ known: { ...KNOWN }, wait: first === 'block' ? { chain: held } : undefined });
-      const { ctx, page, log } = await open(w, { width, height: 844, reduce: true, path: AT + path, qs: `?mm=1${keys}`, before: first && ((page) => {
+      const { ctx, page, log } = await open(w, { width, height: 844, reduce: true, path: AT + path, qs: keys && `?${keys}`, before: first && ((page) => {
         page.on('response', (r) => { if (new URL(r.url()).pathname === `/api/xmr/${first === 'chain' ? 'blocks' : asks[0]}`) send(); });
         return first === 'chain' ? page.route('**/assets/mm-*.js', (r) => held.then(() => r.continue())) : null;
       }) });
@@ -1588,10 +1588,10 @@ section('§17 · the address and the history — what an address names is opened
       each.push([got, sel ? await told(page, sel, (say ?? ask)[1]) : null, await pause(page, 100).then(() => w.asked), await steps(page)]);
       await ctx.close();
     }
-    same(each, addresses.map(([, path, keys]) => [want, (say ?? ask)?.[1] ?? null, asks, [0, to ?? `${path}?mm=1${keys}`]]), `${words} (at 1440 and 390 px)`);
+    same(each, addresses.map(([, path, keys]) => [want, (say ?? ask)?.[1] ?? null, asks, [0, to ?? path + (keys && `?${keys}`)]]), `${words} (at 1440 and 390 px)`);
   }),
   ...[1440, 390].map((width) => async ({ same }) => {
-    const KEYS = '?range=1d&mm=1&a=%2F&b=1&b=2', w = world({ known: { ...KNOWN } });
+    const KEYS = '?range=1d&a=%2F&b=1&b=2', w = world({ known: { ...KNOWN } });
     const { ctx, page, log } = await open(w, { width, height: 844, qs: `${KEYS}#here` });
     await ready(page);
     const by = width > 700 ? 60 : 200;
@@ -1629,7 +1629,7 @@ section('§17 · the address and the history — what an address names is opened
     await ctx.close();
   }),
   async ({ same }) => {
-    const w = world({ mined: { [H]: LISTED }, known: { ...KNOWN, ...Object.fromEntries(LISTED.map((x) => [`tx/${x}`, txIn(x, H)])) } }), Q = '?mm=1&k=v';
+    const w = world({ mined: { [H]: LISTED }, known: { ...KNOWN, ...Object.fromEntries(LISTED.map((x) => [`tx/${x}`, txIn(x, H)])) } }), Q = '?k=v';
     const { ctx, page, log } = await open(w, { qs: Q });
     await ready(page);
     for (const n of [101, 201]) await press(page, `${row(n)} [data-mm-act]`);
@@ -1648,7 +1648,7 @@ section('§17 · the address and the history — what an address names is opened
   },
   async ({ same }) => {
     // one that came with the address stays in it, whatever comes in, until it is closed or something else is opened
-    const w = world({ known: { ...KNOWN } }), path = `/tx/${OURS}`, Q = '?mm=1&k=v', heads = [];
+    const w = world({ known: { ...KNOWN } }), path = `/tx/${OURS}`, Q = '?k=v', heads = [];
     const { ctx, page, log } = await open(w, { path: AT + path, qs: Q });
     await shows(page, 'Mined', 8000);
     page.on('request', (r) => heads.push(r.allHeaders().then((h) => JSON.stringify(h), () => '')));
@@ -1662,7 +1662,7 @@ section('§17 · the address and the history — what an address names is opened
     await ctx.close();
   },
   async ({ same }) => {
-    const w = world({ known: { ...KNOWN } }), Q = '?mm=1&k=v';
+    const w = world({ known: { ...KNOWN } }), Q = '?k=v';
     const a = await open(w, { path: `${AT}/tx/${OURS}`, qs: Q });
     await shows(a.page, 'Mined', 8000);
     await ready(a.page);
@@ -1692,22 +1692,17 @@ section('§17 · the address and the history — what an address names is opened
     await ready(page);
     const link = (href) => page.evaluate((href) => { const a = Object.assign(document.createElement('a'), { href, textContent: 'go' }); document.querySelector('.mm').append(a); a.click(); a.remove(); }, href);
     const got = [], look = async (title) => got.push(title ? (await shows(page, title)).slice(1) : (await gone(page), null));
-    await link(`${AT}?mm=1&block=${H - 2}`); await look(FIRM(H - 2));
-    await link(`${AT}/tx/${OURS}?mm=1`); await look('Mined');
+    await link(`${AT}?block=${H - 2}`); await look(FIRM(H - 2));
+    await link(`${AT}/tx/${OURS}`); await look('Mined');
     await go(page, -1); await look(FIRM(H - 2));
     await go(page, -1); await look(null);
     const quiet = await page.evaluate(() => [document.querySelector('.sr-only[role="status"][aria-atomic="true"]:not(.mm *)').textContent, document.querySelectorAll('[data-mm-root]').length]);
-    await link(`${AT}/tx/${OURS}`);
-    await page.waitForSelector('.mm', { state: 'detached' });
-    await page.waitForSelector('h1:has-text("Transaction")', { state: 'attached' });
-    await go(page, -1);
-    await ready(page);
-    same([got, quiet, await page.$('[data-mm-insp]')], [[[FIRM(H - 2), null, true], ['Mined', 955, true], [FIRM(H - 2), null, true], null], ['', 1], null], 'a link inside the site opens what it names without another page being announced, and back goes the same way. One without the key is the old page, and back from there is this one');
+    same([got, quiet, await page.$('[data-mm-insp]')], [[[FIRM(H - 2), null, true], ['Mined', 955, true], [FIRM(H - 2), null, true], null], ['', 1], null], 'a link inside the site opens what it names without another page being announced, and back goes the same way');
     await ctx.close();
   },
   async ({ same }) => {
     const w = world({ known: { ...KNOWN, [`tx/${OURS}`]: 500, [`block/${STRANGER}`]: 500 } }), FAILED = 'read it againthe read failed', NONE = 'read it againno transaction or block with this id at the node', got = [];
-    const a = await open(w, { qs: `?mm=1&tx=${OURS}` }), b = await open(w, { qs: `?mm=1&tx=${STRANGER}` });
+    const a = await open(w, { qs: `?tx=${OURS}` }), b = await open(w, { qs: `?tx=${STRANGER}` });
     for (const { page, log } of [a, b]) { log.lookups = true; got.push(await told(page, ASK, `${FAILED} · again in 15 s`, 8000)); }
     Object.assign(w.known, { [`tx/${OURS}`]: txIn(OURS, H - 1), [`block/${STRANGER}`]: 404 });
     for (const { page } of [a, b]) { await at(page, 16); got.push(await told(page, ASK, FAILED)); await enter(page, `${ASK} button`); }
@@ -1722,7 +1717,7 @@ section('§17 · the address and the history — what an address names is opened
     const X = `tx/${id(1)}`, got = [], WHY = [[500, 'the read failed'], [404, 'this node knows it neither in its pool nor in a block']];
     for (const [word, why] of WHY) {
       const [held, send] = promise(), w = world({ known: { ...KNOWN, [X]: word }, wait: { [X]: held } });
-      const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${id(1)}` });
+      const { ctx, page, log } = await open(w, { qs: `?tx=${id(1)}` });
       log.lookups = true;
       const said = [(await shows(page, 'Pending', 8000))[1]];
       send();
@@ -1740,7 +1735,7 @@ section('§17 · the address and the history — what an address names is opened
   },
   async ({ same }) => {
     const [held, send] = promise(), w = world({ known: { ...KNOWN }, wait: { [`block/${HASH4}`]: held } });
-    const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${HASH4}` });
+    const { ctx, page, log } = await open(w, { qs: `?tx=${HASH4}` });
     log.lookups = true;
     await ready(page);
     await askedFor(page, w, 2);
@@ -1755,7 +1750,7 @@ section('§17 · the address and the history — what an address names is opened
   },
   async ({ same }) => {
     const [held, send] = promise(), [script, load] = promise(), w = world({ known: { ...KNOWN }, wait: { [`block/${HASH4}`]: held } });
-    const { ctx, page, log } = await open(w, { qs: `?mm=1&tx=${HASH4}` });
+    const { ctx, page, log } = await open(w, { qs: `?tx=${HASH4}` });
     log.lookups = true;
     await ready(page);
     await askedFor(page, w, 2);
@@ -1770,7 +1765,7 @@ section('§17 · the address and the history — what an address names is opened
     await page.goBack();
     const back = [await shows(page, FIRM(H - 4)), await here()];
     load();
-    same([left, back, w.asked], [['/learn', 1, 2, false], [['block', FIRM(H - 4), null, true], [`/live/mempool?mm=1&block=${H - 4}`, 0, 2, true]], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`]], 'the same while the script of that page is on its way and this one is still there, hidden: its address is left alone, and back opens the block that the id is of');
+    same([left, back, w.asked], [['/learn', 1, 2, false], [['block', FIRM(H - 4), null, true], [`/live/mempool?block=${H - 4}`, 0, 2, true]], [`tx/${HASH4}`, `block/${HASH4}`, `block/${H - 4}/weights`]], 'the same while the script of that page is on its way and this one is still there, hidden: its address is left alone, and back opens the block that the id is of');
     await ctx.close();
   },
   async ({ same }) => {
@@ -1806,7 +1801,7 @@ await sect(async () => {
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text)) && !(c.url.endsWith('/weights') && / status of 404 /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
-  const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(JSON.stringify(l.boot)).slice(0, 160));
+  const boots = LOGS.filter((l) => !(l.boot?.mode === 'hydrate' && l.boot.recoverable.length === 0)).map((l) => String(JSON.stringify(l.boot)).slice(0, 160));
   R.ok(hyd.length === 0 && boots.length === 0, `no hydration warning and nothing recovered on any of ${LOGS.length} loads`, [...hyd, ...boots].slice(0, 2).join(' | '));
 });
 

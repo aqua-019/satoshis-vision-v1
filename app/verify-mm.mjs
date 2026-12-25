@@ -1,10 +1,10 @@
-/* verify-mm.mjs — browser gate for the MoneroMempool page behind `?mm=1`
+/* verify-mm.mjs — browser gate for the MoneroMempool page
    (MM-1, XMRIRISH-20261221-24, item 16).
    Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm.mjs
 
    Sections:
-     §1  the door — no key is Classic and never fetches the new chunk; only `?mm=1`
-         opens the page, at both of its paths; nothing links to the key
+     §1  the address — the page stands at each of its own, taken over from its static
+         file; `mm=1` and an old `?v=` change nothing, and nothing knows the key
      §2  the eight strip figures equal the fixture
      §3  the thirteen slabs equal the fixture, each mined one with who mined it and
          how that is known; each slab is one button, and the ribbon one Tab stop
@@ -14,12 +14,12 @@
          the session audit is read once and wins over the recorded one
      §7  reduced motion: nothing is ever transformed, and the ribbon still moves
      §8  item 6 — unlisted, failed, stale with its age, expired
-     §9  cost per tab — what the page adds to Classic's requests, its cadence,
+     §9  cost per tab — what the page reads that no other page does, its cadence,
          and nothing at all while the tab is hidden
      §10 no text under 12 px and no sideways overflow, at 390 and 1440
      §11 hygiene — no other host, no console error, no hydration warning (runs last)
    and, for the projected block (MM-2, XMRIRISH-20261221-31):
-     §12 no left rail in anything React renders for `?mm=1`; one row or two
+     §12 no left rail, in the static file or in anything React renders; one row or two
      §13 the cell at rest equals this gate's arithmetic, on the canvas as well
      §14 a pool past the limit, and a block 1 past the median
      §15 an arrival: exactly the mined ids the field knew fly
@@ -33,10 +33,10 @@
    serves. `Date.now` is pinned with Playwright's clock so every age the page
    prints is a known number; timers keep running.
 
-   WHAT THIS GATE CANNOT SEE: the first paint of the STATIC document. The server
-   sends Classic's prerendered page for this address too, rail and all, and the
-   bundle clears it before React renders; §12 starts at that moment. Also whether the composition looks right (that was done
-   by rendering and looking); the live node's answers (the model gate,
+   WHAT THIS GATE CANNOT SEE: the static file with scripts off (`verify-nojs`)
+   and its takeover at every address and width (`verify-hydrate` §5b). Also
+   whether the composition looks right (that was done by rendering and
+   looking); the live node's answers (the model gate,
    verify-mm-model, walks the wire shapes); and the one-second page clock
    while the tab is hidden — §9 proves no READ runs then, and the clock's own
    stop-on-hide is the same `onPageActiveChange` call the readers use. */
@@ -85,25 +85,8 @@ const expectMined = (i, agg = 'median') => {
   };
 };
 
-/* ══ §1 · the door ════════════════════════════════════════════════════════ */
-R.group('§1 · the door — `?mm=1` and only that value');
-await sect(async () => {
-  const { ctx, page, log } = await open(world(), { qs: '', mm: false });
-  await page.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15_000 });
-  await page.waitForTimeout(800);
-  const boot = await page.evaluate(() => window.__XMR_BOOT__);
-  R.ok(await page.$('[data-mm-root]') === null && chunkReqs(log).length === 0,
-    'no key: Classic renders and the new chunk is never requested', chunkReqs(log).join(' '));
-  R.ok(boot?.mode === 'hydrate' && boot.recoverable.length === 0, `no key: Classic still hydrates its prerendered markup (mode ${boot?.mode}, ${boot?.recoverable?.length} recoverable)`);
-  await ctx.close();
-});
-for (const qs of ['?mm=0', '?mm=true', '?mm=', '?mm=1x', '?MM=1']) await sect(async () => {
-  const { ctx, page, log } = await open(world(), { qs, mm: false });
-  await page.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15_000 });
-  await page.waitForTimeout(500);
-  R.ok(await page.$('[data-mm-root]') === null && chunkReqs(log).length === 0, `${qs}: Classic, and no request for the new chunk`);
-  await ctx.close();
-});
+/* ══ §1 · the address ═════════════════════════════════════════════════════ */
+R.group('§1 · the address — the page stands at each of its own, whatever else the query has');
 await sect(async () => {
   const w = world();
   const { ctx, page, log } = await open(w);
@@ -111,9 +94,8 @@ await sect(async () => {
   const boot = await page.evaluate(() => window.__XMR_BOOT__);
   const ch = chunkReqs(log);
   R.ok(ch.filter((u) => /\.js/.test(u)).length === 1 && ch.filter((u) => /\.css/.test(u)).length === 1,
-    `?mm=1: the page comes from its own chunk and stylesheet (${ch.map((u) => u.split('/').pop()).join(', ')})`);
-  R.ok(boot?.mode === 'render' && boot.recoverable.length === 0, `?mm=1: booted with createRoot, nothing to mismatch (mode ${boot?.mode}, ${boot?.recoverable?.length} recoverable)`);
-  R.ok(await page.$('.mem-view') === null && await page.$('.mp-shell') === null, '?mm=1: no Classic markup is left on the page');
+    `the page comes from its own chunk and stylesheet, each asked for once (${ch.map((u) => u.split('/').pop()).join(', ')})`);
+  R.ok(boot?.mode === 'hydrate' && boot.recoverable.length === 0, `its static file is taken over, with nothing to mismatch (mode ${boot?.mode}, ${boot?.recoverable?.length} recoverable)`);
   const h1 = await page.$$eval('h1', (els) => els.map((e) => ({ t: e.textContent.trim(), sr: e.classList.contains('sr-only') })));
   R.ok(h1.length === 1 && h1[0].t === 'MoneroMempool' && h1[0].sr, `the one <h1> is sr-only and reads "MoneroMempool" (${JSON.stringify(h1)})`);
   const palette = await page.evaluate(() => getComputedStyle(document.querySelector('.mm')).getPropertyValue('--t1').trim());
@@ -121,39 +103,35 @@ await sect(async () => {
   await ctx.close();
 });
 const TX = hex('a'), NAMED = [['', ''], ['', `block=${H - 3}`], ['', `tx=${TX}`], [`/tx/${TX}`, '']];
-/** What stands at `path` and with the page's own `keys`, with `mm=1` or without. */
-const stands = async (path, keys, mm) => {
-  const w = world({ over: { [H - 3]: { nonce: 7, major_version: 16, minor_version: 16 } }, known: { [`tx/${TX}`]: txIn(TX, H - 3), [`block/${H - 3}/weights`]: weightsOf(H - 3, MINED_IDS.map(() => [2_000, 20_000])) } }), qs = [mm && 'mm=1', keys].filter(Boolean).join('&');
-  const { ctx, page, log } = await open(w, { path: `/live/mempool${path}`, qs: qs && `?${qs}`, mm });
-  await page.waitForSelector(mm ? (keys || path ? '[data-mm-heading]' : '[data-mm-root]') : path ? 'h1:has-text("Transaction")' : '.mem-view[data-mem-view="classic"]', { state: 'attached', timeout: 15_000 }).catch(() => {});
+/** What stands at `path` with these `keys` in the query, once what they name is open. */
+const stands = async (path, keys) => {
+  const w = world({ over: { [H - 3]: { nonce: 7, major_version: 16, minor_version: 16 } }, known: { [`tx/${TX}`]: txIn(TX, H - 3), [`block/${H - 3}/weights`]: weightsOf(H - 3, MINED_IDS.map(() => [2_000, 20_000])) } });
+  const { ctx, page, log } = await open(w, { path: `/live/mempool${path}`, qs: keys && `?${keys}` });
+  await ready(page);
+  await page.waitForSelector(path || /block=|tx=/.test(keys) ? '[data-mm-heading]' : '[data-mm-root]', { state: 'attached', timeout: 15_000 }).catch(() => {});
   await pause(page, 300);
-  const got = await page.evaluate(() => ({ at: location.pathname + location.search, v7: document.querySelectorAll('[data-mm-root]').length, classic: document.querySelectorAll('.mem-view, .mp-shell').length, rail: document.querySelectorAll('.rail').length, h1: [...document.querySelectorAll('h1')].map((e) => e.textContent.trim()).join(' and ') }));
+  const got = await page.evaluate(() => ({ at: location.pathname + location.search, page: document.querySelectorAll('[data-mm-root]').length, rail: document.querySelectorAll('.rail').length, h1: [...document.querySelectorAll('h1')].map((e) => e.textContent.trim()).join(' and '), open: document.querySelector('[data-mm-insp]:not([data-mm-insp="rest"]) [data-mm-heading]')?.textContent ?? null }));
   await ctx.close();
   return { ...got, chunk: chunkReqs(log).length, asked: w.asked };
 };
+const but = ({ at, ...x }) => x;
 await sect(async () => {
-  const [bare, block, tx, path] = await Promise.all(NAMED.map(([path, keys]) => stands(path, keys, true)));
-  const both = await stands('', `block=${H - 3}&tx=${TX}`, true);
   const [a, b] = [`tx/${TX}`, `decoys/${TX}`];
-  same([bare, block, tx, path, both].map((x) => [x.v7, x.classic, x.rail, x.chunk, x.h1]), Array(5).fill([1, 0, 0, 2, 'MoneroMempool']), 'with the key the page stands at each of its addresses, without the rail, and nothing of Classic or of the old transaction page: at `/live/mempool`, with `?block=`, with `?tx=`, with both, and at `/live/mempool/tx/<id>`');
-  same([both.asked, both.at], [[a, b], `/live/mempool?mm=1&block=${H - 3}&tx=${TX}`], 'with `?block=` and `?tx=` it opens the transaction, which is asked for once and then once for its rings, and the address is left as it came');
+  const plain = await Promise.all(NAMED.map(([path, keys]) => stands(path, keys))), both = await stands('', `block=${H - 3}&tx=${TX}`);
+  same([...plain, both].map((x) => [x.page, x.rail, x.chunk, x.h1]), Array(5).fill([1, 0, 2, 'MoneroMempool']), 'the page stands at each of its addresses, alone and without the rail: at `/live/mempool`, with `?block=`, with `?tx=`, with both, and at `/live/mempool/tx/<id>`');
+  same([both.asked, both.at], [[a, b], `/live/mempool?block=${H - 3}&tx=${TX}`], 'with `?block=` and `?tx=` it opens the transaction, which is asked for once and then once for its rings, and the address is left as it came');
+  const KEYS = NAMED.map(([, keys]) => ['mm=1', keys].filter(Boolean).join('&')), keyed = await Promise.all([...NAMED.map(([path], i) => stands(path, KEYS[i])), stands('', 'mm=0')]);
+  same(keyed.map((x) => [x.at, but(x)]), [...NAMED.map(([path], i) => [`/live/mempool${path}?${KEYS[i]}`, but(plain[i])]), ['/live/mempool?mm=0', but(plain[0])]], '`mm=1`, with which the page was opened while Classic stood here, changes nothing at any of them, nor does another value: the same is open, the same is asked for, and the key stays in the address');
+  const OLD = ['v=classic', 'v=orbital', `v=relay&block=${H - 3}`], gone = await Promise.all(OLD.map((keys) => stands('', keys)));
+  same(gone.map((x) => [x.at, but(x)]), OLD.map((keys, i) => [`/live/mempool?${keys}`, but(plain[i < 2 ? 0 : 1])]), 'and `?v=` of a view that is gone opens the page, with the block that stands beside it');
 });
 await sect(async () => {
-  const [bare, block, tx, path] = await Promise.all(NAMED.map(([path, keys]) => stands(path, keys, false)));
-  same([bare, block, tx].map((x) => [x.v7, x.classic > 0, x.rail, x.chunk]), Array(3).fill([0, true, 1, 0]), 'without the key `/live/mempool`, `?block=` and `?tx=` are Classic with its rail, and none asks for the new chunk');
-  same([path.v7, path.classic, path.rail, path.chunk, path.h1.startsWith('Transaction ')], [0, 0, 0, 0, true], 'and `/live/mempool/tx/<id>` is the old transaction page, which does not either');
-});
-await sect(async () => {
-  // Nothing links to the key: the source outside the door and the page, and every built document.
+  // Nothing knows the key: the source, and every built document. A field of the pools' record has the name too (`who.ts`).
   const SRC = new URL('./src/', import.meta.url).pathname;
   const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  const KEY_RX = /[?&]mm=|get\(\s*["']mm["']\s*\)|["']mm["']\s*[,:]/;
-  const hits = walk(SRC).filter((p) => /\.(ts|tsx|mjs|js|json|html|css)$/.test(p))
-    .filter((p) => !p.includes('/moneromempool/'))
-    .filter((p) => KEY_RX.test(readFileSync(p, 'utf8')));
-  const DOOR = readFileSync(join(SRC, 'routes/shell.ts'), 'utf8');
-  R.ok(hits.map((p) => p.slice(SRC.length)).join() === 'routes/shell.ts' && DOOR.split('\n').filter((l) => KEY_RX.test(l)).length === 1 && /export const isV7 = [^;]*\.get\("mm"\) === "1" &&/.test(DOOR),
-    'exactly one file names the key in src/, and on one line: the door, which the layout asks too before it drops the rail (no nav, no ⌘K entry, no route)', hits.join(' '));
+  const KEY_RX = /[?&]mm=|get\(\s*["']mm["']\s*\)/, files = walk(SRC).filter((p) => /\.(ts|tsx|mjs|js|json|html|css)$/.test(p));
+  const hits = files.filter((p) => KEY_RX.test(readFileSync(p, 'utf8')) || (!p.includes('/moneromempool/') && /["']mm["']\s*[,:]/.test(readFileSync(p, 'utf8'))));
+  R.ok(files.length > 100 && hits.length === 0, `no file in src/ names the key, to read it or to link to it (no nav, no ⌘K entry, no route; ${files.length} read)`, hits.map((p) => p.slice(SRC.length)).join(' '));
   const DIST = new URL('./dist/', import.meta.url).pathname;
   const docs = existsSync(DIST) ? walk(DIST).filter((p) => /\.(html|xml|txt)$/.test(p)) : [];
   const linked = docs.filter((p) => /mm=1|[?&]mm=/.test(readFileSync(p, 'utf8')));
@@ -255,7 +233,7 @@ await sect(async () => {
   await S.page.click('[data-mm-agg="median"]');
   await S.page.waitForTimeout(150);
   R.ok((await readRibbon(S.page)).find((x) => x.kind === 'projected').rate === `${fI(800_000)} med`, 'MEDIAN restores the median rates');
-  R.ok(new URL(S.page.url()).search === '?mm=1' && S.log.reqs.slice(reqBefore).every((u) => u.includes('/api/')), 'the switch is session state: no URL change, no extra request kind');
+  R.ok(new URL(S.page.url()).search === '' && S.log.reqs.slice(reqBefore).every((u) => u.includes('/api/')), 'the switch is session state: no URL change, no extra request kind');
 });
 await S.ctx.close();
 
@@ -438,19 +416,18 @@ await sect(async () => {
 /* ══ §9 · cost per tab ════════════════════════════════════════════════════ */
 R.group('§9 · cost per tab — the reads the page adds, their cadence, and none while hidden');
 await sect(async () => {
+  // the Terms read what every page of the site does, and nothing of their own
   const wc = world();
-  const C = await open(wc, { qs: '', mm: false });
-  await C.page.waitForSelector('.mem-view[data-mem-view="classic"]', { timeout: 15_000 });
-  await C.page.waitForTimeout(3000);
-  const classic = new Set(wc.api);
-  await C.ctx.close();
+  const C = await open(wc, { path: '/about/terms', mm: false });
   const w = world();
   const { ctx, page } = await open(w);
   await ready(page);
-  await page.waitForTimeout(3000);
-  const added = [...new Set(w.api)].filter((p) => !classic.has(p)).sort();
+  const over = () => [...new Set(w.api)].filter((p) => !wc.api.includes(p)).sort();
+  for (let i = 0; i < 160 && (over().length !== 5 || wc.api.length < 20 || w.api.length < 30); i++) await page.waitForTimeout(50);
+  const added = over();
+  await C.ctx.close();
   R.ok(added.join() === ['/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=poolrecord', '/api/xmr/mempool/queue'].join() && w.api.filter((p) => p === '/api/feeds?src=poolrecord').length === 1,
-    `against Classic the page adds exactly the queue and four feeds, and of these it reads the pool's record once (${added.join(', ')})`);
+    `to what every page of the site reads it adds exactly the queue and four feeds, and of these it reads the pool's record once (${added.join(', ')})`);
   const n0 = w.api.length;
   await page.waitForTimeout(4000);
   const win = w.api.slice(n0);
@@ -586,15 +563,12 @@ for (const vp of [{ width: 1440, height: 900, dpr: 1 }, { width: PHONE.width, he
 });
 
 /* ══ §12-§18 · the projected block (MM-2) ═════════════════════════════════ */
-R.group('§12 · no rail and one row — `?mm=1` at 1440, 1000 and 390');
+R.group('§12 · no rail and one row — at 1440, 1000 and 390');
 const RAIL_LOG = () => {
-  // from the moment the bundle clears the static document: every state React commits
-  window.__rail = { cleared: false, commits: 0, with: 0 };
+  // from the static file on: every state of the document that has anything in it
+  window.__rail = { commits: 0, with: 0 };
   new MutationObserver(() => {
-    const root = document.getElementById('root');
-    if (!root) return;
-    if (window.__XMR_BOOT__ && !window.__rail.cleared) window.__rail.cleared = true;
-    if (!window.__rail.cleared || !root.childElementCount) return;
+    if (!document.getElementById('root')?.childElementCount) return;
     window.__rail.commits++;
     if (document.querySelector('.rail')) window.__rail.with++;
   }).observe(document, { childList: true, subtree: true });
@@ -604,30 +578,23 @@ const shellOf = (page) => page.evaluate(() => {
   return { rail: document.querySelectorAll('.rail').length, w: Math.round(document.querySelector('.rail')?.getBoundingClientRect().width ?? 0), cols: getComputedStyle(s).gridTemplateColumns, log: window.__rail };
 });
 await sect(async () => {
-  const got = {};
-  for (const qs of ['', '?mm=2', '?mm=1']) {
-    const { ctx, page } = await open(world(), { qs, mm: qs === '?mm=1', init: RAIL_LOG });
-    await page.waitForSelector(qs === '?mm=1' ? '[data-mm-root]' : '.mem-view[data-mem-view="classic"]', { timeout: 15_000 });
-    await page.waitForTimeout(400);
-    got[qs] = await shellOf(page);
-    if (qs === '?mm=1') got.x = await page.$eval('[data-mm-root]', (e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().width]);
-    await ctx.close();
-  }
-  // the other two routes with a rail: the key means nothing there
+  const { ctx, page } = await open(world(), { init: RAIL_LOG });
+  await ready(page);
+  await page.waitForTimeout(400);
+  const m = await shellOf(page), x = await page.$eval('[data-mm-root]', (e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().width]);
+  await ctx.close();
+  // the two routes with a rail: the key means nothing there
   const other = [];
   for (const path of ['/live/markets', '/live/network']) {
-    const { ctx, page } = await open(world(), { path, mm: false });
+    const { ctx, page } = await open(world(), { path, qs: '?mm=1', mm: false });
     await page.waitForSelector('#main', { timeout: 15_000 });
     await page.waitForTimeout(800);
     other.push((await shellOf(page)).rail);
     await ctx.close();
   }
   R.ok(other.join() === '1,1', 'on /live/markets and /live/network `?mm=1` changes nothing: the rail stands', other.join());
-  const m = got['?mm=1'];
-  R.ok(m.log.commits > 0 && m.log.with === 0 && m.rail === 0, `\`?mm=1\`: no rail in any of ${m.log.commits} states from React's first commit on (the static document before it is Classic's)`, JSON.stringify(m));
-  R.ok(got.x[0] === 0 && got.x[1] === 1440, `1440px: the page starts at the window's left edge and fills it (${got.x.join(' + ')})`);
-  R.ok(got[''].rail === 1 && got[''].w > 200 && got['?mm=2'].rail === 1 && got['?mm=2'].w === got[''].w && got['?mm=2'].cols === got[''].cols && got['?mm=2'].log.with > 0,
-    `with no key, and with \`mm=2\`, the rail stands as before (${got[''].w}px, columns ${got[''].cols})`, JSON.stringify(got['?mm=2']));
+  R.ok(m.log.commits > 1 && m.log.with === 0 && m.rail === 0, `no rail in any of ${m.log.commits} states of the document, from the static file on`, JSON.stringify(m));
+  R.ok(x[0] === 0 && x[1] === 1440, `1440px: the page starts at the window's left edge and fills it (${x.join(' + ')})`);
 });
 // 1136: the page is 36 px narrower than the window, and 1,100 is where it turns
 await Promise.all([[1440, 520], [1136, 520], [1135, 400], [1000, 400], [390, 300]].map(([width, vessel]) => sect(async () => {
@@ -706,7 +673,7 @@ await sect(async () => {
   const state = await radios();
   R.ok(seq.join() === 'storm,tiles,block,tiles,storm' && state === 'block:radio:false:-1:false storm:radio:true:0:true tiles:radio:false:-1:false' && await page.$eval('.mm-proj [role="radiogroup"]', (e) => Boolean(e.getAttribute('aria-label'))),
     `the switch is a radio group: the arrow keys walk it round, focus goes with the choice (${seq.join(' → ')})`, state);
-  R.ok(new URL(page.url()).search === '?mm=1' && log.reqs.slice(n0).every((u) => u.includes('/api/')), 'the face is session state: no URL change, no extra request kind');
+  R.ok(new URL(page.url()).search === '' && log.reqs.slice(n0).every((u) => u.includes('/api/')), 'the face is session state: no URL change, no extra request kind');
 
   await says(page, 'pouring');
   const s = await readField(page);
@@ -1239,7 +1206,7 @@ for (const three of [SIZES.slice(0, 3), SIZES.slice(3)]) await Promise.all(three
 })));
 
 /* ══ §11 · hygiene ════════════════════════════════════════════════════════ */
-R.group('§11 · hygiene over every `?mm=1` load');
+R.group('§11 · hygiene over every load of the page');
 await sect(async () => {
   const foreign = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:') && new URL(u).origin !== ORIGIN);
   R.ok(LOGS.length >= 9 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign)].slice(0, 3).join(' '));
@@ -1248,7 +1215,7 @@ await sect(async () => {
   // Production React words a mismatch as "Minified React error #418" (and its neighbours), so the text test
   // covers both forms, and the boot record each load kept is read as well.
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
-  const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => `${l.qs}: ${JSON.stringify(l.boot).slice(0, 160)}`);
+  const boots = LOGS.filter((l) => !(l.boot?.mode === 'hydrate' && l.boot.recoverable.length === 0)).map((l) => `${l.qs}: ${JSON.stringify(l.boot).slice(0, 160)}`);
   R.ok(hyd.length === 0 && boots.length === 0, `no hydration warning and nothing recovered on any of ${LOGS.length} loads`, [...hyd, ...boots].slice(0, 2).join(' | '));
 });
 

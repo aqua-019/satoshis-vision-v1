@@ -154,9 +154,14 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
     const is = came.current ? null : namedIn(window.location);
     came.current = true;
     if (!is) return;
-    put(is);
-    if (is.kind === "tx") seek(is.id);
-  }, [put, seek]);
+    const enter = () => {
+      put(is);
+      if (is.kind === "tx") seek(is.id);
+    };
+    // what the site has heard before the browser took the static page over comes with the next render, and says whether anything must be asked
+    if (newest === null) React.startTransition(enter);
+    else enter();
+  }, [put, seek, newest]);
 
   /** What the address named when it was last looked at. */
   const named = React.useRef<Named>(null);
