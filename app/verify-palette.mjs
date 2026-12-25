@@ -320,6 +320,8 @@ REPORT.group('── §5c · the rows of a height and of an id, on a phone ─�
 {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(), seenAt = {};
   await open(page, '/live/mempool');
+  // the static file has the page's boxes too: until its script runs, which alone asks for the pool's list, nobody hears the key
+  await soft(page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/api/xmr/mempool/queue')), null, { timeout: 15000 }));
   await page.keyboard.press('Control+k');
   await waitDialogVisible(page);
   const input = page.locator('[role="dialog"] input').first();

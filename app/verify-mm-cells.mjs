@@ -1033,6 +1033,8 @@ const show = (page, cell) => page.$eval(cell, (e) => e.scrollIntoView({ block: '
 const top = (page) => page.$eval('.mm-hd', (e) => e.scrollIntoView({ block: 'end' }));
 /** Time enough for the page to look whether a read is due, which it does every half second here. */
 const mid = (page) => page.waitForTimeout(900);
+/** What `now` counts, once it has what is due (`want`) and has had the time for what is not. */
+const counts = async (page, now, want) => { for (let i = 0; i < 90 && now().some((x, j) => x < want[j]); i++) await page.waitForTimeout(100); await mid(page); return now(); };
 /**
  * What is done, and then the reads so far: of the minutes, of the hours, and of the payouts' block. The strata, the payouts and the hashrate are near one another at 1,440 px; at 390 the strata are far from the other two.
  * The minutes also say since when each transaction waits. So they are read at the opening, and wherever the clock jumps by more than 90 s here, as after sleep.
@@ -1060,11 +1062,9 @@ section('§13 · the reads — each at its pace, and none for a cell that is far
     if (typeof where === 'string') await show(page, where); else if (where) await where(page);
     if (where && s) await pause(page, 100); // the browser tells of what has come near or gone, a frame later
     if (s) await at(page, s);
-    const now = () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length];
-    for (let i = 0; i < 40 && now().some((x, j) => x < want[v][j]); i++) await page.waitForTimeout(100); // what is due
-    await mid(page); // and what is not
+    const n = await counts(page, () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length], want[v]);
     first ??= [...new Set(sent(log))].sort();
-    run.push(now().map((x, i) => (want[v][i] === null ? null : x)));
+    run.push(n.map((x, i) => (want[v][i] === null ? null : x)));
   }
   same([first, run], [PAGE_READS, PACE.map((p) => p[3 + v])], `${width}×${height}: at the top of the page only the minutes are new, read once for the first-seen times. The strata take that read too, and then one every 60 s while they are near; the hours are read every 3,600 s, and not while their cell is away; the payouts' two reads are made once`);
   same([w.asked, [...new Set(sent(log))].filter((p) => !PAGE_READS.includes(p) && !/xmr\/(block|tx)\//.test(p)).sort()], [[`block/${PAID}`, `tx/${coinbaseOf(PAID)}`], [HOURS_READ]], `${width}×${height}: these two and the two series are all that the cells ask for, the minutes always with \`res=1m\``);
@@ -1078,8 +1078,7 @@ section('§13 · the reads — each at its pace, and none for a cell that is far
   await mid(page);
   run.push(n());
   await setHidden(page, false);
-  await mid(page);
-  run.push(n());
+  run.push(await counts(page, n, [2, 2, 2]));
   // a newer block that pays more than two outputs: its own two reads, and the bubbles are its
   Object.assign(w, paying(H, 5), { t: T0 + 4_100 });
   await at(page, 4_100);
@@ -1093,8 +1092,9 @@ section(null, async ({ same }) => {
   const w = whole({ minutes: 'silent', past: 'silent' }), { ctx, page, log } = await full(w), run = [];
   await told(page, '[data-mm-none="years"]', 'the record does not answer', 9000);
   await told(page, '[data-mm-none="strata"]', 'the record does not answer', 9000);
-  for (const [s, o] of [[59], [60, { minutes: undefined, past: undefined }], [119], [3_659], [3_660]]) { Object.assign(w, o); await at(page, s); await mid(page); run.push([asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord')]); }
-  same(run, [[1, 1], [2, 2], [2, 2], [3, 2], [3, 3]], 'a read of either series that failed is made again after 60 s, and once it has answered at its own pace');
+  const STEPS = [[59, [1, 1]], [60, [2, 2], { minutes: undefined, past: undefined }], [119, [2, 2]], [3_659, [3, 2]], [3_660, [3, 3]]];
+  for (const [s, want, o] of STEPS) { Object.assign(w, o); await at(page, s); run.push(await counts(page, () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord')], want)); }
+  same(run, STEPS.map((x) => x[1]), 'a read of either series that failed is made again after 60 s, and once it has answered at its own pace');
   await ctx.close();
 }, async ({ same }) => {
   const w = whole({ blockDelay: 1_200 }), { ctx, page } = await open(w, { width: 390, height: 844 });
@@ -1143,7 +1143,11 @@ section('§14 · drawing — when something has changed, and only on the screen'
   const w = whole(), { ctx, page } = await open(w, { height: 600 });
   page.setDefaultTimeout(9000);
   await ready(page);
-  for (const c of ['.mm-strata', '.mm-cad', '.mm-nodes']) { await show(page, c); await mid(page); }
+  // each cell until its picture stands: one that a reader has scrolled past before its answer came is drawn when it comes back
+  for (const [cell, ...its] of [['strata', 'strata'], ['nx', 'beats'], ['pay', 'payouts'], ['cad', 'cadence'], ['hash-c', 'years', 'hours']]) {
+    await show(page, `.mm-${cell}`);
+    for (const name of its) await page.waitForSelector(`${plot(name)} svg`, { state: 'attached' });
+  }
   await drawn(page);
   await top(page);
   await pause(page, 200);
