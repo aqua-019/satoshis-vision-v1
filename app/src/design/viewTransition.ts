@@ -1,9 +1,9 @@
 /**
  * design/viewTransition.ts — the ONLY module in this app that branches on
  * View Transition API support. Every consumer — useViewTransitionNavigate,
- * VisualContext's setTheme, FuturePage's card→modal morph — calls `startVt()`
- * and nothing else; no other file ever touches `document.startViewTransition`
- * or reads/writes the `data-vt`/`data-vt-dir` attributes directly.
+ * VisualContext's setTheme — calls `startVt()` and nothing else; no other file
+ * ever touches `document.startViewTransition` or reads/writes the
+ * `data-vt`/`data-vt-dir` attributes directly.
  *
  * Why this matters here specifically: Tor Browser is Firefox ESR, and
  * Firefox shipped view transitions in 144. This site's primary audience will
@@ -117,9 +117,8 @@ function clearFlags(html: HTMLElement): void {
  * done — NOT `Promise<void>` that can reject; the internal `.catch()` below
  * absorbs a thrown/skipped transition so every caller gets one uniform
  * "it's over" signal. The fallback path (no transition ran at all) resolves
- * immediately, so a caller needing post-transition cleanup — FuturePage's
- * shared-element morph clears its `view-transition-name` this way — never
- * needs a second branch for "there was no transition to wait on".
+ * immediately, so a caller needing post-transition cleanup never needs a
+ * second branch for "there was no transition to wait on".
  */
 export function startVt(kind: string, dir: string | undefined, update: () => void): Promise<void> {
   if (!vtSupported()) {

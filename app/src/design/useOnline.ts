@@ -101,10 +101,9 @@ export const CHROME_LABEL: Record<Exclude<ChromeState, "live">, string> = {
 /**
  * The endpoint a failed chrome state should name, for the `title` / detail.
  *
- * Rule, from the contract verify-future.mjs already enforces for the
- * announcements column: explain, name the endpoint, never blank. The pill
- * itself stays short — the endpoint rides in the tooltip and, on the page whose
- * data it is, in a visible line.
+ * The rule of every failed feed: explain, name the endpoint, never blank. The
+ * pill itself stays short — the endpoint rides in the tooltip and, on the page
+ * whose data it is, in a visible line.
  */
 export function chromeDetail(state: ChromeState, status: FeedStatusMap, keys: readonly FeedKey[]): string | null {
   switch (state) {

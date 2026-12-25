@@ -845,10 +845,10 @@ try {
         moduleId: 'src/pages/FuturePage.tsx',
         checkVisibleHeading: true,
         checkInteractive: async (page) => {
-          const card = page.locator('.v6-future-card').first();
-          await card.click();
-          await page.waitForSelector('[role="dialog"]', { timeout: 5_000 });
-          await page.keyboard.press('Escape');
+          // The model's button says `Pause` in the static page. `Play` stands there
+          // only once React has taken the click.
+          await page.locator('.u-ctl > button').click();
+          await page.waitForFunction(() => document.querySelector('.u-ctl > button')?.textContent === 'Play', null, { timeout: 5_000 });
           return true;
         },
       },

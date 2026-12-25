@@ -18,11 +18,8 @@
 //      honest (p4·M6b)
 //  11. No brief renders a screenshot RESERVATION — a dashed, captioned, empty
 //      box. The mechanism was deleted; this is the gate that keeps it gone.
-//
-// CROSS-GATE DEPENDENCY: verify-future.mjs asserts the Superbrain pulse does NOT
-// appear on /future (counts exactly 9 data-pulse="live" on that page). This gate
-// asserts it DOES appear on /operate/peers. The two checks together prevent the pulse
-// from migrating to the wrong surface.
+//  12. A brief has one styled way out to its partner, and a name
+//  13. A repository's last push and its last issue are two readings
 //
 // BLIND SPOTS (cannot verify in sandbox):
 //   — Live GitHub API responses and repo stats (mocked here)
@@ -36,10 +33,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launch } from './verify-lib.mjs';
+import { launch, BASE } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 
-const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-peers');
 
@@ -993,6 +989,36 @@ try {
     `§11b · the Links heading exists if and only if a link does — rendered for the ${withLinks.length} briefs that declare one, absent for the ${withoutLinks.length} that do not (${withoutLinks.map((o) => o.id).join(', ') || 'none'})`,
     wrongLinks.map((o) => `${o.id}: declares ${linkDeclared.has(o.id) ? 'links' : 'none'} but renders heading=${o.heading} chips=${o.chips}`).join(', ')
     + '  — a captioned empty region is the reservation defect p4·M6b deleted the screenshot type for, arriving one element up.');
+
+  /* ══ §12 · THE WAY OUT OF A BRIEF, AND ITS NAME ═══════════════════════ */
+  await page.goto(`${BASE}/operate/peers?p=xmrhub`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-eco-brief="xmrhub"]', { timeout: 8000 }).catch(() => {});
+  const exit = await page.evaluate(() => {
+    const d = document.querySelector('[role="dialog"]');
+    return {
+      ways: [...(d?.querySelectorAll('a.proto-btn') ?? [])].map((a) => ({ href: a.getAttribute('href'), target: a.getAttribute('target'), rel: a.getAttribute('rel') || '', border: getComputedStyle(a).borderTopWidth })),
+      name: document.getElementById(d?.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? '',
+    };
+  });
+  R.ok(exit.ways.length === 1 && /xmrhub\.org/.test(exit.ways[0].href || '') && exit.ways[0].target === '_blank' && exit.ways[0].rel.includes('noopener') && exit.ways[0].border !== '0px',
+    `§12 · a brief has exactly one VISIT, which leads to its partner in a new tab, without an opener, and is drawn as a button (${JSON.stringify(exit.ways)})`);
+  R.ok(exit.name.length > 0, `§12 · and the dialog is named by its own heading ("${exit.name.slice(0, 40)}…")`);
+
+  /* ══ §13 · LAST PUSH AND LAST ISSUE ARE TWO READINGS ══════════════════
+   * Nobody pushes to some repositories whose issues are alive, so the age of the last push may never speak for the
+   * whole repository. And one without any issue has no date to show, not somebody else's. */
+  for (const [issueAt, issue] of [[5 * 3600000, '5h ago'], [null, '—']]) {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const ago = (ms) => new Date(Date.now() - ms).toISOString();
+    await ctx.route('**/api/feeds*', (r) => r.fulfill({ json: { stars: 42, issues: 7, pushed: ago(200 * 86400000), issueAt: issueAt === null ? null : ago(issueAt) } }));
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/operate/peers?p=superbrain`, { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('[data-readout="issue"]', { timeout: 8000 }).catch(() => {});
+    const read = await p.evaluate(() => ['push', 'issue'].map((k) => (document.querySelector(`[data-readout="${k}"]`)?.innerText ?? 'none').replace(/\s+/g, ' ').trim().toLowerCase()));
+    R.ok(read[0] === 'last push · 200d ago · quiet' && read[1] === `last issue activity · ${issue}`,
+      `§13 · the last push and the last issue each say their own age, and none is made up ("${read.join('", "')}")`);
+    await ctx.close();
+  }
 
   await page.close();
   await reducedMotionPage.close();

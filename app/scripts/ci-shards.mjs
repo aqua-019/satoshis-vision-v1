@@ -78,7 +78,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-resilience-dom.mjs',
   ]),
 
-  // Shard 5 · ~390 s · verify-coldboot 111, verify-vitals 105, verify-orb 66; uploads .perf/
+  // Shard 5 · ~400 s · verify-coldboot 111, verify-vitals 105, verify-orb 66, verify-future ~22; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',

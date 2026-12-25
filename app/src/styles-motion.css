@@ -1,6 +1,6 @@
 /* styles-motion.css — view-transition pseudo-element policy. All policy,
  * zero JS branching: design/viewTransition.ts stamps `data-vt` (the kind —
- * "route" / "theme" / "modal") and `data-vt-dir` ("fwd" / "back", route
+ * "route" / "theme") and `data-vt-dir` ("fwd" / "back", route
  * navigation only) onto <html> for the lifetime of one transition; every
  * rule below reads those two attributes and nothing else decides what a
  * transition looks like.
@@ -40,7 +40,7 @@
  */
 
 @layer components {
-  /* Base crossfade for EVERY kind of transition (route / theme / modal) —
+  /* Base crossfade for EVERY kind of transition (route / theme) —
      the platform's default old→new opacity crossfade, just re-timed. More
      specific selectors below (the theme override, the route slide names)
      layer on top of this; they never need to repeat the duration unless
@@ -95,27 +95,12 @@
     html[data-vt="route"][data-vt-dir="fwd"]::view-transition-new(root)  { animation-name: vt-slide-in-r; }
     html[data-vt="route"][data-vt-dir="back"]::view-transition-old(root) { animation-name: vt-slide-out-r; }
     html[data-vt="route"][data-vt-dir="back"]::view-transition-new(root) { animation-name: vt-slide-in-l; }
-
-    /* §6 shared-element morph — Future card <h3> → ProtoPopup <h2>, the
-       ONLY named (non-"root") view-transition in this app. `proto-title` is
-       assigned inline (React `style={{ viewTransitionName: … }}`) in
-       pages/future/cards.tsx and pages/future/ProtoPopup.tsx, never here —
-       this rule only re-times the browser's automatic position/size morph
-       once a name exists; it does not create one. Guarded to no-preference
-       only: under reduce, the reduce block below kills every named group's
-       animation outright (no spatial travel), so this duration would never
-       apply anyway — scoping it here just keeps that fact visible at the
-       read site instead of relying on the other block to make it moot. */
-    ::view-transition-group(proto-title) {
-      animation-duration: var(--d-3);
-      animation-timing-function: var(--e-expressive);
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    /* Kills spatial travel for ANY named shared-element transition — today
-       only `proto-title`, but scoped to `*` rather than that one name so a
-       future named transition inherits the same policy by construction.
+    /* Kills spatial travel for ANY named shared-element transition — there is
+       none today, and scoping to `*` means a future one inherits the same
+       policy by construction.
        This targets the GROUP pseudo specifically (position/size/transform
        interpolation) and deliberately leaves `::view-transition-image-pair`/
        `::view-transition-old`/`::view-transition-new` alone, so the old/new

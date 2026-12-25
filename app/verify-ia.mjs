@@ -712,8 +712,8 @@ try {
    *
    * SCOPED TO THE FUTURE SECTION, and the first run of this assertion is why.
    * Written unscoped it matched `/learn/sim?p=stressnet` and went red against
-   * a correct tree: `stressnet` is BOTH an ECOSYSTEM id and a registered
-   * simulator id, and `?p=` is two different namespaces (`/learn/sim?p=` for
+   * a correct tree: `stressnet` was BOTH an ECOSYSTEM id and a registered
+   * simulator id then, and `?p=` is two different namespaces (`/learn/sim?p=` for
    * simulators, `/future/protocol?p=` for protocols). The claim being made
    * here is "no FUTURE destination points at an ecosystem panel", so the
    * filter says that rather than something wider that happens to include it.

@@ -1,6 +1,6 @@
 /**
- * pages/future/FutureMini.tsx — compact animated viz used inside the FUTURE
- * tab's protocol pop-ups (six draw modes, one per incoming protocol).
+ * pages/future/FutureMini.tsx — compact animated viz on the protocol pages
+ * (/future/protocol?p=<id>): five draw modes, one per protocol.
  *
  * `useMiniCanvas` below is a local re-implementation of the prototype's
  * `useMemCanvas` hook, which does not exist in this repo. Modeled on the
@@ -15,7 +15,7 @@
  * itself, and that boundary stays exactly where it was.
  *
  * Two additions ParticleField doesn't need: honours prefers-reduced-motion
- * (a single static frame at t=0, no rAF loop — a murmuration inside a modal
+ * (a single static frame at t=0, no rAF loop — a murmuration beside the text
  * is a bigger vestibular hit than background stars) via the shared reactive
  * design/useReducedMotion hook (so toggling the OS setting mid-session tears
  * the canvas down and rebuilds it in the right mode), and pauses the loop
@@ -47,8 +47,8 @@ function useMiniCanvas(draw: DrawFn, tier: Tier): React.RefObject<HTMLCanvasElem
 
     let w = 0;
     let h = 0;
-    // `mid` still gets the full 2x — this is a 240px-tall canvas inside a
-    // modal, not the fullscreen aurora, so halving it doesn't buy much. `low`
+    // `mid` still gets the full 2x — this is a 224px-tall canvas in one column,
+    // not the fullscreen aurora, so halving it doesn't buy much. `low`
     // is where the ceiling actually drops the backing-store pixel count.
     const dpr = Math.min(window.devicePixelRatio || 1, byTier(tier, { high: 2, mid: 2, low: 1.5 }));
 
@@ -304,27 +304,6 @@ export function FutureMini({ mode, height = 240 }: FutureMiniProps) {
         ctx.beginPath(); ctx.arc(px, h * fy, 5, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0;
       });
-    } else if (mode === "stressnet") {
-      for (let i = 0; i < 26; i++) {
-        const ph = ((t * (0.5 + (i % 5) * 0.1) + i * 0.07) % 1);
-        const x = ph * w * 0.62, y = h * (0.15 + ((i * 37) % 70) / 100);
-        ctx.strokeStyle = pal.accent; ctx.lineWidth = 1.4;
-        ctx.shadowColor = pal.accent; ctx.shadowBlur = 6;
-        ctx.globalAlpha = 0.55;
-        ctx.beginPath(); ctx.moveTo(x - 14, y); ctx.lineTo(x, y); ctx.stroke();
-        ctx.shadowBlur = 0;
-      }
-      ctx.globalAlpha = 1;
-      const bh = h * (0.3 + 0.18 * Math.sin(t * 0.8));
-      ctx.fillStyle = pal.g50;
-      ctx.globalAlpha = 0.10;
-      ctx.fillRect(w * 0.68, h / 2 - bh / 2, 44, bh);
-      ctx.strokeStyle = pal.g50;
-      ctx.shadowColor = pal.g50; ctx.shadowBlur = 12;
-      ctx.globalAlpha = 0.8;
-      ctx.strokeRect(w * 0.68, h / 2 - bh / 2, 44, bh);
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 1;
     }
 
     ctx.globalAlpha = 1;

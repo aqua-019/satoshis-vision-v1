@@ -42,11 +42,10 @@ export const PROTOCOL_PRIMITIVES_META: ProtocolMetaBase[] = [
 ];
 
 /* ── Future protocols (v6.0.9) ────────────────────────────────────
-   These six are the work-in-progress protocols the FUTURE tab writes about.
-   Adding an id here is what un-gates that protocol's "RUN THE X SIMULATOR"
-   button: pages/future/data.ts derives SIM_IDS from these arrays, and
-   ProtoPopup/EcoPopup render a disabled SIMULATOR PENDING affordance for
-   anything absent. So the gate mechanism stays — it just has fewer members.
+   The first four are protocols /future/protocol writes about. Adding an id
+   here is what un-gates that protocol's "RUN THE X SIMULATOR" button:
+   pages/future/data.ts derives SIM_IDS from these arrays, and ProtocolDetail
+   renders a disabled SIMULATOR PENDING affordance for anything absent. So the gate mechanism stays — it just has fewer members.
    ──────────────────────────────────────────────────────────────── */
 export const PROTOCOL_FUTURE_META: ProtocolMetaBase[] = [
   { id: "seraphis",  label: "Seraphis",  kicker: "The new engine",   tone: "priv", group: "Future protocol",

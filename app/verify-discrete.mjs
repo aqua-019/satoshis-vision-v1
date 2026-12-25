@@ -16,11 +16,11 @@
 //   2. V6Modal.tsx now keeps an internal `present` flag so the dialog can
 //      play an exit before unmounting. The observable consequence is that
 //      `[role="dialog"]` SURVIVES one exit's worth of frames past a close.
-//      That is the assertion here, and it is also why verify-future.mjs:495
-//      had to stop sampling `isVisible()` on the line after Escape.
+//      That is the assertion here, and it is why no gate may sample
+//      `isVisible()` on the line after Escape.
 //
-//   3. The /future and /peers card grids stagger by index (--stagger-i × 45ms
-//      in styles.css). Under `prefers-reduced-motion: reduce` the whole thing
+//   3. The /future/protocol and /operate/peers card grids stagger by index
+//      (--stagger-i × 45ms in styles.css). Under `prefers-reduced-motion: reduce` the whole thing
 //      must be INERT — not merely fast — so every card reports the same zero
 //      delay and no animation runs at all.
 //
@@ -51,6 +51,8 @@ import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
+/** What opens a brief on /operate/peers. */
+const BRIEF = '[data-peer-brief="superbrain"]';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -151,22 +153,20 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   group('── 3 · V6Modal · the dialog outlives its close by an exit ────────');
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
+  await page.goto(BASE + '/operate/peers', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(BRIEF, { timeout: 15000 });
 
   // Nothing opened yet: role="dialog" must not exist. This is the constraint
-  // that rules out the usual "always-mounted portal, toggle a class" shape,
-  // and verify-future.mjs:249 asserts it independently.
+  // that rules out the usual "always-mounted portal, toggle a class" shape.
   ok((await page.locator('[role="dialog"]').count()) === 0,
     '3 · zero [role="dialog"] before anything is opened (no always-mounted portal)');
 
-  // The stressnet band opens EcoPopup through a plain setState — no view
-  // transition in the path, so the frame being measured is the CSS exit and
-  // nothing else.
-  await page.locator('.panel').filter({ hasText: 'superstress net' }).first().click();
+  // A partner's brief opens in V6Modal with no view transition in the path, so
+  // the frame being measured is the CSS exit and nothing else.
+  await page.locator(BRIEF).click();
   const dialog = page.locator('[role="dialog"]');
   await dialog.waitFor({ timeout: 10000 });
-  ok(true, '3 · the stressnet band opens a dialog');
+  ok(true, "3 · a partner's brief opens a dialog");
 
   const entering = await page.evaluate(() =>
     document.querySelector('.v6-modal-veil').getAnimations().map((a) => a.transitionProperty || '?'));
@@ -200,10 +200,10 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   group('── 4 · V6Modal · prefers-reduced-motion: reduce ──────────────────');
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
+  await page.goto(BASE + '/operate/peers', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(BRIEF, { timeout: 15000 });
 
-  await page.locator('.panel').filter({ hasText: 'superstress net' }).first().click();
+  await page.locator(BRIEF).click();
   const dialog = page.locator('[role="dialog"]');
   await dialog.waitFor({ timeout: 10000 });
 
@@ -240,7 +240,7 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
 
 /* ── 5 · stagger cascade · distinct delays, zero under reduce ────────────── */
 {
-  group('── 5 · D0661 stagger · /future protocol grid + /peers partner grid ─');
+  group('── 5 · D0661 stagger · protocol index + partner grid ─────────────');
 
   const READ = (sel) => `[...document.querySelectorAll('${sel}')].map((el) => getComputedStyle(el).animationDelay)`;
 
@@ -253,7 +253,7 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
     const tag = reduce ? 'reduce' : 'motion allowed';
 
     for (const [route, sel, label] of [
-      ['/future', '.v6-proto-grid > .v6-stagger', 'protocol cards'],
+      ['/future/protocol', '[data-protocol-index] > .v6-stagger', 'protocol cards'],
       ['/operate/peers', '.v6-peer-grid > .v6-stagger', 'partner cards'],
     ]) {
       await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });

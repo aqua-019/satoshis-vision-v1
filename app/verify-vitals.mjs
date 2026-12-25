@@ -446,7 +446,7 @@ async function measure(route) {
   const page = await ctx.newPage();
   await throttle(ctx, page);
 
-  // `load`, never networkidle — the banned idiom (verify-future.mjs:34-40).
+  // `load`, never networkidle — the banned idiom (see the header of verify-future.mjs).
   // The tiered feed polls forever so networkidle would never settle.
   await page.goto(base + route, { waitUntil: 'load' });
   await page.waitForTimeout(3000);

@@ -22,8 +22,8 @@
  * come from (design/primitives.tsx PanelFrame). That attribute is what makes
  * "exactly" observable rather than eyeballed.
  *
- * House rules honoured: no `networkidle` anywhere (the banned idiom — see
- * verify-future.mjs:34-40), and negative assertions get a grace window first,
+ * House rules honoured: no `networkidle` anywhere (the banned idiom — see the
+ * header of verify-future.mjs), and negative assertions get a grace window first,
  * because a panel that is going to go stale needs time to do so before we can
  * honestly say it didn't.
  */

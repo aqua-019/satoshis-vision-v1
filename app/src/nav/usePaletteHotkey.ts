@@ -104,8 +104,8 @@ export function usePaletteHotkey(): PaletteHotkey {
         return;
       }
       if (document.querySelector('[role="dialog"]')) {
-        // Another dialog (a FuturePage protocol brief, a trusted-peer card,
-        // ...) is already open. Do not stack a second one on top of it.
+        // Another dialog (a trusted peer's brief, a thesis brief, ...) is
+        // already open. Do not stack a second one on top of it.
         return;
       }
       setOpenState(true);

@@ -1,1022 +1,640 @@
-// verify-future.mjs — DOM gate for v6.0.1 "Future tab live feeds + partner redirects".
+// verify-future.mjs — the gate of the Updates page (/future).
 //
-// Drives the BUILT app (serve-dist @ :4173) with /api/feeds mocked at the
-// page level, proving the browser checks from the v6.0.1 spec:
+// The page tells the facts of a file that a daily check rewrites (src/updates/facts.ts). Its static HTML is made of the state
+// that lies in the repo, the snapshot, and once it stands it takes a newer one from /api/feeds?src=upgrade. So the gate reads
+// that file too, and compares: all of it has to be on the page, word for word, and with a newer state all of it is replaced.
 //
-//   1. Five protocol cards show "★N · Nd ago" WITHOUT opening a modal.
-//   2. Push staleness is computed from a real pushed_at (one repo seeded
-//      stale) and is labelled as a PUSH signal, never as the whole repo.
-//   3. The automation registry shows FOUR repo pulses with real numbers.
-//   4. The MRL column lists real issue titles.
-//   5. The announcements column shows real posts — or, when the proxy fails,
-//      an explicit explanation naming the endpoint. Never blank.
-//   6. A reload inside 24h issues NO further /api/feeds requests.
-//   7. Zero CSP violations / zero cross-origin requests to api.github.com.
-//   8. The three partner cards open THEIR OWN in-site brief (never a new tab),
-//      the URL gains that brief's ?p= address, and closing clears it again.
-//   9. "our brief" opens the modal and does NOT navigate.
-//  10. The modal's VISIT button exists, is styled (a.proto-btn), and is safe.
-//  11. Every protocol card's simulator button lands on ITS OWN simulator
-//      (v6.0.9 — all five are registered now; the SIM_IDS gate and the named
-//      not-found state are asserted alongside, as 11b and 11c).
-//  12. /monero/future redirects to /future.
-//  14. app/src carries no "friend's" / "paid-tier" / "X_BEARER" copy.
-//  15. No MoneroSpace lineage claim anywhere in the tree — the project is
-//      named and its repo linked, but neither provenance is asserted.
-//  16. research-lab reports push age and issue age as two DISTINCT labelled
-//      readouts, so a push-quiet repo with live issues is not called dead.
-//  17. Exactly one /api/feeds?src=ghrepo request per pulse repo on a cold
-//      load, and zero on a reload inside 24h.
+//   §1  the static page, without a script          §10 the moving model
+//   §2  what only this page loads                  §11 the dates, the poll and the guesses
+//   §3  a newer answer                             §12 the drawings of the cards
+//   §4  any other answer                           §13 from a number to its source and back
+//   §5  when it asks                               §14 words that may not come back
+//   §6  the late mark                              §15 MoneroSpace: named and linked, no lineage claimed
+//   §7  what the facts say does no harm            §16 type, width, and whom the page asks
+//   §8  how still the page stands                  §17 what stands under the facts
+//   §9  the strip and the stages
 //
-// All upstreams are intercepted, so this runs with no network egress —
-// which matters here, because the sandbox proxy blocks getmonero.org and
-// api.github.com outright (CONNECT 403). Live-origin checks are post-deploy.
+// §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
 //
-// NO network-idle waiting anywhere in this file (the literal token is absent
-// on purpose, so a grep can prove it). That wait is a network heuristic
-// standing in for "the thing I assert has rendered", and it is what made
-// verify-v510.mjs permanently red before it was deleted. Every goto here is
-// `domcontentloaded` plus an explicit wait on the element the scenario
-// actually checks — usually `[data-pulse="live"]`, the hook the cards expose
-// for exactly this purpose.
+// Every answer comes from here, so the gate needs no network. NO waiting for the network to fall quiet anywhere in this file:
+// the site polls, so that is no state of the page. Each wait is for the thing that is checked next.
 //
-// Run against serve-dist, NOT `vite preview`. Preview is an SPA server that
-// falls back to dist/index.html for every path, so a broken prerender would
-// pass unnoticed; serve-dist mirrors Vercel's real-file → directory-index →
-// SPA-shell order. Same port, different resolution.
-//   npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview \
-//     && node verify-future.mjs
-import { chromium, webkit } from 'playwright';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+// Run against serve-dist, NOT `vite preview`. Preview is an SPA server that falls back to dist/index.html for every path, so a
+// broken prerender would pass unnoticed; serve-dist mirrors Vercel's real-file → directory-index → SPA-shell order.
+//   npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-future.mjs
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mockStatus } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
 
-const base = 'http://localhost:4173';
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const APP = dirname(fileURLToPath(import.meta.url));
+const R = makeReporter('verify-future');
 
-function findChrome() {
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(root)) return undefined;
-  for (const d of readdirSync(root).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
-    const p = root + '/' + d + '/chrome-linux/chrome';
-    if (existsSync(p)) return p;
-  }
-  return undefined;
-}
+/* ── the facts ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-let fail = false;
-const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
+const SNAPSHOT = JSON.parse(readFileSync(join(APP, 'src/updates/snapshot/updates.json'), 'utf8'));
+const HOUR = 3_600_000;
+const CHECKED = Date.parse(SNAPSHOT.checkedAt);
+const AT = CHECKED + HOUR;
+const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const changed = (change) => { const f = structuredClone(SNAPSHOT); change(f); return f; };
+const live = (facts) => ({ source: 'upgrade', status: 'live', facts, file: null, github: null, news: null });
 
-/**
- * Wait for a countable condition, then ASSERT it — never wait alone.
- *
- * p4·M5: `waitForFunction(() => count === 9)` HANGS when the count is wrong.
- * It burns its whole timeout and throws, killing the run before any later
- * assertion prints, so a real regression reports NOTHING — no named red, and
- * a grep for the red marker over the crash comes back empty, which reads
- * exactly like "no failures found". Found the hard way: a mutation that
- * rendered 8 protocol cards instead of 9 produced `exit=1, 0 named reds`.
- *
- * This waits with a SHORT budget and then states expected vs actual, so the
- * same regression costs one line instead of one run.
- */
-async function waitCount(page, label, selector, expected, timeout = 15000) {
-  await page
-    .waitForFunction(
-      ([sel, n]) => document.querySelectorAll(sel).length === n,
-      [selector, expected],
-      { timeout },
-    )
-    .catch(() => {});
-  const actual = await page.locator(selector).count();
-  ok(actual === expected, `${label} (expected ${expected}, got ${actual} for ${selector})`);
-  return actual;
-}
-
-/* ── static source gates ────────────────────────────────────────────
-   Deliberately ABOVE the browser launch, so the two copy criteria still
-   run (and still fail the build) on a machine with no chromium. */
-
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.vercel']);
-function walk(dir, exts) {
-  const out = [];
-  for (const name of readdirSync(dir)) {
-    if (SKIP_DIRS.has(name)) continue;
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...walk(p, exts));
-    else if (exts.some((e) => p.endsWith(e))) out.push(p);
-  }
-  return out;
-}
-
-// 14 — mirrors `grep -ri "friend's\|paid-tier\|X_BEARER" app/src/`.
-const APP_SRC = walk(join(__dirname, 'src'), ['.ts', '.tsx', '.css']);
-const BANNED_RX = /friend's|paid-tier|x_bearer/i;
-const bannedHits = APP_SRC.filter((f) => BANNED_RX.test(readFileSync(f, 'utf8')));
-ok(bannedHits.length === 0,
-  `14 · app/src carries no "friend's" / "paid-tier" / "X_BEARER" copy (found ${bannedHits.length}${bannedHits.length ? ': ' + bannedHits.join(', ') : ''})`);
-
-/* 15 — the MoneroSpace provenance question is unresolved: its repo points at
-   one origin, this site's earlier copy claimed another, and the maintainer
-   has not answered. Until they do, naming and linking the project is the
-   honest maximum. These patterns are deliberately narrow — "v4 mempool" on
-   its own is NOT banned, because this site had one. */
-const LINEAGE_RX = /fork of (this site|xmr\.irish)|xmr\.irish v4'?s? mempool|this site'?s? v4 mempool|pipes its txpool|mempool\.space|first fcmp\+\+ chain/i;
-const TREE = walk(join(__dirname, '..'), ['.ts', '.tsx', '.js', '.mjs', '.css', '.json', '.md', '.html']);
-const lineageHits = TREE
-  .filter((f) => !f.endsWith('verify-future.mjs')) // this file defines the patterns
-  .filter((f) => LINEAGE_RX.test(readFileSync(f, 'utf8')));
-ok(lineageHits.length === 0,
-  `15 · no MoneroSpace lineage claim anywhere in the tree (found ${lineageHits.length}${lineageHits.length ? ': ' + lineageHits.join(', ') : ''})`);
-const named = APP_SRC.filter((f) => /MoneroSpace/.test(readFileSync(f, 'utf8')));
-ok(named.length >= 1, `15 · the project is named MoneroSpace where it is described (${named.length} file(s))`);
-const linked = APP_SRC.filter((f) => /github\.com\/brainchainz\/Monero-Superbrain/.test(readFileSync(f, 'utf8')));
-ok(linked.length >= 1, `15 · its repo is linked, not merely named (${linked.length} file(s))`);
-
-/* 18 — ONE FORK DATE, EVERYWHERE (p4·M5).
-   The FCMP++ activation date is a claim this site makes on NINE surfaces
-   besides the Future card — the global footer, the network page's Fork stat,
-   the mempool reactor's kv row, two Monero tabs, three places in the fcmp
-   simulator, the education journey and the markets thesis. Every one of them
-   was an independent literal, every one said "Q3 2026" or "mid-2026", and
-   when p4·M5 re-derived the card from the published plan they all became
-   false at once. The footer is the sharp end: it renders on /future itself,
-   so the page disagreed with its own chrome inside one viewport.
-
-   This is the two-lists-one-truth defect this file's own `roadmapStatus()`
-   was written to prevent, applied to a DATE — and it cannot be fixed the same
-   way, because the honest single source (`FUTURE_PROTOCOLS`) is lazy and
-   `Footer.tsx` is EAGER. Importing it there would drag data.ts into the entry
-   chunk that every route pays for on first paint, which is the leaf lesson
-   this repo has now recorded nine times.
-
-   So the single source is enforced HERE instead, at zero runtime cost: the
-   canonical token is PARSED out of the fcmp card's own `eta`, never restated
-   in this file, and no surface may claim a different future activation date.
-   Change the card and this assertion changes with it.
-
-   Scoped to FUTURE-fork sentences deliberately. The tree is full of correct
-   historical dates — the 2024 audits, the May 2026 stressnet, the timeline's
-   49 dated events — and a bare year ban would fail every one of them. */
-/**
- * Strip `//` and block comments, STRING-AWARE.
- *
- * Every stripper defect this repo has recorded lives in exactly this gap: a
- * `//` inside a URL string (p4·01's `'**\/api/**'`), a template literal's
- * backtick read as an opener (p4·02's worker), a `/*` inside a quoted string.
- * A naive regex is not merely imprecise here — it can swallow the rest of the
- * file and turn a real hit into a silent pass. So this walks characters and
- * tracks which of the five states it is in, and the falsifiability PAIR below
- * proves it, because a stripper nobody has tested against its own failure mode
- * is an assumption wearing a function's clothes.
- */
-function stripComments(src) {
-  let out = '', i = 0, s = null; // s: null | "'" | '"' | '`'
-  while (i < src.length) {
-    const c = src[i], d = src[i + 1];
-    if (s) {
-      if (c === '\\') { out += c + (d ?? ''); i += 2; continue; }
-      if (c === s) s = null;
-      out += c; i += 1; continue;
-    }
-    if (c === '"' || c === "'" || c === '`') { s = c; out += c; i += 1; continue; }
-    if (c === '/' && d === '/') { while (i < src.length && src[i] !== '\n') i += 1; continue; }
-    if (c === '/' && d === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i += 1; i += 2; out += ' '; continue; }
-    out += c; i += 1;
-  }
-  return out;
-}
-{
-  // FALSIFIABILITY PAIR — it must remove a real comment AND must not touch a
-  // comment-shaped substring inside a string. Both directions, because a
-  // stripper that removes everything passes the first test perfectly.
-  const removes = stripComments('a /* Q3 2026 */ b // Q3 2026\nc');
-  const keeps = stripComments('const u = "https://x/**/y"; const t = `a // b`;');
-  ok(!/Q3 2026/.test(removes) && /a\s+b/.test(removes),
-    '18 · the comment stripper removes real comments');
-  ok(keeps.includes('https://x/**/y') && keeps.includes('a // b'),
-    '18 · …and leaves comment-shaped text inside string and template literals alone');
-}
-
-const dataSrc = readFileSync(join(__dirname, 'src/pages/future/data.ts'), 'utf8');
-const fcmpEta = dataSrc.match(/id:\s*"fcmp"[\s\S]{0,4000}?eta:\s*"([^"]+)"/);
-ok(!!fcmpEta, '18 · the fcmp card\'s eta is parseable from data.ts source');
-const canonicalDate = fcmpEta ? fcmpEta[1].split(' · ')[0].trim() : '';
-ok(/^[A-Z][a-z]{2} 20\d{2}$/.test(canonicalDate),
-  `18 · it leads with a month-and-year token ("${canonicalDate}")`);
-// The stale shapes this release retired, plus any quarter-shaped claim, when
-// they sit in a sentence that is about FCMP++ ACTIVATING rather than about
-// something that already happened.
-const STALE_FORK_RX = /(?:fcmp[^.\n]{0,140}?|(?:hard ?fork|activat\w+)[^.\n]{0,100}?)\b(?:Q[1-4] ?20\d{2}|mid-20\d{2})/i;
-const forkStale = APP_SRC
-  .filter((f) => !f.endsWith('data.ts')) // its own comment records the retired string
-  .filter((f) => STALE_FORK_RX.test(stripComments(readFileSync(f, 'utf8'))));
-ok(forkStale.length === 0,
-  `18 · no surface states a quarter-shaped FCMP++ fork date (found ${forkStale.length}${forkStale.length ? ': ' + forkStale.map((f) => f.split('/src/')[1]).join(', ') : ''})`);
-// PAIRED POSITIVE CONTROL — without it, "no stale date" is satisfied just as
-// well by a tree that mentions no fork date at all, which is the vacuity this
-// file's own §15 control exists to prevent one assertion up.
-const statesCanonical = APP_SRC.filter((f) => new RegExp(canonicalDate.replace(/ /g, ' ?')).test(readFileSync(f, 'utf8')));
-ok(statesCanonical.length >= 3,
-  `18 · and the canonical date "${canonicalDate}" IS stated across the site (${statesCanonical.length} files)`);
-
-const DAY = 86400000;
-const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
-
-/* Fixture repos, each exercising one real-world shape:
-   - Cuprate: a PROTOCOL card seeded 200d push-stale → the one "push quiet".
-   - research-lab: the case this whole change exists for — nobody pushes to
-     it, but its issues carry live MRL discussion. Old push, recent issue.
-   - this site's own repo: no issue tracker traffic → issueAt null → must
-     render an em-dash, never a substituted date. */
-const STALE_REPO = 'Cuprate/cuprate';
-const PUSH_STALE_REPO = 'monero-project/research-lab';
-const NO_ISSUES_REPO = 'aqua-019/satoshis-vision-v1';
-const DEVLAB_REPOS = [
-  'monero-project/monero',
-  'monero-project/research-lab',
-  'aqua-019/satoshis-vision-v1',
-  'brainchainz/Monero-Superbrain',
-];
-const repoPulse = (repo) => ({
-  source: 'ghrepo',
-  fetchedAt: new Date().toISOString(),
-  repo,
-  stars: 4242,
-  pushed: iso(repo === STALE_REPO || repo === PUSH_STALE_REPO ? 200 * DAY : 3 * DAY),
-  issues: 17,
-  issueAt: repo === NO_ISSUES_REPO ? null
-    : repo === PUSH_STALE_REPO ? iso(5 * 3600000)
-    : iso(2 * DAY),
+/** A newer state in which every text is another one. What the page shows of it can only come from it. */
+const NEWER = changed((f) => {
+  const other = (v, key, of) => {
+    if (Array.isArray(v)) return v.map((x) => other(x, key, of));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, other(x, k, of)]));
+    const keep = typeof v !== 'string' || /^(id|on|at|kind|tone|to|href|links|checkedAt)$/.test(key) || (of === 'decisions' && key === 'state');
+    return keep ? v : `New ${v}`;
+  };
+  for (const key of Object.keys(f)) f[key] = other(f[key], key, key);
+  f.checkedAt = iso(CHECKED + 5 * HOUR);
 });
 
-const MRL_TITLES = [
-  'Seraphis: multisig account discovery',
-  'FCMP++ curve tree parameter selection',
-  'Optimal decoy selection under FCMP',
-];
-const mrlItems = {
-  source: 'mrl',
-  fetchedAt: new Date().toISOString(),
-  items: MRL_TITLES.map((t, i) => ({
-    n: 100 + i, t, u: iso((i + 1) * 3600000),
-    url: `https://github.com/monero-project/research-lab/issues/${100 + i}`,
-    c: i,
-  })),
-};
+const TONES = ['done', 'lean', 'open'];
+const by = (f, tone) => f.decisions.filter((d) => d.state === tone);
+/** The strengths the page shows. */
+const BARS = ['known', 'rumoured'];
 
-const BLOG_TITLES = [
-  "Monero GUI 0.18.5.2 'Fluorine Fermi' released",
-  'Monero 0.18.5.0 released',
-];
-const blogItems = {
-  source: 'getmonero',
-  fetchedAt: new Date().toISOString(),
-  items: BLOG_TITLES.map((title, i) => ({
-    title, url: `https://www.getmonero.org/2026/07/2${i}/post.html`, date: iso(i * DAY),
-  })),
-};
+/** What the page has to say of a state of the facts, in the shape `said` reads it in. */
+const told = (f) => ({
+  top: { headline: f.head.title.join(''), label: f.fork.label, text: f.fork.text, at: [f.fork.href], brief: f.brief.map((b) => `${b.title} ${b.text}`) },
+  stages: f.stages.map((s) => ({ name: s.name, state: s.state, tone: s.tone, text: s.text, at: s.links })),
+  points: f.fork.points.map((p) => ({ text: p.text, at: p.links })),
+  targets: f.targets.map((t) => ({ label: t.label, text: t.text, kind: t.kind, href: t.links[0], at: t.links })),
+  poll: { columns: f.poll.columns, rows: f.poll.rows.map((r) => `${r.id} ${r.text}`), text: f.story.find((s) => s.on === f.poll.on).text },
+  guesses: f.activation.map((g) => ({ who: g.who, text: g.text })),
+  story: f.story.map((s) => ({ label: s.label, title: s.title, text: s.text, href: s.links[0], at: s.links })),
+  decisions: TONES.map((tone) => by(f, tone).map((d) => ({ title: d.title, text: d.text, by: d.by, href: d.links[0], at: d.links }))),
+  changes: f.changes.map((c) => ({ name: c.name, href: c.href, state: c.state, tone: c.tone, text: c.text,
+    points: c.points.map((p) => ({ text: p.text, at: p.links })), who: c.who.join(', '), at: [c.href] })),
+  strength: f.strength.filter((s) => BARS.includes(s.id)).map((s) => ({ name: s.name, at: s.links })),
+  /** The addresses of all of that, each once, in the order the page comes to them. */
+  sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
+    ...f.fork.points.flatMap((p) => p.links), ...f.targets.flatMap((t) => t.links), f.poll.href, ...f.story.flatMap((s) => s.links),
+    ...TONES.flatMap((tone) => by(f, tone).flatMap((d) => d.links)), ...f.changes.flatMap((c) => [...c.points.flatMap((p) => p.links), c.href])])],
+});
 
-/** Serve /api/feeds from fixtures. `blogFails` forces the announcements 502;
- *  `pulseFails` forces every repo-pulse request to 500 (v6.1.4 scenario F). */
-async function mockFeeds(ctx, { blogFails = false, pulseFails = false } = {}, counter) {
-  await ctx.route('**/api/feeds*', (route) => {
-    const u = new URL(route.request().url());
-    const src = u.searchParams.get('src') || 'getmonero';
-    if (counter) counter.n += 1;
-    // Record WHICH repo, not just how many — a per-repo count is what proves
-    // the four registry pulses each fetch exactly once and dedup holds.
-    if (counter && src === 'ghrepo') counter.repos.push(u.searchParams.get('repo'));
-    if (src === 'ghrepo') {
-      if (pulseFails) {
-        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'upstream', hint: null }) });
-      }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(repoPulse(u.searchParams.get('repo'))) });
-    }
-    if (src === 'mrl') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mrlItems) });
-    }
-    if (src === 'getmonero') {
-      if (blogFails) {
-        return route.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'upstream', hint: null }) });
-      }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(blogItems) });
-    }
-    return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"unknown src"}' });
-  });
-  // Everything else the app polls — keep it quiet and off the network.
-  await ctx.route('**/api/xmr/**', (r) => r.abort());
-  await ctx.route('**/api/nodes*', (r) => r.abort());
-  await ctx.route('**/api/coingecko*', (r) => r.abort());
-  /* D0891: /api/status matches NONE of the three globs above, so before this it
-     fell through unrouted — and serve-dist answers an unmatched path with 200
-     text/html, not a 404, so /sources was silently exercising an unhandled
-     request. One call here covers all five mockFeeds call sites. */
-  await mockStatus(ctx);
-  // Partner sites: intercept so clicking a card never leaves the sandbox.
-  for (const host of ['xmrhub.org', 'kyc.rip', 'xmr.club']) {
-    await ctx.route(`**://${host}/**`, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: `<title>${host}</title>` }));
-  }
-}
+/** What the page says of the facts. Without the numbers of the sources, whose addresses are `at`, and what is only read out. */
+const said = (page) => page.evaluate(() => {
+  const text = (el) => { const c = el.cloneNode(true); c.querySelectorAll('.u-chip, .u-sr, summary').forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+  const all = (sel, read, root = document) => [...root.querySelectorAll(sel)].map(read);
+  const at = (el) => all('.u-chip', (a) => document.querySelector(a.getAttribute('href'))?.querySelector('span a')?.getAttribute('href') ?? `${a.textContent} leads nowhere`, el);
+  const one = (sel, root = document) => root.querySelector(sel);
+  const href = (sel, root) => one(sel, root).getAttribute('href');
+  return {
+    top: { headline: one('#page-title').textContent, label: text(one('.u-verdict > b')), text: text(one('.u-verdict > span:last-child')), at: at(one('.u-verdict')), brief: all('.u-brief li', text) },
+    stages: all('.u-stages li', (li) => ({ name: text(one('.u-mono', li)), state: text(one('a:not(.u-chip), b', li)), tone: li.dataset.tone, text: text(one('p', li)), at: at(li) })),
+    points: all('.u-points li', (li) => ({ text: text(li), at: at(li) })),
+    targets: all('.u-targets li', (li) => ({ label: text(one('a', li)).replace(/ ↗$/, ''), text: text(one(':scope > span:not(.u-sr)', li)).replace(/^· /, ''), kind: li.dataset.kind, href: href('a', li), at: at(li) })),
+    poll: { columns: all('.u-votes li', text), rows: all('.u-poll li p', text), text: text(one('.u-two .u-card > p')).replace(/ Meeting log ↗$/, '') },
+    guesses: all('.u-guesses li', (li) => ({ who: text(one('b', li)), text: text(one(':scope > span', li)) })),
+    story: all('.u-story li', (li) => ({ label: text(one('.u-mono', li)), title: text(one('b', li)), text: text(one('p', li)), href: href('b a', li), at: at(li) })),
+    decisions: all('.u-board > div', (col) => all('li', (li) => ({ title: text(one('b', li)), text: text(one('p', li)), by: text(one('small', li)), href: href('b a', li), at: at(li) }), col)),
+    changes: all('.u-changes > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('.u-lead p', li)),
+      points: all('ul li', (p) => ({ text: text(p), at: at(p) }), li), who: text(one('small', li)), at: at(one('small', li)) })),
+    strength: all('.u-gauge dl > div:has(.u-chip) dt', (dt) => ({ name: text(dt), at: at(dt) })),
+    sources: all('.u-sources li', (li) => href('span a', li)),
+  };
+});
+/** The parts in which what is said is not what is told. */
+const differs = (a, b) => Object.keys(b).filter((key) => !same(a[key], b[key]));
 
-let b, engine = 'chromium';
-try {
-  const executablePath = findChrome();
-  b = await chromium.launch(executablePath ? { executablePath } : {});
-} catch (chromiumErr) {
-  // CI installs chromium ONLY. Say why chromium failed before falling back,
-  // so a chromium problem doesn't surface as a confusing webkit error — and
-  // if webkit is absent too, rethrow chromium's failure, which is the real one.
-  console.log('⚠️  chromium launch failed: ' + (chromiumErr?.message || chromiumErr));
-  console.log('⚠️  falling back to webkit');
+/* ── the pages ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+const { browser } = await launchChromium();
+const json = (body, status = 200) => (r) => r.fulfill({ status, contentType: 'application/json', body: typeof body === 'string' ? body : JSON.stringify(body) });
+/** What the site's server says as long as it does not know the question. */
+const none = json({ error: 'unknown src' }, 400);
+
+/** A few pages are open at a time. */
+let free = 8;
+const waiting = [];
+
+/**
+ * Opens a page of the site and closes it again. `answer` answers what the page asks for the facts, and `seen` has each such
+ * question, how many of them are over, each error and every address asked. With `time` the page has that time and a clock that only moves when it is
+ * told to; with `date` it has that date and a clock that goes on by itself.
+ */
+async function visit({ answer = none, path = '/future', width = 1440, script = true, time, date, before }, use) {
+  if (free > 0) free--;
+  else await new Promise((go) => waiting.push(go));
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: script });
   try {
-    engine = 'webkit';
-    b = await webkit.launch();
-  } catch {
-    throw chromiumErr;
+    const seen = { asked: [], done: 0, errors: [], addresses: [] };
+    await ctx.route('**/api/**', json({ error: 'off' }, 503));
+    await mockStatus(ctx);
+    await ctx.route('**/api/feeds?src=upgrade', async (r) => { seen.asked.push(r.request().url()); await answer(r, seen.asked.length); });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => seen.errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) seen.errors.push(m.text()); });
+    page.on('request', (r) => seen.addresses.push(r.url()));
+    for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => { if (r.url().includes('src=upgrade')) seen.done++; });
+    if (time !== undefined) await page.clock.install({ time });
+    if (date !== undefined) await page.addInitScript((to) => {
+      const Real = Date, off = to - Real.now();
+      window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } };
+    }, date);
+    await before?.(page);
+    await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+    if (script) await page.waitForFunction((own) => window.__XMR_BOOT__?.mode && (!own || document.querySelector('.u-asof span')), path === '/future', { polling: 50 });
+    return await use(page, seen);
+  } finally {
+    await ctx.close();
+    const next = waiting.shift();
+    if (next) next();
+    else free++;
   }
 }
-console.log('engine:', engine, '\n');
+const until = (page, test, arg) => page.waitForFunction(test, arg, { timeout: 8000, polling: 50 }).catch(() => {});
+const newer = (page) => until(page, () => document.querySelector('#page-title').textContent.startsWith('New '));
+/** Lets a page with a clock of its own finish what it has begun. */
+const settle = async (page) => { await page.clock.runFor(50); await page.evaluate(() => fetch('/favicon.svg').catch(() => {})); };
+/** Puts the page's tab behind another, or in front again. */
+const see = (page, state) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }, state);
+/** Once the browser has told whoever watches it whether the model is on the screen, which it does with a frame of its own. */
+const watched = (page) => page.evaluate(() => new Promise((go) => { const io = new IntersectionObserver(() => { io.disconnect(); go(); }); io.observe(document.querySelector('.u-canvas')); }));
+const count = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => el.checkVisibility()).length, sel);
 
-/* ── Scenario A · /future with every feed healthy ──────────────────── */
-{
-  const ctx = await b.newContext();
-  const counter = { n: 0, repos: [] };
-  await mockFeeds(ctx, {}, counter);
+/** The parts run side by side and are told in their order. One that breaks off says so, and the others go on. */
+const parts = [];
+const part = (title, run) => {
+  const lines = [];
+  const ok = (cond, label) => lines.push([!!cond, label]);
+  parts.push({ title, lines, done: run(ok).catch((e) => ok(false, `it broke off: ${String(e.message ?? e).split('\n')[0]}`)) });
+};
 
-  const offOrigin = [];
-  const cspViolations = [];
-  ctx.on('request', (r) => {
-    const u = r.url();
-    if (!u.startsWith(base) && !u.startsWith('data:') && !u.startsWith('blob:')) offOrigin.push(u);
-  });
+const files = (dir, ends) => readdirSync(dir).flatMap((name) => {
+  if (['node_modules', '.git', 'dist', 'dist-ssr', '.vercel'].includes(name)) return [];
+  const path = join(dir, name);
+  return statSync(path).isDirectory() ? files(path, ends) : ends.some((e) => path.endsWith(e)) ? [path] : [];
+});
+const read = (path) => readFileSync(path, 'utf8');
+const SRC = files(join(APP, 'src'), ['.ts', '.tsx', '.css']).map((path) => ({ path: relative(APP, path), text: read(path) }));
+const DIST = readdirSync(join(APP, 'dist'), { recursive: true }).map((f) => f.split('\\').join('/'));
 
-  const page = await ctx.newPage();
-  page.on('console', (m) => { if (/Content Security Policy|Refused to connect/i.test(m.text())) cspViolations.push(m.text()); });
-  await page.goto(base + '/future', { waitUntil: 'domcontentloaded' });
-  // Deterministic replacement for a network-idle wait: data-pulse flips to "live"
-  // only once that repo's fetch has resolved. 5 protocol cards + 4 registry
-  // pulses = 9. Note the protocol cards' hook sits on a `display: contents`
-  // element, so this must be a querySelectorAll count, not a visibility wait.
-  await waitCount(page, 'A · nine repo pulses resolve on a cold load', '[data-pulse="live"]', 9);
+/* ── the page ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-  const body = await page.innerText('body');
+const want = told(SNAPSHOT);
+const points = SNAPSHOT.changes.reduce((n, c) => n + c.points.length, 0);
 
-  // 1 — five cards carry a live pulse with no modal opened
-  const pulses = body.match(/★\s*[\d,]+\s*·\s*\d+[dhm] ago/g) || [];
-  ok(pulses.length >= 5, `1 · five protocol cards show "★N · Nd ago" without a click (found ${pulses.length})`);
-  ok((await page.locator('[role="dialog"]').count()) === 0, '1 · no modal was opened to get them');
+for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, without a script`, (ok) => visit({ script: false, width }, async (page) => {
+  const got = await said(page);
+  ok(same(got.top, want.top), `headline, "${got.top.label}" with its line, and ${got.top.brief.length} captions`);
+  const check = await page.evaluate(() => [...document.querySelectorAll('.u-asof, .u-fresh')].map((el) => el.textContent).sort().join(' | '));
+  ok(check === 'Checked 25 Dec | Last check 25 Dec 2026, 14:20 UTC' && !(await count(page, '.upd [data-late]')), `when the facts were checked, and not how long ago or that this is late (${check})`);
+  ok(same(got.stages, want.stages), `${want.stages.length} stages`);
+  ok(same(got.points, want.points) && same(got.targets, want.targets), `${want.points.length} points about the fork and ${want.targets.length} targets`);
+  ok(same(got.poll, want.poll) && same(got.guesses, want.guesses), `the poll with what the story says of it, and ${want.guesses.length} guesses in the words they were made in`);
+  ok(same(got.story, want.story), `${want.story.length} steps`);
+  ok(same(got.decisions, want.decisions), `${SNAPSHOT.decisions.length} decisions, each in its column`);
+  ok(same(got.changes, want.changes), `${want.changes.length} cards with their ${points} facts`);
+  ok(same(got.strength, want.strength), 'the strengths that are known and rumoured');
+  ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
 
-  // 2 — push staleness computed from the seeded pushed_at, and now scoped to
-  // the PUSH signal. The old chip read "repo quiet", which let one signal
-  // speak for the whole repo; that is the misreading this release removes.
-  const quiet = await page.locator('text=push quiet').count();
-  ok(quiet === 1, `2 · exactly one protocol card flags "push quiet" from real pushed_at (found ${quiet})`);
-  ok(!body.includes('repo quiet'),
-    '2 · nothing reads "repo quiet" — push age never speaks for the whole repo');
-
-  // 3 — FOUR pulses with real numbers.
-  // Counted on [data-pulse-repo], NOT `.panel`: Card also renders .panel
-  // (design/primitives.tsx), so the registry's own wrapper Card contains
-  // every pulse's text and a `.panel` count silently over-matches.
-  const pulseRows = page.locator('[data-pulse-repo]');
-  const nPulses = await pulseRows.count();
-  ok(nPulses === 4, `3 · the automation registry renders exactly 4 repo pulses (found ${nPulses})`);
-  for (const repo of DEVLAB_REPOS) {
-    const row = pulseRows.filter({ hasText: repo });
-    ok((await row.count()) === 1, `3 · exactly one pulse panel for ${repo}`);
-    const t = (await row.innerText()).replace(/\s+/g, ' ');
-    ok(/★ 4,242/.test(t), `3 · ${repo} renders the star count from the payload`);
-    ok(/open issues 17/.test(t), `3 · ${repo} renders the open-issue count from the payload`);
-    ok(/\(incl\. PRs\)/.test(t), `3 · ${repo} states that open_issues_count includes PRs`);
-    ok(!/fetching via|pinging/.test(t), `3 · ${repo} is not stuck in a loading state`);
-  }
-
-  // 16 — the case this release exists for: research-lab is push-quiet AND
-  // issue-active at the same time. Two labelled readouts, never merged.
-  const norm = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
-  const rl = pulseRows.filter({ hasText: PUSH_STALE_REPO });
-  const rlPush = await norm(rl.locator('[data-readout="push"]'));
-  const rlIssue = await norm(rl.locator('[data-readout="issue"]'));
-  ok(/^last push · 200d ago · quiet$/.test(rlPush), `16 · research-lab labels its push age ("${rlPush}")`);
-  ok(/^last issue activity · 5h ago$/.test(rlIssue), `16 · research-lab labels its issue age separately ("${rlIssue}")`);
-  ok(rlPush !== rlIssue, '16 · push staleness and issue activity are two distinct readouts, not one number');
-
-  // A repo with no issue activity reports an em-dash, never a stand-in date.
-  const self = pulseRows.filter({ hasText: NO_ISSUES_REPO });
-  const selfIssue = await norm(self.locator('[data-readout="issue"]'));
-  ok(/^last issue activity · —$/.test(selfIssue), `16 · a repo with no issue activity renders "—" (got "${selfIssue}")`);
-  ok((await self.locator('a[href="/about/sources"]').count()) === 1,
-    '16 · this site\'s own row links to /about/sources, not to github.com');
-  const sb = pulseRows.filter({ hasText: 'brainchainz/Monero-Superbrain' });
-  ok((await sb.locator('a[href="https://github.com/brainchainz/Monero-Superbrain"]').count()) === 1,
-    '16 · the Superbrain row links its repo with GitHub\'s exact casing');
-
-  // 15 (DOM) — named, linked, and no provenance asserted either way.
-  ok(/MoneroSpace/.test(body), '15 · /future names MoneroSpace');
-  ok(!LINEAGE_RX.test(body), '15 · /future asserts no lineage for MoneroSpace');
-  await page.locator('.panel').filter({ hasText: 'superstress net' }).first().click();
-  const eco = page.locator('[role="dialog"]');
-  await eco.waitFor();
-  const ecoText = await eco.innerText();
-  ok(/MoneroSpace/.test(ecoText), '15 · the stressnet window names MoneroSpace');
-  ok(!LINEAGE_RX.test(ecoText), '15 · the stressnet window claims neither lineage');
-  ok((await eco.locator('a[href="https://github.com/brainchainz/Monero-Superbrain"]').count()) >= 1,
-    '15 · the stressnet window links the repo, not merely names it');
-  await page.keyboard.press('Escape');
-  await page.locator('[role="dialog"]').waitFor({ state: 'hidden' });
-
-  // 4 — MRL column lists real issue titles
-  const mrlSeen = MRL_TITLES.filter((t) => body.includes(t));
-  ok(mrlSeen.length === MRL_TITLES.length, `4 · MRL column lists all ${MRL_TITLES.length} real issue titles (found ${mrlSeen.length})`);
-
-  // 5a — announcements column shows real posts
-  const blogSeen = BLOG_TITLES.filter((t) => body.includes(t));
-  ok(blogSeen.length === BLOG_TITLES.length, `5a · announcements column lists real getmonero.org posts (found ${blogSeen.length})`);
-
-  // 17 — exact cold-load accounting, per repo set. The four registry repos
-  // share no entry with the five protocol-card repos, so a cold /future is 11
-  // /api/feeds requests: 9 ghrepo (5 protocol + 4 registry) + getmonero + mrl.
-  // "4 requests per visitor per 24h" is the cost of the REGISTRY block, not
-  // the page total — assert both so neither can drift silently.
-  const coldRegistry = counter.repos.filter((r) => DEVLAB_REPOS.includes(r));
-  ok(coldRegistry.length === 4 && new Set(coldRegistry).size === 4,
-    `17 · cold load issued exactly one ?src=ghrepo per registry repo (${coldRegistry.length} requests, ${new Set(coldRegistry).size} distinct)`);
-  ok(coldRegistry.includes('brainchainz/Monero-Superbrain'),
-    '17 · the Superbrain repo is requested with GitHub\'s exact casing');
-  ok(counter.repos.length === 9,
-    `17 · 9 ghrepo requests on a cold load — 5 protocol cards + 4 registry, no duplicates (found ${counter.repos.length})`);
-
-  // 6 — a reload inside 24h issues no further /api/feeds requests
-  const before = counter.n;
-  ok(before > 0, `6 · first load issued ${before} /api/feeds requests`);
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  // Positive half anchored on the DOM: a cache hit renders from the lazy
-  // useState initialiser, so all nine flip to "live" without any network.
-  await waitCount(page, '6 · all nine flip to live from cache with no network', '[data-pulse="live"]', 9);
-  // Grace window for the NEGATIVE half — a rogue request needs time to appear
-  // before we can honestly say none did.
-  await page.waitForTimeout(600);
-  ok(counter.n === before, `6 · reload inside 24h issued NO further /api/feeds requests (still ${counter.n})`);
-  ok(counter.repos.filter((r) => DEVLAB_REPOS.includes(r)).length === 4,
-    '17 · reload inside 24h issued 0 further ghrepo requests for the registry repos');
-  ok((await page.innerText('body')).includes(MRL_TITLES[0]), '6 · reloaded page still renders from the 24h cache');
-
-  // 7 — nothing cross-origin, no CSP violations
-  const github = offOrigin.filter((u) => u.includes('api.github.com'));
-  ok(github.length === 0, `7 · zero direct browser requests to api.github.com (found ${github.length})`);
-  ok(cspViolations.length === 0, `7 · zero CSP violations in console (found ${cspViolations.length})`);
-
-  // 11 — simulator gating, inside the popups where the button lives.
-  //
-  // v6.0.9 flipped this assertion's expected outcome, NOT its purpose. All five
-  // protocols now have a registered simulator, so all five must offer a real
-  // button — but the gate itself stays, because it is what makes a future card
-  // without a sim degrade honestly instead of mis-routing. What the check
-  // actually proves is that the button and the destination agree; a card whose
-  // popup says "RUN THE JAMTIS SIMULATOR" must land on the Jamtis sim, which is
-  // exactly what used to be false.
-  const cards = page.locator('.panel').filter({ has: page.locator('h3') });
-  // Match on the card's own <h3>, not on any text in the card. "Jamtis" also
-  // appears inside the Seraphis card's metrics ("Pairs with Jamtis"), so a
-  // hasText filter silently opens the wrong popup — which is how the old
-  // PENDING-everywhere assertion passed while checking the wrong card.
-  const cardFor = (tag) => page.locator('.panel').filter({
-    has: page.getByRole('heading', { level: 3, name: tag, exact: true }),
-  });
-
-  // 13 — the v18 rail stop derives its phase from its mapped protocols
-  // (§5's "one source of truth" claim), checked in the rendered DOM rather
-  // than just in source: the rail's phase token must equal both Seraphis's
-  // and Jamtis's own card phase token.
-  const phaseOfText = (s) => (s.split('·').pop() || '').trim().toUpperCase();
-  const v18Stop = page.locator('.stop', { hasText: 'v18' }).first();
-  const v18StatusText = await v18Stop.locator('.dim2').innerText();
-  const v18Phase = phaseOfText(v18StatusText);
-  const seraphisStatusText = await cardFor('Seraphis').first().locator('.v6-status').innerText();
-  const jamtisStatusText = await cardFor('Jamtis').first().locator('.v6-status').innerText();
-  const seraphisPhase = (seraphisStatusText.split('·')[0] || '').trim().toUpperCase();
-  const jamtisPhase = (jamtisStatusText.split('·')[0] || '').trim().toUpperCase();
-  ok(v18Phase === seraphisPhase, `13 · v18 rail phase "${v18Phase}" equals Seraphis card phase "${seraphisPhase}"`);
-  ok(v18Phase === jamtisPhase, `13 · v18 rail phase "${v18Phase}" equals Jamtis card phase "${jamtisPhase}"`);
-
-  for (const [tag, simId] of [
-    ['FCMP++', 'fcmp'],
-    ['Seraphis', 'seraphis'],
-    ['Jamtis', 'jamtis'],
-    ['Carrot', 'carrot'],
-    ['Cuprate', 'cuprate'],
-  ]) {
-    await cardFor(tag).first().click();
-    const dlg = page.locator('[role="dialog"]');
-    await dlg.waitFor();
-    const dlgText = await dlg.innerText();
-    const label = `RUN THE ${tag.toUpperCase()} SIMULATOR`;
-    ok(dlgText.includes(label), `11 · ${tag} popup offers a real simulator button`);
-    ok(!dlgText.includes('SIMULATOR PENDING'), `11 · ${tag} popup no longer reads PENDING`);
-    ok(!(await dlg.locator('button.proto-btn[disabled]').count()), `11 · ${tag} button is enabled`);
-
-    // The button must reach ITS OWN simulator, not a silent substitute.
-    await dlg.locator('button.proto-btn', { hasText: label }).click();
-    // /learn/sim, not /simulate. This is a REGEX literal, so the v6.1.6 sweep's
-    // quoted-string pattern could not see it and it timed out for 30s instead of
-    // failing an assertion — a route reference is not always a string.
-    await page.waitForURL(/\/learn\/sim/);
-    ok(new URL(page.url()).searchParams.get('p') === simId,
-      `11 · ${tag} button lands on ?p=${simId} (${page.url()})`);
-    await page.goBack();
-    await cards.first().waitFor();
-  }
-
-  // 11b — the gate mechanism itself still works: an id with no registered
-  // simulator degrades to a disabled PENDING affordance rather than routing.
-  //
-  // p4·06 · TWO FIXES, AND THE SECOND IS A PRE-EXISTING VACUITY THIS RELEASE
-  // ONLY EXPOSED.
-  //
-  //  (1) THE SUBJECT MOVED. This read ProtoPopup.tsx alone. p4·06 extracted
-  //      everything below `v6-modal-head` into ./ProtocolDetail so the
-  //      /future/protocol page renders the identical body, and the SIM_IDS
-  //      gating went with it. The mechanism is intact; the file that holds it
-  //      changed, and an assertion naming a file is a claim about WHERE code
-  //      lives. Both modules are read now, so the mechanism is found wherever
-  //      the seam is drawn — and the pair is asserted TOGETHER, since gating
-  //      in one file and the affordance in the other would be a real defect.
-  //
-  //  (2) COMMENTS ARE STRIPPED FIRST, and without that this section could not
-  //      fail. `SIMULATOR PENDING` appears in ProtoPopup's own DOCBLOCK — it
-  //      did before this release too, in the sentence explaining the
-  //      affordance — so "the PENDING affordance is still in the code path"
-  //      was satisfied by PROSE DESCRIBING IT and would have stayed green
-  //      after the affordance itself was deleted. Measured here: the raw
-  //      grep passes on a ProtoPopup that no longer contains the code. Same
-  //      family as verify-orb §4's self-referential grep.
-  const stripJsComments = (s) => s
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n');
-  const gateSrc = ['ProtoPopup.tsx', 'ProtocolDetail.tsx']
-    .map((f) => stripJsComments(readFileSync(new URL('./src/pages/future/' + f, import.meta.url), 'utf8')))
-    .join('\n');
-  ok(/SIM_IDS\.has\(p\.sim\)/.test(gateSrc),
-    '11b · the protocol CTA is still gated on SIM_IDS (ProtoPopup + ProtocolDetail, comments stripped)');
-  ok(/SIMULATOR PENDING/.test(gateSrc),
-    '11b · the PENDING affordance is still in the CODE path, not merely described in a comment');
-
-  // 11c — an unknown ?p= must name what it could not find, never substitute.
-  await page.goto(base + '/learn/sim?p=definitely-not-a-simulator');
-  await page.locator('[role="alert"]').waitFor();
-  const nf = await page.locator('[role="alert"]').innerText();
-  ok(nf.includes('definitely-not-a-simulator'), '11c · unknown ?p= names the requested id');
-  ok(!nf.toLowerCase().includes('decoy selection'), '11c · unknown ?p= does not silently render the decoy sim');
-
-  await ctx.close();
-}
-
-/* ── Scenario B · announcements proxy fails — explain, never blank ── */
-{
-  const ctx = await b.newContext();
-  await mockFeeds(ctx, { blogFails: true });
-  const page = await ctx.newPage();
-  await page.goto(base + '/future', { waitUntil: 'domcontentloaded' });
-  // This scenario asserts the failed-announcements panel, so wait for it —
-  // not for the network to go quiet.
-  await page.waitForSelector('text=returned no data', { timeout: 15000 });
-
-  const body = await page.innerText('body');
-  ok(body.includes('returned no data'), '5b · failed announcements feed renders an explicit explanation');
-  ok(body.includes('src=getmonero'), '5b · the explanation names the endpoint that failed');
-  ok(!body.includes('CORS-blocked'), '5b · the stale pre-proxy CORS copy is gone (the proxy exists now)');
-  ok(body.includes(MRL_TITLES[0]), '5b · the healthy MRL column is unaffected by the blog failure');
-
-  await ctx.close();
-}
-
-/* ── Scenario C · /peers redirects + brief modal ───────────────────── */
-{
-  const ctx = await b.newContext();
-  await mockFeeds(ctx);
-  const page = await ctx.newPage();
-  await page.goto(base + '/operate/peers', { waitUntil: 'domcontentloaded' });
-
-  const cards = page.locator('.panel').filter({ has: page.locator('h3') });
-  // The partner cards ARE the assertion — wait on them, not on the network.
-  await cards.first().waitFor({ timeout: 15000 });
-  /* 8 — p4·M6b · A PARTNER CARD OPENS OUR BRIEF, AT THAT PARTNER'S ADDRESS.
-   *
-   * THIS SECTION USED TO ASSERT THE OPPOSITE, and rewriting it was not
-   * optional. It read:
-   *
-   *     const [popup] = await Promise.all([
-   *       ctx.waitForEvent('page'),
-   *       card.click({ position: { x: 40, y: 90 } }),
-   *     ]);
-   *
-   * i.e. it waited for a NEW TAB per card. A card that no longer calls
-   * `window.open` fires no page event, so that `Promise.all` NEVER RESOLVES —
-   * the gate would have HUNG on its timeout and died before printing a single
-   * named red, which reads exactly like a broken harness rather than like a
-   * behaviour change. It is the only `waitForEvent('page')` in the tree.
-   *
-   * The claim the old section protected — "a reader can still reach the
-   * partner's own site" — is NOT dropped. It moves one click in, to the
-   * `VISIT ↗` anchor inside the dialog, and §10 below already asserts that
-   * anchor's href, target and rel. What is added here is the address: the
-   * brief a card opens must be THAT card's brief, and the URL must say so, or
-   * the shareable link is shareable and wrong. */
-  const expect = { XMRHUB: 'xmrhub', 'kyc.rip': 'kycrip', 'xmr.club': 'xmrclub' };
-
-  for (const [name, slug] of Object.entries(expect)) {
-    const card = cards.filter({ hasText: name }).first();
-    await card.click({ position: { x: 40, y: 90 } });
-    const dlg = page.locator('[role="dialog"]');
-    await dlg.waitFor({ state: 'visible', timeout: 8000 });
-
-    const shown = await page.evaluate(() =>
-      document.querySelector('[data-eco-brief]')?.getAttribute('data-eco-brief') ?? null);
-    ok(shown === slug, `8 · "${name}" card opens ITS OWN brief, not merely some dialog (data-eco-brief=${shown})`);
-
-    const u = new URL(page.url());
-    ok(u.pathname === '/operate/peers', `8 · "${name}" card click did not navigate the app away (${u.pathname})`);
-    ok(u.searchParams.get('p') === slug,
-       `8 · "${name}" card click puts the brief's own address in the URL bar — ?p=${slug} (got ?p=${u.searchParams.get('p')})`);
-
-    await page.keyboard.press('Escape');
-    await dlg.waitFor({ state: 'hidden', timeout: 5000 });
-    ok(new URL(page.url()).searchParams.get('p') === null,
-       `8 · closing "${name}" clears ?p= rather than pinning a closed brief into the URL`);
-  }
-
-  // 9 — "our brief" opens the modal without navigating
-  await page.locator('button', { hasText: 'our brief' }).first().click();
-  const dialog = page.locator('[role="dialog"]');
-  ok(await dialog.isVisible(), '9 · "our brief" opens the in-site modal');
-  ok(new URL(page.url()).pathname === '/operate/peers', '9 · "our brief" did not navigate');
-
-  // 10 — VISIT button present, safe, and actually styled
-  const visit = dialog.locator('a.proto-btn');
-  ok((await visit.count()) === 1, '10 · modal shows exactly one VISIT anchor');
-  const href = await visit.getAttribute('href');
-  const rel = (await visit.getAttribute('rel')) || '';
-  ok(!!href && /xmrhub\.org|kyc\.rip|xmr\.club/.test(href), `10 · VISIT href points at the partner (${href})`);
-  ok((await visit.getAttribute('target')) === '_blank' && rel.includes('noopener'), '10 · VISIT is target=_blank + rel=noopener');
-  const border = await visit.evaluate((el) => getComputedStyle(el).borderTopWidth);
-  ok(border !== '0px', `10 · VISIT anchor is actually styled — a.proto-btn matched (border ${border})`);
-
-  // a11y — dialog is labelled and Escape closes it
-  const labelledBy = await dialog.getAttribute('aria-labelledby');
-  ok(!!labelledBy, '10 · dialog carries aria-labelledby');
-  // React's useId() emits ids like ":r3:", which are not valid CSS selectors —
-  // resolve by getElementById in-page rather than via a locator.
-  const labelText = await page.evaluate((id) => document.getElementById(id)?.textContent ?? null, labelledBy);
-  ok(!!labelText && labelText.length > 0, `10 · aria-labelledby resolves to a real heading ("${(labelText || '').slice(0, 40)}…")`);
-  // D0666 — this WAS `ok(!(await dialog.isVisible()), …)` on the line right
-  // after the keypress, and that only ever passed because V6Modal had no exit
-  // frame: `if (!open) return null` meant the dialog was in the DOM on one
-  // frame and gone on the next. It now keeps `.is-open` off for the length of
-  // its exit transition (~150ms) before unmounting, so sampling visibility
-  // immediately after Escape reads the dialog MID-EXIT and reports a failure
-  // for behaviour that is correct. Waiting for `hidden` (which a detached
-  // node satisfies) asserts the same thing — Escape closes it — without
-  // asserting a frame count nobody chose. This is the idiom this same file
-  // already uses correctly at :308.
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'hidden', timeout: 5000 });
-  ok((await dialog.count()) === 0, '10 · Escape closes the dialog (waited for the exit to finish)');
-
-  await ctx.close();
-}
-
-/* ── Scenario D · retired tab redirects ────────────────────────────── */
-{
-  const ctx = await b.newContext();
-  await mockFeeds(ctx);
-  const page = await ctx.newPage();
-  // /monero/future is deliberately ABSENT from scripts/routes.mjs (rationale
-  // written there), so serve-dist finds no file and no directory index and
-  // falls through to the SPA shell, where <Navigate> fires client-side. The
-  // URL is therefore the assertion — wait on it directly.
-  await page.goto(base + '/monero/future', { waitUntil: 'domcontentloaded' });
-  // Predicate on the exact pathname, NOT /\/future$/ — the pre-redirect URL
-  // "/monero/future" also ends in "/future", so a suffix regex matches
-  // immediately and the assertion reads the URL it was meant to wait past.
-  await page.waitForURL((u) => new URL(u).pathname === '/future', { timeout: 15000 });
-  ok(new URL(page.url()).pathname === '/future', `12 · /monero/future redirects to /future (got ${new URL(page.url()).pathname})`);
-
-  await page.goto(base + '/monero', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('text=Bottom Line', { timeout: 15000 });
-  const tabs = await page.innerText('body');
-  ok(!/\bFuture\b/.test(tabs.split('Bottom Line')[0] || ''), '12 · the Monero tab bar no longer offers a Future tab');
-
-  await ctx.close();
-}
-
-/* ── Scenario F · repo-pulse proxy fails — name the endpoint, never spin ──
- *
- * v6.1.4. `useRepoPulse` used to destructure `{ data }` from useCachedFeed and
- * throw away `state`, so a caller could not tell "still loading" from "the
- * proxy is dead" — both were null — and every pulse surface rendered
- * "fetching via /api/feeds …" forever against a dead proxy.
- *
- * This is the only place in the repo that drives /api/feeds to a 5xx for the
- * PULSE path specifically. It asserts the same contract scenario B asserts for
- * the announcements column: explain, name the endpoint, never blank, and never
- * claim to still be fetching once the answer is in. */
-{
-  const ctx = await b.newContext();
-  await mockFeeds(ctx, { pulseFails: true });
-  const page = await ctx.newPage();
-  await page.goto(base + '/future', { waitUntil: 'domcontentloaded' });
-
-  // Wait on the state attribute rather than the network: every pulse surface
-  // stamps data-pulse-state, so "all of them have settled" is observable.
-  await page.waitForFunction(() => {
-    const els = document.querySelectorAll('[data-pulse-state]');
-    return els.length > 0 && [...els].every((e) => e.getAttribute('data-pulse-state') === 'fail');
-  }, { timeout: 20000 }).catch(() => {}); // never let a wait KILL the run — the
-  // named assertion below reports expected vs actual in one line instead.
-
-  const failed = await page.locator('[data-pulse-state="fail"]').count();
-  ok(failed >= 9, `F · every at-rest pulse surface reports state="fail" (${failed} ≥ 9)`);
-
-  const body = await page.innerText('body');
-  ok(body.includes('/api/feeds'), 'F · the failure copy names the /api/feeds proxy');
-  ok(body.includes('src=ghrepo'), 'F · …and names the repo-pulse source specifically');
-  ok(!/fetching via \/api\/feeds/.test(body),
-     'F · no surface still claims to be fetching once the proxy has answered');
-  ok(!body.includes('pinging…'), 'F · the protocol cards stop saying "pinging…" too');
-
-  // The failure must be CONTAINED: a dead pulse proxy must not blank the page.
-  ok(/FCMP/i.test(body), 'F · the rest of /future still renders (failure is contained)');
-
-  await ctx.close();
-}
-
-/* ══ SCENARIO G · p4·M5 — the reorganised page, the audit finding, and the
-   stressnet popup ═════════════════════════════════════════════════════════
-
-   WHY THIS SECTION EXISTS AT ALL: before it, /future's section order was
-   pinned by nothing. Measured on the base — the page carried ZERO `data-*`
-   attributes of its own, no gate read any kicker, and every gate located its
-   subject by content. A permutation of FuturePage.tsx that preserved content
-   shipped green through all 75 CI gates. `verify-site` §12 solved the same
-   problem for /about/site with `data-site-section`; this is that idiom.        */
-{
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
-  await mockStatus(ctx);
-  await mockFeeds(ctx, {});
-  const page = await ctx.newPage();
-  await page.goto(base + '/future', { waitUntil: 'domcontentloaded' });
-  await waitCount(page, 'G · nine repo pulses resolve before the page is measured', '[data-pulse="live"]', 9);
-
-  /* ── G1 · SECTION ORDER, read in document order ── */
-  const EXPECTED = ['rail', 'next', 'live', 'live-protocols', 'horizon', 'outlook', 'news', 'automation'];
-  const order = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-future-section]')].map((e) => e.getAttribute('data-future-section')));
-  // NON-VACUITY FIRST. An empty NodeList would make a join comparison read
-  // '' === '' only if EXPECTED were also empty, but a wrong-length list still
-  // deserves its own named red rather than one confusing string diff.
-  ok(order.length === EXPECTED.length,
-    `G1 · every section carries a data-future-section marker (${order.length} of ${EXPECTED.length}: ${order.join(' → ')})`);
-  ok(order.join(',') === EXPECTED.join(','),
-    `G1 · they render in the shipped order (${order.join(' → ')})`);
-  const outlookMeta = await page.evaluate(() => ({
-    hasId: Boolean(document.querySelector('#outlook[data-future-section="outlook"]')),
-    hasDemand: /Privacy demand is structural/i.test(document.querySelector('#outlook')?.textContent || ''),
-    h1Count: document.querySelectorAll('#page-title').length,
+  const folds = await page.evaluate(() => ({
+    columns: [...document.querySelectorAll('.u-board > div')].map((c) => ({ n: +c.querySelector('h3 span').textContent, shown: c.querySelectorAll(':scope > ul > li').length, all: c.querySelectorAll('li').length, fold: c.querySelector('summary span')?.textContent ?? '' })),
+    cards: [...document.querySelectorAll('.u-changes > li')].map((c) => ({ shown: c.querySelectorAll(':scope > ul > li').length, all: c.querySelectorAll('ul li').length, fold: c.querySelector('summary span')?.textContent ?? '' })),
+    bars: [...document.querySelectorAll('.u-changes summary')].map((s) => { const r = s.getBoundingClientRect(), f = getComputedStyle(s); return [r.height, r.width - s.closest('.u-card').getBoundingClientRect().width, parseFloat(f.fontSize), /mono/i.test(f.fontFamily)].join(); }),
   }));
-  ok(outlookMeta.hasId && outlookMeta.hasDemand && outlookMeta.h1Count === 1,
-    `G1 · folded #outlook section renders Outlook content with exactly 1 #page-title (h1=${outlookMeta.h1Count})`);
-  // The two the reorg actually turned on, named individually so a red says
-  // WHICH half moved rather than printing a seven-item diff.
-  ok(order.indexOf('next') < order.indexOf('live'),
-    'G1 · what is landing next comes before what is live to try');
-  ok(order.indexOf('live') < order.indexOf('horizon'),
-    'G1 · …and what is live to try comes before the later forks');
-  ok(order[0] === 'rail', 'G1 · the roadmap rail is still the section landing');
+  ok(folds.columns.every((c) => c.shown === 4 && c.n === c.all && c.fold === `Show all ${c.n}`), `each column shows four and folds the rest (${folds.columns.map((c) => `${c.shown} of ${c.n}`)})`);
+  ok(folds.cards.every((c) => c.shown === Math.min(3, c.all) && c.fold === (c.all > 3 ? `Show all ${c.all}` : '')), `each card shows up to three and folds the rest (${folds.cards.map((c) => c.fold.slice(9) || '–').join(' ')})`);
+  ok(same([...new Set(folds.bars)], ['44,0,12,true']), `the bar of such a fold is 44 px high, 12 px mono and as wide as the card (${[...new Set(folds.bars)].join(' | ')})`);
+  const LISTS = '.u-board li, .u-changes ul li, .u-what li', shut = await count(page, LISTS);
+  for (const s of await page.locator('.u-page summary').all()) await s.click();
+  const all = await page.locator(LISTS).count(), open = await count(page, LISTS);
+  ok(shut < open && open === all && !(await page.locator('.u-page details:not([open])').count()), `every fold opens (${shut} → ${open} of ${all})`);
+}));
 
-  /* ── G2 · THE BANDS PARTITION THE CATALOGUE.
-     The failure this guards is a card silently disappearing: the three bands
-     are computed by filters, and a filter that stops matching drops a
-     protocol off the page with nothing red anywhere. */
-  const banded = await page.evaluate(() => {
-    const out = {};
-    for (const s of ['next', 'live-protocols', 'horizon']) {
-      const el = document.querySelector(`[data-future-section="${s}"]`);
-      out[s] = el ? [...el.querySelectorAll('h3')].map((h) => (h.textContent || '').trim()) : [];
+part('§2 · what only this page loads', async (ok) => {
+  const own = (ends) => DIST.filter((f) => /^assets\/(FuturePage|updates-facts)-/.test(f) && f.endsWith(ends));
+  const [sheet] = own('.css'), scripts = own('.js');
+  ok(own('.css').length === 1 && scripts.length === 2, `one stylesheet, one script and the snapshot (${[sheet, ...scripts].join(', ')})`);
+  const html = DIST.filter((f) => f.endsWith('.html')).map((f) => ({ f, text: read(join(APP, 'dist', f)) }));
+  const linked = html.filter(({ text }) => text.includes(sheet)).map(({ f }) => f), named = html.filter(({ text }) => scripts.some((s) => text.includes(s))).map(({ f }) => f);
+  const head = html.find(({ f }) => f === 'future/index.html').text.split('</head>')[0];
+  ok(same(linked, ['future/index.html']) && head.split(`<link rel="stylesheet"`).filter((l) => l.includes(sheet)).length === 1, `of ${html.length} static files only its own links the sheet, once and in its head (${linked})`);
+  ok(named.every((f) => f === 'future/index.html'), `and no other names its script or the snapshot (${named})`);
+  await visit({}, async (page) => {
+    const rules = await page.evaluate((name) => {
+      const loose = [], frames = [];
+      let n = 0;
+      const apart = (s) => { const out = ['']; let deep = 0; for (const c of s) { if (c === '(') deep++; if (c === ')') deep--; if (c === ',' && !deep) out.push(''); else out[out.length - 1] += c; } return out.map((x) => x.trim()); };
+      const walk = (list) => { for (const r of list) { if (r instanceof CSSKeyframesRule) frames.push(r.name); else if (r.selectorText) apart(r.selectorText).forEach((s) => { n++; if (!/^\.upd(?![\w-])/.test(s)) loose.push(s); }); else if (r.cssRules) walk(r.cssRules); } };
+      for (const s of document.styleSheets) if (s.href?.includes(name)) walk(s.cssRules);
+      return { n, loose, frames: frames.filter((f) => !f.startsWith('u-')) };
+    }, sheet);
+    ok(rules.n > 200 && !rules.loose.length && !rules.frames.length, `each of the sheet's ${rules.n} selectors begins with the page's root (${[...rules.loose, ...rules.frames].slice(0, 3)})`);
+  });
+  for (const path of ['/', '/future/protocol?p=fcmp', '/operate/superstress']) await visit({ path }, async (page, seen) => {
+    await page.waitForLoadState('load');
+    const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || a.includes('src=upgrade'));
+    ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts (${got})`);
+  });
+});
+
+part('§3 · a newer answer takes the place of all of it at once', (ok) => {
+  let release;
+  const held = new Promise((go) => { release = go; });
+  return visit({ answer: async (r) => { await held; await json(live(NEWER))(r); }, time: CHECKED + 6 * HOUR }, async (page, seen) => {
+    await page.locator('.u-board [data-tone="open"] summary').click();
+    await page.locator('.u-changes > li:nth-child(5) summary').click();
+    await page.evaluate(() => {
+      const places = ['#page-title', '.u-verdict > b', '.u-stages li', '.u-targets li', '.u-story li', '.u-board [data-tone="open"] li', '.u-changes h3', '.u-changes ul li'];
+      window.__mixed = [];
+      new MutationObserver(() => {
+        const now = [...places.map((s) => document.querySelector(s).textContent.includes('New ')), document.querySelector('.u-asof b').textContent.includes('19:20')];
+        if (new Set(now).size > 1) window.__mixed.push(now.join());
+      }).observe(document.querySelector('.upd'), { subtree: true, childList: true, characterData: true });
+    });
+    release();
+    await newer(page);
+    const got = await said(page), check = await page.locator('.u-asof b').textContent();
+    ok(!differs(got, told(NEWER)).length, `every text of the page is the newer one (not: ${differs(got, told(NEWER)).join(', ') || 'none'})`);
+    ok(check === '25 Dec 2026, 19:20 UTC', `and so is the time of the check (${check})`);
+    ok(!(await page.evaluate(() => window.__mixed.length)), 'never two versions at once');
+    const opened = await page.evaluate(() => [...document.querySelectorAll('.u-page details[open]')].map((d) => d.closest('[data-tone]')?.dataset.tone ?? d.closest('.u-card').querySelector('h3').textContent));
+    ok(same(opened, ['open', NEWER.changes[4].name]), `the folds the reader opened stay open, and no other opens (${opened.join(', ')})`);
+    ok(!seen.errors.length, `no error (${seen.errors})`);
+  });
+});
+
+part('§4 · any other answer changes nothing and shows no error', (ok) => {
+  const broken = (change) => json(live(changed((f) => { Object.assign(f, structuredClone(NEWER)); change(f); })));
+  const answers = Object.entries({
+    'an older check': broken((f) => { f.checkedAt = iso(CHECKED - HOUR); }),
+    'the same check': broken((f) => { f.checkedAt = SNAPSHOT.checkedAt; }),
+    unavailable: json({ ...live(NEWER), status: 'unavailable' }),
+    'unavailable, without facts': json({ ...live(null), status: 'unavailable' }),
+    'a 400': none,
+    'a 500': json({ error: 'upstream' }, 500),
+    'broken JSON': json('{"status":"live","facts":{"checkedAt":'),
+    'a page instead of JSON': (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>x</title>' }),
+    'no connection': (r) => r.abort(),
+    'no answer at all': () => new Promise(() => {}),
+    'facts without decisions': broken((f) => { delete f.decisions; }),
+    'facts with an unknown tone': broken((f) => { f.stages[0].tone = 'constructor'; }),
+    'facts with a number as text': broken((f) => { f.fork.text = 5; }),
+    'facts with a check at no time': broken((f) => { f.checkedAt = 'soon'; }),
+  });
+  // One after another on one page, which asks again 15 minutes after each. The last answer is one that it has to take.
+  return visit({ answer: (r, n) => (answers[n - 1]?.[1] ?? json(live(NEWER)))(r), time: CHECKED + 6 * HOUR }, async (page, seen) => {
+    for (const [i, [name]] of answers.entries()) {
+      if (name === 'no answer at all') await page.clock.fastForward(5 * 60_000);
+      for (let k = 0; k < 100 && seen.done <= i; k++) await new Promise((go) => setTimeout(go, 50));
+      await settle(page);
+      const words = await page.locator('.u-page').innerText(), check = await page.locator('.u-asof b').textContent(), not = differs(await said(page), want);
+      ok(seen.asked.length === i + 1 && seen.done === i + 1 && !not.length && check === '25 Dec 2026, 14:20 UTC' && !seen.errors.length && !/error|unavailable|failed/i.test(words), `${name}${not.length ? ` (changed: ${not})` : ''}`);
+      await page.clock.fastForward(16 * 60_000);
     }
-    out.all = [...document.querySelectorAll('.v6-proto-grid h3')].map((h) => (h.textContent || '').trim());
-    return out;
+    await newer(page);
+    ok(!differs(await said(page), told(NEWER)).length, 'and after all of them it still takes a newer one');
   });
-  const bandTotal = banded.next.length + banded['live-protocols'].length + banded.horizon.length;
-  ok(bandTotal === banded.all.length && bandTotal === 5,
-    `G2 · the three bands partition all five protocol cards (${banded.next.length}+${banded['live-protocols'].length}+${banded.horizon.length}=${bandTotal})`);
-  ok(new Set(banded.all).size === banded.all.length,
-    'G2 · and no protocol renders in two bands at once');
-  // FCMP++ and Carrot are in the NEXT band because the rail says so, not
-  // because this gate names them — the assertion reads the rail's own NEXT
-  // stop, so re-marking the rail moves both sides together.
-  const railNext = await page.evaluate(() => {
-    const stop = [...document.querySelectorAll('.v6-rail .stop')].find((s) => /NEXT/.test(s.textContent || ''));
-    return stop ? (stop.textContent || '').replace(/\s+/g, ' ').trim() : null;
-  });
-  ok(!!railNext && banded.next.every((tag) => railNext.includes(tag)),
-    `G2 · every card in the "landing next" band is named on the rail's NEXT stop ("${railNext}")`);
+});
 
-  /* ── G3 · THE AUDIT FINDING IS CONTENT, not another link ── */
-  await page.locator('.v6-proto-grid h3', { hasText: 'FCMP++' }).first().click();
-  await page.waitForSelector('[role="dialog"] [data-proto-review]', { timeout: 8000 });
-  const review = await page.evaluate(() => {
-    const el = document.querySelector('[role="dialog"] [data-proto-review]');
-    if (!el) return null;
-    return {
-      text: (el.textContent || '').replace(/\s+/g, ' ').trim(),
-      kicker: (el.querySelector('.kicker')?.textContent || '').trim(),
-      scope: (el.querySelector('[data-review-scope]')?.textContent || '').trim(),
-      hrefs: [...el.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
-    };
+part('§5 · it asks once, and again every 15 minutes while its tab is in front', (ok) =>
+  visit({ answer: (r, n) => (n < 3 ? new Promise(() => {}) : json(live(NEWER))(r)), time: CHECKED + 6 * HOUR }, async (page, seen) => {
+    const asked = async () => { await settle(page); return seen.asked.length; };
+    ok((await asked()) === 1, `once when it stands (${seen.asked.length})`);
+    await page.clock.fastForward(15 * 60_000 - 2000);
+    ok((await asked()) === 1, `not again before the 15 minutes are over, though the first question had no answer (${seen.asked.length})`);
+    await page.clock.fastForward(4000);
+    ok((await asked()) === 2, `again after them (${seen.asked.length})`);
+    await page.clock.fastForward(30_000);
+    await see(page, 'hidden');
+    await page.clock.fastForward(60 * 60_000);
+    ok((await asked()) === 2, `not from a tab behind another (${seen.asked.length})`);
+    await see(page, 'visible');
+    await page.clock.runFor(100);
+    await newer(page);
+    ok(seen.asked.length === 3 && !differs(await said(page), told(NEWER)).length, `at once when the tab comes back, and it takes what it gets then (${seen.asked.length})`);
+  }));
+
+part('§6 · the late mark', (ok) => visit({ time: CHECKED + 36 * HOUR - 60_000 }, async (page) => {
+  const marks = () => page.evaluate(() => [document.querySelector('.u-asof').textContent, document.querySelector('.u-fresh').textContent]);
+  const early = await marks();
+  ok(!/late/i.test(early.join()), `a minute before 36 hours it is not there (${early.join(' | ')})`);
+  await page.clock.fastForward(100_000);
+  await until(page, () => /late/.test(document.querySelector('.u-asof').textContent));
+  const late = await marks();
+  ok(late[0].endsWith('36 h ago · the daily check is late') && late[1] === 'Check late · 36 h ago', `just after them it is (${late.join(' | ')})`);
+}));
+
+part('§7 · what the facts say does no harm', (ok) => {
+  const HIT = 'javascript:window.__hit=1', IMG = '<img src=x onerror="window.__hit = 1">';
+  const nasty = changed((f) => {
+    f.checkedAt = NEWER.checkedAt;
+    f.head.title = ['New <b id="nasty">bold</b> headline'];
+    Object.assign(f.stages[0], { text: IMG, to: 'constructor' });
+    f.stages[1].links = [HIT, 'http://example.org/', 'https://example.org/fine', 'constructor'];
+    f.strength[0].id = 'constructor';
+    f.strength[1].id = '__proto__';
+    f.fork.href = HIT;
+    Object.assign(f.changes[0], { id: 'constructor', name: 'A <i>name</i>', href: HIT, who: ['<b>who</b>'] });
+    Object.assign(f.changes[1], { id: '__proto__', href: 'http://example.org/' });
+    f.changes[2].points[0] = { text: IMG, links: [HIT, 'https://example.org/fine'] };
+    f.changes[3].points = f.changes[3].points.slice(0, 2);
   });
-  ok(!!review, 'G3 · the fcmp deep-dive renders a review block');
-  if (review) {
-    ok(/Trail of Bits/i.test(review.text), 'G3 · it names the reviewer');
-    // Read the KICKER, not the block's textContent: textContent concatenates
-    // adjacent block elements with no separator ("…2026Scope: the…"), so a
-    // trailing \b sits between two word characters and can never match. The
-    // date lives in the kicker; assert it where it lives.
-    ok(/\b(15 July 2026|July 2026)/.test(review.kicker),
-      `G3 · it carries the report's own date (kicker: "${review.kicker}")`);
-    ok(/six/i.test(review.text) && /informational/i.test(review.text),
-      'G3 · it states the finding — six, informational');
-    // The SCOPE line is the assertion that stops "audited" being read as a
-    // claim about the protocol or the network.
-    ok(review.scope.length > 30 && /implementation/i.test(review.scope),
-      `G3 · and it names what was actually reviewed ("${review.scope.slice(0, 72)}…")`);
-    ok(review.hrefs.some((h) => /trailofbits\/publications/.test(h || '')),
-      'G3 · the report itself is linked from the block that summarises it');
+  return visit({ answer: json(live(nasty)), time: CHECKED + 6 * HOUR }, async (page, seen) => {
+    await newer(page);
+    const got = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.u-changes > li')], flat = (el) => el.textContent.replace(/\s+/g, ' ');
+      return {
+        texts: [flat(document.querySelector('#page-title')), flat(cards[0].querySelector('h3')), flat(cards[2].querySelector('ul li'))],
+        made: document.querySelectorAll('#nasty, .u-page img, .u-changes i, .u-changes small b').length, hit: window.__hit,
+        bad: [...document.querySelectorAll('.u-page a')].map((a) => a.getAttribute('href')).filter((h) => !/^(#|https:\/\/|\/)/.test(h)),
+        chips: [document.querySelector('.u-stages li:nth-child(2)'), ...cards.slice(0, 2).map((c) => c.querySelector('small'))].map((el) => el.querySelectorAll('.u-chip').length),
+        names: cards.slice(0, 2).map((c) => c.querySelectorAll('h3 a').length), drawn: cards.slice(0, 2).map((c) => c.querySelector('svg').childElementCount), folds: cards[3].querySelectorAll('details').length,
+      };
+    });
+    ok(got.texts[0] === 'New <b id="nasty">bold</b> headline' && got.texts[1] === 'A <i>name</i>' && /^<img src=x onerror="window.__hit = 1"> \d+$/.test(got.texts[2]) && !got.made && got.hit === undefined, `text stays text (${got.texts.join(' · ')})`);
+    ok(!got.bad.length && same(got.chips, [1, 0, 0]) && same(got.names, [0, 0]), `what does not begin with https:// is no link and has no number (${got.bad}; ${got.chips})`);
+    ok(same(got.drawn, [0, 0]) && !got.folds, 'a card with a name the page does not know has no drawing, and one with few facts no fold');
+    ok(!seen.errors.length, `no error (${seen.errors})`);
+  });
+});
+
+part('§8 · how still the page stands, from the start until 8 s after a newer answer', async (ok) => {
+  /** What stands there is another text in every place that the first screen has, and the names are no longer. */
+  const answer = async (r) => { await new Promise((go) => setTimeout(go, 700)); await json(live(changed((f) => {
+    f.checkedAt = NEWER.checkedAt;
+    f.head.title = ['The next upgrade is being ', 'planned anew', ' around larger curves, and it has no date yet.'];
+    f.fork.text = 'Another line of about the same length stands here, and it says what holds the date up as of this newer check.';
+    f.brief.forEach((b) => { b.title = b.title.split('').reverse().join(''); });
+    f.decisions[0].text += ' And more.';
+    f.changes[0].points[0].text += ' And more.';
+  })))(r); };
+  const runs = [768, 1440, 1760].flatMap((width) => [[width, 'with a newer answer', { answer, date: CHECKED + 6 * HOUR }], [width, 'with a check that is late', { date: CHECKED + 100 * HOUR }]]);
+  const got = await Promise.all(runs.map(([width, name, how]) => visit({ ...how, width, before: (page) => page.addInitScript(() => {
+    window.__moved = [];
+    const of = (n) => { const e = n?.nodeType === 1 ? n : n?.parentElement; return e ? `${e.tagName.toLowerCase()}.${(e.className?.baseVal ?? e.className ?? '').toString().split(' ')[0]}` : '?'; };
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__moved.push([e.value, e.sources.map((s) => of(s.node)).join('+')]); }).observe({ type: 'layout-shift', buffered: true });
+  }) }, async (page) => {
+    await until(page, how.answer ? () => document.querySelector('#page-title').textContent.includes('planned anew') : () => /late/.test(document.querySelector('.u-asof').textContent));
+    const there = await page.locator('.u-top').textContent();
+    await page.waitForTimeout(8000);
+    const moved = await page.evaluate(() => window.__moved);
+    return [width, name, moved.reduce((n, [v]) => n + v, 0), moved.filter(([v]) => v > 0.002).map(([v, of]) => `${v.toFixed(4)} ${of}`), there.includes(how.answer ? 'planned anew' : 'the daily check is late')];
+  })));
+  for (const [width, name, sum, of, there] of got) ok(there && sum <= 0.01, `${width} px, ${name}: ${sum.toFixed(4)} of 0.01 ${of.join(' | ')}`);
+});
+
+part('§9 · the strip and the stages', (ok) => visit({ time: AT }, async (page) => {
+  const got = await page.evaluate(() => {
+    const strip = [...document.querySelectorAll('.u-strip nav a')].map((a) => [a.textContent, a.getAttribute('href').slice(1)]);
+    const tops = strip.map(([, id]) => document.getElementById(id)?.getBoundingClientRect().top ?? NaN);
+    return { strip, sorted: tops.every((y, i) => (i ? y > tops[i - 1] : !Number.isNaN(y))), sections: [...document.querySelectorAll('.u-page section[id]')].map((s) => s.id),
+      to: [...document.querySelectorAll('.u-stages li')].map((li) => li.querySelector('a:not(.u-chip)')?.getAttribute('href') ?? null) };
+  });
+  ok(got.strip.length === 6 && got.sorted, `the strip names sections that are there, in their order (${got.strip.map(([name]) => name).join(', ')})`);
+  ok(SNAPSHOT.stages.every((s, i) => got.to[i] === (got.sections.includes(s.to) ? `#${s.to}` : null)), `a stage links to its section where that is there, and only there (${got.to.map((t) => t ?? '–').join(' ')})`);
+}));
+
+const hop = (page) => page.evaluate(() => document.querySelector('.u-hud span:last-child').textContent);
+const stage = (page) => page.evaluate(() => [document.querySelector('.u-field').dataset.stage, [...document.querySelectorAll('.u-brief button')].findIndex((b) => b.getAttribute('aria-pressed') === 'true') + 1].join());
+/** What the model says it is at, before and after two seconds of the page's own time. */
+const moves = async (page, ms = 2000) => { const was = await hop(page); await page.clock.runFor(ms); return [was, await hop(page)]; };
+const pressed = (page, n) => page.locator('.u-brief button').nth(n - 1);
+
+part('§10 · the moving model', (ok) => visit({ time: AT }, async (page, seen) => {
+  const button = page.locator('.u-ctl > button');
+  await watched(page);
+  const free = await moves(page);
+  ok(free[0] !== free[1], `it moves by itself (${free.join(' → ')})`);
+  await page.clock.runFor(7500);
+  ok((await stage(page)) === '2,2', `and goes on to its next stage by itself (${await stage(page)})`);
+  await button.click();
+  const paused = await moves(page), says = await button.textContent();
+  await button.click();
+  const again = await moves(page);
+  ok(paused[0] === paused[1] && says === 'Play' && again[0] !== again[1], `Pause stops it, and Play lets it go on (${paused[1]}, ${again[1]})`);
+  await see(page, 'hidden');
+  await page.clock.runFor(50);
+  const hidden = await moves(page);
+  await see(page, 'visible');
+  const back = await moves(page);
+  ok(hidden[0] === hidden[1] && back[0] !== back[1], `it stands in a tab behind another, and goes on when that comes back (${hidden[1]}, ${back[1]})`);
+  await page.evaluate(() => { document.querySelector('main.main').scrollTop = 1e6; });
+  await until(page, () => document.querySelector('.u-canvas').getBoundingClientRect().bottom < 0);
+  await watched(page);
+  await page.clock.runFor(50);
+  const away = await moves(page);
+  ok(away[0] === away[1], `and out of view (${away[1]})`);
+  ok(!seen.errors.length, `no error (${seen.errors})`);
+}));
+
+part('§10 · the model for a reader who asks for less motion, or has no mouse', (ok) => visit({ time: AT, before: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) }, async (page) => {
+  await watched(page);
+  await page.clock.runFor(50);
+  const still = await moves(page, 10_000);
+  ok(still[0] === still[1] && / hop /i.test(still[1]) && (await stage(page)) === '1,1', `it is drawn and stands (${still[1]})`);
+  const picked = [];
+  for (const n of [2, 3, 4, 1]) {
+    await pressed(page, n).focus();
+    await page.keyboard.press(n % 2 ? 'Enter' : 'Space');
+    await page.clock.runFor(100);
+    picked.push(await page.evaluate(() => [document.querySelector('.u-field').dataset.stage, document.querySelector('.u-hud span:last-child').textContent.slice(0, 12), document.querySelector('.u-field [role="status"]').textContent.slice(0, 8)].join(' ')));
   }
+  ok(same(picked, [2, 3, 4, 1].map((n) => `${n} Stage ${n} of 4 Stage ${n}.`)), `each of its four stages can be picked with the keyboard, and is read out (${picked.join(' | ')})`);
+  const labels = await page.evaluate(() => [...document.querySelectorAll('.u-labels span')].filter((l) => getComputedStyle(l).visibility === 'visible').map((l) => { getSelection().selectAllChildren(l); return [l.textContent, getSelection().toString()]; }));
+  ok(labels.length >= 2 && labels.every(([a, b]) => a && a === b), `its labels are text that can be selected (${labels.map((l) => l[1]).join(' | ')})`);
+  const words = await page.locator('.u-field').innerText();
+  ok(/^MODEL\b/m.test(words) && /not a transaction and not live network data/.test(words) && !/audited/i.test(words), 'it says MODEL, that this is no live data, and nothing about an audit');
+  const drawn = SRC.filter((f) => f.path.startsWith('src/updates/') && /\b(fill|stroke)Text\b/.test(f.text.replace(/\/\*[\s\S]*?\*\//g, '')));
+  ok(!drawn.length, `and no word is drawn on its canvas (${drawn.map((f) => f.path)})`);
+}));
 
-  /* ── G4 · THE CLAIM'S SHAPE.
-     The brief asked for "no mainnet, no exploits". Measured, a WORD BAN would
-     be wrong in both directions: the honest version of this block MUST say
-     FCMP++ is not on mainnet (that sentence is what stops the reader
-     generalising), and it quotes the auditors' own "exploitable behavior".
-     What is actually forbidden is the CONJUNCTION — a sentence claiming
-     freedom from exploits ON a deployed network, which is the false claim
-     "zero exploits on mainnet" would have made. Sentence-scoped, which is
-     verify-superstress §6f's idiom and the reason it survives rewording. */
-  const dlgText = await page.evaluate(() => (document.querySelector('[role="dialog"]')?.textContent || '').replace(/\s+/g, ' '));
-  const sentences = dlgText.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
-  const EXPLOIT_RX = /\bexploit\w*\b|\bvulnerab\w*\b/i;
-  const DEPLOYED_RX = /\bmainnet\b|\bin production\b|\bdeployed\b/i;
-  const both = sentences.filter((s) => EXPLOIT_RX.test(s) && DEPLOYED_RX.test(s));
-  // PAIRED CONTROLS — without them a zero below means "the block says nothing"
-  // just as well as "the block says nothing false".
-  ok(sentences.length > 8, `G4 · the dialog splits into ${sentences.length} sentences`);
-  ok(sentences.some((s) => EXPLOIT_RX.test(s)),
-    'G4 · the splitter CAN see exploit-shaped sentences (the quoted finding is one)');
-  ok(sentences.some((s) => DEPLOYED_RX.test(s)),
-    'G4 · …and deployment-shaped ones (the not-on-mainnet caveat is one)');
-  ok(both.length === 0,
-    `G4 · no sentence claims freedom from exploits on a deployed network (found ${both.length}${both.length ? ': ' + JSON.stringify(both.slice(0, 2)) : ''})`);
-  ok(/not (a review of a running network|on mainnet)|has not activated on mainnet/i.test(dlgText),
-    'G4 · and the page states plainly that FCMP++ has not activated on mainnet');
-
-  /* ── G6 · THE PULSE STATES ITS OWN AGE, rather than a refresh policy.
-     "refreshed every 24h" described the client TTL while the edge held the
-     same payload for another day, so a figure presented as fresh could be
-     twice that. `at` was already computed by useCachedFeed and thrown away by
-     this surface.
-
-     Read from the dialog that is ALREADY open here, deliberately. An earlier
-     revision opened a THIRD dialog for this check and measured the stressnet
-     brief's prose instead — it sampled after pressing Escape but before the
-     next dialog had mounted, so it read the outgoing one.
-
-     I first wrote that down as "FuturePage retains the last popup (D0666), so
-     `[role="dialog"]` matches two elements" — and THAT IS FALSE, measured.
-     Sampling every 30ms through the exact open/close race, the maximum number
-     of simultaneous `role="dialog"` nodes is ONE (0 -> 1 -> 0 -> 1 -> 0, 45
-     samples, never two, not even transiently): V6Modal really does return null
-     once `present` drops. The defect was a missing wait in the gate, not an
-     ambiguity in the page, and the distinction matters because a retained
-     stale dialog would have been an accessibility defect worth its own fix. */
-  ok(/read \d+[mhd] ago via \/api\/feeds/.test(dlgText),
-    `G6 · the repo pulse reports how old ITS OWN reading is (saw: "${(dlgText.match(/read [^·]{0,28}/) || ['none'])[0].trim()}")`);
-  ok(!/refreshed every 24h/.test(dlgText),
-    'G6 · and no longer states a refresh policy in place of a measurement');
-  await page.keyboard.press('Escape');
-
-  /* ── G5 · THE STRESSNET POPUP: one real image, no reservations, one
-     explorer control. Measured on the base: imgs 0, two dashed slot boxes,
-     and the explorer present only as the third `.v6-res` chip. */
-  await page.locator('.panel').filter({ hasText: 'superstress net' }).first().click();
-  await page.waitForSelector('[role="dialog"]', { timeout: 8000 });
-  // The shot is loading="lazy", so `naturalWidth` is 0 until it decodes.
-  // Sampling it immediately measures the decode race, not the image — an
-  // earlier revision of this block passed only because an unrelated open/close
-  // happened to give it the time. Wait for the settled subject.
-  await page.waitForFunction(() => {
-    const i = document.querySelector('[role="dialog"] img');
-    return !!i && i.complete && i.naturalWidth > 0;
-  }, { timeout: 10000 }).catch(() => {}); // G5's naturalWidth assertion reports it
-  const eco = await page.evaluate(() => {
-    const d = document.querySelector('[role="dialog"]');
-    if (!d) return null;
-    const imgs = [...d.querySelectorAll('img')];
-    return {
-      imgs: imgs.map((i) => ({ src: i.getAttribute('src'), nw: i.naturalWidth, nh: i.naturalHeight, alt: i.getAttribute('alt') || '' })),
-      caption: (d.querySelector('figcaption')?.textContent || '').trim(),
-      dashed: [...d.querySelectorAll('div')].filter((e) => getComputedStyle(e).borderStyle.includes('dashed') && /screenshot|embed/i.test(e.textContent || '')).length,
-      ctas: [...d.querySelectorAll('.proto-btn')].map((e) => (e.textContent || '').trim()),
-      explorerMentions: [...d.querySelectorAll('a,button')].filter((e) => /explorer/i.test(e.textContent || '')).length,
-      text: (d.textContent || '').replace(/\s+/g, ' '),
-    };
+part('§10 · the strengths beside it are of the facts', (ok) => {
+  const other = changed((f) => { f.checkedAt = iso(CHECKED + HOUR / 2); Object.assign(f.strength[0], { today: 120, next: 180 }); Object.assign(f.strength[1], { today: 60, next: 100 }); });
+  return visit({ answer: json(live(other)), time: AT }, async (page) => {
+    await until(page, () => /120/.test(document.querySelector('.u-gauge').textContent));
+    const at = async (n) => { await pressed(page, n).click(); await page.clock.runFor(1200); return page.evaluate(() => ({ said: (document.querySelector('.u-gauge').innerText + ' ' + document.querySelector('.u-cap').textContent + ' ' + document.querySelector('.u-labels').textContent).replace(/\s+/g, ' '), bars: [...document.querySelectorAll('.u-bar i')].map((i) => i.style.width).join() })); };
+    const two = await at(2), three = await at(3);
+    ok(/about 120 bits/.test(two.said) && /about 60 bits, under the line/.test(two.said) && two.bars === '60%,30%', `today's (${two.bars})`);
+    ok(/about 180 bits/.test(three.said) && /about 100 bits, under the line/.test(three.said) && three.bars === '90%,50%', `and the larger curves' (${three.bars})`);
+    ok(!/\b85\b|128 bits|\b191\b/.test(two.said + three.said), "and none of the snapshot's stays");
   });
-  ok(!!eco && eco.imgs.length === 1, `G5 · the stressnet brief renders exactly one screenshot (${eco?.imgs.length})`);
-  if (eco && eco.imgs[0]) {
-    // A src that 404s still renders an <img>; naturalWidth is what separates
-    // "an image element exists" from "an image loaded".
-    ok(eco.imgs[0].nw > 0 && eco.imgs[0].nh > 0,
-      `G5 · and it actually loaded (${eco.imgs[0].nw}x${eco.imgs[0].nh})`);
-    ok((eco.imgs[0].src || '').startsWith('/peers/'),
-      `G5 · from a same-origin path (${eco.imgs[0].src})`);
-    // THE CAPTION IS THE HONESTY. The node in this capture has synced nothing;
-    // under a headline reading "the beta chain, live" an undescribed
-    // screenshot of an empty node lets the picture stand as evidence.
-    ok(/testnet/i.test(eco.imgs[0].alt) && /\b0\b/.test(eco.imgs[0].alt),
-      'G5 · whose alt text describes what is actually in it — a testnet node reporting zeros');
-    ok(/captured 20\d\d-\d\d-\d\d/i.test(eco.caption),
-      `G5 · and it is dated ("${eco.caption}")`);
+});
+
+/** The line of the targets as it is drawn: the names of its months, and the place of each mark and of its number. */
+const line = (page) => page.evaluate(() => {
+  const svg = document.querySelector('.u-line'), mid = (el) => { const b = el.getBBox(); return b.x + b.width / 2; };
+  const months = [...svg.querySelectorAll('g:not(.u-today)')], today = svg.querySelector('.u-today');
+  return {
+    months: months.map((m) => m.querySelector('text').textContent), ticks: months.map((m) => m.querySelector('path').getBBox().x), today: today && { x: mid(today.querySelector('circle')), said: today.textContent },
+    marks: [...svg.querySelectorAll('a')].map((a) => { const m = a.querySelector('circle, rect, a > path'), t = a.querySelector('text'), n = t.getBBox(); return { x: mid(m), y: m.getBBox().y, shape: m.tagName, kind: a.dataset.kind, from: n.x, to: n.x + n.width, n: t.textContent }; }),
+  };
+});
+part('§11 · the line of the targets', async (ok) => {
+  await visit({ time: AT }, async (page) => {
+    const now = await line(page);
+    ok(now.months[0] === 'Dec 2026' && now.months.at(-1) === 'Dec' && now.months.length === 13, `from the month of its first target to a month after its last (${now.months.join(' ')})`);
+    ok(same(now.marks.map((m) => [m.n, m.kind]), SNAPSHOT.targets.map((t, i) => [`${i + 1}`, t.kind])) && now.marks.every((m) => m.shape === { target: 'circle', outside: 'path', meeting: 'rect', due: 'rect' }[m.kind]), 'a mark for each, in the shape of its kind');
+    const i = SNAPSHOT.targets.findIndex((t) => t.at === '2027-03-15'), march = now.months.indexOf('Mar'), at = (now.marks[i].x - now.ticks[march]) / (now.ticks[march + 1] - now.ticks[march]);
+    ok(Math.abs(at - 14.5 / 31) < 0.02, `at its place in time (15 March at ${at.toFixed(3)} of its month)`);
+    ok(now.today?.said === 'today, 25 Dec' && now.today.x > now.ticks[0] && now.today.x < now.marks[0].x, `and today (${now.today?.said})`);
+    const cross = now.marks.filter((m, k) => k && m.from < now.marks[k - 1].to), hidden = now.marks.filter((m, k) => now.marks.some((o, j) => j > k && Math.hypot(o.x - m.x, o.y - m.y) < 4));
+    ok(!cross.length && !hidden.length, `no number lies on another, and no mark hides another (${cross.length}, ${hidden.length})`);
+  });
+  await visit({ time: Date.UTC(2026, 9, 3) }, async (page) => {
+    const early = (await line(page)).months;
+    ok(early[0] === 'Oct 2026' && early.length === 15, `it begins with today's month when that is the earlier one (${early.slice(0, 4).join(' ')})`);
+  });
+  const exact = changed((f) => { f.checkedAt = iso(CHECKED + HOUR); Object.assign(f.targets[2], { kind: 'target', approx: false }); });
+  await visit({ answer: json(live(exact)), time: Date.UTC(2027, 0, 20) }, async (page) => {
+    await until(page, () => document.querySelector('.u-targets li:nth-child(3)').dataset.kind === 'target');
+    const notes = await page.evaluate(() => [...document.querySelectorAll('.u-targets li')].map((li) => li.querySelector('small')?.textContent.replace(/^ · /, '') ?? ''));
+    ok(notes[0] === 'date passed' && notes[1] === 'date passed' && notes[2] === 'passed', `a day that is over says so, and a target is not called a date (${notes.slice(0, 3).join(', ')})`);
+    ok(exact.targets.every((t, i) => !t.approx || notes[i] === ''), 'one that is placed only roughly has no such day');
+  });
+});
+part('§11 · the poll and the guesses', (ok) => visit({ time: AT }, async (page) => {
+  const got = await page.evaluate(() => {
+    const [box] = document.querySelectorAll('.u-guesses > div'), w = box.getBoundingClientRect();
+    return { poll: [...document.querySelectorAll('.u-poll [role="img"]')].map((b) => ({ said: b.getAttribute('aria-label'), votes: [...b.querySelectorAll('[data-vote]')].map((v) => [+v.dataset.vote, +v.textContent, v.getBoundingClientRect().width]) })),
+      dots: [...document.querySelectorAll('.u-guesses li > span > span')].map((s) => ((s.getBoundingClientRect().right - w.left) / w.width) * 12), title: document.querySelector('.u-two h3').textContent };
+  });
+  const wrong = SNAPSHOT.poll.rows.filter((r, i) => {
+    const { votes, said } = got.poll[i], sum = r.votes.reduce((a, b) => a + b, 0), wide = votes.reduce((a, v) => a + v[2], 0);
+    return !same(votes.map((v) => [v[0], v[1]]), r.votes.map((n, c) => [c, n]).filter(([, n]) => n)) || votes.some(([, n, w]) => Math.abs(w / wide - n / sum) > 0.01) || said !== r.votes.map((n, c) => `${SNAPSHOT.poll.columns[c]} ${n}`).join(', ');
+  });
+  ok(got.title === 'The 9 Dec straw poll' && !wrong.length, `each bar is as long as its votes, and says them (${got.poll.map((r) => r.votes.map((v) => v[1]).join('/')).join(' ')})`);
+  ok(got.dots.length === want.guesses.length && SNAPSHOT.activation.every((g, i) => Math.abs(got.dots[i] - g.month) < 0.1), `each guess stands at its place in the year (${got.dots.map((d) => d.toFixed(1)).join(' ')})`);
+}));
+
+/** Words of a drawing that say how what is drawn stands to the rest, and are no facts. */
+const PLAIN = ['today', 'next', 'done', 'needed', '1', '2', '3', 'the fork', 'fully post-quantum'];
+part('§12 · the drawings of the cards', (ok) => visit({ time: AT }, async (page) => {
+  const got = await page.evaluate(() => [...document.querySelectorAll('.u-changes > li')].map((li) => { const s = li.querySelector('.u-drawing svg'), r = s.getBoundingClientRect(); return { words: [...s.querySelectorAll('text')].map((t) => t.textContent), box: [r.width, r.height, s.getAttribute('aria-hidden')].join() }; }));
+  const strange = got.flatMap(({ words }, i) => {
+    const c = SNAPSHOT.changes[i], text = [c.name, c.text, ...c.points.map((p) => p.text)].join('\n').toLowerCase();
+    return words.filter((w) => !PLAIN.includes(w) && !text.includes(w.toLowerCase()) && !(c.id === 'curves' && SNAPSHOT.strength.some((s) => [s.today, s.next].includes(+w))));
+  });
+  ok(got.length === 11 && got.every((d) => d.words.length) && !strange.length, `each card has one, with no word that its facts do not have (${strange})`);
+  ok(same([...new Set(got.map((d) => d.box))], ['300,112,true']), `each as large as it was drawn, and not read out (${[...new Set(got.map((d) => d.box))].join(' | ')})`);
+  // A narrower card shows less of the sides of its drawing. These are the widths at which the cards are the narrowest.
+  const cut = [];
+  for (const width of [320, 650, 960, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    cut.push(...(await page.evaluate(() => [...document.querySelectorAll('.u-drawing')].flatMap((d) => { const r = d.getBoundingClientRect(); return [...d.querySelectorAll('text')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < r.left || b.right > r.right; }).map((t) => `${t.textContent} at ${innerWidth}`); }))));
   }
-  ok(eco && eco.dashed === 0,
-    `G5 · no screenshot reservation boxes remain — a slot with no image does not exist (${eco?.dashed})`);
-  ok(eco && eco.ctas.some((t) => /explorer/i.test(t)),
-    `G5 · the simulated explorer is a primary control (${JSON.stringify(eco?.ctas)})`);
-  ok(eco && /simulated/i.test(eco.ctas.find((t) => /explorer/i.test(t)) || ''),
-    'G5 · whose label says SIMULATED before the destination');
-  ok(eco && eco.explorerMentions === 1,
-    `G5 · and it appears exactly once — one destination, one affordance (${eco?.explorerMentions})`);
-  await page.keyboard.press('Escape');
+  ok(!cut.length, `and no word of one is cut off where the cards are narrow (${cut.slice(0, 4).join(', ')})`);
+}));
 
-  await ctx.close();
-}
+part('§13 · the list of the sources', (ok) => visit({ script: false }, async (page) => {
+  const lost = await page.evaluate(() => [...document.querySelectorAll('.u-sources li')].flatMap((li, i) => {
+    const out = li.querySelector('span a'), named = [...document.querySelectorAll(`.u-chip[href="#${li.id}"]`)], back = document.querySelector(li.querySelector(':scope > a').getAttribute('href')), used = +/used (\d+) time/.exec(li.textContent)?.[1];
+    const fine = +li.querySelector('b').textContent === i + 1 && li.id === `s-${i + 1}` && out.textContent.trim() && out.target === '_blank' && out.rel === 'noopener noreferrer' && used === named.length && back === named[0];
+    return fine ? [] : [`${li.id}: used ${used}, ${named.length} numbers, back to ${back?.id}`];
+  }));
+  ok(!lost.length, `each is numbered, opens in a new tab without a way back into this one, says how often it is used and leads to where it is used first (${lost.slice(0, 3).join(' · ')})`);
+}));
+for (const [width, script] of [[1440, true], [390, true], [1440, false]]) part(`§13 · from a number to its source and back, at ${width} px${script ? '' : ' without a script'}`, (ok) => visit({ width, script, ...(script && { time: AT }) }, async (page, seen) => {
+  /** Where a place of the page is: whether it stands on the screen below the strip, and whether it is marked. */
+  const at = (sel) => page.evaluate((s) => {
+    const el = document.querySelector(s), r = el.getBoundingClientRect(), strip = document.querySelector('.u-strip').getBoundingClientRect();
+    return el.checkVisibility() && r.top >= strip.bottom - 1 && r.bottom <= innerHeight + 1 && el.matches(':target') && getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  }, sel);
+  const chip = page.locator('.u-changes > li:nth-child(2) > ul .u-chip').first(), n = +(await chip.textContent());
+  await chip.click();
+  ok(await at(`#s-${n}`), `number ${n} leads to its line, which is marked`);
+  if (script) {
+    await until(page, () => document.querySelector('.u-strip [aria-current]')?.textContent === 'Sources');
+    const marked = await page.evaluate(() => { const a = document.querySelector('.u-strip [aria-current]'), r = a?.getBoundingClientRect(), nav = document.querySelector('.u-strip nav').getBoundingClientRect(); return `${a?.textContent}${r && r.left >= nav.left - 1 && r.right <= nav.right + 1 ? '' : ', out of view'}`; });
+    ok(marked === 'Sources', `the strip marks where that is (${marked})`);
+  }
+  const first = await page.evaluate((k) => document.querySelector(`.u-chip[href="#s-${k}"]`).id, n);
+  await page.locator(`#s-${n} > a`).click();
+  ok(first === `c-${n}` && (await at(`#c-${n}`)), 'and the arrow back to where it is used first');
+  const shut = await page.evaluate(() => { const a = [...document.querySelectorAll('.u-changes .u-rest .u-chip[id]')].at(-1); return a.closest('details').open ? 0 : +a.textContent; });
+  await page.locator(`#s-${shut} > a`).click();
+  ok(shut && (await at(`#c-${shut}`)), `also into a fold that was shut (${shut})`);
+  ok(!seen.errors.length, `no error (${seen.errors})`);
+}));
 
-/* ══ SCENARIO H · p4·M5 — the page does not grow a horizontal scrollbar when
-   the pulse proxy is down.
+/* ── words ─────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-   MEASURED ON THE UNTOUCHED BASE at 1440, and it only happens in the failure
-   state: `main.main` scrolled 1457/1440, `.v6-proto-grid` 1387/1300, and the
-   five `.v6-stagger` wrappers rendered 320-411px inside 315px tracks. The
-   wrapper is the grid item, its default `min-width: auto` is min-content, and
-   the failure copy contains an unbreakable ~60-character
-   `/api/feeds?src=ghrepo&repo=…` string. With a healthy feed the same page
-   measured zero — which is why no gate had ever seen it, and why this
-   scenario forces the failure rather than trusting the happy path.          */
-// TWO WIDTHS, AND THE SECOND IS THE ONE THAT MATTERS. A break test removing
-// `minWidth: 0` left this scenario GREEN at 1440 — because the reorg ALSO
-// fixes the overflow there: splitting five cards into bands of 2/1/2 gives
-// ~643px tracks, far above the failure copy's ~435px min-content, so the
-// min-width is inert at that width. The two defences are INDEPENDENTLY
-// SUFFICIENT at 1440 (p4·M3's recorded shape). At 820px the same two-card band
-// yields ~380px tracks and the min-width is the ONLY thing holding the box, so
-// that is where the assertion has teeth. Measured, not assumed — and stated
-// here because a scenario that only ever runs where its subject is inert is a
-// scenario that proves nothing.
-for (const W of [1440, 820]) {
-  const ctx = await b.newContext({ viewport: { width: W, height: 900 } });
-  await mockStatus(ctx);
-  await mockFeeds(ctx, { pulseFails: true });
-  const page = await ctx.newPage();
-  await page.goto(base + '/future', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => {
-    const els = document.querySelectorAll('[data-pulse-state]');
-    return els.length > 0 && [...els].every((e) => e.getAttribute('data-pulse-state') === 'fail');
-  }, { timeout: 20000 }).catch(() => {}); // H's own non-vacuity floor reports it
+part('§14 · words that may not come back', async (ok) => {
+  const banned = SRC.filter((f) => /friend's|paid-tier|x_bearer/i.test(f.text)).map((f) => f.path);
+  ok(SRC.length > 100 && !banned.length, `no "friend's", "paid-tier" or "X_BEARER" in ${SRC.length} files of app/src (${banned})`);
+});
 
-  const geo = await page.evaluate(() => {
-    const vw = window.innerWidth;
-    const scrollers = [...document.querySelectorAll('main.main, main.main *')]
-      .filter((e) => e.scrollWidth - e.clientWidth > 1)
-      .map((e) => `${e.tagName.toLowerCase()}.${(e.className || '').toString().split(' ')[0]} ${e.scrollWidth}/${e.clientWidth}`);
-    const past = [...document.querySelectorAll('main.main *')]
-      .map((e) => e.getBoundingClientRect())
-      .filter((r) => r.width > 0 && r.height > 0 && r.right > vw + 0.5).length;
-    const main = document.querySelector('main.main');
-    return { vw, scrollers, past, mainOver: main ? main.scrollWidth - main.clientWidth : -1 };
+part('§15 · MoneroSpace is named and its repo is linked, and no lineage is claimed', async (ok) => {
+  /* Where MoneroSpace comes from is not settled: its repo points at one origin, an earlier text of this site named another, and
+     its maintainer has not answered. Until then to name and to link it is as much as can be said. The patterns are narrow on
+     purpose: "v4 mempool" by itself is not banned, because this site had one. */
+  const LINEAGE = /fork of (this site|xmr\.irish)|xmr\.irish v4'?s? mempool|this site'?s? v4 mempool|pipes its txpool|mempool\.space|first fcmp\+\+ chain/i;
+  const tree = files(join(APP, '..'), ['.ts', '.tsx', '.js', '.mjs', '.css', '.json', '.md', '.html']).filter((f) => !f.endsWith('verify-future.mjs'));
+  const claims = tree.filter((f) => LINEAGE.test(read(f))).map((f) => relative(join(APP, '..'), f));
+  ok(tree.length > 300 && !claims.length, `no claim of its lineage in ${tree.length} files of the repo (${claims})`);
+  const named = SRC.filter((f) => /MoneroSpace/.test(f.text)).length, linked = SRC.filter((f) => /github\.com\/brainchainz\/Monero-Superbrain/.test(f.text)).length;
+  ok(named && linked, `it is named, and its repo linked (${named} and ${linked} files)`);
+});
+
+/* ── the whole page ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${width} px`, (ok) => visit({ width, date: AT }, async (page, seen) => {
+  await page.locator('#outlook .kicker').first().waitFor();
+  await page.evaluate(() => { for (const d of document.querySelectorAll('.u-page details')) d.open = true; });
+  await page.waitForLoadState('load');
+  const got = await page.evaluate(() => {
+    const main = document.querySelector('main.main'), sizes = [];
+    for (const el of main.querySelectorAll('*')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+      if (el.matches('svg title')) continue; // the browser's own small window
+      const drawn = el instanceof SVGElement ? el.getScreenCTM().a : 1; // a drawing's type is as large as the drawing is shown
+      sizes.push([Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 100) / 100, `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}"`]);
+    }
+    const past = [...main.querySelectorAll('*')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && r.right > innerWidth + 0.5 && !el.closest('.u-scroll, .u-stages, .u-strip nav, .u-drawing'); });
+    return { boot: window.__XMR_BOOT__, n: sizes.length, small: sizes.filter(([px]) => px < 11.99), over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth), past: past.map((el) => el.className?.baseVal ?? el.className) };
   });
-  // NON-VACUITY: the failure state must actually be on screen, or "no
-  // overflow" is a true fact about a page that never rendered the copy.
-  const failCount = await page.locator('[data-pulse-state="fail"]').count();
-  ok(failCount >= 9, `H@${W} · the failure copy is rendered on every pulse surface (${failCount})`);
-  ok(geo.mainOver <= 0,
-    `H@${W} · with the pulse proxy down, .main does not scroll horizontally (over by ${geo.mainOver}px)`);
-  ok(geo.past === 0,
-    `H@${W} · and no element renders past the viewport edge (${geo.past})`);
-  ok(!geo.scrollers.some((s) => /proto-grid|stagger/.test(s)),
-    `H@${W} · the protocol grid and its stagger wrappers fit their tracks (${JSON.stringify(geo.scrollers)})`);
-  await ctx.close();
-}
+  ok(got.boot.mode === 'hydrate' && !got.boot.recoverable.length && !seen.errors.length, `the script takes the static page over with no error (${got.boot.mode}, ${got.boot.recoverable.length}, ${seen.errors.slice(0, 2)})`);
+  ok(got.n > 500 && !got.small.length, `no text is under 12 px (${got.n} read; ${got.small.slice(0, 3).map((s) => s.join(' ')).join(', ')})`);
+  ok(got.over <= 0 && !got.past.length, `nothing scrolls sideways or runs off the page (over by ${got.over}; ${got.past.slice(0, 3)})`);
+  const strangers = seen.addresses.filter((a) => !a.startsWith(BASE) && !/^(data|blob):/.test(a));
+  ok(seen.addresses.length > 10 && !strangers.length, `the browser asks only this site (${seen.addresses.length} addresses; ${strangers.slice(0, 3)})`);
+}));
 
-await b.close();
-console.log('\n' + (fail ? '❌ verify-future: FAILURES' : '✅ verify-future: all assertions passed'));
-process.exit(fail ? 1 : 0);
+part('§17 · what stands under the facts', async (ok) => {
+  await visit({ time: AT }, async (page) => {
+    await page.locator('#outlook .kicker').first().waitFor();
+    const got = await page.evaluate(() => ({
+      links: [...document.querySelectorAll('.u-pages a')].map((a) => `${a.textContent} ${a.getAttribute('href')}`),
+      rail: [...document.querySelectorAll('.u-rail li')].map((li) => [...li.children].map((c) => c.textContent).join(' | ')),
+      order: ['.u-page', '.u-pages', '.u-rail', '#outlook'].map((s) => document.querySelector(s).getBoundingClientRect().top),
+      outlook: document.querySelector('#outlook').textContent, titles: document.querySelectorAll('#page-title').length,
+    }));
+    ok(same(got.links, ['FCMP++ /future/protocol?p=fcmp', 'Seraphis /future/protocol?p=seraphis', 'Jamtis /future/protocol?p=jamtis', 'Carrot /future/protocol?p=carrot', 'Cuprate /future/protocol?p=cuprate', 'Superstress hub /operate/superstress']), `links to the five protocol pages and the Superstress hub (${got.links.join(', ')})`);
+    ok(same(got.rail, ['v16 | Ring 16 · CLSAG | 2022 · live', 'v17 ● NEXT | FCMP++ on larger curves, new addresses | no date set', 'v18 | Only the new transactions | no date set', 'Later | Post-quantum Monero | research']), `the rail (${got.rail.join(' · ')})`);
+    ok(/Privacy demand is structural/.test(got.outlook) && /The final accounting/.test(got.outlook) && got.titles === 1, 'and the Outlook, whole and without a title of its own');
+    ok(got.order.every((y, i) => !i || y > got.order[i - 1]), 'in that order, below the facts');
+  });
+  for (const [path, to] of [['/future#outlook', '/future#outlook'], ['/future/outlook', '/future#outlook'], ['/monero/future', '/future']]) await visit({ path, date: AT }, async (page) => {
+    await until(page, (want) => location.pathname + location.hash === want && document.querySelector('.u-asof span') && document.querySelector('#outlook .kicker'), to);
+    if (to.includes('#')) await until(page, () => { const y = document.querySelector('#outlook').getBoundingClientRect().top; return y >= 0 && y < 200; });
+    const at = await page.evaluate(() => [location.pathname + location.hash, Math.round(document.querySelector('#outlook')?.getBoundingClientRect().top ?? -1)]);
+    ok(at[0] === to && (!to.includes('#') || (at[1] >= 0 && at[1] < 200)), `${path} leads to ${at[0]}${to.includes('#') ? `, ${at[1]} px below the top` : ''}`);
+  });
+  await visit({ path: '/learn/sim?p=stressnet', date: AT }, async (page) => {
+    const hub = page.locator('main a', { hasText: 'See the Superstress hub' });
+    await hub.waitFor({ timeout: 8000 }).catch(() => {});
+    ok((await hub.count()) === 1 && (await hub.getAttribute('href')) === '/operate/superstress', 'the stress test\'s own page leads to the hub, and no longer to a card here');
+  });
+  const OLD = ['ProtocolCard', 'ProtocolBand', 'ProtoPopup', 'DevLabPulse', 'MoneroNewsCard', 'AUTOMATION_ROWS', 'roadmapStatus', 'useMrlIssues', 'useMoneroBlog', 'data-future-section', 'v6-future-card', 'v6-proto-grid', 'v6-rail', 'proto-title', 'open-cue',
+    'Landing next', 'Live to try', 'Further out', 'Fork status · ETAs', 'how this tab stays current', 'open window'];
+  const built = DIST.filter((f) => /\.(js|css|html)$/.test(f)).map((f) => ({ path: `dist/${f}`, text: read(join(APP, 'dist', f)) }));
+  const left = [...SRC, ...built].flatMap((f) => OLD.filter((name) => f.text.includes(name)).map((name) => `${name} in ${f.path}`));
+  ok(built.length > 60 && !left.length, `nothing is left of the old cards in ${SRC.length} files of app/src and ${built.length} of the build (${left.slice(0, 4).join(', ')})`);
+  const tabs = new Set(read(join(APP, 'dist/monero/index.html')).match(/href="\/monero\/[a-z]+"/g)), future = built.filter((f) => f.path.endsWith('.html') && f.text.includes('href="/monero/future"')).map((f) => f.path);
+  ok(tabs.size > 5 && !future.length, `the Monero page has ${tabs.size} tabs with an address of their own, and none is the Future tab of old (${future})`);
+});
+
+for (const { title, lines, done } of parts) {
+  await done;
+  R.group(title);
+  for (const [cond, label] of lines) R.ok(cond, label);
+}
+await browser.close();
+process.exit(R.finish());

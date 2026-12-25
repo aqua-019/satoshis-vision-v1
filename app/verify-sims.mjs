@@ -13,7 +13,7 @@
 //   5. Cuprate: the injected consensus divergence is caught and displayed.
 //   6. Carrot: the sealed pane cannot leak — asserted structurally (SealedEvent
 //      carries no amount field) as well as through the rendered text.
-//   7. Cross-links resolve: Superstress Net card → stressnet, decoy ↔ ospead.
+//   7. Cross-links resolve: decoy ↔ ospead.
 //   8. 390px: no horizontal page scroll on any of the six.
 //   9. prefers-reduced-motion: a static frame is painted, and SURVIVES a resize
 //      (assigning canvas.width wipes the backing store; with no rAF loop the
@@ -144,14 +144,6 @@ const browser = await chromium.launch({ executablePath: findChrome() });
   }
 
   // 7 · cross-links
-  await page.goto(`${base}/future`);
-  await page.getByText('Umbrel Superstress Net').first().click();
-  await page.locator('[role="dialog"]').waitFor();
-  await page.locator('button.proto-btn', { hasText: /STRESSNET SIMULATOR/i }).click();
-  await page.waitForURL(/\/simulate/);
-  ok(new URL(page.url()).searchParams.get('p') === 'stressnet',
-    '7 · the Superstress Net card opens the stressnet sim');
-
   await page.goto(`${base}/simulate?p=ospead`);
   await page.getByRole('link', { name: /Decoy selection/i }).click();
   await page.waitForURL(/p=decoy/);

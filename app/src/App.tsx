@@ -29,8 +29,8 @@ import { R, REDIRECTS } from "../scripts/routes.mjs";
 import { HomePage } from "@/pages/HomePage";
 
 // Everything else is route-split (v6.0.8). Before this, every visitor
-// downloaded every page: the ten Monero tab modules, the whole /future card
-// deck, the education chapters, the markets chart primitives — regardless of
+// downloaded every page: the ten Monero tab modules, the whole /future
+// page, the education chapters, the markets chart primitives — regardless of
 // where they landed. `/simulate` had been the lone exception since v5.0.14;
 // this extends that pattern to the rest of the router.
 //

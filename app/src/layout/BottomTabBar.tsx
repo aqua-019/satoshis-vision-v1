@@ -46,8 +46,8 @@ import type { IaSection } from "@/nav/ia";
  * 1,954 B chunk reached only through `React.lazy` — into the entry chunk. Every
  * route's first load pays for that, and `/live/mempool` (this release's other
  * subject) has 1,213 B of gzip margin. Measured, not assumed: V6Modal has its
- * own chunk on the base precisely because CommandPalette, EcoPopup and
- * ProtoPopup all reach it dynamically. */
+ * own chunk on the base precisely because CommandPalette and EcoPopup reach
+ * it dynamically. */
 const LazySectionSheet = React.lazy(() =>
   import("./SectionSheet").then((m) => ({ default: m.SectionSheet })),
 );

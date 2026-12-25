@@ -1,8 +1,8 @@
 /*
  * updates.css — the Updates page's own stylesheet. It comes with the page's script and is linked in the page's static file
  * (scripts/prerender.mjs), never on another page. Every rule stands under `.upd`, the page's root. What is new on the page is in
- * `.u-page` and has the mockup's palette (docs/v7-mockups/updates.html); the rail and the Outlook under it have the site's own
- * look, on the same ground. The fonts are the site's.
+ * `.u-page` and has the mockup's palette (docs/v7-mockups/updates.html); the links, the rail and the Outlook under it have the
+ * site's own look, on the same ground. The fonts are the site's.
  */
 
 .upd {
@@ -1228,7 +1228,7 @@
 /* what changes */
 .upd .u-changes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(262px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); /* as wide as a drawing, or its words are cut */
   gap: 14px;
 }
 /* a card that is unfolded grows alone, and the page stays where it is */
@@ -1254,7 +1254,7 @@
   gap: 6px 8px;
   padding: 0 14px;
 }
-/* always as large as it is drawn: a narrower card shows less of its sides */
+/* always as large as it is drawn: the one card that is narrower, on a phone of 320 px, shows a little less of its sides */
 .upd .u-drawing {
   flex: none;
   display: grid;
@@ -1411,12 +1411,75 @@
   text-decoration: none;
 }
 
-/* the rail and the Outlook, in the site's own look */
+/* under the facts, in the site's own look: the links to the protocol pages, the rail and the Outlook */
 .upd .u-under {
+  --fs-label: 12px; /* on wide screens the site's is 11 */
   display: flex;
   flex-direction: column;
   gap: 30px;
   padding-block: 34px 64px;
+}
+.upd .u-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.upd .u-pages span {
+  margin-right: 8px;
+  color: var(--ink-80);
+}
+.upd .u-pages a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ink-20);
+  color: var(--ink-100);
+  font: 13px/1 var(--f-mono);
+  text-decoration: none;
+}
+.upd .u-pages a:hover {
+  border-color: var(--ink-100);
+}
+.upd .u-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.upd .u-rail li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 14px 12px 12px;
+  border-top: 2px solid var(--stop);
+  background: rgba(0, 0, 0, 0.3) var(--surface-ground);
+  list-style: none;
+}
+.upd .u-rail li::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 12px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stop);
+  box-shadow: 0 0 6px var(--stop);
+}
+.upd .u-rail b {
+  color: var(--ink-100);
+  font: 400 clamp(16px, 1.15vw, 20px) / 1.25 var(--f-serif);
+}
+.upd .u-rail span {
+  color: var(--ink-80);
+}
+.upd .u-rail span:first-child {
+  color: var(--stop);
+  text-transform: none;
 }
 
 @media (max-width: 1279px) {
@@ -1451,6 +1514,9 @@
   /* here the page itself scrolls, and not the site's box around it */
   .upd .u-strip {
     top: 0;
+  }
+  .upd .u-rail {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {

@@ -1,5 +1,6 @@
 /**
- * pages/future/V6Modal.tsx — the FUTURE tab's dialog shell.
+ * pages/future/V6Modal.tsx — the app's dialog shell: the partner briefs, the
+ * thesis briefs, the command palette and the phone's section sheet.
  *
  * Ported from the v6 future.jsx prototype's V6Modal, hardened for
  * accessibility: portal to document.body (`.art` is `overflow:hidden` +
@@ -11,13 +12,13 @@
  * is the desktop scroll container but goes `overflow: visible` under the
  * site's mobile breakpoint, so both are locked and restored independently).
  *
- * No modal/dialog component exists anywhere else in app/src — this is new,
- * and every future dialog in the app should be able to build on it.
+ * No other modal/dialog component exists in app/src, and every future dialog
+ * in the app should be able to build on it.
  *
  * D0666 — THE EXIT FRAME. This used to be `if (!open) return null`, which
- * gives a dialog no exit at all: it is in the DOM, then it is not. And
- * `open` was never even false, because both consumers UNMOUNTED <ProtoPopup>
- * / <EcoPopup> outright, so the prop's false branch was dead code.
+ * gives a dialog no exit at all: it is in the DOM, then it is not. So a
+ * consumer keeps the last entry and flips `open`, rather than unmounting the
+ * dialog outright.
  *
  * The fix is one piece of internal state, `present`, decoupled from `open`:
  *
@@ -31,10 +32,9 @@
  *
  * TWO THINGS THIS DELIBERATELY DOES NOT DO:
  *
- *  - It does not stay mounted when closed. verify-future.mjs:249 asserts
- *    ZERO [role="dialog"] on a page where nothing has been opened, which
- *    rules out the usual "always-mounted portal, toggle a class" shape. The
- *    dialog role must not exist when there is no dialog.
+ *  - It does not stay mounted when closed: the dialog role must not exist
+ *    when there is no dialog (verify-discrete §3), which rules out the usual
+ *    "always-mounted portal, toggle a class" shape.
  *  - It does not hardcode the exit duration. The delay is READ from the
  *    element's own computed transition-duration, so styles.css stays the
  *    single source of truth and a reduced-motion reader (where --d-* are
@@ -44,9 +44,7 @@
  * CONSEQUENCE FOR GATES, and it is not optional: `role="dialog"` now
  * survives one exit's worth of frames past a close. Sampling visibility on
  * the line after `keyboard.press('Escape')` reads the dialog mid-exit and
- * fails. verify-future.mjs:495 did exactly that and was changed to
- * `waitFor({ state: 'hidden' })` — the idiom the same file already used
- * correctly at :308.
+ * fails: use `waitFor({ state: 'hidden' })`.
  */
 
 import * as React from "react";

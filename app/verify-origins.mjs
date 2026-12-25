@@ -194,7 +194,9 @@ await coldBootOffBrowser(b);
      documents at 9847dfe (`<a href="http…">` per dist/<route>/index.html):
      /operate/mine 13 · /operate/peers 10 (9 hosts) · /future 9 ·
      /operate/superstress 7 · /about/site 3 · every other route 2.
-     /about/site ranks FIFTH. The p4·06 comment below is stale the same way:
+     /about/site ranks FIFTH. Since then the Updates page took /future's place:
+     216 of them, each a source or a way to one, and it leads by far.
+     The p4·06 comment below is stale the same way:
      /future/protocol's prerendered document carries 2, not "five off-origin
      resource anchors" — the rest exist only in its ?p= detail state, which is
      the same open-the-panel distinction p4·M3 found on /operate/peers.
@@ -337,10 +339,9 @@ await coldBootOffBrowser(b);
        * stops being uniform. */
       /* SEGMENTED, NOT A LOOKAHEAD, and that was measured rather than assumed.
        * The obvious form — /id:\s*"(\w+)"[\s\S]{0,4000}?shot:\s*\{/ — was
-       * written first and tested against both parsers: it MISSES `stressnet`,
-       * whose entry carries ~50 lines of comment between its id and its shot,
-       * so a bounded window silently drops it. Harmless today (stressnet is
-       * not a PARTNER and never renders here) and exactly the defect
+       * written first and tested against both parsers: it MISSED an entry that
+       * carried ~50 lines of comment between its id and its shot, so a bounded
+       * window silently drops such a one. That is exactly the defect
        * verify-peers §9 records against its own earlier regex: a comment
        * changes what the parser can see. Cutting the file at every `id:` and
        * asking whether THAT segment declares a shot is exact at any comment
@@ -395,40 +396,6 @@ await coldBootOffBrowser(b);
       ok(strays.length === 0,
          `2 · every brief that declares NO screenshot renders no <img> at all (${ids.length - expectShot.length} such briefs — vacuous while that is 0)`,
          strays.join(', ') + '  — an image where the data declares none is either a borrowed src or a broken one.');
-    }
-
-    /* p4·M5 — /future IS NOW THE SECOND ROUTE WHERE VISITING IT IS NOT ENOUGH,
-     * for exactly the reason recorded above, and it became one in the release
-     * that added this comment.
-     *
-     * That page's stressnet brief now carries a real screenshot, and it lives
-     * in the same `V6Modal` that unmounts when closed — so on a page nobody
-     * has clicked, the <img> does not exist and no image request is issued.
-     * Until this block existed, "/future makes zero off-origin requests" was a
-     * true statement about a page that had not loaded the one asset on it most
-     * likely to be off-origin. That is p4·M3's finding recurring on a second
-     * route, and it recurred because a route GREW an image, which is a thing
-     * routes do.
-     *
-     * Same floor as the peers block, and for the same reason: if the click
-     * silently did nothing this would go back to measuring an unopened page
-     * while looking like it had improved. `shotSeen` is asserted POSITIVE. */
-    if (route === '/future') {
-      const band = p.locator('.panel').filter({ hasText: 'superstress net' }).first();
-      const bandCount = await band.count();
-      ok(bandCount === 1,
-         `2 · /future exposes the stressnet brief to open (${bandCount}) (floor: an unopened page issues no image request, so a zero here would make the check below vacuous)`);
-      await band.click().catch(() => {});
-      await p.waitForSelector('[role="dialog"]', { timeout: 8000 }).catch(() => {});
-      let shotSeen = 0;
-      await p.waitForFunction(() => {
-        const im = document.querySelector('[role="dialog"] img');
-        return im && im.complete && im.naturalWidth > 0;
-      }, undefined, { timeout: 8000 }).then(() => { shotSeen = 1; }).catch(() => {});
-      ok(shotSeen === 1,
-         `2 · and its screenshot loaded and decoded while this listener was counting (${shotSeen})`);
-      await p.keyboard.press('Escape').catch(() => {});
-      await p.waitForTimeout(220);
     }
   }
   ok(offOrigin.length === 0,
