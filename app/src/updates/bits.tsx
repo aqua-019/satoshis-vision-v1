@@ -30,9 +30,10 @@ export function useLater<T extends HTMLElement>(id: string) {
   return box;
 }
 
-export function Section({ id, title, sub, children }: { id: string; title: string; sub?: React.ReactNode; children: React.ReactNode }) {
+/** A section waits for its layout as a whole or, `inParts`, only what in it says so: a part inside a part would wait until it is seen. */
+export function Section({ id, title, sub, inParts, children }: { id: string; title: string; sub?: React.ReactNode; inParts?: boolean; children: React.ReactNode }) {
   return (
-    <section ref={useLater(id)} id={id} className="u-later" aria-labelledby={`${id}-title`}>
+    <section ref={useLater(id)} id={id} className={inParts ? undefined : "u-later"} aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{title}</h2>
       {sub && <p className="u-sub">{sub}</p>}
       {children}

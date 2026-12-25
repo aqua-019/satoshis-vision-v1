@@ -6,9 +6,9 @@
 import { DAY, day, inMonths, month, startOf } from "./dates";
 import type { Target } from "./facts";
 
-const WIDTH = 1120;
+const WIDTH = 1092;
 const HEIGHT = 122;
-const SIDE = 20;
+const SIDE = 6;
 const BASE = 82;
 const NUMBERS = 46;
 /** How far apart two marks lie at least on one level, and how high a level is. */
@@ -88,6 +88,15 @@ export function TargetLine({ targets, now, isPast }: { targets: readonly Target[
           </text>
         </g>
       ))}
+      {here !== null && now !== null && (
+        <g className="u-today">
+          <path d={`M${here} 18V${BASE + 10}`} />
+          <circle cx={here} cy={BASE} r={5} />
+          <text x={here < WIDTH - 110 ? here + 7 : here - 7} y={13} textAnchor={here < WIDTH - 110 ? "start" : "end"}>
+            today, {day(now)}
+          </text>
+        </g>
+      )}
       {marks.map(({ t, i, x, label, past }) => (
         <path key={i} data-kind={t.kind} data-past={past} d={`M${x} ${height[i]}L${label} ${NUMBERS + 4}`} />
       ))}
@@ -100,15 +109,6 @@ export function TargetLine({ targets, now, isPast }: { targets: readonly Target[
           </text>
         </a>
       ))}
-      {here !== null && now !== null && (
-        <g className="u-today">
-          <path d={`M${here} 18V${BASE + 10}`} />
-          <circle cx={here} cy={BASE} r={5} />
-          <text x={here < WIDTH - 110 ? here + 7 : here - 7} y={13} textAnchor={here < WIDTH - 110 ? "start" : "end"}>
-            today, {day(now)}
-          </text>
-        </g>
-      )}
     </svg>
   );
 }

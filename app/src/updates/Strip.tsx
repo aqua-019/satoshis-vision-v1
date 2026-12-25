@@ -6,7 +6,7 @@ import * as React from "react";
 import { FreshMark } from "./Fresh";
 import { SECTIONS } from "./sections";
 
-/** The section the reader is in: the first one that stands in the upper part of the window, under the strip. */
+/** The section the reader is in: the first one that stands in the window, under the strip. */
 function useCurrent(): string | null {
   const [current, setCurrent] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -19,7 +19,7 @@ function useCurrent(): string | null {
         }
         setCurrent(SECTIONS.find(([id]) => seen.has(id))?.[0] ?? null);
       },
-      { rootMargin: "-132px 0px -55% 0px" },
+      { rootMargin: "-176px 0px -10% 0px" }, // so far down a link brings a section while the site's own bar stands above
     );
     for (const [id] of SECTIONS) {
       const el = document.getElementById(id);
@@ -30,9 +30,24 @@ function useCurrent(): string | null {
   return current;
 }
 
+/** Whether the reader has begun to scroll. Then the strip makes way for the site's own bar, which is as high as this many pixels. */
+function useAway(at: React.RefObject<HTMLElement>): boolean {
+  const [away, setAway] = React.useState(false);
+  React.useEffect(() => {
+    const main = at.current?.closest("main");
+    if (!main) return;
+    const look = () => setAway(main.scrollTop > 44);
+    look();
+    main.addEventListener("scroll", look, { passive: true });
+    return () => main.removeEventListener("scroll", look);
+  }, [at]);
+  return away;
+}
+
 export function Strip() {
   const current = useCurrent();
   const names = React.useRef<HTMLElement>(null);
+  const away = useAway(names);
   // Where the names are wider than the strip, the marked one is brought to its middle.
   React.useEffect(() => {
     const nav = names.current;
@@ -40,7 +55,7 @@ export function Strip() {
     if (nav && marked) nav.scrollLeft = marked.offsetLeft - nav.offsetLeft - (nav.clientWidth - marked.offsetWidth) / 2;
   }, [current]);
   return (
-    <div className="u-strip">
+    <div className="u-strip" data-away={away || undefined}>
       <div className="u-wrap">
         <nav ref={names} aria-label="On this page">
           {SECTIONS.map(([id, name]) => (

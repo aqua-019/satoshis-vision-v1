@@ -448,14 +448,21 @@ R.group('── §3e · a link within the page, and Back from it ─────
 {
   /* Such a link is the browser's own, and the entry it makes has no key. All of
    * them used to count as the first entry of the visit: once the reader had
-   * scrolled, the link led nowhere, and Back stayed where it was. */
+   * scrolled, the link led nowhere, and Back stayed where it was. The page is
+   * loaded and scrolled, or the reader has come from another page and has not
+   * scrolled yet. */
   const HUB_LINK = 'a[href="#explorer"]';
   for (const [width, scroller, key] of [[1440, 'main.main', 'main'], [390, 'doc', 'doc']]) {
     for (const from of [0, 300]) {
       const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
-      await open(page, Routes.OPERATE_SUPERSTRESS);
+      await open(page, from ? Routes.OPERATE_SUPERSTRESS : Routes.FUTURE);
       await still(page);
       if (from) await parkScroll(page, scroller, from);
+      else {
+        await keyActivate(page, `main a[href="${Routes.OPERATE_SUPERSTRESS}"]`, '');
+        await soft(page.waitForFunction((to) => window.__XMR_NAV_DEBUG__?.pathname === to, Routes.OPERATE_SUPERSTRESS, { timeout: 15000 }));
+        await still(page);
+      }
       await keyActivate(page, HUB_LINK, '');
       await soft(page.waitForFunction(() => location.hash === '#explorer', null, { timeout: 5000 }));
       await still(page);
@@ -522,8 +529,31 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE, { timeout: 15000 }));
   await still(page);
   const back = await look();
-  R.ok(['when', 'story'].every((id) => back.bare.includes(id)), `${viewport.width}: control: on the way back what was read has no layout yet (${back.bare}; ${left.bare} when the page was left)`);
+  R.ok(['stands', 'story'].every((id) => back.bare.includes(id)), `${viewport.width}: control: on the way back what was read has no layout yet (${back.bare}; ${left.bare} when the page was left)`);
   R.ok(Math.abs(back.link - left.link) <= TOL && left.link > 0 && left.link < viewport.height, `${viewport.width}: Back finds the link where it was (${Math.round(left.link)} and ${Math.round(back.link)} px down the window; the sections ${left.high} and ${back.high} high)`);
+  await page.context().close();
+}
+
+R.group('── §3h · what is read stays where it is when something above it grows ─');
+/* The browser sees to that, by the first thing in the window that moves with the page. Up to 768px the window scrolls, and there
+ * it took a background layer for it, which is as tall as the page and never moves: on no page did it do anything. */
+for (const width of [390, 768, 1440]) for (const route of [Routes.FUTURE, Routes.OPERATE_NODE]) {
+  const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage();
+  await open(page, route);
+  await still(page);
+  const [by, grown] = await page.evaluate(async () => {
+    const main = document.querySelector('main.main'), box = innerWidth > 768 ? main : document.scrollingElement;
+    const frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+    box.scrollTop = 700;
+    await frames();
+    const read = document.elementFromPoint(innerWidth / 2, innerHeight / 2), was = read.getBoundingClientRect().top, high = box.scrollHeight;
+    const more = document.createElement('div');
+    more.style.cssText = 'flex: none; height: 120px';
+    main.prepend(more);
+    await frames();
+    return [Math.round(read.getBoundingClientRect().top - was), box.scrollHeight - high];
+  });
+  R.ok(Math.abs(by) <= TOL && grown >= 120, `${width}: ${route}: it moved by ${by} px when the page above it grew by ${grown}`);
   await page.context().close();
 }
 

@@ -93,6 +93,13 @@
   box-shadow: 0 1px 0 var(--line);
   backdrop-filter: blur(10px);
 }
+/* When the site has no data, it says so in a bar of its own that lies where the strip is. The strip then stands under it, but not at
+ * the very top, where it would cover the headline, unless the keyboard is in it. On a phone that bar goes away with the page. */
+@media (min-width: 769px) {
+  .upd:is(.degraded-banner ~ * *) .u-strip:is([data-away], :has(:focus-visible)) {
+    translate: 0 var(--degraded-h, 44px);
+  }
+}
 .upd .u-strip .u-wrap {
   display: flex;
   align-items: center;
@@ -504,6 +511,12 @@
   color: #050506;
   background: var(--g);
 }
+.upd .u-ctl > div button:focus-visible {
+  outline-offset: -4px; /* what stands out of the two is cut off */
+}
+.upd .u-ctl button[aria-pressed="true"]:focus-visible {
+  outline-color: #050506;
+}
 .upd .u-ctl > button {
   min-width: 68px;
   border-radius: 8px;
@@ -631,7 +644,7 @@
   }
 }
 .upd .u-later {
-  --tall: 350px;
+  --tall: 338px;
 }
 .upd section.u-later {
   margin-inline: -8px; /* what stands out of a waiting part is cut off: the ring of a focus, the edge of a card */
@@ -639,9 +652,6 @@
 }
 .upd #stands {
   --tall: 200px;
-}
-.upd #when {
-  --tall: 1070px;
 }
 .upd #when > .u-later {
   --tall: 420px;
@@ -823,7 +833,7 @@
 }
 .upd .u-page .u-line {
   display: block;
-  width: 1120px;
+  width: 1092px;
   max-width: none;
   height: 122px;
 }
@@ -1533,7 +1543,8 @@
   }
   .upd .u-stages {
     grid-template-columns: repeat(5, 200px);
-    padding-bottom: 4px;
+    margin-inline: -4px;
+    padding: 0 4px 4px; /* room for the ring around a link */
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1542,9 +1553,6 @@
   }
   .upd :is(.u-two, .u-board) {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .upd #when {
-    --tall: 1720px;
   }
   .upd #when > .u-later {
     --tall: 610px;
@@ -1596,11 +1604,11 @@
   .upd .u-meter b {
     display: none;
   }
-  .upd #when {
-    --tall: 2450px;
-  }
   .upd #when > .u-later {
     --tall: 1100px;
+  }
+  .upd .u-two > .u-later {
+    --tall: 384px;
   }
   .upd #story {
     --tall: 1930px;

@@ -70,7 +70,6 @@ const MEMPOOL = <MoneroMempool unlock={CONF_UNLOCK} />;
 // EducationPage and the other 7 /monero/:tab tabs are static in MoneroPage.)
 registerLoader(`${R.MONERO}/thesis`, () => import("@/pages/monero/ThesisTab"));
 registerLoader(R.OPERATE_SUPERSTRESS, () => import("@/pages/operate/StressnetExplorerSection"));
-registerLoader(R.FUTURE, () => import("@/pages/monero/OutlookTab"));
 
 // v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
 // HomePage's eager entry chunk nothing; `fallback={null}` is also what makes

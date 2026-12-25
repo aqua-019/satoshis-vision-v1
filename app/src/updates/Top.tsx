@@ -2,7 +2,8 @@
  * updates/Top.tsx — the first screen: what is going on in one line, that no date is set, and the upgrade in four stages beside a
  * moving model that plays through them.
  *
- * The four captions are of the facts, and so are the strengths the bar shows. The sentences about the model are its own.
+ * The four captions are of the facts, and so are the strengths the bar shows. The sentences about the model are its own, and the
+ * figures in them are read out of the captions: where a caption has none, the model names none.
  */
 
 import * as React from "react";
@@ -16,6 +17,11 @@ import { useFacts } from "./useFacts";
 /** The strength that is asked for, in bits. The bar is 200 bits long. */
 const LINE = 128;
 const share = (bits: number) => ({ width: `${bits / 2}%` });
+
+const figure = (caption: { text: string } | undefined, at: RegExp) => Number(at.exec(caption?.text ?? "")?.[1]) || null;
+const BITS = /(\d+)-bit curves/;
+/** Two to the power of `n`. */
+const power = (n: number) => `2${String(n).replace(/\d/g, (digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹".charAt(+digit))}`;
 
 export function Top() {
   const facts = useFacts();
@@ -49,6 +55,10 @@ export function Top() {
     model.current?.play(asked ?? !less, less);
   }, [asked, reduced]);
 
+  const ring = figure(brief[0], /ring of (\d+)/);
+  const today = figure(brief[0], BITS);
+  const next = figure(brief[2], BITS);
+
   const larger = stage >= 3;
   const of = (id: string) => strength.find((s) => s.id === id);
   const known = of("known");
@@ -58,7 +68,7 @@ export function Top() {
   const holds = !!rumoured && bits(rumoured) >= LINE;
 
   const captions: Record<Stage, string> = {
-    1: "Today a spend hides in a ring of 16. One of them is the real one, and nobody can tell which.",
+    1: `Today a spend hides in a ring of ${ring ?? "outputs"}. One of them is the real one, and nobody can tell which.`,
     2: [
       known && `Known attacks leave about ${known.today} bits.`,
       rumoured &&
@@ -66,12 +76,12 @@ export function Top() {
     ]
       .filter(Boolean)
       .join(" "),
-    3: `${rumoured ? `On the 383-bit field the same attack would still leave about ${rumoured.next}. ` : ""}Rings stay until the fork.`,
+    3: `${rumoured ? `On the ${next ? `${next}-bit` : "larger"} field the same attack would still leave about ${rumoured.next}. ` : ""}Rings stay until the fork.`,
     4: "With FCMP++ the ring goes away. A spend hides among every output on the chain.",
   };
   const words: Record<Label, string> = {
     start: "start",
-    ring: "ring of 16",
+    ring: `ring of ${ring ?? "outputs"}`,
     front: larger ? "lost, with room to spare" : "lost to the attack",
     real: holds && rumoured ? `the real spend: still about ${bits(rumoured)} bits to find` : "the real spend: far less work to find",
     old: "all of today's field",
@@ -145,7 +155,7 @@ export function Top() {
           <li>
             <i className="u-k-ring" />
             <span>
-              <b>Ring of 16</b> where a spend hides today
+              <b>Ring of {ring ?? "outputs"}</b> where a spend hides today
             </span>
           </li>
         </ul>
@@ -180,17 +190,17 @@ export function Top() {
               <dt>
                 <i className="u-hides" />A spend hides among
               </dt>
-              <dd>{stage === 4 ? "every output on the chain" : "a ring of 16 outputs"}</dd>
+              <dd>{stage === 4 ? "every output on the chain" : `a ring of ${ring ? `${ring} ` : ""}outputs`}</dd>
             </div>
           </dl>
         </div>
         <div className="u-ctl">
           <div role="group" aria-label="Field size">
             <button type="button" aria-pressed={!larger} onClick={() => larger && go(stage === 3 ? 2 : 1)}>
-              255-bit today
+              {today && `${today}-bit `}today
             </button>
             <button type="button" aria-pressed={larger} onClick={() => larger || go(3)}>
-              383-bit proposed
+              {next && `${next}-bit `}proposed
             </button>
           </div>
           <button type="button" onClick={() => setAsked(!playing)}>
@@ -198,11 +208,13 @@ export function Top() {
           </button>
         </div>
         <p className="u-cap">{captions[stage]}</p>
-        <MovingDot />
+        <MovingDot today={today} next={next} />
         <figcaption>
           <b className="u-mono">Model</b> Every dot is a point on y² = x³ − 3x + b over a field of {larger ? FIELDS.next : FIELDS.today} numbers.
-          It is not a transaction and not live network data. Monero's real fields have about 2²⁵⁵ numbers today and about 2³⁸³ in the
-          proposal, which is 2¹²⁸ times as many.
+          It is not a transaction and not live network data.{" "}
+          {today && next && next > today
+            ? `Monero's real fields have about ${power(today)} numbers today and about ${power(next)} in the proposal, which is ${power(next - today)} times as many.`
+            : "Monero's real fields are far larger."}
         </figcaption>
         <p className="u-sr" role="status">
           {said}
@@ -212,9 +224,9 @@ export function Top() {
   );
 }
 
-const MovingDot = React.memo(function MovingDot() {
+const MovingDot = React.memo(function MovingDot({ today, next }: { today: number | null; next: number | null }) {
   return (
-    <details className="u-fold u-what">
+    <details className="u-what">
       <summary>What is the moving dot?</summary>
       <div>
         <p>
@@ -238,8 +250,10 @@ const MovingDot = React.memo(function MovingDot() {
           what the rumoured attack would make easier.
         </p>
         <p>
-          Here the dot visits every point and loops back to the start after 232 hops on the small field and 387 on the larger one. On
-          Monero's real curves the count runs to about 2²⁵⁵ today and about 2³⁸³ in the proposal.
+          Here the dot visits every point and loops back to the start after 232 hops on the small field and 387 on the larger one.{" "}
+          {today && next
+            ? `On Monero's real curves the count runs to about ${power(today)} today and about ${power(next)} in the proposal.`
+            : "On Monero's real curves the count runs far higher."}
         </p>
       </div>
     </details>

@@ -9,7 +9,7 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 
 import { PageShell } from "@/layout/PageShell";
-import { lazyWithRetry } from "@/nav/usePrefetch";
+import { OutlookTab } from "@/pages/monero/OutlookTab";
 import { useIsoLayoutEffect, useLater } from "@/updates/bits";
 import { Changes } from "@/updates/Changes";
 import { Clock } from "@/updates/clock";
@@ -24,19 +24,14 @@ import { StandingFacts } from "@/updates/useFacts";
 import { When } from "@/updates/When";
 import "@/updates/updates.css";
 
-const OutlookTab = lazyWithRetry(
-  "OutlookTab",
-  () => import("@/pages/monero/OutlookTab"),
-  "OutlookTab",
-);
-
 export function FuturePage() {
   // The address names a place on this page: a section, a source, the Outlook. The router does not
   // go there by itself. A place in a closed fold is opened first, every part gets its layout, and
   // where the browser has been already, while the page was still static, the reader may have read on.
+  // While other scripts are still to come, the reader can be a link further than the router.
   const { hash, key } = useLocation();
   useIsoLayoutEffect(() => {
-    const at = hash ? document.getElementById(hash.slice(1)) : null;
+    const at = hash && hash === window.location.hash ? document.getElementById(hash.slice(1)) : null;
     const page = at?.closest<HTMLElement>(".upd");
     if (!at || !page) return;
     page.dataset.whole = "";
@@ -67,9 +62,7 @@ export function FuturePage() {
         <Pages />
         <Rail />
         <section ref={useLater("outlook")} id="outlook" className="u-later">
-          <React.Suspense fallback={<div className="mono dim" style={{ padding: 24, minHeight: 960 }}>loading outlook…</div>}>
-            <OutlookTab />
-          </React.Suspense>
+          <OutlookTab />
         </section>
       </div>
     </PageShell>

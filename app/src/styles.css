@@ -434,6 +434,10 @@ header > div > h1.serif {
 /* background layers — minimal, darker. Vignette removed (it was
    creating the center-brightness illusion). Grid mask removed (it
    was concentrating orange in the center). */
+/* Up to 768px the window scrolls, and these layers come first in the page,
+   most of them as tall as it. A browser that keeps what is read in its place
+   while something above it grows took one of them for that, and moved nothing. */
+.art-grid, .art-canvas, .art-noise, .art-scan { overflow-anchor: none; }
 .art-grid {
   position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background-image:

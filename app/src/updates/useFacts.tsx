@@ -10,6 +10,7 @@ import * as React from "react";
 import { getJSON } from "@/data/http";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { SNAPSHOT, newer, type Facts } from "./facts";
+import { SamePlace } from "./SamePlace";
 import { numbered, type Sources } from "./sources";
 
 const ADDRESS = "/api/feeds?src=upgrade";
@@ -72,5 +73,9 @@ export function StandingFacts({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  return <Context.Provider value={now}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={now}>
+      <SamePlace of={now}>{children}</SamePlace>
+    </Context.Provider>
+  );
 }

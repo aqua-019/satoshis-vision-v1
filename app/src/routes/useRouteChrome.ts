@@ -39,6 +39,8 @@
  * browser does not race this hook for the document scroller.
  *
  * ─── PRECEDENCE, IN ORDER ───────────────────────────────────────────────────
+ *   0. The page is taken over from its static file    → nothing moves.
+ *      The reader has it already, and may have read on. See `staticPage`.
  *   1. A saved position exists for this location.key  → restore it.
  *      (This is Back/Forward. The key is per history ENTRY, so returning to
  *      an entry restores that entry's own offset.)
@@ -125,6 +127,15 @@ let scrollRestorationPinned = false;
 /** The history entry that stands, and the offsets it began with. */
 let standing: { key: string; start: Snap } | null = null;
 
+/** The visit's first page as its static file shows it, or null once React has
+ *  the page and the router knows its address. Until then a link within the page
+ *  is the browser's alone: if the router heard of it, React would take the
+ *  static page away and show "loading…" until the page's script is there. */
+let staticPage = typeof document === "undefined" ? null : document.querySelector("#main > *");
+
+/** What the router calls the history entry that stands. */
+const entryKey = (): string => (window.history.state as { key?: string } | null)?.key ?? "default";
+
 /** A link within the page is the browser's own (routes/NavTransitions.tsx
  *  leaves it alone), and the entry it makes has no state. The router calls
  *  every such entry "default", like the first one of the visit, so rule 1 would
@@ -141,7 +152,17 @@ function keyOwnEntry(): void {
 }
 // At module scope, because listeners on the window are called in the order they
 // were added, and the router adds its own when it mounts.
-if (typeof window !== "undefined") window.addEventListener("popstate", keyOwnEntry);
+if (typeof window !== "undefined") {
+  // Where the reader is when they follow a link in the static page, for the way back.
+  window.addEventListener("click", () => void (staticPage && positions.set(entryKey(), readSnap())), true);
+  window.addEventListener("popstate", (e) => {
+    keyOwnEntry();
+    if (!staticPage?.isConnected || !e.isTrusted) return;
+    e.stopImmediatePropagation();
+    const saved = positions.get(entryKey());
+    if (saved) restoreSnap(saved);
+  });
+}
 
 /** `useLayoutEffect` warns under renderToString (scripts/prerender.mjs runs
  *  the app on the server to emit the no-JS HTML). There is no layout to
@@ -248,7 +269,8 @@ export function useRouteChrome(): void {
   // ── restore / reset, synchronously, before the VT snapshot ──────────────
   useIsoLayoutEffect(() => {
     putAway = false;
-    const saved = positions.get(key);
+    const taken = staticPage?.isConnected; // (0)
+    const saved = taken ? undefined : positions.get(key);
     let decision: string;
     let cancel: (() => void) | undefined;
 
@@ -258,11 +280,11 @@ export function useRouteChrome(): void {
     } else if (location.hash) {
       // (2) SourcesPage.tsx:57-62 owns the anchor scroll. Stay out of its way.
       decision = "hash";
-    } else if (lastPathname !== location.pathname) {
+    } else if (!taken && lastPathname !== location.pathname) {
       decision = "top";
       cancel = restoreSnap([0, 0, 0]);
     } else {
-      // (4) search-only change on the same path.
+      // (4) search-only change on the same path, or (0).
       decision = "keep";
     }
 
@@ -283,6 +305,17 @@ export function useRouteChrome(): void {
     };
   }, [key, location.hash, location.pathname, location.search]);
 
+  // ── React has the page: the router hears which link was followed before ──
+  // As a transition, because the cold boot may still wait for its script. The
+  // effect runs again when the router has the address.
+  React.useEffect(() => {
+    if (!staticPage) return;
+    if (at.key === entryKey()) {
+      staticPage = null;
+      positions.set(at.key, readSnap());
+    } else React.startTransition(() => void window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state })));
+  }, [at]);
+
   // ── save, one capturing document listener, rAF-coalesced ────────────────
   React.useEffect(() => {
     let raf = 0;
@@ -302,7 +335,7 @@ export function useRouteChrome(): void {
       }
     };
     const onScroll = (): void => {
-      if (putAway || performance.now() < saveBlockedUntil) return;
+      if (putAway || staticPage || performance.now() < saveBlockedUntil) return;
       pending = readSnap();
       // D0699-EXEMPT: rAF-coalesced scroll save, one frame per burst
       if (!raf) raf = requestAnimationFrame(commit);

@@ -13,14 +13,14 @@ import { useFacts } from "./useFacts";
 /** What the shape of a mark says, in words. */
 const KINDS: Record<Target["kind"], string> = { meeting: "Meeting", due: "Due", target: "Target", outside: "From outside" };
 
-/** Whether the day of a target is over. One that is placed only roughly has no such day. */
-const isPast = (t: Target, now: number | null) => now !== null && !t.approx && Date.parse(t.at) + DAY <= now;
+/** Whether the day of a target is over. A month, a season or `About 8 Jan` is placed only roughly and has no such day. */
+const isPast = (t: Target, now: number | null) => now !== null && (!t.approx || /^\d{1,2} /.test(t.label)) && Date.parse(t.at) + DAY <= now;
 
 export function When() {
   const { fork, targets } = useFacts();
   const now = useNow();
   return (
-    <Section id="when" title="Targets voiced, not dates set">
+    <Section id="when" title="Targets voiced, not dates set" inParts>
       <ul className="u-points">
         {fork.points.map((p, i) => (
           <li key={i}>

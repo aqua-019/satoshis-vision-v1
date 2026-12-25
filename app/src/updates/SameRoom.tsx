@@ -2,8 +2,8 @@
  * updates/SameRoom.tsx — keeps the first screen in its place while newer facts take over.
  *
  * The answer comes when a reader is looking at the headline, and its words are seldom as long as the ones that stood there. So
- * each part keeps the height it had. Shorter words leave some of it free, longer ones are set smaller until they fit, and only
- * what cannot fit takes the room it needs. At another width everything is laid out afresh.
+ * each part keeps the height it had. Shorter words leave some of it free, longer ones are set smaller until they fit, all of one
+ * kind alike, and only what cannot fit takes the room it needs. At another width everything is laid out afresh.
  */
 
 import * as React from "react";
@@ -26,26 +26,28 @@ export class SameRoom extends React.Component<Props> {
   private width = 0;
 
   private parts() {
-    return PARTS.flatMap(([part, words, least]) =>
-      [...this.box.current!.querySelectorAll<HTMLElement>(part)].map((el) => ({ el, words: part === words ? el : el.querySelector<HTMLElement>(words), least })),
-    );
+    return PARTS.map(([part, words, least]) => {
+      const all = [...this.box.current!.querySelectorAll<HTMLElement>(part)];
+      return { all, words: all.flatMap((el) => (part === words ? el : (el.querySelector<HTMLElement>(words) ?? []))), least };
+    });
   }
 
   /** React calls this after the new words are worked out and before they stand on the page. */
   override getSnapshotBeforeUpdate(before: Props) {
-    return before.facts === this.props.facts ? null : this.parts().map(({ el }) => el.getBoundingClientRect().height);
+    return before.facts === this.props.facts ? null : this.parts().map(({ all }) => all.map((el) => el.getBoundingClientRect().height));
   }
 
-  override componentDidUpdate(_before: Props, _state: unknown, rooms: number[] | null) {
+  override componentDidUpdate(_before: Props, _state: unknown, rooms: number[][] | null) {
     if (!rooms) return;
     this.width = window.innerWidth;
-    this.parts().forEach(({ el, words, least }, i) => {
-      el.style.minHeight = `${rooms[i]}px`;
-      if (!words) return;
-      words.style.fontSize = "";
-      const fits = () => el.getBoundingClientRect().height < rooms[i] + 1;
-      for (let size = parseFloat(getComputedStyle(words).fontSize) - 0.5; !fits() && size >= least; size -= 0.5) words.style.fontSize = `${size}px`;
-      if (!fits()) words.style.fontSize = "";
+    this.parts().forEach(({ all, words, least }, kind) => {
+      const room = rooms[kind];
+      const set = (size: string) => words.forEach((w) => (w.style.fontSize = size));
+      const fit = () => all.every((el, i) => el.getBoundingClientRect().height < room[i] + 1);
+      all.forEach((el, i) => (el.style.minHeight = `${room[i]}px`));
+      set("");
+      for (let size = parseFloat(getComputedStyle(words[0]).fontSize) - 0.5; !fit() && size >= least; size -= 0.5) set(`${size}px`);
+      if (!fit()) set("");
     });
   }
 
@@ -60,9 +62,9 @@ export class SameRoom extends React.Component<Props> {
   private readonly free = () => {
     if (!this.width || this.width === window.innerWidth) return;
     this.width = 0;
-    for (const { el, words } of this.parts()) {
-      el.style.minHeight = "";
-      if (words) words.style.fontSize = "";
+    for (const { all, words } of this.parts()) {
+      for (const el of all) el.style.minHeight = "";
+      for (const el of words) el.style.fontSize = "";
     }
   };
 

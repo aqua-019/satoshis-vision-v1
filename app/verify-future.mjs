@@ -10,7 +10,7 @@
 //   §4  any other answer                           §13 from a number to its source and back
 //   §5  when it asks                               §14 words that may not come back
 //   §6  the late mark                              §15 MoneroSpace: named and linked, no lineage claimed
-//   §7  what the facts say does no harm            §16 type, width, and whom the page asks
+//   §7  what the facts say does no harm            §16 type, ink, width, and whom the page asks
 //   §8  how still the page stands                  §17 what stands under the facts
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
 //
@@ -25,6 +25,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
@@ -41,36 +42,67 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const changed = (change) => { const f = structuredClone(SNAPSHOT); change(f); return f; };
 const live = (facts) => ({ source: 'upgrade', status: 'live', facts, file: null, github: null, news: null });
 
-/** A newer state in which every text is another one. What the page shows of it can only come from it. */
+const TONES = ['done', 'lean', 'open'];
+/** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
+const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
+const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
+const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', sources: 'Sources' };
+
+/**
+ * A newer state in which nothing that the page shows is what it was: each text is another one, and so is each figure in it, each
+ * address, day, tone, kind, vote and strength, and of most things there are more or fewer. Only what the page knows a thing by
+ * is the same.
+ */
 const NEWER = changed((f) => {
+  const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
   const other = (v, key, of) => {
     if (Array.isArray(v)) return v.map((x) => other(x, key, of));
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, other(x, k, of)]));
-    const keep = typeof v !== 'string' || /^(id|on|at|kind|tone|to|href|links|checkedAt)$/.test(key) || (of === 'decisions' && key === 'state');
-    return keep ? v : `New ${v}`;
+    if (key === 'id' || key === 'schema') return v;
+    if (key === 'tone' || (key === 'state' && of === 'decisions')) return next(TONES, v);
+    if (key === 'kind') return next(Object.keys(KINDS), v);
+    if (key === 'to') return next(['decisions', 'work', 'changes', 'when'], v);
+    if (key === 'on' || key === 'at') return iso(Date.parse(v) + 40 * 24 * HOUR).slice(0, 10);
+    if (key === 'href' || key === 'links') return v.replace('https://', 'https://new.');
+    if (typeof v === 'number') return v + 1;
+    if (typeof v === 'boolean') return !v;
+    return `New ${String(v).replace(/\d+/g, (n) => +n + 1)}`;
   };
   for (const key of Object.keys(f)) f[key] = other(f[key], key, key);
   f.checkedAt = iso(CHECKED + 5 * HOUR);
+  f.stages.pop();
+  f.fork.points.push(f.story.shift());
+  f.targets.splice(5, 2);
+  f.poll.rows.pop();
+  f.activation.pop();
+  f.changes.splice(7, 1);
+  f.changes[2].points.length = 3;
 });
 
-const TONES = ['done', 'lean', 'open'];
 const by = (f, tone) => f.decisions.filter((d) => d.state === tone);
 /** The strengths the page shows. */
 const BARS = ['known', 'rumoured'];
+/** What the card of the curves draws of them. */
+const strengths = (f) => { const [known, rumoured] = BARS.map((id) => f.strength.find((s) => s.id === id)); return [known.today, rumoured.today, known.next, rumoured.next]; };
+const dayOf = (on) => new Date(on).toUTCString().slice(5, 11).replace(/^0/, '');
+const fold = (n, shown) => (n > shown ? `Show all ${n}` : '');
 
 /** What the page has to say of a state of the facts, in the shape `said` reads it in. */
 const told = (f) => ({
-  top: { headline: f.head.title.join(''), label: f.fork.label, text: f.fork.text, at: [f.fork.href], brief: f.brief.map((b) => `${b.title} ${b.text}`) },
-  stages: f.stages.map((s) => ({ name: s.name, state: s.state, tone: s.tone, text: s.text, at: s.links })),
+  top: { headline: f.head.title.join(''), strong: f.head.title.filter((_, i) => i % 2), label: f.fork.label, text: f.fork.text, at: [f.fork.href], brief: f.brief.map((b) => `${b.title} ${b.text}`) },
+  stages: f.stages.map((s) => ({ name: s.name, state: s.state, tone: s.tone, to: SECTIONS[s.to] ? `#${s.to}` : null, text: s.text, at: s.links })),
   points: f.fork.points.map((p) => ({ text: p.text, at: p.links })),
-  targets: f.targets.map((t) => ({ label: t.label, text: t.text, kind: t.kind, href: t.links[0], at: t.links })),
-  poll: { columns: f.poll.columns, rows: f.poll.rows.map((r) => `${r.id} ${r.text}`), text: f.story.find((s) => s.on === f.poll.on).text },
-  guesses: f.activation.map((g) => ({ who: g.who, text: g.text })),
+  targets: f.targets.map((t) => ({ kind: t.kind, read: `${KINDS[t.kind]}:`, label: t.label, text: t.text, href: t.links[0], at: t.links })),
+  line: f.targets.map((t, i) => [`${i + 1}`, t.kind, `${t.label}: ${t.text}`, `#target-${i + 1}`]),
+  poll: { title: `The ${dayOf(f.poll.on)} straw poll`, text: f.story.find((s) => s.on === f.poll.on).text, href: f.poll.href, at: [f.poll.href], columns: f.poll.columns,
+    rows: f.poll.rows.map((r) => ({ text: `${r.id} ${r.text}`, votes: r.votes.flatMap((n, i) => (n ? [`${i}: ${n}`] : [])), read: f.poll.columns.map((c, i) => `${c} ${r.votes[i]}`).join(', ') })) },
+  guesses: f.activation.map((g) => ({ who: g.who, text: g.text, read: `(Q${Math.floor(g.month / 3) + 1} 2027)` })),
   story: f.story.map((s) => ({ label: s.label, title: s.title, text: s.text, href: s.links[0], at: s.links })),
-  decisions: TONES.map((tone) => by(f, tone).map((d) => ({ title: d.title, text: d.text, by: d.by, href: d.links[0], at: d.links }))),
-  changes: f.changes.map((c) => ({ name: c.name, href: c.href, state: c.state, tone: c.tone, text: c.text,
+  decisions: { bar: TONES.map((tone) => `${by(f, tone).length} ${COLUMNS[tone][1]}`), read: TONES.map((tone) => `${by(f, tone).length} ${COLUMNS[tone][1]}`).join(', '),
+    columns: TONES.map((tone) => ({ tone, title: `${COLUMNS[tone][0]} ${by(f, tone).length}`, fold: fold(by(f, tone).length, 4), all: by(f, tone).map((d) => ({ title: d.title, text: d.text, by: d.by, href: d.links[0], at: d.links })) })) },
+  changes: f.changes.map((c) => ({ name: c.name, href: c.href, state: c.state, tone: c.tone, text: c.text, fold: fold(c.points.length, 3),
     points: c.points.map((p) => ({ text: p.text, at: p.links })), who: c.who.join(', '), at: [c.href] })),
-  strength: f.strength.filter((s) => BARS.includes(s.id)).map((s) => ({ name: s.name, at: s.links })),
+  strength: { named: f.strength.filter((s) => BARS.includes(s.id)).map((s) => ({ name: s.name, at: s.links })), drawn: strengths(f).map(String) },
   /** The addresses of all of that, each once, in the order the page comes to them. */
   sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
     ...f.fork.points.flatMap((p) => p.links), ...f.targets.flatMap((t) => t.links), f.poll.href, ...f.story.flatMap((s) => s.links),
@@ -84,23 +116,64 @@ const said = (page) => page.evaluate(() => {
   const at = (el) => all('.u-chip', (a) => document.querySelector(a.getAttribute('href'))?.querySelector('span a')?.getAttribute('href') ?? `${a.textContent} leads nowhere`, el);
   const one = (sel, root = document) => root.querySelector(sel);
   const href = (sel, root) => one(sel, root).getAttribute('href');
+  const read = (sel, root) => one(`${sel} .u-sr`, root).textContent.trim();
   return {
-    top: { headline: one('#page-title').textContent, label: text(one('.u-verdict > b')), text: text(one('.u-verdict > span:last-child')), at: at(one('.u-verdict')), brief: all('.u-brief li', text) },
-    stages: all('.u-stages li', (li) => ({ name: text(one('.u-mono', li)), state: text(one('a:not(.u-chip), b', li)), tone: li.dataset.tone, text: text(one('p', li)), at: at(li) })),
+    top: { headline: one('#page-title').textContent, strong: all('#page-title em', text), label: text(one('.u-verdict > b')), text: text(one('.u-verdict > span:last-child')), at: at(one('.u-verdict')), brief: all('.u-brief li', text) },
+    stages: all('.u-stages li', (li) => ({ name: text(one('.u-mono', li)), state: text(one('a:not(.u-chip), b', li)), tone: li.dataset.tone, to: one('a:not(.u-chip)', li)?.getAttribute('href') ?? null, text: text(one('p', li)), at: at(li) })),
     points: all('.u-points li', (li) => ({ text: text(li), at: at(li) })),
-    targets: all('.u-targets li', (li) => ({ label: text(one('a', li)).replace(/ ↗$/, ''), text: text(one(':scope > span:not(.u-sr)', li)).replace(/^· /, ''), kind: li.dataset.kind, href: href('a', li), at: at(li) })),
-    poll: { columns: all('.u-votes li', text), rows: all('.u-poll li p', text), text: text(one('.u-two .u-card > p')).replace(/ Meeting log ↗$/, '') },
-    guesses: all('.u-guesses li', (li) => ({ who: text(one('b', li)), text: text(one(':scope > span', li)) })),
+    targets: all('.u-targets li', (li) => ({ kind: li.dataset.kind, read: read(':scope >', li), label: text(one('a', li)).replace(/ ↗$/, ''), text: text(one(':scope > span:not(.u-sr)', li)).replace(/^· /, ''), href: href('a', li), at: at(li) })),
+    line: all('.u-line a', (a) => [one(':scope > text', a).textContent, a.dataset.kind, one('title', a).textContent, a.getAttribute('href')]),
+    poll: { title: text(one('.u-two h3')), text: text(one('.u-two .u-card > p')).replace(/ Meeting log ↗$/, ''), href: href('.u-two .u-card > p a'), at: at(one('.u-two .u-card > p')), columns: all('.u-votes li', text),
+      rows: all('.u-poll li', (li) => ({ text: text(one('p', li)), votes: all('[data-vote]', (v) => `${v.dataset.vote}: ${v.textContent}`, li), read: one('[role="img"]', li).getAttribute('aria-label') })) },
+    guesses: all('.u-guesses li', (li) => ({ who: text(one('b', li)), text: text(one(':scope > span', li)), read: read(':scope > span', li) })),
     story: all('.u-story li', (li) => ({ label: text(one('.u-mono', li)), title: text(one('b', li)), text: text(one('p', li)), href: href('b a', li), at: at(li) })),
-    decisions: all('.u-board > div', (col) => all('li', (li) => ({ title: text(one('b', li)), text: text(one('p', li)), by: text(one('small', li)), href: href('b a', li), at: at(li) }), col)),
-    changes: all('.u-changes > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('.u-lead p', li)),
+    decisions: { bar: all('.u-meter span', text), read: one('.u-meter').getAttribute('aria-label'),
+      columns: all('.u-board > div', (col) => ({ tone: col.dataset.tone, title: text(one('h3', col)), fold: one('summary span', col)?.textContent ?? '', all: all('li', (li) => ({ title: text(one('b', li)), text: text(one('p', li)), by: text(one('small', li)), href: href('b a', li), at: at(li) }), col) })) },
+    changes: all('.u-changes > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('.u-lead p', li)), fold: one('summary span', li)?.textContent ?? '',
       points: all('ul li', (p) => ({ text: text(p), at: at(p) }), li), who: text(one('small', li)), at: at(one('small', li)) })),
-    strength: all('.u-gauge dl > div:has(.u-chip) dt', (dt) => ({ name: text(dt), at: at(dt) })),
+    strength: { named: all('.u-gauge dl > div:has(.u-chip) dt', (dt) => ({ name: text(dt), at: at(dt) })), drawn: all('.u-drawing g > rect + text', text) },
     sources: all('.u-sources li', (li) => href('span a', li)),
   };
 });
 /** The parts in which what is said is not what is told. */
 const differs = (a, b) => Object.keys(b).filter((key) => !same(a[key], b[key]));
+
+/** The line of the targets as it is drawn: the names of its months, and of each mark its place, whether its middle can be seen, and the place of its number. */
+const line = (page) => page.evaluate(() => {
+  const svg = document.querySelector('.u-line'), mid = (el) => { const b = el.getBBox(); return b.x + b.width / 2; };
+  svg.scrollIntoView({ block: 'center' });
+  const free = (el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === el; };
+  const months = [...svg.querySelectorAll('g:not(.u-today)')], today = svg.querySelector('.u-today');
+  return {
+    months: months.map((m) => m.querySelector('text').textContent), ticks: months.map((m) => m.querySelector('path').getBBox().x), today: today && { x: mid(today.querySelector('circle')), said: today.textContent },
+    marks: [...svg.querySelectorAll('a')].map((a) => { const m = a.querySelector('circle, rect, a > path'), t = a.querySelector('text'), n = t.getBBox(); return { x: mid(m), free: free(m), shape: m.tagName, kind: a.dataset.kind, from: n.x, to: n.x + n.width, n: t.textContent }; }),
+  };
+});
+/** Gives each part of the page its layout, for one that waits to be seen has none yet or still the one it had, and lets no colour be on its way to another. */
+const laidOut = (page) => page.addStyleTag({ content: '.upd .u-later { content-visibility: visible !important; } .upd * { transition: none !important; }' });
+/** What is drawn at another place or in another size than the facts give it: the marks of the line, the guesses, and every bar. */
+const misplaced = async (page, f) => {
+  await laidOut(page);
+  const { months, ticks, marks } = await line(page);
+  const [first, second] = months.map((m) => 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m.slice(0, 3)) / 3), step = (second - first + 12) % 12 || 12;
+  /** Where a mark is, and where a day is, in months since the first one that is named. */
+  const at = (m) => m && ((m.x - ticks[0]) / (ticks[1] - ticks[0])) * step;
+  const due = (day) => { const d = new Date(Date.parse(day) + 12 * HOUR), y = d.getUTCFullYear(), m = d.getUTCMonth(), from = Date.UTC(y, m); return (y - months[0].slice(4)) * 12 + m - first + (d - from) / (Date.UTC(y, m + 1) - from); };
+  const got = await page.evaluate(() => {
+    const sizes = (sel, side, root = document) => [...root.querySelectorAll(sel)].map((el) => el.getBoundingClientRect()[side]), year = document.querySelector('.u-guesses > div').getBoundingClientRect();
+    return { guesses: sizes('.u-guesses li > span > span', 'right').map((x) => ((x - year.left) / year.width) * 12), votes: [...document.querySelectorAll('.u-poll [role="img"]')].map((row) => sizes('[data-vote]', 'width', row)),
+      decisions: sizes('.u-meter span', 'width'), strengths: sizes('.u-drawing g:has(> rect + text) rect', 'height') };
+  });
+  /** Whether sizes stand to one another as the numbers do. */
+  const like = (sizes = [], numbers) => { const part = (list, i) => list[i] / list.reduce((a, b) => a + b, 0); return sizes.length === numbers.length && numbers.every((_, i) => Math.abs(part(sizes, i) - part(numbers, i)) < 0.01); };
+  return [
+    ...f.targets.filter((t, i) => !(Math.abs(at(marks[i]) - due(t.at)) < 0.03)).map((t) => `the mark of "${t.label}"`),
+    ...f.activation.filter((g, i) => !(Math.abs(got.guesses[i] - g.month) < 0.1)).map((g) => `the guess of ${g.who}`),
+    ...f.poll.rows.filter((r, i) => !like(got.votes[i], r.votes.filter(Boolean))).map((r) => `the votes on "${r.id}"`),
+    ...(like(got.decisions, TONES.map((tone) => by(f, tone).length)) ? [] : ['the bar over the decisions']),
+    ...(like(got.strengths, strengths(f)) ? [] : ['the bars of the strengths']),
+  ];
+};
 
 /* ── the pages ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -198,14 +271,18 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.top, want.top), `headline, "${got.top.label}" with its line, and ${got.top.brief.length} captions`);
   const check = await page.evaluate(() => [...document.querySelectorAll('.u-asof, .u-fresh')].map((el) => el.textContent).sort().join(' | '));
   ok(check === 'Checked 25 Dec | Last check 25 Dec 2026, 14:20 UTC' && !(await count(page, '.upd [data-late]')), `when the facts were checked, and not how long ago or that this is late (${check})`);
-  ok(same(got.stages, want.stages), `${want.stages.length} stages`);
-  ok(same(got.points, want.points) && same(got.targets, want.targets), `${want.points.length} points about the fork and ${want.targets.length} targets`);
+  ok(same(got.stages, want.stages), `${want.stages.length} stages, each with a link to its section where the page has that`);
+  ok(same(got.points, want.points) && same(got.targets, want.targets), `${want.points.length} points about the fork and ${want.targets.length} targets, each read out as what it is`);
+  ok(same(got.line, want.line), `a mark for each of these on the line, with its number and in its kind`);
   ok(same(got.poll, want.poll) && same(got.guesses, want.guesses), `the poll with what the story says of it, and ${want.guesses.length} guesses in the words they were made in`);
   ok(same(got.story, want.story), `${want.story.length} steps`);
-  ok(same(got.decisions, want.decisions), `${SNAPSHOT.decisions.length} decisions, each in its column`);
+  ok(same(got.decisions, want.decisions), `${SNAPSHOT.decisions.length} decisions, each in its column, under the title of that (${got.decisions.columns.map((c) => c.title).join(', ')})`);
   ok(same(got.changes, want.changes), `${want.changes.length} cards with their ${points} facts`);
-  ok(same(got.strength, want.strength), 'the strengths that are known and rumoured');
+  ok(same(got.strength, want.strength), `the strengths that are known and rumoured (${got.strength.drawn.join(', ')})`);
   ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
+
+  const titles = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.u-page section[id]')].map((s) => [s.id, s.querySelector('h2').textContent])));
+  ok(same(titles, SECTIONS), `each section under its own title (${Object.values(titles).join(' · ')})`);
 
   const folds = await page.evaluate(() => ({
     columns: [...document.querySelectorAll('.u-board > div')].map((c) => ({ n: +c.querySelector('h3 span').textContent, shown: c.querySelectorAll(':scope > ul > li').length, all: c.querySelectorAll('li').length, fold: c.querySelector('summary span')?.textContent ?? '' })),
@@ -264,8 +341,9 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
     });
     release();
     await newer(page);
-    const got = await said(page), check = await page.locator('.u-asof b').textContent();
-    ok(!differs(got, told(NEWER)).length, `every text of the page is the newer one (not: ${differs(got, told(NEWER)).join(', ') || 'none'})`);
+    const got = await said(page), check = await page.locator('.u-asof b').textContent(), old = differs(got, told(NEWER)), kept = Object.keys(want).filter((key) => same(got[key], want[key])), wrong = await misplaced(page, NEWER);
+    ok(!old.length && !kept.length, `all that the page says is the newer one, with its figures, links, kinds and numbers (not: ${old.join(', ') || 'none'}; as before: ${kept.join(', ') || 'none'})`);
+    ok(!wrong.length, `and so is all that it draws (not: ${wrong.join(', ') || 'none'})`);
     ok(check === '25 Dec 2026, 19:20 UTC', `and so is the time of the check (${check})`);
     ok(!(await page.evaluate(() => window.__mixed.length)), 'never two versions at once');
     const opened = await page.evaluate(() => [...document.querySelectorAll('.u-page details[open]')].map((d) => d.closest('[data-tone]')?.dataset.tone ?? d.closest('.u-card').querySelector('h3').textContent));
@@ -394,6 +472,71 @@ part('§8 · how still the page stands, from the start until 8 s after a newer a
   for (const [width, name, sum, of, there] of got) ok(there && sum <= 0.01, `${width} px, ${name}: ${sum.toFixed(4)} of 0.01 ${of.join(' | ')}`);
 });
 
+/** A newer state that changes how high the page is, above each of its sections. It comes when it is called for. */
+const TALLER = changed((f) => {
+  const more = ' And one sentence more than there was before, so that this takes a line or two more than it did.';
+  f.checkedAt = NEWER.checkedAt;
+  f.head.title[0] = `New ${f.head.title[0]}`;
+  f.brief[2].text += ' And since then there is one more thing that has been said about them.';
+  f.fork.points[0].text += more;
+  f.targets.splice(3, 0, { ...f.targets[2], text: 'One more meeting.' }, { ...f.targets[2], text: 'And another.' });
+  f.story.unshift(...[1, 2, 3].map((n) => ({ ...f.story.at(-1), title: `One more step ${n}` })));
+  for (const { text, ...rest } of f.decisions.slice(0, 2)) f.decisions.push({ ...rest, title: `${rest.title} again`, text: text + more });
+  f.changes[0].points[0].text += more;
+});
+const onCall = () => { let call; const called = new Promise((go) => { call = go; }); return { call, answer: async (r) => { await called; await json(live(TALLER))(r); } }; };
+// A browser that keeps what is read in its place does so by the first thing in the window, which can lie under the strip. Others,
+// Safari among them, do nothing, and in those no part of the page waits for its layout. So the page sees to it itself, and it has
+// to be right with their help and without.
+for (const width of [390, 1440]) part(`§8 · what is being read when newer facts come, at ${width} px`, async (ok) => {
+  const FOLD = '.u-changes > li:nth-child(3)';
+  const cases = [true, false].flatMap((help) => ['#decisions', '#changes', '#outlook', 'an open fold'].map((place) => [help, place]));
+  const got = await Promise.all(cases.map(([help, place]) => { const { answer, call } = onCall(); return visit({ width, date: AT, answer, path: `/future${place[0] === '#' ? place : ''}` }, async (page, seen) => {
+    if (!help) await page.addStyleTag({ content: '* { overflow-anchor: none !important; } .u-later { content-visibility: visible !important; }' });
+    const read = place[0] === '#' ? `${place} :is(h2, .kicker)` : `${FOLD} details li:last-child`;
+    if (place[0] !== '#') {
+      await press(page.locator(`${FOLD} summary`));
+      await page.locator(read).evaluate((el) => { el.style.scrollMarginTop = '80px'; el.scrollIntoView({ block: 'start' }); });
+    }
+    await rest(page, read);
+    const at = () => page.evaluate((s) => [document.querySelector(s).getBoundingClientRect().top, document.querySelector('.upd').offsetHeight], read);
+    const [was, high] = await at();
+    call();
+    await newer(page);
+    await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+    const [is, higher] = await at();
+    return [`${place}${help ? '' : ' without help'}`, was > 0 && was < 900 && high !== higher && !seen.errors.length ? is - was : NaN];
+  }); }));
+  ok(got.every(([, by]) => Math.abs(by) <= 1), `it stays where it is (moved by ${got.map(([name, by]) => `${name} ${by.toFixed(1)}`).join(', ')})`);
+});
+part('§8 · when one of the four captions gets longer', (ok) => { const { answer, call } = onCall(); return visit({ width: 768, date: AT, answer }, async (page) => {
+  const look = () => page.evaluate(() => [Math.round(document.querySelector('.u-brief').getBoundingClientRect().height), ...[...document.querySelectorAll('.u-brief button span span')].map((s) => parseFloat(getComputedStyle(s).fontSize))]);
+  const [high, size] = await look();
+  call();
+  await newer(page);
+  const [now, ...sizes] = await look();
+  ok(now === high && sizes.length === 4 && sizes.every((s) => s === sizes[0]) && sizes[0] < size && sizes[0] >= 12, `all four are set smaller together, and they take no more room (${size} → ${sizes.join(', ')} px; ${high} and ${now} px high)`);
+}); });
+for (const width of [390, 1440]) part(`§8 · reading from the end of the page upwards, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+  await page.waitForLoadState('load');
+  // What waits for its layout gets it a window and a half before it is seen, and nothing in the window may move by that.
+  const { steps, jumps } = await page.evaluate(async () => {
+    const box = innerWidth > 768 ? document.querySelector('main.main') : document.scrollingElement, frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); }, jumps = [];
+    let steps = 0;
+    box.scrollTop = 1e6;
+    await frames(5);
+    for (; box.scrollTop > 0; steps++) {
+      box.scrollTop -= 300;
+      const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2), was = el.getBoundingClientRect().top;
+      await frames(4);
+      const by = Math.round(el.getBoundingClientRect().top - was);
+      if (Math.abs(by) > 2) jumps.push(`${by} px at ${Math.round(box.scrollTop)}`);
+    }
+    return { steps, jumps };
+  });
+  ok(steps > 15 && !jumps.length, `nothing moves by itself (${steps} steps; ${jumps.join(', ') || 'none'})`);
+}));
+
 part('§9 · the strip and the stages', (ok) => visit({ time: AT }, async (page) => {
   const got = await page.evaluate(() => {
     const strip = [...document.querySelectorAll('.u-strip nav a')].map((a) => [a.textContent, a.getAttribute('href').slice(1)]);
@@ -422,6 +565,28 @@ for (const [width, script] of [[390, true], [768, true], [1440, true], [390, fal
   })));
   ok(got.every(([, y, target], i) => Math.abs(y - (i ? 16 : 0)) <= 2 && target), `the first to the top of the page, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
 });
+
+// When the site gets no data it says so in a bar of its own, which lies where the strip is. On a phone it goes away with the page.
+for (const width of [1180, 1440]) part(`§9 · the strip while the site's own bar stands above, at ${width} px`, (ok) => visit({ width, time: AT }, async (page) => {
+  for (let i = 0; i < 60 && !(await page.locator('.degraded-banner').count()); i++) { await page.clock.runFor(1000); await settle(page); }
+  const free = (sel) => page.evaluate((s) => { const all = [...document.querySelectorAll(s)]; return all.filter((el) => { const r = el.getClientRects()[0]; return [2, r.height / 2, r.height - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + y))); }).length === all.length; }, sel);
+  const LINKS = '.u-strip nav a', top = [await free('#page-title'), await free(LINKS)];
+  await page.keyboard.press('Tab');
+  await page.locator(LINKS).first().focus();
+  const keyed = await free(LINKS);
+  ok(same(top, [true, false]) && keyed, `at the very top the strip leaves the headline free, and comes out when the keyboard is in it (${top}, ${keyed})`);
+  const got = [];
+  for (const n of [5, 4, 2, 6, 3]) {
+    if (!got.length) await page.evaluate(() => { document.activeElement.blur(); document.querySelector('main.main').scrollTop = 120; });
+    await until(page, () => document.querySelector('.u-strip').getBoundingClientRect().top > 100);
+    const link = page.locator(`${LINKS}:nth-child(${n})`), out = await free(LINKS), to = await link.getAttribute('href');
+    await link.click({ timeout: 3000 }).catch(() => {}); // what covers it is told by `out`
+    const y = await rest(page, to);
+    await until(page, (h) => document.querySelector('.u-strip [aria-current]')?.getAttribute('href') === h, to);
+    got.push([to, out, y, await page.evaluate(() => document.querySelector('.u-strip [aria-current]')?.getAttribute('href'))]);
+  }
+  ok(got.every(([to, out, y, marked]) => out && Math.abs(y - 16) <= 2 && marked === to), `once the page has moved each link of the strip is free, leads to its section, 16 px below the strip, and is marked there (${got.map((g) => g.join(' ')).join(', ')})`);
+}));
 
 part('§9 · an address that names something around the page, or nothing', async (ok) => {
   const stands = async (page, seen) => {
@@ -518,53 +683,55 @@ part('§10 · the strengths beside it are of the facts', (ok) => {
     ok(!/\b85\b|128 bits|\b191\b/.test(two.said + three.said), "and none of the snapshot's stays");
   });
 });
-
-/** The line of the targets as it is drawn: the names of its months, and the place of each mark and of its number. */
-const line = (page) => page.evaluate(() => {
-  const svg = document.querySelector('.u-line'), mid = (el) => { const b = el.getBBox(); return b.x + b.width / 2; };
-  const months = [...svg.querySelectorAll('g:not(.u-today)')], today = svg.querySelector('.u-today');
-  return {
-    months: months.map((m) => m.querySelector('text').textContent), ticks: months.map((m) => m.querySelector('path').getBBox().x), today: today && { x: mid(today.querySelector('circle')), said: today.textContent },
-    marks: [...svg.querySelectorAll('a')].map((a) => { const m = a.querySelector('circle, rect, a > path'), t = a.querySelector('text'), n = t.getBBox(); return { x: mid(m), y: m.getBBox().y, shape: m.tagName, kind: a.dataset.kind, from: n.x, to: n.x + n.width, n: t.textContent }; }),
-  };
+part("§10 · the ring and the sizes of the curves are the captions'", async (ok) => {
+  const captions = (first, third) => json(live(changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; f.brief[0].text = first; f.brief[2].text = third; })));
+  const CASES = [
+    ["the snapshot's", none, ['Ring of 16', 'ring of 16', 'a ring of 16 outputs', '255-bit today', '383-bit proposed', 'Today a spend hides in a ring of 16.', "Monero's real fields have about 2²⁵⁵ numbers today and about 2³⁸³ in the proposal, which is 2¹²⁸ times as many.",
+      "On Monero's real curves the count runs to about 2²⁵⁵ today and about 2³⁸³ in the proposal.", 'On the 383-bit field the same attack would still leave about 128.']],
+    ['others', captions('A spend hides in a ring of 24 outputs, on 300-bit curves.', 'Move to 500-bit curves.'), ['Ring of 24', 'ring of 24', 'a ring of 24 outputs', '300-bit today', '500-bit proposed', 'Today a spend hides in a ring of 24.', "Monero's real fields have about 2³⁰⁰ numbers today and about 2⁵⁰⁰ in the proposal, which is 2²⁰⁰ times as many.",
+      "On Monero's real curves the count runs to about 2³⁰⁰ today and about 2⁵⁰⁰ in the proposal.", 'On the 500-bit field the same attack would still leave about 128.']],
+    ['none', captions('A spend hides among a few.', 'Move to larger curves.'), ['Ring of outputs', 'ring of outputs', 'a ring of outputs', 'today', 'proposed', 'Today a spend hides in a ring of outputs.', "Monero's real fields are far larger.",
+      "On Monero's real curves the count runs far higher.", 'On the larger field the same attack would still leave about 128.']],
+  ];
+  for (const [name, answer, words] of CASES) await visit({ answer, time: AT }, async (page) => {
+    if (answer !== none) await newer(page);
+    const read = (sel) => page.evaluate((s) => document.querySelector(`.u-field ${s}`).textContent.trim(), sel);
+    const [, one] = (await read('.u-cap')).match(/^(.+?\.)/), ending = (text) => text.slice(text.indexOf("Monero's real") - (text.includes('On Monero') ? 3 : 0));
+    const got = [await read('.u-key li:last-child b'), await read('[data-label="ring"]'), await read('.u-gauge dl > div:last-child dd'), await read('.u-ctl [role="group"] button:first-child'), await read('.u-ctl [role="group"] button:last-child'), one,
+      ending(await read('figcaption')), ending(await read('.u-what p:last-child'))];
+    await pressed(page, 3).click();
+    got.push((await read('.u-cap')).replace(' Rings stay until the fork.', ''));
+    ok(same(got, words), `with ${name} in them (${got.filter((w, i) => w !== words[i]).join(' · ') || got.slice(2, 5).join(', ')})`);
+  });
 });
+
 part('§11 · the line of the targets', async (ok) => {
   await visit({ time: AT }, async (page) => {
     const now = await line(page);
     ok(now.months[0] === 'Dec 2026' && now.months.at(-1) === 'Dec' && now.months.length === 13, `from the month of its first target to a month after its last (${now.months.join(' ')})`);
-    ok(same(now.marks.map((m) => [m.n, m.kind]), SNAPSHOT.targets.map((t, i) => [`${i + 1}`, t.kind])) && now.marks.every((m) => m.shape === { target: 'circle', outside: 'path', meeting: 'rect', due: 'rect' }[m.kind]), 'a mark for each, in the shape of its kind');
-    const i = SNAPSHOT.targets.findIndex((t) => t.at === '2027-03-15'), march = now.months.indexOf('Mar'), at = (now.marks[i].x - now.ticks[march]) / (now.ticks[march + 1] - now.ticks[march]);
-    ok(Math.abs(at - 14.5 / 31) < 0.02, `at its place in time (15 March at ${at.toFixed(3)} of its month)`);
+    ok(now.marks.length === SNAPSHOT.targets.length && now.marks.every((m) => m.shape === { target: 'circle', outside: 'path', meeting: 'rect', due: 'rect' }[m.kind]), `${now.marks.length} marks, each in the shape of its kind`);
+    const wrong = await misplaced(page, SNAPSHOT);
+    ok(!wrong.length, `each at its place in time, each guess at its own in the year, and each bar as long as what it stands for (not: ${wrong.join(', ') || 'none'})`);
     ok(now.today?.said === 'today, 25 Dec' && now.today.x > now.ticks[0] && now.today.x < now.marks[0].x, `and today (${now.today?.said})`);
-    const cross = now.marks.filter((m, k) => k && m.from < now.marks[k - 1].to), hidden = now.marks.filter((m, k) => now.marks.some((o, j) => j > k && Math.hypot(o.x - m.x, o.y - m.y) < 4));
-    ok(!cross.length && !hidden.length, `no number lies on another, and no mark hides another (${cross.length}, ${hidden.length})`);
+    const cross = now.marks.filter((m, k) => k && m.from < now.marks[k - 1].to), hidden = now.marks.filter((m) => !m.free);
+    ok(!cross.length && !hidden.length, `no number lies on another, and no mark is hidden (${cross.length}, ${hidden.length})`);
   });
   await visit({ time: Date.UTC(2026, 9, 3) }, async (page) => {
     const early = (await line(page)).months;
     ok(early[0] === 'Oct 2026' && early.length === 15, `it begins with today's month when that is the earlier one (${early.slice(0, 4).join(' ')})`);
   });
-  const exact = changed((f) => { f.checkedAt = iso(CHECKED + HOUR); Object.assign(f.targets[2], { kind: 'target', approx: false }); });
-  await visit({ answer: json(live(exact)), time: Date.UTC(2027, 0, 20) }, async (page) => {
-    await until(page, () => document.querySelector('.u-targets li:nth-child(3)').dataset.kind === 'target');
-    const notes = await page.evaluate(() => [...document.querySelectorAll('.u-targets li')].map((li) => li.querySelector('small')?.textContent.replace(/^ · /, '') ?? ''));
-    ok(notes[0] === 'date passed' && notes[1] === 'date passed' && notes[2] === 'passed', `a day that is over says so, and a target is not called a date (${notes.slice(0, 3).join(', ')})`);
-    ok(exact.targets.every((t, i) => !t.approx || notes[i] === ''), 'one that is placed only roughly has no such day');
+  await visit({ time: Date.UTC(2027, 0, 9, 12) }, async (page) => {
+    const { today, marks } = await line(page), on = marks[SNAPSHOT.targets.findIndex((t) => t.at === '2027-01-09')];
+    ok(Math.abs(today.x - on.x) < 5 && marks.every((m) => m.free), `on the day of a meeting its mark can be seen as well as today's (${Math.abs(today.x - on.x).toFixed(1)} apart; hidden: ${marks.filter((m) => !m.free).map((m) => m.n)})`);
+  });
+  await visit({ time: Date.UTC(2027, 0, 20) }, async (page) => {
+    const notes = await page.evaluate(() => [...document.querySelectorAll('.u-targets li')].map((li) => `${li.querySelector('a').firstChild.textContent.trim()}: ${li.querySelector('small')?.textContent.replace(/^ · /, '') ?? '–'}`));
+    const over = SNAPSHOT.targets.filter((t) => t.at < '2027-01-20' && /^\d/.test(t.label)).map((t) => `${t.label}: ${t.kind === 'target' ? 'passed' : 'date passed'}`);
+    const noted = notes.filter((n) => /^\d/.test(n) && !n.endsWith('–'));
+    ok(over.length === 8 && over.includes('31 Dec: passed') && same(noted, over), `a day that is over says so, also where somebody only aimed at it, and a target is not called a date (${noted.join(', ')})`);
+    ok(notes.includes('About 8 Jan: –') && notes.includes('January: –') && notes.filter((n) => !/^\d/.test(n)).every((n) => n.endsWith('–')), 'what is no day has none that is over, such as "About 8 Jan" or "January"');
   });
 });
-part('§11 · the poll and the guesses', (ok) => visit({ time: AT }, async (page) => {
-  const got = await page.evaluate(() => {
-    const [box] = document.querySelectorAll('.u-guesses > div'), w = box.getBoundingClientRect();
-    return { poll: [...document.querySelectorAll('.u-poll [role="img"]')].map((b) => ({ said: b.getAttribute('aria-label'), votes: [...b.querySelectorAll('[data-vote]')].map((v) => [+v.dataset.vote, +v.textContent, v.getBoundingClientRect().width]) })),
-      dots: [...document.querySelectorAll('.u-guesses li > span > span')].map((s) => ((s.getBoundingClientRect().right - w.left) / w.width) * 12), title: document.querySelector('.u-two h3').textContent };
-  });
-  const wrong = SNAPSHOT.poll.rows.filter((r, i) => {
-    const { votes, said } = got.poll[i], sum = r.votes.reduce((a, b) => a + b, 0), wide = votes.reduce((a, v) => a + v[2], 0);
-    return !same(votes.map((v) => [v[0], v[1]]), r.votes.map((n, c) => [c, n]).filter(([, n]) => n)) || votes.some(([, n, w]) => Math.abs(w / wide - n / sum) > 0.01) || said !== r.votes.map((n, c) => `${SNAPSHOT.poll.columns[c]} ${n}`).join(', ');
-  });
-  ok(got.title === 'The 9 Dec straw poll' && !wrong.length, `each bar is as long as its votes, and says them (${got.poll.map((r) => r.votes.map((v) => v[1]).join('/')).join(' ')})`);
-  ok(got.dots.length === want.guesses.length && SNAPSHOT.activation.every((g, i) => Math.abs(got.dots[i] - g.month) < 0.1), `each guess stands at its place in the year (${got.dots.map((d) => d.toFixed(1)).join(' ')})`);
-}));
-
 /** Words of a drawing that say how what is drawn stands to the rest, and are no facts. */
 const PLAIN = ['today', 'next', 'done', 'needed', '1', '2', '3', 'the fork', 'fully post-quantum'];
 part('§12 · the drawings of the cards', (ok) => visit({ time: AT }, async (page) => {
@@ -640,6 +807,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
   await page.locator('#outlook .kicker').first().waitFor();
   await page.evaluate(() => { for (const d of document.querySelectorAll('.u-page details')) d.open = true; });
   await page.waitForLoadState('load');
+  const all = await laidOut(page);
   const got = await page.evaluate(() => {
     const main = document.querySelector('main.main'), sizes = [];
     for (const el of main.querySelectorAll('*')) {
@@ -648,14 +816,54 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
       const drawn = el instanceof SVGElement ? el.getScreenCTM().a : 1; // a drawing's type is as large as the drawing is shown
       sizes.push([Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 100) / 100, `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}"`]);
     }
+    /* Whether a text can be seen, and how it stands against its ground. What is only read out, what the model puts up and takes away, and the other word of a fold are not there to be seen at any one time. */
+    const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const ink = (c) => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const [r, g, b, a] = dot.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
+    const over = (top, under) => under.map((v, i) => (i < 3 ? top[i] * top[3] + v * (1 - top[3]) : 1));
+    const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, part, i) => { const v = c[i] / 255; return sum + part * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+    const unseen = [], faint = [];
+    let lowest = 99;
+    for (const el of main.querySelectorAll('.u-page *')) {
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (innerWidth <= 768 && el.matches('.u-meter b'))) continue;
+      const box = el.getBoundingClientRect(), s = getComputedStyle(el), name = `${el.className?.baseVal ?? (el.className || el.tagName.toLowerCase())} "${el.textContent.trim().slice(0, 24)}"`;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || box.width < 2 || box.height < 2) { unseen.push(name); continue; }
+      const grounds = [];
+      let shown = 1;
+      for (let e = el; e; e = e.parentElement) { const b = getComputedStyle(e); shown *= b.opacity; grounds.unshift(ink(b.backgroundColor)); if (grounds[0][3] === 1) break; }
+      const ground = grounds.reduce((under, g) => over(g, under), [0, 0, 0, 1]), [r, g, b, a] = ink(el instanceof SVGElement ? s.fill : s.color);
+      const [hi, lo] = [light(over([r, g, b, a * shown], ground)), light(ground)].sort((x, y) => y - x), by = (hi + 0.05) / (lo + 0.05);
+      lowest = Math.min(lowest, by);
+      if (by < 4.5) faint.push(`${by.toFixed(1)} ${name}`);
+    }
     const past = [...main.querySelectorAll('*')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && r.right > innerWidth + 0.5 && !el.closest('.u-scroll, .u-stages, .u-strip nav, .u-drawing'); });
-    return { boot: window.__XMR_BOOT__, n: sizes.length, small: sizes.filter(([px]) => px < 11.99), over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth), past: past.map((el) => el.className?.baseVal ?? el.className) };
+    const rows = [...main.querySelectorAll('.u-scroll, .u-stages, .u-strip nav')].filter((el) => innerWidth >= 1180 && el.scrollWidth > el.clientWidth).map((el) => `${el.className || el.tagName} by ${el.scrollWidth - el.clientWidth}`);
+    return { boot: window.__XMR_BOOT__, rows, unseen, faint, lowest, n: sizes.length, small: sizes.filter(([px]) => px < 11.99), over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth), past: past.map((el) => el.className?.baseVal ?? el.className) };
   });
+  await all.evaluate((style) => style.remove());
   ok(got.boot.mode === 'hydrate' && !got.boot.recoverable.length && !seen.errors.length, `the script takes the static page over with no error (${got.boot.mode}, ${got.boot.recoverable.length}, ${seen.errors.slice(0, 2)})`);
   ok(got.n > 500 && !got.small.length, `no text is under 12 px (${got.n} read; ${got.small.slice(0, 3).map((s) => s.join(' ')).join(', ')})`);
-  ok(got.over <= 0 && !got.past.length, `nothing scrolls sideways or runs off the page (over by ${got.over}; ${got.past.slice(0, 3)})`);
+  ok(!got.unseen.length && !got.faint.length && got.lowest < 21, `each text of the facts can be seen, and stands out from its ground by 4.5 to 1 or more (hidden: ${got.unseen.slice(0, 3).join(', ') || 'none'}; ${got.faint.slice(0, 3).join(', ') || `the lowest ${got.lowest.toFixed(2)}`})`);
+  ok(got.over <= 0 && !got.past.length && !got.rows.length, `nothing scrolls sideways or runs off the page (over by ${got.over}; ${got.past.slice(0, 3)}${got.rows})`);
   const strangers = seen.addresses.filter((a) => !a.startsWith(BASE) && !/^(data|blob):/.test(a));
   ok(seen.addresses.length > 10 && !strangers.length, `the browser asks only this site (${seen.addresses.length} addresses; ${strangers.slice(0, 3)})`);
+
+  await page.keyboard.press('Tab'); // from here on a focus is one of the keyboard
+  const rings = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.u-page :is(a[href], button, summary)')];
+    return { n: all.length, cut: all.filter((el) => {
+      el.focus();
+      const s = getComputedStyle(el), wide = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth), rects = [...el.getClientRects()];
+      if (document.activeElement !== el || s.outlineStyle !== 'solid' || s.outlineWidth !== '2px') return true;
+      for (let box = el.parentElement, across = true; !box.matches('main'); box = box.parentElement) {
+        const b = getComputedStyle(box), r = box.getBoundingClientRect();
+        if (b.overflowX === 'visible' && b.contentVisibility !== 'auto') continue;
+        if (b.overflowX === 'auto' && box.scrollWidth > box.clientWidth) across = false; // in a row that scrolls sideways a link can stand at its edge
+        if (rects.some((x) => x.top - wide < r.top - 0.5 || x.bottom + wide > r.bottom + 0.5 || (across && (x.left - wide < r.left - 0.5 || x.right + wide > r.right + 0.5)))) return true;
+      }
+      return false;
+    }).map((el) => el.textContent.trim().slice(0, 24)) };
+  });
+  ok(rings.n > 500 && !rings.cut.length, `the ring around what the Tab key reaches is nowhere cut off (${rings.n} links and buttons; ${rings.cut.slice(0, 4).join(', ')})`);
 }));
 
 part('§17 · what stands under the facts', async (ok) => {
@@ -697,29 +905,57 @@ part('§17 · what stands under the facts', async (ok) => {
 const FOUR = 'fcmp|carrot|seraphis|jamtis';
 const NAMED = new RegExp(`${FOUR}|full-chain membership|\\b(?:hard|mainnet|next|the) fork\\b|\\bfork v?\\d|\\bv1[789]\\b`, 'i');
 const TIME = /(?:\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?:\d{1,2},?\s+)?|\bq\s*([1-4])\s*)?(?<!\d)(20[2-9]\d)(?!\d)(?:\s*[-–/]\s*(\d\d)(?!\d))?/gi;
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+/** A month or a quarter that says its year. */
+const DATED = new RegExp(`\\b(?:${MONTH}(?:\\s*[–-]\\s*${MONTH})?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?,?)?|q\\s?[1-4])\\s+20\\d\\d`, 'gi');
+/** A month, a quarter or a season by itself, and a year that is told from today. May only where a word or a day beside it says that it is the month. */
+const LOOSE = new RegExp(`\\b(?!may)${MONTH}(?![\\w-])|\\b(?:in|by|for|of|to|on|until|since|from|before|after|mid|early|late|\\d{1,2})[\\s-]+may\\b|\\bmay\\s+\\d{1,2}\\b|\\bq\\s?[1-4]\\b|\\b(?:spring|summer|autumn|winter)\\b|\\b(?:this|next|coming|following|last|first|second|third|fourth)\\s+(?:year|month|quarter|half|fall)\\b`, 'gi');
 /**
  * The times in a text that say when FCMP++, Carrot, Seraphis or Jamtis will come. A time is one to come when it begins after `now`, or
- * when a word beside it makes it one. A text says it of one of the four when it names it, or when it stands in a place that is about
- * it alone (`own`). What has happened, a law and the halving are none of that.
+ * when a word beside it makes it one, and also when it does not say its year. A text says it of one of the four when it names it,
+ * or when it stands in a place that is about it alone (`own`). What has happened, a law and the halving are none of that.
  */
 const toCome = (text, own = false, now = CHECKED) => !own && !NAMED.test(text) ? [] : [...text.matchAll(TIME)].filter(([, month, quarter, year, end]) => {
   const at = month ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month.toLowerCase()) / 3 : quarter ? (quarter - 1) * 3 : 0;
   return Date.UTC(+year, at) > now || (end && Date.UTC(2000 + +end) > now) || (+year >= new Date(now).getUTCFullYear() && /tentative|expected|\btarget|\beta\b|scheduled|planned/i.test(text));
-}).map((m) => m[0].trim());
+}).concat([...text.replace(DATED, ' ').matchAll(LOOSE)].filter((m) => !/\b(?:may|mar(?:ch)?)\b/.test(m[0]))).map((m) => m[0].trim()); // these two in small letters are other words
 
 /** The lines of a source file, each with whether it is about one of the four: in its simulator, and in a record of its own. */
 const linesOf = ({ path, text }) => text.split(/^\s*\{\s*$/m).flatMap((record) => {
   const own = new RegExp(`protocols/(?:${FOUR})\\.tsx$`).test(path) || new RegExp(`^\\s*id: "(?:${FOUR})\\b`, 'm').test(record);
   return record.split('\n').map((line) => ({ path, line: line.trim(), own }));
 });
-const monthsIn = (sources, now) => sources.flatMap(linesOf).flatMap(({ path, line, own }) => toCome(line, own, now).map((time) => `${path}: ${time} in "${line.slice(0, 90)}"`));
+/**
+ * The texts of a source file, whole however their lines are broken: what an element says with all that is in it, and the strings
+ * of its attributes, of a record or of a row, which say something together.
+ */
+const textsOf = ({ path, text }) => {
+  const out = [], isText = (n) => ts.isStringLiteralLike(n) || ts.isJsxText(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
+  const words = (n) => { if (ts.isJsxAttributes(n)) return ''; if (isText(n)) return n.text; const all = []; ts.forEachChild(n, (c) => void all.push(words(c))); return all.join(' '); };
+  const plain = (n) => (n && !ts.isObjectLiteralExpression(n) && !ts.isArrayLiteralExpression(n) ? words(n) : '');
+  const walk = (n, own) => {
+    let said = '';
+    if (ts.isObjectLiteralExpression(n)) {
+      own ||= n.properties.some((p) => p.name?.text === 'id' && new RegExp(`^(?:${FOUR})\\b`).test(p.initializer?.text));
+      said = n.properties.map((p) => plain(p.initializer)).join(' ');
+    } else if (ts.isArrayLiteralExpression(n)) said = n.elements.map(plain).join(' ');
+    else if (ts.isJsxAttributes(n)) said = n.properties.map((p) => plain(p.initializer)).join(' ');
+    else if (ts.isTemplateExpression(n) || ts.isStringLiteralLike(n) || ts.isBinaryExpression(n) || ((ts.isJsxElement(n) || ts.isJsxFragment(n)) && n.children.some((c) => ts.isJsxText(c) && c.text.trim()))) said = words(n);
+    if (said.trim()) out.push({ path, line: said.replace(/\s+/g, ' ').trim(), own });
+    ts.forEachChild(n, (c) => void walk(c, own));
+  };
+  if (/\.tsx?$/.test(path)) walk(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, path.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS), new RegExp(`protocols/(?:${FOUR})\\.tsx$`).test(path));
+  return out;
+};
+const monthsIn = (sources, now) => [...new Set(sources.flatMap((file) => [...linesOf(file), ...textsOf(file)]).flatMap(({ path, line, own }) => toCome(line, own, now).map((time) => `${path}: ${time} in "${line.slice(0, 90)}"`)))];
 
-/** What a page, or each of some documents, says with a year in it, but for the facts of the Updates page. A short label is told with what it stands at. */
-const sayings = (page, documents) => page.evaluate((docs) => {
+/** What a page, or each of some documents, says with a time in it, but for the facts of the Updates page. A short label is told with what it stands at. */
+const sayings = (page, documents) => page.evaluate(([docs, dated, loose]) => {
+  const timed = (text) => /20[2-9]\d/.test(text) || new RegExp(loose, 'i').test(text.replace(new RegExp(dated, 'gi'), ' '));
   const of = (doc) => {
     const texts = (el) => { const out = [], walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style, .u-page')) out.push(walk.currentNode); return out; };
     const say = (el) => texts(el).map((t) => t.data).join(' ').replace(/\s+/g, ' ').trim();
-    return [...[...doc.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => /20[2-9]\d/.test(t.data)).map((t) => {
+    return [...[...doc.head.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => timed(t.data)).map((t) => {
       let el = t.parentElement;
       const label = say(el).length;
       while (label < 40 && say(el).length < label + 12 && el !== doc.body) el = el.parentElement;
@@ -727,7 +963,7 @@ const sayings = (page, documents) => page.evaluate((docs) => {
     })];
   };
   return docs ? docs.map((html) => of(new DOMParser().parseFromString(html, 'text/html'))) : of(document);
-}, documents);
+}, [documents, DATED.source, LOOSE.source]);
 
 part('§18 · no month for the fork, on any page', async (ok) => {
   /* The old text of each place, as it was on 25 Dec 2026. The first 17 are the ones that were ruled out by name. */
@@ -758,9 +994,21 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   ].map(([path, text]) => ({ path, text }));
   const missed = OLD.filter((old) => !monthsIn([old], THEN).length).map((old) => `${old.path}: ${old.text}`);
   ok(!missed.length, `each of the ${OLD.length} old texts is found (${missed})`);
+  /* A time need not say its year, and a text need not stand on one line. */
+  const BROKEN = [
+    ['src/protocols/fcmp.tsx', '<Proto kicker="MONERO PROTOCOL · 06 · FULL-CHAIN MEMBERSHIP PROOFS · PLANNED FOR MARCH" />'],
+    ['src/pages/MinePage.tsx', '"FCMP++ activates in the third quarter"'], ['src/pages/MinePage.tsx', '"Carrot comes with it in spring"'], ['src/pages/MinePage.tsx', '`The hard fork comes\n  by the end of May`'],
+    ['src/pages/SimulatePage.tsx', '<p>\n  <b>FCMP++</b> activates on mainnet{" "}\n  in <i>October\n  2027</i>.\n</p>'], ['src/pages/SimulatePage.tsx', '"Seraphis is expected " +\n  "next year"'],
+    ['src/data/timeline.ts', '[{\n  d: "Q3 2027",\n  t: "FCMP++ Mainnet Hard Fork",\n}]'], ['src/pages/future/data.ts', '[{\n  id: "jamtis",\n  metrics: [\n    ["First wallet", "Summer"],\n  ],\n}]'],
+    ['src/pages/_education/Journey.tsx', '<EduMilestone\n  date="Mid-March"\n  title="Carrot"\n/>'],
+  ].map(([path, text]) => ({ path, text: `const x = ${text};` }));
+  const lost = BROKEN.filter((one) => !monthsIn([one], THEN).length).map((one) => one.text.replace(/\s+/g, ' '));
+  ok(!lost.length, `and so is one that does not say its year, or is broken over lines (${lost})`);
   const FINE = [
     ['src/pages/monero/OutlookTab.tsx', '{ d: "July 2027 (expected)", t: "EU AMLR Full Enforcement",'], ['src/pages/monero/OutlookTab.tsx', '{ d: "April 2028 (expected)", t: "Fifth Bitcoin Halving",'],
     ['src/data/timeline.ts', '{ d: "May 6, 2026", t: "FCMP++ Beta Stressnet Launches", b: "… exercised before the mainnet hard fork.",'], ['src/data/timeline.ts', '{ d: "2026", t: "Seraphis & Jamtis in Beta",'],
+    ['src/data/timeline.ts', '{ d: "Mar–Apr 2024", t: "FCMP++ Proposal Published",'], ['src/pages/monero/thesisData.ts', '["Testnet fork", "to hard fork from the current testnet on October 3rd, 2025"],'],
+    ['src/pages/A.tsx', 'const x = (\n  <div>\n    <p>FCMP++ may come when it is ready.</p>\n    <p>The halving comes in April 2028.</p>\n  </div>\n);'], ['src/pages/A.tsx', 'const x = [\n  { d: "April 2028", t: "Halving" },\n  { d: "", t: "FCMP++" },\n];'],
     data('fcmp', '["Trail of Bits · cryptography implementation review · Jul 2026", "…", "audit"],'), data('cuprate', 'status: "BETA · 0.1.0-preview released", eta: "0.1.0-preview · Aug 2026", etaLabel: "RELEASED",'),
   ].map(([path, text]) => ({ path, text }));
   const wrong = monthsIn(FINE, THEN), found = monthsIn(SRC);
@@ -771,9 +1019,9 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   const row = (date, title, text) => `<div><div><div>${date}</div><div>${title}</div></div><div>${text}</div></div>`;
   await visit({ path: '/about/sources' }, async (page) => {
     const [facts, list] = await sayings(page, ['<div class="u-page"><p>Activation of the fork in March 2027, says somebody.</p></div>',
-      row('July 2027 (expected)', 'EU AMLR Full Enforcement', 'It bans privacy coins.') + row('Mid-2026 (tentative)', 'FCMP++ Mainnet Deployment', 'Every output.') + row('April 2028 (expected)', 'Fifth Bitcoin Halving', 'The reward drops.') + row('2026 – 2028', 'Seraphis & Jamtis', 'The most ambitious.')]);
+      row('July 2027 (expected)', 'EU AMLR Full Enforcement', 'It bans privacy coins.') + row('Mid-2026 (tentative)', 'FCMP++ Mainnet Deployment', 'Every output.') + row('April 2028 (expected)', 'Fifth Bitcoin Halving', 'The reward drops.') + row('2026 – 2028', 'Seraphis & Jamtis', 'The most ambitious.') + row('By May', 'Carrot in every wallet', 'New addresses.')]);
     const control = [facts, list].map((of) => of.flatMap((text) => toCome(text, false, THEN)).join());
-    ok(same(control, ['', '2026,2028']), `on a page a date is read with what it stands at, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
+    ok(same(control, ['', '2026,2028,By May']), `on a page a date is read with what it stands at, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
     const told = await sayings(page, html.map((f) => read(join(APP, 'dist', f))));
     const months = told.flatMap((of, i) => of.flatMap((text) => toCome(text).map((time) => `${html[i]}: ${time} in "${text.slice(0, 90)}"`)));
     ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);

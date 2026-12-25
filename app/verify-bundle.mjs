@@ -1631,10 +1631,11 @@ const ROUTE_BUDGET_GZ = {
                                      //           only the default sim's chunk.
   '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
-  '/future':                127_816, // U-1: RAISED 115,250 -> 127,816, once, with the page that took the old one's
+  '/future':                131_012, // U-1: RAISED 115,250 -> 131,012, once, with the page that took the old one's
                                      //  place. Measured plus 2,000, as its handoff sets it (XMRIRISH-20261225-47).
-                                     //  Built 125,816: 90,026 that every page loads, 15,924 for the page's
-                                     //  script, 19,866 for the facts of the day of the build. The old page: 114,366.
+                                     //  Built 129,012: 90,167 that every page loads, 18,076 for the page's
+                                     //  script, 19,866 for the facts of the day of the build, 903 for what the
+                                     //  Outlook shares with other pages. The old page: 114,366.
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
      irreducible cost of registering one is ~391 B raw in the EAGER entry
@@ -2244,14 +2245,14 @@ const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
  * them. A file that fails it goes back into the rows above, where there is no room for it.
  * Each limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib
  * level 9):
- *   assets/FuturePage-*.js     raw 41,663 · gzip 15,924
+ *   assets/FuturePage-*.js     raw 47,078 · gzip 18,076
  *   assets/updates-facts-*.js  raw 74,236 · gzip 19,866
- *   assets/FuturePage-*.css    gzip 5,844 */
+ *   assets/FuturePage-*.css    gzip 5,914 */
 const UPD_ROUTE = '/future';
 const UPD_BUDGET = {
-  jsRaw: 43_663,
+  jsRaw: 49_078,
   factsRaw: 76_236,
-  cssGz: 6_344,
+  cssGz: 6_414,
 };
 const updJsChunks = chunksFor(PAGE_MODULE[UPD_ROUTE]);
 const updFactsChunks = graph.chunks.filter((c) => c.name === 'updates-facts');
@@ -2405,6 +2406,9 @@ R.group('3c · U-1 · the Updates page\'s script, facts and stylesheet, carved o
 R.ok(updJsOk,
   `${UPD_ROUTE} has one script of its own, and it is the only path that loads it (${updJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
   `loaded by: ${pathsWith(updJsFile).join(', ') || 'none'}`);
+R.ok(updJsOk && updJsChunks[0].dynamicImports.length === 0,
+  `no part of ${UPD_ROUTE} waits for a script of its own (${updJsChunks[0]?.dynamicImports.join(', ') || 'none'})`,
+  'a link within the page that is followed before such a script is there would take that part away');
 R.ok(updFactsOk,
   `the facts are one chunk, and that script is the only one that loads it (${updFactsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
   `loaded by: ${updFactsUsers.join(', ') || 'none'}`);
