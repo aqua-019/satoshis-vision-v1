@@ -1,10 +1,10 @@
 /**
- * updates/Fresh.tsx — how fresh the facts are. The day and the time are of the facts. How long ago that was, and whether it is
- * late, is the browser's to say.
+ * updates/Fresh.tsx — how fresh the facts are, in the two places that say it: the line under the captions and the mark in the
+ * strip. The day and the time are of the facts. How long ago that was, and whether it is late, is the browser's to say.
  */
 
 import { useNow } from "./clock";
-import { ago, dayAndTime, isLate } from "./dates";
+import { ago, day, dayAndTime, isLate } from "./dates";
 import { useFacts } from "./useFacts";
 
 export function LastCheck() {
@@ -26,5 +26,18 @@ export function LastCheck() {
         </>
       )}
     </p>
+  );
+}
+
+export function FreshMark() {
+  const checked = Date.parse(useFacts().checkedAt);
+  const now = useNow();
+  const late = now !== null && isLate(checked, now);
+  return (
+    <span className="u-fresh" data-late={late || undefined}>
+      <i />
+      {late ? "Check late · " : "Checked "}
+      {now === null ? day(checked) : ago(checked, now)}
+    </span>
   );
 }

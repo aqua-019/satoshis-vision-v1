@@ -36,6 +36,8 @@ import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
 import { lazyWithRetry } from "@/nav/usePrefetch";
 import { Clock } from "@/updates/clock";
+import { Stands } from "@/updates/Stands";
+import { Strip } from "@/updates/Strip";
 import { Top } from "@/updates/Top";
 import { StandingFacts } from "@/updates/useFacts";
 import "@/updates/updates.css";
@@ -218,8 +220,10 @@ export function FuturePage() {
       <div className="u-page">
         <StandingFacts>
           <Clock>
+            <Strip />
             <div className="u-wrap">
               <Top />
+              <Stands />
             </div>
           </Clock>
         </StandingFacts>
