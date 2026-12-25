@@ -12,9 +12,9 @@ import { EduChapter, EduMilestone } from "@/pages/_education/EduAtoms";
 export function OutlookTab() {
   const FUTURE: { d: string; t: string; c: string; b: string }[] = [
     { d: "July 2027 (expected)", t: "EU AMLR Full Enforcement", c: "var(--y-50)", b: "The EU Anti-Money-Laundering Regulation becomes fully effective. CASPs are prohibited from offering privacy coins — but self-custody wallets and peer-to-peer trading remain accessible. The rules target service providers, not the technology." },
-    { d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)", b: "Full-Chain Membership Proofs replace ring signatures with anonymity sets of 150M+ outputs — every transaction hiding among the entire history of the chain. Bundled with CARROT addressing; backward compatible with 95-character addresses." },
+    { d: "No date set", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)", b: "Full-Chain Membership Proofs replace ring signatures with anonymity sets of 150M+ outputs — every transaction hiding among the entire history of the chain. Bundled with CARROT addressing; backward compatible with 95-character addresses." },
     { d: "April 2028 (expected)", t: "Fifth Bitcoin Halving", c: "var(--c-50)", b: "Block ~1,050,000. The reward drops from 3.125 to 1.5625 BTC; daily supply falls to ~225 BTC. By then 97%+ of all Bitcoin will have been mined." },
-    { d: "2026 – 2028", t: "Seraphis & Jamtis", c: "var(--p-50)", b: "Seraphis redesigns the transaction protocol; Jamtis brings new addressing with forward secrecy and tiered wallet permissions — the most ambitious protocol evolution since RingCT." },
+    { d: "No date set", t: "Seraphis & Jamtis", c: "var(--p-50)", b: "Seraphis redesigns the transaction protocol; Jamtis brings new addressing with forward secrecy and tiered wallet permissions — the most ambitious protocol evolution since RingCT." },
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
@@ -40,7 +40,7 @@ export function OutlookTab() {
 
       <section style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <EduChapter n="2027+" kicker="Upcoming" title="What's coming"
-          sub="Scheduled hard forks, regulatory deadlines, and the upgrades that define the next era of private money." />
+          sub="Hard forks, regulatory deadlines, and the upgrades that define the next era of private money." />
         <div>
           {FUTURE.map((f, i) => (
             <EduMilestone key={i} date={f.d} title={f.t} tone={f.c}>{f.b}</EduMilestone>

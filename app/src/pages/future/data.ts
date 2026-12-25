@@ -69,13 +69,13 @@ export interface FutureProtocol {
   mini: MiniMode;
   status: string;
   sc: string; // a `var(--…)` string
+  /** When it comes, or that nobody has set a date. For FCMP++, Carrot, Seraphis and Jamtis it is always
+   *  the second: verify-future §18 finds a month, a quarter or a year put back here or on any page. */
   eta: string;
   /**
-   * The word printed before `eta`. Defaults to "ETA".
-   *
-   * It exists because one of these five has SHIPPED, and "ETA released" is a
-   * contradiction. `eta` is a string rendered after a label; when the thing
-   * has arrived, the label is the part that has to change, not the date.
+   * The word printed before `eta`, for the one of these five that has SHIPPED.
+   * The others print `eta` by itself: nobody has set a date for them, and
+   * "ETA no date set" would announce one and take it back in the same line.
    */
   etaLabel?: string;
   /**
@@ -236,28 +236,17 @@ export const SIM_IDS: ReadonlySet<string> = new Set(
 export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
   {
     id: "fcmp", tag: "FCMP++", sub: "Full-chain membership proofs", c: "#b87aff", mini: "fcmp",
-    // p4·M5 — ETA RE-DERIVED FROM THE PUBLISHED PLAN, and it moved by two
-    // quarters. It read "Q3 2026 · fork v17", which was already inside the
-    // quarter it named. jeffro256's `fcmp-carrot-plan` — the working plan for
-    // this fork, Manager "jeffro256", Company "The Monero Project" — carries
-    // its own Finish field of March 4, 2027, and its README states
-    // independently that activation lands "in week 9 of 2027". ISO week 9 of
-    // 2027 is Mar 1-7, so the two agree. The fork NUMBER is untouched: the
-    // plan speaks to schedule, never to v17.
-    //
-    // THE PLAN DISCLAIMS ITS OWN ACCURACY, IN ITS OWN CAUTION BLOCK — "a
-    // non-binding working draft … I make no guarantee of its accuracy … or if
-    // the update fails to materialize at all". That is why `deep` below
-    // attributes the date to the plan rather than asserting it, and why the
-    // plan is a cited resource rather than an invisible source.
-    status: "BETA · stressnet live", sc: "var(--y-50)", eta: "Mar 2027 · fork v17", sim: "fcmp",
+    // NO DATE. Nobody has set one: no height exists in the code and no meeting has agreed one. The schedule that
+    // once stood here (a month, read from a plan that calls itself non-binding) went out of date and is gone.
+    // What people have said about the time is told on the Updates page, each with its source.
+    status: "BETA · stressnet live", sc: "var(--y-50)", eta: "no date set · fork v17", sim: "fcmp",
     head: "The anonymity set goes from 16 to the entire chain.",
     lede: "Today every spend hides among 15 decoys. FCMP++ replaces the ring with a zero-knowledge proof that the spent output exists somewhere in the full set of ~150 million — without revealing which.",
     deep: [
       "The ring signature was always a compromise: big enough to give plausible deniability, small enough to verify fast. FCMP++ (Full-Chain Membership Proofs, plus spend authorization, plus key images) dissolves the compromise. The proof says 'this input is one of every output that has ever existed' — a curve-tree membership proof over the whole chain.",
       "Statistical decoy analysis, the workhorse of every chain-surveillance contract ever sold against Monero, stops being a research field. There is no distribution to fit when the candidate set is the entire UTXO history.",
-      "It activates as hard fork v17 without changing addresses or breaking wallets — Seraphis-grade privacy on the current transaction format.",
-      "Carrot rides the same fork. jeffro256's working plan for the release is titled FCMP++/Carrot and treats them as one hard fork, with the Carrot merges landing before the activation task; that plan targets March 2027, and says of itself that it is a non-binding draft that guarantees nothing about its own timeline.",
+      "It activates as hard fork v17, with no date set. It needs new addresses: the curves it is moving to don't fit today's.",
+      "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place.",
     ],
     // p4·M5 — THE FINDING, NOT ANOTHER LINK. Both audit URLs already shipped
     // at p4·06; what was missing was the RESULT, which no reader gets from a
@@ -292,7 +281,7 @@ export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
       ],
       href: "https://github.com/trailofbits/publications/blob/master/reviews/2026-07-magicgrants-monerofcmp++crypto-securityreview.pdf",
     },
-    metrics: [["Anonymity set", "150M+"], ["Today", "ring-16"], ["Multiplier", "≈10M×"], ["Proof size", "~3-4 KB"], ["Verify", "~35 ms"], ["Addresses", "unchanged"]],
+    metrics: [["Anonymity set", "150M+"], ["Today", "ring-16"], ["Multiplier", "≈10M×"], ["Proof size", "~3-4 KB"], ["Verify", "~35 ms"], ["Addresses", "new ones"]],
     repo: "kayabaNerve/fcmp-plus-plus",
     // p3·16 adds the hub. This card's `status` already reads "BETA · stressnet
     // live", which is a claim about a chain the reader has no way to reach from
@@ -338,15 +327,15 @@ export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
   },
   {
     id: "seraphis", tag: "Seraphis", sub: "Next-generation tx protocol", c: "#ff7a1a", mini: "seraphis",
-    status: "BETA · audit in progress", sc: "var(--y-50)", eta: "2027 · fork v18", sim: "seraphis",
+    status: "BETA · audit in progress", sc: "var(--y-50)", eta: "no date set", sim: "seraphis",
     head: "A clean-room rewrite of how transactions work.",
     lede: "Smaller signatures, ~40% faster verification, and a sane modular wallet model. Together with FCMP++ and Jamtis it's what the community calls 'Monero 2.0'.",
     deep: [
       "Seraphis re-derives Monero's transaction structure from first principles: membership proof, ownership proof, and amount proof become cleanly separable components instead of one entangled ring-signature blob. That separation is what lets future proof systems slot in without another decade of surgery.",
       "Wallets get a six-tier key hierarchy — from 'can generate addresses' to 'can spend' — so an exchange's address server, a payment processor, and a hardware wallet each hold exactly the capability they need and nothing more.",
-      "The migration is the largest consensus change in Monero's history, which is why it ships after FCMP++ delivers the privacy win on the current format.",
+      "The migration is the largest consensus change in Monero's history, which is why it ships after FCMP++. It has no date set.",
     ],
-    metrics: [["Signature", "−30%"], ["Verify", "+40%"], ["Key tiers", "6"], ["Wallets", "simpler"], ["Fork", "v18 · 2027"], ["Pairs with", "Jamtis"]],
+    metrics: [["Signature", "−30%"], ["Verify", "+40%"], ["Key tiers", "6"], ["Wallets", "simpler"], ["Fork", "no date set"], ["Pairs with", "Jamtis"]],
     repo: "seraphis-migration/wallet3",
     resources: [
       ["Seraphis spec (UkoeHB)", "https://github.com/UkoeHB/Seraphis", "github"],
@@ -360,14 +349,15 @@ export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
   },
   {
     id: "jamtis", tag: "Jamtis", sub: "Structured addresses", c: "#4ade80", mini: "jamtis",
-    status: "BETA · addressing layer", sc: "var(--y-50)", eta: "ships with v18", sim: "jamtis",
+    status: "BETA · addressing layer", sc: "var(--y-50)", eta: "no date set · leaning for the next fork", sim: "jamtis",
     head: "Addresses become structured, checksummed, readable.",
     lede: "95 characters of base58 noise become a 75-character format with meaningful spans, native sub-address tags, and a checksum that catches typos before money moves.",
     deep: [
       "Jamtis is the addressing layer designed alongside Seraphis by tevador (author of RandomX). Every span of the address means something: network prefix, view-balance key, view-received key, spend key, address tag, checksum. Wallet UIs can highlight exactly which span differs between two addresses — the look-alike-address scam dies on contact.",
       "It also fixes the view-key dilemma: separate 'view balance' and 'view received' capabilities mean light wallets and audit tools no longer require handing over your whole incoming history.",
+      "For the next fork the developers lean to a cut-down form of it. The figures on this page are those of the full design.",
     ],
-    metrics: [["Length", "75 ch (−21%)"], ["Checksum", "built-in"], ["Sub-addr", "native tags"], ["Scam class", "eliminated"], ["Author", "tevador"], ["Fork", "with Seraphis"]],
+    metrics: [["Length", "75 ch (−21%)"], ["Checksum", "built-in"], ["Sub-addr", "native tags"], ["Scam class", "eliminated"], ["Author", "tevador"], ["Fork", "no date set"]],
     repo: "UkoeHB/Seraphis",
     resources: [
       ["Jamtis specification gist", "https://gist.github.com/tevador/50160d160d24cfc6c52ae02eb3d17024", "spec"],
@@ -376,49 +366,24 @@ export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
   },
   {
     id: "carrot", tag: "Carrot", sub: "Bounded view keys", c: "#5ed3f4", mini: "carrot",
-    // p4·M5 — BOTH FIELDS RE-DERIVED, and both were wrong in the same
-    // direction: they described Carrot as a later, separate, wallet-side
-    // effort. Three primary sources say otherwise and none of them is this
-    // site: jeffro256's plan repo is named `fcmp-carrot-plan` and its README
-    // describes "the FCMP++/Carrot hardfork of Monero" — one fork; the plan's
-    // own task list puts `carrot_core merge`, `carrot_impl merge` and
-    // `carrot-fcmp integration merges` before its `HF activation merge`; and
-    // the Carrot specification's opening sentence calls it "an addressing
-    // protocol for the upcoming FCMP++ upgrade to Monero".
-    //
-    // "DESIGN · spec draft" -> "BETA": the specification is a finished
-    // document carrying no draft marker, and the plan records UkoeHB's review
-    // of `carrot_impl` as COMPLETE while the three merge tasks sit at 0%. So
-    // the implementation exists and has been reviewed, and has not shipped —
-    // which is the same standing Jamtis is already described with, and is
-    // strictly past "spec draft".
-    //
-    // `sc` moves with the phase: every other BETA card on this page uses
-    // --y-50, and a status colour that disagrees with its own status token is
-    // a second reading of the same fact.
-    status: "BETA · merging for the FCMP++ fork", sc: "var(--y-50)", eta: "Mar 2027 · with FCMP++", sim: "carrot",
+    // Both fields follow the Updates page: its subaddresses do not work on the curves FCMP++ is moving to, so it is
+    // no longer on the way into that fork, and it has no date of its own.
+    status: "BETA · unlikely on the new curves", sc: "var(--y-50)", eta: "no date set", sim: "carrot",
     head: "Give an auditor a keyhole, not the front door.",
-    lede: "A new wallet addressing protocol — compatible with FCMP++ era Monero — that allows strictly-bounded disclosure: incoming payments visible, outgoing spends and balance sealed forever.",
+    lede: "A new wallet addressing protocol that allows strictly-bounded disclosure: incoming payments visible, outgoing spends and balance sealed forever.",
     deep: [
       "Carrot (Cryptonote Address on Rerandomizable-RingCT Output Transactions) is jeffro256's answer to the institutional question: how does a business prove revenue to an accountant without handing surveillance-grade access to its whole financial life?",
-      // KEPT, because it is a true property of the design and not a schedule.
-      // What follows it is the schedule, so the two can no longer be read as
-      // one claim — "needs no fork of its own" was being read as "ships later,
-      // separately", which the plan contradicts.
-      "Because it's an addressing protocol rather than a consensus change, Carrot can roll out wallet-by-wallet — no hard fork required — and it's designed to remain compatible with today's addresses.",
-      "That is a property of the design, not a release schedule. In practice Carrot is shipping WITH FCMP++: the working plan for the fork is titled FCMP++/Carrot, and it merges carrot_core, carrot_impl and the carrot-fcmp integration before the activation task. As of 30 August 2026 that plan records the implementation review as done and all three merges as still ahead of it.",
+      // The design first, then where it stands, so that "needs no fork of its own" is not read as a way it will ship.
+      "Because it's an addressing protocol rather than a consensus change, Carrot was designed to roll out wallet-by-wallet — no hard fork required — and to remain compatible with today's addresses.",
+      "That is a property of the design. FCMP++ comes with a hard fork, and Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place.",
     ],
-    // "Fork needed · none" is about CARROT'S OWN requirement and stays true;
-    // "Ships with" is the schedule, and the pair is what stops either being
-    // read as the other.
-    metrics: [["Disclosure", "incoming only"], ["Spends", "sealed"], ["Balance", "sealed"], ["Fork needed", "none"], ["Ships with", "FCMP++"], ["Author", "jeffro256"]],
+    // "Fork needed · none" is about the design's own requirement; "New curves" says why it does not ship.
+    metrics: [["Disclosure", "incoming only"], ["Spends", "sealed"], ["Balance", "sealed"], ["Fork needed", "none"], ["New curves", "don't fit"], ["Author", "jeffro256"]],
     repo: "jeffro256/carrot",
     resources: [
       ["Carrot specification", "https://github.com/jeffro256/carrot", "github"],
-      // The schedule's source, cited rather than silently consumed — and
-      // labelled with what it says about itself, because a plan that
-      // disclaims its own accuracy should not be linked as if it were a
-      // commitment.
+      // The plan under which Carrot was to ride the FCMP++ fork, labelled with what it says about itself. Its
+      // schedule is out of date, and no text of this site leans on it.
       ["jeffro256 · FCMP++/Carrot plan · non-binding working draft", "https://github.com/jeffro256/fcmp-carrot-plan", "plan"],
       // The concrete prerequisite the plan schedules twice (tasks 11 and 13).
       // Linked, never described by STATE: api.github.com answers 403 through
@@ -449,9 +414,6 @@ export const FUTURE_PROTOCOLS: readonly FutureProtocol[] = [
     // put to the release and it does not answer it, and an absence of a
     // warning is not a clearance. What is claimed is the CAPABILITY, which
     // the release does state: wallets connect, sync, and send.
-    //
-    // `etaLabel` exists because "ETA released" is a contradiction; see the
-    // field's own note on FutureProtocol.
     status: "BETA · 0.1.0-preview released", sc: "var(--y-50)",
     eta: "0.1.0-preview · Aug 2026", etaLabel: "RELEASED", sim: "cuprate",
     live: "A beta preview is out — as of 30 August 2026 wallets can connect to a Cuprate node and use it to sync and send, instead of monerod. Its own authors call it beta, a preview, and a work in progress.",

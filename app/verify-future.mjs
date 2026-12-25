@@ -12,7 +12,7 @@
 //   §6  the late mark                              §15 MoneroSpace: named and linked, no lineage claimed
 //   §7  what the facts say does no harm            §16 type, width, and whom the page asks
 //   §8  how still the page stands                  §17 what stands under the facts
-//   §9  the strip and the stages
+//   §9  the strip and the stages                   §18 no month for the fork, on any page
 //
 // §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
 //
@@ -629,6 +629,109 @@ part('§17 · what stands under the facts', async (ok) => {
   ok(built.length > 60 && !left.length, `nothing is left of the old cards in ${SRC.length} files of app/src and ${built.length} of the build (${left.slice(0, 4).join(', ')})`);
   const tabs = new Set(read(join(APP, 'dist/monero/index.html')).match(/href="\/monero\/[a-z]+"/g)), future = built.filter((f) => f.path.endsWith('.html') && f.text.includes('href="/monero/future"')).map((f) => f.path);
   ok(tabs.size > 5 && !future.length, `the Monero page has ${tabs.size} tabs with an address of their own, and none is the Future tab of old (${future})`);
+});
+
+/* ── the whole site ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+const FOUR = 'fcmp|carrot|seraphis|jamtis';
+const NAMED = new RegExp(`${FOUR}|full-chain membership|\\b(?:hard|mainnet|next|the) fork\\b|\\bfork v?\\d|\\bv1[789]\\b`, 'i');
+const TIME = /(?:\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?:\d{1,2},?\s+)?|\bq\s*([1-4])\s*)?(?<!\d)(20[2-9]\d)(?!\d)(?:\s*[-–/]\s*(\d\d)(?!\d))?/gi;
+/**
+ * The times in a text that say when FCMP++, Carrot, Seraphis or Jamtis will come. A time is one to come when it begins after `now`, or
+ * when a word beside it makes it one. A text says it of one of the four when it names it, or when it stands in a place that is about
+ * it alone (`own`). What has happened, a law and the halving are none of that.
+ */
+const toCome = (text, own = false, now = CHECKED) => !own && !NAMED.test(text) ? [] : [...text.matchAll(TIME)].filter(([, month, quarter, year, end]) => {
+  const at = month ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month.toLowerCase()) / 3 : quarter ? (quarter - 1) * 3 : 0;
+  return Date.UTC(+year, at) > now || (end && Date.UTC(2000 + +end) > now) || (+year >= new Date(now).getUTCFullYear() && /tentative|expected|\btarget|\beta\b|scheduled|planned/i.test(text));
+}).map((m) => m[0].trim());
+
+/** The lines of a source file, each with whether it is about one of the four: in its simulator, and in a record of its own. */
+const linesOf = ({ path, text }) => text.split(/^\s*\{\s*$/m).flatMap((record) => {
+  const own = new RegExp(`protocols/(?:${FOUR})\\.tsx$`).test(path) || new RegExp(`^\\s*id: "(?:${FOUR})\\b`, 'm').test(record);
+  return record.split('\n').map((line) => ({ path, line: line.trim(), own }));
+});
+const monthsIn = (sources, now) => sources.flatMap(linesOf).flatMap(({ path, line, own }) => toCome(line, own, now).map((time) => `${path}: ${time} in "${line.slice(0, 90)}"`));
+
+/** What a page, or each of some documents, says with a year in it, but for the facts of the Updates page. A short label is told with what it stands at. */
+const sayings = (page, documents) => page.evaluate((docs) => {
+  const of = (doc) => {
+    const texts = (el) => { const out = [], walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style, .u-page')) out.push(walk.currentNode); return out; };
+    const say = (el) => texts(el).map((t) => t.data).join(' ').replace(/\s+/g, ' ').trim();
+    return [...[...doc.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => /20[2-9]\d/.test(t.data)).map((t) => {
+      let el = t.parentElement;
+      const label = say(el).length;
+      while (label < 40 && say(el).length < label + 12 && el !== doc.body) el = el.parentElement;
+      return say(el);
+    })];
+  };
+  return docs ? docs.map((html) => of(new DOMParser().parseFromString(html, 'text/html'))) : of(document);
+}, documents);
+
+part('§18 · no month for the fork, on any page', async (ok) => {
+  /* The old text of each place, as it was on 25 Dec 2026. The first 17 are the ones that were ruled out by name. */
+  const THEN = Date.UTC(2026, 11, 25), data = (id, line) => ['src/pages/future/data.ts', `  {\n    id: "${id}",\n    ${line}\n  },`];
+  const OLD = [
+    ['src/protocols/fcmp.tsx', 'kicker="MONERO PROTOCOL · 06 · FULL-CHAIN MEMBERSHIP PROOFS · MAR 2027"'],
+    ['src/protocols/fcmp.tsx', '{ label: "Eligible ETA Mar 2027", tone: "acc" },'],
+    ['src/protocols/fcmp.tsx', 'The working plan for the fork targets activation in March 2027, and says of itself that it guarantees nothing.'],
+    ['src/protocols/carrot.tsx', '{ label: "Spec draft · 2027+", tone: "" },'],
+    ['src/protocols/carrot.tsx', '<span className="k">Timeline</span><span className="v">2027+ · wallet-side</span>'],
+    ['src/protocols/seraphis.tsx', 'kicker="MONERO PROTOCOL · FUTURE · SERAPHIS · FORK V18 TARGET 2027"'],
+    ['src/protocols/seraphis.tsx', '{ label: "Fork v18 · 2027", tone: "" },'],
+    ['src/protocols/seraphis.tsx', 'It targets hard fork v18 (2027) and ships after FCMP++ lands'],
+    ['src/pages/monero/MarketsThesisTab.tsx', 'b: "FCMP++ (March 2027 per the working plan for the fork, non-binding) replaces 16-decoy rings'],
+    ['src/pages/monero/AttacksTab.tsx', 'FCMP++ will close most remaining theoretical attack surface when it activates — targeted for March 2027 by the working plan for the fork.'],
+    ['src/pages/monero/TechTab.tsx', '{ k: "FCMP++ (Mar 2027)",  q: "How big is the crowd?",   c: "var(--g-50)",'],
+    ['src/pages/_education/Journey.tsx', 'Beta stressnet in May 2026; the working plan for the mainnet hard fork targets March 2027.'],
+    data('fcmp', 'status: "BETA · stressnet live", eta: "Mar 2027 · fork v17", sim: "fcmp",'),
+    data('fcmp', '"Carrot rides the same fork. jeffro256\'s working plan for the release … that plan targets March 2027, and says of itself that it is a non-binding draft",'),
+    data('seraphis', 'status: "BETA · audit in progress", eta: "2027 · fork v18", sim: "seraphis",'),
+    data('seraphis', 'metrics: [["Wallets", "simpler"], ["Fork", "v18 · 2027"], ["Pairs with", "Jamtis"]],'),
+    data('carrot', 'status: "BETA · merging for the FCMP++ fork", eta: "Mar 2027 · with FCMP++", sim: "carrot",'),
+    ['src/pages/_education/Journey.tsx', '<EduMilestone date="2025 – 2027" title="FCMP++ & Cuprate" tone="var(--p-50)">'],
+    ['src/pages/monero/OutlookTab.tsx', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)",'],
+    ['src/pages/monero/OutlookTab.tsx', '{ d: "2026 – 2028", t: "Seraphis & Jamtis", c: "var(--p-50)",'],
+    ['src/data/timeline.ts', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Hard Fork", c: "monero",'],
+    ['src/pages/home/passages.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
+  ].map(([path, text]) => ({ path, text }));
+  const missed = OLD.filter((old) => !monthsIn([old], THEN).length).map((old) => `${old.path}: ${old.text}`);
+  ok(!missed.length, `each of the ${OLD.length} old texts is found (${missed})`);
+  const FINE = [
+    ['src/pages/monero/OutlookTab.tsx', '{ d: "July 2027 (expected)", t: "EU AMLR Full Enforcement",'], ['src/pages/monero/OutlookTab.tsx', '{ d: "April 2028 (expected)", t: "Fifth Bitcoin Halving",'],
+    ['src/data/timeline.ts', '{ d: "May 6, 2026", t: "FCMP++ Beta Stressnet Launches", b: "… exercised before the mainnet hard fork.",'], ['src/data/timeline.ts', '{ d: "2026", t: "Seraphis & Jamtis in Beta",'],
+    data('fcmp', '["Trail of Bits · cryptography implementation review · Jul 2026", "…", "audit"],'), data('cuprate', 'status: "BETA · 0.1.0-preview released", eta: "0.1.0-preview · Aug 2026", etaLabel: "RELEASED",'),
+  ].map(([path, text]) => ({ path, text }));
+  const wrong = monthsIn(FINE, THEN), found = monthsIn(SRC);
+  ok(!wrong.length, `and a law, the halving and what has happened are not (${wrong})`);
+  ok(!found.length, `none stands in the ${SRC.length} files of app/src (${found.slice(0, 3).join(' · ')})`);
+
+  const html = DIST.filter((f) => f.endsWith('.html')), GONE = /without changing addresses|rides the same fork|merging for the FCMP\+\+ fork|ships with (?:seraphis · )?(?:fork )?v18|fork v18|working plan for the/i;
+  const row = (date, title, text) => `<div><div><div>${date}</div><div>${title}</div></div><div>${text}</div></div>`;
+  await visit({ path: '/about/sources' }, async (page) => {
+    const [facts, list] = await sayings(page, ['<div class="u-page"><p>Activation of the fork in March 2027, says somebody.</p></div>',
+      row('July 2027 (expected)', 'EU AMLR Full Enforcement', 'It bans privacy coins.') + row('Mid-2026 (tentative)', 'FCMP++ Mainnet Deployment', 'Every output.') + row('April 2028 (expected)', 'Fifth Bitcoin Halving', 'The reward drops.') + row('2026 – 2028', 'Seraphis & Jamtis', 'The most ambitious.')]);
+    const control = [facts, list].map((of) => of.flatMap((text) => toCome(text, false, THEN)).join());
+    ok(same(control, ['', '2026,2028']), `on a page a date is read with what it stands at, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
+    const told = await sayings(page, html.map((f) => read(join(APP, 'dist', f))));
+    const months = told.flatMap((of, i) => of.flatMap((text) => toCome(text).map((time) => `${html[i]}: ${time} in "${text.slice(0, 90)}"`)));
+    ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);
+  });
+  const script = [...FOUR.split('|').map((id) => `/learn/sim?p=${id}`), ...FOUR.split('|').map((id) => `/future/protocol?p=${id}`)], pages = {};
+  await Promise.all(script.map((path) => visit({ path, date: AT }, async (page) => {
+    await page.locator(path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
+    pages[path] = { text: await page.locator('main').textContent(), months: (await sayings(page)).flatMap((text) => toCome(text, true)) };
+  })));
+  const say = script.filter((path) => pages[path].months.length || !/no date set|BETA/i.test(pages[path].text));
+  ok(!say.length, `nor on the ${script.length} pages about the four that need a script (${say.map((path) => `${path}: ${pages[path].months}`)})`);
+
+  const WORDS = { fcmp: ["It needs new addresses: the curves it is moving to don't fit today's.", "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."],
+    carrot: ['BETA · unlikely on the new curves', "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."] };
+  const untold = Object.entries(WORDS).flatMap(([id, words]) => words.filter((w) => !pages[`/future/protocol?p=${id}`].text.includes(w)));
+  const index = read(join(APP, 'dist/future/protocol/index.html')).replace(/<[^>]+>/g, '');
+  ok(!untold.length && index.includes('no date set · leaning for the next fork'), `their pages say what the facts say of the addresses, of Carrot and of Jamtis (${untold})`);
+  const back = [...SRC, ...DIST.filter((f) => /\.(js|html)$/.test(f)).map((f) => ({ path: `dist/${f}`, text: read(join(APP, 'dist', f)) }))].filter((f) => GONE.test(f.text)).map((f) => `${f.path}: ${f.text.match(GONE)[0]}`);
+  ok(!back.length, `and what they contradict is gone (${back.slice(0, 3).join(' · ')})`);
 });
 
 for (const { title, lines, done } of parts) {

@@ -169,6 +169,11 @@ function fulfil(route) {
   }
   return route.abort();
 }
+/** The same answers, with a history that ends on another day. */
+const endingOn = (day) => (route) => fulfil({
+  request: () => route.request(), abort: () => route.abort(),
+  fulfill: (r) => route.fulfill({ ...r, body: r.body.replace(/\b1\d{12}\b/g, (t) => String(+t + day - T1)) }),
+});
 
 let fails = 0;
 const ok = (m) => console.log('✅ ' + m);
@@ -975,7 +980,7 @@ syncedCursor: {
 console.log('\nverify-markets-dom — annotations');
 {
   const TL_SRC = readFileSync(new URL('./src/data/timeline.ts', import.meta.url), 'utf8');
-  const EV_RE = /\{ d: "((?:[^"\\]|\\.)*)", t: "((?:[^"\\]|\\.)*)", c: "(\w+)", b: "((?:[^"\\]|\\.)*)", iso: "([\d-]+)",(?: iso2: "([\d-]+)",)?( tent: true,)? slug: "([a-z0-9-]+)" \}/g;
+  const EV_RE = /\{ d: "((?:[^"\\]|\\.)*)", t: "((?:[^"\\]|\\.)*)", c: "(\w+)", b: "((?:[^"\\]|\\.)*)",(?: iso: "([\d-]+)",)?(?: iso2: "([\d-]+)",)?( tent: true,)? slug: "([a-z0-9-]+)" \}/g;
   const EVENTS = [...TL_SRC.matchAll(EV_RE)].map((m) => ({
     d: m[1], t: m[2], c: m[3], b: m[4], iso: m[5], iso2: m[6], tent: !!m[7], slug: m[8],
   }));
@@ -990,7 +995,10 @@ console.log('\nverify-markets-dom — annotations');
      would move a marker to a date the site never claims — silently, because
      nothing else in the app reads them. Same shape as the volume upper-bound
      block above: derive the answer independently and compare, rather than
-     asserting the stored value against itself. */
+     asserting the stored value against itself.
+
+     An event that says "No date set" derives to NO position, so one that is
+     given an `iso` all the same is as wrong as a drifted one. */
   const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
     january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, sept: 9, october: 10, november: 11, december: 12 };
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -1001,6 +1009,7 @@ console.log('\nverify-markets-dom — annotations');
     const tent = /tentative/i.test(str);
     const core = str.replace(/\s*\(tentative\)\s*/i, '').trim();
     let m;
+    if (/^no date set$/i.test(core)) return { iso: undefined, iso2: undefined, tent };
     if ((m = core.match(/^mid-?\s*(\d{4})$/i))) return { iso: D(+m[1], 5, 1), iso2: D(+m[1], 9, 30), tent };
     if ((m = core.match(/^(\w+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(\d{4})$/)))
       return { iso: D(+m[4], MON[m[1].toLowerCase()], +m[2]), iso2: D(+m[4], MON[m[1].toLowerCase()], +m[3]), tent };
@@ -1029,7 +1038,7 @@ console.log('\nverify-markets-dom — annotations');
   await a.waitForSelector('[data-candle-count]', { timeout: 20000 });
   await a.waitForTimeout(1200);
 
-  const layers = () => a.evaluate(() => [...document.querySelectorAll('[data-annotations]')].map((el) => ({
+  const layers = (on = a) => on.evaluate(() => [...document.querySelectorAll('[data-annotations]')].map((el) => ({
     compact: el.className.includes('compact'),
     groups: Number(el.getAttribute('data-ann-count')),
     outside: Number(el.getAttribute('data-ann-outside')),
@@ -1069,15 +1078,26 @@ console.log('\nverify-markets-dom — annotations');
   const L1 = await layers();
   const plot1 = L1.find((x) => !x.compact);
   is(plot1.groups >= 3, `1Y: the plot carries ${plot1.groups} flag groups`);
-  const clustered = plot1.flags.filter((f) => f.members > 1);
+  /* THE ~26px RULE needs two events a few days apart. Since the hard fork has no
+     date there are none in this fixture's year, so the page is opened a second
+     time with the same history ending on 30 Apr 2011: that year has two pairs. */
+  const early = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await early.route('**/api/**', endingOn(Date.UTC(2011, 3, 30)));
+  await early.addInitScript(() => { try { sessionStorage.setItem('xmrirish.coldboot', '1'); } catch {} });
+  await early.goto(base + '/live/markets', { waitUntil: 'load' });
+  await early.click('button[aria-pressed]:has-text("1Y")');
+  await early.waitForSelector('[data-annotations]:not(.mk-anns-compact) .mk-ann-cluster', { timeout: 20000 }).catch(() => {});
+  const plotE = (await layers(early)).find((x) => !x.compact);
+  await early.close();
+  const clustered = plotE.flags.filter((f) => f.members > 1);
   is(clustered.length >= 1,
-    `1Y: at least one group is a CLUSTER with a count badge (${clustered.map((f) => f.members).join(',') || 'none'}) — the ~26px rule`);
+    `1Y to April 2011: at least one group is a CLUSTER with a count badge (${clustered.map((f) => f.members).join(',') || 'none'}) — the ~26px rule`);
   const singles = plot1.flags.filter((f) => f.members === 1);
   is(singles.every((f) => f.href === `/learn/timeline?e=${f.slug}`),
     `every single flag deep-links to its own timeline entry (${singles.length} checked, e.g. ${singles[0]?.href})`);
   is(singles.every((f) => EVENTS.some((e) => e.slug === f.slug)),
     'every rendered slug names a real event in the source data');
-  const gaps = plot1.flags.slice(1).map((f, i) => f.left - plot1.flags[i].left);
+  const gaps = [plot1, plotE].flatMap(({ flags }) => flags.slice(1).map((f, i) => f.left - flags[i].left));
   is(gaps.every((g) => g >= 26),
     `no two groups sit closer than the 26px cluster threshold (min gap ${Math.round(Math.min(...gaps, Infinity))}px)`);
   is(plot1.groups + plot1.unplaceable + plot1.outside === 49 - (plot1.flags.reduce((s, f) => s + f.members, 0) - plot1.groups),
@@ -1088,7 +1108,7 @@ console.log('\nverify-markets-dom — annotations');
      The one assertion the whole `iso`/`iso2` design exists to make safe. Those
      fields position a flag and are never text; if a tooltip ever printed a
      formatted ISO it would invent precision the timeline does not have —
-     "2026-05-01" where the source says "Mid-2026 (tentative)". */
+     "2024-03-01" where the source says "Mar–Apr 2024". */
   const firstSingle = singles[0];
   await a.hover(`[data-ann-slug="${firstSingle.slug}"] .mk-ann-dot`);
   await a.waitForTimeout(200);
@@ -1116,7 +1136,7 @@ console.log('\nverify-markets-dom — annotations');
   const singleBands = plot1.flags.filter((f) => f.members === 1 && f.band);
   const impreciseB = singleBands.filter((f) => spanSlugs.has(f.slug));
   const preciseB = singleBands.filter((f) => !spanSlugs.has(f.slug));
-  is(plot1.flags.filter((f) => f.members > 1).every((f) => !f.band),
+  is(clustered.length > 0 && clustered.every((f) => !f.band),
     'a CLUSTER never draws a band — it covers several intervals and would claim one');
   is(impreciseB.length > 0 && preciseB.length > 0,
     `both kinds are on screen to compare (${impreciseB.length} imprecise, ${preciseB.length} day-precise)`);
@@ -1124,6 +1144,29 @@ console.log('\nverify-markets-dom — annotations');
   const wPr = Math.max(...preciseB.map((f) => f.bandW), 0);
   is(impreciseB.length > 0 && preciseB.length > 0 && wIm > wPr * 5,
     `the band's width IS the interval: a month reads ${wIm.toFixed(1)}px against a day's ${wPr.toFixed(1)}px at the same zoom`);
+
+  /* AN EVENT WITHOUT A DATE HAS NO PLACE ON THE AXIS. It is counted as undated and
+     no flag stands for it, neither by itself nor inside a cluster, so every flag
+     and every row of a cluster has to name an event that has a position. */
+  const undated = EVENTS.filter((e) => !e.iso);
+  const named = await a.evaluate(async () => {
+    const out = [];
+    const plot = [...document.querySelectorAll('[data-annotations]')].find((el) => !el.className.includes('compact'));
+    for (const f of plot.querySelectorAll('.mk-ann')) {
+      if (f.getAttribute('data-ann-slug')) { out.push(f.querySelector('a').getAttribute('aria-label')); continue; }
+      const dot = f.querySelector('.mk-ann-badge');
+      dot.focus();
+      for (let i = 0; i < 40 && !f.querySelector('[data-ann-tip]'); i++) await new Promise((r) => requestAnimationFrame(r));
+      const rows = [...f.querySelectorAll('.mk-ann-tip-row')].map((r) => (r.textContent || '').replace(/\s+/g, ' ').trim());
+      out.push(...(rows.length ? rows : ['a cluster that named nothing']));
+      dot.blur();
+    }
+    return out;
+  });
+  const dated = (line) => EVENTS.some((e) => e.iso && line.includes(e.d) && line.includes(e.t));
+  is(undated.length > 0 && plot1.unplaceable >= undated.length && named.length === plot1.flags.reduce((s, f) => s + f.members, 0) && named.every(dated),
+    `an event without a date (${undated.map((e) => e.t).join(', ')}) is counted as undated and drawn nowhere: all ${named.length} events in view have a position`);
+  if (!named.every(dated)) console.log('   without a position:', JSON.stringify(named.filter((n) => !dated(n)).slice(0, 4)));
 
   /* ── d · layer toggles ── */
   const before = plot1.flags.reduce((s, f) => s + f.members, 0);

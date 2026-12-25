@@ -173,7 +173,7 @@ export const PASSAGES: Passage[] = [
     ],
     lede: "FCMP++ replaces ring signatures with full-chain membership proofs, bundled with CARROT addressing.",
     who: "Full-Chain Membership Proofs",
-    meta: "Mid-2026 (tentative)",
+    meta: "No date set",
     where: "Future · Outlook",
     href: `${R.FUTURE}#outlook`,
     // SUBSTRING: a mid-sentence clause, not the quoted literal's start or
