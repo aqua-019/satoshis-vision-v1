@@ -81,8 +81,10 @@ export const FIND_WORDS = {
   noBlock: "the node gave no block for this height",
   asking: "asking the node",
 };
+/** Where a button beside it asks again. */
+export const READ_FAILED = "the read failed";
 /** A read that failed. `wait`: seconds until the same thing may be asked for again. */
-export const failedWords = (wait: number): string => `the read failed, so this says nothing about whether it exists. try again${wait > 0 ? ` in ${Math.ceil(wait)} s` : ""}`;
+export const failedWords = (wait: number): string => `${READ_FAILED}, so this says nothing about whether it exists. try again${wait > 0 ? ` in ${Math.ceil(wait)} s` : ""}`;
 
 /** What the page can say about an id, or the start of one, without asking anybody. */
 export function findHere(hex: string, rows: readonly QueueRow[], blocks: readonly { height: number; hash: string }[]): { ids: string[]; heights: number[] } {
@@ -201,7 +203,7 @@ export interface ChainTx {
   /** When the node received it, unix s. */
   received: number | null;
   coinbase: boolean;
-  /** Until when it is locked, where the chain says so: a height, or a time from `LOCK_IS_TIME` on. */
+  /** Until when it is locked: a height, or a time from `LOCK_IS_TIME` on. 0: it has no lock of its own. Null: the record does not say. */
   lock: number | null;
   /** Each input: how many outputs its ring has, and its key image. None in a miner's own transaction. */
   spends: readonly { ring: number | null; image: string | null }[];
@@ -213,6 +215,8 @@ export interface ChainTx {
   pub: string | null;
   /** What each output of a miner's own transaction pays, piconero: the only amounts the chain shows. Null for any other, and from a server that does not say. */
   pays: readonly number[] | null;
+  /** The answer that all of this is from, as it came. `reads.ts` keeps it for the fold-out that shows everything. */
+  raw?: unknown;
 }
 
 /** The public key in a transaction's `extra`: field 1, wherever it stands. Null when what comes before it cannot be read. */
@@ -257,7 +261,7 @@ export function parseChainTx(raw: unknown, id: string): ChainTx | null {
     received: count(raw.receive_time) || null,
     coinbase: raw.is_coinbase === true,
     // of any size: one for good is far past the safe integers
-    lock: typeof raw.unlock_time === "number" && raw.unlock_time > 0 ? raw.unlock_time : null,
+    lock: typeof raw.unlock_time === "number" && raw.unlock_time >= 0 ? raw.unlock_time : null,
     spends: listOf(raw.inputs, (x) => ({ ring: count(x.ring_member_count), image: hexOf(x.key_image, 64) })),
     outs: listOf(raw.outputs, (x) => ({ key: hexOf(x.stealth_key, 64), tag: hexOf(x.view_tag, 2) })),
     rct: count(raw.rct_type),
@@ -292,9 +296,20 @@ const WEIGHT_FIELDS: readonly string[] = Object.freeze(["size", "weight", "fee",
 export interface Weights {
   /** One for each id of the block's list, in its order. */
   rows: readonly { weight: number; fee: number | null; inputs: number; outputs: number }[];
+  /** Until when each of them is locked that has a lock of its own, by its place in `rows`. Null where the server could not read one, or does not say. */
+  locks: ReadonlyMap<number, number> | null;
   /** The miner's own transaction, which weighs its bytes. */
   miner: { size: number; outputs: number };
 }
+/** `[place in the rows, unlock_time]` for each one that has a lock. With anything else among them nobody can say which have none. */
+function locksOf(v: unknown, rows: number): Weights["locks"] {
+  const pairs: unknown[] = Array.isArray(v) ? v : [null];
+  if (!pairs.every((x): x is [number, number] => Array.isArray(x) && x.length === 2 && isCount(x[0]) && x[0] < rows && isPos(x[1]))) return null;
+  const locks = new Map(pairs);
+  return locks.size === pairs.length ? locks : null;
+}
+/** Whether the server says what the transactions of the block at `height` weigh. */
+export const inReach = (height: number, newest: number | null): boolean => newest !== null && newest - height < WEIGHTS_BACK;
 /**
  * `/api/xmr/block/<height>/weights` for the block `b`, or null. Its rows come without ids. So they count only where they
  * can be nobody else's and nothing is missing: the hash is the same, there is one for each id, and with the miner's own
@@ -314,7 +329,7 @@ export function parseWeights(raw: unknown, b: FoundBlock): Weights | null {
     sum += weight;
     rows.push({ weight, fee, inputs: ins, outputs: outs });
   }
-  return sum === b.weight ? { rows, miner: { size, outputs } } : null;
+  return sum === b.weight ? { rows, locks: locksOf(raw.locks, rows.length), miner: { size, outputs } } : null;
 }
 /** `20,039 pcn/B`: fee ÷ bytes, never mixed with the pool's fee ÷ weight. */
 export const chainRate = (t: ChainTx): string =>
@@ -381,7 +396,7 @@ export interface Tracked {
   left: number | null;
   /** The block it is in. Kept once known: the page does not follow a reorganisation. */
   height: number | null;
-  /** `ChainTx`'s own. The page's lists do not name one. */
+  /** Until when it is locked, as in `ChainTx`. 0: it has no lock of its own. Null: nobody has read whether it has one. */
   lock: number | null;
 }
 
@@ -423,28 +438,60 @@ export interface LaneSees {
   /** The lists of the blocks that arrived, by height. */
   mined: ReadonlyMap<number, readonly string[]>;
   asked: ReadonlyMap<string, Asked>;
+  read: ReadBlocks;
+}
+
+/** What the page has read of mined blocks: each of them by its height, and what its transactions weigh by its hash. */
+export interface ReadBlocks {
+  blocks: ReadonlyMap<number, FoundBlock>;
+  /** `got`: null while the answer is on its way, and a word where there is none. */
+  weights: ReadonlyMap<string, { got: Weights | string | null }>;
+}
+/** The block that `t` is in and whose list names it, once that was read; what its transactions weigh, once that was asked for; and which of them `t` is. */
+function placedIn({ id, height }: Tracked, { blocks, weights }: ReadBlocks) {
+  const b = height === null ? undefined : blocks.get(height);
+  const i = b?.ids?.indexOf(id) ?? -1;
+  return b?.hash && i >= 0 ? { b, i, told: weights.get(b.hash) } : null;
+}
+/** What `t` weighs, by its block. Null while nobody has read that. */
+export function weighedIn(t: Tracked, read: ReadBlocks): Weights["rows"][number] | null {
+  const at = placedIn(t, read);
+  const w = at?.told?.got;
+  return w && typeof w === "object" ? w.rows[at.i] : null;
+}
+/** Until when `t` is locked, by its block: 0 for one without a lock of its own. Null while nobody has read that. */
+function lockIn(t: Tracked, read: ReadBlocks): number | null {
+  const at = placedIn(t, read);
+  const w = at?.told?.got;
+  return w && typeof w === "object" && w.locks ? (w.locks.get(at.i) ?? 0) : null;
+}
+/**
+ * The block whose weights are to be read because of `t`: it is in that one, and nobody has read whether it has a lock of
+ * its own. That names the block and not the transaction. It is asked for once, whatever comes back.
+ */
+export function lockDue(t: Tracked, asked: Asked | undefined, read: ReadBlocks, newest: number | null): FoundBlock | null {
+  const at = t.lock === null && !asked?.busy ? placedIn(t, read) : null;
+  return at && !at.told && inReach(at.b.height, newest) ? at.b : null;
 }
 
 /** The lane brought up to date. A block's own list comes before the pool's: the pool can list a mined one for a while. */
 export function laneSee(lane: readonly Tracked[], s: LaneSees): readonly Tracked[] {
   let moved = false;
-  const next = lane.map((t): Tracked => {
-    const got = s.asked.get(t.id)?.got;
+  const next = lane.map((was): Tracked => {
+    const got = s.asked.get(was.id)?.got;
     const told = got && typeof got === "object" ? got : null;
-    if (t.height !== null) {
-      // a block's list names no lock, so an answer about the transaction can still bring one
-      if (t.lock !== null || told?.height !== t.height || told.lock === null) return t;
-      moved = true;
-      return { ...t, lock: told.lock };
-    }
-    let height: number | null = null;
-    for (const [h, ids] of s.mined) if (ids.some((x) => x.toLowerCase() === t.id)) height = h;
+    const i = s.answer ? s.answer.rows.findIndex((r) => r.txid === was.id) : -1;
+    let height = was.height;
+    if (height === null) for (const [h, ids] of s.mined) if (ids.some((x) => x.toLowerCase() === was.id)) height = h;
+    // a block that was read for another reason names it too, as when the reader has opened it. Not where a newer list of the pool still has it: the chain may have dropped that block since
+    if (height === null) for (const b of s.read.blocks.values()) if (b.ids?.includes(was.id) && (i < 0 || (s.newest !== null && b.height > s.newest))) height = b.height;
     height ??= told?.height ?? null;
-    if (height !== null) {
-      moved = true;
-      return { ...t, height, lock: told?.lock ?? null, here: false, left: null };
-    }
-    const i = s.answer ? s.answer.rows.findIndex((r) => r.txid === t.id) : -1;
+    let t = height === was.height ? was : { ...was, height, here: false, left: null };
+    // its lock is its own, whatever block it is in: its own record says it, or the block's weights do
+    const lock = t.lock ?? told?.lock ?? lockIn(t, s.read);
+    if (lock !== t.lock) t = { ...t, lock };
+    if (t !== was) moved = true;
+    if (height !== null) return t;
     if (s.answer && i >= 0) {
       const last = lastOf(s.answer, i, s.newest);
       if (t.here && t.last?.row === last.row && t.last.place === last.place) return t;
@@ -462,17 +509,18 @@ export function laneSee(lane: readonly Tracked[], s: LaneSees): readonly Tracked
  * Whether the node is to be asked about `t` now. Never while the last pool list had
  * it, however old that is: the next one will tell. Otherwise once when nobody here
  * has seen it, then once for each block since, and after that block's own list,
- * which may already explain it. Once it is in a block nobody is asked, but for one thing:
- * when nobody here saw it pending, its own record has to say whether it has a lock of its
- * own, so that is read, and again at the next block after a read that failed.
+ * which may already explain it. Once it is in a block nobody is asked: what the block's
+ * transactions weigh says whether it has a lock of its own (`lockDue`). Only of an old block
+ * nobody can ask that. So one that nobody here saw pending is asked for by its id there, for
+ * its own record, and again at the next block after a read that failed.
  *
  * `settled`: the newest height whose list has come, failed, or is not going to be read.
  */
 export function askDue(t: Tracked, asked: Asked | undefined, s: { newest: number | null; settled: number | null; now: number }): boolean {
   if (t.here) return false;
   if (asked && (asked.busy || s.now - asked.at < ASK_GAP_S)) return false;
+  if (t.height !== null && (t.last || t.lock !== null || s.newest === null || inReach(t.height, s.newest) || (asked && asked.got !== "failed"))) return false;
   if (!asked && !t.last) return true;
-  if (t.height !== null && (t.last || asked?.got !== "failed")) return false;
   const since = Math.max(asked?.newest ?? 0, t.last?.newest ?? 0);
   return s.newest !== null && s.newest > since && s.settled !== null && s.settled >= s.newest;
 }
@@ -483,20 +531,36 @@ export interface LaneState {
   words: string;
   /**
    * 0 before it is mined. Null where nobody knows: before the first answer, after a read that failed, where the list that
-   * had it is too old to go by, and while the block list has not reached its block.
+   * had it is too old to go by, once it has left the pool and nobody has found its block, and while the block list has not
+   * reached that. No more than `need` while its lock is `unread`.
    */
   conf: number | null;
-  /** How many of them unlock it. */
+  /** How many of them unlock it. While its lock is `unread` they are the least it needs. */
   need: number;
   /** It is there now, and not only last known there. */
   now: boolean;
+  /** Why nobody can say whether it has a lock of its own, once it is in a block. "" when somebody can. */
+  unread: string;
 }
+/**
+ * Each of the three is as long as `spendable since #3,700,122`, which takes its place in the inspector, and the type there
+ * has one width: so no line comes or goes with the answer. All three begin with `LOCK`.
+ */
+export const LOCK = "its lock ";
+const LOCK_ASKED = `${LOCK}is being read now`;
+function unreadWords(t: Tracked, asked: Asked | undefined, read: ReadBlocks, newest: number | null): string {
+  const told = placedIn(t, read)?.told;
+  if (asked?.busy || told?.got === null || lockDue(t, asked, read, newest)) return LOCK_ASKED;
+  return LOCK + (told || asked ? "could not be read" : "was not read here");
+}
+/** Nothing is announced of one while it is asked about. */
+export const inQuestion = (st: LaneState): boolean => st.kind === "asking" || st.unread === LOCK_ASKED;
 
 /** Monero's own border: a lock below it is a height. */
 const LOCK_IS_TIME = 500_000_000;
 /** Until when an output is locked, from what the chain says: a height or a time. */
 export function lockWords(lock: number | null): string {
-  if (lock === null) return "none";
+  if (!lock) return "none";
   if (lock < LOCK_IS_TIME) return `until block ${fI(lock)}`;
   // past the last year of four digits it is one for good
   return lock < 253_402_300_800 ? `until ${fUTC(lock)}` : "for good";
@@ -504,11 +568,11 @@ export function lockWords(lock: number | null): string {
 const CENTURY_S = 36_525 * 86_400;
 /** What is left of a long lock. `about`: `~` before an estimate. */
 const longWait = (s: number, about = ""): string => (s > CENTURY_S ? "over 100 years" : about + fSpan(s));
-/** Confirmations until it can be spent: ten, or more under a lock of its own. A miner's reward has one of sixty. */
-function needOf(t: Tracked, now: number, unlock: number): number {
-  if (t.lock === null || t.height === null) return unlock;
-  if (t.lock < LOCK_IS_TIME) return Math.max(unlock, t.lock - t.height);
-  return t.lock > now ? Infinity : unlock;
+/** Confirmations until it can be spent: ten, or more under a lock of its own. A miner's reward has one of sixty. `height`: its block, or the one it is on its way into. */
+function needOf({ lock }: Tracked, height: number | null, now: number, unlock: number): number {
+  if (!lock || height === null) return unlock;
+  if (lock < LOCK_IS_TIME) return Math.max(unlock, lock - height);
+  return lock > now ? Infinity : unlock;
 }
 
 /**
@@ -516,17 +580,21 @@ function needOf(t: Tracked, now: number, unlock: number): number {
  * is no usable pool list and is "" when there is one; `listAt` is when the last
  * one came. The newer word wins: what a lookup said before the transaction left,
  * or before that list, is out of date. One that left is waited for until no block's
- * list is left that could name it, by the field's own rule.
+ * list is left that could name it, by the field's own rule. It is `unlocked` only where
+ * somebody has read that no lock of its own holds it longer.
  */
 export function laneState(
   t: Tracked,
   asked: Asked | undefined,
-  s: Blocks & { now: number; unlock: number; ref: number | null; unlisted: string; listAt: number },
+  s: Blocks & { read: ReadBlocks; now: number; unlock: number; ref: number | null; unlisted: string; listAt: number },
 ): LaneState {
   if (t.height !== null) {
-    const conf = confirmationsOf(t.height, s.newest);
-    const need = needOf(t, s.now, s.unlock);
-    const mined = { conf, need, now: true };
+    const unread = t.lock === null ? unreadWords(t, asked, s.read, s.newest) : "";
+    const need = needOf(t, t.height, s.now, s.unlock);
+    const all = confirmationsOf(t.height, s.newest);
+    const conf = all !== null && unread ? Math.min(all, need) : all;
+    const mined = { conf, need, now: true, unread };
+    if (unread) return { kind: "mined", words: `in ${fI(t.height)} · ${conf === null ? DASH : fI(conf)} of ${fI(need)} · ${unread}`, ...mined };
     if (conf !== null && conf >= need) return { kind: "unlocked", words: `unlocked · in ${fI(t.height)}`, ...mined };
     if (need === Infinity) return { kind: "mined", words: `in ${fI(t.height)} · ${confWords(t.height, s.newest)} · locked for ${longWait((t.lock as number) - s.now)}`, ...mined };
     if (conf === null) return { kind: "mined", words: `in ${fI(t.height)} · ${DASH} of ${fI(need)}`, ...mined };
@@ -534,7 +602,8 @@ export function laneState(
     const wait = blocks > 120 && s.ref !== null ? longWait(blocks * s.ref, "~") : inMinutes(blocks, s.ref);
     return { kind: "mined", words: `in ${fI(t.height)} · ${fI(conf)} of ${fI(need)}${wait && ` · ${wait} to go`}`, ...mined };
   }
-  const say = (kind: LaneKind, words: string, now = false, conf: number | null = 0): LaneState => ({ kind, words, conf, need: s.unlock, now });
+  const need = needOf(t, s.newest === null ? null : s.newest + (t.last?.row.block ?? 1), s.now, s.unlock);
+  const say = (kind: LaneKind, words: string, now = false, conf: number | null = 0): LaneState => ({ kind, words, conf, need, now, unread: "" });
   if (t.here && t.last && !s.unlisted) return say("pending", `pending · ${t.last.place}`, true);
   const got = asked && asked.at >= (t.left ?? (t.here ? s.listAt : 0)) ? asked.got : null;
   if (got === "none") return say("absent", "not in this node's pool");
@@ -545,7 +614,7 @@ export function laneState(
   if (got) return say("failed", "the read failed · asked again at the next block", false, null);
   if (t.left !== null) {
     const over = waitOver({ at: t.left * 1000, known: t.last?.newest ?? null, later: s.listAt > t.left }, s, s.now * 1000);
-    return over ? say("lost", "left the pool · in no block seen here") : say("left", "left the pool · waiting for the block");
+    return over ? say("lost", "left the pool · in no block seen here", false, null) : say("left", "left the pool · waiting for the block", false, null);
   }
   return say("asking", "asking the node", false, null);
 }
@@ -618,6 +687,6 @@ export function railOf(t: Tracked, st: LaneState, modelled: boolean, unlock: num
 /** What to announce: every tracked transaction whose kind of state is a new one. "" when there is none. */
 export const laneNews = (was: ReadonlyMap<string, LaneKind>, now: readonly { n: number; id: string; state: LaneState }[]): string =>
   now
-    .filter((r) => r.state.kind !== "asking" && r.state.kind !== was.get(r.id))
+    .filter((r) => !inQuestion(r.state) && r.state.kind !== was.get(r.id))
     .map((r) => `tracked ${r.n}: ${r.state.words}`)
     .join(". ");

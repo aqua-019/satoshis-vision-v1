@@ -1335,12 +1335,14 @@
   box-shadow: inset 0 0 0 1px var(--ln);
 }
 /* The cell is as high with one card, or with none, as with four: --hc is their height in each of the forms that
-   go by the cell's own width, --hy that of the line under them, and --hl that of the last one. */
+   go by the cell's own width, --hy that of the line under them, and --hl that of the last one. --hw is a line for
+   what the streaks say, where a cell is too narrow to have it beside the last one. */
 .mm .mm-tiers .mm-tb {
   --hc: 318px;
   --hy: 64px;
   --hl: 39px;
-  min-height: calc(var(--hc) + var(--hy) + var(--hl) + 18px);
+  --hw: 22px;
+  min-height: calc(var(--hc) + var(--hy) + var(--hl) + var(--hw) + 18px);
 }
 .mm .mm-four,
 .mm .mm-one,
@@ -1473,14 +1475,14 @@
   color: var(--i50);
   font-size: 13px;
 }
-/* The tiers' last line, and at its end what the streaks say with their button. Where there is no room for both they go
-   under it, into the 14 px that the cell has there, so that it is as high with them as without. */
+/* The tiers' last line, and what the streaks say with their button: in a narrow cell under it, on a line that is kept
+   for them, so that the cell is as high with them as without, and in a wider one at its end. */
 .mm .mm-last {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 12px;
-  min-height: var(--hl);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  gap: 8px 12px;
+  min-height: calc(var(--hl) + var(--hw));
   margin-top: 8px;
 }
 .mm .mm-tiers .mm-fc-words + .mm-last {
@@ -1492,7 +1494,8 @@
 }
 .mm .mm-wx {
   display: flex;
-  margin: -2px 0 -12px auto;
+  grid-row: 2;
+  margin-left: auto;
   color: var(--i50);
   font: 12px/14px var(--fs);
   white-space: nowrap;
@@ -2503,6 +2506,88 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* everything the node gave: long values, each with its button */
+.mm .mm-gv h4 {
+  margin: 14px 0 0;
+  color: var(--i60);
+  font: inherit;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mm .mm-gv ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mm .mm-gv li {
+  padding: 4px 0 8px;
+  box-shadow: inset 0 -1px 0 var(--ln);
+}
+.mm .mm-gk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 24px;
+}
+/* what is said of a copy lies on its button, so it moves nothing */
+.mm .mm-gv .mm-cp {
+  position: relative;
+  min-height: 0;
+}
+.mm .mm-gv .mm-cp .mm-btn {
+  padding: 2px 17px;
+}
+.mm .mm-gv .mm-cs:not(:empty) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  border-radius: 3px;
+  background: var(--sf2);
+  pointer-events: none;
+}
+.mm .mm-gv .mm-gx {
+  margin-top: 2px;
+  color: var(--i85);
+  word-break: break-all;
+}
+/* its columns are as wide before the ages come as after */
+.mm .mm-gv table {
+  table-layout: fixed;
+  width: 100%;
+  margin: 4px 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.mm .mm-gv th {
+  padding: 0;
+  color: var(--i35);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-transform: uppercase;
+}
+.mm .mm-gv td {
+  padding: 0;
+  color: var(--i85);
+  text-align: right;
+}
+.mm .mm-gv li + li {
+  padding-top: 8px;
+}
+.mm .mm-gv > .mm-btn,
+.mm .mm-gv li > .mm-btn {
+  margin-top: 6px;
+}
+.mm .mm-gv pre {
+  max-height: 262px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--i20) transparent;
+}
 .mm .mm-pic,
 .mm .mm-cv,
 .mm .mm-fun {
@@ -2607,7 +2692,9 @@
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
-.mm .mm-mos path[data-tracked] {
+/* a dark edge under the light outline */
+.mm .mm-mos path[data-id][data-tracked],
+.mm .mm-mos path[data-id][data-on] {
   stroke-width: 4;
 }
 .mm .mm-mos .mm-ol {
@@ -2618,6 +2705,7 @@
 }
 .mm .mm-mos .mm-ol[data-on] {
   stroke: var(--tx);
+  stroke-dasharray: 5 3;
 }
 /* what the page did not see pending */
 .mm .mm-mos,
@@ -3196,6 +3284,17 @@
 @container mc (min-width: 560px) {
   .mm .mm-paid {
     grid-template-columns: auto minmax(0, 1fr);
+  }
+}
+/* room for both on the tiers' last line. Where a long one leaves none after all, the streaks' words still go under it */
+@container mc (min-width: 576px) {
+  .mm .mm-tiers .mm-tb {
+    --hw: 0px;
+  }
+  .mm .mm-last {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
   }
 }
 @container mc (min-width: 588px) {

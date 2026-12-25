@@ -43,6 +43,7 @@ const entry = (t, over = {}, json = {}) => ({
   as_hex: 'ab'.repeat(t.size),
   as_json: JSON.stringify({
     version: 2,
+    unlock_time: 0,
     vin: Array.from({ length: t.inputs }, () => ({ key: { amount: 0, key_offsets: [1], k_image: 'cd' } })),
     vout: Array.from({ length: t.outputs }, () => ({ amount: 0, target: {} })),
     rct_signatures: { type: t.type, txnFee: t.fee },
@@ -160,8 +161,8 @@ is([[2000, 17], [2000, 0], [2000, 1.5], [2000, null], [0, 2], [null, 2], [1.5, 2
 R.group('W2 · what a node says of one transaction');
 {
   const t = tx(OLD, 7, { inputs: 3, outputs: 4 });
-  const facts = { hash: t.id, fee: 30_000_007, size: 1507, inPool: false, blockHeight: OLD, inputs: 3, outputs: 4, weight: 1967 };
-  is(txWeightFacts(entry(t)), facts, 'the recorder\'s facts, and inputs, outputs and weight beside them');
+  const facts = { hash: t.id, fee: 30_000_007, size: 1507, inPool: false, blockHeight: OLD, inputs: 3, outputs: 4, weight: 1967, lock: 0 };
+  is(txWeightFacts(entry(t)), facts, 'the recorder\'s facts, and inputs, outputs, weight and lock beside them');
   is(txWeightFacts(entry(t, { as_hex: '', pruned_as_hex: 'ab'.repeat(500), prunable_as_hex: 'ab'.repeat(1007) })), facts, 'the bytes may come in two parts');
   is(txWeightFacts(entry(t, { as_hex: '', pruned_as_hex: 'ab'.repeat(500) }))?.weight, null, 'with one part missing there is no size, so no weight');
   const open = { version: 1, vin: [{ key: { amount: 900 } }, { key: { amount: 200 } }], vout: [{ amount: 1000 }, { amount: 30 }, { amount: 5 }], rct_signatures: undefined };
@@ -182,6 +183,7 @@ const body = {
   block_weight: 987 + 1500 + 1961 + 4932 + 2936 + 1504,
   fields: ['size', 'weight', 'fee', 'inputs', 'outputs'],
   rows: [[1500, 1500, 30_000_000, 1, 2], [1501, 1961, 30_000_001, 2, 3], [1502, 4932, 30_000_002, 3, 16], [1503, 2936, 30_000_003, 1, 5], [1504, 1504, 30_000_004, 2, 1]],
+  locks: [],
   miner: { size: 987, outputs: 3 },
 };
 const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK', txs: q.txs_hashes.map((id) => entry(txs.find((t) => t.id === id))).reverse() } : undefined);
@@ -204,7 +206,7 @@ const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK'
   };
   const r = await get('2751506/weights', { block: real, tip: 2751547 });
   const { hash } = real.block_header;
-  is([r.status, r.body], [200, { height: 2751506, hash, block_weight: 106, fields: body.fields, rows: [], miner: { size: 106, outputs: 1 } }], 'an empty block, a real one: 200 with no rows, and its coinbase measures what the chain says it weighs');
+  is([r.status, r.body], [200, { height: 2751506, hash, block_weight: 106, fields: body.fields, rows: [], locks: [], miner: { size: 106, outputs: 1 } }], 'an empty block, a real one: 200 with no rows, and its coinbase measures what the chain says it weighs');
   is(r.count('/get_transactions'), 0, 'for which no node is asked for transactions');
 }
 {
@@ -217,6 +219,31 @@ const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK'
   is([short.status, short.asked.slice(3).map((a) => a.node), short.log], [200, [0, 1, 1, 1], []], 'a node that leaves one out is followed by the next, which then keeps the lead');
   const elsewhere = await get(`${OLD}/weights`, { block, txs, node: (i, what) => (i === 0 && what === 'get_block' ? NO_SUCH : undefined) });
   is([elsewhere.status, elsewhere.asked.slice(2).map((a) => [a.node, a.what])], [200, [[0, 'get_block'], [1, 'get_block'], [1, '/get_transactions']]], 'the node that had the block is the first to be asked for its transactions');
+}
+
+{
+  /* `unlock_time` by the place of the transaction in the block, as text: one can be past 2^53. */
+  const locked = (times) => (i, what, q) => (what === '/get_transactions' ? { status: 'OK', txs: q.txs_hashes.map((id, k) => {
+    const e = entry(txs[k]);
+    return k in times ? { ...e, as_json: e.as_json.replace('"unlock_time":0,', times[k]) } : e;
+  }) } : undefined);
+  const at = (time) => `"unlock_time":${time},`;
+  const cases = [
+    ['none has a lock', {}, []],
+    ['one has', { 3: at(3_900_000) }, [[3, 3_900_000]]],
+    ['several have, until a block or a time', { 4: at(1_798_761_600), 0: at(3_834_260), 1: at(1) }, [[0, 3_834_260], [1, 1], [4, 1_798_761_600]]],
+    ['one does not say', { 1: at(5), 2: '' }, null],
+    ['one says null', { 2: at('null') }, null],
+    ['one says it as text', { 2: at('"5"') }, null],
+    ['one is below zero', { 2: at(-1) }, null],
+    ['one is past what a number holds', { 2: at('18446744073709551615') }, null],
+  ];
+  const { locks: _, ...before } = body;
+  for (const [name, times, want] of cases) {
+    const r = await get(`${OLD}/weights`, { block, txs, node: locked(times) });
+    is([r.status, r.body?.locks], [200, want], `locks: ${name}`);
+    is(JSON.stringify(r.body).replace(`"locks":${JSON.stringify(want)},"miner"`, '"miner"'), JSON.stringify(before), `locks: ${name}: all other bytes are what they were`);
+  }
 }
 
 /* ── W4 · or nothing ───────────────────────────────────────────────────── */

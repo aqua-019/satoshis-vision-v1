@@ -4,7 +4,7 @@
 
    Sections:
      §1  the door — no key is Classic and never fetches the new chunk; only `?mm=1`
-         opens the page; nothing links to the key
+         opens the page, at both of its paths; nothing links to the key
      §2  the eight strip figures equal the fixture
      §3  the thirteen slabs equal the fixture, each mined one with who mined it and
          how that is known; each slab is one button, and the ribbon one Tab stop
@@ -45,11 +45,11 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PHONE } from './verify-lib.mjs';
 import {
-  ORIGIN, H, SP, T0, id, hex, txsOf, wOf, MISSING, QROWS, feeRowOf, world, fI, fKB, fAge, fClk, R, boot, LOGS, open,
+  ORIGIN, H, SP, T0, id, hex, txsOf, wOf, MISSING, MINED_IDS, QROWS, feeRowOf, txIn, weightsOf, world, fI, fKB, fAge, fClk, R, boot, LOGS, open,
   ready, readStrip, readRibbon, readForecast, chunkReqs, MM_TEXT, sect, FACES, readField, pickFace, cellReady, says,
   settled, ALL, GO, LEFT, HEAVY, expectField, pixels, lit, warm, RGB, across, hatched, some, pale, rec, tape, sortOut,
   ranFor, painted, rowsOf, tick, land, strokeOver, slabAt, grainsOf, flight, said, inTime, count, counted, frames,
-  setHidden, labelCheck, shut, again, WHO, browser, calm,
+  setHidden, labelCheck, shut, again, WHO, browser, calm, same, pause,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm');
@@ -120,16 +120,28 @@ await sect(async () => {
   R.ok(palette !== '', `the palette is variables on the root (--t1 ${palette})`);
   await ctx.close();
 });
-await sect(async () => {
-  const w = world();
-  const tx = hex('a');
-  const { ctx, page } = await open(w, { qs: `?mm=1&block=${H - 3}&tx=${tx}` });
-  await ready(page);
-  await page.waitForTimeout(600);
-  const url = new URL(page.url());
-  R.ok(await page.$('.mem-view') === null && !w.api.some((p) => p.startsWith('/api/xmr/tx/')) && url.searchParams.get('block') === String(H - 3) && url.searchParams.get('tx') === tx,
-    'with the key, `?block=` and `?tx=` are not read: no transaction read, no Classic panel, the URL is left alone');
+const TX = hex('a'), NAMED = [['', ''], ['', `block=${H - 3}`], ['', `tx=${TX}`], [`/tx/${TX}`, '']];
+/** What stands at `path` and with the page's own `keys`, with `mm=1` or without. */
+const stands = async (path, keys, mm) => {
+  const w = world({ over: { [H - 3]: { nonce: 7, major_version: 16, minor_version: 16 } }, known: { [`tx/${TX}`]: txIn(TX, H - 3), [`block/${H - 3}/weights`]: weightsOf(H - 3, MINED_IDS.map(() => [2_000, 20_000])) } }), qs = [mm && 'mm=1', keys].filter(Boolean).join('&');
+  const { ctx, page, log } = await open(w, { path: `/live/mempool${path}`, qs: qs && `?${qs}`, mm });
+  await page.waitForSelector(mm ? (keys || path ? '[data-mm-heading]' : '[data-mm-root]') : path ? 'h1:has-text("Transaction")' : '.mem-view[data-mem-view="classic"]', { state: 'attached', timeout: 15_000 }).catch(() => {});
+  await pause(page, 300);
+  const got = await page.evaluate(() => ({ at: location.pathname + location.search, v7: document.querySelectorAll('[data-mm-root]').length, classic: document.querySelectorAll('.mem-view, .mp-shell').length, rail: document.querySelectorAll('.rail').length, h1: [...document.querySelectorAll('h1')].map((e) => e.textContent.trim()).join(' and ') }));
   await ctx.close();
+  return { ...got, chunk: chunkReqs(log).length, asked: w.asked };
+};
+await sect(async () => {
+  const [bare, block, tx, path] = await Promise.all(NAMED.map(([path, keys]) => stands(path, keys, true)));
+  const both = await stands('', `block=${H - 3}&tx=${TX}`, true);
+  const [a, b] = [`tx/${TX}`, `decoys/${TX}`];
+  same([bare, block, tx, path, both].map((x) => [x.v7, x.classic, x.rail, x.chunk, x.h1]), Array(5).fill([1, 0, 0, 2, 'MoneroMempool']), 'with the key the page stands at each of its addresses, without the rail, and nothing of Classic or of the old transaction page: at `/live/mempool`, with `?block=`, with `?tx=`, with both, and at `/live/mempool/tx/<id>`');
+  same([both.asked, both.at], [[a, b], `/live/mempool?mm=1&block=${H - 3}&tx=${TX}`], 'with `?block=` and `?tx=` it opens the transaction, which is asked for once and then once for its rings, and the address is left as it came');
+});
+await sect(async () => {
+  const [bare, block, tx, path] = await Promise.all(NAMED.map(([path, keys]) => stands(path, keys, false)));
+  same([bare, block, tx].map((x) => [x.v7, x.classic > 0, x.rail, x.chunk]), Array(3).fill([0, true, 1, 0]), 'without the key `/live/mempool`, `?block=` and `?tx=` are Classic with its rail, and none asks for the new chunk');
+  same([path.v7, path.classic, path.rail, path.chunk, path.h1.startsWith('Transaction ')], [0, 0, 0, 0, true], 'and `/live/mempool/tx/<id>` is the old transaction page, which does not either');
 });
 await sect(async () => {
   // Nothing links to the key: the source outside the door and the page, and every built document.
@@ -139,10 +151,9 @@ await sect(async () => {
   const hits = walk(SRC).filter((p) => /\.(ts|tsx|mjs|js|json|html|css)$/.test(p))
     .filter((p) => !p.includes('/moneromempool/'))
     .filter((p) => KEY_RX.test(readFileSync(p, 'utf8')));
-  const LAYOUT = readFileSync(join(SRC, 'layout/SiteLayout.tsx'), 'utf8');
-  const DOOR = readFileSync(join(SRC, 'pages/MempoolPage.tsx'), 'utf8');
-  R.ok(hits.map((p) => p.slice(SRC.length)).sort().join() === 'layout/SiteLayout.tsx,pages/MempoolPage.tsx' && /params\.get\("mm"\) === "1"/.test(DOOR) && /matchPath\(R\.LIVE_MEMPOOL, pathname\) && .*\.get\("mm"\) === "1"/.test(LAYOUT),
-    'exactly two files name the key in src/, the door and the layout that drops the rail (no nav, no ⌘K entry, no route)', hits.join(' '));
+  const DOOR = readFileSync(join(SRC, 'routes/shell.ts'), 'utf8');
+  R.ok(hits.map((p) => p.slice(SRC.length)).join() === 'routes/shell.ts' && DOOR.split('\n').filter((l) => KEY_RX.test(l)).length === 1 && /export const isV7 = [^;]*\.get\("mm"\) === "1" &&/.test(DOOR),
+    'exactly one file names the key in src/, and on one line: the door, which the layout asks too before it drops the rail (no nav, no ⌘K entry, no route)', hits.join(' '));
   const DIST = new URL('./dist/', import.meta.url).pathname;
   const docs = existsSync(DIST) ? walk(DIST).filter((p) => /\.(html|xml|txt)$/.test(p)) : [];
   const linked = docs.filter((p) => /mm=1|[?&]mm=/.test(readFileSync(p, 'utf8')));

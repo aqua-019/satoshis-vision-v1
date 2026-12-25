@@ -514,7 +514,7 @@ export interface PageInput {
   blocksStaleAt: number | null;
   networkStaleAt: number | null;
   /** The confirmations at which an output unlocks: `CONF_UNLOCK` from
-   *  mempool/conf.ts, handed in by the door (pages/MempoolPage.tsx) so this
+   *  mempool/conf.ts, handed in by the door (App.tsx) so this
    *  chunk does not depend on the chunk that module lands in. */
   unlock: number;
 }

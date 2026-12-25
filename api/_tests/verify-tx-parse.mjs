@@ -941,6 +941,7 @@ console.log('\n— S-05 one node is wrong about the height —');
       console.warn = keep.warn;
       _resetHealth();
       _resetPoolsCache();
+      xmrHandler._resetHeld();
     }
     return { body, asked: asked.filter((a) => a.endsWith('get_info')).length };
   };
@@ -1439,6 +1440,7 @@ console.log('\n— L transaction lists over 2 MB —');
         globalThis.fetch = keep.fetch;
         console.warn = keep.warn;
         _resetHealth();
+        xmrHandler._resetHeld();
       }
       return [out['Cache-Control'], out.body];
     };
@@ -2241,11 +2243,11 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
   const vin = [0, 1].map((i) => ({ key: { amount: 0, k_image: 'e' + i, key_offsets: [100 + i, 1, 1, 1] } }));
   const entryOf = (id, json = {}) => ({ tx_hash: id, as_hex: 'ab'.repeat(1500), in_pool: false, block_height: HEIGHT, as_json: JSON.stringify({ version: 2, vin, vout: [{ amount: 0, target: {} }, { amount: 0, target: {} }], extra: [], rct_signatures: { type: 6, txnFee: 5 }, ...json }) });
   const blockOf = (header = {}) => ({ result: { block_header: { height: HEIGHT, hash: HASH, num_txes: 1, block_weight: 5000, ...header }, miner_tx_hash: OTHER, tx_hashes: [ID], json: '{"miner_tx":{"extra":[]}}' } });
-  const outsOf = (n, over = {}) => ({ status: 'OK', outs: Array.from({ length: n }, (_, k) => ({ height: HEIGHT - 10 * k, unlocked: true, ...over })) });
+  const outsOf = (n, over = {}) => ({ status: 'OK', outs: Array.from({ length: n }, (_, k) => ({ height: HEIGHT - 10 * (k + 1), unlocked: true, ...over })) });
   const http = (status) => ({ http: status });
 
-  /* One GET of /api/xmr/<path>. `node(i, what)` answers for node i, or leaves it to the usual: a node
-     that has everything. The clock moves only while a node hangs, by the time it is given (`given`, a
+  /* One GET of /api/xmr/<path>. `node(i, what, body)` answers for node i, or leaves it to the usual: a
+     node that has everything. `question` is what /get_outs was asked, as it was sent. The clock moves only while a node hangs, by the time it is given (`given`, a
      list; `took`, the whole). Each GET has a day of its own, so that no mark a node got in the one
      before counts, unless it is to go `on` from there. */
   let clock = Date.now();
@@ -2284,14 +2286,15 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
       const body = JSON.parse(init.body);
       const what = body.method ?? String(url).slice(REFERENCE_MAINNET[i].length);
       asked.push([i, what]);
-      const own = node(i, what);
+      if (what === '/get_outs') out.question = init.body;
+      const own = node(i, what, body);
       if (own === SILENT) throw new Error('no answer');
       if (own === HANGS) return hang(init.signal);
       if (own === TRICKLES) return { ok: true, status: 200, json: () => hang(init.signal) };
       if (own?.http) return { ok: false, status: own.http, json: async () => own.says ?? {} };
       return { ok: true, status: 200, json: async () => (own === undefined ? usual(what, body) : own) };
     };
-    const out = { status: null, body: null, cache: null, asked, given };
+    const out = { status: null, body: null, cache: null, asked, given, question: null };
     const res = {
       setHeader(k, v) { if (k === 'Cache-Control') out.cache = v; return res; },
       status(c) { out.status = c; return res; },
@@ -2421,7 +2424,7 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
   const decoys = (outs, more = () => undefined) => get(`decoys/${ID}`, (i, what) => (what === '/get_outs' ? outs : more(i, what)));
   const whole = await decoys(outsOf(2 * RING));
   check(`34l decoys/<id>: every member has its age (${whole.status} ${whole.cache})`, whole.status === 200 && whole.cache === 's-maxage=60, stale-while-revalidate=300' &&
-    same(whole.body.inputs.map((x) => x.ring.map((m) => m.age_blocks)), [[0, 10, 20, 30], [40, 50, 60, 70]]) && same(whole.body.inputs[1].ring[0], { ringIdx: 0, block_height: HEIGHT - 40, age_blocks: 40, unlocked: true }));
+    same(whole.body.inputs.map((x) => x.ring.map((m) => m.age_blocks)), [[10, 20, 30, 40], [50, 60, 70, 80]]) && same(whole.body.inputs[1].ring[0], { ringIdx: 0, block_height: HEIGHT - 50, age_blocks: 50, unlocked: true }));
   const partOuts = { 'no answer': SILENT, 'an HTTP 500': { ...http(500), says: outsOf(2 * RING) }, 'no outputs': { status: 'OK' }, 'one output too few': outsOf(2 * RING - 1), 'one too many': outsOf(2 * RING + 1), 'outputs without a height': outsOf(2 * RING, { height: null }), 'outputs below zero': outsOf(2 * RING, { height: -1 }), 'an output that is none': { status: 'OK', outs: [...outsOf(2 * RING - 1).outs, null] } };
   for (const [label, outs] of Object.entries(partOuts)) {
     const r = await decoys(outs);
@@ -2433,6 +2436,58 @@ console.log('\n— 34 /api/xmr/block, /tx and /decoys: a node said no, or nobody
   }
   const noTip = await decoys(outsOf(2 * RING), (_, what) => (what === 'get_info' ? SILENT : undefined));
   check(`34n decoys/<id>: without a height that two nodes give there is no age → 503 (${says(noTip)})`, noNode(noTip));
+
+  /* An output is counted among those of its own amount. `spends`: a transaction with one input for each
+     of `amounts`, two members in each. `ring`: its ages, where a node has an output at `height(o)`. */
+  const spends = (amounts, more = {}) => entryOf(ID, { vin: amounts.map((amount, i) => ({ key: { amount, k_image: 'e' + i, key_offsets: [100 + i, 1] } })), ...more });
+  const ring = (entry, height = () => HEIGHT - 10) => get(`decoys/${ID}`, (_, what, { outputs }) => ({
+    '/get_transactions': { status: 'OK', txs: [entry] },
+    '/get_outs': { status: 'OK', outs: outputs?.map((o) => ({ height: height(o), unlocked: true })) },
+  })[what]);
+  const questions = (r) => r.question && JSON.parse(r.question).outputs.map((o) => [o.amount, o.index]);
+  const OLD = 20_000_000_000;
+  const mixed = await ring(spends([OLD, 0]), (o) => (o.amount === OLD ? 1_000_000 : 2_000_000) + o.index);
+  check(`34v decoys/<id>: with an old amount in one input and 0 in the other, each member is asked for within its own input's (${JSON.stringify(questions(mixed))})`,
+    same(questions(mixed), [[OLD, 100], [OLD, 101], [0, 101], [0, 102]]) &&
+    same(mixed.body.inputs?.map((x) => x.ring.map((m) => m.block_height)), [[1_000_100, 1_000_101], [2_000_101, 2_000_102]]));
+  const amountOf = (digits) => { const entry = spends([1]); return { ...entry, as_json: entry.as_json.replace('"amount":1,', `"amount":${digits},`) }; };
+  const [huge, changed] = [await ring(amountOf('10000000000000000000')), await ring(amountOf('9007199254740993'))];
+  check(`34v decoys/<id>: an amount past 2^53 is asked for as the chain has it (${huge.question?.slice(0, 60)}), one that would come out changed is no answer (${says(changed)})`,
+    huge.status === 200 && huge.question.startsWith('{"outputs":[{"amount":10000000000000000000,"index":100},') && noNode(changed) && changed.question === null);
+  const parsed = (amount) => { const entry = spends([amount]); return { ...entry, as_json: JSON.parse(entry.as_json) }; };
+  const [small, long, power] = [await ring(parsed(OLD)), await ring(parsed(2 ** 53)), await ring(amountOf('1e19'))];
+  check(`34v decoys/<id>: of an amount that comes as a number nobody can tell past 2^53 whether it was changed: it is no answer (${JSON.stringify(questions(small))} · ${says(long)} · ${says(power)})`,
+    small.status === 200 && same(questions(small), [[OLD, 100], [OLD, 101]]) && [long, power].every((r) => noNode(r) && r.question === null));
+  for (const [label, amount] of [['not there', undefined], ['a null', null], ['a word', 'much'], ['below zero', -1], ['not whole', 0.5]]) {
+    const [two, one] = [await ring(spends([amount])), await ring(spends([amount], { version: 1 }))];
+    check(`34w decoys/<id>: an amount that is ${label} counts as 0 in version 2 and is no answer in version 1 (${JSON.stringify(questions(two))} · ${says(one)})`,
+      two.status === 200 && same(questions(two), [[0, 100], [0, 101]]) && noNode(one) && one.question === null);
+  }
+
+  /* What a ring is drawn from is older than the transaction. The last member of these is at `at`. */
+  const MINED = HEIGHT - 1000;
+  const mined = { block_height: MINED };
+  const pending = { in_pool: true, block_height: undefined };
+  for (const [label, own, at, good] of [
+    ['mined, with a member from the block before its own', mined, MINED - 1, true],
+    ['mined, with a member from its own block', mined, MINED, false],
+    ['mined, with a member from a later block', mined, HEIGHT - 1, false],
+    ['pending, with a member from the block before the newest', pending, HEIGHT - 1, true],
+    ['pending, with a member from the newest block', pending, HEIGHT, false],
+    ['mined above the newest block that is known, with a member from there', { block_height: HEIGHT + 2 }, HEIGHT + 1, false],
+    ['mined, nobody says where', { block_height: undefined }, MINED - 1, false],
+  ]) {
+    const r = await ring({ ...spends([0, 0]), ...own }, (o) => (o.index === 102 ? at : 1000));
+    check(`34x decoys/<id>: ${label} → ${good ? 'its age' : '503, not cached'} (${says(r)})`,
+      good ? r.status === 200 && r.body.inputs[1].ring[1].age_blocks === HEIGHT - at : noNode(r));
+  }
+
+  /* Of a transaction that spends RingCT outputs alone, to the byte what it was before 34v. */
+  const outputs = [100, 101, 102, 103, 101, 102, 103, 104].map((i) => `{"amount":0,"index":${i}}`);
+  const rings = [0, 4].map((from, i) => `{"inputIdx":${i},"ring":[${[1, 2, 3, 4].map((k) => `{"ringIdx":${k - 1},"block_height":${HEIGHT - 10 * (from + k)},"age_blocks":${10 * (from + k)},"unlocked":true}`)}]}`);
+  check('34y decoys/<id>: with RingCT inputs alone the question and the answer are what they were, byte for byte',
+    whole.question === `{"outputs":[${outputs}],"get_txid":false}` &&
+    JSON.stringify(whole.body) === `{"txid":"${ID}","tip_height":${HEIGHT},"inputs":[${rings}],"truncated_inputs":false}`);
 
   /* What a coinbase pays. */
   const pays = (amounts, more = {}) => parseTransaction(entryOf(ID, { vin: [{ gen: { height: HEIGHT } }], vout: amounts.map((amount) => ({ amount, target: {} })), rct_signatures: { type: 0 }, ...more }), ID);

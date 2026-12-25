@@ -8,7 +8,7 @@
      §2  the pending table — every row in its own block's group, the model's figures, steps of 50
      §3  it holds still while it is read — pointer, focus, the button, the keys, and what grows above it
      §4  find — each entry gets its answer, and only what the brief names is sent
-     §5  the lane — pending to unlocked without a request; an unknown id once, then once a block
+     §5  the lane — pending to unlocked, and nobody is told which one: one read of what its block weighs; an unknown id once, then once a block
      §6  privacy — no id in the address, the title, the history, storage or the console
      §7  the marks — lit in three faces, the slab ringed, five labels apart at three widths
      §8  the wait — no grain vanishes before the block; the mined ones fly from where they stand
@@ -28,9 +28,9 @@
 
 import {
   ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, ready, sect,
-  readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, rec, tape,
+  readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, RGB, rec, tape,
   painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser, calm,
-  same, text, told, reads, answers, again, at, row, laneSays, press, faults,
+  same, text, told, reads, answers, again, at, row, laneSays, press, faults, weightsOf, alike, section, alone, moving, runAll,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-list');
@@ -57,7 +57,6 @@ const canvas = async (page) => new Uint8Array(Buffer.from(await page.evaluate(()
 const inView = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
 
 /* ══ §1 · the fee tiers ═══════════════════════════════════════════════════ */
-R.group('§1 · the fee tiers — one card or four');
 const SHAPES = [1530, 2220, 2910, 4970];
 const TIER_RATES = [20_000, 80_000, 320_000, 4_000_000];
 const xmr = (p) => `${(p / 1e12).toFixed(8)} XMR`;
@@ -68,8 +67,8 @@ const readTiers = (page) => page.evaluate(() => {
   return { kind: s.dataset.mmTiers, over: s.querySelector('.mm-ov')?.textContent ?? null, rate: k(s, 'rate'), cost: k(s, 'cost'), note: s.querySelector('[data-mm-tiers-note]')?.textContent ?? null,
     cards: [...s.querySelectorAll('[data-mm-tier]')].map((e) => ({ t: e.textContent.trim().replace(/\s+/g, ' '), place: k(e, 'place'), rate: k(e, 'rate'), cost: k(e, 'cost'), bar: e.querySelector('.mm-share i') ? e.querySelector('.mm-share i').getBoundingClientRect().width / e.querySelector('.mm-share').getBoundingClientRect().width : null })) };
 });
-await Promise.all([
-  sect(async () => {
+section('§1 · the fee tiers — one card or four',
+  async () => {
     const w = world();
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page);
@@ -131,8 +130,8 @@ await Promise.all([
     w.tiers = null;
     same([await told(page, '[data-mm-tiers-words]', 'the node gave no fee estimate'), (await readTiers(page)).cards.length], ['the node gave no fee estimate', 0], 'no estimate: the words, and no card');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world({ price: null, tiers: tiersAt(3, 1, 1, 1) });
     const { ctx, page } = await open(w);
     await ready(page);
@@ -141,8 +140,8 @@ await Promise.all([
     const b = await readTiers(page);
     same([a.kind, a.cards.map((c) => c.cost), b.cards.map((c) => c.rate), await text(page, '[data-mm-price]')], ['four', TIER_RATES.map((r) => `${xmr(r * 2220)} · — USD`), Array(4).fill('— your tx'), null], 'without a price every dollar figure is an em-dash, and no price is named');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world();
     const { ctx, page } = await open(w, { init: () => { window.__XMR_TIER_MS__.market = 500; } });
     await ready(page);
@@ -154,8 +153,8 @@ await Promise.all([
     const old = await told(page, '[data-mm-price]', 'at $321.45 an XMR, CoinGecko · price 6 m old', 15_000);
     same([live, old], ['at $321.45 an XMR, CoinGecko', 'at $321.45 an XMR, CoinGecko · price 6 m old'], 'a price that is not renewed is given with its age');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world();
     const { ctx, page } = await open(w);
     await ready(page);
@@ -181,19 +180,18 @@ await Promise.all([
     }
     R.ok(torn.length === 0, 'and at none of 17 widths does a cost go on, on a second line, with its dot', torn.join(' · '));
     await ctx.close();
-  }),
-]);
+  },
+);
 
 /* ══ §2 · the pending table ═══════════════════════════════════════════════ */
-R.group('§2 · the pending table — its groups, its figures, its steps');
 /** Number 2 pays more than number 3 and waits: the model found no room for it. Number 5 is what a node can leave out. */
 const SKIP = [
   { n: 1, block: 1, w: 40_000, rate: 900_000, tier: 'fastest', seen: -300 }, { n: 2, block: 2, w: 90_000, rate: 800_000, tier: 'fast', seen: -200, io: [1, 11] },
   { n: 3, block: 1, w: 45_000, rate: 700_000, tier: 'fast', seen: -20 }, { n: 4, block: 2, w: 3_000, rate: 5_000, tier: 'slow', seen: -7000 },
   { n: 5, block: null, w: 2_000, rate: 1, tier: 'slow', seen: null, wire: { fee: null, fee_rate: null, fee_tier: null, inputs: null, outputs: null } },
 ];
-await Promise.all([
-  sect(async () => {
+section('§2 · the pending table — its groups, its figures, its steps',
+  async () => {
     const w = world({ rows: SKIP });
     const { ctx, page } = await open(w);
     await ready(page);
@@ -216,8 +214,8 @@ await Promise.all([
     const links = await page.$eval('.mm-table', (e) => ({ a: e.querySelectorAll('a').length, cursor: getComputedStyle(e.querySelector('[data-mm-row]')).cursor }));
     R.ok(links.a === 0 && links.cursor === 'pointer', `a row is no link, and its cursor says that a click opens it (${links.cursor})`);
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world({ rows: [...rowsOf(130, 1, 1, 2000, 900_000, 'fast'), ...rowsOf(20, 2, 1001, 2000, 400_000, 'normal'), ...rowsOf(20, 3, 2001, 2000, 300_000, 'normal'), ...rowsOf(20, null, 3001, 2000, 90_000, 'slow')] });
     const { ctx, page } = await open(w);
     await ready(page);
@@ -246,14 +244,13 @@ await Promise.all([
     const m = await readTable(page);
     same([m.g.map((g) => g.head), await text(page, '[data-mm-tiers-words]')], [['by fee · no model'], 'no model · the node reported no block weight limit'], 'without a model there is one group, `by fee · no model`');
     await ctx.close();
-  }),
-]);
+  },
+);
 
 /* ══ §3 · it holds still ══════════════════════════════════════════════════ */
 /** The focus on the last stop before the table, whichever cell that is in. */
 const toTable = (page) => page.evaluate(() => { const t = document.querySelector('.mm-table'); [...document.querySelectorAll('[data-mm-root] :is(button, select, input, summary, [tabindex])')].filter((e) => e.compareDocumentPosition(t) & 4 && e.tabIndex === 0 && !e.disabled && e.getClientRects().length).at(-1).focus(); });
-R.group('§3 · the table holds still while it is read');
-await sect(async () => {
+section('§3 · the table holds still while it is read', async () => {
   const w = world();
   const { ctx, page, log } = await open(w);
   log.lookups = true; // the row that `t` tracks leaves the pool below, and is then asked about
@@ -323,7 +320,7 @@ await sect(async () => {
 
   await ctx.close();
 });
-await sect(async () => {
+section(null, async () => {
   // tall enough to show the row and the field at once: out of view, the field goes back to the newest answer
   const { ctx, page } = await open(world(), { height: 2600 });
   await ready(page); await cellReady(page); await settled(page);
@@ -343,7 +340,7 @@ await sect(async () => {
   R.ok(on > t.n * 4 && off === 0 && String(await canvas(page)) === String(p0), `pointing at a row lights its ${t.n} grains in the field and nothing else`, `${on} px on, ${off} off`);
   await ctx.close();
 });
-await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width, height]) => sect(async () => {
+section(null, ...[[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width, height]) => async () => {
   // what stands above the table grows and shrinks while a row is read: three rows are tracked, and some of it back. One fee card becomes four, which moves nothing
   const touch = width < 700, sel = row(2);
   const w = world({ rows: rowsOf(40, 1, 1, 7000, 900_000, 'fast') });
@@ -410,10 +407,9 @@ await Promise.all([[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width
     R.ok(Math.abs(c[0] - d[0]) < 1.5 && c[1] - d[1] > 100 && e[1] === 0 && f[1] === 0 && f[0] - e[0] > 100 && (await readTable(page)).held === '1', `${width} px: the keys are on a row in view: it stays as well; and with the row out of view the page does not scroll by itself`, `${c} / ${d} / ${e} / ${f}`);
   }
   await ctx.close();
-})));
+}));
 
 /* ══ §4 · find ════════════════════════════════════════════════════════════ */
-R.group('§4 · find — each entry gets its answer, and only what the brief names is sent');
 const BOX = '.mm-in input';
 /** Presses find with `entry` in the box: what it says, once it says `words`, and what was asked for it. */
 const find = async (page, w, entry, words) => {
@@ -461,8 +457,8 @@ const ENTRIES = [
   [PHRASE, 'this looks like a seed phrase. it was not sent. do not paste it anywhere', []],
 ];
 const answerTo = (entry) => ENTRIES.find((e) => e[0] === entry)[1];
-await Promise.all([
-  sect(async () => {
+section('§4 · find — each entry gets its answer, and only what the brief names is sent',
+  async () => {
     const w = world({ known: KNOWN });
     const { ctx, page, log } = await open(w);
     const bodies = [];
@@ -503,8 +499,8 @@ await Promise.all([
     R.ok(leaks.length === 0 && bodies.length > 20 && bodies.every((b) => /^GET \S+ $/.test(b)), `of ${bodies.length} requests none holds the start of an id, the address or the words, and none has a body`, leaks.concat(bodies.filter((b) => !/^GET \S+ $/.test(b))).slice(0, 2).join(' '));
     log.lookups = true;
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world({ known: KNOWN });
     const { ctx, page, log } = await open(w);
     await ready(page);
@@ -568,8 +564,8 @@ await Promise.all([
     same([...two, await laneSays(page, 2, counted)], [of1, far, counted], 'and confirmations are counted from the block list all the same: of a block, of a transaction in one, and in the lane');
     log.lookups = true;
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     // a row in a group that is folded, and a slab that is out of the ribbon's view on a phone
     const w = world({ rows: [...rowsOf(130, 1, 1, 2000, 900_000, 'fast'), ...rowsOf(20, 2, 1001, 2000, 400_000, 'normal')] });
     const { ctx, page } = await open(w, { width: 390, height: 844 });
@@ -593,9 +589,9 @@ await Promise.all([
     await answers(page, w, 1);
     same([none, await focused(page)], ['nothing pending', 'INPUT'], 'the rows go and come back: the group is still open, and the row that was found does not take the focus again');
     await ctx.close();
-  }),
-]);
-await Promise.all([[1440, 900], [800, 900], [390, 600]].map(([width, height]) => sect(async () => {
+  },
+);
+section(null, ...[[1440, 900], [800, 900], [390, 600]].map(([width, height]) => async () => {
   // the boxes around the page hide what they cut off, so whatever they are scrolled by is gone until a reload
   const w = world({ rows: [...rowsOf(60, 1, 1, 4000, 900_000, 'fast'), ...rowsOf(40, 2, 501, 4000, 100_000, 'normal')] });
   const { ctx, page } = await open(w, { width, height });
@@ -631,15 +627,14 @@ await Promise.all([[1440, 900], [800, 900], [390, 600]].map(([width, height]) =>
   for (let i = 1; i <= 14 && await page.evaluate(() => !document.activeElement.closest('.mm-tm')); i++) await step(`Tab ${i}`, keys('Tab'), at, 40);
   R.ok(bad.length === 0 && n > 30, `${width} × ${height}: what is found, and where the arrow keys and the Tab key go, ${n} times: it is in view, clear of the site's tab bar, and nothing around the page is scrolled`, bad.slice(0, 6).join(' · '));
   await ctx.close();
-})));
+}));
 
 /* ══ §5 · the lane ════════════════════════════════════════════════════════ */
-R.group('§5 · the lane — from the pool to ten confirmations');
 const FIVE = [1, 2, 3, 101, 201], full = 'five tracked already · stop one first';
 const asksOf = (w, x) => w.asked.filter((a) => a === `tx/${x}`).length;
-await Promise.all([
-  sect(async () => {
-    const w = world({ mined: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [H + 1 + i, i ? [] : [id(101), hex('a')]])) });
+section('§5 · the lane — from the pool to ten confirmations',
+  async () => {
+    const w = world({ mined: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [H + 1 + i, i ? [] : [id(101), hex('a')]])), over: { [H + 1]: { block_weight: 40_000 } }, known: { [`block/${H + 1}/weights`]: weightsOf(H + 1, [[30_000, 200_000], [2_000, 20_000]], 1, 40_000) } });
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page);
     await page.evaluate(() => { window.__news = []; const e = document.querySelector('[data-mm-news][role="status"]'); new MutationObserver(() => { if (e.textContent) window.__news.push(e.textContent); }).observe(e, { subtree: true, childList: true, characterData: true }); });
@@ -665,13 +660,13 @@ await Promise.all([
     same(rails, [...Array.from({ length: 9 }, (_, i) => `${i + 1} ${i + 1}/10`), '10 unlocked', '10 unlocked'], 'its rail counts with it');
     same([await k('rate'), await k('size')], ['200,000 pcn/wt', '30,000 wt'], 'it keeps the weight and the rate it had in the pool');
     // the last block's own read comes after its slab
-    for (let i = 0; i < 80 && w.asked.length < 11; i++) await page.waitForTimeout(50);
-    same(w.asked, Array.from({ length: 11 }, (_, i) => `block/${H + 1 + i}`), 'no request for it in all that time: one read for each of the 11 blocks, which the page makes anyway');
+    for (let i = 0; i < 80 && w.asked.length < 12; i++) await page.waitForTimeout(50);
+    same(w.asked, [`block/${H + 1}`, `block/${H + 1}/weights`, ...Array.from({ length: 10 }, (_, i) => `block/${H + 2 + i}`)], 'no request for it in all that time: one read for each of the 11 blocks, which the page makes anyway, and one for what the block that holds it weighs, which says whether it has a lock');
     same(ring, ['1', true, 'solid', '2px', 'rgb(255, 217, 184)'], 'the slab that holds it is ringed in the tracked colour and says so in its label');
     same(await page.evaluate(() => window.__news), [`tracked 1: pending · seat 7 · block +2`, 'tracked 1: left the pool · waiting for the block', `tracked 1: in ${fI(H + 1)} · 1 of 10 · ~18 min to go`, `tracked 1: unlocked · in ${fI(H + 1)}`], 'each change of its state is announced once, and nothing in between');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const X = id(900);
     const w = world({ known: {} });
     const { ctx, page, log } = await open(w);
@@ -702,8 +697,8 @@ await Promise.all([
     same(bytes, ['20,000 pcn/B', '1,500 B', 'received 2 h ago'], 'what only the chain knows of it is in bytes');
     log.lookups = true;
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world();
     const { ctx, page } = await open(w);
     await ready(page);
@@ -734,10 +729,10 @@ await Promise.all([
     same([(await lane(page)).slice(0, 2), w.asked], [[`1 ${words}`, '2 pending · seat 1 · block +1'], [`tx/${id(1)}`]], 'the list is back without one of them: that one is asked about, once, and no other');
     same([no, await page.$(row(102)) !== null, await text(page, '[data-mm-refused]')], [full, true, null], 'what a row was told goes with the list, and is not there when it comes back');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const MINE = [1, 2];
-    const w = world({ mined: { [H + 1]: MINE.map(id), [H + 2]: [] }, known: Object.fromEntries(MINE.map((n) => [`tx/${id(n)}`, txIn(id(n), H + 1)])) });
+    const w = world({ mined: { [H + 1]: MINE.map(id), [H + 2]: [] }, known: { ...Object.fromEntries(MINE.map((n) => [`tx/${id(n)}`, txIn(id(n), H + 1)])), [`block/${H + 1}/weights`]: alike(H + 1, 2) } });
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page);
     for (const n of FIVE) await page.click(`${row(n)} [data-mm-act]`);
@@ -753,11 +748,11 @@ await Promise.all([
     const words = `in ${fI(H + 1)} · 2 of 10 · ~16 min to go`;
     await laneSays(page, 2, words);
     await answers(page, w, 1);
-    same([await lane(page), w.asked], [[`1 ${words}`, `2 ${words}`, '3 pending · seat 1 · block +1', '4 pending · seat 5 · block +2', '5 pending · seat 9 · past block +8'], [`block/${H + 1}`, `block/${H + 2}`]], 'it is left again while two blocks come: the list of each is read, so nobody is asked about the two that are gone, and both are in the right block');
+    same([await lane(page), w.asked], [[`1 ${words}`, `2 ${words}`, '3 pending · seat 1 · block +1', '4 pending · seat 5 · block +2', '5 pending · seat 9 · past block +8'], [`block/${H + 1}`, `block/${H + 2}`, `block/${H + 1}/weights`]], 'it is left again while two blocks come: the list of each is read, and once what the one with both of them weighs, so nobody is asked about the two that are gone, and both are in the right block');
     await ctx.close();
-  }),
-  sect(async () => {
-    const w = world({ mined: { [H + 1]: [id(1)] } });
+  },
+  async () => {
+    const w = world({ mined: { [H + 1]: [id(1)] }, known: { [`block/${H + 1}/weights`]: alike(H + 1, 1) } });
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page);
     await page.hover(row(1));
@@ -770,10 +765,10 @@ await Promise.all([
     await at(page, 50);
     w.head = H + 1;
     const words = `in ${fI(H + 1)} · 1 of 10 · ~18 min to go`;
-    same([...got, await laneSays(page, 1, words), w.asked], [LEFT, '', words, [`block/${H + 1}`]], 'a row that the held table still shows is tracked after it has left: it waits for the block, whose own list has it');
+    same([...got, await laneSays(page, 1, words), w.asked], [LEFT, '', words, [`block/${H + 1}`, `block/${H + 1}/weights`]], 'a row that the held table still shows is tracked after it has left: it waits for the block, whose own list has it, and whose weights say that it has no lock');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     // a miner's reward: the chain gives it a lock of 60 blocks
     const COIN = id(781), B = `in ${fI(H - 20)}`;
     const w = world({ known: { [`tx/${COIN}`]: txIn(COIN, H - 20, { is_coinbase: true, unlock_time: H + 40, input_count: 0, fee: 0, fee_rate: null }) } });
@@ -790,8 +785,8 @@ await Promise.all([
     }
     same([found.got, ...steps], [`mined ${B} · 21 confirmations · 0 in · 2 out · 2,348 B · coinbase`, '3 21/60', '9 59/60', '10 unlocked'], 'a miner\'s reward is locked for 60 blocks: 21 of 60, 59 of 60, then unlocked, and its rail has a tick for every six');
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     const w = world({ rows: [...rowsOf(1, 1, 1, 3000, 900_000, 'fast'), ...rowsOf(6, 2, 101, 3000, 500_000, 'normal')] });
     const { ctx, page, log } = await open(w);
     await ready(page);
@@ -833,10 +828,10 @@ await Promise.all([
     same([wait, still, await laneSays(page, 2, LOST)], ['left the pool · waiting for the block', 'left the pool · waiting for the block', LOST], 'one that left is waited for 60 s, and then it is in no block that was seen here');
     same(await told(page, '[data-mm-news]', '', 9000), '', 'what was said out loud does not stay in the page');
     await ctx.close();
-  }),
-]);
+  },
+);
 
-await sect(async () => {
+section(null, async () => {
   // the record's blocks are four minutes apart; then there is no record, and the network's own two minutes stand in
   const w = world({ sp: 240, tiers: tiersAt(null, 3, 1, 1), known: { [`tx/${ON_CHAIN}`]: txIn(ON_CHAIN, H - 2) } });
   const minutes = async (record, word, state) => {
@@ -853,8 +848,7 @@ await sect(async () => {
 });
 
 /* ══ §6 · privacy ═════════════════════════════════════════════════════════ */
-R.group('§6 · privacy — what is tracked or looked up is in the page\'s memory and nowhere else');
-await sect(async () => {
+section('§6 · privacy — what is tracked or looked up is in the page\'s memory and nowhere else', async () => {
   const w = world({ known: KNOWN });
   const { ctx, page, log } = await open(w);
   await ready(page);
@@ -886,7 +880,6 @@ await sect(async () => {
 });
 
 /* ══ §7 · the marks ═══════════════════════════════════════════════════════ */
-R.group('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three faces');
 /** Finds each and presses `t` on its row; then the focus is nowhere. */
 const follow = async (page, ...ns) => {
   for (const n of ns) {
@@ -921,9 +914,9 @@ const MARKED = [1, 2, 3, 60, 1010];   // three on one row, one further up, and o
 const PAST = 2003;                    // past the collar
 /** What is tracked has a colour of its own, #ffd9b8, here as it is or over the dark ground. The ink is paler, the tiers are far darker in blue. */
 const peach = ([r, g, b]) => r > 110 && Math.abs(g / r - 0.85) < 0.06 && Math.abs(b / r - 0.73) < 0.08;
-await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => sect(async () => {
+section('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three faces', ...[[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => async () => {
   // reduced motion: everything stands where this gate can work out that it stands
-  const { ctx, page } = await open(world({ rows: HEAVY }), { width, height, reduce: true });
+  const { ctx, page } = await open(world({ rows: HEAVY }), { width, height, reduce: true, dpr: width < 700 ? 3 : 1 });
   await ready(page); await cellReady(page);
   await follow(page, ...MARKED);
   const f = await readField(page), x = expectField(HEAVY, f.w, f.h);
@@ -947,8 +940,14 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   await page.waitForTimeout(150);
   const cw = f.w / 40, deep = f.h - 52;
   const tile = (n) => { const at = HEAVY.slice(0, HEAVY.findIndex((r) => r.n === n)).reduce((a, r) => a + r.w, 0); return [Math.floor(at / 15_000) * cw, 46 + (at % 15_000) / 15_000 * deep, 3000 / 15_000 * deep]; };
-  const edge = await pixels(page, [...MARKED, 30].flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + 1, ty + th / 2], [tx + cw / 2, ty + 1]]; }));
+  // the middle of the outline and of the dark line in it: 2 and 1 px wide, or 1 and 1 in a narrow column
+  const [out, line] = cw > 9 ? [1, 2.5] : [0.5, 1.5];
+  const edge = await pixels(page, [...MARKED, 30].flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + out, ty + th / 2], [tx + cw / 2, ty + out]]; }));
   R.ok(edge.slice(0, 10).every(peach) && !edge.slice(10).some(peach), `${width} · tiles: an outline round each, and round no other`, JSON.stringify(edge));
+  // the first three stand before the lip, so their colours are the tiers' own
+  const inside = await pixels(page, MARKED.slice(0, 3).flatMap((n) => { const [tx, ty, th] = tile(n); return [line, line + 1, cw / 2].map((x) => [tx + x, ty + th / 2]); }));
+  const own = (p, i) => RGB[Math.floor(i / 3)].every((v, k) => Math.abs(v - p[k]) < 12), dark = ([r, g, b]) => Math.max(r, g, b) < 40;
+  R.ok(inside.every((p, i) => (i % 3 ? own(p, i) : dark(p))), `${width} · tiles: inside it a dark line${cw > 9 ? '' : ', the two together as wide as the outline is in a wider column'}, and then the tier's own colour`, JSON.stringify([cw, inside]));
 
   await press(page, '[data-mm-stop="5"]');
   await follow(page, PAST);
@@ -956,8 +955,8 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   await page.waitForTimeout(150);
   same([(await labels(page)).all.filter((l) => l.n).map((l) => l.t).join(), (await lane(page)).at(-1)], ['1,2,3,4', '5 pending · seat 203 · block +3'], `${width} · one that is past the collar has no mark, and the lane says where it is`);
   await ctx.close();
-})));
-await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => sect(async () => {
+}));
+section(null, ...[[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => async () => {
   // and while the storm blows: the labels go with their clusters and never on to each other
   const { ctx, page } = await open(world({ rows: HEAVY }), { width, height });
   await ready(page); await cellReady(page);
@@ -967,10 +966,9 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   for (let i = 0; i < 12; i++) { await page.waitForTimeout(110); const l = await labels(page); bad.push(...crowd(l)); seen.push(l.all.filter((q) => q.n).length); where.push(l.all.filter((q) => q.n).map((q) => `${q.x} ${q.y}`).join()); }
   R.ok(bad.length === 0 && Math.min(...seen) >= 3 && new Set(where).size > 6, `${width} · storm, blowing: in 12 looks the labels move with their clusters, inside the vessel and off each other`, JSON.stringify([bad.slice(0, 3), seen, new Set(where).size]));
   await ctx.close();
-})));
+}));
 
 /* ══ §8 · the wait ════════════════════════════════════════════════════════ */
-R.group('§8 · the wait — no grain vanishes before the block, and the mined ones fly from where they stand');
 /** 48 in the next block and ten behind it; 45 leave, and the ten move up. */
 const FULL = [...rowsOf(48, 1, 1, 3000, 900_000, 'fast'), ...rowsOf(10, 2, 101, 3000, 300_000, 'normal')];
 const REST = FULL.filter((r) => r.n > 45).map((r) => ({ ...r, block: 1 }));
@@ -987,7 +985,7 @@ const skippable = (page) => page.evaluate(() => { const n = performance.now.bind
 const skip = (page, s) => page.evaluate((ms) => { window.__skip = ms; }, s * 1000);
 const hashNow = (page) => page.$eval('.mm-ves canvas', (e) => e.dataset.hash);
 const hashIs = async (page, h) => { await page.waitForFunction((h) => document.querySelector('.mm-ves canvas').dataset.hash === h, h, { timeout: 4000 }).catch(() => {}); return hashNow(page); };
-await sect(async () => {
+section('§8 · the wait — no grain vanishes before the block, and the mined ones fly from where they stand', alone(async () => {
   const w = world({ rows: FULL, mined: { [H + 1]: TOOK, [H + 2]: [id(46), id(47)] } });
   const { ctx, page } = await open(w);
   await ready(page); await cellReady(page);
@@ -1030,9 +1028,9 @@ await sect(async () => {
   await answers(page, w, 1);
   same([end, (await page.evaluate(() => [...window.__words])).filter((t) => /wait/.test(t ?? ''))], [z.hash, []], 'a block whose list comes before the pool\'s: the state never says that anything waits');
   await ctx.close();
-});
-await Promise.all([
-  sect(async () => {
+}));
+section(null,
+  moving(async () => {
     // the storm and the tiles: what waits is drawn as before, dot for dot and pixel for pixel
     const w = world({ rows: FULL });
     const { ctx, page } = await open(w);
@@ -1060,7 +1058,7 @@ await Promise.all([
     same(await says(page, 'a block took 45 · waiting for it'), 'a block took 45 · waiting for it', 'when the node already has a block that the page has not, it says so');
     await ctx.close();
   }),
-  sect(async () => {
+  moving(async () => {
     // no block comes: 55 s, then 61 s on the page's own clock
     const w = world({ rows: FULL });
     const { ctx, page } = await open(w);
@@ -1078,7 +1076,7 @@ await Promise.all([
     same([late, over, await painted(page, y), /wait/.test((await readField(page)).t.state ?? '')], [[WAIT, x.hash], y.hash, REST.map((r) => r.n).join(), false], 'no block comes: all of them still wait after 55 s, and after 61 s the field is the newest answer');
     await ctx.close();
   }),
-  sect(async () => {
+  moving(async () => {
     // where the field may not move, the newest answer is drawn
     const w = world({ rows: FULL });
     const { ctx, page } = await open(w);
@@ -1103,10 +1101,9 @@ await Promise.all([
     await r.ctx.close();
     same(got, [WAIT, x.hash, y.hash, x.hash, y.hash, y.hash, false], 'hidden, held or under reduced motion: the newest answer; in view again, those that wait are back');
   }),
-]);
+);
 
 /* ══ §9 · every state ═════════════════════════════════════════════════════ */
-R.group('§9 · every state in its own words at 1440, 1000 and 390 px; type, contrast, controls, focus');
 const PARTS = '.mm-find, .mm-ans, .mm-lane, .mm-tiers, .mm-table';
 /** The tiers' words, note and cards; the table's words, note and rows; and whether either prints a bare 0. */
 const parts = (page) => page.evaluate(() => {
@@ -1119,7 +1116,7 @@ const partsAre = async (page, want) => {
   for (let i = 0; i < 90; i++) { got = await parts(page); if (JSON.stringify(got) === JSON.stringify(want)) break; await page.waitForTimeout(50); }
   return got;
 };
-await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => sect(async () => {
+section('§9 · every state in its own words at 1440, 1000 and 390 px; type, contrast, controls, focus', ...[[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => async () => {
   const w = world({ queue: 'silent' });
   // on a fast device, so that the weather has its button at each width
   const { ctx, page, log } = await open(w, { qs: '?mm=1&tier=high', width, height });
@@ -1200,9 +1197,9 @@ await Promise.all([[1440, 900], [1000, 900], [390, 844]].map(([width, height]) =
   same([met.map((s) => s.what), met.filter((s) => !s.ok)], [['INPUT', 'BUTTON', 'mmFindTrack', 'mmTry', ...Array(5).fill(['mmLaneOpen', 'mmStop']).flat(), 'mmUnit', 'mmUnit', 'mmUnit', 'mmShape', 'mmRow', 'mmAct'], []], `${width} px: the Tab key goes from the box through the lane, where each row has its id and \`stop\`, and the tiers to one row and its button, each with a ring, in view and 24 px high or more`);
   same(stops.flatMap((s, i) => (s?.what === 'mmSkyStop' ? [[stops[i - 1]?.what, s.part.includes('mm-tiers'), s.ok]] : [])), [['mmShape', true, true]], `${width} px: and once to the weather's button, the last one of the tiers, with a ring, in view and 24 px high or more`);
   await ctx.close();
-})));
+}));
 
-await Promise.all([320, 360, 390, 728, 768, 1000].map((width) => sect(async () => {
+section(null, ...[320, 360, 390, 728, 768, 1000].map((width) => async () => {
   // as wide as they come: 146 inputs, the heaviest there can be, the dearest tier, a day old
   const wide = rowsOf(13, 1, 1, 96_844, 4_938_745, 'fastest').map((r, i) => ({ ...r, ...[{ io: [146, 16] }, { w: 149_000 }, { w: 1_533, seen: -26 * 3600 }][i % 3] }));
   const w = world({ rows: wide, tiers: tiersAt(null, 3, 1, 1) });
@@ -1229,10 +1226,10 @@ await Promise.all([320, 360, 390, 728, 768, 1000].map((width) => sect(async () =
   const under = await page.$$eval('[data-mm-tier]', (es) => es.map((e) => { const top = (s) => e.querySelector(s).getBoundingClientRect().top, g = document.createRange(); g.selectNodeContents(e.querySelector('.mm-big').firstChild); return [top('.mm-big small') >= g.getBoundingClientRect().bottom - 4, top('.mm-cost span') > top('.mm-cost') + 8].map(Number).join(''); }));
   R.ok(under.length === 4 && new Set(under).size === 1, `${width} px: the unit and the dollars stand ${under[0] === '11' ? 'under' : 'beside'} the figure in all four tiers alike`, under.join());
   await ctx.close();
-})));
+}));
 
-await Promise.all([
-  sect(async () => {
+section(null,
+  async () => {
     // the words of field.ts, whose own spelling verify-mm-model holds
     const WORDS = ['pouring', 'still · settled', 'tiles · fee order', 'paused · off-screen', 'still · reduced motion', '1,500 left · waiting for the block', 'a block took 1,500 · waiting for it'];
     const WIDTHS = [320, 345, 360, 375, 390, 430, 560, 690, 768, 830, 900, 960, 1024, 1040, 1100, 1136, 1160, 1300, 1400, 1440, 1920, 2560];
@@ -1252,8 +1249,8 @@ await Promise.all([
     }
     R.ok(moved.length === 0, `the field's head at ${WIDTHS.length} widths from 320 to 2,560 px: none of its ${WORDS.length} words changes its height or moves the switch`, moved.slice(0, 5).join(' · '));
     await ctx.close();
-  }),
-  sect(async () => {
+  },
+  async () => {
     // the word says whether the field is in view: were the head higher with one word than with the other, the field would be back in view, and out, and back
     const { ctx, page } = await open(world(), { width: 375, height: 700, touch: true });
     await cellReady(page); await settled(page);
@@ -1267,10 +1264,10 @@ await Promise.all([
     });
     R.ok(got.most <= 1 && got.words.join() === 'paused · off-screen,still · settled', 'a phone, scrolled past the field four pixels at a time: its word changes once and stands', JSON.stringify(got));
     await ctx.close();
-  }),
-]);
+  },
+);
 
-await sect(async () => {
+section(null, async () => {
   // from phone to desktop, with a sixth refused in its row: what the words stand over is out of sight as a whole
   const w = world({ rows: rowsOf(8, 1, 1, 149_400, 4_938_745, 'fastest').map((r, i) => ({ ...r, io: [146, 16], seen: i % 2 ? -26 * 3600 : -40 })) });
   const { ctx, page } = await open(w, { width: 320, height: 900 });
@@ -1307,9 +1304,8 @@ await sect(async () => {
 });
 
 /* ══ §10 · 1,500 rows ═════════════════════════════════════════════════════ */
-R.group('§10 · 1,500 rows — opened by mouse and by keyboard, and what an answer costs then');
 const MANY = rowsOf(1500, 1, 1, 150, 900_000, 'fast').map((r, i) => ({ ...r, seen: -2 * i }));
-await sect(async () => {
+section('§10 · 1,500 rows — opened by mouse and by keyboard, and what an answer costs then', alone(async () => {
   const [mouse, keys] = await Promise.all([0, 1].map(async () => { const w = world({ rows: MANY }); const o = await open(w); await ready(o.page); await cellReady(o.page); return { ...o, w }; }));
   const all = MANY.map((r) => r.n).join();
   const done = async (page) => { const t = await readTable(page); return [t.g.length, t.g[0].rows.join() === all, t.g[0].more, t.g[0].fold]; };
@@ -1357,7 +1353,9 @@ await sect(async () => {
   const rows = await rowsNow(page);
   R.ok(busy.length >= 6 && mid(0) < 50 && rows.length === 1500 && rows[0] === 90_016, `an answer with all 1,500 open holds the page up for ${mid(0)?.toFixed(0)} ms at a time (the longest stretch; the median of ${busy.length} answers, worst ${Math.max(...busy.map((b) => b[0])).toFixed(0)}), ${mid(1)?.toFixed(0)} ms in all, and the rows are up to date after ${mid(2)?.toFixed(0)} ms`, JSON.stringify([busy.map((b) => b.map((x) => Math.round(x))), rows.length, rows[0]]));
   await ctx.close();
-});
+}));
+
+await runAll(0);
 
 /* ══ §11 · hygiene ════════════════════════════════════════════════════════ */
 R.group('§11 · hygiene over every load, and nothing of its own moves');
@@ -1392,8 +1390,8 @@ await sect(async () => {
   const urls = LOGS.flatMap((l) => l.reqs).filter((u) => !u.startsWith('data:') && !u.startsWith('blob:')).map((u) => new URL(u));
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 26 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
-  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+$/, '/<height>')))].sort();
-  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, and nothing else');
+  const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+(?=\/weights$|$)/, '/<height>')))].sort();
+  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<height>/weights', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, what a block weighs that holds a tracked one, and nothing else');
   // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));

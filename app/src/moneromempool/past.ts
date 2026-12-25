@@ -286,7 +286,7 @@ export interface ChainPast {
 }
 
 /** From this height on a block was meant to take two minutes, before it one. */
-const TWO_MINUTES_FROM = 1_009_827;
+export const TWO_MINUTES_FROM = 1_009_827;
 export const targetAt = (height: number): number => (height < TWO_MINUTES_FROM ? 60 : 120);
 const reading = (t: number, height: number, difficulty: number): Reading => ({ t, height, difficulty, rate: difficulty / targetAt(height) });
 

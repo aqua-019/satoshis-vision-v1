@@ -8,8 +8,11 @@ import { MOSAIC_COLS, type Shape, type Tile } from "./insp";
 import { DASH, tierRank, type Src, type TierLabel } from "./model";
 import type { Mark } from "./who";
 
-/** What the inspector can show. `height`: the mined block whose list it was picked from. `n`: the projected block, 1 to 8. */
-export type Open = { kind: "tx"; id: string; height?: number } | { kind: "block"; height: number } | { kind: "next"; n: number };
+/**
+ * What the inspector can show. `height` of a transaction: the mined block whose list it was picked from. `hash`: the id
+ * in the address that turned out to be this block's. `n`: the projected block, 1 to 8.
+ */
+export type Open = { kind: "tx"; id: string; height?: number } | { kind: "block"; height: number; hash?: string } | { kind: "next"; n: number };
 /** `from`: what was pressed. The focus goes back to it. */
 export type OnOpen = (what: Open, from: HTMLElement) => void;
 
@@ -289,7 +292,7 @@ export function Picture({ name, label, tiles = NO_TILES, shapes = NO_SHAPES, tra
         {shapes.length ? (
           <svg viewBox={`0 0 ${MOSAIC_COLS} 1`} preserveAspectRatio="none" aria-hidden="true">
             {shapes.map((s) => (
-              <path key={s.id} data-id={s.id} data-tier={s.rank ?? "none"} data-tracked={tracked.has(s.id) ? 1 : undefined} d={pathOf(s)} />
+              <path key={s.id} data-id={s.id} data-tier={s.rank ?? "none"} data-tracked={tracked.has(s.id) ? 1 : undefined} data-on={s.id === at ? 1 : undefined} d={pathOf(s)} />
             ))}
             {/* an outline over all of them, because a later shape would lie over half of it */}
             {shapes.map((s) => (s.id === at || tracked.has(s.id) ? <path key={s.id} className="mm-ol" data-on={s.id === at ? 1 : undefined} d={pathOf(s)} /> : null))}
@@ -324,7 +327,7 @@ export function Picture({ name, label, tiles = NO_TILES, shapes = NO_SHAPES, tra
  * Writes `text()` to the clipboard, which is only made when it is pressed. `done` and `refused` are said in its place:
  * a browser can refuse.
  */
-export function Copy({ text, label = "copy", what, done = "copied", refused = "the browser refused", className = "mm-btn", name }: {
+export function Copy({ text, label = "copy", what, done = "copied", refused = "the browser refused", className = "mm-btn", name, say }: {
   text: () => string;
   label?: string;
   /** What is copied, for a label that does not say it. */
@@ -334,8 +337,14 @@ export function Copy({ text, label = "copy", what, done = "copied", refused = "t
   className?: string;
   /** For `data-mm-copy`. */
   name: string;
+  /** Reads it out in a line that many of them share. Without it this one has its own. */
+  say?: (words: string) => void;
 }) {
   const [said, setSaid] = React.useState<{ ok: boolean } | null>(null);
+  const tell = (ok: boolean) => {
+    setSaid({ ok });
+    say?.(`${label} ${what}: ${ok ? done : refused}`);
+  };
   React.useEffect(() => {
     if (!said) return;
     const t = window.setTimeout(() => setSaid(null), 4_000);
@@ -351,14 +360,14 @@ export function Copy({ text, label = "copy", what, done = "copied", refused = "t
         onClick={() => {
           const write = async () => navigator.clipboard.writeText(text());
           write().then(
-            () => setSaid({ ok: true }),
-            () => setSaid({ ok: false }),
+            () => tell(true),
+            () => tell(false),
           );
         }}
       >
         {label}
       </button>
-      <span className="mm-cs" role="status" data-ok={said ? Number(said.ok) : undefined} data-mm-copied={name}>
+      <span className="mm-cs" role={say ? undefined : "status"} data-ok={said ? Number(said.ok) : undefined} data-mm-copied={name}>
         {said ? (said.ok ? done : refused) : ""}
       </span>
     </span>

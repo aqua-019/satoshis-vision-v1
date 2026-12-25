@@ -41,6 +41,11 @@
    WHAT THEY CANNOT SEE: that the page asks, draws and stops as it should, which is
    `verify-mm-pics`'s, and how a picture looks.
 
+   Sections 49 to 51 (MM-6a, XMRIRISH-20261224-43) hold the locks that a block's weights
+   name (`track.ts`), the node's own record field by field (`given.ts`), and what the
+   page's address names and becomes (`address.ts`). The page's requests, its fold-out and
+   its history are `verify-mm-list`'s, `verify-mm-pics`'s and `verify-mm-insp`'s.
+
    Every fixture is a literal. Nothing here is random and nothing reads a clock. */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -65,7 +70,7 @@ import {
 import {
   FIND_WARNING, FIND_WORDS,
   readEntry, gaugeOf, failedWords, findHere, manyWords, noneHereWords, aheadWords, parseFoundBlock, parseChainTx, blockWords, pendingWords, chainWords,
-  laneAdd, laneSee, lastOf, askDue, laneState, measuresOf, seenAt, sightedWords, railOf, laneNews, parseRings, parseWeights,
+  laneAdd, laneSee, lastOf, askDue, laneState, lockDue, measuresOf, seenAt, sightedWords, railOf, laneNews, parseRings, parseWeights, weighedIn,
   blockFacts, confirmationsOf, droppedWords, fUTC, keepRead, lockWords, replaced,
 } from './src/moneromempool/track.ts';
 import { ATTR_FIELDS, CLAIM_FIELDS, MARK_WORDS, namesDue, parseNames, payoutWords, whoMined, whoWords } from './src/moneromempool/who.ts';
@@ -87,6 +92,8 @@ import {
   AGE_MARKS, PIC_H,
   agesArt, agesOf, agesWords, binOf, byFeeWords, fBack, feeName, fogArt, grainsOf, onScale, orbitsOf, outsArt, outsName, poolStrip, receiptArt, ringsArt, ringsName, statusArt, stripArt, stripOf,
 } from './src/moneromempool/pics.ts';
+import { givenOf, textOf } from './src/moneromempool/given.ts';
+import { addressOf, isNamed, namedIn, stepsTo } from './src/moneromempool/address.ts';
 import { CONF_UNLOCK } from './src/mempool/conf.ts';
 
 const require = createRequire(import.meta.url);
@@ -891,11 +898,17 @@ R.group('26 · find — what an entry is, and what its answer says');
   same([pendingWords(id(102), plain), pendingWords(id(201), answerOf({ model: false })), pendingWords(id(999), plain)], ['pending · seat 8 · block +2 · 190,000 pcn/wt · 30,000 wt', 'pending · seat 11 · no model · 30,000 pcn/wt · 20,000 wt', null], 'a pending one in one line, with its seat, in weight and pcn/wt');
 }
 
+/** What the page has read of mined blocks: none, or the one at `height` with the list `ids`. `got`: what came when it was asked what they weigh, which nobody has where it is undefined. */
+const READ_NONE = { blocks: new Map(), weights: new Map() }, READ_HASH = '5a'.repeat(32);
+const readOf = (height, ids, got) => ({ blocks: new Map([[height, { height, hash: READ_HASH, ids }]]), weights: new Map(got === undefined ? [] : [[READ_HASH, { at: T0, got }]]) });
+/** Its weights, with these locks: `[place, until]`, or null where the server does not say. */
+const weighed = (ids, locks) => ({ rows: ids.map((_, i) => ({ weight: 2_000 + i, fee: 4e7, inputs: 2, outputs: 2 })), locks: locks && new Map(locks), miner: { size: 90, outputs: 1 } });
+
 R.group('27 · the lane — one transaction from pending to unlocked, and one that nobody here has seen');
 {
   const none = new Map();
-  const see = (over = {}) => ({ answer: plain, at: T0, newest: H, mined: none, asked: none, ...over });
-  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
+  const see = (over = {}) => ({ answer: plain, at: T0, newest: H, mined: none, asked: none, read: READ_NONE, ...over });
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, read: READ_NONE, ...over });
   const due = (over = {}) => ({ newest: H, settled: H, now: T0, ...over });
   const A = (over = {}) => ({ at: T0, newest: H, got: 'none', busy: false, ...over });
   const at = (l, i = 0) => l[i];
@@ -909,7 +922,7 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   for (const dt of [3, 63, 64]) { said.push(laneState(at(l), undefined, say9({ now: T0 + dt, listAt: T0 + dt })).words); asks.push(askDue(at(l), undefined, due({ now: T0 + dt }))); }
   // the tip moves; the block's own list comes a moment later, and nobody is asked in between
   asks.push(askDue(at(l), undefined, due({ newest: H + 1, settled: H, now: T0 + 90 })));
-  l = laneSee(l, see({ answer: later(), newest: H + 1, mined: new Map([[H + 1, [id(7), id(101).toUpperCase()]]]) }));
+  l = laneSee(l, see({ answer: later(), newest: H + 1, mined: new Map([[H + 1, [id(7), id(101).toUpperCase()]]]), read: readOf(H + 1, [id(7), id(101)], weighed([id(7), id(101)], [])) }));
   for (let k = 1; k <= 11; k++) { said.push(laneState(at(l), undefined, say9({ newest: H + k, now: T0 + 90 + k * SP })).words); asks.push(askDue(at(l), undefined, due({ newest: H + k, settled: H + k, now: T0 + 90 + k * SP }))); }
   same(said, ['pending · seat 7 · block +2', 'left the pool · waiting for the block', 'left the pool · waiting for the block', 'left the pool · in no block seen here',
     'in 3,800,001 · 1 of 10 · ~18 min to go', 'in 3,800,001 · 2 of 10 · ~16 min to go', 'in 3,800,001 · 3 of 10 · ~14 min to go', 'in 3,800,001 · 4 of 10 · ~12 min to go', 'in 3,800,001 · 5 of 10 · ~10 min to go',
@@ -932,6 +945,11 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   // it went while nobody looked, and two blocks came: the list of the one in between is never read
   const two = { newest: H + 2, settled: H + 2, now: T0 + 140 };
   same([askDue(away(two), undefined, due({ ...two, settled: H + 1 })), askDue(away(two), undefined, due(two)), askDue(away(two), A({ at: T0 + 140, newest: H + 2 }), due({ ...two, now: T0 + 400 }))], [false, true, false], 'one that went while nobody looked is asked about once, when the newest block has been read');
+  // …unless the reader has opened the block that has it
+  const opened = readOf(H + 1, [id(7), id(101)]), [there] = laneSee([away(two)], see({ ...two, answer: later(), read: opened }));
+  same([there.height, askDue(there, undefined, due(two)), lockDue(there, undefined, opened, H + 2)?.height], [H + 1, false, H + 1], 'but one that the list of a block names, which was read since, is in that block: that is asked what it weighs, and nobody about the transaction');
+  const still = (newest) => laneSee(laneSee(laneAdd([], id(101)), see()), see({ newest, read: opened }))[0].height;
+  same([still(H), still(H + 1), still(null)], [H + 1, null, null], "that counts for one that the pool's last list still has as well, but only if the block came after that list");
 
   const back = laneSee(laneSee(laneSee(laneAdd([], id(101)), see()), see({ answer: later(), at: T0 + 3 })), see({ at: T0 + 9 }));
   R.ok(at(back).here && at(back).left === null && laneState(at(back), undefined, say9()).kind === 'pending', 'one that left and is listed again is pending again');
@@ -944,13 +962,18 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
     askDue(u, A(), due({ now: T0 + 60, newest: H + 1, settled: H })), askDue({ ...u, height: H }, A(), due({ now: T0 + 600, newest: H + 5, settled: H + 5 })),
   ], [true, false, false, false, true, false, false], 'it is asked for when it is added, then once per block that arrived and was read, never within 15 s, and not once it is found');
   // out of a block's own list: that names no lock, and neither does the pool's
-  const listed = { ...u, height: H - 3 }, next = due({ now: T0 + 60, newest: H + 1, settled: H + 1 }), own = { height: H - 3, lock: null };
-  same([
-    askDue(listed, undefined, due()), askDue(listed, A({ got: null, busy: true }), next), askDue(listed, A({ got: own }), next), askDue(listed, A({ got: 'none' }), next),
-    askDue(listed, A({ got: 'failed' }), due({ now: T0 + 60 })), askDue(listed, A({ got: 'failed' }), next), askDue({ ...listed, last: lastOf(plain, 6, H - 4) }, undefined, next),
-  ], [true, false, false, false, false, true, false], "one out of a block's list that nobody here saw pending is asked for once, for its lock, and again at the next block after a read that failed; one that was seen pending is not");
+  const next = due({ now: T0 + 60, newest: H + 1, settled: H + 1 });
+  const asks7 = (height) => {
+    const listed = { ...u, height }, own = { height, lock: null };
+    return [
+      askDue(listed, undefined, due()), askDue(listed, A({ got: null, busy: true }), next), askDue(listed, A({ got: own }), next), askDue(listed, A({ got: 'none' }), next),
+      askDue(listed, A({ got: 'failed' }), due({ now: T0 + 60 })), askDue(listed, A({ got: 'failed' }), next), askDue({ ...listed, last: lastOf(plain, 6, H - 4) }, undefined, next),
+    ];
+  };
+  same(asks7(H - 800), [true, false, false, false, false, true, false], "one out of an old block's list that nobody here saw pending is asked for once, for its lock, and again at the next block after a read that failed; one that was seen pending is not");
+  same(asks7(H - 3), Array(7).fill(false), 'and out of the list of one of the newest 720 blocks it is never asked for: what that block weighs says the same, and names no transaction');
   const st = (asked, over) => laneState(u, asked, say9(over)).words;
-  const inPool = { height: null, bytes: 1536, fee: 30_779_904, inputs: 2, outputs: 2, received: T0 - 200, coinbase: false, lock: null };
+  const inPool = { height: null, bytes: 1536, fee: 30_779_904, inputs: 2, outputs: 2, received: T0 - 200, coinbase: false, lock: 0 };
   same([st(undefined), st(A({ got: null, busy: true })), st(A()), st(A({ got: 'failed' })), st(A({ got: inPool }))], ['asking the node', 'asking the node', "not in this node's pool", 'the read failed · asked again at the next block', 'pending · not in the list here'], 'a 404 is `not in this node\'s pool`, and a read that failed is not');
   const found = laneSee([u], see({ asked: new Map([[u.id, A({ got: { ...inPool, height: H - 2 } })]]) }));
   R.ok(at(found).height === H - 2 && laneState(at(found), undefined, say9()).words === 'in 3,799,998 · 3 of 10 · ~14 min to go', "the height it is told is kept, and counted from the newest one", laneState(at(found), undefined, say9()).words);
@@ -962,7 +985,8 @@ R.group('27 · the lane — one transaction from pending to unlocked, and one th
   // MM-5: a 0 says that somebody looked
   const conf = (t, a, over) => { const s = laneState(t, a, say9(over)); return [s.conf, railOf(t, s, true, CONF_UNLOCK).count]; };
   same([conf(u), conf(u, A({ got: null, busy: true })), conf(u, A({ got: 'failed' })), conf(held, undefined, { unlisted: 'no pool list for over 150 s' })], Array(4).fill([null, '—/10']), 'where nobody has looked yet, where the read failed, and where the pool list has expired, its confirmations are an em-dash');
-  same([conf(u, A()), conf(u, A({ got: inPool })), conf(held), conf(gone, A(), { now: T0 + 31 })], Array(4).fill([0, '0/10']), 'one that a node was asked about, that is in the pool, or that just left it, has none');
+  same([conf(u, A()), conf(u, A({ got: inPool })), conf(held)], Array(3).fill([0, '0/10']), 'one that a node was asked about, or that is in the pool, has none');
+  same([conf(gone, A(), { now: T0 + 31 }), conf(away(), undefined, { now: T0 + 64, listAt: T0 + 64 })], Array(2).fill([null, '—/10']), 'one that has left it has an em-dash until somebody finds its block: while that is waited for, and after');
   same([undefined, A({ at: T0 - 900, newest: H - 3 })].flatMap((a) => [H, H + 1, H + 7].map((k) => askDue(held, a, due({ newest: k, settled: k, now: T0 + 900 })))), Array(6).fill(false), 'and nobody is asked: not while the last list had it, however old that is, and however many blocks came');
   // tracked from the rows on show, while the newest answer no longer had it
   const late = at(laneSee(laneAdd([], id(101), lastOf(plain, 6, H)), see({ answer: later(), at: T0 + 5 })));
@@ -1159,8 +1183,8 @@ R.group('31 · two blocks at once, and whose height counts');
   same([...course.map((c) => lane(c)), lane(course[3], { listAt: T0 }), lane(course[1], { now: T0 + 61 }), lane(b(null, H, H)), lane(b(null, H + 1, H + 1))], [WAITS, WAITS, WAITS, NONE, WAITS, NONE, WAITS, NONE], 'the lane and the inspector wait for one that left by the same rule');
 
   same([confirmationsOf(H, H), confirmationsOf(H - 9, H), confirmationsOf(H + 1, H), confirmationsOf(H, null)], [1, 10, null, null], 'confirmations count from the block list, and a height it has not reached has none');
-  const t = (height) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock: null });
-  const st = (height, newest) => laneState(t(height), undefined, { newest, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0 });
+  const t = (height) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock: 0 });
+  const st = (height, newest) => laneState(t(height), undefined, { newest, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, read: READ_NONE });
   same([st(H, H).words, st(H + 3, H).words, st(H + 3, H).kind, railOf(t(H + 3), st(H + 3, H), true, CONF_UNLOCK).count, st(H, null).words], ['in 3,800,000 · 1 of 10 · ~18 min to go', 'in 3,800,003 · — of 10', 'mined', '—/10', 'in 3,800,000 · — of 10'], 'one mined above the block list is mined, with an em-dash for its confirmations');
   const B = { height: H + 3, hash: HASH, tx_count: 1, tx_hashes: [id(1)], block_weight: 9_000, timestamp: T0 - 5 };
   same([blockWords(parseFoundBlock(B, H + 3), H, T0), chainWords(parseChainTx({ txid: id(1), confirmed: true, block_height: H + 3, blob_size: 1500, fee: 30_000_000, input_count: 1, output_count: 2 }, id(1)), H)], ['block 3,800,003 · — confirmations · 1 tx · 9.0 KB · 5 s ago', 'mined in 3,800,003 · — confirmations · 1 in · 2 out · 1,500 B · 20,000 pcn/B'], "find's line says the same of a block or a transaction up there");
@@ -1177,15 +1201,15 @@ R.group('32 · the inspector: a transaction — what it still needs, its slots, 
   same([[13, 80], [40, 300], [765, 1748], [95, 300], [11_000, 18_000], [260_000, 350_000]].map(([a, z]) => fBand(a, z)), ['13–80 s', '40 s–5 min', '13–29 min', '2–5 min', '3–5 h', '3–4 d'], 'and a span of two, in one unit where it can be');
 
   const at = { newest: H, now: T0, ref: SP, modelled: true };
-  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
-  const pend = (n) => laneSee(laneAdd([], id(n)), { answer: plain, at: T0, newest: H, mined: new Map(), asked: new Map() })[0];
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, read: READ_NONE, ...over });
+  const pend = (n) => laneSee(laneAdd([], id(n)), { answer: plain, at: T0, newest: H, mined: new Map(), asked: new Map(), read: READ_NONE })[0];
   const un = (t, over = {}, s = {}) => { const u = unlockOf(t, laneState(t, undefined, say9(over)), { ...at, ...over, ...s }); return [u.needs, u.at, u.when, u.span]; };
-  const mined1 = (height, lock = null) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock });
+  const mined1 = (height, lock = 0) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock });
   // 10 blocks of 123 s are 1,230 s; the tenth part of them is by 772 s, nine tenths by 1,748 s
   same([un(pend(1)), un(pend(101)), un(pend(201))], [['10 blocks', '#3,800,010', '~20 m 30 s', '13–29 min'], ['11 blocks', '#3,800,011', '~22 m 33 s', '14–32 min'], ['18 or more', '—', '—', '—']], 'pending: ten blocks counted from the one it is projected into, and no date past the eighth');
   same([un(mined1(H)), un(mined1(H - 8)), un(mined1(H - 9)), un(mined1(H + 3))], [['9 blocks', '#3,800,009', '~18 m 27 s', '11–27 min'], ['1 block', '#3,800,001', '~2 m 03 s', '13 s–5 min'], ['done', '#3,800,000', 'now', '—'], ['—', '#3,800,012', '—', '—']], 'mined: what is left of ten, down to the last one; unlocked; and one above the block list');
   same([un(mined1(H - 20, H + 40)), un(mined1(H - 20, T0 + 12 * 86_400)), un(mined1(H - 20, T0 - 5))], [['39 blocks', '#3,800,039', '~1 h 20 m', '64–97 min'], ['its date', '—', 'in 12 d', '—'], ['done', '#3,799,989', 'now', '—']], 'a lock of its own is kept to: a height, a date, and one that is over');
-  same([pend(1), mined1(H - 8), mined1(H - 9), mined1(H - 99), mined1(H + 3)].map((t) => un(t, {}, { unread: true })), [['10 blocks', '#3,800,010', '~20 m 30 s', '13–29 min'], ['1 or more', '#3,800,001', '~2 m 03 s', '13 s–5 min'], ['—', '—', '—', '—'], ['—', '—', '—', '—'], ['—', '#3,800,012', '—', '—']], 'while nobody has read whether it has one, a mined one needs so many or more, and once ten are there nothing is said');
+  same([pend(1), mined1(H - 8, null), mined1(H - 9, null), mined1(H - 99, null), mined1(H + 3, null)].map((t) => un(t)), [['10 blocks', '#3,800,010', '~20 m 30 s', '13–29 min'], ['1 or more', '#3,800,001', '~2 m 03 s', '13 s–5 min'], ['—', '—', '—', '—'], ['—', '—', '—', '—'], ['—', '#3,800,012', '—', '—']], 'while nobody has read whether it has one, a mined one needs so many or more, and once ten are there nothing is said');
   same([un(pend(1), { unlisted: 'the pool read failed' }), un(pend(1), {}, { modelled: false }), un(pend(1), { ref: null })], [['—', '—', '—', '—'], ['—', '—', '—', '—'], ['10 blocks', '#3,800,010', '—', '—']], 'without a current list, or without a model, nothing is said; without a time a block, no time');
 
   const slots = (t, over = {}, modelled = true) => slotsOf(t, laneState(t, undefined, say9(over)), CONF_UNLOCK, modelled).map((s) => `${s.state || '.'}${s.label}`).join(' ');
@@ -1197,7 +1221,7 @@ R.group('32 · the inspector: a transaction — what it still needs, its slots, 
   same([slots(mined1(H - 20, H + 40)), slots(mined1(H - 20, T0 + 9e6))], ['on on on cur . . . . . .', 'cur . . . . . . . . .'], 'a longer lock: a slot per tenth of it, 21 of 60 fill three, and none has a height, for it stands for several; a date fills none');
 
   same([fExact(6e11), fExact(600_012_300_000), fExact(1e12), fExact(0), fExact(1), fExact(12_345_678_900_000)], ['0.6', '0.6000123', '1', '0', '0.000000000001', '12.3456789'], 'an amount with every decimal it has, and no zero after the last');
-  same([lockWords(null), lockWords(H + 40), lockWords(T0), lockWords(2 ** 64), fUTC(T0)], ['none', 'until block 3,800,040', 'until 2027-01-15 08:00:00 UTC', 'for good', '2027-01-15 08:00:00 UTC'], 'a lock in words: a height, a date, for good');
+  same([lockWords(null), lockWords(0), lockWords(H + 40), lockWords(T0), lockWords(2 ** 64), fUTC(T0)], ['none', 'none', 'until block 3,800,040', 'until 2027-01-15 08:00:00 UTC', 'for good', '2027-01-15 08:00:00 UTC'], 'a lock in words: none, a height, a date, for good');
   same([seatWords(plain, id(101)), seatWords(answerOf({ truncated: true }), id(1)), seatWords(plain, id(999)), rctWords(6), rctWords(5), rctWords(99), rctWords(null)], ['seat 7 of 12', 'seat 1 of 4,200', '', 'CLSAG · Bulletproofs+', 'CLSAG · Bulletproofs', '', ''], 'its seat is among everything pending, and a signature type nobody knows is not named');
 
   const art = funnelOf([16, 11], 2);
@@ -1223,12 +1247,12 @@ R.group('32 · the inspector: a transaction — what it still needs, its slots, 
   // what one read of a transaction brings
   const K = (n) => (0xe0000000 + n).toString(16).repeat(8);
   const tx = parseChainTx({ txid: id(9), confirmed: true, block_height: H, rct_type: 6, unlock_time: 0, inputs: [{ key_image: K(1).toUpperCase(), ring_member_count: 16 }, { key_image: 'zz' }], outputs: [{ stealth_key: K(2), view_tag: 'A7' }, 7], extra_hex: `01${K(3)}` }, id(9));
-  same([tx.spends, tx.outs, tx.rct, tx.lock, tx.pub], [[{ ring: 16, image: K(1) }, { ring: null, image: null }], [{ key: K(2), tag: 'a7' }], 6, null, K(3)], 'its key images, its one-time keys and view tags, its signature type and its public key; what cannot be read is nothing');
+  same([tx.spends, tx.outs, tx.rct, tx.lock, tx.pub], [[{ ring: 16, image: K(1) }, { ring: null, image: null }], [{ key: K(2), tag: 'a7' }], 6, 0, K(3)], 'its key images, its one-time keys and view tags, its signature type and its public key; what cannot be read is nothing');
   const pub = (extra) => parseChainTx({ txid: id(9), confirmed: true, block_height: H, extra_hex: extra }, id(9)).pub;
   same([pub(`020901${'11'.repeat(8)}01${K(3)}`), pub(`0321${'00'}${'22'.repeat(32)}01${K(3)}`), pub(`0402${K(4)}${K(5)}01${K(3)}`), pub(`01${K(3).slice(2)}`), pub(`ff01${K(3)}`), pub(''), pub(null)], [K(3), K(3), K(3), null, null, null, null], 'the public key is found behind a nonce, a merge mining tag and more keys, and not guessed behind anything else');
   const t0 = { ...mined1(H), lock: null };
-  const told = (lock, height = H) => laneSee([t0], { answer: null, at: T0, newest: H, mined: new Map(), asked: new Map([[id(1), { at: T0, newest: H, busy: false, got: parseChainTx({ txid: id(1), confirmed: true, block_height: height, unlock_time: lock }, id(1)) }]]) })[0].lock;
-  same([told(H + 60), told(H + 60, H - 1), told(0)], [H + 60, null, null], "a lock that is read after its block's list named it still counts");
+  const told = (lock, height = H) => laneSee([t0], { answer: null, at: T0, newest: H, mined: new Map(), read: READ_NONE, asked: new Map([[id(1), { at: T0, newest: H, busy: false, got: parseChainTx({ txid: id(1), confirmed: true, block_height: height, unlock_time: lock }, id(1)) }]]) })[0].lock;
+  same([told(H + 60), told(H + 60, H - 1), told(0)], [H + 60, H + 60, 0], "a lock that is read after its block's list named it still counts, whatever block it is told with, and so does that it has none");
 }
 
 R.group('33 · the inspector: a mined block — its facts, its reward, its mosaic');
@@ -1658,6 +1682,12 @@ R.group('42 · the ring members — what is read of them, and how old they are')
   const lots = { heights: Array(32).fill([H - 5, H - 9]), cut: true };
   same([agesOf(lots, Array(146).fill(2), H, null)?.length, agesOf(lots, Array(33).fill(2), H, null)?.length, agesOf(lots, Array(32).fill(2), H, null)?.length, agesOf({ ...lots, heights: lots.heights.slice(1) }, Array(146).fill(2), H, null)], [32, 32, 32, null], 'of 146 inputs the first 32 are read');
 
+  // block 1,009,827 is the first that came after two minutes, and not after one
+  const fork = 1_009_827, then = 3_835_080, over = { heights: [[219_873, fork - 2, fork, fork + 2, 3_000_000, then - 9]], cut: false };
+  const long = agesOf(over, [6], then, null)[0];
+  same([long, long.map((a) => ((a * 2) / 1440).toFixed(1))], [[3_220_230, 2_825_254, 2_825_253, 2_825_251, 835_080, 9], ['4472.5', '3924.0', '3924.0', '3924.0', '1159.8', '0.0']], 'an age is told in blocks of two minutes: those before block 1,009,827 took one, so two of them count as one, and those since count as before');
+  R.ok(near(long[0] / 720, 4_482, 45) && fBack(long[0]) === '12.3 y', "so a member from block 219,873 is within 1 % of the 4,482 days that its block's own time gives on 24 Dec 2026", say([long[0] / 720, fBack(long[0])]));
+
   // the half-decades by hand: 1, 3.2, 10, 31.6, 100, 316.2 …
   same([1, 3, 4, 9, 10, 31, 32, 99, 100, 316, 317, 999, 1_000, 2_190_221, 9_999_999, 10_000_000, 90_000_000].map(binOf), [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 12, 13, 13, 13], 'fourteen half-decades of blocks, and what is past the last one is in it');
   R.ok([...AGES16, 1, 10_000_000].every((a) => near(onScale(a), decades(a), 1e-12)) && onScale(3e8) === 1 && AGE_MARKS.map((m) => m.name).join() === '1 d,1 y' && near(AGE_MARKS[0].at, decades(720), 1e-12) && near(AGE_MARKS[1].at, decades(365 * 720), 1e-12), 'the scale goes over seven decades, with a mark at the 720 blocks of a day and the 262,800 of a year', say(AGE_MARKS));
@@ -1744,9 +1774,9 @@ R.group('44 · status, the observer and the outputs');
   const art = (parts, hard = parts / 10, done = false, of = id(1)) => statusArt(of, { parts, hard, done }, w, h);
   // the ring begins 29.6 px from the middle, and no dust comes as far
   same([0, 3, 9, 10].map((n) => WHILE.map((t) => lit(laid(art(n), t)).join('|')).filter((x, i, a) => a.indexOf(x) === i)), [['|0123456789'], ['012|3456789'], ['012345678|9'], ['0123456789|']], 'a ring of ten parts: as many are lit as are filled, from the top on, and they stay where they are while the dust goes round');
-  const pend = (n) => laneSee(laneAdd([], id(n)), { answer: plain, at: T0, newest: H, mined: new Map(), asked: new Map() })[0];
-  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, ...over });
-  const mined1 = (height, lock = null) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock });
+  const pend = (n) => laneSee(laneAdd([], id(n)), { answer: plain, at: T0, newest: H, mined: new Map(), asked: new Map(), read: READ_NONE })[0];
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, read: READ_NONE, ...over });
+  const mined1 = (height, lock = 0) => ({ n: 1, id: id(1), last: null, here: false, left: null, height, lock });
   const filled = (t, over) => filledOf(laneState(t, undefined, say9(over)), CONF_UNLOCK);
   same([filled(pend(1)), filled(mined1(H - 2)), filled(mined1(H - 9)), filled(mined1(H - 300)), filled(mined1(H - 20, H + 40)), filled(mined1(H - 20, T0 + 9e6))], [0, 3, 10, 10, 3, 0], '0, 3 and 10 of 10 fill as many; of a longer lock a part is a tenth, and 21 of 60 fill three; a date fills none');
   same([filled(pend(1), { unlisted: 'the pool read failed' }), filled(mined1(H + 3)), filled({ ...mined1(null), n: 2 })], [0, 0, 0], 'and where the number is an em-dash, no part is filled');
@@ -1819,7 +1849,7 @@ R.group('46 · what a block weighs — by whose rows, to the byte, and the squar
   const rows = [[1_800, 18_000, 18_000 * 80_000, 1, 2], [40_000, 40_000, 40_000 * 9_000, 2, 2], [28_000, 30_000, 30_000 * 900_000, 9, 16]];
   const raw = (over = {}) => ({ height: H, hash: HASH, block_weight: 117_000, fields: ['size', 'weight', 'fee', 'inputs', 'outputs'], rows, miner: { size: 29_000, outputs: 740 }, ...over });
   const w = parseWeights(raw(), block);
-  same(w, { rows: [{ weight: 18_000, fee: 144e7, inputs: 1, outputs: 2 }, { weight: 40_000, fee: 36e7, inputs: 2, outputs: 2 }, { weight: 30_000, fee: 27e9, inputs: 9, outputs: 16 }], miner: { size: 29_000, outputs: 740 } }, "a row for each id, in the block's own order, and the miner's own transaction");
+  same(w, { rows: [{ weight: 18_000, fee: 144e7, inputs: 1, outputs: 2 }, { weight: 40_000, fee: 36e7, inputs: 2, outputs: 2 }, { weight: 30_000, fee: 27e9, inputs: 9, outputs: 16 }], locks: null, miner: { size: 29_000, outputs: 740 } }, "a row for each id, in the block's own order, and the miner's own transaction");
   const at = (i, k, v) => raw({ rows: rows.map((r, j) => (j === i ? r.map((x, m) => (m === k ? v : x)) : r)) });
   const bad = {
     'another hash': raw({ hash: 'cd'.repeat(32) }), 'no hash': raw({ hash: null }), 'a row missing': raw({ rows: rows.slice(1) }), 'a row missing, and its weight with it': raw({ rows: rows.slice(1), block_weight: 99_000 }), 'a row too many': raw({ rows: [...rows, rows[0]] }), 'two of them as one, as heavy as both': raw({ rows: [rows[0], [68_000, 70_000, 70_000 * 80_000, 11, 18]] }), 'other fields': raw({ fields: ['weight', 'size', 'fee', 'inputs', 'outputs'] }),
@@ -1869,7 +1899,7 @@ R.group("47 · since when it waits — the recorder's word, and which of three i
   same([ans({ 2: T0 - 60, 3: null }, 'node'), ans({ 2: null, 3: null })].map((x) => oldestSeen(run([[T0, x, first]])[0])), [null, { at: T0 - 300, longer: true }], "nor does it stand for a time that the node left out: then the oldest is not known, where with the recorder's own times it is so old, or older");
   same([[1, 2], [2, 1]].map((ns) => oldestSeen({ ...ans({ 1: null, 2: null }), rows: ns.map((n) => ({ ...row(n, 1, 3_000, 900), seen: T0 - 500, longer: n === 1 })) })), Array(2).fill({ at: T0 - 500, longer: true }), 'of two that are as old, the one that may be older decides, in whatever order they come');
 
-  const listed = (n, a) => laneSee(laneAdd([], id(n)), { answer: a, at: T0, newest: H, mined: new Map(), asked: new Map() })[0];
+  const listed = (n, a) => laneSee(laneAdd([], id(n)), { answer: a, at: T0, newest: H, mined: new Map(), asked: new Map(), read: READ_NONE })[0];
   const [known] = run([[T0, ans({ 1: null, 2: null, 3: null }), first]]);
   const lane = (t, asked, f = first) => sightedWords(t, asked, T0, f);
   same([1, 2, 3].map((n) => lane(listed(n, known))), ['seen here 2 h ago or longer', 'seen here 5 m ago', 'seen here —'], 'the lane says the same');
@@ -1903,6 +1933,83 @@ R.group('48 · the strata: the way of the one that was tracked last');
   same(said, [['tracked 2 · seen → now', Math.round((890 - (22 * 7.2 + 8)) / 2)], ['tracked 2 · seen → mined', Math.round((780 - (24 * 7.2 + 8)) / 2)], ['tracked 2 · seen → mined', null], ['tracked 2 · seen → left', Math.round((400 - (23 * 7.2 + 8)) / 2)]], 'its words stand in the middle of it, and only of one that is longer than 150 px');
   same([stayOf(2, { at: T0 - 3_600, longer: false }, mined(40), T0, 3_600, 600, 190).left, stayOf(2, { at: T0 - 3_600, longer: false }, null, T0, 3_600, 340, 170)?.left], [190, null], "and beside the median's where those stand as low; without room for both they are left out");
   same([stayWords(2, { at: T0 - 57 * min, longer: false }, mined(39)), stayWords(1, { at: T0 - 57 * min, longer: true }, null), stayWords(3, { at: T0 - 57 * min, longer: false }, { t: T0 - 60, how: 'last list' }), stayWords(3, { at: T0 - 57 * min, longer: false }, { t: T0 - 60, how: 'left' })], ['Tracked 2: first seen 07:03, mined 07:21', 'Tracked 1: first seen 07:03 or before, pending now', 'Tracked 3: first seen 07:03, in the last list 07:59', 'Tracked 3: first seen 07:03, left 07:59'], 'and in words, for a reader who does not see it');
+}
+
+/* ══ 49-51 · the locks, the record and the address (MM-6a) ════════════════ */
+
+R.group('49 · whether one has a lock of its own — by its record, or by its block and then in the same words');
+{
+  const none = new Map(), ids = [id(7), id(101), id(8)], M = H - 2, L = 1;
+  const block = { height: M, hash: HASH, txs: 3, weight: 90_000, ids };
+  const raw = (over) => ({ height: M, hash: HASH, block_weight: 90_000, fields: ['size', 'weight', 'fee', 'inputs', 'outputs'], rows: ids.map(() => [9_970, 10_000, 1e8, 2, 2]), miner: { size: 60_000, outputs: 1 }, ...over });
+  const locksOf = (locks) => { const w = parseWeights(raw(locks === undefined ? {} : { locks }), block); return w ? w.locks && [...w.locks] : 'no answer'; };
+  same([locksOf([]), locksOf([[1, M + 60]]), locksOf([[2, T0 + 9e6], [0, 7]])], [[], [[1, M + 60]], [[2, T0 + 9e6], [0, 7]]], 'the server names those of a block that have a lock, by their place in it; an empty list says that none has');
+  const bad = { 'null': null, 'left out': undefined, 'no list': {}, 'a place past the last': [[3, 9]], 'a place below the first': [[-1, 9]], 'half a place': [[0.5, 9]], 'a lock of 0': [[1, 0]], 'a lock in quotes': [[1, '9']], 'one past what a number holds, for which the server says null itself': [[1, 2 ** 64]], 'no lock': [[1]], 'more than the two': [[1, 9, 9]], 'a row that is none': [[1, 9], null], 'one of them twice': [[1, 9], [1, 12]] };
+  same(Object.entries(bad).filter(([, x]) => locksOf(x) !== null).map(([k]) => k), [], 'and with anything else nobody can say of any of them that it has none, while what they weigh still counts');
+
+  const see = (over = {}) => ({ answer: null, at: T0, newest: H, mined: none, asked: none, read: READ_NONE, ...over });
+  const say9 = (over = {}) => ({ newest: H, tip: null, settled: null, now: T0, unlock: CONF_UNLOCK, ref: SP, unlisted: '', listAt: T0, read: READ_NONE, ...over });
+  const A = (over = {}) => ({ at: T0, newest: H, got: 'none', busy: false, ...over });
+  const t = { n: 1, id: ids[L], last: null, here: false, left: null, height: M, lock: null };
+  /** With that read of its block: the lock it has, and the words at its third confirmation and at its eleventh. */
+  const words = (read, asked) => { const [x] = laneSee([t], see({ read, asked: asked ? new Map([[t.id, asked]]) : none })); return [x.lock, ...[H, H + 8].map((newest) => laneState(x, asked, say9({ newest, read })).words)]; };
+  const open = (why) => [null, `in 3,799,998 · 3 of 10 · its lock ${why}`, `in 3,799,998 · 10 of 10 · its lock ${why}`];
+  const free = [0, 'in 3,799,998 · 3 of 10 · ~14 min to go', 'unlocked · in 3,799,998'];
+  same([words(readOf(M, ids)), words(readOf(M, ids, null)), words(READ_NONE, A({ got: null, busy: true }))], Array(3).fill(open('is being read now')), 'while its block, or its own record, is being read, it has so many of ten and no more, and is not unlocked');
+  same([words(readOf(M, ids, 'failed')), words(readOf(M, ids, 'none')), words(readOf(M, ids, weighed(ids, null))), words(READ_NONE, A({ got: 'failed' }))], Array(4).fill(open('could not be read')), 'where nobody could read it, that is said instead, before ten and after');
+  same([words(READ_NONE), words(readOf(M, [id(7), id(8)]))], Array(2).fill(open('was not read here')), 'and where nobody has its block, or the block does not name it, it was not read here');
+  same([words(readOf(M, ids, weighed(ids, []))), words(readOf(M, ids, weighed(ids, [[0, M + 900], [2, M + 60]]))), words(READ_NONE, A({ got: { height: M, lock: 0 } }))], Array(3).fill(free), 'one that has none is counted to ten and is unlocked then, whoever said so: its block, also where others in it have one, or its own record');
+  const own = (over) => A({ got: parseChainTx({ txid: t.id, confirmed: true, block_height: M, ...over }, t.id) });
+  same([{}, { unlock_time: null }, { unlock_time: '0' }, { unlock_time: -1 }].map((x) => [words(READ_NONE, own(x)), words(readOf(M, ids, weighed(ids, [])), own(x))]), Array(4).fill([open('could not be read'), free]), 'its own record can also leave out whether it has one: then that is not known by it, and it is unlocked only where its block says that it has none');
+  same([words(readOf(M, ids, weighed(ids, [[L, M + 60]]))), words(READ_NONE, A({ got: { height: M, lock: M + 60 } })), words(readOf(M, ids, weighed(ids, [[L, T0 + 12 * 86_400]])))], [...Array(2).fill([M + 60, 'in 3,799,998 · 3 of 60 · ~117 min to go', 'in 3,799,998 · 11 of 60 · ~100 min to go']), [T0 + 12 * 86_400, 'in 3,799,998 · 3 confirmations · locked for 12 d', 'in 3,799,998 · 11 confirmations · locked for 12 d']], 'one that has a lock is counted to it, or held by its date, by its block as by its own record');
+  const rail = (read, newest = H + 8) => { const [x] = laneSee([t], see({ read })), s = laneState(x, undefined, say9({ newest, read })), r = railOf(x, s, true, CONF_UNLOCK); return [s.kind, r.ticks, r.count, slotsOf(x, s, CONF_UNLOCK, true).map((k) => k.state).join(), filledOf(s, CONF_UNLOCK)]; };
+  same([rail(readOf(M, ids, 'failed')), rail(readOf(M, ids, weighed(ids, [])))], [['mined', 10, '10/10', Array(10).fill('on').join(), 10], ['unlocked', 10, 'unlocked', Array(10).fill('done').join(), 10]], 'in the pictures as well: ten ticks and ten slots, and `unlocked` on neither');
+
+  const dueOf = (over, read = readOf(M, ids), asked, newest = H) => lockDue({ ...t, ...over }, asked, read, newest)?.height ?? null;
+  same([dueOf(), dueOf({ n: 0 }), dueOf({ last: lastOf(plain, 6, H - 4) }), dueOf({}, readOf(M, ids), A({ got: 'failed' }))], Array(4).fill(M), 'the block is asked what its transactions weigh because of one that is tracked, or only open, whether it was seen pending or not');
+  same([dueOf({ lock: 0 }), dueOf({ lock: M + 60 }), dueOf({ height: null }), dueOf({}, readOf(M, ids, null)), dueOf({}, readOf(M, ids, 'failed')), dueOf({}, readOf(M, ids, weighed(ids, null))), dueOf({}, READ_NONE), dueOf({}, readOf(M, [id(7)])), dueOf({}, readOf(M, null)), dueOf({}, readOf(M, ids), A({ got: null, busy: true })), dueOf({}, readOf(M, ids), undefined, null)], Array(11).fill(null), 'but once, whatever comes back; and not for a lock that is known, one that is in no block, a block that nobody has or whose list does not name it, nor while its own record is on its way');
+  const both = [0, 1, 718, 719, 720, 721, 5_000].map((back) => { const x = { ...t, height: H - back }; return [lockDue(x, undefined, readOf(H - back, ids), H) !== null, askDue(x, undefined, { newest: H, settled: H, now: T0 })]; });
+  same(both, [...Array(4).fill([true, false]), ...Array(3).fill([false, true])], 'of the newest 720 blocks the block is asked, and further back, where it cannot say, the transaction: always one of the two, and never both');
+
+  same([weighedIn(t, readOf(M, ids, weighed(ids, null)))?.weight, weighedIn(t, readOf(M, ids, 'failed')), weighedIn(t, readOf(M, ids, null)), weighedIn({ ...t, id: id(9) }, readOf(M, ids, weighed(ids, [])))], [2_001, null, null, null], 'and what it weighs is then said by its own row there');
+
+  // seen while it was pending: its record was read, and has a lock
+  const early = (lock) => laneSee(laneAdd([], id(101)), { ...see({ answer: plain }), asked: new Map([[id(101), A({ got: { height: null, bytes: 1536, fee: 1, inputs: 2, outputs: 2, received: null, coinbase: false, lock } })]]) })[0];
+  const line = (x) => { const s = laneState(x, undefined, say9()); return [s.words, s.conf, s.need]; };
+  same([line(early(H + 102)), line(early(null)), line(laneSee(laneAdd([], id(101)), see({ answer: plain }))[0])], [['pending · seat 7 · block +2', 0, 100], ['pending · seat 7 · block +2', 0, 10], ['pending · seat 7 · block +2', 0, 10]], 'one whose record was read while it is pending already needs what its lock says, counted from the block it is projected into');
+
+  const news = (read) => { const [x] = laneSee([t], see({ read })); return laneNews(new Map([[t.id, 'pending']]), [{ n: 1, id: t.id, state: laneState(x, undefined, say9({ read })) }]); };
+  same([news(readOf(M, ids)), news(readOf(M, ids, null)), news(readOf(M, ids, 'failed')), news(readOf(M, ids, weighed(ids, [])))], ['', '', 'tracked 1: in 3,799,998 · 3 of 10 · its lock could not be read', 'tracked 1: in 3,799,998 · 3 of 10 · ~14 min to go'], 'that it is mined is announced once, with what was read of its lock, and not before');
+}
+
+R.group("50 · the node's own record — field by field, and as it came");
+{
+  const K = (n) => (0xe0000000 + n).toString(16).repeat(8);
+  const raw = { txid: id(9), version: 2, rct_type: 6, blob_size: 2_348, fee: 46_960_000, unlock_time: 0, inputs: [{ key_image: K(1), ring_member_count: 3, key_offsets: [90_000_000, 0, 12] }, { key_image: K(2), ring_member_count: 16, key_offsets: [] }], outputs: [{ stealth_key: K(3), view_tag: 'a7' }, { stealth_key: K(4), view_tag: null }], extra_hex: `01${K(5)}`, note: 'nobody expects this one' };
+  same(givenOf(raw), { version: 2, type: 6, bytes: 2_348, fee: 46_960_000, lock: 0, inputs: [{ image: K(1), size: 3, offsets: [90_000_000, 0, 12] }, { image: K(2), size: 16, offsets: [] }], outputs: [{ key: K(3), tag: 'a7' }, { key: K(4), tag: null }], extra: `01${K(5)}` }, 'each field is what the answer says, and a 0 is a 0');
+  const empty = { version: null, type: null, bytes: null, fee: null, lock: null, inputs: [], outputs: [], extra: null };
+  same([givenOf({}), givenOf(null), givenOf({ version: '2', fee: null, inputs: 7, outputs: null, extra_hex: '' })], [empty, empty, empty], 'what it does not say is nothing, and no zero');
+  same(givenOf({ inputs: [null, { key_image: '', ring_member_count: '16', key_offsets: [1, '2'] }], outputs: [{}] }), { ...empty, inputs: [{ image: null, size: null, offsets: [] }, { image: null, size: null, offsets: [] }], outputs: [{ key: null, tag: null }] }, 'and one input or output of which it says nothing still has its place, so that the count is right');
+  same([JSON.parse(textOf(raw)), textOf(raw).split('\n').length > 20], [raw, true], 'the answer itself is all of it, with every field that nobody expects, on lines of its own');
+}
+
+R.group('51 · the address — what it names, and what becomes of it');
+{
+  const X = id(0xabc), at = (pathname, search = '', hash = '') => ({ pathname, search, hash }), M = '/live/mempool', tx = { kind: 'tx', id: X }, block = (height) => ({ kind: 'block', height });
+  same([at(M), at(M, '?mm=1'), at(M, `?mm=1&tx=${X}`), at(M, '?mm=1&block=3700120'), at(`${M}/tx/${X}`, '?mm=1'), at(M, `?block=5&tx=${X.toUpperCase()}`), at(`${M}/tx/${X}/`, `?tx=${id(1)}&block=5`)].map(namedIn), [null, null, tx, block(3_700_120), tx, tx, tx], 'it names a transaction, by its key or in its path, or a block; and a transaction goes before a block');
+  same([at(M, '?tx=abc&block=5'), at(M, `?tx=${X}0&block=5`), at(`${M}/tx/abc`, `?tx=${X}`), at(`${M}/tx/abc`, '?block=5'), at(M, '?tx=&block=5')].map(namedIn), [block(5), block(5), tx, block(5), block(5)], 'a malformed one counts as not there: the next one that is well-formed is opened');
+  same(['', 'x', '-1', '1.5', '1e3', ' 5', '123456789', '0x10'].map((b) => namedIn(at(M, `?block=${encodeURIComponent(b)}`))), Array(8).fill(null), 'and what is no height names nothing');
+  same([namedIn(at(M, '?block=0')), namedIn(at('/learn', `?tx=${X}`))], [block(0), tx], 'block 0 is a block; which page the address is of is not for this to say');
+  const from = at(`${M}/tx/${X}`, `?v=a%20b&mm=1&block=7&tx=${X}&tier=high&empty=&bare`, '#main');
+  same([addressOf(from, 12), addressOf(from, null), addressOf(at(M, '?mm=1'), 0), addressOf(at(M), null), addressOf(at(M, '?block=5'), null)], [`${M}?v=a%20b&mm=1&tier=high&empty=&bare&block=12#main`, `${M}?v=a%20b&mm=1&tier=high&empty=&bare#main`, `${M}?mm=1&block=0`, M, M], 'the new one has the block, or nothing; every other key stays as it was written, in its order, and so does what stands after the `#`');
+  R.ok(![addressOf(from, 12), addressOf(from, null)].some((a) => a.includes(X)), 'and no id is in it any more, neither as a key nor in the path');
+
+  const other = { kind: 'tx', id: id(5) }, next = { kind: 'next', n: 1 };
+  same([[null, null], [null, tx], [block(5), block(5)], [block(5), block(6)], [tx, tx], [tx, other], [tx, block(5)], [block(5), next]].map(([named, open]) => isNamed(named, open)), [false, false, true, false, true, false, false, false], 'whether what is open is what it names');
+  const steps = (marked) => [[null, null], [null, tx], [null, next], [null, block(5)], [block(5), block(5)], [block(5), block(6)], [block(5), null], [block(5), tx], [block(5), next], [tx, tx], [tx, null], [tx, other], [tx, block(5)]].map(([named, open]) => stepsTo(named, marked, open).join(' and '));
+  same(steps(false), ['', '', '', 'add', '', 'set', 'clear', 'clear', 'clear', '', 'clear', 'clear', 'clear and add'], 'an entry that came with the page: a block that is opened gets one of its own, unless one is named already; what is open no more is taken out of it');
+  same(steps(true), ['', '', '', 'add', '', 'set', 'back', 'back', 'back', '', 'back', 'back', 'clear and add'], 'an entry that the page added for a block: from block to block it changes, and when nothing in it is open any more the page goes back over it');
+  same([tx, other].map((named) => stepsTo(named, false, { ...block(5), hash: X }).join(' and ')), ['set', 'clear and add'], 'an id in it that turned out to be the hash of a block is replaced by its height, in the same entry');
 }
 
 process.exit(R.finish());

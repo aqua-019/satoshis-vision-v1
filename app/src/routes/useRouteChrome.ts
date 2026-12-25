@@ -78,6 +78,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
+import { pageOf } from "./shell";
 
 /** [document.scrollingElement, main.main, .mp-canvas-scroll] */
 type Snap = [number, number, number];
@@ -200,7 +201,8 @@ function restoreSnap(snap: Snap): () => void {
  * assert the PRECEDENCE, not just its visible side effect.
  */
 export function useRouteChrome(): void {
-  const location = useLocation();
+  const at = useLocation();
+  const location = pageOf(at);
   const key = location.key;
 
   // ── history.scrollRestoration, once per document ────────────────────────
@@ -303,6 +305,8 @@ export function useRouteChrome(): void {
 
     const main = document.getElementById("main");
     if (!main) return;
+    // The V7 mempool page opens what its address names, and the focus is there already.
+    if (location !== at && main.contains(document.activeElement)) return;
     // preventScroll: the scroll position was already decided above, and
     // focus() would otherwise scroll <main> back into view and undo a restore.
     main.focus({ preventScroll: true });

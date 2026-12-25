@@ -15,7 +15,7 @@
 import * as React from "react";
 import { DASH, TIER_LABELS, auditMark, fI, fKB, freshFeed, tierRank, type FeeRow } from "./model";
 import { fExact, feeRowWords, fewWords, intervalWords, mosaicOf, mosaicShapes, rewardOf, tileWords } from "./insp";
-import { ASK_GAP_S, WEIGHTS_BACK, blockFacts, confirmationsOf, fSpan, fUTC, plural, type ChainTx, type FoundBlock } from "./track";
+import { ASK_GAP_S, FIND_WORDS, READ_FAILED, WEIGHTS_BACK, aheadWords, blockFacts, confirmationsOf, fSpan, fUTC, plural, type ChainTx, type FoundBlock } from "./track";
 import { payoutWords, whoMined, whoWords, type Pool } from "./who";
 import type { Lookup } from "./reads";
 import { Copy, Picture, Pip, Tier } from "./bits";
@@ -174,6 +174,8 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
   const { look, tracks } = follow;
   const read = look.blocks.get(height);
   const b = blockFacts(height, blocks, read);
+  /** Nobody has mined it yet, by the rule that find goes by: neither the block list has it nor the node that gave the pool's list. */
+  const ahead = !b && newest !== null && height > newest && height > (f.answer?.tip ?? 0);
 
   /* what is not held is read once, and again only when the reader asks */
   const { block } = look;
@@ -188,8 +190,8 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
   }, [block, height]);
   const held = read !== undefined;
   React.useEffect(() => {
-    if (!held) get();
-  }, [held, get]);
+    if (!held && !ahead) get();
+  }, [held, ahead, get]);
 
   const rec = freshFeed(reads.record, now);
   const row = rec?.rows.get(height);
@@ -257,6 +259,15 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
     </>
   );
 
+  if (ahead) {
+    return (
+      <Sheet kind="block" src="node" state="" titleId={titleId} title={`Block ${fI(height)}`} onClose={onClose}>
+        <p className="mm-ask" role="status" data-mm-i="ahead">
+          {aheadWords(height, newest, f.staleAt === null ? null : now - f.staleAt)}
+        </p>
+      </Sheet>
+    );
+  }
   return (
     <Sheet
       kind="block"
@@ -278,9 +289,9 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
             ? READING
             : missed
               ? last.got === "none"
-                ? "this node has no block at that height"
+                ? FIND_WORDS.noBlock
                 : last.got === "failed"
-                  ? "the read failed"
+                  ? READ_FAILED
                   : "the node gave another block than the one that is listed at that height"
               : "read from the node"}
         </Ask>

@@ -3,7 +3,9 @@
  * lookups are MM-3's; the names, the lists of several blocks and what is kept of a
  * read are MM-4's; the recorder's two series and the payouts are MM-5's,
  * XMRIRISH-20261223-37; the ages of ring members, the weights of a mined block's
- * transactions and the recorder's first sightings are MM-5b's, XMRIRISH-20261223-40).
+ * transactions and the recorder's first sightings are MM-5b's, XMRIRISH-20261223-40;
+ * what an address names, and the locks out of a block's weights, are MM-6a's,
+ * XMRIRISH-20261224-43).
  *
  * What the page reads by itself (`useMmReads`), and nothing else:
  *
@@ -43,7 +45,18 @@
  *   /api/xmr/block/<H>/weights                what each transaction of a block weighs, right
  *                                             after the block, if it is one of the newest 720
  *   /api/xmr/tx/<64 hex>                      a block's own transaction, if it pays more than
- *                                             two outputs
+ *                                             two outputs; and an id out of the page's
+ *                                             address, which has named it already, if the page
+ *                                             holds nothing of it. If no node knows a
+ *                                             transaction by it, it is asked for as a block's
+ *                                             hash, by /api/xmr/block/<64 hex>
+ *
+ * What the lane reads by itself for a transaction that is tracked or open and has been mined:
+ *
+ *   /api/xmr/block/<H>/weights                its block's, once, while nobody has read the
+ *                                             transaction's own record: which of its block's
+ *                                             have a lock is there. It names the block and not
+ *                                             the transaction
  *
  * Every timer belongs to `usePolling`, which stops on `visibilitychange`; the
  * block read is a one-off fetch started by an arrival, not a timer. Parsing
@@ -143,9 +156,12 @@ const MAX_SAW = 6_000;
 const APART_S = 90;
 /** The recorder looks once a minute: what had just come when it was read is there after that. */
 const RECORDED_S = 60;
-/** How often it is read again for one that has no time. The site's edge gives an answer again for up to 150 s after it was made, so the next one can be the one before. */
+/**
+ * How often it is read again for one that has no time. The site's edge holds the record for 60 s and may give it for
+ * 120 s more, so the next reading can bring the one before, and so can the one after that. The third has the time.
+ */
 const MORE_READS = 3;
-/** For how many of them the page remembers how often that was. */
+/** The page remembers how often that was. From this many on it forgets those that are listed no more. */
 const MAX_SOUGHT = 1_000;
 
 /** `m` with `h` set, holding the newest MAX_BLOCKS heights. */
@@ -243,7 +259,10 @@ export function useMmReads(top: FeedBlock | null, block: Lookups["block"], kept:
       const reads = sought.current;
       const bare = answer.rows.filter((r) => r.seen === null && (reads.get(r.txid) ?? 0) < MORE_READS);
       if (bare.length) {
-        if (reads.size > MAX_SOUGHT) reads.clear();
+        if (reads.size > MAX_SOUGHT) {
+          const listed = new Set(answer.rows.map((r) => r.txid));
+          for (const id of reads.keys()) if (!listed.has(id)) reads.delete(id);
+        }
         for (const { txid } of bare) reads.set(txid, (reads.get(txid) ?? 0) + 1);
         readAgain();
       }
@@ -482,7 +501,10 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
       async tx(id: string) {
         const had = now.current.asked.get(id);
         if (had && typeof had.got === "object" && had.got && isOwn(id)) return { at: had.at, got: had.got };
-        const s = once(`/api/xmr/tx/${id}`, (raw) => parseChainTx(raw, id));
+        const s = once(`/api/xmr/tx/${id}`, (raw) => {
+          const t = parseChainTx(raw, id);
+          return t && { ...t, raw };
+        });
         if (s.fresh) note(id, s.at, { at: s.at, newest: now.current.list[0]?.height ?? null, busy: true });
         const got = await s.got;
         if (s.fresh) note(id, s.at, { got, busy: false });

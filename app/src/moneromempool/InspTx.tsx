@@ -6,8 +6,8 @@
  * `not read` until the reader asks for it, because asking names the id to this site's
  * server. The exception is one out of a mined block's list of which the page holds nothing:
  * it did not see it pending, and cannot say what the block's transactions weigh.
- * `Inspector.tsx` asks for that one at once, and `Lane.tsx` for one that is tracked, because
- * its own record alone says whether it has a lock of its own.
+ * `Inspector.tsx` asks for that one at once. Whether one in a block has a lock of its own is
+ * said by that block's weights: `Lane.tsx` reads them, and they do not name it.
  * How old its ring members are is asked for once its own record is here, and so its id was
  * named already. Every request goes through `Lookups`.
  *
@@ -21,22 +21,18 @@ import { DASH, blockName, fClk, fI } from "./model";
 import { fUSD, seenBy } from "./list";
 import { RING_SIZE, fExact, filledOf, rctWords, seatWords, slotsOf, unlockOf } from "./insp";
 import { agesOf } from "./pics";
-import { ASK_GAP_S, agoWords, fUTC, laneState, lockWords, measuresOf, plural, seenAt, type ChainTx, type LaneState, type Rings, type Tracked } from "./track";
+import { ASK_GAP_S, FIND_WORDS, LOCK, READ_FAILED, agoWords, confirmationsOf, fUTC, lockWords, measuresOf, plural, seenAt, type ChainTx, type LaneState, type Rings, type Tracked } from "./track";
 import { Chip, Copy, Tier } from "./bits";
+import type { Inspected } from "./Inspector";
 import { Funnel } from "./Funnel";
+import { Given } from "./Given";
+import { stateOf } from "./Lane";
 import { NOT_READ, Pics, Receipt } from "./Pics";
 import { Ask, Hash, Note, Repro, Row, Rows, Sheet, useWeighed, type Facts } from "./Sheet";
 
-const ASKING = "asking the node";
+const ASKING = FIND_WORDS.asking;
 const UNREAD = "could not be read";
-/**
- * What is known of a lock of its own while its record is not here. Each is as long as `spendable since #3,700,122`, and the
- * type has one width: so no line comes or goes with the record.
- */
-const LOCK: Record<string, string> = { [ASKING]: "its lock is being read now", [UNREAD]: "its lock could not be read", [NOT_READ]: "its lock was not read here" };
 const NO_LIST = "no block list to count from";
-/** What the node is asked for holds for hidden amounts only. */
-const OLD_KIND = "not given for one from before RingCT";
 /** Public, and too long to read: both ends are enough to compare. */
 const short = (hex: string | null): string => (hex === null ? DASH : `${hex.slice(0, 8)}…${hex.slice(-4)}`);
 const MOST_KEYS = 4;
@@ -63,7 +59,8 @@ const titleOf = (st: LaneState, words: string): string => {
   return words[0].toUpperCase() + words.slice(1);
 };
 
-export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: number; f: Facts; titleId: string; onClose: () => void }) {
+type InspTxProps = { id: string; from?: number; sought: Inspected["sought"]; onSeek: Inspected["seek"]; f: Facts; titleId: string; onClose: () => void };
+export function InspTx({ id, from, sought, onSeek, f, titleId, onClose }: InspTxProps) {
   const { follow, now, newest, unlock, refS, answer, unlisted, price, reads, onOpen } = f;
   const { look, lane, guest, refused, track, stop } = follow;
   const n = lane.find((x) => x.id === id)?.n;
@@ -74,21 +71,23 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
   if (asked?.got && typeof asked.got === "object") told.current = asked.got;
   const chain = told.current;
 
-  const found = laneState(t, asked, { ...follow.chain, now, unlock, ref: refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
-  /** Neither the pool's list nor a block's says whether it has a lock of its own, so ten confirmations do not make it unlocked. */
-  const unread = !chain && t.lock === null;
-  const unsure = unread && found.kind === "unlocked";
-  const state: LaneState = unsure ? { ...found, kind: "mined", conf: found.need } : found;
+  const state = stateOf(follow, t, { now, unlock, refS, unlisted, listAt: reads.queue.last?.at ?? 0 });
+  const { conf, need, unread } = state;
+  /** Nobody can say whether it has a lock of its own, so ten confirmations do not make it unlocked. */
+  const unsure = unread !== "" && conf !== null && conf >= need;
   const modelled = answer ? answer.model !== null : true;
-  const u = unlockOf(t, state, { newest, now, ref: refS, modelled, unread });
+  const u = unlockOf(t, state, { newest, now, ref: refS, modelled });
   const block = useWeighed(f, t.height);
   const mine = block?.find((r) => r.txid === id) ?? null;
   const m = measuresOf(t, asked, mine);
   const row = mine ?? t.last?.row;
+  /** The node has it in no transaction, and is asked whether it is a block's hash. */
+  const seeking = asked?.got === "none" && sought !== null && sought.words === null;
   // the lane asks about what it follows, and asks again; about any other one nobody does
-  const words = n ? state.words : state.kind === "failed" ? "the read failed" : state.kind === "asking" && !asked?.busy ? "not looked up yet" : state.words;
-  const { conf, need } = state;
+  const words = seeking ? ASKING : n ? state.words : state.kind === "failed" ? READ_FAILED : state.kind === "asking" && !asked?.busy ? "not looked up yet" : state.words;
   const mined = t.height !== null;
+  /** Of these its state counts no more than ten while nobody can say more. */
+  const confs = mined ? confirmationsOf(t.height as number, newest) : 0;
   const pending = state.kind === "pending" && state.now;
   const height = t.height === null ? "" : fI(t.height);
 
@@ -104,7 +103,7 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
 
   // where its ring members come from is asked for once, and only when its id was named already
   const old = chain?.rct === 0;
-  const ringed = chain !== null && !reward && !old;
+  const ringed = chain !== null && !reward;
   const heard = look.rings.get(id);
   const due = ringed && !heard;
   const { readRings } = look;
@@ -119,17 +118,17 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
   // one that nobody follows and that left the pool can be asked about again: its block is not known
   const again = !chain || (!mined && !t.here && !n && state.kind !== "pool");
   const going = due || (ringed && heard?.got === null);
-  const busy = going || (again && asked?.busy === true);
+  const busy = going || seeking || (again && asked?.busy === true);
   const offer = again || busy || lost;
   const since = again ? asked?.at : heard?.at;
   const wait = offer && !busy && since !== undefined ? Math.max(0, Math.ceil(ASK_GAP_S - (now - since))) : 0;
   const say =
-    going || asked?.busy
+    going || seeking || asked?.busy
       ? ""
       : asked?.got === "failed" || (asked && asked.got === null)
-        ? "the read failed"
+        ? READ_FAILED
         : asked?.got === "none"
-          ? "this node knows it neither in its pool nor in a block"
+          ? (sought?.words ?? "this node knows it neither in its pool nor in a block")
           : lost
             ? "ring ages failed"
             : chain
@@ -137,12 +136,15 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
               : "";
   /** What stands where its own record would, while that is not here. */
   const blank = asked?.busy ? ASKING : asked ? UNREAD : NOT_READ;
+  /** Why nobody can say how old its ring members are. */
+  const ageless = going ? ASKING : members && newest === null ? NO_LIST : heard ? UNREAD : blank;
+  const inRings = React.useMemo(() => (members && ages ? { heights: members.heights, ages, cut: members.cut } : ageless), [members, ages, ageless]);
 
   return (
     <Sheet
       kind="transaction"
       src="node"
-      state={state.kind === "unlocked" ? "unlocked" : mined ? `${found.conf === null ? DASH : fI(found.conf)} conf` : state.now ? `0-conf${m.tier ? ` · ${m.tier}` : ""}` : ""}
+      state={state.kind === "unlocked" ? "unlocked" : mined ? `${confs === null ? DASH : fI(confs)} conf` : state.now ? `0-conf${m.tier ? ` · ${m.tier}` : ""}` : ""}
       titleId={titleId}
       title={
         <>
@@ -193,15 +195,15 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
           </b>
           {state.kind === "unlocked"
             ? ` · spendable since ${u.at}`
-            : unsure
-              ? ` · ${LOCK[blank]}`
+            : unread
+              ? ` · ${unread}`
               : mined
                 ? ` · mined in ${height}${conf === null ? "" : need === Infinity ? " · its lock is a date" : ` · ${fI(need - conf)} more`}`
                 : pending && answer
                   ? ` · ${seatWords(answer, id)}${modelled ? ` · lands in ${blockName(row?.block ?? null)}` : ""}`
                   : ` · ${words}`}
         </span>
-        <span>{need === Infinity ? "spendable at that date" : unsure ? `${fI(need)} at the least` : `spendable at ${fI(need)}`}</span>
+        <span>{need === Infinity ? "spendable at that date" : unread ? `${fI(need)} at the least` : `spendable at ${fI(need)}`}</span>
       </p>
       <dl className="mm-k4">
         {(
@@ -237,11 +239,11 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
         parts={filledOf(state, unlock)}
         hard={state.kind === "unlocked" ? 1 : unsure ? 0.9 : (conf ?? 0) / need}
         done={state.kind === "unlocked"}
-        waits={state.kind === "unlocked" ? "unlocked, and complete" : conf === null ? "nobody here knows how many confirmations it has" : need === Infinity ? "locked until a date" : `${fI(conf)} of ${fI(need)} confirmations${unsure ? `, ${LOCK[blank]}` : ""}`}
+        waits={state.kind === "unlocked" ? "unlocked, and complete" : conf === null ? "nobody here knows how many confirmations it has" : need === Infinity ? "locked until a date" : `${fI(conf)} of ${fI(need)} confirmations${unread && `, ${unread}`}`}
         reward={reward}
         rings={rings}
         blank={blank}
-        ages={ages ?? (old ? OLD_KIND : going ? ASKING : members && newest === null ? NO_LIST : heard ? UNREAD : blank)}
+        ages={ages ?? ageless}
         cut={members?.cut === true}
         old={old}
         fee={fee}
@@ -256,7 +258,9 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
         busy={busy}
         wait={wait}
         onAsk={() => {
-          if (again) void look.tx(id);
+          // one that the pool has is no block's hash
+          if (again && sought && !t.last) onSeek(id);
+          else if (again) void look.tx(id);
           if (lost) readRings(id, fits);
         }}
       >
@@ -349,7 +353,7 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
           <Beside few={!!chain}>{outs === 1 ? "a one-time key" : "one-time keys"}, never “to:”</Beside>
         </Row>
         <Row k="lock" label="lock">
-          {chain ? lockWords(chain.lock) : t.lock === null ? NOT_READ : lockWords(t.lock)}
+          {t.lock === null ? unread.slice(LOCK.length) || blank : lockWords(t.lock)}
           {need > unlock && need !== Infinity ? <Note>the first block that may spend it</Note> : null}
         </Row>
       </Rows>
@@ -363,6 +367,7 @@ export function InspTx({ id, from, f, titleId, onClose }: { id: string; from?: n
         </>
       ) : null}
 
+      {chain ? <Given raw={chain.raw} reward={reward} old={old && !reward} members={inRings} /> : null}
       {state.kind === "unlocked" ? <Receipt id={id} line={`unlocked\u00a0· spendable\u00a0· mined in\u00a0${height}\u00a0· receipt art from the txid`} /> : null}
 
       <Repro path={`/api/xmr/tx/${id}`}>

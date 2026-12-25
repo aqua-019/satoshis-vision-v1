@@ -2,8 +2,9 @@
 /**
  * verify-addresses.mjs — offline gate for the addresses of the public API (XMRIRISH-20261223-38):
  *   api/_query.js   one answer has one address: driven through all seven public functions
- *   api/_held.js    an answer that is still good is given again, by api/coingecko.js as well
+ *   api/_held.js    an answer that is still good is given again, by api/coingecko.js and api/xmr.js as well
  *   app/src         every address that a page asks is a plain one
+ *   api/xmr.js      one reading of the pool for all who ask (XMRIRISH-20261224-41)
  *
  * Run (exactly as CI does, from app/):  node ../api/_tests/verify-addresses.mjs
  *
@@ -62,6 +63,7 @@ const H = TIP - 100; // a block well inside the window and well confirmed
 const hashOf = (height) => 'b10c' + height.toString(16).padStart(60, '0');
 const idOf = (height) => 'ab'.repeat(28) + height.toString(16).padStart(8, '0'); // the one transaction of a block
 const PENDING = '7e'.repeat(32);
+const inPool = [PENDING];
 const SIZE = 1500; // of a transaction, and of a coinbase
 const now = () => Math.floor(clock / SECOND);
 const varint = (n) => (n < 128 ? n.toString(16).padStart(2, '0') : ((n % 128) + 128).toString(16) + varint(Math.floor(n / 128)));
@@ -81,18 +83,18 @@ const block = (height) => ({
   tx_hashes: [idOf(height)],
   status: 'OK',
 });
-const pending = () => ({ id_hash: PENDING, blob_size: SIZE, weight: SIZE, fee: 30_000_000, receive_time: now() - 60, relayed: true, double_spend_seen: false, tx_json: txJson });
+const pending = (id) => ({ id_hash: id, blob_size: SIZE, weight: SIZE, fee: 30_000_000, receive_time: now() - 60, relayed: true, double_spend_seen: false, tx_json: txJson });
 const NODE = {
-  get_info: () => ({ nettype: 'mainnet', synchronized: true, height: TIP, target: 120, difficulty: 500_000_000_000, top_block_hash: hashOf(TIP - 1), tx_pool_size: 1, block_weight_limit: 600_000, block_weight_median: 300_000 }),
+  get_info: () => ({ nettype: 'mainnet', synchronized: true, height: TIP, target: 120, difficulty: 500_000_000_000, top_block_hash: hashOf(TIP - 1), tx_pool_size: inPool.length, block_weight_limit: 600_000, block_weight_median: 300_000 }),
   get_fee_estimate: () => ({ fee: 20_000, fees: [20_000, 80_000, 320_000, 4_000_000] }),
   get_miner_data: () => ({ seed_hash: '5e'.repeat(32) }),
   hard_fork_info: () => ({ version: 16 }),
   get_block: ({ height, hash }) => block(hash ? parseInt(hash.slice(4), 16) : height),
   get_block_headers_range: ({ start_height: from, end_height: to }) => ({ headers: Array.from({ length: to - from + 1 }, (_, i) => block(from + i).block_header) }),
   get_alternate_chains: () => ({ chains: [] }),
-  '/get_transaction_pool': () => ({ status: 'OK', transactions: [pending()] }),
-  '/get_transaction_pool_stats': () => ({ status: 'OK', pool_stats: { txs_total: 1, bytes_total: SIZE } }),
-  '/get_transaction_pool_hashes': () => ({ status: 'OK', tx_hashes: [PENDING] }),
+  '/get_transaction_pool': () => ({ status: 'OK', transactions: inPool.map(pending) }),
+  '/get_transaction_pool_stats': () => ({ status: 'OK', pool_stats: { txs_total: inPool.length, bytes_total: SIZE } }),
+  '/get_transaction_pool_hashes': () => ({ status: 'OK', tx_hashes: inPool }),
   '/get_transactions': ({ txs_hashes: ids }) => ({
     status: 'OK',
     txs: ids.map((id) => ({ tx_hash: id.toLowerCase(), as_hex: 'ab'.repeat(SIZE), as_json: txJson, in_pool: false, block_height: parseInt(id.slice(56), 16), block_timestamp: now(), double_spend_seen: false })),
@@ -244,8 +246,8 @@ const PLAIN = {
     ['/api/feeds?src=x&handle=moneroresearchl&n=1', 's-maxage=60, stale-while-revalidate=600', '1 store'],
     ['/api/feeds?src=xavatar&handle=monero', 's-maxage=86400, stale-while-revalidate=604800', '1 store'],
     ['/api/feeds?src=codebase', 's-maxage=300, stale-while-revalidate=3600', '1 store'],
-    ['/api/feeds?src=poolrecord', 's-maxage=30, stale-while-revalidate=120', '1 store'],
-    ['/api/feeds?src=poolrecord&res=1m', 's-maxage=30, stale-while-revalidate=120', '1 store'],
+    ['/api/feeds?src=poolrecord', 's-maxage=60, stale-while-revalidate=120', '1 store'],
+    ['/api/feeds?src=poolrecord&res=1m', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=10m', 's-maxage=300, stale-while-revalidate=1200', '1 store'],
     ['/api/feeds?src=chainrecord', 's-maxage=600, stale-while-revalidate=3600', '1 store'],
     ['/api/feeds?src=blockrecord', 's-maxage=60, stale-while-revalidate=300', '2 store'],
@@ -430,10 +432,14 @@ is((await oneByOne(MORE.map(([address]) => address))).map(({ status, body, cache
 
 /* ── B: an answer that is still good is given again ────────────────────── */
 
-/* For how many seconds the first answer is good, and how often it asks. */
+/* For how many seconds the first answer is good, how often it asks, and how often the next one does after
+   that time, where that is not as often. */
 const HELD = [
-  ['/api/feeds?src=mrl&n=6', 86_400, 1], ['/api/feeds?src=ghrepo&repo=monero-project/monero', 86_400, 2], ['/api/feeds?src=poolrecord', 30, 1], ['/api/feeds?src=blockrecord', 60, 2],
+  ['/api/feeds?src=mrl&n=6', 86_400, 1], ['/api/feeds?src=ghrepo&repo=monero-project/monero', 86_400, 2], ['/api/feeds?src=poolrecord', 60, 1], ['/api/feeds?src=blockrecord', 60, 2],
   ['/api/feeds?src=xavatar&handle=monero', 86_400, 1], ['/api/releases', 300, 1], [SPOT, 300, 1], [CHART, 3600, 1], ['/api/coingecko?path=coins/monero/tickers', 900, 1],
+  ['/api/xmr/tip', 10, 2], ['/api/xmr/blocks/tip', 10, 2], ['/api/xmr/network', 15, 5], ['/api/xmr/blocks', 15, 3], ['/api/xmr/block_intervals', 60, 3], ['/api/xmr/network/hashrate', 300, 3],
+  ['/api/xmr/network/difficulty?range=1h', 300, 3], ['/api/xmr/emission', 300, 2], ['/api/xmr/mining/pools/live', 300, 3],
+  ['/api/xmr/mining/pools', 300, 103, 0], // the 100 blocks that it looks at are good for as long by themselves
 ];
 const tenAtOnce = (address) => Promise.all(Array.from({ length: 10 }, () => ask(address)));
 const counted = async (run) => { const before = calls.length; const answers = await run(); return [calls.length - before, answers]; };
@@ -459,7 +465,7 @@ for (const [address, life] of HELD) {
 is(table.asks, HELD.map(([address, , times]) => [address, times, 0]), 'ten at once ask as often as one does, and ten in a row inside its time ask nobody');
 is(table.same, HELD.map(([address]) => [address, true]), 'the same bytes, and the same headers but for the time that is left');
 is(table.time, HELD.map(([address, life]) => [address, ...Array(10).fill(life), ...[0.5, 1, life / 10, life / 4, life / 3, life / 2, life * 0.75, life - 2.5, life - 2, life - 1].map((age) => Math.floor(life - age))]), "its s-maxage is what is left: with its age never more than the first one's, and never under 1");
-is(table.after, HELD.map(([address, life, times]) => [address, times, life]), 'after its time it is asked for once more, and that one has its whole time again');
+is(table.after, HELD.map(([address, life, times, again = times]) => [address, again, life]), 'after its time it is asked for once more, and that one has its whole time again');
 
 muchLater();
 const [spot] = await tenAtOnce(SPOT);
@@ -506,6 +512,43 @@ later(0.5);
 is([lastGood, await ask(SPOT)].map(({ status, cache, headers, body, asked }) => [status, cache, headers['x-cache'], JSON.parse(body).monero?.usd, asked.length]), [[200, 'public, max-age=15', 'stale', 412.5, 1], [200, 's-maxage=30', undefined, undefined, 1]],
   'when CoinGecko fails and the last good answer has just run out, it is given as before, marked as stale, until it is five minutes old');
 failing.clear();
+
+/* What /api/xmr says of the chain. */
+const chain = (list) => list.map((rest) => `/api/xmr/${rest}`);
+const CHAIN = chain(['tip', 'blocks/tip', 'network', 'blocks', 'blocks?limit=1', 'blocks?limit=2', 'block_intervals', 'network/hashrate', 'network/hashrate?range=1h', 'network/difficulty', 'network/difficulty?range=1h', 'emission', 'mining/pools', 'mining/pools/live']);
+muchLater();
+const own = [];
+for (const address of CHAIN) { FUNCTIONS.xmr._resetHeld(); own.push(await ask(address)); }
+FUNCTIONS.xmr._resetHeld();
+const amongOthers = [...await Promise.all(CHAIN.map((address) => ask(address))), ...await oneByOne(CHAIN)];
+is(amongOthers.map(({ body }) => String(body)), [...own, ...own].map(({ body }) => String(body)), 'each address of the chain gets the answer that it has by itself, also when others are asked at the same time');
+
+const SHORT = chain(['network/hashrate', 'network/difficulty?range=1h', 'mining/pools']);
+const NOBODYS = chain(['tip', 'blocks/tip', 'network', 'blocks', 'block_intervals', 'emission', 'mining/pools/live']);
+const askedAt = async (list) => (await oneByOne(list)).map(({ status, cache, asked }) => [status, cache, asked.length > 0]);
+muchLater();
+failing.add('node');
+const shortOnes = await askedAt(SHORT);
+const nobodys = await askedAt(NOBODYS);
+failing.clear();
+const again = await oneByOne(NOBODYS);
+later(29);
+shortOnes.push(...await askedAt(SHORT));
+later(1);
+shortOnes.push(...await askedAt(SHORT));
+is(shortOnes, [
+  ...Array(2).fill([200, 's-maxage=30, stale-while-revalidate=30', true]), [200, 's-maxage=30', true],
+  ...Array(2).fill([200, 's-maxage=1, stale-while-revalidate=30', false]), [200, 's-maxage=1', false],
+  ...Array(3).fill([200, HISTORY, true]),
+], 'without a node the history and the pools have their own short time, and are asked for again after it');
+is([nobodys.map(([, , asks]) => asks), again.map(({ status, cache, asked }) => [status, cache, asked.length > 0])], [Array(7).fill(true), [
+  [200, 's-maxage=10, stale-while-revalidate=30', true], [200, 's-maxage=10, stale-while-revalidate=30', true], [200, 's-maxage=15, stale-while-revalidate=30', true],
+  [200, 's-maxage=15, stale-while-revalidate=30', true], [200, 's-maxage=60, stale-while-revalidate=120', true], [200, HISTORY, true], [200, HISTORY, true],
+]], 'what no node stands behind is not held: the next one asks at once');
+
+const EACH_TIME = chain([`block/${H}`, `block/${hashOf(H)}`, `block/${H}/txs`, `block/${H}/weights`, `tx/${idOf(H)}`, `decoys/${idOf(H)}`]);
+muchLater();
+is((await oneByOne([...EACH_TIME, ...EACH_TIME])).map(({ asked }) => asked.length), [1, 1, 1, 4, 1, 4, 1, 1, 1, 4, 1, 4], 'a block, a transaction and a ring are asked for each time');
 
 /* The shared module by itself, for what no function does while its sources are only slow or down. */
 const page = () => ({ headers: {}, setHeader(name, value) { this.headers[name] = value; }, end(body) { this.body = body; } });
@@ -557,7 +600,8 @@ is([minutes(heldRecord), JSON.parse(ran.body).pool, minutes(STORE[KEY]), calls.s
 
 /* ── C: every address that a page asks is plain ────────────────────────── */
 
-/* The pages of v7, which are not on this branch. */
+/* What the MoneroMempool page of `v7` asks for, and a block's weights by its hash. Typed in, so that a
+   branch without that page checks them too. */
 const V7 = [
   ...['blockrecord', 'blockfees', 'blockattr', 'chainrecord', 'poolrecord&res=1m'].map((src) => `/api/feeds?src=${src}`), '/api/xmr/mempool/queue', `/api/xmr/block/${H}`, `/api/xmr/block/${hashOf(H)}`,
   `/api/xmr/tx/${idOf(H)}`, `/api/xmr/decoys/${idOf(H)}`, `/api/xmr/block/${H}/weights`, `/api/xmr/block/${hashOf(H)}/weights`,
@@ -647,5 +691,105 @@ const plainOnes = async (list) => (await oneByOne(list)).flatMap(({ status, body
 is(await plainOnes(addresses), [], `app/src: each of its ${addresses.length} addresses is answered`);
 is(await plainOnes(V7), [], `v7: each of the ${V7.length} addresses of its pages is answered`);
 is(await plainOnes(JSON.parse((await ask('/api/feeds?src=x')).body).accounts.map(({ avatar }) => avatar)), [], 'the addresses that /api/feeds?src=x gives out are answered');
+
+/* ── D: one reading of the pool for all who ask ────────────────────────── */
+
+R.group('D · one reading of the pool for all who ask');
+const [LIST, SEATS] = ['/api/xmr/mempool', '/api/xmr/mempool/queue'];
+const SHOW_THE_POOL = ['/api/xmr', LIST, `${LIST}/recent`, `${LIST}/projected`, SEATS, `${LIST}/seat/${PENDING}`];
+const FIVE_EACH = Array.from({ length: 10 }, (_, i) => [LIST, SEATS][i % 2]);
+const allAtOnce = (list) => counted(() => Promise.all(list.map((address) => ask(address))));
+{
+  muchLater();
+  const [atOnce, ten] = await allAtOnce(FIVE_EACH);
+  const [inARow] = await counted(async () => { for (const address of FIVE_EACH) { later(0.2); await ask(address); } });
+  later(1);
+  const [after] = await counted(() => oneByOne(FIVE_EACH));
+  is([atOnce, inARow, after], [4, 0, 4], 'ten at once for the list and the queue ask for one reading, ten in a row inside its time for none, and ten after it for one more');
+  is(ten.map(({ cache }) => cache), Array(10).fill(POOL), 'who waited for it gets its whole time, as long as none has passed');
+  /* On a clock that goes on by a millisecond each time that somebody looks. */
+  muchLater();
+  const stands = Date.now;
+  Date.now = () => (clock += 1);
+  const [asked, two] = await allAtOnce([LIST, SEATS]);
+  Date.now = stands;
+  is([asked, two.map(({ cache }) => cache)], [4, [POOL, 's-maxage=2, stale-while-revalidate=10']], 'when a little has passed, the one who had it read gets its whole time, and who waited gets what is left');
+}
+{
+  const costs = [];
+  for (const first of SHOW_THE_POOL) {
+    muchLater();
+    costs.push([first, (await ask(first)).asked.length, (await allAtOnce(SHOW_THE_POOL))[0]]);
+  }
+  is(costs, SHOW_THE_POOL.map((address) => [address, 4, 0]), 'whichever of the six addresses is asked first, all six are answered from its reading');
+}
+{
+  /* What stands in front when a reading ended so many seconds ago, and how often that one asks. */
+  const LEFT = [[0, 3, 0], [0.5, 2, 0], [1, 2, 0], [1.5, 1, 0], [2, 1, 0], [2.1, 3, 4], [2.9, 3, 4], [3, 3, 4], [60, 3, 4]];
+  const rows = [];
+  for (const address of SHOW_THE_POOL) {
+    for (const [age] of LEFT) {
+      muchLater();
+      await ask(LIST);
+      later(age);
+      const { cache, asked } = await ask(address);
+      rows.push([address, age, cache, asked.length]);
+    }
+  }
+  is(rows, SHOW_THE_POOL.flatMap((address) => LEFT.map(([age, left, asks]) => [address, age, `s-maxage=${left}, stale-while-revalidate=10`, asks])), 'its s-maxage is what is left of the 3 s: with the age of the reading never more, and never under 1. With less than one left it is read anew');
+}
+{
+  const list = NODE['/get_transaction_pool'];
+  NODE['/get_transaction_pool'] = () => { later(2); return list(); };
+  muchLater();
+  const slow = await ask(LIST);
+  NODE['/get_transaction_pool'] = list;
+  later(1.5);
+  const second = await ask(SEATS);
+  later(1.5);
+  is([slow, second, await ask(SEATS)].map(brief), [[200, POOL, 4], [200, 's-maxage=1, stale-while-revalidate=10', 0], [200, POOL, 4]], 'the time counts from the end of a reading, however long it took');
+}
+{
+  muchLater();
+  failing.add('node');
+  const [alone] = await counted(() => ask(SEATS));
+  muchLater();
+  const [atOnce, down] = await allAtOnce([...SHOW_THE_POOL, ...SHOW_THE_POOL.slice(1, 5)]);
+  failing.clear();
+  later(0.001);
+  const next = await ask(SEATS);
+  is([atOnce === alone, down.map(({ cache }) => cache), next.cache, JSON.parse(next.body).pool_list], [true, Array(10).fill('s-maxage=1'), POOL, 'ok'], 'one without a list is shared by ten at once too, each with one second. As soon as a millisecond has passed the pool is read anew');
+}
+{
+  FUNCTIONS.xmr._resetHeld();
+  const tells = Date.now;
+  Date.now = () => { throw new Error('its own'); }; // the first thing that a reading does is to look at the clock
+  const [, thrown] = await allAtOnce(FIVE_EACH);
+  Date.now = tells;
+  is([thrown.map(brief), brief(await ask(SEATS))], [Array(10).fill([500, 'no-store', 0]), [200, POOL, 4]], 'one that throws is not held: the next one reads the pool at once');
+}
+{
+  /* The recorder in the same process, a second after a reading that is still good, and while another is
+     under way. A second transaction has come into the pool in between. */
+  const runs = async () => {
+    const [log, ran] = [console.log, page()];
+    console.log = () => {};
+    await recorder({ method: 'GET', url: '/api/cron/record', headers: { authorization: 'Bearer made-up' } }, ran);
+    console.log = log;
+    return [JSON.parse(ran.body).pool, STORE[KEY].samples.at(-1).slice(6, 10)];
+  };
+  const readings = async (run) => { const from = calls.length; return [await run(), calls.slice(from).filter(([, , what]) => what.endsWith('/get_transaction_pool')).length]; };
+  muchLater();
+  STORE[KEY] = { ...STORE[KEY], samples: [minute(now() - 60)], meta: { last10m: now(), lastChain: now(), lastBlock: TIP - 1, lastFees: TIP - 1 } };
+  const count = async () => JSON.parse((await ask(LIST)).body).tx_count;
+  const held = await count();
+  inPool.push('8f'.repeat(32));
+  later(1);
+  const [recorded, still] = [await readings(runs), await count()];
+  later(60);
+  const meanwhile = await readings(async () => (await Promise.all([ask(LIST), runs()]))[1]);
+  inPool.pop();
+  is([held, recorded, still, meanwhile], [1, [['appended', [2, 0, 0, 0]], 1], 1, [['appended', [2, 0, 0, 0]], 2]], 'the recorder reads the pool for itself, with a reading held in the same process and with one under way');
+}
 
 process.exit(R.finish());
