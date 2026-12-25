@@ -290,7 +290,7 @@ const settle = async (promise) => {
     }
     return out;
   }
-  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES', 'POOL_LIST_MAX_BYTES'];
+  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES', 'POOL_LIST_MAX_BYTES', 'FACTS_MAX_BYTES', 'OBSERVER_MAX_BYTES'];
   const count = (code, rx) => (code.match(rx) || []).length;
   /* What one source says about caps. `named`: every cap handed over as `maxBytes: X`. `inherited`: a
      read that takes a local `maxBytes`, which must come from `deps.maxBytes ?? MAX_UPSTREAM_BYTES`. */

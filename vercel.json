@@ -17,8 +17,8 @@
     ]},
     { "source": "/(.*).(js|mjs|css|woff|woff2|ttf|otf|eot|svg|png|jpg|jpeg|gif|webp|ico)", "headers": [ { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ] }
   ],
-  "functions": { "api/xmr.js": { "maxDuration": 30 }, "api/feeds.js": { "maxDuration": 15 }, "api/markets.js": { "maxDuration": 30 }, "api/releases.js": { "maxDuration": 10 }, "api/cron/releases.js": { "maxDuration": 60 }, "api/cron/x.js": { "maxDuration": 60 }, "api/cron/codebase.js": { "maxDuration": 60 }, "api/cron/record.js": { "maxDuration": 60 }, "api/cron/poolclaims.js": { "maxDuration": 30 } },
-  "crons": [ { "path": "/api/cron/releases", "schedule": "*/10 * * * *" }, { "path": "/api/cron/x", "schedule": "*/15 * * * *" }, { "path": "/api/cron/codebase", "schedule": "17 * * * *" }, { "path": "/api/cron/record", "schedule": "* * * * *" }, { "path": "/api/cron/poolclaims", "schedule": "3,8,13,18,23,28,33,38,43,48,53,58 * * * *" } ],
+  "functions": { "api/xmr.js": { "maxDuration": 30 }, "api/feeds.js": { "maxDuration": 15 }, "api/markets.js": { "maxDuration": 30 }, "api/releases.js": { "maxDuration": 10 }, "api/cron/releases.js": { "maxDuration": 60 }, "api/cron/x.js": { "maxDuration": 60 }, "api/cron/codebase.js": { "maxDuration": 60 }, "api/cron/record.js": { "maxDuration": 60 }, "api/cron/poolclaims.js": { "maxDuration": 30 }, "api/cron/upgrade.js": { "maxDuration": 60 } },
+  "crons": [ { "path": "/api/cron/releases", "schedule": "*/10 * * * *" }, { "path": "/api/cron/x", "schedule": "*/15 * * * *" }, { "path": "/api/cron/codebase", "schedule": "17 * * * *" }, { "path": "/api/cron/record", "schedule": "* * * * *" }, { "path": "/api/cron/poolclaims", "schedule": "3,8,13,18,23,28,33,38,43,48,53,58 * * * *" }, { "path": "/api/cron/upgrade", "schedule": "52 * * * *" } ],
   "redirects": [
     { "source": "/:path*", "has": [{ "type": "host", "value": "www.xmr.irish" }], "destination": "https://xmr.irish/:path*", "statusCode": 301 },
     { "source": "/mempool", "destination": "/live/mempool", "statusCode": 301 },

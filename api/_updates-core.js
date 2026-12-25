@@ -1,0 +1,288 @@
+/**
+ * api/_updates-core.js — the facts of the Updates page: the check they have to pass, what is kept of
+ * them, and what `/api/feeds?src=upgrade` answers (XMRIRISH-20261225-46).
+ *
+ * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
+ * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
+ * the two. It is `scripts/check-core.mjs` of that repository at commit
+ * b01f35e46792926103f2bb88a18fa5bf8e2dd953, with the same shape, limits, hosts and rules. This copy is
+ * the one that counts here. Only data is ever read from there, never code, so a rule that changes there
+ * changes here only by hand.
+ *
+ * Two rules are stricter than there:
+ *  - A day that no calendar can have, like 2026-13-45, is a problem. There the check breaks off on it.
+ *  - The source of a fork date has to lead to getmonero.org or to monero-project/monero (ledger R-10).
+ *    There it only has to begin like that, and `…/monero-project/monero/../../x/y` leads to x/y.
+ *
+ * A problem says where it is and which rule it breaks, never what the file has there. Of a refused
+ * file the job keeps the number of its problems and nothing else.
+ *
+ * Underscore-prefixed, so Vercel makes no function of it. CommonJS, like the job and the feed.
+ */
+'use strict';
+
+/* ── the check ─────────────────────────────────────────────────────────── */
+
+const SCHEMA = 1;
+const FACTS_MAX_BYTES = 200_000;
+const MAX_PROBLEMS = 60; // where the look at the shape ends
+
+/* Links may only go to these hosts. A new one is added here by hand, on purpose. */
+const HOSTS = [
+  'arxiv.org', 'blog.google', 'ccs.getmonero.org', 'claude.com', 'cryptography-letter.ai', 'cyber.gouv.fr',
+  'gist.github.com', 'github.com', 'hexagonmath.org', 'libera.monerologs.net', 'magicgrants.org', 'monero.observer',
+  'mrelay.p2pool.observer', 'ncsc.gov.uk', 'openai.com', 'projectbullrun.org', 'repo.getmonero.org',
+  'reports.zksecurity.xyz', 'www.anthropic.com', 'www.bsi.bund.de', 'www.eff.org', 'www.getmonero.org',
+  'www.nist.gov', 'www.nsa.gov', 'www.whitehouse.gov',
+];
+
+const s = (max, min = 1) => ({ t: 'string', max, min });
+const oneOf = (...v) => ({ t: 'enum', v });
+const num = (min, max) => ({ t: 'number', min, max });
+const list = (of, min, max) => ({ t: 'list', of, min, max });
+const obj = (f) => ({ t: 'object', f });
+const nil = (of) => ({ t: 'null', of });
+const day = { t: 'day' }, time = { t: 'time' }, bool = { t: 'bool' }, link = { t: 'link' }, id = { t: 'id' };
+const links = list(link, 1, 4), someLinks = list(link, 0, 4);
+const tone = oneOf('done', 'lean', 'open');
+const point = obj({ text: s(320), links: someLinks });
+
+const SHAPE = obj({
+  schema: num(SCHEMA, SCHEMA),
+  checkedAt: time,
+  fork: obj({ set: bool, date: nil(day), height: nil(num(3_000_000, 9_999_999)), label: s(40), text: s(240), points: list(point, 0, 8), href: link }),
+  head: obj({ title: list({ ...s(80), edges: true }, 1, 5), lede: s(900) }),
+  brief: list(obj({ title: s(30), text: s(260) }), 4, 4),
+  stages: list(obj({ id, name: s(24), state: s(40), tone, text: s(200), to: oneOf('decisions', 'work', 'changes', 'when', 'curves'), links }), 5, 5),
+  story: list(obj({ on: day, label: s(24), title: s(50), text: s(320), links }), 8, 24),
+  decisions: list(obj({ id, state: tone, title: s(80), text: s(400), by: s(60), links }), 12, 50),
+  poll: obj({ on: day, href: link, columns: list(s(20), 4, 4), rows: list(obj({ id, text: s(140), votes: list(num(0, 200), 4, 4) }), 1, 10) }),
+  activation: list(obj({ who: s(30), month: num(0, 12), text: s(80) }), 0, 40),
+  targets: list(obj({ at: day, label: s(24), kind: oneOf('meeting', 'due', 'target', 'outside'), approx: bool, text: s(240), links }), 3, 30),
+  meetings: list(obj({ at: time, name: s(60), href: link }), 0, 6),
+  changes: list(obj({ id: oneOf('ring', 'curves', 'turnstile', 'addresses', 'seeds', 'fees', 'headers', 'relay', 'blocks', 'audits', 'postquantum'), name: s(50), state: s(40), tone, text: s(200), who: list(s(30), 1, 6), href: link, points: list(point, 1, 20) }), 11, 11),
+  strength: list(obj({ id, name: s(50), today: num(1, 256), next: num(1, 256), note: s(200, 0), links }), 2, 4),
+  compare: list(obj({ name: s(60), today: s(60), next: s(60), values: list(num(0, 100_000), 2, 2), links }), 3, 12),
+  curves: list(obj({ name: s(40), value: s(80), text: s(200), links }), 5, 20),
+  prs: list(obj({ repo: { t: 'repo' }, number: num(1, 99_999), title: s(90), state: oneOf('open', 'draft', 'merged', 'closed'), last: s(220) }), 10, 60),
+  milestone: obj({ closed: num(0, 9999), open: num(0, 9999), href: link }),
+  releases: list(obj({ id: oneOf('latest', 'next', 'fork', 'test'), name: s(40), value: s(30), text: s(200), links }), 4, 4),
+  repos: list(obj({ name: s(50), role: s(60), state: s(300), href: link, events: list(obj({ on: day, text: s(140), kind: oneOf('opened', 'merged', 'tagged', 'closed', 'comment') }), 0, 40) }), 4, 14),
+  channels: { t: 'map', max: 12, of: s(40) },
+  messages: list(obj({ at: time, channel: { t: 'channel' }, who: s(30), text: s(260), href: link }), 10, 120),
+  people: list(obj({ name: s(30), github: { t: 'handle' }, role: s(50), lead: bool, text: s(260), links }), 10, 50),
+  outside: list(obj({ on: day, who: s(60), kind: oneOf('agency', 'lab', 'paper', 'letter', 'browser'), text: s(300), links }), 4, 40),
+  ready: list(obj({ name: s(50), state: s(30), tone, text: s(200), on: day, links }), 3, 24),
+  funding: list(obj({ who: s(30), what: s(80), raised: num(0, 100_000), goal: num(0, 100_000), on: day, links }), 0, 20),
+  sources: list(obj({ name: s(40), text: s(60), href: link }), 3, 12),
+});
+
+const RE = {
+  id: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  day: /^20\d\d-\d\d-\d\d$/,
+  time: /^20\d\d-\d\d-\d\dT\d\d:\d\d:00Z$/,
+  repo: /^[A-Za-z0-9][\w-]{0,38}\/[A-Za-z0-9][\w.-]{0,59}$/,
+  handle: /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))?$/,
+  // angle brackets, at-signs, backslashes, control characters, and invisible or direction-changing characters
+  bad: /[<>@\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
+  address: /https?:\/\/|www\./i,
+  primary: /^https:\/\/(?:www\.getmonero\.org\/|github\.com\/monero-project\/monero\/)/,
+};
+
+/** `text` names a moment, and is how that moment is written: 30 February would come back as 2 March. */
+function isMoment(text) {
+  const ms = Date.parse(text);
+  return Number.isFinite(ms) && new Date(ms).toISOString() === text;
+}
+const isDay = (v) => typeof v === 'string' && RE.day.test(v) && isMoment(`${v}T00:00:00.000Z`);
+const isTime = (v) => typeof v === 'string' && RE.time.test(v) && isMoment(v.replace('Z', '.000Z'));
+
+/** What is wrong with a link, or ''. */
+function linkProblem(v) {
+  if (typeof v !== 'string') return 'is not a link';
+  if (v.length > 300 || !/^https:\/\/[\x21-\x7e]+$/.test(v) || /["'<>\\^`{|}]/.test(v)) return 'is not a plain https link';
+  let u;
+  try { u = new URL(v); } catch (_) { return 'is not a link'; }
+  if (u.username || u.password || u.port) return 'has a login or a port in it';
+  return HOSTS.includes(u.hostname) ? '' : 'goes to a host that is not on the list';
+}
+
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Puts into `out` what is wrong with `v` by `rule`. `at` is the place. */
+function walk(rule, v, at, out) {
+  const bad = (what) => { if (out.length < MAX_PROBLEMS) out.push(`${at} ${what}`); };
+  const isIn = (n) => n >= rule.min && n <= rule.max;
+  const range = `${rule.min} to ${rule.max}`;
+  switch (rule.t) {
+    case 'string':
+      if (typeof v !== 'string') return bad('is not text');
+      if (!isIn(v.length)) bad(`has ${v.length} characters, allowed ${range}`);
+      if (v !== v.trim() && !rule.edges) bad('starts or ends with a space');
+      if (RE.bad.test(v)) bad('has a character that is not allowed');
+      if (RE.address.test(v)) bad('has a web address in its text');
+      return;
+    case 'enum': if (!rule.v.includes(v)) bad(`is not one of ${rule.v.join(', ')}`); return;
+    case 'number': if (typeof v !== 'number' || !isIn(v)) bad(`is not a number from ${range}`); return;
+    case 'bool': if (typeof v !== 'boolean') bad('is not true or false'); return;
+    case 'null': if (v !== null) walk(rule.of, v, at, out); return;
+    case 'day': if (!isDay(v)) bad('is not a day like 2026-12-25'); return;
+    case 'time': if (!isTime(v)) bad('is not a time like 2026-12-25T11:33:00Z'); return;
+    case 'link': { const what = linkProblem(v); if (what) bad(what); return; }
+    case 'id': case 'repo': case 'handle': if (typeof v !== 'string' || !RE[rule.t].test(v)) bad(`is not a valid ${rule.t}`); return;
+    case 'channel': if (typeof v !== 'string') bad('is not a channel'); return;
+    case 'map':
+      if (!isRecord(v)) return bad('is not a set of names');
+      if (Object.keys(v).length > rule.max) bad('has too many names');
+      Object.entries(v).forEach(([name, x], i) => {
+        if (!RE.id.test(name)) bad('has a bad name');
+        walk(rule.of, x, `${at}[${i}]`, out);
+      });
+      return;
+    case 'list':
+      if (!Array.isArray(v)) return bad('is not a list');
+      if (!isIn(v.length)) bad(`has ${v.length} records, allowed ${range}`);
+      v.slice(0, rule.max).forEach((x, i) => walk(rule.of, x, `${at}[${i}]`, out));
+      return;
+    case 'object':
+      if (!isRecord(v)) return bad('is not a record');
+      for (const key of Object.keys(rule.f)) {
+        if (Object.hasOwn(v, key)) walk(rule.f[key], v[key], `${at}.${key}`, out);
+        else bad(`has no ${key}`);
+      }
+      for (const key of Object.keys(v)) if (!Object.hasOwn(rule.f, key)) bad('has an unknown key');
+  }
+}
+
+const count = (d) => Object.values(d).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+
+/**
+ * The problems of `d`, the file as it was parsed. None means that it is good.
+ * `now` is the clock, `bytes` the size of the file, `previous` the last good one. `newerThan` is for
+ * the task that writes the file: a time that `checkedAt` has to be later than.
+ */
+function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous = null } = {}) {
+  const out = [];
+  if (bytes > FACTS_MAX_BYTES) out.push(`the file has ${bytes} bytes, allowed ${FACTS_MAX_BYTES}`);
+  walk(SHAPE, d, 'file', out);
+  if (out.length > 0) return out; // the rules below need the right shape
+
+  const bad = (wrong, what) => { if (wrong) out.push(what); };
+  const checkedAt = Date.parse(d.checkedAt);
+  const latest = now + 10 * 60_000; // no two clocks are the same
+  const future = (when, what) => bad(Date.parse(when) > latest, `${what} is in the future`);
+
+  future(d.checkedAt, 'checkedAt');
+  bad(newerThan && !(checkedAt > Date.parse(newerThan)), 'checkedAt is not later than the time given');
+  bad(previous && checkedAt < Date.parse(previous.checkedAt), 'checkedAt is older than the last good file');
+  bad(previous && count(d) < 0.7 * count(previous), 'has far fewer records than the last good file');
+
+  /* a fork date needs a primary source, and never stands beside "not set" */
+  const { set, date, height, href } = d.fork;
+  bad(!set && (date !== null || height !== null), 'fork has a date or a height while set is false');
+  bad(set && date === null, 'fork is set without a date');
+  bad(set && ![href, new URL(href).href].every((to) => RE.primary.test(to)), 'fork is set without a primary source');
+
+  const twice = (name, keys) => { for (let n = new Set(keys).size; n < keys.length; n++) out.push(`${name} has the same record twice`); };
+  for (const name of ['stages', 'decisions', 'changes', 'strength', 'releases']) twice(name, d[name].map((x) => x.id));
+  for (const name of ['people', 'repos', 'ready']) twice(name, d[name].map((x) => x.name));
+  twice('prs', d.prs.map((x) => `${x.repo}#${x.number}`));
+
+  const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
+  for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));
+  for (const name of ['targets', 'meetings', 'messages']) inOrder(name, d[name].map((x) => x.at));
+  d.repos.forEach((r, i) => inOrder(`repos[${i}].events`, r.events.map((x) => x.on)));
+
+  d.story.forEach((x, i) => future(x.on, `story[${i}]`));
+  d.outside.forEach((x, i) => future(x.on, `outside[${i}]`));
+  d.repos.forEach((r, i) => r.events.forEach((x) => future(x.on, `an event of repos[${i}]`)));
+  d.messages.forEach((x, i) => {
+    future(x.at, `messages[${i}]`);
+    bad(!Object.hasOwn(d.channels, x.channel), `messages[${i}] names an unknown channel`);
+  });
+  d.funding.forEach((x, i) => bad(!(x.goal > 0), `funding[${i}] has no goal`));
+  return out;
+}
+
+/** `facts` is a file that passes at `now`, looked at by itself. */
+const passes = (facts, now) => checkUpdates(facts, { now }).length === 0;
+
+/* ── what is kept ──────────────────────────────────────────────────────────
+   One key, which only `api/cron/upgrade.js` writes:
+
+     v      1
+     file   { facts, readAt, refusedSince, problems }
+     prs    { states: { '<repo>#<number>': { state, updatedAt } }, readAt }
+     repos  { pushes: { '<owner>/<name>': <time of the last push> }, readAt }
+     news   { official, observer }, each { items: [{ day, title, link }], readAt }
+
+   Each part stands for itself, with its own time. `facts` is the last good file as it is. The `readAt`
+   beside it says when the file was read last, good or not: when that one was refused, `refusedSince`
+   says since when they are, and `problems` how many the newest one has (0 when it is good). The
+   `readAt` of `prs` and of `repos` moves only when GitHub answered for every repository that it was
+   asked about in that run. */
+
+const UPGRADE_KEY = 'xmri:upgrade:v1';
+const PULL_STATES = ['open', 'draft', 'merged', 'closed'];
+
+const isText = (v) => typeof v === 'string';
+const isStamp = (v) => isText(v) && Number.isFinite(Date.parse(v));
+const orNull = (is) => (v) => v === null || is(v);
+const fits = (form) => (v) => isRecord(v) && Object.entries(form).every(([key, is]) => is(v[key]));
+const eachFits = (is) => (v) => isRecord(v) && Object.values(v).every(is);
+const newsFits = fits({ items: (v) => Array.isArray(v) && v.every(fits({ day: isDay, title: isText, link: (to) => linkProblem(to) === '' })), readAt: orNull(isStamp) });
+const FORM = {
+  file: fits({ facts: () => true, readAt: orNull(isStamp), refusedSince: orNull(isStamp), problems: orNull(Number.isInteger) }),
+  prs: fits({ states: eachFits(fits({ state: (v) => PULL_STATES.includes(v), updatedAt: isStamp })), readAt: orNull(isStamp) }),
+  repos: fits({ pushes: eachFits(isStamp), readAt: orNull(isStamp) }),
+};
+
+/** The parts of a stored `value`. One that is not there, or has another form, counts as never read. */
+function storedParts(value) {
+  const part = (is, kept, never) => (is(kept) ? kept : never);
+  const news = (kept) => part(newsFits, kept, { items: [], readAt: null });
+  return {
+    v: 1,
+    file: part(FORM.file, value?.file, { facts: null, readAt: null, refusedSince: null, problems: null }),
+    prs: part(FORM.prs, value?.prs, { states: {}, readAt: null }),
+    repos: part(FORM.repos, value?.repos, { pushes: {}, readAt: null }),
+    news: { official: news(value?.news?.official), observer: news(value?.news?.observer) },
+  };
+}
+
+/* ── what is answered ──────────────────────────────────────────────────── */
+
+const answered = (status, { file: { facts, ...file }, prs, repos, news }) => ({
+  source: 'upgrade',
+  status,
+  facts,
+  file,
+  github: { states: prs.states, statesReadAt: prs.readAt, pushes: repos.pushes, pushesReadAt: repos.readAt },
+  news: {
+    official: news.official.items,
+    officialReadAt: news.official.readAt,
+    observer: news.observer.items,
+    observerReadAt: news.observer.readAt,
+  },
+});
+
+/** The answer from a stored `value`, or null when it has no facts that pass at `now`. */
+function upgradeEnvelope(value, now) {
+  const parts = storedParts(value);
+  return passes(parts.file.facts, now) ? answered('live', parts) : null;
+}
+
+/** The answer when there is nothing to show: the same keys, null or empty. */
+const upgradeDegraded = () => answered('unavailable', storedParts(null));
+
+module.exports = {
+  FACTS_MAX_BYTES,
+  UPGRADE_KEY,
+  checkUpdates,
+  isDay,
+  linkProblem,
+  passes,
+  storedParts,
+  upgradeEnvelope,
+  upgradeDegraded,
+};

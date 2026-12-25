@@ -898,7 +898,7 @@ await runCase('C19 every five minutes, beside no other job but the recorder, 30 
   const jobs = Object.fromEntries(crons.map((x) => [x.path.replace('/api/cron/', ''), minutes(x.schedule)]));
   c.eq(jobs.poolclaims, range(0, 11).map((i) => 3 + 5 * i), 'at 3, 8, 13 and so on, every hour');
   c.eq(['releases', 'x', 'codebase'].flatMap((j) => jobs[j].filter((m) => jobs.poolclaims.includes(m))), [], 'on no minute of another job');
-  c.eq([jobs.record.length, Object.keys(jobs).length], [60, 5], 'control: the recorder takes every minute, and there is no sixth job');
+  c.eq([jobs.record.length, Object.keys(jobs).length], [60, 6], 'control: the recorder takes every minute, and there is no seventh job');
   c.eq(functions['api/cron/poolclaims.js'], { maxDuration: 30 }, '30 s at most');
 
   /* the largest state there can be: 240 blocks, each with the longest row */

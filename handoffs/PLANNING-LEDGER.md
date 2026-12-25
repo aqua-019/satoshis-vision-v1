@@ -31,3 +31,4 @@ Form: `R-01 · YYYY-MM-DD · <text> · source <§8 round | chat | PR>`
 - I-09 · 2026-12-22 · A new block is on the page at the first height check after the block list holds it · source Aqua, 2026-12-22
 - I-10 · 2026-12-22 · A pool named only by its own block list is never shown, stored or counted as proven · source Aqua, 2026-12-22
 - R-12 · 2026-12-22 · The server may read the public block lists of pools and of P2Pool's observers, at most every five minutes. A visitor's browser never does · source Aqua, 2026-12-22
+- R-13 · 2026-12-25 · The facts on the Updates page come from the file in aqua-019/irishupdates and go live without a person's review once they pass the server's checks. A file that fails leaves the last good one in place · source Aqua, 2026-12-25
