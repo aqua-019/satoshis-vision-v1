@@ -44,6 +44,7 @@ const { STORE_KEY: LEDGER_KEY } = require('../_releases-core.js');
 const { CODEBASE_KEY } = require('../_codebase-core.js');
 const { X_FEED_KEY, avatarStoreKey } = require('../_x-core.js');
 const { BLOCKCLAIMS_KEY } = require('../_claims-core.js');
+const { UPGRADE_KEY } = require('../_updates-core.js');
 const recorder = require('../cron/record.js');
 const FUNCTIONS = {
   xmr: require('../xmr.js'),
@@ -122,6 +123,7 @@ const STORE = {
   [record.BLOCKFEES_KEY]: { v: 1, updatedAt, rows: [] },
   [record.BLOCKATTR_KEY]: { v: 1, updatedAt, rows: [[TIP - 1, null, null, null, 1, '1.2', 8, 0, 1]] },
   [BLOCKCLAIMS_KEY]: { v: 1, updatedAt, rows: [], sources: {} },
+  [UPGRADE_KEY]: { v: 1, file: { facts: JSON.parse(readFileSync(new URL('../_fixtures/irishupdates-b01f35e.json', import.meta.url), 'utf8')), readAt: updatedAt, refusedSince: null, problems: 0 } },
 };
 
 const REPO = 'https://github.com/aqua-019/satoshis-vision-v1';
@@ -244,6 +246,7 @@ const PLAIN = {
     ['/api/feeds?src=x&handle=moneroresearchl&n=1', 's-maxage=60, stale-while-revalidate=600', '1 store'],
     ['/api/feeds?src=xavatar&handle=monero', 's-maxage=86400, stale-while-revalidate=604800', '1 store'],
     ['/api/feeds?src=codebase', 's-maxage=300, stale-while-revalidate=3600', '1 store'],
+    ['/api/feeds?src=upgrade', 's-maxage=900, stale-while-revalidate=3600', '1 store'],
     ['/api/feeds?src=poolrecord', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=1m', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=10m', 's-maxage=300, stale-while-revalidate=1200', '1 store'],

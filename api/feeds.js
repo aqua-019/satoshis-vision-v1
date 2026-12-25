@@ -151,6 +151,24 @@
 //       wrong shape, or the rest of the answer is unavailable, `claims` is { status: "unavailable" }
 //       with the same keys and no rows, and everything before it is unaffected; a FAILED read of it
 //       is cached for s-maxage=30 only.
+//   GET /api/feeds?src=upgrade
+//     → { source: "upgrade", status: "live", facts,
+//         file: { readAt, refusedSince, problems },
+//         github: { states: { "<repo>#<number>": { state, updatedAt } }, statesReadAt,
+//                   pushes: { "<owner>/<name>": <time of the last push> }, pushesReadAt },
+//         news: { official: [{ day, title, link }], officialReadAt, observer: [{ day, title, link }], observerReadAt } }
+//     → store-only (Upstash KV key `xmri:upgrade:v1` via api/_updates-core.js, written ONLY by
+//       api/cron/upgrade.js), one store read, nobody else is asked. `src` is the only key. `facts` is
+//       the last good file of aqua-019/irishupdates as it is, and the README there says what its keys
+//       hold. `file.readAt` is when that file was read last, good or not. When the newest one was
+//       refused, `refusedSince` says since when files are, and `problems` how many the newest has;
+//       nothing else of it is here. `state` is open, draft, merged or closed, and a pull request without a
+//       known one is not in `states`. `statesReadAt` moves only when GitHub answered for every
+//       repository that they are in, `pushesReadAt` when it did for every one it was asked about. Each
+//       part keeps its last good content and its own time.
+//       Cache-Control: s-maxage=900, stale-while-revalidate=3600. Returns 200 + the same keys, null or
+//       empty, with status: "unavailable" and s-maxage=30 when the store is empty, unconfigured,
+//       unreachable or of another form, or when its facts do not pass the check at the time of the request.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -195,6 +213,7 @@ const {
   comparePostIdsDesc,
 } = require("./_x-core.js");
 const { CODEBASE_KEY } = require("./_codebase-core.js");
+const { UPGRADE_KEY, upgradeEnvelope, upgradeDegraded } = require("./_updates-core.js");
 const { POOL_KEYS, POOL_KEYS_VERSION } = require("./_pool-keys.js");
 const {
   POOL_1M_KEY,
@@ -303,6 +322,7 @@ const SRC_PARAMS = {
   blockrecord: {},
   blockfees: {},
   blockattr: {},
+  upgrade: {},
 };
 const VALID_SRCS = Object.keys(SRC_PARAMS);
 const DEFAULT_SRC = "getmonero";
@@ -1011,6 +1031,16 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
       return res.end(JSON.stringify({ ...env, claims: claims ?? claimsDegraded() }));
     }
 
+    if (src === "upgrade") {
+      /* Store-only, one key, one read. The facts pass the check once more, by the clock of this
+         request. When they do not, the whole answer is the unavailable one. */
+      const hit = await storeRead(UPGRADE_KEY);
+      const env = hit.state === "live" ? upgradeEnvelope(hit.value, Date.now()) : null;
+      res.setHeader("Cache-Control", env === null ? "s-maxage=30" : "s-maxage=900, stale-while-revalidate=3600");
+      res.statusCode = 200;
+      return res.end(JSON.stringify(env ?? upgradeDegraded()));
+    }
+
     if (src === "commits") {
       // Single-object-plus-repo response backed by the KV release ledger,
       // falling back to a single GitHub call when KV is down and to a stated
@@ -1128,6 +1158,9 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
     if (src === "blockattr") {
       return res.end(JSON.stringify({ ...attrDegraded(ATTR_REGISTRY), claims: claimsDegraded() }));
     }
+    if (src === "upgrade") {
+      return res.end(JSON.stringify(upgradeDegraded()));
+    }
     return res.end(JSON.stringify({
       source: src,
       status: "unavailable",
@@ -1140,6 +1173,7 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
 module.exports._resetHeld = held.clear;
 module.exports.isHttpsUrl = isHttpsUrl;
 module.exports.VALID_SRCS = VALID_SRCS;
+module.exports.FEEDS = FEEDS;
 
 module.exports.parseAtom = parseAtom;
 module.exports.decodeEntities = decodeEntities;
