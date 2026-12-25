@@ -231,7 +231,6 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
   const w = whole({ hold: new Promise((r) => { go = r; }) });
   const { ctx, page } = await full(w, { width });
   const tall = () => page.$$eval('.mm-c', (es) => es.map((e) => Math.round(e.getBoundingClientRect().height * 4) / 4));
-  await page.waitForSelector('.mm-nodes');
   const seen = [];
   const look = async (name) => {
     for (const face of [2, 1]) { await press(page, seg('face', face)); await press(page, seg('span', face)); await pause(page); seen.push([`${name}, face ${face}`, await tall()]); }
@@ -944,7 +943,6 @@ const STATES = {
 const differs = (got, want) => Object.keys(want).flatMap((c) => [...new Set([...Object.keys(got[c]), ...Object.keys(want[c])])].filter((x) => got[c][x] !== want[c][x]).map((x) => `${c}.${x}: ${say(got[c][x])}, not ${say(want[c][x])}`));
 section('§11 · every state in words, and no missing figure reads 0', ...Object.entries({ 'with everything here': [{}, null, 0, {}], ...STATES }).map(([name, [o, then, s, other]]) => async ({ ok }) => {
   const w = whole(o), { ctx, page } = await full(w);
-  await page.waitForSelector('.mm-nodes');
   if (then) { await drawn(page); Object.assign(w, then); await again(page); await again(page, '/api/xmr/tip'); await again(page, '/api/xmr/tip'); await at(page, s); }
   const { coins, ...rest } = Object.fromEntries(Object.entries(HERE).map(([c, x]) => [c, { ...x, ...other[c] }]));
   // where a picture stands there are no words in its place
@@ -1177,7 +1175,6 @@ const keep = (page, on) => page.evaluate((on) => { window.__keep = on; }, on);
 const sky = async (w, { width = 1440, ...o } = {}) => {
   const p = await open(w, { init: skies, qs: '?tier=high', width, height: 1500, ...o });
   p.page.setDefaultTimeout(9000);
-  await p.page.waitForSelector('.mm-nodes');
   if (!o.height) await p.page.setViewportSize({ width, height: await p.page.$eval('.mm-nx', (e) => Math.ceil(e.getBoundingClientRect().bottom + 180)) });
   return p;
 };

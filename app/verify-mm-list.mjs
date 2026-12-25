@@ -27,7 +27,7 @@
    which sees the id of a lookup in the address of that request. */
 
 import {
-  ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, ready, sect,
+  ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, running, ready, sect,
   readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, RGB, rec, tape,
   painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser, calm,
   same, text, told, reads, answers, again, at, row, laneSays, press, faults, weightsOf, alike, section, alone, moving, runAll,
@@ -1133,11 +1133,10 @@ section('§9 · every state in its own words at 1440, 1000 and 390 px; type, con
   const none = (words) => [words, null, 0, words, null, 0, false];
   /** A list: 12 rows, one card with four rates, and the same note in both heads. */
   const list = (note) => [null, note, 4, null, note, 12, false];
-  await page.waitForSelector('.mm-table');
   await is('loading', none('reading the pool'));
-  w.queue = 'unlisted'; await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.mm-table');
+  w.queue = 'unlisted'; await page.reload({ waitUntil: 'load' }); await running(page);
   await is('unlisted', none('the node gave no pool list'));
-  w.queue = 'malformed'; await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.mm-table');
+  w.queue = 'malformed'; await page.reload({ waitUntil: 'load' }); await running(page);
   await is('failed', none('the pool read failed'));
   w.queue = 'ok';
   await is('listed', list(null));
