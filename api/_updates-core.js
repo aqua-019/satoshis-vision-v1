@@ -27,7 +27,8 @@ const SCHEMA = 1;
 const FACTS_MAX_BYTES = 200_000;
 const MAX_PROBLEMS = 60; // where the look at the shape ends
 
-/* Links may only go to these hosts. A new one is added here by hand, on purpose. */
+/* Links may only go to these hosts. A new one is added here by hand, on purpose, and with it the hash
+   in api/_tests/verify-upgrade.mjs. */
 const HOSTS = [
   'arxiv.org', 'blog.google', 'ccs.getmonero.org', 'claude.com', 'cryptography-letter.ai', 'cyber.gouv.fr',
   'gist.github.com', 'github.com', 'hexagonmath.org', 'libera.monerologs.net', 'magicgrants.org', 'monero.observer',
@@ -85,9 +86,9 @@ const RE = {
   handle: /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))?$/,
   // angle brackets, at-signs, backslashes, control characters, and invisible or direction-changing characters
   bad: /[<>@\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
-  address: /https?:\/\/|www\./i,
-  primary: /^https:\/\/(?:www\.getmonero\.org\/|github\.com\/monero-project\/monero\/)/,
 };
+const WEB_ADDRESS = /https?:\/\/|www\./i;
+const PRIMARY = /^https:\/\/(?:www\.getmonero\.org\/|github\.com\/monero-project\/monero\/)/;
 
 /** `text` names a moment, and is how that moment is written: 30 February would come back as 2 March. */
 function isMoment(text) {
@@ -120,7 +121,7 @@ function walk(rule, v, at, out) {
       if (!isIn(v.length)) bad(`has ${v.length} characters, allowed ${range}`);
       if (v !== v.trim() && !rule.edges) bad('starts or ends with a space');
       if (RE.bad.test(v)) bad('has a character that is not allowed');
-      if (RE.address.test(v)) bad('has a web address in its text');
+      if (WEB_ADDRESS.test(v)) bad('has a web address in its text');
       return;
     case 'enum': if (!rule.v.includes(v)) bad(`is not one of ${rule.v.join(', ')}`); return;
     case 'number': if (typeof v !== 'number' || !isIn(v)) bad(`is not a number from ${range}`); return;
@@ -181,7 +182,7 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   const { set, date, height, href } = d.fork;
   bad(!set && (date !== null || height !== null), 'fork has a date or a height while set is false');
   bad(set && date === null, 'fork is set without a date');
-  bad(set && ![href, new URL(href).href].every((to) => RE.primary.test(to)), 'fork is set without a primary source');
+  bad(set && ![href, new URL(href).href].every((to) => PRIMARY.test(to)), 'fork is set without a primary source');
 
   const twice = (name, keys) => { for (let n = new Set(keys).size; n < keys.length; n++) out.push(`${name} has the same record twice`); };
   for (const name of ['stages', 'decisions', 'changes', 'strength', 'releases']) twice(name, d[name].map((x) => x.id));
@@ -219,8 +220,8 @@ const passes = (facts, now) => checkUpdates(facts, { now }).length === 0;
    Each part stands for itself, with its own time. `facts` is the last good file as it is. The `readAt`
    beside it says when the file was read last, good or not: when that one was refused, `refusedSince`
    says since when they are, and `problems` how many the newest one has (0 when it is good). The
-   `readAt` of `prs` and of `repos` moves only when GitHub answered for every repository that it was
-   asked about in that run. */
+   `readAt` of `prs` moves only when GitHub answered for every repository that the pull requests are
+   in, the one of `repos` when it did for every one that it was asked about. */
 
 const UPGRADE_KEY = 'xmri:upgrade:v1';
 const PULL_STATES = ['open', 'draft', 'merged', 'closed'];
@@ -277,6 +278,7 @@ const upgradeDegraded = () => answered('unavailable', storedParts(null));
 
 module.exports = {
   FACTS_MAX_BYTES,
+  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, SHAPE, RE], // for the test
   UPGRADE_KEY,
   checkUpdates,
   isDay,

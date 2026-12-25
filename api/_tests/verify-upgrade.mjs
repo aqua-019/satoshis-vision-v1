@@ -9,6 +9,7 @@
  * and an address that this world does not have throws. The facts are a copy of the real file,
  * `data/updates.json` of aqua-019/irishupdates at commit b01f35e46792926103f2bb88a18fa5bf8e2dd953.
  */
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -16,7 +17,7 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 import { makeReporter } from '../../app/verify-reporter.mjs';
 
 const require = createRequire(import.meta.url);
-const { checkUpdates } = require('../_updates-core.js');
+const { TABLES, checkUpdates } = require('../_updates-core.js');
 const { runCronUpgrade } = require('../cron/upgrade.js');
 const feeds = require('../feeds.js');
 
@@ -87,13 +88,15 @@ function world(over = {}) {
     failing: {}, // by part: what becomes of a good answer
     onGitHub: () => null, // may answer in GitHub's place
     asked: [], // every address but the store's, in order
+    sent: [], // the headers that went there
     store: [], // the store's: get or set, and the key
     ...over,
   };
 }
 
-/** A body of `text` that counts what is read of it. */
+/** A body of `text` that counts what is read of it, and how often one was dropped before its end. */
 let bytesRead = 0;
+let dropped = 0;
 const counted = (text) => {
   const bytes = Buffer.from(text);
   let at = 0;
@@ -104,6 +107,7 @@ const counted = (text) => {
       bytesRead += chunk.length;
       if (chunk.length) c.enqueue(new Uint8Array(chunk)); else c.close();
     },
+    cancel() { dropped += 1; },
   }, { highWaterMark: 0 });
 };
 /** A server that honours `Range`. */
@@ -139,6 +143,7 @@ globalThis.fetch = async (input, init = {}) => {
     return new Response(JSON.stringify({ result: verb === 'get' ? live.kept : 'OK' }));
   }
   live.asked.push(url);
+  live.sent.push(init.headers);
   const isGitHub = url.startsWith(API);
   if (!isGitHub && !PART_OF[url]) throw new Error(`${url} is not stubbed`);
   if (isGitHub) mostInFlight = Math.max(mostInFlight, ++inFlight);
@@ -160,6 +165,7 @@ Object.assign(process.env, ENV);
 let clock = NOW;
 Date.now = () => clock;
 
+const ownTimeout = setTimeout; // one assertion looks at the job's
 const said = []; // every line of every run: which console method, what
 const replies = [];
 async function quietly(work) {
@@ -172,11 +178,11 @@ const answerOf = () => { const res = { statusCode: 200, headers: {}, body: '', s
 /** One run of the job in the world `w`, `hours` after the first. */
 async function run(w, hours = 0, { auth = `Bearer ${SECRET}`, ...options } = {}) {
   live = w;
-  Object.assign(w, { asked: [], store: [] });
+  Object.assign(w, { asked: [], sent: [], store: [] });
   const res = answerOf();
   const from = performance.now();
   let timer;
-  const tooLong = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('the run does not end')), 8000); });
+  const tooLong = new Promise((_, reject) => { timer = ownTimeout(() => reject(new Error('the run does not end')), 8000); });
   try {
     await quietly(() => Promise.race([tooLong, runCronUpgrade({ headers: { authorization: auth } }, res, { nowMs: NOW + hours * HOUR, answerMs: 40, ...options })]));
   } finally {
@@ -233,6 +239,8 @@ const REFUSED = {
   'a time in the future': [(d) => { d.checkedAt = '2026-12-25T16:03:00Z'; }, 'checkedAt is in the future'],
   'a day in the future': [(d) => { d.outside.at(-1).on = '2026-12-26'; }, 'outside[15] is in the future'],
   'a fork date while `set` is false': [(d) => { d.fork.date = '2027-03-01'; }, 'fork has a date or a height while set is false'],
+  'a height while `set` is false': [(d) => { d.fork.height = 3_900_000; }, 'fork has a date or a height while set is false'],
+  'a fork set without a date': [(d) => { Object.assign(d.fork, { set: true, href: LINK }); }, 'fork is set without a date'],
   'a fork set without a primary source': [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://monero.observer/x' }); }, 'fork is set without a primary source'],
   'one whose source only begins like a primary one': [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero/../../x/y' }); }, 'fork is set without a primary source'],
   '200,001 bytes': [() => {}, 'the file has 200001 bytes, allowed 200000', { bytes: 200_001 }],
@@ -240,6 +248,63 @@ const REFUSED = {
   'one with under 70 % of its records': [records(179), 'has far fewer records than the last good file', { previous: facts() }],
 };
 for (const [what, [change, problem, options]] of Object.entries(REFUSED)) await is(`refused: ${what}`, () => [problems(facts(change), options), [problem]]);
+
+/* Every rule that the list above does not name, broken by itself. */
+/** Files that have one of `values` at `place`. */
+const having = (place, what, ...values) => values.map((value) => [(d) => {
+  const keys = place.match(/\w+/g);
+  const last = keys.pop();
+  keys.reduce((v, key) => v[key], d)[last] = value;
+}, `file.${place} ${what}`]);
+const sameTwice = (name, key) => [(d) => { d[name][1][key] = d[name][0][key]; }, `${name} has the same record twice`];
+const backwards = (name) => [(d) => { d[name].reverse(); }, `${name} is not in order of time`];
+const nowhere = (channel) => [(d) => { d.messages[0].channel = channel; }, 'messages[0] names an unknown channel'];
+const ALSO_REFUSED = [
+  ...having('brief[0].title', 'is not text', 5, null),
+  ...having('brief[0].title', 'has 0 characters, allowed 1 to 30', ''),
+  ...having('brief[0].title', 'has 31 characters, allowed 1 to 30', 'x'.repeat(31)),
+  ...having('brief[0].title', 'starts or ends with a space', ' x', 'x '),
+  ...having('brief[0].title', 'has a character that is not allowed', 'a>', 'a\\b', 'a\nb', 'a\u200bb', 'a\u200fb', 'a\u2066b', 'a\ufeffb'),
+  ...having('brief[0].title', 'has a web address in its text', 'http://x', 'HTTPS://x'),
+  ...having('prs[0].state', 'is not one of open, draft, merged, closed', 'lost', null),
+  ...having('milestone.open', 'is not a number from 0 to 9999', -1, 10_000, '8', null),
+  ...having('people[0].lead', 'is not true or false', 1, null),
+  ...having('ready[0].on', 'is not a day like 2026-12-25', ['2026-12-24'], '2026-12-24T00:00:00Z'),
+  ...having('messages[0].at', 'is not a time like 2026-12-25T11:33:00Z', '2026-12-20T24:00:00Z', '2026-12-20', null),
+  ...having('messages[0].channel', 'is not a channel', 5),
+  ...having('stages[0].id', 'is not a valid id', 'A', 5),
+  ...having('prs[0].repo', 'is not a valid repo', 'monero', 'a/b/c'),
+  ...having('people[0].github', 'is not a valid handle', '-a', 'a/b'),
+  ...having('channels', 'is not a set of names', [], null),
+  ...having('channels', 'has too many names', { ...facts().channels, ...Object.fromEntries(range(5).map((i) => [`more-${i}`, 'x'])) }),
+  ...having('brief', 'is not a list', {}, null),
+  ...having('brief', 'has 3 records, allowed 4 to 4', facts().brief.slice(1)),
+  ...having('meetings', 'has 7 records, allowed 0 to 6', Array(7).fill(facts().meetings[0])),
+  ...having('fork', 'is not a record', [], null, 'x'),
+  ...having('sources[0].href', 'is not a link', 5),
+  ...having('sources[0].href', 'is not a plain https link', `https://github.com/${'x'.repeat(282)}`, 'https://github.com/"x"', 'https://github.com/a b'),
+  ...having('sources[0].href', 'has a login or a port in it', 'https://:x@github.com/x'),
+  ...['stages', 'decisions', 'changes', 'strength', 'releases'].map((name) => sameTwice(name, 'id')),
+  ...['people', 'repos', 'ready'].map((name) => sameTwice(name, 'name')),
+  ...['story', 'outside', 'targets', 'meetings'].map(backwards),
+  ...['nowhere', 'constructor'].map(nowhere),
+  [(d) => { d.repos[0].events.reverse(); }, 'repos[0].events is not in order of time'],
+  [(d) => { d.repos[0].events.at(-1).on = '2026-12-26'; }, 'an event of repos[0] is in the future'],
+  [(d) => { d.story.at(-1).on = '2026-12-26'; }, 'story[13] is in the future'],
+  [(d) => { d.messages.at(-1).at = '2026-12-25T16:03:00Z'; }, 'messages[38] is in the future'],
+  [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
+  [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero-site/x' }); }, 'fork is set without a primary source'],
+  [() => {}, 'checkedAt is not later than the time given', { newerThan: '2026-12-25T14:20:00Z' }],
+];
+await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rule`, () => [
+  ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
+  ALSO_REFUSED.map(([, problem]) => [problem]),
+]);
+await is('the shape, its limits, the hosts and the patterns are those of the named commit', () => {
+  /* the hash of the same tables there. `edges` is said here by the shape, and there by the check */
+  const text = JSON.stringify(TABLES, (key, v) => (key === 'edges' ? undefined : v instanceof RegExp ? String(v) : v));
+  return [createHash('sha256').update(text).digest('hex'), '9e7a6656935cb5cca6c266576f27a1fca53b57eb82d617885afdaeb7cf28c7f3'];
+});
 
 await is('what lies just inside a limit passes', () => {
   const allowed = [
@@ -278,6 +343,15 @@ await is('a first run: one read and one write of the store, the file, the two fe
     [first.status, w.store, w.asked.slice(0, 3), asked.slice(0, 2), singles(w).length, asked.slice(8), mostInFlight],
     [200, [`get ${KEY}`, `set ${KEY}`], [RAW, OFFICIAL, OBSERVER], [MONERO + LIST, OXIDE + LIST], 6, REPOS, 1],
   ];
+});
+await is('every question says who asks and carries no secret, and only the second feed is asked for a part', async () => {
+  const w = world();
+  await run(w);
+  const name = 'xmr.irish/6.0 (+https://xmr.irish)';
+  const [file, official, observer, ...others] = w.sent;
+  return [[file, official, observer, [...new Set(others.map((x) => JSON.stringify(x)))].map((x) => JSON.parse(x))], [
+    { 'User-Agent': name }, { 'User-Agent': name }, { 'User-Agent': name, Range: 'bytes=0-131071' }, [{ Accept: 'application/vnd.github+json', 'User-Agent': name }],
+  ]];
 });
 await is('it keeps the file as it is, and the states, pushes and headlines with the times', async () => {
   const { kept } = await run(world());
@@ -326,7 +400,19 @@ await is('a run asks GitHub 16 times at most: 3 lists, 6 pull requests and 7 rep
   const asked = github(w);
   return [[asked.filter((path) => path.endsWith(LIST)), singles(w).length, asked.slice(9)], [['a/a', 'b/b', 'c/c'].map((repo) => repo + LIST), 6, REPOS]];
 });
-await is('a merged draft reads `merged`, one closed without a merge `closed`, and an issue has no state', async () => {
+await is('with more repositories among the pull requests than a run asks for lists, the time of the states does not move', async () => {
+  const w = world({ file: CROWDED });
+  Object.assign(w.lists, { 'a/a': [], 'b/b': [], 'c/c': [] });
+  const { kept, reply } = await run(w);
+  return [[kept.prs.readAt, reply.unread, github(w).filter((path) => path.endsWith(LIST)).length], [null, ['prs'], 3]];
+});
+await is('the last push is asked for only where the address is `https://github.com/<owner>/<name>`', async () => {
+  const others = ['https://github.com/a/b/', 'https://github.com/a/b/tree/main', 'https://github.com/a', 'https://github.com/a/b?x=1', 'https://gist.github.com/a/b'];
+  const w = world({ file: JSON.stringify(facts((d) => { others.forEach((href, i) => { d.repos[i].href = href; }); })) });
+  await run(w);
+  return [github(w).filter((path) => !path.includes('/issues')), REPOS.slice(others.length)];
+});
+await is('a merged draft reads `merged`, one closed without a merge `closed`, and an issue has no state and is not asked for again', async () => {
   const w = world();
   const [open, draft, merged, closed, notOne] = w.lists[MONERO].slice(1);
   const at = iso(NOW - HOUR);
@@ -335,8 +421,13 @@ await is('a merged draft reads `merged`, one closed without a merge `closed`, an
   Object.assign(merged, issue(merged.number, 'merged', at), { draft: true });
   Object.assign(closed, issue(closed.number, 'closed', at), { draft: true });
   delete notOne.pull_request;
-  const { states } = (await run(w)).kept.prs;
-  return [[open, draft, merged, closed, notOne].map((x) => states[`${MONERO}#${x.number}`]?.state), ['open', 'draft', 'merged', 'closed', undefined]];
+  const asked = [];
+  for (const hour of range(5)) { await run(w, hour); asked.push(...singles(w)); }
+  const { states } = JSON.parse(w.kept).prs;
+  return [
+    [[open, draft, merged, closed, notOne].map((x) => states[`${MONERO}#${x.number}`]?.state), asked.length, asked.filter((path) => path.endsWith(`/${notOne.number}`))],
+    [['open', 'draft', 'merged', 'closed', undefined], 20, []],
+  ];
 });
 await is('an older answer never replaces a newer state or push, and a time still to come is not taken', async () => {
   const w = world();
@@ -496,6 +587,28 @@ await is('a run in which only one list answers keeps the state that it brought, 
   kept.prs.states[`${MONERO}#${moved.number}`] = { state: 'merged', updatedAt: iso(NOW) };
   return [[next.status, next.reply.written, next.kept], [200, true, kept]];
 });
+await is('without a good file nothing is written: a store that seems empty may only have failed to say what it holds', async () => {
+  const w = world();
+  const before = (await run(w), w.kept);
+  const found = [];
+  for (const file of [EVIL, NEWER]) {
+    Object.assign(w, { file, kept: before, failing: { get: () => new Response('{}') } });
+    const { status, reply } = await run(w, 1);
+    found.push([status, reply.error, w.kept === before]);
+  }
+  return [found, [[500, 'there is no good file', true], [200, undefined, false]]];
+});
+await is('of a kept file that does not pass any more nothing is asked for, and it keeps no good one out', async () => {
+  const w = world();
+  const { kept } = await run(w);
+  kept.file.facts.checkedAt = '2027-01-01T00:00:00Z';
+  Object.assign(w, { kept: JSON.stringify(kept), failing: { file: FAILURES['a 404'] } });
+  const { reply } = await run(w, 1);
+  const asked = github(w);
+  w.failing = {};
+  const { file } = (await run(w, 2)).kept;
+  return [[reply.error, asked, file.facts.checkedAt, file.problems], ['there is no good file', [], facts().checkedAt, 0]];
+});
 await is('what goes wrong inside of a run is a 500 without a word about it, and nothing is written', async () => {
   const w = world();
   let calls = 0;
@@ -505,21 +618,30 @@ await is('what goes wrong inside of a run is a 500 without a word about it, and 
 await is('a part of another form in the store counts as never read, and the rest is used', async () => {
   const w = world();
   const { kept } = await run(w);
-  const bent = {
-    ...kept,
-    prs: { states: { [`${MONERO}#11440`]: { state: 'lost', updatedAt: iso(NOW) } }, readAt: iso(NOW) },
-    repos: { pushes: [], readAt: 5 },
-    news: { official: { items: [{ day: '2026-12-20', title: 'x', link: `https://${MARK}.org/` }], readAt: iso(NOW) }, observer: kept.news.observer },
-  };
+  const { body } = await read(w);
+  const never = { states: { states: {}, statesReadAt: null }, pushes: { pushes: {}, pushesReadAt: null }, official: { official: [], officialReadAt: null }, observer: { observer: [], observerReadAt: null } };
+  const BENT = [
+    ['github', 'states', (v) => { v.prs.states[`${MONERO}#1`] = { state: 'lost', updatedAt: iso(NOW) }; }],
+    ['github', 'states', (v) => { v.prs.states[`${MONERO}#1`] = { state: 'open', updatedAt: 5 }; }],
+    ['github', 'states', (v) => { v.prs.readAt = 'soon'; }],
+    ['github', 'pushes', (v) => { v.repos.pushes = []; }],
+    ['github', 'pushes', (v) => { v.repos.pushes['a/b'] = 5; }],
+    ['news', 'official', (v) => { v.news.official.items[0].link = `https://${MARK}.org/`; }],
+    ['news', 'official', (v) => { v.news.official.items[0].day = 'soon'; }],
+    ['news', 'observer', (v) => { v.news.observer.items = {}; }],
+    ['news', 'observer', (v) => { v.news.observer.readAt = 5; }],
+  ];
   const found = [];
-  for (const value of [bent, 'text', [], { v: 2 }]) {
-    w.kept = JSON.stringify(value);
-    w.failing = Object.fromEntries(Object.keys(PARTS).filter((part) => part !== 'observer').map((part) => [part, FAILURES['a 500']]));
-    const after = (await run(w, 1)).kept;
-    found.push([after.file.facts !== null, after.prs, after.repos, after.news.official, after.news.observer.readAt]);
-  }
-  const never = [{ states: {}, readAt: null }, { pushes: {}, readAt: null }, { items: [], readAt: null }, iso(NOW + HOUR)];
-  return [found, [[true, ...never], [false, ...never], [false, ...never], [false, ...never]]];
+  for (const [, , change] of BENT) { const v = structuredClone(kept); change(v); found.push((await read({ ...w, kept: JSON.stringify(v) })).body); }
+  /* and a value without any part does not stop the job */
+  for (const value of ['text', [], { v: 2 }]) found.push((await run({ ...world(), kept: JSON.stringify(value) })).kept);
+  return [found, [...BENT.map(([group, part]) => ({ ...body, [group]: { ...body[group], ...never[part] } })), kept, kept, kept]];
+});
+await is('an answer has 8 s', async () => {
+  const waits = new Set();
+  globalThis.setTimeout = (work, ms) => { waits.add(ms); return ownTimeout(work, ms); };
+  try { await run(world(), 0, { answerMs: undefined }); } finally { globalThis.setTimeout = ownTimeout; }
+  return [[...waits], [8000]];
 });
 await is('after 44 s no question is started, and none is waited for: what there is gets written', async () => {
   let t = 0;
@@ -540,15 +662,17 @@ const TITLES = [
   ['\u202eStressnet\u200b goes\n  on', 'Stressnet goes on'],
   [`Quantum ${'x'.repeat(200)}`, `Quantum ${'x'.repeat(151)}…`],
   [`Cuprate ${'x'.repeat(152)}`, `Cuprate ${'x'.repeat(152)}`],
+  [`Curves ${'x'.repeat(151)}\u{1f600} and more`, `Curves ${'x'.repeat(151)}…`],
+  ['FCMP&#43;&#43; &#x201C;beta&#X201d;&#8238; &#38; more&#9999999;', 'FCMP++ “beta” & more'],
   ['[Monero Tech] Weekly notes', 'Weekly notes'],
   ['Research Lab meeting', 'Research Lab meeting'],
   ['Bulletproofs++ paper', 'Bulletproofs++ paper'],
   ['Next hard fork', 'Next hard fork'],
 ];
-const NOT_THERE = ['XMR price analysis', 'A shop takes Monero', 'Carrot a < b', '[Carrot]', 'Haveno 1.2 released'];
+const NOT_THERE = ['XMR price analysis', 'A shop takes Monero', 'Carrot a < b', 'Carrot &#60;b&#62;', '[Carrot]', 'Haveno 1.2 released'];
 await is('of Monero Observer\'s feed 131,072 bytes are read and the newest 12 about the upgrade kept: tags, entities and invisible characters gone, no coin, no shop, and not the item that the cut goes through', async () => {
   const size = 2_200;
-  const items = [...TITLES.map(([title]) => title), ...NOT_THERE, 'FCMP++ 1', 'network upgrade', 'FCMP++ 3'].map((title, i) => ({ ...item(title, i), text: 'x'.repeat(size) }));
+  const items = [...NOT_THERE, ...TITLES.map(([title]) => title), 'FCMP++ 13'].map((title, i) => ({ ...item(title, i), text: 'x'.repeat(size) }));
   const w = world({ observer: rss([...items, ...range(60).map((i) => ({ ...item('A shop', i), text: 'x'.repeat(size) }))]) });
   bytesRead = 0;
   const { kept } = await run(w);
@@ -560,7 +684,7 @@ await is('of Monero Observer\'s feed 131,072 bytes are read and the newest 12 ab
   const there = (await run(world({ observer: filler(n - 40) }))).kept.news.observer.items.map((x) => x.title);
   return [
     [read1, kept.news.observer.items.map((x) => x.title), kept.news.observer.items[0], cut, there],
-    [131_072, [...TITLES.map(([, title]) => title), 'FCMP++ 1', 'network upgrade'], { day: '2026-12-20', title: 'Jamtis moves on', link: 'https://monero.observer/0/' }, ['FCMP++ whole'], ['FCMP++ whole', 'FCMP++ cut']],
+    [131_072, TITLES.map(([, title]) => title), { day: '2026-12-20', title: 'Jamtis moves on', link: `https://monero.observer/${NOT_THERE.length}/` }, ['FCMP++ whole'], ['FCMP++ whole', 'FCMP++ cut']],
   ];
 });
 await is('each of the 15 words, in any case, makes a headline one about the upgrade', async () => {
@@ -569,17 +693,18 @@ await is('each of the 15 words, in any case, makes a headline one about the upgr
   for (const word of words) found.push(...(await run(world({ observer: rss([item('A shop'), item(`About ${word}`)]) }))).kept.news.observer.items.map((x) => x.title));
   return [found, words.map((word) => `About ${word}`)];
 });
-await is('when `Range` is not honoured nothing is read of the feed, and the last good news stay', async () => {
+await is('when `Range` is not honoured the feed is dropped unread, and an answer longer than was asked for as soon as it is too long: the last good news stay', async () => {
   const w = world();
   const { kept } = await run(w);
   const text = rss([item('Jamtis is here', 2)]);
   const found = [];
-  for (const answer of [() => new Response(counted(text)), () => new Response(counted(text), { status: 206, headers: { 'content-range': 'bytes 100-200/300' } }), () => new Response(counted(text), { status: 206 })]) {
-    bytesRead = 0;
-    w.failing = { observer: answer };
-    found.push([isDeepStrictEqual((await run(w, 1)).kept.news.observer, kept.news.observer), bytesRead]);
+  const long = text.padEnd(200_000);
+  for (const [body, how] of [[text], [text, { status: 206, headers: { 'content-range': 'bytes 100-200/300' } }], [text, { status: 206 }], [long, { status: 206, headers: { 'content-range': 'bytes 0-131071/200000' } }]]) {
+    bytesRead = dropped = 0;
+    w.failing = { observer: () => new Response(counted(body), how) };
+    found.push([isDeepStrictEqual((await run(w, 1)).kept.news.observer, kept.news.observer), bytesRead, dropped]);
   }
-  return [found, [[true, 0], [true, 0], [true, 0]]];
+  return [found, [[true, 0, 1], [true, 0, 1], [true, 0, 1], [true, 9 * 16_384, 1]]];
 });
 await is('a headline needs a day, and a link to the feed\'s own host; a feed that has none about the upgrade gives an empty list with its time', async () => {
   const bad = [

@@ -9,7 +9,9 @@
  *
  *  - THE FILE comes from one fixed address. It is taken only when it has no problem, beside the last
  *    good one. One that is refused, too long or no JSON leaves the last good one in place, and only
- *    the number of its problems is kept. When none arrives, nothing changes.
+ *    the number of its problems is kept. When none arrives, nothing changes. Without any good one the
+ *    run writes nothing: there is nothing to show, and a store that seems empty may only have failed to
+ *    say what it holds.
  *  - THE PULL REQUESTS are those that the last good file names. A repository's list has the hundred
  *    that moved last. That is enough for one whose state is known, because a new state moves it. One
  *    that is unknown and in no list is asked for by itself, six a run at most, and every hour begins
@@ -23,9 +25,9 @@
  * question each to raw.githubusercontent.com (none of GitHub's 60 an hour), getmonero.org and
  * monero.observer. GitHub is asked one question after the other, so that a 403 or a 429 is the last:
  *   <= 3 lists + <= 6 pull requests + <= 7 repositories = <= 16 calls a run, and an hour
- * The sum over all jobs is in `api/cron/codebase.js`. An answer may take 8 s. After 44 s no question is
- * started and none is waited for, which leaves a slow store its 8 s for the write inside the
- * function's 60.
+ * The sum over all jobs is in `api/cron/codebase.js`. Two runs at the same time ask twice, and what the
+ * later one writes stays until the next hour. An answer may take 8 s. After 44 s no question is started
+ * and none is waited for, which leaves a slow store its 8 s for the write inside the function's 60.
  *
  * Its answer and its one log line hold counts, times and words of this file. No failure is described:
  * the text of an error can quote the answer it failed on.
@@ -142,9 +144,9 @@ async function nextPulls(last, facts, askGitHub, nowMs, at) {
     if (state && updatedAt && !(states[key]?.updatedAt > updatedAt)) states[key] = { state, updatedAt };
   };
 
-  const repos = [...new Set(facts.prs.map((p) => p.repo))].slice(0, LISTS_MAX);
+  const repos = [...new Set(facts.prs.map((p) => p.repo))];
   let lists = 0;
-  for (const repo of repos) {
+  for (const repo of repos.slice(0, LISTS_MAX)) {
     const entries = await askGitHub(`/repos/${repo}/issues?state=all&sort=updated&direction=desc&per_page=100`);
     if (!Array.isArray(entries)) continue;
     lists += 1;
@@ -170,7 +172,7 @@ async function nextPushes(last, facts, askGitHub, nowMs, at) {
     const latest = [last.pushes[repo], pushed].filter(Boolean).sort().at(-1);
     if (latest) pushes[repo] = latest;
   }
-  return { pushes, readAt: answers > 0 && answers === repos.length ? at : last.readAt };
+  return { pushes, readAt: answers === repos.length ? at : last.readAt };
 }
 
 /* ── the news ──────────────────────────────────────────────────────────── */
@@ -190,13 +192,20 @@ function parseRss(xml) {
   });
 }
 
+/** Numeric entities, which `decodeEntities` leaves as they are: a feed may write FCMP&#43;&#43;. */
+const decodeNumbers = (text) =>
+  text.replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (_, hex, decimal) => {
+    const code = hex ? parseInt(hex, 16) : Number(decimal);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : '';
+  });
+
 /** Day, title and link of the entries that `isAbout` takes, in the feed's own order: the newest first.
  *  Null when no entry at all has the three. Then it is the feed that changed, and not the news. */
 function headlines(entries, host, isAbout) {
   const readable = entries.flatMap(({ title, url, date }) => {
     /* invisible characters go, some of them turn the direction of what follows */
-    const whole = title.replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
-    const short = trimTitle(whole.replace(LEADING_TAGS, ''), TITLE_MAX);
+    const whole = decodeNumbers(title).replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+    const short = trimTitle(whole.replace(LEADING_TAGS, ''), TITLE_MAX).replace(/\p{Cs}/gu, ''); // the cut may leave half an emoji
     const ms = Date.parse(date);
     const day = Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '';
     if (!short || /[<>]/.test(short) || !isDay(day) || linkProblem(url) || new URL(url).hostname !== host) return [];
@@ -270,8 +279,10 @@ async function runCronUpgrade(req, res, { nowMs = Date.now(), clock = Date.now, 
 
     /* every reading has a new time or a new state, so the same value again means that nothing was read */
     const next = { v: 1, file, prs, repos, news: { official, observer } };
-    const nothing = JSON.stringify(next) === JSON.stringify(last);
-    const written = !nothing && (await storeWrite(next, UPGRADE_KEY)).ok;
+    let idle = '';
+    if (JSON.stringify(next) === JSON.stringify(last)) idle = 'nothing was read';
+    else if (!facts) idle = 'there is no good file';
+    const written = !idle && (await storeWrite(next, UPGRADE_KEY)).ok;
 
     const parts = { file, prs, repos, official, observer };
     const report = {
@@ -288,8 +299,7 @@ async function runCronUpgrade(req, res, { nowMs = Date.now(), clock = Date.now, 
     console.log(
       `[upgrade] unread=${report.unread.join(',') || 'none'} problems=${report.problems} states=${report.states}/${report.tracked} pushes=${report.pushes} official=${report.official} observer=${report.observer} github=${github} written=${written} ms=${clock() - startMs}`,
     );
-    if (nothing) return sendJson(res, 500, { ok: false, error: 'nothing was read', ...report });
-    if (!written) return sendJson(res, 500, { ok: false, error: 'store write failed', ...report });
+    if (!written) return sendJson(res, 500, { ok: false, error: idle || 'store write failed', ...report });
     return sendJson(res, 200, { ok: true, ...report });
   } catch (_) {
     return sendJson(res, 500, { ok: false, error: 'upgrade failed' });

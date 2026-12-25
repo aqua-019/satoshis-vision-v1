@@ -163,8 +163,9 @@
 //       hold. `file.readAt` is when that file was read last, good or not. When the newest one was
 //       refused, `refusedSince` says since when files are, and `problems` how many the newest has;
 //       nothing else of it is here. `state` is open, draft, merged or closed, and a pull request without a
-//       known one is not in `states`. `statesReadAt` and `pushesReadAt` move only when GitHub answered
-//       for every repository it was asked about. Each part keeps its last good content and its own time.
+//       known one is not in `states`. `statesReadAt` moves only when GitHub answered for every
+//       repository that they are in, `pushesReadAt` when it did for every one it was asked about. Each
+//       part keeps its last good content and its own time.
 //       Cache-Control: s-maxage=900, stale-while-revalidate=3600. Returns 200 + the same keys, null or
 //       empty, with status: "unavailable" and s-maxage=30 when the store is empty, unconfigured,
 //       unreachable or of another form, or when its facts do not pass the check at the time of the request.
