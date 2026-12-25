@@ -48,6 +48,11 @@
  * Deriving a ceiling for one experiment from measurements of another is
  * precisely what the vintage table below exists to stop happening again.
  *
+ * ── AND THE MEMPOOL PAGE BY ITSELF ─────────────────────────────────────────
+ * The page reads more than those answers hold, and it is laid out by its width:
+ * so it has a section of its own at the end, with answers in the form of the
+ * real ones, at five widths.
+ *
  * ── PROVENANCE: EVERY CLS NUMBER IN THIS TREE, AND ITS HARNESS ─────────────
  * Four vintages existed with nothing saying which harness produced which.
  * Recorded once, here:
@@ -82,6 +87,8 @@ import {
 // silently went stale in the nav restructure and the gate could not notice —
 // ROUTES is Object.keys(MEASURED), so a key can never miss its own lookup.
 import { R as RT } from './scripts/routes.mjs';
+// The mempool page's own world of answers, and what of it this file sets.
+import { QROWS, T0, firstOf, handler, id, world } from './verify-mm-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -340,64 +347,66 @@ async function mockFeed(ctx) {
   await mockStatus(ctx);
 }
 
+/** In the page, BEFORE app code: a shift during hydration is the shift that matters. */
+function watchShifts() {
+  window.__CLS__ = 0;
+  // ATTRIBUTION, not just magnitude. Until v6.1.5 PR B this observer read
+  // `value` and nothing else, so the only record of WHICH element moved was
+  // prose in this file's header — written from ad-hoc instrumentation that was
+  // never committed, and which PR B then disproved three ways. That is exactly
+  // the defect PR A found at PERF-BASELINE.md:17 (a documented measurement
+  // whose harness does not exist), committed by the PR that flagged it. The
+  // fix is to make the diagnosis a gate output reproduced every run.
+  window.__CLS_ENTRIES__ = [];
+  const box = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
+  // A selector-ish path, 4 levels deep. `source.node` is null for a node that
+  // has since been removed, which is itself informative — say so rather than
+  // dropping the source and under-reporting the entry.
+  const ident = (n) => {
+    if (!n) return '(node removed)';
+    if (n.nodeType !== 1) return String(n.nodeName || 'node');
+    const parts = [];
+    let el = n;
+    for (let d = 0; el && el.nodeType === 1 && d < 4; d++, el = el.parentElement) {
+      let s = el.nodeName;
+      if (el.id) s += '#' + el.id;
+      else if (el.classList && el.classList.length) s += '.' + [...el.classList].slice(0, 3).join('.');
+      parts.unshift(s);
+    }
+    return parts.join('>');
+  };
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        // Shifts within 500ms of a real interaction are the user's doing.
+        if (e.hadRecentInput) continue;
+        window.__CLS__ += e.value;
+        // PER-ENTRY, never aggregated. CLS is a SUM, so one reading of 0.35 is
+        // equally consistent with a single ~294px shift and with ~98 repeats of
+        // a 3px one — and those have opposite fixes. A reserve cures the first
+        // and does nothing for the second, which is something relayouting over
+        // and over. Only the entry list can tell them apart.
+        window.__CLS_ENTRIES__.push({
+          value: e.value,
+          at: Math.round(e.startTime),
+          sources: (e.sources || []).map((s) => ({
+            node: ident(s.node),
+            prev: box(s.previousRect),
+            cur: box(s.currentRect),
+          })),
+        });
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch { /* feature-detected above; belt-and-braces */ }
+}
+
 /** One load of `route`, returning its CLS. `mocked` selects the pass. */
 async function measure(route, mocked) {
   const ctx = await browser.newContext({
     viewport: { width: PHONE.width, height: PHONE.height },
     deviceScaleFactor: PHONE.deviceScaleFactor,
   });
-  // BEFORE app code: a shift during hydration is the shift that matters.
-  await ctx.addInitScript(() => {
-    window.__CLS__ = 0;
-    // ATTRIBUTION, not just magnitude. Until v6.1.5 PR B this observer read
-    // `value` and nothing else, so the only record of WHICH element moved was
-    // prose in this file's header — written from ad-hoc instrumentation that was
-    // never committed, and which PR B then disproved three ways. That is exactly
-    // the defect PR A found at PERF-BASELINE.md:17 (a documented measurement
-    // whose harness does not exist), committed by the PR that flagged it. The
-    // fix is to make the diagnosis a gate output reproduced every run.
-    window.__CLS_ENTRIES__ = [];
-    const box = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
-    // A selector-ish path, 4 levels deep. `source.node` is null for a node that
-    // has since been removed, which is itself informative — say so rather than
-    // dropping the source and under-reporting the entry.
-    const ident = (n) => {
-      if (!n) return '(node removed)';
-      if (n.nodeType !== 1) return String(n.nodeName || 'node');
-      const parts = [];
-      let el = n;
-      for (let d = 0; el && el.nodeType === 1 && d < 4; d++, el = el.parentElement) {
-        let s = el.nodeName;
-        if (el.id) s += '#' + el.id;
-        else if (el.classList && el.classList.length) s += '.' + [...el.classList].slice(0, 3).join('.');
-        parts.unshift(s);
-      }
-      return parts.join('>');
-    };
-    try {
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) {
-          // Shifts within 500ms of a real interaction are the user's doing.
-          if (e.hadRecentInput) continue;
-          window.__CLS__ += e.value;
-          // PER-ENTRY, never aggregated. CLS is a SUM, so one reading of 0.35 is
-          // equally consistent with a single ~294px shift and with ~98 repeats of
-          // a 3px one — and those have opposite fixes. A reserve cures the first
-          // and does nothing for the second, which is something relayouting over
-          // and over. Only the entry list can tell them apart.
-          window.__CLS_ENTRIES__.push({
-            value: e.value,
-            at: Math.round(e.startTime),
-            sources: (e.sources || []).map((s) => ({
-              node: ident(s.node),
-              prev: box(s.previousRect),
-              cur: box(s.currentRect),
-            })),
-          });
-        }
-      }).observe({ type: 'layout-shift', buffered: true });
-    } catch { /* feature-detected above; belt-and-braces */ }
-  });
+  await ctx.addInitScript(watchShifts);
   if (mocked) await mockFeed(ctx);
 
   const page = await ctx.newPage();
@@ -588,6 +597,78 @@ if (!MEASURE_ONLY) {
       `the hero kicker is the same height in both states (${cold.h}px / ${live.h}px)`,
       'the feed landing must not change this box; everything below it moves by the difference');
   }
+}
+
+/* ── The mempool page while its figures come ─────────────────────────────────
+ * Until MM-6b its first rows got up to 65px higher with the answers, and pushed
+ * down all that was under them. With this harness that page scored 0.014 at
+ * 390px, 0.05 at 768, 0.15 to 0.19 at 1,440 and 1,600, and 0.07 to 0.35 at
+ * 1,760, by where the answers fell. The two passes above saw none of it: the
+ * short answers they give do not wrap, and they look at a phone only.
+ *
+ * So the page gets answers as the site itself sends them, with the time from the
+ * recorder's list (`first_seen`), which is what makes the longest line. They are
+ * held until the page has asked for its queue, which it does once it is taken
+ * over, and until each of its boxes is measured. Then they come. Scored is
+ * everything from the first paint until 8 s after the start.
+ *
+ * WHY THE BOXES AS WELL. A score is an area times a distance: it does not see
+ * what moves below the fold, and it halves on a screen twice as high. Whether
+ * a box has its room is the same on all of them. */
+const MM_SIZES = [[390, 844], [768, 1024], [1440, 900], [1600, 900], [1760, 990]];
+const MM_CEILING = 0.01;
+async function measureMempool(width, height) {
+  const phone = width === PHONE.width;
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: phone ? PHONE.deviceScaleFactor : 1, hasTouch: phone });
+  await ctx.addInitScript(watchShifts);
+  let letGo;
+  const since = T0 - 7_200;
+  const w = world({
+    long: 100, answer: { receive_time_source: 'first_seen' }, rows: QROWS.map((r) => ({ ...r, seen: null })),
+    first: firstOf({ since, rows: QROWS.map((r) => [id(r.n), since]) }), hold: new Promise((go) => { letGo = go; }),
+  });
+  const give = handler(w);
+  await ctx.route('**/api/**', async (route) => { await new Promise((r) => setTimeout(r, MOCK_LATENCY_MS)); return give(route); });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(w.t * 1000);
+  await throttle(ctx, page);
+  const start = Date.now();
+  const asked = page.waitForRequest((r) => r.url().includes('/api/xmr/mempool/queue'), { timeout: 40_000 });
+  await page.goto(base + RT.LIVE_MEMPOOL, { waitUntil: 'load' });
+  await asked;
+  await page.evaluate(() => document.fonts.ready.then(() => {
+    const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+    window.__BOXES__ = [...document.querySelectorAll('.mm-main > *, .mm-main > * > *, .mm-main > * > * > *')].map((e) => { const r = e.getBoundingClientRect(); return [e, r.top - top, r.height]; });
+  }));
+  letGo();
+  // every figure that has a line to take: the strip's, the forecast's, and who mined what
+  await page.waitForFunction(() => /first seen here/.test(document.querySelector('[data-mm-fig="mempool"] [data-mm-sub]')?.textContent)
+    && /\d/.test(document.querySelector('[data-mm-fig="weight"] [data-mm-value]')?.textContent)
+    && document.querySelector('[data-mm-fc]') && document.querySelector('.mm-rib .mm-pip'), null, { timeout: 40_000 });
+  await page.waitForTimeout(Math.max(1_500, 8_000 - (Date.now() - start)));
+  const out = await page.evaluate(() => {
+    const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+    const name = (e) => `${e.parentElement.className.split(' ')[0]} > ${e.nodeName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
+    const still = window.__BOXES__.filter(([e]) => e.isConnected);
+    return {
+      cls: window.__CLS__, entries: window.__CLS_ENTRIES__, boxes: still.length,
+      moved: still.map(([e, y, h]) => { const r = e.getBoundingClientRect(); return [name(e), r.top - top - y, r.height - h]; })
+        .filter(([, y, h]) => Math.abs(y) > 0.5 || Math.abs(h) > 0.5).map(([n, y, h]) => `${n}: ${y.toFixed(1)}px down, ${h.toFixed(1)}px higher`),
+    };
+  });
+  await ctx.close();
+  return { ...out, cls: out.cls + INFLATE };
+}
+
+R.group(`verify-cls · the mempool page while its figures come — answers in the form of the real ones @${MOCK_LATENCY_MS}ms · ${CPU_THROTTLE}x CPU · Slow-4G · 8s from the start`);
+recorded.mempool = { runs: 1, routes: {} };
+for (const [width, height] of MM_SIZES) {
+  const m = await measureMempool(width, height);
+  recorded.mempool.routes[width] = { worst: m.cls, entries: m.entries };
+  if (m.cls > MM_CEILING / 2) for (const e of [...m.entries].sort((a, b) => b.value - a.value).slice(0, 4)) R.info(`     ${e.value.toFixed(4)} @${e.at}ms  ${topSource(e)}`);
+  if (MEASURE_ONLY) { R.info(`${width}px  CLS ${m.cls.toFixed(4)} · ${m.moved.length} of ${m.boxes} boxes moved`); continue; }
+  R.ok(m.cls <= MM_CEILING, `mempool page · ${width}px · CLS ${m.cls.toFixed(4)} ≤ ${MM_CEILING}`, 'what an answer brings has no room before it comes: see the boxes below');
+  R.ok(m.boxes > 60 && m.moved.length === 0, `mempool page · ${width}px · each of its ${m.boxes} boxes is as high with the figures as without, and stands where it stood`, `${m.moved.length} moved: ${m.moved.slice(0, 6).join(' | ')}`);
 }
 
 if (MEASURE_ONLY && !INFLATE) {

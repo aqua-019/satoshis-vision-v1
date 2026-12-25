@@ -131,20 +131,22 @@ function Strip({ cells }: { cells: StripCell[] }) {
             <span data-mm-value>{c.value}</span>
             {c.unit ? <small>{c.unit}</small> : null}
           </div>
-          <div className="mm-s">
-            <span data-mm-sub title={c.rest && c.sub.replace("+", "") + c.rest}>
-              {c.rest ? (
-                <>
-                  {c.sub.split("+")[0]}
-                  <span aria-hidden="true">+</span>
-                  {c.sub.split("+")[1]}
-                  <span className="sr-only">{c.rest}</span>
-                </>
-              ) : (
-                c.sub
-              )}
-            </span>
-            {c.note ? <span className="mm-stale" data-mm-note> · {c.note}</span> : null}
+          <div className="mm-s mm-hold">
+            <div>
+              <span data-mm-sub title={c.rest && c.sub.replace("+", "") + c.rest}>
+                {c.rest ? (
+                  <>
+                    {c.sub.split("+")[0]}
+                    <span aria-hidden="true">+</span>
+                    {c.sub.split("+")[1]}
+                    <span className="sr-only">{c.rest}</span>
+                  </>
+                ) : (
+                  c.sub
+                )}
+              </span>
+              {c.note ? <span className="mm-stale" data-mm-note> · {c.note}</span> : null}
+            </div>
           </div>
         </div>
       ))}
@@ -735,7 +737,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
 
       <div className="mm-row">
         <section className="mm-cell" aria-labelledby={`${assumptionsId}-chain`}>
-          <div className="mm-hd">
+          <div className="mm-hd mm-hd--chain">
             <h2 className="mm-t" id={`${assumptionsId}-chain`}>
               chain
             </h2>
@@ -746,11 +748,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
               <Chip src="recorded" />
               <Chip src="session" />
             </span>
-            {page.note ? (
-              <span className="mm-note" data-mm-note>
-                {page.note}
-              </span>
-            ) : null}
+            <span className="mm-note mm-hold">{page.note ? <span data-mm-note>{page.note}</span> : null}</span>
           </div>
           <p className="mm-gl">
             fill = weight ÷ the limit · heat = median fee · band = every tx by fee tier · dashed = the median · ▲ added ▼ left

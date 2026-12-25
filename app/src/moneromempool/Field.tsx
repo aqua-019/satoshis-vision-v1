@@ -1371,8 +1371,10 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
           projected block
         </h2>
         {chip}
-        <span className="mm-fig">
-          <span data-mm-f="height">{h}</span> · 1 grain ≈ 100 B · <span data-mm-f="grains">{drawn ? fI(drawn.grains) : DASH}</span> grains
+        <span className="mm-fig mm-hold">
+          <span>
+            <span data-mm-f="height">{h}</span> · 1 grain ≈ 100 B · <span data-mm-f="grains">{drawn ? fI(drawn.grains) : DASH}</span> grains
+          </span>
         </span>
         <span className="mm-rt">
           <span className="mm-seg" role="radiogroup" aria-label="Projected block face" onKeyDown={onKey}>
@@ -1382,11 +1384,7 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
               </button>
             ))}
           </span>
-          {word ? (
-            <span className="mm-fig mm-word" data-mm-f="state">
-              {word}
-            </span>
-          ) : null}
+          <span className="mm-fig mm-word">{word ? <span data-mm-f="state">{word}</span> : null}</span>
         </span>
       </div>
 
@@ -1459,8 +1457,10 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
       </div>
 
       <div className="mm-foot">
-        <span data-mm-f="foot">
-          <b>{fig.kb}</b> of {fig.median} median · <b>{fig.full}</b> full · <b>{fig.pending}</b> pending{fig.next ? ` · ${fig.next}` : ""}
+        <span className="mm-hold">
+          <span data-mm-f="foot">
+            <b>{fig.kb}</b> of {fig.median} median · <b>{fig.full}</b> full · <b>{fig.pending}</b> pending{fig.next ? ` · ${fig.next}` : ""}
+          </span>
         </span>
         <span className={note ? "mm-stale" : undefined} data-mm-f="queue">
           {note || "live"}

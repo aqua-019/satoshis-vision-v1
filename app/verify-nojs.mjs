@@ -255,7 +255,7 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   // that was read, a time or a date would be one more
   const CONSTANT = ['= difficulty ÷ 120 s', '· 1 grain ≈ 100 B ·', 'XMR/1k wt', '1 h', '6 h', '0', '2×', '— · by the 2:00 target', '1:23', '10–90 %', '0:13–4:36', 'block heartbeat · 20 min', 'over 5 min',
     'Dashed: the target, 2:00. Band: the mean of the last 30, —, with twice its standard error, ±—. Past five minutes a bar is brighter.', 'difficulty ÷ target, since 2014', 'the last 48 hours · UTC',
-    "What a public node keeps to itself reads hidden. The site's own node will show it in V8.", '3', '15', '60', '8', '— since the newest block. Eight blocks of ten come between 0:13 and 4:36.'];
+    "What a public node keeps to itself reads hidden. The site's own node will show it in V8.", '3', '15', '60', '— since the newest block. Eight blocks of ten come between 0:13 and 4:36.'];
   const said = await p.goto(base + '/live/mempool', { waitUntil: 'load' }).then(() => p.evaluate(() => {
     const main = document.querySelector('main'), words = [], walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode()); ) words.push(n.nodeValue.trim());

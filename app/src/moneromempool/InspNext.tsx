@@ -7,7 +7,7 @@
  */
 
 import * as React from "react";
-import { DASH, FORECAST_BLOCKS, NO_MODEL_WORDS, blockName, fI, fKB, type QueueAnswer } from "./model";
+import { DASH, FORECAST_BLOCKS, NO_MODEL_WORDS, UNAVAILABLE_WORDS, blockName, fI, fKB, type QueueAnswer } from "./model";
 import { costOf, fFee } from "./list";
 import { blockSeat, curveMarks, curveScale, curveSteps, fExact, fieldTiles, nextFacts, tileWords } from "./insp";
 import { plural } from "./track";
@@ -215,11 +215,16 @@ export function InspNext({ n, f, titleId, onClose }: { n: number; f: Facts; titl
           ) : null}
         </>
       ) : null}
-      <h3>what this is</h3>
-      <p className="mm-box">
-        A projection of the next {FORECAST_BLOCKS} blocks, which this site&apos;s server makes from one node&apos;s pool by the rule a node fills its own blocks with: highest fee per weight first. It is not a
-        template any miner holds. A miner may also fill a block past the median and pay the penalty for it. Then all that waits behind it moves up.
-      </p>
+      {/* it comes with the figures, which would push it down */}
+      {words === UNAVAILABLE_WORDS.loading ? null : (
+        <>
+          <h3>what this is</h3>
+          <p className="mm-box">
+            A projection of the next {FORECAST_BLOCKS} blocks, which this site&apos;s server makes from one node&apos;s pool by the rule a node fills its own blocks with: highest fee per weight first. It is not a
+            template any miner holds. A miner may also fill a block past the median and pay the penalty for it. Then all that waits behind it moves up.
+          </p>
+        </>
+      )}
     </Sheet>
   );
 }
