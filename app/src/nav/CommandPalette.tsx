@@ -193,9 +193,9 @@ function RowContent({ row, icon, label }: { row: RankedResult<PaletteRow>; icon:
   return (
     <>
       <span className="cmdk-ic" aria-hidden="true">{icon}</span>
-      <span className="cmdk-lb">{label}</span>
+      <span className="cmdk-lb" data-lookup={row.kind !== "action" && row.opens ? "" : undefined}>{label}</span>
       {row.kind !== "action" && row.note ? <span className="cmdk-note">{row.note}</span> : null}
-      <span className="cmdk-pt" data-lookup={row.kind !== "action" && row.opens ? "" : undefined}>{row.kind === "action" ? "action" : row.p}</span>
+      <span className="cmdk-pt">{row.kind === "action" ? "action" : row.p}</span>
     </>
   );
 }

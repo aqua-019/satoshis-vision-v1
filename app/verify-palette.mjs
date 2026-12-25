@@ -318,26 +318,26 @@ REPORT.group('── §5b · V7-02 · no per-view mempool row in ⌘K ───�
 // ═════════════════════════════════════════════════════════════════════════
 REPORT.group('── §5c · the rows of a height and of an id, on a phone ────────────');
 {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(), seenAt = {};
   await open(page, '/live/mempool');
   await page.keyboard.press('Control+k');
   await waitDialogVisible(page);
   const input = page.locator('[role="dialog"] input').first();
-  /** The first row's words, as far as they can be seen. */
-  const seen = async (q) => {
+  /** The words of the row for `q`, which begin with these, as far as they can be seen. */
+  const seen = async (q, begin) => {
     await input.fill(q);
-    return page.waitForFunction(() => {
+    return page.waitForFunction((begin) => {
       const e = document.querySelector('.cmdk-row .cmdk-lb');
-      if (!/^Inspect/.test(e?.textContent)) return null;
+      if (!e?.textContent.startsWith(begin)) return null;
       const end = e.getBoundingClientRect().right, r = document.createRange(), t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
       let words = '';
       for (let n; (n = t.nextNode()); ) for (let i = 0; i < n.data.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); if (r.getBoundingClientRect().right <= end + 0.5) words += n.data[i]; }
       return words;
-    }, null, { timeout: 5000 }).then((h) => h.jsonValue(), () => '(no row)');
+    }, begin, { timeout: 5000 }).then((h) => h.jsonValue(), () => '(no row)');
   };
-  const block = await seen('3700119'), id = await seen('3f'.repeat(32));
-  REPORT.ok(block === 'Inspect block #3,700,119' && id.startsWith('Inspect transaction or b'),
-    `390 px: a height's row can be read whole, an id's as far as what it opens ("${block}" · "${id}")`);
+  for (const width of [390, 320]) { await page.setViewportSize({ width, height: 844 }); seenAt[width] = [await seen('3700119', 'Inspect block'), await seen('3f'.repeat(32), 'Inspect transaction')]; }
+  REPORT.ok(Object.values(seenAt).every(([block, id]) => block === 'Inspect block #3,700,119' && id.startsWith('Inspect transaction or block')),
+    `at 390 and 320 px a height's row can be read whole, and an id's as far as what it opens (${JSON.stringify(seenAt)})`);
   await page.context().close();
 }
 

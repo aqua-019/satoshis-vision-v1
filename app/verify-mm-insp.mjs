@@ -1621,10 +1621,9 @@ section('§17 · the address and the history — what an address names is opened
     for (const [to, i] of [[-1, 0], [1, 1], [-1, 0]]) { await go(page, to); await (i ? shows(page, FIRM(H - 1)) : left()); one.push([await stepped(page, i), await now()]); }
     const OPEN = [[1, B, WITH(H - 1)], [FIRM(H - 1), 'mmHeading', by, '']], SHUT = [[0, B, WITH(H - 1)], [null, String(H - 1), by, '']];
     same(one, [OPEN, SHUT, OPEN, SHUT], `${width} px: a block that is opened is written into the address, beside every key that was there, and is one step of the history. Back closes it, forward opens it again. The focus goes with that, the page stays where it was scrolled to, and nothing is said of another page`);
-    for (const n of [1, 2, 3]) { await press(page, slab(H - n)); await shows(page, FIRM(H - n)); }
+    // each is asked what it weighs once it is there. Left before that it would not be
+    for (const n of [1, 2, 3]) { await press(page, slab(H - n)); await shows(page, FIRM(H - n)); await askedFor(page, w, 2 * n); }
     const three = await steps(page);
-    // the third is asked what it weighs once it is there. Closed before that it would not be
-    await askedFor(page, w, 6);
     await go(page, -1);
     await left();
     same([three, await stepped(page, 0), w.asked.length], [[1, B, WITH(H - 3)], [0, B, WITH(H - 3)], 6], `${width} px: from block to block no step is added, so back closes the third of three at once; and none was read twice`);

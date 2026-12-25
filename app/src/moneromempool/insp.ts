@@ -71,6 +71,7 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
   const { conf, need } = st;
   const more = st.unread !== "";
   const later = more ? " or later" : "";
+  const over = more ? " or more" : "";
   if (more && conf !== null && conf >= need) return none;
   if (st.kind === "unlocked") return { ...none, needs: "done", at: need === Infinity ? DASH : `#${fI((t.height as number) + need - 1)}`, when: "now" };
   if (need === Infinity) return { ...none, needs: "its date", when: `in ${fSpan((t.lock as number) - s.now)}` };
@@ -90,8 +91,8 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
   return {
     needs: more ? `${fI(blocks)} or more` : plural(blocks, "block"),
     at: `#${fI(at)}${later}`,
-    when: s.ref === null ? DASH : `~${fDur(blocks * s.ref)}${more ? " or more" : ""}`,
-    span: s.ref === null ? DASH : fBand(gq(blocks, -Z, s.ref), gq(blocks, Z, s.ref)),
+    when: s.ref === null ? DASH : `~${fDur(blocks * s.ref)}${over}`,
+    span: s.ref === null ? DASH : `${fBand(gq(blocks, -Z, s.ref), gq(blocks, Z, s.ref))}${over}`,
   };
 }
 

@@ -597,6 +597,19 @@ section(null, async ({ same }) => {
   same(got, [FAILED, null, FAILED, [`block/${PAID}`], [`5 payouts in ${fI(PAID)}`, 'unattributed', FIVE, 5], [`block/${PAID}`, `tx/${OTHER}`]], 'nor is one that failed before anybody knew how far the chain is, when that comes; but it is once the chain has another block there');
   await ctx.close();
 }, async ({ same }) => {
+  const [chain, comes] = promise(), [block, send] = promise(), w = whole({ wait: { chain, [`block/${PAID}`]: block } }), { ctx, page } = await full(w);
+  await page.waitForRequest((r) => r.url().endsWith(`/block/${PAID}`));
+  comes();
+  await page.waitForSelector(slab(PAID));
+  await press(page, slab(PAID));
+  await page.waitForSelector('[data-mm-insp="block"]');
+  await answers(page, w, 1);
+  const got = [asked(w)];
+  send();
+  got.push(await told(page, PAYS, `38 payouts in ${fI(PAID)}`, 9000), asked(w).filter((x) => x === `block/${PAID}`).length);
+  same(got, [[`block/${PAID}`], `38 payouts in ${fI(PAID)}`, 1], 'and one that is on its way when that comes is not made a second time, for the payouts or for a reader who opens that block');
+  await ctx.close();
+}, async ({ same }) => {
   // the record says 38, but the block that stands there now pays its miner alone
   const w = whole({ paid: { [PAID]: 38, [H - 9]: 12 }, known: { ...paying(PAID, 1, [6.02e11]).known, ...paying(H - 9, 12).known } }), { ctx, page } = await full(w);
   await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached' });
@@ -1297,6 +1310,8 @@ section(null, ...[1440, 390].map((width) => moving(async ({ ok, same }) => {
   const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width });
   await told(page, '.mm-wx span', pending(230));
   await blown(page, 1);
+  // the last of the controls comes with the block list
+  await page.waitForSelector('[data-mm-plot="beats"]');
   // the colours in the order in which they are laid on one another
   const over = await page.evaluate(() => (window.__sky[1].at(-1)?.strokes ?? []).map((s) => s.ink)), ill = [], n = [];
   // on a phone the tiles of the strip are pushed aside, so there they may be past the edge

@@ -1932,9 +1932,9 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   font-size: var(--fs-label); color: var(--ink-20);
 }
 .cmdk-row.is-sel .cmdk-pt { color: var(--ink-40); }
-/* on a phone the words of a looked-up block or id need its room */
+/* on a phone the words of a looked-up block or id have the row to themselves */
 @media (max-width: 640px) {
-  .cmdk-row .cmdk-pt[data-lookup] { display: none; }
+  .cmdk-row .cmdk-lb[data-lookup] ~ span { display: none; }
 }
 
 .cmdk-empty { padding: 26px 14px; text-align: center; font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40); }

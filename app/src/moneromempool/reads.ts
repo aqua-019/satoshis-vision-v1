@@ -460,7 +460,9 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
       const t = nowS();
       const key = `${path} ${of}`;
       for (const [k, s] of sent.current) if (s.done && t - s.at >= ASK_GAP_S) sent.current.delete(k);
-      const had = sent.current.get(key);
+      // what was sent before the list had a block there is, while it is on its way, of the one that the list has there now
+      const early = sent.current.get(`${path} `);
+      const had = sent.current.get(key) ?? (early?.done ? undefined : early);
       if (had) return { at: had.at, got: had.got as Promise<Heard<T>>, fresh: false };
       const got = ask(path, read);
       const s = { at: t, done: false, got };
