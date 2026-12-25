@@ -117,6 +117,27 @@ const SAVE_GRACE_MS = 48;
 
 let scrollRestorationPinned = false;
 
+/** The history entry that stands, and the offsets it began with. */
+let standing: { key: string; start: Snap } | null = null;
+
+/** A link within the page is the browser's own (routes/NavTransitions.tsx
+ *  leaves it alone), and the entry it makes has no state. The router calls
+ *  every such entry "default", like the first one of the visit, so rule 1 would
+ *  put the page back to where that one was left instead of leaving it at the
+ *  link's target. Here it gets a key of its own before the router reads it. */
+function keyOwnEntry(): void {
+  if (window.history.state !== null) return;
+  if (standing && !positions.has(standing.key)) positions.set(standing.key, standing.start);
+  try {
+    window.history.replaceState({ usr: null, key: Date.now().toString(36), idx: null }, "");
+  } catch {
+    /* As for scrollRestoration below: a worse experience, not a broken one. */
+  }
+}
+// At module scope, because listeners on the window are called in the order they
+// were added, and the router adds its own when it mounts.
+if (typeof window !== "undefined") window.addEventListener("popstate", keyOwnEntry);
+
 /** `useLayoutEffect` warns under renderToString (scripts/prerender.mjs runs
  *  the app on the server to emit the no-JS HTML). There is no layout to
  *  measure there and nothing to scroll, so the server takes the passive
@@ -256,6 +277,7 @@ export function useRouteChrome(): void {
   React.useEffect(() => {
     let raf = 0;
     let pending: Snap | null = null;
+    standing = { key, start: readSnap() };
 
     const commit = (): void => {
       raf = 0;

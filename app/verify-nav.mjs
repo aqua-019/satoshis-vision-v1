@@ -437,6 +437,33 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   await page.context().close();
 }
 
+R.group('── §3e · a link within the page, and Back from it ─────────────');
+{
+  /* Such a link is the browser's own, and the entry it makes has no key. All of
+   * them used to count as the first entry of the visit: once the reader had
+   * scrolled, the link led nowhere, and Back stayed where it was. */
+  const HUB_LINK = 'a[href="#explorer"]';
+  for (const [width, scroller, key] of [[1440, 'main.main', 'main'], [390, 'doc', 'doc']]) {
+    for (const from of [0, 300]) {
+      const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+      await open(page, Routes.OPERATE_SUPERSTRESS);
+      await page.waitForTimeout(SETTLE);
+      if (from) await parkScroll(page, scroller, from);
+      await keyActivate(page, HUB_LINK, '');
+      await soft(page.waitForFunction(() => location.hash === '#explorer', null, { timeout: 5000 }));
+      await page.waitForTimeout(SETTLE);
+      const top = await page.evaluate(() => Math.round(document.getElementById('explorer').getBoundingClientRect().top));
+      R.ok(top >= -TOL && top < 200, `${width}, from ${from}: the link leads to its place (its top at ${top})`);
+      await page.goBack();
+      await soft(page.waitForFunction(() => location.hash === '', null, { timeout: 5000 }));
+      await page.waitForTimeout(SETTLE);
+      const back = await scrollTops(page);
+      R.ok(Math.abs((back[key] ?? -1) - from) <= TOL, `${width}, from ${from}: Back returns to where it was followed (${back[key]})`);
+      await page.context().close();
+    }
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // §4 · query-string idioms (D0746)
 // ─────────────────────────────────────────────────────────────────────────────
