@@ -335,7 +335,7 @@ const settle = async (promise) => {
   const inherited = readers.reduce((n, [, c]) => n + c.inherited, 0);
   const defaults = readers.reduce((n, [, c]) => n + c.defaults, 0);
   const uncapped = readers.filter(([f, c]) => f !== 'cron/record.js' && c.reads !== c.named.length + c.inherited).map(([f]) => f);
-  ok(reads >= 16 && uncapped.length === 0, `each of the ${reads} bounded reads in api/ names or inherits a cap (without one: ${show(uncapped)})`);
+  ok(reads >= 15 && uncapped.length === 0, `each of the ${reads} bounded reads in api/ names or inherits a cap (without one: ${show(uncapped)})`);
   ok(inherited === 2 && defaults === 2,
     `the two that inherit theirs (rpc, rpcHttp) fall back to MAX_UPSTREAM_BYTES (inherited ${inherited}, 2 MB fallbacks ${defaults})`);
 

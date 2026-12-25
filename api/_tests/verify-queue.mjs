@@ -666,7 +666,9 @@ await runCase('Q22 routes · a txid not in the pool → in_pool: false', async (
 /* Canonical JSON (keys sorted, recursively) → short sha-256 per top-level
    field. GOLDEN was captured by running these exact fixtures through the
    pre-split handleMempool of `a91ab1e` (api/xmr.js before D5) — so a field
-   that differs names itself. JSON is the form the route serves. */
+   that differs names itself. JSON is the form the route serves.
+   The fixtures say no `unlock_time`. That was a 0 until XMRIRISH-20261224-45
+   and is null since, so a null counts here as the 0 that GOLDEN has. */
 function canon(v) {
   if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
   if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
@@ -674,7 +676,7 @@ function canon(v) {
 }
 const h16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 function digest(result) {
-  const j = JSON.parse(JSON.stringify(result));
+  const j = JSON.parse(JSON.stringify(result), (k, v) => (k === 'unlock_time' ? v ?? 0 : v));
   const out = { '*': h16(canon(j)) };
   for (const k of Object.keys(j).sort()) out[k] = h16(canon(j[k]));
   return out;
@@ -724,6 +726,7 @@ await runCase('Q23 unchanged · handleMempool deep-equal to its pre-split result
     if (!g) { c.t(false, `no golden for ${name}: GOLDEN-ACTUAL ${name} ${JSON.stringify(d)}`); continue; }
     const diff = Object.keys({ ...g, ...d }).filter((k) => g[k] !== d[k]);
     c.t(diff.length === 0, `${name}: fields differ from the pre-split result: ${diff.join(', ')}`);
+    c.t((r.recent_txs ?? []).every((row) => row.unlock_time === null), `${name}: no row says a lock that its transaction does not have`);
   }
   /* the split is also checked against itself: one read, two shapes, same mempool answer */
   const deps = MEMPOOL_FIXTURES[0][1];
@@ -748,7 +751,7 @@ async function onAClock(fn) {
   }
 }
 
-await runCase('Q24 routes · one reading makes the answers of all six addresses, each what it would be alone', (c) => onAClock(async (later) => {
+await runCase('Q24 routes · one reading makes the answers of all six addresses, each what it would be alone, but that rows out of a batch have a weight there', (c) => onAClock(async (later) => {
   const pool = [tx(1), tx(2, { weight: 2600, blob: 2500 }), tx(3, { rt: 0 }), tx(4, { ds: true }), tx(5, { rate: 5000000, vin: 1, vout: 16 }), tx(6)];
   const states = {
     'a pool': { oldest: T0_S - 600 }, 'a pool without a limit': { limit: null }, 'without a fee estimate': { fees: null },
@@ -760,8 +763,15 @@ await runCase('Q24 routes · one reading makes the answers of all six addresses,
     xmr._resetHeld();
     const shared = [];
     for (const address of SHOW_THE_POOL) shared.push(await route(address, { held: true }));
-    const m = await handleMempool();
-    const alone = [m, m, m.recent_txs, m.projected_block, await handleMempoolQueue(), await handleMempoolSeat(hex64(2))];
+    /* Rows out of a batch have no weight in what readPool gives. Who shares a reading gets the one by the network's
+       rule (XMRIRISH-20261224-45): 16 outputs add 3430 to the size, and 2 add nothing. */
+    const read = await readPool();
+    for (const part of read.poolSource === 'hashes+txs' ? read.parts : []) {
+      part.row.weight = part.row.blob_size + (part.outputs === 16 ? 3430 : 0);
+      part.byRule = true;
+    }
+    const m = xmr.shapeMempool(read);
+    const alone = [m, m, m.recent_txs, m.projected_block, shapeQueue(read), shapeSeat(read, hex64(2))];
     c.t(m.pool_list === (name === 'no list' ? 'unavailable' : 'ok'), `fixture: ${name} (${m.pool_list}, ${m.pool_source})`);
     c.t(shared[0].calls.length >= 4 && shared.slice(1).every((r) => r.calls.length === 0), `${name}: only the first one asks (${shared.map((r) => r.calls.length)})`);
     SHOW_THE_POOL.forEach((address, i) => c.t(JSON.stringify(shared[i].body) === JSON.stringify(alone[i]), `${name}: ${address} — got ${show(shared[i].body)}, want ${show(alone[i])}`));

@@ -130,8 +130,8 @@ ok(smaxage('network') === 15, `/network is edge-cached to the 15s chain tier (go
 ok(smaxage('blocks') === 15, `/blocks is edge-cached to the 15s chain tier (got ${smaxage('blocks')})`);
 ok(smaxage('tip') !== null && smaxage('tip') <= 15,
    `/tip is edge-cached within the chain tier (got ${smaxage('tip')})`);
-ok(smaxage('mining/pools') >= 60,
-   `/mining/pools (~100 RPC calls) is cached for minutes, never no-store (got ${smaxage('mining/pools')})`);
+ok(cc('mining/pools') === null && cc('mining/pools/live') === null,
+   `/mining/pools and /mining/pools/live are gone: no edge time is left for them (got ${cc('mining/pools')}, ${cc('mining/pools/live')})`);
 ok(/stale-while-revalidate/.test(cc('mempool') || ''),
    'tier routes use stale-while-revalidate so a revalidation never blocks a reader');
 ok(count(proxyRaw, /^const CACHE_CONTROL = \{/gm) === 1,

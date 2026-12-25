@@ -152,11 +152,11 @@ console.log('\n-- D1: one shared helper serves both handlers (same point count, 
   const src = readFileSync(new URL('../xmr.js', import.meta.url), 'utf8');
   const hashrateStart = src.indexOf('async function handleHashrate');
   const difficultyStart = src.indexOf('async function handleDifficulty');
-  const poolsStart = src.indexOf('async function handlePools');
-  ok(hashrateStart !== -1 && difficultyStart !== -1 && poolsStart !== -1 && hashrateStart < difficultyStart && difficultyStart < poolsStart,
-    'source anchors for handleHashrate / handleDifficulty / handlePools all found in order (extraction span is valid)');
+  const emissionStart = src.indexOf('function handleEmission');
+  ok(hashrateStart !== -1 && difficultyStart !== -1 && emissionStart !== -1 && hashrateStart < difficultyStart && difficultyStart < emissionStart,
+    'source anchors for handleHashrate / handleDifficulty / handleEmission all found in order (extraction span is valid)');
   const hashrateBody = src.slice(hashrateStart, difficultyStart);
-  const difficultyBody = src.slice(difficultyStart, poolsStart);
+  const difficultyBody = src.slice(difficultyStart, emissionStart);
   ok(/historyHeaders\(/.test(hashrateBody), 'source: handleHashrate body calls historyHeaders(...)');
   ok(/historyHeaders\(/.test(difficultyBody), 'source: handleDifficulty body calls historyHeaders(...)');
   ok(!/counts\s*=\s*\{/.test(hashrateBody) && !/counts\s*=\s*\{/.test(difficultyBody),
