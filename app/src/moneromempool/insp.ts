@@ -70,6 +70,7 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
   const none: Unlock = { needs: DASH, at: DASH, when: DASH, span: DASH };
   const { conf, need } = st;
   const more = st.unread !== "";
+  const later = more ? " or later" : "";
   if (more && conf !== null && conf >= need) return none;
   if (st.kind === "unlocked") return { ...none, needs: "done", at: need === Infinity ? DASH : `#${fI((t.height as number) + need - 1)}`, when: "now" };
   if (need === Infinity) return { ...none, needs: "its date", when: `in ${fSpan((t.lock as number) - s.now)}` };
@@ -77,7 +78,7 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
   let at: number;
   if (t.height !== null) {
     at = t.height + need - 1;
-    if (conf === null) return { ...none, at: `#${fI(at)}` };
+    if (conf === null) return { ...none, at: `#${fI(at)}${later}` };
     blocks = need - conf;
   } else {
     const b = seatedIn(t, st, s.modelled);
@@ -88,8 +89,8 @@ export function unlockOf(t: Tracked, st: LaneState, s: { newest: number | null; 
   }
   return {
     needs: more ? `${fI(blocks)} or more` : plural(blocks, "block"),
-    at: `#${fI(at)}`,
-    when: s.ref === null ? DASH : `~${fDur(blocks * s.ref)}`,
+    at: `#${fI(at)}${later}`,
+    when: s.ref === null ? DASH : `~${fDur(blocks * s.ref)}${more ? " or more" : ""}`,
     span: s.ref === null ? DASH : fBand(gq(blocks, -Z, s.ref), gq(blocks, Z, s.ref)),
   };
 }

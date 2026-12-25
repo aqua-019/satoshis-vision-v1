@@ -58,7 +58,7 @@ export function Footer({ figures }: { figures: boolean }) {
   const hydrated = useHydrated();
   const t = hydrated ? new Date() : null;
   return (
-    <div className="footer-tele">
+    <div className="footer-tele" data-short={figures ? undefined : ""}>
       <span title={chromeDetail(chromeState, data.status, CHAIN_CHROME_KEYS) ?? undefined}><span className="blink">●</span> {statusWord(chromeState)}</span>
       {figures ? (
         <>

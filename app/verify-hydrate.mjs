@@ -1168,6 +1168,28 @@ try {
       `all ${total} loads on ${new URL(BASE).host} and ${new URL(OTHER).host} took the one static page over: 0 recoverable errors, its strip kept, no loading… between, what the address names open, the host in what it says to run, and the address as it came`,
       bad.slice(0, 5).join('\n  '),
     );
+
+    // the find box is there before the script is
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await installApiMocks(ctx);
+    const page = await ctx.newPage();
+    const errs = attachErrorCollector(page);
+    let come;
+    const script = new Promise((r) => { come = r; });
+    await page.route('**/assets/*.js', (r) => script.then(() => r.continue()));
+    await page.goto(`${BASE}${RT.LIVE_MEMPOOL}?k=v`, { waitUntil: 'commit' });
+    const find = page.locator('.mm-find input');
+    await find.pressSequentially('3700122');
+    await find.press('Enter');
+    come();
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-mm-fig="hashrate"] [data-mm-value]')?.textContent), null, { timeout: 15_000 });
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/xmr/block/3700122', { timeout: 5_000 }).then(() => true, () => false);
+    await find.press('Enter');
+    const typed = [new URL(page.url()).search, await find.inputValue(), await asked, await page.evaluate(() => window.__XMR_BOOT__?.recoverable?.length), errs.consoleErrors.length + errs.pageErrors.length];
+    await ctx.close();
+    R.ok(JSON.stringify(typed) === '["?k=v","3700122",true,0,0]',
+      'a height typed into the find box and entered before the script came is still there after it, the address too, and then the Enter key looks it up',
+      JSON.stringify(typed));
   }
 
   /* ═══════════════════════════════════════════════════════════════════════

@@ -172,7 +172,7 @@ interface MiniPalette {
  * not live data and not chrome, so they resolve to the existing categorical
  * tokens (--p-50/--c-50/--g-50/--y-50/--r-50/--tk-accent), the same ones
  * pages/future/data.ts's per-protocol `c` field already draws from. Using
- * the new --status-up/--status-down/--status-warn roles here would misuse
+ * the new --status-up/--status-down roles here would misuse
  * them — those mean "confirmed/dropped/queued", and nothing drawn in this
  * file is a status readout.
  */

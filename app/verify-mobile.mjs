@@ -705,6 +705,18 @@ R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
       R.ok(chromeLinks.footer.includes(aboutPath),
         `10c2 [${tag}] · persistent footer offers visible 1-tap anchor to ${aboutPath}`);
     }
+    // the tab bar stands before the end of the page: what is down there must be above it
+    const bar = await p.evaluate(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      return [...document.querySelectorAll('.footer-tele > span')].map((e) => {
+        const b = e.getBoundingClientRect();
+        return [e.textContent.trim(), e.contains(document.elementFromPoint(b.x + b.width / 2, b.bottom - 1))];
+      });
+    });
+    await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const hidden = bar.filter(([, on]) => !on).map(([words]) => words);
+    R.ok(bar.length === 9 && hidden.length === 0,
+      `10c3 [${tag}] · at the end of the mempool page all ${bar.length} parts of its bottom bar stand above the tab bar (${hidden.length} behind it: ${hidden.join(', ') || 'none'})`);
 
     for (let si = 0; si < NAV_IA.length; si++) {
       const sec = NAV_IA[si];

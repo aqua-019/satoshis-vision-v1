@@ -617,16 +617,34 @@ if (!MEASURE_ONLY) {
  * a box has its room is the same on all of them. */
 const MM_SIZES = [[390, 844], [768, 1024], [1440, 900], [1600, 900], [1760, 990]];
 const MM_CEILING = 0.01;
+const mmWorld = (over) => {
+  const since = T0 - 7_200;
+  return world({ long: 100, answer: { receive_time_source: 'first_seen' }, rows: QROWS.map((r) => ({ ...r, seen: null })), first: firstOf({ since, rows: QROWS.map((r) => [id(r.n), since]) }), ...over });
+};
+/** Every figure that has a line to take is there: the strip's, the forecast's, and who mined what. */
+const mmFigures = (page) => page.waitForFunction(() => /first seen here/.test(document.querySelector('[data-mm-fig="mempool"] [data-mm-sub]')?.textContent)
+  && /\d/.test(document.querySelector('[data-mm-fig="weight"] [data-mm-value]')?.textContent)
+  && document.querySelector('[data-mm-fc]') && document.querySelector('.mm-rib .mm-pip'), null, { timeout: 40_000 });
+const MM_BOXES = '.mm-main > *, .mm-main > * > *, .mm-main > * > * > *';
+/** Where each box of the page stands in it, and how high it is. */
+const mmBoxes = (page, which = MM_BOXES) => page.evaluate((sel) => document.fonts.ready.then(() => {
+  const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+  window.__BOXES__ = [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return [e, r.top - top, r.height]; });
+}), which);
+/** Which of them stand elsewhere since, or are higher or lower. */
+const mmMoved = (page) => page.evaluate(() => {
+  const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+  const name = (e) => `${e.parentElement.className.split(' ')[0]} > ${e.nodeName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
+  const still = window.__BOXES__.filter(([e]) => e.isConnected);
+  return { boxes: still.length, moved: still.map(([e, y, h]) => { const r = e.getBoundingClientRect(); return [name(e), r.top - top - y, r.height - h]; })
+    .filter(([, y, h]) => Math.abs(y) > 0.5 || Math.abs(h) > 0.5).map(([n, y, h]) => `${n}: ${y.toFixed(1)}px down, ${h.toFixed(1)}px higher`) };
+});
 async function measureMempool(width, height) {
   const phone = width === PHONE.width;
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: phone ? PHONE.deviceScaleFactor : 1, hasTouch: phone });
   await ctx.addInitScript(watchShifts);
   let letGo;
-  const since = T0 - 7_200;
-  const w = world({
-    long: 100, answer: { receive_time_source: 'first_seen' }, rows: QROWS.map((r) => ({ ...r, seen: null })),
-    first: firstOf({ since, rows: QROWS.map((r) => [id(r.n), since]) }), hold: new Promise((go) => { letGo = go; }),
-  });
+  const w = mmWorld({ hold: new Promise((go) => { letGo = go; }) });
   const give = handler(w);
   await ctx.route('**/api/**', async (route) => { await new Promise((r) => setTimeout(r, MOCK_LATENCY_MS)); return give(route); });
   const page = await ctx.newPage();
@@ -636,28 +654,40 @@ async function measureMempool(width, height) {
   const asked = page.waitForRequest((r) => r.url().includes('/api/xmr/mempool/queue'), { timeout: 40_000 });
   await page.goto(base + RT.LIVE_MEMPOOL, { waitUntil: 'load' });
   await asked;
-  await page.evaluate(() => document.fonts.ready.then(() => {
-    const top = document.querySelector('.mm-main').getBoundingClientRect().top;
-    window.__BOXES__ = [...document.querySelectorAll('.mm-main > *, .mm-main > * > *, .mm-main > * > * > *')].map((e) => { const r = e.getBoundingClientRect(); return [e, r.top - top, r.height]; });
-  }));
+  await mmBoxes(page);
   letGo();
-  // every figure that has a line to take: the strip's, the forecast's, and who mined what
-  await page.waitForFunction(() => /first seen here/.test(document.querySelector('[data-mm-fig="mempool"] [data-mm-sub]')?.textContent)
-    && /\d/.test(document.querySelector('[data-mm-fig="weight"] [data-mm-value]')?.textContent)
-    && document.querySelector('[data-mm-fc]') && document.querySelector('.mm-rib .mm-pip'), null, { timeout: 40_000 });
+  await mmFigures(page);
   await page.waitForTimeout(Math.max(1_500, 8_000 - (Date.now() - start)));
-  const out = await page.evaluate(() => {
-    const top = document.querySelector('.mm-main').getBoundingClientRect().top;
-    const name = (e) => `${e.parentElement.className.split(' ')[0]} > ${e.nodeName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
-    const still = window.__BOXES__.filter(([e]) => e.isConnected);
-    return {
-      cls: window.__CLS__, entries: window.__CLS_ENTRIES__, boxes: still.length,
-      moved: still.map(([e, y, h]) => { const r = e.getBoundingClientRect(); return [name(e), r.top - top - y, r.height - h]; })
-        .filter(([, y, h]) => Math.abs(y) > 0.5 || Math.abs(h) > 0.5).map(([n, y, h]) => `${n}: ${y.toFixed(1)}px down, ${h.toFixed(1)}px higher`),
-    };
-  });
+  const out = { ...await page.evaluate(() => ({ cls: window.__CLS__, entries: window.__CLS_ENTRIES__ })), ...await mmMoved(page) };
   await ctx.close();
   return { ...out, cls: out.cls + INFLATE };
+}
+
+/* A pool that could be read only in part, and a read that fails after a good one, add their
+ * words to the strip, to the chain's head, to the drawing's foot and, from 1,700px on, to the
+ * column beside them. Those are ordinary answers, so their words have their room as well. No
+ * throttle: where a box stands does not depend on how fast the answers come. */
+async function measureLater([width, height]) {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  const w = mmWorld();
+  await ctx.route('**/api/**', handler(w));
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(w.t * 1000);
+  await page.goto(base + RT.LIVE_MEMPOOL, { waitUntil: 'load' });
+  await mmFigures(page);
+  await mmBoxes(page, `${MM_BOXES}, .mm-ib > *, .mm-ib > dl > *`);
+  const moved = [];
+  let boxes = Infinity;
+  for (const [words, answer] of [['the pool read failed', { queue: 'malformed', t: w.t + 45 }], ['read in part', { queue: 'ok', complete: false }]]) {
+    Object.assign(w, answer);
+    await page.clock.setFixedTime(w.t * 1000);
+    await page.waitForFunction((x) => document.querySelector('.mm-hd--chain [data-mm-note]')?.textContent.includes(x), words, { timeout: 40_000 });
+    const m = await mmMoved(page);
+    boxes = Math.min(boxes, m.boxes);
+    moved.push(...m.moved.map((x) => `${words} · ${x}`));
+  }
+  await ctx.close();
+  return { boxes, moved };
 }
 
 R.group(`verify-cls · the mempool page while its figures come — answers in the form of the real ones @${MOCK_LATENCY_MS}ms · ${CPU_THROTTLE}x CPU · Slow-4G · 8s from the start`);
@@ -669,6 +699,12 @@ for (const [width, height] of MM_SIZES) {
   if (MEASURE_ONLY) { R.info(`${width}px  CLS ${m.cls.toFixed(4)} · ${m.moved.length} of ${m.boxes} boxes moved`); continue; }
   R.ok(m.cls <= MM_CEILING, `mempool page · ${width}px · CLS ${m.cls.toFixed(4)} ≤ ${MM_CEILING}`, 'what an answer brings has no room before it comes: see the boxes below');
   R.ok(m.boxes > 60 && m.moved.length === 0, `mempool page · ${width}px · each of its ${m.boxes} boxes is as high with the figures as without, and stands where it stood`, `${m.moved.length} moved: ${m.moved.slice(0, 6).join(' | ')}`);
+}
+const later = await Promise.all(MM_SIZES.map(measureLater));
+for (const [i, [width]] of MM_SIZES.entries()) {
+  const { boxes, moved } = later[i];
+  if (MEASURE_ONLY) { R.info(`${width}px  ${moved.length} moved with a failed read or a part of the pool`); continue; }
+  R.ok(boxes > 60 && moved.length === 0, `mempool page · ${width}px · when a read fails after a good one, and when the pool is read only in part, each of its ${boxes} boxes stays as it is`, `${moved.length} moved: ${moved.slice(0, 6).join(' | ')}`);
 }
 
 if (MEASURE_ONLY && !INFLATE) {

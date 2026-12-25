@@ -77,6 +77,8 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
   const [said, setSaid] = React.useState<Said | null>(null);
   about.current = said?.id ?? said?.height ?? null;
   const box = React.useRef<HTMLInputElement>(null);
+  // what was typed before the script came is still in the box
+  React.useLayoutEffect(() => setText(box.current?.value ?? ""), []);
   const warnId = React.useId();
   /** Counts finds and edits, so that a late answer to an older entry is dropped. */
   const turn = React.useRef(0);
@@ -184,6 +186,8 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
         role="search"
         aria-label="Find a transaction or a block"
         autoComplete="off"
+        // until the script is there the Enter key does nothing: any other method would load the page anew, without the text and the keys
+        method="dialog"
         onSubmit={(e) => {
           e.preventDefault();
           void find();

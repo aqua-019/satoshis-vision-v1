@@ -28,39 +28,11 @@ export interface Tx {
   size: number;
   /** fee in XMR */
   fee: number;
-  /** ring size — 16 since CLSAG */
-  ringSize: number;
   /** fee per byte (piconero / B), derived */
   perB: number;
-  /** Age in seconds at the snapshot instant, counted from `firstSeenAt` — or NULL
-   *  when no clock reported an arrival. p4·M9a: the production node answers
-   *  `receive_time: 0` on every pool tx, and `nowSec() - 0` rendered the current
-   *  Unix time as a duration ("1788295405s" under "age", "496748h 43m" in every
-   *  table row). Zero is not an epoch, it is an absence, and an absence renders
-   *  as an em-dash — never as 0 (which would claim "just arrived") and never as
-   *  a number. Every reader of this field must handle null; the compiler is the
-   *  sweep. */
-  age: number | null;
-  /** Which clock `age` counts from. "node": the node's own receive_time.
-   *  "site": the first /api/xmr/mempool poll in which THIS SITE listed the tx
-   *  (`first_seen_here`, p4·M9a) — a LOWER BOUND on the network age, which is why
-   *  surfaces label it "seen" and never "age". null iff `age` is null. */
-  ageSource: "node" | "site" | null;
-  /** Unix seconds of the sighting `age` counts from. Carried across polls by
-   *  mapMempool, so a sighting once known never regresses to unknown within a
-   *  session (a cold-started function forgets; the page does not). */
-  firstSeenAt: number | null;
-  inputs: number;
-  outputs: number;
   /** opaque seed for stable styling across re-renders */
   seed?: number;
 }
-
-/** A pool tx whose arrival some clock actually reported. The canvas views
- *  place a tx by its age, so they select `AgedTx`s with `isAged` and COUNT the
- *  rest rather than inventing a coordinate for them (p4·M9a). */
-export type AgedTx = Tx & { age: number };
-export const isAged = (t: Tx): t is AgedTx => t.age != null;
 
 export interface Block {
   height: number;
@@ -98,8 +70,6 @@ export interface Block {
    * the point, not invent its position.
    */
   timestamp: number | null;
-  /** confirmations since this block */
-  conf: number;
 }
 
 /** A single connected peer — populated ONLY when the operator's PRIMARY node
@@ -130,13 +100,8 @@ export interface PoolTotals {
   /** the node's own weight total; NOT the sum of the rows' sizes */
   bytes_total: number | null;
   /** slow → fastest; null when the node gave no fee tiers, and when only a part of the
-   *  pool could be read: then the median and the next block are null as well */
+   *  pool could be read */
   fee_histogram: { tx_count: number; bytes: number }[] | null;
-  median_fee_rate: number | null;
-  /** the node's own figure; null when it gave none */
-  oldest_tx_age_seconds: number | null;
-  /** a fee-sorted fill of the next block */
-  projected_block: { tx_count: number; bytes: number } | null;
 }
 
 export type DataSource = "coingecko" | "rpc" | "ws" | "host";

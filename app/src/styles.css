@@ -58,7 +58,6 @@
 @property --text-faint          { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.16); }
 @property --status-up           { syntax: '<color>'; inherits: true; initial-value: #4ade80; }
 @property --status-down         { syntax: '<color>'; inherits: true; initial-value: #ff4d6d; }
-@property --status-warn         { syntax: '<color>'; inherits: true; initial-value: #ffd400; }
 @property --line                { syntax: '<color>'; inherits: true; initial-value: rgba(255, 122, 26, 0.14); }
 @property --line-d              { syntax: '<color>'; inherits: true; initial-value: rgba(255, 122, 26, 0.06); }
 @property --aurora-a            { syntax: '<color>'; inherits: true; initial-value: #3a3a42; }
@@ -135,7 +134,6 @@
 
   --status-up:   var(--g-50);
   --status-down: var(--r-50);
-  --status-warn: var(--y-50);
 
   /* --line / --line-d already declared below (unchanged names, now also
      @property-registered above) — no redeclaration needed here. */
@@ -202,43 +200,6 @@
   --e-accel:cubic-bezier(.4,0,1,1);
   --e-expressive:cubic-bezier(.2,.9,.1,1);
 
-  /* ── spacing ramp · declared ONCE here, next to the duration scale ──
-     Seven rungs, chosen for round pixel values rather than a strict
-     geometric ratio: 4 · 8 · 12 · 16 · 24 · 32 · 48. This lands the same
-     way the duration/easing tokens above do — one scale, unscoped, because
-     spacing (like duration) is not a theme decision.
-
-     MIGRATION IS BY CONTACT, NOT A SWEEP. The app keeps its existing
-     literals until it is next touched, same "touch it, migrate it" policy
-     the duration scale shipped under (D0651/D0652) rather than a
-     repo-wide find/replace that would touch files nobody asked to review.
-
-     TIE-BREAK RULE for migrating an existing literal that falls BETWEEN two
-     rungs: nearest rung wins outright when the literal is closer to one
-     side. On an exact tie — equidistant from both neighbours, e.g. 10px
-     between --sp-2 (8) and --sp-3 (12), or 6px between --sp-1 (4) and
-     --sp-2 (8) — round DOWN to the SMALLER rung. This is the opposite
-     of the duration scale's round-half-up (D0651/D0652 rounded a 400ms
-     literal UP to --d-4), and deliberately so: the two scales fail in
-     opposite directions. A duration landing 50ms long is imperceptible.
-     A spacing value landing a few px LARGE is not free — the overflow
-     gates in this file measure real pixel budgets down to single digits
-     of headroom (verify-nav's 390px
-     assertions, for one), so rounding UP a migrated literal can silently spend
-     margin a gate is already using to the last pixel. Rounding DOWN on a
-     tie never can; the failure mode of "the rung was 2px smaller than the
-     handwritten value" is a design table asked to review, not a red gate.
-
-     --pad-main (22px) and --pad-page (48px) below are NOT part of this
-     ramp and are not being renumbered into it. --pad-page equals --sp-7
-     by coincidence, not by reference — it is derived from the page-gutter
-     formula documented at its own declaration, and 22px is page chrome
-     with no rung near it at all. Leave both as their own named tokens;
-     they answer "how wide is the page gutter", not "how far apart are
-     two things inside a component". */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
-  --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
-
   /* ── D0655 · --e-spring · the DEFAULT for FUNCTIONAL movement ──────
      A CRITICALLY DAMPED spring (zeta = 1), fitted to a cubic-bezier.
 
@@ -293,7 +254,7 @@
     --accent-data var(--d-2) var(--e-standard), --accent-data-hi var(--d-2) var(--e-standard),
     --text-primary var(--d-2) var(--e-standard), --text-secondary var(--d-2) var(--e-standard),
     --text-muted var(--d-2) var(--e-standard), --text-faint var(--d-2) var(--e-standard),
-    --status-up var(--d-2) var(--e-standard), --status-down var(--d-2) var(--e-standard), --status-warn var(--d-2) var(--e-standard),
+    --status-up var(--d-2) var(--e-standard), --status-down var(--d-2) var(--e-standard),
     --line var(--d-2) var(--e-standard), --line-d var(--d-2) var(--e-standard),
     --aurora-a var(--d-2) var(--e-standard), --aurora-b var(--d-2) var(--e-standard);
 
@@ -1971,6 +1932,10 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
   font-size: var(--fs-label); color: var(--ink-20);
 }
 .cmdk-row.is-sel .cmdk-pt { color: var(--ink-40); }
+/* on a phone the words of a looked-up block or id need its room */
+@media (max-width: 640px) {
+  .cmdk-row .cmdk-pt[data-lookup] { display: none; }
+}
 
 .cmdk-empty { padding: 26px 14px; text-align: center; font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40); }
 
@@ -2367,6 +2332,10 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
     flex-wrap: wrap;
     gap: 10px 16px;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  /* without its three figures it is so low that the tab bar would hide all of it */
+  @media (max-width: 720px) {
+    .footer-tele[data-short] { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   }
 
   /* ── inputs at 16px to defeat iOS focus-zoom (beats inline sizes) ─ */

@@ -1560,9 +1560,9 @@ const naming = async (page, log, ...ids) => {
   const all = [...await page.evaluate(() => [JSON.stringify(history.state), document.title, window.name, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]), ...(await steps(page)).map(String), ...log.console.map((c) => c.text), ...log.reqs];
   return all.filter((s) => ids.some((x) => s.toLowerCase().includes(x.slice(0, 16)))).map((s) => s.replace(ORIGIN, ''));
 };
-/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. The field is ready when it has the focus and is empty: as it opens it still holds the words of the time before. */
+/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. As long as the dialog of the time before fades out it does not listen. The field is ready when it has the focus and is empty: as it opens it still holds the old words. */
 const cmdk = async (page, words) => {
-  await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent));
+  await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent) && !document.querySelector('[role="dialog"]'));
   await page.keyboard.press('Control+k');
   await page.waitForFunction(() => document.activeElement.matches('[role="dialog"] input') && document.activeElement.value === '');
   await page.locator('[role="dialog"] input').fill(words);

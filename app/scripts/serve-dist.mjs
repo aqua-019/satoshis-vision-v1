@@ -224,8 +224,13 @@ export function createDistServer({
   };
 
   return createServer((req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    const rawPath = decodeURIComponent(url.pathname);
+    let url, rawPath;
+    try {
+      url = new URL(req.url, "http://localhost");
+      rawPath = decodeURIComponent(url.pathname);
+    } catch {
+      return send(res, "/", 400, "bad request", "text/plain");
+    }
     const pathname = normalize(rawPath);
     const target = join(distDir, pathname);
     if (!target.startsWith(distDir)) return send(res, rawPath, 403, "forbidden", "text/plain");

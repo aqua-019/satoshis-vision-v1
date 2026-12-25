@@ -628,7 +628,7 @@ section('§10 · a block from before the page was opened — every transaction b
   const deep = await waitOf(page);
   await readIt(page).catch(() => {});
   same([few, deep, await waitOf(page)], [
-    ['Mined', '5 conf', '5 of 10 · its lock could not be read10 at the least', 'on,cur,none', '5 or more', `#${fI(OLD.h + 9)}`, 'could not be read', 'Status: 5 of 10 confirmations, its lock could not be read', lit(5), 0],
+    ['Mined', '5 conf', '5 of 10 · its lock could not be read10 at the least', 'on,cur,none', '5 or more', `#${fI(OLD.h + 9)} or later`, 'could not be read', 'Status: 5 of 10 confirmations, its lock could not be read', lit(5), 0],
     ['Mined', '11 conf', '10 of 10 · its lock could not be read10 at the least', 'on', '—', '—', 'could not be read', 'Status: 10 of 10 confirmations, its lock could not be read', lit(10), 0],
     ['Unlocked', 'unlocked', `10 of 10 · spendable since #${fI(DEEP.h + 9)}spendable at 10`, 'done', 'done', `#${fI(DEEP.h + 9)}`, 'none', 'Status: unlocked, and complete', lit(10, 'w'), 1],
   ], 'while nobody could read whether it has a lock of its own it needs so many or more, and after ten confirmations it is not called unlocked and has no receipt; once its record is there it is and has');

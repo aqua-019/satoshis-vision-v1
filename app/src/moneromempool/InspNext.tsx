@@ -113,11 +113,7 @@ export function InspNext({ n, f, titleId, onClose }: { n: number; f: Facts; titl
             <span>{full ? `${ORDINAL[n] ?? `${n}th`} in line${refS === null ? "" : ` · about ${Math.max(1, Math.round((n * refS) / 60))} min out`}` : "nothing queued this deep · mined now it would carry only its coinbase"}</span>
             <span>{plural(facts.queued, "projected block")}</span>
           </p>
-          {note ? (
-            <p className="mm-note" data-mm-i="note">
-              {note}
-            </p>
-          ) : null}
+          <p className="mm-note mm-hold">{note ? <span data-mm-i="note">{note}</span> : null}</p>
           <Rows>
             <Row k="median" label="median rate">
               {b.median === null ? DASH : <span className="mm-d">{fI(b.median)} pcn/wt</span>}

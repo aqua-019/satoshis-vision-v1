@@ -123,10 +123,10 @@
   grid-area: 1 / 1;
 }
 .mm .mm-s.mm-hold::before {
-  content: "1234.5 KB · first seen here 59 m+ ago";
+  content: "1234.5 KB · first seen here 59 m+ ago · read in part";
 }
 .mm .mm-note.mm-hold::before {
-  content: "3 of 15 tx not in the model";
+  content: "the pool read failed · pool list 59 s old";
 }
 .mm .mm-fig.mm-hold::before {
   content: "3,700,124 · 1 grain ≈ 100 B · 12,345 grains";
@@ -1318,7 +1318,7 @@
   color: var(--tx);
   font-weight: 500;
 }
-/* As wide as `reading the pool` and as a drawing's name, so that the line breaks
+/* As wide as what is said of a failed read and as a drawing's name, so that the line breaks
    where it will. An unseen word and no min-width: the site takes those away
    from everything under .main at 768px and less. */
 .mm .mm-foot > [data-mm-f]::before {
@@ -1327,7 +1327,7 @@
   visibility: hidden;
 }
 .mm .mm-foot > [data-mm-f="queue"]::before {
-  content: "reading the pool";
+  content: "the pool read failed · pool list 59 s old";
 }
 .mm .mm-foot > [data-mm-f="hash"]::before {
   content: "draw 01234567";
@@ -2353,6 +2353,10 @@
   font: 12px/1.6 var(--fm);
   word-break: break-all;
 }
+/* the block's is not read yet */
+.mm .mm-hash:empty {
+  min-height: 43px;
+}
 .mm .mm-hash b {
   color: var(--tx);
   font-weight: 500;
@@ -2507,6 +2511,10 @@
   margin-top: 6px;
   color: var(--i50);
   font: 12px/1.5 var(--fm);
+}
+/* its two lines of words get as long as this with the answers, and the pictures below them stay where they are */
+.mm .mm-k4 + .mm-why {
+  min-height: 39px;
 }
 .mm .mm-sl b {
   color: var(--tx);
@@ -3002,6 +3010,12 @@
   min-height: 18px;
 }
 @container mi (max-width: 400px) {
+  .mm .mm-sl {
+    min-height: 36px;
+  }
+  .mm .mm-k4 + .mm-why {
+    min-height: 58.5px;
+  }
   .mm .mm-kv > div {
     grid-template-columns: 104px minmax(0, 1fr);
   }

@@ -282,7 +282,7 @@ export function InspBlock({ height, f, titleId, onClose }: { height: number; f: 
       }
       onClose={onClose}
     >
-      {b?.hash ? <Hash hex={b.hash} name="hash" what="the block hash" /> : null}
+      {b?.hash ? <Hash hex={b.hash} name="hash" what="the block hash" /> : reading ? <p className="mm-hash" /> : null}
       {held && !last ? null : (
         <Ask name="block" label={missed ? "read it again" : null} busy={busy} wait={wait} onAsk={get}>
           {reading

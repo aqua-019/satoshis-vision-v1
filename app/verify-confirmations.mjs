@@ -2,7 +2,7 @@
 // taken from the block list.
 //
 // It runs the code that ships:
-//   · data/map.ts              mapBlocks → Block.conf, BLOCKS_CAP
+//   · data/map.ts              mapBlocks → the block list, BLOCKS_CAP
 //   · moneromempool/track.ts   confirmationsOf: the lane, a transaction, a block
 //   · moneromempool/model.ts   buildPage → the slabs of the chain
 // and lets the chain grow block by block, past the end of the list. The heights asked
@@ -74,20 +74,16 @@ for (let tick = 0; tick <= TICKS; tick++) {
     // (b) the count itself.
     ok(conf === newest - h + 1, `#${h} confirmationsOf===newest − height + 1 (${conf}) @#${newest}`);
 
-    // (c) the block's OWN label in the site's feed (map.ts).
-    const blk = data.blocks.find((b) => b.height === h);
-    if (blk) ok(blk.conf === conf, `#${h} feed label(${blk.conf})===conf(${conf}) @#${newest}`);
-
-    // (d) one more with each new block, from 1 when its own comes.
+    // (c) one more with each new block, from 1 when its own comes.
     const before = seen.has(h) ? seen.get(h) : tick === 0 ? conf - 1 : 0;
     ok(conf - before === 1, `#${h} conf +1 per block (${before}→${conf})`);
     seen.set(h, conf);
 
-    // (e) counted from the newest block, NOT from get_info.height, which gives one more.
+    // (d) counted from the newest block, NOT from get_info.height, which gives one more.
     ok(confirmationsOf(h, data.height) === conf + 1, `#${h} conf(${conf}) counts from newest block, not get_info (${confirmationsOf(h, data.height)})`);
   }
 
-  // One more block; map.ts derives every label anew.
+  // One more block.
   raw = [{ height: newest + 1, hash: hex(), tx_count: 1 + (tick % 30), block_weight: 9000, reward: 0.6e12, difficulty: 7.7e11, timestamp: 0, pool_name: 'P2Pool' }, ...raw];
   data = deriveData(raw);
 }
