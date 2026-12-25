@@ -74,9 +74,10 @@ const TRICKLES = Symbol('an answer that begins and never ends');
 const NO_SUCH = { error: { code: -2, message: 'no such height' } };
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 
-/** One GET of `/api/xmr/block/<path>`. Six nodes hold `block` and `txs`, unless `node(i, what, body)`
- *  answers for one of them. `asked` is what was asked of whom, `log` the lines of api/xmr.js itself.
- *  The clock moves only while a node hangs, by the time it is given: `given` lists it, `took` is the whole. */
+/** One GET of `/api/xmr/block/<path>`, or of `/api/xmr/tx/<id>`. Six nodes hold `block` and `txs`, unless
+ *  `node(i, what, body)` answers for one of them. `asked` is what was asked of whom, `log` the lines of
+ *  api/xmr.js itself. The clock moves only while a node hangs, by the time it is given: `given` lists it,
+ *  `took` is the whole. */
 async function get(path, { block, txs = [], tip = TIP, node = () => undefined, query = {} } = {}) {
   _resetHealth();
   const asked = [];
@@ -122,7 +123,7 @@ async function get(path, { block, txs = [], tip = TIP, node = () => undefined, q
     status(code) { out.status = code; return res; },
     json(body) { out.body = body; return res; },
   };
-  const rest = `block/${path}`;
+  const rest = path.startsWith('tx/') ? path : `block/${path}`;
   const pairs = [...Object.entries(query), ['_p', rest], ['path', rest]]; // the rewrite's two, behind the caller's
   try {
     await handler({ method: 'GET', query: Object.fromEntries(pairs), url: `/api/xmr/${rest}?${new URLSearchParams(pairs)}` }, res);
@@ -222,8 +223,10 @@ const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK'
 }
 
 {
-  /* `unlock_time` by the place of the transaction in the block, as text: one can be past 2^53. */
-  const locked = (times) => (i, what, q) => (what === '/get_transactions' ? { status: 'OK', txs: q.txs_hashes.map((id, k) => {
+  /* `unlock_time` by the place of the transaction in the block, as text: one can be past 2^53. Such a one is
+     the nearest number that JSON can hold, as /api/xmr/tx/<id> gives it. */
+  const locked = (times) => (i, what, q) => (what === '/get_transactions' ? { status: 'OK', txs: q.txs_hashes.map((id) => {
+    const k = txs.findIndex((t) => t.id === id);
     const e = entry(txs[k]);
     return k in times ? { ...e, as_json: e.as_json.replace('"unlock_time":0,', times[k]) } : e;
   }) } : undefined);
@@ -236,13 +239,18 @@ const backwards = (i, what, q) => (what === '/get_transactions' ? { status: 'OK'
     ['one says null', { 2: at('null') }, null],
     ['one says it as text', { 2: at('"5"') }, null],
     ['one is below zero', { 2: at(-1) }, null],
-    ['one is past what a number holds', { 2: at('18446744073709551615') }, null],
+    ['one is past 2^53, and two others have one', { 2: at('18446744073709551615'), 0: at(3_834_260), 4: at('9007199254740993') }, [[0, 3_834_260], [2, 18_446_744_073_709_552_000], [4, 9_007_199_254_740_992]]],
+    ['one is no whole number, beside one that can be read', { 0: at(7), 2: at('5.5') }, null],
+    ['one is past every number', { 2: at('1e400') }, null],
   ];
   const { locks: _, ...before } = body;
   for (const [name, times, want] of cases) {
     const r = await get(`${OLD}/weights`, { block, txs, node: locked(times) });
     is([r.status, r.body?.locks], [200, want], `locks: ${name}`);
     is(JSON.stringify(r.body).replace(`"locks":${JSON.stringify(want)},"miner"`, '"miner"'), JSON.stringify(before), `locks: ${name}: all other bytes are what they were`);
+    const each = [];
+    for (const { id } of txs) each.push((await get(`tx/${id}`, { node: locked(times) })).body?.unlock_time);
+    is([each.length, each.includes(null) ? null : each.flatMap((lock, k) => (lock > 0 ? [[k, lock]] : []))], [5, want], `locks: ${name}: /api/xmr/tx/<id> says the same of each of the five`);
   }
 }
 

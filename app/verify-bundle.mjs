@@ -2070,7 +2070,8 @@ const ROUTE_BUDGET_GZ = {
   // that reason. `CHUNK_COUNT` is unchanged at 69: the new leaf minted NO
   // chunk, it inlined into the entry group, because NavTop is eager and a
   // module the entry imports lands in the entry.
-  '/about/sources':          99_250, // -14 (V7-00b degraded-200 readers): raised 99_000 -> 99_250 (measured 99,086 B gz via eager entry)
+  // -45 (light pool reading, the stamp alone): raised 99_250 -> 99_500 (measured 99,257 B gz with the new label, 99,231 before it; no raw size moved)
+  '/about/sources':          99_500, // -14 (V7-00b degraded-200 readers): raised 99_000 -> 99_250 (measured 99,086 B gz via eager entry)
   /* p4·05: NEW ROW — the 16th route. Built 96,154 gzip on the FINAL tree,
      margin 2,846. Set from measurement, never by eye.
      A FOUR-chunk closure — entry + vendor + SitePage + canvasColor — which is

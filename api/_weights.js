@@ -13,6 +13,9 @@
    a size and a `block_weight` that are wrong by as much, from a node that gave
    both. There it is one node's word.
 
+   Nor does a node say it of a pending transaction that is asked for by its id. The shared reading of
+   the pool works it out here too (`weightOf`, XMRIRISH-20261224-45). There no sum checks it.
+
    Underscore-prefixed so Vercel excludes it from serverless routing. */
 
 'use strict';
@@ -56,21 +59,32 @@ function openFee({ vin, vout }) {
   return isCount(spent) ? spent - sum(vout.map((o) => o?.amount)) : null;
 }
 
-/** What one `/get_transactions` entry says of a mined transaction: the recorder's facts (`txFeeFacts`)
- *  and its inputs, outputs and weight, or null when it cannot be read. `lock` is its `unlock_time`,
- *  null when that cannot be read or is past what a number holds. */
+/** What a transaction of `size` bytes weighs, from its decoded JSON, or null where `txWeight` knows no
+ *  weight or the JSON is none. */
+function weightOf(json, size) {
+  return Array.isArray(json?.vout) ? txWeight(size, json.vout.length, json.version === 1 ? RCT_NONE : json.rct_signatures?.type) : null;
+}
+
+/** The `unlock_time` in a transaction's decoded JSON, or null when there is none that can be read. It is
+ *  the number that `JSON.parse` makes of it, so past 2^53 it is the nearest one that a number can hold. */
+function lockOf(json) {
+  const lock = json?.unlock_time;
+  return Number.isInteger(lock) && lock >= 0 ? lock : null;
+}
+
+/** What one `/get_transactions` entry says of a transaction: the recorder's facts (`txFeeFacts`) and its
+ *  inputs, outputs, weight and lock (`lockOf`), or null when it cannot be read. */
 function txWeightFacts(raw) {
   const json = decodedTx(raw);
   if (json === null || !Array.isArray(json.vin) || !Array.isArray(json.vout)) return null;
   const facts = txFeeFacts({ ...raw, as_json: json });
-  const open = json.version === 1;
   return {
     ...facts,
-    fee: open ? openFee(json) : facts.fee,
+    fee: json.version === 1 ? openFee(json) : facts.fee,
     inputs: json.vin.length,
     outputs: json.vout.length,
-    weight: txWeight(facts.size, json.vout.length, open ? RCT_NONE : json.rct_signatures?.type),
-    lock: isCount(json.unlock_time) ? json.unlock_time : null,
+    weight: weightOf(json, facts.size),
+    lock: lockOf(json),
   };
 }
 
@@ -127,4 +141,4 @@ async function weighBlock(block, readTxs) {
   return { body: { height, hash, block_weight: blockWeight, fields: [...WEIGHT_FIELDS], rows, locks, miner } };
 }
 
-module.exports = { WEIGHT_FIELDS, txWeight, txWeightFacts, weightBatch, weighBlock };
+module.exports = { WEIGHT_FIELDS, txWeight, weightOf, lockOf, txWeightFacts, weightBatch, weighBlock };

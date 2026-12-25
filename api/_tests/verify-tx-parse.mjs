@@ -16,7 +16,6 @@ const {
   listEmptyPoolNodes, EMPTY_POOL_COOLDOWN_MS,
   newUnsupportedEndpointsState, recordUnsupportedEndpoint, isEndpointUnsupported, endpointNodeOrder,
   listUnsupportedNodes, UNSUPPORTED_ENDPOINT_COOLDOWN_MS,
-  handlePools, POOLS_CACHE_TTL_MS, _resetPoolsCache,
 } = xmrHandler;
 const { REFERENCE_MAINNET, markNodeDown, markNodeUp, isNodeCold, _resetHealth } = require('../_nodes.js');
 const { MAX_UPSTREAM_BYTES, MAX_TX_LIST_BYTES, boundedJson } = require('../_bounded.js');
@@ -940,7 +939,6 @@ console.log('\n— S-05 one node is wrong about the height —');
       globalThis.fetch = keep.fetch;
       console.warn = keep.warn;
       _resetHealth();
-      _resetPoolsCache();
       xmrHandler._resetHeld();
     }
     return { body, asked: asked.filter((a) => a.endsWith('get_info')).length };
@@ -1932,12 +1930,469 @@ console.log('\n— S-01 a very large pool —');
     const onlyOne = await tipOn(0, null, null, null);
     check(`S-05m and it is one when every other node has been asked and is silent; each is marked once (${onlyOne.says})`, onlyOne.off === 0 && onlyOne.ms <= 12_100 && same(onlyOne.down, [1, 2, 3]));
   }
+  /* ── LR · between two whole readings only what is new is read (XMRIRISH-20261224-45) ──
+     Through the six addresses that show the pool, on the same clock. Six nodes hold the same `pool` and answer in
+     100 ms. `says[k]` is what node k answers instead, by what it is asked: a function of the right answer and of what
+     was asked, an HTTP status, or null for never. Its `ms` is how long an answer of it takes to begin, and `rest` how
+     long it then takes to arrive. `refused`: every node refuses its whole list. `broken`: there is nothing to ask
+     with, so a reading throws. The rows of a whole list and of a batch have the fields that monerod gives them. What a
+     transaction weighs is typed in. */
+  console.log('\n— LR only what is new in the pool —');
+  {
+    const LIST = 'get_transaction_pool';
+    const IDS = 'get_transaction_pool_hashes';
+    const BATCH = 'get_transactions';
+    const STATS = 'get_transaction_pool_stats';
+    const EVERY = ['get_fee_estimate', 'get_info', STATS]; // asked for in any reading
+    const ADDED = { 1: 0, 2: 0, 3: 460, 5: 1433, 16: 3430 }; // what the network adds to the size, by the outputs
+    const KEY = 'c0ffee'.repeat(10);
+    const SEAT = 17;
+    const SIX = ['/api/xmr', ...['', '/recent', '/projected', '/queue', `/seat/${idOf(SEAT)}`].map((rest) => `/api/xmr/mempool${rest}`)];
+    const TIERS = [20_000, 80_000, 320_000, 4_000_000];
+    let pool, mined, says, tiers, refused, broken;
+    const log = [];
+
+    /* Transaction `i`: its rate is one of six, so that every tier has some. */
+    function put(i, { outputs = 2, type = 6, size = 1500 + 10 * i, twice = false } = {}) {
+      const fee = [20_000, 50_000, 90_000, 200_000, 400_000, 5_000_000][i % 6] * size;
+      const json = JSON.stringify({ version: 2, unlock_time: 0, vin: Array(1 + (i % 3)).fill({ key: { key_offsets: ringOffsets, k_image: 'aa' } }), vout: Array(outputs).fill({ target: { tagged_key: { key: KEY, view_tag: 'aa' } } }), rct_signatures: { type, txnFee: fee } });
+      pool.set(idOf(i), { size, weight: size + (ADDED[outputs] ?? 0), fee, json, twice });
+    }
+    const drop = (...is) => { for (const i of is) pool.delete(idOf(i)); };
+    function start(n = 20) {
+      [pool, mined, says, tiers, refused, broken] = [new Map(), new Set(), {}, TIERS, false, false];
+      for (let i = 0; i < n; i++) put(i, { outputs: [2, 2, 3, 1, 16, 2, 5][i % 7] });
+      now += 86_400_000; // nobody knows any more what a node did not have
+      _resetHealth();
+      xmrHandler._resetHeld();
+    }
+    const RIGHT = {
+      get_info: () => ({ result: { height: 3_833_000, nettype: 'mainnet', synchronized: true, block_weight_limit: 600_000, tx_pool_size: pool.size } }),
+      get_fee_estimate: () => ({ result: { fees: tiers } }),
+      [STATS]: () => ({ status: 'OK', pool_stats: { txs_total: pool.size, bytes_total: [...pool.values()].reduce((sum, t) => sum + t.size, 0), fee_total: 1, num_double_spends: [...pool.values()].filter((t) => t.twice).length } }),
+      [IDS]: () => ({ status: 'OK', ...(pool.size > 0 && { tx_hashes: [...pool.keys()] }) }),
+      [LIST]: () => ({ status: 'OK', ...(pool.size > 0 && { transactions: [...pool].map(([id_hash, t]) => ({ id_hash, blob_size: t.size, weight: t.weight, fee: t.fee, receive_time: 0, relayed: true, double_spend_seen: t.twice, do_not_relay: false, kept_by_block: false, tx_json: t.json })) }) }),
+      [BATCH]: ({ txs_hashes: ids }) => ({
+        status: 'OK',
+        txs: ids.filter((id) => pool.has(id) || mined.has(id)).map((id) => (pool.has(id) ? { tx_hash: id, as_hex: 'ab'.repeat(pool.get(id).size), as_json: pool.get(id).json, in_pool: true, double_spend_seen: pool.get(id).twice, received_timestamp: 0, relayed: true } : { tx_hash: id, as_hex: 'ab', as_json: asJson, in_pool: false, double_spend_seen: false, block_height: 3_832_999 })),
+        missed_tx: ids.filter((id) => !pool.has(id) && !mined.has(id)),
+      }),
+    };
+
+    /** All of `addresses` at once: their answers as they went out, what was asked of whom and when, and how long it took. */
+    async function get(addresses = SIX, run = null) {
+      const asked = [];
+      const begun = now;
+      const saved = { fetch: globalThis.fetch, warn: console.warn, error: console.error };
+      console.warn = console.error = (...line) => log.push(line.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
+      globalThis.fetch = async (url, { body, signal }) => {
+        const k = REFERENCE_MAINNET.findIndex((node) => String(url).startsWith(`${node}/`));
+        const question = JSON.parse(body);
+        const what = question.method ?? String(url).slice(REFERENCE_MAINNET[k].length + 1);
+        asked.push({ k, what, ids: question.txs_hashes, at: now - begun });
+        const own = refused && what === LIST ? 404 : { ...says[k] }[what in { ...says[k] } ? what : 'any'];
+        const cut = new Promise((_, no) => { signal?.addEventListener('abort', () => no(signal.reason), { once: true }); });
+        await Promise.race([cut, own === null ? cut : sleep(says[k]?.ms ?? 100)]);
+        if (typeof own === 'number') return { ok: false, status: own };
+        const right = RIGHT[what](question);
+        const json = async () => {
+          if (says[k]?.rest) await Promise.race([cut, sleep(says[k].rest)]);
+          return own ? Promise.race([cut, own(right, question.txs_hashes)]) : right;
+        };
+        return { ok: true, status: 200, json };
+      };
+      if (broken) delete globalThis.fetch;
+      const one = async (address) => {
+        let answer;
+        const res = { setHeader() {}, status() { return res; }, json(data) { answer = data; }, end() {} };
+        await xmrHandler(address === '/api/xmr' ? { method: 'GET', url: address, query: {}, headers: {} } : asGiven(address), res);
+        return JSON.stringify(answer);
+      };
+      try {
+        const { answers, ms } = await onFakeClock(async () => ({ answers: run ? await run() : await Promise.all(addresses.map(one)) }));
+        const count = (what) => asked.filter((q) => q.what === what).length;
+        const [mempool, queue] = run ? [] : [1, 4].map((i) => (addresses === SIX ? JSON.parse(answers[i]) : null));
+        return { answers, asked, ms, count, mempool, queue, whats: asked.map((q) => q.what).sort(), says: mempool && `${mempool.pool_source}: ${mempool.pool_complete === false ? 'a part, ' : ''}${mempool.tx_count}` };
+      } finally {
+        Object.assign(globalThis, { fetch: saved.fetch });
+        Object.assign(console, { warn: saved.warn, error: saved.error });
+      }
+    }
+    const next = async () => { now += 4000; return get(); };
+    const NUMBER = new Map(Array.from({ length: 300 }, (_, i) => [idOf(i), i]));
+    const rowsOf = (r) => new Map(r.mempool.recent_txs.map((row) => [row.txid, row]));
+
+    /* The same moments twice: with light readings after the first one, and with nothing held, so that each reads whole.
+       And all that where the nodes give their whole list, and where each refuses it. */
+    const STEPS = [
+      ['the first', () => {}],
+      ['nothing new', () => {}],
+      ['three came', () => { put(SEAT + 10); put(28, { outputs: 3 }); put(29, { outputs: 16 }); }],
+      ['two left, one came', () => { drop(3, 28); put(30, { outputs: 5 }); }],
+      ['other tiers', () => { tiers = [40_000, 95_000, 380_000, 6_000_000]; }],
+      ['a block took nine, and one that is still listed', () => {
+        drop(0, 1, 2, 4, 5, 6, 7, 8, 27);
+        mined.add(idOf(40));
+        says[0] = { [IDS]: (right) => ({ ...right, tx_hashes: [...right.tx_hashes, idOf(40)] }) };
+      }],
+      ['one came back', () => { says = {}; put(3, { outputs: 1 }); }],
+      ['no fee estimate', () => { tiers = undefined; }],
+    ];
+    const { firstSeenState } = await (async () => { start(); return (await get([], async () => readPool())).answers; })();
+    const from = Math.ceil(now / 1000) * 1000 + 2 * 86_400_000;
+    async function through(steps, whole, refusing) {
+      start();
+      refused = refusing;
+      Object.assign(firstSeenState, newFirstSeenState());
+      const out = [];
+      for (const [i, [name, change]] of steps.entries()) {
+        now = from + 4000 * i;
+        change();
+        if (whole) xmrHandler._resetHeld();
+        out.push({ name, ...(await get()) });
+      }
+      return out;
+    }
+    const bare = (text) => text.replace(/"(pool_source|weight_source)":"[^"]*"/g, '');
+    const both = [];
+    for (const word of ['pool', 'hashes+txs']) {
+      const [light, whole] = [await through(STEPS, false, word !== 'pool'), await through(STEPS, true, word !== 'pool')];
+      both.push({ word, light, whole, differ: light.flatMap((r, i) => SIX.flatMap((address, a) => (bare(r.answers[a]) === bare(whole[i].answers[a]) ? [] : [`${r.name}: ${address}`]))) });
+    }
+    const [{ light }] = both;
+    check(`LR-a at the same moments a light reading and a whole one give the same bytes at all six addresses, but for the two words, whether the nodes give their whole list or refuse it (${both.map((b) => `${b.light.map((r) => `${r.name} ${r.says}`).join(' · ')}; other than whole: ${b.differ.join(', ') || 'none'}`).join(' — ')})`,
+      both.length === 2 && both.every((b) => b.light.length === 8 && b.differ.length === 0 && same(b.light.map((r) => r.mempool.pool_source), [b.word, ...Array(7).fill('hashes+new')]) && b.whole.every((r) => r.mempool.pool_source === b.word) && same(b.light.map((r) => r.mempool.tx_count), [20, 20, 23, 22, 22, 13, 14, 14])));
+    const field = (i, name) => light.map((r) => rowsOf(r).get(idOf(i))?.[name]);
+    check(`LR-a2 CONTROL · among them are a row with a first sighting, one whose tier changes while it is held, and one that is seen anew after it was away (${[field(SEAT + 10, 'first_seen_here'), field(14, 'fee_tier'), field(3, 'first_seen_here')].map((list) => list.map((x) => x ?? '-').join(' ')).join(' · ')})`,
+      same(field(SEAT + 10, 'first_seen_here'), [undefined, undefined, ...Array(3).fill(from / 1000 + 8), undefined, undefined, undefined]) && same(field(14, 'fee_tier'), [...Array(4).fill('normal'), ...Array(3).fill('slow'), null]) &&
+        same(field(3, 'first_seen_here'), [null, null, null, undefined, undefined, undefined, from / 1000 + 24, from / 1000 + 24]));
+
+    /* A transaction whose row is held has left the pool and is back. That it left is known from the recorder, which has
+       read the pool for itself in between. */
+    start();
+    await get();
+    put(20);
+    const sights = [(await next()).mempool];
+    xmrHandler._resetHeld();
+    sights.push((await next()).mempool);
+    drop(20);
+    now += 4000;
+    await get([], async () => { await readPool(); return []; });
+    put(20);
+    sights.push((await next()).mempool);
+    const back = sights.map((m) => [m.pool_source, m.recent_txs.find((row) => row.txid === idOf(20)).first_seen_here - sights[0].recent_txs.at(-1).first_seen_here]);
+    check(`LR-q a held row that was away has the later first sighting, as a whole reading would say (${back.map(([source, s]) => `${source}: ${s} s after the first`).join(', ')})`,
+      same(back, [['hashes+new', 0], ['pool', 0], ['hashes+new', 12]]));
+
+    const lightly = (...more) => [...EVERY, IDS, ...more].sort();
+    const batches = light.map((r) => r.asked.filter((q) => q.what === BATCH).map((q) => q.ids.map((id) => NUMBER.get(id))));
+    check(`LR-b a light reading asks for the ids once, for each transaction that is not held once, and never for the whole list (new ones asked for: ${light.map((r, i) => `${r.name}: ${batches[i].flat().join(' ') || 'none'}`).join(' · ')})`,
+      same(light.map((r) => r.whats), [[...EVERY, LIST], lightly(), lightly(BATCH), lightly(BATCH), lightly(), lightly(BATCH), lightly(BATCH), lightly()].map((list) => list.sort())) && same(batches, [[], [], [[27, 28, 29]], [[30]], [], [[40]], [[3]], []]));
+
+    /* What makes a reading a whole one. Two transactions have come since the first reading, and node 0 gave that. */
+    const half = (right) => ({ ...right, tx_hashes: right.tx_hashes.slice(0, 10) });
+    const batchOf = (change) => ({ 0: { [BATCH]: (right, ids) => ({ ...right, txs: change(right.txs, ids) }) } });
+    const DEAD = { any: 503 };
+    const FAILS = {
+      'an id left out': () => batchOf((txs) => txs.slice(1)),
+      'one twice in place of another': () => batchOf((txs) => [txs[0], txs[0]]),
+      'a stranger beside them': () => batchOf((txs) => [...txs, { ...txs[0], tx_hash: idOf(77) }]),
+      'one without in_pool': () => batchOf((txs) => [txs[0], { ...txs[1], in_pool: undefined }]),
+      'one without its bytes': () => batchOf((txs) => [txs[0], { ...txs[1], as_hex: '' }]),
+      'one without its fee': () => batchOf((txs) => [txs[0], { ...txs[1], as_json: asJson.replace('"txnFee":34160000', '"txnFee":null') }]),
+      '101 unknown ids': () => { for (let i = 100; i < 199; i++) put(i); return {}; },
+      'two nodes contradict the list': () => ({ 0: { [IDS]: half } }),
+      'two nodes contradict it, but not what is left without the mined ones': () => { for (let i = 100; i < 115; i++) mined.add(idOf(i)); return { 0: { [IDS]: (right) => ({ ...right, tx_hashes: [...right.tx_hashes, ...mined] }) } }; },
+      'two nodes contradict what is left without them': () => { for (let i = 100; i < 111; i++) mined.add(idOf(i)); return { 0: { [IDS]: (right) => ({ ...right, tx_hashes: [...right.tx_hashes.slice(0, 11), ...mined] }) } }; },
+      'a second node cannot settle it': () => ({ 0: { [IDS]: half }, 2: DEAD, 3: DEAD, 4: DEAD, 5: DEAD }),
+      'nor can it, and the whole list is short too': () => ({ 0: { [IDS]: half, [LIST]: (right) => ({ ...right, transactions: right.transactions.slice(0, 10) }) }, 2: DEAD, 3: DEAD, 4: DEAD, 5: DEAD }),
+      'no address for the ids': () => ({ 0: { [IDS]: 404 } }),
+      'no address for a batch': () => ({ 0: { [BATCH]: 404 } }),
+      'the ids are refused': () => ({ 0: { [IDS]: 500 } }),
+      'a batch is refused': () => ({ 0: { [BATCH]: 500 } }),
+      'the ids never come': () => ({ 0: { [IDS]: null } }),
+      'a batch never comes': () => ({ 0: { [BATCH]: null } }),
+      'its node is silent': () => ({ 0: { any: null } }),
+      'its node takes 5 s for an answer, and its batch lacks one; the others take 3 s': () => ({ 0: { ms: 5000, ...batchOf((txs) => txs.slice(1))[0] }, ...Object.fromEntries([1, 2, 3, 4, 5].map((k) => [k, { ms: 3000 }])) }),
+      'a second one has tried to spend the same': () => { pool.get(idOf(5)).twice = true; return {}; },
+    };
+    const failed = {};
+    for (const [name, change] of Object.entries(FAILS)) {
+      start();
+      await get();
+      now += 4000;
+      put(20);
+      put(21);
+      says = change();
+      const r = await get();
+      const size = pool.size;
+      failed[name] = { ...r, right: name === 'nor can it, and the whole list is short too' ? r.says === 'pool: a part, null' : r.says === `pool: ${size}` && r.queue.txs_total === size && r.queue.pool_complete === true };
+    }
+    const all = Object.entries(failed);
+    check(`LR-c each of these ends in a whole reading in the same request, inside 12 s, and none is given out for the whole pool that is not (${all.map(([name, r]) => `${name}: ${r.says} in ${(r.ms / 1000).toFixed(1)} s`).join(' · ')})`,
+      all.length === 21 && all.every(([, r]) => r.right && r.count(LIST) >= 1 && r.count(IDS) === 1 && r.ms <= 12_000));
+
+    const startsAt = (name) => (failed[name].asked.find((q) => q.what === LIST)?.at ?? NaN) / 1000;
+    check(`LR-o that whole reading begins 1.5 s after the light one at the latest where the ids do not come, and 3 s after it where something else does not (${['the ids never come', 'its node is silent', 'a batch never comes'].map((name) => `${name}: ${startsAt(name)} s`).join(', ')}; the latest of all: ${Math.max(...all.map(([name]) => startsAt(name)))} s)`,
+      startsAt('the ids never come') === 1.5 && startsAt('its node is silent') === 1.5 && startsAt('a batch never comes') === 3 && all.every(([name]) => startsAt(name) <= 3));
+
+    /* The same moment with held rows and with none. A light reading that ran out of time has used some of the 12 s, so
+       in the whole one after it a silent node is given up as much sooner. One that has begun its answer has as long for
+       the rest as ever. So where one stalls after that, and the others are not quick, the 12 s can still be too short. */
+    const all6 = (what) => Object.fromEntries(REFERENCE_MAINNET.map((_, k) => [k, what]));
+    const COSTS = {
+      'its node is silent, a block took twelve, and the others take 1.4 s': [0, false, { ...all6({ ms: 1400 }), 0: { any: null } }, () => drop(...Array(12).keys())],
+      'all refuse the whole list, its node is silent, and the others take 1.4 s': [0, true, { ...all6({ ms: 1400 }), 0: { any: null } }],
+      'the same, but only its batches never come': [0, true, { ...all6({ ms: 1400 }), 0: { [BATCH]: null } }],
+      'its batches never come, and the whole list of any takes 7 s to arrive': [3, false, { ...all6({ rest: 7000 }), 0: { [BATCH]: null, [LIST]: (right) => sleep(7000).then(() => right) } }],
+      'its batches never come, and its whole list begins and never ends': [3, false, { 0: { [BATCH]: null, [LIST]: () => new Promise(() => {}) } }],
+      'its node takes 3 s, and the next one never gives its whole list': [1.5, false, { 0: { ms: 3000 }, 1: { [LIST]: null } }],
+    };
+    const costs = [];
+    for (const [name, [more, refusing, change, also = () => {}]] of Object.entries(COSTS)) {
+      const two = [];
+      for (const held of [true, false]) {
+        start();
+        refused = refusing;
+        await get();
+        put(20);
+        also();
+        says = change;
+        if (!held) xmrHandler._resetHeld();
+        two.push(await next());
+      }
+      costs.push({ name, more, two, want: `${refusing ? 'hashes+txs' : 'pool'}: ${pool.size}` });
+    }
+    check(`LR-p in each of these a light reading that ran out of time does not cost the list, and no more time than it took itself, none where a node is silent (${costs.map(({ name, two: [held, none] }) => `${name}: ${held.says} in ${held.ms / 1000} s, with nothing held in ${none.ms / 1000} s`).join(' · ')})`,
+      costs.length === 6 && costs.every(({ more, two: [held, none], want }) => held.says === want && none.says === want && held.count(IDS) > none.count(IDS) && held.ms - none.ms === 1000 * more && held.ms <= 12_000));
+
+    /* Only a node that is quick to begin its whole list, or its ids where it refuses that, is read on from. */
+    const quick = [];
+    for (const refusing of [false, true]) {
+      for (const ms of [1500, 1501]) {
+        start();
+        refused = refusing;
+        says[0] = { ms };
+        await get();
+        says = {};
+        quick.push(`${ms} ms, then ${(await next()).says}`);
+      }
+    }
+    check(`LR-r rows are held of a node that began to answer within 1.5 s, and of no other (${quick.join(' · ')})`,
+      same(quick, ['1500 ms, then hashes+new: 20', '1501 ms, then pool: 20', '1500 ms, then hashes+new: 20', '1501 ms, then hashes+txs: 20']));
+
+    /* Where there is nothing to read on from, the reading is whole from the start: it asks for the whole list, or for the
+       ids once and then for every transaction. `before` is there from the first reading on, `since` comes after it. */
+    let kept;
+    const spoilt = () => { const t = pool.get(idOf(7)); kept = t.json; t.json = '{'; };
+    const mended = () => { pool.get(idOf(7)).json = kept; };
+    const LATER = {
+      'its node is down since': { since: () => markNodeDown(REFERENCE_MAINNET[0]) },
+      'its node is known to refuse the ids': { since: async () => { says[0] = { [IDS]: 404 }; await next(); } },
+      'its node is known to refuse a batch': { since: async () => { says[0] = { [BATCH]: 404 }; put(22); await next(); } },
+      'the nodes say when a transaction came': { before: () => { says[0] = { [LIST]: (right) => ({ ...right, transactions: right.transactions.map((t, i) => ({ ...t, receive_time: i ? 0 : 1_750_000_000 })) }) }; } },
+      'the last list was in doubt': { before: () => { says = { 0: { [LIST]: (right) => ({ ...right, transactions: right.transactions.slice(0, 5) }) }, 2: DEAD, 3: DEAD, 4: DEAD, 5: DEAD }; }, since: () => { says = {}; _resetHealth(); } },
+      'there was none': { before: () => { says = Object.fromEntries(REFERENCE_MAINNET.map((_, k) => [k, { [LIST]: 503 }])); }, since: () => { says = {}; _resetHealth(); } },
+      'the clock was put back': { since: () => { now -= 60_000; } },
+      'a reading threw': { since: async () => { broken = true; await next(); broken = false; } },
+      'the pool was empty, so nobody knows whether its node says when one came': { before: () => { kept = pool; pool = new Map(); }, since: () => { pool = kept; } },
+      'a row of the list could not be read': { before: spoilt, since: mended },
+      'a row of the batch could not be read': { refusing: true, before: spoilt, since: mended },
+      'the batch was from another node than the ids': { refusing: true, before: () => { says[0] = { [BATCH]: 503 }; }, since: () => { says = {}; _resetHealth(); } },
+    };
+    const anew = [];
+    for (const [name, { refusing = false, before = () => {}, since = () => {} }] of Object.entries(LATER)) {
+      start();
+      refused = refusing;
+      before();
+      await get();
+      await since();
+      put(21);
+      const r = await next();
+      const read = refusing ? r.count(IDS) === 1 && r.asked.flatMap((q) => q.ids ?? []).length === pool.size : r.count(IDS) === 0 && r.count(LIST) === 1;
+      anew.push([name, r, read && pool.size >= 21 && r.queue.txs_total === pool.size && r.says === `${refusing ? 'hashes+txs' : 'pool'}: ${pool.size}`]);
+    }
+    check(`LR-d nothing is held of a reading that nobody may read on from (${anew.map(([name, r]) => `${name}: ${r.says}`).join(' · ')})`,
+      anew.length === 12 && anew.every(([, , whole]) => whole));
+
+    /* An empty list of ids, and what a whole reading makes of the same moment. */
+    const none = { [IDS]: () => ({ status: 'OK' }) };
+    const OTHERS_DEAD = { 1: DEAD, 2: DEAD, 3: DEAD, 4: DEAD, 5: DEAD };
+    const EMPTY = {
+      'nobody holds any': [() => pool.clear(), 'hashes+new: 0'],
+      'the others hold 20': [() => { says[0] = none; }, 'pool: 20'],
+      'no other answers, and its own stats say 20': [() => { says = { 0: none, ...OTHERS_DEAD }; }, 'pool: 20'],
+      'no other answers, and it holds none': [() => { pool.clear(); says = OTHERS_DEAD; }, 'pool: null'],
+    };
+    const believed = [];
+    for (const [name, [change, want]] of Object.entries(EMPTY)) {
+      start();
+      await get();
+      now += 4000;
+      change();
+      const at = now;
+      const r = await get();
+      now = at;
+      _resetHealth();
+      xmrHandler._resetHeld();
+      believed.push([name, want, r, await get()]);
+    }
+    check(`LR-e an empty list of ids is believed as a whole reading at that moment believes it, and is no list otherwise (${believed.map(([name, , r]) => `${name}: ${r.says}`).join(' · ')})`,
+      believed.length === 4 && believed.every(([, want, r, w]) => r.says === want && same(r.answers.map(bare), w.answers.map(bare))));
+
+    /* Node 0 gives every row with 1000 times the fee, and nobody can see that. Then something comes in the way, and
+       from then on it says 2000 times. So a held row can be told from one that it gives anew. */
+    const dear = (times) => ({
+      [LIST]: (right) => ({ ...right, transactions: right.transactions?.map((t) => ({ ...t, fee: times * t.fee })) }),
+      [BATCH]: (right) => ({ ...right, txs: right.txs.map((t) => ({ ...t, as_json: t.as_json.replace(/"txnFee":(\d+)/, (_, fee) => `"txnFee":${times * fee}`) })) }),
+    });
+    const times = (r, n) => [...rowsOf(r)].filter(([id, row]) => row.fee === n * pool.get(id).fee).length;
+    const known = async () => { markNodeDown(REFERENCE_MAINNET[0]); await get(); markNodeUp(REFERENCE_MAINNET[0]); xmrHandler._resetHeld(); now += 4000; };
+    const WAYS = {
+      'its whole list': [undefined, {}],
+      'its own, which all others refuse': [undefined, { [LIST]: 404 }],
+      'the same, and that was known': [undefined, { [LIST]: 404 }, known],
+      'its ids and batches, as all refuse the list': [404, { [LIST]: 404 }],
+      'the same, as it refuses that and the others fail': [404, { [LIST]: 503 }],
+    };
+    const inTheWay = async (change) => {
+      const out = [];
+      for (const [way, [own, others, before = () => {}]] of Object.entries(WAYS)) {
+        start();
+        const node0 = (n) => ({ ...dear(n), ...(own && { [LIST]: own }) });
+        says = { 0: node0(1000), 1: others, 2: others, 3: others, 4: others, 5: others };
+        await before();
+        const four = [await get()];
+        put(20);
+        put(21);
+        says[0] = { ...node0(2000), ...change };
+        for (let i = 0; i < 3; i++) four.push(await next());
+        out.push({ way, held: four.map((r) => times(r, 1000)), anew: four.map((r) => times(r, 2000)), sizes: four.map((r) => r.queue.pool_complete && r.queue.txs_total), ms: Math.max(...four.map((r) => r.ms)) });
+      }
+      return out;
+    };
+    const ASIDE = { 'two nodes contradict its ids': { [IDS]: half }, 'its batch lacks one': batchOf((txs) => txs.slice(1))[0], 'its batch has none that can be read': batchOf((txs) => txs.map((t) => ({ ...t, as_json: '{' })))[0] };
+    const aside = [];
+    for (const [name, change] of Object.entries(ASIDE)) aside.push(...(await inTheWay(change)).map((r) => ({ name, ...r })));
+    check(`LR-f once a node is set aside no row that it gave is in an answer, and the others' whole pool is there within 4 s (its rows before and in the three readings after: ${aside.map((r) => `${r.way}: ${r.name}: ${r.held.map((n, i) => n + r.anew[i]).join(' ')}`).join(' · ')})`,
+      aside.length === 15 && aside.every((r) => same(r.held, [20, 0, 0, 0]) && same(r.anew, [0, 0, 0, 0]) && same(r.sizes, [20, 22, 22, 22]) && r.ms < 4000));
+
+    /* Its ids do not come. That is no word against its list: it is asked for that again, and what it gives then is read
+       anew. */
+    const waited = [];
+    for (const [name, change] of Object.entries({ 'not in time': { [IDS]: null }, 'refused': { [IDS]: 503 } })) waited.push(...(await inTheWay(change)).map((r) => ({ name, ...r })));
+    const firsts = [];
+    for (const [name, others] of Object.entries({ 'the others hold as many': {}, 'nobody else says anything': all6({ any: null }) })) {
+      start();
+      await get();
+      says = { ...others, 0: { [IDS]: null } };
+      const r = await next();
+      firsts.push({ name, k: r.asked.find((q) => q.what === LIST)?.k, r });
+    }
+    check(`LR-n where its ids do not come no held row is given either (held rows, before and after: ${waited.map((r) => `${r.way}: ${r.name}: ${r.held.join(' ')}`).join(' · ')}). A node that was only too slow keeps its place (first asked for the whole list: ${firsts.map((f) => `${f.name}: node ${f.k}, ${f.r.says} in ${(f.r.ms / 1000).toFixed(1)} s`).join(' · ')})`,
+      waited.length === 10 && waited.every((r) => same(r.held, [20, 0, 0, 0]) && same(r.sizes, [20, 22, 22, 22]) && r.ms <= 12_000) && firsts.length === 2 && firsts.every((f) => f.k === 0 && f.r.says === 'pool: 20' && f.r.ms <= 9000));
+
+    /* Somebody asks every 4 s for 20 minutes. Node 0 refuses its whole list, and that is known for 10 minutes. */
+    start();
+    says[0] = { [LIST]: 404 };
+    const every = [];
+    for (let i = 0; i < 300; i++) { const at = now; const r = await get(['/api/xmr/mempool']); every.push({ at, r, ...JSON.parse(r.answers[0]) }); now = at + 4000; }
+    const wholes = every.filter((r) => r.pool_source === 'pool');
+    const gaps = wholes.slice(1).map((r, i) => (r.at - wholes[i].at) / 1000);
+    check(`LR-g the first reading is whole, and so is one at least every 5 minutes: after ${gaps.join(', ')} s, and ${every.length - wholes.length} light ones between them. What is said of the nodes stays the same`,
+      every[0] === wholes[0] && gaps.length >= 3 && gaps.every((s) => s <= 300) && gaps.filter((s) => s >= 280).length >= 3 && every.length - wholes.length >= 290 && every.every((r) => r.tx_count === 20 && r.restricted_pool_nodes.length === 1 && (r.r.count(LIST) > 0) === wholes.includes(r)));
+    const edge = [];
+    for (const age of [284, 285]) { start(); const at = now; await get(); now = at + age * 1000; edge.push((await get()).says); }
+    start();
+    const ten = Array.from({ length: 10 }, (_, i) => SIX[i % 6]);
+    const atOnce = [await get(ten)];
+    now += 4000;
+    put(20);
+    atOnce.push(await get(ten));
+    check(`LR-h a light reading that could show a row older than that is not begun (${edge.join(', then ')}), and ten who ask at once cause one reading of either kind (${atOnce.map((r) => `${r.asked.length} questions`).join(', ')})`,
+      same(edge, ['hashes+new: 20', 'pool: 20']) && same(atOnce.map((r) => r.whats), [[...EVERY, LIST].sort(), lightly(BATCH)]));
+
+    /* Somebody asks every 7 s. The ids do not come in time in the readings 1 to 18, nor in the 26th. In the second run
+       each list in reading 1 is short besides, so that all it gives is a part. */
+    const short = (right) => ({ ...right, transactions: right.transactions.slice(0, 5) });
+    const runs = [];
+    for (const partAt of [null, 1]) {
+      start();
+      const slow = [];
+      for (let i = 0; i < 30; i++) {
+        const at = now;
+        says = (i >= 1 && i <= 18) || i === 26 ? Object.fromEntries(REFERENCE_MAINNET.map((_, k) => [k, { [IDS]: null, ...(i === partAt && { [LIST]: short }) }])) : {};
+        const r = await get(['/api/xmr/mempool']);
+        slow.push({ i, asks: r.count(IDS), ms: r.ms, down: REFERENCE_MAINNET.some((node) => isNodeCold(node, now)), part: i === partAt, late: says[0] !== undefined, ...JSON.parse(r.answers[0]) });
+        now = at + 7000;
+      }
+      runs.push(slow);
+    }
+    const tried = runs.map((slow) => slow.filter((r) => r.asks > 0).map((r) => r.i));
+    check(`LR-m after two light readings in a row that ran out of their time none is tried for a minute, also when a part came between them. One alone is no matter, and no node counts as down for it (every 7 s, tried in the readings ${tried.map((list) => list.join(' ')).join(', and with a part in the 1st: ')}; the longest took ${Math.max(...runs.flat().map((r) => r.ms)) / 1000} s)`,
+      same(tried, [[1, 2, 11, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], [1, 3, 12, 21, 22, 23, 24, 25, 26, 27, 28, 29]]) &&
+        runs.flat().every((r) => r.tx_count === 20 && !r.down && r.asks <= 1 && (r.pool_complete === false) === r.part && r.pool_source === (r.asks && !r.late ? 'hashes+new' : 'pool')));
+
+    /* Rows out of a batch, with 1, 2, 3, 5 and 16 outputs and with a proof that nobody knows. */
+    const weigh = (r) => [r.mempool.recent_txs.map((row) => row.weight), r.queue.txs.map((t) => t.weight).sort((a, b) => a - b), r.queue.model.weight_source];
+    start(2);
+    const weighed = [weigh(await get())];
+    for (const [i, outputs] of [1, 2, 3, 5, 16].entries()) put(10 + i, { outputs, size: 2000 });
+    says[0] = batchOf((txs) => txs.map((t) => ({ ...t, weight: 1 })))[0]; // monerod says none here
+    weighed.push(weigh(await next()));
+    drop(0, 1);
+    weighed.push(weigh(await next()));
+    pool.clear();
+    put(16, { type: 7, size: 2000 });
+    weighed.push(weigh(await next()));
+    check(`LR-i a row out of a batch has the weight of the network's rule, null where there is none, and the queue says where its weights are from (${weighed.map((w) => `${w[0].map((x) => x ?? 'null').join(' ')}: ${w[2]}`).join(' · ')})`,
+      same(weighed, [[[1500, 1510], [1500, 1510], 'node'], [[1500, 1510, 2000, 2000, 2460, 3433, 5430], [1500, 1510, 2000, 2000, 2460, 3433, 5430], 'mixed'], [[2000, 2000, 2460, 3433, 5430], [2000, 2000, 2460, 3433, 5430], 'rule'], [[null], [2000], 'blob_size']]));
+
+    /* Every node refuses its whole list. */
+    start(0);
+    refused = true;
+    for (let i = 0; i < 20; i++) put(i, { outputs: [2, 3, 16, 5, 1][i % 5] });
+    const byIds = [await get()];
+    now += 4000;
+    put(20, { outputs: 16 });
+    const then = now;
+    byIds.push(await get());
+    now = then;
+    xmrHandler._resetHeld();
+    byIds.push(await get());
+    const byRule = [...pool.values()].map((t) => t.weight);
+    check(`LR-j where every node refuses its whole list a light reading asks for no more than the ids and what is new either, and the rows of both kinds have the weights of the rule (${byIds.map((r) => `${r.says}, ${r.asked.length} questions, for ${r.asked.flatMap((q) => q.ids ?? []).length} transactions, weights by ${r.queue.model.weight_source}`).join(' · ')})`,
+      same(byIds.map((r) => r.says), ['hashes+txs: 20', 'hashes+new: 21', 'hashes+txs: 21']) && same(byIds[1].whats, lightly(BATCH)) && same(byIds[1].asked.flatMap((q) => q.ids ?? []), [idOf(20)]) &&
+        byIds.every((r) => r.queue.model.weight_source === 'rule' && same(r.mempool.recent_txs.map((row) => row.weight), byRule.slice(0, r.mempool.tx_count))) && byRule.some((w, i) => w !== [...pool.values()][i].size));
+
+    /* What a transaction says of its lock, and what that is in a row out of a batch, in one of a whole list and in
+       /tx/<id>. The last one cannot be decoded, so a light reading gives way to a whole one. */
+    const LOCKS = [['a 0', '"unlock_time":0,', 0], ['a height', '"unlock_time":3834260,', 3_834_260], ['one past 2^53', '"unlock_time":18446744073709551615,', 18_446_744_073_709_552_000], ['no such field', '', null], ['null', '"unlock_time":null,', null], ['a text', '"unlock_time":"5",', null], ['not to be decoded', null, null]];
+    const lockIn = (r, k) => [r.mempool.pool_source, rowsOf(r).get(idOf(10 + k))?.unlock_time];
+    start(2);
+    await get();
+    const locks = [];
+    for (const [k, [, json]] of LOCKS.entries()) {
+      put(10 + k);
+      const t = pool.get(idOf(10 + k));
+      t.json = json === null ? '{' : t.json.replace('"unlock_time":0,', json);
+      locks.push([lockIn(await next(), k)]);
+    }
+    xmrHandler._resetHeld();
+    const all7 = await get();
+    const { answers: own } = await get(LOCKS.map((_, k) => `/api/xmr/tx/${idOf(10 + k)}`));
+    for (const k of LOCKS.keys()) locks[k].push(lockIn(all7, k), JSON.parse(own[k]).unlock_time);
+    check(`LR-k unlock_time is null for one that has no such field or cannot be decoded, and 0 for one that says 0, in a row out of a batch, in one of a whole list and in /tx/<id> (${LOCKS.map(([name], k) => `${name}: ${locks[k].flat().filter((x) => typeof x !== 'string').map(String).join(', ')}`).join(' · ')})`,
+      same(locks, LOCKS.map(([, json, lock]) => [[json === null ? 'pool' : 'hashes+new', lock], ['pool', lock], lock])));
+
+    check(`LR-l in ${log.length} lines of its log there is no id, no key and no answer of a node`, log.length > 20 && log.every((line) => !/[0-9a-f]{32}/.test(line) && !line.includes('txs')));
+  }
   _resetHealth();
   console.log(`   (S-01 took ${Math.round(performance.now() - t0)} ms)`);
 }
 
-/* ── X4 · /api/xmr query key strictness, fixed 404, & mining/pools cache ── */
-console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
+/* ── X4 · /api/xmr query key strictness & fixed 404 ── */
+console.log('\n— X4 /api/xmr query strictness —');
 {
   const makeMockRes = () => {
     const headers = {};
@@ -2099,133 +2554,6 @@ console.log('\n— X4 /api/xmr query strictness & mining/pools cache —');
       globalThis.fetch = savedFetch;
     }
   }
-
-  // mining/pools module-scope cache keyed on tip height, TTL 300 s
-  check('POOLS_CACHE_TTL_MS === 300_000 (300 s)', POOLS_CACHE_TTL_MS === 300_000);
-  _resetPoolsCache();
-
-  const makeHeaders = (tip, count = 1000) => {
-    const start = tip - count;
-    return Array.from({ length: count }, (_, i) => ({ height: start + i }));
-  };
-  const makeMinerBlock = (tagHex) => {
-    const bytes = [];
-    for (let i = 0; i < tagHex.length; i += 2) bytes.push(parseInt(tagHex.slice(i, i + 2), 16));
-    return { json: JSON.stringify({ miner_tx: { extra: bytes } }) };
-  };
-  const P2POOL_EXTRA = Buffer.from('p2pool').toString('hex');
-
-  let tipCalls = 0;
-  let headerCalls = 0;
-  let blockCalls = 0;
-  const mockTip = (h) => async () => { tipCalls++; return { height: h, nettype: 'mainnet', synchronized: true }; };
-  const mockRpc = (tip, { headerCount = 1000, failBlockIdx = -1 } = {}) => {
-    let seenBlocks = 0;
-    return async (method) => {
-      if (method === 'get_block_headers_range') {
-        headerCalls++;
-        return { headers: makeHeaders(tip, headerCount) };
-      }
-      if (method === 'get_block') {
-        const idx = seenBlocks++;
-        blockCalls++;
-        if (idx === failBlockIdx) return null;
-        return makeMinerBlock(P2POOL_EXTRA);
-      }
-      return null;
-    };
-  };
-
-  // Cold miss at height 3828500
-  const p1 = await handlePools({
-    now: T0_MS,
-    knownTipHeight: 3828500,
-    tipInfoFn: mockTip(3828500),
-    rpcFn: mockRpc(3828500),
-  });
-  check('handlePools cold miss computes 1000-block sample (1 tip + 1 headers + 100 get_block)',
-    p1.period_blocks === 1000 && p1.pools.length === 1 && p1.pools[0].name === 'P2Pool' &&
-    tipCalls === 1 && headerCalls === 1 && blockCalls === 100);
-
-  // Warm repeat inside TTL at same tip height -> 0 RPC calls!
-  tipCalls = headerCalls = blockCalls = 0;
-  const p2 = await handlePools({
-    now: T0_MS + 60_000,
-    knownTipHeight: 3828500,
-    tipInfoFn: mockTip(3828500),
-    rpcFn: mockRpc(3828500),
-  });
-  check('handlePools warm repeat inside 300s TTL makes 0 RPC calls and returns cached data',
-    tipCalls === 0 && headerCalls === 0 && blockCalls === 0 &&
-    JSON.stringify(p2) === JSON.stringify(p1));
-
-  // Tip height advances -> invalidates and recomputes
-  tipCalls = headerCalls = blockCalls = 0;
-  const p3 = await handlePools({
-    now: T0_MS + 65_000,
-    knownTipHeight: 3828501,
-    tipInfoFn: mockTip(3828501),
-    rpcFn: mockRpc(3828501),
-  });
-  check('handlePools recomputes when tip height advances',
-    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 && p3.period_blocks === 1000);
-
-  // TTL expires -> recomputes even at same tip height
-  tipCalls = headerCalls = blockCalls = 0;
-  const p4 = await handlePools({
-    now: T0_MS + 65_000 + POOLS_CACHE_TTL_MS + 1,
-    knownTipHeight: 3828501,
-    tipInfoFn: mockTip(3828501),
-    rpcFn: mockRpc(3828501),
-  });
-  check('handlePools recomputes after 300s TTL expires',
-    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 && p4.period_blocks === 1000);
-
-  // Failed / partial results are NEVER cached as good
-  _resetPoolsCache();
-  tipCalls = headerCalls = blockCalls = 0;
-  const pNull = await handlePools({
-    now: T0_MS,
-    knownTipHeight: 3828500,
-    tipInfoFn: async () => { tipCalls++; return null; },
-    rpcFn: mockRpc(3828500),
-  });
-  check('handlePools failed tip returns empty and does NOT populate cache',
-    pNull.period_blocks === 0 && pNull.pools.length === 0 && tipCalls === 1 &&
-    cacheControlFor('mining/pools', pNull) === 's-maxage=30');
-
-  // Partial headers (< expected 1000) -> NOT cached
-  tipCalls = headerCalls = blockCalls = 0;
-  const pPartialHeaders = await handlePools({
-    now: T0_MS + 1000,
-    knownTipHeight: 3828500,
-    tipInfoFn: mockTip(3828500),
-    rpcFn: mockRpc(3828500, { headerCount: 500 }),
-  });
-  tipCalls = headerCalls = blockCalls = 0;
-  await handlePools({
-    now: T0_MS + 2000,
-    knownTipHeight: 3828500,
-    tipInfoFn: mockTip(3828500),
-    rpcFn: mockRpc(3828500, { failBlockIdx: 3 }),
-  });
-  check('handlePools partial headers are NOT cached (subsequent call retries)',
-    pPartialHeaders.period_blocks === 500 && tipCalls === 1 && headerCalls === 1);
-
-  // Partial sample (1 failed get_block out of 100) -> NOT cached
-  tipCalls = headerCalls = blockCalls = 0;
-  const pGoodAfterPartial = await handlePools({
-    now: T0_MS + 3000,
-    knownTipHeight: 3828500,
-    tipInfoFn: mockTip(3828500),
-    rpcFn: mockRpc(3828500),
-  });
-  check('handlePools partial sample failure is NOT cached (subsequent call retries and succeeds)',
-    tipCalls === 1 && headerCalls === 1 && blockCalls === 100 &&
-    pGoodAfterPartial.period_blocks === 1000 &&
-    cacheControlFor('mining/pools', pGoodAfterPartial) === 's-maxage=300, stale-while-revalidate=600');
-
-  _resetPoolsCache();
 }
 
 /* ── XMRIRISH-20261223-34 · looking one thing up: found, not found, or no answer; and what a coinbase pays ── */
