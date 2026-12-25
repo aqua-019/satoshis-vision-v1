@@ -112,10 +112,10 @@ body::after { content: none; }
    (each plate keeps its OWN original per-stop alpha exactly, as a mix
    percentage against transparent); only the HUE is now shared across all
    eight plates, which is what makes it swappable by theme at all.
-   color-mix() is not new to this codebase — mempool/*.tsx and pages/*.tsx
-   already use `color-mix(in srgb, var(--x) N%, transparent)` throughout
-   with no @supports guard, so this follows the same already-accepted
-   baseline rather than introducing a new one. */
+   color-mix() is not new to this codebase — pages/*.tsx already use
+   `color-mix(in srgb, var(--x) N%, transparent)` throughout with no
+   @supports guard, so this follows the same already-accepted baseline
+   rather than introducing a new one. */
 #bg-plates {
   position: fixed; inset: 0; z-index: -4;
   pointer-events: none; overflow: hidden;

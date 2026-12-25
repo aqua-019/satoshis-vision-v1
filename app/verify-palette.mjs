@@ -280,8 +280,8 @@ REPORT.group('── §5 · "sur" ranks Attacks survived above Superstress hub �
  * filtering, or a palette that rendered nothing, cannot pass as "absent". */
 REPORT.group('── §5b · V7-02 · no per-view mempool row in ⌘K ──────────────────');
 {
-  // Bridge shipped labelled 'Ops Bridge' (base mempool-meta.ts); the label
-  // match below is exact, so both spellings are typed and matched.
+  // Bridge shipped labelled 'Ops Bridge'; the label match below is exact, so
+  // both spellings are typed and matched.
   const REMOVED = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await open(page, '/');
@@ -310,6 +310,36 @@ REPORT.group('── §5b · V7-02 · no per-view mempool row in ⌘K ───�
     found.length === 0
       ? `V7-02 · none of the ${REMOVED.length} removed view labels (nine views; Bridge shipped as "Ops Bridge") surfaces a per-view row (no ?v= path, no view-named label)`
       : `V7-02 · per-view rows still in ⌘K: ${found.join('; ')}`);
+  await page.context().close();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// §5c · MM-6b — on a phone the row of a height or an id says what it opens
+// ═════════════════════════════════════════════════════════════════════════
+REPORT.group('── §5c · the rows of a height and of an id, on a phone ────────────');
+{
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(), seenAt = {};
+  await open(page, '/live/mempool');
+  // the static file has the page's boxes too: until its script runs, which alone asks for the pool's list, nobody hears the key
+  await soft(page.waitForFunction(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/api/xmr/mempool/queue')), null, { timeout: 15000 }));
+  await page.keyboard.press('Control+k');
+  await waitDialogVisible(page);
+  const input = page.locator('[role="dialog"] input').first();
+  /** The words of the row for `q`, which begin with these, as far as they can be seen. */
+  const seen = async (q, begin) => {
+    await input.fill(q);
+    return page.waitForFunction((begin) => {
+      const e = document.querySelector('.cmdk-row .cmdk-lb');
+      if (!e?.textContent.startsWith(begin)) return null;
+      const end = e.getBoundingClientRect().right, r = document.createRange(), t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      let words = '';
+      for (let n; (n = t.nextNode()); ) for (let i = 0; i < n.data.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); if (r.getBoundingClientRect().right <= end + 0.5) words += n.data[i]; }
+      return words;
+    }, begin, { timeout: 5000 }).then((h) => h.jsonValue(), () => '(no row)');
+  };
+  for (const width of [390, 320]) { await page.setViewportSize({ width, height: 844 }); seenAt[width] = [await seen('3700119', 'Inspect block'), await seen('3f'.repeat(32), 'Inspect transaction')]; }
+  REPORT.ok(Object.values(seenAt).every(([block, id]) => block === 'Inspect block #3,700,119' && id.startsWith('Inspect transaction or block')),
+    `at 390 and 320 px a height's row can be read whole, and an id's as far as what it opens (${JSON.stringify(seenAt)})`);
   await page.context().close();
 }
 

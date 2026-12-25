@@ -63,10 +63,10 @@ import type { FeedKey } from "@/data/feed-status";
 import { hasData } from "@/data/feed-status";
 import { useMoneroLive } from "@/data/DataContext";
 import type { MoneroLive } from "@/data/types";
-import { fmtBytes, poolCount } from "@/data/types";
+import { fmtBytes, poolBytes, poolCount } from "@/data/types";
 import { useFeedEvents, type FeedEvent } from "@/data/useFeedEvents";
 import { useNodePopulation, heightAgreementPct, type NodeHeight } from "@/data/useNodePopulation";
-import { useMemStats, BlockEta } from "@/mempool/mem-stats";
+import { BlockEta } from "@/mempool/mem-stats";
 import { NodeProvenance, Provenance } from "@/design/primitives";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { R } from "../../scripts/routes.mjs";
@@ -497,7 +497,7 @@ interface HudRow {
   readonly keys: readonly FeedKey[];
 }
 
-function buildHudRows(data: MoneroLive, memTxCount: number | "—", memBytes: number): HudRow[] {
+function buildHudRows(data: MoneroLive, memTxCount: number | "—", memBytes: number | null): HudRow[] {
   const netOk = hasData(data.status.network);
   const memOk = hasData(data.status.mempool);
   const mktOk = hasData(data.status.market);
@@ -519,7 +519,7 @@ function buildHudRows(data: MoneroLive, memTxCount: number | "—", memBytes: nu
 function buildLogLines(
   data: MoneroLive,
   memTxCount: number | "—",
-  memBytes: number,
+  memBytes: number | null,
   nodePop: ReturnType<typeof useNodePopulation>,
 ): ReadonlyArray<{ text: string; tone: "acc" | "ok" | "warn" | "dim" }> {
   const netOk = hasData(data.status.network);
@@ -624,7 +624,6 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
      surfaces that are not part of this change. The spread copies before
      `reverse()` mutates, so the hook's own state array is untouched. */
   const tail = React.useMemo(() => [...events].reverse(), [events]);
-  const memStats = useMemStats(data);
   useReducedMotion(); // read for parity with the rest of the app; this component has no
   // motion to suppress (see the "doesn't stage its own reveal" header note) —
   // called so a future reduced-motion-gated addition here has the hook already
@@ -709,8 +708,9 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
     };
   }, [onOrbRectChange]);
 
-  const hudRows = buildHudRows(data, poolCount(data), memStats.poolBytes);
-  const logLines = buildLogLines(data, poolCount(data), memStats.poolBytes, nodePop);
+  const memBytes = poolBytes(data);
+  const hudRows = buildHudRows(data, poolCount(data), memBytes);
+  const logLines = buildLogLines(data, poolCount(data), memBytes, nodePop);
 
   const nodeOk = !!nodePop.data && nodePop.data.status !== "unavailable";
   const nodeD = nodeOk && nodePop.data && nodePop.data.status !== "unavailable" ? nodePop.data : null;
@@ -950,7 +950,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
             </div>
             <div style={{ border: "1px solid var(--line-d)", borderRadius: 2, padding: "6px 8px", background: "var(--bg-1)" }}>
               <b style={{ display: "block", fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--ink-40)", fontWeight: 400 }}>Pool</b>
-              <span style={{ fontSize: "var(--fs-mono)", color: "var(--o-60)" }}>{hasData(data.status.mempool) ? fmtBytes(memStats.poolBytes) : "—"}</span>
+              <span style={{ fontSize: "var(--fs-mono)", color: "var(--o-60)" }}>{hasData(data.status.mempool) ? fmtBytes(memBytes) : "—"}</span>
             </div>
             <div style={{ border: "1px solid var(--line-d)", borderRadius: 2, padding: "6px 8px", background: "var(--bg-1)" }}>
               <b style={{ display: "block", fontSize: "var(--fs-label)", letterSpacing: "0.14em", color: "var(--ink-40)", fontWeight: 400 }}>Next block</b>

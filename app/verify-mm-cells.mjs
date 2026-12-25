@@ -1,5 +1,5 @@
 /* verify-mm-cells.mjs — browser gate for what MM-5 (XMRIRISH-20261223-37) added to the
-   MoneroMempool page behind `?mm=1`: its grid, and the six cells around the pool.
+   MoneroMempool page: its grid, and the six cells around the pool.
    Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm-cells.mjs
 
    Sections:
@@ -33,7 +33,7 @@
 
 import {
   ORIGIN, H, T0, SP, id, hashOf, txsOf, wOf, blockOf, coinbaseOf, coinbaseIn, amountsOf, tiersAt, rowsOf, QROWS, HEAVY, minuteOf, newestAt, poolRow, MINUTES, targetOf, SEED, HOURS, DAILY, firstOf, weightsOf,
-  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, text, told, answers, again, at, row, slab, laneSays, press, calm, done, pause, faults, asking, shut, section, alone, moving, runAll, sect, say,
+  world, fI, fKB, fAge, fClk, R, boot, LOGS, open, ready, settled, count, frames, setHidden, browser, promise, text, told, answers, again, at, row, slab, laneSays, press, calm, done, pause, faults, asking, shut, section, alone, moving, runAll, sect, say,
 } from './verify-mm-page.mjs';
 
 await boot('verify-mm-cells');
@@ -231,7 +231,6 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
   const w = whole({ hold: new Promise((r) => { go = r; }) });
   const { ctx, page } = await full(w, { width });
   const tall = () => page.$$eval('.mm-c', (es) => es.map((e) => Math.round(e.getBoundingClientRect().height * 4) / 4));
-  await page.waitForSelector('.mm-nodes');
   const seen = [];
   const look = async (name) => {
     for (const face of [2, 1]) { await press(page, seg('face', face)); await press(page, seg('span', face)); await pause(page); seen.push([`${name}, face ${face}`, await tall()]); }
@@ -286,10 +285,10 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
     for (const [rows, n] of [[CROWD, 22], [NEXT, 24], [QROWS, 12]]) { w.rows = rows; await listed(page, n); moved.push(await topOf(page, '.mm-nodes') - from); grew.push(await high('.mm-table') - was); }
   }
   if (width === 390) {
-    // and the first row gets higher, because it has a word more to say about a list that is cut
+    // and the first row gets higher, because it has more to say than the line it keeps for that: the list is cut, and may be in part
     await middle(page, '.mm-strata');
     const from = await topOf(page, '.mm-strata'), was = await high('.mm-row');
-    w.unlisted = 4_010;
+    Object.assign(w, { unlisted: 4_010, complete: null });
     await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
     moved.push(await topOf(page, '.mm-strata') - from); grew.push(await high('.mm-row') - was);
   }
@@ -304,7 +303,7 @@ section('§3 · the heights — nothing under a cell moves when its data comes, 
   await middle(page, it);
   await page.focus(`${it} [data-mm-act]`); await pause(page, 60);
   const from = await topOf(page, it), was = await high();
-  w.unlisted = 4_010;
+  Object.assign(w, { unlisted: 4_010, complete: null });
   await page.waitForFunction(() => /first 12 of/.test(document.querySelector('.mm-row').textContent)); await pause(page, 60);
   const got = [await topOf(page, it) - from, await high() - was];
   ok(Math.abs(got[0]) < 1 && got[1] > 9, `390 px: and a row that is read in the table stays where it is while the first row gets ${Math.round(got[1])} px higher`, say(got));
@@ -578,6 +577,54 @@ section(null, async ({ same }) => {
   await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached', timeout: 2000 }).catch(() => {});
   got.push(await paidSays(page), asked(w).slice(2));
   same(got, [FAILED, FAILED, [`block/${PAID}`, key], [`5 payouts in ${fI(PAID)}`, 'unattributed', FIVE, 5], [`block/${PAID}`, `tx/${OTHER}`]], 'a read that failed is not made again because a newer block has come, but it is once the chain has another block at that height');
+  await ctx.close();
+}, async ({ same }) => {
+  const [chain, comes] = promise(), w = whole({ wait: { chain } }), ASK = '[data-mm-ask="payouts"]', FAILED = 'read them againthe read of its payouts failed · again in 15 s';
+  w.known[`block/${PAID}`] = 500;
+  const { ctx, page, log } = await full(w);
+  log.lookups = true;
+  const got = [await told(page, ASK, FAILED, 12_000), await page.$(`.mm-rib [data-key="${H}"]`)];
+  comes();
+  await page.waitForSelector(`.mm-rib [data-key="${H}"]`);
+  await pause(page, 300);
+  got.push(await text(page, ASK), asked(w));
+  delete w.known[`block/${PAID}`];
+  replace(w, H + 1);
+  await told(page, PAYS, `5 payouts in ${fI(PAID)}`, 9000);
+  await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached', timeout: 2000 }).catch(() => {});
+  got.push(await paidSays(page), asked(w).slice(1));
+  same(got, [FAILED, null, FAILED, [`block/${PAID}`], [`5 payouts in ${fI(PAID)}`, 'unattributed', FIVE, 5], [`block/${PAID}`, `tx/${OTHER}`]], 'nor is one that failed before anybody knew how far the chain is, when that comes; but it is once the chain has another block there');
+  await ctx.close();
+}, async ({ same }) => {
+  const [chain, comes] = promise(), [block, send] = promise(), w = whole({ wait: { chain, [`block/${PAID}`]: block } }), { ctx, page } = await full(w);
+  await page.waitForRequest((r) => r.url().endsWith(`/block/${PAID}`));
+  comes();
+  await page.waitForSelector(slab(PAID));
+  await press(page, slab(PAID));
+  await page.waitForSelector('[data-mm-insp="block"]');
+  await answers(page, w, 1);
+  const got = [asked(w)];
+  send();
+  got.push(await told(page, PAYS, `38 payouts in ${fI(PAID)}`, 9000), asked(w).filter((x) => x === `block/${PAID}`).length);
+  same(got, [[`block/${PAID}`], `38 payouts in ${fI(PAID)}`, 1], 'and one that is on its way when that comes is not made a second time, for the payouts or for a reader who opens that block');
+  await ctx.close();
+}, async ({ same }) => {
+  // the block is there, and a reader opens it once the answer has come and before React has drawn anything with it
+  const [chain, comes] = promise(), w = whole({ wait: { chain } }), { ctx, page } = await full(w, { init: `(${((path, sel) => {
+    const f = window.fetch;
+    window.fetch = async (...a) => {
+      const r = await f(...a);
+      if (!String(a[0]).endsWith(path)) return r;
+      const said = await r.json();
+      while (!document.querySelector(sel)) await new Promise(window.__nextFrame);
+      const open = async () => { for (let i = 0; i < 30; i++) await null; document.querySelector(sel).click(); };
+      return { ok: true, status: 200, json: async () => { void open(); return said; } };
+    };
+  }).toString()})(${JSON.stringify(`/block/${PAID}`)}, ${JSON.stringify(slab(PAID))})` });
+  await page.waitForFunction((x) => window.__rq.some(([u]) => u.endsWith(x)), `/block/${PAID}`);
+  comes();
+  await page.waitForSelector('[data-mm-insp="block"]');
+  same([await told(page, PAYS, `38 payouts in ${fI(PAID)}`, 9000), await told(page, '[data-mm-insp] [data-mm-i="hash"]', hashOf(PAID)), asked(w).filter((x) => x === `block/${PAID}`).length], [`38 payouts in ${fI(PAID)}`, hashOf(PAID), 1], 'nor is one whose answer is here by then, when a reader opens that block before the page has drawn it');
   await ctx.close();
 }, async ({ same }) => {
   // the record says 38, but the block that stands there now pays its miner alone
@@ -914,7 +961,6 @@ const STATES = {
 const differs = (got, want) => Object.keys(want).flatMap((c) => [...new Set([...Object.keys(got[c]), ...Object.keys(want[c])])].filter((x) => got[c][x] !== want[c][x]).map((x) => `${c}.${x}: ${say(got[c][x])}, not ${say(want[c][x])}`));
 section('§11 · every state in words, and no missing figure reads 0', ...Object.entries({ 'with everything here': [{}, null, 0, {}], ...STATES }).map(([name, [o, then, s, other]]) => async ({ ok }) => {
   const w = whole(o), { ctx, page } = await full(w);
-  await page.waitForSelector('.mm-nodes');
   if (then) { await drawn(page); Object.assign(w, then); await again(page); await again(page, '/api/xmr/tip'); await again(page, '/api/xmr/tip'); await at(page, s); }
   const { coins, ...rest } = Object.fromEntries(Object.entries(HERE).map(([c, x]) => [c, { ...x, ...other[c] }]));
   // where a picture stands there are no words in its place
@@ -987,6 +1033,8 @@ const show = (page, cell) => page.$eval(cell, (e) => e.scrollIntoView({ block: '
 const top = (page) => page.$eval('.mm-hd', (e) => e.scrollIntoView({ block: 'end' }));
 /** Time enough for the page to look whether a read is due, which it does every half second here. */
 const mid = (page) => page.waitForTimeout(900);
+/** What `now` counts, once it has what is due (`want`) and has had the time for what is not. */
+const counts = async (page, now, want) => { for (let i = 0; i < 90 && now().some((x, j) => x < want[j]); i++) await page.waitForTimeout(100); await mid(page); return now(); };
 /**
  * What is done, and then the reads so far: of the minutes, of the hours, and of the payouts' block. The strata, the payouts and the hashrate are near one another at 1,440 px; at 390 the strata are far from the other two.
  * The minutes also say since when each transaction waits. So they are read at the opening, and wherever the clock jumps by more than 90 s here, as after sleep.
@@ -1014,11 +1062,9 @@ section('§13 · the reads — each at its pace, and none for a cell that is far
     if (typeof where === 'string') await show(page, where); else if (where) await where(page);
     if (where && s) await pause(page, 100); // the browser tells of what has come near or gone, a frame later
     if (s) await at(page, s);
-    const now = () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length];
-    for (let i = 0; i < 40 && now().some((x, j) => x < want[v][j]); i++) await page.waitForTimeout(100); // what is due
-    await mid(page); // and what is not
+    const n = await counts(page, () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord'), w.asked.length], want[v]);
     first ??= [...new Set(sent(log))].sort();
-    run.push(now().map((x, i) => (want[v][i] === null ? null : x)));
+    run.push(n.map((x, i) => (want[v][i] === null ? null : x)));
   }
   same([first, run], [PAGE_READS, PACE.map((p) => p[3 + v])], `${width}×${height}: at the top of the page only the minutes are new, read once for the first-seen times. The strata take that read too, and then one every 60 s while they are near; the hours are read every 3,600 s, and not while their cell is away; the payouts' two reads are made once`);
   same([w.asked, [...new Set(sent(log))].filter((p) => !PAGE_READS.includes(p) && !/xmr\/(block|tx)\//.test(p)).sort()], [[`block/${PAID}`, `tx/${coinbaseOf(PAID)}`], [HOURS_READ]], `${width}×${height}: these two and the two series are all that the cells ask for, the minutes always with \`res=1m\``);
@@ -1032,8 +1078,7 @@ section('§13 · the reads — each at its pace, and none for a cell that is far
   await mid(page);
   run.push(n());
   await setHidden(page, false);
-  await mid(page);
-  run.push(n());
+  run.push(await counts(page, n, [2, 2, 2]));
   // a newer block that pays more than two outputs: its own two reads, and the bubbles are its
   Object.assign(w, paying(H, 5), { t: T0 + 4_100 });
   await at(page, 4_100);
@@ -1047,8 +1092,9 @@ section(null, async ({ same }) => {
   const w = whole({ minutes: 'silent', past: 'silent' }), { ctx, page, log } = await full(w), run = [];
   await told(page, '[data-mm-none="years"]', 'the record does not answer', 9000);
   await told(page, '[data-mm-none="strata"]', 'the record does not answer', 9000);
-  for (const [s, o] of [[59], [60, { minutes: undefined, past: undefined }], [119], [3_659], [3_660]]) { Object.assign(w, o); await at(page, s); await mid(page); run.push([asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord')]); }
-  same(run, [[1, 1], [2, 2], [2, 2], [3, 2], [3, 3]], 'a read of either series that failed is made again after 60 s, and once it has answered at its own pace');
+  const STEPS = [[59, [1, 1]], [60, [2, 2], { minutes: undefined, past: undefined }], [119, [2, 2]], [3_659, [3, 2]], [3_660, [3, 3]]];
+  for (const [s, want, o] of STEPS) { Object.assign(w, o); await at(page, s); run.push(await counts(page, () => [asks(log, 'poolrecord&res=1m'), asks(log, 'chainrecord')], want)); }
+  same(run, STEPS.map((x) => x[1]), 'a read of either series that failed is made again after 60 s, and once it has answered at its own pace');
   await ctx.close();
 }, async ({ same }) => {
   const w = whole({ blockDelay: 1_200 }), { ctx, page } = await open(w, { width: 390, height: 844 });
@@ -1097,7 +1143,11 @@ section('§14 · drawing — when something has changed, and only on the screen'
   const w = whole(), { ctx, page } = await open(w, { height: 600 });
   page.setDefaultTimeout(9000);
   await ready(page);
-  for (const c of ['.mm-strata', '.mm-cad', '.mm-nodes']) { await show(page, c); await mid(page); }
+  // each cell until its picture stands: one that a reader has scrolled past before its answer came is drawn when it comes back
+  for (const [cell, ...its] of [['strata', 'strata'], ['nx', 'beats'], ['pay', 'payouts'], ['cad', 'cadence'], ['hash-c', 'years', 'hours']]) {
+    await show(page, `.mm-${cell}`);
+    for (const name of its) await page.waitForSelector(`${plot(name)} svg`, { state: 'attached' });
+  }
   await drawn(page);
   await top(page);
   await pause(page, 200);
@@ -1145,9 +1195,8 @@ const skies = () => {
 const keep = (page, on) => page.evaluate((on) => { window.__keep = on; }, on);
 /** A page just high enough to have all three in view over the site's own bar, on a fast device unless `qs` says another. */
 const sky = async (w, { width = 1440, ...o } = {}) => {
-  const p = await open(w, { init: skies, qs: '?mm=1&tier=high', width, height: 1500, ...o });
+  const p = await open(w, { init: skies, qs: '?tier=high', width, height: 1500, ...o });
   p.page.setDefaultTimeout(9000);
-  await p.page.waitForSelector('.mm-nodes');
   if (!o.height) await p.page.setViewportSize({ width, height: await p.page.$eval('.mm-nx', (e) => Math.ceil(e.getBoundingClientRect().bottom + 180)) });
   return p;
 };
@@ -1200,7 +1249,7 @@ const amiss = (p, { w, h, n }, { a, b, went }) => {
 };
 section('§16 · the fee weather — as many, as long and as fast as the pool is full', ...[1760, 1440, 768, 390].map((width) => moving(async ({ ok, same }) => {
   // 415.0 KB are pending. The last is more than one block, and counts as a full one
-  const w = world({ median: 415e9 }), { ctx, page } = await sky(w, { width, qs: `?mm=1&tier=${width === 768 ? 'mid' : 'high'}` }), bad = [], seen = [];
+  const w = world({ median: 415e9 }), { ctx, page } = await sky(w, { width, qs: `?tier=${width === 768 ? 'mid' : 'high'}` }), bad = [], seen = [];
   for (const [p, median, words] of [[0, 415e9, 0], [0.2, 2_075_000, 20], [0.75, 553_333, 75], [1, 300_000, 138]]) {
     w.median = median;
     if (await told(page, '.mm-wx span', pending(words)) !== pending(words)) bad.push(`it says ${await text(page, '.mm-wx span')}`);
@@ -1280,6 +1329,8 @@ section(null, ...[1440, 390].map((width) => moving(async ({ ok, same }) => {
   const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width });
   await told(page, '.mm-wx span', pending(230));
   await blown(page, 1);
+  // the last of the controls comes with the block list
+  await page.waitForSelector('[data-mm-plot="beats"]');
   // the colours in the order in which they are laid on one another
   const over = await page.evaluate(() => (window.__sky[1].at(-1)?.strokes ?? []).map((s) => s.ink)), ill = [], n = [];
   // on a phone the tiles of the strip are pushed aside, so there they may be past the edge
@@ -1409,7 +1460,7 @@ section(null, moving(async ({ ok, same }) => {
   await ctx.close();
 }, async ({ same }) => {
   const got = [], shots = [];
-  for (const o of [{ reduce: true }, { reduce: true, qs: '?mm=1&tier=low' }]) {
+  for (const o of [{ reduce: true }, { reduce: true, qs: '?tier=low' }]) {
     const w = world({ median: 2_075_000 }), { ctx, page } = await sky(w, o), like = async (p) => { const [a, b] = [await many(page), await due(page, p)]; return a.every((n, i) => near(n, b[i].n, 1)); };
     await told(page, '.mm-wx span', pending(20));
     const still = await blows(page), first = await like(0.2), from = await drawings(page);
@@ -1472,7 +1523,7 @@ section(null, moving(async ({ ok, same }) => {
   await ctx.close();
 }), ...[360, 390, 430].map((width) => moving(async ({ same }) => {
   // a phone. All three are in view at once here, as they never are on one
-  const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width, touch: true, qs: '?mm=1&tier=low' });
+  const w = world({ rows: HEAVY, tiers: tiersAt(null, 3, 1, 1) }), { ctx, page } = await sky(w, { width, touch: true, qs: '?tier=low' });
   await told(page, '.mm-wx span', pending(230));
   await blown(page, 1);
   // what lies where on the tiers' last line. Everywhere in each of them, but for the button's round corners, it is what a tap reaches
@@ -1655,7 +1706,7 @@ section('§19 · what a frame of the weather takes', alone(async ({ ok }) => {
     tap('stroke', () => { all.at(-1)[0] = now() - n; });
     new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push(Math.round(e.duration)))).observe({ type: 'longtask' });
   };
-  const { ctx, page } = await open(world(), { init: watch, qs: '?mm=1&tier=high', width: 1760, height: 1800, dpr: 2 });
+  const { ctx, page } = await open(world(), { init: watch, qs: '?tier=high', width: 1760, height: 1800, dpr: 2 });
   await ready(page); await settled(page);
   await told(page, '.mm-wx span', pending(138));
   await pause(page, 1500);
@@ -1687,7 +1738,7 @@ R.group('§15 · hygiene over every load');
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text)) && !(c.url.endsWith('/weights') && / status of 404 /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, [...new Set(errs)].slice(0, 3).join(' | '));
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
-  const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(say(l.boot)).slice(0, 160));
+  const boots = LOGS.filter((l) => !(l.boot?.mode === 'hydrate' && l.boot.recoverable.length === 0)).map((l) => String(say(l.boot)).slice(0, 160));
   R.ok(hyd.length === 0 && boots.length === 0, `no hydration warning and nothing recovered on any of ${LOGS.length} loads`, [...hyd, ...boots].slice(0, 2).join(' | '));
 }
 

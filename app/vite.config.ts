@@ -17,13 +17,8 @@ import { dirname, join, relative } from "node:path";
  * to `generateBundle` for convenience; that hook CAN mutate the bundle, and the
  * guarantee dies silently.
  *
- * That check compares dist/assets/ only, and deliberately so: `npm run build`
- * is NOT reproducible for the 11 prerendered index.html files. Footer.tsx
- * renders a live UTC clock, and scripts/prerender.mjs bakes the build machine's
- * wall clock into every route — two consecutive builds of identical source
- * measured `UTC 13:32:51` and `UTC 13:33:29`. Pre-existing, unrelated to this
- * plugin, and recorded in PERF-BASELINE.md as a finding. Assets are the only
- * output Rollup emits, so they are the only output this plugin could affect.
+ * That check compares dist/assets/ only: assets are the only output Rollup
+ * emits, so they are the only output this plugin could affect.
  *
  * WHY IT RECORDS NO SIZES
  * verify-bundle.mjs stats and gzips the files from disk instead. That measures

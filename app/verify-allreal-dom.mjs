@@ -11,6 +11,9 @@
 //   C. markets stale-cache — localStorage pre-seeded with mh:v1:* entries and
 //      /api/coingecko aborted: /markets renders the cached series with a
 //      "COINGECKO · stale" badge.
+//   E. the mempool's figures on Home, /live/network and /learn/sim — they are
+//      of the whole pool and not of the rows that were sent, and they are words
+//      or dashes when nobody has read it.
 //
 // Run: npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview \
 //      && node verify-allreal-dom.mjs
@@ -19,6 +22,7 @@
 //       broken prerender pass unnoticed. Same reason ci.yml uses it.)
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
+import { coldBootOff } from './verify-lib.mjs';
 
 const base = 'http://localhost:4173';
 
@@ -234,6 +238,182 @@ async function newPage(opts) {
   ok(!ZERO_PRICE.test(body), 'D: a null price renders "—", never $0.00');
   ok(!body.includes('NaN'), 'D: no NaN from partial/absent member numbers');
   await p.close();
+}
+
+/* ── Scenario E: the whole pool, and words when nobody has read it ────── */
+/* /api/xmr/mempool sends at most 100 rows and describes the WHOLE pool beside
+   them. The site once counted the rows, so 124 waiting read as 100; an answer
+   with no list read as a live, empty pool; an emptied pool kept its old rows.
+   These checks were the old mempool page's gate's, of the pages beside it, and
+   came here when that page went (MM-6b).
+   The fixture's figures are deliberately unequal, or a wrong source would pass:
+   the listed 100 differ from the pool in weight, and `bytes_total` is not the
+   sum of the rows. */
+{
+  const clock = nowSec * 1000;
+  const FLOOR = FIX.network.fee_tiers;
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
+  const ROWS = Array.from({ length: 412 }, (_, i) => {
+    const k = i < 100 ? i % 3 : i % 4;
+    return { i, k, size: 1500 + (i * 53) % 900, rate: FLOOR[k] + 1000 + i * 7, age: i < 100 ? 10 + i : 100 + i };
+  });
+  /** The route's answer for a pool of `n`, with `fit` of them in the next block. */
+  const pool = (n, { fit = n } = {}) => {
+    const all = ROWS.slice(0, n);
+    const dearest = [...all].sort((a, c) => c.rate - a.rate);
+    return {
+      tx_count: n, pool_list: 'ok', bytes_total: sum(all.map((r) => r.size)) + 19806,
+      fee_histogram: FLOOR.map((_, k) => all.filter((r) => r.k === k)).map((t) => ({ tx_count: t.length, bytes: sum(t.map((r) => r.size)) })),
+      median_fee_rate: n ? dearest.map((r) => r.rate).reverse()[Math.floor(n / 2)] : 0,
+      oldest_tx_age_seconds: n ? Math.max(...all.map((r) => r.age)) : null,
+      projected_block: { tx_count: fit, bytes: sum(dearest.slice(0, fit).map((r) => r.size)) },
+      recent_txs: all.slice(0, 100).map((r) => ({
+        txid: 'feed' + r.i.toString(16).padStart(4, '0') + 'ab'.repeat(28), blob_size: r.size, fee: r.size * r.rate, fee_rate: r.rate,
+        receive_time: nowSec - r.age, first_seen_here: null, ring_size: 16, input_count: 1, output_count: 2,
+      })),
+    };
+  };
+  const NO_LIST = { tx_count: null, pool_list: 'unavailable', bytes_total: null, fee_histogram: null, median_fee_rate: null, oldest_tx_age_seconds: null, projected_block: null, recent_txs: null };
+  let answer = NO_LIST;
+  let later = null; // while set, a page that has one answer waits for its next one
+
+  // Pairs, not an object literal: verify-coldboot-live audits which gates open Home
+  // and reads '/' out of an array, so `{ home: '/' }` is a visit it cannot see.
+  const PATHS = Object.fromEntries([['home', '/'], ['network', '/live/network'], ['auction', '/learn/sim?p=auction']]);
+  /** What each page's own content brings with it. The footer belongs to the shell
+   *  and prints its figure while the page is still a lazy chunk on its way, so a
+   *  read that waits for the footer alone finds no page on a slow machine. */
+  const BODY = { home: '.stat', network: '[data-panel-key="mempool"]', auction: '.stat' };
+  const tabs = {}, answered = {};
+  for (const id of Object.keys(PATHS)) {
+    const t = tabs[id] = await newPage({ viewport: { width: 1440, height: 900 } });
+    await coldBootOff(t);
+    await t.clock.setFixedTime(new Date(clock));
+    await t.route('**/api/**', fulfil);
+    await t.route('**/api/xmr/mempool', async (r) => {
+      if (answered[id]) await later;
+      answered[id] = true;
+      await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }).catch(() => {});
+    });
+  }
+
+  /** Every place a mempool figure is printed, as the page prints it. */
+  const read = (t) => t.evaluate(() => {
+    const txt = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '(missing)');
+    const q = (s) => [...document.querySelectorAll(s)];
+    const kv = (k) => txt(q('.kv').find((e) => txt(e.querySelector('.k')) === k)?.querySelector('.v'));
+    const tile = q('.stat').find((e) => /^mempool( depth)?$/i.test(txt(e.querySelector('.lbl'))));
+    const main = txt(document.querySelector('main'));
+    return {
+      tile: txt(tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
+      footer: txt(q('.footer-tele > span').find((e) => /^MEMPOOL/.test(e.textContent))), depth: kv('Mempool depth'), txPool: kv('Tx pool'),
+      panel: txt(q('.panel-h').find((e) => /^Mempool size/i.test(txt(e)))).match(/(\d+ tx now|—)$/)?.[1] ?? '(missing)', caption: main.match(/Over \d+(?: of \d+)? mempool tx/)?.[0] ?? '(missing)',
+      backlog: main.match(/Right now: ([\d.]+ blocks deep \([^)]*\))/)?.[1] ?? '(none)',
+      session: txt(q('[data-panel-key="mempool"] text[fill="var(--surface-base)"]')[0]), // the chart's tag on its last point
+      all: `${main} ${txt(document.querySelector('.footer-tele'))} ${q('.kv').map(txt).join(' ')}`,
+    };
+  });
+  /** Load every tab on `next`, or let the open ones poll it, then read them. A
+   *  place that never settles is read as it stands, so it reds by its text.
+   *  `polls` more answers are let in first: a text that already stands after one
+   *  answer ("MEMPOOL —") cannot tell the second one has come. */
+  const show = async (next, { load = false, polls = 0, until }) => {
+    answer = next;
+    const out = {};
+    await Promise.all(Object.entries(tabs).map(async ([id, t]) => {
+      if (load) {
+        answered[id] = false;
+        const first = t.waitForResponse('**/api/xmr/mempool', { timeout: 15000 }).catch(() => {});
+        await t.goto(base + PATHS[id], { waitUntil: 'load' });
+        await first;
+        await t.waitForSelector(BODY[id], { state: 'attached', timeout: 30000 }).catch(() => {});
+      }
+      for (let k = 0; k < polls; k++) await t.waitForResponse('**/api/xmr/mempool', { timeout: 15000 }).catch(() => {});
+      await t.waitForFunction(([rx]) => new RegExp(rx).test(document.querySelector('#root').textContent), [until[id].source], { timeout: 15000 }).catch(() => {});
+      await t.waitForTimeout(300);
+      out[id] = await read(t);
+    }));
+    return out;
+  };
+  const same = (what, got, want) => ok(got === want, `E: ${what} reads "${want}"${got === want ? '' : ` — got "${got}"`}`);
+  const footer = (n) => new RegExp(`MEMPOOL ${n}(?!\\d)`);
+  const everywhere = (n) => ({ home: footer(n), network: footer(n), auction: footer(n) });
+
+  // 412 waiting, 100 sent, 300 fit in the next block.
+  const weight = sum(ROWS.map((r) => r.size));
+  let v = await show(pool(412, { fit: 300 }), { load: true, until: { ...everywhere(412), network: /412Depth is mempool bytes/ } });
+  same('[cut] Home tile', v.home.tile, '412 tx');
+  for (const id of Object.keys(PATHS)) same(`[cut] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 412');
+  same('[cut] rail depth on /live/network', v.network.depth, '412 tx');
+  same('[cut] rail "Tx pool" on /live/network', v.network.txPool, `412 · ${kb(weight)}`);
+  same('[cut] Network tile', `${v.network.tile} · ${v.network.tileSub}`, `412 tx · ${kb(weight)}`);
+  same('[cut] Network panel head', v.network.panel, '412 tx now');
+  same('[cut] Network fee caption', v.network.caption, 'Over 100 of 412 mempool tx');
+  same('[cut] Network backlog', v.network.backlog, `${(weight / 600000).toFixed(2)} blocks deep (${kb(weight)})`);
+  same('[cut] Network session chart, last point', v.network.session, '412');
+  same('[cut] fee auction depth', v.auction.tile, '412 tx');
+
+  // Exactly 100: the rows are the pool again.
+  v = await show(pool(100, { fit: 60 }), { until: everywhere(100) });
+  same('[100] Network fee caption', v.network.caption, 'Over 100 mempool tx');
+
+  // A list of 40, then answers without one: the 40 stay. Three polls, because the
+  // first of them may still carry the 40.
+  await show(pool(40), { until: everywhere(40) });
+  v = await show(NO_LIST, { polls: 3, until: everywhere(40) });
+  same('[lost] rail, Network tile and Home keep the 40', [v.network.depth, v.network.tile, v.home.tile].join(' | '), '40 tx | 40 tx | 40 tx');
+
+  // A read, empty pool: zeros, and none of the 40 left.
+  v = await show(pool(0), { until: everywhere(0) });
+  same('[emptied] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '0 tx | 0 tx | 0 tx now | 0 tx');
+  same('[emptied] footer and rail', [v.home.footer, v.network.depth, v.network.txPool].join(' | '), 'MEMPOOL 0 | 0 tx | 0 · 0 B');
+
+  // No list from the first answer on. Read twice: after one miss the feed is still
+  // loading, after two it is down. Neither may print a pool.
+  const LIES = [/(?<![\d.,])0 tx/i, /MEMPOOL 0/, /mempool is empty/i, /answered with no fee-paying/, /node unreachable/, /\/api\/xmr\/mempool[^—]*not answering/];
+  const lies = (views) => Object.entries(views).flatMap(([id, x]) => LIES.filter((rx) => rx.test(x.all)).map((rx) => `${id}: ${x.all.match(rx)[0]}`));
+  let letGo;
+  later = new Promise((done) => { letGo = done; });
+  const one = await show(NO_LIST, { load: true, until: everywhere('—') });
+  ok(lies(one).length === 0 && one.home.footer === 'MEMPOOL —', `E: [no list, first answer] nothing calls the pool empty or its route silent ${lies(one).join(', ')}`.trim());
+  letGo(); later = null;
+  v = await show(NO_LIST, { polls: 2, until: { ...everywhere('—'), network: /no list from any node/ } });
+  ok(lies(v).length === 0, `E: [no list] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
+  same('[no list] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.tileSub, v.network.panel, v.auction.tile].join(' | '), '— | — | — | — | — tx');
+  same('[no list] Network prints no backlog', v.network.backlog, '(none)');
+  same('[no list] footer and rail', [v.home.footer, v.network.depth, v.network.txPool].join(' | '), 'MEMPOOL — | — | —');
+  const notes = v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? [];
+  ok(notes.length === 3, `E: [no list] the three mempool notes on the Network page say the route has no list (${notes.length})`);
+
+  // A pool the server could read only in part: the true count and the node's own
+  // weight, and a dash for whatever would have to be worked out from the part.
+  const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };
+  v = await show(part, { load: true, until: { ...everywhere(2500), network: /2500Depth is mempool bytes/ } });
+  same('[part] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '2500 tx | 2500 tx | 2500 tx now | 2500 tx');
+  for (const id of Object.keys(PATHS)) same(`[part] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 2500');
+  same("[part] Network backlog, from the node's own weight", v.network.backlog, `${(4_250_000 / 600000).toFixed(2)} blocks deep (${kb(4_250_000)})`);
+  v = await show({ ...part, tx_count: 2501, bytes_total: null }, { until: everywhere(2501) });
+  same('[part, no weight from any node] Network claims no backlog', `${v.network.tile} · ${v.network.tileSub} · ${v.network.backlog}`, '2501 tx · — · (none)');
+
+  // A part whose size nobody knows: another node holds another number and nobody can tell which is
+  // right (I-07). Its 100 rows are no figure for the pool, so every page has a dash where that stood.
+  // The next whole list reads as it always did.
+  const inDoubt = { ...pool(412), tx_count: null, bytes_total: null, fee_histogram: null, projected_block: null, median_fee_rate: null, oldest_tx_age_seconds: null, pool_complete: false };
+  await show(inDoubt, { until: everywhere('—') });
+  await tabs.network.clock.setFixedTime(new Date(clock + 3000)); // its session chart takes a sample whenever the time of the answer moves
+  v = await show(inDoubt, { polls: 2, until: everywhere('—') });
+  same('[in doubt] Home, auction, Network tile and backlog', [v.home.tile, v.auction.tile, v.network.tile, v.network.tileSub, v.network.backlog].join(' | '), '— tx | — tx | — tx | — | (none)');
+  for (const id of Object.keys(PATHS)) same(`[in doubt] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL —');
+  same('[in doubt] rail', `${v.network.depth} | ${v.network.txPool}`, '— tx | — · —');
+  same('[in doubt] Network panel head and fee caption', (v.network.all.match(/— tx now|Over \d+ of — mempool tx/g) ?? []).join(' | '), '— tx now | Over 100 of — mempool tx');
+  same('[in doubt] Network session chart takes no sample of it, last point', v.network.session, '2500');
+  await show(pool(41), { until: everywhere(41) });
+  await tabs.network.clock.setFixedTime(new Date(clock + 6000));
+  v = await show(pool(41), { until: { ...everywhere(41), network: /(?<!\d)41Depth is mempool bytes/ } });
+  same('[whole again] Network session chart, last point', v.network.session, '41');
+
+  for (const t of Object.values(tabs)) await t.close();
 }
 
 await b.close();

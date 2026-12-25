@@ -13,11 +13,12 @@
  * THE ROOT IS THE SCROLLER, and it holds two things: `.mm-main`, whose width every
  * cell is laid out by, and the inspector over or beside it.
  *
- * Reached only by its key (`isV7` in routes/shell.ts; the door is in App.tsx), at
- * `/live/mempool` and at `/live/mempool/tx/<id>`, as its own lazy chunk with its
- * own stylesheet; nothing links to it. Every rule in
- * `moneromempool.css` sits under `.mm`, and the mockup's palette is variables
- * on that root — the site's stylesheet does not grow.
+ * It stands at `/live/mempool` and at `/live/mempool/tx/<id>`, as its own lazy chunk with
+ * its own stylesheet, and `scripts/prerender.mjs` links that one in the page's static file.
+ * Nothing is read, measured or opened while the static page is made: a figure is an em-dash
+ * there, and what an address names is opened once the browser has taken the page over. Every
+ * rule in `moneromempool.css` sits under `.mm`, and the mockup's palette is variables on that
+ * root — the site's stylesheet does not grow.
  *
  * What a figure says and where it came from is decided in `model.ts` (pure,
  * gated offline); this file only lays it out, draws the bands and runs the
@@ -130,20 +131,22 @@ function Strip({ cells }: { cells: StripCell[] }) {
             <span data-mm-value>{c.value}</span>
             {c.unit ? <small>{c.unit}</small> : null}
           </div>
-          <div className="mm-s">
-            <span data-mm-sub title={c.rest && c.sub.replace("+", "") + c.rest}>
-              {c.rest ? (
-                <>
-                  {c.sub.split("+")[0]}
-                  <span aria-hidden="true">+</span>
-                  {c.sub.split("+")[1]}
-                  <span className="sr-only">{c.rest}</span>
-                </>
-              ) : (
-                c.sub
-              )}
-            </span>
-            {c.note ? <span className="mm-stale" data-mm-note> · {c.note}</span> : null}
+          <div className="mm-s mm-hold">
+            <div>
+              <span data-mm-sub title={c.rest && c.sub.replace("+", "") + c.rest}>
+                {c.rest ? (
+                  <>
+                    {c.sub.split("+")[0]}
+                    <span aria-hidden="true">+</span>
+                    {c.sub.split("+")[1]}
+                    <span className="sr-only">{c.rest}</span>
+                  </>
+                ) : (
+                  c.sub
+                )}
+              </span>
+              {c.note ? <span className="mm-stale" data-mm-note> · {c.note}</span> : null}
+            </div>
           </div>
         </div>
       ))}
@@ -578,7 +581,7 @@ function ForecastRow({ cells, open, onOpen }: { cells: ForecastCell[]; open: Ope
 
 /* ── the page ──────────────────────────────────────────────────────────── */
 
-/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by the door (App.tsx). */
+/** `unlock` is mempool/conf.ts's CONF_UNLOCK, handed in by App.tsx. */
 export default function MoneroMempool({ unlock }: { unlock: number }) {
   const data = useMoneroLive();
   const top = data.blocks[0] ?? null;
@@ -734,7 +737,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
 
       <div className="mm-row">
         <section className="mm-cell" aria-labelledby={`${assumptionsId}-chain`}>
-          <div className="mm-hd">
+          <div className="mm-hd mm-hd--chain">
             <h2 className="mm-t" id={`${assumptionsId}-chain`}>
               chain
             </h2>
@@ -745,11 +748,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
               <Chip src="recorded" />
               <Chip src="session" />
             </span>
-            {page.note ? (
-              <span className="mm-note" data-mm-note>
-                {page.note}
-              </span>
-            ) : null}
+            <span className="mm-note mm-hold">{page.note ? <span data-mm-note>{page.note}</span> : null}</span>
           </div>
           <p className="mm-gl">
             fill = weight ÷ the limit · heat = median fee · band = every tx by fee tier · dashed = the median · ▲ added ▼ left

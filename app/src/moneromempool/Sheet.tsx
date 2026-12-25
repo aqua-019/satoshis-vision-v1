@@ -4,6 +4,7 @@
  */
 
 import * as React from "react";
+import { SITE_ORIGIN } from "../../scripts/routes.mjs";
 import type { Following } from "./Lane";
 import { weighedRows } from "./insp";
 import type { QueueAnswer, QueueRow, Src } from "./model";
@@ -134,9 +135,12 @@ export function Hash({ hex, name, what, children }: { hex: string; name: string;
   );
 }
 
+const never = () => () => {};
 /** `path`: this site's own address for what is shown. */
 export function Repro({ path, children }: { path: string; children: React.ReactNode }) {
-  const line = `curl -s ${window.location.origin}${path}`;
+  // the static page names the site, and the page that a browser has taken over names the host that it came from
+  const origin = React.useSyncExternalStore(never, () => window.location.origin, () => SITE_ORIGIN);
+  const line = `curl -s ${origin}${path}`;
   return (
     <details className="mm-asm" data-mm-repro="">
       <summary>reproduce this figure</summary>

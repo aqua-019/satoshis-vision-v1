@@ -12,9 +12,11 @@
  * it. Anything else that is open is in this component's memory and nowhere else: not in the
  * address, the title, the history, storage or the console. A reload closes it. The address is
  * written past the site's router: for the site it is one page, whatever is open in it.
+ * `⌘K` hands over in memory what it wants opened (`wanted` in `routes/shell.ts`).
  *
  * What an address names is opened as if it was pressed, and what the page does not hold of it
- * is asked for at once, because the address has named it already.
+ * is asked for at once, because the address has named it already. The static page knows of no
+ * address, so that is opened once the browser has taken it over, before anything is painted anew.
  *
  * It never scrolls anything but itself. An answer that comes while it is open changes
  * figures where they stand.
@@ -22,7 +24,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
-import { isV7 } from "@/routes/shell";
+import { isMempool, wanted } from "@/routes/shell";
 import type { Following } from "./Lane";
 import { addressOf, isNamed, namedIn, stepsTo, type Named } from "./address";
 import { reach, type OnOpen, type Open } from "./bits";
@@ -49,14 +51,14 @@ const PANEL = "[data-mm-insp]";
 /** In the history's state, beside what the site's router keeps there: the page added this entry when a block was opened. */
 const MARK = "mmBlock";
 /** The address is this page's. A reader who leaves has that of the next page at once, and this one is still there, hidden, until the script of that one has come. */
-const ours = (): boolean => isV7(window.location.pathname, window.location.search);
+const ours = (): boolean => isMempool(window.location.pathname);
 
 /** The own record of a transaction is here, and it was in a block by then. */
 const readMined = (a: Asked | undefined): boolean => !!a?.got && typeof a.got === "object" && a.got.height !== null;
 
 /** What is open, how it is opened and closed, what the address says of it, and where the focus goes then. */
 export function useInspected({ look, visit, chain }: Following): Inspected {
-  const [open, setOpen] = React.useState<Open | null>(() => namedIn(window.location));
+  const [open, setOpen] = React.useState<Open | null>(null);
   const [reading, setReading] = React.useState(false);
   const [sought, setSought] = React.useState<Inspected["sought"]>(null);
   /** `open`, from the moment on in which it is set. */
@@ -147,13 +149,43 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       visit(null);
     });
   }, [unknown, visit, readBlock, put]);
-  /** What came with the address has been looked up. React runs this again when the page is shown after it was hidden, and by then the reader may have opened another one. */
+  /** Opens what was named outside the page: in its address, or in `⌘K`. */
+  const enter = React.useCallback(
+    (is: NonNullable<Named>) => {
+      const at = document.activeElement;
+      if (!current.current) opener.current = at instanceof HTMLElement && at.closest("[data-mm-root]") ? { el: at } : null;
+      setReading(false);
+      setBare(null);
+      put(is);
+      if (is.kind === "tx") seek(is.id);
+      else visit(null);
+    },
+    [put, seek, visit],
+  );
+  /** What `⌘K` wants opened, once. */
+  const take = React.useCallback((): boolean => {
+    const { what } = wanted;
+    wanted.what = null;
+    if (what) enter(what);
+    return !!what;
+  }, [enter]);
+  React.useEffect(() => {
+    wanted.take = take;
+    return () => {
+      wanted.take = null;
+    };
+  }, [take]);
+  /** What came with the page has been opened. React runs this again when the page is shown after it was hidden, and by then the reader may have opened something else. */
   const came = React.useRef(false);
   React.useLayoutEffect(() => {
-    if (!came.current && current.current?.kind === "tx") seek(current.current.id);
+    if (came.current) return;
     came.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once: only what is open from the start came with the address
-  }, []);
+    const is = namedIn(window.location);
+    if (take() || !is) return;
+    // what the site has heard before the browser took the static page over comes with the next render, and says whether anything must be asked
+    if (newest === null) React.startTransition(() => enter(is));
+    else enter(is);
+  }, [take, enter, newest]);
 
   /** What the address named when it was last looked at. */
   const named = React.useRef<Named>(null);
@@ -188,17 +220,11 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       }
       const [was, is, what] = [named.current, namedIn(window.location), current.current];
       named.current = is;
+      if (take()) return;
       if (!is) return isNamed(was, what) ? close() : undefined;
-      if (isNamed(is, what)) return;
-      const at = document.activeElement;
-      if (!what) opener.current = at instanceof HTMLElement && at.closest("[data-mm-root]") ? { el: at } : null;
-      setReading(false);
-      setBare(null);
-      put(is);
-      if (is.kind === "tx") seek(is.id);
-      else visit(null);
+      if (!isNamed(is, what)) enter(is);
     },
-    [settle, close, put, seek, visit],
+    [settle, close, take, enter],
   );
   React.useEffect(() => {
     window.addEventListener("popstate", arrive);
@@ -212,18 +238,18 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
 }
 
 const WIDE = "(min-width: 1700px)";
-/** Wide enough for a column of its own. */
-function useWide(): boolean {
-  const [wide, setWide] = React.useState(() => window.matchMedia(WIDE).matches);
-  React.useEffect(() => {
-    const m = window.matchMedia(WIDE);
-    const on = () => setWide(m.matches);
-    on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
-}
+const onWide = (tell: () => void) => {
+  const m = window.matchMedia(WIDE);
+  m.addEventListener("change", tell);
+  return () => m.removeEventListener("change", tell);
+};
+/** Wide enough for a column of its own. The static page has that column at any width, and the stylesheet hides it on a narrower one. */
+const useWide = (): boolean =>
+  React.useSyncExternalStore(
+    onWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
 
 /** Tells the panel how much of the page shows, because it is as high as that: the page itself scrolls on a wide screen, and the window on a narrow one. */
 function place(el: HTMLElement | null) {

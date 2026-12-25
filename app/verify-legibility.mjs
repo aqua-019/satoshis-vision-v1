@@ -2,9 +2,8 @@
 // system (L1 styles-legibility.css / L2 styles-theme.css / L3 styles-ambient.css).
 // Run from app/: `node verify-legibility.mjs`
 //
-// Reads source files with fs.readFileSync and asserts the contract in the
-// static-source-assertion style of verify-sediment.mjs. Prints ✅/❌ per
-// check; exits 1 on any failure.
+// Reads source files with fs.readFileSync and asserts the contract. Prints
+// ✅/❌ per check; exits 1 on any failure.
 //
 // NOTE: assertion 2 (no sub-14 inline fontSize) scans *.tsx files owned by
 // other streams (ui-builder et al). It may legitimately fail while sibling
@@ -137,7 +136,7 @@ const SCALE = [
  *      it` — was counted as a declaration. The file already had a
  *      length-preserving `stripCssComments` for exactly this reason and this
  *      loop simply did not use it. That is the "a gate matching its own
- *      documentation" family the repo records against `verify-memshell` and
+ *      documentation" family the repo records against several gates and
  *      against a CI-comment sweep that read 64.
  *   2. IT FORBADE RESPONSIVE OVERRIDES. A media-query redefinition is a
  *      DELIBERATE second declaration, not drift — and this file already knows
@@ -539,13 +538,8 @@ for (const [label, src, path] of [
     "src/protocols/stealth.tsx",
     "src/protocols/lighthouse.tsx",
     "src/pages/monero/TechTab.tsx",
-    // src/mempool/** is NOT listed. v6.0.10 migrated those views, then the
-    // v6.0.8/6.0.9 work on main rewrote them (MemViewShell, imperative gauge
-    // painting, chart-kit). Re-applying the type pass onto that new structure
-    // during a merge would be unreviewable and unverifiable — the mempool
-    // routes need the live node feed, which no gate here can reach — and no
-    // v6.0.10 defect concerns them. Main's version stands; the mempool type
-    // pass wants its own change, verified against a real node.
+    // src/moneromempool/** is NOT listed: it draws no SVG text, and verify-mm
+    // and verify-mm-insp measure its type as it renders.
   ];
   // `=` form only: fontSize="9" / fontSize={9}. The `:` form is assertion 2's.
   const re = /fontSize=(?:"([\d.]+)"|\{\s*([\d.]+)\s*\})/g;

@@ -30,7 +30,8 @@ function statusWord(state: ChromeState): string {
   }
 }
 
-export function Footer() {
+/** `figures`: HEIGHT, HASH and MEMPOOL, which the page may have in a strip of its own (`routes/shell.ts`). */
+export function Footer({ figures }: { figures: boolean }) {
   const data = useMoneroLive();
   const chromeState = useChromeState(data.status, CHAIN_CHROME_KEYS);
   /* PRE-EXISTING defect, fixed here because it is the cardinal rule and
@@ -57,12 +58,16 @@ export function Footer() {
   const hydrated = useHydrated();
   const t = hydrated ? new Date() : null;
   return (
-    <div className="footer-tele">
+    <div className="footer-tele" data-short={figures ? undefined : ""}>
       <span title={chromeDetail(chromeState, data.status, CHAIN_CHROME_KEYS) ?? undefined}><span className="blink">●</span> {statusWord(chromeState)}</span>
-      <span>HEIGHT <b className="acc" style={{ color: "var(--tk-accent)" }}>{hasData(data.status.network) ? data.height.toLocaleString() : "—"}</b></span>
-      <span>HASH {hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"}</span>
+      {figures ? (
+        <>
+          <span>HEIGHT <b className="acc" style={{ color: "var(--tk-accent)" }}>{hasData(data.status.network) ? data.height.toLocaleString() : "—"}</b></span>
+          <span>HASH {hasData(data.status.network) ? `${(data.hashrate / 1e9).toFixed(2)} GH/s` : "—"}</span>
+        </>
+      ) : null}
       <span>TXS {hasData(data.status.network) ? fmtN(data.txCountTotal) : "—"}</span>
-      <span>MEMPOOL {hasData(data.status.mempool) ? poolCount(data) : "—"}</span>
+      {figures ? <span>MEMPOOL {hasData(data.status.mempool) ? poolCount(data) : "—"}</span> : null}
       <span>RING 16</span>
       <span>FORK {data.majorVersion ? "v" + data.majorVersion : "—"} · FCMP++ no date set</span>
       <span style={{ marginLeft: "auto" }}>UTC {t ? t.toISOString().slice(11, 19) : "—"}</span>

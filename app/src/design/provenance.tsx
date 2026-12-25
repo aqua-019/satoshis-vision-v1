@@ -101,8 +101,6 @@ export interface ProvenanceProps {
   detail?: React.ReactNode;
   /** Compound second tag (e.g. constellation: SESSION ∣ NODE). */
   also?: ProvSource;
-  /** Baseline-aligned, no box — for use inside flowing mono text. */
-  inline?: boolean;
   /** Label only, no border/box — for kicker / Stat sub / <h6> slots. */
   bare?: boolean;
   /** Dot + tight label — for the dense NavTop strip. */
@@ -144,7 +142,7 @@ function freshSuffix(fresh: ProvFreshness): React.ReactNode {
 }
 
 export function Provenance({
-  source, fresh = "none", detail, also, inline, bare, compact, style, title,
+  source, fresh = "none", detail, also, bare, compact, style, title,
 }: ProvenanceProps) {
   const showDot = fresh === "live";
 
@@ -157,7 +155,6 @@ export function Provenance({
 
   const cls =
     "prov" +
-    (inline ? " prov--inline" : "") +
     (bare ? " prov--bare" : "") +
     (compact ? " prov--compact" : "");
 
@@ -212,14 +209,11 @@ function worstPhase(keys: readonly FeedKey[], status: FeedStatusMap): FeedPhase 
  *
  * Two mutually-exclusive forms, discriminated so passing both is a type error:
  *   keys + status — the normal case, for anything the polled feed covers.
- *   phase         — for live surfaces OUTSIDE the FeedKey union: not just
- *                   /api/xmr/tx/<txid> and /api/xmr/block/<h>, which
- *                   live-detail.ts fetches one-shot per id, and the market
- *                   history series, whose SeriesStatus IS FeedPhase, but also
- *                   /api/nodes, the NETWORK node-population census. None of
- *                   these is a polled endpoint with a failure streak, so none
- *                   can have a FeedKey without putting a lie in
- *                   feed-status.ts.
+ *   phase         — for live surfaces OUTSIDE the FeedKey union: the market
+ *                   history series, whose SeriesStatus IS FeedPhase, and
+ *                   /api/nodes, the NETWORK node-population census. Neither is
+ *                   a polled endpoint with a failure streak, so neither can
+ *                   have a FeedKey without putting a lie in feed-status.ts.
  *
  * The `phase` form is not an escape hatch: verify-provenance.mjs bans a literal
  * `phase="live"` exactly as it bans a literal `fresh="live"`, so the only way to

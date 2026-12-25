@@ -186,7 +186,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
 
   await resetCalls(page);
   await clickNavLink(page, '/live/mempool');
-  await page.waitForSelector('.mp-shell', { timeout: 15000 });
+  await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const firstVisitCalls = await callCount(page);
   R.ok(firstVisitCalls === 0, `1 · first visit to /live/mempool calls startViewTransition 0 times (got ${firstVisitCalls})`,
     'a transition on an unresolved chunk would morph into the Suspense fallback');
@@ -199,7 +199,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
 
   await resetCalls(page);
   await clickNavLink(page, '/live/mempool');
-  await page.waitForSelector('.mp-shell', { timeout: 15000 });
+  await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const secondVisitCalls = await callCount(page);
   R.ok(secondVisitCalls === 1, `1 · second visit to /live/mempool calls startViewTransition exactly once (got ${secondVisitCalls})`);
   R.info(`(home navigation in between called it ${homeCalls} time(s) — home is eager, seeded resolved on load)`);
@@ -221,14 +221,14 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   await assertColdBootBypassed(page, R, '/');
     await page.waitForSelector('main.main');
     await clickNavLink(page, '/live/mempool'); // resolve the chunk (no transition expected)
-    await page.waitForSelector('.mp-shell', { timeout: 15000 });
+    await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
     await clickNavLink(page, '/');
     await page.waitForFunction(() => location.pathname === '/');
     await page.waitForSelector('main.main');
 
     await resetCalls(page);
     await clickNavLink(page, '/live/mempool'); // second visit — transitions
-    await page.waitForSelector('.mp-shell', { timeout: 15000 });
+    await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
 
     const anims = await page.evaluate(async () => {
       const t = window.__vt.last;
@@ -339,7 +339,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   R.ok(hasApi === false, '6 · startViewTransition is genuinely absent in this context');
 
   await clickNavLink(page, '/live/mempool');
-  await page.waitForSelector('.mp-shell', { timeout: 15000 });
+  await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const url = new URL(page.url());
   R.ok(url.pathname === '/live/mempool', `6 · navigation still lands on the right route (got ${url.pathname})`);
   R.ok(errors.length === 0, `6 · no page errors thrown (got ${errors.length}: ${errors.join(' | ')})`);

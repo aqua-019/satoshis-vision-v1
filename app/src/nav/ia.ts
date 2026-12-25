@@ -29,29 +29,20 @@
  *
  * ── V7-02: THE MEMPOOL HAS ONE VIEW, SO IT HAS NO VIEW LEAVES ─────────────
  * Mempool is one direct entry everywhere — top nav, phone menus, ⌘K, the
- * no-JS list — and has no per-view column. The per-view column this file
- * used to export for ⌘K and Main Home went with the nine removed views; the
- * history below is kept because the defect class it records is still live
- * for every list this file DOES derive.
+ * no-JS list — and has no column of its own.
  *
- * ── THE MEMPOOL VIEW LIST USED TO BE HAND-COPIED, AND IT DRIFTED ─────────
- * The wall was real: views/index.tsx is a .tsx file, and Node's native TS
- * type-stripping does not support the .tsx extension AT ALL, independent of
- * whether the file contains JSX (confirmed empirically). So this file could
- * not import the registry, and carried a copy of the ids/labels plus a
- * SECOND literal — the "· N views" column header — with a comment saying the
- * copy could drift.
+ * ── THE LIST OF ITS VIEWS WAS ONCE HAND-COPIED, AND IT DRIFTED ───────────
+ * Kept because the defect class is still live for every list this file DOES
+ * derive. Node's native TS type-stripping does not support the .tsx extension
+ * AT ALL, whether or not the file contains JSX (confirmed empirically), so this
+ * file could not import the registry of the views, a .tsx, and carried a copy
+ * of it. It drifted on the very first view added after that: `orbital` shipped
+ * in #174 and appeared in NO nav surface, because all of them read this file.
  *
- * It drifted on the very first view added after that comment was written.
- * `orbital` shipped in #174 and appeared in NO nav surface — not the LIVE
- * mega-menu, not ⌘K, not the tab bar, not prefetch, not breadcrumbs — because
- * all of them read this file. It was reachable only from the on-page switcher
- * (which derives from the registry) and from a typed `?v=orbital` URL.
- *
- * The fix was to remove the wall rather than to add a seventh entry: p2·7b
- * split the component-free half of the registry into views/mempool-meta.ts,
- * which imports nothing and so loads fine under bare Node. Both the list and
- * the count were derived from it until V7-02 removed the column altogether.
+ * The fix was to remove the wall rather than to add a seventh entry: p2·7b put
+ * the component-free half of the registry into a file that imports nothing and
+ * so loads fine under bare Node. views/protocol-meta.ts is that file for the
+ * simulators; the mempool's went with its views.
  *
  * ── ONE HAND-COPY REMAINS, DELIBERATELY ─────────────────────────────────
  *   - the 5 future-protocol + 5 ecosystem ids/labels (pages/future/data.ts

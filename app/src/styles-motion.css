@@ -15,7 +15,7 @@
  * not: verify-legibility.mjs fails any top-level rule outside a @layer block
  * (font-face/keyframes/property/charset/import are the only exemptions), so
  * every rule here that isn't a @keyframes sits inside @layer components —
- * same layer styles.css's own motion rules (.glide-enter, ledpulse, …) use.
+ * same layer styles.css's own motion rules (ledpulse, spin, …) use.
  *
  * Duration tokens (v6.1.x, styles.css :root): --d-1 75ms · --d-2 150ms ·
  * --d-3 300ms · --d-4 500ms, plus --e-standard/decel/accel/expressive. Used
@@ -133,8 +133,7 @@
        observable happened" for verify-motion.mjs's reduced-motion check —
        it asserts ≥1 real Animation on a ::view-transition-* pseudo even
        under reduce, specifically to prove reduced motion suppresses
-       MOVEMENT, not the transition itself (verify-glide.mjs's scenario 4
-       encodes the identical principle for the mempool block ribbon). */
+       MOVEMENT, not the transition itself. */
     ::view-transition-old(root), ::view-transition-new(root) {
       animation-duration: 110ms;
     }

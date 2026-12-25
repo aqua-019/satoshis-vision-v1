@@ -14,6 +14,7 @@ import { BrowserRouter } from "react-router-dom";
 import { App } from "./App";
 import { RootBoundary } from "./design/RootBoundary";
 import { preloadCurrentRoute } from "./nav/usePrefetch";
+import { pageOf } from "./routes/shell";
 
 // v6.0.2 visual system — import order is load-bearing:
 //   base      · the v5 terminal-dense identity, unchanged
@@ -83,13 +84,17 @@ if (!root) {
     );
 
     // D1911 — hydrate exact-match prerendered HTML instead of discarding it.
-    // Every other URL (SPA catch-all, /live/mempool/tx/:txid, 404s, or any
-    // query-string variant) clears #root and takes createRoot unchanged.
-    const pathname = normPath(window.location.pathname);
+    // The mempool page has one such file for all of its addresses, and opens
+    // what they name once it is taken over. Every other URL (404s, or any other
+    // page with a query) clears #root and takes createRoot unchanged.
+    const { pathname, search } = pageOf({
+      pathname: normPath(window.location.pathname),
+      search: window.location.search,
+    });
     const canHydrate =
       root.childElementCount > 0 &&
       root.getAttribute("data-prerender") === pathname &&
-      window.location.search === "";
+      search === "";
 
     const boot: XmrBootState = {
       mode: canHydrate ? "hydrate" : "render",

@@ -239,11 +239,10 @@ await coldBootOffBrowser(b);
   await ctx.close();
 }
 
-// B2 · a NON-prerendered route with the bundle dead. /mempool/tx/:txid takes a
-// parameter, so there is no static file for it and vercel.json's catch-all
-// serves dist/index.html — which is now the PRERENDERED home page, not an empty
-// shell. So even an un-prerenderable deep link degrades to a readable,
-// navigable page instead of a blank one. Worth asserting explicitly: it is the
+// B2 · an address without a file of its own, with the bundle dead.
+// /live/mempool/tx/:txid takes a parameter, so vercel.json serves the mempool
+// page's static file there. It cannot know what the address names, but it is
+// the right page, readable and navigable. Worth asserting explicitly: it is the
 // weakest remaining path, and it is still fine.
 //
 // This also narrows #boot-fallback's job. #root is no longer empty on ANY
@@ -262,7 +261,7 @@ await coldBootOffBrowser(b);
   ok(bg === CLASSIC_RGB, `B2: un-prerenderable deep link is still dark (got ${bg})`);
 
   const rootText = await p.evaluate(() => document.getElementById('root')?.innerText ?? '');
-  ok(rootText.trim().length > 300, `B2: it degrades to the readable home prerender, not a blank page (${rootText.trim().length} chars)`);
+  ok(rootText.trim().length > 300 && rootText.includes('MoneroMempool'), `B2: it degrades to the readable static mempool page, not to Home or a blank page (${rootText.trim().length} chars)`);
 
   const hrefs = await p.evaluate(() =>
     [...document.querySelectorAll('#root a')].map((a) => { try { return new URL(a.href).pathname; } catch { return ''; } }));
@@ -465,6 +464,35 @@ await coldBootOffBrowser(b);
     `C3: transient Orb chunk drop recovers via ${via} without RootBoundary fallback (hasOrb=${state.hasOrb}, crashed=${state.crashed})`);
   ok(orbHits >= 2 && docLoads >= 1 && docLoads <= 2 && state.guard === null,
     `C3: Orb recovered via ${via} with <=1 reload and cleared guard (attempts: ${orbHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
+  await ctx.close();
+}
+
+// ── C4) the mempool page's chunk dropped twice, under a link that names a transaction ──
+// The guard of the one reload is written into sessionStorage. It says which route it
+// was for, and never which address: that would leave the transaction on the disk.
+{
+  const ID = '0123456789abcdef'.repeat(4);
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  let docLoads = 0;
+  p.on('request', (req) => {
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/live/mempool')) docLoads++;
+  });
+  await p.route('**/api/**', (r) => r.abort());
+  await p.route('**/assets/mm-*.js', (r) => r.abort());
+  await p.goto(`${base}/live/mempool/tx/${ID}`, { waitUntil: 'load' });
+  const gaveUp = await p.waitForFunction(() => /Something failed while rendering/i.test(document.body.innerText), null, { timeout: 15_000 }).then(() => true, () => false);
+  const held = await p.evaluate(async () => {
+    const out = [document.cookie, document.title, JSON.stringify(history.state), window.name];
+    for (const store of [localStorage, sessionStorage]) for (let i = 0; i < store.length; i++) out.push(`${store.key(i)} = ${store.getItem(store.key(i))}`);
+    for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) out.push(r.url);
+    for (const d of await indexedDB.databases()) out.push(d.name);
+    return out;
+  });
+  ok(gaveUp && docLoads === 2 && held.includes('xmrirish.chunkReload = /live/mempool|/live/mempool'),
+    `C4: the mempool page's chunk failed under a transaction link, before and after the one reload (doc loads: ${docLoads}), and the guard names the route`);
+  ok(!held.some((x) => x.toLowerCase().includes(ID.slice(0, 16))) && p.url().endsWith(ID),
+    `C4: and no store, cookie, title or history entry holds the id, while the address still does (${held.filter((x) => x.includes(' = ')).length} entries read)`);
   await ctx.close();
 }
 

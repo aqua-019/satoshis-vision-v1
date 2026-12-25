@@ -27,9 +27,9 @@
  * has stopped matching is indistinguishable from a section that is empty.
  * Found by reading the derivation against the new URL shape, not by a gate.
  *
- * The filter is now `?p=`, the same discriminator MEMPOOL_VIEWS uses for
- * `?v=`, and the split the old paragraph called impossible is now free:
- * every `?p=` leaf in the Future section IS a protocol. The card says so.
+ * The filter is now `?p=`, and the split the old paragraph called impossible
+ * is now free: every `?p=` leaf in the Future section IS a protocol. The card
+ * says so.
  */
 
 import { IA } from "@/nav/ia";

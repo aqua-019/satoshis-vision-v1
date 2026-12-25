@@ -22,10 +22,9 @@
  *      and main.main. The .main metric is not optional: `.art { overflow:hidden }`
  *      plus `.main { overflow-x:hidden }` mean desktop overflow is CLIPPED, never
  *      scrolled, so the documentElement metric alone is vacuous above 768px.
- *      Tolerance 2px (matches verify-mobile.mjs; at <=768 .mp-canvas-scroll's
- *      negative margins over-cancel .main's padding by 2px — pre-existing).
- *      Fluid routes skip the .main metric: .mp-canvas-scroll is an intentional
- *      pan box, so `.main--fluid` is *supposed* to contain a wider child.
+ *      Tolerance 2px (matches verify-mobile.mjs). The mempool page scrolls by
+ *      itself and hides what is too wide, so there its own overflow is measured
+ *      beside .main's.
  *   2. TIER WIDTHS — exactly one .page-shell per non-fluid route, its rendered
  *      width equals PAGE_W[data-w] from layout/PageShell.tsx (±1px), and fluid
  *      routes render ZERO .page-shell elements. This is the half of the PAGE_W
@@ -52,7 +51,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { coldBootOffBrowser } from './verify-lib.mjs';
 
 const base = 'http://localhost:4173';
-const TXID = 'a1b2c3d4'.repeat(8); // 64 hex chars — MempoolTxPage renders "not found" chrome, which is what we measure
+const TXID = 'a1b2c3d4'.repeat(8); // 64 hex chars — no node here knows it, so the page opens the sheet of an unknown one
 
 // The CSS under test is engine-agnostic; prefer Chromium (the build present in
 // this sandbox), fall back to WebKit.
@@ -97,8 +96,8 @@ const PAGE_W = { wide: 1680, standard: 1440, reading: 1180 };
 
 const ROUTES = [
   { path: '/',                   label: '/',                    tier: 'wide' },
-  { path: '/live/mempool',       label: '/live/mempool',             tier: 'fluid',    rail: true },
-  { path: `/live/mempool/tx/${TXID}`, label: '/live/mempool/tx/<64-hex>', tier: 'standard' },
+  { path: '/live/mempool',       label: '/live/mempool',             tier: 'fluid' },
+  { path: `/live/mempool/tx/${TXID}`, label: '/live/mempool/tx/<64-hex>', tier: 'fluid' },
   { path: '/live/markets',       label: '/live/markets',             tier: 'standard', rail: true },
   { path: '/live/network',       label: '/live/network',             tier: 'standard', rail: true },
   { path: '/learn',              label: '/learn',           tier: 'reading' },
@@ -180,6 +179,7 @@ function probe() {
   return p.evaluate(() => {
     const de = document.documentElement;
     const main = document.querySelector('main.main');
+    const own = document.querySelector('[data-mm-root]');
     const shell = document.querySelector('.shell');
     const shells = Array.from(document.querySelectorAll('.page-shell'));
     const shellRail = document.querySelector('.shell > .rail');
@@ -188,6 +188,7 @@ function probe() {
       docS: de.scrollWidth, docC: de.clientWidth,
       mainS: main ? main.scrollWidth : null,
       mainC: main ? main.clientWidth : null,
+      ownOver: own ? own.scrollWidth - own.clientWidth : 0,
       mainW: main ? r(main) : null,
       gtc: shell ? getComputedStyle(shell).gridTemplateColumns : null,
       psN: shells.length,
@@ -219,12 +220,10 @@ for (const w of WIDTHS) {
     // ── 1. no horizontal scroll ────────────────────────────────────────
     const docOver = m.docS - m.docC;
     ok(docOver <= TOL, `${tag}: doc no h-scroll (scrollW ${m.docS} vs clientW ${m.docC}, over ${docOver})`);
-    if (fluid) {
-      console.log(`   (${tag}: .main metric skipped — fluid route, .mp-canvas-scroll is an intentional pan box)`);
-    } else if (m.mainS === null) {
+    if (m.mainS === null) {
       ok(false, `${tag}: main.main missing — page did not render its shell`);
     } else {
-      const mainOver = m.mainS - m.mainC;
+      const mainOver = Math.max(m.mainS - m.mainC, m.ownOver);
       ok(mainOver <= TOL, `${tag}: .main no h-scroll (scrollW ${m.mainS} vs clientW ${m.mainC}, over ${mainOver})`);
     }
 
@@ -281,13 +280,12 @@ for (const w of WIDTHS) {
 //    class="rail"> inside the pan canvas. The 769-1279 collapse uses the CHILD
 //    combinator (`.shell > .rail`) precisely so this one is not swept up.
 //    V7-02 removed Terminal, so the nested-rail assertion went with it. The
-//    shell-level half stays: the NetRail is still collapsed at 1024 on the
-//    mempool route, now measured on Classic.
+//    shell-level half stays: the NetRail is still collapsed at 1024, measured
+//    on /live/markets, because the mempool page has no rail.
 // ════════════════════════════════════════════════════════════════════════
-console.log('\n──────── shell rail · /live/mempool@1024 ────────');
+console.log('\n──────── shell rail · /live/markets@1024 ────────');
 await p.setViewportSize({ width: 1024, height: 1000 });
-await visit('/live/mempool');
-await p.waitForSelector('.mp-canvas-scroll');
+await visit('/live/markets');
 const rails = await p.evaluate(() =>
   Array.from(document.querySelectorAll('.rail')).map((el) => ({
     shellChild: !!(el.parentElement && el.parentElement.classList.contains('shell')),
@@ -299,9 +297,9 @@ console.log('   rails:', JSON.stringify(rails));
 // Terminal's own <aside class="rail">, is gone. Its history (a failure message
 // that named the wrong rule, corrected in v2·3) is in git at 99702ce.
 ok(rails.some((r) => r.shellChild),
-  `/live/mempool@1024: the shell-level NetRail is in the DOM (${rails.length} .rail found) — the collapse check below is not asserting over an empty set`);
+  `/live/markets@1024: the shell-level NetRail is in the DOM (${rails.length} .rail found) — the collapse check below is not asserting over an empty set`);
 ok(rails.every((r) => !r.shellChild || r.display === 'none'),
-  '/live/mempool@1024: the shell-level NetRail is still collapsed at 1024');
+  '/live/markets@1024: the shell-level NetRail is still collapsed at 1024');
 
 // ════════════════════════════════════════════════════════════════════════
 // 6. TAB STRIPS — wrap on wide desktop, scroll (nowrap) below 1280.
@@ -319,28 +317,19 @@ for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
 }
 
 // ════════════════════════════════════════════════════════════════════════
-// 7. CLASSIC REFLOW — Classic (the DEFAULT view) reflows on phones instead of
-//    panning. (Terminal, which deliberately kept the 900px pin and panned,
-//    was removed in V7-02 with its two assertions.)
+// 7. THE MEMPOOL PAGE REFLOWS on phones instead of panning.
 // ════════════════════════════════════════════════════════════════════════
-console.log('\n──────── classic reflow @390 ────────');
+console.log('\n──────── mempool page @390 ────────');
 await p.setViewportSize({ width: 390, height: 844 });
 
 await visit('/live/mempool');
-await p.waitForSelector('.mp-canvas-scroll');
-const classic = await p.evaluate(() => {
-  const el = document.querySelector('.mp-canvas-scroll');
-  return {
-    reflow: !!document.querySelector('.mp-canvas-scroll--reflow'),
-    view: !!document.querySelector('.mp-view--reflow'),
-    scrollW: el.scrollWidth, clientW: el.clientWidth,
-  };
+const mempool = await p.evaluate(() => {
+  const el = document.querySelector('[data-mm-root]');
+  return { scrollW: el.scrollWidth, clientW: el.clientWidth };
 });
-console.log('   classic:', JSON.stringify(classic));
-ok(classic.reflow, '/live/mempool@390: .mp-canvas-scroll--reflow exists (Classic opted in)');
-ok(classic.view, '/live/mempool@390: .mp-view--reflow exists');
-ok(classic.scrollW - classic.clientW <= TOL,
-  `/live/mempool@390: Classic does NOT pan (scrollW ${classic.scrollW} - clientW ${classic.clientW} = ${classic.scrollW - classic.clientW})`);
+console.log('   mempool page:', JSON.stringify(mempool));
+ok(mempool.clientW > 300 && mempool.scrollW - mempool.clientW <= TOL,
+  `/live/mempool@390: the page does NOT pan (scrollW ${mempool.scrollW} - clientW ${mempool.clientW} = ${mempool.scrollW - mempool.clientW})`);
 
 
 // ════════════════════════════════════════════════════════════════════════

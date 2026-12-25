@@ -297,6 +297,20 @@ R.group('§2 · the no-KYC guarantee — present, verbatim, unhedged, and perman
   R.info(`control failures: ${controlFails.join(' | ')}`);
 }
 
+/* ══ §2e · the links a reader shares ════════════════════════════════════ */
+R.group('§2e · a link that names a transaction, and the one button that makes it');
+{
+  // `verify-mm-insp` §17 holds that the page does as this says
+  const said = PRE_TEXT.slice(PRE_TEXT.indexOf('Links you share.'), PRE_TEXT.indexOf('Treat it accordingly.'));
+  const button = readFileSync(join(__dirname, 'src/moneromempool/InspTx.tsx'), 'utf8');
+  R.ok(/When you open one on the Mempool page, the address bar does not name it\./.test(said)
+    && /The link that the page.s copy link button makes does \(\/live\/mempool\/tx\/…\)/.test(said)
+    && /label="copy link"/.test(button) && /\$\{R\.LIVE_MEMPOOL\}\/tx\/\$\{id\}/.test(button),
+  '2e · opening a transaction does not put it in the address, and the link of the button `copy link`, which the page has, does', said);
+  R.ok(/if you share it, whoever opens it learns which transaction you were looking at\.\s*$/.test(said), '2e · the warning stands: whoever opens such a link learns which transaction it was', said.slice(-160));
+  R.ok(said.length > 300 && !/mempool view|\?tx=/i.test(said), '2e · and no link is said to name a mempool view, of which there is one');
+}
+
 /* ══ §3 · attribute-claim integrity ═════════════════════════════════════ */
 R.group('§3 · the true claims are present, and the four untrue ones cannot drift in');
 {

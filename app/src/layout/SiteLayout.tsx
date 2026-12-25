@@ -4,7 +4,7 @@
  * Renders the site chrome (ArtBackground, skip link, NavTop, ChromeStatus,
  * NetRail, `<main id="main">`, Footer) ONCE at the layout-route level so client
  * navigations keep the chrome mounted and swap only the content inside `#main`.
- * Per-route chrome settings come from `routes/shell.ts` (`shellFor(pathname, search)`).
+ * Per-route chrome settings come from `routes/shell.ts` (`shellFor(pathname)`).
  *
  * ─── NAVIGATION SEMANTICS (D0744) ───────────────────────────────────────────
  *   • `<main id="main" tabIndex={-1} aria-labelledby="page-title">` stays mounted
@@ -21,7 +21,7 @@
  * prematurely while a slow lazy chunk is still in flight. `.route-loading`
  * reserves `100vh`/`100dvh` at `<=768px` so `<Footer>` stays below the fold
  * during client-side navigations and `createRoot` fallback loads (D1911
- * hydrates exact-match prerendered routes directly in place).
+ * hydrates prerendered pages directly in place).
  */
 
 import * as React from "react";
@@ -41,8 +41,8 @@ function RouteChrome(): null {
 }
 
 export function SiteLayout() {
-  const { pathname, search } = useLocation();
-  const { rail, fluid, bg, scan, phoneBar } = shellFor(pathname, search);
+  const { pathname } = useLocation();
+  const { rail, fluid, bg, scan, phoneBar, figures } = shellFor(pathname);
 
   return (
     <div
@@ -71,7 +71,7 @@ export function SiteLayout() {
             </React.Suspense>
           </main>
         </div>
-        <Footer />
+        <Footer figures={figures === "bar"} />
       </div>
     </div>
   );

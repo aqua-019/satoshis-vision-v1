@@ -224,8 +224,13 @@ export function createDistServer({
   };
 
   return createServer((req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    const rawPath = decodeURIComponent(url.pathname);
+    let url, rawPath;
+    try {
+      url = new URL(req.url, "http://localhost");
+      rawPath = decodeURIComponent(url.pathname);
+    } catch {
+      return send(res, "/", 400, "bad request", "text/plain");
+    }
     const pathname = normalize(rawPath);
     const target = join(distDir, pathname);
     if (!target.startsWith(distDir)) return send(res, rawPath, 403, "forbidden", "text/plain");
@@ -258,7 +263,7 @@ export function createDistServer({
       return send(res, rawPath, 200, readFileSync(asIndex), MIME[".html"]);
     }
 
-    // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /index.html)
+    // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /live/mempool/index.html)
     const rewriteHit = tryMatch(rewriteRules, rawPath, req);
     if (rewriteHit) {
       const destPath = resolveDestination(rewriteHit.rule.destination, rewriteHit.params, "").split("?")[0].split("#")[0];

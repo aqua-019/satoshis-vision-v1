@@ -1,5 +1,5 @@
 /* verify-mm-list.mjs — browser gate for what MM-3 (XMRIRISH-20261222-32) added to the
-   MoneroMempool page behind `?mm=1`: the fee tiers, the pending table, find, the
+   MoneroMempool page: the fee tiers, the pending table, find, the
    tracked lane, its marks in the field, and the grains that wait for their block.
    Run against a served build:  node scripts/serve-dist.mjs & npm run wait-preview && node verify-mm-list.mjs
 
@@ -27,7 +27,7 @@
    which sees the id of a lookup in the address of that request. */
 
 import {
-  ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, ready, sect,
+  ORIGIN, H, SP, T0, id, hex, hashOf, blockOf, txIn, QROWS, tiersAt, mkQueue, world, fI, R, boot, LOGS, open, running, ready, sect,
   readField, pickFace, cellReady, says, settled, HEAVY, expectField, pixels, RGB, rec, tape,
   painted, rowsOf, tick, strokeOver, slabAt, flight, said, inTime, count, frames, setHidden, shut, browser, calm,
   same, text, told, reads, answers, again, at, row, laneSays, press, faults, weightsOf, alike, section, alone, moving, runAll,
@@ -1119,7 +1119,7 @@ const partsAre = async (page, want) => {
 section('§9 · every state in its own words at 1440, 1000 and 390 px; type, contrast, controls, focus', ...[[1440, 900], [1000, 900], [390, 844]].map(([width, height]) => async () => {
   const w = world({ queue: 'silent' });
   // on a fast device, so that the weather has its button at each width
-  const { ctx, page, log } = await open(w, { qs: '?mm=1&tier=high', width, height });
+  const { ctx, page, log } = await open(w, { qs: '?tier=high', width, height });
   log.lookups = true;
   const wrong = [], ill = [];
   let n = 0, min = 99, states = 0;
@@ -1133,11 +1133,10 @@ section('§9 · every state in its own words at 1440, 1000 and 390 px; type, con
   const none = (words) => [words, null, 0, words, null, 0, false];
   /** A list: 12 rows, one card with four rates, and the same note in both heads. */
   const list = (note) => [null, note, 4, null, note, 12, false];
-  await page.waitForSelector('.mm-table');
   await is('loading', none('reading the pool'));
-  w.queue = 'unlisted'; await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.mm-table');
+  w.queue = 'unlisted'; await page.reload({ waitUntil: 'load' }); await running(page);
   await is('unlisted', none('the node gave no pool list'));
-  w.queue = 'malformed'; await page.reload({ waitUntil: 'load' }); await page.waitForSelector('.mm-table');
+  w.queue = 'malformed'; await page.reload({ waitUntil: 'load' }); await running(page);
   await is('failed', none('the pool read failed'));
   w.queue = 'ok';
   await is('listed', list(null));
@@ -1396,7 +1395,7 @@ await sect(async () => {
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));
   const hyd = LOGS.flatMap((l) => l.console).filter((c) => /hydrat|did not match|server rendered|Minified React error #4(18|19|2[0-5])/i.test(c.text)).map((c) => c.text);
-  const boots = LOGS.filter((l) => !(l.boot?.mode === 'render' && l.boot.recoverable.length === 0)).map((l) => String(JSON.stringify(l.boot)).slice(0, 160));
+  const boots = LOGS.filter((l) => !(l.boot?.mode === 'hydrate' && l.boot.recoverable.length === 0)).map((l) => String(JSON.stringify(l.boot)).slice(0, 160));
   R.ok(hyd.length === 0 && boots.length === 0, `no hydration warning and nothing recovered on any of ${LOGS.length} loads`, [...hyd, ...boots].slice(0, 2).join(' | '));
 });
 

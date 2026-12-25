@@ -14,9 +14,9 @@
  * data alone is ~13.3 kB gzip. A static import would make all seven other
  * tabs pay for prose they never render, which is the defect p4·M3 recorded
  * against `pages/future/data.ts` and declined to fix only because another PR
- * owned the file. `views/index.tsx` makes the identical argument for the ten
- * mempool view engines, and `verify-bundle.mjs:2288` records that a route's
- * closure EXCLUDES dynamicImports for exactly that reason — so this is the
+ * owned the file. `views/protocols.tsx` makes the identical argument for the
+ * simulators, and `verify-bundle.mjs` records that a route's closure
+ * EXCLUDES dynamicImports for exactly that reason — so this is the
  * repo's established shape for "one page, N alternative panes", not a new one.
  *
  * FOUR DEVIATIONS FROM THE MOCKUP, all resolved toward the repo and all

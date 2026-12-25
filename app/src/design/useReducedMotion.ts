@@ -1,10 +1,9 @@
 // design/useReducedMotion.ts — the canonical prefers-reduced-motion hook.
 //
-// Promoted from mempool/useRibbonGlide.ts:26-42, which was the SSR-safe
-// implementation among the four near-duplicates this repo carried at v6.0.2
-// (the others: mempool/useDragPan.ts, and inline matchMedia checks in
+// Promoted from the one SSR-safe implementation among the near-duplicates that
+// this repo carried at v6.0.2 (inline matchMedia checks in
 // protocols/metaphors.tsx / protocols/lighthouse.tsx / pages/future/
-// FutureMini.tsx / pages/markets/charts.tsx).
+// FutureMini.tsx / pages/markets/charts.tsx, and two on the mempool page).
 //
 // v6.1.3: that consolidation is DONE — every one of those call sites now
 // reads through this hook, and verify-chartkit.mjs gates against ad-hoc

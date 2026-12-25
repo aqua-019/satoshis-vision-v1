@@ -270,10 +270,12 @@ export async function boot(name) {
   ({ browser, engine } = await launchChromium());
   R.info(`engine: ${engine} · base ${BASE}`);
 }
-export const LOGS = [];   // every ?mm=1 load, for §11
+export const LOGS = [];   // every load of the page, for §11
 
-/** `before`: what is done with the page before it is asked for. */
-export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
+/** Until the page runs by its own script, which asks for the pool's list at once. The static file has every box and button before that, and a press on one is lost. */
+export const running = (page) => page.waitForFunction(() => window.__rq.some(([u]) => u === '/api/xmr/mempool/queue'), null, { timeout: 15_000 });
+/** `before`: what is done with the page before it is asked for. `mm: false`: another page of the site. */
+export async function open(w, { qs = '', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const log = { qs, reqs: [], console: [], errors: [] };
@@ -302,6 +304,7 @@ export async function open(w, { qs = '?mm=1', width = 1440, height = 900, reduce
     LOGS.push(log);
     const close = ctx.close.bind(ctx);
     ctx.close = async () => { log.boot ??= await page.evaluate(() => window.__XMR_BOOT__).catch(() => null); await close(); };
+    await running(page);
   }
   return { ctx, page, log };
 }

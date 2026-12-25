@@ -21,7 +21,7 @@
 //   §3 SCROLL, ON ALL THREE SCROLLERS. This is the substance of D0726 and the
 //      reason it needed a hook rather than a one-liner: `.art` is
 //      `height:100vh; overflow:hidden`, so above 768px the DOCUMENT never
-//      scrolls — `main.main` does, and on /mempool `.mp-canvas-scroll` is a
+//      scrolls — `main.main` does, and the mempool page (`[data-mm-root]`) is a
 //      third, independent scroller. The two `window.scrollTo(0, 0)` calls this
 //      work deleted were no-ops on every desktop for exactly that reason. Each
 //      of the three is exercised where it is the real scroller.
@@ -40,10 +40,10 @@
 // SCROLL EXTENTS ARE MEASURED, NOT ASSUMED. This sandbox reaches no live data,
 // so pages boot to their skeletons and several are SHORTER than they are in
 // production: at 1440, `/monero` (the overview tab) has zero scrollable
-// overflow, and at 1440x900 the mempool canvas has 327px — less than the 400px
-// this gate wants to park at. The scenarios below therefore start on surfaces
-// that are genuinely scrollable in THIS environment (`/monero/tech`, 931px;
-// `/live/mempool` at 1440x800, 427px) and each one asserts up front that its
+// overflow — less than the 400px this gate wants to park at. The scenarios
+// below therefore start on surfaces that are genuinely scrollable in THIS
+// environment (`/monero/tech`, 931px; `/live/mempool` at 1440x800, whose static
+// page is as high as the live one) and each one asserts up front that its
 // target really did reach 400. A restore test that silently ran against an
 // unscrollable element would pass forever and prove nothing.
 
@@ -99,14 +99,14 @@ const scrollTops = (page) =>
   page.evaluate(() => {
     const de = document.scrollingElement;
     const m = document.querySelector('main.main');
-    const c = document.querySelector('.mp-canvas-scroll');
+    const p = document.querySelector('[data-mm-root]');
     return {
       doc: de ? de.scrollTop : null,
       main: m ? m.scrollTop : null,
-      canvas: c ? c.scrollTop : null,
+      mempool: p ? p.scrollTop : null,
       docMax: de ? de.scrollHeight - de.clientHeight : null,
       mainMax: m ? m.scrollHeight - m.clientHeight : null,
-      canvasMax: c ? c.scrollHeight - c.clientHeight : null,
+      mempoolMax: p ? p.scrollHeight - p.clientHeight : null,
     };
   });
 
@@ -317,24 +317,20 @@ R.group('── §3a · main.main (the desktop scroller) at 1440 ─────
   await page.context().close();
 }
 
-R.group('── §3b · .mp-canvas-scroll (mempool pan box) at 1440 ─────────');
+R.group('── §3b · the mempool page (its own scroller) at 1440 ─────────');
 {
-  /* V7-02 — SAME SCROLLER, SAME 400, NEW VEHICLE. This ran on ?v=terminal at
-   * 1440x900, because Terminal overflowed ~525px where Classic overflowed
-   * ~355. Terminal is gone, and with the switcher row gone the pan box is
-   * 54px TALLER, so Classic at 1440x900 overflows 327px (measured) — short of
-   * the park depth. 100px less window height restores it (427px measured) and
-   * keeps every number below exactly as it was. */
+  /* The page is a scroller of its own inside `.main--fluid`, which does not
+   * scroll, and Back has to restore that one. */
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 800 } })).newPage();
 
   await open(page, Routes.LIVE_MEMPOOL);
   await page.waitForTimeout(SETTLE * 2);
   const extent = await scrollTops(page);
-  R.ok((extent.canvasMax ?? 0) >= 400, `.mp-canvas-scroll is scrollable past 400 on /live/mempool at 1440x800 (max ${extent.canvasMax})`);
+  R.ok((extent.mempoolMax ?? 0) >= 400, `the mempool page is scrollable past 400 at 1440x800 (max ${extent.mempoolMax})`);
 
-  await parkScroll(page, '.mp-canvas-scroll', 400);
+  await parkScroll(page, '[data-mm-root]', 400);
   const parked = await scrollTops(page);
-  R.ok(Math.abs((parked.canvas ?? -1) - 400) <= TOL, `parked .mp-canvas-scroll at 400 (got ${parked.canvas})`);
+  R.ok(Math.abs((parked.mempool ?? -1) - 400) <= TOL, `parked the mempool page at 400 (got ${parked.mempool})`);
 
   // Navigate to Markets using keyboard navigation through dropdown
   const navItem = page.locator('button.navitem').first();
@@ -348,18 +344,18 @@ R.group('── §3b · .mp-canvas-scroll (mempool pan box) at 1440 ────
   const away = await scrollTops(page);
   const awayPath = await page.evaluate(() => location.pathname);
   R.ok(awayPath === Routes.LIVE_MARKETS, `nav link changed pathname to ${Routes.LIVE_MARKETS} (got ${awayPath})`);
-  R.ok(away.canvas === null, 'the pan box is gone on /markets (nothing to compare against)');
+  R.ok(away.mempool === null, 'the mempool page is gone on /markets (nothing to compare against)');
   R.ok(away.main === 0, `/markets opens at the top (main.main ${away.main})`);
 
   await page.goBack();
   await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MEMPOOL, null, { timeout: 15000 }));
-  await soft(page.waitForSelector('.mp-canvas-scroll', { timeout: 15000 }));
+  await soft(page.waitForSelector('[data-mm-root]', { timeout: 15000 }));
   await page.waitForTimeout(SETTLE * 2);
   const back = await scrollTops(page);
   const backPath = await page.evaluate(() => location.pathname);
   const dec = await navDebug(page);
   R.ok(backPath === Routes.LIVE_MEMPOOL, `Back restored pathname to ${Routes.LIVE_MEMPOOL} (got ${backPath})`);
-  R.ok(Math.abs((back.canvas ?? -1) - 400) <= TOL, `Back restores .mp-canvas-scroll to 400 ±${TOL} (got ${back.canvas})`);
+  R.ok(Math.abs((back.mempool ?? -1) - 400) <= TOL, `Back restores the mempool page to 400 ±${TOL} (got ${back.mempool})`);
   R.ok(dec?.decision === 'restore', `decision="${dec?.decision}" (expected "restore")`);
 
   await page.context().close();
@@ -449,9 +445,9 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
  * present first, ?v changed, ?block= survived the change, exactly one history
  * entry pushed, Back returned to the route, Back restored the previous view.
  * The switcher and `?v=` writes are gone, so every one of them lost its
- * subject. `?block=` surviving its own arrival is still asserted, by
- * verify-tracking §8c, and `?v=<removed id>&block=` opening the block by
- * verify-memviews. */
+ * subject. What an address with `?block=` opens is held by verify-mm-insp, and
+ * that `?v=` of a removed view opens the page, with the block that stands beside
+ * it, by verify-mm. */
 
 R.group('── §4b · ?range= replaces, and 30D writes no param ───────────');
 {

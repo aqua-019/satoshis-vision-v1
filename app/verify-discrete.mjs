@@ -4,17 +4,14 @@
 // instant flip, and one grid gained a stagger cascade. All three are easy to
 // half-break in ways nothing else in this repo would notice:
 //
-//   1. RETIRED IN V7-02 with the mempool view switcher it measured. Kept
-//      below as the record of what §1/§2 proved. The view switcher
-//      (styles.css, `.mp-switcher__list`) transitioned `display` with
-//      `allow-discrete`. The asymmetry is the
-//      whole point — per css-transitions-2 a discrete `display` transition
-//      flips at 0% when the TO value is not `none` and at 100% when it is —
-//      so OPENING must stay instant while CLOSING is held for the duration.
-//      Break the first half and verify-memviews.mjs scenario 5 (which clicks
-//      the trigger and queries `#mp-view-list button` in the SAME evaluate)
-//      finds an empty list. Break the second half and the exit silently
-//      reverts to what it was before this work: nothing.
+//   1. RETIRED IN V7-02 with the list it measured, which transitioned
+//      `display` with `allow-discrete`. The asymmetry is the whole point — per
+//      css-transitions-2 a discrete `display` transition flips at 0% when the
+//      TO value is not `none` and at 100% when it is — so OPENING must stay
+//      instant while CLOSING is held for the duration. Break the first half
+//      and whoever opens the list and reads it in the same frame finds it
+//      empty. Break the second half and the exit silently reverts to what it
+//      was before this work: nothing.
 //
 //   2. V6Modal.tsx now keeps an internal `present` flag so the dialog can
 //      play an exit before unmounting. The observable consequence is that
@@ -144,12 +141,10 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
 }
 
 /* ── 1, 2 · RETIRED IN V7-02 ────────────────────────────────────────────────
- * Seventeen assertions on the mempool view switcher's list: allow-discrete
- * declared, instant open, a real opacity tween on entry, the same-evaluate
- * button lookup verify-memviews used, a held-open exit that completes (§1),
- * and the reduced-motion twins — instant both ways, no fade, the views still
- * listed (§2). The switcher is gone with the nine views it chose between;
- * the dialog's entry/exit (§3/§4) and the card cascade (§5) remain. */
+ * Seventeen assertions on a list that is gone: allow-discrete declared,
+ * instant open, a real opacity tween on entry, a held-open exit that completes
+ * (§1), and the reduced-motion twins (§2). The dialog's entry/exit (§3/§4) and
+ * the card cascade (§5) remain. */
 
 /* ── 3 · V6Modal exit frame ──────────────────────────────────────────────── */
 {
@@ -309,9 +304,9 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
   // would keep the opacity/transform half while `display` flips instantly:
   // the list would vanish on the first frame and then fade an invisible box.
   //
-  // V7-02: the two assertions that checked this on `.mp-switcher__list` — the
-  // only rule that ever used allow-discrete — went with the switcher. The
-  // longhand ban below still guards the property for any future use.
+  // V7-02: the two assertions that checked this on the only rule that ever used
+  // allow-discrete went with that rule. The longhand ban below still guards the
+  // property for any future use.
   ok(!/transition-behavior\s*:/.test(css),
     '6 · no standalone `transition-behavior:` longhand — that would survive independently and split the fallback');
 

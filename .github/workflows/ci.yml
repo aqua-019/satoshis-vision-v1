@@ -128,7 +128,7 @@ jobs:
           if-no-files-found: error
 
       # Offline gates only — no browser, no network. The Playwright gates
-      # (verify-tiers-dom, verify-glide, verify-allreal-dom, …) need a built
+      # (verify-tiers-dom, verify-shell, verify-allreal-dom, …) need a built
       # preview server and are still run by hand; see app/README.md.
       - name: "Gate: tiered polling contract"
         if: always()
@@ -266,19 +266,14 @@ jobs:
         if: always()
         run: node verify-confirmations.mjs
 
-      - name: "Gate: tx detail mappers"
-        if: always()
-        run: node verify-txdetail.mjs
-
       - name: "Gate: future feed cache"
         if: always()
         run: node verify-feedcache.mjs
 
   verify_shard:
-    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 49
-    # since V7-02 retired verify-fit (45 from verify:e2e + mobile, perf-runtime,
-    # tracking, memstats)
-    # across 5 parallel shards balanced from run 49558857800 (35m2s -> ~8–10m).
+    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 48
+    # (46 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
+    # balanced from the measured time of each.
     # Single source of truth: app/scripts/ci-shards.mjs, pinned by verify-shards.mjs
     # in verify:static so no gate or flag can be dropped silently.
     name: hardening shard ${{ matrix.shard }}
@@ -330,7 +325,7 @@ jobs:
       - name: Run hardening shard ${{ matrix.shard }}
         run: node scripts/run-shard.mjs ${{ matrix.shard }}
 
-      # verify-vitals runs in shard 5 (paired with verify-perf and verify-cls) and
+      # verify-vitals runs in shard 5 (paired with verify-perf) and
       # stamps measurements into app/.perf/. Only shard 5 uploads this artifact.
       - name: Upload measured vitals
         if: ${{ always() && matrix.shard == 5 }}

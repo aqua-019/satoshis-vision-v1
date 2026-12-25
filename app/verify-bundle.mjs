@@ -38,7 +38,7 @@
 // a naive dist/assets/* glob would measure them and mean nothing.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { gzipSync, brotliCompressSync, constants as ZC } from 'node:zlib';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
@@ -164,7 +164,7 @@ function staticClosure(fileName) {
  */
 const PAGE_MODULE = {
   '/': null,
-  '/live/mempool': 'src/pages/MempoolPage.tsx',
+  '/live/mempool': 'src/moneromempool/mm.tsx',
   '/live/markets': 'src/pages/MarketsPage.tsx',
   '/live/markets/thesis': 'src/pages/markets/MarketsThesisPage.tsx',
   '/live/network': 'src/pages/NetworkPage.tsx',
@@ -182,10 +182,19 @@ const PAGE_MODULE = {
   '/about/terms': 'src/pages/TermsPage.tsx',
 };
 
-/** Rollup leaves facadeModuleId null when a chunk is not a pure facade —
- *  MempoolPage is one such today. Fall back to the chunk NAME, which Vite
- *  derives from the module basename, and let the caller assert exactly one
- *  match either way. */
+/* The transaction's path is no page of scripts/routes.mjs, because its id is unbounded, and it has a
+ * first load all the same. What it opens is read from App.tsx: its element, that one's component, and
+ * the module that this comes from. A form that is not found here names no chunk, and §5 is red. */
+const TX_PATH = '/live/mempool/tx/:txid';
+const PATHS = [...ROUTES, TX_PATH];
+const inApp = (rx) => readFileSync(join(APP, 'src/App.tsx'), 'utf8').match(rx)?.[1];
+const TX_ELEMENT = inApp(/<Route path=\{`\$\{R\.LIVE_MEMPOOL\}\/tx\/:txid`\}\s+element=\{(\w+)\}/);
+const TX_COMPONENT = inApp(new RegExp(`const ${TX_ELEMENT}\\s*= <(\\w+)`));
+PAGE_MODULE[TX_PATH] = `src/${inApp(new RegExp(`const ${TX_COMPONENT}\\s*= lazyRoute\\(.*import\\("@/([^"]+)"\\)`))}.tsx`;
+
+/** Rollup leaves facadeModuleId null when a chunk is not a pure facade. Fall
+ *  back to the chunk NAME, which Vite derives from the module basename, and let
+ *  the caller assert exactly one match either way. */
 function chunksFor(moduleId) {
   const byFacade = graph.chunks.filter((c) => c.facadeModuleId === moduleId);
   if (byFacade.length) return byFacade;
@@ -329,13 +338,7 @@ const BUDGETS = {
      whose own comment two lines up says it deliberately runs ~2.5% where the
      JS ceilings run ~10%. 0.23% is tighter than the case that argument was
      written for. 18,557 × 1.025 = 19,021 -> 19,000, margin 443 — the same
-     method and almost exactly the ~447 p3·13 recorded.
-     THE +373 IS ONE BLOCK PLUS ONE LINE. p4·M8's phone composition is ~30
-     selectors in styles.css and 11 in styles-legibility.css; the single
-     `.mem-tbl__r { display: contents }` that fixes the transposed table on all
-     ten views, in both states it renders in, costs a handful of bytes. Comments
-     are free (Vite minifies the production sheet), so the long arguments in
-     both sheets cost 0 B. */
+     method and almost exactly the ~447 p3·13 recorded. */
   /* p4·M11 RAISE, 19,500 -> 21,700, and it is the largest single cssGz raise
      in this file's history — said out loud rather than buried, because the
      arithmetic was done BEFORE the first rule was written, which is the only
@@ -359,7 +362,10 @@ const BUDGETS = {
   // V7-02 (the mempool cut): LOWERED 21_700 -> 20_500. Built 20,081 against the
   //   base's 21,374 (-1,293 B gzip: the switcher, zoom, fit and nine views' rule
   //   blocks). The base ran a 326 B margin; 20,500 keeps at least that (419).
-  cssGz: 20_500,        // p4·M11 (before V7-02): 21_700, built 21,105 on the FINAL tree, margin 595 (2.8%).
+  // MM-6b (Classic and the old transaction page went): LOWERED 20_500 -> 19_250. Built
+  //   18,760 against the base's 20,087 (-1,327 B gzip: their rules). The base ran a
+  //   413 B margin; 19,250 keeps at least that (490).
+  cssGz: 19_250,        // p4·M11 (before V7-02): 21_700, built 21,105 on the FINAL tree, margin 595 (2.8%).
   //   RED-THEN-GREEN: 19,011 against the old 19,000 — over by ELEVEN BYTES.
   //   Raised to built + ~2.5%, which is the proportion this budget's own note
   //   below says it is deliberately run at (the JS ceilings run ~10%), and the
@@ -754,7 +760,7 @@ const BUDGETS = {
      to restore. */
   // -08 (hydrateRoot / D1911): raised 1_329_500 -> 1_331_250 (measured 1,331,074 B raw, +1,699 B vs f41498c)
   // -08 (preloadCurrentRoute): raised 1_331_250 -> 1_331_500 (measured 1,331,402 B raw, +328 B eager entry delta)
-  // -09 (Classic + Reactor tracking, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
+  // -09 (tracking in two mempool views, §3.7; Aqua approved): raised 1_331_500 -> 1_332_500 (measured 1,332,481 B raw, +985 B vs c489819)
   // -11 (route fold + X8): raised 1_333_000 -> 1_334_250 (measured 1,334,169 B raw, +1,207 B vs a7e9520; Aqua approved)
   // -12 (follow-ups): raised 1_334_250 -> 1_335_000 (measured 1,334,910 B raw, +741 B vs 506b102; Aqua approved)
   // -14 (V7-00b degraded-200 readers): raised 1_335_000 -> 1_335_750 (measured 1,335,496 B raw; Aqua approved)
@@ -765,7 +771,9 @@ const BUDGETS = {
   //   WITH lazyJsRaw by the same 1,750 so the 268,500 gap holds. Measured 1,091,392 B
   //   raw on the merged tree (Node 22), margin 1,358. The growth is main's: the pool
   //   wording of #258 and #262 and the null guards of #260.
-  totalJsRaw: 1_092_750,
+  // MM-6b: LOWERED 1_092_750 -> 1_020_250, moved WITH lazyJsRaw by the same 72,500 so the
+  //   268,500 gap holds. Built 1,017,892 against the base's 1,091,582 (-73,690 B raw).
+  totalJsRaw: 1_020_250,
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -927,211 +935,8 @@ const BUDGETS = {
   // lazyJsRaw — the population totalJsRaw's docstring was really describing:
   // "we shipped 200 kB of lazy code nobody has opened yet".
   //
-  // RAISED 720,000 -> 736,000 in p2·7, and the raise is LOUD BY DESIGN: this
-  // ceiling is meant to fire once per new view and be re-set deliberately, not
-  // sized once to cover a roadmap nobody has built yet.
-  //
-  // MEASURED, both endpoints, built-to-built (1887edc -> this tree):
-  //
-  //     lazyJsRaw   711,561  ->  733,772    +22,211
-  //
-  // and every byte of that delta is attributed, because one of the four terms
-  // is a chunk NOBODY WROTE:
-  //
-  //     orbital        (new view chunk)     +21,729
-  //     useMemCanvas   (new SHARED chunk)    +2,763
-  //     sediment                             -2,546
-  //     index/mapDeps  (one more lazy entry)   +265
-  //     -------------------------------------------
-  //                                         +22,211
-  //
-  // THE SHARED-CHUNK SPLIT IS THE PART WORTH READING. `useMemCanvas.ts` had
-  // exactly ONE consumer (sediment) and therefore rode inside sediment's chunk.
-  // Orbital is the second consumer, so Rollup hoisted it out into a chunk of
-  // its own: sediment got 2,546 B lighter and 2,763 B appeared somewhere new.
-  // Net cost of the hoist is +217 B, but a reader diffing per-chunk sizes sees
-  // a view they did not touch move by 2.5 kB — which is exactly the shape that
-  // gets misread as "the build is non-deterministic" or, worse, as a stale
-  // dist/. It is neither, and it was confirmed by rebuilding 1887edc's own tree
-  // in place (60 chunks, 711,561) rather than by quoting a previous report. The
-  // FIRST view to share a module with an existing view will always look like
-  // this; the next three will not, because the hoist has already happened.
-  //
-  // Budget 736,000, so the margin is 2,228 B — deliberately under one view and
-  // over one shared-chunk re-split, which is the only churn that has ever moved
-  // this number without a view being added.
-  //
-  // IT WILL FIRE AGAIN, FOUR MORE TIMES, AND IT SHOULD. Mean view chunk across
-  // the seven now shipped is 24,343 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · sediment 24,831 · bridge 28,318 ·
-  // terminal 35,969). Relay, Abyss, Circuit and Pulse remain: 4 x 24,343
-  // projects to ~831,144, which is 95,144 B over this ceiling. Raising it to
-  // cover them now would buy silence for the whole roadmap and cost the one
-  // signal this line exists to give.
-  //
-  // NAMED, NOT FIXED, AND OUT OF THIS PR'S SCOPE: `totalJsRaw` is 995,164
-  // against 1,000,000 on this build — 4,836 B of headroom, less than a fifth of
-  // one view. The next view crosses it. That is a separate budget with a
-  // separate subject (see its own note above, including why its docstring
-  // already overstates what it detects), and it is recorded here so its firing
-  // is expected rather than surprising.
-  //
-  // ── RAISED 736,000 -> 759,000 in p2·8 (Abyss). SECOND of the four firings
-  //    the paragraph above said were coming, and the prediction one paragraph
-  //    further down came true in the same build: `totalJsRaw` crossed too ──
-  //
-  // MEASURED, both endpoints, built-to-built (b8b6be6 -> this tree, same
-  // checkout, `git stash` between the two builds so nothing else could differ):
-  //
-  //     lazyJsRaw   733,233  ->  756,809    +23,576
-  //
-  // and every byte of that delta is attributed:
-  //
-  //     abyss          (new view chunk)      +23,443
-  //     index/mapDeps  (one more lazy entry)    +133
-  //     -------------------------------------------
-  //                                          +23,576
-  //
-  // A CLEAN TWO-TERM DELTA, and the absence of a third term is the interesting
-  // part. p2·7's raise had FOUR terms because `useMemCanvas.ts` gained its
-  // second consumer and Rollup hoisted it into a shared chunk, moving sediment
-  // by −2,546 B in a PR that never touched sediment. That hoist has already
-  // happened, so Abyss — a third consumer of an ALREADY-SHARED module — costs
-  // nothing beyond its own chunk. Confirmed rather than assumed: all seven
-  // pre-existing view chunks are BYTE-IDENTICAL across the two builds
-  // (reactor 19,204 · classic 19,163 · constellation 21,187 · orbital 21,729 ·
-  // sediment 24,831 · bridge 28,318 · terminal 35,969), as are mem-stats,
-  // mempool-shared and useMemCanvas. The note above predicted exactly this
-  // ("the next three will not"), and this is the first of the three.
-  //
-  // Budget 759,000, so the margin is 2,191 B — same sizing rule as last time,
-  // deliberately under one view and over one shared-chunk re-split.
-  //
-  // IT WILL FIRE AGAIN, THREE MORE TIMES, AND IT SHOULD. Mean view chunk across
-  // the EIGHT now shipped is 24,230 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · terminal 35,969 — recounted, not carried forward from the
-  // seven-view figure of 24,343). Relay, Circuit and Pulse remain: 3 x 24,230
-  // projects to ~829,499, which is 70,499 B over this ceiling.
-  //
-  // ── RAISED 759,000 -> 790,000 in p2·9 (Pulse). THIRD of the four firings the
-  //    p2·7 note predicted, and the second consecutive clean two-term delta ──
-  //
-  // MEASURED, both endpoints, built-to-built (fe4b999 -> this tree, same
-  // checkout, `git stash -u` between the two builds so nothing else could
-  // differ), and RE-MEASURED after the last src edit rather than carried from
-  // the first build — see the near-miss note at the end of this block:
-  //
-  //     lazyJsRaw   756,809  ->  787,894    +31,085
-  //
-  // and every byte of that delta is attributed, PAIRED BY MULTIPLICITY rather
-  // than by stripped basename, because TWO chunks reduce to the stem `index`
-  // (see the note at :420) and a basename-keyed diff silently pairs the wrong
-  // two:
-  //
-  //     pulse          (new view chunk)      +30,952
-  //     index/mapDeps  (one more lazy entry)    +133
-  //     -------------------------------------------
-  //                                          +31,085
-  //
-  // The `index` stem's two chunks pair 1,926 -> 2,059 (+133, LAZY, the mapDeps
-  // table) and 98,947 -> 99,030 (+83, EAGER, the mempool-meta row). The eager
-  // term is the +83 that shows up in `eagerJsRaw` below and is NOT part of this
-  // delta; splitting them is exactly what the multiplicity pairing buys.
-  //
-  // Confirmed rather than assumed: all EIGHT pre-existing view chunks are
-  // BYTE-IDENTICAL across the two builds (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · terminal 35,969), as are mem-stats, mempool-shared and
-  // useMemCanvas. Pulse is a FOURTH consumer of the already-hoisted
-  // useMemCanvas chunk, so it costs nothing beyond its own — the p2·7 note
-  // predicted "the next three will not" and this is the second of the three.
-  //
-  // Budget 790,000, so the margin is 2,106 B — same sizing rule as the last
-  // two, deliberately under one view and over one shared-chunk re-split.
-  //
-  // IT WILL FIRE AGAIN, TWICE MORE, AND IT SHOULD. Mean view chunk across the
-  // NINE now shipped is 24,977 (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · pulse 30,952 · terminal 35,969 — RECOUNTED, not carried
-  // forward from the eight-view figure of 24,230; the mean rose because Pulse
-  // is the second-largest chunk in the set). Relay and Circuit remain: 2 x
-  // 24,977 projects to ~837,848, which is 47,848 B over this ceiling.
-  //
-  // WHAT REMAINS HONESTLY UNCERTAIN: Circuit is specified (spec:142-143) and
-  // will land. Relay is PARKED — its own brief records that the public
-  // restricted-RPC cascade exposes no peer topology, so it either ships as
-  // protocol illustration or stays behind a "Soon" treatment, and neither
-  // shape's chunk size is predictable from this mean. The projection above is
-  // therefore a floor for Circuit and a guess for Relay.
-  //
-  // THE NEAR-MISS THIS RAISE INHERITED, recorded because it is now a rule: p2·8
-  // measured its delta, wrote its ceilings from it, and then landed three more
-  // rounds of render-driven fixes — so both comments would have shipped
-  // describing a tree that no longer existed. This raise was re-measured after
-  // the LAST src edit (the roll-out guards in pulse-instruments.tsx), and the
-  // reds below were re-demonstrated on that same final tree rather than quoted
-  // from the first build. The first build here read 787,256; the final one
-  // reads 787,894, a 638 B drift that would have sat inside the margin and
-  // never shown itself.
-  // ── RAISED 790,000 -> 820,000 in p2·10 (Circuit). FOURTH of the four firings
-  //    the p2·7 note predicted, and the third consecutive clean two-term delta.
-  //    The prediction is now SPENT: this is the last one it named ──
-  //
-  // MEASURED, both endpoints, built-to-built — and by a DIFFERENT method from
-  // the last three, deliberately. The baseline (d388754) was built in an
-  // ISOLATED `git worktree` with its own dist/ and its own node_modules rather
-  // than by stashing in place, so the two builds could not read each other's
-  // artifacts. `git stash -u` is correct and was used three times; it is also
-  // one command away from the shared-dist race this file's siblings record,
-  // because a clean `git status` is not a clean SUBJECT while dist/ still holds
-  // the other tree's output. A worktree makes that class impossible instead of
-  // avoided.
-  //
-  //     lazyJsRaw   787,894  ->  817,281    +29,387
-  //
-  // and every byte of that delta is attributed, PAIRED BY MULTIPLICITY rather
-  // than by stripped basename, because TWO chunks reduce to the stem `index`
-  // (see the note at :420) and a basename-keyed diff silently pairs the wrong
-  // two:
-  //
-  //     circuit        (new view chunk)      +29,241
-  //     index/mapDeps  (one more lazy entry)    +146
-  //     -------------------------------------------
-  //                                          +29,387
-  //
-  // The `index` stem's two chunks pair 2,059 -> 2,205 (+146, LAZY, the mapDeps
-  // table) and 99,030 -> 99,111 (+81, EAGER, the mempool-meta row). The eager
-  // term is NOT part of this delta; splitting them is exactly what the
-  // multiplicity pairing buys, and this is the SECOND consecutive release in
-  // which the two chunks moved by different amounts — it has stopped being a
-  // hypothetical hazard and become the ordinary case.
-  //
-  // Confirmed rather than assumed: all NINE pre-existing view chunks are
-  // BYTE-IDENTICAL across the two builds (classic 19,163 · reactor 19,204 ·
-  // constellation 21,187 · orbital 21,729 · abyss 23,443 · sediment 24,831 ·
-  // bridge 28,318 · pulse 30,952 · terminal 35,969), as are mem-stats,
-  // mempool-shared and useMemCanvas — 3 chunks moved of 65. Circuit is a FIFTH
-  // consumer of the already-hoisted useMemCanvas chunk, so it costs nothing
-  // beyond its own.
-  //
-  // Budget 820,000, so the margin is 2,719 B — same sizing rule as the last
-  // three, deliberately under one view and over one shared-chunk re-split.
-  //
-  // AND THE PROJECTION COLLAPSES HERE, WHICH IS WORTH MORE THAN THE NUMBER.
-  // Mean view chunk across the TEN now shipped is 25,404 (classic 19,163 ·
-  // reactor 19,204 · constellation 21,187 · orbital 21,729 · abyss 23,443 ·
-  // sediment 24,831 · bridge 28,318 · circuit 29,241 · pulse 30,952 · terminal
-  // 35,969 — RECOUNTED, not carried forward from the nine-view figure of
-  // 24,977; span 19,163–35,969). Every previous note here projected "N views
-  // remain × the mean". ONLY RELAY REMAINS, AND NO MEAN PROJECTS IT: its own
-  // brief records that the public restricted-RPC cascade exposes no peer
-  // topology, so it either ships as protocol illustration or stays behind the
-  // "Soon" treatment NetworkPage's peer panel uses, and those two shapes differ
-  // by more than the span of this whole set. It is also PARKED, so there is no
-  // date to project to. The honest successor to the projection line is one
-  // sentence: this ceiling will fire once more if Relay ever ships, by an
-  // amount nobody can estimate today, and until then it should not move.
+  // p2·7 to p2·10 raised it from 720,000 to 820,000, once for each new mempool
+  // view. Those views are gone (V7-02, MM-6b), and their bytes with them.
   //
   // p3·12: 820,000 -> 831,000. Built 828,425, margin 2,575.
   //
@@ -1159,7 +964,7 @@ const BUDGETS = {
   //     reactor          +10  ┐
   //     mem-stats         +5  │ four more movers with no source change
   //     MoneroPage        +2  │
-  //     mempool-shared    -5  ┘
+  //     the views' own    -5  ┘
   //                  ────────
   //     TOTAL        +11,970   == 1,091,277 - 1,079,307, exactly
   //
@@ -1454,16 +1259,7 @@ const BUDGETS = {
      a second round-trip that no route's first load pays for. */
   /* p4·M8 RAISE, 982,000 -> 986,000, ALSO UNCROSSED and for the same stated
      reason: built 981,923 leaves 77 B, which is 0.008% — an identifier rename
-     would red it. The delta is +2,367 and it is ENTIRELY LAZY, paired per stem
-     against an ISOLATED `git worktree` build of 1ba3923 with its own dist/ and
-     node_modules: `classic` 19,163 -> 20,852 (+1,689) · `mempool` 7,054 ->
-     7,629 (+575) · `tx` 30,344 -> 30,447 (+103) = +2,367, which IS
-     `totalJsRaw`'s whole delta too. RESIDUAL ZERO on both halves.
-     72 of 75 stems SIZE-IDENTICAL. The EAGER entry is BYTE-IDENTICAL at 101,533
-     — this release adds no eager byte at all, which is what a change confined
-     to one lazy view and one lazy shared component should read as. Chunk count
-     76 = 76, nothing minted: `useLadderAnchor.ts` is a new module but every one
-     of its importers is already inside classic's chunk group. */
+     would red it. */
   /* p4·M11 RAISE, 1,001,000 -> 1,044,000. The whole delta is ONE MINTED CHUNK
      plus its wiring, and it is attributable to residual ZERO: paired per chunk
      STEM by multiset against an ISOLATED git-worktree build of 9847dfe, 75 of
@@ -1499,11 +1295,14 @@ const BUDGETS = {
   //   margin; 822,500 keeps at least that (429).
   // XMRIRISH-20261222-35 (the second sync of main): RAISED 822_500 -> 824_250. Measured
   //   823,806 B raw on the merged tree (Node 22), margin 444. Same cause as totalJsRaw.
-  lazyJsRaw: 824_250,
+  // MM-6b: LOWERED 824_250 -> 751_750. Built 750,637 against the base's 823,322 (-72,685 B
+  //   raw): the chunks named at CHUNK_COUNT. The base ran a 928 B margin; 751,750 keeps at
+  //   least that (1,113).
+  lazyJsRaw: 751_750,
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
-  //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + classic
+  //   the untouched 8dc7a56 build: SectionSheet 0 -> 1,147 (minted) + a view
   //   +228 (the tier footer's spans) + V6Modal +65 (the optional variant prop)
   //   = +1,440, which IS this budget's whole delta. 72 of 76 slots are
   //   size-identical. The stem is taken with the LAST -<8 chars>.js stripped:
@@ -1709,20 +1508,12 @@ const ROUTE_BUDGET_GZ = {
                                      //  reasoning and same ~10% rule. This row IS the eager
                                      //  closure (2 chunks: entry + vendor), so it tracks that
                                      //  ceiling +1,000 rather than moving independently.
-  '/live/mempool':          104_500, // V7-02: LOWERED 107,000 -> 104,500. Built 100,473 against the
-                                     //  base's 103,143 (-2,670 B gzip: the switcher, zoom and fit code
-                                     //  left MempoolPage's chunk). The base ran 3,857 B of margin;
-                                     //  104,500 keeps at least that (4,027).
-                                     // (before V7-02) 106,038 — p4·M10 RE-BASELINED FROM A BUILD OF THE BASE (cabab9c),
-                                     //  the merge of #209. This row read `96,835` from p4·M6b onward
-                                     //  while p4·M9b MEASURED 105,787 on its own base and recorded it
-                                     //  in the LOG rather than here, and then shipped 106,038 — so
-                                     //  the figure beside the ceiling was 9,203 B stale on the
-                                     //  tightest row on the board. TRUE MARGIN: 962 B (0.9%), not
-                                     //  the ~10,000 the old comment implied. The row two lines down
-                                     //  records the same defect against itself (`95,817` stale by
-                                     //  7,879); this is that defect on the route this repo calls
-                                     //  its flagship. Re-derive from `--measure`, never copy.
+  '/live/mempool':          177_500, // MM-6b: RAISED 104,500 -> 177,500, once, with the page that took
+                                     //  this address. Built 173,261, margin 4,239; Classic's was
+                                     //  101,118. The page is one script, and all of it is here: 83,056 B
+                                     //  that MM_BUDGET below holds, on top of what every page loads.
+  [TX_PATH]:                177_500, // The same page, 173,261. A ceiling of its own, so the day that this
+                                     //  path opens something else, this row measures that.
   '/live/markets':          121_000, // 117,803 — p3·13: 112,000 -> 121,000 (margin 3,197).
                                      // The route gained a chunk: `timeline` (12,973 B raw), the
                                      // annotation data, now shared with /learn rather than living
@@ -2183,11 +1974,9 @@ const ROUTE_BUDGET_GZ = {
 //    consecutive briefs because it only fires at the top of the band ──
 //
 // Measured: 64 at d388754, 65 on this tree. Every net-new view adds EXACTLY
-// one chunk — `views/index.tsx` binds each engine through its own
-// `React.lazy(() => import("@/mempool/<id>"))`, and that file's own docblock
-// records why the map is written out rather than derived (a template literal
-// would collapse the engines into one glob chunk and undo v6.0.8's
-// splitting). So a per-view chunk is the strategy working, which is precisely
+// one chunk — the registry bound each engine through its own `React.lazy`
+// import, written out rather than derived (a template literal would collapse
+// the engines into one glob chunk and undo v6.0.8's splitting). So a per-view chunk is the strategy working, which is precisely
 // the "feature, not a manualChunks accident" case this check's comment
 // distinguishes — and it is the same call the v6.1.8 note above made.
 //
@@ -2409,30 +2198,31 @@ const ROUTE_BUDGET_GZ = {
      the nine view engines   abyss · bridge · circuit · constellation · orbital ·
                              pulse · reactor · sediment · terminal
      five more stems         charts · histogram · useFeedEvents · useMemCanvas ·
-                             useRibbonGlide. Not all were the views' alone:
-                             useRibbonGlide is still used by Classic, and
-                             charts.tsx by the network, markets and Monero
-                             pages — with the views' imports gone Rollup
-                             folded each into a surviving chunk rather than
-                             minting a shared one (charts.tsx now sits in a
-                             PanelBoundary chunk).
+                             a hook of the ribbon's. Not all were the views'
+                             alone: charts.tsx is the network, markets and
+                             Monero pages' too — with the views' imports gone
+                             Rollup folded each into a surviving chunk rather
+                             than minting a shared one (charts.tsx now sits in
+                             a PanelBoundary chunk).
    §5 also asserts, by facade module, that no chunk for a removed view ships. */
-const CHUNK_COUNT = 66;
+/* MM-6b — RE-CENTRED 66 -> 58, the band's width untouched. The build measures 58 against
+   the base's 67 (bb1896f), and each of the nine that left can be named: `classic`,
+   `mempool-shared`, `mem-stats`, `live-detail`, `tx-detail`, `MempoolPage` and
+   `MempoolTxPage` with their sources; and two shared ones, `PanelBoundary` and `index`
+   (the registry of the views), which Rollup folded into chunks that stay. None arrived. */
+const CHUNK_COUNT = 58;
 const CHUNK_BAND = 4;
 
-/* ── MM-1 (XMRIRISH-20261221-24) · THE MONEROMEMPOOL WORKSHOP IS CARVED OUT ──
- * `/live/mempool?mm=1` renders the V7 MoneroMempool page from ONE lazy chunk
- * with ONE stylesheet of its own. The handoff forbids raising any existing
- * ceiling and gives the new chunk its own, at its measured size plus 15%;
- * measured on the base, the aggregates had ~350 B (lazyJsRaw), ~1,679 B
- * (totalJsRaw) and ~400 B (cssGz) of room against a chunk of ~27 kB raw and a
- * sheet of ~3 kB gzip. So the workshop's files are taken OUT of totalJsRaw,
- * lazyJsRaw and cssGz and held to their own three ceilings below — and only
- * after asserting that they are exactly one JS chunk and one sheet, that the
- * chunk is a dynamic entry outside the eager closure and outside every
- * route's static closure, and that no prerendered page links the sheet. A
- * file that fails any of those is NOT carved out: it stays in the aggregates,
- * where it reds them. The chunk count is NOT carved: the chunk is real.
+/* ── MM-1 (XMRIRISH-20261221-24) · THE MEMPOOL PAGE'S FILES ARE CARVED OUT ──
+ * `/live/mempool` is ONE lazy chunk with ONE stylesheet of its own, and both
+ * are held to their own three ceilings below, each its measured size plus 15%.
+ * So they are taken OUT of totalJsRaw, lazyJsRaw and cssGz — and only after
+ * asserting that they are exactly one JS chunk and one sheet, that the chunk is
+ * a dynamic entry outside the eager closure, that no other route's static
+ * closure contains it, and that no other prerendered page links the sheet
+ * (until MM-6b, when the page took its address, none did at all). A file that
+ * fails any of those is NOT carved out: it stays in the aggregates, where it
+ * reds them. The chunk count is NOT carved: the chunk is real.
  *
  * Measured on the final MM-5b tree (XMRIRISH-20261223-40: the pictures of a transaction,
  * and a block's weights and payouts, joined the same chunk and the same sheet; Node 22,
@@ -2444,6 +2234,8 @@ const CHUNK_BAND = 4;
  * MM-6a (XMRIRISH-20261224-43: the addresses, the whole record of a transaction, the locks):
  * raw 230,378 · gzip 82,842, and 10,580 for the sheet. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
+const MM_ROUTE = '/live/mempool';
+const MM_PATHS = [MM_ROUTE, TX_PATH];
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
   jsRaw: 250_048,
@@ -2465,13 +2257,13 @@ const mmLinked = (() => {
     for (const d of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, d.name);
       if (d.isDirectory()) walk(p);
-      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(p);
+      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(relative(DIST, p).split(sep).join('/'));
     }
   })(DIST);
   return hits;
 })();
-const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.length === 0;
-const mmCssOk = mmCssFiles.length === 1 && mmLinked.length === 0;
+const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.join() === MM_PATHS.join();
+const mmCssOk = mmCssFiles.length === 1 && mmLinked.join() === `${MM_ROUTE.slice(1)}/index.html`;
 const MM_JS = new Set(mmJsOk ? [mmJsFile] : []);
 const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
 const siteJs = jsFiles.filter((f) => !MM_JS.has(f));
@@ -2498,8 +2290,8 @@ const eagerBr = sum(eagerJs, 'br');
  * budgeted against what it actually costs a reader. */
 const eagerRaw = sum(eagerJs, 'raw') + INFLATE;
 const lazyRaw = sum(siteJs.filter((f) => !EAGER.has(f)), 'raw') + INFLATE;
-/* MM-1: the workshop's own three readings, each with `+ INFLATE` for the same
- * reason as the three above. */
+/* MM-1: the mempool page's own three readings, each with `+ INFLATE` for the
+ * same reason as the three above. */
 const mmJsRaw = sum([...MM_JS], 'raw') + INFLATE;
 const mmJsGz = sum([...MM_JS], 'gz') + INFLATE;
 const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
@@ -2514,7 +2306,7 @@ R.info(`totalJsRaw     ${kb(totalJsRaw)}    ${kb(BUDGETS.totalJsRaw)}   ${pct(to
 R.info(`eagerJsRaw     ${kb(eagerRaw)}    ${kb(BUDGETS.eagerJsRaw)}   ${pct(eagerRaw, BUDGETS.eagerJsRaw)}`);
 R.info(`lazyJsRaw      ${kb(lazyRaw)}    ${kb(BUDGETS.lazyJsRaw)}   ${pct(lazyRaw, BUDGETS.lazyJsRaw)}`);
 R.info(`  eager chunks: ${eagerJs.join(', ')}`);
-R.info(`  MM-1 workshop, carved out of the three rows above: ${[...MM_JS, ...MM_CSS].join(', ') || 'none'}`);
+R.info(`  the mempool page, carved out of the three rows above: ${[...MM_JS, ...MM_CSS].join(', ') || 'none'}`);
 R.info(`mmJsRaw        ${kb(mmJsRaw)}    ${kb(MM_BUDGET.jsRaw)}   ${pct(mmJsRaw, MM_BUDGET.jsRaw)}`);
 R.info(`mmJsGz         ${kb(mmJsGz)}    ${kb(MM_BUDGET.jsGz)}   ${pct(mmJsGz, MM_BUDGET.jsGz)}`);
 R.info(`mmCssGz        ${kb(mmCssGz)}    ${kb(MM_BUDGET.cssGz)}   ${pct(mmCssGz, MM_BUDGET.cssGz)}`);
@@ -2528,14 +2320,12 @@ R.info(`  css raw ${cssRaw} → gzip ${cssGz} (source across 5 sheets: 254,399)`
 R.group('2 · per-route first load (gzip) — EAGER ∪ the route chunk\'s static closure');
 R.info('A shared chunk is counted once per route and so appears in many rows.');
 R.info('Do NOT sum this column — totalJsRaw above is the non-double-counted number.');
-// ONE since V7-02 (it read TEN, and six before that): `grep -c 'id: "'
-// src/views/mempool-meta.ts`. Printed on every run, so keep it true.
-R.info('dynamicImports are EXCLUDED: /mempool\'s one view engine (Classic) is a second');
+R.info('dynamicImports are EXCLUDED: a tab of /monero or a simulator of /learn/sim is a second');
 R.info('round-trip, and folding them in would show a cost no visitor pays.');
 
 const routeMeasured = {};
 const routeProblems = [];
-for (const route of ROUTES) {
+for (const route of PATHS) {
   if (!(route in PAGE_MODULE)) {
     routeProblems.push(`${route} has no PAGE_MODULE entry`);
     continue;
@@ -2576,22 +2366,22 @@ R.ok(totalJsRaw <= BUDGETS.totalJsRaw,
   `total JS ${totalJsRaw} B raw ≤ ${BUDGETS.totalJsRaw} (backstop, not a calibration check)`,
   'lazy code still ships; this is the drift detector for code nobody has opened yet');
 
-R.group('3b · MM-1 · the MoneroMempool workshop chunk, carved out of the rows above');
+R.group('3b · MM-1 · the mempool page\'s chunk and stylesheet, carved out of the rows above');
 R.ok(mmJsChunks.length === 1,
   `exactly one chunk has ${MM_FACADE} as its facade (${mmJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
-  'the carve-out names ONE chunk by its facade module; none or several means the door no longer has a chunk of its own');
+  'the carve-out names ONE chunk by its facade module; none or several means the page no longer has a chunk of its own');
 R.ok(mmJsChunks.length === 1 && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile),
   'that chunk is a dynamic entry and outside the eager closure',
-  'a workshop chunk in the eager closure would be paid by every visitor on every route');
-R.ok(mmJsFile !== null && mmRouteHits.length === 0,
-  'no route\'s static closure contains it (it loads only behind ?mm=1)',
-  `statically reached from: ${mmRouteHits.join(', ')}`);
+  'the mempool page in the eager closure would be paid by every visitor on every route');
+R.ok(mmJsFile !== null && mmRouteHits.join() === MM_PATHS.join(),
+  `${MM_ROUTE} and the transaction's path are the only ones whose static closure contains it`,
+  `statically reached from: ${mmRouteHits.join(', ') || 'none'}`);
 R.ok(mmCssFiles.length === 1,
-  `exactly one stylesheet is the workshop's own (${mmCssFiles.join(', ') || 'none'})`,
+  `exactly one stylesheet is the page's own (${mmCssFiles.join(', ') || 'none'})`,
   'its page CSS ships with its chunk; none means it leaked into the site sheet, several means it split');
-R.ok(mmCssFiles.length === 1 && mmLinked.length === 0,
-  'no prerendered page links that stylesheet (it is not render-blocking anywhere)',
-  `linked from: ${mmLinked.join(', ')}`);
+R.ok(mmCssOk,
+  `${MM_ROUTE} is the only prerendered page that links that stylesheet (it is render-blocking nowhere else)`,
+  `linked from: ${mmLinked.join(', ') || 'none'}`);
 R.ok(mmJsOk && mmJsRaw <= MM_BUDGET.jsRaw,
   `MoneroMempool JS ${mmJsRaw} B raw ≤ ${MM_BUDGET.jsRaw}`,
   'its own ceiling, the measured size + 15% (handoff XMRIRISH-20261221-24); raising it is a deliberate commit, never this one');
@@ -2608,7 +2398,7 @@ R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,
   'vite.config.ts leaves chunkSizeWarningLimit unset so this assertion and Vite\'s warning agree');
 
 R.group('4 · per-route ceilings');
-for (const route of ROUTES) {
+for (const route of PATHS) {
   if (!(route in routeMeasured)) continue;
   const gz = routeMeasured[route];
   const budget = ROUTE_BUDGET_GZ[route];
@@ -2624,10 +2414,10 @@ for (const route of ROUTES) {
  * chunks that no longer correspond to each other. */
 R.group('5 · the map still describes this build');
 R.ok(routeProblems.length === 0,
-  `every route in scripts/routes.mjs maps to exactly one chunk (${ROUTES.length} routes)`,
+  `every route in scripts/routes.mjs, and the transaction's path, maps to exactly one chunk (${PATHS.length} of them)`,
   routeProblems.join(' · '));
 
-const unknown = Object.keys(PAGE_MODULE).filter((r) => !ROUTES.includes(r));
+const unknown = Object.keys(PAGE_MODULE).filter((r) => !PATHS.includes(r));
 R.ok(unknown.length === 0,
   'PAGE_MODULE names no route that scripts/routes.mjs has dropped',
   `stale: ${unknown.join(', ')}`);
@@ -2636,24 +2426,25 @@ R.ok(Math.abs(jsFiles.length - CHUNK_COUNT) <= CHUNK_BAND,
   `chunk count ${jsFiles.length} within ${CHUNK_COUNT}±${CHUNK_BAND}`,
   'a count that moves this far is usually a manualChunks accident, not a feature');
 
-/* V7-02 · no chunk for a removed mempool view ships. Checked by FACADE MODULE
+/* V7-02 · no chunk for a removed mempool view ships, Classic and the two old
+ * pages among them since MM-6b. Checked by FACADE MODULE
  * (the view's own file) and by chunk NAME, because either alone has a hole: a
  * view file kept and imported statically by another chunk has no facade, and
  * a renamed file keeps a chunk under a new name. The control comes first —
- * Classic's chunk exists, is a dynamic entry, and is found by the same
+ * the mempool page's chunk exists, is a dynamic entry, and is found by the same
  * predicate — so an empty graph cannot pass the absences. */
 {
   const REMOVED_VIEWS = ['reactor', 'bridge', 'sediment', 'constellation', 'orbital',
-                         'abyss', 'pulse', 'circuit', 'terminal'];
-  // facadeModuleId is REPO-RELATIVE here (`src/mempool/classic.tsx`, as
+                         'abyss', 'pulse', 'circuit', 'terminal', 'classic', 'MempoolPage', 'MempoolTxPage'];
+  // facadeModuleId is REPO-RELATIVE here (`src/moneromempool/mm.tsx`, as
   // PAGE_MODULE's own keys assume). The first draft required a leading `/`,
   // matched nothing, and the control below went red on it — which is the
   // control doing its job: without it the absence would have passed vacuously.
   const viewFacade = (c, id) => typeof c.facadeModuleId === 'string'
-    && new RegExp(`(^|/)src/mempool/${id}\\.tsx$`).test(c.facadeModuleId.replace(/\\/g, '/'));
-  const classicChunks = graph.chunks.filter((c) => viewFacade(c, 'classic'));
-  R.ok(classicChunks.length === 1 && classicChunks[0].isDynamicEntry,
-    `V7-02 control: Classic ships as exactly one lazy view chunk (${classicChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+    && new RegExp(`(^|/)src/(mempool|moneromempool|pages)/${id}\\.tsx$`).test(c.facadeModuleId.replace(/\\/g, '/'));
+  const pageChunks = graph.chunks.filter((c) => viewFacade(c, 'mm'));
+  R.ok(pageChunks.length === 1 && pageChunks[0].isDynamicEntry,
+    `V7-02 control: the mempool page ships as exactly one lazy chunk (${pageChunks.map((c) => c.fileName).join(', ') || 'none'})`,
     'the predicate below finds nothing if facadeModuleId stopped carrying the view file');
   const byFacade = graph.chunks.filter((c) => REMOVED_VIEWS.some((id) => viewFacade(c, id)));
   const byName = graph.chunks.filter((c) => REMOVED_VIEWS.includes(c.name));

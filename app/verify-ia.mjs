@@ -50,8 +50,8 @@ let appNavigates = [];
 
 /**
  * Strip `//` and block comments, preserving length and newlines.
- * Matches verify-memshell.mjs approach: code legitimately names its own
- * banned patterns in documentation, so naive substring must not match comments.
+ * Code legitimately names its own banned patterns in documentation, so a naive
+ * substring must not match comments.
  */
 function stripComments(src) {
   let out = '';
@@ -206,10 +206,10 @@ try {
       spaCatchAll === undefined ? 'no SPA catch-all rewrite (X8 real 404s active)' : `SPA catch-all still present: ${spaCatchAll.source}`);
 
     const txRewrite = vercelJsonContent.rewrites.find(
-      r => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'
+      r => r.source === '/live/mempool/tx/:txid' && r.destination === '/live/mempool/index.html'
     );
     R.ok(txRewrite !== undefined,
-      txRewrite ? 'explicit dynamic tx rewrite /live/mempool/tx/:txid -> /index.html exists' : 'missing /live/mempool/tx/:txid -> /index.html rewrite');
+      txRewrite ? 'explicit dynamic tx rewrite /live/mempool/tx/:txid -> /live/mempool/index.html exists' : 'missing /live/mempool/tx/:txid -> /live/mempool/index.html rewrite');
 
     const apiRewrite = vercelJsonContent.rewrites.find(
       r => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'
@@ -554,37 +554,14 @@ try {
  * text side is an independent witness: it keeps biting if the derivation is
  * ever bypassed.
  *
- * The instrument (`/\{\s*id:\s*"([a-z]+)"/g` over the registry source) is the
- * one already used by verify-memviews, verify-tracking, verify-memstats,
- * verify-memperf, verify-memshell and verify-nav. Comments are stripped
- * first, which those six do not all do — this file's own prose names view ids
- * in exactly the shape the regex matches.
  */
-R.group('§7b · the mempool view registry: bound, and named by no nav leaf (V7-02)');
+R.group('§7b · the mempool has one page, and no nav leaf names a view of it (V7-02)');
 
 try {
-  const metaSrc = stripComments(
-    readFileSync(join(__dirname, 'src', 'views', 'mempool-meta.ts'), 'utf8'),
-  );
-  const registryIds = [...metaSrc.matchAll(/\{\s*id:\s*"([a-z]+)"/g)].map((m) => m[1]);
-
-  /* NON-VACUITY FLOOR, first and load-bearing. Every assertion below compares
-   * against `registryIds`. At length 0 the two set-difference checks are
-   * VACUOUSLY TRUE (no id is missing from a list nobody named) and the count
-   * check would demand ia declare "0 views" — so a parse failure would either
-   * pass silently or fail for a reason that misdescribes itself. */
-  R.ok(registryIds.length > 0,
-    registryIds.length > 0
-      ? `registry parses ${registryIds.length} view ids: ${registryIds.join(', ')}`
-      : 'parsed NO ids from src/views/mempool-meta.ts — the instrument is pointed at the wrong file or the literals changed shape');
-
   const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
 
-  /* Under Model C, Mempool is a direct link with no dropdown columns — the 10
-   * ?v= view leaves moved out of IA dropdown menus into MEMPOOL_VIEW_COL for
-   * ⌘K and this registry check. Assert both halves: zero ?v= dropdown columns
-   * remain in IA, and MEMPOOL_VIEW_COL agrees with views/mempool-meta.ts. */
+  /* Under Model C, Mempool is a direct link with no dropdown columns. */
   const menuViewCols = IA.flatMap((s) => s.cols || [])
     .filter((c) => (c.items || []).some((i) => i.p && i.p.includes('?v=')));
   R.ok(menuViewCols.length === 0,
@@ -602,9 +579,9 @@ try {
    * sheet and the ⌘K palette all read — links a `?v=` or carries the label of
    * a removed view. (verify-palette asserts the same absence in the running
    * palette; verify-nojs in the no-JS document.) The nine views' labels are a
-   * literal here on purpose: the registry no longer knows them. Bridge's shipped
-   * label was 'Ops Bridge' (base mempool-meta.ts), so both spellings are listed
-   * — the match is exact, and a leftover "Ops Bridge" leaf must not pass. */
+   * literal here on purpose: nothing in src/ knows them any more. Bridge's shipped
+   * label was 'Ops Bridge', so both spellings are listed — the match is exact,
+   * and a leftover "Ops Bridge" leaf must not pass. */
   const REMOVED_VIEW_LABELS = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
   const allLeaves = IA.flatMap((s) => (s.cols || []).flatMap((c) => (c.items || []).map((i) => ({ ...i, h: c.h, sec: s.key }))));
   const viewLeaves = allLeaves.filter((i) =>
@@ -617,24 +594,6 @@ try {
     'MEMPOOL_VIEW_COL' in iaModule
       ? 'V7-02 · nav/ia.ts still exports MEMPOOL_VIEW_COL — the per-view ⌘K column is back'
       : 'V7-02 · nav/ia.ts exports no MEMPOOL_VIEW_COL — ⌘K has no per-view column to read');
-
-  /* The third leg: the component binding. mempool-meta.ts declares WHICH views
-   * exist; views/index.tsx binds a lazy component to each. TypeScript already
-   * pins these together via `Record<MempoolViewId, ViewComponent>`, but that is
-   * a compile-time check that only runs when tsc does — and a `Record<string,
-   * …>` would silently switch it off. A view with metadata and no component
-   * renders as a crash, not as a 404, so it is worth a runtime witness too. */
-  const regSrc = stripComments(
-    readFileSync(join(__dirname, 'src', 'views', 'index.tsx'), 'utf8'),
-  );
-  const boundIds = [...regSrc.matchAll(/([a-z]+):\s*lazyView\(/g)].map((m) => m[1]);
-  const sorted = (a) => [...a].sort().join(',');
-  R.ok(boundIds.length > 0 && sorted(boundIds) === sorted(registryIds),
-    boundIds.length === 0
-      ? 'parsed NO lazyView bindings from views/index.tsx'
-      : sorted(boundIds) === sorted(registryIds)
-        ? `views/index.tsx binds a component to each of the ${boundIds.length} registered ids`
-        : `binding mismatch — registry: ${sorted(registryIds)} | bound: ${sorted(boundIds)}`);
 } catch (e) {
   /* A FAIL, never a skip — same reasoning as §7's catch, three sections up. */
   R.ok(false, `§7b could not run — ${e.message}`);

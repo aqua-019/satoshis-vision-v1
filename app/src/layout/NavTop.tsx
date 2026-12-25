@@ -75,8 +75,7 @@ const HOVER_CLOSE_MS = 220;
 
 /** `useLayoutEffect` warns under renderToString (scripts/prerender.mjs runs
  *  this component on the server for the no-JS HTML) — same shape as
- *  routes/useRouteChrome.ts:124 / mempool/useRibbonGlide.ts:45, copied rather
- *  than shared for the same reason those two don't share it either. */
+ *  routes/useRouteChrome.ts:124, copied rather than shared. */
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 function noscriptLabel(p: string): string {

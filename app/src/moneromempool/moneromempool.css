@@ -109,6 +109,32 @@
   background: var(--t3);
 }
 
+/* ── room for what an answer brings ────────────────────────────────────────
+   The longest that these words get to lies unseen in the same place, so that they have
+   its lines from the first paint on, at any width. */
+.mm .mm-hold {
+  display: grid;
+}
+.mm .mm-hold::before {
+  visibility: hidden;
+}
+.mm .mm-hold::before,
+.mm .mm-hold > * {
+  grid-area: 1 / 1;
+}
+.mm .mm-s.mm-hold::before {
+  content: "1234.5 KB · first seen here 59 m+ ago · read in part";
+}
+.mm .mm-note.mm-hold::before {
+  content: "the pool read failed · pool list 59 s old";
+}
+.mm .mm-fig.mm-hold::before {
+  content: "3,700,124 · 1 grain ≈ 100 B · 12,345 grains";
+}
+.mm .mm-foot .mm-hold::before {
+  content: "1234.5 KB of 300.0 KB median · 412% full · 1,234 pending · 123 in the next block";
+}
+
 /* ── the vitals strip ──────────────────────────────────────────────────────
    Laid out by the width the page HAS (container queries, below), not the
    viewport's. */
@@ -146,6 +172,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 5px;
+  min-height: 20.7px; /* in both of its faces */
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -447,6 +474,19 @@
   letter-spacing: 0.04em;
   text-transform: none;
 }
+/* the chain's five sources take two lines here, and what the head has to say stands after the last */
+@container mm (max-width: 417.98px) {
+  .mm .mm-hd--chain {
+    row-gap: 4px;
+  }
+  .mm .mm-hd--chain > .mm-t {
+    flex-basis: 100%;
+    margin-bottom: 6px;
+  }
+  .mm .mm-hd--chain > .mm-srcs {
+    display: contents;
+  }
+}
 .mm .mm-gl {
   font: 12px/1.5 var(--fm);
   color: var(--i35);
@@ -458,7 +498,7 @@
   display: flex;
   align-items: flex-end;
   gap: 14px;
-  overflow-x: auto;
+  overflow-x: scroll; /* its bar is there before the mined blocks are */
   overflow-y: hidden;
   padding: 12px 4px 96px 2px;
   scrollbar-width: thin;
@@ -819,20 +859,30 @@
   box-shadow: inset 0 0 0 2px var(--trk);
 }
 
-/* dividers */
+/* dividers: `now` is as high as the one that comes with the tenth block */
 .mm .mm-dv {
   align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
   gap: 6px;
   padding: 0 1px 18px;
 }
+.mm .mm-dv::before {
+  grid-area: 1 / 1 / 3;
+  margin-bottom: 6px;
+  content: "unlock · 10 conf";
+  visibility: hidden;
+}
 .mm .mm-rule {
-  flex: 1;
+  grid-area: 2 / 1;
   border-left: 1px dashed var(--i35);
 }
 .mm .mm-cap {
+  grid-area: 1 / 1;
+}
+.mm .mm-cap,
+.mm .mm-dv::before {
   font: 12px var(--fm);
   letter-spacing: 0.14em;
   color: var(--i60);
@@ -894,7 +944,12 @@
 .mm .mm-fc span {
   color: var(--i50);
 }
+/* as high as the cells that take its place */
 .mm .mm-fc-words {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  max-width: none;
   font: 12px/1.5 var(--fm);
   color: var(--i60);
   padding: 8px 10px;
@@ -1109,10 +1164,11 @@
   gap: 4px 10px;
   margin-left: auto;
 }
-/* one width whatever it says: the head's height and the place of the switch do not depend on the word */
+/* one width and height whatever it says, also nothing: the head's height and the place of the switch do not depend on the word */
 .mm .mm-word {
   width: 37ch;
   max-width: 100%;
+  min-height: 16px;
 }
 .mm .mm-proj .mm-rt {
   margin-left: 0;
@@ -1261,6 +1317,23 @@
 .mm .mm-foot b {
   color: var(--tx);
   font-weight: 500;
+}
+/* As wide as what is said of a failed read and as a drawing's name, so that the line breaks
+   where it will. An unseen word and no min-width: the site takes those away
+   from everything under .main at 768px and less. */
+.mm .mm-foot > [data-mm-f]::before {
+  display: block;
+  height: 0;
+  visibility: hidden;
+}
+.mm .mm-foot > [data-mm-f="queue"]::before {
+  content: "the pool read failed · pool list 59 s old";
+}
+.mm .mm-foot > [data-mm-f="hash"]::before {
+  content: "draw 01234567";
+}
+.mm .mm-foot > [data-mm-f="hash"] {
+  text-align: right;
 }
 .mm .mm-cap-w {
   height: 8px;
@@ -2280,6 +2353,10 @@
   font: 12px/1.6 var(--fm);
   word-break: break-all;
 }
+/* the block's is not read yet */
+.mm .mm-hash:empty {
+  min-height: 43px;
+}
 .mm .mm-hash b {
   color: var(--tx);
   font-weight: 500;
@@ -2434,6 +2511,10 @@
   margin-top: 6px;
   color: var(--i50);
   font: 12px/1.5 var(--fm);
+}
+/* its two lines of words get as long as this with the answers, and the pictures below them stay where they are */
+.mm .mm-k4 + .mm-why {
+  min-height: 39px;
 }
 .mm .mm-sl b {
   color: var(--tx);
@@ -2929,6 +3010,12 @@
   min-height: 18px;
 }
 @container mi (max-width: 400px) {
+  .mm .mm-sl {
+    min-height: 36px;
+  }
+  .mm .mm-k4 + .mm-why {
+    min-height: 58.5px;
+  }
   .mm .mm-kv > div {
     grid-template-columns: 104px minmax(0, 1fr);
   }
@@ -3003,6 +3090,12 @@
     width: 480px;
     border-radius: 0;
     box-shadow: inset 1px 0 0 var(--ln2);
+  }
+}
+/* the static page has the column at rest at any width */
+@media (max-width: 1699.98px) {
+  .mm .mm-insp[data-mm-insp="rest"] {
+    display: none;
   }
 }
 
@@ -3409,6 +3502,9 @@
   }
   .mm .mm-fc {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .mm .mm-fc-words {
+    min-height: 85px;
   }
 }
 /* no keys to name */

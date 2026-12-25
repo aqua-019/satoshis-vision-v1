@@ -347,7 +347,7 @@ export function Copy({ text, label = "copy", what, done = "copied", refused = "t
   };
   React.useEffect(() => {
     if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), 4_000);
+    const t = window.setTimeout(() => setSaid((s) => (s === said ? null : s)), 4_000);
     return () => clearTimeout(t);
   }, [said]);
   return (

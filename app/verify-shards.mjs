@@ -8,7 +8,7 @@
  * from `.github/workflows/ci.yml`. And that `scripts/verify-all.mjs` names every
  * gate in `api/_tests/` (XMRIRISH-20261224-41).
  *
- * Wired into `npm run verify:static` (25 → 26 gates). Offline, no browser.
+ * Wired into `npm run verify:static`. Offline, no browser.
  * Run: node verify-shards.mjs
  */
 
@@ -22,21 +22,18 @@ const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, '..');
 const R = makeReporter('verify-shards');
 
-// V7-02: `verify:fit` left this list with verify-fit.mjs, retired with the
-// fit-to-view wrapper it measured.
 const EXTRA_SCRIPTS = [
   'verify:mobile',
   'verify:perf-runtime',
-  'verify:tracking',
-  'verify:memstats',
 ];
 
-const HEAVY_TOP5 = [
-  'node verify-memviews.mjs',
-  'node verify-tracking.mjs',
-  'node verify-memphone.mjs',
+/** One of the longest gates for each shard: two of them together would make it the last to finish. */
+const ANCHORS = [
+  'node verify-mm.mjs',
+  'node verify-mm-insp.mjs',
+  'node verify-cls.mjs',
   'node verify-hydrate.mjs',
-  'node verify-vitals.mjs',
+  'node verify-coldboot.mjs',
 ];
 
 function normalizeCmd(cmd) {
@@ -93,8 +90,8 @@ export function auditShards({ shards, expectedInvocations, appDir, vitalsShard =
     vitalsList.includes('node verify-perf.mjs');
   const vitalsLast = vitalsList[vitalsList.length - 1] === 'node verify-vitals.mjs';
 
-  const top5Shards = HEAVY_TOP5.map((g) => seen.get(g)).filter(Boolean);
-  const top5Separated = top5Shards.length === HEAVY_TOP5.length && new Set(top5Shards).size === HEAVY_TOP5.length;
+  const anchorShards = ANCHORS.map((g) => seen.get(g)).filter(Boolean);
+  const anchorsApart = anchorShards.length === ANCHORS.length && new Set(anchorShards).size === ANCHORS.length;
 
   const ok =
     emptyShards.length === 0 &&
@@ -105,7 +102,7 @@ export function auditShards({ shards, expectedInvocations, appDir, vitalsShard =
     extra.length === 0 &&
     vitalsPerfPaired &&
     vitalsLast &&
-    top5Separated;
+    anchorsApart;
 
   return {
     ok,
@@ -119,22 +116,22 @@ export function auditShards({ shards, expectedInvocations, appDir, vitalsShard =
     extra,
     vitalsPerfPaired,
     vitalsLast,
-    top5Separated,
+    anchorsApart,
   };
 }
 
-// ── §1 · shard inventory equals verify:e2e + 4 standalone gates ──────────
-R.group('§1 · shard lists cover verify:e2e + 4 standalone gates with exact args');
+// ── §1 · shard inventory equals verify:e2e + 2 standalone gates ──────────
+R.group('§1 · shard lists cover verify:e2e + 2 standalone gates with exact args');
 const pkg = JSON.parse(readFileSync(join(APP_DIR, 'package.json'), 'utf8'));
 const expected = expectedInvocationsFromPkg(pkg);
 const res = auditShards({ shards: CI_SHARDS, expectedInvocations: expected, appDir: APP_DIR, vitalsShard: VITALS_SHARD });
 
 R.ok(CI_SHARDS.length >= 4 && CI_SHARDS.length <= 5,
   `shard count is 4 or 5 (got ${CI_SHARDS.length})`);
-// V7-02: 50 → 49, the one gate retired (verify-fit); the floor still sits ON
-// the measured inventory, so losing any further gate without a recount reds.
-R.ok(expected.length >= 49,
-  `expected hardening gate floor >= 49 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
+// The floor sits ON the measured inventory, so losing any gate without a recount
+// reds. (MM-6b: 54 → 48, the six that went with the old mempool page.)
+R.ok(expected.length >= 48,
+  `expected hardening gate floor >= 48 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
 R.ok(res.emptyShards.length === 0,
   'every shard is non-empty',
   res.emptyShards.join(', '));
@@ -157,8 +154,8 @@ R.ok(CI_SHARDS.flat().includes('node verify-redirects.mjs --live'),
   'flag preservation: `node verify-redirects.mjs --live` retains its --live flag');
 R.ok(res.vitalsPerfPaired && res.vitalsLast,
   `verify-vitals and verify-perf share shard ${VITALS_SHARD}, with verify-vitals last`);
-R.ok(res.top5Separated,
-  'the 5 heaviest gates (memviews, tracking, memphone, hydrate, vitals) sit in distinct shards');
+R.ok(res.anchorsApart,
+  'the 5 anchors (mm, mm-insp, cls, hydrate, coldboot) sit in distinct shards');
 
 // ── §2 · workflow parity in .github/workflows/ci.yml ─────────────────────
 R.group('§2 · .github/workflows/ci.yml matches CI_SHARDS and keeps required check name');

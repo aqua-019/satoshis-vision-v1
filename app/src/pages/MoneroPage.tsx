@@ -42,10 +42,10 @@ import { BottomLineTab } from "./monero/BottomLineTab";
    other tab is a static import and stays one: they are small. This one carries
    seven sourced briefs (~13.3 kB gzip of data alone) onto a route whose gzip
    margin was 1,138 B when it was written, so a static import would charge all
-   seven other tabs for prose they never render. `views/index.tsx` makes the
-   same argument for the ten mempool view engines, and verify-bundle.mjs:2288
-   records that a route's closure EXCLUDES dynamicImports for exactly this
-   shape. See ThesisTab.tsx's header for the full arithmetic. */
+   seven other tabs for prose they never render. `views/protocols.tsx` makes
+   the same argument for the simulators, and verify-bundle.mjs records that a
+   route's closure EXCLUDES dynamicImports for exactly this shape. See
+   ThesisTab.tsx's header for the full arithmetic. */
 const ThesisTab = React.lazy(() =>
   import("./monero/ThesisTab").then((m) => ({ default: m.ThesisTab })),
 );
@@ -83,8 +83,8 @@ export function MoneroPage() {
     case "comparison": content = <VsBitcoinTab {...tabProps} />; break;
     case "attacks":    content = <AttacksTab {...tabProps} />; break;
     case "thesis":
-      // The fallback reserves height for the same reason MempoolPage.tsx:248
-      // does: a short placeholder swapped for a tall tab is a layout shift.
+      // The fallback reserves height: a short placeholder swapped for a tall
+      // tab is a layout shift.
       content = (
         <React.Suspense
           fallback={<div className="mono dim" style={{ padding: 40, minHeight: "70vh" }}>loading the thesis…</div>}

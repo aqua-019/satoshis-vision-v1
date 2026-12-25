@@ -33,7 +33,7 @@
  *   §4  the fixed bar does not occlude the end of the page
  *   §5  every route serves the same, version-free document title
  *   §6  SVG text in RENDERED space — bounded, not exempted
- *   §7  the mempool canvas pans where it should and reflows where it should
+ *   §7  the mempool page reflows and does not pan
  *   §8  320×568 — the narrowest phone still in service
  *   §9  the peers page's `our brief` control is a real 44px target
  */
@@ -441,28 +441,18 @@ R.group('§6 · SVG text in rendered space');
     'this is a bound on a known, ledgered defect — not an exemption. See the section comment.');
 }
 
-// ═══ §7 · the mempool canvas — carried forward, still unique coverage ══════
-/* Kept verbatim in intent from the pre-p4·02 file: it is the only assertion in
- * the suite that the DEFAULT mempool view reflows on a phone while a
- * fixed-size view still pans. Both halves matter and they point opposite ways,
- * which is why neither can stand alone.
- *
- * V7-02: the fixed-size half ("Terminal pans") went with Terminal, the last
- * view that pinned a width and panned. No view pans ON A PHONE now: Classic
- * reflows here, so the reflow half stands alone. Classic still overflows
- * horizontally at 1440 (natural width ~1608px in a ~1180px canvas, ~428px of
- * pan), which verify-memviews scenario 9 reports but nothing asserts — the
- * desktop pan path is unasserted (pre-existing; V7-02 handoff, §8). */
-R.group('§7 · mempool canvas — reflow where default');
+// ═══ §7 · the mempool page reflows ═════════════════════════════════════════
+/* Its cells stand in one column, and it hides what is too wide, so its own
+ * overflow is what is measured. */
+R.group('§7 · the mempool page reflows');
 {
   await page.goto(BASE + '/live/mempool', { waitUntil: 'networkidle' });
-  await page.waitForSelector('.mp-canvas-scroll');
-  const c = await page.$eval('.mp-canvas-scroll', (el) => ({
-    reflow: el.classList.contains('mp-canvas-scroll--reflow'),
+  const c = await page.$eval('[data-mm-root]', (el) => ({
     clientW: el.clientWidth, scrollW: el.scrollWidth,
+    lefts: new Set([...el.querySelectorAll('.mm-cell')].map((e) => Math.round(e.getBoundingClientRect().left))).size,
   }));
-  R.ok(c.reflow, 'Classic (the default view) opts into the reflow layer');
-  R.ok(c.scrollW - c.clientW <= 2, `Classic does not pan (${c.scrollW - c.clientW}px)`);
+  R.ok(c.lefts === 1, `the mempool page's cells stand in one column (${c.lefts})`);
+  R.ok(c.clientW > 300 && c.scrollW - c.clientW <= 2, `the mempool page does not pan (${c.scrollW - c.clientW}px)`);
 }
 await pctx.close();
 
@@ -715,6 +705,18 @@ R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
       R.ok(chromeLinks.footer.includes(aboutPath),
         `10c2 [${tag}] · persistent footer offers visible 1-tap anchor to ${aboutPath}`);
     }
+    // the tab bar stands before the end of the page: what is down there must be above it
+    const bar = await p.evaluate(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+      return [...document.querySelectorAll('.footer-tele > span')].map((e) => {
+        const b = e.getBoundingClientRect();
+        return [e.textContent.trim(), e.contains(document.elementFromPoint(b.x + b.width / 2, b.bottom - 1))];
+      });
+    });
+    await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const hidden = bar.filter(([, on]) => !on).map(([words]) => words);
+    R.ok(bar.length === 9 && hidden.length === 0,
+      `10c3 [${tag}] · at the end of the mempool page all ${bar.length} parts of its bottom bar stand above the tab bar (${hidden.length} behind it: ${hidden.join(', ') || 'none'})`);
 
     for (let si = 0; si < NAV_IA.length; si++) {
       const sec = NAV_IA[si];

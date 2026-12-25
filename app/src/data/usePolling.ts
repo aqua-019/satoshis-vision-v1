@@ -24,9 +24,9 @@
  *     unmount. This matters most over Tor, where circuits do occasionally
  *     just stop answering.
  *
- * The three hand-rolled poll loops that predate this (`useMarketHistory`,
- * `useTickers`, `mempool/live-detail`) are deliberately left alone — they have
- * their own retry semantics and are not on the chain-data path.
+ * The two hand-rolled poll loops that predate this (`useMarketHistory`,
+ * `useTickers`) are deliberately left alone — they have their own retry
+ * semantics and are not on the chain-data path.
  */
 
 import * as React from "react";

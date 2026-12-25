@@ -40,9 +40,8 @@ const DATA = readFileSync(join(__dirname, 'src', 'pages', 'future', 'data.ts'), 
 const { R: ROUTE, REDIRECTS } = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
 
 /* The five ids, PARSED from data.ts rather than typed here. A hardcoded list
- * would make this gate agree with itself instead of with the app — the
- * mempool-meta.ts idiom, and the defect p3·19 recorded when a gate compared
- * the source to itself through the DOM. */
+ * would make this gate agree with itself instead of with the app — the defect
+ * p3·19 recorded when a gate compared the source to itself through the DOM. */
 const FUTURE_SRC = (DATA.match(/export\s+const\s+FUTURE_PROTOCOLS\s*:[^=]*=\s*\[([\s\S]*?)\];/) || [])[1] || '';
 const IDS = [...FUTURE_SRC.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
 const TAGS = [...FUTURE_SRC.matchAll(/\btag:\s*"([^"]+)"/g)].map((m) => m[1]);

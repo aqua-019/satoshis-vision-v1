@@ -64,8 +64,7 @@ R.group('§0 · instrument floors — the parses everything below depends on');
 /** Strip // and block comments, preserving length — WITHOUT touching string
  *  literals. Source files legitimately NAME the patterns this gate greps for
  *  (this very file does), so a naive substring match must not read a comment
- *  as code; verify-ia and verify-memshell carry the same helper for the same
- *  reason.
+ *  as code; verify-ia carries the same helper for the same reason.
  *
  *  THE STRING-AWARENESS IS NOT DEFENSIVE — it is a measured fix. The first
  *  version of this function was verify-ia's, copied verbatim, and it blanked

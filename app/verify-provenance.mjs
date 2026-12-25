@@ -39,8 +39,7 @@ const read = (p) => { try { return readFileSync(p, "utf8"); } catch { return nul
 
 /**
  * Blank out comments, preserving length and newlines so byte offsets still map to
- * the right line numbers. Copied from verify-memshell.mjs:65 for the same reason
- * it exists there: the code this gate guards NAMES the banned patterns in its own
+ * the right line numbers: the code this gate guards NAMES the banned patterns in its own
  * documentation — provenance.tsx's header block says `fresh="live"` twice while
  * explaining why not to write it. A naive grep flags the explanation.
  */

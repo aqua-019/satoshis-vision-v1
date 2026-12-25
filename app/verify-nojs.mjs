@@ -15,7 +15,8 @@
 //
 // Run: npm run build && (node scripts/serve-dist.mjs &) && sleep 2 && node verify-nojs.mjs
 import { chromium, webkit } from 'playwright';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 // verify-lib.mjs:20 declares BASE once precisely so this is not restated.
 // Hardcoding it made this the ONE gate that ignores VERIFY_BASE, which costs
@@ -195,7 +196,7 @@ for (const [r, text] of bodies) {
 ok(new Set([...bodies.values()]).size === bodies.size,
    `no-JS: every route serves DISTINCT content (${new Set([...bodies.values()]).size}/${bodies.size} unique)`);
 
-// V7-02 · the mempool has ONE view, and the no-JS document says so.
+// V7-02 · the mempool has ONE page, and the no-JS document says so.
 // The prerendered /live/mempool used to carry the whole view switcher — its
 // trigger, its list and ten `.mp-switcher__item` buttons naming every view —
 // so a JS-off reader met nine views it could not open. V7-02 removed the nine
@@ -221,22 +222,86 @@ ok(new Set([...bodies.values()]).size === bodies.size,
       .map((a) => a.getAttribute('href') || '')
       .filter((h) => { try { return new URL(h, location.href).searchParams.has('v'); } catch { return false; } });
     return {
-      chrome: vis('.mp-chrome'), crumb: vis('.mp-chrome [aria-label="Breadcrumb"]'),
-      classic: vis('[data-mem-view="classic"]'),
+      chrome: vis('.mm-chr'), crumb: vis('.mm-chr [aria-label="Breadcrumb"]'),
+      page: vis('[data-mm-root]'),
       text: (document.getElementById('root')?.innerText || '').trim().length,
       chromeEls: [...document.querySelectorAll('.mp-switcher, .mp-switcher__trigger, .mp-switcher__list, .mp-switcher__item, #mp-view-list, .mp-zoom, .mp-zoom__btn, .mp-fit, .mp-view--fit')]
         .map((e) => e.tagName.toLowerCase() + '.' + String(e.className).split(/\s+/)[0]),
       named, vLinks,
     };
   }, REMOVED);
-  ok(m.chrome === 1 && m.crumb === 1 && m.classic === 1 && m.text > 500,
-    `no-JS · V7-02 control: /live/mempool prerenders its chrome, breadcrumb and the classic view (chrome ${m.chrome}, crumb ${m.crumb}, classic ${m.classic}, ${m.text} chars)`);
+  ok(m.chrome === 1 && m.crumb === 1 && m.page === 1 && m.text > 500,
+    `no-JS · V7-02 control: /live/mempool prerenders its chrome row, breadcrumb and the page itself (chrome ${m.chrome}, crumb ${m.crumb}, page ${m.page}, ${m.text} chars)`);
   ok(m.chromeEls.length === 0,
     `no-JS · V7-02: /live/mempool prerenders no view switcher, zoom control or fit wrapper (${m.chromeEls.length}${m.chromeEls.length ? ': ' + [...new Set(m.chromeEls)].join(', ') : ''})`);
   ok(m.named.length === 0,
     `no-JS · V7-02: no link, button or list item names a removed view (${m.named.length}${m.named.length ? ': ' + m.named.join(', ') : ''})`);
   ok(m.vLinks.length === 0,
     `no-JS · V7-02: no anchor in the /live/mempool document carries a ?v= (${m.vLinks.length}${m.vLinks.length ? ': ' + m.vLinks.slice(0, 4).join(', ') : ''})`);
+}
+
+// MM-6b · the mempool page's own static file: what stands there before any script
+// runs, or without one. `verify-redirects` §7c holds that a transaction link gets it too.
+{
+  const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
+  const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
+  const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
+  const [site, own] = sheets.get(OWN) ?? [];
+  ok(docs.length === 28 && sheets.get(OWN)?.length === 2 && /^\/assets\/mm-[^/]+\.css$/.test(own) && existsSync(DIST + own)
+    && docs.every((f) => f === OWN || (sheets.get(f).join() === site && !readFileSync(DIST + f, 'utf8').includes(own))),
+  `the mempool page's stylesheet is linked in the head of its own file, after the site's, and no other of the ${docs.length} documents names it (${own})`);
+
+  // Every number that stands in the file. Each is part of a sentence or of a scale: a figure
+  // that was read, a time or a date would be one more
+  const CONSTANT = ['= difficulty ÷ 120 s', '· 1 grain ≈ 100 B ·', 'XMR/1k wt', '1 h', '6 h', '0', '2×', '— · by the 2:00 target', '1:23', '10–90 %', '0:13–4:36', 'block heartbeat · 20 min', 'over 5 min',
+    'Dashed: the target, 2:00. Band: the mean of the last 30, —, with twice its standard error, ±—. Past five minutes a bar is brighter.', 'difficulty ÷ target, since 2014', 'the last 48 hours · UTC',
+    "What a public node keeps to itself reads hidden. The site's own node will show it in V8.", '3', '15', '60', '— since the newest block. Eight blocks of ten come between 0:13 and 4:36.'];
+  const said = await p.goto(base + '/live/mempool', { waitUntil: 'load' }).then(() => p.evaluate(() => {
+    const main = document.querySelector('main'), words = [], walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) words.push(n.nodeValue.trim());
+    for (const e of main.querySelectorAll('[aria-label], [title], [datetime], [placeholder]')) for (const a of ['aria-label', 'title', 'datetime', 'placeholder']) if (e.hasAttribute(a)) words.push(e.getAttribute(a).trim());
+    return {
+      numbers: words.filter((w) => /\d/.test(w)),
+      figures: [...main.querySelectorAll('[data-mm-fig] [data-mm-value]')].map((e) => e.textContent),
+      heading: [...main.querySelectorAll('h1')].map((e) => e.textContent),
+      cells: main.querySelectorAll('.mm-cell').length,
+      empty: [...main.querySelectorAll('.mm-cell')].filter((e) => e.innerText.trim().length < 20).length,
+    };
+  }));
+  ok(said.heading.join() === 'MoneroMempool' && said.cells === 10 && said.empty === 0 && said.figures.join() === Array(8).fill('—').join(),
+    `the file has the page's heading, its ${said.cells} cells with their words, and an em-dash for each of the strip's ${said.figures.length} figures`);
+  ok(said.numbers.join('|') === CONSTANT.join('|'), `and of numbers only the ${CONSTANT.length} that its sentences and scales have: no figure, no time, no date${said.numbers.join('|') === CONSTANT.join('|') ? '' : ` (${JSON.stringify(said.numbers.filter((x) => !CONSTANT.includes(x)))})`}`);
+
+  // the same source on another day, in the hour of another time zone, gives the same file
+  const Real = Date, ahead = (400 * 24 + 7) * 3_600_000 + 1_234_567, zone = process.env.TZ;
+  globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [Real.now() + ahead])); } static now() { return Real.now() + ahead; } };
+  process.env.TZ = 'Pacific/Auckland';
+  const { render } = await import('./dist-ssr/entry-ssr.js');
+  const log = console.error; console.error = () => {};
+  const later = await render('/live/mempool');
+  console.error = log; globalThis.Date = Real; if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  ok(later.length > 10_000 && readFileSync(DIST + OWN, 'utf8').includes(`<div id="root" data-prerender="/live/mempool">${later}</div>`), `made again 400 days later and in another time zone it is the same to the byte (${later.length} characters)`);
+
+  // Its style, and the room that its parts have: with scripts off, against the page that runs and has heard nothing yet
+  const boxes = (page) => page.evaluate(() => {
+    const o = document.querySelector('.mm').getBoundingClientRect(), shown = (e) => e.getClientRects().length > 0;
+    return {
+      at: [...document.querySelectorAll('main h1, .mm-main, .mm-vt, .mm-chr, .mm-cell, .mm-hd, .mm-it, .mm-rib, .mm-lane, .mm-asm, .mm-ves, .mm-ans, .mm-insp')].filter(shown).map((e) => { const r = e.getBoundingClientRect(); return `${e.classList[0] ?? e.tagName} ${[r.x - o.x, r.y - o.y, r.width].map((v) => Math.round(v)).join(' ')}`; }).join('|'),
+      column: shown(document.querySelector('.mm-insp') ?? document.createElement('i')),
+      ground: getComputedStyle(document.querySelector('.mm')).backgroundColor,
+    };
+  });
+  for (const [width, height] of [[390, 844], [1440, 900], [1760, 990]]) {
+    const off = await b.newContext({ viewport: { width, height }, javaScriptEnabled: false }), on = await b.newContext({ viewport: { width, height } });
+    const [still, runs] = await Promise.all([off.newPage(), on.newPage()]);
+    await runs.route('**/api/**', () => {});
+    await Promise.all([still, runs].map((page) => page.goto(base + '/live/mempool', { waitUntil: 'load' })));
+    await runs.waitForFunction(() => document.documentElement.dataset.boot === 'ok' && Object.keys(document.querySelector('.mm-vit') ?? {}).some((k) => k.startsWith('__reactFiber')));
+    const [x, y] = await Promise.all([still, runs].map(boxes));
+    ok(x.at === y.at && x.at.split('|').length > 30 && x.ground === y.ground && x.ground === 'rgb(13, 13, 15)' && x.column === y.column && x.column === (width >= 1700),
+      `at ${width} px with scripts off the page has its own style, and each of its ${x.at.split('|').length} parts stands where it does once the page runs, ${x.column ? 'with the inspector in its column' : 'without a column for the inspector'}${x.at === y.at ? '' : ` (${x.at.split('|').filter((v, i) => v !== y.at.split('|')[i]).slice(0, 4).join(', ')})`}`);
+    await Promise.all([off.close(), on.close()]);
+  }
 }
 
 await p.goto(base + '/', { waitUntil: 'load' });

@@ -77,7 +77,7 @@ export function resetResolvedChunksForTests(): void {
 // falling through to `${R.MONERO}/:tab`.
 const ROUTE_TABLE: RouteObject[] = [
   ...ROUTES.map((path) => ({ path, handle: path })),
-  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: `${R.LIVE_MEMPOOL}/tx/:txid` },
+  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: R.LIVE_MEMPOOL },
   { path: `${R.LEARN}/:tab`, handle: R.LEARN },
   { path: "/monero/future", handle: null },
   { path: `${R.MONERO}/:tab`, handle: R.MONERO },

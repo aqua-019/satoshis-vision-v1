@@ -173,11 +173,7 @@ export function InspTx({ id, from, sought, onSeek, f, titleId, onClose }: InspTx
         ) : null}
       </Hash>
       <p className="mm-why">The link names this transaction. It is made when you press, and shown nowhere before.</p>
-      {pending && f.note ? (
-        <p className="mm-note" data-mm-i="note">
-          {f.note}
-        </p>
-      ) : null}
+      <p className="mm-note mm-hold">{pending && f.note ? <span data-mm-i="note">{f.note}</span> : null}</p>
 
       <h3>confirmations · {need === Infinity ? "locked until a date" : need === unlock ? "one slot per block" : `one slot per tenth of ${fI(need)} blocks`}</h3>
       <div className="mm-slots" aria-hidden="true">

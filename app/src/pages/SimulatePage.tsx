@@ -42,9 +42,8 @@ export function SimulatePage() {
   // v6.0.9 bug (a "RUN THE JAMTIS SIMULATOR" button silently opening decoy
   // selection). Collapsing both to the fallback would resurrect it.
   //
-  // The write was also the same query-clobbering bug MempoolPage had:
-  // `setParams({ p: p.id })` replaced the whole query string. Functional form
-  // now, via the hook.
+  // The write was also a query-clobbering bug: `setParams({ p: p.id })`
+  // replaced the whole query string. Functional form now, via the hook.
   const [activeSim, setSim, { raw: requested, isKnown }] = useUrlState({
     key: "p",
     values: PROTOCOL_IDS,

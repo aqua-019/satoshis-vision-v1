@@ -28,7 +28,7 @@ const group = (t) => console.log(`\n— ${t} —`);
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 /* Comments legitimately NAME the fields this gate proves are gone, so strip them
-   before grepping — the same reason verify-memshell.mjs strips them. */
+   before grepping. */
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 const obs = (okAt, fails, reason = null) => ({ okAt, fails, reason });

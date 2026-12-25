@@ -5,11 +5,11 @@
  * ─── WHY THIS EXISTS ────────────────────────────────────────────────────────
  * Two live bugs, the same shape, in two files:
  *
- *   • MempoolPage.tsx clicked a view tile with `setParams({ v: it.id })`.
- *     The OBJECT form of react-router's setter REPLACES the whole query
- *     string, so switching views silently dropped `?block=<height>` — the
- *     deep link the HomePage block ribbon hands out. The same file's
- *     `clearFocus` two dozen lines above already used the functional form
+ *   • the mempool page, while it had views, chose one with
+ *     `setParams({ v: it.id })`. The OBJECT form of react-router's setter
+ *     REPLACES the whole query string, so switching views silently dropped
+ *     `?block=<height>` — the deep link the HomePage block ribbon hands out.
+ *     The same file already used the functional form elsewhere
  *     (`(prev) => new URLSearchParams(prev)`), so one page held both idioms
  *     and only one of them was correct.
  *   • SimulatePage.tsx did the identical `setParams({ p: p.id })`.
@@ -25,7 +25,7 @@
  *     /simulate?p=…   PUSH   (which of the 21 protocol simulators)
  *
  * (`/mempool?v=…` was the first PUSH consumer, naming one of the mempool
- * views. V7-02 left one view, and the page no longer reads `?v=`.)
+ * views. That page has one face now, and does not read `?v=`.)
  *
  * A parameter that is a SECONDARY, HIGH-FREQUENCY control of the same content
  * replaces instead, so Back leaves the page rather than walking a trail of
@@ -90,7 +90,7 @@ export function useUrlState<T extends string>(spec: UrlStateSpec<T>): UrlStateRe
   const value = (isKnown ? (raw as T) : fallback);
 
   // `values` is intentionally NOT a dependency. Call sites hoist their id list
-  // to module scope (MEMPOOL_VIEW_IDS, PROTOCOL_IDS, RANGE_KEYS), and an
+  // to module scope (PROTOCOL_IDS, RANGE_KEYS), and an
   // inline array literal would otherwise re-create this callback every render
   // for no behavioural gain — the setter never reads `values`.
   const set = React.useCallback(
