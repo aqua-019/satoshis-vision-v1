@@ -206,10 +206,10 @@ try {
       spaCatchAll === undefined ? 'no SPA catch-all rewrite (X8 real 404s active)' : `SPA catch-all still present: ${spaCatchAll.source}`);
 
     const txRewrite = vercelJsonContent.rewrites.find(
-      r => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'
+      r => r.source === '/live/mempool/tx/:txid' && r.destination === '/live/mempool/index.html'
     );
     R.ok(txRewrite !== undefined,
-      txRewrite ? 'explicit dynamic tx rewrite /live/mempool/tx/:txid -> /index.html exists' : 'missing /live/mempool/tx/:txid -> /index.html rewrite');
+      txRewrite ? 'explicit dynamic tx rewrite /live/mempool/tx/:txid -> /live/mempool/index.html exists' : 'missing /live/mempool/tx/:txid -> /live/mempool/index.html rewrite');
 
     const apiRewrite = vercelJsonContent.rewrites.find(
       r => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'

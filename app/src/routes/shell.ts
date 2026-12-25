@@ -1,7 +1,7 @@
 /**
  * routes/shell.ts — single source of truth for per-route chrome settings (D0721).
  *
- * SiteLayout reads `shellFor(pathname, search)` so the persistent chrome
+ * SiteLayout reads `shellFor(pathname)` so the persistent chrome
  * (rail, fluid main, ArtBackground intensity, scan) is right on first paint,
  * during SSR prerender, and across client navigations before any lazy page
  * chunk resolves. Width tier (`wide` / `standard` / `reading` / `fluid`) stays
@@ -35,43 +35,38 @@ export const DEFAULT_SHELL: RouteShell = {
 
 const BUSY_SHELL: RouteShell = { ...DEFAULT_SHELL, bg: { intensity: "busy" } };
 const RAIL_SHELL: RouteShell = { ...DEFAULT_SHELL, rail: true };
-const RAIL_FLUID_SHELL: RouteShell = { ...DEFAULT_SHELL, rail: true, fluid: true };
 const FLUID_SHELL: RouteShell = { ...DEFAULT_SHELL, fluid: true };
+
+/** Both paths of the mempool page (`src/moneromempool/`): its own, and that of a link which names a transaction. */
+const MEMPOOL_PATHS = [R.LIVE_MEMPOOL, `${R.LIVE_MEMPOOL}/tx/:txid`];
 
 const SHELL_ROUTES: readonly { readonly path: string; readonly shell: RouteShell }[] = [
   { path: R.HOME, shell: BUSY_SHELL },
   { path: R.FUTURE, shell: BUSY_SHELL },
-  { path: R.LIVE_MEMPOOL, shell: RAIL_FLUID_SHELL },
+  ...MEMPOOL_PATHS.map((path) => ({ path, shell: FLUID_SHELL })),
   { path: R.LIVE_MARKETS, shell: RAIL_SHELL },
   { path: R.LIVE_NETWORK, shell: RAIL_SHELL },
   { path: R.LEARN_SIM, shell: FLUID_SHELL },
 ];
 
-/**
- * Whether the V7 mempool page (`src/moneromempool/`) stands at an address: at either of the two paths, while the key is
- * there. THE ONE PLACE THAT ASKS FOR THE KEY. The swap (MM-6b) takes its line out, and nothing else names it.
- */
-export const isV7 = (pathname: string, search: string): boolean =>
-  new URLSearchParams(search).get("mm") === "1" &&
-  [R.LIVE_MEMPOOL, `${R.LIVE_MEMPOOL}/tx/:txid`].some((path) => matchPath(path, pathname));
+/** Whether the mempool page stands at a path. */
+export const isMempool = (pathname: string): boolean => MEMPOOL_PATHS.some((path) => matchPath(path, pathname));
 
 /**
- * An address as the scroll, the focus and the announcer see it. The V7 mempool page writes what is open in it into its
- * address, so all of its addresses are one page here: a step between two of them is no navigation. Any other address is
- * handed back as it is, the same object.
+ * An address as the boot, the scroll, the focus and the announcer see it. The mempool page has what is open in it in its
+ * address, and it opens that by itself, so all of its addresses are one page here: a step between two of them is no
+ * navigation. Any other address is handed back as it is, the same object.
  */
 export const pageOf = <T extends { pathname: string; search: string }>(at: T): T =>
-  isV7(at.pathname, at.search) ? { ...at, pathname: R.LIVE_MEMPOOL, search: "?" } : at;
+  isMempool(at.pathname) ? { ...at, pathname: R.LIVE_MEMPOOL, search: "" } : at;
 
 /**
- * Resolve chrome settings for any address. `matchPath` defaults to `end: true`,
- * so sub-routes such as `/live/mempool/tx/:txid`, `/live/markets/thesis`,
- * `/future/outlook`, `/future/protocol`, `/learn/:tab`, `/monero/:tab`, and
- * unmatched `*` (NotFound) fall through cleanly to `DEFAULT_SHELL`.
+ * Resolve chrome settings for any path. `matchPath` defaults to `end: true`,
+ * so sub-routes such as `/live/markets/thesis`, `/future/outlook`,
+ * `/future/protocol`, `/learn/:tab`, `/monero/:tab`, and unmatched `*`
+ * (NotFound) fall through cleanly to `DEFAULT_SHELL`.
  */
-export function shellFor(pathname: string, search = ""): RouteShell {
-  // it has no left rail, and its path is Classic's, which has one
-  if (isV7(pathname, search)) return FLUID_SHELL;
+export function shellFor(pathname: string): RouteShell {
   for (const entry of SHELL_ROUTES) {
     if (matchPath(entry.path, pathname)) return entry.shell;
   }

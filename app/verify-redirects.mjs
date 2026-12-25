@@ -128,8 +128,8 @@ if (!ALL_JSON_REDIRECTS || ALL_JSON_REDIRECTS.length === 0) {
   const rewrites = JSON_REWRITES || [];
   const catchAll = rewrites.find((r) => r.source === '/((?!api/).*)' || r.source === '/(.*)');
   R.ok(!catchAll, 'vercel.json has no SPA catch-all rewrite (X8 real 404s)');
-  R.ok(rewrites.some((r) => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'),
-    'vercel.json declares explicit /live/mempool/tx/:txid -> /index.html rewrite');
+  R.ok(rewrites.some((r) => r.source === '/live/mempool/tx/:txid' && r.destination === '/live/mempool/index.html'),
+    'vercel.json declares explicit /live/mempool/tx/:txid -> /live/mempool/index.html rewrite');
   R.ok(rewrites.some((r) => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'),
     'vercel.json preserves /api/xmr/:path* rewrite');
   R.ok(rewrites.some((r) => r.source === '/learn/journey' && r.destination === '/learn/index.html') &&
@@ -275,8 +275,8 @@ if (!serverUp) {
   // 7c · Dynamic tx rewrite + default-tab alias rewrites -> HTTP 200
   const txPath = `/live/mempool/tx/${'a'.repeat(64)}`;
   const txRes = await wireGet(txPath);
-  R.ok(txRes.status === 200 && txRes.body.includes('<div id="root"'),
-    `dynamic tx route ${txPath} -> HTTP ${txRes.status} with app shell`);
+  R.ok(txRes.status === 200 && txRes.body.includes('data-prerender="/live/mempool"') && txRes.body === (await wireGet('/live/mempool')).body,
+    `dynamic tx route ${txPath} -> HTTP ${txRes.status} with the mempool page's own static HTML, byte for byte`);
   for (const alias of ['/learn/journey', '/monero/overview']) {
     const aRes = await wireGet(alias);
     R.ok(aRes.status === 200 && aRes.body.includes('<div id="root"'),

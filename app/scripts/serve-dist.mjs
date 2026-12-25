@@ -258,7 +258,7 @@ export function createDistServer({
       return send(res, rawPath, 200, readFileSync(asIndex), MIME[".html"]);
     }
 
-    // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /index.html)
+    // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /live/mempool/index.html)
     const rewriteHit = tryMatch(rewriteRules, rawPath, req);
     if (rewriteHit) {
       const destPath = resolveDestination(rewriteHit.rule.destination, rewriteHit.params, "").split("?")[0].split("#")[0];

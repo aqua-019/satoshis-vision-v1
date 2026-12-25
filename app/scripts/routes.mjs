@@ -133,11 +133,12 @@ export const R = {
  *   - /live/mempool/tx/:txid, /learn/:tab, /monero/:tab — :param paths.
  *     prerender.mjs walks the tab id lists in pages/_education/tabs.ts and
  *     pages/monero/tabs.ts directly for the two :tab sets; a txid has no
- *     finite set to emit at all, so that path keeps falling through to the
- *     SPA shell — a transaction lookup genuinely needs JS.
- *   - /live/mempool?v=<view> (6 views), /learn/sim?p=<id> (21 simulators),
- *     /live/markets?range=<key> (4 ranges) — query-string variants of a
- *     route already listed here, not additional entries.
+ *     finite set to emit at all, so vercel.json rewrites that path to the
+ *     mempool page's own file, and the page asks for the transaction once its
+ *     script runs.
+ *   - /live/mempool?block=<height> and ?tx=<id>, /learn/sim?p=<id> (21
+ *     simulators), /live/markets?range=<key> (4 ranges) — query-string
+ *     variants of a route already listed here, not additional entries.
  *   - Every `from` in REDIRECTS below. A redirect source has no content of
  *     its own to prerender, and listing one in the sitemap would advertise
  *     a URL that immediately jumps away from itself.

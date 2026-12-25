@@ -11,16 +11,18 @@
 // After this, `dist/education/index.html` is a real file. Vercel's filesystem
 // lookup runs BEFORE rewrites, so it wins over the SPA catch-all with no
 // vercel.json change needed, and the catch-all still handles everything else
-// (deep links, the dynamic /mempool/tx/:txid route, 404s).
+// (deep links, 404s). A link that names a transaction, `/live/mempool/tx/:txid`,
+// is rewritten to the mempool page's own file.
 //
 // D1911 — The prerendered markup goes inside `#root` stamped with
 // `data-prerender="<route>"`. `main.tsx` boots exact-match prerendered routes
 // with `hydrateRoot`, adopting the server HTML instead of discarding it and
 // keeping dehydrated Suspense boundaries visible while lazy page chunks load.
 // This reverses the earlier createRoot-only rationale by fixing first-render
-// server/client divergences rather than avoiding them. Non-prerendered paths
-// (dynamic `/live/mempool/tx/:txid`, 404s, query-string URLs) still clear
-// `#root` and mount via `createRoot`.
+// server/client divergences rather than avoiding them. The mempool page is
+// hydrated at every address it has; any other path without a file of its own
+// (404s) and any other URL with a query still clears `#root` and mounts via
+// `createRoot`.
 //
 // Live numbers render as "—" because DataProvider has no data server-side and
 // the app never invents figures (the v5.0.14 all-real-data rule). That is the
@@ -28,12 +30,12 @@
 //
 // Run from app/: `node scripts/prerender.mjs` (wired into `npm run build`).
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 // v6.1.0: the route list moved to scripts/routes.mjs so the sitemap generator
 // builds from the same source. Adding a route is one edit, not two.
-import { ROUTES } from "./routes.mjs";
+import { R, ROUTES } from "./routes.mjs";
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(appDir, "dist");
@@ -71,6 +73,27 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
+// The mempool page's stylesheet comes with its script, which is too late for the
+// first paint of its static page: that one file links it, after the site's own,
+// and no other file does. The address is written as Vite's loader writes it, which
+// looks for exactly that before it fetches a script's stylesheet.
+const LINK_RE = /<link rel="stylesheet"[^>]*>/g;
+const sheets = readdirSync(join(dist, "assets")).filter((f) => /^mm-.*\.css$/.test(f));
+if (sheets.length !== 1 || shell.match(LINK_RE)?.length !== 1) {
+  console.error(`prerender: expected one stylesheet of the mempool page and one link of the site's own, found [${sheets}] and ${shell.match(LINK_RE)?.length ?? 0}`);
+  process.exit(1);
+}
+const shellOf = (route) =>
+  route === R.LIVE_MEMPOOL ? shell.replace(LINK_RE, (own) => `${own}\n    <link rel="stylesheet" crossorigin href="/assets/${sheets[0]}">`) : shell;
+
+// React's server renderer says of every layout effect that it does nothing there.
+// That is so and it is meant: static HTML has nothing to measure. Without those
+// lines the log shows what else is said.
+const say = console.error;
+console.error = (first, ...rest) => {
+  if (!String(first).startsWith("Warning: useLayoutEffect does nothing on the server")) say(first, ...rest);
+};
+
 // SUSPENDED_RE comes from the SSR entry rather than being re-typed here: the
 // two used to be separate literals, and they drifted by exactly one space —
 // which is how /simulate shipped an empty #root for an unknown number of
@@ -98,7 +121,7 @@ for (const route of PRERENDER_TARGETS) {
     continue;
   }
 
-  const page = shell.replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
+  const page = shellOf(route).replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
   const outDir = route === "/" ? dist : join(dist, route.slice(1));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "index.html"), page, "utf8");

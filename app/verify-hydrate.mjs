@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * verify-hydrate.mjs — D1911 hydrateRoot contract across all 29 prerendered routes.
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 27 prerendered routes.
  *
  * Run against serve-dist (default real headers on :4173):
  *   node verify-hydrate.mjs
  *
  * Sections:
- *   §1 · Boot mode & zero recoverable errors — 29 routes × {1440, 390} × {cold, warm} = 116 loads
- *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 29 routes
- *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 29 routes
+ *   §1 · Boot mode & zero recoverable errors — 27 routes × {1440, 390} × {cold, warm} = 108 loads
+ *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 27 routes
+ *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 27 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
- *   §5 · Guard paths — tx/:txid, 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
  */
 
@@ -820,21 +821,19 @@ try {
     const targets = [
       {
         route: RT.LIVE_MEMPOOL,
-        moduleId: 'src/pages/MempoolPage.tsx',
-        // V7-02: this opened the view switcher and picked Orbital, waiting for
-        // `?v=orbital`. The switcher and Orbital are gone. The claim is the
-        // same — after the late chunk lands, input reaches React, changes state
-        // and writes the address — on Classic's search form: a block height
-        // submitted there runs onSearch({ kind: "block" }), which writes
-        // `?block=`. NOT a ladder tile: this harness serves no feed data (the
-        // API is held, then 501s), so every tile is a placeholder with no
-        // handler. The form is the one control that works with or without
-        // data. Before hydration a native submit of this unnamed input would
-        // navigate to a bare `?`, never to `?block=`, so the wait below cannot
-        // pass on a page React has not taken over.
+        moduleId: 'src/moneromempool/mm.tsx',
+        // After the late chunk lands, input reaches React, changes state and writes
+        // the address: a height typed into the find box is asked for, `open` stands
+        // beside what was found, and that writes `?block=`. NOT a slab of the ribbon:
+        // this harness answers with blocks that the page cannot read, so there is
+        // none to press. Before hydration a native submit of the unnamed input would
+        // navigate to a bare `?`, never to `?block=`, and `open` is in no static
+        // page, so the wait below cannot pass on a page React has not taken over.
         checkInteractive: async (page) => {
-          await page.locator('main input[aria-label^="Search transaction"]').first().fill('3000000');
-          await page.locator('main button.proto-btn[type="submit"]').first().click();
+          await page.route('**/api/xmr/block/3000000', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ height: 3_000_000, hash: HEX('3'), tx_count: 1, block_weight: 9_000, timestamp: 1_796_000_000, reward: 600_000_000_000, difficulty: 412_000_000_000, miner_tx_hash: HEX('4'), tx_hashes: [HEX('5')] }) }));
+          await page.locator('main form.mm-find input').fill('3000000');
+          await page.locator('main form.mm-find button[type="submit"]').click();
+          await page.locator('main [data-mm-find-open]').click({ timeout: 5_000 });
           // `null` is the page-function argument; without it the options object
           // is taken AS the argument and the 5s bound is silently the default.
           await page.waitForFunction(() => new URLSearchParams(location.search).get('block') === '3000000', null, { timeout: 5_000 });
@@ -1027,6 +1026,8 @@ try {
   {
     const preloadTargets = [
       { route: RT.LIVE_NETWORK, modules: ['src/pages/NetworkPage.tsx'] },
+      { route: RT.LIVE_MEMPOOL, modules: ['src/moneromempool/mm.tsx'] },
+      { route: `${RT.LIVE_MEMPOOL}/tx/${HEX('a')}`, modules: ['src/moneromempool/mm.tsx'] },
       { route: `${RT.MONERO}/thesis`, modules: ['src/pages/MoneroPage.tsx', 'src/pages/monero/ThesisTab.tsx'] },
       { route: RT.OPERATE_SUPERSTRESS, modules: ['src/pages/SuperstressPage.tsx', 'src/pages/operate/StressnetExplorerSection.tsx'] },
       { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
@@ -1058,16 +1059,9 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §5 · Guard paths — createRoot vs trailing-slash hydrateRoot
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 5 · guard paths (tx/:txid, 404, ?p=, trailing slash) ──');
+  R.group('── 5 · guard paths (404, ?p=, trailing slash) ──');
   {
     const cases = [
-      {
-        label: '/live/mempool/tx/<64-hex> takes createRoot',
-        url: `${RT.LIVE_MEMPOOL}/tx/${'a'.repeat(64)}`,
-        expectMode: 'render',
-        checkContent: async (page) =>
-          page.evaluate(() => (document.querySelector('main#main')?.textContent || '').includes('aaaa')),
-      },
       {
         label: '404 path takes createRoot',
         url: '/this-route-does-not-exist-hydrate-guard',
@@ -1116,6 +1110,67 @@ try {
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
+   * §5b · The mempool page: one static file for each of its addresses. What an address
+   * names is opened after the take-over, and what depends on the host or on the width
+   * must not be in the first render
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 5b · the mempool page at each of its addresses (4 widths × 2 hosts × 6 addresses = 48 loads) ──');
+  {
+    const OTHER = BASE.includes('//localhost') ? BASE.replace('//localhost', '//127.0.0.1') : BASE.replace(/\/\/[^:/]+/, '//localhost');
+    const HASH = 'a'.repeat(64);
+    const addresses = [
+      ['', null],
+      ['?block=3700122', 'block'],
+      [`?tx=${HASH}`, 'tx'],
+      [`/tx/${HASH}`, 'tx'],
+      ['?mm=1', null],
+      ['?v=orbital', null],
+    ];
+    const jobs = [];
+    for (const host of [BASE, OTHER])
+      for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1760, 990]])
+        for (const [address, opened] of addresses) jobs.push({ host, width, height, address, opened });
+    const total = jobs.length;
+    const bad = [];
+    const visit = async ({ host, width, height, address, opened }) => {
+      const ctx = await browser.newContext({ viewport: { width, height } });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        window.__XMR_LOADING__ = 0;
+        new MutationObserver(() => {
+          const strip = document.querySelector('.mm-vit');
+          if (strip && !window.__XMR_BOOT__) strip.__xmrHydrateTag = 'prerendered';
+          if (document.querySelector('.route-loading')) window.__XMR_LOADING__++;
+        }).observe(document, { childList: true, subtree: true });
+      });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(host + RT.LIVE_MEMPOOL + address, { waitUntil: 'load' });
+      // a figure of the site's feed is in the strip only once the page is taken over; the hashrate is one that these answers hold
+      const taken = await page.waitForFunction(() => /\d/.test(document.querySelector('[data-mm-fig="hashrate"] [data-mm-value]')?.textContent), null, { timeout: 15_000 }).then(() => true, () => false);
+      const got = await page.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        recoverable: window.__XMR_BOOT__?.recoverable,
+        kept: document.querySelector('.mm-vit')?.__xmrHydrateTag === 'prerendered',
+        loading: window.__XMR_LOADING__,
+        opened: document.querySelector('[data-mm-insp]:not([data-mm-insp="rest"])')?.dataset.mmInsp ?? null,
+        at: location.origin + location.pathname + location.search,
+        host: [...document.querySelectorAll('[data-mm-repro] pre')].map((e) => e.textContent.includes(`curl -s ${location.origin}/`)),
+      }));
+      await ctx.close();
+      const right = taken && got.mode === 'hydrate' && got.recoverable?.length === 0 && got.kept && got.loading === 0 && got.opened === opened
+        && got.at === host + RT.LIVE_MEMPOOL + address && got.host.length >= (opened ? 2 : 1) && got.host.every(Boolean) && errs.consoleErrors.length === 0 && errs.pageErrors.length === 0;
+      if (!right) bad.push(`${host}${RT.LIVE_MEMPOOL}${address} at ${width}: ${JSON.stringify({ ...got, ...errs })}`);
+    };
+    await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift()); ) await visit(j); }));
+    R.ok(
+      OTHER !== BASE && total === 48 && bad.length === 0,
+      `all ${total} loads on ${new URL(BASE).host} and ${new URL(OTHER).host} took the one static page over: 0 recoverable errors, its strip kept, no loading… between, what the address names open, the host in what it says to run, and the address as it came`,
+      bad.slice(0, 5).join('\n  '),
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
    * §6 · Planted controls — all 6 must fail red through the same instruments
    * ═══════════════════════════════════════════════════════════════════════ */
   R.group('── 6 · planted controls (each must be caught) ──');
@@ -1138,6 +1193,8 @@ try {
       const page = await ctx.newPage();
       await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
+      // on a busy machine the page is taken over later than that
+      await page.waitForFunction(() => window.__XMR_BOOT__.recoverable.length > 0, null, { timeout: 5_000 }).catch(() => {});
       const boot = await page.evaluate(() => window.__XMR_BOOT__);
       await ctx.close();
       R.ok(

@@ -35,7 +35,7 @@ const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
 const R = makeReporter('verify-shell');
 
-const RAIL_ROUTES = new Set([Routes.LIVE_MEMPOOL, Routes.LIVE_MARKETS, Routes.LIVE_NETWORK]);
+const RAIL_ROUTES = new Set([Routes.LIVE_MARKETS, Routes.LIVE_NETWORK]);
 const FLUID_ROUTES = new Set([Routes.LIVE_MEMPOOL, Routes.LEARN_SIM]);
 const BUSY_ROUTES = new Set([Routes.HOME, Routes.FUTURE]);
 
@@ -101,7 +101,7 @@ R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
   for (const f of files) {
     const route = routeFromHtmlPath(f);
     const html = readFileSync(f, 'utf8');
-    if (route === Routes.HOME || route === Routes.LIVE_MEMPOOL || route === Routes.LEARN) {
+    if (route === Routes.HOME || route === Routes.LIVE_MARKETS || route === Routes.LEARN) {
       sampleHtml.set(route, html);
     }
     const res = auditPrerenderHtml(route, html);
@@ -127,16 +127,16 @@ R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
 
   // Planted controls through the exact same instrument
   const homeHtml = sampleHtml.get(Routes.HOME) || '';
-  const memHtml = sampleHtml.get(Routes.LIVE_MEMPOOL) || '';
+  const marketsHtml = sampleHtml.get(Routes.LIVE_MARKETS) || '';
   const learnHtml = sampleHtml.get(Routes.LEARN) || '';
 
   const cDupMain = auditPrerenderHtml(Routes.HOME, homeHtml.replace('</main>', '</main><main id="main"></main>'));
   R.ok(!cDupMain.ok && cDupMain.mains === 2 && !cDupMain.suspended,
     `0c CONTROL · duplicated <main id="main"> goes RED (${cDupMain.reasons.join(', ')})`);
 
-  const cDropRail = auditPrerenderHtml(Routes.LIVE_MEMPOOL, memHtml.replace(/<aside\b[^>]*\bclass="[^"]*\brail\b/, '<div class="nope"'));
+  const cDropRail = auditPrerenderHtml(Routes.LIVE_MARKETS, marketsHtml.replace(/<aside\b[^>]*\bclass="[^"]*\brail\b/, '<div class="nope"'));
   R.ok(!cDropRail.ok && cDropRail.rails === 0 && !cDropRail.suspended,
-    `0d CONTROL · missing rail on ${Routes.LIVE_MEMPOOL} goes RED (${cDropRail.reasons.join(', ')})`);
+    `0d CONTROL · missing rail on ${Routes.LIVE_MARKETS} goes RED (${cDropRail.reasons.join(', ')})`);
 
   const cSusp = auditPrerenderHtml(Routes.LEARN, learnHtml.replace('</main>', '<div>loading…</div></main>'));
   R.ok(!cSusp.ok && cSusp.suspended,
@@ -249,8 +249,8 @@ async function waitRouteReady(page, targetPath, timeout = 15000) {
 
 const HOPS = [
   // Exercises: no-rail→rail, non-fluid→fluid, busy→calm, fluid→non-fluid,
-  // rail→no-rail, calm→busy, busy→calm, all 3 rail routes, both fluid routes, NotFound.
-  { path: Routes.LIVE_MEMPOOL,  rail: true,  fluid: true,  tier: 'fluid',    intensity: 'calm' },
+  // rail→no-rail, calm→busy, busy→calm, both rail routes, both fluid routes, NotFound.
+  { path: Routes.LIVE_MEMPOOL,  rail: false, fluid: true,  tier: 'fluid',    intensity: 'calm' },
   { path: Routes.LIVE_MARKETS,  rail: true,  fluid: false, tier: 'standard', intensity: 'calm' },
   { path: Routes.LIVE_NETWORK,  rail: true,  fluid: false, tier: 'standard', intensity: 'calm' },
   { path: Routes.LEARN,         rail: false, fluid: false, tier: 'reading',  intensity: 'calm' },

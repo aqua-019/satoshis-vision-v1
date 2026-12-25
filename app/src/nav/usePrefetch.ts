@@ -73,16 +73,19 @@ const LOADERS: Record<string, () => Promise<unknown>> = {};
 const RELOAD_KEY = "xmrirish.chunkReload";
 
 /** Retry a failed dynamic import once; if it still fails, reload the page once
- *  per path (guarded by sessionStorage so persistent failures or blocked
+ *  per route (guarded by sessionStorage so persistent failures or blocked
  *  storage can never loop, and keyed so sibling chunk successes cannot clear
- *  the guard before the failing chunk settles). */
+ *  the guard before the failing chunk settles). The guard is written under the
+ *  route's name out of the table and never under the address, because an
+ *  address can name a transaction. */
 function retryImport<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const win = typeof window !== "undefined";
+  const here = (): string => `${chunkKeyFor(location.pathname) ?? "*"}|`;
   const run = (): Promise<T> =>
     fn().then((m) => {
       if (win) try {
         const s = sessionStorage;
-        if (s.getItem(RELOAD_KEY) === `${location.pathname}|${key}`) s.removeItem(RELOAD_KEY);
+        if (s.getItem(RELOAD_KEY) === here() + key) s.removeItem(RELOAD_KEY);
       } catch { /* ignore */ }
       return m;
     });
@@ -94,9 +97,8 @@ function retryImport<T>(key: string, fn: () => Promise<T>): Promise<T> {
             let done = true;
             try {
               const s = sessionStorage;
-              const p = `${location.pathname}|`;
-              done = !!s.getItem(RELOAD_KEY)?.startsWith(p);
-              if (!done) s.setItem(RELOAD_KEY, p + key);
+              done = !!s.getItem(RELOAD_KEY)?.startsWith(here());
+              if (!done) s.setItem(RELOAD_KEY, here() + key);
             } catch { /* storage blocked: never loop */ }
             if (!done) { location.reload(); return; }
           }
@@ -122,6 +124,13 @@ export function lazyWithRetry<M extends Record<string, any>>(
   );
 }
 
+/**
+ * A page of the route table. Until the next page's script has come, React keeps
+ * the page that is being left, hidden, and runs its layout effects again when
+ * the reader comes back to it before that. An effect that asks or writes
+ * something looks first whether its page still stands at the address, or whether
+ * it has run already: `ours` and `came` in moneromempool/Inspector.tsx.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyRoute(
   key: string,

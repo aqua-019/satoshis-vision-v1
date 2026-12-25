@@ -38,7 +38,7 @@
 // a naive dist/assets/* glob would measure them and mean nothing.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { gzipSync, brotliCompressSync, constants as ZC } from 'node:zlib';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
@@ -164,7 +164,7 @@ function staticClosure(fileName) {
  */
 const PAGE_MODULE = {
   '/': null,
-  '/live/mempool': 'src/pages/MempoolPage.tsx',
+  '/live/mempool': 'src/moneromempool/mm.tsx',
   '/live/markets': 'src/pages/MarketsPage.tsx',
   '/live/markets/thesis': 'src/pages/markets/MarketsThesisPage.tsx',
   '/live/network': 'src/pages/NetworkPage.tsx',
@@ -182,10 +182,9 @@ const PAGE_MODULE = {
   '/about/terms': 'src/pages/TermsPage.tsx',
 };
 
-/** Rollup leaves facadeModuleId null when a chunk is not a pure facade —
- *  MempoolPage is one such today. Fall back to the chunk NAME, which Vite
- *  derives from the module basename, and let the caller assert exactly one
- *  match either way. */
+/** Rollup leaves facadeModuleId null when a chunk is not a pure facade. Fall
+ *  back to the chunk NAME, which Vite derives from the module basename, and let
+ *  the caller assert exactly one match either way. */
 function chunksFor(moduleId) {
   const byFacade = graph.chunks.filter((c) => c.facadeModuleId === moduleId);
   if (byFacade.length) return byFacade;
@@ -2420,19 +2419,16 @@ const ROUTE_BUDGET_GZ = {
 const CHUNK_COUNT = 66;
 const CHUNK_BAND = 4;
 
-/* ── MM-1 (XMRIRISH-20261221-24) · THE MONEROMEMPOOL WORKSHOP IS CARVED OUT ──
- * `/live/mempool?mm=1` renders the V7 MoneroMempool page from ONE lazy chunk
- * with ONE stylesheet of its own. The handoff forbids raising any existing
- * ceiling and gives the new chunk its own, at its measured size plus 15%;
- * measured on the base, the aggregates had ~350 B (lazyJsRaw), ~1,679 B
- * (totalJsRaw) and ~400 B (cssGz) of room against a chunk of ~27 kB raw and a
- * sheet of ~3 kB gzip. So the workshop's files are taken OUT of totalJsRaw,
- * lazyJsRaw and cssGz and held to their own three ceilings below — and only
- * after asserting that they are exactly one JS chunk and one sheet, that the
- * chunk is a dynamic entry outside the eager closure and outside every
- * route's static closure, and that no prerendered page links the sheet. A
- * file that fails any of those is NOT carved out: it stays in the aggregates,
- * where it reds them. The chunk count is NOT carved: the chunk is real.
+/* ── MM-1 (XMRIRISH-20261221-24) · THE MEMPOOL PAGE'S FILES ARE CARVED OUT ──
+ * `/live/mempool` is ONE lazy chunk with ONE stylesheet of its own, and both
+ * are held to their own three ceilings below, each its measured size plus 15%.
+ * So they are taken OUT of totalJsRaw, lazyJsRaw and cssGz — and only after
+ * asserting that they are exactly one JS chunk and one sheet, that the chunk is
+ * a dynamic entry outside the eager closure, that no other route's static
+ * closure contains it, and that no other prerendered page links the sheet
+ * (until MM-6b, when the page took its address, none did at all). A file that
+ * fails any of those is NOT carved out: it stays in the aggregates, where it
+ * reds them. The chunk count is NOT carved: the chunk is real.
  *
  * Measured on the final MM-5b tree (XMRIRISH-20261223-40: the pictures of a transaction,
  * and a block's weights and payouts, joined the same chunk and the same sheet; Node 22,
@@ -2444,6 +2440,7 @@ const CHUNK_BAND = 4;
  * MM-6a (XMRIRISH-20261224-43: the addresses, the whole record of a transaction, the locks):
  * raw 230,378 · gzip 82,842, and 10,580 for the sheet. */
 const MM_FACADE = 'src/moneromempool/mm.tsx';
+const MM_ROUTE = '/live/mempool';
 const MM_CSS_RX = /^assets\/mm-[A-Za-z0-9_-]+\.css$/;
 const MM_BUDGET = {
   jsRaw: 250_048,
@@ -2465,13 +2462,13 @@ const mmLinked = (() => {
     for (const d of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, d.name);
       if (d.isDirectory()) walk(p);
-      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(p);
+      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(relative(DIST, p).split(sep).join('/'));
     }
   })(DIST);
   return hits;
 })();
-const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.length === 0;
-const mmCssOk = mmCssFiles.length === 1 && mmLinked.length === 0;
+const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.join() === MM_ROUTE;
+const mmCssOk = mmCssFiles.length === 1 && mmLinked.join() === `${MM_ROUTE.slice(1)}/index.html`;
 const MM_JS = new Set(mmJsOk ? [mmJsFile] : []);
 const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
 const siteJs = jsFiles.filter((f) => !MM_JS.has(f));
@@ -2498,8 +2495,8 @@ const eagerBr = sum(eagerJs, 'br');
  * budgeted against what it actually costs a reader. */
 const eagerRaw = sum(eagerJs, 'raw') + INFLATE;
 const lazyRaw = sum(siteJs.filter((f) => !EAGER.has(f)), 'raw') + INFLATE;
-/* MM-1: the workshop's own three readings, each with `+ INFLATE` for the same
- * reason as the three above. */
+/* MM-1: the mempool page's own three readings, each with `+ INFLATE` for the
+ * same reason as the three above. */
 const mmJsRaw = sum([...MM_JS], 'raw') + INFLATE;
 const mmJsGz = sum([...MM_JS], 'gz') + INFLATE;
 const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
@@ -2514,7 +2511,7 @@ R.info(`totalJsRaw     ${kb(totalJsRaw)}    ${kb(BUDGETS.totalJsRaw)}   ${pct(to
 R.info(`eagerJsRaw     ${kb(eagerRaw)}    ${kb(BUDGETS.eagerJsRaw)}   ${pct(eagerRaw, BUDGETS.eagerJsRaw)}`);
 R.info(`lazyJsRaw      ${kb(lazyRaw)}    ${kb(BUDGETS.lazyJsRaw)}   ${pct(lazyRaw, BUDGETS.lazyJsRaw)}`);
 R.info(`  eager chunks: ${eagerJs.join(', ')}`);
-R.info(`  MM-1 workshop, carved out of the three rows above: ${[...MM_JS, ...MM_CSS].join(', ') || 'none'}`);
+R.info(`  the mempool page, carved out of the three rows above: ${[...MM_JS, ...MM_CSS].join(', ') || 'none'}`);
 R.info(`mmJsRaw        ${kb(mmJsRaw)}    ${kb(MM_BUDGET.jsRaw)}   ${pct(mmJsRaw, MM_BUDGET.jsRaw)}`);
 R.info(`mmJsGz         ${kb(mmJsGz)}    ${kb(MM_BUDGET.jsGz)}   ${pct(mmJsGz, MM_BUDGET.jsGz)}`);
 R.info(`mmCssGz        ${kb(mmCssGz)}    ${kb(MM_BUDGET.cssGz)}   ${pct(mmCssGz, MM_BUDGET.cssGz)}`);
@@ -2528,9 +2525,7 @@ R.info(`  css raw ${cssRaw} → gzip ${cssGz} (source across 5 sheets: 254,399)`
 R.group('2 · per-route first load (gzip) — EAGER ∪ the route chunk\'s static closure');
 R.info('A shared chunk is counted once per route and so appears in many rows.');
 R.info('Do NOT sum this column — totalJsRaw above is the non-double-counted number.');
-// ONE since V7-02 (it read TEN, and six before that): `grep -c 'id: "'
-// src/views/mempool-meta.ts`. Printed on every run, so keep it true.
-R.info('dynamicImports are EXCLUDED: /mempool\'s one view engine (Classic) is a second');
+R.info('dynamicImports are EXCLUDED: a tab of /monero or a simulator of /learn/sim is a second');
 R.info('round-trip, and folding them in would show a cost no visitor pays.');
 
 const routeMeasured = {};
@@ -2576,22 +2571,22 @@ R.ok(totalJsRaw <= BUDGETS.totalJsRaw,
   `total JS ${totalJsRaw} B raw ≤ ${BUDGETS.totalJsRaw} (backstop, not a calibration check)`,
   'lazy code still ships; this is the drift detector for code nobody has opened yet');
 
-R.group('3b · MM-1 · the MoneroMempool workshop chunk, carved out of the rows above');
+R.group('3b · MM-1 · the mempool page\'s chunk and stylesheet, carved out of the rows above');
 R.ok(mmJsChunks.length === 1,
   `exactly one chunk has ${MM_FACADE} as its facade (${mmJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
-  'the carve-out names ONE chunk by its facade module; none or several means the door no longer has a chunk of its own');
+  'the carve-out names ONE chunk by its facade module; none or several means the page no longer has a chunk of its own');
 R.ok(mmJsChunks.length === 1 && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile),
   'that chunk is a dynamic entry and outside the eager closure',
-  'a workshop chunk in the eager closure would be paid by every visitor on every route');
-R.ok(mmJsFile !== null && mmRouteHits.length === 0,
-  'no route\'s static closure contains it (it loads only behind ?mm=1)',
-  `statically reached from: ${mmRouteHits.join(', ')}`);
+  'the mempool page in the eager closure would be paid by every visitor on every route');
+R.ok(mmJsFile !== null && mmRouteHits.join() === MM_ROUTE,
+  `${MM_ROUTE} is the only route whose static closure contains it`,
+  `statically reached from: ${mmRouteHits.join(', ') || 'none'}`);
 R.ok(mmCssFiles.length === 1,
-  `exactly one stylesheet is the workshop's own (${mmCssFiles.join(', ') || 'none'})`,
+  `exactly one stylesheet is the page's own (${mmCssFiles.join(', ') || 'none'})`,
   'its page CSS ships with its chunk; none means it leaked into the site sheet, several means it split');
-R.ok(mmCssFiles.length === 1 && mmLinked.length === 0,
-  'no prerendered page links that stylesheet (it is not render-blocking anywhere)',
-  `linked from: ${mmLinked.join(', ')}`);
+R.ok(mmCssOk,
+  `${MM_ROUTE} is the only prerendered page that links that stylesheet (it is render-blocking nowhere else)`,
+  `linked from: ${mmLinked.join(', ') || 'none'}`);
 R.ok(mmJsOk && mmJsRaw <= MM_BUDGET.jsRaw,
   `MoneroMempool JS ${mmJsRaw} B raw ≤ ${MM_BUDGET.jsRaw}`,
   'its own ceiling, the measured size + 15% (handoff XMRIRISH-20261221-24); raising it is a deliberate commit, never this one');
@@ -2640,20 +2635,20 @@ R.ok(Math.abs(jsFiles.length - CHUNK_COUNT) <= CHUNK_BAND,
  * (the view's own file) and by chunk NAME, because either alone has a hole: a
  * view file kept and imported statically by another chunk has no facade, and
  * a renamed file keeps a chunk under a new name. The control comes first —
- * Classic's chunk exists, is a dynamic entry, and is found by the same
+ * the mempool page's chunk exists, is a dynamic entry, and is found by the same
  * predicate — so an empty graph cannot pass the absences. */
 {
   const REMOVED_VIEWS = ['reactor', 'bridge', 'sediment', 'constellation', 'orbital',
                          'abyss', 'pulse', 'circuit', 'terminal'];
-  // facadeModuleId is REPO-RELATIVE here (`src/mempool/classic.tsx`, as
+  // facadeModuleId is REPO-RELATIVE here (`src/moneromempool/mm.tsx`, as
   // PAGE_MODULE's own keys assume). The first draft required a leading `/`,
   // matched nothing, and the control below went red on it — which is the
   // control doing its job: without it the absence would have passed vacuously.
   const viewFacade = (c, id) => typeof c.facadeModuleId === 'string'
-    && new RegExp(`(^|/)src/mempool/${id}\\.tsx$`).test(c.facadeModuleId.replace(/\\/g, '/'));
-  const classicChunks = graph.chunks.filter((c) => viewFacade(c, 'classic'));
-  R.ok(classicChunks.length === 1 && classicChunks[0].isDynamicEntry,
-    `V7-02 control: Classic ships as exactly one lazy view chunk (${classicChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+    && new RegExp(`(^|/)src/(mempool|moneromempool|pages)/${id}\\.tsx$`).test(c.facadeModuleId.replace(/\\/g, '/'));
+  const pageChunks = graph.chunks.filter((c) => viewFacade(c, 'mm'));
+  R.ok(pageChunks.length === 1 && pageChunks[0].isDynamicEntry,
+    `V7-02 control: the mempool page ships as exactly one lazy chunk (${pageChunks.map((c) => c.fileName).join(', ') || 'none'})`,
     'the predicate below finds nothing if facadeModuleId stopped carrying the view file');
   const byFacade = graph.chunks.filter((c) => REMOVED_VIEWS.some((id) => viewFacade(c, id)));
   const byName = graph.chunks.filter((c) => REMOVED_VIEWS.includes(c.name));

@@ -3005,6 +3005,12 @@
     box-shadow: inset 1px 0 0 var(--ln2);
   }
 }
+/* the static page has the column at rest at any width */
+@media (max-width: 1699.98px) {
+  .mm .mm-insp[data-mm-insp="rest"] {
+    display: none;
+  }
+}
 
 /* ── breakpoints ───────────────────────────────────────────────────────── */
 /* on a narrow window the site's tab bar covers the last 60 px: what the Tab key reaches stops above it */

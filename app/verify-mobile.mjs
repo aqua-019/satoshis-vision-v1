@@ -33,7 +33,7 @@
  *   §4  the fixed bar does not occlude the end of the page
  *   §5  every route serves the same, version-free document title
  *   §6  SVG text in RENDERED space — bounded, not exempted
- *   §7  the mempool canvas pans where it should and reflows where it should
+ *   §7  the mempool page reflows and does not pan
  *   §8  320×568 — the narrowest phone still in service
  *   §9  the peers page's `our brief` control is a real 44px target
  */
@@ -441,28 +441,20 @@ R.group('§6 · SVG text in rendered space');
     'this is a bound on a known, ledgered defect — not an exemption. See the section comment.');
 }
 
-// ═══ §7 · the mempool canvas — carried forward, still unique coverage ══════
-/* Kept verbatim in intent from the pre-p4·02 file: it is the only assertion in
- * the suite that the DEFAULT mempool view reflows on a phone while a
- * fixed-size view still pans. Both halves matter and they point opposite ways,
- * which is why neither can stand alone.
- *
- * V7-02: the fixed-size half ("Terminal pans") went with Terminal, the last
- * view that pinned a width and panned. No view pans ON A PHONE now: Classic
- * reflows here, so the reflow half stands alone. Classic still overflows
- * horizontally at 1440 (natural width ~1608px in a ~1180px canvas, ~428px of
- * pan), which verify-memviews scenario 9 reports but nothing asserts — the
- * desktop pan path is unasserted (pre-existing; V7-02 handoff, §8). */
-R.group('§7 · mempool canvas — reflow where default');
+// ═══ §7 · the mempool page reflows ═════════════════════════════════════════
+/* Until MM-6b this was Classic, which opted into a layer of the stylesheet for
+ * it (`.mp-canvas-scroll--reflow`). The page that stands there now has no such
+ * layer: its cells stand in one column, and it hides what is too wide, so its
+ * own overflow is what is measured. */
+R.group('§7 · the mempool page reflows');
 {
   await page.goto(BASE + '/live/mempool', { waitUntil: 'networkidle' });
-  await page.waitForSelector('.mp-canvas-scroll');
-  const c = await page.$eval('.mp-canvas-scroll', (el) => ({
-    reflow: el.classList.contains('mp-canvas-scroll--reflow'),
+  const c = await page.$eval('[data-mm-root]', (el) => ({
     clientW: el.clientWidth, scrollW: el.scrollWidth,
+    lefts: new Set([...el.querySelectorAll('.mm-cell')].map((e) => Math.round(e.getBoundingClientRect().left))).size,
   }));
-  R.ok(c.reflow, 'Classic (the default view) opts into the reflow layer');
-  R.ok(c.scrollW - c.clientW <= 2, `Classic does not pan (${c.scrollW - c.clientW}px)`);
+  R.ok(c.lefts === 1, `the mempool page's cells stand in one column (${c.lefts})`);
+  R.ok(c.clientW > 300 && c.scrollW - c.clientW <= 2, `the mempool page does not pan (${c.scrollW - c.clientW}px)`);
 }
 await pctx.close();
 

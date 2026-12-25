@@ -42,7 +42,7 @@
   ],
   "rewrites": [
     { "source": "/api/xmr/:path*", "destination": "/api/xmr?_p=:path*" },
-    { "source": "/live/mempool/tx/:txid", "destination": "/index.html" },
+    { "source": "/live/mempool/tx/:txid", "destination": "/live/mempool/index.html" },
     { "source": "/learn/journey", "destination": "/learn/index.html" },
     { "source": "/monero/overview", "destination": "/monero/index.html" }
   ]

@@ -143,7 +143,7 @@ function Clock({ on, tick }: { on: boolean; tick: () => void }) {
 /** What the streaks say, in words, and what stops them. `full`: how much of one block is pending, or null. */
 export function Weather({ full }: { full: number | null }) {
   const still = useReducedMotion() || readReducedMotion();
-  React.useSyncExternalStore(hear, () => turns);
+  React.useSyncExternalStore(hear, () => turns, () => 0);
   const p = full === null ? null : Math.min(1, full);
   const on = p !== null && inView.size > 0 && !stopped && !still;
   const goal = React.useRef(p);

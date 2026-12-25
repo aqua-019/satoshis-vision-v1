@@ -18,10 +18,10 @@
  *
  * ─── THE THREE TARGETS ──────────────────────────────────────────────────────
  * In order: `document.scrollingElement` (the phone layer's scroller),
- * `main.main` (the desktop scroller), `.mp-canvas-scroll` (the mempool pan
- * box, which is a third, independent scroller on /mempool). All three are
- * read and written on every save/restore; a target that is absent on the
- * current route is skipped, not treated as zero.
+ * `main.main` (the desktop scroller), `[data-mm-root]` (the mempool page, which
+ * scrolls by itself above 768px). All three are read and written on every
+ * save/restore; a target that is absent on the current route is skipped, not
+ * treated as zero.
  *
  * ─── WHY THE SAVED POSITIONS ARE IN MEMORY ──────────────────────────────────
  * A module-level Map keyed on `useLocation().key` — NOT sessionStorage. Two
@@ -30,7 +30,7 @@
  *      opened, and how far down each one they read, to disk is not something
  *      a Monero site should do for a convenience feature. This site is used
  *      over Tor.
- *   2. It would not even work. `main.main` and `.mp-canvas-scroll` are
+ *   2. It would not even work. `main.main` and `[data-mm-root]` are
  *      recreated from scratch on reload, so a persisted offset could not be
  *      restored into the element it was measured on; only the document
  *      scroller survives, and the browser already restores that one itself.
@@ -49,9 +49,9 @@
  *      This is the new-page case, and the replacement for the two dead
  *      window.scrollTo calls.
  *   4. Otherwise (search-only change)                 → leave the scroll alone.
- *      MempoolPage's clearFocus drops `?block` while you are reading a block
- *      panel, and a Markets range change rewrites `?range`; yanking either
- *      back to the top would be jarring and destroys the user's place.
+ *      A Markets range change rewrites `?range`; yanking the page back to the
+ *      top would be jarring and destroys the user's place. A block that is
+ *      opened on the mempool page does not even get here: see `pageOf`.
  *
  * ─── WHY RESTORE IS A LAYOUT EFFECT ─────────────────────────────────────────
  * `useLayoutEffect`, not `useEffect`, keyed on `location.key`. Navigation runs
@@ -64,7 +64,7 @@
  *
  * ─── WHY SAVING IS ONE CAPTURING DOCUMENT LISTENER ──────────────────────────
  * `scroll` does not bubble, but it does CAPTURE: a capture-phase listener on
- * `document` sees scroll events from `main.main` and `.mp-canvas-scroll` as
+ * `document` sees scroll events from `main.main` and `[data-mm-root]` as
  * they propagate down. One listener therefore covers all three targets and
  * survives any future fourth scroller without being edited. It is `passive`
  * (it never preventDefaults) and rAF-coalesced: the handler does the cheap
@@ -80,7 +80,7 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { pageOf } from "./shell";
 
-/** [document.scrollingElement, main.main, .mp-canvas-scroll] */
+/** [document.scrollingElement, main.main, the mempool page] */
 type Snap = [number, number, number];
 
 /** location.key → the offsets of all three scrollers at that history entry.
@@ -129,7 +129,7 @@ function scrollTargets(): (Element | null)[] {
   return [
     document.scrollingElement,
     document.querySelector("main.main"),
-    document.querySelector(".mp-canvas-scroll"),
+    document.querySelector("[data-mm-root]"),
   ];
 }
 
@@ -305,7 +305,7 @@ export function useRouteChrome(): void {
 
     const main = document.getElementById("main");
     if (!main) return;
-    // The V7 mempool page opens what its address names, and the focus is there already.
+    // The mempool page opens what its address names, and the focus is there already.
     if (location !== at && main.contains(document.activeElement)) return;
     // preventScroll: the scroll position was already decided above, and
     // focus() would otherwise scroll <main> back into view and undo a restore.

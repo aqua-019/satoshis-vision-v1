@@ -13,11 +13,12 @@
  * THE ROOT IS THE SCROLLER, and it holds two things: `.mm-main`, whose width every
  * cell is laid out by, and the inspector over or beside it.
  *
- * Reached only by its key (`isV7` in routes/shell.ts; the door is in App.tsx), at
- * `/live/mempool` and at `/live/mempool/tx/<id>`, as its own lazy chunk with its
- * own stylesheet; nothing links to it. Every rule in
- * `moneromempool.css` sits under `.mm`, and the mockup's palette is variables
- * on that root — the site's stylesheet does not grow.
+ * It stands at `/live/mempool` and at `/live/mempool/tx/<id>`, as its own lazy chunk with
+ * its own stylesheet, and `scripts/prerender.mjs` links that one in the page's static file.
+ * Nothing is read, measured or opened while the static page is made: a figure is an em-dash
+ * there, and what an address names is opened once the browser has taken the page over. Every
+ * rule in `moneromempool.css` sits under `.mm`, and the mockup's palette is variables on that
+ * root — the site's stylesheet does not grow.
  *
  * What a figure says and where it came from is decided in `model.ts` (pure,
  * gated offline); this file only lays it out, draws the bands and runs the
