@@ -1560,10 +1560,11 @@ const naming = async (page, log, ...ids) => {
   const all = [...await page.evaluate(() => [JSON.stringify(history.state), document.title, window.name, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]), ...(await steps(page)).map(String), ...log.console.map((c) => c.text), ...log.reqs];
   return all.filter((s) => ids.some((x) => s.toLowerCase().includes(x.slice(0, 16)))).map((s) => s.replace(ORIGIN, ''));
 };
-/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. */
+/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. The field is ready when it has the focus and is empty: as it opens it still holds the words of the time before. */
 const cmdk = async (page, words) => {
   await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent));
   await page.keyboard.press('Control+k');
+  await page.waitForFunction(() => document.activeElement.matches('[role="dialog"] input') && document.activeElement.value === '');
   await page.locator('[role="dialog"] input').fill(words);
   const row = await page.waitForFunction(() => { const e = document.querySelector('.cmdk-row.is-sel'); return /^Inspect/.test(e?.querySelector('.cmdk-lb').textContent) && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.querySelector('.cmdk-lb').textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
   await page.keyboard.press('Enter');
