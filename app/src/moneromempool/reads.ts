@@ -444,7 +444,8 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
   const [weights, setWeights] = React.useState<Lookups["weights"]>(() => new Map());
   const now = React.useRef({ list, blocks, asked, rings, weights });
   now.current = { list, blocks, asked, rings, weights };
-  const sent = React.useRef(new Map<string, { at: number; done: boolean; got: Promise<unknown> }>());
+  /** `hash`: of the block that came, where it was one. */
+  const sent = React.useRef(new Map<string, { at: number; done: boolean; got: Promise<unknown>; hash?: string }>());
 
   React.useEffect(() => {
     setBlocks((m) => {
@@ -460,14 +461,15 @@ export function useLookups(list: readonly FeedBlock[], kept: Kept): Lookups {
       const t = nowS();
       const key = `${path} ${of}`;
       for (const [k, s] of sent.current) if (s.done && t - s.at >= ASK_GAP_S) sent.current.delete(k);
-      // what was sent before the list had a block there is, while it is on its way, of the one that the list has there now
+      // what was sent before the list had a block there is, while it is on its way, of the one that the list has there
+      // now. Once it is here its hash says so: it can be here before it is in `blocks`, which is so from the next render on
       const early = sent.current.get(`${path} `);
-      const had = sent.current.get(key) ?? (early?.done ? undefined : early);
+      const had = sent.current.get(key) ?? (early?.done && early.hash !== of ? undefined : early);
       if (had) return { at: had.at, got: had.got as Promise<Heard<T>>, fresh: false };
       const got = ask(path, read);
       const s = { at: t, done: false, got };
       sent.current.set(key, s);
-      void got.then(() => (s.done = true));
+      void got.then((x: unknown) => Object.assign(s, { done: true, hash: (x as { hash?: string }).hash }));
       return { at: t, got, fresh: true };
     };
     const isOwn = (id: string) => [...now.current.blocks.values()].some((b) => b.coinbase === id);

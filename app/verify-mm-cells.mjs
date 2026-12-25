@@ -609,6 +609,24 @@ section(null, async ({ same }) => {
   same(got, [[`block/${PAID}`], `38 payouts in ${fI(PAID)}`, 1], 'and one that is on its way when that comes is not made a second time, for the payouts or for a reader who opens that block');
   await ctx.close();
 }, async ({ same }) => {
+  // the block is there, and a reader opens it once the answer has come and before React has drawn anything with it
+  const [chain, comes] = promise(), w = whole({ wait: { chain } }), { ctx, page } = await full(w, { init: `(${((path, sel) => {
+    const f = window.fetch;
+    window.fetch = async (...a) => {
+      const r = await f(...a);
+      if (!String(a[0]).endsWith(path)) return r;
+      const said = await r.json();
+      while (!document.querySelector(sel)) await new Promise(window.__nextFrame);
+      const open = async () => { for (let i = 0; i < 30; i++) await null; document.querySelector(sel).click(); };
+      return { ok: true, status: 200, json: async () => { void open(); return said; } };
+    };
+  }).toString()})(${JSON.stringify(`/block/${PAID}`)}, ${JSON.stringify(slab(PAID))})` });
+  await page.waitForFunction((x) => window.__rq.some(([u]) => u.endsWith(x)), `/block/${PAID}`);
+  comes();
+  await page.waitForSelector('[data-mm-insp="block"]');
+  same([await told(page, PAYS, `38 payouts in ${fI(PAID)}`, 9000), await told(page, '[data-mm-insp] [data-mm-i="hash"]', hashOf(PAID)), asked(w).filter((x) => x === `block/${PAID}`).length], [`38 payouts in ${fI(PAID)}`, hashOf(PAID), 1], 'nor is one whose answer is here by then, when a reader opens that block before the page has drawn it');
+  await ctx.close();
+}, async ({ same }) => {
   // the record says 38, but the block that stands there now pays its miner alone
   const w = whole({ paid: { [PAID]: 38, [H - 9]: 12 }, known: { ...paying(PAID, 1, [6.02e11]).known, ...paying(H - 9, 12).known } }), { ctx, page } = await full(w);
   await page.waitForSelector('.mm-bub[d*="M"]', { state: 'attached' });
