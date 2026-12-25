@@ -12,6 +12,7 @@
  * it. Anything else that is open is in this component's memory and nowhere else: not in the
  * address, the title, the history, storage or the console. A reload closes it. The address is
  * written past the site's router: for the site it is one page, whatever is open in it.
+ * `⌘K` hands over in memory what it wants opened (`wanted` in `routes/shell.ts`).
  *
  * What an address names is opened as if it was pressed, and what the page does not hold of it
  * is asked for at once, because the address has named it already. The static page knows of no
@@ -23,7 +24,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
-import { isMempool } from "@/routes/shell";
+import { isMempool, wanted } from "@/routes/shell";
 import type { Following } from "./Lane";
 import { addressOf, isNamed, namedIn, stepsTo, type Named } from "./address";
 import { reach, type OnOpen, type Open } from "./bits";
@@ -148,20 +149,43 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       visit(null);
     });
   }, [unknown, visit, readBlock, put]);
-  /** What came with the address has been opened. React runs this again when the page is shown after it was hidden, and by then the reader may have opened something else. */
-  const came = React.useRef(false);
-  React.useLayoutEffect(() => {
-    const is = came.current ? null : namedIn(window.location);
-    came.current = true;
-    if (!is) return;
-    const enter = () => {
+  /** Opens what was named outside the page: in its address, or in `⌘K`. */
+  const enter = React.useCallback(
+    (is: NonNullable<Named>) => {
+      const at = document.activeElement;
+      if (!current.current) opener.current = at instanceof HTMLElement && at.closest("[data-mm-root]") ? { el: at } : null;
+      setReading(false);
+      setBare(null);
       put(is);
       if (is.kind === "tx") seek(is.id);
+      else visit(null);
+    },
+    [put, seek, visit],
+  );
+  /** What `⌘K` wants opened, once. */
+  const take = React.useCallback((): boolean => {
+    const { what } = wanted;
+    wanted.what = null;
+    if (what) enter(what);
+    return !!what;
+  }, [enter]);
+  React.useEffect(() => {
+    wanted.take = take;
+    return () => {
+      wanted.take = null;
     };
+  }, [take]);
+  /** What came with the page has been opened. React runs this again when the page is shown after it was hidden, and by then the reader may have opened something else. */
+  const came = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (came.current) return;
+    came.current = true;
+    const is = namedIn(window.location);
+    if (take() || !is) return;
     // what the site has heard before the browser took the static page over comes with the next render, and says whether anything must be asked
-    if (newest === null) React.startTransition(enter);
-    else enter();
-  }, [put, seek, newest]);
+    if (newest === null) React.startTransition(() => enter(is));
+    else enter(is);
+  }, [take, enter, newest]);
 
   /** What the address named when it was last looked at. */
   const named = React.useRef<Named>(null);
@@ -196,17 +220,11 @@ export function useInspected({ look, visit, chain }: Following): Inspected {
       }
       const [was, is, what] = [named.current, namedIn(window.location), current.current];
       named.current = is;
+      if (take()) return;
       if (!is) return isNamed(was, what) ? close() : undefined;
-      if (isNamed(is, what)) return;
-      const at = document.activeElement;
-      if (!what) opener.current = at instanceof HTMLElement && at.closest("[data-mm-root]") ? { el: at } : null;
-      setReading(false);
-      setBare(null);
-      put(is);
-      if (is.kind === "tx") seek(is.id);
-      else visit(null);
+      if (!isNamed(is, what)) enter(is);
     },
-    [settle, close, put, seek, visit],
+    [settle, close, take, enter],
   );
   React.useEffect(() => {
     window.addEventListener("popstate", arrive);

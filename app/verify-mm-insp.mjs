@@ -1560,6 +1560,19 @@ const naming = async (page, log, ...ids) => {
   const all = [...await page.evaluate(() => [JSON.stringify(history.state), document.title, window.name, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]), ...(await steps(page)).map(String), ...log.console.map((c) => c.text), ...log.reqs];
   return all.filter((s) => ids.some((x) => s.toLowerCase().includes(x.slice(0, 16)))).map((s) => s.replace(ORIGIN, ''));
 };
+/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. */
+const cmdk = async (page, words) => {
+  await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent));
+  await page.keyboard.press('Control+k');
+  await page.locator('[role="dialog"] input').fill(words);
+  const row = await page.waitForFunction(() => { const e = document.querySelector('.cmdk-row.is-sel'); return /^Inspect/.test(e?.querySelector('.cmdk-lb').textContent) && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.querySelector('.cmdk-lb').textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
+  await page.keyboard.press('Enter');
+  return row;
+};
+const BLOCK_ROW = (h) => ['a', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}?block=${h}`, `href=${AT}?block=${h}`, `Inspect block #${fI(h)}`], ID_ROW = (x) => ['button', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}`, 'type=button', `Inspect transaction or block ${x.slice(0, 10)}…${x.slice(-6)}`];
+/** Where the reader is in the history, and the addresses in it. */
+const walked = (page) => page.evaluate((n) => [navigation.currentEntry.index, ...navigation.entries().map((e) => e.url.slice(n))], ORIGIN.length);
+const LOOKUP = /^\/api\/xmr\/(tx|decoys)\/[0-9a-f]{64}$/;
 section('§17 · the address and the history — what an address names is opened, and only an opened block is written there',
   ...[
     ['a block by its height is opened, with the focus on its heading, and asked for', both('', `block=${H - 3}`), ['block', FIRM(H - 3), null, true], [`block/${H - 3}`, `block/${H - 3}/weights`]],
@@ -1784,6 +1797,59 @@ section('§17 · the address and the history — what an address names is opened
     const back = await shows(page, 'Mined');
     load();
     same([was[1], back, w.asked], ['Mined', was, [`block/${H - 2}`, `block/${H - 2}/weights`]], "one out of a block's list is still open when the reader comes back before the next page's script was there, and nobody was asked about it");
+    await ctx.close();
+  },
+  ...[1440, 390].map((width) => async ({ same }) => {
+    const w = world({ known: { ...KNOWN } }), CAPS = OURS.toUpperCase();
+    const { ctx, page, log } = await open(w, { path: '/learn', mm: false, width, height: 844 });
+    const got = [await cmdk(page, fI(H - 2)), await shows(page, FIRM(H - 2), 8000), await walked(page)];
+    await page.goBack();
+    await page.waitForSelector('.mm', { state: 'detached' });
+    got.push(await cmdk(page, CAPS), await shows(page, 'Mined', 8000), await walked(page));
+    await askedFor(page, w, 2, /^(tx|decoys)\//);
+    const names = await naming(page, log, OURS);
+    same([got, names.length, names.filter((s) => !LOOKUP.test(s))], [[BLOCK_ROW(H - 2), ['block', FIRM(H - 2), null, true], [1, '/learn', `${AT}?block=${H - 2}`], ID_ROW(CAPS), ['tx', 'Mined', 955, true], [1, '/learn', AT]], 2, []], `${width} px: \`⌘K\` on another page opens the block of a height, by a link that names it, and the transaction of an id, with the focus on its heading. That id is in no address, in no step of the history or its state, no attribute of the row, no store and no request but its own two`);
+    await ctx.close();
+  }),
+  async ({ same }) => {
+    const w = world({ known: { ...KNOWN } }), Q = '?k=v', got = [];
+    const { ctx, page, log } = await open(w, { qs: Q });
+    log.lookups = true;
+    await ready(page);
+    await cmdk(page, `#${H - 2}`);
+    got.push(await shows(page, FIRM(H - 2)), await steps(page));
+    await go(page, -1);
+    await gone(page);
+    got.push(await stepped(page, 0));
+    await cmdk(page, HASH4);
+    got.push(await shows(page, FIRM(H - 4)), await stepped(page, 1));
+    await cmdk(page, OURS);
+    got.push(await shows(page, 'Mined'), await stepped(page, 0));
+    await askedFor(page, w, 2, /^(tx|decoys)\/0/);
+    const names = await naming(page, log, OURS);
+    same([got, names.length, names.filter((s) => !LOOKUP.test(s))], [[['block', FIRM(H - 2), null, true], [1, Q, `${Q}&block=${H - 2}`], [0, Q, `${Q}&block=${H - 2}`], ['block', FIRM(H - 4), null, true], [1, Q, `${Q}&block=${H - 4}`], ['tx', 'Mined', 955, true], [0, Q, `${Q}&block=${H - 4}`]], 2, []], 'and on the page itself it opens a height, the hash of a block and a transaction as a press on the page does: a block is one step that back takes away again, a transaction leaves none, and its id is in no address, history or store');
+    await ctx.close();
+  },
+  async ({ same }) => {
+    const w = world({ known: { ...KNOWN } }), [script, load] = promise(), [other, come] = promise(), got = [];
+    const { ctx, page } = await open(w, { path: '/learn', mm: false, before: (page) => page.route('**/assets/mm-*.js', (r) => script.then(() => r.continue())) });
+    await cmdk(page, OURS);
+    await page.waitForSelector('.route-loading');
+    got.push(await walked(page));
+    await page.goBack();
+    await page.waitForSelector('.route-loading', { state: 'detached' });
+    load();
+    await page.click(`nav a[href="${AT}"]`);
+    await ready(page);
+    got.push((await shown(page))[1], [...w.asked]);
+    // the page is still there, hidden, while the script of the next one is on its way
+    await page.route(/\/assets\/.*\.js$/, async (route) => { await other; await route.continue().catch(() => {}); });
+    await page.$eval('a[href="/operate/node"]', (e) => e.click());
+    await page.waitForSelector('.route-loading');
+    await cmdk(page, OURS);
+    got.push(await shows(page, 'Mined'), (await walked(page)).slice(-1));
+    come();
+    same(got, [[1, '/learn', AT], null, [], ['tx', 'Mined', 955, true], [AT]], 'an id that was given to `⌘K` is not opened later, when the reader went back before the page was there; and one that is given to it while the page is hidden, because another one is on its way, is opened as it shows again');
     await ctx.close();
   },
 );

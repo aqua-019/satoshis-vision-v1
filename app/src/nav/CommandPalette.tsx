@@ -75,15 +75,26 @@
  * via its own `onFocus`. Enter on the input activates the current `sel`;
  * Enter/Space on a focused row is native `<a>`/`<button>` activation and
  * needs no handler of its own.
+ *
+ * ── LOOKUPS ──────────────────────────────────────────────────────────────
+ * A height or an id of 64 characters is opened in the mempool page. A block's
+ * row is a link, because an opened block stands in the address. An opened
+ * transaction never does, so an id's row is a button, and the id is handed to
+ * the page in memory (`wanted` in routes/shell.ts): it is in no address, no
+ * history entry, no store and no attribute here. On the page itself both are
+ * handed over, and opening either is then what a press on the page would be.
  */
 
 import * as React from "react";
+import { flushSync } from "react-dom";
+import { useLocation } from "react-router-dom";
 
 import { V6Modal } from "../pages/future/V6Modal";
 import { IA, sectionLandingPath } from "./ia";
 import { rankDestinations, type FuzzyRankable, type RankedResult } from "./fuzzy";
 import { useVisual, type ThemeKey, type AmbientKey } from "../design/VisualContext";
 import { useViewTransitionNavigate } from "../design/useViewTransitionNavigate";
+import { isMempool, wanted } from "../routes/shell";
 import { R } from "../../scripts/routes.mjs";
 
 type DestKind = "home" | "section" | "leaf";
@@ -94,6 +105,8 @@ interface NavDestination extends FuzzyRankable {
   sec: string;
   kind: DestKind;
   note?: string;
+  /** What the mempool page is to open. */
+  opens?: NonNullable<typeof wanted.what>;
 }
 
 interface ActionDestination extends FuzzyRankable {
@@ -205,16 +218,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const results = React.useMemo<RankedResult<PaletteRow>[]>(() => {
     const ranked = rankDestinations(query, allRows);
     const t = query.trim();
-    const mk = (l: string, p: string, note: string): RankedResult<PaletteRow> => ({
-      l, p, sec: "Explorer Lookup", kind: "leaf", note, score: 9999, idx: [],
+    const mk = (l: string, p: string, note: string, opens: NavDestination["opens"]): RankedResult<PaletteRow> => ({
+      l, p, sec: "Explorer Lookup", kind: "leaf", note, opens, score: 9999, idx: [],
     });
     if (/^[0-9a-f]{64}$/i.test(t)) {
-      return [mk(`Inspect transaction ${t.slice(0, 10)}…${t.slice(-6)}`, `${R.LIVE_MEMPOOL}?tx=${t}`, "64-hex hash"), ...ranked];
+      return [mk(`Inspect transaction or block ${t.slice(0, 10)}…${t.slice(-6)}`, R.LIVE_MEMPOOL, "64-hex hash", { kind: "tx", id: t.toLowerCase() }), ...ranked];
     }
     const digits = t.replace(/^#\s*/, "").replace(/,/g, "");
     if (/^\d{1,8}$/.test(digits)) {
       const h = Number(digits);
-      return [mk(`Inspect block #${h.toLocaleString()}`, `${R.LIVE_MEMPOOL}?block=${h}`, "mainnet height"), ...ranked];
+      return [mk(`Inspect block #${h.toLocaleString()}`, `${R.LIVE_MEMPOOL}?block=${h}`, "mainnet height", { kind: "block", height: h }), ...ranked];
     }
     return ranked;
   }, [query, allRows]);
@@ -234,12 +247,26 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   const activate = React.useCallback(
     (row: RankedResult<PaletteRow>) => {
+      if (row.kind !== "action" && row.opens) {
+        // closed first, because the dialog gives the focus back then, and what is opened takes it
+        flushSync(onClose);
+        const here = isMempool(window.location.pathname);
+        if (here || row.opens.kind === "tx") wanted.what = row.opens;
+        if (here) wanted.take?.();
+        else vtNavigate(row.p);
+        return;
+      }
       if (row.kind === "action") row.run();
       else vtNavigate(row.p);
       onClose();
     },
     [vtNavigate, onClose],
   );
+  // a reader who goes elsewhere before the page is there does not find it open the next time
+  const { pathname } = useLocation();
+  React.useEffect(() => {
+    if (!isMempool(pathname)) wanted.what = null;
+  }, [pathname]);
 
   const focusRow = (i: number) => rowRefs.current[i]?.focus();
 
@@ -323,12 +350,12 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
               const isSel = i === sel;
               const icon = iconFor(row);
               const label = highlightLabel(row.l, row.idx);
-              const isAct = row.kind === "action";
+              const isAct = row.kind === "action" || row.opens?.kind === "tx";
               const props: Record<string, unknown> = {
                 ref: (el: HTMLElement | null) => { rowRefs.current[i] = el; },
                 className: "cmdk-row" + (isSel ? " is-sel" : ""),
                 "data-cmdk-kind": row.kind,
-                "data-cmdk-path": isAct ? "action" : row.p,
+                "data-cmdk-path": row.p,
                 onFocus: () => setSel(i),
                 onKeyDown: onRowKeyDown(i),
                 onClick: isAct

@@ -260,6 +260,9 @@ const HOPS = [
   { path: '/__nope__',          rail: false, fluid: false, tier: 'standard', intensity: 'calm' },
 ];
 
+/** What the bottom bar says after the feed's state. The mempool page has HEIGHT, HASH and MEMPOOL in its own strip, and it alone. */
+const BAR = (path) => (path.startsWith(Routes.LIVE_MEMPOOL) ? 'TXS RING FORK UTC ABOUT SOURCES TERMS ©2026' : 'HEIGHT HASH TXS MEMPOOL RING FORK UTC ABOUT SOURCES TERMS ©2026');
+
 const VIEWPORTS = [
   { width: 1440, height: 900, tag: '1440' },
   { width: 390,  height: 844, tag: '390' },
@@ -325,6 +328,7 @@ for (const vp of VIEWPORTS) {
         psCount: shells.length,
         psTier: shells.length === 1 ? shells[0].getAttribute('data-w') : null,
         intensity: art?.getAttribute('data-intensity') ?? null,
+        bar: [...(footer?.children ?? [])].slice(1).map((e) => e.textContent.split(' ')[0]).join(' '),
       };
     });
 
@@ -343,6 +347,7 @@ for (const vp of VIEWPORTS) {
       state.intensity === hop.intensity,
       `2b [${vp.tag} → ${hop.path}] · client parity matches table (rail=${state.railCount}, gtc=${JSON.stringify(state.shellGtcInline)}, fluid=${state.fluid}, ps=${state.psCount}/${state.psTier}, intensity=${state.intensity})`,
     );
+    R.ok(state.bar === BAR(hop.path), `2c [${vp.tag} → ${hop.path}] · the bottom bar has, after the feed's state: ${state.bar}`, `want ${BAR(hop.path)}`);
   }
 
   // Planted control: full page.goto produces brand new nodes (tags absent)

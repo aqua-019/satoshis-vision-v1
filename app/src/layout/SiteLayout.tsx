@@ -42,7 +42,7 @@ function RouteChrome(): null {
 
 export function SiteLayout() {
   const { pathname } = useLocation();
-  const { rail, fluid, bg, scan, phoneBar } = shellFor(pathname);
+  const { rail, fluid, bg, scan, phoneBar, figures } = shellFor(pathname);
 
   return (
     <div
@@ -71,7 +71,7 @@ export function SiteLayout() {
             </React.Suspense>
           </main>
         </div>
-        <Footer />
+        <Footer figures={figures === "bar"} />
       </div>
     </div>
   );
