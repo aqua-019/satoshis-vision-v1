@@ -8,9 +8,31 @@ import type { Fact } from "./facts";
 import { address } from "./sources";
 import { useSources } from "./useFacts";
 
+export const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+/** How high the content of each part stood when the page was left. */
+const stood = new Map<string, number>();
+
+/**
+ * For a part that has no layout before it comes near the screen: `.u-later` in updates.css. On the way back it stands as high as
+ * it did, so that the page is found where it was left.
+ */
+export function useLater<T extends HTMLElement>(id: string) {
+  const box = React.useRef<T>(null);
+  useIsoLayoutEffect(() => {
+    const part = box.current!;
+    if (stood.has(id)) part.style.containIntrinsicHeight = `auto ${stood.get(id)}px`;
+    return () => {
+      const { paddingTop, paddingBottom } = getComputedStyle(part);
+      stood.set(id, part.getBoundingClientRect().height - parseFloat(paddingTop) - parseFloat(paddingBottom));
+    };
+  }, [id]);
+  return box;
+}
+
 export function Section({ id, title, sub, children }: { id: string; title: string; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`}>
+    <section ref={useLater(id)} id={id} className="u-later" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{title}</h2>
       {sub && <p className="u-sub">{sub}</p>}
       {children}

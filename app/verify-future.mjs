@@ -138,7 +138,7 @@ async function visit({ answer = none, path = '/future', width = 1440, script = t
       window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } };
     }, date);
     await before?.(page);
-    await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+    await page.goto(BASE + path, { waitUntil: script ? 'domcontentloaded' : 'load' }); // without a script nothing else waits for the sheets
     if (script) await page.waitForFunction((own) => window.__XMR_BOOT__?.mode && (!own || document.querySelector('.u-asof span')), path === '/future', { polling: 50 });
     return await use(page, seen);
   } finally {
@@ -156,6 +156,17 @@ const settle = async (page) => { await page.clock.runFor(50); await page.evaluat
 const see = (page, state) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }, state);
 /** Once the browser has told whoever watches it whether the model is on the screen, which it does with a frame of its own. */
 const watched = (page) => page.evaluate(() => new Promise((go) => { const io = new IntersectionObserver(() => { io.disconnect(); go(); }); io.observe(document.querySelector('.u-canvas')); }));
+/** Clicks something once it lies still in the middle of the window. Without a script Playwright's own click can hang on what still moves: from its third try on it waits by a timer of the page. */
+const press = async (el) => {
+  let was;
+  for (let i = 0; i < 100; i++) {
+    const y = await el.evaluate((e, first) => { if (first) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? r.top : null; }, !i);
+    if (y !== null && y === was) break;
+    was = y;
+    await new Promise((go) => setTimeout(go, 30));
+  }
+  await el.click({ timeout: 5000 });
+};
 const count = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => el.checkVisibility()).length, sel);
 
 /** The parts run side by side and are told in their order. One that breaks off says so, and the others go on. */
@@ -203,7 +214,7 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(folds.cards.every((c) => c.shown === Math.min(3, c.all) && c.fold === (c.all > 3 ? `Show all ${c.all}` : '')), `each card shows up to three and folds the rest (${folds.cards.map((c) => c.fold.slice(9) || '–').join(' ')})`);
   ok(same([...new Set(folds.bars)], ['44,0,12,true']), `the bar of such a fold is 44 px high, 12 px mono and as wide as the card (${[...new Set(folds.bars)].join(' | ')})`);
   const LISTS = '.u-board li, .u-changes ul li, .u-what li', shut = await count(page, LISTS);
-  for (const s of await page.locator('.u-page summary').all()) await s.click();
+  for (const s of await page.locator('.u-page summary').all()) await press(s);
   const all = await page.locator(LISTS).count(), open = await count(page, LISTS);
   ok(shut < open && open === all && !(await page.locator('.u-page details:not([open])').count()), `every fold opens (${shut} → ${open} of ${all})`);
 }));
@@ -390,6 +401,38 @@ part('§9 · the strip and the stages', (ok) => visit({ time: AT }, async (page)
   });
   ok(got.strip.length === 6 && got.sorted, `the strip names sections that are there, in their order (${got.strip.map(([name]) => name).join(', ')})`);
   ok(SNAPSHOT.stages.every((s, i) => got.to[i] === (got.sections.includes(s.to) ? `#${s.to}` : null)), `a stage links to its section where that is there, and only there (${got.to.map((t) => t ?? '–').join(' ')})`);
+}));
+
+/** Once a place of the page has come to rest: how far below the strip it stands. */
+const rest = async (page, sel) => {
+  const at = () => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().top - document.querySelector('.u-strip').getBoundingClientRect().bottom), sel);
+  let was, same = 0;
+  for (let i = 0; i < 80 && same < 5; i++) { const now = await at(); same = now === was ? same + 1 : 0; was = now; await new Promise((go) => setTimeout(go, 50)); }
+  return was;
+};
+// A part that is not near the screen has no layout, so each link starts from a page that was only just opened.
+for (const [width, script] of [[390, true], [768, true], [1440, true], [390, false], [1440, false]]) part(`§9 · where the links of the strip lead, at ${width} px${script ? '' : ' without a script'}`, async (ok) => {
+  const got = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => visit({ width, script, ...(script && { date: AT }) }, async (page) => {
+    await page.waitForLoadState('load');
+    const link = page.locator(`.u-strip nav a:nth-child(${n})`), to = await link.getAttribute('href');
+    await link.click();
+    return [to, await rest(page, to), await page.locator(`${to}:target`).count()];
+  })));
+  ok(got.every(([, y, target], i) => Math.abs(y - (i ? 16 : 0)) <= 2 && target), `the first to the top of the page, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
+});
+
+for (const width of [390, 1440]) part(`§9 · what the Tab key reaches among the sources, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+  const covered = async (from, key) => {
+    await page.locator('.u-sources li').nth(from).locator('a').first().focus();
+    for (let i = 1; i <= 60; i++) {
+      await page.keyboard.press(key);
+      const free = () => page.evaluate(() => { const el = document.activeElement, r = el.getClientRects()[0]; return !!el.closest('.u-sources') && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+      for (let n = 0; !(await free()); n++) { if (n === 10) return i; await new Promise((go) => setTimeout(go, 30)); }
+    }
+    return 0;
+  };
+  const down = await covered(0, 'Tab'), up = await covered(want.sources.length - 1, 'Shift+Tab');
+  ok(!down && !up, `neither the strip nor the bar at the foot of a phone covers one of 60 stops down (${down || 'none'}) and 60 up (${up || 'none'})`);
 }));
 
 const hop = (page) => page.evaluate(() => document.querySelector('.u-hud span:last-child').textContent);

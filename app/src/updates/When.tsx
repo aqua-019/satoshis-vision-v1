@@ -3,7 +3,7 @@
  * went, and how early people guess it could be. No target is a date, and nothing here calls one that.
  */
 
-import { Chips, Out, Said, Section } from "./bits";
+import { Chips, Out, Said, Section, useLater } from "./bits";
 import { useNow } from "./clock";
 import { DAY, day } from "./dates";
 import { GUESSES_FROM, type Fact, type Target } from "./facts";
@@ -29,7 +29,7 @@ export function When() {
         ))}
       </ul>
       <p className="u-sub">Green circles are targets someone named. Cream squares are meetings and due dates. Orange diamonds are dates from outside.</p>
-      <div className="u-card u-pad">
+      <div ref={useLater("line")} className="u-card u-pad u-later">
         <div className="u-scroll">
           <TargetLine targets={targets} now={now} isPast={isPast} />
         </div>
@@ -66,7 +66,7 @@ const told = (story: readonly (Fact & { readonly on: string })[], on: string, hr
 function Poll() {
   const { poll, story } = useFacts();
   return (
-    <div className="u-card u-pad">
+    <div ref={useLater("poll")} className="u-card u-pad u-later">
       <h3>The {day(Date.parse(poll.on))} straw poll</h3>
       <p>
         {told(story, poll.on, poll.href)} <Out to={poll.href}>Meeting log</Out>
@@ -104,7 +104,7 @@ function Guesses({ now }: { now: number | null }) {
   const { activation } = useFacts();
   const today = now === null ? 0 : ((now - GUESSES_FROM) / (Date.UTC(YEAR + 1, 0) - GUESSES_FROM)) * 12;
   return (
-    <div className="u-card u-pad">
+    <div ref={useLater("guesses")} className="u-card u-pad u-later">
       <h3>Earliest activation, as guessed aloud</h3>
       <p>What people answered in the same poll, each placed roughly on the year. Not a schedule.</p>
       <div className="u-scroll">

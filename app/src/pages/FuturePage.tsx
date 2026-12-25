@@ -10,6 +10,7 @@ import { useLocation } from "react-router-dom";
 
 import { PageShell } from "@/layout/PageShell";
 import { lazyWithRetry } from "@/nav/usePrefetch";
+import { useIsoLayoutEffect, useLater } from "@/updates/bits";
 import { Changes } from "@/updates/Changes";
 import { Clock } from "@/updates/clock";
 import { Decisions } from "@/updates/Decisions";
@@ -29,16 +30,15 @@ const OutlookTab = lazyWithRetry(
   "OutlookTab",
 );
 
-const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
-
 export function FuturePage() {
   // The address names a place on this page: a section, a source, the Outlook. The router does not
-  // go there by itself. A place in a closed fold is opened first, and where the browser has been
-  // already, while the page was still static, the reader may have read on.
+  // go there by itself. A place in a closed fold is opened first, every part gets its layout, and
+  // where the browser has been already, while the page was still static, the reader may have read on.
   const { hash, key } = useLocation();
   useIsoLayoutEffect(() => {
     const at = hash ? document.getElementById(hash.slice(1)) : null;
     if (!at) return;
+    at.closest<HTMLElement>(".upd")!.dataset.whole = "";
     for (let fold = at.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
     if (!at.matches(":target")) at.scrollIntoView();
   }, [hash, key]);
@@ -65,7 +65,7 @@ export function FuturePage() {
       <div className="u-under u-wrap">
         <Pages />
         <Rail />
-        <section id="outlook">
+        <section ref={useLater("outlook")} id="outlook" className="u-later">
           <React.Suspense fallback={<div className="mono dim" style={{ padding: 24, minHeight: 960 }}>loading outlook…</div>}>
             <OutlookTab />
           </React.Suspense>

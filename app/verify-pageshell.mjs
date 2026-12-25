@@ -29,6 +29,8 @@
  *      width equals PAGE_W[data-w] from layout/PageShell.tsx (±1px), and fluid
  *      routes render ZERO .page-shell elements. This is the half of the PAGE_W
  *      contract that lives in styles.css; the TS constant is the other half.
+ *      A route with `wrap` bends its container, and there what stands on it is
+ *      measured.
  *   3. RAIL STATE — `.shell` grid track count + `.shell > .rail` visibility.
  *      Includes the unpaired-rule regression check: if a future edit hides the
  *      rail without also writing `grid-template-columns: 1fr`, .main auto-places
@@ -104,7 +106,8 @@ const ROUTES = [
   { path: '/learn/timeline',     label: '/learn/timeline',  tier: 'reading' },
   { path: '/monero',             label: '/monero',              tier: 'standard' },
   { path: '/monero/bottomline',  label: '/monero/bottomline',   tier: 'reading' },
-  { path: '/future',             label: '/future',              tier: 'wide' },
+  // U-1 — the Updates page bends its container: its ground goes from edge to edge, and what stands on it is as wide as `wrap`.
+  { path: '/future',             label: '/future',              tier: 'wide', wrap: 1360 },
   { path: '/future/protocol',    label: '/future/protocol (index)',   tier: 'standard' },
   { path: '/operate/peers',      label: '/operate/peers',             tier: 'standard' },
   { path: '/learn/sim',          label: '/learn/sim',            tier: 'fluid' },
@@ -195,6 +198,10 @@ function probe() {
       psW: shells.length ? r(shells[0]) : null,
       psDataW: shells.length ? shells[0].getAttribute('data-w') : null,
       psClass: shells.length ? shells[0].className : null,
+      wraps: Array.from(document.querySelectorAll('.page-shell .u-wrap')).map((el) => {
+        const [at, box] = [el.getBoundingClientRect(), shells[0].getBoundingClientRect()];
+        return [at.width, at.left - box.left, box.right - at.right].map(Math.round);
+      }),
       railDisplay: shellRail ? getComputedStyle(shellRail).display : null,
       railW: shellRail ? r(shellRail) : null,
     };
@@ -236,10 +243,16 @@ for (const w of WIDTHS) {
         if (m.psN === 1) {
           const want = PAGE_W[route.tier];
           ok(m.psDataW === route.tier, `${tag}: data-w="${m.psDataW}" (want "${route.tier}")`);
-          const got = PAGE_W[m.psDataW];
-          ok(got !== undefined && Math.abs(m.psW - got) <= 1,
-            `${tag}: .page-shell width ${m.psW}px == PAGE_W.${m.psDataW} (${got}) ±1`);
-          ok(Math.abs(m.psW - want) <= 1, `${tag}: rendered width ${m.psW}px matches expected tier ${route.tier} (${want})`);
+          if (route.wrap) {
+            ok(Math.abs(m.psW - m.mainC) <= 1, `${tag}: .page-shell goes from edge to edge (${m.psW}px of ${m.mainC})`);
+            ok(m.wraps.length > 0 && m.wraps.every(([wide, left, right]) => wide === route.wrap && Math.abs(left - right) <= 1),
+              `${tag}: what stands on it is ${route.wrap}px wide, in the middle (width, left and right of each: ${m.wraps.join(' · ')})`);
+          } else {
+            const got = PAGE_W[m.psDataW];
+            ok(got !== undefined && Math.abs(m.psW - got) <= 1,
+              `${tag}: .page-shell width ${m.psW}px == PAGE_W.${m.psDataW} (${got}) ±1`);
+            ok(Math.abs(m.psW - want) <= 1, `${tag}: rendered width ${m.psW}px matches expected tier ${route.tier} (${want})`);
+          }
         }
       }
       // ── 3. home-hero passthrough ─────────────────────────────────────

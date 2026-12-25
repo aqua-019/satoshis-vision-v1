@@ -365,7 +365,9 @@ const BUDGETS = {
   // MM-6b (Classic and the old transaction page went): LOWERED 20_500 -> 19_250. Built
   //   18,760 against the base's 20,087 (-1,327 B gzip: their rules). The base ran a
   //   413 B margin; 19,250 keeps at least that (490).
-  cssGz: 19_250,        // p4·M11 (before V7-02): 21_700, built 21,105 on the FINAL tree, margin 595 (2.8%).
+  // U-1 (the Updates page): LOWERED 19_250 -> 19_100. Built 18,579 against the base's 18,749: the old
+  //   page's rules. The base ran a 501 B margin; 19,100 keeps at least that (521).
+  cssGz: 19_100,        // p4·M11 (before V7-02): 21_700, built 21,105 on the FINAL tree, margin 595 (2.8%).
   //   RED-THEN-GREEN: 19,011 against the old 19,000 — over by ELEVEN BYTES.
   //   Raised to built + ~2.5%, which is the proportion this budget's own note
   //   below says it is deliberately run at (the JS ceilings run ~10%), and the
@@ -773,7 +775,9 @@ const BUDGETS = {
   //   wording of #258 and #262 and the null guards of #260.
   // MM-6b: LOWERED 1_092_750 -> 1_020_250, moved WITH lazyJsRaw by the same 72,500 so the
   //   268,500 gap holds. Built 1,017,892 against the base's 1,091,582 (-73,690 B raw).
-  totalJsRaw: 1_020_250,
+  // U-1 (the Updates page): LOWERED 1_020_250 -> 998_750, moved WITH lazyJsRaw by the same 21,500.
+  //   Built 995,944 without the page's own files, which UPD_BUDGET holds, against the base's 1,017,345.
+  totalJsRaw: 998_750,
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -1298,7 +1302,10 @@ const BUDGETS = {
   // MM-6b: LOWERED 824_250 -> 751_750. Built 750,637 against the base's 823,322 (-72,685 B
   //   raw): the chunks named at CHUNK_COUNT. The base ran a 928 B margin; 751,750 keeps at
   //   least that (1,113).
-  lazyJsRaw: 751_750,
+  // U-1 (the Updates page): LOWERED 751_750 -> 730_250. Built 729,013 against the base's 750,688: the
+  //   old page's script and what only it used are gone, and the new page's files are counted by
+  //   UPD_BUDGET. The base ran a 1,062 B margin; 730,250 keeps at least that (1,237).
+  lazyJsRaw: 730_250,
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
@@ -1624,49 +1631,10 @@ const ROUTE_BUDGET_GZ = {
                                      //           only the default sim's chunk.
   '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
-  /* p4·M3 RAISE, 107,000 -> 112,000. Built 108,502 gzip post-merge
-     (margin 3,498), red at `❌ /future first load 108512 B gzip ≤ 107000`.
-
-     THIS ROUTE RENDERS NONE OF WHAT MADE IT BIGGER, AND THAT IS THE FINDING.
-     p4·M3 adds two PARTNER entries and six screenshot records to
-     `pages/future/data.ts`. Every one of them renders on `/operate/peers` and
-     nowhere else — this page draws the stressnet band and the protocol cards — yet `data.ts`
-     lands in the `repoPulse` chunk, which THIS route also downloads, so it
-     paid **+1,812 B gzip for prose it never draws**.
-
-     THE LEAF LESSON, NINTH SIGHTING, AND NOT FIXED HERE — see the ledger.
-     The structural answer is the one this repo has taken eight times already
-     (canvasColor · timeCursor · timeline · repoPulse · the Superbrain essays ·
-     ProtocolDetail · stressnet-model): move the PARTNER array into its own
-     module with one importer, and both this route and its sibling get CHEAPER
-     instead of dearer. It is deliberately NOT taken in this PR, on an
-     operational ground rather than a technical one: a second PR is editing
-     `data.ts` concurrently (see the parallel-work protocol in this release's
-     handoff), and splitting a file mid-flight under another author is how a
-     clean merge becomes a bad one. Raised, measured, and ledgered so the split
-     can be taken deliberately in a change that owns the file. */
-  '/future':                115_250, // -14 (V7-00b degraded-200 readers): raised 115_000 -> 115_250 (measured 115,015 B gz via eager entry)
-  //   THE BRIEF FOR THIS RELEASE NAMED TWO ROWS TO RAISE. A MEASUREMENT FINDS
-  //   THREE, and this is the third — an enumeration is a hypothesis and a
-  //   build is the measurement, which is this repo's own standing rule
-  //   arriving in a budget table. /future was at 111,152 of 112,000 on the
-  //   untouched base (margin 848) and went RED at 112,326 on the first build
-  //   of this branch.
-  //   IT RENDERS NEITHER NEW PEER. FuturePage does `ECOSYSTEM.find(e => e.id
-  //   === eco)` — a lookup driven by the URL parameter — plus the stressnet
-  //   band and the protocol cards; no peer grid, no cakewallet, no mac. So it
-  //   paid the SAME +1,174 B gzip as /operate/peers, which draws both, for
-  //   prose it never puts on screen. Two of the three routes charged by this
-  //   release render none of what they are charged for, which is the split
-  //   argument stated in bytes rather than in principle — see /operate/peers
-  //   below. p4·06 predicted this row would be "where the next touch to
-  //   /future reds"; it was.
-  //   p4·06 · NOT RAISED, because not crossed — but said out loud: this row's
-  //   margin is now 484 B (built 106,516). /future did not shrink when
-  //   FuturePage's chunk lost 7,463 B to the extraction; it grew by 1,172,
-  //   because ProtoPopup still imports the extracted body, so the route now
-  //   pays for FuturePage + ProtocolDetail as two chunks instead of one
-  //   larger. 484 B is where the next touch to this route reds.
+  '/future':                127_816, // U-1: RAISED 115,250 -> 127,816, once, with the page that took the old one's
+                                     //  place. Measured plus 2,000, as its handoff sets it (XMRIRISH-20261225-47).
+                                     //  Built 125,816: 90,026 that every page loads, 15,924 for the page's
+                                     //  script, 19,866 for the facts of the day of the build. The old page: 114,366.
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
      irreducible cost of registering one is ~391 B raw in the EAGER entry
@@ -2247,28 +2215,60 @@ const mmJsChunks = graph.chunks.filter((c) => typeof c.facadeModuleId === 'strin
   && c.facadeModuleId.replace(/\\/g, '/').endsWith(MM_FACADE));
 const mmCssFiles = cssFiles.filter((f) => MM_CSS_RX.test(f));
 const mmJsFile = mmJsChunks.length === 1 ? mmJsChunks[0].fileName : null;
-const mmRouteHits = [];
-for (const [route, mod] of Object.entries(PAGE_MODULE)) {
-  if (!mod || !mmJsFile) continue;
-  for (const c of chunksFor(mod)) if (staticClosure(c.fileName).has(mmJsFile)) mmRouteHits.push(route);
-}
-const mmLinked = (() => {
+/** The paths whose static closure contains this chunk. */
+const pathsWith = (file) => Object.entries(PAGE_MODULE)
+  .filter(([, mod]) => file && mod && chunksFor(mod).some((c) => staticClosure(c.fileName).has(file)))
+  .map(([route]) => route);
+/** The prerendered documents that name one of these files. */
+function documentsWith(files) {
   const hits = [];
   (function walk(dir) {
     for (const d of readdirSync(dir, { withFileTypes: true })) {
       const p = join(dir, d.name);
       if (d.isDirectory()) walk(p);
-      else if (d.name.endsWith('.html') && mmCssFiles.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(relative(DIST, p).split(sep).join('/'));
+      else if (d.name.endsWith('.html') && files.some((f) => readFileSync(p, 'utf8').includes(f))) hits.push(relative(DIST, p).split(sep).join('/'));
     }
   })(DIST);
   return hits;
-})();
+}
+const mmRouteHits = pathsWith(mmJsFile);
+const mmLinked = documentsWith(mmCssFiles);
 const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.join() === MM_PATHS.join();
 const mmCssOk = mmCssFiles.length === 1 && mmLinked.join() === `${MM_ROUTE.slice(1)}/index.html`;
 const MM_JS = new Set(mmJsOk ? [mmJsFile] : []);
 const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
-const siteJs = jsFiles.filter((f) => !MM_JS.has(f));
-const siteCss = cssFiles.filter((f) => !MM_CSS.has(f));
+
+/* ── U-1 (XMRIRISH-20261225-47) · AND SO ARE THE UPDATES PAGE'S ──
+ * `/future` has a script, a stylesheet, and the facts of the day of the build in a chunk of their
+ * own. They are taken out of the site's rows on the same condition: that nothing but this page loads
+ * them. A file that fails it goes back into the rows above, where there is no room for it.
+ * Each limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib
+ * level 9):
+ *   assets/FuturePage-*.js     raw 41,663 · gzip 15,924
+ *   assets/updates-facts-*.js  raw 74,236 · gzip 19,866
+ *   assets/FuturePage-*.css    gzip 5,844 */
+const UPD_ROUTE = '/future';
+const UPD_BUDGET = {
+  jsRaw: 43_663,
+  factsRaw: 76_236,
+  cssGz: 6_344,
+};
+const updJsChunks = chunksFor(PAGE_MODULE[UPD_ROUTE]);
+const updFactsChunks = graph.chunks.filter((c) => c.name === 'updates-facts');
+const updCssFiles = cssFiles.filter((f) => /^assets\/FuturePage-[A-Za-z0-9_-]+\.css$/.test(f));
+const updJsFile = updJsChunks.length === 1 ? updJsChunks[0].fileName : null;
+const updFactsFile = updFactsChunks.length === 1 ? updFactsChunks[0].fileName : null;
+const updFactsUsers = graph.chunks.filter((c) => [...c.imports, ...c.dynamicImports].includes(updFactsFile)).map((c) => c.fileName);
+const updLinked = documentsWith(updCssFiles);
+const updJsOk = updJsFile !== null && updJsChunks[0].isDynamicEntry && !EAGER.has(updJsFile) && pathsWith(updJsFile).join() === UPD_ROUTE;
+const updFactsOk = updJsOk && updFactsFile !== null && updFactsUsers.join() === updJsFile;
+const updCssOk = updCssFiles.length === 1 && updLinked.join() === `${UPD_ROUTE.slice(1)}/index.html`;
+const UPD_JS = new Set(updJsOk ? [updJsFile] : []);
+const UPD_FACTS = new Set(updFactsOk ? [updFactsFile] : []);
+const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
+
+const siteJs = jsFiles.filter((f) => !MM_JS.has(f) && !UPD_JS.has(f) && !UPD_FACTS.has(f));
+const siteCss = cssFiles.filter((f) => !MM_CSS.has(f) && !UPD_CSS.has(f));
 
 const kb = (n) => (n / 1024).toFixed(2).padStart(8);
 const pct = (m, b) => `${((m / b) * 100).toFixed(0)}%`.padStart(5);
@@ -2296,7 +2296,11 @@ const lazyRaw = sum(siteJs.filter((f) => !EAGER.has(f)), 'raw') + INFLATE;
 const mmJsRaw = sum([...MM_JS], 'raw') + INFLATE;
 const mmJsGz = sum([...MM_JS], 'gz') + INFLATE;
 const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
-/* `+ INFLATE` on all three readings, deliberately. Each is an independent
+/* U-1: and the Updates page's three. */
+const updJsRaw = sum([...UPD_JS], 'raw') + INFLATE;
+const updFactsRaw = sum([...UPD_FACTS], 'raw') + INFLATE;
+const updCssGz = sum([...UPD_CSS], 'gz') + INFLATE;
+/* `+ INFLATE` on all of these readings, deliberately. Each is an independent
  * measurement, so the hook must be able to redden each one on its own — a new
  * budget the break-test hook cannot reach is a budget nobody can prove goes
  * red, which is the vacuity this file's §7 self-test exists to prevent. */
@@ -2311,6 +2315,10 @@ R.info(`  the mempool page, carved out of the three rows above: ${[...MM_JS, ...
 R.info(`mmJsRaw        ${kb(mmJsRaw)}    ${kb(MM_BUDGET.jsRaw)}   ${pct(mmJsRaw, MM_BUDGET.jsRaw)}`);
 R.info(`mmJsGz         ${kb(mmJsGz)}    ${kb(MM_BUDGET.jsGz)}   ${pct(mmJsGz, MM_BUDGET.jsGz)}`);
 R.info(`mmCssGz        ${kb(mmCssGz)}    ${kb(MM_BUDGET.cssGz)}   ${pct(mmCssGz, MM_BUDGET.cssGz)}`);
+R.info(`  the Updates page, carved out as well: ${[...UPD_JS, ...UPD_FACTS, ...UPD_CSS].join(', ') || 'none'}`);
+R.info(`updJsRaw       ${kb(updJsRaw)}    ${kb(UPD_BUDGET.jsRaw)}   ${pct(updJsRaw, UPD_BUDGET.jsRaw)}`);
+R.info(`updFactsRaw    ${kb(updFactsRaw)}    ${kb(UPD_BUDGET.factsRaw)}   ${pct(updFactsRaw, UPD_BUDGET.factsRaw)}`);
+R.info(`updCssGz       ${kb(updCssGz)}    ${kb(UPD_BUDGET.cssGz)}   ${pct(updCssGz, UPD_BUDGET.cssGz)}`);
 // 254,399 = `wc -c` over the five sheets main.tsx:26-30 imports. The old
 // literal here said 203,896 and was ~50 kB stale — the worst placement such a
 // figure can have, since this line PRINTS two measured numbers beside one
@@ -2392,6 +2400,26 @@ R.ok(mmJsOk && mmJsGz <= MM_BUDGET.jsGz,
 R.ok(mmCssOk && mmCssGz <= MM_BUDGET.cssGz,
   `MoneroMempool CSS ${mmCssGz} B gzip ≤ ${MM_BUDGET.cssGz}`,
   'its own ceiling, the measured size + 15%');
+
+R.group('3c · U-1 · the Updates page\'s script, facts and stylesheet, carved out in the same way');
+R.ok(updJsOk,
+  `${UPD_ROUTE} has one script of its own, and it is the only path that loads it (${updJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+  `loaded by: ${pathsWith(updJsFile).join(', ') || 'none'}`);
+R.ok(updFactsOk,
+  `the facts are one chunk, and that script is the only one that loads it (${updFactsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+  `loaded by: ${updFactsUsers.join(', ') || 'none'}`);
+R.ok(updCssOk,
+  `${UPD_ROUTE} has one stylesheet of its own, and no other prerendered page links it (${updCssFiles.join(', ') || 'none'})`,
+  `linked from: ${updLinked.join(', ') || 'none'}`);
+R.ok(updJsOk && updJsRaw <= UPD_BUDGET.jsRaw,
+  `Updates JS ${updJsRaw} B raw ≤ ${UPD_BUDGET.jsRaw}`,
+  'its own ceiling, the measured size + 2,000 (handoff XMRIRISH-20261225-47)');
+R.ok(updFactsOk && updFactsRaw <= UPD_BUDGET.factsRaw,
+  `the facts in the build ${updFactsRaw} B raw ≤ ${UPD_BUDGET.factsRaw}`,
+  'its own ceiling, the measured size + 2,000; a newer snapshot may need another');
+R.ok(updCssOk && updCssGz <= UPD_BUDGET.cssGz,
+  `Updates CSS ${updCssGz} B gzip ≤ ${UPD_BUDGET.cssGz}`,
+  'its own ceiling, the measured size + 500');
 
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];
 R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,

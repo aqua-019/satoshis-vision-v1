@@ -621,7 +621,45 @@
 .upd .u-page section {
   padding: 34px 0 8px;
 }
-.upd .u-page [id] {
+/* A part that is not near the screen has no layout yet: that of the whole page took a slow phone half a second before it showed
+ * anything. Until then it stands about as high as it will be, and among guessed heights no place can be found. So this ends as soon
+ * as the address names one, and it is only for browsers that keep the reader's place when something above it grows. */
+@supports (overflow-anchor: auto) and (contain-intrinsic-height: auto 1px) {
+  .upd:not([data-whole], :has(:target)) .u-later {
+    content-visibility: auto;
+    contain-intrinsic-height: auto var(--tall);
+  }
+}
+.upd .u-later {
+  --tall: 350px;
+}
+.upd section.u-later {
+  margin-inline: -8px; /* what stands out of a waiting part is cut off: the ring of a focus, the edge of a card */
+  padding-inline: 8px;
+}
+.upd #stands {
+  --tall: 200px;
+}
+.upd #when {
+  --tall: 1070px;
+}
+.upd #when > .u-later {
+  --tall: 420px;
+}
+.upd :is(#story, #decisions) {
+  --tall: 680px;
+}
+.upd #changes {
+  --tall: 1620px;
+}
+.upd #sources {
+  --tall: 2770px;
+}
+.upd #outlook {
+  --tall: 1250px;
+}
+/* where a link or the Tab key leads is not to lie under the strip, nor under the site's bar at the foot of a phone */
+.upd .u-page :is([id], a, button, summary):not(.u-strip *) {
   scroll-margin-top: 70px;
 }
 .upd .u-page h2 {
@@ -1505,6 +1543,24 @@
   .upd :is(.u-two, .u-board) {
     grid-template-columns: minmax(0, 1fr);
   }
+  .upd #when {
+    --tall: 1720px;
+  }
+  .upd #when > .u-later {
+    --tall: 610px;
+  }
+  .upd #story {
+    --tall: 930px;
+  }
+  .upd :is(#decisions, #outlook) {
+    --tall: 1530px;
+  }
+  .upd #changes {
+    --tall: 2830px;
+  }
+  .upd #sources {
+    --tall: 4200px;
+  }
 }
 @media (max-width: 768px) {
   .upd {
@@ -1517,6 +1573,11 @@
   }
   .upd .u-rail {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .upd :is(a, button, summary) {
+    scroll-margin-bottom: 76px;
   }
 }
 @media (max-width: 640px) {
@@ -1534,6 +1595,27 @@
   }
   .upd .u-meter b {
     display: none;
+  }
+  .upd #when {
+    --tall: 2450px;
+  }
+  .upd #when > .u-later {
+    --tall: 1100px;
+  }
+  .upd #story {
+    --tall: 1930px;
+  }
+  .upd #decisions {
+    --tall: 1730px;
+  }
+  .upd #changes {
+    --tall: 4900px;
+  }
+  .upd #sources {
+    --tall: 8270px;
+  }
+  .upd #outlook {
+    --tall: 2110px;
   }
 }
 @media (max-width: 479px) {
