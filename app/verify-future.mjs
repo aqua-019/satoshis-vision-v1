@@ -25,7 +25,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
+import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-future');
@@ -126,20 +126,22 @@ async function visit({ answer = none, path = '/future', width = 1440, script = t
     const seen = { asked: [], done: 0, errors: [], addresses: [] };
     await ctx.route('**/api/**', json({ error: 'off' }, 503));
     await mockStatus(ctx);
+    await coldBootOff(ctx);
     await ctx.route('**/api/feeds?src=upgrade', async (r) => { seen.asked.push(r.request().url()); await answer(r, seen.asked.length); });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => seen.errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) seen.errors.push(m.text()); });
     page.on('request', (r) => seen.addresses.push(r.url()));
     for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => { if (r.url().includes('src=upgrade')) seen.done++; });
-    if (time !== undefined) await page.clock.install({ time });
+    if (time !== undefined) { await page.clock.install({ time: time - 1000 }); await page.clock.pauseAt(time); } // it goes on by itself until it is paused
     if (date !== undefined) await page.addInitScript((to) => {
       const Real = Date, off = to - Real.now();
       window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } };
     }, date);
     await before?.(page);
     await page.goto(BASE + path, { waitUntil: script ? 'domcontentloaded' : 'load' }); // without a script nothing else waits for the sheets
-    if (script) await page.waitForFunction((own) => window.__XMR_BOOT__?.mode && (!own || document.querySelector('.u-asof span')), path === '/future', { polling: 50 });
+    // The model writes its hop when the script has taken the page over, and no static page can say it.
+    if (script) await page.waitForFunction((own) => window.__XMR_BOOT__?.mode && (!own || (document.querySelector('.u-asof span') && / hop /.test(document.querySelector('.u-hud').textContent))), path === '/future', { polling: 50 });
     return await use(page, seen);
   } finally {
     await ctx.close();
@@ -421,18 +423,34 @@ for (const [width, script] of [[390, true], [768, true], [1440, true], [390, fal
   ok(got.every(([, y, target], i) => Math.abs(y - (i ? 16 : 0)) <= 2 && target), `the first to the top of the page, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
 });
 
-for (const width of [390, 1440]) part(`§9 · what the Tab key reaches among the sources, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+part('§9 · an address that names something around the page, or nothing', async (ok) => {
+  const stands = async (page, seen) => {
+    await until(page, () => window.__XMR_NAV_DEBUG__?.decision === 'hash' || !document.querySelector('.upd'));
+    return [await page.evaluate((title) => document.querySelector('#page-title')?.textContent === title, SNAPSHOT.head.title.join('')), ...seen.errors];
+  };
+  const got = await Promise.all([visit({ date: AT }, async (page, seen) => {
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
+    return stands(page, seen);
+  }), ...['main', 'root', 'nowhere', 'constructor'].map((id) => visit({ path: `/future#${id}`, date: AT }, stands))]);
+  ok(got.every((s) => same(s, [true])), `the page stands with no error, after "Skip to content" and at #main, #root, #nowhere and #constructor (${got.map((s) => s.join(' ').slice(0, 60)).join(', ')})`);
+});
+
+// The whole list, because a line of it is about as high as the strip and a few steps can miss it by chance. The page's time stands
+// still: after a few seconds the site would say that it has no data, and its bar for that keeps the strip clear by itself.
+for (const width of [390, 1440]) part(`§9 · what the Tab key reaches among the sources, at ${width} px`, (ok) => visit({ width, time: AT }, async (page) => {
+  const links = page.locator('.u-sources a'), all = await links.count();
   const covered = async (from, key) => {
-    await page.locator('.u-sources li').nth(from).locator('a').first().focus();
-    for (let i = 1; i <= 60; i++) {
+    await links.nth(from).focus();
+    for (let i = 1; i < all; i++) {
       await page.keyboard.press(key);
       const free = () => page.evaluate(() => { const el = document.activeElement, r = el.getClientRects()[0]; return !!el.closest('.u-sources') && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
       for (let n = 0; !(await free()); n++) { if (n === 10) return i; await new Promise((go) => setTimeout(go, 30)); }
     }
     return 0;
   };
-  const down = await covered(0, 'Tab'), up = await covered(want.sources.length - 1, 'Shift+Tab');
-  ok(!down && !up, `neither the strip nor the bar at the foot of a phone covers one of 60 stops down (${down || 'none'}) and 60 up (${up || 'none'})`);
+  const down = await covered(0, 'Tab'), up = await covered(all - 1, 'Shift+Tab');
+  ok(all === 2 * want.sources.length && !down && !up, `neither the strip nor the bar at the foot of a phone covers one of the ${all} links on the way down (${down || 'none'}) or up (${up || 'none'})`);
 }));
 
 const hop = (page) => page.evaluate(() => document.querySelector('.u-hud span:last-child').textContent);
@@ -557,13 +575,13 @@ part('§12 · the drawings of the cards', (ok) => visit({ time: AT }, async (pag
   });
   ok(got.length === 11 && got.every((d) => d.words.length) && !strange.length, `each card has one, with no word that its facts do not have (${strange})`);
   ok(same([...new Set(got.map((d) => d.box))], ['300,112,true']), `each as large as it was drawn, and not read out (${[...new Set(got.map((d) => d.box))].join(' | ')})`);
-  // A narrower card shows less of the sides of its drawing. These are the widths at which the cards are the narrowest.
+  // A narrower card shows less of the sides of its drawing.
   const cut = [];
-  for (const width of [320, 650, 960, 1280]) {
+  for (let width = 320; width <= 1440; width += 20) {
     await page.setViewportSize({ width, height: 900 });
     cut.push(...(await page.evaluate(() => [...document.querySelectorAll('.u-drawing')].flatMap((d) => { const r = d.getBoundingClientRect(); return [...d.querySelectorAll('text')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < r.left || b.right > r.right; }).map((t) => `${t.textContent} at ${innerWidth}`); }))));
   }
-  ok(!cut.length, `and no word of one is cut off where the cards are narrow (${cut.slice(0, 4).join(', ')})`);
+  ok(!cut.length, `and no word of one is cut off, from 320 to 1440 px (${cut.length}: ${cut.slice(0, 4).join(', ')})`);
 }));
 
 part('§13 · the list of the sources', (ok) => visit({ script: false }, async (page) => {

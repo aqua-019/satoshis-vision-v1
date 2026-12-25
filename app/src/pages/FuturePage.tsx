@@ -37,8 +37,9 @@ export function FuturePage() {
   const { hash, key } = useLocation();
   useIsoLayoutEffect(() => {
     const at = hash ? document.getElementById(hash.slice(1)) : null;
-    if (!at) return;
-    at.closest<HTMLElement>(".upd")!.dataset.whole = "";
+    const page = at?.closest<HTMLElement>(".upd");
+    if (!at || !page) return;
+    page.dataset.whole = "";
     for (let fold = at.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
     if (!at.matches(":target")) at.scrollIntoView();
   }, [hash, key]);
