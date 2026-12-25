@@ -464,6 +464,31 @@ R.group('── §3e · a link within the page, and Back from it ─────
   }
 }
 
+R.group('── §3f · Back to a page that was left while the next one loaded ─');
+{
+  /* Until the script of the next page is there, the one that was left stands hidden, and its scroller falls to 0. On a slow
+   * processor that was saved as the reader's place. Here the processor is busy for 100 ms at that very moment. */
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => new MutationObserver((all) => {
+    if (!all.some((m) => m.target.parentElement?.matches('main.main') && m.target.style.display === 'none')) return;
+    window.__putAway = (window.__putAway ?? 0) + 1;
+    for (const t = performance.now(); performance.now() - t < 100;);
+  }).observe(document.body, { attributes: true, attributeFilter: ['style'], subtree: true })));
+  await open(page, Routes.FUTURE);
+  await page.waitForTimeout(SETTLE);
+  await parkScroll(page, 'main.main', 5000);
+  await keyActivate(page, 'main a[href^="/future/protocol"]', 'Carrot');
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE_PROTOCOL, { timeout: 15000 }));
+  const [put, there] = [await page.evaluate(() => window.__putAway ?? 0), await scrollTops(page)];
+  R.ok(put > 0 && there.main === 0, `control: the page was put away while the next one loaded, and that one begins at its top (${put}, ${there.main})`);
+  await page.goBack();
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE, { timeout: 15000 }));
+  await page.waitForTimeout(SETTLE);
+  const back = await scrollTops(page);
+  R.ok(Math.abs((back.main ?? -1) - 5000) <= TOL, `Back returns to where the page was left (${back.main})`);
+  await page.context().close();
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // §4 · query-string idioms (D0746)
 // ─────────────────────────────────────────────────────────────────────────────

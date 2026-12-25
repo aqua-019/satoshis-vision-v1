@@ -106,6 +106,11 @@ let focusedPathname: string | null = null;
  *  offset with 0, which is the bug that makes Back feel broken). */
 let saveBlockedUntil = 0;
 
+/** True while the page that is being left is hidden and the script of the next
+ *  one is still loading. Its scroller falls to 0 then, which is not where the
+ *  reader left it. */
+let putAway = false;
+
 /** Frames the restore keeps re-applying. A route whose content is still
  *  arriving (a lazy view chunk, a first data payload) may not yet be tall
  *  enough for the saved offset, in which case the browser clamps it. ~200ms. */
@@ -242,6 +247,7 @@ export function useRouteChrome(): void {
 
   // ── restore / reset, synchronously, before the VT snapshot ──────────────
   useIsoLayoutEffect(() => {
+    putAway = false;
     const saved = positions.get(key);
     let decision: string;
     let cancel: (() => void) | undefined;
@@ -270,7 +276,11 @@ export function useRouteChrome(): void {
       };
     }
 
-    return cancel;
+    // React calls this when it hides the page too, and the effect again when it shows one.
+    return () => {
+      putAway = true;
+      cancel?.();
+    };
   }, [key, location.hash, location.pathname, location.search]);
 
   // ── save, one capturing document listener, rAF-coalesced ────────────────
@@ -292,7 +302,7 @@ export function useRouteChrome(): void {
       }
     };
     const onScroll = (): void => {
-      if (performance.now() < saveBlockedUntil) return;
+      if (putAway || performance.now() < saveBlockedUntil) return;
       pending = readSnap();
       // D0699-EXEMPT: rAF-coalesced scroll save, one frame per burst
       if (!raf) raf = requestAnimationFrame(commit);
