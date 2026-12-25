@@ -149,6 +149,7 @@ function world(kinds, over = {}) {
     coinbases: {}, // height → { pub, root } and, to spoil a block, { extra, vout, json }
     hash: hashOf,
     broken: [], // store calls that fail, as 'get <key>'
+    odd: [], // store calls whose 200 says nothing about the key
     put: (key, value) => store.set(key, JSON.stringify(value)),
     get: (key) => (store.has(key) ? JSON.parse(store.get(key)) : null),
     raw: (key) => store.get(key) ?? null,
@@ -189,6 +190,7 @@ async function under(w, env, fn, answers = ANSWERS) {
       r[`${verb}s`].push(key);
       if (verb === 'set') BLOBS.push(init.body);
       if (w.broken.includes(`${verb} ${key}`)) return new Response('no', { status: 500 });
+      if (w.odd.includes(`${verb} ${key}`)) return Response.json({ error: 'ERR' });
       if (verb === 'get') return Response.json({ result: w.raw(key) });
       w.put(key, JSON.parse(init.body));
       return Response.json({ result: 'OK' });
@@ -539,9 +541,10 @@ await runCase('C8 every source can fail alone, and the job fails only when all o
 await runCase('C9 a store that cannot be read, or holds something else, ends the run before anything is asked or overwritten', async (c) => {
   const quiet = (r) => [r.asked, r.node, r.sets];
   for (const key of [KATTR, KCLAIMS]) {
-    const w = world(['none'], { broken: [`get ${key}`] });
-    const r = await run(w);
-    c.eq([r.status, r.json, ...quiet(r)], [500, { ok: false, error: 'store read failed' }, [], [], []], `${key} unreadable`);
+    for (const how of ['broken', 'odd']) {
+      const r = await run(world(['none'], { [how]: [`get ${key}`] }));
+      c.eq([r.status, r.json, ...quiet(r)], [500, { ok: false, error: 'store read failed' }, [], [], []], `${key} unreadable: ${how}`);
+    }
     for (const junk of [{ v: 2, rows: [], sources: {} }, { v: 1, sources: {} }, { v: 1, rows: {}, sources: {} }, [], 'x', 5]) {
       const j = world(['none']);
       j.put(key, junk);

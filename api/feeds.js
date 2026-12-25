@@ -331,12 +331,16 @@ const FEEDS_ALLOWED_KEYS = new Set(["src", ...Object.values(SRC_PARAMS).flatMap(
 /* ── minimal Atom parser ──────────────────────────────────────────
    getmonero.org is Jekyll-generated Atom: <entry> with <title>,
    <link href> and <published>. Not a general-purpose feed parser —
-   deliberately narrow so it fails loudly if the format changes. */
+   deliberately narrow so it fails loudly if the format changes.
+   The three stand at the beginning of a post, and only that is looked
+   at: on a post of 2 MB the patterns below would take minutes. */
+const POST_HEAD = 2000;
 function parseAtom(xml, n) {
   const items = [];
   const entries = xml.split("<entry>").slice(1);
-  for (const e of entries) {
+  for (const entry of entries) {
     if (items.length >= n) break;
+    const e = entry.slice(0, POST_HEAD);
     const title = (e.match(/<title[^>]*>([\s\S]*?)<\/title>/) || [])[1] || "";
     const url = (e.match(/<link[^>]*href="([^"]+)"/) || [])[1] || "";
     const date = (e.match(/<published>([^<]+)<\/published>/) || [])[1]

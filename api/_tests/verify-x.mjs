@@ -152,6 +152,7 @@ function streamRes(chunks, { ok = true, status = 200, contentType = 'image/jpeg'
 function createRouter({
   kv = createKvStore(),
   kvReadError = false,
+  kvAnswer = null, // what a read is answered with, by a 200, in place of the value
   kvWriteError = false,
   routes = [],
   forbidXApi = false,
@@ -180,6 +181,7 @@ function createRouter({
       if (kvReadError) {
         return textRes('kv read error', { ok: false, status: 500 });
       }
+      if (kvAnswer) return jsonRes(kvAnswer);
       const key = decodeURIComponent(u.slice(`${KV_URL}/get/`.length).split('?', 1)[0]);
       const result = kv.data.has(key) ? kv.data.get(key) : null;
       return jsonRes({ result });
@@ -487,6 +489,13 @@ R.group('§3 · Cron guard');
   R.ok(
     resKvErr.statusCode === 500 && rKvErr.xApiHits === 0 && rKvErr.kv.writes === 0,
     'valid secret + token, KV store read error (HTTP 500) -> 500, 0 X calls, 0 store writes',
+  );
+
+  const rKvOdd = createRouter({ kvAnswer: { error: 'ERR' } });
+  const resKvOdd = await runCron({ router: rKvOdd });
+  R.ok(
+    resKvOdd.statusCode === 500 && resKvOdd.json?.error === 'store read failed' && rKvOdd.xApiHits === 0 && rKvOdd.kv.writes === 0,
+    'valid secret + token, KV store answers {"error":"…"} with a 200 -> 500 store read failed, 0 X calls, 0 store writes',
   );
 }
 

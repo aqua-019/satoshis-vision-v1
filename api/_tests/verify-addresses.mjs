@@ -163,7 +163,7 @@ globalThis.fetch = async (input, { method = 'GET', body } = {}) => {
     calls.push([who, verb, key]);
     if (failing.has(who)) return new Response('', { status: 500 });
     if (verb === 'set') STORE[key] = JSON.parse(body);
-    return answer({ result: verb === 'get' && STORE[key] ? JSON.stringify(STORE[key]) : null });
+    return answer({ result: verb === 'set' ? 'OK' : STORE[key] ? JSON.stringify(STORE[key]) : null });
   }
   calls.push([who, method, url]);
   if (failing.has(who)) return new Response('', { status: 500 });

@@ -10,9 +10,7 @@
  *  - THE FILE comes from one fixed address. It is taken only when it has no problem, beside the last
  *    good one. One that is refused, too long or no JSON leaves the last good one in place, and only
  *    the number of its problems is kept. When none arrives, nothing changes. Without any good one the
- *    run writes nothing: there is nothing to show, and a store that seems empty may only have failed to
- *    say what it holds. With a good one it begins anew then, so for some hours the file can be an older
- *    one than before, and states can be missing.
+ *    run writes nothing: there is nothing to show.
  *  - THE PULL REQUESTS are those that the last good file names. A repository's list has the hundred
  *    that moved last. That is enough for one whose state is known, because a new state moves it. One
  *    that is unknown and in no list is asked for by itself, six a run at most, and every hour begins
@@ -56,7 +54,7 @@ const SINGLES_MAX = 6;
 const REPOS_MAX = 7;
 const NEWS_MAX = 12;
 const TITLE_MAX = 160;
-const HEAD_MAX = 2000; // how much of a post or a field is read: on a very long one the patterns in api/feeds.js take minutes
+const HEAD_MAX = 2000; // how much of a field of Monero Observer's feed is read: on a very long one the patterns in api/feeds.js take seconds
 
 const REPO_PAGE = /^https:\/\/github\.com\/([A-Za-z0-9][\w-]{0,38}\/[A-Za-z0-9][\w.-]{0,59})$/;
 const LEADING_TAGS = /^(?:\[[^\]]*\]\s*)+/;
@@ -178,9 +176,6 @@ async function nextPushes(last, facts, askGitHub, nowMs, at) {
 
 /* ── the news ──────────────────────────────────────────────────────────── */
 
-/** The posts of getmonero.org's feed. Title, link and day stand at the beginning of each. */
-const parsePosts = (xml) => parseAtom(xml.split('<entry>').map((post) => post.slice(0, HEAD_MAX)).join('<entry>'), Infinity);
-
 /** The items of an RSS feed that are there to their end: the one that a cut goes through is not. */
 function parseRss(xml) {
   return xml.split('<item>').slice(1).filter((piece) => piece.includes('</item>')).map((piece) => {
@@ -256,7 +251,7 @@ async function runCronUpgrade(req, res, { nowMs = Date.now(), clock = Date.now, 
     const file = nextFile(last.file, saidFile, nowMs, at);
     const official = nextNews(
       last.news.official,
-      headlines(parsePosts(saidOfficial.text ?? ''), new URL(FEEDS.getmonero).hostname, () => true),
+      headlines(parseAtom(saidOfficial.text ?? '', Infinity), new URL(FEEDS.getmonero).hostname, () => true),
       at,
     );
     const observer = nextNews(

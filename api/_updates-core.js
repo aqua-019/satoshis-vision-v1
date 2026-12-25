@@ -5,17 +5,13 @@
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
- * b01f35e46792926103f2bb88a18fa5bf8e2dd953, with the same shape, limits, hosts and rules. This copy is
- * the one that counts here. Only data is ever read from there, never code, so a rule that changes there
- * changes here only by hand.
+ * e6f4da84d12da8e20c16ca1a8e751bbaa829b209, with the same shape, limits, hosts, accounts and rules. This
+ * copy is the one that counts here. Only data is ever read from there, never code, so a rule that changes
+ * there changes here only by hand.
  *
- * Two rules are stricter than there:
- *  - A day that no calendar can have, like 2026-13-45, is a problem. There the check breaks off on it.
- *  - The source of a fork date has to lead to getmonero.org or to monero-project/monero (ledger R-10).
- *    There it only has to begin like that, and `…/monero-project/monero/../../x/y` leads to x/y.
- *
- * A problem says where it is and which rule it breaks, never what the file has there. Of a refused
- * file the job keeps the number of its problems and nothing else.
+ * A problem says where it is and which rule it breaks, never what the file has there: no host and no
+ * account, which the check there does name. Of a refused file the job keeps the number of its problems
+ * and nothing else.
  *
  * Underscore-prefixed, so Vercel makes no function of it. CommonJS, like the job and the feed.
  */
@@ -27,14 +23,19 @@ const SCHEMA = 1;
 const FACTS_MAX_BYTES = 200_000;
 const MAX_PROBLEMS = 60; // where the look at the shape ends
 
-/* Links may only go to these hosts. A new one is added here by hand, on purpose, and with it the hash
-   in api/_tests/verify-upgrade.mjs. */
+/* Links may only go to these hosts. At GitHub anybody can make a page, so links there, and the
+   repositories in `prs`, may only name these accounts. A new host or account is added by hand, on
+   purpose, here and in the other repository, and with it the hash in api/_tests/verify-upgrade.mjs. */
 const HOSTS = [
   'arxiv.org', 'blog.google', 'ccs.getmonero.org', 'claude.com', 'cryptography-letter.ai', 'cyber.gouv.fr',
   'gist.github.com', 'github.com', 'hexagonmath.org', 'libera.monerologs.net', 'magicgrants.org', 'monero.observer',
   'mrelay.p2pool.observer', 'ncsc.gov.uk', 'openai.com', 'projectbullrun.org', 'repo.getmonero.org',
   'reports.zksecurity.xyz', 'www.anthropic.com', 'www.bsi.bund.de', 'www.eff.org', 'www.getmonero.org',
   'www.nist.gov', 'www.nsa.gov', 'www.whitehouse.gov',
+];
+const ACCOUNTS = [
+  'anthropics', 'apple', 'ArticMine', 'cake-tech', 'jeffro256', 'monero-oxide', 'monero-project', 'plowsof',
+  'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder',
 ];
 
 const s = (max, min = 1) => ({ t: 'string', max, min });
@@ -85,7 +86,7 @@ const RE = {
   repo: /^[A-Za-z0-9][\w-]{0,38}\/[A-Za-z0-9][\w.-]{0,59}$/,
   handle: /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))?$/,
   // angle brackets, at-signs, backslashes, control characters, and invisible or direction-changing characters
-  bad: /[<>@\\\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
+  bad: /[<>@\\\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
 };
 const WEB_ADDRESS = /https?:\/\/|www\./i;
 const PRIMARY = /^https:\/\/(?:www\.getmonero\.org\/|github\.com\/monero-project\/monero\/)/;
@@ -105,7 +106,10 @@ function linkProblem(v) {
   let u;
   try { u = new URL(v); } catch (_) { return 'is not a link'; }
   if (u.username || u.password || u.port) return 'has a login or a port in it';
-  return HOSTS.includes(u.hostname) ? '' : 'goes to a host that is not on the list';
+  if (!HOSTS.includes(u.hostname)) return 'goes to a host that is not on the list';
+  if (!v.startsWith(`https://${u.hostname}/`)) return 'is not written plainly';
+  if (/^(?:gist\.)?github\.com$/.test(u.hostname) && !ACCOUNTS.includes(u.pathname.split('/')[1])) return 'goes to a GitHub account that is not on the list';
+  return '';
 }
 
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -130,7 +134,10 @@ function walk(rule, v, at, out) {
     case 'day': if (!isDay(v)) bad('is not a day like 2026-12-25'); return;
     case 'time': if (!isTime(v)) bad('is not a time like 2026-12-25T11:33:00Z'); return;
     case 'link': { const what = linkProblem(v); if (what) bad(what); return; }
-    case 'id': case 'repo': case 'handle': if (typeof v !== 'string' || !RE[rule.t].test(v)) bad(`is not a valid ${rule.t}`); return;
+    case 'id': case 'repo': case 'handle':
+      if (typeof v !== 'string' || !RE[rule.t].test(v)) bad(`is not a valid ${rule.t}`);
+      else if (rule.t === 'repo' && !ACCOUNTS.includes(v.split('/')[0])) bad('is at a GitHub account that is not on the list');
+      return;
     case 'channel': if (typeof v !== 'string') bad('is not a channel'); return;
     case 'map':
       if (!isRecord(v)) return bad('is not a set of names');
@@ -278,7 +285,7 @@ const upgradeDegraded = () => answered('unavailable', storedParts(null));
 
 module.exports = {
   FACTS_MAX_BYTES,
-  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, SHAPE, RE], // for the test
+  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE], // for the test
   UPGRADE_KEY,
   checkUpdates,
   isDay,

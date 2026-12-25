@@ -56,6 +56,8 @@
  * because the version convention may one day return.
  */
 
+const { MAX_UPSTREAM_BYTES, boundedJson } = require('./_bounded.js');
+
 /** Envelope revision. HAND-BUMPED, and the whole point of this constant is
  *  that it is not derived: it is echoed in every response so an operator can
  *  ask a deployment which build of this file answered them. A deployment
@@ -356,6 +358,10 @@ function storeConfig(write) {
   return { url: url.replace(/\/+$/, ''), token };
 }
 
+/** Whether an answer of the store says that the command worked: Upstash gives one that did a `result`,
+ *  and one that failed an `error`. A 200 alone says nothing. */
+const hasResult = (j) => j !== null && typeof j === 'object' && Object.hasOwn(j, 'result') && !Object.hasOwn(j, 'error');
+
 /** Read the ledger. Never throws — resolves to a discriminated result so the
  *  caller renders a state rather than a stack trace. */
 async function storeRead(key = STORE_KEY, timeoutMs = 5000) {
@@ -368,18 +374,22 @@ async function storeRead(key = STORE_KEY, timeoutMs = 5000) {
     });
     if (!r.ok) return { state: 'error', value: null, detail: `store HTTP ${r.status}` };
     const j = await r.json();
+    if (!hasResult(j)) return { state: 'error', value: null, detail: 'store answer without a result' };
     /* Upstash answers `{"result": null}` for a key that does not exist. That is
        EMPTY (the cron has not run yet), not an error — a distinction the
-       operator acts on differently, so it must survive to the envelope. */
-    if (j?.result == null) return { state: 'empty', value: null };
-    const parsed = typeof j.result === 'string' ? JSON.parse(j.result) : j.result;
-    return { state: 'live', value: parsed };
+       operator acts on differently, so it must survive to the envelope.
+       Nothing else is empty: a job that hears `empty` begins its record anew and
+       writes it over the old one. */
+    if (j.result === null) return { state: 'empty', value: null };
+    if (typeof j.result !== 'string') return { state: 'error', value: null, detail: 'store answer without a text' };
+    return { state: 'live', value: JSON.parse(j.result) };
   } catch (e) {
     return { state: 'error', value: null, detail: String(e?.message || e) };
   }
 }
 
-/** Write the ledger. Returns `{ ok, detail }`; never throws. */
+/** Write the ledger. Returns `{ ok, detail }`; never throws. `ok` takes the one answer that Upstash gives
+ *  a SET that was done, `{"result":"OK"}`: after any other the value may not be kept. */
 async function storeWrite(value, key = STORE_KEY, timeoutMs = 8000) {
   const cfg = storeConfig(true);
   if (!cfg) return { ok: false, detail: 'KV_REST_API_URL / KV_REST_API_TOKEN not set' };
@@ -391,6 +401,8 @@ async function storeWrite(value, key = STORE_KEY, timeoutMs = 8000) {
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!r.ok) return { ok: false, detail: `store HTTP ${r.status}` };
+    const j = await boundedJson(r, { maxBytes: MAX_UPSTREAM_BYTES });
+    if (!hasResult(j) || j.result !== 'OK') return { ok: false, detail: 'store answer without an OK' };
     return { ok: true, detail: null };
   } catch (e) {
     return { ok: false, detail: String(e?.message || e) };
