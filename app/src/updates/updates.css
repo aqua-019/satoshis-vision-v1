@@ -599,16 +599,12 @@
 .upd .u-chip {
   position: relative;
   z-index: 1;
-  display: inline-block;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 5px;
+  padding: 1px 6px;
   border-radius: 5px;
   color: var(--mut);
   box-shadow: inset 0 0 0 1px var(--line);
-  font: 500 12px/18px var(--f-mono);
+  font: 500 12px/1 var(--f-mono);
   letter-spacing: 0;
-  text-align: center;
   text-decoration: none;
   vertical-align: 1px;
 }
@@ -715,6 +711,516 @@
   line-height: 1.42;
 }
 
+/* a card, and what lies in more than one kind of them */
+.upd .u-card {
+  position: relative;
+  border-radius: 12px;
+  background: var(--sf);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.upd .u-pad {
+  padding: 16px 18px 18px;
+}
+.upd .u-pad h3 {
+  font: 500 16px/1.3 var(--f-sans);
+}
+.upd .u-pad > p {
+  margin: 4px 0 14px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.upd .u-pad > p > a:not(.u-chip) {
+  color: inherit;
+  text-decoration: underline rgba(245, 239, 230, 0.3);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.upd .u-pad > p > a:not(.u-chip):hover {
+  color: var(--tx);
+  text-decoration-color: currentColor;
+}
+.upd .u-scroll {
+  overflow-x: auto;
+}
+/* the title of such a card is its link, and all of the card with it */
+.upd :is(.u-story, .u-board) .u-card:hover {
+  box-shadow: 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+.upd :is(.u-story, .u-board) b > a:not(.u-chip) {
+  color: inherit;
+  text-decoration: none;
+}
+.upd :is(.u-story, .u-board) b > a:not(.u-chip)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+/* the dates */
+.upd .u-points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 28px;
+  margin-top: 14px;
+}
+.upd .u-points li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--mut);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.upd .u-points b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.upd #when .u-sub {
+  margin-top: 24px;
+}
+.upd .u-page .u-line {
+  display: block;
+  width: 1120px;
+  max-width: none;
+  height: 122px;
+}
+.upd .u-line path {
+  fill: none;
+  stroke: rgba(245, 239, 230, 0.3);
+}
+.upd .u-line .u-base {
+  stroke: rgba(245, 239, 230, 0.25);
+  stroke-width: 2;
+}
+.upd .u-line .u-gone {
+  stroke: rgba(245, 239, 230, 0.6);
+  stroke-width: 2;
+}
+.upd .u-line text {
+  fill: var(--low);
+  font: 500 12px var(--f-mono);
+}
+.upd .u-line [data-kind] {
+  --mark: var(--tx);
+  --word: var(--tx);
+  stroke: var(--mark);
+}
+.upd .u-line [data-kind="target"] {
+  --mark: var(--g);
+  --word: var(--g2);
+}
+.upd .u-line [data-kind="outside"] {
+  --mark: var(--d);
+  --word: var(--ac);
+}
+.upd .u-line [data-past] {
+  opacity: 0.45;
+}
+.upd .u-line a text {
+  fill: var(--word);
+  stroke: none;
+}
+.upd .u-line a :is(rect, circle, path) {
+  fill: var(--mark);
+  stroke: var(--sf);
+  stroke-width: 1.5;
+}
+.upd .u-line .u-today path {
+  stroke: var(--tx);
+  stroke-width: 1.5;
+}
+.upd .u-line .u-today :is(circle, text) {
+  fill: var(--tx);
+}
+.upd .u-targets {
+  columns: 2 320px;
+  column-gap: 28px;
+  margin-top: 14px;
+  padding-left: 26px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.upd .u-targets li {
+  --word: var(--tx);
+  margin-bottom: 4px;
+  break-inside: avoid;
+  list-style: decimal;
+}
+.upd .u-targets li[data-kind="target"] {
+  --word: var(--g2);
+}
+.upd .u-targets li[data-kind="outside"] {
+  --word: var(--ac);
+}
+.upd .u-targets li[data-past] {
+  opacity: 0.6;
+}
+.upd .u-targets li > a {
+  color: var(--word);
+  font-weight: 500;
+  text-decoration: none;
+}
+.upd .u-targets li > a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.upd .u-targets li > a::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 1px;
+  background: currentColor;
+  vertical-align: 1px;
+}
+.upd .u-targets li[data-kind="target"] > a::before {
+  border-radius: 50%;
+}
+.upd .u-targets li[data-kind="outside"] > a::before {
+  transform: rotate(45deg);
+}
+.upd .u-targets li > span {
+  color: var(--mut);
+}
+.upd .u-targets small {
+  color: var(--low);
+  font: 500 12px/1 var(--f-mono);
+  white-space: nowrap;
+}
+.upd .u-page :is(.u-targets, .u-sources) li:target {
+  background: rgba(245, 239, 230, 0.07);
+}
+.upd .u-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+/* the poll */
+.upd .u-poll {
+  display: grid;
+  gap: 13px;
+}
+.upd .u-poll p {
+  margin-bottom: 5px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.upd .u-poll b {
+  margin-right: 3px;
+  color: var(--low);
+  font: 500 12px/1 var(--f-mono);
+  text-transform: uppercase;
+}
+.upd .u-poll div {
+  display: flex;
+  height: 22px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(245, 239, 230, 0.05);
+}
+.upd .u-poll div span {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  color: #050506;
+  font: 500 12px/1 var(--f-mono);
+}
+.upd [data-vote="0"] {
+  background: var(--g2);
+}
+.upd [data-vote="1"] {
+  background: var(--g);
+}
+.upd [data-vote="2"] {
+  background: #3d4541;
+}
+.upd [data-vote="3"] {
+  background: repeating-linear-gradient(135deg, rgba(245, 239, 230, 0.3) 0 2px, rgba(245, 239, 230, 0.07) 2px 6px);
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+.upd .u-poll div :is([data-vote="2"], [data-vote="3"]) {
+  color: var(--tx);
+  text-shadow: 0 0 3px #000;
+}
+.upd .u-votes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 17px;
+  color: var(--mut);
+  font-size: 12px;
+}
+.upd .u-votes li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.upd .u-votes i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.upd .u-votes span::first-letter {
+  text-transform: uppercase;
+}
+.upd .u-votes span {
+  display: inline-block;
+}
+
+/* the guesses */
+.upd .u-guesses {
+  position: relative;
+  width: max(100%, 460px); /* not a least width: on a phone the site takes those away */
+  padding-bottom: 22px;
+}
+.upd .u-guesses li {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+  height: 20px;
+  line-height: 20px;
+}
+.upd .u-guesses b {
+  overflow: hidden;
+  font: 500 12px/20px var(--f-mono);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upd .u-guesses li > span {
+  position: relative;
+}
+.upd .u-guesses li > span > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.upd .u-guesses li > span > span::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(245, 239, 230, 0.14);
+}
+.upd .u-guesses li > span > span::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tx);
+}
+.upd .u-guesses li > span > span > span:first-child {
+  position: absolute;
+  left: calc(100% + 11px);
+  color: var(--low);
+  font-size: 12px;
+}
+.upd .u-guesses [data-words="before"] > span:first-child {
+  position: static;
+  padding: 0 11px 0 8px;
+}
+.upd .u-guesses > div {
+  position: absolute;
+  inset: 0 0 0 118px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+}
+.upd .u-guesses > div span {
+  display: flex;
+  align-items: end;
+  padding-left: 6px;
+  color: var(--low);
+  background: linear-gradient(rgba(245, 239, 230, 0.045), rgba(245, 239, 230, 0.045)) no-repeat 0 0 / 100% calc(100% - 22px);
+  font: 500 12px/18px var(--f-mono);
+}
+.upd .u-guesses > div span:nth-child(even) {
+  background-image: linear-gradient(rgba(245, 239, 230, 0.02), rgba(245, 239, 230, 0.02));
+}
+.upd .u-guesses > div i {
+  position: absolute;
+  inset: 0 auto 22px;
+  width: 1.5px;
+  background: var(--tx);
+}
+
+/* how it got here */
+.upd .u-story {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+  gap: 10px;
+  counter-reset: step;
+}
+.upd .u-story li {
+  padding: 12px 14px 13px;
+  counter-increment: step;
+}
+.upd .u-story .u-mono {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--low);
+}
+.upd .u-story .u-mono::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--mut);
+  box-shadow: inset 0 0 0 1.5px var(--dim);
+  letter-spacing: 0;
+}
+.upd .u-story li:nth-last-child(-n + 2) .u-mono::before {
+  color: var(--tx);
+  box-shadow: inset 0 0 0 1.5px var(--tx);
+}
+.upd .u-story b {
+  display: block;
+  margin-top: 8px;
+  font: 500 16px/1.25 var(--f-sans);
+}
+.upd .u-story p {
+  margin-top: 4px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+/* decided, leaning, open */
+.upd .u-meter {
+  display: flex;
+  height: 30px;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border-radius: 8px;
+  letter-spacing: 0.05em;
+}
+.upd .u-meter span {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.upd .u-meter [data-tone="done"] {
+  color: #050506;
+  background: var(--g);
+}
+.upd .u-meter [data-tone="lean"] {
+  background: repeating-linear-gradient(135deg, rgba(43, 214, 115, 0.5) 0 6px, rgba(43, 214, 115, 0.28) 6px 12px);
+}
+.upd .u-meter [data-tone="open"] {
+  color: var(--trk);
+  background: rgba(255, 102, 0, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 102, 0, 0.6);
+}
+.upd .u-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.upd .u-board h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.upd .u-board h3::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--g);
+}
+.upd .u-board [data-tone="lean"] h3::before {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--g);
+}
+.upd .u-board [data-tone="open"] h3::before {
+  border-radius: 2px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.upd .u-board h3 span {
+  margin-left: auto;
+  color: var(--low);
+}
+.upd .u-board ul {
+  display: grid;
+  gap: 8px;
+}
+.upd .u-board li {
+  padding: 11px 13px 12px;
+}
+.upd .u-board li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  inset-block: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--g);
+}
+.upd .u-board [data-tone="lean"] li::before {
+  background: repeating-linear-gradient(var(--g) 0 4px, transparent 4px 8px);
+}
+.upd .u-board [data-tone="open"] li::before {
+  background: var(--ac);
+}
+.upd .u-board b {
+  display: block;
+  font-weight: 500;
+}
+.upd .u-board p {
+  margin-top: 3px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.42;
+}
+.upd .u-board small {
+  display: block;
+  margin-top: 6px;
+  color: var(--low);
+  font: 12px/1.3 var(--f-mono);
+  letter-spacing: 0.03em;
+}
+.upd .u-rest {
+  margin-top: 8px;
+}
+.upd .u-rest summary {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.upd .u-rest summary:hover {
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+.upd .u-rest[open] summary {
+  margin-bottom: 8px;
+}
+.upd .u-rest[open] summary span:first-child,
+.upd .u-rest:not([open]) summary span:last-child {
+  display: none;
+}
+
 /* the rail and the Outlook, in the site's own look */
 .upd .u-under {
   display: flex;
@@ -740,6 +1246,12 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .upd .u-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .upd :is(.u-two, .u-board) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 768px) {
   .upd {
@@ -760,6 +1272,12 @@
 @media (max-width: 560px) {
   .upd .u-page h2 {
     font-size: 26px;
+  }
+  .upd .u-points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .upd .u-meter b {
+    display: none;
   }
 }
 @media (max-width: 479px) {

@@ -36,10 +36,13 @@ import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
 import { lazyWithRetry } from "@/nav/usePrefetch";
 import { Clock } from "@/updates/clock";
+import { Decisions } from "@/updates/Decisions";
 import { Stands } from "@/updates/Stands";
+import { Story } from "@/updates/Story";
 import { Strip } from "@/updates/Strip";
 import { Top } from "@/updates/Top";
 import { StandingFacts } from "@/updates/useFacts";
+import { When } from "@/updates/When";
 import "@/updates/updates.css";
 
 const OutlookTab = lazyWithRetry(
@@ -125,13 +128,17 @@ function ProtocolBand({ items, kicker, note, section, start, onOpen, morph, popu
 }
 
 export function FuturePage() {
-  const { hash } = useLocation();
   const [popup, setPopup] = React.useState<string | null>(null); // protocol id
+  // The address names a place on this page: a section, a source, the Outlook. The router does not
+  // go there by itself. A place in a closed fold is opened first, and where the browser has been
+  // already, while the page was still static, the reader may have read on.
+  const { hash, key } = useLocation();
   useIsoLayoutEffect(() => {
-    if (!hash) return;
-    const el = document.getElementById(hash.slice(1));
-    if (el) el.scrollIntoView({ block: "start" });
-  }, [hash]);
+    const at = hash ? document.getElementById(hash.slice(1)) : null;
+    if (!at) return;
+    for (let fold = at.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
+    if (!at.matches(":target")) at.scrollIntoView();
+  }, [hash, key]);
   const [eco, setEco] = React.useState<string | null>(null); // ecosystem id
   // §6 shared-element morph (design/viewTransition.ts's contract). Names the
   // ONE protocol id, if any, currently morphing between its card <h3> and
@@ -224,6 +231,9 @@ export function FuturePage() {
             <div className="u-wrap">
               <Top />
               <Stands />
+              <When />
+              <Story />
+              <Decisions />
             </div>
           </Clock>
         </StandingFacts>

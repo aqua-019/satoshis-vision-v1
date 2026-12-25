@@ -59,7 +59,8 @@ export interface Poll {
   readonly rows: readonly { readonly id: string; readonly text: string; readonly votes: readonly number[] }[];
 }
 
-/** A guess at the earliest activation, in months since the start of 2027. */
+/** A guess at the earliest activation, in months of the year the file counts them in. */
+export const GUESSES_FROM = Date.UTC(2027, 0);
 export interface Guess {
   readonly who: string;
   readonly month: number;

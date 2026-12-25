@@ -5,6 +5,9 @@
 
 export const SECTIONS: readonly (readonly [id: string, name: string])[] = [
   ["status", "Status"],
+  ["when", "When"],
+  ["story", "Story"],
+  ["decisions", "Decisions"],
 ];
 
 export const isSection = (id: string) => SECTIONS.some(([known]) => known === id);

@@ -20,6 +20,16 @@ export function dayAndTime(ms: number): string {
   return `${dayAndYear(ms)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
 }
 
+/** A place in time in months, so that every month is as long as the next: whole ones since the year 0, and the part that has gone by. */
+export function inMonths(ms: number): number {
+  const d = new Date(ms);
+  const [y, m] = [d.getUTCFullYear(), d.getUTCMonth()];
+  const from = Date.UTC(y, m);
+  return y * 12 + m + (ms - from) / (Date.UTC(y, m + 1) - from);
+}
+/** When a month of that count begins. */
+export const startOf = (months: number) => Date.UTC(Math.floor(months / 12), months % 12);
+
 export function ago(ms: number, now: number): string {
   const past = Math.max(0, now - ms);
   if (past < 90_000) return "just now";

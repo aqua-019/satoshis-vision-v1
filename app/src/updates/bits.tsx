@@ -21,12 +21,12 @@ export function Chips({ at, links }: { at: string; links: readonly string[] }) {
   const sources = useSources();
   return (
     <>
-      {[...new Set(links)].map((url) => {
+      {[...new Set(links)].map((url, i) => {
         const s = sources.get(url);
         return (
           s && (
             <React.Fragment key={url}>
-              {" "}
+              {i ? " " : "\u00a0" /* the first one stays with the last word */}
               <a className="u-chip" id={s.first === at ? `c-${s.n}` : undefined} href={`#s-${s.n}`} aria-label={`Source ${s.n}`}>
                 {s.n}
               </a>
@@ -38,14 +38,15 @@ export function Chips({ at, links }: { at: string; links: readonly string[] }) {
   );
 }
 
-/** A link out of the site, with an arrow. What is no link stays what it is: text. */
-export function Out({ to, className, children }: { to: string | undefined; className?: string; children: React.ReactNode }) {
+/** A link out of the site, with an arrow unless it is the title of a card. What is no link stays what it is: text. */
+export function Out({ to, arrow = true, children }: { to: string | undefined; arrow?: boolean; children: React.ReactNode }) {
   return to && address(to) ? (
-    <a className={className} href={to} target="_blank" rel="noopener noreferrer">
-      {children} ↗
+    <a href={to} target="_blank" rel="noopener noreferrer">
+      {children}
+      {arrow && " ↗"}
     </a>
   ) : (
-    <span className={className}>{children}</span>
+    <>{children}</>
   );
 }
 
