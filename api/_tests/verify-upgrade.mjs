@@ -282,7 +282,7 @@ const ALSO_REFUSED = [
   ...having('meetings', 'has 7 records, allowed 0 to 6', Array(7).fill(facts().meetings[0])),
   ...having('fork', 'is not a record', [], null, 'x'),
   ...having('sources[0].href', 'is not a link', 5),
-  ...having('sources[0].href', 'is not a plain https link', `https://github.com/${'x'.repeat(282)}`, 'https://github.com/"x"', 'https://github.com/a b'),
+  ...having('sources[0].href', 'is not a plain https link', `https://github.com/${'x'.repeat(282)}`, 'https://github.com/a b', ...'"\'<>\\^`{|}'.split('').map((mark) => `https://github.com/${mark}`)),
   ...having('sources[0].href', 'has a login or a port in it', 'https://:x@github.com/x'),
   ...['stages', 'decisions', 'changes', 'strength', 'releases'].map((name) => sameTwice(name, 'id')),
   ...['people', 'repos', 'ready'].map((name) => sameTwice(name, 'name')),
@@ -294,16 +294,22 @@ const ALSO_REFUSED = [
   [(d) => { d.messages.at(-1).at = '2026-12-25T16:03:00Z'; }, 'messages[38] is in the future'],
   [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
   [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/monero-project/monero-site/x' }); }, 'fork is set without a primary source'],
+  [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://github.com/x/y?https://www.getmonero.org/' }); }, 'fork is set without a primary source'],
   [() => {}, 'checkedAt is not later than the time given', { newerThan: '2026-12-25T14:20:00Z' }],
 ];
 await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rule`, () => [
   ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
   ALSO_REFUSED.map(([, problem]) => [problem]),
 ]);
-await is('the shape, its limits, the hosts and the patterns are those of the named commit', () => {
-  /* the hash of the same tables there. `edges` is said here by the shape, and there by the check */
-  const text = JSON.stringify(TABLES, (key, v) => (key === 'edges' ? undefined : v instanceof RegExp ? String(v) : v));
-  return [createHash('sha256').update(text).digest('hex'), '9e7a6656935cb5cca6c266576f27a1fca53b57eb82d617885afdaeb7cf28c7f3'];
+await is('the shape, its limits and patterns, the hosts and the 60 problems at most are those of the named commit', () => {
+  /* the hash of the same tables there. That the lines of the big title may end in a space is said here by
+     the shape, and there by the check */
+  const [before, after, ...more] = JSON.stringify(TABLES, (_, v) => (v instanceof RegExp ? String(v) : v)).split(',"edges":true');
+  const many = facts((d) => { for (const m of d.messages) Object.assign(m, { who: 5, text: 5 }); });
+  return [
+    [createHash('sha256').update(before + after).digest('hex'), /"head":\{"t":"object","f":\{"title":\{"t":"list","of":\{[^{}]*$/.test(before), more, problems(many).length],
+    ['9e7a6656935cb5cca6c266576f27a1fca53b57eb82d617885afdaeb7cf28c7f3', true, [], 60],
+  ];
 });
 
 await is('what lies just inside a limit passes', () => {
@@ -311,6 +317,7 @@ await is('what lies just inside a limit passes', () => {
     [(d) => { d.checkedAt = '2026-12-25T16:02:00Z'; }],
     [(d) => { d.outside.at(-1).on = '2026-12-25'; }],
     [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', height: 3_900_000, href: LINK }); }],
+    [(d) => { Object.assign(d.fork, { set: true, date: '2027-03-01', href: 'https://www.getmonero.org/2027/01/01/fork.html' }); }],
     [() => {}, { bytes: 200_000 }],
     [() => {}, { previous: facts() }],
     [records(180), { previous: facts() }],
@@ -663,7 +670,7 @@ const TITLES = [
   [`Quantum ${'x'.repeat(200)}`, `Quantum ${'x'.repeat(151)}…`],
   [`Cuprate ${'x'.repeat(152)}`, `Cuprate ${'x'.repeat(152)}`],
   [`Curves ${'x'.repeat(151)}\u{1f600} and more`, `Curves ${'x'.repeat(151)}…`],
-  ['FCMP&#43;&#43; &#x201C;beta&#X201d;&#8238; &#38; more&#9999999;', 'FCMP++ “beta” & more'],
+  ['FCMP&#43;&#43; &#x201C;beta&#X201d;&#8238; &#38; more&#9999999; &#xDB40;&#x200B;&#xDC01;', 'FCMP++ “beta” & more'],
   ['[Monero Tech] Weekly notes', 'Weekly notes'],
   ['Research Lab meeting', 'Research Lab meeting'],
   ['Bulletproofs++ paper', 'Bulletproofs++ paper'],
@@ -706,21 +713,25 @@ await is('when `Range` is not honoured the feed is dropped unread, and an answer
   }
   return [found, [[true, 0, 1], [true, 0, 1], [true, 0, 1], [true, 9 * 16_384, 1]]];
 });
-await is('a headline needs a day, and a link to the feed\'s own host; a feed that has none about the upgrade gives an empty list with its time', async () => {
+await is('a headline needs a day, and a plain link to the feed\'s own host once its entities are decoded; a feed that has none about the upgrade gives an empty list with its time', async () => {
   const bad = [
     { ...item('FCMP++'), link: 'https://github.com/x' }, { ...item('FCMP++'), link: 'https://monero.observer.example.org/x' }, { ...item('FCMP++'), link: 'http://monero.observer/x' },
-    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
+    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), link: 'https://monero.observer/&#34;x' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
   ];
-  const w = world({ observer: rss([...bad, item('FCMP++ is fine', 9)]), official: atom([{ title: 'Elsewhere', link: 'https://monero.observer/x' }, { title: 'No day', link: 'https://www.getmonero.org/x', day: 'x' }, post(1)]) });
+  const fine = { title: 'FCMP++ is fine', link: 'https://monero.observer/fcmp&#43;&#x2b;-alpha/' };
+  const w = world({ observer: rss([...bad, fine]), official: atom([{ title: 'Elsewhere', link: 'https://monero.observer/x' }, { title: 'No day', link: 'https://www.getmonero.org/x', day: 'x' }, post(1)]) });
   const { news } = (await run(w)).kept;
   const none = (await run(Object.assign(w, { observer: rss([item('A shop')]) }), 1)).kept.news.observer;
-  return [[news.observer.items.map((x) => x.title), news.official.items.map((x) => x.title), none], [['FCMP++ is fine'], ['Post 1'], { items: [], readAt: iso(NOW + HOUR) }]];
-});
-await is('of getmonero.org the newest 12 posts are kept, and its real feed is read', async () => {
-  const many = (await run(world({ official: atom(range(15).map(post)) }))).kept.news.official.items;
-  const real = (await run(world({ official: fixture('getmonero-feed.xml') }))).kept.news.official.items;
   return [
-    [many.map((x) => x.title), real],
+    [news.observer.items.map((x) => [x.title, x.link]), news.official.items.map((x) => x.title), none],
+    [[['FCMP++ is fine', 'https://monero.observer/fcmp++-alpha/']], ['Post 1'], { items: [], readAt: iso(NOW + HOUR) }],
+  ];
+});
+await is('of getmonero.org the newest 12 posts are kept, and a feed in the form of the real one is read', async () => {
+  const many = (await run(world({ official: atom(range(15).map(post)) }))).kept.news.official.items;
+  const inItsForm = (await run(world({ official: fixture('getmonero-feed.xml') }))).kept.news.official.items;
+  return [
+    [many.map((x) => x.title), inItsForm],
     [range(12).map((i) => `Post ${i}`), [
       { day: '2026-07-20', title: 'Monero Missions #7', link: 'https://www.getmonero.org/2026/07/20/monero-missions-7.html' },
       { day: '2026-06-15', title: 'Community member\'s guide to CCS & funding', link: 'https://www.getmonero.org/2026/06/15/ccs-funding-guide.html' },
@@ -761,6 +772,7 @@ await is('unavailable: the same keys, null or empty, for 30 s, when the store is
     empty: { kept: null }, broken: { kept: '{' }, unreachable: { failing: { get: () => new Response('', { status: 500 }) } }, 'no answer': { failing: { get: () => { throw new TypeError('fetch failed'); } } }, 'not set up': {},
     'of another form': { kept: '[]' }, 'no file part': value((v) => { delete v.file; }), 'no facts': value((v) => { v.file.facts = null; }), 'facts with a fault': value((v) => { v.file.facts.fork.date = '2027-03-01'; }),
     'facts from the future': value((v) => { v.file.facts.checkedAt = '2026-12-25T16:03:00Z'; }),
+    'no such time': value((v) => { v.file.readAt = 5; }), 'no such time of a refusal': value((v) => { v.file.refusedSince = 'soon'; }), 'no such number': value((v) => { v.file.problems = '1'; }),
   };
   const found = {};
   for (const [name, over] of Object.entries(worlds)) {

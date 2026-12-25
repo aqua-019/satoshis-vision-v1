@@ -11,7 +11,8 @@
  *    good one. One that is refused, too long or no JSON leaves the last good one in place, and only
  *    the number of its problems is kept. When none arrives, nothing changes. Without any good one the
  *    run writes nothing: there is nothing to show, and a store that seems empty may only have failed to
- *    say what it holds.
+ *    say what it holds. With a good one it begins anew then, so for some hours the file can be an older
+ *    one than before, and states can be missing.
  *  - THE PULL REQUESTS are those that the last good file names. A repository's list has the hundred
  *    that moved last. That is enough for one whose state is known, because a new state moves it. One
  *    that is unknown and in no list is asked for by itself, six a run at most, and every hour begins
@@ -192,7 +193,7 @@ function parseRss(xml) {
   });
 }
 
-/** Numeric entities, which `decodeEntities` leaves as they are: a feed may write FCMP&#43;&#43;. */
+/** Numeric entities, which `decodeEntities` leaves as they are: a feed may write FCMP&#43;&#43;, in a link too. */
 const decodeNumbers = (text) =>
   text.replace(/&#(?:x([\da-f]{1,6})|(\d{1,7}));/gi, (_, hex, decimal) => {
     const code = hex ? parseInt(hex, 16) : Number(decimal);
@@ -203,13 +204,14 @@ const decodeNumbers = (text) =>
  *  Null when no entry at all has the three. Then it is the feed that changed, and not the news. */
 function headlines(entries, host, isAbout) {
   const readable = entries.flatMap(({ title, url, date }) => {
-    /* invisible characters go, some of them turn the direction of what follows */
-    const whole = decodeNumbers(title).replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
-    const short = trimTitle(whole.replace(LEADING_TAGS, ''), TITLE_MAX).replace(/\p{Cs}/gu, ''); // the cut may leave half an emoji
+    /* invisible characters go, some of them turn the direction of what follows, and so do halves of an emoji */
+    const whole = decodeNumbers(title).replace(/[\p{Cf}\p{Cs}]/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+    const short = trimTitle(whole.replace(LEADING_TAGS, ''), TITLE_MAX).replace(/\p{Cs}/gu, ''); // the cut may leave one
+    const link = decodeNumbers(url);
     const ms = Date.parse(date);
     const day = Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : '';
-    if (!short || /[<>]/.test(short) || !isDay(day) || linkProblem(url) || new URL(url).hostname !== host) return [];
-    return [{ whole, item: { day, title: short, link: url } }];
+    if (!short || /[<>]/.test(short) || !isDay(day) || linkProblem(link) || new URL(link).hostname !== host) return [];
+    return [{ whole, item: { day, title: short, link } }];
   });
   if (readable.length === 0) return null;
   return readable.filter(({ whole }) => isAbout(whole)).slice(0, NEWS_MAX).map(({ item }) => item);
