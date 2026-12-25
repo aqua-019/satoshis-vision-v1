@@ -145,10 +145,8 @@ const OTHERS = {
   },
   'https://www.getmonero.org/': () => `<feed>${Array.from({ length: 25 }, (_, i) => `<entry><title>post ${i}</title><link href="https://www.getmonero.org/${i}.html"/><updated>${updatedAt}</updated></entry>`).join('')}</feed>`,
   'https://monero.fail/': () => fixture('monerofail-health.json'),
-  'https://p2pool.io/': () => ({ pool_statistics: { hashRate: 1, miners: 1, totalBlocksFound: 1 } }),
-  'https://moneroocean.stream/': () => ({ pool: { hashrate: 1, miners: 1, totalBlocksFound: 1 } }),
 };
-const NICK = { 'api.github.com': 'github', 'api.coingecko.com': 'coingecko', 'www.getmonero.org': 'getmonero', 'monero.fail': 'census', 'p2pool.io': 'pools', 'moneroocean.stream': 'pools', 'kv.example': 'store' };
+const NICK = { 'api.github.com': 'github', 'api.coingecko.com': 'coingecko', 'www.getmonero.org': 'getmonero', 'monero.fail': 'census', 'kv.example': 'store' };
 
 const calls = []; // [who, the verb, what], in the order they were asked
 const failing = new Set(); // who answers HTTP 500
@@ -293,8 +291,6 @@ const PLAIN = {
     ['/api/xmr/stale', LOOKUP, '1 node'],
     ['/api/xmr/health', LOOKUP, '2 node'],
     ...['hashrate', 'difficulty'].flatMap((what) => ['', '?range=1h', '?range=6h', '?range=12h', '?range=1d'].map((range) => [`/api/xmr/network/${what}${range}`, HISTORY, '3 node'])),
-    ['/api/xmr/mining/pools', HISTORY, '103 node'],
-    ['/api/xmr/mining/pools/live', HISTORY, '1 node + 2 pools'],
     [`/api/xmr/block/${H}`, LOOKUP, '1 node'],
     [`/api/xmr/block/${hashOf(H)}`, LOOKUP, '1 node'],
     [`/api/xmr/block/${hashOf(H).toUpperCase()}`, LOOKUP, '1 node'],
@@ -432,14 +428,12 @@ is((await oneByOne(MORE.map(([address]) => address))).map(({ status, body, cache
 
 /* ── B: an answer that is still good is given again ────────────────────── */
 
-/* For how many seconds the first answer is good, how often it asks, and how often the next one does after
-   that time, where that is not as often. */
+/* For how many seconds the first answer is good, and how often it asks. */
 const HELD = [
   ['/api/feeds?src=mrl&n=6', 86_400, 1], ['/api/feeds?src=ghrepo&repo=monero-project/monero', 86_400, 2], ['/api/feeds?src=poolrecord', 60, 1], ['/api/feeds?src=blockrecord', 60, 2],
   ['/api/feeds?src=xavatar&handle=monero', 86_400, 1], ['/api/releases', 300, 1], [SPOT, 300, 1], [CHART, 3600, 1], ['/api/coingecko?path=coins/monero/tickers', 900, 1],
   ['/api/xmr/tip', 10, 2], ['/api/xmr/blocks/tip', 10, 2], ['/api/xmr/network', 15, 5], ['/api/xmr/blocks', 15, 3], ['/api/xmr/block_intervals', 60, 3], ['/api/xmr/network/hashrate', 300, 3],
-  ['/api/xmr/network/difficulty?range=1h', 300, 3], ['/api/xmr/emission', 300, 2], ['/api/xmr/mining/pools/live', 300, 3],
-  ['/api/xmr/mining/pools', 300, 103, 0], // the 100 blocks that it looks at are good for as long by themselves
+  ['/api/xmr/network/difficulty?range=1h', 300, 3], ['/api/xmr/emission', 300, 2],
 ];
 const tenAtOnce = (address) => Promise.all(Array.from({ length: 10 }, () => ask(address)));
 const counted = async (run) => { const before = calls.length; const answers = await run(); return [calls.length - before, answers]; };
@@ -465,7 +459,7 @@ for (const [address, life] of HELD) {
 is(table.asks, HELD.map(([address, , times]) => [address, times, 0]), 'ten at once ask as often as one does, and ten in a row inside its time ask nobody');
 is(table.same, HELD.map(([address]) => [address, true]), 'the same bytes, and the same headers but for the time that is left');
 is(table.time, HELD.map(([address, life]) => [address, ...Array(10).fill(life), ...[0.5, 1, life / 10, life / 4, life / 3, life / 2, life * 0.75, life - 2.5, life - 2, life - 1].map((age) => Math.floor(life - age))]), "its s-maxage is what is left: with its age never more than the first one's, and never under 1");
-is(table.after, HELD.map(([address, life, times, again = times]) => [address, again, life]), 'after its time it is asked for once more, and that one has its whole time again');
+is(table.after, HELD.map(([address, life, times]) => [address, times, life]), 'after its time it is asked for once more, and that one has its whole time again');
 
 muchLater();
 const [spot] = await tenAtOnce(SPOT);
@@ -515,7 +509,7 @@ failing.clear();
 
 /* What /api/xmr says of the chain. */
 const chain = (list) => list.map((rest) => `/api/xmr/${rest}`);
-const CHAIN = chain(['tip', 'blocks/tip', 'network', 'blocks', 'blocks?limit=1', 'blocks?limit=2', 'block_intervals', 'network/hashrate', 'network/hashrate?range=1h', 'network/difficulty', 'network/difficulty?range=1h', 'emission', 'mining/pools', 'mining/pools/live']);
+const CHAIN = chain(['tip', 'blocks/tip', 'network', 'blocks', 'blocks?limit=1', 'blocks?limit=2', 'block_intervals', 'network/hashrate', 'network/hashrate?range=1h', 'network/difficulty', 'network/difficulty?range=1h', 'emission']);
 muchLater();
 const own = [];
 for (const address of CHAIN) { FUNCTIONS.xmr._resetHeld(); own.push(await ask(address)); }
@@ -523,8 +517,8 @@ FUNCTIONS.xmr._resetHeld();
 const amongOthers = [...await Promise.all(CHAIN.map((address) => ask(address))), ...await oneByOne(CHAIN)];
 is(amongOthers.map(({ body }) => String(body)), [...own, ...own].map(({ body }) => String(body)), 'each address of the chain gets the answer that it has by itself, also when others are asked at the same time');
 
-const SHORT = chain(['network/hashrate', 'network/difficulty?range=1h', 'mining/pools']);
-const NOBODYS = chain(['tip', 'blocks/tip', 'network', 'blocks', 'block_intervals', 'emission', 'mining/pools/live']);
+const SHORT = chain(['network/hashrate', 'network/difficulty?range=1h']);
+const NOBODYS = chain(['tip', 'blocks/tip', 'network', 'blocks', 'block_intervals', 'emission']);
 const askedAt = async (list) => (await oneByOne(list)).map(({ status, cache, asked }) => [status, cache, asked.length > 0]);
 muchLater();
 failing.add('node');
@@ -537,13 +531,13 @@ shortOnes.push(...await askedAt(SHORT));
 later(1);
 shortOnes.push(...await askedAt(SHORT));
 is(shortOnes, [
-  ...Array(2).fill([200, 's-maxage=30, stale-while-revalidate=30', true]), [200, 's-maxage=30', true],
-  ...Array(2).fill([200, 's-maxage=1, stale-while-revalidate=30', false]), [200, 's-maxage=1', false],
-  ...Array(3).fill([200, HISTORY, true]),
-], 'without a node the history and the pools have their own short time, and are asked for again after it');
-is([nobodys.map(([, , asks]) => asks), again.map(({ status, cache, asked }) => [status, cache, asked.length > 0])], [Array(7).fill(true), [
+  ...Array(2).fill([200, 's-maxage=30, stale-while-revalidate=30', true]),
+  ...Array(2).fill([200, 's-maxage=1, stale-while-revalidate=30', false]),
+  ...Array(2).fill([200, HISTORY, true]),
+], 'without a node the history has its own short time, and is asked for again after it');
+is([nobodys.map(([, , asks]) => asks), again.map(({ status, cache, asked }) => [status, cache, asked.length > 0])], [Array(6).fill(true), [
   [200, 's-maxage=10, stale-while-revalidate=30', true], [200, 's-maxage=10, stale-while-revalidate=30', true], [200, 's-maxage=15, stale-while-revalidate=30', true],
-  [200, 's-maxage=15, stale-while-revalidate=30', true], [200, 's-maxage=60, stale-while-revalidate=120', true], [200, HISTORY, true], [200, HISTORY, true],
+  [200, 's-maxage=15, stale-while-revalidate=30', true], [200, 's-maxage=60, stale-while-revalidate=120', true], [200, HISTORY, true],
 ]], 'what no node stands behind is not held: the next one asks at once');
 
 const EACH_TIME = chain([`block/${H}`, `block/${hashOf(H)}`, `block/${H}/txs`, `block/${H}/weights`, `tx/${idOf(H)}`, `decoys/${idOf(H)}`]);
@@ -790,6 +784,63 @@ const allAtOnce = (list) => counted(() => Promise.all(list.map((address) => ask(
   const meanwhile = await readings(async () => (await Promise.all([ask(LIST), runs()]))[1]);
   inPool.pop();
   is([held, recorded, still, meanwhile], [1, [['appended', [2, 0, 0, 0]], 1], 1, [['appended', [2, 0, 0, 0]], 2]], 'the recorder reads the pool for itself, with a reading held in the same process and with one under way');
+
+  /* Between two whole readings that one keeps its rows and asks only for what is new (XMRIRISH-20261224-45), where
+     no node says when a transaction came. `dear`: the list has since given the first one another fee, as no real
+     node does, so that a row which was held can be told from one that was read. */
+  const asIs = { ...NODE };
+  let fee = 30_000_000;
+  NODE['/get_transaction_pool'] = () => ({ status: 'OK', transactions: inPool.map((id) => ({ ...pending(id), receive_time: 0, fee: id === PENDING ? fee : 30_000_000 })) });
+  NODE['/get_transactions'] = (question) => ({ ...asIs['/get_transactions'](question), txs: asIs['/get_transactions'](question).txs.map((t) => ({ ...t, in_pool: inPool.includes(t.tx_hash) })) });
+  const asks = (from) => calls.slice(from).map(([, , what]) => /get_transaction\w*$/.exec(what)?.[0]).filter((what) => what && !what.endsWith('_stats'));
+  const [WHOLE, IDS, BATCH] = ['get_transaction_pool', 'get_transaction_pool_hashes', 'get_transactions'];
+  const seen = async (run) => { const from = calls.length; const got = await run(); return [got, asks(from), calls.slice(from).filter(([who]) => who === 'store').length]; };
+  const shown = async () => { const { tx_count: n, pool_source: by, fees_total: fees } = JSON.parse((await ask(LIST)).body); return [n, by, fees]; };
+  muchLater();
+  STORE[KEY] = { ...STORE[KEY], samples: [minute(now() - 60)], meta: { last10m: now(), lastChain: now(), lastBlock: TIP - 1, lastFees: TIP - 1 } };
+  const rows = [await seen(shown)];
+  later(4);
+  inPool.push('8f'.repeat(32));
+  fee = 9_000_000_000;
+  rows.push(await seen(shown));
+  later(1);
+  rows.push(await seen(runs));
+  later(3);
+  rows.push(await seen(shown));
+  later(56);
+  const both = await seen(async () => (await Promise.all([shown(), runs()]))[1]);
+  inPool.pop();
+  Object.assign(NODE, asIs);
+  is([...rows, [both[0], both[1].sort(), both[2]]], [
+    [[1, 'pool', 30_000_000], [WHOLE], 0], [[2, 'hashes+new', 60_000_000], [IDS, BATCH], 0], [['appended', [1, 0, 0, 1]], [WHOLE], 2], [[2, 'hashes+new', 60_000_000], [IDS], 0],
+    [['appended', [1, 0, 0, 1]], [WHOLE, IDS], 2],
+  ], 'nor does it get a row that is held there, or leave one: it asks for the whole list, and the next one who shares a reading goes on from the rows that were held before. Of those nothing is in the store');
+}
+
+/* ── E: what is gone ───────────────────────────────────────────────────── */
+
+R.group('E · the two addresses about mining pools are gone');
+{
+  const GONE = ['/api/xmr/mining/pools', '/api/xmr/mining/pools/live'];
+  muchLater();
+  const [none, ...gone] = (await oneByOne(['/api/xmr/zz9', ...GONE, ...GONE])).map(({ status, headers, body, asked }) => ({ status, headers, body: String(body), asked }));
+  is([none.status, none.body, none.headers['cache-control'], none.asked, gone], [404, '{"error":"Unknown endpoint"}', 'no-store', [], Array(4).fill(none)], 'both answer as an address that never was, each time, and ask nobody');
+
+  const filesIn = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((one) => (['node_modules', 'dist'].includes(one.name) ? [] : one.isDirectory() ? filesIn(new URL(`${one.name}/`, dir)) : [new URL(one.name, dir)]));
+  const root = new URL('../../', import.meta.url);
+  const files = ['api/', 'app/'].flatMap((dir) => filesIn(new URL(dir, root)));
+  const naming = (words) => files.filter((file) => words.test(readFileSync(file, 'latin1'))).map((file) => file.href.slice(root.href.length)).sort();
+  is([files.length > 200, naming(/mining\/pools/), naming(/handle[P]ools|POOLS_[C]ACHE/)], [true, ['api/_tests/verify-addresses.mjs', 'app/verify-tiers.mjs'], []], 'nothing in api/ or app/ names them but the two checks that they are gone, and nothing is left of what answered them');
+
+  const names = [];
+  for (const [extra, name] of [['', 'Solo/Unknown'], ['a block of p2pool', 'P2Pool'], ['xmr.nanopool.org', 'Nanopool']]) {
+    const { get_block: asIs } = NODE;
+    NODE.get_block = (what) => ({ ...asIs(what), json: JSON.stringify({ miner_tx: { extra: [1, ...Buffer.from(extra)], vout: [{ amount: 5 }] } }) });
+    const { pool_name: got, pool_type: type } = JSON.parse((await ask(`/api/xmr/block/${H}`)).body);
+    NODE.get_block = asIs;
+    names.push([got, type, name]);
+  }
+  is(names, [['Solo/Unknown', 'solo', 'Solo/Unknown'], ['P2Pool', 'decentralized', 'P2Pool'], ['Nanopool', 'centralized', 'Nanopool']], "a block still has the name of its pool, by what the miner's transaction says");
 }
 
 process.exit(R.finish());
