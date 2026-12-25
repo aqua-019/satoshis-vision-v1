@@ -3,7 +3,7 @@
  * went, and how early people guess it could be. No target is a date, and nothing here calls one that.
  */
 
-import { Chips, Out, Section } from "./bits";
+import { Chips, Out, Said, Section } from "./bits";
 import { useNow } from "./clock";
 import { DAY, day } from "./dates";
 import { GUESSES_FROM, type Fact, type Target } from "./facts";
@@ -24,8 +24,7 @@ export function When() {
       <ul className="u-points">
         {fork.points.map((p, i) => (
           <li key={i}>
-            <Led text={p.text} />
-            <Chips at={`plan-${i}`} links={p.links} />
+            <Said at={`plan-${i}`} fact={p} />
           </li>
         ))}
       </ul>
@@ -56,19 +55,6 @@ export function When() {
         <Guesses now={now} />
       </div>
     </Section>
-  );
-}
-
-/** A sentence whose first words, up to a colon, say what it is about. */
-function Led({ text }: { text: string }) {
-  const end = text.indexOf(": ") + 1;
-  return end ? (
-    <>
-      <b>{text.slice(0, end)}</b>
-      {text.slice(end)}
-    </>
-  ) : (
-    <>{text}</>
   );
 }
 

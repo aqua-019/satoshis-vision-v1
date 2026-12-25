@@ -8,6 +8,9 @@ export const SECTIONS: readonly (readonly [id: string, name: string])[] = [
   ["when", "When"],
   ["story", "Story"],
   ["decisions", "Decisions"],
+  ["changes", "Changes"],
+  ["sources", "Sources"],
 ];
 
-export const isSection = (id: string) => SECTIONS.some(([known]) => known === id);
+/** The name of a section, if the page has it. */
+export const sectionOf = (id: string) => SECTIONS.find(([known]) => known === id)?.[1];

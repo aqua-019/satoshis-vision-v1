@@ -1,8 +1,10 @@
 /**
- * updates/bits.tsx — what every part of the page is made of: a section, the numbers of its sources, a link out, and a fold.
+ * updates/bits.tsx — what every part of the page is made of: a section, a fact and the numbers of its sources, a link out, and
+ * a fold.
  */
 
 import * as React from "react";
+import type { Fact } from "./facts";
 import { address } from "./sources";
 import { useSources } from "./useFacts";
 
@@ -19,21 +21,29 @@ export function Section({ id, title, sub, children }: { id: string; title: strin
 /** The numbers of the sources of one fact, each a link to its line in the list at the end of the page. */
 export function Chips({ at, links }: { at: string; links: readonly string[] }) {
   const sources = useSources();
+  const named = [...new Set(links)].flatMap((url) => sources.get(url) ?? []);
   return (
     <>
-      {[...new Set(links)].map((url, i) => {
-        const s = sources.get(url);
-        return (
-          s && (
-            <React.Fragment key={url}>
-              {i ? " " : "\u00a0" /* the first one stays with the last word */}
-              <a className="u-chip" id={s.first === at ? `c-${s.n}` : undefined} href={`#s-${s.n}`} aria-label={`Source ${s.n}`}>
-                {s.n}
-              </a>
-            </React.Fragment>
-          )
-        );
-      })}
+      {named.map(({ url, n, first }, i) => (
+        <React.Fragment key={url}>
+          {i > 0 && i < named.length - 1 ? " " : "\u00a0" /* the first stays with the last word, and none is left alone */}
+          <a className="u-chip" id={first === at ? `c-${n}` : undefined} href={`#s-${n}`} aria-label={`Source ${n}`}>
+            {n}
+          </a>
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+/** A fact and its sources. Its first words, up to a colon, say what it is about and stand out. */
+export function Said({ at, fact: { text, links } }: { at: string; fact: Fact }) {
+  const end = text.indexOf(": ") + 1;
+  return (
+    <>
+      {end > 0 && <b>{text.slice(0, end)}</b>}
+      {text.slice(end)}
+      <Chips at={at} links={links} />
     </>
   );
 }
@@ -43,7 +53,7 @@ export function Out({ to, arrow = true, children }: { to: string | undefined; ar
   return to && address(to) ? (
     <a href={to} target="_blank" rel="noopener noreferrer">
       {children}
-      {arrow && " ↗"}
+      {arrow && "\u00a0↗"}
     </a>
   ) : (
     <>{children}</>

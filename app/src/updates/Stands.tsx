@@ -4,7 +4,7 @@
 
 import * as React from "react";
 import { Chips, Section } from "./bits";
-import { isSection } from "./sections";
+import { sectionOf } from "./sections";
 import { useFacts } from "./useFacts";
 
 export function Stands() {
@@ -16,7 +16,7 @@ export function Stands() {
           <li key={s.id} data-tone={s.tone}>
             <i />
             <span className="u-mono">{s.name}</span>
-            {isSection(s.to) ? <a href={`#${s.to}`}>{s.state}</a> : <b>{s.state}</b>}
+            {sectionOf(s.to) ? <a href={`#${s.to}`}>{s.state}</a> : <b>{s.state}</b>}
             <p>
               {s.text}
               <Chips at={`stage-${s.id}`} links={s.links} />

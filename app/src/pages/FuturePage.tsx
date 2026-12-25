@@ -35,8 +35,10 @@ import { ProtocolCard, DevLabPulseCard, MoneroNewsCard } from "./future/cards";
 import { ProtoPopup } from "./future/ProtoPopup";
 import { EcoPopup } from "./future/EcoPopup";
 import { lazyWithRetry } from "@/nav/usePrefetch";
+import { Changes } from "@/updates/Changes";
 import { Clock } from "@/updates/clock";
 import { Decisions } from "@/updates/Decisions";
+import { Sources } from "@/updates/Sources";
 import { Stands } from "@/updates/Stands";
 import { Story } from "@/updates/Story";
 import { Strip } from "@/updates/Strip";
@@ -234,6 +236,8 @@ export function FuturePage() {
               <When />
               <Story />
               <Decisions />
+              <Changes />
+              <Sources />
             </div>
           </Clock>
         </StandingFacts>

@@ -32,10 +32,17 @@ function useCurrent(): string | null {
 
 export function Strip() {
   const current = useCurrent();
+  const names = React.useRef<HTMLElement>(null);
+  // Where the names are wider than the strip, the marked one is brought to its middle.
+  React.useEffect(() => {
+    const nav = names.current;
+    const marked = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && marked) nav.scrollLeft = marked.offsetLeft - nav.offsetLeft - (nav.clientWidth - marked.offsetWidth) / 2;
+  }, [current]);
   return (
     <div className="u-strip">
       <div className="u-wrap">
-        <nav aria-label="On this page">
+        <nav ref={names} aria-label="On this page">
           {SECTIONS.map(([id, name]) => (
             <a key={id} href={`#${id}`} aria-current={id === current || undefined}>
               {name}

@@ -612,6 +612,10 @@
   color: var(--tx);
   box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.4);
 }
+.upd .u-chip:target {
+  color: var(--bg);
+  background: var(--tx);
+}
 
 /* sections */
 .upd .u-page section {
@@ -1219,6 +1223,192 @@
 .upd .u-rest[open] summary span:first-child,
 .upd .u-rest:not([open]) summary span:last-child {
   display: none;
+}
+
+/* what changes */
+.upd .u-changes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(262px, 1fr));
+  gap: 14px;
+}
+/* a card that is unfolded grows alone, and the page stays where it is */
+.upd .u-changes:has([open]) {
+  align-items: start;
+}
+.upd .u-changes small {
+  overflow-anchor: none;
+}
+.upd .u-changes > li {
+  display: flex;
+  flex-direction: column;
+}
+.upd .u-changes .u-card:hover {
+  box-shadow: 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+/* the drawing, the name, the state and the line: all of it is the link to the source of the change */
+.upd .u-lead {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 0 14px;
+}
+/* always as large as it is drawn: a narrower card shows less of its sides */
+.upd .u-drawing {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(100% + 28px);
+  height: 112px;
+  margin: 0 -14px 6px;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: radial-gradient(120% 140% at 50% 0%, #0f1512, #08090a 70%);
+  box-shadow: 0 1px 0 var(--line);
+}
+.upd .u-page .u-drawing svg {
+  max-width: none;
+  height: 112px;
+}
+.upd .u-drawing text {
+  fill: rgba(245, 239, 230, 0.6);
+  font: 13px var(--f-mono);
+}
+.upd .u-lead h3 {
+  flex: 1 1 150px;
+  font: 500 16px/1.25 var(--f-sans);
+}
+.upd .u-lead h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.upd .u-lead h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px 12px 0 0;
+}
+.upd .u-lead p {
+  flex: 1 1 100%;
+  font-size: 14px;
+  line-height: 1.42;
+}
+.upd .u-state {
+  align-self: flex-start;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: var(--g2);
+  box-shadow: inset 0 0 0 1px rgba(43, 214, 115, 0.5);
+  line-height: 14px;
+  letter-spacing: 0.04em;
+}
+.upd .u-state[data-tone="done"] {
+  color: #050506;
+  background: var(--g);
+  box-shadow: none;
+}
+.upd .u-state[data-tone="open"] {
+  color: var(--trk);
+  box-shadow: inset 0 0 0 1px rgba(255, 102, 0, 0.6);
+}
+.upd .u-changes ul {
+  display: grid;
+  gap: 7px;
+  padding: 10px 14px 12px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.42;
+}
+.upd .u-changes ul li {
+  position: relative;
+  padding-left: 13px;
+}
+.upd .u-changes ul li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: var(--dim);
+}
+.upd .u-changes b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.upd .u-changes .u-rest {
+  margin: 0;
+}
+.upd .u-changes .u-rest summary {
+  height: 44px;
+  margin: 0;
+  border-radius: 0;
+  background: rgba(245, 239, 230, 0.03);
+  box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line);
+}
+.upd .u-changes .u-rest summary:hover {
+  background: rgba(245, 239, 230, 0.07);
+}
+.upd .u-changes summary:focus-visible {
+  outline-offset: -2px;
+}
+.upd .u-changes small {
+  margin-top: auto;
+  padding: 10px 14px 14px;
+  color: var(--low);
+  font: 12px/1.5 var(--f-mono);
+  letter-spacing: 0.03em;
+}
+
+/* the sources */
+.upd .u-page #sources {
+  padding-top: 44px;
+}
+.upd .u-sources {
+  columns: 3 340px;
+  column-gap: 28px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.upd .u-sources li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 28px;
+  column-gap: 6px;
+  padding: 5px 0;
+  break-inside: avoid;
+  box-shadow: 0 -1px 0 var(--line);
+}
+.upd .u-sources b {
+  color: var(--low);
+  font: 500 12px/1.6 var(--f-mono);
+}
+.upd .u-sources a {
+  color: var(--tx);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.upd .u-sources a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.upd .u-sources small {
+  display: block;
+  color: var(--low);
+  font: 12px/1.4 var(--f-mono);
+}
+.upd .u-sources li > a {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  margin-top: -4px;
+  color: var(--low);
+  font: 12px/1 var(--f-mono);
+}
+.upd .u-sources li > a:hover {
+  color: var(--tx);
+  text-decoration: none;
 }
 
 /* the rail and the Outlook, in the site's own look */
