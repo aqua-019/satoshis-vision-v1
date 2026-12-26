@@ -175,6 +175,7 @@ const PAGE_MODULE = {
   '/operate/node': 'src/pages/NodePage.tsx',
   '/operate/mine': 'src/pages/MinePage.tsx',
   '/operate/superstress': 'src/pages/SuperstressPage.tsx',
+  '/future/tree': 'src/pages/TreePage.tsx',
   '/future/protocol': 'src/pages/future/ProtocolPage.tsx',
   '/operate/peers': 'src/pages/TrustedPeersPage.tsx',
   '/about/sources': 'src/pages/SourcesPage.tsx',
@@ -1636,6 +1637,8 @@ const ROUTE_BUDGET_GZ = {
                                      //  that every page loads, 25,556 for the page's script, 22,185 for the facts of
                                      //  the day of the build, 903 for what the Outlook shares with other pages. The
                                      //  first half (U-1): 129,022. The old page: 114,366.
+  '/future/tree':          105_000, // what its handoff allows (XMRIRISH-20261226-58). The tree itself and what one can do
+                                     //  with it come after this, in files of their own
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
      irreducible cost of registering one is ~391 B raw in the EAGER entry

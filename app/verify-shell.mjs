@@ -89,12 +89,12 @@ function auditPrerenderHtml(route, html) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * §0 · static prerender audit (27 dist/<route>/index.html files + 404.html + controls)
+ * §0 · static prerender audit (28 dist/<route>/index.html files + 404.html + controls)
  * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
+R.group('§0 · prerendered HTML chrome parity (static, 28 routes + 404.html)');
 {
   const files = existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).sort() : [];
-  R.ok(files.length === 27, `0a · found ${files.length} prerendered dist/**/index.html files (expected 27)`);
+  R.ok(files.length === 28, `0a · found ${files.length} prerendered dist/**/index.html files (expected 28)`);
 
   const bad = [];
   const sampleHtml = new Map();
@@ -159,7 +159,7 @@ const SECTION_FOR_HREF = (href) => {
   if (href === Routes.MARKETS_THESIS) return 'Learn';
   if (href.startsWith('/live/')) return 'Live';
   if (href.startsWith('/monero') || href.startsWith('/learn')) return 'Learn';
-  if (href === Routes.FUTURE || href.startsWith('/future/protocol')) return 'Updates';
+  if (href === Routes.FUTURE || href === Routes.FUTURE_TREE || href.startsWith('/future/protocol')) return 'Updates';
   if (href.startsWith('/operate/')) return 'Operate';
   if (href.startsWith('/about/')) return 'Footer';
   return null;
@@ -802,8 +802,8 @@ R.group('§8 · phoneBar switch contract (all current routes are "site")');
     return { ok: bad.length === 0, bad };
   };
   const liveAudit = auditPhoneBars(allRoutes, shellFor);
-  R.ok(liveAudit.ok && allRoutes.length === 29,
-    `8b · all 27 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
+  R.ok(liveAudit.ok && allRoutes.length === 30,
+    `8b · all 28 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
     liveAudit.bad.join(', '));
 
   // Planted fail-side control: switching one route to "page" trips the exact same auditor

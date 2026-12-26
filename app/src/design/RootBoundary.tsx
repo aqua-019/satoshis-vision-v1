@@ -91,6 +91,7 @@ const ROUTES: ReadonlyArray<readonly [string, string]> = [
   [R.LEARN, "Learn"],
   [R.LEARN_SIM, "Simulators"],
   [R.FUTURE, "Future"],
+  [R.FUTURE_TREE, "The tree"],
   [R.FUTURE_PROTOCOL, "Protocols"],
   [R.OPERATE_NODE, "Run a node"],
   [R.OPERATE_MINE, "Mine"],

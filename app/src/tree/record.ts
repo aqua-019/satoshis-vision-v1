@@ -45,7 +45,6 @@ export interface TreeRecord {
   schema: 1;
   readAt: string;
   since: string;
-  still: string;
   until: Record<Part, string>;
   repos: Repo[];
   saplings: Sapling[];
@@ -74,7 +73,7 @@ export interface TreeRecord {
 export const isMerge = (x: Merge | Direct): x is Merge => x.length === 8;
 
 const KEYS: (keyof TreeRecord)[] = [
-  "schema", "readAt", "since", "still", "until", "repos", "saplings", "hist", "tags", "otags", "rel", "season", "logs",
+  "schema", "readAt", "since", "until", "repos", "saplings", "hist", "tags", "otags", "rel", "season", "logs",
   "mg", "mgx", "upgrades", "named", "story", "notes", "out", "tagNotes", "meet", "roots", "tasks", "show",
 ];
 
@@ -117,7 +116,6 @@ export function readRecord(input: unknown): TreeRecord {
   const now = day(r.readAt, "readAt"), since = day(r.since, "since");
   need(r.readAt.length > 10, "readAt", "has no time of day");
   need(r.since.length === 10 && since <= now, "since", "is not a day before readAt");
-  need(r.still.length === 10 && day(r.still, "still") <= now, "still", "is not a day before readAt");
   obj(r.until, "until", PARTS);
   // A part is recorded until the end of its day. The last one may have been read later than the check that gave `readAt`.
   const until = {} as Record<Part, number>;

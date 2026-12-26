@@ -73,7 +73,7 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
-// Two pages have a stylesheet of their own, the mempool page and the Updates page.
+// Three pages have a stylesheet of their own: the mempool page, the Updates page and the Tree.
 // It comes with the page's script, which is too late for the first paint of its
 // static file: that one file links it, after the site's own, and no other file does.
 // The address is written as Vite's loader writes it, which looks for exactly that
@@ -83,6 +83,7 @@ const assets = readdirSync(join(dist, "assets"));
 const own = {
   [R.LIVE_MEMPOOL]: assets.filter((f) => /^mm-.*\.css$/.test(f)),
   [R.FUTURE]: assets.filter((f) => /^FuturePage-.*\.css$/.test(f)),
+  [R.FUTURE_TREE]: assets.filter((f) => /^TreePage-.*\.css$/.test(f)),
 };
 const links = shell.match(LINK_RE)?.length ?? 0;
 if (links !== 1 || Object.values(own).some((sheets) => sheets.length !== 1)) {

@@ -4,7 +4,10 @@ import { StaticRouter } from "react-router-dom/server";
 import { App } from "./App";
 import { MONERO_TABS } from "./pages/monero/tabs";
 import { EDU_TABS } from "./pages/_education/tabs";
+import { factsOf } from "./tree/facts";
 import { readRecord } from "./tree/record";
+import { standing } from "./tree/slots";
+import { wordsOf } from "./tree/tables";
 
 /**
  * Bookmarkable `/monero/:tab` and `/learn/:tab` sub-routes exported from the
@@ -47,9 +50,11 @@ export const SUB_TAB_ROUTES = [
  */
 export const SUSPENDED_RE = /loading(\s+[a-z]+)?[….]|does not support Suspense/i;
 
-/** The record of the Tree, as it will be served. Throws on a file that breaks its check, which stops the build. */
+/** The record of the Tree, as it will be served. Its words go into the page's static file. Throws on a file that breaks its
+    check, which stops the build. */
 export function provideRecord(text: string): void {
-  readRecord(JSON.parse(text));
+  const { facts, merges } = factsOf(readRecord(JSON.parse(text)));
+  for (const [name, parts] of Object.entries(wordsOf(facts, merges))) standing[name as keyof typeof standing] = parts.join("");
 }
 
 export async function render(url: string, passes = 8): Promise<string> {

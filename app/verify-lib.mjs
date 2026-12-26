@@ -221,6 +221,8 @@ export const ROUTES = [
      comment, count it, per this file's own header. */
   '/about/terms',
   '/future',
+  /* The Tree has a layout no other page has: a stage as high as the page box, and the record as tables under it. */
+  '/future/tree',
   // -11: /future/outlook folded into /future#outlook (removed).
   ...['journey', 'timeline', 'quotes', 'simulators'].map((t) => `/learn/${t}`),
   /* p4·M11 adds 'thesis'. This list is HAND-COPIED from pages/monero/tabs.ts

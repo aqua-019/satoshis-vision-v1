@@ -2,7 +2,7 @@
 "schema":1,
 "readAt":"2026-12-14T11:33:00Z",
 "since":"2026-09-01",
-"still":"2026-12-14",
+
 "until":{"hist":"2026-12-14","tags":"2026-12-14","otags":"2026-12-14","rel":"2026-12-14","mg":"2026-08-31","mgx":"2026-08-31","season":"2026-12-14","logs":"2026-12-14","upgrades":"2026-12-14","named":"2026-12-14","story":"2026-12-14","notes":"2026-12-14","out":"2026-12-14","roots":"2026-12-14","tasks":"2026-12-14"},
 "repos":[
  {"id":"monero","name":"monero-project/monero","role":"The trunk. Monero itself, from the genesis block.","url":"https://github.com/monero-project/monero"},

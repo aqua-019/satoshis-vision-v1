@@ -108,6 +108,8 @@ const ROUTES = [
   { path: '/monero/bottomline',  label: '/monero/bottomline',   tier: 'reading' },
   // U-1 — the Updates page bends its container: its ground goes from edge to edge, and what stands on it is as wide as `wrap`.
   { path: '/future',             label: '/future',              tier: 'wide', wrap: 1360 },
+  // The Tree bends its container the same way: the stage goes from edge to edge, the record under it is as wide as `wrap`.
+  { path: '/future/tree',        label: '/future/tree',         tier: 'wide', wrap: 1248 },
   { path: '/future/protocol',    label: '/future/protocol (index)',   tier: 'standard' },
   { path: '/operate/peers',      label: '/operate/peers',             tier: 'standard' },
   { path: '/learn/sim',          label: '/learn/sim',            tier: 'fluid' },

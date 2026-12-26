@@ -49,6 +49,7 @@ const NetworkPage           = lazyRoute(R.LIVE_NETWORK, () => import("@/pages/Ne
 const EducationPage         = lazyRoute(R.LEARN, () => import("@/pages/EducationPage"));
 const MoneroPage            = lazyRoute(R.MONERO, () => import("@/pages/MoneroPage"));
 const FuturePage            = lazyRoute(R.FUTURE, () => import("@/pages/FuturePage"));
+const TreePage              = lazyRoute(R.FUTURE_TREE, () => import("@/pages/TreePage"));
 const TrustedPeersPage      = lazyRoute(R.OPERATE_PEERS, () => import("@/pages/TrustedPeersPage"));
 const ProtocolPage          = lazyRoute(R.FUTURE_PROTOCOL, () => import("@/pages/future/ProtocolPage"));
 const NodePage              = lazyRoute(R.OPERATE_NODE, () => import("@/pages/NodePage"));
@@ -208,6 +209,7 @@ export function App({ useFeed }: AppProps = {}) {
 
             {/* ── Future ───────────────────────────────────────────── */}
             <Route path={R.FUTURE}                           element={<FuturePage />} />
+            <Route path={R.FUTURE_TREE}                      element={<TreePage />} />
             {/* ONE route for five destinations. `?p=` is read inside the
                 component (useUrlState), exactly as {R.LEARN_SIM} does above —
                 a query is not a path segment, so there is nothing here to

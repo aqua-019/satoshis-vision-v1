@@ -102,7 +102,7 @@ function stripStrings(src) {
 // ============================================================================
 // §1 · routes.mjs canonical list
 // ============================================================================
-R.group('§1 · routes.mjs exports exactly 17 ROUTES in specified order');
+R.group('§1 · routes.mjs exports exactly 18 ROUTES in specified order');
 
 try {
   const routesModule = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
@@ -139,12 +139,13 @@ try {
     // -11 (V7-03 part 2): 19 -> 17. /future/outlook folded into /future#outlook
     // and /operate/superstress/explorer folded into /operate/superstress#explorer;
     // both keep 301 redirects. All THREE literals (group title, length, expected).
-    R.ok(routes.length === 17, `ROUTES length: ${routes.length} (expected 17)`);
+    // The Tree (/future/tree), after the Updates page: 17 -> 18, all three again.
+    R.ok(routes.length === 18, `ROUTES length: ${routes.length} (expected 18)`);
 
     const expected = [
       '/', '/live/mempool', '/live/markets', '/live/markets/thesis',
       '/live/network', '/learn', '/learn/sim', '/monero', '/future',
-      '/future/protocol', '/operate/node', '/operate/mine',
+      '/future/tree', '/future/protocol', '/operate/node', '/operate/mine',
       '/operate/superstress',
       '/operate/peers', '/about/sources', '/about/site', '/about/terms',
     ];
@@ -435,7 +436,7 @@ try {
     );
 
     const regModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
-    const all27PlusTx = [
+    const all28PlusTx = [
       ...routes,
       ...regModule.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
       ...regModule.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
@@ -447,18 +448,18 @@ try {
       if (p === '/live/markets/thesis') return 'learn';
       if (p.startsWith('/live/')) return 'live';
       if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/')) return 'learn';
-      if (p === '/future' || p === '/future/protocol') return 'updates';
+      if (p === '/future' || p === '/future/tree' || p === '/future/protocol') return 'updates';
       if (p.startsWith('/operate/')) return 'operate';
       return '__unknown__';
     };
     const badTab = [];
-    for (const p of all27PlusTx) {
+    for (const p of all28PlusTx) {
       const got = iaModule.sectionForPath(p)?.key ?? null;
       const want = wantTabFor(p);
       if (got !== want) badTab.push(`${p}: got=${got} want=${want}`);
     }
-    R.ok(badTab.length === 0 && all27PlusTx.length === 28,
-      `sectionForPath maps all 27 prerendered routes + tx route to exact Model C tabs (Market thesis -> learn, About/Home -> null)`,
+    R.ok(badTab.length === 0 && all28PlusTx.length === 29,
+      `sectionForPath maps all 28 prerendered routes + tx route to exact Model C tabs (Market thesis -> learn, About/Home -> null)`,
       badTab.join('; '));
 
     /* Every ROUTES entry appears as an IA leaf, or is the parent of one.

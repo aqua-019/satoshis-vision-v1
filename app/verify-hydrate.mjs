@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * verify-hydrate.mjs — D1911 hydrateRoot contract across all 27 prerendered routes.
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 28 prerendered routes.
  *
  * Run against serve-dist (default real headers on :4173):
  *   node verify-hydrate.mjs
  *
  * Sections:
- *   §1 · Boot mode & zero recoverable errors — 27 routes × {1440, 390} × {cold, warm} = 108 loads
- *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 27 routes
- *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 27 routes
+ *   §1 · Boot mode & zero recoverable errors — 28 routes × {1440, 390} × {cold, warm} = 112 loads
+ *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 28 routes
+ *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 28 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4a · Reading on in the static page, and following its links, before the page's script is there
  *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
@@ -54,8 +54,8 @@ const PRERENDER_ROUTES = existsSync(DIST_DIR)
 
 R.group('── 0 · preconditions ──');
 R.ok(
-  PRERENDER_ROUTES.length === 27 && PRERENDER_ROUTES.includes(RT.HOME),
-  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 27)`,
+  PRERENDER_ROUTES.length === 28 && PRERENDER_ROUTES.includes(RT.HOME),
+  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 28)`,
 );
 
 const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
@@ -437,9 +437,9 @@ const { browser } = await launchChromium();
 
 try {
   /* ═══════════════════════════════════════════════════════════════════════
-   * §1 · Boot mode & zero recoverable errors — 27 × {1440, 390} × {cold, warm} = 108 loads
+   * §1 · Boot mode & zero recoverable errors — 28 × {1440, 390} × {cold, warm} = 112 loads
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 1 · boot mode & zero recoverable errors (27 × 2 widths × cold/warm = 108 loads) ──');
+  R.group('── 1 · boot mode & zero recoverable errors (28 × 2 widths × cold/warm = 112 loads) ──');
   {
     const widths = [
       { label: '1440', viewport: { width: 1440, height: 900 } },
@@ -507,14 +507,14 @@ try {
     }
 
     R.ok(
-      totalLoads === 108 && failures.length === 0,
-      `all ${totalLoads} loads (27 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
+      totalLoads === 112 && failures.length === 0,
+      `all ${totalLoads} loads (28 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
 
     R.ok(
-      warmThemeChecked === 54 && themeFailures.length === 0,
-      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/54 warm loads`,
+      warmThemeChecked === 56 && themeFailures.length === 0,
+      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/56 warm loads`,
       themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
     );
 
@@ -648,7 +648,7 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §2 · Node reuse — pre-boot tagged heading stays the exact same DOM node
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 2 · node reuse (all 27 routes at 1440) ──');
+  R.group('── 2 · node reuse (all 28 routes at 1440) ──');
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await installApiMocks(ctx);
@@ -690,15 +690,15 @@ try {
     await ctx.close();
     R.ok(
       failures.length === 0,
-      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/28 routes`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 27 routes)
+   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 28 routes)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (27 routes at 1440) ──');
+  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (28 routes at 1440) ──');
 
   async function measureDomPair(route, { tamperAttr = false, swapAriaRef = false } = {}) {
     const loadOne = async (forceRender) => {
@@ -809,7 +809,7 @@ try {
     }
     R.ok(
       mismatches.length === 0,
-      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/28 routes`,
       mismatches.length ? mismatches.slice(0, 5).join('\n') : '',
     );
   }

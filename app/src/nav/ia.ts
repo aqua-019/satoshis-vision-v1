@@ -189,6 +189,7 @@ const updatesCol: IaCol = {
   h: "Updates",
   items: [
     { l: "The next upgrade", p: R.FUTURE, note: "what is known, with its sources" },
+    { l: "The tree", p: R.FUTURE_TREE, note: "Monero’s git history as one growing tree" },
     { l: "Outlook", p: `${R.FUTURE}#outlook`, note: "2026–2030 forward outlook" },
   ],
 };

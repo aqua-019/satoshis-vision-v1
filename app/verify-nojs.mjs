@@ -159,7 +159,7 @@ const routes = await p.evaluate(() =>
 // would have been the one route whose no-JS anchor nobody measured, which is
 // the same shape as the `/` gap v6.1.8 recorded a few lines above.
 for (const r of ['/', '/live/mempool', '/live/markets', '/live/markets/thesis', '/live/network',
-                  '/monero', '/learn', '/learn/sim', '/future',
+                  '/monero', '/learn', '/learn/sim', '/future', '/future/tree',
                   '/future/protocol',
                   '/operate/node', '/operate/mine', '/operate/superstress',
                   '/operate/peers',
@@ -173,7 +173,7 @@ for (const r of ['/', '/live/mempool', '/live/markets', '/live/markets/thesis', 
 // whole site collapsed to one page — the links navigated and changed nothing.
 // Distinct, substantial bodies are the proof that is fixed.
 const bodies = new Map();
-for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future', '/operate/superstress']) {
+for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future', '/future/tree', '/operate/superstress']) {
   await p.goto(base + r, { waitUntil: 'load' });
   const snap = await p.evaluate(() => ({
     text: document.getElementById('root')?.innerText ?? '',
@@ -246,12 +246,12 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
   const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
   const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
-  // The Updates page is the second with a style of its own. Every other document has the site's and nothing else
-  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/ };
+  // The Updates page and the Tree have a style of their own, too. Every other document has the site's and nothing else
+  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/, 'future/tree/index.html': /^\/assets\/TreePage-[^/]+\.css$/ };
   const site = sheets.get('index.html').join(), own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
-  ok(docs.length === 28 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
+  ok(docs.length === 29 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
     && docs.every((f) => (Object.hasOwn(STYLED, f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
-  `the two pages with a stylesheet of their own, the mempool's and the Updates, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
+  `the three pages with a stylesheet of their own, the mempool's, the Updates and the Tree, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
 
   // Every number that stands in the file. Each is part of a sentence or of a scale: a figure
   // that was read, a time or a date would be one more
