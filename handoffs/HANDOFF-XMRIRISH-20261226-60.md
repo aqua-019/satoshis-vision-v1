@@ -176,21 +176,92 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: IN PROGRESS. Both pages and both gates are done, judged twice in a fresh context, and repaired. What is left waits for -54 to be in `v7`: the merge, section 6 on the merged tree, and the draft.
+MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No fallback, no other seat, no writing worker.
+EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
+GATE-TALLY: not run yet, it comes with the draft.
+REVIEW: two seats in a fresh context, neither wrote any of it, two rounds.
+- `design-reviewer`, round 1, twice at the same time, a page each: Node 1 Medium and 5 Low, Mine 1 Medium and 4 Low. Medium: in windows lower than about 830 px the row of buttons lay under the site's bar at the bottom; without a script the words of Light mode were missing. Both were reproduced and are repaired, and a gate holds them.
+- `director-quality`, round 1, twice at the same time: **FAIL twice.** Facts, commands and list D: 1 High, 6 Medium, 5 Low. High: the Pi's start line put the chain on the card. Figures and gates: 3 High, 5 Medium, 5 Low: "none of 357 comparisons differs", but the gates let 22 of its own 23 faults pass, among them a foreign address for a download, the RPC port named as the one to open, and two files with their lines swapped. All of Medium and higher were reproduced and are repaired. One had low confidence (macOS, below) and is worded so that it holds either way.
+- `design-reviewer`, round 2, both pages, what had changed since round 1: 3 Medium and 6 Low. All that round 1 had named was gone. Medium: in windows narrower than about 1,330 px the pane "Newest block" lay on the figures of Node's last years; Mine did not say that a pruned node will do; macOS may block the ready-made programs, and the page was silent about it. All three were reproduced and are repaired.
+- `director-quality`, round 2, both pages and both gates: **FAIL, narrowly.** 2 Medium, 6 Low, and "both pages are right as they stand". Medium: the gates still let sentences pass that keep coins or privacy safe, four on Mine and one on Node. That is what was left of a finding of round 1. Both were reproduced and are repaired at the root: each gate now holds every word of its page, and no longer a list of chosen sentences.
+- **Nobody has judged the repairs after round 2 in a fresh context**, because section 4 allows two rounds. What stands for them is the planted faults: 44 more, among them all 32 of the second round's own.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
+- Design round 1 of 2 · Medium 2, Low 9 · `node/page.css`: dock-under-the-status-bar · `mine/page.tsx`: light-mode-words-missing-without-a-script · Low: `node/page.tsx`: lands-on-top-reworded, year-notes-cut-at-1024 · `node/below.tsx`: about-300-gb-lost-its-highlight · `node/page.tsx`: picture-stays-still-while-it-loads · both: buttons-do-nothing-without-a-script · `mine/below.tsx`: commit-sentence-unclear, differences-not-listed · `mine/page.tsx`: source-line-stands-alone
+- Quality round 1 of 2 · FAIL, FAIL · High 4, Medium 11, Low 10 · `node/commands.ts`: pi-chain-on-card, source-check-proves-nothing · `node/below.tsx`: restart-without-stop · `mine/page.tsx`: button-skips-address-warning · `mine/below.tsx`: node-size-and-days-missing, windows-folder-missing, macos-p2pool-ready-made, read-out-disagrees-with-the-figures · `node/page.tsx`: year-label-without-a-place · both gates: links-not-held, safety-sentences-and-ports-not-held · `verify-p-node.mjs`: file-and-order-of-lines-not-held, version-guard-untested, years-notes-pruned-not-held · `verify-mine.mjs`: speeds-promises-chip-not-held
+- Design round 2 of 2 · Medium 3, Low 6 · `node/page.css`: newest-block-over-the-years · `mine/below.tsx`: pruned-node-not-said, macos-blocks-downloads · Low: both pages: dock-under-the-bar-below-800 · `node/page.css`: dock-under-the-other-nodes-at-901 · `node/parts.tsx`: tabs-out-of-sight-after-an-address · `mine/below.tsx`: will-it-fit-lands-at-the-top · `node/below.tsx`: lsblk-wording, restart-has-no-line
+- Quality round 2 of 2 · FAIL · Medium 2, Low 6 · `verify-mine.mjs`: safety-sentences-not-held (came back from round 1, smaller) · `verify-p-node.mjs`: tor-promise-not-held · Low: `node/page.css`: places-of-the-years-share-a-name-with-a-colour-of-the-frame · `node/below.tsx`: restart-from-source, pruned-not-said-in-two-ways, lsblk-needs-a-mounted-drive · both gates: seven-gaps · this report: one-row-on-the-old-gate
 DECISIONS:
-LEDGER-LINE:
+1. **Base.** The work began on `2903663` of -54's branch and moved with it to `a414522` and `e5dc013` before the first commit. `9fe8a4e` came in with a merge. Then `f937c9e` of the same branch came in. `origin/v7` follows as soon as -54 is in it.
+2. **Open port.** Section 3 E says that the mockup's commands are right, section 5 that none opens a port to the world. Section 5 counts: Docker no longer publishes 18080, every `monerod` line has `--no-igd`, P2Pool has `--no-upnp`. Sentences say which ports to open on purpose, and which never.
+3. **Checks before programs.** Section 5 wants a way to check for whatever is fetched. So cosign, the signed list of hashes, the signature of Monero's source, the commit of P2Pool and the signature of XMRig's source came in as steps of their own.
+4. **The first load** holds the stage and nothing else. The sections' script comes after the picture. Until then, and if it never comes, the static text stands there with everything open.
+5. **The counts of the years** are read from the chain: the first block of each year on both sides of midnight UTC. The mockup's were up to 12 off.
+6. **Two lists a page lie one level down** (`lists/`), because `verify-stage` takes every `.ts` that lies directly in the folder for a scene.
+7. **P2Pool on macOS.** Its release page answers 403 from here, so nobody here knows whether a ready-made file for the Mac is there. The page says: if there is one, take it and go on with step 5.
+8. **Every word is held.** Both gates have the whole text of their page, line by line: as it stands without a script, with answers, and when nobody answers. Whoever changes a sentence there has to change it in the gate, too. Lists of chosen sentences had left some out twice, on two pages where a word left out can cost somebody his coins or his privacy.
+9. **The pane "Newest block"** goes to the other side of the tower where it would lie on the figures of the last years. The mockup has it on the right at any width.
+10. **Ruled by L2 on 26 December 2026:** Node's first load may take 100,200 bytes gzip, the same as Mine's. It replaces the 93,000 of section 4, which came from the old page. For this page alone.
+11. **Ruled by L2 on 26 December 2026:** the line of `verify-stage` that wanted as many lines without a script as with one is not changed here. The session of -54 changes it, for every page with tabs. It has done so in `f937c9e`, which is in this branch.
+LEDGER-LINE: none proposed
 INFERRED:
-SCOPE SWEEP:
+- "A fact that has none there, and none on the old page, does not ship": a fact ships, too, if the approved mockup has it and an official page says it. Each is in the table below.
+- "Every command once in its list": a command may stand in more than one terminal (the node, P2Pool and the miner are the same on Linux and macOS). It is in the list once.
+- "The mockup's own readings go": where a feed has not answered, the sentence falls away or says so. It never shows a figure of the build's day, but for the build's own copy of the daily facts, with its date.
+- "Every state": a state that a click brings is read out by an `aria-live` region beside the control, also where the mockup only repaints.
+SCOPE SWEEP: `app/src/v7/node`, `app/src/v7/mine`, `app/verify-p-node.mjs` (new), `app/verify-mine.mjs`, this file. Nothing else, and no line of a shared gate. No dependency.
 DISCLOSED:
-PR:
-LOG-LINE:
+- For trials, Ubuntu's `monero`, `tor` and `netcat-openbsd` were installed in this container, not in the repo. One of my trials of the Pi's line made the folder `/YOUR_DRIVE` in the container's root, with an empty chain in it. Its removal was refused by a safety check, so it is still there. It goes with the container.
+- Until the session of -54 had changed its line, `verify-stage` was run here from a copy with that one word changed. The copy is deleted, and the last runs are those of the real one.
+- The gates of the first round were green and still held neither links, nor the order of lines, nor the sentences that matter most. The table of faults of that round could not show it, because it lists what an assertion catches and not what no assertion looks at.
+- P2Pool, XMRig, cosign and the Umbrel app were not run (see UNVERIFIED under "Verify skill").
+- The sentence on macOS ("Open Anyway") rests on Apple's own guide as a search result shows it. The page itself is closed from here.
+PR: none yet
+LOG-LINE: comes with the draft
 NOTES:
+For L2 to act on or to know:
+1. **No red line of `verify-stage` is left.** Line 284 wanted as many lines without a script as with one, and a page with tabs has more: Node 176 against 119 at 1,440 px, Mine 188 against 105. The session of -54 has changed it (`f937c9e`).
+2. **Node's first load** is 98,886 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,044 of them, so 93,000 had left less than 2,000 for the page.
+3. **P2Pool for macOS:** open the newest release at `github.com/SChernykh/p2pool/releases`. If it has a file for the Mac, that way should come first. The page answers 403 from here, so the text holds either way.
+4. **The memory a node wants (2 GB, 4 GB is better)** was not read again. `guides.monero.com` is closed from here. L2 read it on 26 December 2026.
+5. **After New Year:** the first block of 2027 goes into `STARTS` in `node/chain.ts` (expected near 3,840,676), and Node's stills are taken again. Then 2027 has its floor and its label in the resting picture. Until then 2026 and 2027 say "about", because their ends are worked out. The line of sources under the stage still says "read from the chain" for them.
+
+On the ground of -54:
+
+6. `nojs-reveal` does nothing inside `.v7`: `.v7 [hidden]` in the layer `frame` is `!important` and wins. These two pages use a rule of their own (`html[data-tier]:not([data-boot="dead"])`).
+7. The frame gives a stage at least 760 px. In a window lower than about 830 px whatever stands at its foot lies under the site's bar. These two pages lift their row of buttons. Other pages with a dock may need it too.
+8. `verify-stage` takes each `.ts` that lies directly in a page's folder for a scene. Lists have to lie one level down.
+9. `verify-stage` measures the contrast of the moving picture at a few moments. The labels of Node's years were at 1.91 to 1 when a block flew past behind them, and the gate was green. 40 moments for each state, in all three themes, is what found it. The lowest is 5.85 to 1 now.
+10. `.sr-only` inside the frame stretched `main` on a phone. Solved in the pages' own stylesheets.
+11. When the network fails, the site's band for it stands over the title on a phone.
+12. After a link inside the page, Back lands at the top if the page had been opened from another one (`useRouteChrome.ts`). The same on the old pages.
+
+Low, from the two seats, not repaired:
+
+13. Windows: the sentence on comparing the SHA-256 stands after the one on running XMRig as administrator. And Monero's file is compared with the hash beside its download there, where Node uses the signed list.
+14. Docker: the page's line replaces the image's own, and with it the list of banned addresses that the image brings along (`--ban-list`). The mockup had left it out, too.
+15. Raspberry Pi: for an update, a second `wget` keeps the old files and saves the new ones beside them. The check then takes the old pair, and the old version starts again.
+16. "Is mining legal where you are?" and its link were left out by the mockup. Of all that was left out, this is the one that somebody may need.
+17. The site rounds the hashrate to 0.01 GH/s. "The network equals" can be off by about a thousand computers for that; from the difficulty it would be exact.
+18. When only the node stops answering, the last figures stay with the green dot of the chip Network.
+19. If the public node that answers were a pruned one, "The whole chain takes about" would say a third of the truth. Nothing compares it with `sizes`.
+20. macOS: "What you can compare is the commit: step 3 has to print the newest one on its own list." is hard to follow. Better: "step 3 has to print the same code as the newest commit on P2Pool's list". Such a comparison shows that one has what P2Pool shows to everybody. It can't show that the commit is a good one.
+21. "Memory and cache: RandomX's own notes" stands alone under Mine's stage.
+22. Without a script the buttons for copying, for the drives, the processors and the modes stand there and do nothing.
+23. "It lands on top, and your node checks it against the whole chain." is not among the words that section 2 changes. The reason stands above. "About 300 GB" on Umbrel's card has lost the mockup's highlight.
+24. At 1,024 px the notes of 2016 and 2022 are cut at the right edge of Node's stage. No width of this handoff, so it is for 7.1.
+25. Behind Tor, "start it as before": from source this line does not work a second time, because the reader stands in the folder of `monerod` already and its `cd build/*/…` fails there, in plain sight. A line to copy for the second start would help in all five ways.
+26. From source and on the Pi the start line makes a pruned node, and only Docker says so in words.
+27. "The path of your drive, as `lsblk` shows it" holds for a drive that is mounted. Better: "the folder that `lsblk` lists under MOUNTPOINTS".
+28. In windows lower than about 800 px one has to scroll for the buttons over the picture (the mockup, too, at 720). At 1,280 by 800, where the site's bar has two lines, it touches the lower edge of the row. At 901 px wide the raised row runs under "The other nodes".
+29. `/operate/node#pi` leads to the top of that way, so the tabs stand just out of sight. Changing the hash on the open page does nothing.
+30. "Will it fit on your drive?" on Mine opens Node at its top. The section stands about two screens further down.
+31. At 901 to 1,024 px the note of 2019 is cut at the right edge as well (see 24).
+
+Not verified, or outside:
+
+32. **Not tried:** a start on a full chain, a build from source to its end, Windows, macOS and Android, `cosign`, P2Pool and XMRig. The page says what to do when macOS blocks a program from the internet, in the words of Apple's guide.
 
 Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
 
@@ -308,6 +379,20 @@ In the old pages' reading order. **Stays** means said on the new page, in these 
 
 The site's own copy of `versions` and `sizes` is still empty. Until the daily check has filled it and the feed answers, these say "—". Both gates were run once against a copy with versions and sizes in it, too, and stay green.
 
+### What the pages weigh
+
+In bytes, as `verify-bundle` prints them. "Before" is the old page on `v7` at `559c6a8`.
+
+| | Node | Mine |
+|---|---|---|
+| First load before, gzip | 92,984 | 100,226 |
+| First load now, gzip | 98,886 | 98,036 |
+| The scene, which comes after it, gzip | 3,009 | 3,596 |
+| Stylesheet, gzip | 5,147 | 4,714 |
+| All scripts but the scene, raw | 27,216 | 27,914 |
+| Still, wide and tall | 88,536 and 40,880 | 87,758 and 43,300 |
+| The picture further down | 104,622 | 83,054 |
+
 ### Fixed facts beyond the links of section 2
 
 Each stands in `facts.ts` with its day and its link. All were read on 26 December 2026.
@@ -402,7 +487,7 @@ What section 2 orders is not listed again.
 
 ### Planted faults
 
-Each was planted in a copy outside the repo, which was built, served and judged by the gate. Every assertion was red at least once, 125 faults in all. 23 of them are the second judge's own, and 22 of those had passed the gates of the first round. The two states that pass: the pages as they are, and the same with a filled copy of `versions` and `sizes`.
+Each was planted in a copy outside the repo, which was built, served and judged by the gate. Every assertion was red at least once, 169 faults in all. 55 of them are the second judge's own: 23 from round 1, of which 22 had passed the gates of that day, and 32 from round 2, of which 17 had passed. The two states that pass: the pages as they are, and the same with a filled copy of `versions` and `sizes`.
 
 **`verify-p-node`**
 
@@ -412,18 +497,18 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | no command opens a port to the world | the Pi listens on every address · the node of the Pi and of the source asks the router for a port |
 | none runs as root without need | sudo before make |
 | none fetches a program without the one that checks it | the Pi’s download loses its check |
-| all 15 fixed facts have the words, the day and the source this gate knows | the memory fact links another page · one digit in the key of Monero’s source |
+| all 15 fixed facts have the words, the day and the source this gate knows | the memory fact links another page · one digit in the key of Monero’s source · the list of keys leads to a fork |
 | each year begins with the block read from the chain | one digit in the first block of 2021 |
 | years after the last one read are worked out, and marked as such | no leap years |
 | 8 chains on a drive come out as by hand | a drive may say 100% |
 | the model of a first sync runs from none to all, rests, and begins again | the model runs 11 seconds |
 | one title, and every way, line and paragraph stands there | the ways hide without a script too |
 | and what each button over the picture would say | the two sentences for readers without a script are gone |
-| each of the 23 commands stands there once, in its terminal and its place | one command stands twice · unpacked before it is checked · the lines for Tor stand under Monero’s file … · … and Monero’s under Tor’s · the Pi starts Monero before it is unpacked · the version is taken before its signature is asked for |
+| each of the 23 commands stands there once, in its terminal and its place | one command stands twice · unpacked before it is checked · the lines for Tor stand under Monero’s file … · … and Monero’s under Tor’s · the Pi starts Monero before it is unpacked · the version is taken before its signature is asked for · the line that stops the node is gone |
 | and what the reader puts his own word for is marked in it | the drive’s own path is not marked as the reader’s |
-| 16 links leave the site, and each goes where its name says | the app’s download leads to a foreign host |
-| 15 facts, and each links its source | the memory loses its source |
-| 13 flags, paths and names in the sentences are the ones this gate knows | the file that monerod does not read · lsblk is not said |
+| 16 links leave the site, and each goes where its name says | the app’s download leads to a foreign host · the list of keys leads to a fork |
+| 15 facts, and each links its source | the memory loses its source · the list of keys leads to a fork |
+| every word is the one this gate knows, in 88 lines: without a script, with the figures of a test answer, and when nobody answers | a sentence that needs the figure · nothing on who built the image · the file that monerod does not read · lsblk is not said · "publish port 18089" instead of 18080 · the Pi: no word that the hash has to be in the list · Umbrel is said to hide everything · "experimental" is gone from Tor · Tor hides that you run a node · Docker: leave the flag out to save room · no word that the folder and file may be missing · the mockup’s promise on Tor · two sentences on the ports of Docker change places · a size that isn’t there · a restart without a stop · a sentence that only the live page says |
 | the blocks of each full year are there with what happened in it, and the running one waits | each year one block more · what happened stands one floor too low |
 | no figure stands there but those of the build’s own copy | the newest block of the still where none has come |
 | they stand while it is on its way, and answer once it is there | the sections change with the buttons over them |
@@ -431,35 +516,37 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | 8 figures at 4,220,283 blocks | the app shows the version of Monero |
 | and no broken word round them | a field that isn’t there |
 | 15 years, those worked out say “about”, and each stands above the one before or is not in the picture | what happened stands one floor too low · worked-out years stand without "about", as if read · a year that began after the still stands in its middle |
-| nothing but a version gets into a command | any text of the feed gets into the commands |
-| a pruned node is named only for a drive on which it fits | "a pruned node does" on a drive that is too small for it, too |
+| nothing but a version gets into a command | any text of the feed gets into the commands · the guard lets a tail through |
+| a pruned node is named only for a drive on which it fits | "a pruned node does" on a drive that is too small for it, too · a pruned node judged against another drive |
 | a silent feed leaves an em-dash for each that the copy hasn’t either | the newest block of the still where none has come |
-| and no wrong sentence | a sentence that needs the figure |
+| and no broken word, and nothing thrown | a size that isn’t there |
 | and the commands wait for the reader’s own words | a version typed into the command |
 | without a node, the size is that of the notes, with its month | the notes’ size said to be the node’s |
 | two more years are two more floors, each above the one before | the floors are those of the still |
 | and the old floors make room for them | the camera stays where it is |
 | the drive has as many grains as the chain has gigabytes | one grain too many |
 | and says so to those who don’t see it | the picture’s label without the state |
-| three states of the tower, each read out, one at a time, and only the first sync is a model | the pruned node is a model too |
+| three states of the tower, each read out, one at a time, and only the first sync is a model | the pruned node is a model too · both messages stand there with a script too |
 | and a picture that rests says so | a picture that rests keeps silent about it |
 | the button leads down to the ways, and the site’s header stays where it is | the button leads nowhere · the hidden messages stretch the site’s frame |
 | five ways, one at a time | two ways at once |
-| each command is copied as it is shown, with the newest version in its place | the copy keeps the placeholder |
+| each command is copied as it is shown, with the newest version in its place | the copy keeps the placeholder · the start line from source keeps VERSION |
 | four drives against the full chain | too small says something else |
-| and against a pruned one, in words that are read out | no word on the pruned node |
+| and against a pruned one, in words that are read out | no word on the pruned node · a pruned node is said to check less |
 | where copying is refused, the command is selected instead | nothing is selected |
 | and nothing broke on the way | a button that throws |
 | the buttons over the picture stand on the first screen of a window 800 px high | the buttons stand where the mockup has them, at every height |
-| and each year has a ground of its own, because blocks on their way in fly past behind it | the years have no ground |
+| and each year has a ground of its own, because blocks on their way in fly past behind it | the years have no ground · the ground of the years is thin |
+| 1280 × 800 and 1000 × 1300 px: thirteen years beside the tower, and no pane lies on one | a year without a place stands in the middle of a tall window · the pane "Newest block" stays on the right at any width · the places in the tall still have the name of the frame’s text colour (page) · the places in the tall still have the name of the frame’s text colour (stylesheet) |
+| and each stands in the same place without a script | without a script the years hang from the window and not from the stage |
 | an address that names a way opens it and leads there, on a slow computer too | an address that names a way opens it and stays at the top |
+| a pruned node whose picture moves says what stays bright, and not that it stands still | a moving picture of the pruned node says it stands still |
 | the first sync counts up to the newest block, and says which year it is in | the first sync counts down · the first sync always says 2022 |
 | and says that it is a model | the model calls itself live |
 | a way and its command answer to a finger | a line break goes along |
 | and so do the drives | Pruned changes nothing |
 | nothing to hit is too small for one | small buttons on a phone |
-| 25 sentences and facts are said, each in its place | nothing on who built the image · "publish port 18089" instead of 18080 · the Pi: no word that the hash has to be in the list · Umbrel is said to hide everything |
-| and none of those that nobody has measured, or that are wrong | a time nobody measured |
+| none of those that nobody has measured, or that are wrong | a time nobody measured |
 | no text is under 12 px at 1,440 px either | the years in 11 px |
 
 **`verify-mine`**
@@ -471,7 +558,7 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | none runs as root without need | sudo before make |
 | none fetches a program without the one that checks it | the phone’s miner loses its check |
 | and each word that is the reader’s own is marked as one | the home address is not marked |
-| all 20 fixed facts have the words, the day and the source this gate knows | the reviews in another month · the first sync of P2Pool takes an hour |
+| all 20 fixed facts have the words, the day and the source this gate knows | the reviews in another month · the first sync of P2Pool takes an hour · the first sync of the node takes a few hours |
 | four processors are as fast as in RandomX’s table | a processor a little faster |
 | the time to a block is right to a tenth, for four processors and two network rates | a year of 365 days |
 | and stays a sentence for a network of any size | a network of less than one computer |
@@ -480,16 +567,16 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | 20 lines of four systems, each from the list, in its terminal and its place | the miner of Linux on Windows · Linux starts the miner before P2Pool |
 | and what the reader puts his own word for is marked in it | no word of a command is marked |
 | 18 links leave the site, and each goes where its name says | the XMRig download leads to a foreign host |
-| 13 flags, ports and names in the sentences are the ones this gate knows | the Docker sentence publishes a port to the world · cmd is not said |
+| every word is the one this gate knows, in 124 lines: without a script, with the figures of a test answer, and when nobody answers | the Docker sentence publishes a port to the world · no word on the week · the first sync of P2Pool takes an hour · cmd is not said · "open port 18081", the node’s RPC, instead of 18080 · the address in XMRig is said to be paid · Android builds without waiting for a good signature · Windows: nothing about comparing the hash · an address that starts with 8, which P2Pool refuses · the pool is free of charge · no word on an account with few rights, nor on Tor · all three as administrator, always · the pool is said to keep the coins safe · the two options for Docker change places · "Nothing here opens your router" is gone · the fees of the pool and of P2Pool change places · no word that a pruned node will do · macOS: allow it before the hash is compared · the first sync of the node takes a few hours · macOS: a ready-made file without its hash · Windows: choose Cancel at the firewall · a sentence that only the live page says |
 | 20 facts, and each links its source | the donation loses its source |
 | the warning that an address is public stands before the first line that asks for one | the warning goes from its place … · … to the end of the page |
 | and the page has no field to put one in | a field for the address |
-| the page leads on to Node, and every link inside the site to a page | a link to a page that isn’t there |
+| the page leads on to Node, and each link inside the site to the page it names | a link to a page that isn’t there · "Will it fit" leads to the mempool |
 | no text is under 12 px | the tabs’ second line in 11 px |
 | no figure stands there but those of the build’s own copy | the mockup’s network where none has come |
 | they stand while it is on its way, and answer once it is there | the sections change with the button over them |
 | if it never comes they stay, with every system open | nothing is kept |
-| 8 figures at 13.33 GH/s | XMRig shows the version of P2Pool · the size of the chain is that of the mockup |
+| 8 figures at 13.33 GH/s | XMRig shows the version of P2Pool · the size of the chain is that of the mockup · the chain in GiB |
 | four processors, each as by hand, and read out | the figures of before are read out · the earnings lose "on average" where they are read out |
 | and no broken word round them | a figure that isn’t there |
 | the network’s is the only speed in the text: how fast a computer is, the table says | a computer’s own speed · a phone’s own speed, in the Android panel |
@@ -500,17 +587,16 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | 7843 and 26144 grains for two processors at 13.33 GH/s | one grain too few |
 | none without the network, and the picture’s label says so | the picture’s label without the feed |
 | and a processor picked meanwhile is read out without a figure | the dash is read out |
-| which is gone as soon as the figures have come | what was read out stays when the figures come |
-| light mode and back, each read out, and the picture is a model | an eighth becomes a quarter · the picture’s chip Model says Live |
-| the button leads down to the warning, with the four systems right below, and the site’s header stays where it is | the button leads nowhere · the button leads past the warning |
+| which is gone as soon as the figures have come | what was read out stays when the figures come · the readout goes only when the price changes |
+| light mode and back, each read out and alone in its pane, and the picture is a model | an eighth becomes a quarter · the picture’s chip Model says Live · both modes stand in the pane with a script too |
+| the button leads down to the warning, with the four systems right below, and the site’s header stays where it is | the button leads nowhere · the button leads past the warning · the button leads to the three ways |
 | four systems, one at a time | two systems at once |
 | each line is copied as it is shown | a line break goes along |
 | where copying is refused, the line is selected instead | nothing is selected |
 | the buttons over the picture stand on the first screen of a window 800 px high | the buttons stand where the mockup has them, at every height |
 | the mode, the way to the warning, a processor, a system and its line answer to a finger | the mode does not change on a phone · the button leads past the warning |
 | nothing to hit is too small for one | small buttons on a phone |
-| 46 sentences and facts are said, each in its place | no word on the week · the first sync of P2Pool takes an hour · "open port 18081", the node’s RPC, instead of 18080 · the address in XMRig is said to be paid · Android builds without waiting for a good signature · Windows: nothing about comparing the hash · an address that starts with 8, which P2Pool refuses |
-| and none of those that are wrong, or that promise something | the page says what you earn · the page promises the future of RandomX |
+| none of those that are wrong, or that promise something | the page says what you earn · the page promises the future of RandomX · a share of the network without a number · the pool’s share of the network |
 
 ### Verify skill
 
@@ -526,6 +612,7 @@ By hand in a browser, in Classic, with the live answers of 26 December 2026 and 
 - With reduced motion: a pruned node and the first sync say "The picture stands still."
 - The window made narrow (390 px) while the page loads: nothing stands past the edge, and made wide again everything is back.
 - 390 px, silent, by touch: "Pruned node" and a way answer. The console says nothing in any of these.
+- After the second review, with a moving picture: at 1,280 by 800 px the pane "Newest block" stands on the left of the tower, at 1,000 by 1,300, 1,440 by 900 and 1,760 by 900 on the right, and no year lies under it. "Pruned node" says "They stay bright." Silent and without a script, at 1,280 px, everything has the same place.
 
 **`/operate/mine`**
 - From another page through the palette ("mine monero", Enter): the page opens at its top, and the focus is on `main`.
@@ -536,8 +623,9 @@ By hand in a browser, in Classic, with the live answers of 26 December 2026 and 
 - 1,440 px: copying the P2Pool line of Windows gives the line with `YOUR_WALLET_ADDRESS` in it.
 - The window made narrow while the page loads: nothing stands past the edge.
 - 390 px, silent, by touch: Light mode and Android answer. The console says nothing in any of these.
+- After the second review, at 1,440 px live, at 1,760 and 390 px silent: "Your node comes first" says what to add for a pruned node, with the size of the chain only where one has come, and macOS what to do with a blocked program. Nothing stands past the edge.
 
-UNVERIFIED: P2Pool and XMRig were not run here. Their options were read in their own notes and in P2Pool's source. The check of the Docker image was not run, because its host is closed here; its form was read in the notes of cosign. The Umbrel app was not installed. What did run here: `monerod` with the lines of the Pi and of P2Pool, its configuration file, Tor with the two lines, i2pd's port, `get_info` through `jq`, the check of the hashes with a right file, a foreign file and a line added below the signature, and the signature of Monero 0.18.5.5.
+UNVERIFIED: P2Pool and XMRig were not run here. Their options were read in their own notes and in P2Pool's source. The check of the Docker image was not run, because its host is closed here; its form was read in the notes of cosign. The Umbrel app was not installed. That P2Pool works with a pruned node was read on its own page. Apple's page on blocked programs is closed here, and its words come from a search result. What did run here: `monerod` with the lines of the Pi and of P2Pool, its configuration file, Tor with the two lines, i2pd's port, `get_info` through `jq`, the check of the hashes with a right file, a foreign file and a line added below the signature, and the signature of Monero 0.18.5.5.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
