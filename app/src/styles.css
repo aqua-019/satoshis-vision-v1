@@ -969,12 +969,13 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .panel-h { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--rule); font: 12px/1 var(--f-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-60); }
 .panel-h .l { display: flex; gap: 10px; align-items: center; }
 .panel-h .r { display: flex; gap: 8px; align-items: center; color: var(--ink-40); }
-/* At a desk a head that is too tight gives up letter spacing first, and then its right side goes below the
-   title. It never makes its panel wider than the one beside it. */
+/* At a desk a head that is too tight gives up letter spacing and gaps first, and then its right side goes
+   below the title. It never makes its panel wider than the one beside it. */
 @media (min-width: 769px) {
-  .panel-h, .panel-h .prov { letter-spacing: 0.08em; }
+  .panel-h, .panel-h .prov { letter-spacing: 0.05em; }
   .panel-h, .panel-h .r { flex-wrap: wrap; row-gap: 4px; }
   .panel-h .r { justify-content: flex-end; margin-left: auto; }
+  .panel-h .panel-refreshing { margin-right: -3px; }
   .pill { white-space: nowrap; }
 }
 /* A panel whose endpoint stopped answering. Gold, matching every other stale
@@ -988,9 +989,10 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    this text changes once a second, and an unreserved slot would shift its
    neighbours on every 9s->10s and 59s->1m rollover — a layout shift per second,
    per panel, which is exactly what verify-cls exists to catch. `ch` against the
-   mono face plus tabular figures makes every rendering the same width. */
+   mono face plus tabular figures makes every rendering the same width, as long
+   as no letter spacing is added to it. */
 .panel-updated {
-  color: var(--ink-40); letter-spacing: 0.08em; white-space: nowrap;
+  color: var(--ink-40); letter-spacing: 0; white-space: nowrap;
   font-variant-numeric: tabular-nums;
   min-width: 7ch; text-align: right;
 }
@@ -1028,9 +1030,10 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .degraded-banner__paths { color: var(--ink-100); }
 /* D0858: reserved like .panel-updated's 7ch above — the chip appears and
    disappears on every refresh round, so an unreserved slot would reflow the
-   header twice a minute on a healthy feed. `· checking` is 10 chars. */
+   header twice a minute on a healthy feed. `· checking` is 10 chars, and it
+   fills the slot exactly because it has no letter spacing. */
 .panel-refreshing {
-  color: var(--ink-40); white-space: nowrap;
+  color: var(--ink-40); white-space: nowrap; letter-spacing: 0;
   display: inline-block; min-width: 10ch; text-align: right;
 }
 
