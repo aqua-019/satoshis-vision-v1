@@ -12,6 +12,7 @@ import { PageShell } from "@/layout/PageShell";
 import { OutlookTab } from "@/pages/monero/OutlookTab";
 import { useIsoLayoutEffect, useLater } from "@/updates/bits";
 import { Changes } from "@/updates/Changes";
+import { Curves } from "@/updates/Curves";
 import { Clock } from "@/updates/clock";
 import { Decisions } from "@/updates/Decisions";
 import { Sources } from "@/updates/Sources";
@@ -52,6 +53,7 @@ export function FuturePage() {
               <Story />
               <Decisions />
               <Changes />
+              <Curves />
               <Sources />
             </div>
           </div>

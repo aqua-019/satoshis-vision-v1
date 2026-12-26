@@ -50,7 +50,9 @@ const OUTSIDE = ['agency', 'lab', 'paper', 'letter', 'browser'];
 /** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
 const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
 const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
-const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', sources: 'Sources' };
+const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', sources: 'Sources' };
+/** What the strip leads to, in its order. */
+const STRIP = ['Status', 'When', 'Story', 'Decisions', 'Changes', 'Curves', 'Sources'];
 
 /**
  * A newer state in which nothing that the page shows is what it was: each text is another one, and so is each figure in it, each
@@ -98,6 +100,9 @@ const by = (f, tone) => f.decisions.filter((d) => d.state === tone);
 const BARS = ['known', 'rumoured'];
 /** What the card of the curves draws of them. */
 const strengths = (f) => { const [known, rumoured] = BARS.map((id) => f.strength.find((s) => s.id === id)); return [known.today, rumoured.today, known.next, rumoured.next]; };
+/** The size of the curves today and in the plan, as the captions give it, and what a strength is against the line. */
+const sizes = (f) => [f.brief[0], f.brief[2]].map((b) => b.text.match(/(\d+)-bit curves/)?.[1]);
+const against = (bits) => (bits < 128 ? 'under' : bits > 128 ? 'over' : 'at');
 const dayOf = (on) => new Date(on).toUTCString().slice(5, 11).replace(/^0/, '');
 const fold = (n, shown) => (n > shown ? `Show all ${n}` : '');
 
@@ -121,10 +126,16 @@ const told = (f) => ({
   rail: f.phases.map((p) => [`${p.fork}${p.next ? ' ● NEXT' : ''}`, p.brings, p.state]),
   outlook: Object.entries(OUTLOOK).map(([id, title]) => { const p = f.protocols.find((x) => x.id === id); return { title, when: p.when, text: `${p.line} ${p.now}` }; }),
   strength: { named: f.strength.filter((s) => BARS.includes(s.id)).map((s) => ({ name: s.name, at: s.links })), drawn: strengths(f).map(String) },
+  curves: { lede: f.curveText.lede, cost: f.curveText.cost, pair: f.curveText.pair, note: f.curveText.note, at: [f.curveText.links, f.curveText.links, f.curveText.links],
+    strengths: ['today', 'next'].map((when, i) => ({ of: `${sizes(f)[i]}-bit ${i ? 'proposed' : 'today'}`,
+      all: f.strength.map((s) => ({ id: s.id, text: `${s[when]} · ${s.name}${s.id === 'known' ? '' : `, ${against(s[when])} the line`}`, note: i ? '' : s.note, at: i ? [] : s.links })) })),
+    costs: f.compare.map((c) => ({ name: c.name, words: [`Today: ${c.today}`, `Proposed: ${c.next}`], at: c.links })),
+    names: f.curveText.names, table: f.curves.map((c) => ({ words: [c.name, c.value, c.text], at: c.links })) },
   /** The addresses of all of that, each once, in the order the page comes to them. */
   sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
     ...f.fork.points.flatMap((p) => p.links), ...f.targets.flatMap((t) => t.links), f.poll.href, ...f.story.flatMap((s) => s.links),
-    ...TONES.flatMap((tone) => by(f, tone).flatMap((d) => d.links)), ...f.changes.flatMap((c) => [...c.points.flatMap((p) => p.links), c.href])])],
+    ...TONES.flatMap((tone) => by(f, tone).flatMap((d) => d.links)), ...f.changes.flatMap((c) => [...c.points.flatMap((p) => p.links), c.href]),
+    ...f.curveText.links, ...f.strength.flatMap((s) => s.links), ...f.compare.flatMap((c) => c.links), ...f.curves.flatMap((c) => c.links)])],
 });
 
 /** What the page says of the facts. Without the numbers of the sources, whose addresses are `at`, and what is only read out. */
@@ -159,6 +170,11 @@ const said = (page) => page.evaluate(() => {
     rail: all('.u-rail li', (li) => [...li.children].map((c) => c.textContent)),
     outlook: all('#outlook .u-when', (w) => { const entry = w.parentElement.parentElement.parentElement, [side, body] = entry.children; return { title: side.children[1].textContent, when: w.textContent, text: body.textContent }; }),
     strength: { named: all('.u-gauge dl > div:has(.u-chip) dt', (dt) => ({ name: text(dt), at: at(dt) })), drawn: all('.u-drawing g > rect + text', text) },
+    curves: { lede: text(one('#curves > .u-sub')), cost: text(one('.u-pad:has(.u-costs) > p')).replace('Grey is today, cream is proposed. ', ''), pair: text(one('.u-pad:has(.u-three) > p')), note: text(one('#curves .u-note')),
+      at: ['#curves > .u-sub', '.u-pad:has(.u-three) > p', '#curves .u-note'].map((sel) => at(one(sel))),
+      strengths: all('.u-strengths > div', (group) => ({ of: text(one('h4', group)), all: all('li', (li) => { const note = one('small', li)?.textContent ?? '', p = text(one('p', li)); return { id: li.dataset.of, text: note ? p.slice(0, -note.length).trim() : p, note, at: at(li) }; }, group) })),
+      costs: all('.u-costs li', (li) => ({ name: li.firstChild.textContent, words: all('p', (p) => p.textContent, li), at: at(li) })),
+      names: all('.u-three .u-name', (t) => t.firstChild.textContent), table: all('.u-parameters tbody tr', (tr) => ({ words: all('td', text, tr), at: at(tr) })) },
     sources: all('.u-sources li', (li) => href('span a', li)),
   };
 });
@@ -188,7 +204,10 @@ const misplaced = async (page, f) => {
   const due = (day) => { const d = new Date(Date.parse(day) + 12 * HOUR), y = d.getUTCFullYear(), m = d.getUTCMonth(), from = Date.UTC(y, m); return (y - months[0].slice(4)) * 12 + m - first + (d - from) / (Date.UTC(y, m + 1) - from); };
   const got = await page.evaluate(() => {
     const sizes = (sel, side, root = document) => [...root.querySelectorAll(sel)].map((el) => el.getBoundingClientRect()[side]), year = document.querySelector('.u-guesses > div').getBoundingClientRect();
-    return { guesses: sizes('.u-guesses li > span > span', 'right').map((x) => ((x - year.left) / year.width) * 12), votes: [...document.querySelectorAll('.u-poll [role="img"]')].map((row) => sizes('[data-vote]', 'width', row)),
+    /** Where the bars of the strengths end, on the scale that stands under them, and the line that they are held against. */
+    const scale = document.querySelector('.u-strengths'), [zero, , , , last, asked] = [...scale.querySelectorAll('ol li')].map((li) => { const r = li.getBoundingClientRect(); return li.nextSibling ? (r.left + r.right) / 2 : r.left; }), on = (x) => ((x - zero) / (last - zero)) * 200;
+    return { scale: { line: on(asked), bars: sizes('ul i', 'right', scale).map(on) }, costs: [...document.querySelectorAll('.u-costs li')].map((li) => sizes('i', 'width', li)),
+      guesses: sizes('.u-guesses li > span > span', 'right').map((x) => ((x - year.left) / year.width) * 12), votes: [...document.querySelectorAll('.u-poll [role="img"]')].map((row) => sizes('[data-vote]', 'width', row)),
       decisions: sizes('.u-meter span', 'width'), strengths: sizes('.u-drawing g:has(> rect + text) rect', 'height') };
   });
   /** Whether sizes stand to one another as the numbers do. */
@@ -199,6 +218,9 @@ const misplaced = async (page, f) => {
     ...f.poll.rows.filter((r, i) => !like(got.votes[i], r.votes.filter(Boolean))).map((r) => `the votes on "${r.id}"`),
     ...(like(got.decisions, TONES.map((tone) => by(f, tone).length)) ? [] : ['the bar over the decisions']),
     ...(like(got.strengths, strengths(f)) ? [] : ['the bars of the strengths']),
+    ...(Math.abs(got.scale.line - 128) < 0.5 ? [] : [`the line at 128 bits, which is at ${got.scale.line.toFixed(1)}`]),
+    ...f.strength.flatMap((s, i) => [s.today, s.next].filter((bits, k) => !(Math.abs(got.scale.bars[i + k * f.strength.length] - bits) < 0.5)).map((bits) => `the bar of ${bits} bits in "${s.name}"`)),
+    ...f.compare.filter((c, i) => !like(got.costs[i], c.values)).map((c) => `what "${c.name}" costs`),
   ];
 };
 
@@ -308,6 +330,7 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.strength, want.strength), `the strengths that are known and rumoured (${got.strength.drawn.join(', ')})`);
   ok(same(got.drawings, want.drawings), `the words of the two drawings whose state changes, each drawn as what it is (${[...got.drawings.addresses, ...got.drawings.audits].map((w) => `${w.text} ${w.drawn}`).join(', ')})`);
   ok(same(got.rail, want.rail) && same(got.outlook, want.outlook), `the rail (${got.rail.map(([fork]) => fork).join(', ')}), and in the Outlook ${got.outlook.map((o) => `${o.title}: ${o.when}`).join(', ')}`);
+  ok(same(got.curves, want.curves), `the curves: ${got.curves.strengths.map((g) => `${g.of} ${g.all.map((s) => s.text.split(' ')[0]).join('/')}`).join(', ')} bits, ${got.curves.costs.length} costs and ${got.curves.table.length} parameters, and the sentences and names of the facts`);
   ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
 
   const titles = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.u-page section[id]')].map((s) => [s.id, s.querySelector('h2').textContent])));
@@ -551,7 +574,7 @@ for (const width of [390, 1440]) part(`§8 · what is being read when newer fact
     await newer(page);
     await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
     const [is, higher] = await at();
-    return [`${place}${help ? '' : ' without help'}`, was > 0 && was < 900 && high !== higher && !seen.errors.length ? is - was : NaN];
+    return [`${place}${help ? '' : ' without help'}`, was > -1 && was < 900 && high !== higher && !seen.errors.length ? is - was : NaN];
   }); }));
   ok(got.every(([, by]) => Math.abs(by) <= 1), `it stays where it is (moved by ${got.map(([name, by]) => `${name} ${by.toFixed(1)}`).join(', ')})`);
 });
@@ -590,7 +613,7 @@ part('§9 · the strip and the stages', (ok) => visit({ time: AT }, async (page)
     return { strip, sorted: tops.every((y, i) => (i ? y > tops[i - 1] : !Number.isNaN(y))), sections: [...document.querySelectorAll('.u-page section[id]')].map((s) => s.id),
       to: [...document.querySelectorAll('.u-stages li')].map((li) => li.querySelector('a:not(.u-chip)')?.getAttribute('href') ?? null) };
   });
-  ok(got.strip.length === 6 && got.sorted, `the strip names sections that are there, in their order (${got.strip.map(([name]) => name).join(', ')})`);
+  ok(same(got.strip.map(([name]) => name), STRIP) && got.sorted, `the strip names sections that are there, in their order (${got.strip.map(([name]) => name).join(', ')})`);
   ok(SNAPSHOT.stages.every((s, i) => got.to[i] === (got.sections.includes(s.to) ? `#${s.to}` : null)), `a stage links to its section where that is there, and only there (${got.to.map((t) => t ?? '–').join(' ')})`);
 }));
 
@@ -603,7 +626,7 @@ const rest = async (page, sel) => {
 };
 // A part that is not near the screen has no layout, so each link starts from a page that was only just opened.
 for (const [width, script] of [[390, true], [768, true], [1440, true], [390, false], [1440, false]]) part(`§9 · where the links of the strip lead, at ${width} px${script ? '' : ' without a script'}`, async (ok) => {
-  const got = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => visit({ width, script, ...(script && { date: AT }) }, async (page) => {
+  const got = await Promise.all(STRIP.map((_, i) => i + 1).map((n) => visit({ width, script, ...(script && { date: AT }) }, async (page) => {
     await page.waitForLoadState('load');
     const link = page.locator(`.u-strip nav a:nth-child(${n})`), to = await link.getAttribute('href');
     await link.click();
@@ -622,7 +645,7 @@ for (const width of [1180, 1440]) part(`§9 · the strip while the site's own ba
   const keyed = await free(LINKS);
   ok(same(top, [true, false]) && keyed, `at the very top the strip leaves the headline free, and comes out when the keyboard is in it (${top}, ${keyed})`);
   const got = [];
-  for (const n of [5, 4, 2, 6, 3]) {
+  for (const n of [5, 4, 2, STRIP.length, 3, 6]) {
     if (!got.length) await page.evaluate(() => { document.activeElement.blur(); document.querySelector('main.main').scrollTop = 120; });
     await until(page, () => document.querySelector('.u-strip').getBoundingClientRect().top > 100);
     const link = page.locator(`${LINKS}:nth-child(${n})`), out = await free(LINKS), to = await link.getAttribute('href');

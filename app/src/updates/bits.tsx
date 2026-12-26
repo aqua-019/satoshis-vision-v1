@@ -1,6 +1,6 @@
 /**
- * updates/bits.tsx — what every part of the page is made of: a section, a fact and the numbers of its sources, a link out, and
- * a fold.
+ * updates/bits.tsx — what every part of the page is made of: a section, a fact and the numbers of its sources, a link out, a
+ * fold, and a table.
  */
 
 import * as React from "react";
@@ -93,5 +93,43 @@ export function Rest({ all, children }: { all: number; children: React.ReactNode
       </summary>
       {children}
     </details>
+  );
+}
+
+/** Something beside the list above it, out of sight until the reader asks for it. */
+export function More({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="u-more">
+      <summary>{label}</summary>
+      {children}
+    </details>
+  );
+}
+
+/** A table. On a narrow screen each row is a small block, and the roles keep it a table for a screen reader then. */
+export function Table({ name, head, rows }: { name: string; head: readonly string[]; rows: readonly (readonly React.ReactNode[])[] }) {
+  return (
+    <table className={`u-card u-table ${name}`} role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          {head.map((title) => (
+            <th key={title} role="columnheader" className="u-mono">
+              {title}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {rows.map((cells, i) => (
+          <tr key={i} role="row">
+            {cells.map((cell, k) => (
+              <td key={k} role="cell">
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

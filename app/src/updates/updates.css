@@ -561,7 +561,10 @@
 .upd .u-what {
   margin: 8px 14px 0;
 }
-.upd .u-what summary {
+.upd .u-more {
+  margin-top: 12px;
+}
+.upd :is(.u-what, .u-more) summary {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -570,7 +573,13 @@
   border-radius: 9px;
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.upd .u-what summary::before {
+.upd .u-page .u-more > summary {
+  height: 34px;
+}
+.upd .u-more > summary:hover {
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+.upd :is(.u-what, .u-more) summary::before {
   content: "+";
   color: var(--low);
   font-size: 14px;
@@ -578,7 +587,10 @@
 .upd .u-what[open] summary {
   margin-bottom: 8px;
 }
-.upd .u-what[open] summary::before {
+.upd .u-more[open] > summary {
+  margin-bottom: 12px;
+}
+.upd :is(.u-what, .u-more)[open] > summary::before {
   content: "−";
 }
 .upd .u-what > div {
@@ -661,6 +673,9 @@
 }
 .upd #changes {
   --tall: 1620px;
+}
+.upd #curves {
+  --tall: 990px;
 }
 .upd #sources {
   --tall: 2770px;
@@ -1410,6 +1425,217 @@
   letter-spacing: 0.03em;
 }
 
+/* the curves */
+.upd .u-strengths {
+  --from: 150px; /* where the scale begins, and what is free behind it for the words */
+  --free: 200px;
+  --gap: 8px;
+  position: relative;
+  display: grid;
+  gap: 18px;
+  padding: 28px 0 32px;
+  font: 12px/16px var(--f-mono);
+}
+.upd .u-strengths ol li {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--from) + (100% - var(--from) - var(--free)) * var(--at));
+  display: flex;
+  align-items: end;
+  color: var(--low);
+  white-space: nowrap;
+  translate: -50%;
+}
+.upd .u-strengths ol li::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  inset-block: 20px 24px;
+  border-left: 1px solid rgba(245, 239, 230, 0.08);
+}
+.upd .u-strengths ol li:last-child {
+  z-index: 1;
+  align-items: start;
+  padding-left: 7px;
+  color: var(--tx);
+  translate: none;
+}
+.upd .u-strengths ol li:last-child::before {
+  left: -1px;
+  inset-block: 2px 22px;
+  border-left: 1.5px dashed var(--tx);
+}
+.upd .u-strengths > div {
+  display: grid;
+  grid-template-columns: var(--from) minmax(0, 1fr);
+}
+.upd .u-page h4 {
+  margin: 0;
+  color: var(--low);
+  font: 12px/16px var(--f-mono);
+}
+.upd .u-strengths h4 b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--tx);
+  font: 500 15px/16px var(--f-sans);
+}
+.upd .u-strengths ul {
+  display: grid;
+  gap: 6px;
+}
+.upd .u-strengths ul li {
+  --ink: var(--d);
+  display: flex;
+  gap: var(--gap);
+  color: var(--trk);
+}
+.upd .u-strengths i {
+  flex: none;
+  width: calc((100% - var(--free)) * var(--at));
+  height: 16px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+.upd .u-strengths p {
+  z-index: 2; /* the dashed line does not run through the words */
+  background: var(--sf);
+}
+.upd .u-strengths small {
+  display: block;
+  color: var(--mut);
+  font: 13px/18px var(--f-sans);
+}
+.upd .u-strengths [data-holds] {
+  --ink: var(--g);
+  color: var(--g2);
+}
+.upd .u-strengths [data-of="known"] {
+  --ink: var(--tx);
+  color: var(--tx);
+}
+.upd .u-strengths [data-of="rumoured"][data-holds] i {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.upd .u-strengths [data-of="published"] i {
+  background: repeating-linear-gradient(135deg, var(--ink) 0 3px, transparent 3px 7px);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.upd .u-two:has(.u-costs) {
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.4fr);
+}
+.upd .u-pad:has(> .u-three) {
+  display: flex;
+  flex-direction: column;
+}
+.upd .u-costs {
+  display: grid;
+  gap: 14px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.upd .u-costs p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  font: 12px/1.3 var(--f-mono);
+}
+.upd .u-costs i {
+  flex: none;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--dim);
+}
+.upd .u-costs p:last-child {
+  color: var(--tx);
+}
+.upd .u-costs p:last-child i {
+  background: var(--tx);
+}
+.upd .u-three {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  gap: 14px 24px;
+  margin-block: auto;
+}
+.upd .u-page .u-three svg {
+  flex: none;
+  max-width: none;
+  overflow: visible; /* a longer name than today's reaches out of its circle */
+}
+.upd .u-three :is(path, circle, rect) {
+  fill: none;
+  stroke: rgba(245, 239, 230, 0.12);
+}
+.upd .u-three .u-curve {
+  stroke: var(--g2);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 0 3px var(--g));
+}
+.upd .u-three circle {
+  fill: rgba(43, 214, 115, 0.08);
+  stroke: var(--g);
+  stroke-width: 1.5;
+}
+.upd .u-three g + g circle {
+  fill: rgba(127, 233, 198, 0.08);
+  stroke: var(--tx);
+}
+.upd .u-three .u-to {
+  stroke: var(--g2);
+}
+.upd .u-three rect {
+  fill: rgba(245, 239, 230, 0.05);
+  stroke: var(--tx);
+  stroke-dasharray: 4 4;
+}
+.upd .u-three text {
+  fill: var(--low);
+  font: 12px var(--f-mono);
+}
+.upd .u-three .u-name {
+  fill: var(--tx);
+  font-weight: 500;
+}
+
+/* a table: on a phone each row is a block of its own */
+.upd .u-table {
+  width: 100%;
+  overflow: hidden;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.upd .u-table :is(th, td) {
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.upd .u-table th {
+  color: var(--low);
+}
+.upd .u-table td {
+  box-shadow: 0 -1px 0 var(--line);
+}
+.upd .u-table td:last-child {
+  color: var(--mut);
+  font-size: 13px;
+}
+.upd .u-parameters td:nth-child(2) {
+  font: 13px/1.4 var(--f-mono);
+}
+.upd .u-note {
+  max-width: 80ch;
+  margin-top: 12px;
+  color: var(--low);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 /* the sources */
 .upd .u-page #sources {
   padding-top: 44px;
@@ -1558,7 +1784,7 @@
   .upd .u-points {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .upd :is(.u-two, .u-board) {
+  .upd :is(.u-two, .u-two:has(.u-costs), .u-board) {
     grid-template-columns: minmax(0, 1fr);
   }
   .upd #when > .u-later {
@@ -1596,6 +1822,45 @@
   }
 }
 @media (max-width: 640px) {
+  /* the words stand under their bar */
+  .upd .u-strengths {
+    --from: 0px;
+    --free: 0px;
+  }
+  .upd .u-strengths > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .upd .u-strengths ul {
+    gap: 10px;
+  }
+  .upd .u-strengths ul li {
+    flex-direction: column;
+    align-items: start;
+    gap: 3px;
+  }
+  .upd .u-strengths h4 {
+    display: flex;
+    gap: 8px;
+  }
+  .upd .u-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .upd .u-table :is(tbody, tr, td) {
+    display: block;
+  }
+  .upd .u-table tr {
+    padding: 11px 14px 12px;
+    box-shadow: 0 -1px 0 var(--line);
+  }
+  .upd .u-table td {
+    padding: 0;
+    box-shadow: none;
+  }
+  .upd .u-table td + td {
+    margin-top: 4px;
+  }
   /* room for what the browser adds to the line: how long ago that was, and that it is late */
   .upd .u-asof {
     min-height: 32px;

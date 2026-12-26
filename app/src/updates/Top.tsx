@@ -13,14 +13,9 @@ import { Chips } from "./bits";
 import { LastCheck } from "./Fresh";
 import { FIELDS, LABELS, Model, type Label, type Stage } from "./field";
 import { SameRoom } from "./SameRoom";
+import { LINE, against, share, sizes } from "./strength";
 import { useFacts } from "./useFacts";
 
-/** The strength that is asked for, in bits. The bar is 200 bits long. */
-const LINE = 128;
-const share = (bits: number) => ({ width: `${bits / 2}%` });
-
-const figure = (caption: { text: string } | undefined, at: RegExp) => Number(at.exec(caption?.text ?? "")?.[1]) || null;
-const BITS = /(\d+)-bit curves/;
 /** Two to the power of `n`. */
 const power = (n: number) => `2${String(n).replace(/\d/g, (digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹".charAt(+digit))}`;
 
@@ -56,16 +51,13 @@ export function Top() {
     model.current?.play(asked ?? !less, less);
   }, [asked, reduced]);
 
-  const ring = figure(brief[0], /ring of (\d+)/);
-  const today = figure(brief[0], BITS);
-  const next = figure(brief[2], BITS);
+  const { ring, today, next } = sizes(facts);
 
   const larger = stage >= 3;
   const of = (id: string) => strength.find((s) => s.id === id);
   const known = of("known");
   const rumoured = of("rumoured");
   const bits = (s: { today: number; next: number }) => (larger ? s.next : s.today);
-  const against = (n: number) => (n < LINE ? "under" : n > LINE ? "over" : "at");
   const holds = !!rumoured && bits(rumoured) >= LINE;
 
   const captions: Record<Stage, string> = {
