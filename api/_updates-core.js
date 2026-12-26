@@ -1,12 +1,13 @@
 /**
  * api/_updates-core.js — the facts of the Updates page: the check they have to pass, what is kept of
- * them, and what `/api/feeds?src=upgrade` answers (XMRIRISH-20261225-46).
+ * them, and what `/api/feeds?src=upgrade` answers, as a whole or for one part (XMRIRISH-20261225-46).
  *
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
  * 0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c, with the same shape, limits, patterns, hosts, accounts and
- * rules (XMRIRISH-20261225-53). This copy is the one that counts here. Only data is ever read from there,
+ * rules (XMRIRISH-20261225-53). `versions`, `sizes` and four of the accounts came here first
+ * (XMRIRISH-20261226-56). This copy is the one that counts here. Only data is ever read from there,
  * never code, so a rule that changes there changes here only by hand.
  *
  * A problem says where it is and which rule it breaks, never what the file has there: no host, no
@@ -34,8 +35,8 @@ const HOSTS = [
   'www.nist.gov', 'www.nsa.gov', 'www.whitehouse.gov',
 ];
 const ACCOUNTS = [
-  'anthropics', 'apple', 'ArticMine', 'cake-tech', 'Cuprate', 'jeffro256', 'monero-oxide', 'monero-project', 'plowsof',
-  'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder',
+  'anthropics', 'apple', 'ArticMine', 'brainchainz', 'cake-tech', 'Cuprate', 'deverickapollo', 'jeffro256', 'monero-oxide',
+  'monero-project', 'plowsof', 'SChernykh', 'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder', 'xmrig',
 ];
 
 const s = (max, min = 1) => ({ t: 'string', max, min });
@@ -87,6 +88,11 @@ const SHAPE = obj({
     parts: list(obj({ name: s(24), length: num(1, 1000), text: s(120) }), 0, 8),
     tiers: list(obj({ name: s(24), can: s(120), cannot: s(120, 0) }), 0, 8),
   }), 5, 5)),
+  versions: opt(list(obj({
+    id: oneOf('monero', 'p2pool', 'xmrig', 'monero-node', 'superbrain', 'superpay', 'monerospace', 'superstress', 'superatomic'),
+    name: s(30), value: s(16), on: day, note: s(120, 0), links,
+  }), 3, 12)),
+  sizes: opt(obj({ full: num(100, 5000), pruned: num(20, 2000), on: day, note: s(160, 0), links })),
 });
 
 const RE = {
@@ -105,6 +111,7 @@ const RE = {
   site: /(?<![\p{L}\p{N}.-])[\p{L}\p{N}.-]*[\p{L}\p{N}-]\.\p{L}{2,}/gu,
   file: /\.(?:cpp|hpp|json|toml|yml|txt|cmake)$/i,
   fork: /^(?:v\d{1,3}|Later)$/,
+  version: /^\d+(?:\.\d+){1,3}$/,
 };
 const WEB_ADDRESS = /https?:\/\/|www\./i;
 /* what may tell the date of the fork: a dated page of getmonero.org, or a release */
@@ -194,7 +201,7 @@ const plain = (name) => name.normalize('NFKC').toLowerCase();
 
 /* The lists that may not lose more than half of their records at once. Not among them is what goes by
    itself: `messages`, `meetings`, `targets`, `funding` and the events of `repos`. */
-const LASTING = ['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases'];
+const LASTING = ['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases', 'versions'];
 const IN_A_PROTOCOL = ['figures', 'parts', 'tiers'];
 /* The protocols whose `when` is the date of the fork, before one is set. */
 const WITH_THE_FORK = ['fcmp', 'seraphis', 'jamtis', 'carrot'];
@@ -223,7 +230,7 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   for (const key of Object.keys(SHAPE.f)) bad(previous && Object.hasOwn(previous, key) && !Object.hasOwn(d, key), `has lost ${key}`);
 
   /* a list may get shorter, but not by more than half at once */
-  const { phases = [], protocols = [] } = d;
+  const { phases = [], protocols = [], versions = [], sizes } = d;
   const few = (name, before, after) => bad(before && after && after.length < 0.5 * before.length, `${name} has less than half of the records of the last good file`);
   const byId = (records, id) => records.find((x) => x.id === id);
   if (previous) {
@@ -263,6 +270,9 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   });
   for (const [name, words] of Object.entries(d.drawings ?? {})) twice(`drawings.${name}`, words.map((x) => plain(x.text)));
   twice('curveText.names', (d.curveText?.names ?? []).map(plain));
+  twice('versions', versions.map((x) => x.id));
+  versions.forEach((x, i) => bad(!RE.version.test(x.value), `versions[${i}].value is not a version like 0.18.5.5`));
+  bad(sizes && sizes.pruned >= sizes.full, 'sizes.pruned is not smaller than sizes.full');
 
   const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
   for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));
@@ -351,8 +361,20 @@ function upgradeEnvelope(value, now) {
 /** The answer when there is nothing to show: the same keys, null or empty. */
 const upgradeDegraded = () => answered('unavailable', storedParts(null));
 
+/* The keys of the facts that can be asked for alone, with `&part=` (XMRIRISH-20261226-56). */
+const FACT_PARTS = ['fork', 'protocols', 'versions', 'sizes'];
+
+/** The whole `answer` as it is, or only one `part` of its facts and how old that is. A part that the
+ *  file lacks is null. */
+function upgradePart(answer, part) {
+  if (!part) return answer;
+  const { source, status, facts, file } = answer;
+  return { source, status, facts: facts && { schema: facts.schema, checkedAt: facts.checkedAt, [part]: facts[part] ?? null }, file };
+}
+
 module.exports = {
   FACTS_MAX_BYTES,
+  FACT_PARTS,
   TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE], // for the test
   UPGRADE_KEY,
   checkUpdates,
@@ -362,4 +384,5 @@ module.exports = {
   storedParts,
   upgradeEnvelope,
   upgradeDegraded,
+  upgradePart,
 };

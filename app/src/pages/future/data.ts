@@ -538,7 +538,7 @@ export const ECOSYSTEM: readonly EcoEntry[] = [
   {
     id: "xmrhub", name: "XMRHUB", head: "the ecosystem, in one directory.",
     kind: "Collaborator · directory + swap", status: "PARTNER", c: "#ff7a1a",
-    url: "https://xmrhub.org/index.html",
+    url: "https://xmrhub.io/",
     blurb: "A curated directory of Monero ecosystem resources with a highly-functional XMR swap front-end.",
     body: [
       "XMRHUB collects the working ecosystem — wallets, nodes, explorers, merchants, swap rails — into one navigable directory, with a swap interface that actually works in a hurry.",
@@ -572,7 +572,7 @@ export const ECOSYSTEM: readonly EcoEntry[] = [
     // its." p4·M6b deleted those two and the mechanism with them: an unsatisfied
     // reservation does not read as a reservation on a live page, it reads as a
     // broken image. See EcoShot's header.
-    links: [["xmrhub.org", "https://xmrhub.org/index.html"], ["@XMRHub_org on X", "https://x.com/XMRHub_org"]],
+    links: [["xmrhub.io", "https://xmrhub.io/"], ["@XMRHub_org on X", "https://x.com/XMRHub_org"]],
   },
   {
     id: "kycrip", name: "kyc.rip", head: "exit the panopticon.",
@@ -727,7 +727,7 @@ export const ECOSYSTEM: readonly EcoEntry[] = [
     },
     // Link[0]'s label doubles as the card footer's short "visit X" text
     // (TrustedPeersPage.tsx derives `primary` from links[0]) — kept short
-    // like its siblings' domain-style labels (xmrhub.org, kyc.rip, xmr.club)
+    // like its siblings' domain-style labels (xmrhub.io, kyc.rip, xmr.club)
     // rather than the full repo path, so the footer row doesn't wrap.
     // p3·16 appends the hub LAST, deliberately. TrustedPeersPage derives the
     // card footer's "visit X ↗" text from the first link that HAS an href
@@ -962,8 +962,8 @@ export const ECOSYSTEM: readonly EcoEntry[] = [
        `links[0]` IS "xmrbazaar.com" AND SHORT ON PURPOSE: TrustedPeersPage
        derives the card footer's "visit X ↗" text from the first link with an
        href, and p4·M3 measured what a long one does to that row. The
-       label/path mismatch is precedented — XMRHUB ships "xmrhub.org" against
-       an href of /index.html.
+       label/path mismatch is precedented — XMRHUB shipped "xmrhub.org"
+       against an href of /index.html, until it moved to xmrhub.io.
 
        `c` IS MEASURED, NOT PICKED, on p4·M3's method and with its instrument
        re-run. Against the eleven accents already carrying meaning in this

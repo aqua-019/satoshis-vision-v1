@@ -1,0 +1,10 @@
+{
+"versions": [
+  {"id":"monero","name":"Monero","value":"1.2.3.4","on":"2026-12-07","note":"Made up for the tests, like all that is here.","links":["https://www.getmonero.org/downloads/"]},
+  {"id":"p2pool","name":"P2Pool","value":"1.2","on":"2026-12-01","note":"","links":["https://github.com/SChernykh/p2pool/releases"]},
+  {"id":"xmrig","name":"XMRig","value":"1.2.3","on":"2026-12-01","note":"","links":["https://github.com/xmrig/xmrig/releases"]},
+  {"id":"monero-node","name":"Monero Node","value":"1.2.3.4","on":"2026-12-01","note":"On Umbrel.","links":["https://github.com/deverickapollo/umbrel-monero"]},
+  {"id":"superbrain","name":"Superbrain","value":"1.2.3","on":"2026-12-01","note":"","links":["https://github.com/brainchainz/Monero-Superbrain"]}
+],
+"sizes": {"full":300,"pruned":100,"on":"2026-12-01","note":"Made up for the tests.","links":["https://www.getmonero.org/downloads/"]}
+}
