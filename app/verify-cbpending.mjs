@@ -103,8 +103,8 @@ const dims = [...code(css).matchAll(new RegExp(`html[^{}]*\\.(?:${PENDING_CLASS}
 R.ok(dims.some((rule) => /opacity: 0\.004;/.test(rule)) && !dims.some((rule) => /visibility|display: none/.test(rule)),
   'landing.css: the page is dimmed and not hidden, so a reader of the screen has it',
   `${dims.length} rules under the two classes`);
-const last = script.lastIndexOf(`classList.add("${PENDING_CLASS}")`);
-R.ok(last > script.indexOf('try {') && script.indexOf('} catch', last) > last && !/getContext|sessionStorage|matchMedia/.test(script.slice(last)),
+const set = script.indexOf(`classList.add("${PENDING_CLASS}")`);
+R.ok(set > script.indexOf('try {') && script.indexOf('} catch', set) > set && !/getContext|sessionStorage|matchMedia/.test(script.slice(set)),
   'index.html: the class comes last, after all that can throw, and a throw leaves the page as it is');
 
 process.exit(R.finish());

@@ -37,7 +37,8 @@ const watch = () => {
     if (document.querySelector('#page-title')) {
       const now = window.__stands();
       seen.least = Math.min(seen.least, now);
-      if (seen.input !== null && seen.stood === null && now === 1 && !boots) seen.stood = performance.now();
+      // the page stands, and the storm behind it is over as well
+      if (seen.input !== null && seen.stood === null && now === 1 && !boots && window.__XMR_STAGE__?.phase !== 'boot') seen.stood = performance.now();
     }
     requestAnimationFrame(look);
   };
@@ -92,9 +93,14 @@ const session = part('session', '1 · once in a session, and only on Home', asyn
   ok((await decided(other)) === 'rest', 'and Home without a boot after that');
   await other.close();
 
-  const place = await visit({ path: '/#learn' });
-  ok((await decided(place)) === 'rest' && !(await seen(place)).dimmed, 'an address that names a place on Home goes there, without the boot');
-  await place.close();
+  // the second is the shape in which other sites hand a link on; React makes that page anew
+  for (const path of ['/#learn', '/?from=elsewhere#learn']) {
+    const place = await visit({ path });
+    ok((await decided(place)) === 'rest' && !(await seen(place)).dimmed, `${path} names a place on Home, so there is no boot`);
+    const at = () => document.querySelector('main').scrollTop > 0 && Math.abs(document.querySelector('#learn').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom) < 80;
+    ok(await place.waitForFunction(at, null, { timeout: 5000 }).then(() => true, () => false), `${path}: and it opens at that place`);
+    await place.close();
+  }
 });
 
 /** Ends the boot in one way and says how long that took, and what of the page moved after that: of all of it, or of what is on the screen. */

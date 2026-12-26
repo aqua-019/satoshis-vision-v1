@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BASE } from './verify-lib.mjs';
+import { BASE, coldBootOff } from './verify-lib.mjs';
 
 export const APP = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -95,7 +95,7 @@ export function answer(w, url) {
     case '/api/xmr/blocks': return w.blocks;
     case '/api/xmr/fees': return { tiers: SNAP.fees };
     case '/api/xmr/mempool': return poolOf(w);
-    case '/api/nodes': return CENSUS;
+    case '/api/nodes': return { ...CENSUS, ...w.census };
     case '/api/status': return { v: 1, at: SNAP.at, probed: false, note: 'n', cascade: { primaryConfigured: false, referenceCount: X4.hosts.length, referenceHosts: X4.hosts, networks: { mainnet: 6 } }, endpoints: [] };
     case '/api/coingecko': return { monero: { usd: 321.45, usd_24h_change: 1.23 }, bitcoin: { usd: 97_000, usd_24h_change: -0.4 } };
     case 'upgrade': return { source: 'upgrade', status: 'live', facts: w.facts, file: null, github: null, news: { official: w.official, officialReadAt: SNAP.at, observer: [], observerReadAt: SNAP.at } };
@@ -119,10 +119,8 @@ export const WIDTHS = [[1440, 900], [1760, 990], [390, 844]];
 export async function open(browser, w, { width = 1440, height = 900, boot = false, every = null, context = {}, init = null, path = '/', clock = true, wait = 'load' } = {}) {
   const c = await browser.newContext({ viewport: { width, height }, ...context });
   await serve(c, w);
-  await c.addInitScript(([boot, every]) => {
-    if (!boot) window.__XMR_COLDBOOT__ = 'off';
-    if (every) window.__XMR_TIER_MS__ = every;
-  }, [boot, every]);
+  if (!boot) await coldBootOff(c);
+  if (every) await c.addInitScript((every) => { window.__XMR_TIER_MS__ = every; }, every);
   if (init) await c.addInitScript(init.fn, init.arg);
   const page = await c.newPage();
   page.problems = [];

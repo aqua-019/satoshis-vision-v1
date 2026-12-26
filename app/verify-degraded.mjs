@@ -324,8 +324,9 @@ await coldBootOffBrowser(b);
     await p.goto(base + '/', { waitUntil: 'load' });
     return p;
   };
+  // An element that is not rendered hands out all of its words, so what counts is that it stands somewhere.
   const state = (p) => p.evaluate(`({ cls: document.documentElement.className, boot: document.documentElement.dataset.boot, shows: (${shows})(),
-    since: performance.now() - window.__xmriCbT0, len: (document.querySelector('.hm')?.innerText || '').trim().length })`);
+    since: performance.now() - window.__xmriCbT0, len: [...document.querySelectorAll('.hm')].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim()).join('').length })`);
 
   // B4a · the raw factory is genuinely un-bypassed.
   {
@@ -435,9 +436,10 @@ await coldBootOffBrowser(b);
     `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${simHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
   await ctx.close();
 }
-for (const [what, path, chunk, there] of [
-  ["Home's own", '/', 'LandingPage', '.hm .h-console'],
-  ['the explorer, inside a page', '/operate/superstress', 'StressnetExplorerSection', '[data-betanet-banner]'],
+// The explorer's chunk is asked for twice before anything is tried again: by the link that Vite puts before the import, and by the import.
+for (const [what, path, chunk, there, drops] of [
+  ["Home's own", '/', 'LandingPage', '.hm .h-console', 1],
+  ['the explorer, inside a page', '/operate/superstress', 'StressnetExplorerSection', '[data-betanet-banner]', 2],
 ]) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
@@ -449,7 +451,7 @@ for (const [what, path, chunk, there] of [
   await p.route('**/api/**', (r) => r.abort());
   await p.route(`**/assets/${chunk}-*.js`, (r) => {
     hits++;
-    return hits === 1 ? r.abort() : r.continue();
+    return hits <= drops ? r.abort() : r.continue();
   });
   await p.goto(base + path, { waitUntil: 'load' });
   await p.waitForTimeout(2000);
@@ -463,7 +465,7 @@ for (const [what, path, chunk, there] of [
   const via = docLoads === 1 ? 'retry' : 'reload';
   ok(state.there && state.boot === 'ok' && !state.crashed,
     `C3: a transient drop of a chunk (${what}) recovers via ${via} without a fallback (there=${state.there}, boot=${state.boot}, crashed=${state.crashed})`);
-  ok(hits >= 2 && docLoads >= 1 && docLoads <= 2 && state.guard === null,
+  ok(hits > drops && docLoads >= 1 && docLoads <= 2 && state.guard === null,
     `C3: with <=1 reload and a cleared guard (attempts: ${hits}, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
   await ctx.close();
 }

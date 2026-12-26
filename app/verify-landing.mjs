@@ -218,6 +218,8 @@ await inParts(R, [
     const links = await page.evaluate(() => [...document.querySelectorAll('.hm a[href^="/"]')].map((a) => ({ to: a.getAttribute('href'), text: a.innerText.replace(/\s+/g, ' ') })));
     const lost = links.filter((l) => !places.has(l.to));
     ok(links.length >= 15 && lost.length === 0, `each of the ${links.length} links within the site leads to a place of the navigation`, lost.map((l) => l.to).join(', '));
+    const within = await page.evaluate(() => [...document.querySelectorAll('.hm a[href^="#"]')].map((a) => [a.getAttribute('href'), !!document.querySelector('.hm').querySelector(a.getAttribute('href'))]));
+    ok(within.length > 1 && within.every(([, there]) => there), `each of the ${within.length} links within the page leads to something on it (${within.map(([to]) => to).join(', ')})`);
     const section = (key) => IA.find((s) => s.key === key);
     const leaf = (end) => IA.flatMap((s) => s.cols.flatMap((c) => c.items)).find((i) => i.p.endsWith(end));
     const tree = leaf('/tree');
@@ -264,7 +266,8 @@ await inParts(R, [
     await page.waitForSelector('[data-hm-news="posts"]', { timeout: 15_000 }).catch(() => {});
     const shown = await page.evaluate(() => [...document.querySelectorAll('.h-post')].map((el) => el.innerText.replace(/\s+/g, ' ')));
     ok((await columns()) === 'code,posts,community' && shown.length === 3 && shown[0].includes('Made Up') && shown[0].includes('@made_up') && shown[0].includes('A made-up post, the 1.') && shown[0].includes('15 Dec 2026, 09:30 UTC'), 'with them three stand between the two, each with its name and its time', JSON.stringify(shown));
-    ok((await about(page)).length > 3, 'CONTROL: the same search then finds the words that speak of X');
+    const found = await about(page), address = (s) => /^[\w-]+=/.test(s);
+    ok(found.some(address) && !found.every(address), 'CONTROL: the same search then finds X in the words and in the addresses', found.join(' · '));
     await page.context().close();
 
     const w = world({ down: new Set(['upgrade', 'codebase', 'x']) });
@@ -315,7 +318,6 @@ await inParts(R, [
     const moved = await light();
     ok(Math.round(still.slot.y - moved.slot.y) === 120 && moved.lit > 0.2 && middle(moved), 'and it goes along when the page is scrolled', JSON.stringify([still, moved]));
     ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
-    await page.context().close();
 
     const without = await open(browser, world({ down: new Set(['/api/nodes']) }));
     await answered(without);
@@ -323,7 +325,12 @@ await inParts(R, [
     const empty = (await text(without, '[data-hm-census]')).replace(/\s+/g, ' ').split('Each light')[0];
     const lights = await without.evaluate(() => window.__XMR_STAGE__.lights);
     ok(!/\d/.test(empty) && empty.split(DASH).length === 5 && lights === 0, 'without a census its four figures are em-dashes, and the orb has no light', `${empty} · ${lights} lights`);
-    await without.context().close();
+    const says = async (page) => (await text(page, '.h-right h2')).replace(/\s+/g, ' ');
+    const old = await open(browser, world({ census: { status: 'stale', quality: 'degraded' } }));
+    await old.waitForFunction(() => /\d/.test(document.querySelector('[data-hm-census] b').textContent), null, { timeout: 15_000 });
+    const three = [await says(page), await says(old), await says(without)];
+    ok(/monero\.fail census$/i.test(three[0]) && /stale/i.test(three[1]) && /unavailable/i.test(three[2]), 'over it stands whether the census is fresh, is some minutes old or did not come', three.join(' | '));
+    for (const one of [page, old, without]) await one.context().close();
   }),
 ]);
 await browser.close();

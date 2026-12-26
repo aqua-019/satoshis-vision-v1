@@ -262,7 +262,7 @@ try {
     const homeSnap = await page.evaluate(() => ({
       violations: window.__cspViolations || [],
       prePaint: window.__prePaint || {},
-      drawn: window.__XMR_STAGE__?.frames ?? 0,
+      drawn: window.__XMR_STAGE__?.phase === 'boot' ? window.__XMR_STAGE__.frames : 0,
     }));
 
     R.ok(homeSnap.violations.length === 0 && consoleCsp.length === 0 && homeSnap.drawn > 3,

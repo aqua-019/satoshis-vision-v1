@@ -87,9 +87,9 @@ const paid = step(first, reading({ payments: [tx('c', { seen: NOW + 1 }), tx('a'
 const row = paid.rows.at(-1);
 R.ok(paid.rows.length === FIRST + 1 && row.kind === 'payment' && row.key === 'c' && row.fresh && row.at === NOW + 1, 'a payment that is new stands at the foot, with the time at which the server first saw it', JSON.stringify(row));
 R.ok(step(first, reading({ payments: [tx('c'), tx('a')], at: NOW + 3 })).rows.at(-1).at === NOW + 3, 'or with the time of the reading, where the server does not say');
-const gone = step(paid, reading({ payments: [tx('a'), tx('b')], at: NOW + 6 }));
-const back = step(gone, reading({ payments: [tx('c', { seen: NOW + 1 }), tx('a'), tx('b')], at: NOW + 9 }));
-R.ok(back.rows.filter((r) => r.key === 'c').length === 1, 'one that leaves the pool and comes back stands there once', say(back));
+const gone = step(paid, reading({ payments: [tx('d', { seen: NOW + 5 }), tx('a'), tx('b')], at: NOW + 6 }));
+const back = step(gone, reading({ payments: [tx('d', { seen: NOW + 5 }), tx('c', { seen: NOW + 1 }), tx('a'), tx('b')], at: NOW + 9 }));
+R.ok(is(back.rows.slice(FIRST).map((r) => r.key), ['c', 'd']), 'one that leaves the pool as another comes, and then comes back, stands there once', say(back));
 
 const mined = step(paid, reading({ blocks: chain(1001), payments: [tx('a'), tx('b')], at: NOW + 6 }));
 const tip = mined.rows.at(-1);

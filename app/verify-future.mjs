@@ -481,7 +481,7 @@ part('§2 · what only this page loads', async (ok) => {
     ok(rules.n > 200 && !rules.loose.length && !rules.frames.length, `each of the sheet's ${rules.n} selectors begins with the page's root (${[...rules.loose, ...rules.frames].slice(0, 3)})`);
   });
   for (const path of ['/', '/future/protocol?p=fcmp', '/operate/superstress']) await visit({ path }, async (page, seen) => {
-    await page.waitForLoadState('load');
+    await page.waitForLoadState('networkidle'); // a page asks for its feeds once its script runs, and that is after `load`
     const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || a.includes('src=upgrade'));
     ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts${path === '/' ? ' before a reader comes to its doors' : ''} (${got})`);
   });

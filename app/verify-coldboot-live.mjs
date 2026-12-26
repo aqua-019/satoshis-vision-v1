@@ -24,6 +24,7 @@ import {
   coldBootOff, assertColdBootBypassed,
   COLDBOOT_SEL, COLDBOOT_DECIDED_SEL, COLDBOOT_FLAG,
 } from './verify-lib.mjs';
+import { open, world } from './verify-home-page.mjs';
 import { PENDING_CLASS, RUNNING_CLASS } from './src/landing/boot/gate.ts';
 
 /** This file lives at app/, so its own directory IS the app root. Derived
@@ -302,7 +303,13 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     .replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 
+  /* The gates of Home open it with `open()` of verify-home-page.mjs. That switches the boot off by itself (§1b proves it),
+   * unless a gate asks for the boot with `boot: true`. */
+  const OPENS_HOME = /import\s*\{[^}]*\bopen\b[^}]*\}\s*from\s*['"]\.\/verify-home-page\.mjs['"]/;
+  const bypasses = (src) => /coldBootOffBrowser\s*\(|coldBootOff\s*\(/.test(src) || (OPENS_HOME.test(src) && !/\bboot:\s*true\b/.test(src));
+
   const REACHES_HOME = [
+    OPENS_HOME,
     // explicit root navigation, both BASE spellings
     /goto\(\s*(?:BASE|base)\s*\+\s*['"]\/['"]/,
     // template-literal Home, including query-string forms like `${BASE}/?tier=high`
@@ -353,10 +360,13 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     ['verify-boot-picture.mjs', /\[data-coldboot\]/],
   ]);
 
+  /** The boot's own gate, and the two modules that hold the switch. */
+  const NOT_ASKED = new Set(['verify-coldboot.mjs', 'verify-lib.mjs', 'verify-home-page.mjs']);
+
   const reaching = [], bypassing = [], orphanReaching = [], missing = [], exempt = [];
 
   for (const f of files) {
-    if (f === 'verify-coldboot.mjs' || f === 'verify-lib.mjs') continue;
+    if (NOT_ASKED.has(f)) continue;
     const raw = readFileSync(f, 'utf8');
     const src = decomment(raw);
     if (!REACHES_HOME.some((re) => re.test(src))) continue;
@@ -366,7 +376,7 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
 
     reaching.push(f);
     const wired = wiredText.includes(f);
-    const hasBypass = /coldBootOffBrowser\s*\(|coldBootOff\s*\(/.test(src);
+    const hasBypass = bypasses(src);
     if (hasBypass) bypassing.push(f);
     if (!wired) { orphanReaching.push(f); continue; }
     if (BOOT_IS_THE_SUBJECT.has(f)) {
@@ -423,9 +433,8 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
    * passes while measuring less than it claims. */
   const undetected = [];
   for (const f of files) {
-    if (f === 'verify-coldboot.mjs' || f === 'verify-lib.mjs') continue;
-    const src = decomment(readFileSync(f, 'utf8'));
-    if (/coldBootOffBrowser\s*\(|coldBootOff\s*\(/.test(src) && !reaching.includes(f)) undetected.push(f);
+    if (NOT_ASKED.has(f)) continue;
+    if (bypasses(decomment(readFileSync(f, 'utf8'))) && !reaching.includes(f)) undetected.push(f);
   }
   R.ok(undetected.length === 0,
     `every gate installing the bypass is also DETECTED as reaching / (${bypassing.length} detected)`,
@@ -469,17 +478,23 @@ const decided = async (page) => {
   await ctx.close();
 }
 
-/* ══ §1b · the bypass switches it off ═══════════════════════════════════ */
-{
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await coldBootOff(ctx);
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'load' });
-  await assertColdBootBypassed(page, R, `/ with ${COLDBOOT_FLAG}="off"`);
+/* ══ §1b · the bypass switches it off, and so does the way in which the gates of Home open it ══ */
+for (const [label, opened] of [
+  [`/ with ${COLDBOOT_FLAG}="off"`, async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await coldBootOff(ctx);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/', { waitUntil: 'load' });
+    return page;
+  }],
+  ["/ opened by the gates of Home", () => open(browser, world())],
+]) {
+  const page = await opened();
+  await assertColdBootBypassed(page, R, label);
   const d = await decided(page);
-  R.ok(d.said === 'rest', `/ with ${COLDBOOT_FLAG}="off": Home has decided it, so the absence is an answer (decided "${d.said}")`,
+  R.ok(d.said === 'rest', `${label}: Home has decided it, so the absence is an answer (decided "${d.said}")`,
     'the marker is absent: the page had not run when the boot was looked for');
-  await ctx.close();
+  await page.context().close();
 }
 
 /* ══ §1c · the page under the boot — a LOAD-BEARING PRECONDITION ════════
