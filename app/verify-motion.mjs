@@ -113,8 +113,14 @@ async function newProbePage(browser, { width, height }, { theme = 'classic', red
         return ret;
       };
       const transition = real(wrapped);
-      window.__vt.last = transition;
       rec.transition = transition;
+      // what moves is written down when it begins: whoever asks from outside may come when it is over
+      transition.ready.then(() => {
+        rec.anims = document.getAnimations().map((a) => ({
+          name: a.animationName || null,
+          pseudo: typeof a.effect?.pseudoElement === 'string' ? a.effect.pseudoElement : null,
+        }));
+      }, () => { rec.anims = 'the transition was skipped'; });
       return transition;
     };
   }, { remove: removeApi, suspendedSource: SUSPENDED_RE.source, suspendedFlags: SUSPENDED_RE.flags });
@@ -179,18 +185,10 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
     await goByNav(page, '/live/mempool'); // second visit — transitions
     await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
 
-    const anims = await page.evaluate(async () => {
-      const t = window.__vt.last;
-      if (!t) return null;
-      await t.ready;
-      return document.getAnimations().map((a) => ({
-        name: a.animationName || null,
-        pseudo: (a.effect && typeof a.effect.pseudoElement === 'string') ? a.effect.pseudoElement : null,
-      }));
-    });
+    const anims = await page.waitForFunction(() => window.__vt.calls.at(-1)?.anims, undefined, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
 
-    R.ok(Array.isArray(anims), `3 · [${reducedMotion}] document.getAnimations() readable after transition.ready`);
-    const vtAnims = (anims || []).filter((a) => a.pseudo && a.pseudo.startsWith('::view-transition-'));
+    R.ok(Array.isArray(anims), `3 · [${reducedMotion}] document.getAnimations() readable at transition.ready`, String(anims));
+    const vtAnims = (Array.isArray(anims) ? anims : []).filter((a) => a.pseudo && a.pseudo.startsWith('::view-transition-'));
     const slideAnims = vtAnims.filter((a) => a.name && a.name.startsWith('vt-slide'));
     R.info(`[${reducedMotion}] ${vtAnims.length} ::view-transition-* animation(s), ${slideAnims.length} named vt-slide-*`);
 

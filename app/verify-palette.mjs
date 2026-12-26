@@ -38,7 +38,7 @@ const button = (page) => page.getByRole('button', { name: /^All pages/ });
 const map = (page) => page.getByRole('dialog', { name: 'All pages' });
 const field = (page) => map(page).getByRole('textbox', { name: 'Where to?' });
 /** Once nothing in the map moves any more. */
-const still = (page) => page.waitForFunction(() => document.querySelector('[role="dialog"]')?.parentElement.getAnimations({ subtree: true }).length === 0, null, { timeout: 2000 }).catch(() => {});
+const still = (page) => page.waitForFunction(() => document.querySelector('[role="dialog"]')?.parentElement.getAnimations({ subtree: true }).length === 0, null, { timeout: 8000 }).catch(() => {});
 const opened = async (page) => { await button(page).click(); await map(page).waitFor(); await still(page); };
 /** Until no dialog is there, or not in time: then it is put away, and false. */
 const gone = (page) => page.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 3000 }).then(() => true, async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(400); return false; });
@@ -52,6 +52,11 @@ const asked = async (page, typed) => {
     more: [...e.querySelectorAll('[role="status"] > :not(.sr-only)')].map((x) => [x.textContent, x.getAttribute('href')].filter(Boolean)),
   }));
 };
+
+/** Whether it has its styles, and what has the focus. */
+const whole = (page) => map(page).evaluate((e) => [getComputedStyle(e.querySelector('.ap-words')).display, document.activeElement.getAttribute('aria-label')]);
+/** What the window keeps. */
+const kept = (page) => page.evaluate(() => Object.keys(sessionStorage));
 
 const parts = [
   part('§1 · it opens, keeps the focus inside, and gives it back', DESK, '/monero/attacks', async (page, { same, ok }) => {
@@ -85,9 +90,32 @@ const parts = [
     let stops = 0;
     for (let i = 0; i < 80; i++) { await page.keyboard.press('Tab'); stops++; const [there, what] = await inside(); if (!there || what === 'Where to?') break; }
     same([round, stops, await inside()], [[[true, 'classic'], [true, 'Where to?']], PAGES.length + 3, [true, 'Where to?']], `the Tab key goes round inside: the field, "Close", ${PAGES.length} pages, the chosen colour, and the field again`);
+    await map(page).locator('h3').first().click(); // plain text, so the dialog itself gets the focus
+    const from = await page.evaluate(() => document.activeElement.getAttribute('role'));
     await page.keyboard.press('Shift+Tab');
+    same([from, await inside()], ['dialog', [true, 'classic']], 'after a press on plain text, too, Shift Tab stays inside');
     await page.keyboard.type('node');
     same([await focus(), await field(page).inputValue()], ['Where to?', 'node'], 'wherever the focus is in it, what is typed goes into the field');
+  }),
+  part('§1 · on a phone it leaves the page where it is, and Back closes it', HAND, '/about/terms', async (page, { same }) => {
+    const where = () => page.evaluate(() => [location.pathname, document.activeElement.id || document.activeElement.className]);
+    const arrived = (path) => page.waitForFunction((p) => location.pathname === p && document.activeElement.id === 'main', path);
+    await page.locator('.n-bar a', { hasText: 'Take part' }).tap();
+    await arrived('/operate/node');
+    const stays = [];
+    for (const shut of [() => page.keyboard.press('Escape'), () => map(page).getByRole('button', { name: 'Close' }).tap()]) {
+      await page.evaluate(() => scrollTo(0, 900));
+      await page.waitForFunction(() => scrollY === 900);
+      await opened(page);
+      await shut();
+      stays.push(await gone(page) && await page.evaluate(() => scrollY));
+    }
+    same(stays, [900, 900], 'closed with Escape or with "Close", it leaves the page where the reader was in it');
+    await opened(page);
+    await page.goBack();
+    const shut = await gone(page);
+    await arrived('/about/terms').catch(() => {});
+    same([shut, await where()], [true, ['/about/terms', 'main']], 'Back closes it, and the page before is there with the focus');
   }),
   part('§1 · it leaves another dialog and another field alone', DESK, '/operate/peers', async (page, { same }) => {
     await page.locator('button', { hasText: 'our brief' }).first().click();
@@ -143,9 +171,8 @@ const parts = [
     const all = await map(page).evaluate((e) => [...e.querySelectorAll('.ap-words b')].every((b) => getComputedStyle(b).color === getComputedStyle(e.querySelector('h3')).color));
     same([none, all], [{ top: null, lit: [], more: [[HINT]] }, true], 'with nothing typed no page is dimmed, and the line says what can be typed');
     const node = await asked(page, 'node');
-    await still(page);
-    const dim = await map(page).evaluate((e) => [...e.querySelectorAll('.ap-words a')].map((a) => [getComputedStyle(a.querySelector('img')).opacity, a.classList.contains('is-hit')]));
-    same([node.top, node.lit, dim.every(([o, hit]) => (hit ? o === '1' : Number(o) < 0.5))], ['Node', ['Network', 'Cuprate', 'Node'], true], '"node" lights up three pages and dims the others, and the one whose name begins with it comes first');
+    const dims = await page.waitForFunction(() => [...document.querySelectorAll('[role="dialog"] .ap-words a')].every((a) => { const o = Number(getComputedStyle(a.querySelector('img')).opacity); return a.classList.contains('is-hit') ? o === 1 : o < 0.5; }), null, { timeout: 8000 }).then(() => true, () => false);
+    same([node.top, node.lit, dims], ['Node', ['Network', 'Cuprate', 'Node'], true], '"node" lights up three pages and dims the others, and the one whose name begins with it comes first');
     const nothing = [await asked(page, 'zzz'), await asked(page, '?!'), await asked(page, 'indigo')], proposed = [];
     for (const x of ['fee', 'node', 'price', 'ring']) proposed.push((await asked(page, x)).lit.length > 0);
     same([nothing, proposed], [Array(3).fill({ top: null, lit: [], more: [[NOTHING]] }), [true, true, true, true]], 'a word that fits nothing says so, and the four that it proposes find something. A colour is not found');
@@ -256,7 +283,14 @@ const parts = [
     await page.keyboard.press('Escape');
     await gone(page);
     await opened(page);
-    same(await page.evaluate(() => [!!document.activeElement.closest('[role="dialog"]'), document.activeElement.localName, document.querySelector('[role="dialog"]').parentElement.scrollTop]), [true, 'div', 0], 'the dialog has the focus and not the field, whose keyboard would cover the pages, and it begins at its top');
+    const now = () => page.evaluate(() => [document.activeElement.getAttribute('aria-label'), document.querySelector('[role="dialog"]').parentElement.scrollTop > 0]);
+    const first = await now(), finger = await page.context().newCDPSession(page);
+    const touch = (type, ...ys) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y) => ({ x: 150, y })) });
+    await touch('touchStart', 700);
+    for (let y = 680; y >= 400; y -= 40) await touch('touchMove', y);
+    await touch('touchEnd');
+    await page.waitForFunction(() => document.querySelector('[role="dialog"]').parentElement.scrollTop > 0, null, { timeout: 3000 }).catch(() => {});
+    same([first, await now()], [['Where to?', false], [null, true]], 'here too the field has the focus, and the map begins at its top. Pulled at, the map moves and the field lets the focus go, and with it the keyboard that covers the pages');
   }),
   ...['classic', 'indigo', 'phosphor'].map((theme) => part(`§6 · it can be read, ${theme}`, DESK, null, async (page, { ok }) => {
     await page.addInitScript((t) => localStorage.setItem('xmri.theme', t), theme);
@@ -299,6 +333,46 @@ const parts = [
     await opened(page);
     await page.waitForFunction(() => [...document.querySelectorAll('[role="dialog"] img')].every((i) => i.complete));
     same([before, of()], [[0, 0], [1, PAGES.length]], `neither the map's script nor a picture of it is fetched before it is asked for. Then its script and ${PAGES.length} pictures are, once`);
+  }),
+  ...[['script', '**/assets/AllPages-*.js'], ['stylesheet', '**/assets/AllPages-*.css']].map(([what, file]) => part(`§7 · its ${what} cannot be had at first`, DESK, '/monero/attacks', async (page, { log, same }) => {
+    const loads = () => log.filter((p) => p === '/monero/attacks').length;
+    await page.route(file, (r) => (loads() > 1 ? r.continue() : r.abort()));
+    await button(page).click();
+    await map(page).waitFor({ timeout: 15000 });
+    await still(page);
+    same([await whole(page), loads(), await kept(page)], [['grid', 'Where to?'], 2, []], 'the page is loaded anew, once, and then the map opens by itself and is whole');
+  })),
+  part('§7 · its script cannot be had for longer', DESK, '/monero/attacks', async (page, { log, same }) => {
+    let down = true;
+    await page.route('**/assets/AllPages-*.js', (r) => (down ? r.abort() : r.continue()));
+    const loads = () => log.filter((p) => p === '/monero/attacks').length, title = () => page.locator('h1').innerText(), was = await title(), got = [];
+    for (let n = 0; n < 2; n++) {
+      const before = loads(), failed = page.waitForEvent('requestfailed', { predicate: (r) => loads() > before && r.url().includes('/AllPages-'), timeout: 15000 });
+      await button(page).click();
+      await failed;
+      await alive(page);
+      await page.waitForFunction(() => !sessionStorage.length, null, { timeout: 5000 }).catch(() => {}); // it has given up
+      await page.waitForTimeout(500); // that it does not begin again is no state one could wait for
+      got.push([loads() - before, await map(page).count(), await title() === was]);
+    }
+    down = false;
+    await button(page).click();
+    await map(page).waitFor({ timeout: 15000 });
+    await still(page);
+    same([got, await whole(page)], [[[1, 0, true], [1, 0, true]], ['grid', 'Where to?']], 'each press loads the page anew once, and it stays. As soon as the script can be had the next press opens the map');
+  }),
+  part('§7 · without a connection', DESK, '/monero/attacks', async (page, { log, same }) => {
+    await page.context().setOffline(true);
+    const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.method() === 'HEAD', timeout: 5000 }).catch(() => {});
+    await button(page).click();
+    await failed;
+    await page.waitForTimeout(300); // that nothing comes is no state one could wait for
+    const without = [await map(page).count(), log.filter((p) => p === '/monero/attacks').length];
+    await page.context().setOffline(false);
+    await button(page).click();
+    await map(page).waitFor({ timeout: 15000 });
+    await still(page);
+    same([without, await whole(page)], [[0, 1], ['grid', 'Where to?']], 'the page stays and nothing opens. Once there is one again the next press opens the map, whole');
   }),
   part('§7 · with reduced motion', { ...DESK, reducedMotion: 'reduce' }, '/monero/attacks', async (page, { same }) => {
     await opened(page);

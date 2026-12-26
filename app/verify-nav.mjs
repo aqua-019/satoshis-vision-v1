@@ -777,6 +777,23 @@ R.group('── §12 · the door at the end of a page ────────�
     R.ok(there === 'main,0,0,0' && left > 0 && Math.abs(back - left) <= TOL, `${width}, ${route}: it opens the next page at its top with the focus in it (${there}), and Back returns to where the page was left (${left} and ${back})`);
     await one.context().close();
   }
+
+  /* The static page of Protocols is served for each single one too, and those have other doors. So before the script has said which
+   * one it is, that page asks for no picture, where any other page asks for its own. */
+  const asked = {};
+  for (const route of [`${Routes.FUTURE_PROTOCOL}?p=cuprate`, '/monero/tech']) for (const script of [false, true]) {
+    const one = await (await browser.newContext({ viewport: { width: 390, height: 900 } })).newPage(), got = [];
+    one.on('request', (r) => { const m = /nav\/(nx-\w+)/.exec(r.url()); if (m) got.push(m[1]); });
+    if (script) { await open(one, route); await still(one); }
+    else { await one.route('**/assets/index-*.js', (r) => r.abort()); await one.goto(BASE + route); }
+    const early = got.length;
+    await one.locator('.n-next').scrollIntoViewIfNeeded();
+    await one.waitForFunction((n) => [...document.querySelectorAll('.n-next img')].filter((i) => i.complete && i.naturalWidth).length === n, script || route === '/monero/tech' ? 1 : 0, { timeout: 5000 }).catch(() => {});
+    await one.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    (asked[route] ??= []).push([early, ...got].join(' '));
+    await one.context().close();
+  }
+  R.ok(String(Object.values(asked)) === '0,0 nx-node,0 nx-legality,0 nx-legality', `while its static page stands, a single protocol asks for no door's picture, and then for its own, as any other page does (${JSON.stringify(asked)})`);
 }
 
 /* §7 to §10 · RETIRED with the menus they looked at. What they held is held anew:
@@ -1141,6 +1158,31 @@ part('§20 · the door does not come into the window while a page is on its way'
     got.push([width, from, first >= 0 && first < Infinity ? 'below the window' : `${first} px from its edge`, moved < 0.005 ? 0 : +moved.toFixed(4)]);
   }
   same(got, [1440, 390].flatMap((w) => ['/learn/sim?p=decoy', '/monero/attacks'].map((p) => [w, p, 'below the window', 0])), 'neither under a simulator that is typed, nor under a page whose own part comes late, and neither the door nor the foot is pushed away');
+});
+
+part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same }) => {
+  /* It lies over the first lines of a page, so there it is a single line: neither the title nor the small line above it may be
+   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. */
+  const page = await tab(PAGES[0].p, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), hidden = [];
+  await page.waitForSelector('.degraded-banner', { timeout: 30000 });
+  const notice = page.locator('.degraded-banner'), said = [await notice.ariaSnapshot(), await notice.evaluate((e) => [...e.querySelectorAll(':scope > span > span')].filter((x) => x.offsetWidth > 1).map((x) => x.textContent).join())];
+  for (const x of PAGES) {
+    await page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname && document.querySelector('h1#page-title') && document.querySelector('.n-door'), x.p);
+    const under = await page.evaluate(() => {
+      const n = document.querySelector('.degraded-banner').getBoundingClientRect(), out = [], walk = document.createTreeWalker(document.querySelector('main.main'), NodeFilter.SHOW_TEXT);
+      for (let t; (t = walk.nextNode()); ) {
+        const e = t.parentElement, line = document.createRange();
+        if (!t.data.trim() || e.closest('.sr-only, .u-strip, .mm-vit') || !e.checkVisibility({ visibilityProperty: true })) continue;
+        line.selectNodeContents(t);
+        if ([...line.getClientRects()].some((r) => r.width > 1 && r.top < n.bottom - 1 && r.bottom > n.top + 1)) out.push(t.data.trim().slice(0, 30));
+      }
+      return out;
+    });
+    if (under.length) hidden.push([x.p, ...under]);
+    await page.evaluate(() => document.querySelector('.n-next').click());
+  }
+  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them`);
+  same([/api\/xmr\/\w+ (· .*)?are not answering\. Every figure below is the last good value/.test(said[0]), /showing the last good values/.test(said[0]), said[1]], [true, false, 'showing the last good values'], 'its one line is short, and a screen reader gets the whole sentence', JSON.stringify(said));
 });
 
 const queue = parts.map((run, i) => ({ run, i })), told = [];
