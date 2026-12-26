@@ -8,9 +8,9 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { Pin, Stage, useStage } from "@/stage";
 import { dmy } from "@/stage/draw";
+import { useCheckedAt, useStanding } from "@/v7/standing";
 import { APPS } from "./apps";
 import { FIXED, STORE_ADDRESS } from "./facts";
-import { useStanding, type Figure } from "./standing";
 import { Tunnel } from "./Tunnel";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -19,7 +19,7 @@ const MINER = 'xmrig -o umbrel.local:8888 -u "Rig Name" -p x';
 const day = (at: string) => dmy(Date.parse(at), true);
 const tint = (name: string, colour: string) => ({ [name]: colour }) as React.CSSProperties;
 /** The number of a figure, with or without an "about" before it. What is not one number of this unit is null. */
-const measure = (f: Figure | undefined, unit: string) => { const [n, u, more] = f?.value.replace(/^about /, "").split(" ") ?? []; return u === unit && !more && +n > 0 ? +n : null; };
+const measure = (f: { readonly value: string } | undefined, unit: string) => { const [n, u, more] = f?.value.replace(/^about /, "").split(" ") ?? []; return u === unit && !more && +n > 0 ? +n : null; };
 
 function Out({ href, children, ...rest }: { href: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   return <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>{children}{"\u00A0↗"}</a>;
@@ -61,9 +61,10 @@ export default function Superstress() {
   useHash();
   const [open, setOpen] = React.useState(3), set = useStage();
   const pick = (k: number) => { setOpen(k); set({ app: k }); };
-  const versions = useStanding("versions"), fork = useStanding("fork"), protocols = useStanding("protocols");
-  const version = (id: string) => versions.part?.find((v) => v.id === id)?.value ?? "—";
-  const app = APPS[open], fcmp = protocols.part?.find((p) => p.id === "fcmp");
+  const versions = useStanding("versions"), fork = useStanding("fork"), fcmp = useStanding("protocols")?.find((p) => p.id === "fcmp");
+  const versionsAt = useCheckedAt("versions"), forkAt = useCheckedAt("fork");
+  const version = (id: string) => versions?.find((v) => v.id === id)?.value ?? "—";
+  const app = APPS[open];
   const size = fcmp?.figures.find((f) => f.id === "size"), time = fcmp?.figures.find((f) => f.id === "verify");
   const kB = measure(size, "kB"), ms = measure(time, "ms");
   return (
@@ -84,7 +85,7 @@ export default function Superstress() {
         <section className="b">
           <div className="sh">
             <div><h2 className="t">Five apps, <em>one at a time</em></h2><p>None of them is a service. They run on your box, read what your box can see, and hold no keys for anyone else.</p></div>
-            <span className="src">{versions.part ? `Versions from the daily check of ${day(versions.checkedAt)}` : "The daily facts name no versions right now"}</span>
+            <span className="src">{APPS.some((a) => version(a.id) !== "—") ? `Versions from the daily check of ${day(versionsAt)}` : "The daily facts name no versions right now"}</span>
           </div>
           <ul className="apps">
             {APPS.map((a) => (
@@ -130,7 +131,7 @@ export default function Superstress() {
           </div>
           <ul className="figs">
             <li data-fig="tested"><span className="mut">What is tested here</span><b>{fcmp ? "FCMP++" : "—"}</b><p>{fcmp ? <>{fcmp.now} <span className="src"><Source href={fcmp.links[0]} /></span></> : "The daily facts say nothing of it right now."}</p></li>
-            <li data-fig="fork"><span className="mut">When it comes to mainnet</span><b>{fork.part?.label ?? "—"}</b><p>{fork.part ? <>From the daily check of {day(fork.checkedAt)}. <span className="src"><Source href={fork.part.href} /></span></> : "The daily facts say nothing of it right now."}</p></li>
+            <li data-fig="fork"><span className="mut">When it comes to mainnet</span><b>{fork?.label ?? "—"}</b><p>{fork ? <>From the daily check of {day(forkAt)}. <span className="src"><Source href={fork.href} /></span></> : "The daily facts say nothing of it right now."}</p></li>
             <li data-fig="panel"><span className="mut">A live panel here</span><b>There won’t be one</b><p>Superstress has no public address, on purpose. Everyone reads their own node, so no one can mislead them all. <span className="src"><Fixed id="alone">how it is built</Fixed></span></p></li>
           </ul>
         </section>

@@ -1,6 +1,6 @@
 /**
  * What somebody made or wrote, and what does not change by itself: where it stands, and the day on which it was read there.
- * The page shows both beside the words. What changes comes with the daily facts, see standing.ts.
+ * The page shows both beside the words. What changes comes with the daily facts, see ../standing.ts.
  */
 export interface Fixed {
   readonly on: string;

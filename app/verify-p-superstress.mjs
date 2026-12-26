@@ -7,9 +7,15 @@
 //   §5  every control, by keyboard alone and by touch alone, and what is read out
 //   §6  each app has its own place in the rack
 //   §7  every word is there without a script
+//   §8  a link to a place on the page, before its script is there and after, and Back
 //
 // What the page says is in verify-superstress, the wind tunnel in verify-explorer, the moving picture in verify-stage.
 // It looks at the page with reduced motion, where the still stands for the moving picture and every word is the same.
+//
+// The copy that is built into the site always has the date of the fork and the five protocols, and no answer takes a part away
+// again. So the silent parts here are answers with an empty list in them, which look the same to the page.
+//
+// ci-seconds: 40
 //
 // Run from app/, with the built site served (scripts/serve-dist.mjs).
 
@@ -25,7 +31,7 @@ const { dir } = folderAt(HUB), COPY = JSON.parse(readFileSync(join(dir, '../../u
 const APPS = ['superbrain', 'superpay', 'monerospace', 'superstress', 'superatomic'];
 const day = (at) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(at)).replace('Sept', 'Sep');
 
-/** Other values for everything that is live. Each stands on the page only if the page took it from here. */
+/** Other values for everything that is live, checked later than the copy. Each stands on the page only if the page took it from here. */
 const OTHER = {
   checkedAt: '2031-02-03T09:15:00Z',
   fork: { set: false, date: null, height: null, label: 'After block nine million', text: '', points: [], href: 'https://fork.example.org/a' },
@@ -51,7 +57,7 @@ async function open(facts, { width = 1440, ...options } = {}) {
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url()), part = url.searchParams.get('part');
     if (!facts || url.searchParams.get('src') !== 'upgrade' || !PARTS.includes(part)) return route.fulfill({ status: 503, body: '' });
-    return route.fulfill({ json: { source: 'upgrade', status: 'live', facts: { schema: 2, checkedAt: facts.checkedAt, [part]: facts[part] ?? null }, file: null } });
+    return route.fulfill({ json: { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: facts.checkedAt, [part]: facts[part] ?? null }, file: null } });
   });
   const answers = PARTS.map((part) => page.waitForResponse((r) => r.url().endsWith(`src=upgrade&part=${part}`)));
   await page.goto(BASE + HUB, { waitUntil: 'load' });
@@ -89,9 +95,9 @@ function expected(facts) {
   const figure = (f) => `${f.name}: ${f.value} ↗${f.note && `, ${f.note}`}.`, site = (href) => new URL(href).hostname.replace(/^www\./, '').replace('libera.monerologs.net', 'channel log'), silent = 'The daily facts say nothing of it right now.';
   return {
     ...Object.fromEntries(APPS.map((id) => [id, version(id)])), 'the picked app': `Superstress ${version('superstress')}`, 'Monero Node': `Monero Node ${version('monero-node')}`,
-    'day of the versions': facts.versions ? `Versions from the daily check of ${day(facts.checkedAt)}` : 'The daily facts name no versions right now',
+    'day of the versions': facts.versions?.some((v) => APPS.includes(v.id)) ? `Versions from the daily check of ${day(facts.checkedAt)}` : 'The daily facts name no versions right now',
     'what is tested': fcmp ? `${fcmp.now} ${site(fcmp.links[0])} ↗` : silent, 'its source': fcmp?.links[0] ?? '', 'its name': fcmp ? 'FCMP++' : '—',
-    'the fork': facts.fork?.label ?? '—', 'day of the fork': facts.fork ? `From the daily check of ${day(facts.checkedAt)}. ${site(facts.fork.href)} ↗` : silent, 'source of the fork': facts.fork?.href ?? '',
+    'the fork': facts.fork.label, 'day of the fork': `From the daily check of ${day(facts.checkedAt)}. ${site(facts.fork.href)} ↗`, 'source of the fork': facts.fork.href,
     size: size && time ? figure(size) : '', 'source of the size': size && time ? size.links[0] : '', time: size && time ? figure(time) : '', 'source of the time': size && time ? time.links[0] : '',
     // the storm that the page opens with builds a block of this many kB, by the site's own model
     'time to check a block': size && time ? `${((BLOCK_KB / number(size)) * number(time) / 1000).toFixed(1)} s` : '—',
@@ -131,9 +137,8 @@ try {
   R.group('§3 · a part is silent, or lacks something');
   const fcmp = OTHER.protocols[1], without = (id) => fcmp.figures.filter((f) => f.id !== id), said = { ...fcmp.figures[1], value: 'under 20 kB' };
   const states = [
-    ['the versions are silent', { ...OTHER, versions: null }, 'The daily facts name no versions right now'],
-    ['the test network is silent', { ...OTHER, protocols: null }, 'The daily facts say nothing of it right now.'],
-    ['the date is silent', { ...OTHER, fork: null }, 'The daily facts say nothing of it right now.'],
+    ['the versions are silent', { ...OTHER, versions: [] }, 'The daily facts name no versions right now'],
+    ['the test network is silent', { ...OTHER, protocols: [] }, 'The daily facts say nothing of it right now.'],
     ['one app has no version', { ...OTHER, versions: OTHER.versions.filter((v) => v.id !== 'monerospace') }, 'MoneroSpace —'],
     ['the test network has no size', { ...OTHER, protocols: [{ ...fcmp, figures: without('size') }] }, 'The daily facts don’t give both in numbers right now.'],
     ['its size is not a number', { ...OTHER, protocols: [{ ...fcmp, figures: [said, fcmp.figures[2]] }] }, 'The daily facts don’t give both in numbers right now.'],
@@ -236,6 +241,34 @@ try {
     const idle = await dry.$$eval(`${PAGE} button, ${PAGE} input`, (els) => els.filter((e) => e.checkVisibility()).map((e) => e.textContent || e.id));
     R.ok(idle.join() === 'Superbrain,SuperPay,MoneroSpace,Superstress,SuperAtomic', `${width} px: the slider, which would do nothing, is not there`, idle.join());
     await p.context().close(); await dry.context().close();
+  }
+
+  R.group('§8 · a link to a place on the page, and Back');
+  // from 769 px on main scrolls, below that the window
+  const scrolled = (p, to) => p.evaluate((y) => { const e = innerWidth > 768 ? document.querySelector('main') : document.scrollingElement; if (y !== null) e.scrollTop = y; return Math.round(e.scrollTop); }, to ?? null);
+  /** How far below the top of the screen the place stands, once it has been there for 12 frames. */
+  const place = (p, id) => p.evaluate((s) => new Promise((done) => {
+    let was = NaN, same = 0;
+    (function look() { const now = Math.round(document.getElementById(s).getBoundingClientRect().top); same = now === was ? same + 1 : 0; was = now; if (same < 12) requestAnimationFrame(look); else done(now); })();
+  }), id);
+  const near = (a, b) => Math.abs(a - b) <= 1;
+  for (const width of [1440, 390]) for (const late of [true, false]) {
+    let let_go; const held = new Promise((done) => { let_go = done; }), p = await (await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })).newPage();
+    await p.route('**/api/**', (route) => route.fulfill({ status: 503, body: '' }));
+    if (late) await p.route('**/superstress-page-*.js', async (route) => { await held; await route.continue(); });
+    await p.goto(BASE + HUB, { waitUntil: late ? 'domcontentloaded' : 'load' });
+    if (!late) await quiet(p);
+    const from = await scrolled(p, 300);
+    await p.$eval(`${PAGE} .dock a[href="#install"]`, (a) => a.click());
+    const first = await place(p, 'install'), early = await p.$eval(`${PAGE} .dock button`, (e) => !Object.keys(e).some((k) => k.startsWith('__react')));
+    let_go();
+    await quiet(p);
+    const then = await place(p, 'install');
+    await p.goBack({ waitUntil: 'commit' });
+    await place(p, 'install');
+    const back = await scrolled(p);
+    R.ok(early === late && first >= 0 && first < 200 && near(first, then) && from === 300 && near(back, from), `${width} px, ${late ? 'before the script is there: the place is reached and stays where it is when the script comes' : 'with the script: the place is reached'} (${first}, ${then}), and Back leads to where the link was (${back} of ${from})`);
+    await p.context().close();
   }
 } catch (error) {
   R.ok(false, `the gate stopped: ${error.message}`, error.stack);
