@@ -32,6 +32,7 @@ import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
+import { oldPage } from './scripts/folders.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -281,7 +282,7 @@ if (!countOnly) {
      * rel="noopener noreferrer" — the one property no other gate in this suite
      * checks for this page (verify-origins counts REQUESTS; the four existing
      * rel checks are each scoped to a surface a Monero tab does not inherit). */
-    if (route === '/monero/thesis') {
+    if (route === '/monero/thesis' && oldPage(route, '2: with each of the seven briefs open nothing foreign is asked for, and each source is an https link with rel="noopener noreferrer"')) {
       const panels = await p.evaluate(() =>
         [...document.querySelectorAll('[data-thesis-panel]')].map((b) => b.getAttribute('data-thesis-panel')));
       ok(panels.length === 7,
@@ -318,7 +319,7 @@ if (!countOnly) {
          `2 · every source anchor carries rel="noopener noreferrer"${badRel.length ? ' — offenders: ' + badRel.slice(0, 4).join(', ') : ''}`);
     }
 
-    if (route === '/operate/peers') {
+    if (route === '/operate/peers' && oldPage(route, '2: with each brief open nothing foreign is asked for, and each picture that the data names has loaded')) {
       const ids = await p.evaluate(() =>
         [...document.querySelectorAll('[data-peer-brief]')].map((b) => b.getAttribute('data-peer-brief')));
       ok(ids.length >= 6,

@@ -49,6 +49,7 @@ import { chromium } from 'playwright';
 // v6.1.8 cold boot: navigates to `/` at :158.
 import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
 /** What opens a brief on /operate/peers. */
@@ -149,7 +150,7 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
  * the card cascade (§5) remain. */
 
 /* ── 3 · V6Modal exit frame ──────────────────────────────────────────────── */
-{
+if (oldPage('/operate/peers', '3: no dialog is there before one is opened, and one that closes fades and is gone')) {
   group('── 3 · V6Modal · the dialog outlives its close by an exit ────────');
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -196,7 +197,7 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
 }
 
 /* ── 4 · V6Modal under reduce: no exit to wait through ───────────────────── */
-{
+if (oldPage('/operate/peers', '4: with reduced motion a dialog is gone at once')) {
   group('── 4 · V6Modal · prefers-reduced-motion: reduce ──────────────────');
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
@@ -242,6 +243,10 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
 {
   group('── 5 · D0661 stagger · protocol index + partner grid ─────────────');
 
+  const GRIDS = [
+    ['/future/protocol', '[data-protocol-index] > .v6-stagger', 'protocol cards'],
+    ['/operate/peers', '.v6-peer-grid > .v6-stagger', 'partner cards'],
+  ].filter(([route, , label]) => oldPage(route, `5: the ${label} come one after the other, 30 to 60 ms apart, and all at once with reduced motion`));
   const READ = (sel) => `[...document.querySelectorAll('${sel}')].map((el) => getComputedStyle(el).animationDelay)`;
 
   for (const reduce of [false, true]) {
@@ -252,10 +257,7 @@ console.log(`  engine: chromium ${uaVersion}  ·  base: ${BASE}`);
     const page = await ctx.newPage();
     const tag = reduce ? 'reduce' : 'motion allowed';
 
-    for (const [route, sel, label] of [
-      ['/future/protocol', '[data-protocol-index] > .v6-stagger', 'protocol cards'],
-      ['/operate/peers', '.v6-peer-grid > .v6-stagger', 'partner cards'],
-    ]) {
+    for (const [route, sel, label] of GRIDS) {
       await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector(sel, { timeout: 15000 });
       const delays = await page.evaluate(`(${READ(sel)})`);

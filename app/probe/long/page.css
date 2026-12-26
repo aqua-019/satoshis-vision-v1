@@ -1,0 +1,10 @@
+@layer frame, page;
+
+@layer page {
+.p-long { --hue: #FFC98A; --hue2: #FFE9CE; }
+.p-long .way { position: relative; }
+.p-long .intro { opacity: var(--intro, 1); }
+.p-long .outro { position: absolute; left: 28px; bottom: 52px; opacity: var(--outro, 0); font: italic 500 72px/1 var(--voice); }
+.p-long .chapter { position: absolute; left: 28px; z-index: 3; width: 392px; margin-top: 20px; padding: 24px 26px 26px; border-radius: 16px; background: rgba(8, 7, 8, .76); }
+@media (max-width: 900px) { .p-long .chapter { left: 16px; right: 16px; width: auto; } }
+}
