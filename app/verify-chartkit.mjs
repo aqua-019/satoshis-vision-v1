@@ -77,10 +77,9 @@ assert(
 /* V7-02 — BarSeries's forced-final-label guard (#167), locked statically.
  * Its runtime coverage rode on Sediment's "Stratigraphy log" BarSeries: an
  * overlap sweep, made non-vacuous by a stride >= 2 precondition. V7-02 removed
- * Sediment — the VEHICLE. The guarded path is
- * still live: /live/network renders two labelled BarSeries (ivHist, feeHist),
- * and no running gate scans their x-labels. Until a runtime probe re-homes
- * there (deferred in the V7-02 handoff's §8), these two lines hold the fix:
+ * Sediment — the VEHICLE. The last page with labelled BarSeries (ivHist, feeHist)
+ * was the old one at /live/network, which stays in the tree until XMRIRISH-20261226-69
+ * and is not shown any more since -62. These two lines hold the fix as long as it does:
  * the final label is forced only when it clears the last strided one, and that
  * predicate is computed from the two labels' gap rather than written as a
  * constant. Comments are stripped first, so the source comment that quotes
