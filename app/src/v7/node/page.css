@@ -4,7 +4,9 @@
 @layer page {
 .p-node h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-node .lede { margin-top: 18px; max-width: 30ch; }
-.p-node [data-pin="top"] { right: 28px; top: 52px; }
+/* On the right as in the mockup, unless it would lie on the figures of the last years there: they end 331 of the
+   still's pixels and 100 of the screen's from the middle. Then it stands on the other side of the tower. */
+.p-node [data-pin="top"] { top: 52px; right: clamp(28px, (331 * var(--k) + 388px - 50cqw) * 999, 50cqw - 75 * var(--k) + 14px); }
 .p-node [data-pin="net"] { left: 28px; bottom: 104px; width: 252px; --pin: #9CC4E8; }
 /* The lowest stage is 760 px high, and the site's header and foot leave less in a window of 800 px. There the row of
    buttons moves up, so that it stands on the first screen as in the mockup. */
@@ -12,16 +14,19 @@
 .p-node .says { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--mut); font: 500 12px/1.4 var(--mono); letter-spacing: .02em; }
 
 /* The years beside their floors. As long as the still stands alone, they hang where it shows each floor: --x and --y
-   from its middle in its own pixels, --tx and --ty in the one for tall screens. Then onFrame says where. Blocks on
-   their way in fly past behind them, so each has a ground of its own. */
-.p-node .ytags { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; container-type: size; }
+   from its middle in its own pixels, --xt and --yt in the one for tall screens, --k for one of them on this screen.
+   Then onFrame says where. Blocks on their way in fly past behind them, so each has a ground of its own. */
+.p-node .stage { container-type: size; --k: max(100cqw / 1600, 100cqh / 900); }
+.p-node .ytags { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 /* a year without a place in the picture waits outside it, and in the list that is read out */
-.p-node .ytag { position: absolute; left: -6px; top: -10px; padding: 4px 6px; border-radius: 6px; background: rgba(5, 5, 6, .74); white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); --k: max(100cqw / 1600, 100cqh / 900); transform: translate(calc(50cqw + var(--x, -9999) * var(--k)), calc(50cqh + var(--y, 0) * var(--k))); }
+.p-node .ytag { position: absolute; left: -6px; top: -10px; padding: 4px 6px; border-radius: 6px; background: rgba(5, 5, 6, .74); white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); transform: translate(calc(50cqw + var(--x, -9999) * var(--k)), calc(50cqh + var(--y, 0) * var(--k))); }
 .p-node .ytag b { margin-right: 9px; font-weight: 500; color: var(--tx); }
 .p-node .ytag i { margin-left: 9px; font-style: normal; color: var(--hue); }
 .p-node .pin { z-index: 1; }
 @media (max-aspect-ratio: 1/1) {
-  .p-node .ytag { --k: max(100cqw / 800, 100cqh / 1000); transform: translate(calc(50cqw + var(--tx, -9999) * var(--k)), calc(50cqh + var(--ty, 0) * var(--k))); }
+  .p-node .stage { --k: max(100cqw / 800, 100cqh / 1000); }
+  .p-node [data-pin="top"] { right: 28px; }
+  .p-node .ytag { transform: translate(calc(50cqw + var(--xt, -9999) * var(--k)), calc(50cqh + var(--yt, 0) * var(--k))); }
 }
 .p-node .years { padding-top: 16px; }
 .p-node .sh > .chip { justify-self: start; }
@@ -108,7 +113,8 @@
 .p-node .how { margin-top: 14px; max-width: 46ch; }
 
 @media (max-width: 900px) {
-  .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; container-type: normal; }
+  .p-node .stage { container-type: normal; }
+  .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; }
   .p-node .ytag { position: static; padding: 0; background: none; white-space: normal; line-height: 1.5; transform: none !important; }
   .p-node .ytag i { display: block; margin: 0; }
   .p-node .says { flex-basis: 100%; }

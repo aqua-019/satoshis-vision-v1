@@ -122,6 +122,7 @@ export default function Below() {
             <li>If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.</li>
             <li>{F.unsigned.says}. What you can compare is the commit: step 3 has to print the newest one on its own list.</li>
             <li>Before you unpack a file, compare its SHA-256 with the one on the page you got it from. <code>shasum -a 256</code> shows yours.</li>
+            <li>macOS may block a program from the internet. If it does, go to System Settings, Privacy & Security, and choose Open Anyway.</li>
             <li>A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.</li>
             <Works /><Paid /><Ports />
           </ul>
@@ -205,7 +206,7 @@ export default function Below() {
           <div>
             <h2 className="t">Start on <em>what you have</em></h2>
             <p>Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put the address of a wallet made just for mining, the kind that starts with 4, in place of <code>YOUR_WALLET_ADDRESS</code>.</p>
-            <p>Your node comes first. It fetches the whole chain{bytes ? <>, about <b data-live="chain">{Math.round(bytes / 1e9).toLocaleString("en-US")} GB</b> today</> : null}, and that can take <Out href={F.sync.link} data-fact="sync">{F.sync.says}</Out>. <a href={R.OPERATE_NODE}>Will it fit on your drive?</a></p>
+            <p>Your node comes first. It fetches the whole chain{bytes ? <>, about <b data-live="chain">{Math.round(bytes / 1e9).toLocaleString("en-US")} GB</b> today</> : null}, and that can take <Out href={F.sync.link} data-fact="sync">{F.sync.says}</Out>. <a href={R.OPERATE_NODE}>Will it fit on your drive?</a> If not, add <code>--prune-blockchain</code> to the line that starts your node. P2Pool works with a pruned one too.</p>
           </div>
           <p className="news">
             {(["p2pool", "xmrig"] as const).map((id) => { const v = newest(id); return <span key={id} className="chip on" data-live={id}>{id === "xmrig" ? "XMRig" : "P2Pool"} {v ? `${v.value}, ${dmy(Date.parse(v.on), true)}` : "—"}</span>; })}

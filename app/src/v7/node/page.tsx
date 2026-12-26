@@ -66,7 +66,7 @@ export default function Node() {
             const next = ys[k + 1], many = next ? n(next.from - from) : blocks ? n(blocks - from) : "—";
             const [x, y] = onStill(`y${year}`, still?.wide), [tx, ty] = onStill(`y${year}`, still?.tall);
             return (
-              <li key={year} className="ytag" data-at={`y${year}`} style={{ "--x": x, "--y": y, "--tx": tx, "--ty": ty } as React.CSSProperties}>
+              <li key={year} className="ytag" data-at={`y${year}`} style={{ "--x": x, "--y": y, "--xt": tx, "--yt": ty } as React.CSSProperties}>
                 <b>{year}</b><span data-live={next ? undefined : "year"}>{(guess || next?.guess) && many !== "—" ? "about " : ""}{many}</span>{NOTES[year] ? <i>{NOTES[year]}</i> : null}
               </li>
             );

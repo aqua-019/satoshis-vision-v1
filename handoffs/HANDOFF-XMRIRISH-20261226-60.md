@@ -340,7 +340,7 @@ What section 2 orders is not listed again.
 - Each step in a terminal has a line over it that says what it does. The `$` is drawn by the stylesheet, so what is selected and copied is the command alone.
 - Only the stage is in the first load. The sections under it stand in the static file, and their script comes after the picture. If it never comes, the text stays and every way stands open.
 - Each fixed fact has its source beside it, and so there are a few more small links.
-- The row of buttons over the picture stands higher in a window lower than about 830 px. The frame gives every stage at least 760 px, and the buttons would lie under the site's own bar at the bottom.
+- The row of buttons over the picture stands higher in a window lower than about 830 px. The frame gives every stage at least 760 px, and the buttons would lie under the site's own bar at the bottom. That carries down to about 800 px. In a lower window one has to scroll a little for them, as in the mockup.
 - What the buttons over the picture would say stands there in words as long as no script runs.
 - On a phone the panes, the drives and the pictures stand under each other. The finished layout for phones is 7.1.
 
@@ -349,6 +349,7 @@ What section 2 orders is not listed again.
 - The blocks of each year are counted from the first block of each year on the chain. They are up to 12 off the mockup's. The running year waits for the feed.
 - What a button of the dock changes is said beside it, and read out. The first sync has the chip Model and a running count. A picture that rests says "The picture stands still."
 - Each year's label has a dark ground, because the blocks on their way in fly past behind it. A line under the stage names the sources.
+- The pane "Newest block" stands on the left of the tower in a window narrower than about 1,330 px, and in one nearly as high as wide. On the right, where the mockup has it at any width, it would lie on the figures of the last years. From there on it stands on the right.
 - A year that began after the still was taken has no label in the resting picture, because the still has no floor for it. It stands in the list, for those who have it read out and on phones.
 
 **Node, the ways**
@@ -369,9 +370,9 @@ What section 2 orders is not listed again.
 - "Each one is complete" is not true for the phone, which gets the miner alone. The page says which of the three programs each system gets.
 - The word to replace is named, `YOUR_WALLET_ADDRESS`, and not called "the yellow words", for those who do not see the colour.
 - "Start mining" leads to the warning, and the four systems follow right below it. In the mockup it led past the warning.
-- "Your node comes first", with what the chain takes today and how long the first sync can last. Before, one learned only after the start that it needs a drive and days.
+- "Your node comes first", with what the chain takes today and how long the first sync can last. Before, one learned only after the start that it needs a drive and days. The way out stands there, too: `--prune-blockchain`, with which P2Pool works as well. P2Pool's own page says so.
 - Windows: in which folder to open the command prompt, what to answer the firewall, and P2Pool's own steps for Windows as a link. "Windows may still block files …, and close it again": opening each program once is only for that.
-- macOS: if P2Pool's newest release has a file for the Mac, that comes before the build. Its release page could not be opened from here.
+- macOS: if P2Pool's newest release has a file for the Mac, that comes before the build. Its release page could not be opened from here. And what to do when the system blocks a program from the internet: the mockup has such a sentence for Windows alone.
 - The links under a system lead to the programs' newest releases and to P2Pool's steps. The phone's lead to Termux and to XMRig's key.
 - "Always something to mine for": the link to RandomX leads to its four reviews, and two more name the sources of the day and of the 0.6 XMR.
 - `--no-igd` for the node and `--no-upnp` for P2Pool, so that neither asks the router for an open port. A sentence says which two ports to open on purpose, and which one never.
@@ -389,7 +390,7 @@ What section 2 orders is not listed again.
 | 2 | four rows, one open at a time, with their `aria` | stays, for the four tabs |
 | 3 | twelve lines word for word from upstream, three that are not, and that the page admits it | each line byte for byte against a list of the gate. That the page admits it goes: it no longer says that it quotes |
 | 4 | no figure for earnings | goes: the approved page shows a day's average. It is held against figures worked out by hand |
-| 4 | one place for "H/s"; the address is public; a new wallet; 1%; no "RandomX 2"; no promise; no share of a pool | stays, in the systems that are closed at the moment too, and for RandomX's future with the old gate's own words |
+| 4 | one place for "H/s"; the address is public; a new wallet; 1%; no "RandomX 2"; no promise; no share of a pool | stays, in the systems that are closed at the moment too, and for RandomX's future and for shares of the network with the old gate's own words |
 | 4 | "cannot be measured" | goes: half right today. "can't be read from the chain alone" is held instead |
 | 5 | live network or an em-dash | stays, for every live figure |
 | 5 | the badge with the source | goes: the new pages name their sources in a line |

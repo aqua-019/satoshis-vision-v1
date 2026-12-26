@@ -48,9 +48,7 @@ const RUN = {
   onionAsk: 'curl --socks5-hostname 127.0.0.1:9050 http://YOUR_ADDRESS.onion:18084',
   ask: `curl -s http://localhost:18089/get_info | jq '.height, .target, .nettype'`,
 };
-/** The flags, paths and names that stand in the sentences. */
 const KEY = '81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92', SIGNER = '8777 AB8F 778E E894 87A2 F8E7 F4AC A018 3641 E010';
-const CODE = ['--detach', '--prune-blockchain', '/YOUR_DRIVE', KEY, SIGNER, 'VERSION', 'curl', 'i2pd', 'jq', 'lsblk', 'monerod', 'tor', '~/.bitmonero/bitmonero.conf'].sort();
 const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
 R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
 
@@ -192,12 +190,123 @@ const TERMS = [
 const FULL = ['2014 372,369', '2015 520,497', '2016 320,995 a block every 2 minutes from March', '2017 263,340', '2018 261,722', '2019 262,392 RandomX in November', '2020 263,269', '2021 262,732', '2022 262,447 ring size 16 in August', '2023 262,228', '2024 263,392', '2025 262,493'];
 
 const WANT = [
-  [A, { newest: '3,836,621', year: '258,746', monero: 'Monero 0.18.5.5, 7 Dec 2026', app: '0.18.5.6', build: '0.18.5.5', drive: '61% full', size: '311 GB', height: '3836622' }, ['2026 258,746']],
-  [B, { newest: '4,220,283', year: 'about 116,808', monero: 'Monero 0.19.1, 3 Feb 2027', app: '0.19.0.2', build: '0.19.1', drive: '67% full', size: '343 GB', height: '4220284' }, ['2026 about 262,800', '2027 about 262,800', '2028 about 116,808']],
+  [A, { newest: '3,836,621', year: '258,746', monero: 'Monero 0.18.5.5, 7 Dec 2026', app: '0.18.5.6', build: '0.18.5.5', drive: '61% full', size: '311 GB', height: '3836622' }, ['2026 258,746'], 201],
+  [B, { newest: '4,220,283', year: 'about 116,808', monero: 'Monero 0.19.1, 3 Feb 2027', app: '0.19.0.2', build: '0.19.1', drive: '67% full', size: '343 GB', height: '4220284' }, ['2026 about 262,800', '2027 about 262,800', '2028 about 116,808'], 169],
 ];
 
 /** What each button over the picture says about the tower. */
 const SAYS = ['One dot is 100 blocks, one floor is a year.', 'A pruned node keeps one part in eight whole, and the newest blocks.', 'A first sync fetches and checks every block, oldest first.'];
+
+/**
+ * Every word of the page, line by line and in order. A figure of a feed stands there by its name, and the terminals and the
+ * years beside the tower have lists of their own. Whoever changes a sentence there has to change it here too: on this page
+ * a word left out can cost somebody an evening, his coins or his privacy.
+ */
+const wordsOf = (build, drive) => `Every block, checked by you.
+A full Monero node keeps the whole chain and checks all of it. Yours, not someone else’s.
+Newest block
+{newest}
+It lands on top, and your node checks it against the whole chain.
+The other nodes
+Each one checks for itself
+No node takes another one’s word for it. That is what keeps the rules in place.
+Full node
+Pruned node
+Play the first sync
+Pick a way in ↓
+One dot is 100 blocks, one floor is a year.
+A pruned node keeps one part in eight whole, and the newest blocks.
+A first sync fetches and checks every block, oldest first.
+Blocks of each year, read from the chain: The first block of 2026 · Monero’s upgrades ↗
+Five ways in
+The first sync then runs on its own.
+{monero}
+Docker
+a server or a home box
+The app
+Windows, macOS or Linux
+Umbrel
+one click on a home server
+Raspberry Pi 5
+quiet, on all day
+From source
+bare metal, nothing taken on trust
+Docker
+One container that keeps itself running. This one starts a pruned node. Leave out --prune-blockchain for the full chain.
+The image is kept by Seth For Privacy and built from Monero’s source. It is not an official one. Cosign ↗ tells you whether yours was really built there.
+Port 18089 stays on your own machine here. Docker opens ports past your firewall, so publish it only on purpose.
+Your node finds others by itself. If others should find yours too, publish port 18080 as well.
+Image and its notes ↗
+The app
+The official wallet brings its own node. Install it, pick Simple mode (bootstrap) or Advanced mode, and it starts to sync. A good first node.
+Plain Simple mode uses other people’s nodes and never gets you one of your own.
+Downloads ↗ · Signed hashes ↗ · How to check them ↗
+Umbrel
+Monero Node in the official app store, with a page of its own for peers, sync and the mempool.
+Transactions you send go out over Tor. Blocks still sync over your normal connection.
+The app ↗ · What it says of itself ↗
+Raspberry Pi 5
+A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.
+Go on only if the check says Good signature with the key 81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92, and ends with the line of your file.
+In place of /YOUR_DRIVE goes the path of your drive, as lsblk shows it.
+Give an external drive enough power. Monero’s own notes name the setting for it.
+Downloads ↗ · How to check a download ↗ · Notes for the Pi ↗
+From source
+Build it yourself. The notes name the packages that your system needs first.
+Go on after step 2 only if it says Good signature with the key 8777 AB8F 778E E894 87A2 F8E7 F4AC A018 3641 E010. Now and then another maintainer signs. Then find that key in Monero’s own list first.
+Give each parallel job about 2 GB of memory, or lower the number.
+${build ? 'These lines build {build}, the newest one.' : 'Put the number of the newest version in the place of VERSION.'}
+Monero’s list of keys ↗ · Build notes ↗
+Will it fit on your drive?
+One grain is one gigabyte.
+Full
+Pruned
+256 GB
+512 GB
+1 TB
+2 TB
+{drive}
+${drive}
+Full and pruned: Monero’s own notes ↗
+What it asks for
+Memory
+2 GB
+at least. 4 GB is better.
+Monero’s guide ↗
+First sync
+up to several days
+until it has caught up. Then it stays in step.
+Umbrel’s Monero app ↗
+Behind Tor and I2P
+The transactions you send leave through Tor or I2P, so the nodes that get them don’t see your address. Only those go that way. Blocks still sync over your normal connection.
+Install tor and i2pd, and let them start with the system. The ports your node uses are open to your own machine only.
+Two lines in Tor’s own file give your node an onion address. Start Tor again and read it.
+Add three lines to ~/.bitmonero/bitmonero.conf, with your own onion address. Make the folder and the file if they aren’t there.
+Stop your node in the folder of monerod, and start it as before. A second start alone changes nothing.
+Ask for your onion address through Tor. An empty reply is the right one: your node is there, and it is no website.
+This is for a node that runs on the machine itself, as from source or on the Pi. If no other node can be reached that way, your transactions wait. Monero’s own notes still call it experimental.
+Monero’s notes on Tor and I2P ↗
+Is it in step?
+Ask it for its height. That is the number of blocks it holds, one more than the number of the newest one. It grows by one about every two minutes.
+You need curl and jq for it. The app’s own node, and one that you start without options, answer on port 18081.
+If nothing comes back, start your node once without --detach. It then says what is wrong.`.split('\n');
+/** Two lines go with the answers. When nobody answers, and in the static file, they go with the build's own copy. */
+const WAITS = wordsOf(!!inCopy('monero'), !had ? 'The size of the chain hasn’t come through.'
+  : `The whole chain takes about {size}, as of ${new Date(COPY.sizes.on).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}. ${had.fits ? `That leaves ${had.left} GB on this drive.` : `It doesn’t fit on this drive.${fit(COPY.sizes.pruned, 512).fits ? ' A pruned node does.' : ''}`}`);
+/** The page as such lines: a new one begins wherever the page itself begins one. */
+const lines = (page) => page.$eval(ROOT, (root) => {
+  const out = [''], walk = (n) => {
+    if (n.nodeType === 3) out[out.length - 1] += n.data;
+    if (n.nodeType !== 1 || n.matches('.term, .ytags, svg')) return;
+    const alone = getComputedStyle(n).display !== 'inline';
+    if (alone) out.push('');
+    if (n.dataset.live) out[out.length - 1] += `{${n.dataset.live}}`; else n.childNodes.forEach(walk);
+    if (alone) out.push('');
+  };
+  walk(root);
+  return out.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+});
+const holds = (got, want, when) => R.ok(same(got, want), `every word is the one this gate knows, in ${want.length} lines, ${when}`, [...want.filter((l) => !got.includes(l)).map((l) => 'not there: ' + l), ...got.filter((l) => !want.includes(l)).map((l) => 'there instead: ' + l), 'or in another order'].join('\n     '));
 
 /* ══ §2 · without a script ════════════════════════════════════════════════ */
 for (const width of [390, 1440]) {
@@ -213,7 +322,6 @@ for (const width of [390, 1440]) {
       unmarked: [...at.querySelectorAll('.ln code')].filter((e) => [...e.querySelectorAll('mark')].map((m) => m.textContent).join() !== (e.textContent.match(/\/YOUR_DRIVE|YOUR_[A-Z_]+|VERSION|192\.168[\d.]+/g) ?? []).join()).map((e) => e.textContent),
       links: [...at.querySelectorAll('a')].filter((a) => new URL(a.href).origin !== location.origin).map((a) => `${a.textContent.replace(' ↗', '')} → ${a.getAttribute('href')}`),
       facts: [...at.querySelectorAll('a[data-fact]')].filter(shown).flatMap((a) => a.dataset.fact.split(' ').map((id) => [id, a.getAttribute('href')])),
-      words: [...at.querySelectorAll('code')].filter((e) => !e.closest('.term') && shown(e)).map((e) => e.textContent),
       years: [...at.querySelectorAll('.ytag')].map((e) => [...e.children].map((c) => c.textContent).join(' ')),
     };
   }, ROOT);
@@ -224,7 +332,7 @@ for (const width of [390, 1440]) {
   R.ok(!seen.unmarked.length, 'and what the reader puts his own word for is marked in it', seen.unmarked.join('\n     '));
   R.ok(same([...new Set(seen.links)].sort(), [...new Set(LINKS)].sort()), `${new Set(LINKS).size} links leave the site, and each goes where its name says`, [...seen.links.filter((l) => !LINKS.includes(l)), ...LINKS.filter((l) => !seen.links.includes(l)).map((l) => 'not there: ' + l)].join('\n     '));
   R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(seen.facts.filter(([id, href]) => href !== KNOWN[id]?.[1])));
-  R.ok(same([...new Set(seen.words)].sort(), CODE), `${CODE.length} flags, paths and names in the sentences are the ones this gate knows`, JSON.stringify(seen.words));
+  holds(await lines(page), WAITS, 'as long as nobody answers');
   R.ok(same(seen.years, [...FULL, '2026 —']), 'the blocks of each full year are there with what happened in it, and the running one waits', JSON.stringify(seen.years));
   const figures = await live(page), words = await text(page);
   R.ok(!Object.keys({ ...figures, ...SILENT }).some((k) => figures[k] !== SILENT[k]) && !BROKEN.test(words), 'no figure stands there but those of the build’s own copy', differ(figures, SILENT));
@@ -258,12 +366,13 @@ for (const comes of [true, false]) {
 
 /* ══ §3 · the figures ═════════════════════════════════════════════════════ */
 R.group('§3 · every live figure is what the server says');
-for (const [what, want, last] of WANT) {
+for (const [what, want, last, left] of WANT) {
   const page = await open(what);
   await settled(page, want);
   const got = await live(page), words = await text(page);
   R.ok(same(got, want), `${Object.keys(want).length} figures at ${want.newest} blocks`, differ(got, want));
   R.ok(!BROKEN.test(words) && !page.errors.length, 'and no broken word round them', BROKEN.exec(words)?.[0] ?? page.errors[0]);
+  holds(await lines(page), wordsOf(true, `The whole chain takes about {size}, read from the node behind this site. That leaves ${left} GB on this drive.`), 'with those figures');
   // the picture rests here: it shows the tower of the day on which its still was taken, and no year that began later
   const tags = await page.$$eval(`${ROOT} .ytag`, (all) => all.map((e) => { const r = e.getBoundingClientRect(); return [[...e.children].map((c) => c.textContent).join(' '), r.right > 0 ? Math.round(r.top) : null]; }));
   R.ok(same(tags.map(([says]) => says), [...FULL, ...last]) && tags.every(([, y], k) => (k < 13 ? !k || y < tags[k - 1][1] : y === null)), `${tags.length} years, those worked out say “about”, and each stands above the one before or is not in the picture`, JSON.stringify(tags));
@@ -290,7 +399,8 @@ for (const [what, want, last] of WANT) {
   await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
   const got = await live(page), words = await text(page), code = await page.$$eval(`${ROOT} .ln:not(.out) code`, (all) => all.map((e) => e.textContent));
   R.ok(!Object.keys({ ...got, ...SILENT }).some((k) => got[k] !== SILENT[k]), 'a silent feed leaves an em-dash for each that the copy hasn’t either', differ(got, SILENT));
-  R.ok(words.includes('The size of the chain hasn’t come through.') === !had && /That leaves|doesn’t fit/.test(words) === !!had && !BROKEN.test(words) && !page.errors.length, 'and no wrong sentence');
+  holds(await lines(page), WAITS, 'when nobody answers');
+  R.ok(!BROKEN.test(words) && !page.errors.length, 'and no broken word, and nothing thrown', BROKEN.exec(words)?.[0] ?? page.errors[0]);
   R.ok(same([...code].sort(), runs(inCopy('monero')?.value)), 'and the commands wait for the reader’s own words');
   await page.context().close();
 }
@@ -376,7 +486,7 @@ R.group('§5 · by keyboard, with a picture that rests');
   const [, small] = await drive();
   await page.focus('[aria-label="Kind of node"] button:last-child'); await key('Enter');
   const [much, pruned] = await drive();
-  R.ok(small.endsWith('It doesn’t fit on this drive. A pruned node does.') && much === '39% full' && pruned.startsWith('A pruned chain takes about 100 GB, as of December 2026.'), 'and against a pruned one, in words that are read out', JSON.stringify([small, much, pruned]));
+  R.ok(small.endsWith('It doesn’t fit on this drive. A pruned node does.') && much === '39% full' && pruned === 'A pruned chain takes about 100 GB, as of December 2026. The checks are the same. That leaves 156 GB on this drive.', 'and against a pruned one, in words that are read out', JSON.stringify([small, much, pruned]));
 
   // a browser that does not let the page copy
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
@@ -401,6 +511,21 @@ R.group('§5 · by keyboard, with a picture that rests');
   R.ok(!bare.length, 'and each year has a ground of its own, because blocks on their way in fly past behind it', bare.join(' | '));
   await page.context().close();
 }
+for (const [what, want, width, height] of [[A, WANT[0][1], 1280, 800], [B, WANT[1][1], 1000, 1300]]) {
+  const at = [];
+  for (const scripts of [true, false]) {
+    const page = await open(what, { width, height, scripts });
+    if (scripts) await settled(page, want);
+    at.push(await page.evaluate((root) => {
+      const box = (e) => e.getBoundingClientRect(), top = box(document.querySelector(`${root} .stage`)).top, panes = [...document.querySelectorAll(`${root} .pin`)].map(box);
+      return [...document.querySelectorAll(`${root} .ytag`)].map((e) => [e.dataset.at, box(e)]).filter(([, r]) => r.right > 0).map(([year, r]) => [year, Math.round(r.left), Math.round(r.top - top), r.left > innerWidth / 2 && !panes.some((q) => r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom)]);
+    }, ROOT));
+    await page.context().close();
+  }
+  const [run, still] = at;
+  R.ok(run.length === 13 && run.every(([, , , free]) => free), `${width} × ${height} px: thirteen years beside the tower, and no pane lies on one`, JSON.stringify(run));
+  R.ok(same(still.map(([year]) => year), run.map(([year]) => year)) && still.every(([, x, y], k) => Math.abs(x - run[k][1]) < 3 && Math.abs(y - run[k][2]) < 3), 'and each stands in the same place without a script', JSON.stringify(still));
+}
 {
   const page = await open(A, { to: '#pi', before: async (p) => (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 4 }) });
   const there = await page.waitForFunction(() => { const r = document.querySelector('#pi').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight / 2; }, null, { timeout: 15000 }).then(() => true, () => false);
@@ -414,6 +539,10 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
   const page = await open(A, { width: 390, height: 844, touch: true, moving: true });
   await settled(page, WANT[0][1]);
   await page.waitForSelector(`${ROOT} .live canvas.on`, { timeout: 60000 });
+  await page.tap('text=Pruned node');
+  const says = () => page.$eval('.says [role=status]', (e) => e.textContent);
+  await page.waitForFunction((s) => document.querySelector('.says [role=status]').textContent.startsWith(s), SAYS[1]);
+  R.ok(await says() === `${SAYS[1]} They stay bright.`, 'a pruned node whose picture moves says what stays bright, and not that it stands still', await says());
   await page.tap('text=Play the first sync');
   const count = () => page.$eval('.says .num', (e) => e.textContent);
   await page.waitForFunction(() => /^[1-9]/.test(document.querySelector('.says .num')?.textContent ?? ''));
@@ -434,30 +563,12 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
   await page.context().close();
 }
 
-/** What keeps somebody from losing an evening, his coins or his privacy, and what was ruled. */
-const SAID = {
-  '#docker': ['This one starts a pruned node.', 'It is not an official one.', 'Port 18089 stays on your own machine here. Docker opens ports past your firewall, so publish it only on purpose.', 'If others should find yours too, publish port 18080 as well.'],
-  '#app': ['Plain Simple mode uses other people’s nodes and never gets you one of your own.'],
-  '#umbrel': ['Transactions you send go out over Tor. Blocks still sync over your normal connection.'],
-  '#pi': ['A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.', `Go on only if the check says Good signature with the key ${KEY}, and ends with the line of your file.`, 'In place of /YOUR_DRIVE goes the path of your drive', 'Give an external drive enough power.'],
-  '#source': [`Go on after step 2 only if it says Good signature with the key ${SIGNER}.`, 'Then find that key in Monero’s own list first.', 'Give each parallel job about 2 GB of memory, or lower the number.'],
-  '.ask': ['2 GB', 'at least. 4 GB is better.', 'up to several days'],
-  '.tor': ['Only those go that way. Blocks still sync over your normal connection.', 'open to your own machine only', 'Stop your node in the folder of monerod, and start it as before. A second start alone changes nothing.', 'An empty reply is the right one'],
-  '.under': ['a node that runs on the machine itself, as from source or on the Pi', 'If no other node can be reached that way, your transactions wait.'],
-  '.how': ['one more than the number of the newest one', 'answer on port 18081', 'If nothing comes back, start your node once without --detach.'],
-};
-
 /* ══ §7 · what was ruled ══════════════════════════════════════════════════ */
 R.group('§7 · the words that were ruled');
 {
   const page = await open(A, { scripts: false }), words = await text(page);
-  const missing = await page.evaluate(([root, said]) => Object.entries(said).flatMap(([at, all]) => {
-    const words = [...document.querySelector(root).querySelectorAll(at)].map((e) => e.textContent).join(' ').toLowerCase();
-    return all.filter((s) => !words.includes(s.toLowerCase())).map((s) => `${at}: ${s}`);
-  }), [ROOT, SAID]);
-  R.ok(!missing.length, `${Object.values(SAID).flat().length} sentences and facts are said, each in its place`, missing.join('\n     '));
   const gone = /takes minutes|\d+ minutes on top|12 minutes|60 seconds|Your time|Traffic|GB a day|\d+ to \d+ hours|monerod\.conf|official image|neither your IP/i.exec(words);
-  R.ok(!gone, 'and none of those that nobody has measured, or that are wrong', gone?.[0]);
+  R.ok(!gone, 'none of those that nobody has measured, or that are wrong', gone?.[0]);
   const sizes = await page.$$eval(`${ROOT} *`, (all) => Math.min(...all.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))));
   R.ok(sizes >= 12, 'no text is under 12 px at 1,440 px either', `${sizes} px`);
   await page.context().close();

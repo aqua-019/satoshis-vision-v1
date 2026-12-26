@@ -54,9 +54,7 @@ const TERMS = {
   macos: ['Terminal', '1 · What the build needs', 'macNeeds', '2 · Get P2Pool', 'macGet', '3 · See which commit you have', 'macCheck', '4 · Build it', 'macBuild', '5 · Your node', 'node', '6 · P2Pool, once the node is synced', 'pool', '7 · The miner', 'miner'],
   android: ['Termux', '1 · What the build needs', 'phoneNeeds', '2 · Get the miner', 'phoneGet', '3 · Check who signed it', 'phoneCheck', '4 · Build it', 'phoneBuild', '5 · Point it at a P2Pool you run at home', 'phoneMiner'],
 };
-/** The flags, ports and names that stand in the sentences. */
 const KEY = '9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409';
-const CODE = ['--no-zmq', '--out-peers 8 --in-peers 16', '--rpc-port 18089', '--zmq-pub=tcp://0.0.0.0:18083', '-p 127.0.0.1:18083:18083', '192.168.1.10', KEY, 'Get-FileHash', 'Monero', 'YOUR_WALLET_ADDRESS', 'cmd', 'sha256sum', 'shasum -a 256'];
 
 const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
 R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
@@ -121,6 +119,8 @@ const LINKS = [
   ['Monero', 'https://www.getmonero.org/downloads/'], ['P2Pool', P2POOL + '/releases/latest'], ['XMRig', XMRIG + '/releases/latest'],
   ['P2Pool’s own steps', P2POOL + '#mining-on-windows'], ['Open research', 'https://github.com/monero-project/research-lab/issues'],
 ].map(([name, to]) => `${name} → ${to}`);
+/** And every link inside the site, in the order of the page. */
+const INSIDE = ['The Mempool page → /live/mempool', 'Will it fit on your drive? → /operate/node', 'Node → /operate/node', 'Superbrain → /operate/superstress'];
 const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link, f.of, f.says]]));
 R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the words, the day and the source this gate knows`, differ(facts, KNOWN));
 
@@ -191,6 +191,150 @@ const WANT = [
 const asOpened = (k) => ({ ...WANT[k][1], equals: WANT[k][2][2][0], wait: `${HAND[k][1][2].toFixed(1)} years`, earns: WANT[k][2][2][1], worth: WANT[k][2][2][2] });
 const shown = Object.values(TERMS).flat().filter((l) => RUN[l]).map((k) => RUN[k]);
 
+/**
+ * Every word of the page, line by line and in order. A figure of a feed stands there by its name, and the terminals have
+ * lists of their own. Whoever changes a sentence there has to change it here too: on this page a word left out can cost
+ * somebody an evening, his coins or his privacy. The size of the chain stands there only once it has come.
+ */
+const wordsOf = (chain) => `Mine Monero. On the computer you already own.
+RandomX is proof of work made for ordinary processors, so yours stays in the race.
+Memory
+2,080 MiB
+Every program reads from it at random. One dot is 32 KiB.
+256 MiB
+Light mode needs an eighth of it and is much slower. It is meant for checking blocks.
+A hit
+0.6 XMR and the fees
+A hash under the target is a block. Any core can find one.
+Your cores
+Random programs, all day
+Each thread wants 2 MiB of the shared cache. That is what a processor is good at.
+Fast mode
+Light mode
+Start mining ↓
+Network
+{network}
+Model
+Memory and cache: RandomX’s own notes ↗
+You and the rest of them
+One grain is 1,000 computers like the one you pick. All of them together are as fast as the network is now.
+Intel i9-9900K
+AMD Ryzen 7 1700
+Intel i7-8550U
+Intel i3-3220
+The network equals
+{equals}
+of the Intel i7-8550U
+A block of your own
+{wait}
+on average, mining alone
+What it earns in a day
+{earns}
+on average, before the power bill
+At today’s price: {worth}
+Speeds from RandomX’s own table ↗ · the rest from the live feed
+Three ways to point it
+They are not the same for the network. The steps below all go to P2Pool.
+Figures from P2Pool’s comparison ↗
+A hosted pool
+The easiest. You point a miner at someone’s server. They hold your unpaid coins and decide what you mine, and with enough miners they could attack the network.
+Fee
+0 to 3%
+Paid from
+0.001 to 0.01 XMR
+Alone
+Your own node builds the block, so nobody else chooses anything. You are paid when you find one, and the silences in between are long.
+Fee
+none
+Paid from
+0.6 XMR
+P2Pool
+Our pick
+A pool without an operator. It is a chain of its own beside Monero’s, and its blocks pay each miner directly. No one holds your coins.
+Fee
+none
+Paid from
+about 0.00027 XMR
+The weak spot of P2Pool. If it can’t find a block about every six hours, some of your shares go unpaid. Over time it evens out. That is no promise for your week.
+Who found a block can’t be read from the chain alone. The Mempool page marks the pools that prove their blocks with a published key.
+Before you paste an address
+On P2Pool, your address is public.
+P2Pool’s chain is open to read, and it pays miners directly. So make a new wallet just for mining. Monero’s own privacy stays the same. What shows is that this address belongs to a miner, and what it was paid.
+Two more tips from its authors: mine from a separate user account with few rights, and use Tor or I2P if you need to.
+Its authors’ advice ↗
+Start on what you have
+Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put the address of a wallet made just for mining, the kind that starts with 4, in place of YOUR_WALLET_ADDRESS.
+Your node comes first. It fetches the whole chain${chain}, and that can take several days ↗. Will it fit on your drive? If not, add --prune-blockchain to the line that starts your node. P2Pool works with a pruned one too.
+{p2pool}
+{xmrig}
+Windows
+ready-made programs
+Linux
+ready-made or from source
+macOS
+P2Pool is a short build
+Android
+Termux and a compiler
+Windows
+Get the newest P2Pool and XMRig, unpack both into one folder, and put Monero’s programs into a folder named Monero inside it. Run XMRig once as administrator, so that it gets large memory pages.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. In PowerShell, Get-FileHash shows yours.
+Windows may still block files from the internet. Open each program once, choose More info, then Run anyway, and close it again. If its firewall asks, choose Allow.
+Open a command prompt for each step in the folder with P2Pool in it. Typing cmd into its address bar does that.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s own steps ↗
+Linux
+Get Monero, P2Pool and XMRig, and start each one in its own folder. All three want large memory pages, so set them aside first.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. sha256sum shows yours.
+P2Pool’s first sync should take no more than ten minutes. With less than 10 Mbit of upload, use --out-peers 8 --in-peers 16.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s own steps ↗
+macOS
+Monero and XMRig come ready-made. P2Pool is built from source here, in a few commands. Start each one in its own folder.
+If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.
+P2Pool doesn’t sign its source. What you can compare is the commit: step 3 has to print the newest one on its own list.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. shasum -a 256 shows yours.
+macOS may block a program from the internet. If it does, go to System Settings, Privacy & Security, and choose Open Anyway.
+A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s list of commits ↗
+Android
+To take part, not to earn. The phone must be 64-bit. Install Termux from F-Droid or its own GitHub page, not from Google Play, and don’t mix the two.
+Full load means heat, and heat ages a battery. Mine on a charger, somewhere cool, for short stretches.
+Go on after step 3 only if it says Good signature with the key 9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409.
+In place of 192.168.1.10 goes the address of the computer that runs your P2Pool.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line on that computer is the one that gets paid.
+Termux’s own notes ↗ · XMRig’s key ↗
+Running the node in Docker? Leave out --no-zmq, because P2Pool needs that channel. Open it to your own machine with -p 127.0.0.1:18083:18083 before the image and --zmq-pub=tcp://0.0.0.0:18083 after it, and give P2Pool --rpc-port 18089. More ways to run a node stand under Node. On Umbrel, Superbrain brings P2Pool and XMRig in one app.
+Always something to mine for
+Every block pays 0.6 XMR and its fees, with no end date. That half is written into the protocol.
+The other half is a choice the network keeps making: that RandomX stays kind to processors. It has done so since 30 November 2019, after four outside reviews that year.
+Open research ↗ · Tail emission ↗ · Monero’s upgrades ↗ · The four reviews ↗
+Good to know
+XMRig gives 1% of your mining time to its authors, one minute in every hundred.
+An option can raise that. Turning it off takes a change in the source code.
+XMRig’s notes ↗`.split('\n');
+/** The page as such lines: a new one begins wherever the page itself begins one. */
+const lines = (page) => page.$eval(ROOT, (root) => {
+  const out = [''], walk = (n) => {
+    if (n.nodeType === 3) out[out.length - 1] += n.data;
+    if (n.nodeType !== 1 || n.matches('.term, svg')) return;
+    const alone = getComputedStyle(n).display !== 'inline';
+    if (alone) out.push('');
+    if (n.dataset.live) out[out.length - 1] += `{${n.dataset.live}}`; else n.childNodes.forEach(walk);
+    if (alone) out.push('');
+  };
+  walk(root);
+  return out.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+});
+const holds = (got, want, when) => R.ok(same(got, want), `every word is the one this gate knows, in ${want.length} lines, ${when}`, [...want.filter((l) => !got.includes(l)).map((l) => 'not there: ' + l), ...got.filter((l) => !want.includes(l)).map((l) => 'there instead: ' + l), 'or in another order'].join('\n     '));
+
 /* ══ §2 · without a script ════════════════════════════════════════════════ */
 for (const width of [390, 1440]) {
   R.group(`§2 · scripts blocked, ${width} px`);
@@ -205,11 +349,10 @@ for (const width of [390, 1440]) {
       terms: Object.fromEntries([...at.querySelectorAll('.way')].map((w) => [w.id, [...w.querySelectorAll('.tb, .ln')].filter(visible).map((e) => (e.querySelector('code') ?? e).textContent)])),
       unmarked: [...at.querySelectorAll('.ln code')].filter((e) => [...e.querySelectorAll('mark')].map((m) => m.textContent).join() !== (e.textContent.match(/\/YOUR_DRIVE|YOUR_[A-Z_]+|VERSION|192\.168[\d.]+/g) ?? []).join()).map((e) => e.textContent),
       links: [...at.querySelectorAll('a')].filter((a) => new URL(a.href).origin !== location.origin).map((a) => `${a.textContent.replace(' ↗', '')} → ${a.getAttribute('href')}`),
-      code: [...at.querySelectorAll('code')].filter((e) => !e.closest('.term')).map((e) => e.textContent),
       facts: [...at.querySelectorAll('a[data-fact]')].filter(visible).flatMap((a) => a.dataset.fact.split(' ').map((id) => [id, a.getAttribute('href')])),
       warned: visible(warning) && !!(warning.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING),
       fields: at.querySelectorAll('input, textarea, select, form, [contenteditable]').length,
-      inside: [...at.querySelectorAll('a[href^="/"]')].map((a) => a.getAttribute('href')),
+      inside: [...at.querySelectorAll('a[href^="/"]')].map((a) => `${a.textContent} → ${a.getAttribute('href')}`),
       small: Math.min(...[...at.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
     };
   }, ROOT);
@@ -219,11 +362,11 @@ for (const width of [390, 1440]) {
   R.ok(!differ(seen.terms, terms) && Object.values(RUN).every((run) => shown.includes(run)), `${shown.length} lines of four systems, each from the list, in its terminal and its place`, differ(seen.terms, terms));
   R.ok(!seen.unmarked.length, 'and what the reader puts his own word for is marked in it', seen.unmarked.join('\n     '));
   R.ok(same([...new Set(seen.links)].sort(), [...new Set(LINKS)].sort()), `${new Set(LINKS).size} links leave the site, and each goes where its name says`, [...seen.links.filter((l) => !LINKS.includes(l)), ...LINKS.filter((l) => !seen.links.includes(l)).map((l) => 'not there: ' + l)].join('\n     '));
-  R.ok(same([...new Set(seen.code)].sort(), CODE), `${CODE.length} flags, ports and names in the sentences are the ones this gate knows`, JSON.stringify(seen.code));
+  holds(await lines(page), wordsOf(''), 'as long as nobody answers');
   R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(Object.keys(KNOWN).filter((id) => !seen.facts.some(([had]) => had === id))));
   R.ok(seen.warned, 'the warning that an address is public stands before the first line that asks for one');
   R.ok(!seen.fields, 'and the page has no field to put one in', `${seen.fields} are there`);
-  R.ok(['/operate/node', '/live/mempool', '/operate/superstress'].every((href) => seen.inside.includes(href)) && seen.inside.every((href) => ROUTES.includes(href)), 'the page leads on to Node, and every link inside the site to a page', seen.inside.join());
+  R.ok(same(seen.inside, INSIDE) && INSIDE.every((l) => ROUTES.includes(l.split(' → ')[1])), 'the page leads on to Node, and each link inside the site to the page it names', seen.inside.join('\n     '));
   R.ok(seen.small >= 12, 'no text is under 12 px', `${seen.small} px`);
   const figures = await live(page), words = await text(page);
   R.ok(!differ(figures, SILENT) && !BROKEN.test(words), 'no figure stands there but those of the build’s own copy', differ(figures, SILENT));
@@ -263,6 +406,7 @@ for (const [k, [what, , rows]] of WANT.entries()) {
   await settled(page, asOpened(k));
   const got = await live(page);
   R.ok(!differ(got, asOpened(k)) && await pressed(page, 'Your processor') === 'false,false,true,false', `${Object.keys(got).length} figures at ${got.network}`, differ(got, asOpened(k)));
+  holds(await lines(page), wordsOf(', about {chain} today'), 'with those figures');
   const seen = [], want = rows.map(([many, xmr, usd], c) => { const years = HAND[k][1][c].toFixed(1) + ' years'; return [many, years, xmr, usd, `${CPUS[c].name}. The network equals ${many} of them. A block of your own: ${years}, on average. In a day: ${xmr}, on average.`]; });
   await page.focus('[aria-label="Your processor"] button');
   for (let c = 0; c < 4; c++) {
@@ -291,6 +435,7 @@ for (const [what, gone, name] of [
   await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
   const got = await live(page), words = await text(page), dot = await page.locator('.dock .dot').count();
   R.ok(!differ(got, gone) && dot === +(gone.network !== '—') && !BROKEN.test(words) && !page.errors.length, name, differ(got, gone));
+  if (!what) holds(await lines(page), wordsOf(''), 'when nobody answers');
   await page.context().close();
 }
 
@@ -353,11 +498,11 @@ R.group('§5 · by keyboard, with a picture that rests');
 {
   const page = await open(A), key = (k) => page.keyboard.press(k);
   await settled(page, asOpened(0));
-  const pin = () => page.$eval('[data-pin=mem] [role=status]', (e) => e.innerText.replace(/\s+/g, ' ')), states = [];
+  const pin = () => page.$eval('[data-pin=mem]', (e) => e.innerText.replace(/\s+/g, ' ')), states = [];
   await page.focus('.dock button');
   for (const go of [['Tab', 'Enter'], ['Shift+Tab', 'Space']]) { for (const k of go) await key(k); states.push([await pressed(page, 'How RandomX runs'), await pin()]); }
   const chip = await page.$$eval('.dock .chip.model', (all) => all.map((e) => e.textContent));
-  R.ok(same(chip, ['Model']) && same(states, [['false,true', '256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', '2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out, and the picture is a model', JSON.stringify([chip, states]));
+  R.ok(same(chip, ['Model']) && same(states, [['false,true', 'MEMORY 256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', 'MEMORY 2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out and alone in its pane, and the picture is a model', JSON.stringify([chip, states]));
   await key('Tab'); await key('Tab'); await key('Enter');
   const down = await lands(page);
   R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the warning, with the four systems right below, and the site’s header stays where it is');
@@ -416,35 +561,12 @@ R.group('§6 · by touch, 390 px, with a picture that moves');
   await page.context().close();
 }
 
-/** What keeps somebody from losing an evening, his coins or his privacy, and what was ruled. */
-const ROUTER = 'For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.';
-const EACH = ['Before you unpack a file, compare its SHA-256 with the one on the page you got it from.', 'The address in the P2Pool line is the one that gets paid.', ROUTER];
-const SAID = {
-  '.needs, .pin, .says': ['2,080 MiB', '256 MiB', '2 MiB'],
-  '.dr': ['on average, mining alone', 'on average, before the power bill', 'the rest from the live feed'],
-  '.three': ['0 to 3%', '0.001 to 0.01 XMR', '0.6 XMR', 'about 0.00027 XMR'],
-  '.duo': ['about every six hours', 'That is no promise for your week.', 'can’t be read from the chain alone'],
-  '.warn': ['On P2Pool, your address is public.', 'So make a new wallet just for mining.', 'What shows is that this address belongs to a miner, and what it was paid.'],
-  '.sh': ['put the address of a wallet made just for mining, the kind that starts with 4, in place of YOUR_WALLET_ADDRESS', 'Your node comes first. It fetches the whole chain, and that can take several days'],
-  '#windows': [...EACH, 'Get-FileHash shows yours', 'Open a command prompt for each step in the folder with P2Pool in it.', 'If its firewall asks, choose Allow.'],
-  '#linux': [...EACH, 'sha256sum shows yours', 'P2Pool’s first sync should take no more than ten minutes. With less than 10 Mbit of upload, use --out-peers 8 --in-peers 16.'],
-  '#macos': [...EACH, 'shasum -a 256 shows yours', 'If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.', 'P2Pool doesn’t sign its source. What you can compare is the commit: step 3 has to print the newest one'],
-  '#android': ['To take part, not to earn. The phone must be 64-bit. Install Termux from F-Droid or its own GitHub page, not from Google Play, and don’t mix the two.', 'Mine on a charger, somewhere cool, for short stretches.', `Go on after step 3 only if it says Good signature with the key ${KEY}.`, 'In place of 192.168.1.10 goes the address of the computer that runs your P2Pool.', 'The address in the P2Pool line on that computer is the one that gets paid.'],
-  '.under': ['Leave out --no-zmq, because P2Pool needs that channel.', 'brings P2Pool and XMRig in one app'],
-  '.half, .pad': ['Every block pays 0.6 XMR and its fees', 'It has done so since 30 November 2019, after four outside reviews that year.', 'XMRig gives 1% of your mining time to its authors', 'An option can raise that. Turning it off takes a change in the source code.'],
-};
-
 /* ══ §7 · what was ruled ══════════════════════════════════════════════════ */
 R.group('§7 · the words that were ruled');
 {
   const page = await open(A, { scripts: false }), words = (await text(page)).toLowerCase();
-  const missing = await page.evaluate(([root, said]) => Object.entries(said).flatMap(([at, all]) => {
-    const words = [...document.querySelector(root).querySelectorAll(at)].map((e) => e.textContent).join(' ').toLowerCase();
-    return all.filter((s) => !words.includes(s.toLowerCase())).map((s) => `${at}: ${s}`);
-  }), [ROOT, SAID]);
-  R.ok(!missing.length, `${Object.values(SAID).flat().length} sentences and facts are said, each in its place`, missing.join('\n     '));
-  const gone = /can be turned down|configuration option|randomx 2|guarantee|will earn|you earn|profit|cannot be measured|(share|\d%) of the network|yellow words|each one is complete|(randomx|proof of work)[^.]{0,80}\b(will|guaranteed|forever|always)\b/.exec(words);
-  R.ok(!gone, 'and none of those that are wrong, or that promise something', gone?.[0]);
+  const gone = /can be turned down|configuration option|randomx 2|guarantee|will earn|you earn|profit|cannot be measured|network share|share of (the )?network|% of the network|yellow words|each one is complete|(randomx|proof of work)[^.]{0,80}\b(will|guaranteed|forever|always)\b/.exec(words);
+  R.ok(!gone, 'none of those that are wrong, or that promise something', gone?.[0]);
   await page.context().close();
 }
 
