@@ -14,3 +14,7 @@ export function censusOf(answer: NodePopulation | null): Census {
   const { counts, split } = answer;
   return { reach: full(counts.reachable), seen: full(counts.seen), clear: full(split.clear), tor: full(split.tor) };
 }
+
+/** The same as numbers, for what is drawn of it. */
+export const nodesOf = (answer: NodePopulation | null) =>
+  !answer || answer.status === "unavailable" ? null : { reachable: answer.counts.reachable, seen: answer.counts.seen, tor: answer.split.tor };

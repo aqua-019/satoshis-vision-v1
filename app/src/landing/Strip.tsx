@@ -11,7 +11,7 @@ function TipAge({ at }: { at: number | null }) {
   return <>{at === null ? DASH : ago(at, Date.now())}</>;
 }
 
-export function Strip({ f, census }: { f: Figures; census: Census }) {
+export const Strip = React.memo(function Strip({ f, census }: { f: Figures; census: Census }) {
   return (
     <section className="h-sec" id="live" aria-labelledby="h-live">
       <span className="h-eyebrow">{page.live.name}</span>
@@ -64,4 +64,4 @@ export function Strip({ f, census }: { f: Figures; census: Census }) {
       </dl>
     </section>
   );
-}
+});

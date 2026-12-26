@@ -129,8 +129,8 @@ paraphrasing it would cost you the ability to check it.
 ```
 Content-Security-Policy: default-src 'self';
   script-src 'self'
-    'sha256-oTrM0KhgKUwfZitx2kbwO+wUjkw+tJu/KjHO8ZWX4kg='
-    'sha256-U3O2skDv9kUT3nchtlr36zU1I20QAFHVq8R5ZrUBjic='
+    'sha256-ip74L+Elyr2bNQrnpa6rOejX0YLKmNP2z3WjR+rECUo='
+    'sha256-IS077nYrqdn+KxVWtoALNuTQ22kvd5oQt2Wg+nBYUKs='
     'sha256-YjFjEA8U0RKj72gIOQkEiwtm9bDTKhkYxauIiQiQfTk=';
   style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self';
   font-src 'self'; object-src 'none'; base-uri 'self';

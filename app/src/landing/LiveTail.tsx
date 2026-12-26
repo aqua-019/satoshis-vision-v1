@@ -44,7 +44,7 @@ function Line({ row }: { row: Row }) {
   );
 }
 
-export function LiveTail({ data, f }: { data: MoneroLive; f: Figures }) {
+export const LiveTail = React.memo(function LiveTail({ data, f }: { data: MoneroLive; f: Figures }) {
   const rows = useTail(data);
   const state = useChromeState(data.status, TAIL_KEYS);
   const why = chromeDetail(state, data.status, TAIL_KEYS);
@@ -66,4 +66,4 @@ export function LiveTail({ data, f }: { data: MoneroLive; f: Figures }) {
       </li>
     </ul>
   );
-}
+});

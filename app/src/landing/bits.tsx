@@ -2,6 +2,9 @@
 import * as React from "react";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 
+/** Before the browser paints. On the server, where nothing is painted, it does nothing and says nothing of it. */
+export const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
+
 /** A label that says in words where something is read. Where a feed's own state counts, `NodeProvenance` stands instead. */
 export const Tag = ({ children }: { children: React.ReactNode }) => <span className="h-tag">{children}</span>;
 

@@ -6,6 +6,7 @@ import * as React from "react";
 import { Provenance } from "@/design/provenance";
 import { useElementActive, usePageActive } from "@/design/usePageActive";
 import { useReducedMotion } from "@/design/useReducedMotion";
+import { useStage } from "./boot/state";
 
 const MEMBERS = 16;
 const CHECKS = ["ring of 16 found on chain", "key image not seen before", "CLSAG signature valid", "Bulletproofs+ range valid"];
@@ -19,13 +20,14 @@ const SEATS = Array.from({ length: MEMBERS }, (_, i) => {
   return { x: (150 + Math.cos(a) * 108).toFixed(2), y: (150 + Math.sin(a) * 108).toFixed(2) };
 });
 
-export function Ring({ after }: { after: React.ReactNode }) {
+export const Ring = React.memo(function Ring() {
   const box = React.useRef<HTMLDivElement>(null);
   const looked = useElementActive(box);
   const open = usePageActive();
   const still = useReducedMotion();
+  const { boots } = useStage();
   const [turn, setTurn] = React.useState(DONE);
-  const runs = looked && open && !still;
+  const runs = looked && open && !still && !boots;
 
   React.useEffect(() => {
     if (still) setTurn(DONE);
@@ -69,7 +71,9 @@ export function Ring({ after }: { after: React.ReactNode }) {
           </ul>
         </div>
       </div>
-      <p className="h-fine">One of sixteen signed; the check never learns which. {after}</p>
+      <p className="h-fine">
+        One of sixteen signed; the check never learns which. <a href="#door-updates">After FCMP++</a> the ring is the whole chain.
+      </p>
     </div>
   );
-}
+});

@@ -25,7 +25,7 @@ const NEXT_AT = 98.2;
 
 const lower = (s: string) => s.toLowerCase();
 
-export function Learn({ door }: { door: DoorFacts }) {
+export const Learn = React.memo(function Learn({ door }: { door: DoorFacts }) {
   // the static page draws the line up to the day of the last check of the facts, and the page then to today
   const today = share(yearOf(useHydrated() ? new Date() : new Date(door.checkedAt)));
   const cards = [
@@ -115,4 +115,4 @@ export function Learn({ door }: { door: DoorFacts }) {
       </div>
     </section>
   );
-}
+});

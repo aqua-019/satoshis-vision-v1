@@ -1,9 +1,99 @@
 /*
  * landing.css — the stylesheet of Home. It comes with the page's script and is linked in the page's static file
- * (scripts/prerender.mjs), never on another page. Every rule stands under `.hm`, the page's root, and every class of the page
- * begins with `h-`. The palette is the mockup's (docs/v7-mockups/boot-home.html) and the same in all three themes. The fonts
- * are the site's.
+ * (scripts/prerender.mjs), never on another page. Every rule stands under `.hm`, the page's root, or takes the site's frame only
+ * while Home is in it, and every class of the page begins with `h-`. The palette is the mockup's
+ * (docs/v7-mockups/boot-home.html) and the same in all three themes. The fonts are the site's.
  */
+
+/* ---------- the ground, and what is drawn on it ---------- */
+/* On Home the site's own ground makes way for the one canvas on which the boot, the orb and the doors are drawn. */
+.art:has(.hm) {
+  background: #0b0a09;
+}
+@supports not selector(:has(a)) {
+  .hm {
+    background: #0b0a09;
+  }
+}
+.art:has(.hm) > :is(.art-grid, .art-canvas, .art-noise, .art-scan),
+body:has(.hm) :is(#bg-plates, #bg-fx, #bg-grain) {
+  display: none;
+}
+.h-stage {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+html:not(.cb-boot) .h-stage {
+  transition: opacity 0.6s;
+}
+.h-stage[data-hidden] {
+  opacity: 0;
+}
+
+/* ---------- the boot ---------- */
+/* While it runs the page lies under it: there from the first paint, and there for a reader of the screen, but not to be seen. The strip
+   at its foot stands inside the page, so everything beside it is dimmed and nothing around it. */
+html:is(.cb-pending, .cb-boot) :is(.art-stage > :not(.shell), .shell > :not(.main), .main > :not(.hm), .hm > :not(.h-boot)) {
+  opacity: 0.004;
+  pointer-events: none;
+  transition: none;
+  will-change: opacity;
+}
+/* Until the page's script takes over, this lifts the page by itself if the boot keeps it waiting (PATIENCE_MS in boot/gate.ts). */
+html.cb-pending :is(.art-stage > :not(.shell), .shell > :not(.main), .main > :not(.hm), .hm > :not(.h-boot)) {
+  animation: h-lift 0.2s 5s forwards;
+}
+html.cb-pending .hm .h-boot {
+  animation: h-lift 0.2s 5s reverse both;
+}
+@keyframes h-lift {
+  to {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.hm .h-boot {
+  position: fixed;
+  z-index: 95; /* over the bar of tabs, which is there, dimmed, on a phone */
+  right: var(--gr);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: var(--gl);
+  align-items: center;
+  gap: 16px;
+}
+html:is(.cb-pending, .cb-boot) .hm .h-boot {
+  display: flex;
+}
+.hm .h-bar {
+  flex: 1;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ln);
+}
+.hm .h-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--br), var(--or) 70%, var(--ho));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.hm .h-skip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--ln2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx2);
+  cursor: pointer;
+}
 
 .hm {
   --bg: #0b0a09; /* ground */
@@ -15,6 +105,7 @@
   --tx3: #978f82;
   --or: #ff6600;
   --em: #ffb066;
+  --ho: #fff1dc;
   --br: #9e4a14;
   --ez: cubic-bezier(0.32, 0.72, 0, 1);
   /* what the site's page box keeps free at its edges, and this page does not */
@@ -28,7 +119,6 @@
   max-width: none;
   margin: calc(-1 * var(--in-y)) calc(-1 * var(--in-x));
   padding: 0;
-  background: var(--bg);
   color: var(--tx);
   font: 400 15px/1.5 var(--f-sans);
 }
@@ -335,8 +425,10 @@
   width: 38px;
   height: 38px;
 }
-.hm .h-name {
+.hm .h-title {
   position: relative;
+}
+.hm .h-name {
   color: var(--tx);
   font: 500 clamp(34px, 3.6vw, 56px) / 0.92 var(--f-serif);
   letter-spacing: 0.06em;
@@ -344,6 +436,26 @@
 .hm .h-name em {
   color: var(--or);
   font-style: normal;
+}
+/* It is painted with the page, all but unseen, because a browser takes a large text that comes later for the page's own late beginning. */
+.hm .h-hot {
+  display: none;
+  position: absolute;
+  inset: 0;
+  color: var(--ho);
+  opacity: 0.004;
+  pointer-events: none;
+  text-shadow:
+    0 0 30px rgba(255, 122, 20, 0.95),
+    0 0 96px rgba(255, 70, 0, 0.6);
+  will-change: opacity;
+}
+html:is(.cb-pending, .cb-boot) .hm .h-hot,
+.hm .h-hot[data-lit] {
+  display: block;
+}
+.hm .h-hot em {
+  color: inherit;
 }
 .hm .h-say {
   max-width: 34ch;
@@ -466,7 +578,17 @@
   flex: 1;
   position: relative;
   min-height: 260px;
+}
+/* stands for the orb until it is drawn, and where it cannot be */
+.hm .h-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: radial-gradient(circle closest-side, rgba(255, 102, 0, 0.35), rgba(255, 102, 0, 0.05) 60%, transparent);
+  transition: opacity 0.6s;
+}
+.hm[data-stage] .h-orb::before {
+  opacity: 0;
 }
 .hm .h-census {
   margin: 12.5px 0;

@@ -52,7 +52,7 @@ const PostOf = ({ post }: { post: Post }) => (
   </li>
 );
 
-export function Newest({ news }: { news: News | null }) {
+export const Newest = React.memo(function Newest({ news }: { news: News | null }) {
   if (!news) return null;
   const { code, milestone, posts, community } = news;
   const coded = code.length > 0 || milestone !== null;
@@ -106,4 +106,4 @@ export function Newest({ news }: { news: News | null }) {
       </div>
     </section>
   );
-}
+});

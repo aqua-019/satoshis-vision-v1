@@ -21,7 +21,7 @@ const Bars = ({ of, children }: { of: readonly Bar[]; children?: React.ReactNode
   </div>
 );
 
-function Fees({ data, f }: { data: MoneroLive; f: Figures }) {
+const Fees = React.memo(function Fees({ data, f }: { data: MoneroLive; f: Figures }) {
   const all = f.next?.reduce((sum, w) => sum + w.bytes, 0) ?? 0;
   return (
     <div className="h-mod">
@@ -61,9 +61,9 @@ function Fees({ data, f }: { data: MoneroLive; f: Figures }) {
       </p>
     </div>
   );
-}
+});
 
-function Vitals({ data, f: { weights, gaps } }: { data: MoneroLive; f: Figures }) {
+const Vitals = React.memo(function Vitals({ data, f: { weights, gaps } }: { data: MoneroLive; f: Figures }) {
   return (
     <div className="h-mod">
       <h2>
@@ -91,9 +91,9 @@ function Vitals({ data, f: { weights, gaps } }: { data: MoneroLive; f: Figures }
       </div>
     </div>
   );
-}
+});
 
-function ReadFrom() {
+const ReadFrom = React.memo(function ReadFrom() {
   const cascade = useApiStatus().data?.cascade;
   return (
     <div className="h-mod">
@@ -109,18 +109,36 @@ function ReadFrom() {
       </ul>
     </div>
   );
-}
+});
 
-export function Console({ data, f, census, orb }: { data: MoneroLive; f: Figures; census: Census; orb: React.Ref<HTMLDivElement> }) {
+const NAME = (
+  <>
+    XMR<em>.</em>IRISH
+  </>
+);
+interface ConsoleProps {
+  readonly data: MoneroLive;
+  readonly f: Figures;
+  readonly census: Census;
+  readonly orb: React.Ref<HTMLDivElement>;
+  readonly glow: React.Ref<HTMLSpanElement>;
+}
+export function Console({ data, f, census, orb, glow }: ConsoleProps) {
   return (
     <section className="h-hero" aria-labelledby="page-title">
       <div className="h-console">
         <div className="h-pane h-mid">
           <div className="h-mast">
             <Clover />
-            <h1 id="page-title" className="h-name">
-              XMR<em>.</em>IRISH
-            </h1>
+            <div className="h-title">
+              <h1 id="page-title" className="h-name">
+                {NAME}
+              </h1>
+              {/* the name once more, over itself: it glows when the boot lands, and is nowhere at any other time */}
+              <span className="h-name h-hot" aria-hidden="true" ref={glow}>
+                {NAME}
+              </span>
+            </div>
           </div>
           <p className="h-say">Monero, live. Read from public nodes, checked on this screen.</p>
           <div className="h-rule" />
@@ -154,13 +172,7 @@ export function Console({ data, f, census, orb }: { data: MoneroLive; f: Figures
           </dl>
         </div>
         <div className="h-pane h-left">
-          <Ring
-            after={
-              <>
-                <a href="#door-updates">After FCMP++</a> the ring is the whole chain.
-              </>
-            }
-          />
+          <Ring />
           <Fees data={data} f={f} />
           <Vitals data={data} f={f} />
           <ReadFrom />

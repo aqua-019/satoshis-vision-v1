@@ -5,23 +5,31 @@
  */
 import * as React from "react";
 import { useMoneroLive } from "@/data/DataContext";
+import { hasData } from "@/data/feed-status";
 import { useNodePopulation } from "@/data/useNodePopulation";
 import { PageShell } from "@/layout/PageShell";
 import { useNear } from "./bits";
-import { censusOf } from "./census";
+import type { Live } from "./boot/engine";
+import { Stage } from "./boot/Stage";
+import { useStage } from "./boot/state";
+import { censusOf, nodesOf } from "./census";
 import { Console } from "./Console";
 import type { DoorFacts } from "./door-facts";
 import { Doors, type Canvases } from "./Doors";
 import { useFeeds } from "./feeds";
-import { figuresOf, type Figures } from "./figures";
+import { BARS, figuresOf, type Figures } from "./figures";
 import { Learn } from "./Learn";
 import { Newest } from "./Newest";
 import { mempoolPicture, paint, treePicture, updatesPicture } from "./still";
 import { Strip } from "./Strip";
 import "./landing.css";
 
-/** Draws the doors as still pictures, each again when what it shows or its box has changed. */
-function useStill(canvases: React.MutableRefObject<Canvases>, f: Figures, door: DoorFacts): void {
+/**
+ * The doors as still pictures, once they come near, each drawn again when what it shows or its box has changed. The stage puts its own in
+ * their place.
+ */
+function Stills({ canvases, near, f, door }: { canvases: React.MutableRefObject<Canvases>; near: boolean; f: Figures; door: DoorFacts }) {
+  const drawn = useStage().drawn || !near;
   const [width, setWidth] = React.useState(0);
   React.useEffect(() => {
     const el = canvases.current.tree;
@@ -30,24 +38,39 @@ function useStill(canvases: React.MutableRefObject<Canvases>, f: Figures, door: 
     watch.observe(el);
     return () => watch.disconnect();
   }, [canvases]);
-  const { limitBytes, waiting, weights } = f;
-  React.useEffect(() => paint(canvases.current.mempool, mempoolPicture(f)), [canvases, width, limitBytes, waiting, weights]); // eslint-disable-line react-hooks/exhaustive-deps
-  React.useEffect(() => paint(canvases.current.updates, updatesPicture(door)), [canvases, width, door]);
-  React.useEffect(() => paint(canvases.current.tree, treePicture), [canvases, width]);
+  const { limitBytes, next, weights } = f;
+  React.useEffect(() => void (drawn || paint(canvases.current.mempool, mempoolPicture(f))), [canvases, drawn, width, limitBytes, next, weights]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => void (drawn || paint(canvases.current.updates, updatesPicture(door))), [canvases, drawn, width, door]);
+  React.useEffect(() => void (drawn || paint(canvases.current.tree, treePicture)), [canvases, drawn, width]);
+  return null;
 }
 
 export function LandingPage() {
-  const data = useMoneroLive();
+  // An answer waits for a free moment and redraws only what shows it. Otherwise it would hold up the page while the boot is made.
+  const data = React.useDeferredValue(useMoneroLive());
   const f = React.useMemo(() => figuresOf(data), [data]);
-  const census = censusOf(useNodePopulation().data);
+  const answer = React.useDeferredValue(useNodePopulation().data);
+  const census = React.useMemo(() => censusOf(answer), [answer]);
   const orb = React.useRef<HTMLDivElement>(null);
+  const glow = React.useRef<HTMLSpanElement>(null);
   const canvases = React.useRef<Canvases>({ mempool: null, updates: null, tree: null });
   const doors = React.useRef<HTMLElement>(null);
-  const { door, newest } = useFeeds(useNear(doors, 200));
-  useStill(canvases, f, door);
+  const near = useNear(doors, 200);
+  const { door, newest } = useFeeds(near);
+  const live = React.useMemo<Live>(
+    () => ({
+      nodes: nodesOf(answer),
+      waiting: f.waiting,
+      next: f.next,
+      limit: f.limitBytes,
+      blocks: hasData(data.status.blocks) ? data.blocks.slice(0, BARS).map((b) => ({ height: b.height, bytes: b.sizeKB * 1000 })) : [],
+      door,
+    }),
+    [answer, f, data, door],
+  );
   return (
     <PageShell width="wide" className="hm">
-      <Console data={data} f={f} census={census} orb={orb} />
+      <Console data={data} f={f} census={census} orb={orb} glow={glow} />
       <div className="h-home">
         <div className="h-wrap">
           <Strip f={f} census={census} />
@@ -56,6 +79,9 @@ export function LandingPage() {
           <Newest news={newest} />
         </div>
       </div>
+      <Stills canvases={canvases} near={near} f={f} door={door} />
+      {/* last, because it needs the elements of all the others */}
+      <Stage slot={orb} doors={canvases} glow={glow} live={live} />
     </PageShell>
   );
 }

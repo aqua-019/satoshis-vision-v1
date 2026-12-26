@@ -43,10 +43,12 @@ const Door = ({ id, to, name, text, go, meta, canvas, children }: DoorProps) => 
   </Link>
 );
 
-export const Doors = React.forwardRef<HTMLElement, { f: Figures; door: DoorFacts; canvases: React.MutableRefObject<Canvases> }>(function Doors(
-  { f, door, canvases },
-  ref,
-) {
+interface DoorsProps {
+  readonly f: Figures;
+  readonly door: DoorFacts;
+  readonly canvases: React.MutableRefObject<Canvases>;
+}
+const DoorsOnly: React.ForwardRefRenderFunction<HTMLElement, DoorsProps> = ({ f, door, canvases }, ref) => {
   const put = React.useMemo(() => {
     const of = (name: keyof Canvases) => (el: HTMLCanvasElement | null) => void (canvases.current[name] = el);
     return { mempool: of("mempool"), updates: of("updates"), tree: of("tree") };
@@ -126,11 +128,12 @@ export const Doors = React.forwardRef<HTMLElement, { f: Figures; door: DoorFacts
             {TREE_UNTIL.slice(0, 4)}
           </span>
           <span className="h-lab h-br" data-hm-tree="commits">
-            {full(COMMITS)} commits
+            {`${full(COMMITS)} commits`}
           </span>
           <span className="h-lab h-tr h-grains">1 dot · 1 commit</span>
         </Door>
       </div>
     </section>
   );
-});
+};
+export const Doors = React.memo(React.forwardRef(DoorsOnly));

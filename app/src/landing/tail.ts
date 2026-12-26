@@ -48,8 +48,8 @@ export interface Tail {
   readonly from: number;
 }
 
-/** So many blocks stand there at first, and so many rows at most. */
-export const FIRST = 12;
+/** So many blocks stand there at first, the same as in the chart beside them, and so many rows at most. */
+export const FIRST = 22;
 export const MOST = 40;
 /** So many ids are kept in mind. A pool that is larger than that sends no more than 100 of them. */
 const KNOWN = 4000;

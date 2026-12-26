@@ -12,7 +12,7 @@ import { DataProvider } from "@/data/DataContext";
 import { VisualProvider } from "@/design/VisualContext";
 import { AmbientField } from "@/design/AmbientField";
 import { RootBoundary } from "@/design/RootBoundary";
-import { lazyRoute, lazyWithRetry, registerLoader } from "@/nav/usePrefetch";
+import { lazyRoute, registerLoader } from "@/nav/usePrefetch";
 import { NavTransitions } from "@/routes/NavTransitions";
 import { RouteAnnouncer } from "@/routes/RouteAnnouncer";
 import { RedirectTo } from "@/routes/RedirectTo";
@@ -71,13 +71,6 @@ const MEMPOOL = <MoneroMempool unlock={CONF_UNLOCK} />;
 registerLoader(`${R.MONERO}/thesis`, () => import("@/pages/monero/ThesisTab"));
 registerLoader(R.OPERATE_SUPERSTRESS, () => import("@/pages/operate/StressnetExplorerSection"));
 
-// v6.1.8 cold boot (app/src/coldboot/ColdBoot.tsx) — lazy so the splash costs
-// the entry chunk nothing; `fallback={null}` is also what makes
-// prerendering (renderToString, which never awaits a lazy import) resolve to
-// "nothing here" for this boundary rather than a "loading…"-shaped string
-// that would trip the prerenderer's own SUSPENDED_RE resolution loop.
-const ColdBoot = lazyWithRetry("ColdBoot", () => import("@/coldboot/ColdBoot"), "ColdBoot");
-
 const PAD40: React.CSSProperties = { padding: 40 };
 
 export interface AppProps {
@@ -96,14 +89,6 @@ export function App({ useFeed }: AppProps = {}) {
       <AmbientField />
       <NavTransitions />
       <DataProvider useFeed={useFeed}>
-        {/* v6.1.8 cold boot — INSIDE DataProvider: ColdBoot renders
-            <ColdBootConsole>, which reads useMoneroLive() and therefore
-            throws outside this provider (caught the hard way — see the
-            return notes). Sibling of <AmbientField/> is about z-order/DOM
-            position, not about which provider wraps it. */}
-        <React.Suspense fallback={null}>
-          <ColdBoot />
-        </React.Suspense>
         {/* D0745 — the route announcer is a SIBLING of <Routes>, not a
             descendant of any page. A live region has to be in the DOM BEFORE
             the text it announces changes; one that is created in the same
