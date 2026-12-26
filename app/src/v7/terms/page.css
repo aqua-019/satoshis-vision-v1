@@ -2,8 +2,8 @@
 
 @layer page {
 .p-terms { --hue: #FFCF8F; --hue2: #FFF0DC; }
-.p-terms h1.t { margin-top: 22px; max-width: 8ch; }
-.p-terms .lede { margin-top: 18px; max-width: 23ch; }
+.p-terms h1.t { margin-top: 22px; max-width: 4.56em; }
+.p-terms .lede { margin-top: 18px; max-width: 16em; }
 
 /* .sr-only is placed absolutely: without a box of its own in here it would make the whole shell taller,
    and a jump to a clause would push the navigation out of the window */

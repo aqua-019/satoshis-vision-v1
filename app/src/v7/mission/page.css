@@ -2,10 +2,10 @@
 
 @layer page {
 .p-mission { --hue: #7CF2A6; --hue2: #D9FFE6; }
-/* two lines in every face, so that nothing jumps when the site's own letters arrive */
+/* as many lines in every face, so that nothing jumps when the site's own letters arrive */
 .p-mission h1.t { margin-top: 22px; width: fit-content; white-space: nowrap; }
 .p-mission h1.t em { display: block; }
-.p-mission .lede { margin-top: 18px; max-width: 25ch; }
+.p-mission .lede { margin-top: 18px; max-width: 16em; }
 
 .p-mission .dcard { position: absolute; left: 28px; bottom: 26px; width: 270px; padding: 18px 20px; border-radius: 15px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
 .p-mission .dcard b { display: block; font: italic 500 25px/1.12 var(--voice); }
@@ -56,6 +56,7 @@
 .p-mission .who [data-operator-link="pending"] { padding-bottom: 2px; border-bottom: 1px dashed var(--line2); }
 
 @media (max-width: 900px) {
+  .p-mission .lede { max-width: 18em; }
   .p-mission .dcard { position: static; order: 6; width: auto; margin-top: 18px; }
   .p-mission :is(.reqs, .prom) { grid-template-columns: minmax(0, 1fr); }
   .p-mission :is(.say, .two2) { grid-template-columns: minmax(0, 1fr); gap: 26px; }

@@ -3,7 +3,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { dotg, useDrawing } from "@/stage/draw";
 import { R } from "../../../scripts/routes.mjs";
-import { COUNTED_BY, GENERATIONS } from "./facts";
+import type { COUNTED_BY, GENERATIONS } from "./facts";
 import count from "./requests.json";
 
 const KINDS = [
@@ -59,7 +59,7 @@ function Requests() {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export default function Below() {
+export default function Below(facts: { COUNTED_BY: typeof COUNTED_BY; GENERATIONS: typeof GENERATIONS }) {
   return (
     <>
       <section className="b" data-site-section="requests">
@@ -68,7 +68,7 @@ export default function Below() {
             <h2 className="t">{ALL.toLocaleString("en-US")} requests, <em>none to anyone else</em></h2>
             <p>We opened all {count.pages} pages of this version in a real browser and wrote down everything it asked for. A test does this again before every change.</p>
           </div>
-          <span className="src">Counted {day(count.day)} · <a href={COUNTED_BY}>the test ↗</a></span>
+          <span className="src">Counted {day(count.day)} · <a href={facts.COUNTED_BY}>the test ↗</a></span>
         </div>
         <Requests />
         <ul className="kd">
@@ -90,7 +90,7 @@ export default function Below() {
       <section className="b" data-site-section="generations">
         <div className="sh"><h2 className="t">The seventh <em>of its kind</em></h2></div>
         <ol className="gens">
-          {GENERATIONS.map((g) => (
+          {facts.GENERATIONS.map((g) => (
             <li key={g.no} className={g.no === 7 ? "now7" : undefined} data-fact={g.href && ""}>
               <b>{g.no}</b><p>{g.says}</p>
               {g.href ? <span className="src"><a href={g.href}>{g.day} ↗</a></span> : null}

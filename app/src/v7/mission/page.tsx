@@ -9,13 +9,17 @@ import * as React from "react";
 import { RootBoundary } from "@/design/RootBoundary";
 import { lazyWithRetry } from "@/nav/usePrefetch";
 import { Stage, useStage, type Place, type View } from "@/stage";
+import * as facts from "./facts";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
 /** So many the scene draws. */
 const CLOVERS = "1,602";
 
-/** The static file has all of it. A script of its own, so that the picture does not wait for it. */
+/**
+ * The static file has all of it. A script of its own, so that the picture does not wait for it. The facts come from
+ * here, because verify-stage takes every other script that holds a .ts file of this folder for the scene.
+ */
 const Below = lazyWithRetry("mission", () => import("./below"));
 
 /** The meadow. The lucky clover answers as far as its leaves reach, and no other one does. */
@@ -63,7 +67,7 @@ function Rest() {
   const [here] = React.useState(() => (typeof document === "undefined" ? "" : document.querySelector(".p-mission .wrap")?.innerHTML));
   return (
     <RootBoundary inline={() => <div dangerouslySetInnerHTML={{ __html: here || "<p>The rest of this page did not come. Please load it again.</p>" }} />}>
-      <React.Suspense fallback={<p className="mut">loading mission…</p>}><Below /></React.Suspense>
+      <React.Suspense fallback={<p className="mut">loading mission…</p>}><Below {...facts} /></React.Suspense>
     </RootBoundary>
   );
 }
