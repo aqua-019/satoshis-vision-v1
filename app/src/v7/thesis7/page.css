@@ -18,7 +18,7 @@
 }
 @media (max-aspect-ratio: 1/1) { .p-thesis7 .ftag { --x: var(--x2); --y: var(--y2); --a: calc(4 / 5); } }
 /* in some windows the third and the fourth would run under the card, and the second on the row of buttons: they end before it */
-@media not all and (max-aspect-ratio: 1/1) { .p-thesis7 .ftag:is(:nth-child(3), :nth-child(4)) { --r: 330px; } }
+@media not all and (max-aspect-ratio: 1/1) { .p-thesis7 .ftag:nth-child(3), .p-thesis7 .ftag:nth-child(4) { --r: 330px; } }
 .p-thesis7 .ftag:nth-child(2) { --b: calc(100cqh - 100% - 50px); }
 .p-thesis7 .ftag::before { content: ""; position: absolute; z-index: -1; inset: -11px -17px; border-radius: 20px; background: rgba(4, 4, 7, .8); filter: blur(11px); }
 .p-thesis7 .ftag:nth-child(-n+2) { text-align: right; }
