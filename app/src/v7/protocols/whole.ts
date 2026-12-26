@@ -5,7 +5,7 @@
  */
 import * as React from "react";
 import { getJSON } from "@/data/http";
-import { checkedAt as built } from "@/updates/snapshot/updates.json?protocols";
+import { checkedAt as built } from "@/updates/snapshot/updates.json?standing";
 import { isRow, linksOf, rows, str, toneOf, type Row, type Tone } from "./today";
 
 export interface Phase { readonly fork: string; readonly brings: string; readonly state: string; readonly next: boolean; readonly links: readonly string[] }

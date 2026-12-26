@@ -62,13 +62,18 @@ export function Versus({ label, left, right, rows }: { label: string; left: Reac
   );
 }
 
+/** Whether the engine draws here. It does not before the page stands, so that the static page and its first view agree. */
+export function useDraws(mark?: string): boolean {
+  const calm = useReducedMotion(), [draws, setDraws] = React.useState(false);
+  React.useEffect(() => setDraws(!quiet() && typeof WebGL2RenderingContext !== "undefined"), [calm, mark]);
+  return draws;
+}
 /**
  * A picture of figures. It stands only while it can show them: `data` is null when one of them has no number, or a number
  * beyond what it can draw. With other figures than its still it is drawn anew, and where nothing is drawn it steps back.
  */
 export function Picture<D>({ data, ...of }: Omit<Parameters<typeof Photo<D>>[0], "data"> & { data: D | null }) {
-  const calm = useReducedMotion(), mark = data === null ? "" : markOf(data), [draws, setDraws] = React.useState(false);
-  React.useEffect(() => setDraws(!quiet() && typeof WebGL2RenderingContext !== "undefined"), [calm, mark]);
+  const mark = data === null ? "" : markOf(data), draws = useDraws(mark);
   return data !== null && (draws || stillOf(of.id)?.data === mark) ? <Photo {...of} data={data} /> : null;
 }
 

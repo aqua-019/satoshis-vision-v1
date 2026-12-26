@@ -3,7 +3,7 @@
  * what lacks its form is left out, and a page then stands with the words that do not change.
  */
 import * as React from "react";
-import { useStanding } from "./standing";
+import { useCheckedAt, useStanding } from "./standing";
 
 export type Id = "fcmp" | "seraphis" | "jamtis" | "carrot" | "cuprate";
 export type Tone = "done" | "lean" | "open";
@@ -41,12 +41,12 @@ const protocol = (r: Row): Protocol | null => (str(r.id) && str(r.state) ? {
 export interface Five { readonly of: Partial<Record<Id, Protocol>>; readonly checkedAt: string }
 
 export function useFive(): Five {
-  const { value, checkedAt } = useStanding("protocols");
+  const value = useStanding("protocols"), checkedAt = useCheckedAt("protocols");
   return React.useMemo(() => ({ of: Object.fromEntries(rows(value, protocol).map((p) => [p.id, p])), checkedAt }), [value, checkedAt]);
 }
 
 export function useFork(): { fork: Fork | null; checkedAt: string } {
-  const { value, checkedAt } = useStanding("fork");
+  const value = useStanding("fork"), checkedAt = useCheckedAt("fork");
   return React.useMemo(() => ({ fork: isRow(value) && str(value.label) ? { set: value.set === true, label: str(value.label) } : null, checkedAt }), [value, checkedAt]);
 }
 

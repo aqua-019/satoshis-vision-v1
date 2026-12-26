@@ -48,8 +48,9 @@ export function Below({ children }: { children: React.ReactNode }) {
 /**
  * A step from one of the six to another changes only the end of the address, and the site keeps scroll and focus where they
  * are then (routes/useRouteChrome.ts). These are pages of their own, so a new one begins at its top. The way back is the
- * site's, but it only knows of a page what it heard when something scrolled there. So before a reader leaves, by whatever
- * way, it hears where the page stands, or a page that nobody had scrolled would come back at the place of the one after it.
+ * site's, but it only knows of a page what it heard when something scrolled there, and a page that nobody had scrolled would
+ * come back at the place of the one before it. So it hears where the page stands soon after it came, once the site listens
+ * again, and when a reader is about to leave. A step through the history itself cannot tell: the page is gone by then.
  */
 function useArrival() {
   const how = useNavigationType();
@@ -60,9 +61,9 @@ function useArrival() {
       for (const el of [document.scrollingElement, main]) if (el?.scrollTop) el.scrollTop = 0;
       if (document.activeElement !== main) main.focus({ preventScroll: true });
     }
-    const tell = () => void main.dispatchEvent(new Event("scroll")), leaves = ["click", "keydown", "popstate"];
+    const tell = () => void main.dispatchEvent(new Event("scroll")), leaves = ["click", "keydown"], soon = setTimeout(tell, 100);
     leaves.forEach((e) => window.addEventListener(e, tell, true));
-    return () => leaves.forEach((e) => window.removeEventListener(e, tell, true));
+    return () => { clearTimeout(soon); leaves.forEach((e) => window.removeEventListener(e, tell, true)); };
   }, []);
 }
 

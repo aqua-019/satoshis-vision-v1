@@ -158,6 +158,59 @@ async function letters() {
   R.ok(ran && moved.includes(is.hot) && moved.every((k) => k === is.hot || (k >= l.from && k < l.to)) && moved.length > 2 && same(is.big, is.all.slice(0, l.shown)) && !is.says && !errors.length, `jamtis: in motion a character changes by itself, the letters run to the new checksum, and nothing is read out${few([...errors, is.says].filter(Boolean))}`);
   await close();
 }
+/** The days since the first event of Seraphis, up to an instant. */
+const since = (iso) => Math.floor((Date.parse(iso) - Date.parse(FIXED.seraphis.start.day)) / 86_400_000);
+PAGES.seraphis = {
+  shows: (f) => {
+    const g = (name) => fig(f, 'seraphis', name), p = of(f, 'seraphis'), t = fig(f, 'jamtis', 'tiers');
+    return [
+      'Two parts live on.', p.state, `Split off in ${g('split').value}`, `It goes on by itself, ${g('lives-on').note}.`,
+      fig(f, 'fcmp', 'set').value, `${t.value} levels, ${t.note}`, fig(f, 'jamtis', 'length').value, `The rest${p.state.charAt(0).toLowerCase()}${p.state.slice(1)}`, `FCMP++ →${of(f, 'fcmp').state}`, `Jamtis →${of(f, 'jamtis').state}`,
+      p.now, ...p.figures.flatMap(all), ...cards(f, 'seraphis'), minute(f.checkedAt),
+    ];
+  },
+  links: (f) => [...of(f, 'seraphis').links, ...of(f, 'seraphis').figures.flatMap((x) => x.links)],
+  keys: [],
+  always: ['One plan.', 'FCMP++ and Jamtis both came out of it.', 'A picture of the plan, not of data.', 'New key images and proofs that could be swapped one by one.', 'Addresses made anew', 'every output on the chain', 'koe asks for funding to build a first version. Done by 22 Feb 2022.', 'jeffro256 notes that Seraphis itself is no longer planned.', 'A second Monero node, written in Rust.'],
+  // of kind 0 is a day: the plan has them up to its end, and after the split each of the two has its own
+  scene: { file: 'days', data: (f) => ({ to: since(f.checkedAt), at: Object.values(FIXED.seraphis).map((x) => since(x.day)) }), kind: 0, count: (f) => since(FIXED.seraphis.rest.day) + 1 + 2 * (since(f.checkedAt) - since(FIXED.seraphis.split.day)) },
+  also: days,
+};
+/** The days of Seraphis: the picture, its title and its words count the same ones, and the words stand clear of each other. */
+async function days() {
+  const look = (page) => page.evaluate(() => {
+    const card = document.querySelector('.v7 .sdays'), r = card.getBoundingClientRect(), box = (e) => e.getBoundingClientRect(), at = [...card.querySelectorAll('li')].map(box), img = card.querySelector('img'), sec = card.closest('section');
+    return {
+      title: sec.querySelector('h2').textContent, upTo: sec.querySelector('.sh time').dateTime, alt: img?.alt ?? '', drawn: !!img?.src.startsWith('data:'), events: card.querySelectorAll('li[data-fact]').length, h1: document.querySelector('h1').textContent,
+      over: at.flatMap((a, i) => at.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length, out: at.filter((a) => a.left < r.left - 1 || a.right > r.right + 1 || a.top < r.top - 1 || a.bottom > r.bottom + 1).length,
+    };
+  });
+  const bad = (it, upTo) => {
+    const n = thousands(since(it.upTo) + 1);
+    return [it.title !== `${n} days, day by day` && it.title, !it.alt.includes(`${n} dots`) && `the picture says "${it.alt}"`, (upTo ? it.upTo !== upTo : it.upTo > FACTS.checkedAt) && `up to ${it.upTo}`, it.over && `${it.over} words lie over others`, it.out && `${it.out} stand outside`].filter(Boolean);
+  };
+  const on = (page, facts) => page.waitForFunction((s) => document.querySelector('.v7').textContent.includes(s), minute(facts.checkedAt));
+  for (const width of [390, 1440, 1760]) {
+    const { page, close } = await open('seraphis', { width, facts: OTHER }), now = (await on(page, OTHER), await look(page)), was = bad(now);
+    R.ok(!was.length && now.events === 5, `seraphis at ${width}: where nothing is drawn, the title and the picture go up to the day of the still, ${now.upTo}, and five events stand clear of each other${few(was)}`);
+    await close();
+  }
+  const { page, close } = await open('seraphis', { facts: OTHER, calm: false });
+  await on(page, OTHER);
+  await page.locator('.v7 .sdays').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector('.v7 .sdays img')?.src.startsWith('data:'), null, { timeout: 45_000 }).catch(() => {});
+  const now = await look(page), was = bad(now, OTHER.checkedAt.slice(0, 10));
+  R.ok(!was.length && now.drawn, `seraphis: in motion they go up to the day of the check, ${now.upTo}, and the picture is drawn anew${few(was)}`);
+  await close();
+  // Jamtis goes on because the facts say so
+  const gone = structuredClone(OTHER);
+  fig(gone, 'seraphis', 'lives-on').value = 'Now the test network';
+  const two = await open('seraphis', { facts: gone });
+  await on(two.page, gone);
+  const then = await look(two.page);
+  R.ok(then.h1 === 'One plan. Two parts came out of it.' && !then.alt && then.events === 5 && !then.over, `seraphis: with facts in which Jamtis does not go on, the title says so, the picture of its days steps back and their words stay${few(then.h1 === 'One plan. Two parts came out of it.' ? [] : [then.h1])}`);
+  await two.close();
+}
 const IDS = Object.keys(PAGES).filter((id) => !only.length || only.includes(id));
 const address = (id) => (id === 'protocols' ? '/future/protocol' : `/future/protocol?p=${id}`);
 
@@ -189,9 +242,10 @@ async function open(id, { facts = null, whole = facts, pulse = null, calm = true
 const down = (page) => page.evaluate(async () => { for (const s of document.querySelectorAll('.v7 section.b')) { s.scrollIntoView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } });
 /** What a reader finds: words, links, pictures. */
 const read = (page) => page.evaluate(() => {
-  const v = document.querySelector('.v7'), words = (e) => e.textContent.replace(/\s+/g, ' ').trim();
+  const v = document.querySelector('.v7'), words = (e) => e.textContent.replace(/\s+/g, ' ').trim(), free = v.cloneNode(true);
+  free.querySelectorAll('[data-fact]').forEach((e) => e.remove());
   return {
-    text: words(v), h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')),
+    text: words(v), free: words(free), h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')),
     out: [...v.querySelectorAll('a[href^="http"]')].filter((a) => a.target !== '_blank' || a.rel !== 'noopener noreferrer').length,
     photos: Object.fromEntries([...v.querySelectorAll('[data-photo]')].map((i) => [i.dataset.photo, { src: i.src, alt: i.alt }])),
     empty: [...v.querySelectorAll('.card, .pin, li, td, th, h2, b, .chip')].filter((e) => !words(e) && !e.querySelector('img') && !e.closest('[aria-hidden="true"]')).map((e) => e.outerHTML.slice(0, 80)),
@@ -265,8 +319,9 @@ for (const id of IDS) {
   await page.waitForFunction((list) => { const t = document.querySelector('.v7').textContent.replace(/\s+/g, ' '); return list.every((s) => t.includes(s)); }, [...new Set(p.shows(OTHER).map(norm))], { timeout: 8000 }).catch(() => {});
   const it = await read(page), gone = lacking(it.text, p.shows(OTHER));
   R.ok(!gone.length, `${id}: all ${new Set(p.shows(OTHER)).size} things are the others${few(gone)}`);
-  // a word of the copy that the other facts hold too is no leftover: "Now " stands before each text, so its rest may be the same
-  const now = p.shows(OTHER).map(norm), old = [...new Set(p.shows(FACTS).map(norm))].filter((s) => s.length > 3 && !now.some((n) => n.includes(s)) && it.text.includes(s));
+  // a word of the copy that the other facts hold too is no leftover: "Now " stands before each text, so its rest may be the same.
+  // And a year of the copy may stand in the date of a fixed fact
+  const now = p.shows(OTHER).map(norm), old = [...new Set(p.shows(FACTS).map(norm))].filter((s) => s.length > 3 && !now.some((n) => n.includes(s)) && it.free.includes(s));
   R.ok(!old.length, `${id}: nothing of the copy is left${few(old)}`);
   const links = p.links(OTHER).filter((l) => !it.links.includes(l)), stay = p.links(FACTS).filter((l) => it.links.includes(l) && !Object.values(FIXED[id]).some((f) => f.href === l));
   R.ok(!links.length && !stay.length, `${id}: and so are their sources${few([...links, ...stay])}`);
@@ -294,10 +349,10 @@ for (const id of IDS) {
 
 R.group('§4 facts that lack something');
 for (const id of IDS) {
-  const p = PAGES[id], none = { ...OTHER, protocols: null, fork: null, stages: null, phases: null, decisions: null, changes: null }, less = structuredClone(OTHER);
+  const p = PAGES[id], none = { ...OTHER, protocols: [], fork: null, stages: null, phases: null, decisions: null, changes: null }, less = structuredClone(OTHER);
   less.protocols = less.protocols.filter((x) => x.id !== id);
   for (const x of less.protocols) x.figures = x.parts = x.tiers = x.links = [];
-  for (const [what, facts] of [['without its protocol, and the others without figures', less], ['with every key null', none]]) {
+  for (const [what, facts] of [['without its protocol, and the others without figures', less], ['with none of the five and every other key null', none]]) {
     const { page, wrong, close } = await open(id, { facts });
     await page.waitForFunction((s) => !document.querySelector('.v7').textContent.includes(s), of(FACTS, id === 'protocols' ? 'fcmp' : id).state).catch(() => {});
     await down(page);
@@ -337,9 +392,9 @@ for (const id of IDS.filter((i) => PAGES[i].keys.length)) {
 /* ── §6 the controls ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 R.group('§6 the controls, with reduced motion');
-for (const id of IDS.filter((i) => PAGES[i].presses)) {
-  const presses = PAGES[id].presses(FACTS);
-  for (const how of ['key', 'touch']) {
+for (const id of IDS) {
+  const presses = PAGES[id].presses?.(FACTS);
+  if (presses) for (const how of ['key', 'touch']) {
     const { page, wrong, close } = await open(id, { touch: how === 'touch', width: how === 'touch' ? 390 : 1440 }), bad = [];
     for (const [name, says] of presses) {
       const button = page.locator('.v7 .stage').getByRole('button', { name, exact: true });
@@ -364,10 +419,11 @@ for (const id of IDS) {
   const moves = await page.waitForSelector('.v7 .live canvas.on', { timeout: 30_000 }).then(() => true, () => false);
   const others = files.filter((f) => /-(scene|page)-/.test(f) && !f.startsWith(`${id}-`));
   R.ok(chunk.length === 1 && file.length === 1 && moves && files.includes(file[0]) && !others.length && !wrong.length, `${id}: a chunk for the page, one for the scene, which moves, and no other page's${few([...others, ...wrong])}`);
-  if (p.scene && file.length === 1) {
+  const [own] = p.scene ? built.filter((f) => new RegExp(`^${id}-${p.scene.file ?? 'scene'}-[\\w-]+\\.js$`).test(f)) : [];
+  if (own) {
     // the scene as it was built, laid out twice into a list of points; the text is for the page, whose own import() it uses
     const count = (data) => page.evaluate(`(async () => {
-      const s = (await import(${JSON.stringify(`/assets/${file[0]}`)})).default(), kinds = [], G = { n: 0, P: [], Q: [], C: [], K: [], L: [], T: [], pt(x, y, z, c, size, k = 0) { if (![x, y, z].every(Number.isFinite)) kinds.push('bad'); kinds.push(k); return this.n++; }, ln() {}, tri() {} };
+      const s = (await import(${JSON.stringify(`/assets/${own}`)})).default(), kinds = [], G = { n: 0, P: [], Q: [], C: [], K: [], L: [], T: [], pt(x, y, z, c, size, k = 0) { if (![x, y, z].every(Number.isFinite)) kinds.push('bad'); kinds.push(k); return this.n++; }, ln() {}, tri() {} };
       const run = s.build(G, ${JSON.stringify(data)}); if (run) for (const _ of run);
       return { n: kinds.filter((k) => k === ${p.scene.kind}).length, bad: kinds.includes('bad'), all: G.n, cap: s.cap };
     })()`);
