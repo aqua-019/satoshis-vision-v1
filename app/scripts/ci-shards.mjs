@@ -21,11 +21,13 @@
  *
  * The gates of the pages in folders (app/src/v7/<id>) are in no list: any file app/verify-p-<name>.mjs
  * runs in one more shard after these five, and in two or more when it takes longer than a shard may.
- * Such a file says how long it runs in CI, in a line of its own: `// ci-seconds: 40`.
+ * Such a file says how long it runs in CI, in a line of its own: `// ci-seconds: 40`. With them run the
+ * calls of verify-stage.mjs: one for the engine, and one for each folder.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FOLDERS } from './folders.mjs';
 
 export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
@@ -110,6 +112,12 @@ export const secondsOf = (source) => Number(/^\/\/ ci-seconds: (\d+)$/m.exec(sou
 export const pageGates = (files, read) => files.filter((f) => /^verify-p-.+\.mjs$/.test(f)).sort()
   .map((f) => ({ cmd: `node ${f}`, s: secondsOf(read(f)) }));
 
+/** What verify-stage takes in CI, in seconds: for the engine with the probe, and for one folder. */
+const ENGINE_S = 120, FOLDER_S = 45;
+
+/** It looks at the engine and at every folder, each in a call of its own. */
+export const stageGates = (ids) => ['engine', ...ids].map((id) => ({ cmd: `node verify-stage.mjs ${id}`, s: id === 'engine' ? ENGINE_S : FOLDER_S }));
+
 /** As few shards as hold them, the longest gate first into the shard with the most room. One that is above the limit has a shard to itself. */
 export function pack(gates) {
   const limit = Math.max(SHARD_LIMIT_S, ...gates.map((g) => g.s));
@@ -124,7 +132,7 @@ export function pack(gates) {
   }
 }
 
-export const PAGE_SHARDS = pack(pageGates(readdirSync(APP), (f) => readFileSync(join(APP, f), 'utf8')));
+export const PAGE_SHARDS = pack([...pageGates(readdirSync(APP), (f) => readFileSync(join(APP, f), 'utf8')), ...stageGates(FOLDERS.map((f) => f.id))]);
 
 /** All that CI runs, one list for each runner. */
 export const SHARDS = [...CI_SHARDS, ...PAGE_SHARDS.map((b) => b.cmds)];
