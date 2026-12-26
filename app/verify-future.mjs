@@ -569,20 +569,21 @@ part('§4 · which keys an answer has to have, each of its kind', async (ok) => 
 
 const { TABLES, checkUpdates } = createRequire(import.meta.url)(join(APP, '../api/_updates-core.js'));
 /**
- * A file that the site's server would let through, made from its own table. `most`: each list, text and number is as long or as high as that allows,
- * each text is one word, and the fork has a date. `one`: they are as short and as low, with one entry in a list. `none`: and with no entry and no word
- * where there may be none. Only the most of everything at once would be too large for it.
+ * A file that the site's server would let through, made from its own table. `most`: each list, text and number is as long or as high as that allows, with
+ * words of 58 letters, and the fork has a date. `one`: they are as short and as low, with one entry in a list. `none`: and with no entry and no word where
+ * there may be none. Only the most of everything at once would be too large for it.
  */
 const extreme = (size) => {
   const most = size === 'most', least = size === 'one' ? 1 : 0, used = new Map();
   let n = 0;
-  const say = (long) => `${(++n).toString(36).slice(-long || 9)}${'_as_a_name_in_the_code'.repeat(50)}`.slice(0, long);
+  const word = () => `${(++n).toString(36)}${'_as_a_name_in_the_code'.repeat(3)}`.slice(0, 58);
+  const say = (long) => (long < 10 ? (++n).toString(36).slice(-long || 9) : Array.from({ length: Math.ceil(long / 59) }, word).join(' ').slice(0, long));
   const next = (v) => { used.set(v, (used.get(v) ?? -1) + 1); return v[used.get(v) % v.length]; };
   const kinds = {
     object: ({ f }) => Object.fromEntries(Object.entries(f).map(([k, rule]) => [k, make(rule)])),
     list: ({ of, min, max }) => Array.from({ length: most ? max : Math.max(least, min) }, () => make(of)),
     map: ({ of }) => ({ channel: make(of) }),
-    string: ({ min, max }) => say(most ? max : Math.max(least, min)),
+    string: ({ min, max }) => (min || least || most ? say(most ? max : 1) : ''),
     number: ({ min, max }) => (most ? max : min),
     enum: ({ v }) => next(v),
     null: () => null,
@@ -594,8 +595,10 @@ const extreme = (size) => {
     channel: () => 'channel',
   };
   const make = (rule) => (kinds[rule.t] ?? (() => `name-${++n}`))(rule);
-  const file = make(TABLES[4]);
-  if (most) Object.assign(file.fork, { set: true, date: '2027-10-14', height: 3_600_000 });
+  const file = make(TABLES[4]), unset = 'No date set';
+  Object.assign(file.fork, most ? { set: true, date: '2027-10-14', height: 3_600_000, href: 'https://www.getmonero.org/2027/10/01/the-fork.html' } : { label: unset });
+  if (!most) for (const p of file.protocols) p.when = unset;
+  file.phases.forEach((p, i) => { p.fork = `v${100 + i}`; });
   return { ...file, checkedAt: NEWER.checkedAt, funding: file.funding.map((x) => ({ ...x, goal: x.goal || 1 })) };
 };
 
