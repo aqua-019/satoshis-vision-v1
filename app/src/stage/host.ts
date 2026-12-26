@@ -30,6 +30,8 @@ export interface Open {
   onFrame?: (v: View, place: Place) => void;
   make?: Make;
   busy?: boolean;
+  /** Its scene, built with these data and waiting until the old grains are gone. */
+  next?: { a: Act; data: unknown };
   /** Its scene failed: the still stays, and nothing is tried again. */
   spent?: boolean;
   dials?: Record<string, number>;
@@ -108,7 +110,7 @@ const settled = (el: HTMLElement) => new Promise<void>((done) => {
   }));
 });
 
-/** Engine and scene come once the stage is seen, and the new picture once the old one is gone. */
+/** Engine and scene come once the stage is seen. The picture is built while the old one falls apart, and stands once that is gone. */
 async function begin(r: Open): Promise<void> {
   if (r.busy || r.spent || dead) return;
   r.busy = true;
@@ -119,13 +121,18 @@ async function begin(r: Open): Promise<void> {
       r.make = (await fetchBoth(r.load))?.[1];
       if (!r.make) return;
     }
-    if (cur === r && own !== r && phase !== "apart") await enter(r);
+    if (cur === r && own !== r && !r.next) {
+      const data = window.__still?.data?.[r.id] ?? r.data, a = await engine!.act(r.make, data);
+      if (cur !== r || dead) return a.free();
+      r.next = { a, data };
+    }
+    if (r.next && phase !== "apart") enter(r);
   } catch (e) { fail(r, e); } finally { r.busy = false; }
 }
 
-async function enter(r: Open): Promise<void> {
-  const data = window.__still?.data?.[r.id] ?? r.data, a = await engine!.act(r.make!, data);
-  if (cur !== r || dead) return a.free();
+function enter(r: Open): void {
+  const { a, data } = r.next!;
+  r.next = undefined;
   act = a; own = r; turned = dials; t = a.scene.still; k = 0; last = -1;
   // out of the dark the grains build the picture; out of its still it goes on where the still is
   phase = window.__still ? "" : bare ? "build" : "settle"; bare = false;
@@ -134,7 +141,7 @@ async function enter(r: Open): Promise<void> {
   frame(0);
   cv!.classList.add("on");
   go();
-  if (r.data !== data && !window.__still) await a.again(r.data);
+  if (r.data !== data && !window.__still) a.again(r.data).catch((e) => fail(r, e));
 }
 
 const poseOf = (r: Open): Pose | undefined => { const s = stillOf(r.id); return s && (matchMedia(TALL).matches && s.tall ? s.tall : s.wide); };
@@ -200,6 +207,7 @@ function frame(dt: number): void {
 /** The old grains are gone. If the new scene is not there within two frames, its still stands meanwhile. */
 function landed(r: Open): void {
   halt(); act!.free(); act = own = null; phase = ""; bare = true;
+  if (r.next) return enter(r);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!bare || cur !== r) return;
     bare = false; cv!.classList.remove("on"); pose();
@@ -274,6 +282,7 @@ export function open(r: Open): () => void {
   cur = r; seen = false; q = steps(); slow = 0;
   dials = { ...r.dials, ...dials };
   let off = () => {};
+  // calls pose() before the next paint, and not sooner: only then has React given the page its refs for onFrame
   watch().observe(r.box);
   if (quiet()) drop();
   else {
@@ -288,9 +297,9 @@ export function open(r: Open): () => void {
     } else drop();
     off = observeDrawable(r.live, (on) => { seen = on; if (!on) return halt(); void begin(r); go(); });
   }
-  pose();
   return () => {
     off(); watch().unobserve(r.box);
+    r.next?.a.free(); r.next = undefined;
     if (cur !== r) return;
     flies = raf > 0 && cv!.getBoundingClientRect().bottom > 80;
     halt(); cur = null; r.dials = dials; dials = {};
