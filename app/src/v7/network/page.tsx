@@ -22,7 +22,7 @@ import { FACTS, GROWS, LIST, type Fact } from "./facts";
 import { useDial } from "./flat";
 import { foundBy, hueOf, shares, type Found, type Mark, type Names } from "./names";
 import { useReads, type Held } from "./reads";
-import { useStanding } from "./standing";
+import { useStanding } from "../standing";
 import { DASH, cents, coin, cut, limit, long, many, nano, nf, rate, si, size, spoken } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -172,13 +172,15 @@ function Now({ live }: { live: MoneroLive }) {
   const { status } = live, net = hasData(status.network), fork = useStanding("fork");
   const waiting = hasData(status.mempool) ? poolCount(live) : DASH, bytes = hasData(status.mempool) ? poolBytes(live) : null;
   const row = (name: string, value: string, under: string) => <li key={name}><span className="m">{name}</span><b>{value}</b><p>{under}</p></li>;
+  /** A figure that is not read any more says from when it is. */
+  const said = (k: FeedKey, words: string) => { const s = status[k]; return s.phase === "stale" ? `as of ${at(s.at)}` : words; };
   return (
     <ul className="now">
-      {row("Hashrate", net && live.blockTarget > 0 ? rate(live.difficulty / live.blockTarget) : DASH, "worked out, not measured")}
-      {row("Difficulty", net ? si(live.difficulty) : DASH, "changes with every block")}
-      {row("Waiting now", waiting === DASH ? `${DASH} payments` : many(waiting, "payment"), bytes === null ? DASH : size(bytes))}
-      {row("Payments ever", net ? nf(live.txCountTotal) : DASH, "")}
-      {row("The chain", net ? size(live.databaseSize) : DASH, "as this node keeps it")}
+      {row("Hashrate", net && live.blockTarget > 0 ? rate(live.difficulty / live.blockTarget) : DASH, said("network", "worked out, not measured"))}
+      {row("Difficulty", net ? si(live.difficulty) : DASH, said("network", "changes with every block"))}
+      {row("Waiting now", waiting === DASH ? `${DASH} payments` : many(waiting, "payment"), said("mempool", bytes === null ? DASH : size(bytes)))}
+      {row("Payments ever", net ? nf(live.txCountTotal) : DASH, said("network", ""))}
+      {row("The chain", net ? size(live.databaseSize) : DASH, said("network", "as this node keeps it"))}
       {row("Next upgrade", fork ? fork.label : DASH, "FCMP++")}
     </ul>
   );
@@ -242,7 +244,7 @@ const Finders = React.memo(function Finders({ day, names }: { day: readonly Blk[
         <h2 className="t">Who found <em>the last {blocks > 1 ? nf(blocks) : "blocks"}</em></h2>
         <p className="mut lead">A pool gets its name here only when the block proves it, or when the pool lists the block as its own. The mark shows which.</p>
         <ul className="mk">{MARKS.map(([m, t, p]) => <li key={m}><i className={m} /><b>{t}</b><p>{p}</p></li>)}</ul>
-        <p className="src more">Every block and its proof is on <a href={R.LIVE_MEMPOOL}>the Mempool page</a></p>
+        <p className="src more">Every block and its proof is on <a href={R.LIVE_MEMPOOL}>the Mempool page</a>{n && names.silent ? `. Names last read at ${at(names.at)}` : ""}</p>
       </div>
     </section>
   );
@@ -289,7 +291,7 @@ const Cost = React.memo(function Cost({ fees, floors, price, priced }: { fees: H
         <p className="mut lead">
           A payment of {bytes ? nf(bytes) : DASH} bytes, the average of the last {rows.length ? many(rows.length, "block") : "blocks"}, at the lowest fee{tx && n[0] * 2 > tx ? ", which is what most of them pay" : ""}. One grain is {GRAIN[grain] ?? many(grain, "payment")}.
         </p>
-        <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : `$${price.toFixed(2)}`} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}</p>
+        <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : `$${price.toFixed(2)}`} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}{fees.value && fees.silent ? `. Fees last read at ${at(fees.at)}` : ""}</p>
       </div>
       <div>
         <Fees n={n} none={why(fees, n.length > 0)} label={`Payments by the fee they paid: ${LEVELS.map(([name], i) => `${name} ${n.length ? nf(n[i]) : DASH}`).join(", ")}`} />
