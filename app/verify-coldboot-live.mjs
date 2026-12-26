@@ -1,38 +1,18 @@
 #!/usr/bin/env node
 /**
- * verify-coldboot-live.mjs — the cold-boot sweep's POSITIVE CONTROL.
+ * verify-coldboot-live.mjs — the POSITIVE CONTROL of every gate that switches the boot of Home off.
  *
  * ── WHY THIS IS ITS OWN GATE, AND WHY IT RUNS FIRST ───────────────────────
  *
- * Eleven gates in `verify:e2e` call `assertColdBootBypassed()`, which asserts
+ * Many gates in `verify:e2e` call `assertColdBootBypassed()`, which asserts
  * that `[data-coldboot]` is ABSENT. An absence passes for three reasons and
  * cannot tell them apart from the inside: the bypass worked, the selector is
- * dead, or the splash never rendered. Only a POSITIVE control separates them.
+ * dead, or Home has no boot any more. Only a POSITIVE control separates them,
+ * and if it fails, everything after it is uninterpretable. So it goes first,
+ * and it may never skip.
  *
- * That control used to live as §1 of verify-coldboot.mjs, which ran LAST.
- * Measured on that chain: 27 entries, verify-coldboot at index 27, eleven
- * dependent gates — ALL of them before it, none after. In an `&&` chain a
- * failure there aborts, but by then all eleven had already run and already
- * printed green. A failing run displayed eleven passing gates that proved
- * nothing.
- *
- * The ordering axis that matters is NOT "newest last". It is what depends on
- * what:
- *   - a LOAD-BEARING PRECONDITION goes first. Its failure SHOULD abort,
- *     because everything after it is uninterpretable. Fail-fast is free here:
- *     this gate is one navigation and one count.
- *   - FEATURE ASSERTIONS go last, where a failure masks nothing. That is
- *     verify-coldboot.mjs (§2-§6, §L) — the expensive, animation-dependent,
- *     flakiest sections.
- *
- * Both properties are real; conflating them into one decision is what put the
- * precondition in the wrong place.
- *
- * This also makes the dependency STRUCTURAL rather than documented.
- * verify-lib.mjs's COLD BOOT block warns that if this control is "deleted,
- * weakened, or allowed to skip", the preconditions become decoration. Prose
- * cannot enforce that. Position can: a failure or skip here aborts before any
- * dependent runs.
+ * What the boot does, how it is ended and what is given back is the subject of
+ * verify-coldboot.mjs. What it looks like is that of verify-boot-picture.mjs.
  */
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
@@ -41,10 +21,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   makeReporter, launchChromium, BASE,
-  coldBootOff, coldBootOffBrowser, assertColdBootBypassed,
-  COLDBOOT_SEL, COLDBOOT_DECIDED_SEL, COLDBOOT_FLAG, PHONE,
+  coldBootOff, assertColdBootBypassed,
+  COLDBOOT_SEL, COLDBOOT_DECIDED_SEL, COLDBOOT_FLAG,
 } from './verify-lib.mjs';
-import { CB_HOLD_MS } from './src/coldboot/gate.ts';
+import { PENDING_CLASS, RUNNING_CLASS } from './src/landing/boot/gate.ts';
 
 /** This file lives at app/, so its own directory IS the app root. Derived
  *  rather than assumed from process.cwd(), because `cd` drift has produced
@@ -356,25 +336,21 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     /(?:\bof\s+ROUTES\b|\bROUTES\s*\.\s*(?:map|forEach)\s*\()[\s\S]*/,
   ];
 
-  /* The ONE gate whose subject at `/` is the splash itself.
+  /* The gates whose subject at `/` is the boot itself.
    *
-   * verify-perf §3 counts rAF callbacks on a hidden tab. ColdBoot mounts on `/`
-   * and nowhere else (gate.ts:124), so `/` is the only route that has a loop to
-   * stop — which is why it measured 181 frames while /live/mempool and
-   * /live/markets measured 0. Installing the bypass there would set
-   * `__XMR_COLDBOOT__ = 'off'`, ColdBoot would never mount, and the assertion
-   * would report 0 frames for a page with no loop in it: a vacuous pass that
-   * also fakes its own break test (revert the fix under the bypass and you get
-   * 0 → 0, reading as "confirmed").
+   * verify-perf §3 counts rAF callbacks on a hidden tab, and only a page that
+   * boots has a loop to stop: with the bypass it would report 0 frames for a
+   * page with no loop in it. verify-boot-picture compares the boot with the
+   * mockup.
    *
    * A hand-maintained exemption list is exactly the rot this file warns about,
    * so this one is GUARDED RATHER THAN TRUSTED: the exempted gate must carry
-   * its own positive control asserting the splash is PRESENT before it counts.
-   * Delete that control and this assertion goes red, so the exemption cannot
-   * outlive the reason for it. verify-perf bypasses in every other section;
-   * only its §3 `/` context opts out. */
-  const SPLASH_IS_THE_SUBJECT = new Map([
+   * its own positive control asserting that the boot is PRESENT. Delete that
+   * control and this assertion goes red, so the exemption cannot outlive the
+   * reason for it. */
+  const BOOT_IS_THE_SUBJECT = new Map([
     ['verify-perf.mjs', /\[data-coldboot\]/],
+    ['verify-boot-picture.mjs', /\[data-coldboot\]/],
   ]);
 
   const reaching = [], bypassing = [], orphanReaching = [], missing = [], exempt = [];
@@ -384,8 +360,8 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     const raw = readFileSync(f, 'utf8');
     const src = decomment(raw);
     if (!REACHES_HOME.some((re) => re.test(src))) continue;
-    // A source-assertion gate that never opens a browser cannot render a
-    // splash, whatever route literals it holds.
+    // A source-assertion gate that never opens a browser cannot meet the
+    // boot, whatever route literals it holds.
     if (!/\b(?:chromium|webkit)\.launch\b|launchChromium\(|\blaunch\(\)/.test(src)) continue;
 
     reaching.push(f);
@@ -393,10 +369,10 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     const hasBypass = /coldBootOffBrowser\s*\(|coldBootOff\s*\(/.test(src);
     if (hasBypass) bypassing.push(f);
     if (!wired) { orphanReaching.push(f); continue; }
-    if (SPLASH_IS_THE_SUBJECT.has(f)) {
+    if (BOOT_IS_THE_SUBJECT.has(f)) {
       // Exempt ONLY while its own positive control is still in place.
-      if (SPLASH_IS_THE_SUBJECT.get(f).test(src)) { exempt.push(f); continue; }
-      missing.push(`${f} (exempt, but its splash-present control is GONE)`);
+      if (BOOT_IS_THE_SUBJECT.get(f).test(src)) { exempt.push(f); continue; }
+      missing.push(`${f} (exempt, but its control that the boot is there is GONE)`);
       continue;
     }
     if (!hasBypass) missing.push(f);
@@ -407,14 +383,14 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
   R.info(`ORPHANED (wired to neither npm nor CI) — recorded, not failed: ` +
          `${orphanReaching.length}${orphanReaching.length ? ' → ' + orphanReaching.join(', ') : ''}`);
 
-  R.info(`EXEMPT (splash is the subject; each guarded by its own positive control): ` +
+  R.info(`EXEMPT (the boot is the subject; each guarded by its own positive control): ` +
          `${exempt.length}${exempt.length ? ' → ' + exempt.join(', ') : ''}`);
 
   R.ok(missing.length === 0,
     `every WIRED /-reaching gate installs the cold-boot bypass ` +
     `(${reaching.length - orphanReaching.length} wired, ${exempt.length} exempt, ${missing.length} missing)`,
     missing.length
-      ? `NOT bypassing: ${missing.join(', ')} — each will measure the splash and report a ` +
+      ? `NOT bypassing: ${missing.join(', ')} — each will measure the boot and report a ` +
         `confident number about the wrong page state.`
       : '');
 
@@ -468,245 +444,134 @@ const cold = async (opts = {}) => {
 };
 
 
-/* ══ §1 · POSITIVE CONTROL — the splash actually appears ═════════════════ */
+/* ══ §1 · the boot is there to be switched off ═══════════════════════════ */
 R.group('── 1 · positive control: the bypass has something to bypass ──────');
-
-let splashIsReal = false;
+/** Whether Home has decided about its boot, how, and how many strips of a boot are there. */
+const decided = async (page) => {
+  await page.waitForSelector(COLDBOOT_DECIDED_SEL, { state: 'attached', timeout: 10_000 }).catch(() => {});
+  return page.evaluate(([boot, marker]) => ({
+    boots: document.querySelectorAll(boot).length,
+    said: document.querySelector(marker)?.getAttribute('data-coldboot-decided') ?? null,
+    page: document.querySelectorAll('.page-shell').length,
+  }), [COLDBOOT_SEL, COLDBOOT_DECIDED_SEL]);
+};
 {
   const { ctx, page } = await cold();
   await page.goto(BASE + '/', { waitUntil: 'load' });
-  /* BOUNDED WAIT before sampling. ColdBoot is React.lazy: at `load` the chunk
-   * has not resolved, `locator().count()` does not auto-wait, and §1 reported
-   * a confident HAZARD against an app that was correct. A false FAIL is the
-   * expensive direction — its message names a diagnosis and sends someone
-   * hunting a bug that does not exist. Both polarities survive: a genuine
-   * absence still reads 0 after the bound and the discriminator runs
-   * unchanged. */
-  await page.waitForSelector(COLDBOOT_SEL, { timeout: 10_000 }).catch(() => {});
-  const n = await page.locator(COLDBOOT_SEL).count();
-
-  /* DISTINGUISH THE TWO CAUSES rather than asserting the worse one.
-   *
-   *   UNBUILT   nothing cold-boot rendered at all — brief D's ColdBoot.tsx is
-   *             not landed. The thirteen preconditions are then correctly
-   *             asserting an absence that is GENUINELY TRUE. Blocked on an
-   *             unbuilt dependency, not a defect in the sweep.
-   *   HAZARD    cold-boot markup IS on the page but the root marker is not.
-   *             THIS is the vacuity this gate exists for: the splash renders,
-   *             the sweep cannot see it, and thirteen gates measure an overlay
-   *             while printing green.
-   *
-   * The console's own mount signal is the discriminator — a SEPARATE frozen
-   * attribute (console-scoped, for the leaf-size probe), never a rename of the
-   * root marker. Two attributes, two jobs. */
-  /* Sampled AFTER the same wait as `n` above. Sampling them at different
-   * instants is what let HAZARD fire on a correct app: the console's chunk
-   * can resolve a frame before the root's, so a stale pair reads
-   * root=0/console=1 and indicts the wrong thing. */
-  const consoleMounted = await page.locator('[data-coldboot-console]').count();
-
-  splashIsReal = R.ok(
-    n > 0,
-    `cold visit to / renders the splash (${COLDBOOT_SEL} present, count ${n})`,
-    n > 0 ? ''
-    : consoleMounted > 0
-      ? `HAZARD — the cold-boot console IS mounted ([data-coldboot-console] x${consoleMounted}) but the ` +
-        `splash ROOT carries no ${COLDBOOT_SEL}. The splash renders and the sweep is blind to it: all ` +
-        `thirteen assertColdBootBypassed() calls would pass while measuring an overlay. Put ` +
-        `${COLDBOOT_SEL} on the outermost splash element, spanning decrypt AND console phases.`
-      : `UNBUILT DEPENDENCY — no cold-boot markup on the page at all (brief D's ColdBoot.tsx not ` +
-        `landed). This is the expected state before that lands, NOT a defect in the sweep: the ` +
-        `thirteen preconditions are correctly asserting an absence that is genuinely true. This ` +
-        `assertion stays RED until the splash exists — a gate that went green on a tree without ` +
-        `the feature would be the vacuity we are guarding against, one level up.`,
-  );
-
-  /* The sweep's LIVENESS is a distinct fact from §1's verdict, so it gets its
-   * own counter instead of being folded into the failure above. */
-  if (!splashIsReal && consoleMounted === 0) {
-    R.skip('the 13 cold-boot preconditions are LIVE (assert something falsifiable)',
-      'blocked on an unbuilt dependency — ColdBoot.tsx (brief D) has not landed. They go live ' +
-      'automatically the moment the splash root carries the marker; no gate edit is required, ' +
-      'because the literal is declared once in verify-lib.mjs.');
-  }
+  const d = await decided(page);
+  R.ok(d.boots === 1 && d.said === 'boot',
+    `a first visit of / has a boot (${d.boots} × ${COLDBOOT_SEL}, decided "${d.said}")`,
+    d.said === null
+      ? `Home never said whether it boots (${COLDBOOT_DECIDED_SEL} is absent, ${d.page} page(s) in the document): its script did not run, or the marker has another name now.`
+      : d.said === 'rest'
+        ? 'Home decided to have none. In this browser that means no WebGL 2, reduced motion or saved data, or the rule in index.html is wrong.'
+        : `HAZARD — Home says that it boots, and ${COLDBOOT_SEL} is not there. Every assertColdBootBypassed() would pass while measuring the boot.`);
   await ctx.close();
 }
 
-/* Everything below measures the splash. If §1 failed there is no splash to
- * measure, and continuing would print a wall of green absences — the exact
- * shape of a gate that passes something it never checked. Stop instead. */
-/* ══ §1b · the bypass suppresses it ═════════════════════════════════════ */
+/* ══ §1b · the bypass switches it off ═══════════════════════════════════ */
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await coldBootOff(ctx);
   const page = await ctx.newPage();
   await page.goto(BASE + '/', { waitUntil: 'load' });
   await assertColdBootBypassed(page, R, `/ with ${COLDBOOT_FLAG}="off"`);
+  const d = await decided(page);
+  R.ok(d.said === 'rest', `/ with ${COLDBOOT_FLAG}="off": Home has decided it, so the absence is an answer (decided "${d.said}")`,
+    'the marker is absent: the page had not run when the boot was looked for');
   await ctx.close();
 }
 
-/* ══ §1c · v6.1.9 anti-flash floor — a LOAD-BEARING PRECONDITION ════════
+/* ══ §1c · the page under the boot — a LOAD-BEARING PRECONDITION ════════
  *
- * `index.html` stamps `cb-pending` on <html> before first paint when the splash
- * is going to run, and an inline rule hides #root behind an opaque floor until
- * ColdBoot releases it. That is a mechanism which, wired wrongly, hides the page
- * from gates that would still print green: `assertColdBootBypassed` asserts an
- * ABSENCE of splash markup and knows nothing about visibility, so if the floor
- * were applied on the bypassed path too, all fourteen gates that call it would
- * measure a `visibility:hidden` #root and none of them would say so.
+ * `index.html` stamps `cb-pending` on <html> before the first paint when Home
+ * will boot, and landing.css dims the page to next to nothing under it. Wired
+ * wrongly, that dims the page of gates that would still print green:
+ * `assertColdBootBypassed` knows nothing about opacity. So it is proven here
+ * that a page with the bypass, and a page that is not Home, never get it.
  *
- * That is why this lives HERE, in the gate that runs FIRST, rather than beside
- * the feature assertions at the end of the chain: its failure makes the rest of
- * the run uninterpretable, so failing fast is the cheap outcome. Three
- * navigations and three evaluates.
- *
- * The watchdog is pinned far out in every context below, so any removal these
- * observe is provably ColdBoot's rather than the timer's.
- *
- * `verify-cbpending.mjs` owns the STATIC half (the predicate parity truth table,
- * the colour, the removers). This is the runtime twin: that the mechanism does
- * on a real page what the source says it does. */
-R.group('── 1c · the anti-flash floor arms on /, and NOWHERE else ─────────');
+ * The watchdog is pinned far out in every context below, so what takes the
+ * class away is the page and not the timer. `verify-cbpending.mjs` owns the
+ * static half: that both copies of the rule agree, and who removes the class. */
+R.group('── 1c · the page is dimmed for a boot on /, and NOWHERE else ─────');
 {
-  const firstFrame = async (ctx) => ctx.addInitScript(() => {
-    window.__cbFirst = null;
-    /* How long frame zero actually held, measured from the pre-paint stamp to
-       the class being removed. Polled rather than observed, because a
-       MutationObserver installed this early can miss documentElement. */
-    window.__cbHeldMs = null;
-    let seen = false;
-    const iv = setInterval(() => {
-      const de = document.documentElement;
-      if (!de) return;
-      if (de.classList.contains('cb-pending')) { seen = true; return; }
-      if (seen && window.__cbHeldMs === null) {
-        const t0 = window.__xmriCbT0 ?? 0;
-        window.__cbHeldMs = Math.round(performance.now() - t0);
-        clearInterval(iv);
-      }
-    }, 10);
-    requestAnimationFrame(() => {
-      const root = document.getElementById('root');
-      window.__cbFirst = {
-        cls: document.documentElement.className,
-        vis: root ? getComputedStyle(root).visibility : null,
+  /** The parts of the page that a boot dims, and one that it must not touch. */
+  const seen = () => {
+    const parts = [...document.querySelectorAll('.topbar, .main > *, .hm > :not(.h-boot)')];
+    const dim = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
+    return { parts: parts.length, most: Math.max(...parts.filter((el) => !el.matches('.hm')).map(dim)), least: Math.min(...parts.map(dim)) };
+  };
+  const watch = async (ctx) => {
+    await ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 100000; });
+    await ctx.addInitScript(`(${(look) => {
+      window.__classes = [];
+      new MutationObserver(() => {
+        const now = document.documentElement?.className ?? '';
+        if (window.__classes.at(-1) !== now) window.__classes.push(now);
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      // The first frame that has something of the page in it.
+      const first = () => {
+        if (!document.querySelector('.main > *')) return requestAnimationFrame(first);
+        window.__first = { cls: document.documentElement.className, ...look() };
       };
-    });
-  });
-  const pin = async (ctx) => ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 100000; });
+      requestAnimationFrame(first);
+    }})(${seen})`);
+  };
+  const firstOf = (page) => page.waitForFunction(() => window.__first, null, { timeout: 10_000 }).then((h) => h.jsonValue()).catch(() => null);
+  const held = (page) => page.evaluate(() => window.__classes.filter((c) => /\bcb-/.test(c)));
 
-  /* 1c-1 · a cold visit to / — the floor is up at the FIRST PAINTED FRAME.
-   * Sampled in a rAF installed before any page script, not after settling: the
-   * claim is about the first frame, and a later read cannot distinguish "was
-   * never applied" from "applied and already released". */
+  /* 1c-1 · a first visit of / */
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await pin(ctx); await firstFrame(ctx);
+    await watch(ctx);
     const page = await ctx.newPage();
     await page.goto(BASE + '/', { waitUntil: 'load' });
-    const f = await page.waitForFunction(() => window.__cbFirst, { timeout: 10_000 })
-      .then((h) => h.jsonValue()).catch(() => null);
-    R.ok(f !== null, 'precondition: the first-frame probe reported (cold /)',
-      f === null ? 'the rAF never ran, so nothing below has a sample to judge' : '');
-    if (f) {
-      R.ok(f.cls.includes('cb-pending') && f.vis === 'hidden',
-        `cold /: at the first painted frame <html> carries cb-pending and #root computes visibility:hidden (class "${f.cls}", visibility ${f.vis})`,
-        'The floor is not in effect at first paint, so the prerendered Main Home paints before the splash ' +
-        'covers it — the flash this mechanism exists to remove.');
-    }
-
-    /* …and it is RELEASED, by ColdBoot, provably not by the watchdog. */
-    const released = await page.waitForFunction(
-      () => !document.documentElement.classList.contains('cb-pending'), { timeout: 8000 },
-    ).then(() => true).catch(() => false);
-    R.ok(released,
-      'cold /: the floor is released within 8s while the boot watchdog is pinned at 100s — so ColdBoot released it, not the timer',
-      released ? '' :
-        'The class survived 8s and the watchdog cannot fire for 100s. ColdBoot is not releasing it on mount, ' +
-        'and in production only the 10s watchdog would rescue the page.');
-    const splashUp = await page.locator(COLDBOOT_SEL).count();
-    R.ok(splashUp > 0,
-      `cold /: …and the splash is present at that moment (${splashUp}) — the floor was handed to a real overlay, not simply dropped`);
-
-    /* THE BEAT ITSELF. verify-coldboot zeroes the hold in every one of its
-     * contexts (its subject is the sequence, not the beat), so if it were not
-     * asserted here it would be asserted nowhere and could silently become 0. */
-    const heldMs = await page.evaluate(() => window.__cbHeldMs ?? null);
-    R.ok(heldMs !== null && heldMs >= CB_HOLD_MS * 0.9,
-      `cold /: frame zero HELD for ${heldMs}ms before lifting (declared ${CB_HOLD_MS}ms, allow 10% for timer slack)`,
-      heldMs === null
-        ? 'the probe never observed a release, so there is no duration to judge'
-        : `the floor lifted after ${heldMs}ms against a declared ${CB_HOLD_MS}ms. The beat is the feature — ` +
-          'without it the floor ends whenever React mounts, measured 212-1017ms unthrottled.');
-
-    /* …and content is really there once it lifts. `visibility:hidden` makes
-     * innerText read "" — which is how a too-early sample can report an empty
-     * page and blame the app. Assert the settled state explicitly. */
-    const settled = await page.evaluate(() => ({
-      vis: getComputedStyle(document.getElementById('root')).visibility,
-      len: (document.getElementById('root')?.innerText || '').trim().length,
-    }));
-    R.ok(settled.vis === 'visible' && settled.len > 200,
-      `cold /: after the beat #root is visible with real content (${settled.len} chars, visibility ${settled.vis})`,
-      'the floor lifted but the page behind it is empty or still hidden');
+    const f = await firstOf(page);
+    R.ok(f !== null && f.cls.includes(PENDING_CLASS) && f.parts > 1 && f.most < 0.01,
+      `first visit of /: in its first frame the page is dimmed (class "${f?.cls}", ${f?.parts} parts, opacity at most ${f?.most})`,
+      'the page is painted before its boot covers it');
+    const taken = await page.waitForFunction(([pending, running]) => {
+      const c = document.documentElement.classList;
+      return !c.contains(pending) && c.contains(running);
+    }, [PENDING_CLASS, RUNNING_CLASS], { timeout: 8000 }).then(() => true).catch(() => false);
+    R.ok(taken && (await page.locator(COLDBOOT_SEL).count()) === 1,
+      'first visit of /: the page takes the boot over, long before the watchdog could',
+      `classes: ${JSON.stringify(await held(page))}`);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction((running) => !document.documentElement.classList.contains(running), RUNNING_CLASS, { timeout: 8000 }).catch(() => {});
+    const after = await page.evaluate(`({ ...(${seen})(), cls: document.documentElement.className, text: document.querySelector('.page-shell').innerText.trim().length })`);
+    R.ok(after.least === 1 && after.text > 200 && !/\bcb-/.test(after.cls),
+      `first visit of /: once it is over the page is there, whole (${after.text} characters, opacity ${after.least})`,
+      `class "${after.cls}"`);
     await ctx.close();
   }
 
-  /* 1c-2 · the BYPASSED path. This is the assertion protecting the other
-   * fourteen gates: with the flag off the predicate must return false and the
-   * floor must never be applied at all — not applied-then-removed, which would
-   * still flash. */
-  {
+  /* 1c-2 · with the bypass, and 1c-3 · another page. The assertions that protect every other gate. */
+  for (const [label, path, bypass] of [[`/ with ${COLDBOOT_FLAG}="off"`, '/', true], ['a first visit of /live/mempool', '/live/mempool', false]]) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await pin(ctx); await coldBootOff(ctx); await firstFrame(ctx);
+    await watch(ctx);
+    if (bypass) await coldBootOff(ctx);
     const page = await ctx.newPage();
-    await page.goto(BASE + '/', { waitUntil: 'load' });
-    const f = await page.waitForFunction(() => window.__cbFirst, { timeout: 10_000 })
-      .then((h) => h.jsonValue()).catch(() => null);
-    R.ok(f !== null, `precondition: the first-frame probe reported (/ with ${COLDBOOT_FLAG}="off")`,
-      f === null ? 'no sample — the assertion below would have nothing to judge' : '');
-    if (f) {
-      R.ok(!f.cls.includes('cb-pending') && f.vis === 'visible',
-        `/ with ${COLDBOOT_FLAG}="off": the floor is never applied and #root is visible at the first frame (class "${f.cls}", visibility ${f.vis})`,
-        'With the bypass on, the pre-paint predicate must return false. If it applies the floor anyway, every ' +
-        'gate calling assertColdBootBypassed() measures a hidden #root — fourteen of them, all still green, ' +
-        'because that helper asserts an absence of splash markup and never looks at visibility.');
-    }
-    const stillAbsent = await page.evaluate(() => document.documentElement.classList.contains('cb-pending'));
-    R.ok(!stillAbsent, `/ with ${COLDBOOT_FLAG}="off": …and still absent after settling (not applied-then-removed)`);
-
-    /* SELF-CHECK — the rule must actually be present in this build, or every
-     * "visible" reading above is satisfied by a missing stylesheet. */
-    const sc = await page.evaluate(() => {
-      const r = document.getElementById('root');
-      document.documentElement.classList.add('cb-pending');
-      const hidden = getComputedStyle(r).visibility;
-      document.documentElement.classList.remove('cb-pending');
-      return { hidden, restored: getComputedStyle(r).visibility };
-    });
-    R.ok(sc.hidden === 'hidden' && sc.restored === 'visible',
-      `SELF-CHECK: adding cb-pending by hand hides #root and removing it restores it (${sc.hidden} -> ${sc.restored}) — proves the shipped rule exists, so "visible" above is an observation rather than a missing stylesheet`,
-      'The class had no effect. Every "the floor is absent" assertion here would pass on a build where the ' +
-      'anti-flash CSS never shipped at all.');
-    await ctx.close();
-  }
-
-  /* 1c-3 · a NON-HOME route, cold. The predicate's other false branch, at
-   * runtime — the twin of verify-cbpending's truth table. */
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await pin(ctx); await firstFrame(ctx);
-    const page = await ctx.newPage();
-    await page.goto(BASE + '/live/mempool', { waitUntil: 'load' });
-    const f = await page.waitForFunction(() => window.__cbFirst, { timeout: 10_000 })
-      .then((h) => h.jsonValue()).catch(() => null);
-    R.ok(f !== null, 'precondition: the first-frame probe reported (cold /live/mempool)',
-      f === null ? 'no sample to judge' : '');
-    if (f) {
-      R.ok(!f.cls.includes('cb-pending') && f.vis === 'visible',
-        `cold /live/mempool: the floor is never applied off Home (class "${f.cls}", visibility ${f.vis})`,
-        'location.pathname !== "/" must short-circuit the pre-paint predicate. Applying the floor on a route ' +
-        'whose splash never mounts leaves that route hidden until the watchdog fires.');
+    await page.goto(BASE + path, { waitUntil: 'load' });
+    const f = await firstOf(page);
+    if (bypass) await decided(page);
+    const ever = await held(page);
+    R.ok(f !== null && f.least === 1 && ever.length === 0,
+      `${label}: the page is there in its first frame, and neither class was ever set (${f?.parts} parts, opacity ${f?.least})`,
+      `first frame ${JSON.stringify(f)}, classes with cb- in them: ${JSON.stringify(ever)}`);
+    if (bypass) {
+      const control = await page.evaluate(`(() => {
+        const c = document.documentElement.classList, look = ${seen};
+        c.add('${PENDING_CLASS}');
+        const dimmed = look();
+        c.remove('${PENDING_CLASS}');
+        return { dimmed: dimmed.most, back: look().least };
+      })()`);
+      await page.waitForFunction(() => window.__classes.length > 0, null, { timeout: 2000 }).catch(() => {});
+      const noticed = await page.evaluate(() => window.__classes.length);
+      R.ok(control.dimmed < 0.01 && control.back === 1 && noticed > 0,
+        `CONTROL: the class set by hand dims the page (${control.dimmed}) and is noticed, taken away it is gone (${control.back})`,
+        'the rule or the observer is not there, so the line above says nothing');
     }
     await ctx.close();
   }
@@ -714,18 +579,7 @@ R.group('── 1c · the anti-flash floor arms on /, and NOWHERE else ───
 
 await browser.close();
 
-/* ── THIS GATE MUST NEVER REPORT A SKIP ──────────────────────────────────
- * A skip in the one gate eleven others depend on is the most expensive skip
- * in the suite: the four-counter discipline means it surfaces as neither a
- * pass nor a failure, so the dependents would run against an unproven
- * control while nothing anywhere went red. That is precisely the blind spot
- * the counters exist to remove, appearing in the gate that guards the rest.
- * Assert a verdict was actually produced. */
-R.ok(_skips === 0,
-  `this gate produced a verdict for every check — 0 skips (got ${_skips})`,
-  _skips > 0
-    ? `${_skips} skip(s). A skip HERE is the most expensive skip in the suite: eleven gates ` +
-      `assert an absence that only this control makes meaningful, and a skip is neither a pass ` +
-      `nor a failure, so they would run against an unproven control with nothing red anywhere.`
-    : '');
+/* A skip is neither a pass nor a failure: the gates that depend on this one
+ * would run against an unproven control with nothing red anywhere. */
+R.ok(_skips === 0, `this gate produced a verdict for every check — 0 skips (got ${_skips})`);
 process.exit(R.finish());

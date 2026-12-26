@@ -483,7 +483,7 @@ part('§2 · what only this page loads', async (ok) => {
   for (const path of ['/', '/future/protocol?p=fcmp', '/operate/superstress']) await visit({ path }, async (page, seen) => {
     await page.waitForLoadState('load');
     const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || a.includes('src=upgrade'));
-    ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts (${got})`);
+    ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts${path === '/' ? ' before a reader comes to its doors' : ''} (${got})`);
   });
 });
 
@@ -611,6 +611,8 @@ const extreme = (size) => {
   Object.assign(file.fork, most ? { set: true, date: '2027-10-14', height: 3_600_000, href: 'https://www.getmonero.org/2027/10/01/the-fork.html' } : { label: unset });
   if (!most) for (const p of file.protocols) p.when = unset;
   file.phases.forEach((p, i) => { p.fork = `v${100 + i}`; });
+  // the list has room for more versions than there are names for them
+  file.versions = file.versions.slice(0, TABLES[4].f.versions.of.f.id.v.length).map((x, i) => ({ ...x, value: `0.18.5.${i}` }));
   return { ...file, checkedAt: NEWER.checkedAt, funding: file.funding.map((x) => ({ ...x, goal: x.goal || 1 })) };
 };
 
@@ -1373,7 +1375,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ['src/pages/monero/OutlookTab.tsx', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)",'],
     ['src/pages/monero/OutlookTab.tsx', '{ d: "2026 – 2028", t: "Seraphis & Jamtis", c: "var(--p-50)",'],
     ['src/data/timeline.ts', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Hard Fork", c: "monero",'],
-    ['src/pages/home/passages.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
+    ['src/landing/names.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
   ].map(([path, text]) => ({ path, text }));
   const missed = OLD.filter((old) => !monthsIn([old], THEN).length).map((old) => `${old.path}: ${old.text}`);
   ok(!missed.length, `each of the ${OLD.length} old texts is found (${missed})`);

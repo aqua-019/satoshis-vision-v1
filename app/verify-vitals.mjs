@@ -44,6 +44,7 @@ import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_
  * uses, and for the same reason: keys that are string literals drift away
  * from the route table silently — see the note above ROUTES below. */
 import { R as RT } from './scripts/routes.mjs';
+import { serve, world as homeWorld } from './verify-home-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -409,8 +410,9 @@ const CPU_PROBE = () => {
 };
 
 const { browser } = await launchChromium();
-// v6.1.8: `/` is a budgeted route. An LCP measured against the splash is a
-// number about the wrong page. See verify-lib.mjs's COLD BOOT block.
+// `/` is a budgeted route, and the table is about the page itself. Home WITH its
+// boot is measured by itself further down, and for that the plain factory stays.
+const newBareContext = browser.newContext.bind(browser);
 await coldBootOffBrowser(browser);
 
 /* Feature-detect once, before claiming anything. */
@@ -456,9 +458,7 @@ async function measure(route) {
   // ORDER IS LOAD-BEARING. LCP keeps updating until the first user input, so
   // it must be read BEFORE any interaction. Interacting first truncates LCP
   // into a number that improves whenever the harness gets faster.
-  // v6.1.8 PRECONDITION. The splash IS a large paint: an LCP measured
-  // against it is an LCP for the wrong element and can pass a budget the
-  // real Home would miss.
+  // PRECONDITION. This row is Home without its boot.
   if (route === RT.HOME) await assertColdBootBypassed(page, R, route);
 
   const load = await page.evaluate(() => ({
@@ -779,6 +779,78 @@ if (!MEASURE_ONLY && ASSERT && INTERACTION_BUDGET_MS > 0) {
         ? `every route with an interaction was declined (${declinedNames.join(', ')}), so every latency sample was measured on a runner this gate has already called unverifiable`
         : 'no route produced a measurable interaction sample');
   }
+}
+
+/* ── Home with its boot ──────────────────────────────────────────────────────
+ * The table opens Home without it. A first visit has it, and the page that lies
+ * under it keeps the same limits. Besides, while the storm is made no task may
+ * hold the page up for more than 50 ms, and its frames have to come fast enough
+ * to be seen as a movement. The device is the table's, once with its own screen
+ * and once with a desk's, which gets four times the grains.
+ *
+ * Read when the boot has ended by itself: a page that only comes into sight
+ * behind its boot has its largest paint some eight seconds late, and three
+ * seconds after `load` nothing of that would show. */
+const BOOT_TASK_MS = 50;
+const BOOT_FPS = 30;
+
+async function measureBoot(width, height, deviceScaleFactor) {
+  const ctx = await newBareContext({ viewport: { width, height }, deviceScaleFactor });
+  await ctx.addInitScript(PROBE);
+  // the time of each frame that the storm has drawn, and with how many grains
+  await ctx.addInitScript(() => {
+    const at = (window.__FRAMES__ = []);
+    let n = -1;
+    const look = () => {
+      const s = window.__XMR_STAGE__;
+      if (s?.phase === 'boot' && s.frames !== n) { n = s.frames; at.push(performance.now()); at.grains = s.grains || at.grains; }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await serve(ctx, homeWorld(), MOCK_LATENCY_MS);
+  const page = await ctx.newPage();
+  await throttle(ctx, page);
+  await page.goto(base + RT.HOME, { waitUntil: 'load' });
+  const ended = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'rest', null, { timeout: 60_000 }).then(() => true).catch(() => false);
+  const got = await page.evaluate(() => ({ ...window.__V__, at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__XMR_STAGE__?.sharp }));
+  const cpuMs = await page.evaluate(CPU_PROBE);
+  await ctx.close();
+  if (!ended || !got.made || got.at.length < 2) return null;
+  const [from, to] = got.made;
+  return {
+    lcp: got.lcp, lcpEl: got.lcpEl, cpuMs, made: to - from, grains: got.grains, sharp: got.sharp,
+    blockingMs: got.lt.filter(([start]) => start >= got.fcp).reduce((n, [, dur]) => n + Math.max(0, dur - 50), 0),
+    longest: Math.max(0, ...got.lt.filter(([start, dur]) => start < to && start + dur > from).map(([, dur]) => dur)),
+    fps: ((got.at.length - 1) * 1000) / (got.at.at(-1) - got.at[0]),
+  };
+}
+
+R.info('');
+R.info(`Home with its boot, until it has ended by itself · up to ${RUNS} run(s) at each width`);
+for (const [width, height, dpr] of [[PHONE.width, PHONE.height, PHONE.deviceScaleFactor], [1440, 900, 1]]) {
+  const runs = [], name = `${RT.HOME} with its boot at ${width}px`, b = BUDGETS[RT.HOME];
+  /* A run takes a quarter of a minute. Once most of the runs stand on the same side of every
+     limit the median does too, whatever a last one would say, so that one is not made. */
+  const within = { lcp: (x) => x <= b.lcpMs, blockingMs: (x) => x <= b.blockingMs, longest: (x) => x <= BOOT_TASK_MS, fps: (x) => x >= BOOT_FPS };
+  const decided = () => ASSERT && !MEASURE_ONLY && runs.every(Boolean) && Object.entries(within).every(([k, ok]) => [true, false].some((side) => runs.filter((r) => ok(r[k]) === side).length > RUNS / 2));
+  while (runs.length < RUNS && !decided()) runs.push(await measureBoot(width, height, dpr));
+  if (!R.ok(runs.every(Boolean), `${name} · it ran, and ended by itself, ${runs.length} times`)) continue;
+  const of = (k) => runs.map((r) => r[k]), all = (k, n = 0) => of(k).map((x) => x.toFixed(n)).join(', ');
+  const [lcp, blocking, longest, fps, cpu] = ['lcp', 'blockingMs', 'longest', 'fps', 'cpuMs'].map((k) => median(of(k)));
+  results[`${name}`] = { lcpMs: lcp, blockingMs: blocking, longestTaskWhileMadeMs: longest, fps, madeMs: median(of('made')), runs: runs.length };
+  R.info(`${name} · largest paint ${all('lcp')} ms (${runs[0].lcpEl}) · blocking ${all('blockingMs')} ms · made in ${all('made')} ms, longest task meanwhile ${all('longest')} ms`);
+  R.info(`  ${all('fps', 1)} frames a second, in the last with ${runs.map((r) => `${Math.round(r.grains / 1000)}k`).join(', ')} grains, and ${all('sharp', 2)} as sharp · cpu probe ${cpu.toFixed(0)} ms`);
+  if (MEASURE_ONLY || !ASSERT) continue;
+  const spread = Math.max(...of('lcp')) / Math.min(...of('lcp'));
+  if (spread > LCP_SPREAD_UNSTABLE || cpu > CPU_REF_MS * CPU_INCONCLUSIVE_RATIO) {
+    R.skip(`${name} · its four limits`, `NOT JUDGED — the machine moved between the runs (spread ${((spread - 1) * 100).toFixed(1)}%, cpu probe ${(cpu / CPU_REF_MS).toFixed(2)}x)`);
+    continue;
+  }
+  R.ok(within.lcp(lcp), `${name} · median LCP ${lcp.toFixed(0)}ms ≤ ${b.lcpMs}ms`);
+  R.ok(within.blockingMs(blocking), `${name} · median blocking ${blocking.toFixed(0)}ms ≤ ${b.blockingMs}ms`);
+  R.ok(within.longest(longest), `${name} · while the storm is made no task takes longer than ${BOOT_TASK_MS}ms (${longest.toFixed(0)}ms)`);
+  R.ok(within.fps(fps), `${name} · ${fps.toFixed(1)} frames a second ≥ ${BOOT_FPS}`);
 }
 
 if (inconclusive) {

@@ -8,7 +8,7 @@
  *   • the mempool page, while it had views, chose one with
  *     `setParams({ v: it.id })`. The OBJECT form of react-router's setter
  *     REPLACES the whole query string, so switching views silently dropped
- *     `?block=<height>` — the deep link the HomePage block ribbon hands out.
+ *     `?block=<height>` — the deep link that the old Home's block ribbon handed out.
  *     The same file already used the functional form elsewhere
  *     (`(prev) => new URLSearchParams(prev)`), so one page held both idioms
  *     and only one of them was correct.

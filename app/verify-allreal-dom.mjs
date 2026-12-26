@@ -284,7 +284,7 @@ async function newPage(opts) {
   /** What each page's own content brings with it. The footer belongs to the shell
    *  and prints its figure while the page is still a lazy chunk on its way, so a
    *  read that waits for the footer alone finds no page on a slow machine. */
-  const BODY = { home: '.stat', network: '[data-panel-key="mempool"]', auction: '.stat' };
+  const BODY = { home: '[data-hm="pool"]', network: '[data-panel-key="mempool"]', auction: '.stat' };
   const tabs = {}, answered = {};
   for (const id of Object.keys(PATHS)) {
     const t = tabs[id] = await newPage({ viewport: { width: 1440, height: 900 } });
@@ -306,7 +306,7 @@ async function newPage(opts) {
     const tile = q('.stat').find((e) => /^mempool( depth)?$/i.test(txt(e.querySelector('.lbl'))));
     const main = txt(document.querySelector('main'));
     return {
-      tile: txt(tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
+      tile: txt(document.querySelector('[data-hm="pool"]') ?? tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
       footer: txt(q('.footer-tele > span').find((e) => /^MEMPOOL/.test(e.textContent))), depth: kv('Mempool depth'), txPool: kv('Tx pool'),
       panel: txt(q('.panel-h').find((e) => /^Mempool size/i.test(txt(e)))).match(/(\d+ tx now|—)$/)?.[1] ?? '(missing)', caption: main.match(/Over \d+(?: of \d+)? mempool tx/)?.[0] ?? '(missing)',
       backlog: main.match(/Right now: ([\d.]+ blocks deep \([^)]*\))/)?.[1] ?? '(none)',
@@ -343,7 +343,7 @@ async function newPage(opts) {
   // 412 waiting, 100 sent, 300 fit in the next block.
   const weight = sum(ROWS.map((r) => r.size));
   let v = await show(pool(412, { fit: 300 }), { load: true, until: { ...everywhere(412), network: /412Depth is mempool bytes/ } });
-  same('[cut] Home tile', v.home.tile, '412 tx');
+  same('[cut] Home, the pool', v.home.tile, '412 tx');
   for (const id of Object.keys(PATHS)) same(`[cut] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 412');
   same('[cut] rail depth on /live/network', v.network.depth, '412 tx');
   same('[cut] rail "Tx pool" on /live/network', v.network.txPool, `412 · ${kb(weight)}`);
@@ -380,7 +380,7 @@ async function newPage(opts) {
   letGo(); later = null;
   v = await show(NO_LIST, { polls: 2, until: { ...everywhere('—'), network: /no list from any node/ } });
   ok(lies(v).length === 0, `E: [no list] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
-  same('[no list] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.tileSub, v.network.panel, v.auction.tile].join(' | '), '— | — | — | — | — tx');
+  same('[no list] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.tileSub, v.network.panel, v.auction.tile].join(' | '), '— tx | — | — | — | — tx');
   same('[no list] Network prints no backlog', v.network.backlog, '(none)');
   same('[no list] footer and rail', [v.home.footer, v.network.depth, v.network.txPool].join(' | '), 'MEMPOOL — | — | —');
   const notes = v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? [];
@@ -390,7 +390,7 @@ async function newPage(opts) {
   // weight, and a dash for whatever would have to be worked out from the part.
   const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };
   v = await show(part, { load: true, until: { ...everywhere(2500), network: /2500Depth is mempool bytes/ } });
-  same('[part] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '2500 tx | 2500 tx | 2500 tx now | 2500 tx');
+  same('[part] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '2,500 tx | 2500 tx | 2500 tx now | 2500 tx');
   for (const id of Object.keys(PATHS)) same(`[part] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 2500');
   same("[part] Network backlog, from the node's own weight", v.network.backlog, `${(4_250_000 / 600000).toFixed(2)} blocks deep (${kb(4_250_000)})`);
   v = await show({ ...part, tx_count: 2501, bytes_total: null }, { until: everywhere(2501) });

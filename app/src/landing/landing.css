@@ -636,7 +636,7 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   translate: 0 var(--degraded-h, 44px);
 }
 .hm:is(.degraded-banner ~ * *) .h-cue {
-  visibility: hidden;
+  display: none;
 }
 
 /* ---------- below it ---------- */
@@ -1225,6 +1225,15 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   }
 }
 @media (max-width: 479px) {
+  /* one name to a line: room for the six that the site reads from, before they are known */
+  .hm .h-hosts {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 121px;
+  }
+  /* the site's banner has four or five lines here: the name of the first panel goes down once more by as much, into the room of the orb */
+  .hm:is(.degraded-banner ~ * *) .h-right h2 {
+    translate: 0 var(--degraded-h, 44px);
+  }
   .hm {
     --in-y: 10px;
     --in-x: 12px;

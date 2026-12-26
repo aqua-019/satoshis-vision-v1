@@ -99,7 +99,7 @@ console.log(`  engine: ${engine}`);
 
 /* NO COLD-BOOT BYPASS HERE, DELIBERATELY — do not "restore" it.
  *
- * The splash is HOME-ONLY. Measured in a genuinely cold context with no
+ * The boot is HOME-ONLY. Measured in a genuinely cold context with no
  * bypass installed anywhere: `/` has [data-coldboot]=1, `/operate/peers` has
  * 0 and renders every partner card. This gate never visits `/`, so it
  * has nothing to bypass.
@@ -112,7 +112,7 @@ console.log(`  engine: ${engine}`);
  * "DETECTOR STALE" — which it did, exactly, when this line was here.
  *
  * The early-render flakiness this was added to fix was React hydration,
- * not the splash; `waitUntil: 'networkidle'` is what actually addressed it.
+ * not the boot; `waitUntil: 'networkidle'` is what actually addressed it.
  */
 
 try {

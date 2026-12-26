@@ -51,7 +51,7 @@
 // imports ROUTES purely as a membership predicate (`.includes()`), the shape
 // that gate's §0 carves out. Installing a bypass this gate does not need reds
 // §0 with "DETECTOR STALE". It is also structurally unnecessary:
-// coldboot/gate.ts's predicate ends `return pathname === R.HOME`.
+// landing/boot/gate.ts lets the boot run at `/` alone.
 //
 // BLIND SPOTS (stated, not hidden):
 //   — Whether the promise is KEPT. See above. This is a document gate.

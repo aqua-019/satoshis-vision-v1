@@ -85,9 +85,9 @@ try {
 }
 R.info(`engine: ${engine}`);
 
-/* Cold-boot bypass. ROUTES[0] is '/', where ColdBoot mounts, and the splash is
- * `position:fixed; inset:0` over an opaque floor — without this, every '/' row
- * below would describe the SPLASH rather than the route. `verify-coldboot-live`
+/* Cold-boot bypass. ROUTES[0] is '/', where a first visit begins with the boot
+ * and the page is dimmed under it — without this, every '/' row below would
+ * describe the BOOT rather than the route. `verify-coldboot-live`
  * audits this contract across every wired gate that reaches '/'. */
 await coldBootOffBrowser(browser);
 

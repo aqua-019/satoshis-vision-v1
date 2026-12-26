@@ -138,7 +138,7 @@ jobs:
       # fail before anything is built or served. It owns the one invariant that
       # cannot be expressed in a single place: index.html's pre-paint cold-boot
       # predicate has to answer before the bundle exists, so it is a hand copy of
-      # src/coldboot/gate.ts. This evaluates both over a truth table rather than
+      # src/landing/boot/gate.ts. This evaluates both over a truth table rather than
       # diffing them as text.
       - name: "Gate: cold-boot pre-paint floor + predicate parity"
         if: always()
@@ -275,8 +275,8 @@ jobs:
         run: node verify-feedcache.mjs
 
   verify_shard:
-    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 48
-    # (46 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
+    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 49
+    # (47 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
     # balanced from the measured time of each.
     # Single source of truth: app/scripts/ci-shards.mjs, pinned by verify-shards.mjs
     # in verify:static so no gate or flag can be dropped silently.

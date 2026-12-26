@@ -26,8 +26,8 @@
 // does not ITERATE the canonical ROUTES — it imports that list purely as a
 // membership predicate (`.includes()` in §9), the shape that gate's §0 carves
 // out. Installing a bypass this gate does not need reds §0 with "DETECTOR
-// STALE". It is also structurally unnecessary: coldboot/gate.ts's predicate
-// ends `return pathname === R.HOME`, so the splash cannot reach this route.
+// STALE". It is also structurally unnecessary: landing/boot/gate.ts lets the
+// boot run at `/` alone, so it cannot reach this route.
 //
 // ── WHY §3 DRIVES `T` INSTEAD OF SLEEPING ────────────────────────────────
 // `cloverField.drawClover` is pure in (ctx, w, h, T, density) — no Date.now(),

@@ -25,10 +25,11 @@ repo/
 │   │   └── DataContext.tsx     <DataProvider useFeed={…}>
 │   ├── layout/               NavTop, NetRail, Footer, AppShell, PageHeader
 │   ├── design/               primitives, ParticleField, ArtBackground, ProtoArtboard
-│   ├── pages/                Home · Mempool · Education · Dashboard · Monero · Simulate · Node · NotFound
+│   ├── pages/                Mempool · Education · Dashboard · Monero · Simulate · Node · NotFound
+│   ├── landing/              Home, with its boot in landing/boot/
 │   ├── views/                registry of the protocol simulators
 │   ├── moneromempool/        the mempool page, /live/mempool
-│   ├── mempool/              the unlock depth and the block countdown that other pages use
+│   ├── mempool/              the unlock depth that other pages use
 │   └── protocols/            ← created by `npm run port`
 ├── legacy/                   pristine copies of the five01/ JSX source
 │   ├── shared.jsx

@@ -10,10 +10,9 @@
  * rides the topbar on every route, so the control is reachable everywhere
  * without any page carrying its own copy.
  *
- * It was mounted TWICE until p4·M2: pages/HomePage.tsx also rendered one
- * beside the hero CTA row. That mount is gone — themes are a display
- * preference and belong with the other display preferences, not as a
- * first-class control on the site's front door.
+ * It was mounted TWICE until p4·M2: Home also rendered one. That mount is
+ * gone — themes are a display preference and belong with the other display
+ * preferences, not as a first-class control on the site's front door.
  *
  * `React.useId()` KEYS ARE KEPT, and the reason has changed rather than
  * lapsed. The old rationale was collision between two instances on one page,

@@ -14,11 +14,9 @@
  * `feedDegraded` is the deliberate pair-AND GLOBAL:
  *   (mempool && fees) || (network && blocks)
  * A page-wide banner is exactly the claim that global expresses, which is why
- * it is the right — and only — new caller.
+ * it is the right — and only — caller outside `feed-status.ts`.
  *
- * It already had two legitimate call sites before this: `feed-status.ts`'s own
- * `chromePhase`, and `useFeedEvents.ts:42` (which `verify-effects.mjs:88` pins
- * VERBATIM by regex, so that line must not be refactored). The real standing
+ * Its other call site is `feed-status.ts`'s own `chromePhase`. The real standing
  * rule is narrower than "only here" and it is already mechanised elsewhere:
  * `provenance.tsx` must NEVER call it (`verify-provenance.mjs:304`), because a
  * panel keyed on `mempool` alone has to go stale when `mempool` alone fails.

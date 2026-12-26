@@ -70,7 +70,7 @@ const COPY_FILES = [
   'src/pages/NetworkPage.tsx',
   'src/pages/MarketsPage.tsx',
   'src/pages/SourcesPage.tsx',
-  'src/mempool/mem-stats.tsx',
+  'src/landing/LiveTail.tsx',
 ];
 {
   const offenders = [];
@@ -203,10 +203,6 @@ R.group('5 · feedDegraded — the pair-AND global — has only reasoned callers
     {
       file: 'src/data/feed-status.ts',
       reason: 'its own definition, plus chromePhase which is the chrome-level roll-up the pair-AND was written for.',
-    },
-    {
-      file: 'src/data/useFeedEvents.ts',
-      reason: 'the event ticker\'s global stale flag. verify-effects.mjs:88 pins this exact line by regex, so it must not be refactored away.',
     },
     {
       file: 'src/design/ChromeStatus.tsx',

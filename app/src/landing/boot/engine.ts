@@ -76,9 +76,13 @@ interface Report {
   T: number;
   seconds: number;
   frames: number;
+  /** Grains of the whole storm on a screen of this width. */
+  whole: number;
   /** Grains of the storm in the last frame, and points of the orb and its belt. */
   grains: number;
   points: number;
+  /** One for each node that the census can reach. */
+  lights: number;
   /** How sharp the canvas is, in pixels for each of the page's. */
   sharp: number;
   /** When the making of the boot began and when it could begin to run, in the page's own time. */
@@ -172,8 +176,10 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     T,
     seconds: 0,
     frames: 0,
+    whole: full,
     grains: 0,
     points: 0,
+    lights: 0,
     sharp: 0,
     made: null,
     cost: null,
@@ -473,6 +479,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
         const points = await put(ORB_POINT, made);
         card.drop(orb?.points ?? null);
         orb = { points, lights: made.lights, lift: (narrow ? NARROW_SHARE : 1) / shareOf() };
+        report.lights = made.lights.length;
         report.orbAt ??= performance.now();
       },
     },

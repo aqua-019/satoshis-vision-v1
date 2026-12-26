@@ -209,7 +209,7 @@ function attachErrorCollector(page) {
   return { consoleErrors, pageErrors };
 }
 
-async function waitBootSettled(page, route, { waitDecided = false } = {}) {
+async function waitBootSettled(page, route) {
   await page.waitForFunction(
     () => Boolean(window.__XMR_BOOT__) && document.documentElement.dataset.boot === 'ok',
     { timeout: 15_000 },
@@ -218,7 +218,7 @@ async function waitBootSettled(page, route, { waitDecided = false } = {}) {
     () => !document.querySelector('main#main .route-loading') && Boolean(document.querySelector('#page-title')),
     { timeout: 15_000 },
   );
-  if (waitDecided || route === '/') {
+  if (route === RT.HOME) {
     await page.waitForSelector('[data-coldboot-decided]', { state: 'attached', timeout: 15_000 });
   }
   await page.evaluate(
@@ -472,7 +472,7 @@ try {
           errs.consoleErrors.length = 0;
           errs.pageErrors.length = 0;
           await page.goto(BASE + route, { waitUntil: 'load' });
-          await waitBootSettled(page, route, { waitDecided: route === '/' });
+          await waitBootSettled(page, route);
           const snap = await page.evaluate(() => ({
             boot: window.__XMR_BOOT__,
             themeLog: Array.isArray(window.__XMR_THEME_LOG__) ? [...window.__XMR_THEME_LOG__] : [],
@@ -518,50 +518,36 @@ try {
       themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
     );
 
-    // §1b · Explicit ColdBoot active-phase check on cold `/` at 1440 (motion allowed,
-    //       storage empty, non-low tier) — proves the splash actually played under hydrateRoot.
+    // §1b · A first visit of `/`, motion allowed: the boot runs on a page that was hydrated, and does
+    //       not break that. (In §1 its cold loads open `/` too, and do not look whether it ran.)
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: 'no-preference',
       });
       await installApiMocks(ctx);
-      await ctx.addInitScript(() => {
-        try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
-      });
       const page = await ctx.newPage();
       const errs = attachErrorCollector(page);
       await page.goto(BASE + RT.HOME, { waitUntil: 'load' });
-      await page.waitForSelector('[data-coldboot]', { state: 'attached', timeout: 15_000 });
-      await page.waitForFunction(
-        () =>
-          Boolean(window.__XMR_BOOT__) &&
-          Boolean(document.documentElement.dataset.tier) &&
-          document.documentElement.dataset.tier !== 'low',
-        { timeout: 10_000 },
-      );
-      const snap = await page.evaluate(() => {
-        const cb = document.querySelector('[data-coldboot]');
-        return {
-          phase: cb?.getAttribute('data-coldboot') ?? null,
-          tier: document.documentElement.dataset.tier ?? null,
-          boot: window.__XMR_BOOT__,
-        };
-      });
+      const ran = await page
+        .waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.frames > 2, null, { timeout: 20_000 })
+        .then(() => true, () => false);
+      const snap = await page.evaluate(() => ({
+        strips: document.querySelectorAll('[data-coldboot]').length,
+        boot: window.__XMR_BOOT__,
+      }));
       await ctx.close();
-      const activePhase = ['decrypt', 'resolved', 'handoff'].includes(snap.phase);
       const ok =
-        activePhase &&
-        Boolean(snap.tier) &&
-        snap.tier !== 'low' &&
+        ran &&
+        snap.strips === 1 &&
         snap.boot?.mode === 'hydrate' &&
         snap.boot?.recoverable?.length === 0 &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         ok,
-        `cold / at 1440 (motion allowed, empty storage, tier=${snap.tier}) reached active ColdBoot phase="${snap.phase}" under mode="${snap.boot?.mode}" with 0 recoverable errors`,
-        ok ? '' : JSON.stringify({ snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
+        `cold / at 1440, motion allowed: its boot runs under mode="${snap.boot?.mode}" with 0 recoverable errors`,
+        ok ? '' : JSON.stringify({ ran, snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
       );
     }
 
@@ -673,7 +659,7 @@ try {
     const failures = [];
     for (const route of PRERENDER_ROUTES) {
       await page.goto(BASE + route, { waitUntil: 'load' });
-      await waitBootSettled(page, route, { waitDecided: route === '/' });
+      await waitBootSettled(page, route);
       const res = await page.evaluate(() => {
         const h = document.querySelector('main#main h1, main#main h2');
         return {
@@ -761,7 +747,7 @@ try {
       const gotNetwork = page.waitForResponse((r) => r.url().includes('/api/xmr/network'), { timeout: 5_000 }).catch(() => null);
       await page.goto(BASE + route, { waitUntil: 'load' });
       await Promise.all([gotMempool, gotNetwork]);
-      await waitBootSettled(page, route, { waitDecided: true });
+      await waitBootSettled(page, route);
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
       if (route === RT.LIVE_NETWORK) {
@@ -1073,22 +1059,6 @@ try {
       });
       R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.second, got.stands) && near(got.first, got.back),
         `two links and Back before the script: it stands where the second was followed (${got.stands} of ${got.second}), and Back leads to where the first was (${got.back} of ${got.first})`,
-        JSON.stringify(got));
-    }
-    {
-      // The page's script is there and that of the cold boot is not: React waits for it before the router's address goes through the page.
-      const got = await early(1440, RT.FUTURE, [UPDATES, 'src/coldboot/ColdBoot.tsx'], async ({ page, release, rest, scroll, follow, back, told }) => {
-        await scroll(200);
-        const { from: first } = await follow('#story');
-        release[0]();
-        await page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { polling: 50 });
-        await scroll(4000);
-        const { from: second, to: sources } = await follow('#sources');
-        release[1]();
-        return { knows: await told(), sources, stands: await rest(), second, back: await back(), first, start: await back() };
-      });
-      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.sources, got.stands) && near(got.second, got.back) && near(got.first, got.start),
-        `one link before that and one after it, with the cold boot's script still to come: it stands at the second's target (${got.stands} of ${got.sources}), and Back leads to where each was followed (${got.back} of ${got.second}, ${got.start} of ${got.first})`,
         JSON.stringify(got));
     }
     {

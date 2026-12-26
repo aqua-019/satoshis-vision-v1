@@ -104,7 +104,8 @@ export function answer(w, url) {
     default: return {};
   }
 }
-export const serve = (target, w) => target.route('**/api/**', (route) => {
+export const serve = (target, w, latency = 0) => target.route('**/api/**', async (route) => {
+  if (latency) await new Promise((later) => setTimeout(later, latency));
   const body = answer(w, route.request().url());
   return body === undefined ? route.abort().catch(() => {}) : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }).catch(() => {});
 });
@@ -133,3 +134,18 @@ export async function open(browser, w, { width = 1440, height = 900, boot = fals
 }
 /** The figures have come. */
 export const answered = (page) => page.waitForFunction(() => /\d/.test(document.querySelector('[data-hm="height"]')?.textContent ?? '') && /\d/.test(document.querySelector('[data-hm="pool"]')?.textContent ?? ''), null, { timeout: 15_000 });
+
+/** A part of a gate, which can be asked for by its name: `node verify-coldboot.mjs ways,rest`. */
+export const part = (name, title, run) => ({ name, title, run });
+/** Runs parts that have nothing to do with each other, two at a time. What each of them says is printed in one piece. */
+export async function inParts(R, parts, only = process.argv[2]?.split(','), lanes = 2) {
+  const queue = parts.filter((p) => !only || only.includes(p.name));
+  await Promise.all(Array.from({ length: lanes }, async () => {
+    for (let p = queue.shift(); p; p = queue.shift()) {
+      const said = [];
+      try { await p.run((...what) => (said.push(what), !!what[0])); } catch (e) { said.push([false, 'the part ran to its end', String(e?.message ?? e).split('\n')[0]]); }
+      R.group(`── ${p.title}`);
+      for (const what of said) R.ok(...what);
+    }
+  }));
+}

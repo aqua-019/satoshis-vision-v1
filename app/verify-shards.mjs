@@ -33,7 +33,7 @@ const ANCHORS = [
   'node verify-mm-insp.mjs',
   'node verify-cls.mjs',
   'node verify-hydrate.mjs',
-  'node verify-coldboot.mjs',
+  'node verify-vitals.mjs',
 ];
 
 function normalizeCmd(cmd) {
@@ -129,9 +129,10 @@ const res = auditShards({ shards: CI_SHARDS, expectedInvocations: expected, appD
 R.ok(CI_SHARDS.length >= 4 && CI_SHARDS.length <= 5,
   `shard count is 4 or 5 (got ${CI_SHARDS.length})`);
 // The floor sits ON the measured inventory, so losing any gate without a recount
-// reds. (MM-6b: 54 → 48, the six that went with the old mempool page.)
-R.ok(expected.length >= 48,
-  `expected hardening gate floor >= 48 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
+// reds. (MM-6b: 54 → 48, the six that went with the old mempool page. The new Home:
+// 48 → 49, `verify-boot-picture` and `verify-landing` for `verify-orb`.)
+R.ok(expected.length >= 49,
+  `expected hardening gate floor >= 49 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
 R.ok(res.emptyShards.length === 0,
   'every shard is non-empty',
   res.emptyShards.join(', '));
@@ -155,7 +156,7 @@ R.ok(CI_SHARDS.flat().includes('node verify-redirects.mjs --live'),
 R.ok(res.vitalsPerfPaired && res.vitalsLast,
   `verify-vitals and verify-perf share shard ${VITALS_SHARD}, with verify-vitals last`);
 R.ok(res.anchorsApart,
-  'the 5 anchors (mm, mm-insp, cls, hydrate, coldboot) sit in distinct shards');
+  'the 5 anchors (mm, mm-insp, cls, hydrate, vitals) sit in distinct shards');
 
 // ── §2 · workflow parity in .github/workflows/ci.yml ─────────────────────
 R.group('§2 · .github/workflows/ci.yml matches CI_SHARDS and keeps required check name');

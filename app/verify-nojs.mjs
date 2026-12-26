@@ -56,24 +56,23 @@ const p = await ctx.newPage();
 await p.goto(base + '/', { waitUntil: 'load' });
 // v6.1.8 — POSITIVE assertion, deliberately NOT an absence check.
 //
-// An earlier draft asserted `[data-coldboot]` was absent here. That was
-// DECORATIVE and is recorded as a defect rather than quietly fixed: this
-// context runs javaScriptEnabled:false, so the client-only splash can never
-// mount, and the absence held for a THIRD reason unrelated to either the
-// bypass working or the selector being alive. Three distinct states satisfy
-// it, so it distinguished none of them — it could not fail, and an assertion
-// that cannot fail is not an assertion.
-//
-// What matters with JS off is the opposite claim, stated positively:
-// prerendered `/` must still serve MAIN HOME. Note that `/` was missing from
-// this gate's substantial-content loop below (it walks /learn, /live/network,
-// /about/sources, /monero, /future) — so Home, the one route gaining a
-// splash, was the one route whose prerender nobody measured.
+// That the boot does not run here says little by itself: without a script it
+// never can. What matters with JS off is stated positively: prerendered `/`
+// serves the whole of Home. The substantial-content loop below walks /learn,
+// /live/network, /about/sources, /monero and /future, so `/` is measured here.
+// The boot's strip does lie in the file. So the file must keep it hidden, and
+// must dim nothing for a boot that will never run.
 const homePrerender = await p.evaluate(() => document.getElementById('root')?.innerText ?? '');
 ok(homePrerender.trim().length > 500,
    `no-JS: / serves substantial prerendered Main Home (${homePrerender.trim().length} chars, need >500)`);
-ok(!/\[data-coldboot\]/.test(await p.content()) && (await p.locator('[data-coldboot]').count()) === 0,
-   'no-JS: / prerender contains no splash markup (splash is client-only and must SSR to null)');
+const bootInFile = await p.evaluate(() => ({
+  runs: document.querySelectorAll('[data-coldboot]').length,
+  dimmed: document.documentElement.className,
+  strips: [...document.querySelectorAll('.h-boot')].map((el) => `${el.hidden} ${getComputedStyle(el).display}`).join(),
+  shows: Math.min(...[...document.querySelectorAll('.topbar, .hm > *')].map((el) => +getComputedStyle(el).opacity)),
+}));
+ok(bootInFile.runs === 0 && bootInFile.dimmed === '' && bootInFile.strips === 'true none' && bootInFile.shows === 1,
+   `no-JS: / has no boot: its strip lies in the file, hidden, and nothing is dimmed (${JSON.stringify(bootInFile)})`);
 
 const body = await p.evaluate(() => document.body.innerText);
 
@@ -246,12 +245,12 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
   const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
   const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
-  // The Updates page is the second with a style of its own. Every other document has the site's and nothing else
-  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/ };
-  const site = sheets.get('index.html').join(), own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
+  // The Updates page and Home have a style of their own too. Every other document has the site's and nothing else
+  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/, 'index.html': /^\/assets\/LandingPage-[^/]+\.css$/ };
+  const site = sheets.get('404.html').join(), own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
   ok(docs.length === 28 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
     && docs.every((f) => (Object.hasOwn(STYLED, f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
-  `the two pages with a stylesheet of their own, the mempool's and the Updates, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
+  `the three pages with a stylesheet of their own, the mempool's, the Updates and Home, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
 
   // Every number that stands in the file. Each is part of a sentence or of a scale: a figure
   // that was read, a time or a date would be one more
@@ -307,9 +306,6 @@ ok(new Set([...bodies.values()]).size === bodies.size,
 }
 
 await p.goto(base + '/', { waitUntil: 'load' });
-// (v6.1.8: no cold-boot assertion here — same JS-off context as above, so
-//  it would restate a claim already made and still could not fail.)
-
 
 // And no nagging. The prior copy read "Please enable it, or use a
 // JavaScript-capable browser", which is the apology tone this fallback is

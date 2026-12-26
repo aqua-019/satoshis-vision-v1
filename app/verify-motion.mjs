@@ -196,7 +196,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const secondVisitCalls = await callCount(page);
   R.ok(secondVisitCalls === 1, `1 · second visit to /live/mempool calls startViewTransition exactly once (got ${secondVisitCalls})`);
-  R.info(`(home navigation in between called it ${homeCalls} time(s) — home is eager, seeded resolved on load)`);
+  R.info(`(home navigation in between called it ${homeCalls} time(s))`);
 
   const rec = await lastCall(page);
   R.ok(!!rec && rec.vt === 'route', `1 · dataset.vt === "route" (got ${rec && rec.vt})`);

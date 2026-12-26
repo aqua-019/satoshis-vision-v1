@@ -81,7 +81,6 @@
      source of the "white halo" effect on dark backgrounds. Re-bound
      to a deep amber so highlights stay warm not blinding. */
   --o-100:   #ffce8a;
-  --o-80:    #ffb978;
   --o-60:    #ff8a2a;
   --o-50:    #ff7a1a;     /* primary */
   --o-40:    #d6620f;
@@ -2213,7 +2212,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
 
 /* ── tier · 1280-1599 ─────────────────────────────────────────────── */
 @media (min-width: 1280px) and (max-width: 1599px) {
-  /* --kpi-cols is set INLINE by the pages (HomePage, MarketsPage, NetworkPage),
+  /* --kpi-cols is set INLINE by the pages (MarketsPage, NetworkPage),
      and an inline custom property BEATS a stylesheet one — so `--kpi-cols: 4`
      here would silently do nothing. Step the resolved template instead, exactly
      as the <=768 rule does. The element carries no inline grid-template-columns,
@@ -2463,10 +2462,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
 
   /* belt-and-suspenders: never let one long word force the page wider than viewport */
   .main, .main * { overflow-wrap: anywhere; }
-
-  /* P3 — Home: drop the wide hero padding; the 1.4fr/1fr grid already stacks via
-     the blanket collapse, this just lets the body copy wrap edge-to-edge. */
-  .home-hero { padding: 16px !important; gap: 24px !important; }
 
   /* v6.0.4 — the provenance badge is `white-space: nowrap` by design (it must
      read as one logical line for screen readers and string asserts). On a 390px

@@ -78,10 +78,10 @@ try {
 console.log('engine:', engine);
 
 /* COLD-BOOT BYPASS — added p4·02, and it closes a REAL hole rather than a
- * theoretical one. ROUTES[0] here is `{ path: '/' }`, where ColdBoot mounts a
- * `position:fixed; inset:0` splash over an opaque floor, so without this the
- * `/` row of every table below measures THE SPLASH and reports a confident
- * page-shell number about the wrong page state.
+ * theoretical one. ROUTES[0] here is `{ path: '/' }`, where a first visit
+ * begins with the boot, so without this the `/` row of every table below
+ * measures THE BOOT and reports a confident page-shell number about the wrong
+ * page state.
  *
  * `verify-coldboot-live`'s audit did not see this gate for years because its
  * "a route ARRAY containing '/'" pattern matches BARE STRING elements, and
@@ -97,7 +97,8 @@ const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!co
 const PAGE_W = { wide: 1680, standard: 1440, reading: 1180 };
 
 const ROUTES = [
-  { path: '/',                   label: '/',                    tier: 'wide' },
+  // Home bends its container too: its ground goes from edge to edge, and what stands below the console is as wide as `wrap`.
+  { path: '/',                   label: '/',                    tier: 'wide', wrap: 1360 },
   { path: '/live/mempool',       label: '/live/mempool',             tier: 'fluid' },
   { path: `/live/mempool/tx/${TXID}`, label: '/live/mempool/tx/<64-hex>', tier: 'fluid' },
   { path: '/live/markets',       label: '/live/markets',             tier: 'standard', rail: true },
@@ -198,7 +199,7 @@ function probe() {
       psW: shells.length ? r(shells[0]) : null,
       psDataW: shells.length ? shells[0].getAttribute('data-w') : null,
       psClass: shells.length ? shells[0].className : null,
-      wraps: Array.from(document.querySelectorAll('.page-shell .u-wrap')).map((el) => {
+      wraps: Array.from(document.querySelectorAll('.page-shell :is(.u-wrap, .h-wrap)')).map((el) => {
         const [at, box] = [el.getBoundingClientRect(), shells[0].getBoundingClientRect()];
         return [at.width, at.left - box.left, box.right - at.right].map(Math.round);
       }),
@@ -255,10 +256,10 @@ for (const w of WIDTHS) {
           }
         }
       }
-      // ── 3. home-hero passthrough ─────────────────────────────────────
+      // ── 3. Home's own class goes through: every rule of its sheet hangs on it ──
       if (route.path === '/') {
-        ok(m.psN === 1 && /(^|\s)home-hero(\s|$)/.test(m.psClass || ''),
-          `${tag}: the single .page-shell also carries "home-hero" (class="${m.psClass}")`);
+        ok(m.psN === 1 && /(^|\s)hm(\s|$)/.test(m.psClass || ''),
+          `${tag}: the single .page-shell also carries "hm" (class="${m.psClass}")`);
       }
     }
 

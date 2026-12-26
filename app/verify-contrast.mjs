@@ -12,7 +12,7 @@
      §3 what opens   menus, the palette, panels, dialogs, sheets, notes, one after the other
      §4 no data      feeds that never answered, that stopped, that are still asked; a part that fails
      §5 in motion    the simulators, at moments that a held clock goes to
-     §6 cold boot    its console
+     §6 is gone      Home's boot has no word of its own: verify-coldboot holds that
      §7 the measure  texts of a known size and contrast, good and bad, have to come out as they are
      §8 the inks     on their ground, and the steps between them
      §9 the flip     another theme on a phone, without a frame that is not dressed
@@ -22,8 +22,8 @@
 
    WHAT IT DOES NOT SEE: a text that lies over another one, runs out of its box, or has a bar over it
    wherever the page stands; one that a circle, a polygon, a path or a formula in a clip-path takes away; a
-   veil that a text shows through; letters that are part of a picture (the
-   cold boot's falling ones are copied from one); a simulator between its moments; what a script fades
+   veil that a text shows through; letters that are part of a picture;
+   a simulator between its moments; what a script fades
    outside of the simulators; what only comes when a control inside a page is used, and the ink of one that
    has the pointer or the focus; an answer of a feed that its fixture does not give; a page without its
    script; any other width. Where such a text is styled in px, verify-legibility holds its size, rule by
@@ -32,7 +32,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { BASE, COLDBOOT_SEL, launchChromium, makeReporter, newThemedPage } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter, newThemedPage } from './verify-lib.mjs';
 import * as P from './verify-contrast-page.mjs';
 import { R as PATH } from './scripts/routes.mjs';
 
@@ -53,8 +53,8 @@ const used = new Map(EXCUSED.map((e) => [e, []]));
 const UNSEEN = [
   { name: 'a link past the menu, or past a list', why: 'it shows itself when it has the focus', is: (u) => /\.(skip-link|u-skip)$/.test(u.at) },
   { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span[data-label]' },
+  { name: "a row above the upper edge of Home's live tail", why: 'the newest stand at its foot, as many as its box holds', is: (u) => u.by === 'div.h-pane.h-mid > ul.h-tail' },
   { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u, r) => u.by === 'a skeleton' && r.part === 'no data' },
-  { name: 'a line of the cold boot\'s log', why: 'on a phone the first ones have rolled out of it', is: (u, r) => r.part === 'cold boot' && PHONE(r.width) && u.why === 'cut away' && /\[data-cb-log\]$/.test(u.by) },
 ];
 
 /* ── what opens ────────────────────────────────────────────────────────── */
@@ -305,22 +305,6 @@ const moving = (width, at) => (browser) => alone(browser, width, { motion: true 
   }
 });
 
-// §6
-for (const width of P.WIDTHS) for (const theme of P.THEMES) job(5, `${width} ${theme}, the cold boot`, (browser) => alone(browser, width, { coldBoot: true }, async (p) => {
-  await p.ctx.addInitScript((t) => localStorage.setItem('xmri.theme', t), theme);
-  await p.page.goto(BASE + PATH.HOME, { waitUntil: 'domcontentloaded' });
-  await p.page.evaluate(P.IN_PAGE);
-  // until then the page is there, and nothing of it is shown
-  await p.page.waitForFunction(() => !document.documentElement.classList.contains('cb-pending') && document.querySelector('[data-coldboot="console"]'));
-  await P.rest(p);
-  await P.stir(p);
-  add('cold boot', width, theme, 'the console', await P.measure(p, `${COLDBOOT_SEL}, [data-orb]`, true));
-  if (!WIDE(width)) return;
-  await over(`${COLDBOOT_SEL} [aria-label="Matrix row 3"]`)(p);
-  await P.rest(p);
-  add('cold boot', width, theme, 'the console, a row under the pointer', await P.measure(p, COLDBOOT_SEL, true));
-}));
-
 // §7 · a text, what is done to it, and what has to come out: its size, its contrast, and what is wrong with it. `true`: a
 // reader has opened it, and it is measured as such
 const ON = 'position: relative; width: 640px; padding: 8px; background: #fff; color: #000; font: 12px/1.5 sans-serif';
@@ -540,9 +524,6 @@ const mute = P.WIDTHS.flatMap((w) => sims.filter((a) => new Set(moved.filter((r)
 R.ok(sims.length >= 20 && !mute.length, `each of the ${sims.length} was seen at ${MOMENTS} moments`, some(mute));
 const drawn = rows.flatMap((r) => r.texts.filter((t) => t.kind === 'canvas'));
 R.ok(drawn.length >= 500 && !drawn.some(P.small), `${drawn.length} times a text on a canvas, the smallest ${Math.min(...drawn.map((t) => t.fs)).toFixed(2)} px as it stands on the screen`);
-
-R.group('── §6 · the cold boot ────────────────────────────────────────');
-judge('cold boot', 150);
 
 R.group('── what is left out, and what is excused ─────────────────────');
 const hidden = new Map(UNSEEN.map((e) => [e, 0])), lost = new Set();

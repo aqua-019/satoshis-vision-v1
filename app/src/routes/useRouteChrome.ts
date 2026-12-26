@@ -309,7 +309,7 @@ export function useRouteChrome(): void {
   }, [key, location.hash, location.pathname, location.search]);
 
   // ── React has the page: the router hears which link was followed before ──
-  // As a transition, because the cold boot may still wait for its script. The
+  // As a transition, because the page may still wait for its script. The
   // effect runs again when the router has the address.
   React.useEffect(() => {
     if (!staticPage) return;

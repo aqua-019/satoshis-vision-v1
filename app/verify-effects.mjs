@@ -64,11 +64,6 @@ const LEDGER = {
   'src/data/useTickers.ts': [1,
     'its own 5min/45s poll loop — one of the three hand-rolled loops predating ' +
     'usePolling, left alone deliberately (see usePolling.ts header).'],
-  'src/data/useFeedEvents.ts': [1,
-    'diffs consecutive snapshots into an event log. It writes to a ref and to ' +
-    'state, so it is a genuine subscription-shaped side effect rather than a ' +
-    'derivation — but its dep array now reads a DERIVED local (`stale`) computed ' +
-    'during render, not a stored boolean.'],
 };
 
 group('data layer — the D1625 ledger');
@@ -98,10 +93,6 @@ group('the derivations that must NOT be effects');
      'the feed derives its public snapshot with useMemo, not an effect that mirrors into state');
   ok(!/setSnap\([^)]*deriveAll/.test(feed) && !/setObs\([^)]*deriveAll/.test(feed),
      'no derived status is written back into state (that is the D1624 anti-pattern)');
-
-  const events = stripComments(read('./src/data/useFeedEvents.ts'));
-  ok(/const stale = feedDegraded\(data\.status\)/.test(events),
-     'useFeedEvents computes `stale` during render and uses it in both the body and the deps');
 }
 
 console.log('');
