@@ -16,6 +16,7 @@
    verify-mm-page's made-up node.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-overview.mjs */
+// ci-seconds: 25
 import { createRequire } from 'node:module';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
@@ -23,7 +24,8 @@ import { handler, txIn, world } from './verify-mm-page.mjs';
 import * as P from './verify-contrast-page.mjs';
 import { HASH_REDIRECTS, R as AT } from './scripts/routes.mjs';
 import { IA } from './src/nav/ia.ts';
-import { FACTS, TAIL_BLOCK, YEARS } from './src/v7/overview/facts.ts';
+import { FACTS, TAIL_BLOCK } from './src/v7/overview/facts.ts';
+import { YEARS } from './src/v7/overview/shared/years.ts';
 
 const { handleEmission } = createRequire(import.meta.url)('../api/xmr.js');
 const R = makeReporter('verify-p-overview');
@@ -52,7 +54,7 @@ async function open(w = {}, { path = AT.MONERO, width = 1440, height = width < 7
   return { ctx, page, node };
 }
 /** Each line of text that a reader can see on the page. What is live or read out only is left out. */
-const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-overview *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('[data-live], [data-year^="since"], .prov, .sr-only, noscript') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-overview *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('[data-live], [data-year^="since"], .prov, .sr-only') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
   .map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/about/, '').replace(/\s+/g, ' ').trim()).filter(Boolean));
 const figures = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.p-overview [data-live]')].map((e) => [e.dataset.live, e.textContent]).concat([['since', document.querySelector('.p-overview [data-year^="since"]').textContent]])));
 /** The figures, once they are what they should be, or as they stand after ten seconds. */
@@ -77,7 +79,7 @@ try {
     await seg(live.page, 1).click();
     const all = [...new Set([...a, ...await lines(live.page)])];
     await live.ctx.close();
-    const dead = await open({}, { width, js: false }), there = new Set(await lines(dead.page)), gone = all.filter((l) => !there.has(l));
+    const dead = await open({}, { width, js: false }), there = await lines(dead.page), gone = all.filter((l) => !there.some((t) => t.includes(l)));
     R.ok(all.length > 70 && !gone.length, `${width} px: all ${all.length} lines of both states can be read without a script`, gone.slice(0, 6).join(' · '));
     const rows = await dead.page.evaluate(() => [document.querySelectorAll('h1#page-title').length, document.querySelectorAll('.p-overview .rec > div').length, document.querySelectorAll('.p-overview .years li').length, document.querySelectorAll('.p-overview .chapters li').length].join());
     R.ok(rows === `1,8,13,${chaptersOf().length}`, `${width} px: one title, the 8 lines of the payment, 13 years and every chapter are in the file (${rows})`);
@@ -100,7 +102,7 @@ try {
     R.ok(await pressed(page) === 'false,true' && after.length === 3 && after.every((x, i) => x !== before[i]), 'by keyboard alone: Tab and Enter show the other state, and each of the 3 pins says something else');
     const said = await page.locator('.p-overview [role="status"]').textContent();
     // a pin shows its question in capitals, and what it says is read out in the same words
-    const missing = await page.$$eval('.p-overview .pin div:not([data-away])', (e, said) => e.flatMap((x) => [x.querySelector('b').firstChild.data, x.querySelector('p').textContent]).filter((t) => !said.includes(t)), said);
+    const missing = await page.$$eval('.p-overview .pin', (e, said) => e.flatMap((x) => [x.querySelector('b').firstChild.data, x.querySelector('p').textContent]).filter((t) => !said.includes(t)), said);
     R.ok(said.startsWith(states[1]) && !missing.length, 'what the button changed is read out: which state it is, and what each pin says now', missing.join(' · ') || said);
     const second = () => page.evaluate(() => { const i = document.querySelector('.p-overview .live img[data-photo]'); return i ? i.complete && i.naturalWidth > 500 && i.checkVisibility() && i.getBoundingClientRect().width >= document.querySelector('.p-overview .stage').clientWidth : false; });
     await page.waitForFunction(() => { const i = document.querySelector('.p-overview .live img[data-photo]'); return i?.complete && i.naturalWidth > 0; }, null, { timeout: 8_000 }).catch(() => {});
@@ -271,7 +273,7 @@ try {
     const { ctx, page } = await open({ coins: one }, { width, height: width === 1760 ? 990 : undefined });
     const look = () => page.evaluate(() => {
       const main = document.querySelector('main.main') ?? document.documentElement, box = (e) => e.getBoundingClientRect(), wide = innerWidth;
-      const over = [...document.querySelectorAll('.p-overview .pin, .p-overview h1, .p-overview .lede, .p-overview .dock .seg, .p-overview .dock .say:not([data-away])')], hit = [];
+      const over = [...document.querySelectorAll('.p-overview .pin, .p-overview h1, .p-overview .lede, .p-overview .dock .seg, .p-overview .dock .say')], hit = [];
       over.forEach((a, i) => over.slice(i + 1).forEach((b) => { const p = box(a), q = box(b); if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${a.className || a.tagName} on ${b.className || b.tagName}`); }));
       const out = [...document.querySelectorAll('.p-overview *')].filter((e) => !e.closest('.live, .leads, .sr-only') && e.checkVisibility() && (box(e).right > wide + 0.5 || box(e).left < -0.5)).map((e) => e.className || e.tagName);
       return { hit, out, high: main.scrollHeight };

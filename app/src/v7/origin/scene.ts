@@ -5,7 +5,7 @@
  */
 import { clamp, mix3, mul, noise3, rng, sm } from "@/stage/geo";
 import type { Geo, Scene, V3 } from "@/stage/types";
-import type { Shown } from "../overview/Standstill";
+import type { Shown } from "../overview/shared/Standstill";
 
 /** Grains of the ice, above and below the water together. verify-p-origin counts them. */
 const ICE = 74000;

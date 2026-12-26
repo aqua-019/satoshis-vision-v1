@@ -5,7 +5,7 @@
  */
 import { glyph, mix3, mul, noise3, rng } from "@/stage/geo";
 import type { Geo, Scene, V3 } from "@/stage/types";
-import type { Shown } from "./Standstill";
+import type { Shown } from "./shared/Standstill";
 
 /* mode 0: what the world sees, 1: what you see. a[0]: how far the picture is yours.
    kind 0: the sixteen lanterns, q.x is which · 1: what each of them might have sent · 2: the sealed amount ·

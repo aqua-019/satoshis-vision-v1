@@ -5,7 +5,7 @@
 import * as React from "react";
 import { useViewTransitionNavigate } from "@/design/useViewTransitionNavigate";
 import { wanted } from "@/routes/shell";
-import { R } from "../../../scripts/routes.mjs";
+import { R } from "../../../../scripts/routes.mjs";
 
 /** Read from the chain on 26 Dec 2026. `at` is the time that its block names. */
 export const PAYMENT = {

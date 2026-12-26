@@ -9,8 +9,8 @@ import * as React from "react";
 import { Pin, Stage, useStage } from "@/stage";
 import { dmy, dotg, useDrawing } from "@/stage/draw";
 import { rng } from "@/stage/geo";
-import { Links } from "../overview/Links";
-import { Standstill, useStandstill } from "../overview/Standstill";
+import { Links } from "../overview/shared/Links";
+import { Standstill, Told, useStandstill } from "../overview/shared/Standstill";
 import { FACTS, UPGRADES } from "./facts";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -20,6 +20,7 @@ const ANNOUNCED = { mode: 0 };
 
 const SHOWN = ["As it was announced", "As it was"];
 const SAY = ["Only the ice above the water can be seen: 18 of every 100 coins, all that the public was shown.", "The ice below the water can be seen too: 82 of every 100 coins, mined before anyone knew."];
+const tell = (m: number) => `${SHOWN[m]}. ${SAY[m]}`;
 
 const SEVEN: readonly (readonly [handle: string, name?: string])[] = [["tacotime"], ["eizh"], ["smooth"], ["fluffypony", "Riccardo Spagni"], ["othe"], ["davidlatapie", "David Latapie"], ["NoodleDoodle"]];
 
@@ -54,7 +55,7 @@ export default function Origin() {
   const look = (m: number) => {
     setMode(m);
     set({ mode: m });
-    say(`${SHOWN[m]}. ${SAY[m]}`);
+    say(tell(m));
   };
 
   return (
@@ -70,6 +71,7 @@ export default function Origin() {
           <div className="seg" role="group" aria-label="What is shown">
             {SHOWN.map((s, m) => <button key={s} type="button" aria-pressed={m === mode} onClick={() => look(m)}>{s}</button>)}
           </div>
+          <Told page="origin" shown={SHOWN[1]} other={tell(0)} />
           <p className="src">
             <span data-fact="shown">Bytecoin, <time dateTime={FACTS.shown.day}>12 March 2014</time>: <Links of={FACTS.shown.links} />.</span>{" "}
             <span data-fact="gone">The 82%, <time dateTime={FACTS.gone.day}>August 2014</time>: <Links of={FACTS.gone.links} />.</span>
@@ -78,7 +80,6 @@ export default function Origin() {
         <p className="sr-only" role="status">{said}</p>
       </Stage>
       <Standstill stage="origin" on={still && mode === 0} scene={scene} data={ANNOUNCED} />
-      <noscript dangerouslySetInnerHTML={{ __html: "<style>.p-origin .seg{display:none}</style>" }} />
 
       <div className="wrap">
         <section className="b">

@@ -22,12 +22,19 @@ export function Standstill<D extends object>({ stage, on, scene, data }: { stage
   const both = !!window.__still, tall = matchMedia(TALL).matches;
   return createPortal(
     <>
-      {both || !tall ? <Photo id={`${stage}-2-wide`} scene={scene} data={data} alt="" /> : null}
-      {both || tall ? <div style={both ? { position: "absolute", width: 534, height: 668 } : undefined}><Photo id={`${stage}-2-tall`} scene={scene} data={{ ...data, back: BACK }} alt="" /></div> : null}
+      {both || !tall ? <Photo id={`${stage}-2`} scene={scene} data={data} alt="" /> : null}
+      {both || tall ? <div style={both ? { position: "absolute", width: 534, height: 668 } : undefined}><Photo id={`${stage}-2-narrow`} scene={scene} data={{ ...data, back: BACK }} alt="" /></div> : null}
     </>,
     live,
   );
 }
+
+/**
+ * Without scripts nothing can be switched. So in the place of the buttons stands which state the picture shows, and under it the
+ * other one, in the words that are read out when it is asked for.
+ */
+export const Told = ({ page, shown, other }: { page: string; shown: string; other: string }) =>
+  <noscript dangerouslySetInnerHTML={{ __html: `<style>.p-${page} .seg{display:none}</style><p class="m">Shown: ${shown}</p><p class="told">${other}</p>` }} />;
 
 /** Whether the stage stands still, as its `onFrame` says it. The page renders only when that changes. */
 export function useStandstill(): [still: boolean, onFrame: (v: View) => void] {

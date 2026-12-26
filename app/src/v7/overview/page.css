@@ -2,14 +2,13 @@
 
 @layer page {
 .p-overview { --hue: #B99BFF; --hue2: #E6DBFF; }
-.p-overview h1.t { margin-top: 24px; max-width: 10ch; }
-.p-overview .lede { margin-top: 18px; max-width: 29ch; }
+.p-overview h1.t { margin-top: 24px; max-width: 5.7em; }
+.p-overview .lede { margin-top: 18px; max-width: 19.2em; }
 .p-overview .who { left: 28px; top: 468px; width: 236px; }
 .p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }
 .p-overview .whom { right: 28px; top: 70px; width: 240px; --pin: #6FE8C4; }
 .p-overview .say { text-transform: none; letter-spacing: .02em; }
-.p-overview [data-away], .p-overview .seen { display: none; }
-.p-overview .seen { color: var(--low); }
+.p-overview .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-overview .chip { height: 20px; padding: 0 7px; margin-left: 9px; vertical-align: 2px; }
 
 /* the page's end, until the shell has the card for the next page there */
@@ -60,6 +59,8 @@
 .p-overview .chapters a:hover b { color: var(--c); }
 
 @media (max-width: 900px) {
+  /* so wide that it takes as many lines in the font that stands in for its own */
+  .p-overview .lede { max-width: 20.6em; }
   .p-overview .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .p-overview .rec { padding: 10px 16px; }
   .p-overview .rec > div { grid-template-columns: 82px minmax(0, 1fr); padding: 8px 0; }

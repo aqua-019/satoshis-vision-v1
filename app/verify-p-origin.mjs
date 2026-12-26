@@ -12,6 +12,7 @@
    has no live figure, so no answer of a feed is tried here.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-origin.mjs */
+// ci-seconds: 20
 import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE, launchChromium } from './verify-lib.mjs';
@@ -35,9 +36,11 @@ async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true,
   return { ctx, page };
 }
 /** Each line of text that a reader can see on the page. */
-const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-origin *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('.seg, .sr-only, noscript') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-origin *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('.sr-only') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
   .map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean));
 const seg = (page, m) => page.locator('.p-origin .seg button').nth(m);
+/** What is told in the place of the buttons without a script. */
+const told = (page) => page.evaluate(() => [...document.querySelectorAll('.p-origin .dock .told')].filter((e) => e.checkVisibility()).map((e) => e.textContent).join());
 /** Which button is on, whether the pin for what lies below has stepped back, how many lines hang, and what is read out. */
 const look = (page) => page.evaluate(() => ({
   on: [...document.querySelectorAll('.p-origin .seg button')].map((x) => x.getAttribute('aria-pressed')).join(), off: document.querySelector('.p-origin .below').hasAttribute('data-off'),
@@ -54,11 +57,15 @@ try {
   R.group('§1 · without scripts');
   for (const width of [390, 1440]) {
     const live = await open({ width }), all = [...new Set(await lines(live.page))];
+    await seg(live.page, 0).click();
+    const { said } = await lookFor(live.page, 0);
     await live.ctx.close();
-    const dead = await open({ width, js: false }), there = new Set(await lines(dead.page)), gone = all.filter((l) => !there.has(l));
+    const dead = await open({ width, js: false }), there = await lines(dead.page), gone = all.filter((l) => !there.some((t) => t.includes(l)));
     R.ok(all.length > 75 && !gone.length, `${width} px: all ${all.length} lines can be read without a script`, gone.slice(0, 6).join(' · '));
     const rows = await dead.page.evaluate(() => ['h1#page-title', '.p-origin .pin', '.p-origin .days > li', '.p-origin .seven > li', '.p-origin .ups > li', '.p-origin .agst > li', '.p-origin canvas'].map((s) => document.querySelectorAll(s).length).join());
     R.ok(rows === '1,3,6,7,11,5,0', `${width} px: one title, 3 pins, 6 days, 7 names, 11 upgrades and 5 more entries are in the file, and no canvas (${rows})`);
+    const words = await told(dead.page);
+    R.ok(said.length > 40 && words === said, `${width} px: the state that is not shown is told there, in the words that are read out for it`, `${words} · ${said}`);
     await dead.ctx.close();
   }
 

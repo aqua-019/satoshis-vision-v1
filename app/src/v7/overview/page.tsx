@@ -15,11 +15,12 @@ import { dotg, useDrawing } from "@/stage/draw";
 import { rng } from "@/stage/geo";
 import { HASH_REDIRECTS, R } from "../../../scripts/routes.mjs";
 import { ADDRESS } from "../ids";
-import { Links } from "./Links";
-import { Standstill, useStandstill } from "./Standstill";
-import { useCoins } from "./coins";
-import { FACTS, TAIL_BLOCK, YEARS } from "./facts";
-import { OpenPayment, PAYMENT } from "./payment";
+import { FACTS, TAIL_BLOCK } from "./facts";
+import { Links } from "./shared/Links";
+import { Standstill, Told, useStandstill } from "./shared/Standstill";
+import { useCoins } from "./shared/coins";
+import { OpenPayment, PAYMENT } from "./shared/payment";
+import { YEARS } from "./shared/years";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 const pictures = import.meta.glob<string>("./chapters/*.webp", { eager: true, query: "?url", import: "default" });
@@ -51,8 +52,8 @@ const chapters = (IA.flatMap((s) => s.cols).find((c) => c.h === "Chapters")?.ite
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : whole(n));
-/** Both states stand in the page. What is away is shown to a reader without scripts, who cannot switch. */
-const away = (yes: boolean) => (yes ? { "data-away": "" } : {});
+/** All that a state of the picture says, in one piece. */
+const tell = (m: number) => `${SEEN[m]}. ${PINS.map((p) => `${p.ask}: ${p.is[m][0]}${m && p.model ? ", a model" : ""}. ${p.is[m][1]}`).join(" ")} ${SAY[m]}.`;
 
 /** Grains over a line that nobody can read. The word is there for whoever does not see the drawing. */
 function Dust({ colour, seed, w }: { colour: string; seed: number; w: number }) {
@@ -129,7 +130,7 @@ export default function Overview() {
   const look = (m: number) => {
     setMode(m);
     set({ mode: m });
-    say(`${SEEN[m]}. ${PINS.map((p) => `${p.ask}: ${p.is[m][0]}${m && p.model ? ", a model" : ""}. ${p.is[m][1]}`).join(" ")} ${SAY[m]}.`);
+    say(tell(m));
   };
 
   // the feed's own block, carried on to the tip: each block since has made the same
@@ -146,25 +147,20 @@ export default function Overview() {
         {PINS.map((p) => (
           <Pin key={p.ask} at={p.at[mode]} className={p.at[0]}>
             <span className="m">{p.ask}</span>
-            {p.is.map(([b, t], m) => (
-              <div key={m} {...away(m !== mode)}>
-                <span className="m seen">{SEEN[m]}</span>
-                <b>{b}{m && p.model ? <span className="chip model">Model</span> : null}</b>
-                <p>{t}</p>
-              </div>
-            ))}
+            <b>{p.is[mode][0]}{mode && p.model ? <span className="chip model">Model</span> : null}</b>
+            <p>{p.is[mode][1]}</p>
           </Pin>
         ))}
         <div className="dock">
           <div className="seg" role="group" aria-label="Who is looking">
             {SEEN.map((s, m) => <button key={s} type="button" aria-pressed={m === mode} onClick={() => look(m)}>{s}</button>)}
           </div>
-          {SAY.map((s, m) => <span key={s} className="m low say" {...away(m !== mode)}>{s}</span>)}
+          <Told page="overview" shown={SEEN[0]} other={tell(1)} />
+          <span className="m low say">{SAY[mode]}</span>
         </div>
         <p className="sr-only" role="status">{said}</p>
       </Stage>
       <Standstill stage="overview" on={still && mode === 1} scene={scene} data={YOURS} />
-      <noscript dangerouslySetInnerHTML={{ __html: NOSCRIPT }} />
 
       <div className="wrap">
         <section className="b two2">
@@ -240,6 +236,3 @@ export default function Overview() {
     </>
   );
 }
-
-/** Without scripts nothing can be switched. So both states of the picture stand under each other, each with its name. */
-const NOSCRIPT = "<style>.p-overview [data-away],.p-overview .seen{display:block}.p-overview .seg{display:none}.p-overview .pin div+div{margin-top:10px}</style>";
