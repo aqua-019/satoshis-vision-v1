@@ -1000,7 +1000,7 @@ try {
       name: document.getElementById(d?.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? '',
     };
   });
-  R.ok(exit.ways.length === 1 && /xmrhub\.org/.test(exit.ways[0].href || '') && exit.ways[0].target === '_blank' && exit.ways[0].rel.includes('noopener') && exit.ways[0].border !== '0px',
+  R.ok(exit.ways.length === 1 && /xmrhub\.io/.test(exit.ways[0].href || '') && exit.ways[0].target === '_blank' && exit.ways[0].rel.includes('noopener') && exit.ways[0].border !== '0px',
     `§12 · a brief has exactly one VISIT, which leads to its partner in a new tab, without an opener, and is drawn as a button (${JSON.stringify(exit.ways)})`);
   R.ok(exit.name.length > 0, `§12 · and the dialog is named by its own heading ("${exit.name.slice(0, 40)}…")`);
 
