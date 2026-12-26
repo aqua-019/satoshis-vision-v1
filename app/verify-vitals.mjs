@@ -95,6 +95,7 @@ const BUDGETS = {
   [RT.LIVE_MEMPOOL]: { lcpMs: 4350, blockingMs: 300 }, // CI-CALIBRATED — see THE MEMPOOL CEILING below. sandbox: LCP 3010 · block 54.5
   [RT.LIVE_MARKETS]: { lcpMs: 2600, blockingMs: 400 }, // sandbox: LCP 1896 (1868-1924) · block 170.0 · CI #161: 2052 / 141
   [RT.LEARN_SIM]:    { lcpMs: 6000, blockingMs: 500 }, // sandbox: LCP 2292 median · block 253.5 — but see BIMODAL below
+  [RT.FUTURE]:       { lcpMs: 3000, blockingMs: 400 }, // ruled with the Updates page (XMRIRISH-20261225-47), not set from a measurement
 };
 
 /* ── THE MEMPOOL CEILING: 4000 → 4350, AND WHY IT IS A CALIBRATION ─────────
@@ -238,6 +239,7 @@ const INTERACTIONS = {
   [RT.HOME]: ['.nav-kbd'],
   [RT.LIVE_MEMPOOL]: ['.mm-find input', '.mm-find button[type="submit"]'],
   [RT.LIVE_MARKETS]: ['button.proto-btn[aria-pressed]'],
+  [RT.FUTURE]: ['.u-ctl > button'], // the model's Pause
 };
 
 const R = makeReporter('verify-vitals');
@@ -446,7 +448,7 @@ async function measure(route) {
   const page = await ctx.newPage();
   await throttle(ctx, page);
 
-  // `load`, never networkidle — the banned idiom (verify-future.mjs:34-40).
+  // `load`, never networkidle — the banned idiom (see the header of verify-future.mjs).
   // The tiered feed polls forever so networkidle would never settle.
   await page.goto(base + route, { waitUntil: 'load' });
   await page.waitForTimeout(3000);

@@ -78,7 +78,7 @@
  * Superbrain `blocks[]`. The obvious move here is to derive it identically so
  * the two agree by construction — and it is NOT taken, for a measured reason
  * and a stronger one.
- *   MEASURED: `data.ts` currently has THREE importer groups (FuturePage,
+ *   MEASURED: `data.ts` currently has THREE importer groups (ProtocolPage,
  *   TrustedPeersPage, SuperstressPage) and shares a chunk with the other
  *   modules that have the same three. Importing it from a FOURTH group gives
  *   it an importer set nothing else has, which is exactly the condition that

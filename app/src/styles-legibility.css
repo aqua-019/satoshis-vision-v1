@@ -307,8 +307,7 @@ button.proto-btn, a.proto-btn { font-size: 11.5px; }
   .data-legend__gloss,
   .soon-badge,
   .v6-status,
-  .v6-res,
-  .open-cue { font-size: 12px; }
+  .v6-res { font-size: 12px; }
 
   /* markets chrome */
   .mk-lbl { font-size: 12px; }

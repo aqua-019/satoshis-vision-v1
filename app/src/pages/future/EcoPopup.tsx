@@ -1,10 +1,6 @@
 /**
- * pages/future/EcoPopup.tsx — the ecosystem/partner brief dialog.
- *
- * Shared by FuturePage (the stressnet band) and TrustedPeersPage (the `our
- * brief` footer button on each partner card). Lives here rather than beside
- * either page so neither has to import the other — and so TrustedPeersPage
- * never transitively pulls in FutureMini's canvas code.
+ * pages/future/EcoPopup.tsx — the partner brief dialog of TrustedPeersPage
+ * (the `our brief` footer button on each partner card, and the card itself).
  *
  * When the entry carries a `url`, the dialog grows a VISIT <NAME> ↗ anchor.
  *
@@ -23,36 +19,22 @@
  */
 
 import * as React from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { V6Modal } from "./V6Modal";
-import { SIM_IDS, type EcoEntry } from "./data";
-import { R } from "../../../scripts/routes.mjs";
+import type { EcoEntry } from "./data";
 
 export interface EcoPopupProps {
   e: EcoEntry;
-  /** D0666: showing, not mounted — see ProtoPopup's identical prop. Both
-   *  consumers (FuturePage's stressnet band, TrustedPeersPage's "our brief")
-   *  retain the last entry and flip this, so V6Modal gets to play its exit
-   *  before it unmounts itself. */
+  /** D0666: showing, not mounted. The page keeps the last entry and flips
+   *  this, so V6Modal gets to play its exit before it unmounts itself. */
   open: boolean;
   onClose: () => void;
 }
 
-/** `/simulate?p=<id>` → <id>, so a simLink can be gated on SIM_IDS the same
- *  way ProtoPopup gates its button. SimulatePage silently falls back to the
- *  decoy sim for an unknown ?p=, so an unregistered link would mislead. */
-function simIdOf(simLink: string | undefined): string | null {
-  if (!simLink) return null;
-  const id = simLink.split("?p=")[1];
-  return id && SIM_IDS.has(id) ? id : null;
-}
-
 export function EcoPopup({ e, open, onClose }: EcoPopupProps) {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const titleId = React.useId();
-  const simId = simIdOf(e.simLink);
 
   /* p4·M6b — CLOSE ONLY WHEN THE READER IS STAYING ON THIS PAGE.
    *
@@ -197,52 +179,6 @@ export function EcoPopup({ e, open, onClose }: EcoPopupProps) {
                 })}
               </div>
             ) : null}
-            {simId ? (
-              <button
-                type="button"
-                className="proto-btn"
-                onClick={() => { const d = `${R.LEARN_SIM}?p=` + simId; closeUnlessLeaving(d); navigate(d); }}
-                style={{ alignSelf: "flex-start", borderColor: e.c, color: e.c, boxShadow: `0 0 10px ${e.c}44` }}
-              >
-                ▶ {e.simLabel}
-              </button>
-            ) : null}
-            {/* p4·M5 — a SECOND primary control, beside the simulator CTA.
-                It is a <button> routed through `navigate`, not an <a href>,
-                because a leading-"/" destination is an in-app route and this
-                dialog must close before the app navigates under it — the same
-                two-step `links[]` and `resources[]` already perform, and the
-                same reason: a modal left open over the route it just sent you
-                to is the defect one layer up.
-
-                An off-site `ctaLink` renders as a real anchor instead, so the
-                field stays honest for a destination that is not this site.
-                Today only the stressnet entry uses it, and its link is
-                in-app. */}
-            {e.ctaLink && e.ctaLabel ? (
-              e.ctaLink.startsWith("/") ? (
-                <button
-                  type="button"
-                  className="proto-btn"
-                  data-eco-cta={e.id}
-                  onClick={() => { const d = e.ctaLink as string; closeUnlessLeaving(d); navigate(d); }}
-                  style={{ alignSelf: "flex-start", borderColor: e.c, color: e.c, boxShadow: `0 0 10px ${e.c}44` }}
-                >
-                  {e.ctaLabel} →
-                </button>
-              ) : (
-                <a
-                  className="proto-btn"
-                  data-eco-cta={e.id}
-                  href={e.ctaLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ alignSelf: "flex-start", borderColor: e.c, color: e.c, boxShadow: `0 0 10px ${e.c}44` }}
-                >
-                  {e.ctaLabel} ↗
-                </a>
-              )
-            ) : null}
             {e.url ? (
               <a
                 className="proto-btn"
@@ -270,7 +206,7 @@ export function EcoPopup({ e, open, onClose }: EcoPopupProps) {
                 construction, which this repo caps at 0.005.
 
                 `loading="lazy"` IS NOT WHAT KEEPS IT OFF FIRST PAINT.
-                `V6Modal` unmounts when closed (see its header — verify-future
+                `V6Modal` unmounts when closed (see its header — verify-discrete
                 asserts zero [role="dialog"] on an untouched page), so the
                 <img> does not exist in the DOM until a reader opens the brief,
                 and no request is issued before that. The attribute is the
@@ -359,9 +295,8 @@ export function EcoPopup({ e, open, onClose }: EcoPopupProps) {
             {e.links.map(([label, href]) =>
               /* p3·16 — a leading "/" means an in-app route, and it routes
                  through react-router rather than a new tab. The convention is
-                 not invented here: data.ts's DevLabPulse.href already declares
-                 it ("Leading '/' → in-app <Link>; anything else → external
-                 anchor"), and this is the second consumer. Without the split
+                 not invented here: the protocol pages' resources have it too.
+                 Without the split
                  the hub cross-link would have shipped as
                  target="_blank" — a full page reload, a new tab the reader
                  did not ask for, and a "↗" glyph promising a site that is

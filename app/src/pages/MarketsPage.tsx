@@ -376,7 +376,7 @@ export function MarketsPage() {
      the brush strip's own flags worth looking for. `unplaceable` is the
      separate case: events inside the window whose date is an interval too wide
      to carry a position (a bare "2026"), reported rather than smeared across
-     the plot. */
+     the plot, and the one that has no date at all. */
   const flagNote = React.useMemo(() => {
     const bits: string[] = [];
     if (flags.inView) bits.push(`${flags.inView} in view`);

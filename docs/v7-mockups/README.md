@@ -21,7 +21,7 @@ it exactly. SHA-256 is of the committed file.
 | `moneromempool.html` | https://claude.ai/artifact/PKf4YuWxaRE6X7hodvVGFo | `1795890379-f232` | 240,004 | `f10dcf9183415d3c0532ae84272b3c619e966174b517126423a21aa547978944` | MoneroMempool, desktop |
 | `moneromempool-phone.html` | https://claude.ai/artifact/RChw8NouU8fn7wwMS6oFpH | `1797096595-d954` | 268,331 | `df4554d2e69f6f972b731a753668287f34cd39eb430ff9f950ffcdfcf68bba94` | MoneroMempool, phone (release 7.1, not 7.0) |
 | `updates.html` | https://claude.ai/artifact/8kuhoxj9VL9esuFTBPHR3H | `1797094348-8a6e` | 158,520 | `f7486a1d950e91f21e7873a5fd00f6c5543391271f6f7f759f66dc07dd400bc5` | The Updates page, which lands at `/future` |
-| `tree.html` | https://claude.ai/artifact/DFWpPSBaDiZ81LfEFL87BE | `1797266156-2691` | 747,540 | `966bbd14767acdd0e81591c801d8a1c52c4064b32dfa9d9a3f5bfd753026104a` | The Tree, a new route under Updates (name not yet ruled) |
+| `tree.html` | https://claude.ai/artifact/DFWpPSBaDiZ81LfEFL87BE | `1797266156-2691` | 747,540 | `966bbd14767acdd0e81591c801d8a1c52c4064b32dfa9d9a3f5bfd753026104a` | The Tree, a new route under Updates (its address: see below) |
 
 To check a file against this table: `sha256sum docs/v7-mockups/*.html` and `wc -c`. The
 artifact may have moved on since; this table pins what was ruled final, not what the link
@@ -42,6 +42,11 @@ mockup's replay.
 
 **The doors:** the Tree door keeps the data in the mockup. It does not follow the daily
 checks.
+
+**The Tree's address:** `/future/tree`.
+
+**The folds in the Updates page's cards:** each card shows up to three facts as a list and
+folds the rest open, in place of the mockup's paragraph. Approved by Aqua on 25 Dec 2026.
 
 **Phone:** every phone layout belongs to 7.1, in every file here, not only in
 `moneromempool-phone.html`. None of them is 7.0 scope.

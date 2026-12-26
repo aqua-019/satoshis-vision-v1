@@ -52,7 +52,8 @@
  * transient upstream blip into a page that says "no commits", which is the
  * "last-good, never synthesis" rule this repo applies to every live surface.
  * A run that recovers NOTHING writes nothing at all and reports 500, so the
- * previous good blob keeps serving.
+ * previous good blob keeps serving. So does a run that lacks one tier and cannot
+ * read the store: the tier may still be there.
  *
  * CommonJS, matching the rest of api/. See _releases-core.js.
  */
@@ -116,6 +117,10 @@ module.exports = async (req, res) => {
   let carried = [];
   if (pulls === null || commits === null) {
     const prev = await storeRead();
+    if (prev.state !== 'live' && prev.state !== 'empty') {
+      res.statusCode = 500;
+      return res.end(JSON.stringify({ ok: false, startedAt, errors: errors.concat('store read failed') }));
+    }
     const v = prev.state === 'live' && prev.value ? prev.value : {};
     if (pulls === null) {
       keptPulls = Array.isArray(v.pulls) ? v.pulls : [];

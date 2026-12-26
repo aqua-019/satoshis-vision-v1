@@ -437,6 +437,126 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   await page.context().close();
 }
 
+/** Until the page's script runs and nothing on the page has moved for 300 ms: neither its scrollers nor what stands at its end. */
+const still = async (page) => {
+  await soft(page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { timeout: 15000 }));
+  const look = () => page.evaluate(() => [scrollY, ...['main.main', '.page-shell > :last-child'].map((s) => { const el = document.querySelector(s); return el && [el.scrollTop, el.getBoundingClientRect().bottom]; })].join());
+  for (let was, same = 0, i = 0; same < 6 && i < 160; i++) { const now = await look(); same = now === was ? same + 1 : 0; was = now; await page.waitForTimeout(50); }
+};
+
+R.group('── §3e · a link within the page, and Back from it ─────────────');
+{
+  /* Such a link is the browser's own, and the entry it makes has no key. All of
+   * them used to count as the first entry of the visit: once the reader had
+   * scrolled, the link led nowhere, and Back stayed where it was. The page is
+   * loaded and scrolled, or the reader has come from another page and has not
+   * scrolled yet. */
+  const HUB_LINK = 'a[href="#explorer"]';
+  for (const [width, scroller, key] of [[1440, 'main.main', 'main'], [390, 'doc', 'doc']]) {
+    for (const from of [0, 300]) {
+      const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+      await open(page, from ? Routes.OPERATE_SUPERSTRESS : Routes.FUTURE);
+      await still(page);
+      if (from) await parkScroll(page, scroller, from);
+      else {
+        await keyActivate(page, `main a[href="${Routes.OPERATE_SUPERSTRESS}"]`, '');
+        await soft(page.waitForFunction((to) => window.__XMR_NAV_DEBUG__?.pathname === to, Routes.OPERATE_SUPERSTRESS, { timeout: 15000 }));
+        await still(page);
+      }
+      await keyActivate(page, HUB_LINK, '');
+      await soft(page.waitForFunction(() => location.hash === '#explorer', null, { timeout: 5000 }));
+      await still(page);
+      const top = await page.evaluate(() => Math.round(document.getElementById('explorer').getBoundingClientRect().top));
+      R.ok(top >= -TOL && top < 200, `${width}, from ${from}: the link leads to its place (its top at ${top})`);
+      await page.goBack();
+      await soft(page.waitForFunction(() => location.hash === '', null, { timeout: 5000 }));
+      await still(page);
+      const back = await scrollTops(page);
+      R.ok(Math.abs((back[key] ?? -1) - from) <= TOL, `${width}, from ${from}: Back returns to where it was followed (${back[key]})`);
+      await page.context().close();
+    }
+  }
+}
+
+R.group('── §3f · Back to a page that was left while the next one loaded ─');
+{
+  /* Until the script of the next page is there, the one that was left stands hidden, and its scroller falls to 0. On a slow
+   * processor that was saved as the reader's place. Here the processor is busy for 100 ms at that very moment. */
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => new MutationObserver((all) => {
+    if (!all.some((m) => m.target.parentElement?.matches('main.main') && m.target.style.display === 'none')) return;
+    window.__putAway = (window.__putAway ?? 0) + 1;
+    for (const t = performance.now(); performance.now() - t < 100;);
+  }).observe(document.body, { attributes: true, attributeFilter: ['style'], subtree: true })));
+  await open(page, Routes.FUTURE);
+  await still(page);
+  await parkScroll(page, 'main.main', 5000);
+  await keyActivate(page, 'main a[href^="/future/protocol"]', 'Carrot');
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE_PROTOCOL, { timeout: 15000 }));
+  const [put, there] = [await page.evaluate(() => window.__putAway ?? 0), await scrollTops(page)];
+  R.ok(put > 0 && there.main === 0, `control: the page was put away while the next one loaded, and that one begins at its top (${put}, ${there.main})`);
+  await page.goBack();
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE, { timeout: 15000 }));
+  await still(page);
+  const back = await scrollTops(page);
+  R.ok(Math.abs((back.main ?? -1) - 5000) <= TOL, `Back returns to where the page was left (${back.main})`);
+  await page.context().close();
+}
+
+R.group('── §3g · Back to a page that was read in part and jumped over in part ─');
+/* A part of the Updates page that is not near the screen has no layout (`.u-later`) and stands about as high as it will need. On
+ * the way back that is so for what was read as for what was jumped over, and both have to stand as high as they did. */
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  const page = await (await browser.newContext({ viewport })).newPage();
+  await open(page, Routes.FUTURE);
+  await still(page);
+  const read = () => page.evaluate(() => document.querySelector('#story').getBoundingClientRect().top < 200);
+  for (let i = 0; i < 40 && !(await read()); i++) {
+    await page.evaluate(() => { for (const el of [document.scrollingElement, document.querySelector('main.main')]) el.scrollTop += 300; });
+    await page.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+  }
+  await page.evaluate(() => document.querySelector('.u-pages').scrollIntoView({ block: 'center' }));
+  await still(page);
+  const look = () => page.evaluate(() => ({
+    link: [...document.querySelectorAll('.u-pages a')].find((a) => a.textContent === 'Carrot').getBoundingClientRect().top,
+    high: [...document.querySelectorAll('.u-page section')].map((s) => Math.round(s.getBoundingClientRect().height)),
+    bare: [...document.querySelectorAll('.u-page section')].filter((s) => !s.firstElementChild.checkVisibility({ contentVisibilityAuto: true })).map((s) => s.id),
+  }));
+  const left = await look();
+  await keyActivate(page, '.u-pages a', 'Carrot');
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE_PROTOCOL, { timeout: 15000 }));
+  await page.goBack();
+  await soft(page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, Routes.FUTURE, { timeout: 15000 }));
+  await still(page);
+  const back = await look();
+  R.ok(['stands', 'story'].every((id) => back.bare.includes(id)), `${viewport.width}: control: on the way back what was read has no layout yet (${back.bare}; ${left.bare} when the page was left)`);
+  R.ok(Math.abs(back.link - left.link) <= TOL && left.link > 0 && left.link < viewport.height, `${viewport.width}: Back finds the link where it was (${Math.round(left.link)} and ${Math.round(back.link)} px down the window; the sections ${left.high} and ${back.high} high)`);
+  await page.context().close();
+}
+
+R.group('── §3h · what is read stays where it is when something above it grows ─');
+/* The browser sees to that, by the first thing in the window that moves with the page. Up to 768px the window scrolls, and there
+ * it took a background layer for it, which is as tall as the page and never moves: on no page did it do anything. */
+for (const width of [390, 768, 1440]) for (const route of [Routes.FUTURE, Routes.OPERATE_NODE]) {
+  const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage();
+  await open(page, route);
+  await still(page);
+  const [by, grown] = await page.evaluate(async () => {
+    const main = document.querySelector('main.main'), box = innerWidth > 768 ? main : document.scrollingElement;
+    const frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+    box.scrollTop = 700;
+    await frames();
+    const read = document.elementFromPoint(innerWidth / 2, innerHeight / 2), was = read.getBoundingClientRect().top, high = box.scrollHeight;
+    const more = document.createElement('div');
+    more.style.cssText = 'flex: none; height: 120px';
+    main.prepend(more);
+    await frames();
+    return [Math.round(read.getBoundingClientRect().top - was), box.scrollHeight - high];
+  });
+  R.ok(Math.abs(by) <= TOL && grown >= 120, `${width}: ${route}: it moved by ${by} px when the page above it grew by ${grown}`);
+  await page.context().close();
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // §4 · query-string idioms (D0746)
 // ─────────────────────────────────────────────────────────────────────────────

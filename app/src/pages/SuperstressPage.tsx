@@ -69,10 +69,6 @@ import {
   SUPERBRAIN_SHARED_PREREQ,
   type SuperbrainAppId,
 } from "./future/data";
-// The LEAF, never "./future/cards" — cards.tsx re-exports this name, and
-// importing it through the fat module would drag ProtocolCard and
-// MoneroNewsCard into this route's chunk. That mistake has already cost
-// /about/peers 1,052 B once; see repoPulse.tsx's header.
 import { RepoPulseReadout } from "./future/repoPulse";
 import { R } from "../../scripts/routes.mjs";
 
@@ -80,9 +76,7 @@ import { R } from "../../scripts/routes.mjs";
  *  shared-prerequisite paragraph and the repo. Found by id rather than by
  *  index so a reordering of ECOSYSTEM cannot silently retarget this page. */
 const STORE = ECOSYSTEM.find((e) => e.id === "superbrain");
-/** The stressnet entry — the source for the beta chain's own framing. */
-const CHAIN = ECOSYSTEM.find((e) => e.id === "stressnet");
-/** The FCMP++ card — the ONLY place the fork version is written down. */
+/** The record of FCMP++: its fork, and that no date is set for it, are written down there and read here. */
 const FCMP = FUTURE_PROTOCOLS.find((p) => p.id === "fcmp");
 
 const INSTALL = STORE?.blocks?.find((b) => b.ordered);
@@ -109,8 +103,8 @@ interface AppDetail {
 
 /**
  * The hub's per-app essay. Lives HERE rather than in data.ts because
- * FuturePage and TrustedPeersPage both import that module and neither renders
- * a word of this — see the SUPERBRAIN_APPS header for the byte count that
+ * TrustedPeersPage and the protocol pages both import that module and neither
+ * renders a word of this — see the SUPERBRAIN_APPS header for the byte count that
  * decision is worth.
  *
  * `Record<SuperbrainAppId, …>` is the whole exhaustiveness mechanism: the id
@@ -533,9 +527,9 @@ export function SuperstressPage() {
         </p>
         <p className="mono" style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.78, color: "var(--ink-80)" }}>
           What is being punished here is {FCMP?.tag} — {FCMP?.sub.toLowerCase()} — which replaces the
-          ring signature with a proof over the whole chain. It is scheduled for{" "}
-          <span className="acc" data-fcmp-eta>{FCMP?.eta}</span>, and that figure is read from the
-          protocol card on <Link className="mono" to={R.FUTURE} style={{ color: "var(--tk-accent)" }}>the roadmap</Link>{" "}
+          ring signature with a proof over the whole chain. When it comes, and as which fork:{" "}
+          <span className="acc" data-fcmp-eta>{FCMP?.eta}</span>. That is read from{" "}
+          <Link className="mono" to={`${R.FUTURE_PROTOCOL}?p=fcmp`} style={{ color: "var(--tk-accent)" }}>its own page</Link>{" "}
           rather than restated here, so the two can never disagree.
         </p>
         <p className="mono" style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.78, color: "var(--ink-80)" }}>
@@ -675,7 +669,8 @@ export function SuperstressPage() {
           </p>
 
           <p className="mono dim" style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.7 }}>
-            {CHAIN?.blurb}
+            A community FCMP++ stress-test chain running on Umbrel nodes, packaged as Umbrel apps in
+            brainchainz/Monero-Superbrain alongside MoneroSpace, a visual mempool for the beta chain.
           </p>
         </div>
       </Card>

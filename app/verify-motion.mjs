@@ -1,7 +1,6 @@
 // verify-motion.mjs — the view-transition foundation: design/viewTransition.ts,
 // design/useViewTransitionNavigate.ts, routes/NavTransitions.tsx,
-// styles-motion.css, VisualContext.tsx's theme crossfade, and FuturePage's
-// card→modal shared-element morph.
+// styles-motion.css and VisualContext.tsx's theme crossfade.
 //
 // Modelled on verify-contrast.mjs for shape (BASE/launch/makeReporter from
 // verify-lib.mjs), but does NOT reuse newThemedPage() — this gate additionally
@@ -141,10 +140,6 @@ async function newProbePage(browser, { width, height }, { theme = 'classic', red
     }
     const real = document.startViewTransition && document.startViewTransition.bind(document);
     if (!real) return; // this engine genuinely has no support — nothing to probe
-    const morphCount = () =>
-      Array.from(document.querySelectorAll('*')).filter(
-        (el) => el.style && el.style.viewTransitionName && el.style.viewTransitionName !== 'none'
-      ).length;
     document.startViewTransition = function (cb) {
       const rec = {
         vt: document.documentElement.getAttribute('data-vt'),
@@ -160,7 +155,6 @@ async function newProbePage(browser, { width, height }, { theme = 'classic', red
         // page-context JS can observe.
         rec.hasMain = !!document.querySelector('main.main');
         rec.bodySuspended = window.__suspendedRe.test(document.body.innerText);
-        rec.morphCountAfterUpdate = morphCount();
         return ret;
       };
       const transition = real(wrapped);
@@ -284,43 +278,6 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
     R.ok(n === 1, `4 · exactly one startViewTransition call for the toggle (got ${n})`);
     R.ok(!!rec && rec.vt === 'theme', `4 · dataset.vt === "theme" (got ${rec && rec.vt})`);
   }
-
-  await page.context().close();
-}
-
-// ── 5 · Future card → modal shared-element morph, name never lingers ──────
-{
-  R.group('── 5 · Future card→modal: exactly one name, none after finished ─');
-  const page = await newProbePage(browser, { width: 1440, height: 900 }, {});
-  await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
-
-  const card = page.locator('.panel').filter({ has: page.getByRole('heading', { level: 3, name: 'FCMP++', exact: true }) }).first();
-  await card.waitFor();
-
-  await resetCalls(page);
-  await card.click();
-  await page.locator('[role="dialog"]').waitFor({ timeout: 10000 });
-
-  const n = await callCount(page);
-  const rec = await lastCall(page);
-  R.ok(n === 1, `5 · opening the card calls startViewTransition once (got ${n})`);
-  R.ok(!!rec && rec.vt === 'modal', `5 · dataset.vt === "modal" (got ${rec && rec.vt})`);
-  R.ok(!!rec && rec.morphCountAfterUpdate === 1,
-    `5 · inside the callback, exactly one element carries the morph name (got ${rec && rec.morphCountAfterUpdate})`);
-
-  const afterFinished = await page.evaluate(async () => {
-    const t = window.__vt.last;
-    if (t) await t.finished.catch(() => {});
-    // FuturePage clears `morph` in a `.then()` off startVt's OWN returned
-    // promise, chained from the same `transition.finished` — give React a
-    // couple of frames to commit that state update and re-render.
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    return Array.from(document.querySelectorAll('*')).filter(
-      (el) => el.style && el.style.viewTransitionName && el.style.viewTransitionName !== 'none'
-    ).length;
-  });
-  R.ok(afterFinished === 0, `5 · after finished, ZERO elements carry the morph name (got ${afterFinished}) — no lingering regression`);
 
   await page.context().close();
 }

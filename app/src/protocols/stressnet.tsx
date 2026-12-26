@@ -12,8 +12,8 @@
 // p3·19 that is a PERMANENT property rather than a state to revisit. The real
 // superstress net is self-hosted and runs its own daemon, so there is no
 // public endpoint for this file to consume — not "not yet wired", but no such
-// thing to wire (see AUTOMATION_ROWS in pages/future/data.ts, and the answer
-// on /operate/superstress). Nothing here may read as a measurement from it.
+// thing to wire (see the answer on /operate/superstress). Nothing here may read
+// as a measurement from it.
 //
 // ── p4·07 AMENDS THAT PARAGRAPH, DELIBERATELY, AND NARROWS NOTHING ──────
 // The sentence above is a claim about DIRECTION, and it still holds exactly as
@@ -50,6 +50,7 @@ import type { MoneroLive } from "@/data/types";
 import {
   model, kb, FLOOR_KB, CAP_KB, BLOCK_SEC, PROOF_KB, VERIFY_MS,
 } from "@/protocols/stressnet-model";
+import { R } from "../../scripts/routes.mjs";
 
 interface ViewProps {
   data: MoneroLive;
@@ -219,10 +220,8 @@ export function StressnetView({ bg }: ViewProps) {
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>
-            {/* No provenance claim about MoneroSpace here either — see the
-                note on ECOSYSTEM[0] in pages/future/data.ts. */}
             <em>The real tunnel:</em> the <b>Umbrel Superstress Net</b> is a live community FCMP++ beta chain. Nothing on this page is a reading from it: the chain is self-hosted, so the only way to read it is to run a node on it.{" "}
-            <Link to="/future" style={{ color: "var(--tk-accent)" }}>See the Superstress Net card →</Link>
+            <Link to={R.OPERATE_SUPERSTRESS} style={{ color: "var(--tk-accent)" }}>See the Superstress hub →</Link>
           </div>
         </>
       }

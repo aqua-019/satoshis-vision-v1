@@ -16,15 +16,15 @@
  *     `mm-insp`, `cls`, `hydrate`, `coldboot`.
  *
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
- * those of run 51692687815, the last one before MM-6b, with what MM-6b's own
- * checks add as measured outside CI. A shard may take 460 s.
+ * those of run 51796065975, the last one before U-1, with what U-1's own checks
+ * add as measured outside CI. A shard may take 460 s.
  */
 
 export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
 
 export const CI_SHARDS = Object.freeze([
-  // Shard 1 · ~420 s, and ~10 s of verify:static · verify-mm ~185, verify-mobile 94
+  // Shard 1 · ~425 s, and ~10 s of verify:static · verify-mm 181, verify-mobile 96
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
@@ -39,7 +39,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~405 s · verify-mm-insp ~115, verify-tor 89, verify-mm-list 88
+  // Shard 2 · ~410 s · verify-mm-insp 100, verify-mm-list 90, verify-tor 89
   Object.freeze([
     'node verify-degraded.mjs',
     'node verify-tor.mjs',
@@ -56,7 +56,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-govern.mjs',
   ]),
 
-  // Shard 3 · ~410 s · verify-cls ~140, verify-nav 88
+  // Shard 3 · ~425 s · verify-cls 135, verify-nav ~105
   Object.freeze([
     'node verify-nav.mjs',
     'node verify-shell.mjs',
@@ -69,20 +69,20 @@ export const CI_SHARDS = Object.freeze([
     'node verify-cls.mjs',
   ]),
 
-  // Shard 4 · ~385 s · verify-hydrate ~200, verify-mm-cells ~125
+  // Shard 4 · ~390 s · verify-hydrate ~210, verify-mm-cells 109
   Object.freeze([
     'node verify-hydrate.mjs',
     'node verify-origins.mjs',
     'node verify-mm-cells.mjs',
     'node verify-stream.mjs',
     'node verify-resilience-dom.mjs',
+    'node verify-tiers-dom.mjs',
   ]),
 
-  // Shard 5 · ~390 s · verify-coldboot 111, verify-vitals 105, verify-orb 66; uploads .perf/
+  // Shard 5 · ~440 s · verify-vitals ~125, verify-coldboot 107, verify-future ~70, verify-orb 64; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',
-    'node verify-tiers-dom.mjs',
     'node verify-future.mjs',
     'node verify-csp-dom.mjs',
     'node verify-legality.mjs',

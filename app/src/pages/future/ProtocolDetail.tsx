@@ -1,42 +1,9 @@
 /**
- * pages/future/ProtocolDetail.tsx — the protocol deep-dive BODY, shared by the
- * /future modal and the /future/protocol page.
+ * pages/future/ProtocolDetail.tsx — the body of one protocol's page
+ * (/future/protocol?p=<id>): what it does, its figures, its sources.
  *
- * ── WHY THIS EXISTS (p4·06) ─────────────────────────────────────────────
- * The five Future-dropdown protocol rows used to be `${R.FUTURE}#<id>`, and
- * #184 measured that /future renders no panel any of them can scroll to —
- * every one was hollow. They now key `/future/protocol?p=<id>`, which means
- * this content had to exist as a PAGE as well as a dialog.
- *
- * The brief said to promote the popup's content and SHARE the rendering, never
- * fork the data. Sharing the whole popup was measured and refused: `V6Modal`
- * portals to document.body, sets role="dialog", installs a focus trap plus
- * focus capture/restore, a document-level Escape handler and a two-target
- * scroll lock on `document.body` AND `main.main`. It has no inline mode, and
- * giving it one to render a page inside a page is a larger change than this.
- *
- * So the seam is the BODY, and it is drawn where the dialog stops being a
- * dialog. `ProtoPopup` keeps the `v6-modal-head` (the ✕ button and the
- * shared-element morph target `proto-title`, both meaningless on a page);
- * the page supplies a `PageHeader` instead. Everything below that line — the
- * deep paragraphs, the mini-visualization, the metrics grid, the simulator
- * CTA, the resources row and the repo pulse — is this file, rendered
- * identically by both. The JSX was MOVED, not retyped.
- *
- * ── THE ONE PARAMETER, AND WHY IT IS NOT `onClose` ──────────────────────
- * Two controls in here navigate away: the simulator CTA and any resource whose
- * href starts with "/" (an in-app route rather than an outbound tab). Inside a
- * dialog those must close it first; on a page there is nothing to close.
- * `onNavigate` is that hook, and it defaults to a no-op so the page passes
- * nothing. Naming it `onClose` on a page would be a prop that lies.
- *
- * ── IMPORT NOTE THAT HAS COST BYTES BEFORE ──────────────────────────────
- * `FeedEmpty` is imported from `./repoPulse`, its actual home, NOT from
- * `./cards` — which merely re-exports it. Rollup chunks per MODULE, so
- * routing this one import through cards.tsx drags `ProtocolCard` and
- * `MoneroNewsCard` into every importer's closure. That exact mistake once put
- * /about/peers at 101,152 B against a 100,000 B ceiling; see repoPulse.tsx's
- * header. ProtoPopup imported it from `./cards` and does not any more.
+ * ProtocolPage supplies the header above it. `FeedEmpty` comes from
+ * `./repoPulse`, which imports nothing of this page.
  */
 
 import * as React from "react";
@@ -48,30 +15,19 @@ import { FutureMini } from "./FutureMini";
 import { SIM_IDS, type FutureProtocol } from "./data";
 import { R } from "../../../scripts/routes.mjs";
 
-export interface ProtocolDetailProps {
-  p: FutureProtocol;
-  /** Called immediately before this component navigates the app somewhere
-   *  else. The dialog passes its own close; the page passes nothing. */
-  onNavigate?: () => void;
-}
-
-export function ProtocolDetail({ p, onNavigate }: ProtocolDetailProps) {
+export function ProtocolDetail({ p }: { p: FutureProtocol }) {
   const navigate = useNavigate();
   const { pulse, at: pulseAt, state: pulseState } = useRepoPulse(p.repo);
   const hasSim = p.sim !== null && SIM_IDS.has(p.sim);
   const stale = pulse ? isStale(pulse.pushed) : false;
-  const leave = onNavigate ?? (() => {});
 
   return (
     <div className="v6-modal-body">
       <div className="col-2" style={{ gridTemplateColumns: "1.25fr 1fr", gap: 26, alignItems: "start" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {/* p4·M5 — "you can run this today", when that is true. It leads
-              because it is the only thing on a protocol card a reader can act
-              on now; everything below it is about a thing that does not exist
-              yet. Rendered from `p.live`, whose PRESENCE is also what puts
-              this card in /future's "live to try" band — one field, so the
-              band and the sentence cannot disagree. */}
+              because it is the only thing here a reader can act on now;
+              everything below it is about a thing that does not exist yet. */}
           {p.live ? (
             <div
               data-proto-live
@@ -137,7 +93,7 @@ export function ProtocolDetail({ p, onNavigate }: ProtocolDetailProps) {
             <button
               type="button"
               className="proto-btn"
-              onClick={() => { leave(); navigate(`${R.LEARN_SIM}?p=` + p.sim); }}
+              onClick={() => navigate(`${R.LEARN_SIM}?p=` + p.sim)}
               style={{ borderColor: p.c, color: p.c, boxShadow: `0 0 10px ${p.c}44` }}
             >
               ▶ RUN THE {p.tag.toUpperCase()} SIMULATOR
@@ -164,11 +120,10 @@ export function ProtocolDetail({ p, onNavigate }: ProtocolDetailProps) {
                 the same reason: a resource on THIS site is a route, not an
                 external tab. The "↗" is part of the claim, so the in-app
                 branch drops it rather than promising an outbound hop the
-                link does not make. Closing the dialog is part of the
-                navigation — see EcoPopup for the full note. */}
+                link does not make. */}
             {p.resources.map(([label, href, kind]) => (
               href.startsWith("/") ? (
-                <Link key={href} className="v6-res" to={href} onClick={leave}>
+                <Link key={href} className="v6-res" to={href}>
                   <span className="led" style={{ background: p.c, boxShadow: `0 0 6px ${p.c}` }} />
                   {label} <span style={{ color: "var(--ink-40)" }}>· {kind} →</span>
                 </Link>
@@ -185,8 +140,8 @@ export function ProtocolDetail({ p, onNavigate }: ProtocolDetailProps) {
           <div className="kicker" style={{ marginBottom: 6 }}>Live repo pulse · {p.repo}</div>
           {pulse ? (
             <>
-              {/* open_issues_count includes open PRs — same caveat as the
-                  automation registry's pulse rows carry. */}
+              {/* open_issues_count includes open PRs — same caveat as in
+                  ./repoPulse. */}
               <div>★ <b style={{ color: "var(--ink-80)" }}>{pulse.stars.toLocaleString()}</b> · open issues <b style={{ color: "var(--ink-80)" }}>{pulse.issues}</b> (incl. PRs)</div>
               <div>
                 last push <b style={{ color: stale ? "var(--y-50)" : "var(--g-50)" }}>{agoStr(pulse.pushed)}</b>

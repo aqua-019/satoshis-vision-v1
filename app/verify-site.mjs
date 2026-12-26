@@ -391,7 +391,8 @@ R.group('§7 · the ethos claims cite mechanisms that exist and say what is clai
     `7 · verify-origins drives ${SITE}, so "this page among them" is true of this page`,
     'the claim said the gate counts requests on this page; it must be in that list');
 
-  // "no challenge code in the tree" — the one claim that is an ABSENCE
+  // "no challenge code in the tree" — the one claim that is an ABSENCE. The Updates page draws the network's own turnstile, the way
+  // of old coins into the new pool. The one line that names its drawing is left out, and nothing else in that file or any other.
   const CHALLENGE = /\b(captcha|turnstile|hcaptcha|recaptcha)\b/i;
   const scan = (dir) => {
     const out = [];
@@ -405,7 +406,8 @@ R.group('§7 · the ethos claims cite mechanisms that exist and say what is clai
   };
   const files = scan(join(__dirname, 'src')).concat([join(__dirname, 'index.html')]);
   R.ok(files.length > 100, `7 · the absence sweep has a corpus (${files.length} files)`);
-  const hits = files.filter((f) => CHALLENGE.test(readFileSync(f, 'utf8')));
+  const text = (f) => { const t = readFileSync(f, 'utf8'); return f.endsWith('src/updates/Drawing.tsx') ? t.replace(/^ *"turnstile",$/m, '') : t; };
+  const hits = files.filter((f) => CHALLENGE.test(text(f)));
   R.ok(hits.length === 0,
     `7 · no bot-challenge code anywhere in app/src (${hits.length})`,
     hits.join(', '));

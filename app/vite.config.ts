@@ -107,8 +107,11 @@ export default defineConfig({
         // bump (rarely), app code changes on every deploy (often). Split, a
         // returning Tor visitor re-downloads only what actually moved instead
         // of the framework riding along on every app-code hash change.
+        // The facts of the Updates page stand apart from its code for the same
+        // reason: one changes without the other. Only that page loads them.
         manualChunks: {
           vendor: ["react", "react-dom", "react-router-dom"],
+          "updates-facts": ["@/updates/snapshot/updates.json"],
         },
       },
     },

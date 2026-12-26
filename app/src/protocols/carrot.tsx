@@ -163,11 +163,11 @@ export function CarrotView({ bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="Carrot · The keyhole"
-      kicker="MONERO FUTURE · v19 · BOUNDED VIEW KEYS · DESIGN · SPEC DRAFT"
+      kicker="MONERO FUTURE · BOUNDED VIEW KEYS · BETA · UNLIKELY ON THE NEW CURVES"
       title='Carrot — a <em>keyhole</em>, not the front door'
       sub="Carrot (Cryptonote Address on Rerandomizable-RingCT Output Transactions) is jeffro256's answer to the institutional question: how does a business prove revenue to an accountant without handing over surveillance-grade access to its whole financial life?"
       badges={[
-        { label: "Spec draft · 2027+", tone: "" },
+        { label: "No date set", tone: "" },
         { label: "No hard fork", tone: "acc" },
         { label: "Bounded disclosure", tone: "priv" },
       ]}
@@ -269,16 +269,16 @@ export function CarrotView({ bg }: ViewProps) {
               Outgoing transfers need the spend key or the full view key — neither crosses. Balance is a spend-side computation, so it's sealed by the same boundary, not hidden by convention.
             </ProtoStep>
             <ProtoStep n={5} done title="No fork, wallet-by-wallet">
-              An addressing protocol, not a consensus change — Carrot rolls out per wallet, no hard fork, and is designed to stay compatible with today's addresses.
+              An addressing protocol, not a consensus change — Carrot was designed to roll out per wallet, with no hard fork, and to stay compatible with today's addresses. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place.
             </ProtoStep>
           </div>
 
           <div>
             <h6>Status</h6>
-            <div className="proto-ctrl-row"><span className="k">Status</span><span className="v" style={{ color: "var(--y-50)" }}>DESIGN · spec draft</span></div>
+            <div className="proto-ctrl-row"><span className="k">Status</span><span className="v" style={{ color: "var(--y-50)" }}>BETA · unlikely on the new curves</span></div>
             <div className="proto-ctrl-row"><span className="k">Author</span><span className="v">jeffro256</span></div>
             <div className="proto-ctrl-row"><span className="k">Era</span><span className="v">FCMP++</span></div>
-            <div className="proto-ctrl-row"><span className="k">Timeline</span><span className="v">2027+ · wallet-side</span></div>
+            <div className="proto-ctrl-row"><span className="k">Timeline</span><span className="v">no date set</span></div>
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>

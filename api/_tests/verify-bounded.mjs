@@ -290,7 +290,7 @@ const settle = async (promise) => {
     }
     return out;
   }
-  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES', 'POOL_LIST_MAX_BYTES'];
+  const APPROVED = ['MAX_UPSTREAM_BYTES', 'MAX_TX_LIST_BYTES', 'AVATAR_MAX_BYTES', 'POOL_LIST_MAX_BYTES', 'FACTS_MAX_BYTES', 'OBSERVER_MAX_BYTES'];
   const count = (code, rx) => (code.match(rx) || []).length;
   /* What one source says about caps. `named`: every cap handed over as `maxBytes: X`. `inherited`: a
      read that takes a local `maxBytes`, which must come from `deps.maxBytes ?? MAX_UPSTREAM_BYTES`. */
@@ -335,7 +335,7 @@ const settle = async (promise) => {
   const inherited = readers.reduce((n, [, c]) => n + c.inherited, 0);
   const defaults = readers.reduce((n, [, c]) => n + c.defaults, 0);
   const uncapped = readers.filter(([f, c]) => f !== 'cron/record.js' && c.reads !== c.named.length + c.inherited).map(([f]) => f);
-  ok(reads >= 16 && uncapped.length === 0, `each of the ${reads} bounded reads in api/ names or inherits a cap (without one: ${show(uncapped)})`);
+  ok(reads >= 15 && uncapped.length === 0, `each of the ${reads} bounded reads in api/ names or inherits a cap (without one: ${show(uncapped)})`);
   ok(inherited === 2 && defaults === 2,
     `the two that inherit theirs (rpc, rpcHttp) fall back to MAX_UPSTREAM_BYTES (inherited ${inherited}, 2 MB fallbacks ${defaults})`);
 

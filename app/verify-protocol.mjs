@@ -29,10 +29,9 @@
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch } from './verify-lib.mjs';
+import { launch, mockStatus, BASE } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 
-const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-protocol');
 
@@ -112,7 +111,7 @@ try {
     `all ${IDS.length} ids render DISTINCT titles (${distinct.size} distinct) — no id silently substitutes another`);
 
   // ══ §3 · the unknown id names it and substitutes nothing ═══════════════
-  /* verify-future §11c's shape: a positive AND a negative. Naming the id is
+  /* The shape of §9's unknown simulator: a positive AND a negative. Naming the id is
    * not enough on its own — a page could name it and still render a fallback
    * underneath, which is the v6.0.9 defect. */
   R.group('§3 · an unknown ?p= names what it could not find and renders no protocol');
@@ -465,6 +464,117 @@ try {
     staleBrief.length === 0
       ? 'no superseded description survives in the brief either'
       : `superseded copy in the brief: ${staleBrief.join(' | ')}`);
+
+  // ══ §9 · each protocol leads to its own simulator ══════════════════════
+  R.group('§9 · each protocol leads to its own simulator');
+
+  for (const [i, id] of IDS.entries()) {
+    await page.goto(`${BASE}/future/protocol?p=${id}`, { waitUntil: 'domcontentloaded' });
+    const button = page.locator('main button.proto-btn');
+    await button.first().waitFor();
+    const label = `RUN THE ${TAGS[i].toUpperCase()} SIMULATOR`;
+    const shown = (await button.allInnerTexts()).join(' | ');
+    R.ok(shown.includes(label) && !shown.includes('SIMULATOR PENDING') && (await button.first().isEnabled()), `${TAGS[i]} offers it ("${shown}")`);
+    await button.first().click();
+    await page.waitForURL((u) => u.pathname === ROUTE.LEARN_SIM, { timeout: 8000 }).catch(() => {});
+    const at = new URL(page.url());
+    R.ok(at.pathname === ROUTE.LEARN_SIM && at.searchParams.get('p') === id, `and its button lands on it, not on another (${at.pathname}${at.search})`);
+  }
+
+  // Comments are stripped, or the words that describe the button would do for the button.
+  const detail = readFileSync(join(__dirname, 'src', 'pages', 'future', 'ProtocolDetail.tsx'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n');
+  R.ok(/SIM_IDS\.has\(p\.sim\)/.test(detail) && /SIMULATOR PENDING/.test(detail),
+    'a protocol without a simulator would say so and lead nowhere (ProtocolDetail.tsx, without its comments)');
+
+  await page.goto(`${BASE}${ROUTE.LEARN_SIM}?p=definitely-not-a-simulator`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[role="alert"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const alert = (await page.locator('[role="alert"]').allInnerTexts()).join(' ');
+  R.ok(alert.includes('definitely-not-a-simulator') && !/decoy selection/i.test(alert),
+    'an unknown simulator is named and no other one stands in for it');
+
+  // ══ §10 · the review of FCMP++ ═════════════════════════════════════════
+  R.group('§10 · the review of FCMP++ is told on its page, and claims no more than it found');
+
+  await page.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-proto-review]').waitFor({ timeout: 8000 }).catch(() => {});
+  const review = await page.evaluate(() => {
+    const el = document.querySelector('main [data-proto-review]');
+    const flat = (n) => (n?.textContent || '').replace(/\s+/g, ' ').trim();
+    return el && { text: flat(el), kicker: flat(el.querySelector('.kicker')), scope: flat(el.querySelector('[data-review-scope]')), hrefs: [...el.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')), all: flat(document.querySelector('main')) };
+  });
+  R.ok(!!review, 'the page has a block about it');
+  if (review) {
+    R.ok(/Trail of Bits/i.test(review.text) && /\bJuly 2026/.test(review.kicker), `it names who reviewed, and when ("${review.kicker}")`);
+    R.ok(/six/i.test(review.text) && /informational/i.test(review.text), 'what was found: six, informational');
+    // What was reviewed is what stops `audited` from being read as said of the protocol or of the network.
+    R.ok(review.scope.length > 30 && /implementation/i.test(review.scope), `what was reviewed ("${review.scope.slice(0, 72)}…")`);
+    R.ok(review.hrefs.some((h) => /trailofbits\/publications/.test(h || '')), 'and where the report is');
+    /* Not a ban of words: the page has to say that FCMP++ is not on mainnet, and it quotes the reviewers on
+     * `exploitable behavior`. What it may not do is both in one sentence, a claim that a running network is
+     * free of exploits. The two controls show that the split finds either kind. */
+    const sentences = review.all.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+    const exploit = (s) => /\bexploit\w*\b|\bvulnerab\w*\b/i.test(s), deployed = (s) => /\bmainnet\b|\bin production\b|\bdeployed\b/i.test(s);
+    const both = sentences.filter((s) => exploit(s) && deployed(s));
+    R.ok(sentences.length > 8 && sentences.some(exploit) && sentences.some(deployed) && both.length === 0,
+      `no sentence claims that a running network is free of exploits (${both.length} of ${sentences.length}: ${JSON.stringify(both.slice(0, 2))})`);
+    R.ok(/not (a review of a running network|on mainnet)|has not activated on mainnet/i.test(review.all), 'and the page says that FCMP++ is not on mainnet');
+  }
+
+  // ══ §11 · the pulse of a protocol's repository ═════════════════════════
+  R.group("§11 · the pulse of a protocol's repository");
+
+  const pulsed = async ({ fails = false, width = 1440 } = {}) => {
+    const c = await browser.newContext({ viewport: { width, height: 900 } });
+    await c.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'off' } }));
+    await mockStatus(c);
+    const asked = [];
+    await c.route('**/api/feeds?*', (r) => {
+      const repo = new URL(r.request().url()).searchParams.get('repo');
+      const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+      asked.push(repo);
+      return fails
+        ? r.fulfill({ status: 500, json: { error: 'upstream', hint: null } })
+        : r.fulfill({ json: { source: 'ghrepo', fetchedAt: ago(0), repo, stars: 4242, pushed: ago(repo === 'Cuprate/cuprate' ? 200 : 3), issues: 17, issueAt: ago(2) } });
+    });
+    return { page: await c.newPage(), asked, close: () => c.close() };
+  };
+  {
+    const { page: p, asked, close } = await pulsed();
+    const read = async (id) => {
+      await p.goto(`${BASE}/future/protocol?p=${id}`, { waitUntil: 'load' });
+      await p.waitForFunction(() => document.querySelector('main').innerText.includes('★ 4,242'), null, { timeout: 8000 }).catch(() => {});
+      await p.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+      return (await p.locator('main').innerText()).replace(/\s+/g, ' ');
+    };
+    const quiet = await read('cuprate');
+    R.ok(/last push 200d ago · push quiet/.test(quiet) && !/repo quiet/i.test(quiet), 'a repository without a push for 200 days is "push quiet", which is said of its pushes and not of the whole repository');
+    const fcmp = await read('fcmp');
+    R.ok(/★ 4,242 · open issues 17 \(incl\. PRs\)/.test(fcmp) && /last push 3d ago/.test(fcmp) && !/push quiet/.test(fcmp), 'its figures are the answer\'s, and the issues say that they count the pull requests');
+    R.ok(/read \d+[mhd] ago via \/api\/feeds/.test(fcmp) && !/refreshed every/i.test(fcmp), `it says how old its reading is, and no promise of when it is read again ("${(fcmp.match(/read \d+\w ago[^★]{0,16}/) || ['none'])[0]}")`);
+    const cold = [...asked];
+    const again = await read('fcmp');
+    R.ok(cold.join() === 'Cuprate/cuprate,' + cold[1] && again.includes('★ 4,242') && asked.length === 2, `each repository is asked for once, and not again on a reload within a day (${asked.join(', ')})`);
+    await close();
+  }
+  for (const width of [1440, 820, 390]) {
+    const { page: p, close } = await pulsed({ fails: true, width });
+    await p.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'domcontentloaded' });
+    await p.locator('[data-pulse-state="fail"]').waitFor({ timeout: 15_000 }).catch(() => {});
+    const down = await p.evaluate(() => {
+      const main = document.querySelector('main.main');
+      return {
+        said: (document.querySelector('[data-pulse-state="fail"]')?.innerText ?? '').replace(/\s+/g, ' '),
+        rest: !!document.querySelector('main [data-proto-review]'),
+        over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth),
+        past: [...main.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > innerWidth + 0.5; }).length,
+      };
+    });
+    if (width === 1440) R.ok(down.said.includes('/api/feeds') && down.said.includes('src=ghrepo') && !/fetching via/i.test(down.said) && down.rest, `without an answer it names what failed, no longer says that it is fetching, and the rest of the page stands ("${down.said.slice(0, 90)}…")`);
+    R.ok(down.said !== '' && down.over <= 0 && down.past === 0, `${width}: and that long address widens nothing (over by ${down.over}px, ${down.past} elements past the edge)`);
+    await close();
+  }
 
 } catch (err) {
   R.ok(false, `Test crashed: ${err.message}`);

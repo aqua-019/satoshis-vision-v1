@@ -434,6 +434,10 @@ header > div > h1.serif {
 /* background layers — minimal, darker. Vignette removed (it was
    creating the center-brightness illusion). Grid mask removed (it
    was concentrating orange in the center). */
+/* Up to 768px the window scrolls, and these layers come first in the page,
+   most of them as tall as it. A browser that keeps what is read in its place
+   while something above it grows took one of them for that, and moved nothing. */
+.art-grid, .art-canvas, .art-noise, .art-scan { overflow-anchor: none; }
 .art-grid {
   position: absolute; inset: 0; pointer-events: none; z-index: 0;
   background-image:
@@ -1738,8 +1742,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
       number; changing --d-2/--d-3 here changes the unmount timing too.
    2. `role="dialog"` therefore survives ~one exit's worth of frames past
       the close. Gates must wait for `hidden`/detached rather than sampling
-      visibility on the next line — verify-future.mjs:495 was doing exactly
-      that and had to change with this.
+      visibility on the next line.
 
    Unlike the mempool view switcher that used to sit above (removed in
    V7-02), this pair needs no `display … allow-discrete`:
@@ -1880,8 +1883,8 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
    uses (see V6Modal's own header) — these rules style the CONTENT this
    component renders inside that shell, plus one narrow `:has()` override
    that resizes the shared `.v6-modal` box for THIS content specifically,
-   without editing the base rule other consumers (EcoPopup, ProtoPopup,
-   TrustedPeersPage's brief) rely on at their own, much wider, 1180px
+   without editing the base rule the other consumers (EcoPopup, the thesis
+   briefs) rely on at their own, much wider, 1180px
    measure. Additive and self-contained: an engine without `:has()` support
    just keeps the base 1180px box — bigger than intended, never broken;
    Chrome/Firefox/Safari have all shipped it since well before this site's
@@ -1947,80 +1950,37 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .cmdk-foot b { color: var(--ink-40); font-weight: 400; }
 .cmdk-foot-count { margin-left: auto; }
 
-/* ── roadmap rail (five milestone stops) ──────────────────────── */
-.v6-rail { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
-/* descendant-scoped — a bare .stop would be far too generic to claim */
-.v6-rail .stop {
-  position: relative;
-  padding: 14px 12px 12px;
-  border-top: 2px solid var(--node-c, var(--ink-20));
-  background: rgba(0, 0, 0, 0.3) var(--surface-ground);
-}
-.v6-rail .stop::before {
-  content: "";
-  position: absolute; top: -4px; left: 12px;
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--node-c, var(--ink-20));
-  box-shadow: 0 0 6px var(--node-c, transparent);
-}
-
-/* ── resource chip + status readout (used inside both popups) ──── */
+/* ── resource chip + status readout ───────────────────────────── */
 .v6-res { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 9px; border: 1px solid var(--ink-10); font: 11px/1.4 var(--f-mono); color: var(--ink-80); text-decoration: none; }
 .v6-res:hover { border-color: var(--ink-40); color: var(--ink-100); }
 .v6-status { display: inline-flex; align-items: center; gap: 6px; font: 10px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 
-/* ── protocol card open-affordance ────────────────────────────── */
-/* mirrors the inline display:contents on the card wrapper — kept in CSS
-   so the hover/focus hook below is documented, not just implied by JS */
-.v6-future-card { display: contents; }
-.open-cue { font: 11px/1 var(--f-mono); letter-spacing: 0.1em; color: var(--ink-40); opacity: 0; transition: opacity var(--d-2) var(--e-standard); /* D0651: 0.18s → --d-2 */ }
-.panel:hover .open-cue,
-.panel:focus-within .open-cue { opacity: 1; }
-
 /* ── D0661 · stagger cascade on the two card grids ─────────────────────
-   /future's five protocol cards and /peers' three partner cards rise in
-   sequence rather than all at once, at 45ms per card (mid of the 30-60ms
-   band). `.v6-stagger` is a real wrapper element the two pages render around
-   each <Card>; the index arrives on it as --stagger-i.
+   /future/protocol's five protocol cards and /operate/peers' partner cards
+   rise in sequence rather than all at once, at 45ms per card (mid of the
+   30-60ms band). `.v6-stagger` is a real wrapper element the two pages render
+   around each <Card>; the index arrives on it as --stagger-i.
 
-   WHY A WRAPPER, and not the card. Two independent reasons, either one
-   fatal on its own:
+   WHY A WRAPPER, and not the card. `.panel`'s `animation` slot is ALREADY
+   OCCUPIED, and by a rule that outranks anything reasonable a card-level
+   selector could say: `.shell .main .panel { animation: panel-breathe 8s …
+   infinite }` (styles.css, same @layer, specificity 0-3-0) is the ambient
+   breathe, and styles-theme.css rebinds `animation-name` per theme at 0-5-0
+   (`:root[data-theme="indigo"] .shell .main .panel`). Winning that fight
+   would mean either DELETING the ambient breathe from these cards, or listing
+   both animations and having the theme layer's single-name rebind silently
+   collapse the list back to one. Neither is a stagger; both are a regression
+   in something else.
 
-   1. `.v6-future-card` — the element that LOOKS like the right hook — is
-      `display: contents` (declared just above). It generates NO BOX at all:
-      not a transform reference box, nothing for an animation to apply to.
-      A transform-bearing @keyframes on it is a silent no-op.
-   2. `.panel`'s `animation` slot is ALREADY OCCUPIED, and by a rule that
-      outranks anything reasonable a card-level selector could say:
-      `.shell .main .panel { animation: panel-breathe 8s … infinite }`
-      (styles.css, same @layer, specificity 0-3-0) is the ambient breathe,
-      and styles-theme.css rebinds `animation-name` per theme at 0-5-0
-      (`:root[data-theme="indigo"] .shell .main .panel`). Winning that fight
-      would mean either DELETING the ambient breathe from these eight cards,
-      or listing both animations and having the theme layer's single-name
-      rebind silently collapse the list back to one. Neither is a stagger;
-      both are a regression in something else.
-
-   A wrapper has neither problem: it owns its `animation` outright, and the
+   A wrapper does not have the problem: it owns its `animation` outright, and the
    card inside it is untouched — ambient breathe, per-theme rebind and the
    `:hover` lift all keep working exactly as they did.
 
    LAYOUT MUST NOT MOVE. The wrapper becomes the grid item that `.panel`
    used to be, so it is `display: grid`: its single implicit auto row
    stretches to the wrapper's height (which the section's row already
-   stretches), and the card stretches to that row. Measured before and
-   after at 1440: /future 4×315×351 + 315×291, /peers 3×421×300 —
-   identical.
-
-   THAT /peers FIGURE IS HISTORICAL, AND NOT BECAUSE THIS WRAPPER MOVED.
-   It was recorded when the page had THREE partners; a fourth landed in
-   p3·15 and the auto-fit grid simply drew four columns. p4·06 then made
-   the tracks explicit (`.v6-peer-grid`, three at desktop) so the fourth
-   card wraps to a second row on purpose rather than by arithmetic. The
-   invariant this docblock actually asserts — that the WRAPPER costs no
-   geometry, i.e. the card is the same size with and without it — is
-   untouched and still holds; only the column count around it changed,
-   deliberately. Re-measure the numbers before quoting them.
+   stretches), and the card stretches to that row. So the wrapper costs no
+   geometry: the card is the same size with and without it.
 
    `backwards`, NOT `both`/`forwards`: the fill must cover the DELAY (so a
    card is not sitting there visible for 180ms before its own animation
@@ -2560,10 +2520,9 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      .page-shell rule above already overrides the whole padding shorthand at this width.
      A token override that no longer controls the phone gutter is a trap for the next
      reader, so it is deleted rather than left as decoration. */
-  .v6-rail { grid-template-columns: 1fr; }
   .v6-modal { width: 100vw; width: 100dvw; max-height: 100dvh; }
   /* p4·M9b — the section sheet opts OUT of the full-screen treatment above.
-     That rule is right for a content brief (EcoPopup/ProtoPopup), which a
+     That rule is right for a content brief (EcoPopup), which a
      phone reader wants edge to edge; it is wrong for a nav menu, whose whole
      affordance is that the page is still visible behind it. Declared HERE,
      inside the same mobile block, rather than as a higher-specificity
@@ -2574,7 +2533,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
      rule 13,000 bytes further down the sheet quietly won. */
   .v6-modal--sheet { width: 100%; max-height: min(78vh, 720px); }
   .v6-modal-head, .v6-modal-body { padding: 16px; }
-  .open-cue { opacity: 1; }         /* no hover on touch */
 }
 
 /* ══════════════════════════════════════════════════════════════════════

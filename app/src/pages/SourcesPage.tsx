@@ -389,8 +389,8 @@ export function SourcesPage() {
           {/* The honest-empty state, per the house vocabulary (`FeedEmpty` in
               pages/future/repoPulse.tsx). Written inline rather than imported,
               and the reason is measured: repoPulse.tsx sits in a chunk whose
-              importers are exactly FuturePage and TrustedPeersPage, so importing
-              it here adds a third importer group to a route with ~2.9 KB of gzip
+              importers are the protocol pages, TrustedPeersPage and SuperstressPage,
+              so importing it here adds another importer group to a route with ~2.9 KB of gzip
               margin. Rollup chunks per MODULE, so the import would drag
               RepoPulseReadout in too. The shared thing here is a six-line dashed
               box and a sentence pattern, not a fact that can drift; the endpoint

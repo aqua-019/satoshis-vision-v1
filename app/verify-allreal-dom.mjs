@@ -140,7 +140,7 @@ async function newPage(opts) {
   ok(!/\bCONNECTING\b/.test(body),
      'A2: …and the CONNECTING copy is gone once the answer is in');
   // The endpoint is named — in the tooltip, because the pill has to fit a
-  // 202px ticker strip at 390px. Same contract verify-future asserts for feeds.
+  // 202px ticker strip at 390px. Same contract verify-protocol §11 asserts for feeds.
   const titles = await p.evaluate(() =>
     [...document.querySelectorAll('[title]')].map((e) => e.getAttribute('title')).join(' | '));
   ok(/\/api\/xmr\/network/.test(titles),

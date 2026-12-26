@@ -52,7 +52,7 @@
  * the records are thin the page says they are thin rather than smoothing it.
  *
  * ── THE PHRASINGS THIS SECTION MAY NOT USE ───────────────────────────────
- * `verify-future.mjs:99` walks the WHOLE REPO — every .ts/.tsx/.js/.mjs/.css/
+ * `verify-future.mjs` §15 walks the WHOLE REPO — every .ts/.tsx/.js/.mjs/.css/
  * .json/.md/.html from the root, skipping only node_modules/.git/dist/.vercel,
  * and exempting only itself — for a set of phrasings that would assert an
  * unproven MoneroSpace lineage. Two of its alternates are shapes a history

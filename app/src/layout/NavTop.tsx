@@ -111,10 +111,9 @@ export function NavTop() {
   // stays in the tree (toggling its own `open` prop) rather than being
   // torn down and re-fetched on every close; V6Modal (which it wraps) is
   // itself what keeps `[role="dialog"]` absent from the DOM while closed,
-  // so "mounted" here does not mean "a dialog exists" — see
-  // verify-future.mjs:259's zero-dialogs-before-any-open assertion, which
-  // this satisfies through V6Modal's own present/open split, not through
-  // this flag.
+  // so "mounted" here does not mean "a dialog exists" — see verify-discrete.mjs
+  // §3, no dialog before one is opened, which this satisfies through V6Modal's
+  // own present/open split, not through this flag.
   const palette = usePaletteHotkey();
   const paletteEverOpened = React.useRef(false);
   if (palette.open) paletteEverOpened.current = true;

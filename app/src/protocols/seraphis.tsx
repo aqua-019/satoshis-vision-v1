@@ -3,7 +3,7 @@
 // separable, swappable modules instead of one entangled ring-signature blob.
 // Act two: the six-tier wallet key hierarchy as a permission ladder, mapped
 // onto three real holders (exchange address server / payment processor /
-// hardware wallet). BETA, audit in progress; ships after FCMP++ as fork v18.
+// hardware wallet). BETA, audit in progress; no date set.
 import * as React from "react";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
 import { Stat } from "@/design/primitives";
@@ -84,7 +84,7 @@ interface Tier {
 
 // Six-tier key hierarchy, tracking UkoeHB's published Seraphis wallet-key
 // spec: generate-address < find-received < unlock-amounts < view-balance <
-// prove-spend < master. Pre-audit — boundaries can still shift before v18.
+// prove-spend < master. Pre-audit — boundaries can still shift.
 const TIERS: Tier[] = [
   { n: 1, key: "s_ga", label: "Generate-address", can: "mint new one-time and sub-addresses",
     cannot: "see a payment, a balance, or spend", holder: "Exchange address server", tag: "XCHG" },
@@ -205,12 +205,12 @@ export function SeraphisView({ bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="FUTURE · Seraphis"
-      kicker="MONERO PROTOCOL · FUTURE · SERAPHIS · FORK V18 TARGET 2027"
+      kicker="MONERO PROTOCOL · FUTURE · SERAPHIS · NO DATE SET"
       title='Seraphis — one blob becomes <em>three separable proofs</em>'
-      sub="Today a single ring signature proves output membership, key ownership, and amount validity all at once. Seraphis pulls those into independent, swappable pieces — and re-wires the wallet with a six-tier key hierarchy instead of one master secret. BETA, audit in progress; ships after FCMP++ as fork v18."
+      sub="Today a single ring signature proves output membership, key ownership, and amount validity all at once. Seraphis pulls those into independent, swappable pieces — and re-wires the wallet with a six-tier key hierarchy instead of one master secret. BETA, audit in progress; ships after FCMP++, no date set."
       badges={[
         { label: "BETA · audit in progress", tone: "" },
-        { label: "Fork v18 · 2027", tone: "" },
+        { label: "No date set", tone: "" },
         { label: "Pairs with Jamtis", tone: "priv" },
         { label: "Ships after FCMP++", tone: "acc" },
       ]}
@@ -274,7 +274,7 @@ export function SeraphisView({ bg }: ViewProps) {
           </div>
 
           <div className="body">
-            Seraphis is a clean-room redesign of Monero's transaction structure by UkoeHB, currently <b>BETA</b> with its audit in progress. It targets hard fork v18 (2027) and ships after FCMP++ lands — the two are complementary upgrades, not competing ones.
+            Seraphis is a clean-room redesign of Monero's transaction structure by UkoeHB, currently <b>BETA</b> with its audit in progress. It has no date set and ships after FCMP++ lands — the two are complementary upgrades, not competing ones.
           </div>
 
           <div>
@@ -297,7 +297,7 @@ export function SeraphisView({ bg }: ViewProps) {
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>
-            <em>Not finalized:</em> tier boundaries above track UkoeHB's published wallet-key-hierarchy spec, but Seraphis is pre-audit and the largest consensus change in Monero's history — names and numbers can still shift before v18.
+            <em>Not finalized:</em> tier boundaries above track UkoeHB's published wallet-key-hierarchy spec, but Seraphis is pre-audit and the largest consensus change in Monero's history — names and numbers can still shift.
           </div>
         </>
       }

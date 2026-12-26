@@ -301,10 +301,10 @@ export interface Weights {
   /** The miner's own transaction, which weighs its bytes. */
   miner: { size: number; outputs: number };
 }
-/** `[place in the rows, unlock_time]` for each one that has a lock. With anything else among them nobody can say which have none. */
+/** `[place in the rows, unlock_time]` for each one that has a lock: any whole number above 0, also past 2^53. With anything else among them nobody can say which have none. */
 function locksOf(v: unknown, rows: number): Weights["locks"] {
   const pairs: unknown[] = Array.isArray(v) ? v : [null];
-  if (!pairs.every((x): x is [number, number] => Array.isArray(x) && x.length === 2 && isCount(x[0]) && x[0] < rows && isPos(x[1]))) return null;
+  if (!pairs.every((x): x is [number, number] => Array.isArray(x) && x.length === 2 && isCount(x[0]) && x[0] < rows && Number.isInteger(x[1]) && x[1] > 0)) return null;
   const locks = new Map(pairs);
   return locks.size === pairs.length ? locks : null;
 }

@@ -37,7 +37,7 @@
  * index rather than erroring, and nothing is ever substituted: no detail, no
  * `aria-current` on any index row.
  *
- * The wired gate for this class is verify-future.mjs §11c, a positive+negative
+ * The wired gate for this class is verify-protocol.mjs (§3, and §9 for the simulators), a positive+negative
  * PAIR — the page must NAME the requested id AND must not render the fallback.
  * (verify-sims.mjs states the same rule at its item 2, but it is an ORPHAN
  * wired to neither npm nor CI and every route literal in it is stale, so it is
@@ -45,9 +45,7 @@
  *
  * ── WHAT THIS PAGE DOES NOT DO ──────────────────────────────────────────
  * It does not fork the data. Every string comes from FUTURE_PROTOCOLS, and the
- * body is ./ProtocolDetail — the same component the /future modal renders, so
- * the two surfaces cannot drift. It also does not import ProtoPopup, V6Modal
- * or ./cards: see ProtocolDetail's header for the byte reason.
+ * body is ./ProtocolDetail.
  */
 
 import * as React from "react";
@@ -163,7 +161,7 @@ function ProtocolIndex() {
               {p.status}
             </span>
             <span className="serif" style={{ fontSize: "clamp(24px, 2vw, 32px)", color: p.c, textShadow: `0 0 14px ${p.c}55` }}>{p.tag}</span>
-            <span className="kicker">{p.sub} · ETA {p.eta}</span>
+            <span className="kicker">{[p.sub, p.etaLabel ? `${p.etaLabel} ${p.eta}` : p.eta].join(" · ")}</span>
             <span className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.7 }}>{p.head}</span>
           </Link>
         </div>
@@ -173,8 +171,8 @@ function ProtocolIndex() {
 }
 
 /** Names what was asked for and what exists. Never substitutes a protocol.
- *  Modelled on SimulatePage's SimNotFound, which is the shape verify-future
- *  §11c pins for the sibling route. */
+ *  Modelled on SimulatePage's SimNotFound, which is the shape verify-protocol
+ *  §9 pins for the sibling route. */
 function ProtocolNotFound({ requested }: { requested: string }) {
   return (
     /* No kicker here. PageHeader above already carries one, and an earlier

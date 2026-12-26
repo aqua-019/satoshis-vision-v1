@@ -18,8 +18,8 @@
  * ── HONEST DATES ──────────────────────────────────────────────────────
  *
  * The timeline is editorial and much of it is imprecise: "2013 – 2014",
- * "Mid-2026 (tentative)", a bare "2026". `tlSpan()` turns each display string
- * into the INTERVAL it denotes, and this layer renders that interval:
+ * "Mar–Apr 2024", a bare "2026". `tlSpan()` turns each display string into the
+ * INTERVAL it denotes, and this layer renders that interval:
  *
  *   · day-precise event      → a point flag
  *   · anything wider         → a point flag at the interval's START plus a
@@ -38,7 +38,8 @@
  * plot and say nothing. Above `MAX_SPAN_FRAC` of the visible window it is not
  * drawn at all and is counted separately in the layer's note, which is why a
  * 30-day window on this data reads "no events in view · 8 in the fetched year"
- * rather than three full-width smears.
+ * rather than three full-width smears. An event nobody has set a date for has no
+ * interval at all, and is counted with them at every zoom.
  *
  * ── CLUSTERING ────────────────────────────────────────────────────────
  *
@@ -72,6 +73,9 @@ export const TL_CATS = Object.keys(TL_CAT) as TlCat[];
 
 interface Placed {
   ev: TlEvent;
+  /** the interval the event's date denotes, in ms */
+  from: number;
+  to: number;
   /** flag x, in the host's CSS pixels */
   px: number;
   /** band start/end in px; equal when the event is day-precise */
@@ -91,7 +95,8 @@ export interface FlagPlacement {
   groups: FlagGroup[];
   /** events the layers allow but the window excludes */
   outside: number;
-  /** events inside the window whose interval is too wide to carry a position */
+  /** events inside the window whose interval is too wide to carry a position, and
+   *  those that have no date */
   unplaceable: number;
 }
 
@@ -115,11 +120,12 @@ export function placeFlags(
   for (const ev of TL_EVENTS) {
     if (!layers[ev.c]) continue;
     const s = tlSpan(ev);
+    if (!s) { unplaceable++; continue; }
     if (s.to < from || s.from > to) { outside++; continue; }
     if (s.to - s.from > span * MAX_SPAN_FRAC) { unplaceable++; continue; }
     const bx0 = xOf(Math.max(s.from, from));
     const bx1 = xOf(Math.min(s.to, to));
-    placed.push({ ev, px: xOf(s.from), bx0, bx1 });
+    placed.push({ ev, from: s.from, to: s.to, px: xOf(s.from), bx0, bx1 });
   }
 
   // TL_EVENTS is pre-sorted by interval start, so a single forward pass merges
@@ -132,10 +138,9 @@ export function placeFlags(
     if (last && p.px - last.px < CLUSTER_MIN_PX) {
       last.members.push(p);
       last.px = last.members.reduce((a, m) => a + m.px, 0) / last.members.length;
-      last.to = Math.max(last.to, tlSpan(p.ev).to);
+      last.to = Math.max(last.to, p.to);
     } else {
-      const s = tlSpan(p.ev);
-      groups.push({ px: p.px, members: [p], from: s.from, to: s.to });
+      groups.push({ px: p.px, members: [p], from: p.from, to: p.to });
     }
   }
   return { groups, outside, unplaceable };

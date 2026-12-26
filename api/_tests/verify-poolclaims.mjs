@@ -149,6 +149,7 @@ function world(kinds, over = {}) {
     coinbases: {}, // height → { pub, root } and, to spoil a block, { extra, vout, json }
     hash: hashOf,
     broken: [], // store calls that fail, as 'get <key>'
+    odd: [], // store calls whose 200 says nothing about the key
     put: (key, value) => store.set(key, JSON.stringify(value)),
     get: (key) => (store.has(key) ? JSON.parse(store.get(key)) : null),
     raw: (key) => store.get(key) ?? null,
@@ -189,6 +190,7 @@ async function under(w, env, fn, answers = ANSWERS) {
       r[`${verb}s`].push(key);
       if (verb === 'set') BLOBS.push(init.body);
       if (w.broken.includes(`${verb} ${key}`)) return new Response('no', { status: 500 });
+      if (w.odd.includes(`${verb} ${key}`)) return Response.json({ error: 'ERR' });
       if (verb === 'get') return Response.json({ result: w.raw(key) });
       w.put(key, JSON.parse(init.body));
       return Response.json({ result: 'OK' });
@@ -539,9 +541,10 @@ await runCase('C8 every source can fail alone, and the job fails only when all o
 await runCase('C9 a store that cannot be read, or holds something else, ends the run before anything is asked or overwritten', async (c) => {
   const quiet = (r) => [r.asked, r.node, r.sets];
   for (const key of [KATTR, KCLAIMS]) {
-    const w = world(['none'], { broken: [`get ${key}`] });
-    const r = await run(w);
-    c.eq([r.status, r.json, ...quiet(r)], [500, { ok: false, error: 'store read failed' }, [], [], []], `${key} unreadable`);
+    for (const how of ['broken', 'odd']) {
+      const r = await run(world(['none'], { [how]: [`get ${key}`] }));
+      c.eq([r.status, r.json, ...quiet(r)], [500, { ok: false, error: 'store read failed' }, [], [], []], `${key} unreadable: ${how}`);
+    }
     for (const junk of [{ v: 2, rows: [], sources: {} }, { v: 1, sources: {} }, { v: 1, rows: {}, sources: {} }, [], 'x', 5]) {
       const j = world(['none']);
       j.put(key, junk);
@@ -898,7 +901,7 @@ await runCase('C19 every five minutes, beside no other job but the recorder, 30 
   const jobs = Object.fromEntries(crons.map((x) => [x.path.replace('/api/cron/', ''), minutes(x.schedule)]));
   c.eq(jobs.poolclaims, range(0, 11).map((i) => 3 + 5 * i), 'at 3, 8, 13 and so on, every hour');
   c.eq(['releases', 'x', 'codebase'].flatMap((j) => jobs[j].filter((m) => jobs.poolclaims.includes(m))), [], 'on no minute of another job');
-  c.eq([jobs.record.length, Object.keys(jobs).length], [60, 5], 'control: the recorder takes every minute, and there is no sixth job');
+  c.eq([jobs.record.length, Object.keys(jobs).length], [60, 6], 'control: the recorder takes every minute, and there is no seventh job');
   c.eq(functions['api/cron/poolclaims.js'], { maxDuration: 30 }, '30 s at most');
 
   /* the largest state there can be: 240 blocks, each with the longest row */

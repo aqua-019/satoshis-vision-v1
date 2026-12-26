@@ -395,10 +395,9 @@ try {
   /* D0666 — role="dialog" OUTLIVES the close by one exit transition's worth of
      frames, by design: V6Modal keeps the node mounted for exactly as long as
      its own computed transition-duration. Sampling on the line after Escape
-     reads the dialog mid-exit and fails; verify-future.mjs:495 made precisely
-     this mistake and was changed to a waitFor. The property this asserts is
-     that it eventually DETACHES — a dialog that merely hides is the
-     always-mounted-portal shape verify-future.mjs:249 rules out. */
+     reads the dialog mid-exit and fails, so this waits, as verify-discrete §3
+     does. The property this asserts is that it eventually DETACHES — a dialog
+     that merely hides is the always-mounted-portal shape §3 rules out. */
   await page.keyboard.press('Escape');
   await page.locator('[role="dialog"]').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   const after = await page.$$eval('[role="dialog"]', (n) => n.length);

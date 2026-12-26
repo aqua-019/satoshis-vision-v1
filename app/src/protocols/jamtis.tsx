@@ -141,7 +141,7 @@ export function JamtisView({ bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="F2 · Jamtis"
-      kicker="FUTURE PROTOCOL · 02 · ADDRESS FORMAT · BETA · SHIPS WITH SERAPHIS · FORK v18"
+      kicker="FUTURE PROTOCOL · 02 · ADDRESS FORMAT · BETA · NO DATE SET · LEANING FOR THE NEXT FORK"
       title='Jamtis — the address that <em>defends itself</em>'
       sub="95 characters of undifferentiated base58 become a 75-character format with six named spans and a checksum over all of them. Swap one character anywhere and the address stops verifying — before a single atomic unit moves."
       badges={[
@@ -238,7 +238,7 @@ export function JamtisView({ bg }: ViewProps) {
             <Stat k="LENGTH" v="75 ch" sub="vs 95 legacy (−21%)" tone="acc" />
             <Stat k="CHECKSUM" v={valid ? "OK" : "FAIL"} sub="in-file model" tone={valid ? "g" : "dn"} />
             <Stat k="VIEW KEYS" v="2" sub="balance / received split" tone="p" />
-            <Stat k="STATUS" v="BETA" sub="ships with Seraphis · v18" />
+            <Stat k="STATUS" v="BETA" sub="no date set" />
           </div>
         </>
       }
@@ -272,7 +272,7 @@ export function JamtisView({ bg }: ViewProps) {
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>
-            <em>Paired protocol:</em> Jamtis is the addressing layer for <span style={{ color: "var(--accent-data)" }}>Seraphis</span>'s transaction format — see <span style={{ color: "var(--accent-data)" }}>F1 · Seraphis</span>. Neither ships without the other.
+            <em>Paired protocol:</em> Jamtis was designed as the addressing layer for <span style={{ color: "var(--accent-data)" }}>Seraphis</span>'s transaction format — see <span style={{ color: "var(--accent-data)" }}>F1 · Seraphis</span>. For the next fork the developers lean to a cut-down form of it, with no date set.
           </div>
         </>
       }

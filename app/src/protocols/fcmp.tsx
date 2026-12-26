@@ -213,13 +213,13 @@ export function FcmpView({ data, bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="P6 · FCMP++"
-      kicker="MONERO PROTOCOL · 06 · FULL-CHAIN MEMBERSHIP PROOFS · MAR 2027"
+      kicker="MONERO PROTOCOL · 06 · FULL-CHAIN MEMBERSHIP PROOFS · NO DATE SET"
       title='FCMP++ — when the anonymity set becomes <em>everything</em>'
       sub="Today: a transaction hides among 16 ring members. With FCMP++ it hides among every output that has ever existed. The statistical attacks that bound ring-signature privacy to 1/16 no longer apply — they require finite, addressable candidate sets."
       badges={[
         { label: "Curve Trees", tone: "priv" },
         { label: "Helios + Selene", tone: "priv" },
-        { label: "Eligible ETA Mar 2027", tone: "acc" },
+        { label: "No date set", tone: "acc" },
       ]}
       bg={bg}
       stage={
@@ -277,7 +277,7 @@ export function FcmpView({ data, bg }: ViewProps) {
             <ProtoStep n={1} done title="Commitment forest">All outputs are inserted into a Curve Tree, a depth-bounded hierarchy of group commitments. New leaves are added per block.</ProtoStep>
             <ProtoStep n={2} done title="Proof of inclusion">Spender proves, in zero knowledge, that <em>their</em> output's commitment is one of the leaves under the current root.</ProtoStep>
             <ProtoStep n={3} done title="Key image / linkability">A deterministic image of the spent key is published — duplicate keys = double spend, detectable without revealing which output.</ProtoStep>
-            <ProtoStep n={4} on title="Compose with stealth + view-tags">Output ownership and scanning machinery (P3, P5) carry over unchanged.</ProtoStep>
+            <ProtoStep n={4} on title="Compose with stealth + view-tags">Output ownership and scanning machinery (P3, P5) carry over. It needs new addresses: the curves it is moving to don't fit today's.</ProtoStep>
           </div>
 
           <div>
@@ -297,7 +297,7 @@ export function FcmpView({ data, bg }: ViewProps) {
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>
-            <em>Why the wait:</em> the math is correct; the audit surface is enormous. MRL is being careful — this is the largest privacy upgrade since RingCT in 2017. The working plan for the fork targets activation in March 2027, and says of itself that it guarantees nothing.
+            <em>Why the wait:</em> the math is correct; the audit surface is enormous. MRL is being careful — this is the largest privacy upgrade since RingCT in 2017. There is no date set for the fork.
           </div>
         </>
       }

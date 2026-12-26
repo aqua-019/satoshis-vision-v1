@@ -127,7 +127,7 @@ ok(agoStr('garbage', t0) === '—', 'agoStr: garbage → "—"');
     .map(([, name, ret]) => ({ name, ret }))
     .filter(({ name }) => new RegExp(`function ${name}[\\s\\S]{0,900}?useCachedFeed<`).test(body));
 
-  ok(consumers.length === 4, `four hooks consume useCachedFeed (found ${consumers.length})`);
+  ok(consumers.length === 2, `two hooks consume useCachedFeed (found ${consumers.length})`);
   for (const { name, ret } of consumers) {
     ok(/\bstate\b/.test(ret), `${name}() declares \`state\` in its return type`);
   }
@@ -159,7 +159,7 @@ ok(agoStr('garbage', t0) === '—', 'agoStr: garbage → "—"');
   ok(livePulse !== null && livePulse.stars === 9200 && livePulse.issues === 412,
     'parseRepoPulseResponse accepts valid live repo pulse');
 
-  // /api/feeds?src=mrl|getmonero|pulls (useMrlIssues, useMoneroBlog, useReleaseNotes)
+  // /api/feeds?src=mrl|getmonero|pulls (the server knows all three, the site reads the last: useReleaseNotes)
   ok(parseFeedItemsResponse({ source: 'mrl', status: 'unavailable', items: [] }) === null,
     'parseFeedItemsResponse rejects degraded-200 { status: "unavailable", items: [] } → null (never empty list)');
   ok(parseFeedItemsResponse({ source: 'getmonero', status: 'unavailable', items: [{ title: 'x' }] }) === null,

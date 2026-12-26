@@ -47,8 +47,7 @@ export type FeedKey = "mempool" | "fees" | "tip" | "network" | "blocks" | "marke
 
 export const FEED_KEYS = ["mempool", "fees", "tip", "network", "blocks", "market"] as const;
 
-/** Named in every failure message. verify-future.mjs already asserts this rule
- *  for the announcements column: explain, name the endpoint, never blank. */
+/** Named in every failure message: explain, name the endpoint, never blank. */
 export const FEED_ENDPOINT: Record<FeedKey, string> = {
   mempool: "/api/xmr/mempool",
   fees: "/api/xmr/fees",

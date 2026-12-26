@@ -10,6 +10,7 @@
  *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 27 routes
  *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 27 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
+ *   §4a · Reading on in the static page, and following its links, before the page's script is there
  *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
  *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
  *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
@@ -845,10 +846,10 @@ try {
         moduleId: 'src/pages/FuturePage.tsx',
         checkVisibleHeading: true,
         checkInteractive: async (page) => {
-          const card = page.locator('.v6-future-card').first();
-          await card.click();
-          await page.waitForSelector('[role="dialog"]', { timeout: 5_000 });
-          await page.keyboard.press('Escape');
+          // The model's button says `Pause` in the static page. `Play` stands there
+          // only once React has taken the click.
+          await page.locator('.u-ctl > button').click();
+          await page.waitForFunction(() => document.querySelector('.u-ctl > button')?.textContent === 'Play', null, { timeout: 5_000 });
           return true;
         },
       },
@@ -962,6 +963,146 @@ try {
         `${t.route}: 3s delay (intercepted=${chunkIntercepted}, apiDuring=${apiHitsDuringDelay}) — 0 recoverable, no loading…, heading kept, interactive=${interactive}`,
         ok ? '' : JSON.stringify({ chunkIntercepted, apiHitsDuringDelay, boot, sawLoading, headingLost, headingHidden, consoleErrors: errs.consoleErrors, interactive }),
       );
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §4a · What the reader does in the static page before its script is there: they read on,
+   * and they follow links within the page, which the browser does by itself. If the router
+   * hears of such a link then, React takes the static page away and shows "loading…" until
+   * the script comes. And when it comes, nothing may move.
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group("── 4a · reading on, and links within the page, before the page's script is there ──");
+  {
+    const early = async (width, route, modules, use, from) => {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+      await coldBootOff(ctx);
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        window.__XMR_LOADING__ = 0;
+        new MutationObserver(() => { if (document.querySelector('.route-loading')) window.__XMR_LOADING__++; }).observe(document, { childList: true, subtree: true });
+      });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      const arrived = (at) => page.waitForFunction((to) => window.__XMR_NAV_DEBUG__?.pathname === to, at, { polling: 50 });
+      if (from) {
+        await page.goto(BASE + from);
+        await arrived(from);
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), route);
+        await arrived(route);
+      }
+      const release = [];
+      for (const id of modules) {
+        const come = new Promise((r) => release.push(r));
+        await ctx.route(`**/${chunkFileFor(id)}`, (r) => come.then(() => r.continue()));
+      }
+      await (from ? page.reload({ waitUntil: 'commit' }) : page.goto(BASE + route, { waitUntil: 'commit' }));
+      // the frame around the page is React's, and nothing is left to do for it
+      await page.waitForFunction(() => Object.keys(document.getElementById('main') ?? {}).some((k) => k.startsWith('__reactFiber$')), null, { polling: 50 });
+      await page.evaluate(() => new Promise((r) => requestIdleCallback(r)));
+      const at = () => page.evaluate(() => Math.round(Math.max(...[document.scrollingElement, document.querySelector('main.main'), document.querySelector('[data-mm-root]')].map((el) => el?.scrollTop ?? 0))));
+      const rest = async () => { let was, same = 0; for (let i = 0; i < 80 && same < 5; i++) { const now = await at(); same = now === was ? same + 1 : 0; was = now; await page.waitForTimeout(40); } return was; };
+      const scroll = async (y) => { await page.evaluate((to) => { const m = document.querySelector('main.main'); (getComputedStyle(m).overflowY === 'visible' ? document.scrollingElement : m).scrollTop = to; }, y); return rest(); };
+      /** Where the reader was when they followed the link, and where it led. To focus a link that is out of view scrolls to it. */
+      const follow = async (href) => { await page.locator(`main a[href="${href}"], .skip-link[href="${href}"]`).first().focus({ timeout: 5_000 }); const from = await rest(); await page.keyboard.press('Enter'); await page.waitForFunction((h) => location.hash === h, href); return { from, to: await rest() }; };
+      const back = async () => { const from = page.url(); await page.evaluate(() => history.back()); await page.waitForFunction((u) => location.href !== u, from, { timeout: 5_000 }); return rest(); };
+      /** The page stands, and the router has the address that the browser is at. */
+      const told = () => page.waitForFunction(() => window.__XMR_NAV_DEBUG__?.pathname === location.pathname && window.__XMR_NAV_DEBUG__.key === (history.state?.key ?? 'default'), null, { polling: 50, timeout: 10_000 }).then(() => true, () => false);
+      /** `hydrate,0,0` as long as the static page was never taken away. */
+      const kept = async () => [await page.evaluate(() => [window.__XMR_BOOT__.mode, window.__XMR_BOOT__.recoverable.length, window.__XMR_LOADING__].join()), ...errs.consoleErrors, ...errs.pageErrors].join(' ').slice(0, 160);
+      const got = await use({ page, release, rest, scroll, follow, back, told, kept }).catch((e) => ({ error: e.message.split('\n')[0] }));
+      got.kept ??= await kept();
+      await ctx.close();
+      return got;
+    };
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    const UPDATES = 'src/pages/FuturePage.tsx';
+
+    for (const width of [390, 1440]) {
+      const got = await early(width, RT.FUTURE, [UPDATES], async ({ page, release, rest, scroll, back, told, kept }) => {
+        const read = await scroll(700);
+        release[0]();
+        const got = { knows: await told(), read, stands: await rest(), kept: await kept() };
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), RT.FUTURE_PROTOCOL);
+        await page.waitForFunction((to) => window.__XMR_NAV_DEBUG__.pathname === to, RT.FUTURE_PROTOCOL);
+        return { ...got, other: await rest(), back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && got.read === 700 && near(got.read, got.stands) && got.other === 0 && near(got.read, got.back),
+        `${RT.FUTURE} at ${width} px: who has read on is left where they are when the script comes (${got.stands} of ${got.read}), and Back from another page leads there (${got.back})`,
+        JSON.stringify(got));
+    }
+
+    for (const [route, module, href] of [[RT.FUTURE, UPDATES, '#changes'], [RT.OPERATE_SUPERSTRESS, 'src/pages/SuperstressPage.tsx', '#explorer'], [RT.LIVE_MEMPOOL, 'src/moneromempool/mm.tsx', '#main']])
+      for (const width of [390, 1440]) {
+        const got = await early(width, route, [module], async ({ page, release, rest, scroll, follow, back, told }) => {
+          const top = () => page.evaluate((h) => Math.round(document.querySelector(h)?.getBoundingClientRect().top ?? NaN), href);
+          if (href !== '#main') await scroll(300);
+          const { from } = await follow(href), was = await top();
+          release[0]();
+          const knows = await told();
+          await rest();
+          return { knows, from, was, stands: await top(), back: await back() };
+        });
+        R.ok(got.kept === 'hydrate,0,0' && got.knows && got.was >= 0 && got.was < 200 && near(got.was, got.stands) && near(got.from, got.back),
+          `${route} at ${width} px: ${href} is reached and stays in its place when the script comes (${got.was} and ${got.stands} px from the top), and Back leads to where the link was followed (${got.back} of ${got.from})`,
+          JSON.stringify(got));
+      }
+
+    {
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ release, rest, scroll, follow, back, told }) => {
+        await scroll(200);
+        const { from: first } = await follow('#story'), returned = await back(), read = await scroll(returned + 300);
+        release[0]();
+        const knows = await told(), stands = await rest();
+        await follow('#sources');
+        return { first, returned, read, stands, knows: knows && (await told()), back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.first, got.returned) && near(got.read, got.stands) && near(got.read, got.back),
+        `a link and Back, and reading on from there, all before the script: Back returns at once (${got.returned} of ${got.first}), nothing moves when the script comes (${got.stands} of ${got.read}), and the router hears of the next link (Back ${got.back})`,
+        JSON.stringify(got));
+    }
+    {
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ release, rest, scroll, follow, back, told }) => {
+        await scroll(200);
+        const { from: first, to: story } = await follow('#story');
+        await scroll(story + 90);
+        const { from: second } = await follow('#sources');
+        await back();
+        release[0]();
+        return { knows: await told(), second, stands: await rest(), first, back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.second, got.stands) && near(got.first, got.back),
+        `two links and Back before the script: it stands where the second was followed (${got.stands} of ${got.second}), and Back leads to where the first was (${got.back} of ${got.first})`,
+        JSON.stringify(got));
+    }
+    {
+      // The page's script is there and that of the cold boot is not: React waits for it before the router's address goes through the page.
+      const got = await early(1440, RT.FUTURE, [UPDATES, 'src/coldboot/ColdBoot.tsx'], async ({ page, release, rest, scroll, follow, back, told }) => {
+        await scroll(200);
+        const { from: first } = await follow('#story');
+        release[0]();
+        await page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { polling: 50 });
+        await scroll(4000);
+        const { from: second, to: sources } = await follow('#sources');
+        release[1]();
+        return { knows: await told(), sources, stands: await rest(), second, back: await back(), first, start: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.sources, got.stands) && near(got.second, got.back) && near(got.first, got.start),
+        `one link before that and one after it, with the cold boot's script still to come: it stands at the second's target (${got.stands} of ${got.sources}), and Back leads to where each was followed (${got.back} of ${got.second}, ${got.start} of ${got.first})`,
+        JSON.stringify(got));
+    }
+    {
+      // The page is loaded again, and the entry before is another page: that one is the router's to show, and it does so at once.
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ page, back }) => {
+        const title = () => page.evaluate(() => document.getElementById('page-title')?.textContent);
+        const was = await title();
+        await back();
+        const shows = await page.waitForFunction((old) => { const now = document.getElementById('page-title')?.textContent; return now && now !== old && now; }, was, { polling: 50, timeout: 5_000 }).then((h) => h.jsonValue(), () => 'still the page that was left');
+        return { was, shows, at: await page.evaluate(() => location.pathname), kept: 'the other page' };
+      }, RT.ABOUT_SOURCES);
+      R.ok(got.was && got.shows === 'Data & sources' && got.at === RT.ABOUT_SOURCES,
+        `${RT.FUTURE} loaded again, and Back to ${RT.ABOUT_SOURCES} before its script: that page stands ("${got.shows}")`,
+        JSON.stringify(got));
     }
   }
 
