@@ -1,0 +1,204 @@
+/* verify-p-origin.mjs — /monero/origin, the page folder `origin` (V7, XMRIRISH-20261226-64).
+
+   §1 without scripts: every line and every list stands there, at 390 and 1,440 px
+   §2 the two states: by keyboard alone, by touch alone, read out, with a still picture and with a moving one,
+      and readable in all three themes also where verify-contrast does not look
+   §3 the grains of the ice, counted in the scene that ships: 18 above the water to 82 below
+   §4 the fixed facts, counted: each with its day and its link; the upgrades against Monero's own table
+   §5 the seven who took over, and nobody else
+   §6 the layout at 390, 1,440 and 1,760 px
+
+   Blind to: whether a source says what the page says of it, and whether the picture is beautiful. Origin
+   has no live figure, so no answer of a feed is tried here.
+
+   Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-origin.mjs */
+import { readdirSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { BASE, launchChromium } from './verify-lib.mjs';
+import { makeReporter } from './verify-reporter.mjs';
+import * as P from './verify-contrast-page.mjs';
+import { R as AT } from './scripts/routes.mjs';
+import { FACTS, UPGRADES } from './src/v7/origin/facts.ts';
+
+const R = makeReporter('verify-p-origin');
+const { browser } = await launchChromium({ gl: true });
+const PATH = `${AT.MONERO}/origin`, STATES = ['As it was announced', 'As it was'];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, calm = true, touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: js, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: touch });
+  const page = await ctx.newPage();
+  await page.route('**/api/**', P.feeds());
+  await page.goto(BASE + PATH, { waitUntil: 'load' });
+  // the page has been taken over by its script once the pins hang on their lines
+  if (js) await page.waitForFunction(() => document.querySelectorAll('.p-origin .leads circle').length === 3, null, { timeout: 15_000 });
+  return { ctx, page };
+}
+/** Each line of text that a reader can see on the page. */
+const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-origin *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('.seg, .sr-only, noscript') && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+  .map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean));
+const seg = (page, m) => page.locator('.p-origin .seg button').nth(m);
+/** Which button is on, whether the pin for what lies below has stepped back, how many lines hang, and what is read out. */
+const look = (page) => page.evaluate(() => ({
+  on: [...document.querySelectorAll('.p-origin .seg button')].map((x) => x.getAttribute('aria-pressed')).join(), off: document.querySelector('.p-origin .below').hasAttribute('data-off'),
+  hang: [...document.querySelectorAll('.p-origin .leads g')].filter((g) => g.style.display !== 'none').length, said: document.querySelector('.p-origin [role="status"]').textContent,
+}));
+/** The same, once the state is that one, or as it is after four seconds. */
+async function lookFor(page, m) {
+  await page.waitForFunction((m) => document.querySelectorAll('.p-origin .seg button')[m].getAttribute('aria-pressed') === 'true' && document.querySelector('.p-origin .below').hasAttribute('data-off') === !m, m, { timeout: 4_000 }).catch(() => {});
+  return look(page);
+}
+
+try {
+  /* ── §1 ── */
+  R.group('§1 · without scripts');
+  for (const width of [390, 1440]) {
+    const live = await open({ width }), all = [...new Set(await lines(live.page))];
+    await live.ctx.close();
+    const dead = await open({ width, js: false }), there = new Set(await lines(dead.page)), gone = all.filter((l) => !there.has(l));
+    R.ok(all.length > 75 && !gone.length, `${width} px: all ${all.length} lines can be read without a script`, gone.slice(0, 6).join(' · '));
+    const rows = await dead.page.evaluate(() => ['h1#page-title', '.p-origin .pin', '.p-origin .days > li', '.p-origin .seven > li', '.p-origin .ups > li', '.p-origin .agst > li', '.p-origin canvas'].map((s) => document.querySelectorAll(s).length).join());
+    R.ok(rows === '1,3,6,7,11,5,0', `${width} px: one title, 3 pins, 6 days, 7 names, 11 upgrades and 5 more entries are in the file, and no canvas (${rows})`);
+    await dead.ctx.close();
+  }
+
+  /* ── §2 ── */
+  R.group('§2 · the two states of the picture');
+  const second = (page) => page.evaluate(() => { const i = document.querySelector('.p-origin .live img[data-photo]'); return i ? i.complete && i.naturalWidth > 500 && i.checkVisibility() && i.getBoundingClientRect().width >= document.querySelector('.p-origin .stage').clientWidth : false; });
+  {
+    const { ctx, page } = await open(), first = await look(page);
+    R.ok(first.on === 'false,true' && !first.off && first.hang === 3 && !first.said, 'the page opens on the ice as it was, with all 3 pins on their lines', JSON.stringify(first));
+    await seg(page, 1).focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    const then = await lookFor(page, 0);
+    R.ok(then.on === 'true,false' && then.off && then.hang === 2, 'by keyboard alone: Tab and Enter show it as it was announced, and the pin for what lies below steps back', JSON.stringify(then));
+    R.ok(then.said.startsWith(STATES[0]) && /18 of every 100/.test(then.said), `what the button changed is read out (${then.said})`);
+    await page.waitForFunction(() => { const i = document.querySelector('.p-origin .live img[data-photo]'); return i?.complete && i.naturalWidth > 0; }, null, { timeout: 8_000 }).catch(() => {});
+    R.ok(await second(page), 'with reduced motion that state has a still of its own');
+    await seg(page, 1).focus();
+    await page.keyboard.press('Space');
+    const back = await lookFor(page, 1);
+    await page.waitForFunction(() => !document.querySelector('.p-origin .live img[data-photo]'), null, { timeout: 4_000 }).catch(() => {});
+    R.ok(back.on === 'false,true' && !back.off && back.hang === 3 && back.said.startsWith(STATES[1]) && /82 of every 100/.test(back.said) && !(await second(page)), `and back: the first picture and all 3 pins, read out as well (${back.said})`, JSON.stringify(back));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ width: 390, touch: true });
+    await seg(page, 0).tap();
+    const then = await lookFor(page, 0);
+    R.ok(then.on === 'true,false' && then.off, 'by touch alone, at 390 px: a tap shows the other state', JSON.stringify(then));
+    await ctx.close();
+  }
+  {
+    // the moving picture: how blue it is round the place under the water that the pin points to
+    const { ctx, page } = await open({ calm: false });
+    await page.waitForSelector('.p-origin .live canvas.on', { timeout: 30_000 });
+    const blue = () => page.evaluate(() => {
+      const c = document.querySelector('.p-origin .live canvas'), k = c.width / c.clientWidth, g = Object.assign(document.createElement('canvas'), { width: 50, height: 50 }).getContext('2d'), [x, y] = window.__below;
+      g.drawImage(c, (x - 100) * k, (y - 100) * k, 200 * k, 200 * k, 0, 0, 50, 50);
+      const d = g.getImageData(0, 0, 50, 50).data; let s = 0;
+      for (let i = 2; i < d.length; i += 4) s += d[i];
+      return s / 2500;
+    });
+    await page.evaluate(() => {
+      // of the three places the one that lies lowest
+      window.__below = [...document.querySelectorAll('.p-origin .leads circle')].map((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]).sort((a, b) => b[1] - a[1])[0];
+    });
+    const until = async (f) => { let v = 0; for (let i = 0; i < 60; i++) { v = await blue(); if (f(v)) break; await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); } return v; };
+    const was = await until((v) => v > 45);
+    await seg(page, 0).click();
+    const announced = await until((v) => v < was / 2);
+    R.ok(was > 45 && announced < was / 2, `in the moving picture the ice under the water goes dark (its blue goes from ${was.toFixed(0)} to ${announced.toFixed(0)} of 255)`);
+    await ctx.close();
+  }
+  for (const width of P.WIDTHS) {
+    // verify-contrast measures the state in which the page opens. This is the other one
+    const p = await P.openContext(browser, width), bad = [];
+    let n = 0;
+    await P.visit(p, BASE, PATH);
+    await p.page.evaluate(() => document.querySelector('.p-origin .seg button').click());
+    await P.rest(p);
+    for (const theme of P.THEMES) {
+      await p.page.evaluate((t) => window.__text.theme(t), theme);
+      await P.rest(p);
+      const m = await P.measure(p, '.p-origin .stage');
+      n += m.texts.length;
+      for (const t of m.texts) if (P.small(t) || P.faint(t)) bad.push(`${theme} “${t.text}” ${t.fs.toFixed(1)} px, ${t.ratio?.toFixed(2)} to 1`);
+    }
+    R.ok(n >= 45 && !bad.length, `${width} px: as it was announced, no text on the stage is under 12 px or under 4.5 to 1, the pin that stepped back among them (${n} in three themes)`, bad.slice(0, 5).join(' · '));
+    await p.ctx.close();
+  }
+
+  /* ── §3 ── */
+  R.group('§3 · the ice, counted');
+  {
+    const at = fileURLToPath(new URL('./dist/assets/', import.meta.url)), file = readdirSync(at).filter((f) => /^origin-scene-.*\.js$/.test(f));
+    const scene = (await import(pathToFileURL(at + file[0]).href)).default(), above = { all: 0, off: 0 }, below = { all: 0, off: 0 };
+    const G = { pt(x, y, z, c, size, kind) { if (kind === 0) { above.all++; if (y <= 0) above.off++; } else if (kind === 1) { below.all++; if (y >= 0) below.off++; } }, ln() {}, tri() {} };
+    const steps = scene.build(G);
+    if (steps?.next) while (!steps.next().done);
+    const { all: up } = above, { all: down } = below;
+    R.ok(file.length === 1 && up + down > 50_000 && up * 82 === down * 18, `of ${(up + down).toLocaleString('en-US')} grains of ice ${up.toLocaleString('en-US')} are for above the water and ${down.toLocaleString('en-US')} for below it: 18 to 82`);
+    R.ok(up > 0 && !above.off && !below.off, 'and each of them lies on its side of the water', `${above.off} and ${below.off} on the wrong side`);
+    const { ctx, page } = await open(), says = await page.$$eval('.p-origin .pin .m', (e) => e.map((x) => x.textContent));
+    R.ok(says.includes('Above water, 18%') && says.includes('Below, 82%') && /82 of every 100 coins/.test(await page.locator('.p-origin .lede').textContent()), 'the pins and the line under the title say the same');
+
+    /* ── §4, on the same page ── */
+    R.group('§4 · the fixed facts');
+    const shown = await page.$$eval('.p-origin [data-fact]', (e) => e.map((x) => ({ is: x.dataset.fact, days: [...x.querySelectorAll('time')].map((t) => t.dateTime), links: [...x.querySelectorAll('a')].map((a) => [a.href, a.rel]) })));
+    const known = Object.entries(FACTS), bad = known.filter(([, f]) => !/^20\d\d(-\d\d(-\d\d)?)?$/.test(f.day) || !f.links.length || !f.links.every(([name, href]) => name && /^https:\/\/[^/]+\/./.test(href) || href === 'https://ccs.getmonero.org/'));
+    R.ok(known.length === 13 && !bad.length, `facts.ts holds ${known.length} facts, each with a day or a month and a link`, bad.map(([k]) => k).join());
+    const off = known.filter(([k, f]) => !shown.some((s) => s.is === k && f.links.every(([, href]) => s.links.some(([h, rel]) => h === href && rel === 'noopener noreferrer')))).map(([k]) => k);
+    R.ok(!off.length && shown.length === known.length, `each of them stands on the page with its link: ${shown.map((s) => s.is).join(', ')}`, off.join());
+    // what goes on has no day of its own: company, pay, talk and core were read on one
+    const dated = known.filter(([, f]) => !f.day.startsWith('2026')), late = dated.filter(([k, f]) => !shown.find((s) => s.is === k)?.days.includes(f.day)).map(([k]) => k);
+    R.ok(dated.length === 9 && !late.length, `and the ${dated.length} that happened on a day show it`, late.join());
+
+    // https://github.com/monero-project/monero, README.md, read on 26 Dec 2026: the first day of each upgrade, its versions and the smallest ring
+    const TABLE = '2016-03-22 v2 3|2016-09-21 v3 3|2017-01-05 v4 3|2017-04-15 v5 3|2017-09-16 v6 5|2018-04-06 v7 7|2018-10-18 v8, v9 11|2019-03-09 v10, v11 11|2019-11-30 v12 11|2020-10-17 v13, v14 11|2022-08-13 v15, v16 16';
+    const rows = await page.$$eval('.p-origin .ups > li', (e) => e.map((x) => ({ is: `${x.querySelector('time').dateTime} ${x.querySelector('.v').textContent} ${x.querySelector('.ringd b').textContent}`, dots: x.querySelectorAll('.ringd i').length, day: x.querySelector('time').textContent })));
+    R.ok(UPGRADES.length === 11 && rows.map((x) => x.is).join('|') === TABLE, `the ${rows.length} upgrades have the days, the names and the rings of Monero's own table`, rows.map((x) => x.is).join('|'));
+    R.ok(rows.every((x) => x.is.endsWith(` ${x.dots}`)), 'and each ring has as many dots as it says', rows.map((x) => x.dots).join());
+    R.ok(rows[0].day === '22 Mar 2016' && rows.at(-1).day === '13 Aug 2022', `the days are written out (${rows[0].day} to ${rows.at(-1).day})`);
+    const six = await page.$$eval('.p-origin .days > li', (e) => e.map((x) => `${x.querySelector('time').dateTime} ${x.querySelector('time').textContent}`));
+    R.ok(same(six, [18, 19, 20, 21, 22, 23].map((d) => `2014-04-${d} ${d} April`)), `the six days are those from the first block to the new name (${six.length})`, six.join());
+
+    /* ── §5 ── */
+    R.group('§5 · the seven');
+    const seven = await page.$$eval('.p-origin .seven > li', (e) => e.map((x) => [x.querySelector('b').textContent, x.querySelector('p').textContent]));
+    R.ok(same(seven.map((s) => s[0]).sort(), ['NoodleDoodle', 'davidlatapie', 'eizh', 'fluffypony', 'othe', 'smooth', 'tacotime']), `they are ${seven.map((s) => s[0]).join(', ')}, and nobody else`);
+    const own = seven.filter((s) => s[1] !== 'only a name on a screen').map((s) => s.join(' ')), note = await page.locator('.p-origin section:has(.seven) .sh p').first().textContent();
+    R.ok(same(own, ['fluffypony Riccardo Spagni', 'davidlatapie David Latapie']) && note.startsWith('Two of them used their own name.'), `two of them used their own name (${own.join(', ')})`, note);
+    await ctx.close();
+  }
+
+  /* ── §6 ── */
+  R.group('§6 · the layout');
+  for (const width of [390, 1440, 1760]) {
+    const { ctx, page } = await open({ width, height: width === 1760 ? 990 : undefined });
+    const look = () => page.evaluate(() => {
+      const main = document.querySelector('main.main') ?? document.documentElement, box = (e) => e.getBoundingClientRect(), wide = innerWidth;
+      const over = [...document.querySelectorAll('.p-origin .pin, .p-origin h1, .p-origin .lede, .p-origin .dock > *')], hit = [];
+      over.forEach((a, i) => over.slice(i + 1).forEach((b) => { const p = box(a), q = box(b); if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${a.className || a.tagName} on ${b.className || b.tagName}`); }));
+      const out = [...document.querySelectorAll('.p-origin *')].filter((e) => !e.closest('.live, .leads, .sr-only') && e.checkVisibility() && (box(e).right > wide + 0.5 || box(e).left < -0.5)).map((e) => e.className || e.tagName);
+      return { hit, out, high: main.scrollHeight };
+    });
+    // the drawings are made when they are seen, and none of them may make its box higher
+    await page.evaluate(async () => { for (const e of document.querySelectorAll('.p-origin section, .p-origin .days > li')) { e.scrollIntoView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } });
+    await page.waitForFunction(() => [...document.querySelectorAll('.p-origin .day')].every((e) => e.querySelector('canvas')), null, { timeout: 8_000 }).catch(() => {});
+    const drawn = await page.locator('.p-origin .day canvas').count(), a = await look();
+    await page.evaluate(() => new Promise((r) => { let n = 30; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
+    await seg(page, 0).click();
+    const b = await look();
+    R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states no pin lies on another, on the title or on the buttons`, [...a.hit, ...b.hit].join(' · '));
+    R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
+    R.ok(drawn === 6 && a.high === b.high, `${width} px: the 6 days are drawn, and 30 pictures later the page is as high as before (${a.high} px)`, `${drawn} drawn, ${b.high} px`);
+    await ctx.close();
+  }
+} catch (e) {
+  R.ok(false, `the gate ran to its end`, e.stack?.split('\n').slice(0, 3).join(' · '));
+} finally {
+  await browser.close();
+}
+process.exit(R.finish());
