@@ -8,7 +8,7 @@
  *   node verify-landing.mjs                 all of it
  *   node verify-landing.mjs tail,silent     only these parts
  */
-import { launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, CPU_THROTTLE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { answered, AT, FACTS, inParts, open, part, WIDTHS, world } from './verify-home-page.mjs';
 import { IA } from './src/nav/ia.ts';
 
@@ -100,13 +100,27 @@ await inParts(R, [
 
   part('tail', 'a payment and a block stand in the tail within one reading', async (ok) => {
     const w = world();
-    const page = await home(w, { every: { fast: 400, chain: 400 } });
+    const page = await home(w, { every: { fast: 400, chain: 400 }, path: '/about/terms' });
+    // the rows that stand there when the first figure comes. On a slow machine, because there what comes one step later is painted later
+    await page.addInitScript(() => {
+      new MutationObserver((_, self) => {
+        if (!/\d/.test(document.querySelector('[data-hm="height"]')?.textContent ?? '')) return;
+        window.__FIRST_ROWS__ = document.querySelectorAll('[data-hm-row]').length;
+        self.disconnect();
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+    const machine = await page.context().newCDPSession(page);
+    await machine.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
+    await page.goto(`${BASE}/`);
     await answered(page);
+    await machine.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const rows = () => page.evaluate(() => [...document.querySelectorAll('[data-hm-row]')].map((el) => ({ kind: el.dataset.hmRow, key: el.dataset.key, text: el.innerText.replace(/\s+/g, ' ') })));
     const before = await rows();
     ok(before.length === w.blocks.slice(0, 22).length && before.every((r) => r.kind === 'block') && before.at(-1).key === w.blocks[0].hash, `at first the last ${before.length} blocks stand there, and no payment is said to have come`);
+    const first = await page.evaluate(() => window.__FIRST_ROWS__);
+    ok(first === before.length, `and they stand there in the same picture as the first figure (${first})`);
 
-    /** From here on each of these addresses answers once more, and then no more until it is let go. */
+    /** From here on each of these addresses answers once more, and then no more until it is let go. What it is to say has to be set before. */
     const once = async (...addresses) => {
       const kept = [], said = new Set();
       const url = (u) => addresses.includes(u.pathname);
@@ -122,18 +136,18 @@ await inParts(R, [
     const has = (key) => page.waitForFunction((key) => !!document.querySelector(`[data-key="${key}"]`), key, { timeout: 10_000 }).then(() => true, () => false);
     const id = 'c0ffee'.padEnd(64, '7'), hash = 'b10c'.padEnd(64, '3');
 
-    let go = await once('/api/xmr/mempool');
     w.payments = [{ txid: id, blob_size: 2210, weight: 2210, fee_rate: 80_000, fee: 176_800_000, first_seen_here: AT + 5 }, ...w.payments];
+    let go = await once('/api/xmr/mempool');
     ok(await has(id), 'a payment that the feed brings is there after one reading of the pool');
     const paid = (await rows()).filter((r) => r.key === id);
     ok(paid.length === 1 && paid[0].kind === 'payment' && paid[0].text.includes(clock(AT + 5)) && paid[0].text.includes('2.2 kB'), 'with the time at which it was first seen, and its size', JSON.stringify(paid));
     ok(await says(page, '[data-hm="pool"]', `${w.payments.length} tx`), `and the pool counts it (${w.payments.length} tx)`);
     await go();
 
-    go = await once('/api/xmr/tip', '/api/xmr/blocks');
     const tip = w.blocks[0];
     w.blocks = [{ ...tip, height: tip.height + 1, hash, timestamp: AT + 9, tx_count: 61 }, ...w.blocks];
     w.payments = w.payments.slice(0, 40);
+    go = await once('/api/xmr/tip', '/api/xmr/blocks');
     ok(await has(hash), 'a block that the feed brings is there after one reading of the chain');
     const mined = (await rows()).filter((r) => r.key === hash);
     const height = (tip.height + 1).toLocaleString('en-US');
