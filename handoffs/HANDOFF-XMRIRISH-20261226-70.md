@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-70
 branch: claude/admiring-bell-rmtapr
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "A link in the daily facts leads to a page that can be read, and nothing in them is dated after their check."
@@ -91,14 +91,14 @@ function leadsToAPage(u) {
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The file at `main` of the other repository passes as before, and so does the copy with both newer keys.
-- [ ] These pass: an account, a repository, its `releases`, `releases/latest`, `releases/tag/v0.18.5.1`, `issues`, an issue and a pull request with and without `#`, a `commit`, a `blob`, a gist with and without `?permalink_comment_id=`, a merge request, a paper as `2612.13694` and `2612.13694v1`, and addresses that end with `/`, `.html`, `.md`, `.txt` and `.pdf`.
-- [ ] Refused with the place: at GitHub every other kind of address below a repository, a `commit` with an ending and any `?`; at a gist everything after its number; at `repo.getmonero.org` everything but a project, an issue and a merge request; elsewhere an address whose last part has another ending, also in capitals, before a `/`, before a `?` or a `#`, and when a letter or the dot is written with `%`.
-- [ ] A date after the check is refused in `versions` and in `sizes`, and one of the same day passes.
-- [ ] After the change every address of the site gives the bytes it gave before, with the stored file.
-- [ ] Each new assertion was seen to fail once on a broken copy, listed in section 7. The section 6 commands exit 0.
-- [ ] `security-auditor` read the diff in a fresh context and tried addresses of its own. No finding of Medium or higher is left in what this repository can change alone.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] The file at `main` of the other repository passes as before, and so does the copy with both newer keys.
+- [x] These pass: an account, a repository, its `releases`, `releases/latest`, `releases/tag/v0.18.5.1`, `issues`, an issue and a pull request with and without `#`, a `commit`, a `blob`, a gist with and without `?permalink_comment_id=`, a merge request, a paper as `2612.13694` and `2612.13694v1`, and addresses that end with `/`, `.html`, `.md`, `.txt` and `.pdf`.
+- [x] Refused with the place: at GitHub every other kind of address below a repository, a `commit` with an ending and any `?`; at a gist everything after its number; at `repo.getmonero.org` everything but a project, an issue and a merge request; elsewhere an address whose last part has another ending, also in capitals, before a `/`, before a `?` or a `#`, and when a letter or the dot is written with `%`.
+- [x] A date after the check is refused in `versions` and in `sizes`, and one of the same day passes.
+- [x] After the change every address of the site gives the bytes it gave before, with the stored file.
+- [x] Each new assertion was seen to fail once on a broken copy, listed in section 7. The section 6 commands exit 0.
+- [x] `security-auditor` read the diff in a fresh context and tried addresses of its own. No finding of Medium or higher is left in what this repository can change alone.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `main` is open with Known limits in its text, the stamp commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -117,23 +117,52 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: DONE, but for the last box: it asks for a green CI on the commit that holds this report. The pull request carries that result.
+MODEL: the lead for the code and the tests, `security-auditor`, `test-engineer` and `backend-api` as readers, `director-quality` as the judge, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback.
+EFFORT: the four seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: evaluated 9 boxes, 1 open, the last one.
+REVIEW: one round on `8f9fbf8` (the message was reworded afterwards, not the files), in fresh contexts, each finding reproduced by the judge. Two Medium, both in the gate: the days were only tried with a check from the day of the clock, and a changed row about the last push could no longer fail. `a4b04cf` closes them and the Low ones, but for one in NOTES. A second look at those lines and at these texts says PASS, and `e764390` closes its three Low ones. What concerns the rules that both repositories share goes to Aqua directly.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-LOG-LINE:
-NOTES:
+LOOP LOG: round 1 · FAIL · 2 Medium, `verify-upgrade.mjs · the day of the check · Medium` and `verify-upgrade.mjs · the row of a gist · Medium`. Round 2 · PASS · 3 Low, closed.
 
-Also give: the base commit · each new assertion with the probe that failed it.
+*Base: `b702227ea3144cdc730cecbee07a23632a7f6d2e`. The assertions,* in `verify-upgrade.mjs`, 146 now and 140 before. Each address is tried in `sources` and in `versions`:
+
+| New | Red when |
+|---|---|
+| 60 addresses of a page pass | the endings to read are looked for in the whole address · a table gets the address as it is written |
+| 63 refused at github.com | any `?` passes there |
+| 20 at gist.github.com | the comment need not be a number · it may stand behind any `?` |
+| 26 at repo.getmonero.org | it is judged like any other host · a gist's comment passes there too |
+| 41 elsewhere | a letter written with `%` is not read · a `/` at the end hides the ending |
+| no version and no size from a day after the check, the day itself is good | the day itself is refused · the clock, or the last good file, gives the day |
+
+| Edited | Red when |
+|---|---|
+| the hash of the tables is `9147e755…97bfe0`, as at `83c5fe8` | one limit in a new table is another one |
+| the rules of the two keys also after a good file, and the day with them | one of the five is only asked without a last good file · they rest after one with both keys, or with neither · only the first version is asked for its day |
+| a headline leads to a page, a stored one too | `linkProblem` does not ask · the stored news do not |
+| three older ones, with other addresses | a primary source anywhere in the address · a release below another word, or no `/` after `tag` · a repository asked about with more behind or before it, or a gist |
+
+*Measured once:*
+- **Boxes 1 and 5:** the file of `39f15de` and its copy with both keys pass here, at the base and over there. 1,757 answers of the seven public functions, from the stored value of the live site, are the bytes of the base, headers too. So are four runs of the job with today's feeds and the five answers after each.
+- **Both copies of the rule** judge 1.49 million made-up addresses the same.
+- **The `verify` skill:** behind a local server with a made-up store, four bad files were refused and the good facts stayed.
+- **Section 6** exits 0, on the code and again with the stamp. No page's size limit had to go up.
+
+DECISIONS: none by Aqua in this session.
+LEDGER-LINE: none.
+INFERRED: **box 3 is read by the code of section 3,** which both repositories share. "Any `?`" is one with something behind it, for a bare one leads to the same page. What the review says about that code goes to Aqua directly.
+SCOPE SWEEP: `linkProblem` also judges the headlines. A new one that leads to a file is dropped, a stored one makes its part of the news count as never read. None of the links of the 520 headlines in today's feeds and of the 24 stored is refused. In `app/` only the version changes.
+DISCLOSED:
+- **In `8f9fbf8` two edited assertions held less than before,** those about the last push and the primary source. Since `e764390` none does.
+- **The first comparison of the answers after each run of the job proved nothing:** they came from memory. The review saw it, and it was repeated with a clock that moves on.
+- **The other repository was cloned to read it,** and reading the live answer made a share link that ends after 23 hours. No link or token was printed.
+- **The browser gates did not run here.** CI runs them.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/285, a draft into `main`
+LOG-LINE: the last line of `handoffs/LOG.md`, added with the stamp.
+NOTES, for L2:
+- **`v7`** has the rules of #281 at `559c6a8`. A merge of `main` brings those of #284 and these. The one clash is in `app/verify-future.mjs`, and the snapshot on its Updates page passes.
+- Low · one stored headline that a tighter rule refuses empties its part of the news until the next run reads that feed. Dropping only that headline would do.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
