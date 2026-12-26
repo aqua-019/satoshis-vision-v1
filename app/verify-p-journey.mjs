@@ -2,10 +2,10 @@
 /**
  * verify-p-journey.mjs: Journey, /learn. Ten stones by lantern light, a gate and the morning.
  *
- *   §1  what the page says and where it leads, against the tables below
+ *   §1  what the page says and where it leads, against the tables below, and that it says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
  *   §3  the walk by arrow keys at both widths, there and back: each stone in its turn, at its own place
- *       in the picture, its words whole while you stand there
+ *       in the picture with its number, its words whole while you stand there, and read out
  *   §4  the path can be left at any stone, by keys and by a finger, and walked with reduced motion
  *   §5  the start of FCMP++ is what the daily check says, whatever that is
  *
@@ -56,35 +56,43 @@ const ONWARD = [
   'The river Every event since 2008 /learn/timeline', 'The letters What Satoshi wrote /learn/quotes',
   `The machines Try it with your own hands ${folderAt('/learn/simulators') ? '/learn/simulators' : '/learn/sim'}`,
 ];
-const REST = [
-  'Take the lantern. Ten stones.',
+/** The links under each stone, and what they say. */
+const SOURCES = STONE.map(([, , , facts, ...today]) => [...facts.map((f) => f.replace(/^\S+ (.+) (\S+)$/, '$1 ↗ $2')), ...today]), said = (link) => link.replace(/ \S+$/, '');
+/** The last sentence of the tenth, and what stands over it: its day once it is over. */
+const START = ` Its start: ${startOf(COPY.fork)}.`, NEXT = COPY.fork.set && COPY.fork.date && Date.parse(COPY.fork.date) <= Date.now() ? startOf(COPY.fork) : 'Next';
+/** Every word of the page, from the first to the last. */
+const ALL = [
+  'Leave the path', 'Esc leaves the path', 'Take the lantern. Ten stones.',
   'From a paper that nobody noticed to a coin that refuses to know who you are. It takes about five minutes on foot.',
+  'The arrow keys lead from stone to stone, and Escape leaves the path.', 'Scroll to walk ↓',
+  ...STONE.flatMap(([when, title, words], i) => [when, title, words, i === 9 ? START : '', ...SOURCES[i].map(said)]),
   'Morning.',
   'Behind the gate it is your turn', 'Three small steps. None of them asks for your name.',
-  'Get a wallet', 'Feather or the official Monero GUI on a computer, Cake Wallet or Monerujo on a phone. Write its secret words on paper and tell nobody.',
-  'Get a little', 'Earn some, swap some, or buy from a person. The Markets page lists the ways.',
-  'Ask your own node', 'Then nobody sees what you look up. The first sync can take several days, and it runs by itself.',
-  'The river', 'Every event since 2008', 'The letters', 'What Satoshi wrote', 'The machines', 'Try it with your own hands',
+  'Get a wallet', 'Feather or the official Monero GUI on a computer, Cake Wallet or Monerujo on a phone. Write its secret words on paper and tell nobody.', said(ONWARD[0]),
+  'Get a little', 'Earn some, swap some, or buy from a person. The Markets page lists the ways.', said(ONWARD[1]),
+  'Ask your own node', 'Then nobody sees what you look up. The first sync can take several days, and it runs by itself.', said(ONWARD[2]),
+  ...ONWARD.slice(3).map(said),
 ];
 
 const R = makeReporter('verify-p-journey');
-const { browser } = await launchChromium();
+const { browser } = await launchChromium(), wrong = [];
 /** The same for each of a list, all at the same time. What each one finds is told in the order of the list. */
 const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));
   for (const a of told.flat()) R.ok(...a);
 };
-const plain = (s) => s.replace(/\s+/g, ' ').trim();
+const tight = (s) => s.replace(/\s/g, '');
 const differ = (got, want) => want.map((w, i) => (got[i] === w ? '' : `${i + 1}: ${JSON.stringify(got[i])} for ${JSON.stringify(w)}`)).filter(Boolean).slice(0, 3).join('\n     ');
+/** The place where two texts part. */
+const apart = (got, want) => { let k = 0; while (k < want.length && got[k] === want[k]) k++; return [got, want].map((s) => `“…${s.slice(Math.max(0, k - 24), k + 48)}…”`).join(' for '); };
 
 /** The page at a width. `fork` is what the daily check answers; without it no feed does. */
 async function open({ width = 1440, js = true, reduce = false, fork } = {}) {
   const phone = width < 700;
   const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, javaScriptEnabled: js, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
-  page.said = [];
-  page.on('pageerror', (e) => page.said.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) page.said.push(m.text()); });
+  page.on('pageerror', (e) => wrong.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(m.text()); });
   // the rest is still on its way: where a feed has failed, the site lays a notice over the top of every page
   await page.route('**/api/**', (r) => (!r.request().url().includes('src=upgrade') ? undefined
     : fork === undefined ? r.fulfill({ status: 503, json: {} })
@@ -103,12 +111,17 @@ const hiddenWords = (sel) => {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       if (!n.data.trim() || el.closest('.sr-only, [aria-hidden="true"]')) continue;
-      let seen = 1;
-      for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); seen *= s.visibility === 'hidden' ? 0 : +s.opacity; }
+      let seen = 1, from = 0, to = innerWidth;
+      for (let e = el; e; e = e.parentElement) {
+        const s = getComputedStyle(e), b = e.getBoundingClientRect();
+        seen *= s.visibility === 'hidden' ? 0 : +s.opacity;
+        // what sticks out of such a box is cut off, with or without an ellipsis
+        if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
+      }
       const range = document.createRange(); range.selectNodeContents(n);
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true;
+        if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
         const hit = document.elementsFromPoint(x, y)[0];
         return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
       });
@@ -127,15 +140,14 @@ R.group('§1 · what is said, and where it leads');
 
   const page = await open({ js: false });
   const got = await page.$$eval('[data-v7-page="journey"] article', (e) => e.map((a) => [a.querySelector('.m').textContent, a.querySelector('h2').textContent, a.querySelector('p').textContent, [...a.querySelectorAll('.src a')].map((l) => `${l.textContent} ${l.getAttribute('href')}`)]));
-  const last = ` Its start: ${startOf(COPY.fork)}.`;
-  const say = (s) => [s[0], s[1], s[2]].join(' | '), wanted = STONE.map((s, i) => say(i === 9 ? [s[0], s[1], s[2] + last] : s));
+  const say = (s) => s.slice(0, 3).join(' | '), wanted = STONE.map((s, i) => say(s) + (i === 9 ? START : ''));
   R.ok(got.length === 10 && got.every((s, i) => say(s) === wanted[i]), 'the static page has the ten stones in their order, word for word', differ(got.map(say), wanted));
-  const links = got.map((s) => s[3].join(' · ')), to = STONE.map(([, , , facts, ...today]) => [...facts.map((f) => f.replace(/^\S+ (.+) (\S+)$/, '$1 ↗ $2')), ...today].join(' · '));
+  const links = got.map((s) => s[3].join(' · ')), to = SOURCES.map((s) => s.join(' · '));
   R.ok(links.join('|') === to.join('|'), 'and under the words of each stone the links to its sources, by name', differ(links, to));
   const onward = await page.$$eval('.turn a, .next a', (a) => a.map((l) => [...[...l.querySelectorAll('b, b + span')].map((x) => x.textContent), ...(l.querySelector('b') ? [] : [l.textContent]), l.getAttribute('href')].join(' ')));
   R.ok(onward.join('|') === ONWARD.join('|'), 'behind the gate each step and each picture leads where it says', differ(onward, ONWARD));
-  const text = plain(await page.$eval('[data-v7-page="journey"]', (e) => { const c = e.cloneNode(true); c.querySelectorAll('*').forEach((x) => x.append(' ')); return c.textContent; })), lost = REST.filter((w) => !text.includes(plain(w)) && !text.replace(/ /g, '').includes(w.replace(/ /g, '')));
-  R.ok(!lost.length, 'and every other word of the page', lost.join(' · '));
+  const text = tight(await page.$eval('[data-v7-page="journey"]', (e) => e.textContent)), every = tight(ALL.join(''));
+  R.ok(text === every, 'and with the title, the gate and the three steps that is every word of the page', apart(text, every));
   R.ok((await page.$$eval('h1', (e) => e.map((h) => h.id))).join() === 'page-title', 'one h1, and it is #page-title');
   await page.context().close();
 }
@@ -156,11 +168,12 @@ await atOnce([390, 1440], async (width, ok) => {
   await page.context().close();
 });
 
-/** How much of the way is gone, and where the focus is. With `want`, only once both are as they should be. Runs in the page. */
+/** How much of the way is gone, where the focus is, and what is read out there. With `want`, only once both are as they should be. Runs in the page. */
 const place = (want) => {
   const run = document.querySelector('.v7 .run'), a = run.getBoundingClientRect(), b = run.firstElementChild.getBoundingClientRect(), now = document.activeElement;
   const P = (b.top - a.top) / (a.height - b.height), at = now.closest('article')?.id ?? (now.id || now.className);
-  return (!want || (at === want.at && Math.abs(P - want.P) < 0.0004)) && { P, at };
+  const read = ['labelledby', 'describedby'].map((by) => (now.getAttribute(`aria-${by}`) ?? '').split(' ').map((id) => document.getElementById(id)?.textContent).join(' ')).join(': ');
+  return (!want || (at === want.at && Math.abs(P - want.P) < 0.0004)) && { P, at, read };
 };
 /** Presses a key and waits until the page stands where the key leads. */
 async function press(page, key, at, P) {
@@ -173,13 +186,26 @@ const STOP = (k) => 0.055 + (0.91 / 10.4) * (k + 0.81);
 const drawn = (P) => { const a = new Float32Array(64); scene().state({ t: 7, w: 1440, h: 811, scroll: P, moving: false, project: () => null }, a, {}, undefined); return { z: a[2], lit: [...a.slice(4, 14)] }; };
 
 R.group('§3 · the walk by arrow keys, there and back');
+{
+  // the points of the picture as they are built, and each letter that is cut into the stone built last
+  const cut = [], stones = Array.from({ length: 10 }, () => []);
+  let on, dawn = 0;
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (n) => cut.push(`${n} in ${on + 1}`), getImageData: () => ({ data: [] }) }) }) };
+  const work = scene().build({ pt(x, y, z, c, size, kind, seed, k) { if (kind === 2 && z > JZ(9) - 100) stones[on = k].push(z); if (kind === 7 && z < JZ(9)) dawn++; } });
+  while (!work.next().done);
+  delete globalThis.document;
+  const off = stones.flatMap((z, k) => (z.length > 1000 && z.every((at) => Math.abs(at - JZ(k)) < 20) ? [] : [`stone ${k + 1}: ${z.length} points`]));
+  R.ok(!off.length && cut.join() === '1 in 1,2 in 2,3 in 3,4 in 4,5 in 5,6 in 6,7 in 7,8 in 8,9 in 9,0 in 10' && dawn > 10000, 'in the picture each of the ten stands at its place with its number cut into it, and behind the last the gate and the morning', [...off, cut.join(), `${dawn} points of light behind the gate`].join(' · '));
+}
 await atOnce([1440, 390], async (width, ok) => {
-  const page = await open({ width }), there = [], back = [], cut = [], off = [];
+  const page = await open({ width }), there = [], back = [], cut = [], off = [], mute = [];
   const stand = async (k, list) => {
     const s = await press(page, list === there ? (k % 2 ? 'ArrowRight' : 'ArrowDown') : (k % 2 ? 'ArrowLeft' : 'ArrowUp'), `stone-${k + 1}`, STOP(k)), d = drawn(s.P);
     list.push(s.at);
     const hidden = await page.evaluate(hiddenWords, `#stone-${k + 1}`);
     if (hidden.length) cut.push(`${s.at}: ${hidden[0]}`);
+    const [when, title, words] = STONE[k];
+    if (s.read !== `${k === 9 ? NEXT : when} ${title}: ${words}${k === 9 ? START : ''}`) mute.push(`${s.at}: ${s.read}`);
     if (Math.abs(d.z - (JZ(k) + 74)) > 2 || d.lit.some((x, i) => x !== (i <= k ? 1 : 0))) off.push(`${s.at}: lantern at ${d.z.toFixed(0)}, stone at ${JZ(k)}, lit ${d.lit.filter(Boolean).length}`);
   };
   for (let k = 0; k < 10; k++) await stand(k, there);
@@ -190,8 +216,8 @@ await atOnce([1440, 390], async (width, ok) => {
   ok(there.join() === order.join() && back.join() === order.reverse().join(), `${width} px: the ten stones come in their order, forwards and backwards`, `${there.join()} | ${back.join()}`);
   ok(!off.length, `${width} px: at each one the lantern stands beside it, and it is the last that is lit`, off.slice(0, 3).join(' · '));
   ok(!cut.length, `${width} px: and its words are whole`, cut.slice(0, 3).join(' · '));
+  ok(!mute.length, `${width} px: and its day, its title and its words are read out`, mute.slice(0, 2).join(' · '));
   ok(morning.at === 't outro' && morning.P > 0.998 && !word.length && start.at === 'page-title' && start.P < 0.002 && !title.length, `${width} px: after the tenth comes the morning, and before the first the title`, JSON.stringify({ morning, word, start, title }));
-  ok(!page.said.length, `${width} px: nothing went wrong on the way`, page.said.join(' · '));
   await page.context().close();
 });
 
@@ -246,7 +272,7 @@ R.group('§5 · the start of FCMP++');
   R.ok(words.join(' | ') === '— | no date set | 5 June 2031', 'none known is a dash, none set is said so, and a day is a day', words.join(' | '));
   const says = (when, start) => `${when} | With FCMP++ a payment hides among all outputs there are. Its start: ${start}.`;
   await atOnce([
-    ['a silent feed leaves what the build knew', undefined, 'Next', startOf(COPY.fork)],
+    ['a silent feed leaves what the build knew', undefined, NEXT, startOf(COPY.fork)],
     ['other words come through', { ...set(null), set: false, label: 'No date set, talks go on' }, 'Next', 'no date set, talks go on'],
     ['so does a day', set('2031-06-05'), 'Next', '5 June 2031'],
     ['and once it is past, it is no longer next', set('2026-12-01'), '1 December 2026', '1 December 2026'],
@@ -254,10 +280,13 @@ R.group('§5 · the start of FCMP++');
     const page = await open({ fork });
     await page.waitForFunction((t) => document.querySelector('[data-start]').textContent === t, start, { timeout: 8000 }).catch(() => {});
     const got = await page.$eval('#stone-10', (e) => `${e.querySelector('.m').textContent} | ${e.querySelector('p').textContent}`);
-    ok(got === says(when, start) && !page.said.length, what, [got, ...page.said].join(' · '));
+    ok(got === says(when, start), what, got);
     await page.context().close();
   });
 }
+
+R.group('§6 · in all of this');
+R.ok(!wrong.length, 'nothing went wrong on any of these pages', wrong.slice(0, 3).join(' · '));
 
 await browser.close();
 process.exit(R.finish());

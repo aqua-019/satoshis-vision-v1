@@ -2,13 +2,13 @@
 /**
  * verify-p-quotes.mjs: Quotes, /learn/quotes. An empty chair, and 28 letters.
  *
- *   §1  every line, its day and its link, against the table below, and what stays out
+ *   §1  every line, its day and its link, against the tables below, and that the page says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
- *   §3  the years without a public word, and the drawing of the months
+ *   §3  the years without a public word, and the drawing of the months, grain by grain
  *   §4  the two buttons and the drawers: by keys, by touch, and in a still
  *   §5  the letter that is lit is the one that was chosen
  *
- * The table is written out here once more, so that a change on the page alone turns this red.
+ * The tables are written out here once more, so that a change on the page alone turns this red.
  * WHAT IT CANNOT SEE: how the picture looks, and that it runs. That is verify-stage's.
  *
  * Run from app/, with the built site served by scripts/serve-dist.mjs: node verify-p-quotes.mjs
@@ -55,13 +55,21 @@ const LINE = [
 ];
 /** These are in no archive. */
 const OUT = ['If we have to hide transaction amounts', 'For privacy, it’s best to use new addresses', 'The possibility of a pseudo-anonymous currency'];
+/** The posts on a forum and the emails of each month that has one. */
+const MONTH = [
+  '2008-10 0 1', '2008-11 0 14', '2008-12 0 1', '2009-01 0 8', '2009-02 3 7', '2009-03 0 1', '2009-10 0 1', '2009-11 10 0', '2009-12 13 1',
+  '2010-01 11 0', '2010-02 48 0', '2010-03 11 0', '2010-05 16 0', '2010-06 47 0', '2010-07 144 2', '2010-08 128 1', '2010-09 38 0', '2010-10 29 0',
+  '2010-11 22 0', '2010-12 22 2', '2014-03 1 0',
+];
 /** The drawing in words. They stand in the text only where no script draws it, and in its label always. */
 const DRAWN = 'By month from October 2008 to December 2010: 542 posts on a forum and 39 emails. The most are 146 in July 2010 and 129 in August.';
-const REST = [
-  'The chair is empty. The letters stayed.',
-  '581 messages, and then silence', `One grain is one post or email that the archive has from Satoshi. ${DRAWN} A single line from the old account came in 2014, and nobody knows who wrote it.`, '— years without a public word',
-  'Twenty-eight letters, four drawers', 'Each was compared with the archive of Satoshi’s posts. Three that could not be found there are gone.',
-  'Privacy 4', 'Money 11', 'Technique 6', 'Farewell and people 7',
+/** Every word of the page, from the first to the last, as long as nobody knows the day and no script draws. */
+const ALL = () => [
+  'The chair is empty. The letters stayed.', '… something to be signed but not know who signed it …',
+  '13 Aug 2010 Bitcoin forum, “Not a suggestion” ↗ Monero’s ring signatures do this.', '22 of 28 ← Earlier Later → 22 of 28',
+  '581 messages, and then silence', `One grain is one post or email that the archive has from Satoshi. ${DRAWN} A single line from the old account came in 2014, and nobody knows who wrote it.`, 'Counted in the archive ↗', '— years without a public word',
+  'Twenty-eight letters, four drawers', 'Each was compared with the archive of Satoshi’s posts. Three that could not be found there are gone.', 'The archive ↗',
+  ...['Privacy 4', 'Money 11', 'Technique 6', 'Farewell and people 7'].flatMap((d) => [d, ...LINE.filter((l) => d.startsWith(l[1])).flatMap(([day, , words, where, , note = '']) => [words, `${written(day)} · ${where} ↗`, note])]),
 ];
 const ARCHIVE = ['Counted in the archive ↗ https://satoshi.nakamotoinstitute.org/', 'The archive ↗ https://satoshi.nakamotoinstitute.org/posts/'];
 
@@ -75,8 +83,13 @@ const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));
   for (const a of told.flat()) R.ok(...a);
 };
-const plain = (s) => s.replace(/\s+/g, ' ').trim();
+const tight = (s) => s.replace(/\s/g, '');
 const differ = (got, want) => want.map((w, i) => (got[i] === w ? '' : `${i + 1}: ${JSON.stringify(got[i])} for ${JSON.stringify(w)}`)).filter(Boolean).slice(0, 3).join('\n     ');
+/** The place where two texts part. */
+const apart = (got, want) => { let k = 0; while (k < want.length && got[k] === want[k]) k++; return [got, want].map((s) => `“…${s.slice(Math.max(0, k - 24), k + 48)}…”`).join(' for '); };
+
+/** Keeps the numbers that the picture was told last. Runs in the page before anything else. */
+const told = () => { const P = WebGL2RenderingContext.prototype, { uniform1fv } = P; P.uniform1fv = function (at, v) { if (v.length === 64) window.__told = [...v]; return uniform1fv.call(this, at, v); }; };
 
 /** The page at a width. `now`: what the clock says. */
 async function open({ width = 1440, js = true, reduce = false, now, zone = 'UTC', before } = {}) {
@@ -103,12 +116,17 @@ const hiddenWords = (sel) => {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       if (!n.data.trim() || el.closest('.sr-only, [aria-hidden="true"]')) continue;
-      let seen = 1;
-      for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); seen *= s.visibility === 'hidden' ? 0 : +s.opacity; }
+      let seen = 1, from = 0, to = innerWidth;
+      for (let e = el; e; e = e.parentElement) {
+        const s = getComputedStyle(e), b = e.getBoundingClientRect();
+        seen *= s.visibility === 'hidden' ? 0 : +s.opacity;
+        // what sticks out of such a box is cut off, with or without an ellipsis
+        if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
+      }
       const range = document.createRange(); range.selectNodeContents(n);
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true;
+        if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
         const hit = document.elementsFromPoint(x, y)[0];
         return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
       });
@@ -139,16 +157,17 @@ R.group('§1 · word for word');
   const flat = QUOTES.map((q) => [q.day, DRAWERS[q.drawer][0], q.words, q.where, q.href, q.note ?? ''].join(' | ')), want = LINE.map(([day, d, words, where, href, note = '']) => [day, d, words, where, href, note].join(' | '));
   R.ok(want.length === 28 && flat.join('\n') === want.join('\n'), '28 lines, each letter by letter with its day, its place and its link', differ(flat, want));
   R.ok(QUOTES.every((q) => /^\d{4}-\d\d-\d\d$/.test(q.day) && q.where && q.href.startsWith('https://')), 'each has a day, a place and a link');
-  const until = MONTHS.filter(([m]) => m <= '2010-12'), n = until.reduce((s, [, p, e]) => s + p + e, 0), after = MONTHS.filter(([m]) => m > '2010-12');
-  R.ok(n === 581 && after.join() === '2014-03,1,0' && until[0][0] === '2008-10' && until.at(-1)[0] === '2010-12', '581 messages from October 2008 to December 2010, and one line in March 2014', `${n} · ${after.join()}`);
+  const months = MONTHS.map((m) => m.join(' ')), n = MONTH.slice(0, -1).reduce((s, m) => s + +m.split(' ')[1] + +m.split(' ')[2], 0);
+  R.ok(n === 581 && months.join() === MONTH.join(), '581 messages from October 2008 to December 2010, month by month, and one line in March 2014', `${n} · ${differ(months, MONTH)}`);
 
   const page = await open({ js: false }), got = await page.evaluate(drawers);
   R.ok(got.join('\n') === IN_DRAWERS.join('\n'), 'the static page has all of them in their drawers, each with its day, its link and what is said about it', differ(got, IN_DRAWERS));
   R.ok(await page.evaluate(card) === CARDS[21], 'and the 22nd on the card', await page.evaluate(card));
-  const text = plain(await page.$eval('[data-v7-page="quotes"]', (e) => { const c = e.cloneNode(true); c.querySelectorAll('*').forEach((x) => x.append(' ')); return c.textContent; })), tight = text.replace(/ /g, ''), lost = REST.filter((w) => !tight.includes(w.replace(/ /g, '')));
+  const text = await page.$eval('[data-v7-page="quotes"]', (e) => e.textContent), whole = tight(text), every = tight(ALL().join(''));
   const links = await page.$$eval('.sh .src a', (a) => a.map((x) => `${x.textContent} ${x.getAttribute('href')}`));
   const label = await page.$eval('.months > div', (e) => `${e.getAttribute('role')}: ${e.getAttribute('aria-label')}`);
-  R.ok(!lost.length && links.join() === ARCHIVE.join() && label === `img: ${DRAWN} After that there is one line, in March 2014.`, 'and every other word of the page, those of the drawing too, with both links to the archive', [...lost, ...links.filter((l) => !ARCHIVE.includes(l)), label].join(' · '));
+  R.ok(whole === every, 'and with the title, the card and the words of the drawing that is every word of the page', apart(whole, every));
+  R.ok(links.join() === ARCHIVE.join() && label === `img: ${DRAWN} After that there is one line, in March 2014.`, 'both links to the archive lead there, and the drawing says the same to who does not see it', [...links.filter((l) => !ARCHIVE.includes(l)), label].join(' · '));
   const same = (s) => s.toLowerCase().replace(/[’']/g, ''), back = OUT.filter((o) => same(text).includes(same(o)));
   R.ok(!back.length, 'the three that are in no archive are not there', back.join(' · '));
   R.ok((await page.$$eval('h1', (e) => e.map((h) => h.id))).join() === 'page-title', 'one h1, and it is #page-title');
@@ -171,15 +190,15 @@ await atOnce([390, 1440], async (width, ok) => {
 });
 
 R.group('§3 · the silence');
-/** Keeps what is drawn: the grains by colour, and each word with the room that it takes. Runs in the page before anything else. */
+/** Keeps what is drawn: the grains with their colour and place, and each word with the room that it takes. Runs in the page before anything else. */
 const record = () => {
   const P = CanvasRenderingContext2D.prototype, { clearRect, fillText, arc } = P, mine = (c) => c.canvas.parentElement?.closest('.months');
-  P.clearRect = function (...a) { if (mine(this)) window.__months = { dots: {}, words: [] }; return clearRect.apply(this, a); };
+  P.clearRect = function (...a) { if (mine(this)) window.__months = { dots: [], words: [] }; return clearRect.apply(this, a); };
   P.fillText = function (s, x, y, ...a) {
     if (mine(this)) { const w = this.measureText(s).width, l = this.textAlign === 'right' ? x - w : x; window.__months.words.push([s, l, y - 11, l + w, y + 4]); }
     return fillText.call(this, s, x, y, ...a);
   };
-  P.arc = function (...a) { if (mine(this)) window.__months.dots[this.fillStyle] = (window.__months.dots[this.fillStyle] ?? 0) + 1; return arc.apply(this, a); };
+  P.arc = function (...a) { if (mine(this)) window.__months.dots.push([this.fillStyle, a[0], a[1]]); return arc.apply(this, a); };
 };
 await atOnce([
   ['2026-12-12T23:59:50Z', 'Pacific/Kiritimati', 15, 219, 1440],
@@ -191,12 +210,17 @@ await atOnce([
 ], async ([now, zone, years, months, width], ok) => {
   const page = await open({ width, now, zone, before: record, reduce: true });
   await page.$eval('.months', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  const { dots, words } = await page.waitForFunction(() => document.fonts.status === 'loaded' && window.__months?.words.length && window.__months, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => ({ dots: {}, words: [] }));
+  const { dots, words } = await page.waitForFunction(() => document.fonts.status === 'loaded' && window.__months?.words.length && window.__months, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => ({ dots: [], words: [] }));
   const said = await page.$eval('.months > p', (e) => e.textContent);
   ok(said === `${years} years without a public word`, `${now.slice(0, 19)} UTC, read at ${width} px in ${zone}: ${years} years`, said);
   // one grain more of each colour says what it is
-  const grains = ['#ffc98a', '#9fd0ff', '#f5efe6', '#8a8378'].map((c) => dots[c]).join();
+  const grains = ['#ffc98a', '#9fd0ff', '#f5efe6', '#8a8378'].map((c) => dots.filter((d) => d[0] === c).length).join();
   ok(grains === [543, 40, 1, months - 27].join(), `542 posts, 39 emails, the one line of 2014, and ${months - 27} months of silence`, grains);
+  // July and August have their number beside them, and that tells where each month stands. The two grains at the top say what the colours are
+  const beside = (s) => words.find((w) => w[0] === s) ?? [], big = (beside('129 in August')[1] - beside('146 in July')[3] - 12) / 2, first = beside('146 in July')[3] + 8 - 21 * big;
+  const stand = Array.from({ length: 27 }, (_, i) => ['#ffc98a', '#9fd0ff'].map((c) => dots.filter((d) => d[0] === c && d[2] > 20 && Math.floor((d[1] - first) / big) === i).length).join(' '));
+  const month = Array.from({ length: 27 }, (_, i) => MONTH.find((m) => m.startsWith(new Date(Date.UTC(2008, 9 + i)).toISOString().slice(0, 7)))?.slice(8) ?? '0 0');
+  ok(Math.abs(first) < 1 && stand.join() === month.join(), 'each message at its month', `the first at ${first} · ${differ(stand, month)}`);
   // the sentence stands over the drawing, so it takes room there, too
   const { box, lines } = await page.$eval('.months', (e) => { const b = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.querySelector('p')); return { box: b.width, lines: [...r.getClientRects()].map((l) => ['the sentence', l.left - b.left, l.top - b.top, l.right - b.left, l.bottom - b.top]) }; });
   const all = [...words, ...lines], bad = all.flatMap((a, i) => [...(a[1] < -0.5 || a[3] > box + 0.5 ? [`${a[0]} sticks out`] : []), ...all.slice(i + 1).filter((b) => a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4] && a[0] !== b[0]).map((b) => `${a[0]} over ${b[0]}`)]);
@@ -223,7 +247,7 @@ const drawer = (i) => `.drawers button:has(q:text-is("${LINE[i][2]}"))`;
 /** Where it comes to rest. Runs in the page. */
 const still = () => new Promise((rest) => { let y = -1, n = 0; const look = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n > 12) rest(); else requestAnimationFrame(look); }; look(); });
 await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) => {
-  const keys = width > 700, page = await open({ now: NOW, width, reduce: keys }), bad = [];
+  const keys = width > 700, page = await open({ now: NOW, width, reduce: keys, before: told }), bad = [];
   let turn = 0;
   const press = async (sel, i) => {
     const lost = keys ? await page.focus(sel).then(() => page.keyboard.press(turn++ % 2 ? 'Space' : 'Enter')).then(() => '', String) : await page.locator(sel).tap({ timeout: 8000 }).then(() => '', () => 'cannot be touched');
@@ -243,6 +267,8 @@ await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) =>
     if (cut.length) bad.push(`${i + 1}: ${cut.join(' · ')}`);
   }
   ok(!bad.length, 'a letter from a drawer lies in the light at once, whole on the screen, and it goes on from there', bad.slice(0, 2).join('\n     '));
+  // here the picture moves, and the one before goes back into the dark first
+  if (!keys) ok(await page.waitForFunction(() => window.__told?.[0] === 27 && window.__told[4] > 0.9, null, { timeout: 15000 }).then(() => true, () => false), 'and it is lit in the picture', String(await page.evaluate(() => window.__told?.[0])));
   if (keys) ok(await page.evaluate(() => { const c = document.querySelector('.qcard'); return c.getAttribute('aria-live') === 'polite' && c.getAttribute('aria-atomic') === 'true'; }), 'what the card says is read out');
   await page.context().close();
 });

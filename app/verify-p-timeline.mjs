@@ -2,11 +2,11 @@
 /**
  * verify-p-timeline.mjs: Timeline, /learn/timeline. A river from 2008 to now, and fifty lanterns on it.
  *
- *   §1  what the page says and where it leads, against the table below
+ *   §1  what the page says and where it leads, against the table below, and that it says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
- *   §3  each lantern hangs at its day, or as close behind the one before as lanterns may hang
+ *   §3  each lantern hangs at its day, or as close behind the one before as lanterns may hang, and is in the picture there
  *   §4  the days since the paper and since Monero's first block, the years in the title, and the grains
- *   §5  slider, arrows, names, list and kinds: by keys, by touch, and in a still
+ *   §5  slider, arrows, names, list and kinds: by keys, by touch, and in a still. The picture goes along
  *   §6  the links of the old page
  *   §7  the start of FCMP++ is what the daily check says, whatever that is
  *
@@ -84,21 +84,29 @@ const EVENT = [
 ];
 const HERE = ['Both', 'You are here', 'More than 66 million payments so far, and a block every two minutes.', 'The payments of today /live/mempool'];
 const NEXT = (start) => ['Monero', 'FCMP++', `Rings end. A payment hides among every output there is. Its start: ${start}.`, 'Where it stands /future'];
+/** What a link says: one that leads out of the site has an arrow. */
+const named = (link) => link.replace(/ (\S+)$/, (_, to) => (to.startsWith('/') ? '' : ' ↗'));
 /** No source names the day, and its lantern hangs here. */
 const HANGS = { 2014: '2014-10-15' };
-const REST = [
+/** The parts of the list: their years, their name, and the last year of each. */
+const ERA = [['2008 to 2011', 'Bitcoin', 2011], ['2012 to 2014', 'A second source', 2014], ['2015 to 2021', 'Everything gets covered', 2021], ['2022 to 2025', 'The doors close', 2025], ['2026 and on', 'Now', 9999]];
+/** Every word of the page, from the first to the last, as long as nobody knows the day. */
+const ALL = (list) => [
   'Eighteen years, one river.',
   'Bitcoin is the first current. Monero joins it from the side in 2014. Every lantern on the water is an event, every rock a rule.',
+  '18 Apr 2014 · Monero', ...EVENT[18].slice(2, 4), ...EVENT[18].slice(4).map(named), '← → 19 of 50',
   'One grain is one day', '— days since the paper. Monero has been there for — of them, the violet ones. A bright grain is the day of an event. Each year reads from top to bottom.',
   'All fifty, on the bank', 'Pick one and the river takes you there.',
-  'Bitcoin 15', 'Monero 20', 'Rules 9', 'Both 6',
-  '2008 to 2011 Bitcoin', '2012 to 2014 A second source', '2015 to 2021 Everything gets covered', '2022 to 2025 The doors close', '2026 and on Now',
+  'Bitcoin 15', 'Monero 20', 'Rules 9', 'Both 6', '50 of 50 events in the list',
+  ...ERA.flatMap(([years, name, to], k) => [years, name, ...list.filter((_, i) => { const year = +(EVENT[i]?.[0].slice(0, 4) ?? 9999); return year <= to && !(year <= ERA[k - 1]?.[2]); }).flatMap(([when, , title, words, ...links]) => [when, title, words, ...links.map(named)])]),
 ];
 /** What the old page said and this one does not: section 7 of XMRIRISH-20261226-67 says why. Their links open the page where it opens. */
 const GONE = ['sub-address-system', 'coinbase-refuses-to-list-xmr', 'exchange-delisting-wave', 'eu-bans-anonymous-crypto-1000', 'zcash-governance-crisis', '73-exchanges-delist-xmr', 'cuprate-rust-node', 'seraphis-and-jamtis-in-beta'];
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const written = (day) => { const [y, m, d] = day.split('-'); return d ? `${+d} ${MON[m - 1]} ${y}` : y; };
+/** What stands in place of a day for the next upgrade, until the daily check knows one. */
+const WHEN = COPY.fork.set && COPY.fork.date ? written(COPY.fork.date) : 'Next';
 const NONE = { set: false, date: null, label: 'No date set' }, SET = (date) => ({ set: true, date, label: 'Block 3,900,000', href: 'https://example.org/', text: '', points: [], height: null });
 
 const R = makeReporter('verify-p-timeline');
@@ -108,8 +116,13 @@ const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));
   for (const a of told.flat()) R.ok(...a);
 };
-const plain = (s) => s.replace(/\s+/g, ' ').trim();
+const tight = (s) => s.replace(/\s/g, '');
 const differ = (got, want) => want.map((w, i) => (got[i] === w ? '' : `${i + 1}: ${JSON.stringify(got[i])} for ${JSON.stringify(w)}`)).filter(Boolean).slice(0, 3).join('\n     ');
+/** The place where two texts part. */
+const apart = (got, want) => { let k = 0; while (k < want.length && got[k] === want[k]) k++; return [got, want].map((s) => `“…${s.slice(Math.max(0, k - 24), k + 48)}…”`).join(' for '); };
+
+/** Keeps the numbers that the picture was told last. Runs in the page before anything else. */
+const told = () => { const P = WebGL2RenderingContext.prototype, { uniform1fv } = P; P.uniform1fv = function (at, v) { if (v.length === 64) window.__told = [...v]; return uniform1fv.call(this, at, v); }; };
 
 /** The page at a width. `fork` is what the daily check answers; without it no feed does. `now`: what the clock says. */
 async function open({ width = 1440, js = true, reduce = false, fork, now, zone = 'UTC', at = '', before } = {}) {
@@ -138,12 +151,17 @@ const hiddenWords = (sel) => {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       if (!n.data.trim() || el.closest('.sr-only, [aria-hidden="true"]')) continue;
-      let seen = 1;
-      for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); seen *= s.visibility === 'hidden' ? 0 : +s.opacity; }
+      let seen = 1, from = 0, to = innerWidth;
+      for (let e = el; e; e = e.parentElement) {
+        const s = getComputedStyle(e), b = e.getBoundingClientRect();
+        seen *= s.visibility === 'hidden' ? 0 : +s.opacity;
+        // what sticks out of such a box is cut off, with or without an ellipsis
+        if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
+      }
       const range = document.createRange(); range.selectNodeContents(n);
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
         const x = r.x + r.width / 2, y = r.y + r.height / 2;
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true;
+        if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
         const hit = document.elementsFromPoint(x, y)[0];
         return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
       });
@@ -175,7 +193,7 @@ const faint = async (png) => {
 
 /** The list as the page has it: day, title and words of each event, and the name and address of each link. Runs in the page. */
 const listed = () => [...document.querySelectorAll('.eras li')].map((l) => [l.querySelector('.num').textContent, l.querySelector('b').textContent, l.querySelector('.say').textContent, ...[...l.querySelectorAll('.src a')].map((a) => `${a.textContent.replace(/ ↗$/, '')} ${a.getAttribute('href')}`)].join(' | '));
-const row = (when, [, ...rest]) => [when, ...rest].join(' | ');
+const row = ([when, , ...rest]) => [when, ...rest].join(' | ');
 /** What the card says, and the slider. With `want`, only once they say it. Runs in the page. */
 const card = (want) => {
   const c = document.querySelector('.pin'), s = document.querySelector('.scrub input');
@@ -183,8 +201,8 @@ const card = (want) => {
   return (!want || (now === want && +s.value + 1 === parseInt(want.split(' | ').pop()))) && now;
 };
 const NOW = '2026-12-26T12:00:00Z';
-/** What the card has to say of each of the fifty on that day, as long as no day is set for the upgrade. */
-const FIFTY = [...EVENT.map((e) => [written(e[0]), ...e.slice(1)]), ['26 Dec 2026', ...HERE], ['Next', ...NEXT(startOf(COPY.fork))]].map(([when, kind, ...rest], i) => [`${when} · ${kind}`, ...rest, `${i + 1} of 50`].join(' | '));
+/** What the card has to say of each of the fifty on that day. */
+const FIFTY = [...EVENT.map((e) => [written(e[0]), ...e.slice(1)]), ['26 Dec 2026', ...HERE], [WHEN, ...NEXT(startOf(COPY.fork))]].map(([when, kind, ...rest], i) => [`${when} · ${kind}`, ...rest, `${i + 1} of 50`].join(' | '));
 /** Nothing if the card comes to say it, and what it says if not. */
 const says = (page, i, all = FIFTY) => page.waitForFunction(card, all[i], { timeout: 8000 }).then(() => '', () => page.evaluate(card));
 
@@ -198,10 +216,10 @@ R.group('§1 · what is said, and where it leads');
   R.ok(days.length === 13 && !other.length, `${days.length} days stand in the Journey, too, with the same link`, `${days.length} · ${other.join()}`);
 
   const page = await open({ js: false }), got = await page.evaluate(listed);
-  const wanted = [...EVENT.map((e) => row(written(e[0]), e.slice(1))), row('Today', HERE), row('Next', NEXT(startOf(COPY.fork)))];
+  const list = [...EVENT.map((e) => [written(e[0]), ...e.slice(1)]), ['Today', ...HERE], [WHEN, ...NEXT(startOf(COPY.fork))]], wanted = list.map(row);
   R.ok(got.length === 50 && got.join('\n') === wanted.join('\n'), 'the static page lists the fifty in their order, word for word and each with its link', differ(got, wanted));
-  const text = plain(await page.$eval('[data-v7-page="timeline"]', (e) => { const c = e.cloneNode(true); c.querySelectorAll('*').forEach((x) => x.append(' ')); return c.textContent; })), lost = REST.filter((w) => !text.replace(/ /g, '').includes(w.replace(/ /g, '')));
-  R.ok(!lost.length, 'and every other word of the page', lost.join(' · '));
+  const text = tight(await page.$eval('[data-v7-page="timeline"]', (e) => e.textContent)), every = tight(ALL(list).join(''));
+  R.ok(text === every, 'and with the title, the card and the names of the eras that is every word of the page', apart(text, every));
   R.ok((await page.$$eval('h1', (e) => e.map((h) => h.id))).join() === 'page-title', 'one h1, and it is #page-title');
   await page.context().close();
 }
@@ -232,12 +250,12 @@ R.group('§3 · each lantern at its day');
       if (!(z < before) || Math.abs(z - want) > WEEK) off.push(`${today}: ${title} at ${z.toFixed(0)} for ${want.toFixed(0)}`);
     });
     // the picture hangs them there
-    const s = scene(), work = s.build({ pt() {} }, pictureOf(river));
+    const hung = [], s = scene(), work = s.build({ pt(x, y, z, c, size, kind, seed, k) { if (kind === 3 && size === 13) hung[k] = z; } }, pictureOf(river));
     while (work && !work.next().done);
-    river.forEach(({ z, title }, i) => { if (s.places[`e${i}`]?.(7)?.[2] !== z) off.push(`${today}: ${title} is drawn at ${s.places[`e${i}`]?.(7)?.[2]} for ${z}`); });
+    river.forEach(({ z, title }, i) => { const pin = s.places[`e${i}`]?.(7)?.[2]; if (hung[i] !== z || pin !== z) off.push(`${today}: ${title} shines at ${hung[i]}, with the line of the card to ${pin}, for ${z}`); });
     if (river.length !== 50) off.push(`${today}: ${river.length} lanterns`);
   }
-  R.ok(!off.length, 'on five days, with and without a day for the upgrade: in order, within a week of its day, or one lantern behind the one before', off.slice(0, 3).join(' · '));
+  R.ok(!off.length, 'on five days, with and without a day for the upgrade: in order, within a week of its day, or one lantern behind the one before, and it shines there in the picture', off.slice(0, 3).join(' · '));
 }
 
 R.group('§4 · the days that are counted');
@@ -264,8 +282,11 @@ await atOnce([
   ok(title === `${age} years, one river.` && text.startsWith(`${paper} days since the paper. Monero has been there for ${monero} of them, the violet ones.`), `${now.slice(0, 19)} UTC, read at ${width} px in ${zone}: ${age} years, ${paper} days and ${monero}`, `${title} ${text}`);
   // today has a grain of its own, and so has the first day
   const n = (s) => +s.replace(',', '') + 1, count = (...of) => drawn.all.filter(([c]) => of.includes(c)).length, violet = count('#dccbff', '#9c7df0'), days = violet + count('#ffc38e', '#d9803b'), year = +now.slice(0, 4);
-  const places = new Set(drawn.all.filter(([c]) => c !== '#ffffff').map((g) => g[1]));
-  ok(days === n(paper) && violet === n(monero) && places.size === days && count('#ffffff') === 48 && drawn.years.join() === Array.from({ length: year - 2007 }, (_, i) => 2008 + i).join(), 'and one grain for each day from the first to today, both of them too, 48 bright, under the names of all the years', `${days} grains at ${places.size} places, ${violet} violet, ${count('#ffffff')} bright, ${drawn.years.length} years`);
+  const all = drawn.all.filter(([c]) => c !== '#ffffff').map((g) => g[1]), places = new Set(all), day = now.slice(0, 10);
+  // the first grain is the day of the paper, and so each bright one tells its own day
+  const lit = drawn.all.filter(([c]) => c === '#ffffff').map((g) => all.indexOf(g[1])), over = COPY.fork.set && COPY.fork.date <= day ? [COPY.fork.date] : [];
+  const want = [...EVENT.map((e) => e[0]).filter((d) => d.length > 4), ...over, day].map((d) => (Date.parse(d) - Date.parse(EVENT[0][0])) / 864e5);
+  ok(days === n(paper) && violet === n(monero) && places.size === days && lit.join() === want.join() && drawn.years.join() === Array.from({ length: year - 2007 }, (_, i) => 2008 + i).join(), `and one grain for each day from the first to today, both of them too, with ${want.length} bright ones on the days of the events, under the names of all the years`, `${days} grains at ${places.size} places, ${violet} violet, ${drawn.years.length} years, ${lit.length} bright: ${differ(lit, want)}`);
   await page.context().close();
 });
 {
@@ -326,12 +347,13 @@ R.group('§5 · what can be pressed');
 }
 {
   // here the picture moves, and the camera is never quite still
-  const page = await open({ now: NOW }), bad = [];
+  const page = await open({ now: NOW, before: told }), bad = [], left = [], river = riverOf(Date.parse(NOW.slice(0, 10)), COPY.fork);
   await page.waitForSelector('[data-stage] canvas.on');
   await page.addStyleTag({ content: '.rtag::before, .rtag::after { -webkit-text-fill-color: transparent !important; } .rtag { transition: none !important; }' });
   let lines = 0;
   for (const i of [18, 8, 37]) {
     await page.fill('.scrub input', String(i));
+    await page.waitForFunction((z) => Math.abs(window.__told[0] - z) < 2, river[i].z, { timeout: 15000 }).catch(() => left.push(i + 1));
     await page.waitForFunction((i) => {
       const c = document.querySelector('.leads circle'), at = [c?.getAttribute('cx'), c?.getAttribute('cy')], w = (window.__rest ??= { at, n: 0 });
       w.n = c && document.querySelectorAll('.rtag')[i].hidden && Math.hypot(at[0] - w.at[0], at[1] - w.at[1]) < 1.5 ? w.n + 1 : 0; w.at = at;
@@ -344,6 +366,7 @@ R.group('§5 · what can be pressed');
     lines += got.n;
     bad.push(...got.bad.map((b) => `${i}: ${b}`));
   }
+  R.ok(!left.length, 'the picture goes along to the event on the card', `not to number ${left.join(' and ')}`);
   R.ok(lines > 20 && !bad.length, `at three places of the river ${lines} lines of names, none under 12 px or under 4.5 to 1`, bad.splice(0).join('\n     '));
   await page.context().close();
 }
@@ -396,12 +419,12 @@ R.group('§6 · the links of the old page');
 
 R.group('§7 · the start of FCMP++');
 await atOnce([
-  ['a silent feed leaves what the build knew', undefined, 'Next', startOf(COPY.fork), 49],
+  ['a silent feed leaves what the build knew', undefined, WHEN, startOf(COPY.fork), 49],
   ['other words come through', { ...NONE, label: 'No date set, talks go on' }, 'Next', 'no date set, talks go on', 49],
   ['so does a day', SET('2031-06-05'), '5 Jun 2031', '5 June 2031', 49],
   ['and once it is past, it stands before today', SET('2026-12-01'), '1 Dec 2026', '1 December 2026', 48],
 ], async ([what, fork, when, start, i], ok) => {
-  const page = await open({ fork, now: NOW }), rows = [row('26 Dec 2026', HERE), row(when, NEXT(start))];
+  const page = await open({ fork, now: NOW }), rows = [row(['26 Dec 2026', ...HERE]), row([when, ...NEXT(start)])];
   if (i === 48) rows.reverse();
   await page.waitForFunction(([i, r]) => [...document.querySelectorAll('.eras li .say')][i]?.textContent === r, [i, NEXT(start)[2]], { timeout: 8000 }).catch(() => {});
   const got = (await page.evaluate(listed)).slice(-2);
