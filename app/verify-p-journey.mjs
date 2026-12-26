@@ -90,7 +90,8 @@ async function open({ width = 1440, js = true, reduce = false, fork } = {}) {
     : fork === undefined ? r.fulfill({ status: 503, json: {} })
     : r.fulfill({ json: { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: '2099-01-01T00:00:00Z', fork } } })));
   await page.goto(`${BASE}/learn`, { waitUntil: 'load' });
-  if (js) await page.waitForSelector('html[data-hydrated], [data-v7-page="journey"] h1', { state: 'attached' });
+  // a key pressed before the page listens is lost: the last word is cut away in the same step in which it begins to
+  if (js) await page.waitForSelector('[data-v7-page="journey"] .outro[style*="clip-path"]', { state: 'attached' });
   return page;
 }
 
