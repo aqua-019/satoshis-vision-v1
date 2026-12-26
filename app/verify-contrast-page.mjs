@@ -131,7 +131,7 @@ const difficulty = { ok: true, range: '1h', window_seconds: 3_600, target_second
 
 /** What a page asked for and no answer here was made for: it was told nothing, so what it says of it was not seen. */
 export const UNANSWERED = new Set();
-const FEEDS = /^\/api\/(?:xmr\/(?:tip|network|blocks|fees|mempool|mempool\/queue|(?:tx|block|decoys)\/.+)|coingecko\?.*path=simple(?:%2F|\/)price|feeds\?.*src=(?:blockrecord|blockfees|blockattr|poolrecord|chainrecord))/;
+const FEEDS = /^\/api\/(?:xmr\/(?:tip|network|blocks|fees|mempool|mempool\/queue|(?:tx|decoys)\/\w+|block\/\w+(?:\/weights)?)(?:\?|$)|coingecko\?(?:.*&)?path=simple(?:%2F|\/)price(?:&|$)|feeds\?(?:.*&)?src=(?:blockrecord|blockfees|blockattr|poolrecord|chainrecord)(?:&|$))/;
 
 /** Every feed of the site. As long as `failed()` says so, none of them answers. */
 export function feeds(failed = () => false) {
@@ -234,7 +234,8 @@ export const IN_PAGE = () => {
   const nameOf = (el) => {
     const one = (e) => {
       const c = typeof e.className === 'string' ? e.className : e.className?.baseVal ?? '';
-      return e.tagName.toLowerCase() + (c.trim() ? `.${c.trim().split(/\s+/).slice(0, 2).join('.')}` : '');
+      const hook = !c.trim() && e.getAttributeNames().find((n) => /^data-(?!text-)/.test(n));
+      return e.tagName.toLowerCase() + (c.trim() ? `.${c.trim().split(/\s+/).slice(0, 2).join('.')}` : hook ? `[${hook}]` : '');
     };
     return [el.parentElement, el].filter(Boolean).map(one).join(' > ');
   };
@@ -305,9 +306,12 @@ export const IN_PAGE = () => {
     }
     const inSvg = el instanceof SVGElement && el.ownerSVGElement;
     const cut = !inSvg && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible');
-    const inset = cs.clipPath !== 'none' && /^inset\((\d+)%/.exec(cs.clipPath);
-    // cut to nothing, it is there for screen readers alone
-    if (cut || inset) out.clips = [...up.clips, { el, gone: Boolean((inset && +inset[1] >= 50) || (cut && el.offsetWidth === 1 && el.offsetHeight === 1)), x: cs.overflowX, y: cs.overflowY }];
+    // how much an inset takes from each side, in parts of the box. A circle, a polygon, a path or a formula in a clip-path is not read
+    const said = (/^inset\(([^()]*)\)/.exec(cs.clipPath)?.[1] ?? '0%').split(' round ')[0].split(' ');
+    const [t, r, b, l] = [0, 1, 2, 3].map((i) => { const v = said[i] ?? said[i - 2] ?? said[0]; return parseFloat(v) / (v.endsWith('%') ? 100 : (i % 2 ? el.offsetWidth : el.offsetHeight) || 1); });
+    const wiped = t + b >= 1 || l + r >= 1;
+    // cut to nothing from every side, or in a box of one pixel, it is there for screen readers alone
+    if (cut || wiped) out.clips = [...up.clips, { el, wiped, gone: Math.min(t, r, b, l) >= 0.5 || (cut && el.offsetWidth === 1 && el.offsetHeight === 1), x: cs.overflowX, y: cs.overflowY }];
     known.set(el, out);
     return out;
   };
@@ -317,28 +321,31 @@ export const IN_PAGE = () => {
     const q = el.getBoundingClientRect(), stays = (o) => /hidden|clip/.test(o);
     return about(el.parentElement).clips.some((c) => {
       const o = c.el.getBoundingClientRect();
-      return c.gone || (stays(c.x) && Math.min(q.right, o.right) - Math.max(q.left, o.left) < 2) || (stays(c.y) && Math.min(q.bottom, o.bottom) - Math.max(q.top, o.top) < 2);
+      return c.gone || c.wiped || (stays(c.x) && Math.min(q.right, o.right) - Math.max(q.left, o.left) < 2) || (stays(c.y) && Math.min(q.bottom, o.bottom) - Math.max(q.top, o.top) < 2);
     });
   };
 
-  /** Where the parts of a text stand on the page, less what is cut away. `by`: the boxes that have to be scrolled to show the rest. */
+  /** Where the parts of a text stand on the page, less what is cut away. `by`: the boxes that have to be scrolled to show
+      the rest, `cutter`: the first that leaves nothing of a part. */
   const shown = (rects, a) => {
     const boxes = [], de = document.documentElement, wide = Math.max(de.scrollWidth, innerWidth) - scrollX, high = Math.max(de.scrollHeight, innerHeight) - scrollY;
     const by = new Set();
+    let cutter;
     for (const r of rects) {
       if (r.width < 1 || r.height < 1) continue;
       let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = Math.min(r.right, wide), b = Math.min(r.bottom, high);
       for (let i = a.clips.length - 1; i >= 0; i--) {
         const c = a.clips[i];
-        if (c.gone) return { boxes: [], by: [], gone: true };
+        if (c.gone || c.wiped) return { boxes: [], by: [], gone: c.gone, cutter: c.el };
         const q = c.el.getBoundingClientRect(), cut = [l, t, ri, b];
         if (c.x !== 'visible') { l = Math.max(l, q.left + c.el.clientLeft); ri = Math.min(ri, q.right); }
         if (c.y !== 'visible') { t = Math.max(t, q.top + c.el.clientTop); b = Math.min(b, q.bottom); }
+        if (ri - l < 1.5 || b - t < 1.5) cutter ??= c.el;
         if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by.add(c.el);
       }
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
-    return { boxes, by: [...by].filter((e) => !lost(e)) };
+    return { boxes, by: [...by].filter((e) => !lost(e)), cutter };
   };
 
   const range = document.createRange();
@@ -480,17 +487,18 @@ export const IN_PAGE = () => {
       const pass = (why, by) => { if (!t.seen) unseen.push({ why, text: t.text.slice(0, 60), at: nameOf(t.el), ...(by && { by }) }); };
       if (!t.el.isConnected) { pass('gone'); continue; }
       const a = about(t.el), rects = t.rects();
-      if (!rects.some((r) => r.width >= 1 && r.height >= 1) || folded(t.el)) { pass('not shown'); continue; }
+      if (!(/^(text|svg)$/.test(t.kind) ? rects : t.el.getClientRects()).length || folded(t.el)) { pass('not shown'); continue; }
+      if (!rects.some((r) => r.width >= 1 && r.height >= 1)) { pass('without a size'); continue; }
       // it has its place, and nobody sees it
       if (getComputedStyle(t.el).visibility !== 'visible' || a.op < 0.01) { pass('invisible', darkened(t.el)); continue; }
-      const { boxes, by, gone } = shown(rects, a);
+      const { boxes, by, gone, cutter } = shown(rects, a);
       if (boxes.length) {
         const l = look(t);
         if (l.ink[3] < 0.01) { pass('no ink'); continue; }
         t.seen = true;
         out.push({ id: t.id, kind: t.kind, text: t.text.slice(0, 80), at: nameOf(t.el), ...l, odd: a.odd, ...(t.el.closest('[data-decorative]') && { decor: true, again: again(t) }), boxes: boxes.slice(0, 60).map(([x, y, r, b]) => [x + scrollX, y + scrollY, r + scrollX, b + scrollY]), whole: t.kind.startsWith('::') || t.kind === 'value' || t.kind === 'placeholder' });
       }
-      if (by.length) rest.push(Object.assign(t, { by })); else if (!t.seen) pass(gone ? 'for screen readers' : 'cut away');
+      if (by.length) rest.push(Object.assign(t, { by })); else if (!t.seen) pass(...(gone ? ['for screen readers'] : ['cut away', cutter && nameOf(cutter)]));
     }
     left = rest;
     return { out, unseen };

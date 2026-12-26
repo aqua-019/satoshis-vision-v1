@@ -21,7 +21,8 @@
    place in the code that opens something without being known to §3, turn §1 red.
 
    WHAT IT DOES NOT SEE: a text that lies over another one, runs out of its box, or has a bar over it
-   wherever the page stands; a veil that a text shows through; letters that are part of a picture (the
+   wherever the page stands; one that a circle, a polygon, a path or a formula in a clip-path takes away; a
+   veil that a text shows through; letters that are part of a picture (the
    cold boot's falling ones are copied from one); a simulator between its moments; what a script fades
    outside of the simulators; what only comes when a control inside a page is used, and the ink of one that
    has the pointer or the focus; an answer of a feed that its fixture does not give; a page without its
@@ -51,9 +52,9 @@ const used = new Map(EXCUSED.map((e) => [e, []]));
 /** What has its place on a page and is not to be seen there, and why. The first two are opened in §3. */
 const UNSEEN = [
   { name: 'a link past the menu, or past a list', why: 'it shows itself when it has the focus', is: (u) => /\.(skip-link|u-skip)$/.test(u.at) },
-  { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span' },
-  { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u) => u.by === 'a skeleton' },
-  { name: 'a line of the cold boot\'s log', why: 'on a phone the first ones have rolled out of it', is: (u, r) => r.part === 'cold boot' && u.why === 'cut away' },
+  { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span[data-label]' },
+  { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u, r) => u.by === 'a skeleton' && r.part === 'no data' },
+  { name: 'a line of the cold boot\'s log', why: 'on a phone the first ones have rolled out of it', is: (u, r) => r.part === 'cold boot' && PHONE(r.width) && u.why === 'cut away' && /\[data-cb-log\]$/.test(u.by) },
 ];
 
 /* ── what opens ────────────────────────────────────────────────────────── */
@@ -413,7 +414,7 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
       }
     }
     // what nobody sees must not be found, but told by name
-    all.insertAdjacentHTML('beforeend', '<p class="planted-gone"></p>' + ['class="sr-only"', ...['display: none', 'visibility: hidden', 'opacity: 0', 'color: transparent', 'height: 0; overflow: hidden'].map((x) => `style="${x}"`)].map((x) => `<p ${x}>HIDDEN</p>`).join(''));
+    all.insertAdjacentHTML('beforeend', '<p class="planted-gone"></p>' + ['class="sr-only"', ...['display: none', 'visibility: hidden', 'opacity: 0', 'color: transparent', 'height: 0; overflow: hidden', 'clip-path: inset(0 100% 0 0)', 'scale: 0', 'font-size: 0'].map((x) => `style="${x}"`)].map((x) => `<p ${x}>HIDDEN</p>`).join(''));
   }, [PLANTED, ON]);
   await P.stir(p);
   kept.planted = [];
@@ -564,7 +565,7 @@ PLANTED.forEach(([name, , fs, ratio, bad = ''], i) => {
   R.ok(t && !all.some((x) => x.text === 'FOLDED') && Math.abs(t.fs - fs) < 0.05 && Math.abs(t.ratio - ratio) < 0.04 && wrong(t) === bad, `${name}: ${fs} px, ${ratio} to 1${bad ? `, ${bad}` : ', good'}`, t ? `it says ${t.fs.toFixed(2)} px, ${t.ratio?.toFixed(2)} to 1, ${wrong(t) || 'good'}` : 'it is not found');
 });
 const told = kept.hidden?.unseen.filter((u) => u.text === 'HIDDEN').map((u) => u.why).join(', ');
-R.ok(kept.hidden?.texts.length >= PLANTED.length && !kept.hidden.texts.some((t) => /HIDDEN/.test(t.text)) && told === 'for screen readers, not shown, invisible, invisible, no ink, cut away', `what nobody can see is not counted, but told: ${told}`);
+R.ok(kept.hidden?.texts.length >= PLANTED.length && !kept.hidden.texts.some((t) => /HIDDEN/.test(t.text)) && told === 'for screen readers, not shown, invisible, invisible, no ink, cut away, cut away, without a size, without a size', `what nobody can see is not counted, but told: ${told}`);
 
 R.group('── §8 · the inks on --surface-ground ─────────────────────────');
 // classic is held to what it is: --ink-80 was 5.79, --ink-60 3.00 and --ink-40 1.74 until XMRIRISH-20261225-51
