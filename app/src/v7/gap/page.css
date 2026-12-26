@@ -1,0 +1,9 @@
+@layer frame, page;
+
+@layer page {
+.p-gap { --hue: #FF8A6B; --hue2: #FFE0D6; }
+.p-gap h1.t { margin-top: 22px; max-width: 8ch; }
+.p-gap .lede { margin-top: 18px; max-width: 26ch; }
+.p-gap .pin { right: 34px; bottom: 96px; width: 280px; }
+.p-gap .pin b { font: 500 15px/1.25 var(--mono); word-break: break-all; }
+}

@@ -1,0 +1,131 @@
+/*
+ * The frame of the pages in folders: stage, title, lede, pins, dock, cards, sections and buttons.
+ * Ported from docs/v7-mockups/pages/kit/kit.css, rule by rule, with .v7 before each.
+ *
+ * The two layers lie above the site's own five, and `page` above `frame`, whichever sheet comes first.
+ * So a page's stylesheet begins with the same @layer line, stands in `@layer page`, and every selector
+ * in it begins with .p-<id>, because a sheet stays in the document after its page is left.
+ */
+@layer frame, page;
+
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 500; font-display: swap; src: url(/fonts/newsreader-italic-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Newsreader"; font-style: italic; font-weight: 600; font-display: swap; src: url(/fonts/newsreader-italic-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+@layer frame {
+/* the whole width, a ground of its own, and nothing that moves behind it */
+.main--page { padding: 0; gap: 0; background: #050506; }
+body:has(.main--page)::before { animation: none; }
+
+.v7 {
+  --ink: 245, 239, 230;
+  --tx: rgb(var(--ink)); --mut: rgba(var(--ink), .74); --low: rgba(var(--ink), .58);
+  --line: rgba(var(--ink), .13); --line2: rgba(var(--ink), .24);
+  --bg: #050506; --sf: #0C0C0E; --sf2: #121114; --sf3: #1A181B;
+  --d: #FF6600; --ac: #FF8C3B; --trk: #FFD9B8; --g: #2BD673; --g2: #8CFFB8; --v: #B99BFF; --v2: #DCCBFF; --cy: #6FD8FF; --cy2: #C4F0FF; --ye: #FFD25E; --re: #FF6B7F;
+  --hue: var(--ac); --hue2: var(--trk);
+  --sans: var(--f-sans); --mono: var(--f-mono); --voice: var(--f-serif); --ease: cubic-bezier(.22, .8, .24, 1);
+  /* what the header and the bar at the foot leave free; both say how high they are, or are as high as today */
+  --stage: max(760px, calc(100dvh - var(--head, 61px) - var(--foot, 28.5px)));
+  flex: none; background: var(--bg); color: var(--tx); font: 16px/1.55 var(--sans);
+}
+/* inks and lines are the theme's; the picture and what goes with it keep their colours */
+:root:is([data-theme="indigo"], [data-theme="phosphor"]) .v7 { --mut: rgba(var(--ink), .76); --low: rgba(var(--ink), .60); }
+:root[data-theme="indigo"] .v7 { --ink: 236, 234, 246; --line: rgba(169, 156, 245, .24); --line2: rgba(169, 156, 245, .40); }
+:root[data-theme="phosphor"] .v7 { --ink: 200, 240, 200; --line: rgba(51, 255, 51, .18); --line2: rgba(51, 255, 51, .32); }
+
+.v7 [hidden] { display: none !important; }
+.v7 a { color: inherit; }
+.v7 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.v7 p { margin: 0; max-width: none; text-wrap: pretty; }
+.v7 h1, .v7 h2, .v7 h3 { margin: 0; font-weight: 500; text-wrap: balance; }
+.v7 :focus-visible { outline: 2px solid var(--hue); outline-offset: 3px; border-radius: 6px; }
+.v7 .m { font: 500 12px/1.35 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+.v7 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.v7 .low { color: var(--low); }
+.v7 .mut { color: var(--mut); }
+.v7 .hue { color: var(--hue); }
+
+/* the stage: the still, the canvas over it, a veil, and then lines and text */
+.v7 .stage { position: relative; height: var(--stage); overflow: hidden; isolation: isolate; }
+.v7 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 5, 6, .66), rgba(5, 5, 6, .30) 26%, transparent 44%), linear-gradient(0deg, rgba(5, 5, 6, .75), transparent 15%); }
+.v7 .live, .v7 .live img, .v7 .live canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.v7 .live img { object-fit: cover; }
+.v7 .live canvas { opacity: 0; transition: opacity .25s; }
+.v7 .live canvas.on { opacity: 1; }
+.v7 .over { position: absolute; inset: 0; z-index: 1; padding: 26px 28px 22px; pointer-events: none; }
+.v7 .over > * { pointer-events: auto; }
+.v7 .leads { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.v7 .leads path { fill: none; stroke: rgba(var(--ink), .42); stroke-width: 1; }
+.v7 .leads circle { fill: var(--bg); stroke: rgba(var(--ink), .85); stroke-width: 1.2; }
+/* a long one stays while --screens screens go by */
+.v7 .run { position: relative; height: calc((var(--screens) + 1) * var(--stage)); }
+.v7 .run > .stage { position: sticky; top: 0; }
+
+/* the row under the header says where a page stands, and this line keeps the room for it */
+.v7 .crumb { height: 16px; visibility: hidden; }
+.v7 h1.t { font: italic 500 clamp(44px, 5.3vw, 78px)/.98 var(--voice); letter-spacing: -.022em; }
+.v7 h1.t em { font-style: italic; color: var(--hue); font-weight: 600; }
+.v7 h2.t { font: italic 500 clamp(30px, 3vw, 44px)/1.04 var(--voice); letter-spacing: -.015em; }
+.v7 h2.t em { color: var(--hue); font-style: italic; }
+.v7 .lede { font-size: 18px; line-height: 1.5; color: var(--mut); max-width: 46ch; }
+
+.v7 .pin { position: absolute; width: 248px; padding: 12px 14px 13px; border-radius: 12px; border-left: 2px solid var(--pin, var(--hue)); background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line), 0 18px 50px rgba(0, 0, 0, .45); }
+.v7 .pin[data-off] { opacity: .3; }
+.v7 .pin .m { color: var(--pin, var(--hue)); }
+.v7 .pin b { display: block; margin-top: 4px; font: 500 17px/1.25 var(--sans); }
+.v7 .pin p { margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: var(--mut); }
+.v7 .pin.tag { width: auto; padding: 7px 10px; border-radius: 9px; font: 500 12.5px/1.2 var(--mono); }
+.v7 .dock { position: absolute; left: 28px; right: 28px; bottom: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.v7 .sp { flex: 1; }
+
+.v7 .btn { display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 15px; border-radius: 10px; font: 500 13px/1 var(--mono); text-decoration: none; background: rgba(8, 8, 10, .6); color: var(--tx); box-shadow: inset 0 0 0 1px var(--line2); }
+.v7 .btn:hover { box-shadow: inset 0 0 0 1px var(--hue); }
+.v7 .btn.pri { background: var(--hue); color: #0B0A09; box-shadow: none; }
+.v7 .seg { display: inline-flex; padding: 3px; border-radius: 11px; background: rgba(8, 8, 10, .78); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
+.v7 .seg button { height: 34px; padding: 0 14px; border-radius: 8px; font: 500 13px/1 var(--mono); color: var(--mut); }
+.v7 .seg button[aria-pressed="true"] { background: var(--tx); color: #0B0A09; }
+.v7 .seg button:hover:not([aria-pressed="true"]) { color: var(--tx); }
+.v7 .chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 7px; font: 500 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--mut); background: rgba(5, 5, 6, .55); box-shadow: inset 0 0 0 1px var(--line2); }
+.v7 .chip.on { color: var(--hue2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 60%, transparent); }
+.v7 .chip.model { color: var(--trk); box-shadow: inset 0 0 0 1px rgba(255, 140, 59, .55); }
+.v7 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* the page below */
+.v7 .wrap { max-width: 1384px; margin: 0 auto; padding: 0 28px; }
+.v7 section.b { padding: 92px 0 0; }
+.v7 .sh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 40px; align-items: end; margin-bottom: 30px; }
+.v7 .sh p { color: var(--mut); max-width: 62ch; margin-top: 12px; }
+.v7 .card { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 14px; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.v7 .pad { padding: 20px 22px 22px; }
+.v7 .src { color: var(--low); font: 500 12px/1.4 var(--mono); }
+.v7 .src a { color: var(--mut); text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.v7 .src a:hover { color: var(--tx); }
+.v7 .photo { display: block; width: 100%; height: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .v7 *, .v7 *::before, .v7 *::after { animation: none !important; transition: none !important; }
+}
+/* on a phone the header scrolls away with the page, and the bar at the foot stands at the page's end */
+@media (max-width: 768px) {
+  .v7 { --stage: max(620px, calc(100svh - var(--head, 91px))); }
+}
+@media (max-width: 720px) {
+  .main--page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 900px) {
+  .v7 .stage { height: auto; }
+  .v7 .stage::after { background: linear-gradient(180deg, rgba(5, 5, 6, .6), transparent 40%); }
+  .v7 .live { height: var(--stage); bottom: auto; mask-image: linear-gradient(#000 82%, transparent); }
+  .v7 .over { position: relative; display: flex; flex-direction: column; min-height: var(--stage); padding: 18px 16px 24px; }
+  .v7 .run > .stage { height: var(--stage); }
+  .v7 .run .over { min-height: 0; height: 100%; }
+  .v7 .leads { display: none; }
+  .v7 h1.t { font-size: 44px; margin-top: 14px !important; }
+  .v7 .lede { font-size: 16.5px; }
+  .v7 .pin { position: static; order: 6; width: auto !important; margin-top: 10px; }
+  .v7 .stage .dock { position: static; order: 5; margin-top: auto; padding-top: 46svh; }
+  .v7 .wrap { padding: 0 16px; }
+  .v7 section.b { padding: 64px 0 0; }
+  .v7 .sh { grid-template-columns: minmax(0, 1fr); }
+}
+}

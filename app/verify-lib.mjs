@@ -68,12 +68,15 @@ export async function launch() {
  * fall through to Chromium today. "Happens to" is the problem: the moment a
  * developer with a full Playwright install runs the gate, it goes vacuous
  * silently. Pin the engine rather than relying on which browsers are present.
+ *
+ * `gl` gives it WebGL, drawn by the processor, for a machine that has no graphics card.
  */
-export async function launchChromium() {
+export async function launchChromium({ gl = false } = {}) {
   const executablePath = findChrome();
-  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(gl ? { args: GL_ARGS } : {}) });
   return { browser, engine: 'chromium' };
 }
+const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 
 /* ── The documented measurement profile — declared ONCE ───────────────────
  * PERF-BASELINE.md's Method section defines the conditions every perf number

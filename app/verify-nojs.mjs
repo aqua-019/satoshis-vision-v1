@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 // Hardcoding it made this the ONE gate that ignores VERIFY_BASE, which costs
 // a rebuild the moment anyone runs the suite against a second port.
 import { BASE as base } from './verify-lib.mjs';
+import { FOLDERS } from './scripts/folders.mjs';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -246,12 +247,18 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
   const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
   const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
-  // The Updates page is the second with a style of its own. Every other document has the site's and nothing else
+  // The Updates page is the second with a style of its own, and each page in a folder has one. Every other document has the site's and nothing else
+  const inFolder = new Map(FOLDERS.filter((f) => f.file).map((f) => [f.file, f.id])), text = (f) => readFileSync(DIST + f, 'utf8');
   const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/ };
   const site = sheets.get('index.html').join(), own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
   ok(docs.length === 28 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
-    && docs.every((f) => (Object.hasOwn(STYLED, f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
+    && docs.every((f) => (Object.hasOwn(STYLED, f) || inFolder.has(f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
   `the two pages with a stylesheet of their own, the mempool's and the Updates, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
+  const foreign = new Set([...inFolder.keys()].flatMap((f) => sheets.get(f).slice(1)));
+  const wrong = docs.filter((f) => (inFolder.has(f)
+    ? !(sheets.get(f)[0] === site && foreign.size && ['.v7', `.p-${inFolder.get(f)}`].every((rule) => sheets.get(f).slice(1).some((css) => existsSync(DIST + css) && text(css).includes(rule))))
+    : [...foreign].some((css) => text(f).includes(css))));
+  ok(inFolder.size > 0 && wrong.length === 0, `each of the ${inFolder.size} pages in folders links the frame's rules and its own after the site's sheet, and no other document names one of theirs${wrong.length ? ` (not so: ${wrong.join(', ')})` : ` (${[...foreign].join(', ')})`}`);
 
   // Every number that stands in the file. Each is part of a sentence or of a scale: a figure
   // that was read, a time or a date would be one more

@@ -33,7 +33,8 @@ import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
 import { ChromeStatus } from "@/design/ChromeStatus";
-import { shellFor } from "@/routes/shell";
+import { DEFAULT_SHELL, shellFor } from "@/routes/shell";
+import { Folder, useFolder } from "@/v7/pages";
 
 function RouteChrome(): null {
   useRouteChrome();
@@ -42,7 +43,9 @@ function RouteChrome(): null {
 
 export function SiteLayout() {
   const { pathname } = useLocation();
-  const { rail, fluid, bg, scan, phoneBar, figures } = shellFor(pathname);
+  // A page in a folder of src/v7 has the whole width and its own picture.
+  const page = useFolder();
+  const { rail, fluid, bg, scan, phoneBar, figures } = page ? DEFAULT_SHELL : shellFor(pathname);
 
   return (
     <div
@@ -50,7 +53,7 @@ export function SiteLayout() {
       data-intensity={bg.intensity}
       style={{ position: "relative" }}
     >
-      <ArtBackground intensity={bg.intensity} scan={scan} />
+      {page ? null : <ArtBackground intensity={bg.intensity} scan={scan} />}
       <div className="art-stage" style={{ height: "100%" }}>
         {/* First focusable element on the page, ahead of NavTop's links. */}
         <a className="skip-link" href="#main">Skip to content</a>
@@ -64,9 +67,9 @@ export function SiteLayout() {
               reader. Out of flow, so zero CLS. */}
           <ChromeStatus />
           {rail ? <NetRail /> : null}
-          <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (fluid ? " main--fluid" : "")}>
+          <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (page ? " main--page" : fluid ? " main--fluid" : "")}>
             <React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}>
-              <Outlet />
+              {page ? <Folder key={page} id={page} /> : <Outlet />}
               <RouteChrome />
             </React.Suspense>
           </main>
