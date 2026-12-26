@@ -2,7 +2,7 @@
  * pages/FuturePage.tsx — the Updates page (/future): what is known about Monero's next upgrade, how it came to that, what is
  * decided and what would change, each fact with its source. The facts are in the page's static HTML and then as new as the
  * site's own server has them (src/updates). Under them stand the links to the protocol pages, the rail of the hard forks and the
- * Outlook.
+ * Outlook, and what these say of the upgrade is of the same facts.
  */
 
 import * as React from "react";
@@ -41,9 +41,9 @@ export function FuturePage() {
 
   return (
     <PageShell width="wide" className="upd">
-      <div className="u-page">
-        <StandingFacts>
-          <Clock>
+      <StandingFacts>
+        <Clock>
+          <div className="u-page">
             <Strip />
             <div className="u-wrap">
               <Top />
@@ -54,17 +54,17 @@ export function FuturePage() {
               <Changes />
               <Sources />
             </div>
-          </Clock>
-        </StandingFacts>
-      </div>
+          </div>
 
-      <div className="u-under u-wrap">
-        <Pages />
-        <Rail />
-        <section ref={useLater("outlook")} id="outlook" className="u-later">
-          <OutlookTab />
-        </section>
-      </div>
+          <div className="u-under u-wrap">
+            <Pages />
+            <Rail />
+            <section ref={useLater("outlook")} id="outlook" className="u-later">
+              <OutlookTab />
+            </section>
+          </div>
+        </Clock>
+      </StandingFacts>
     </PageShell>
   );
 }

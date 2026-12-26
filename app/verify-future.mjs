@@ -11,7 +11,7 @@
 //   §5  when it asks                               §14 words that may not come back
 //   §6  the late mark                              §15 MoneroSpace: named and linked, no lineage claimed
 //   §7  what the facts say does no harm            §16 type, ink, width, and whom the page asks
-//   §8  how still the page stands                  §17 what stands under the facts
+//   §8  how still the page stands                  §17 what stands under the sections
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
 //
 // §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
@@ -43,6 +43,10 @@ const changed = (change) => { const f = structuredClone(SNAPSHOT); change(f); re
 const live = (facts) => ({ source: 'upgrade', status: 'live', facts, file: null, github: null, news: null });
 
 const TONES = ['done', 'lean', 'open'];
+/** What a pull request can be, what can happen in a repository, and who can speak from outside. */
+const PULLS = ['open', 'draft', 'merged', 'closed'];
+const HAPPENED = ['opened', 'merged', 'tagged', 'closed', 'comment'];
+const OUTSIDE = ['agency', 'lab', 'paper', 'letter', 'browser'];
 /** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
 const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
 const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
@@ -55,15 +59,18 @@ const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates s
  */
 const NEWER = changed((f) => {
   const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+  /** The words that a key can hold, where these are not free. */
+  const WORDS = { repos: HAPPENED, prs: PULLS, outside: OUTSIDE, targets: Object.keys(KINDS), decisions: TONES, messages: Object.keys(SNAPSHOT.channels) };
   const other = (v, key, of) => {
     if (Array.isArray(v)) return v.map((x) => other(x, key, of));
     if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, other(x, k, of)]));
-    if (key === 'id' || key === 'schema') return v;
-    if (key === 'tone' || (key === 'state' && of === 'decisions')) return next(TONES, v);
-    if (key === 'kind') return next(Object.keys(KINDS), v);
+    if (key === 'id' || key === 'schema' || v === '') return v;
+    if (key === 'tone') return next(TONES, v);
+    if (key === 'kind' || key === 'channel' || (key === 'state' && (of === 'decisions' || of === 'prs'))) return next(WORDS[of], v);
     if (key === 'to') return next(['decisions', 'work', 'changes', 'when'], v);
-    if (key === 'on' || key === 'at') return iso(Date.parse(v) + 40 * 24 * HOUR).slice(0, 10);
+    if (key === 'on' || key === 'at') return iso(Date.parse(v) + 40 * 24 * HOUR).slice(0, of === 'messages' || of === 'meetings' ? 20 : 10);
     if (key === 'href' || key === 'links') return v.replace('https://', 'https://new.');
+    if (key === 'repo' || key === 'github') return `new-${v}`;
     if (typeof v === 'number') return v + 1;
     if (typeof v === 'boolean') return !v;
     return `New ${String(v).replace(/\d+/g, (n) => +n + 1)}`;
@@ -77,8 +84,15 @@ const NEWER = changed((f) => {
   f.activation.pop();
   f.changes.splice(7, 1);
   f.changes[2].points.length = 3;
+  f.phases.splice(2, 0, { ...f.phases[2], fork: 'New v18b' });
+  f.phases.forEach((p, i) => { p.next = i === 3; });
+  f.drawings.addresses.push({ text: 'New third', tone: 'done' });
+  f.drawings.audits.shift();
 });
 
+/** How the drawings show a word that is done, leaned to or open, and what the menu calls the three that the Outlook tells of. */
+const DRAWN = { done: 'whole', lean: 'dashed', open: 'other' };
+const OUTLOOK = { fcmp: 'FCMP++', seraphis: 'Seraphis', jamtis: 'Jamtis' };
 const by = (f, tone) => f.decisions.filter((d) => d.state === tone);
 /** The strengths the page shows. */
 const BARS = ['known', 'rumoured'];
@@ -102,6 +116,10 @@ const told = (f) => ({
     columns: TONES.map((tone) => ({ tone, title: `${COLUMNS[tone][0]} ${by(f, tone).length}`, fold: fold(by(f, tone).length, 4), all: by(f, tone).map((d) => ({ title: d.title, text: d.text, by: d.by, href: d.links[0], at: d.links })) })) },
   changes: f.changes.map((c) => ({ name: c.name, href: c.href, state: c.state, tone: c.tone, text: c.text, fold: fold(c.points.length, 3),
     points: c.points.map((p) => ({ text: p.text, at: p.links })), who: c.who.join(', '), at: [c.href] })),
+  drawings: { ...Object.fromEntries(['addresses', 'audits'].map((id) => [id, f.drawings[id].map((w) => ({ text: w.text, drawn: DRAWN[w.tone] }))])),
+    runs: f.drawings.audits.filter((w, i, all) => w.tone !== all[i - 1]?.tone).map((w) => ({ done: 'done', lean: 'begun', open: 'needed' })[w.tone]) },
+  rail: f.phases.map((p) => [`${p.fork}${p.next ? ' ● NEXT' : ''}`, p.brings, p.state]),
+  outlook: Object.entries(OUTLOOK).map(([id, title]) => { const p = f.protocols.find((x) => x.id === id); return { title, when: p.when, text: `${p.line} ${p.now}` }; }),
   strength: { named: f.strength.filter((s) => BARS.includes(s.id)).map((s) => ({ name: s.name, at: s.links })), drawn: strengths(f).map(String) },
   /** The addresses of all of that, each once, in the order the page comes to them. */
   sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
@@ -112,11 +130,16 @@ const told = (f) => ({
 /** What the page says of the facts. Without the numbers of the sources, whose addresses are `at`, and what is only read out. */
 const said = (page) => page.evaluate(() => {
   const text = (el) => { const c = el.cloneNode(true); c.querySelectorAll('.u-chip, .u-sr, summary').forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
-  const all = (sel, read, root = document) => [...root.querySelectorAll(sel)].map(read);
+  const all = (sel, read, root = document) => [...root.querySelectorAll(sel)].map((el, i) => read(el, i));
   const at = (el) => all('.u-chip', (a) => document.querySelector(a.getAttribute('href'))?.querySelector('span a')?.getAttribute('href') ?? `${a.textContent} leads nowhere`, el);
   const one = (sel, root = document) => root.querySelector(sel);
   const href = (sel, root) => one(sel, root).getAttribute('href');
   const read = (sel, root) => one(`${sel} .u-sr`, root).textContent.trim();
+  /** How something is drawn: whole and in green, dashed and in green, or neither. */
+  const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const green = (c) => { if (c === 'none') return false; dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const [r, g] = dot.getImageData(0, 0, 1, 1).data; return g > 200 && r < 200; };
+  const drawn = (el) => { const s = getComputedStyle(el); return !green(s.stroke) && !green(s.fill) ? 'other' : s.strokeDasharray === 'none' ? 'whole' : 'dashed'; };
+  const audits = one('.u-drawing circle[cy="46"]').closest('svg'), words = (y) => all(`text[y="${y}"]`, text, audits), [over, under] = [words(20), words(84)];
   return {
     top: { headline: one('#page-title').textContent, strong: all('#page-title em', text), label: text(one('.u-verdict > b')), text: text(one('.u-verdict > span:last-child')), at: at(one('.u-verdict')), brief: all('.u-brief li', text) },
     stages: all('.u-stages li', (li) => ({ name: text(one('.u-mono', li)), state: text(one('a:not(.u-chip), b', li)), tone: li.dataset.tone, to: one('a:not(.u-chip)', li)?.getAttribute('href') ?? null, text: text(one('p', li)), at: at(li) })),
@@ -131,6 +154,10 @@ const said = (page) => page.evaluate(() => {
       columns: all('.u-board > div', (col) => ({ tone: col.dataset.tone, title: text(one('h3', col)), fold: one('summary span', col)?.textContent ?? '', all: all('li', (li) => ({ title: text(one('b', li)), text: text(one('p', li)), by: text(one('small', li)), href: href('b a', li), at: at(li) }), col) })) },
     changes: all('.u-changes > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('.u-lead p', li)), fold: one('summary span', li)?.textContent ?? '',
       points: all('ul li', (p) => ({ text: text(p), at: at(p) }), li), who: text(one('small', li)), at: at(one('small', li)) })),
+    drawings: { addresses: all('.u-drawing g > path + text', (t) => ({ text: text(t), drawn: drawn(t.previousElementSibling) })),
+      audits: all('circle', (c, i) => ({ text: over.length ? (i % 2 ? over : under)[i >> 1] : under[i], drawn: drawn(c) }), audits), runs: words(104) },
+    rail: all('.u-rail li', (li) => [...li.children].map((c) => c.textContent)),
+    outlook: all('#outlook .u-when', (w) => { const entry = w.parentElement.parentElement.parentElement, [side, body] = entry.children; return { title: side.children[1].textContent, when: w.textContent, text: body.textContent }; }),
     strength: { named: all('.u-gauge dl > div:has(.u-chip) dt', (dt) => ({ name: text(dt), at: at(dt) })), drawn: all('.u-drawing g > rect + text', text) },
     sources: all('.u-sources li', (li) => href('span a', li)),
   };
@@ -150,7 +177,7 @@ const line = (page) => page.evaluate(() => {
   };
 });
 /** Gives each part of the page its layout, for one that waits to be seen has none yet or still the one it had, and lets no colour be on its way to another. */
-const laidOut = (page) => page.addStyleTag({ content: '.upd .u-later { content-visibility: visible !important; } .upd * { transition: none !important; }' });
+const laidOut = (page) => page.evaluateHandle((rules) => { const style = document.createElement('style'); style.textContent = rules; document.head.append(style); return style; }, '.upd .u-later { content-visibility: visible !important; } .upd * { transition: none !important; }'); // Playwright's own way waits for a script
 /** What is drawn at another place or in another size than the facts give it: the marks of the line, the guesses, and every bar. */
 const misplaced = async (page, f) => {
   await laidOut(page);
@@ -279,12 +306,14 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.decisions, want.decisions), `${SNAPSHOT.decisions.length} decisions, each in its column, under the title of that (${got.decisions.columns.map((c) => c.title).join(', ')})`);
   ok(same(got.changes, want.changes), `${want.changes.length} cards with their ${points} facts`);
   ok(same(got.strength, want.strength), `the strengths that are known and rumoured (${got.strength.drawn.join(', ')})`);
+  ok(same(got.drawings, want.drawings), `the words of the two drawings whose state changes, each drawn as what it is (${[...got.drawings.addresses, ...got.drawings.audits].map((w) => `${w.text} ${w.drawn}`).join(', ')})`);
+  ok(same(got.rail, want.rail) && same(got.outlook, want.outlook), `the rail (${got.rail.map(([fork]) => fork).join(', ')}), and in the Outlook ${got.outlook.map((o) => `${o.title}: ${o.when}`).join(', ')}`);
   ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
 
   const titles = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.u-page section[id]')].map((s) => [s.id, s.querySelector('h2').textContent])));
   ok(same(titles, SECTIONS), `each section under its own title (${Object.values(titles).join(' · ')})`);
 
-  const folds = await page.evaluate(() => ({
+  const layout = await laidOut(page), folds = await page.evaluate(() => ({
     columns: [...document.querySelectorAll('.u-board > div')].map((c) => ({ n: +c.querySelector('h3 span').textContent, shown: c.querySelectorAll(':scope > ul > li').length, all: c.querySelectorAll('li').length, fold: c.querySelector('summary span')?.textContent ?? '' })),
     cards: [...document.querySelectorAll('.u-changes > li')].map((c) => ({ shown: c.querySelectorAll(':scope > ul > li').length, all: c.querySelectorAll('ul li').length, fold: c.querySelector('summary span')?.textContent ?? '' })),
     bars: [...document.querySelectorAll('.u-changes summary')].map((s) => { const r = s.getBoundingClientRect(), f = getComputedStyle(s); return [r.height, r.width - s.closest('.u-card').getBoundingClientRect().width, parseFloat(f.fontSize), /mono/i.test(f.fontFamily)].join(); }),
@@ -292,6 +321,7 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(folds.columns.every((c) => c.shown === 4 && c.n === c.all && c.fold === `Show all ${c.n}`), `each column shows four and folds the rest (${folds.columns.map((c) => `${c.shown} of ${c.n}`)})`);
   ok(folds.cards.every((c) => c.shown === Math.min(3, c.all) && c.fold === (c.all > 3 ? `Show all ${c.all}` : '')), `each card shows up to three and folds the rest (${folds.cards.map((c) => c.fold.slice(9) || '–').join(' ')})`);
   ok(same([...new Set(folds.bars)], ['44,0,12,true']), `the bar of such a fold is 44 px high, 12 px mono and as wide as the card (${[...new Set(folds.bars)].join(' | ')})`);
+  await layout.evaluate((style) => style.remove());
   const LISTS = '.u-board li, .u-changes ul li, .u-what li', shut = await count(page, LISTS);
   for (const s of await page.locator('.u-page summary').all()) await press(s);
   const all = await page.locator(LISTS).count(), open = await count(page, LISTS);
@@ -350,6 +380,22 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
     ok(same(opened, ['open', NEWER.changes[4].name]), `the folds the reader opened stay open, and no other opens (${opened.join(', ')})`);
     ok(!seen.errors.length, `no error (${seen.errors})`);
   });
+});
+
+/** What the page asks of an answer, as it is in its own code, without a page around it. */
+const CHECKS = await import(`data:text/javascript,${encodeURIComponent(ts.transpileModule(read(join(APP, 'src/updates/facts.ts')).replace(/^import file .*$/m, 'const file = {};'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText)}`);
+
+part('§4 · which keys an answer has to have, each of its kind', async (ok) => {
+  const LATER = changed((f) => { f.checkedAt = NEWER.checkedAt; });
+  /** The way to each thing in the facts, in a list to its last entry. */
+  const ways = (v, way = []) => [way, ...(Array.isArray(v) ? (v.length ? ways(v.at(-1), [...way, v.length - 1]) : []) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => ways(x, [...way, k])) : [])];
+  const taken = (way, change) => { const f = structuredClone(LATER); change(way.slice(0, -1).reduce((at, k) => at[k], f), way.at(-1)); return !!CHECKS.newer(live(f), SNAPSHOT); };
+  const without = (way) => typeof way.at(-1) === 'string' && way[0] + way.length !== 'channels2' && taken(way, (at, k) => { delete at[k]; }); // of the channels there can be more or fewer
+  const all = ways(LATER).filter((way) => way.length), spare = all.filter((way) => without(way) || taken(way, (at, k) => { at[k] = /number|boolean/.test(typeof at[k]) ? 'x' : 5; }));
+  const names = [...new Set(spare.map((way) => way.map((k) => (typeof k === 'number' ? '*' : k)).slice(0, 3).join('.')))];
+  /** What the file has for others than this page. */
+  const OTHERS = ['fork.set', 'fork.date', 'fork.height', 'ready.*.on', 'outside.*.kind', 'phases.*.links', ...['state', 'tone', 'links', 'figures', 'parts', 'tiers'].map((k) => `protocols.*.${k}`)];
+  ok(all.length > 200 && CHECKS.newer(live(LATER), SNAPSHOT) && same(names.sort(), OTHERS.sort()), `an answer that lacks one of the ${all.length - spare.length} things the page reads, or has another kind of thing there, is not taken (it does not need ${names.join(', ')})`);
 });
 
 part('§4 · any other answer changes nothing and shows no error', (ok) => {
@@ -733,12 +779,12 @@ part('§11 · the line of the targets', async (ok) => {
   });
 });
 /** Words of a drawing that say how what is drawn stands to the rest, and are no facts. */
-const PLAIN = ['today', 'next', 'done', 'needed', '1', '2', '3', 'the fork', 'fully post-quantum'];
+const PLAIN = ['today', 'next', 'done', 'begun', 'needed', 'the fork', 'fully post-quantum'];
 part('§12 · the drawings of the cards', (ok) => visit({ time: AT }, async (page) => {
   const got = await page.evaluate(() => [...document.querySelectorAll('.u-changes > li')].map((li) => { const s = li.querySelector('.u-drawing svg'), r = s.getBoundingClientRect(); return { words: [...s.querySelectorAll('text')].map((t) => t.textContent), box: [r.width, r.height, s.getAttribute('aria-hidden')].join() }; }));
   const strange = got.flatMap(({ words }, i) => {
     const c = SNAPSHOT.changes[i], text = [c.name, c.text, ...c.points.map((p) => p.text)].join('\n').toLowerCase();
-    return words.filter((w) => !PLAIN.includes(w) && !text.includes(w.toLowerCase()) && !(c.id === 'curves' && SNAPSHOT.strength.some((s) => [s.today, s.next].includes(+w))));
+    return words.filter((w) => !PLAIN.includes(w) && !text.includes(w.toLowerCase()) && !SNAPSHOT.drawings[c.id]?.some((d) => d.text === w) && !(c.id === 'curves' && SNAPSHOT.strength.some((s) => [s.today, s.next].includes(+w))));
   });
   ok(got.length === 11 && got.every((d) => d.words.length) && !strange.length, `each card has one, with no word that its facts do not have (${strange})`);
   ok(same([...new Set(got.map((d) => d.box))], ['300,112,true']), `each as large as it was drawn, and not read out (${[...new Set(got.map((d) => d.box))].join(' | ')})`);
@@ -750,6 +796,19 @@ part('§12 · the drawings of the cards', (ok) => visit({ time: AT }, async (pag
   }
   ok(!cut.length, `and no word of one is cut off, from 320 to 1440 px (${cut.length}: ${cut.slice(0, 4).join(', ')})`);
 }));
+part('§12 · the two drawings of the facts, as full as the file allows', async (ok) => {
+  const word = (text, tone) => ({ text, tone }), MOST = 'twelve signs', LONGEST = 'sixteen of signs';
+  const answers = { few: { addresses: [word(LONGEST, 'done'), word('b', 'open')], audits: TONES.map((t) => word('seven of', t)) }, many: { addresses: TONES.map((t) => word(LONGEST, t)), audits: [...TONES, ...TONES].map((t) => word(MOST, t)) } };
+  for (const [name, drawings] of Object.entries(answers)) await visit({ answer: json(live(changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; f.drawings = drawings; }))), time: AT }, async (page) => {
+    await newer(page);
+    await laidOut(page);
+    const got = await page.evaluate(() => ['.u-drawing g > path + text', '.u-drawing circle[cy="46"]'].map((s) => {
+      const svg = document.querySelector(s).closest('svg'), words = [...svg.querySelectorAll('text')].map((t) => t.getBBox()), touch = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height - 3 && b.y < a.y + a.height - 3;
+      return [words.length, words.filter((a, i) => a.x < 0 || a.x + a.width > 300 || words.some((b, k) => k > i && touch(a, b))).length].join();
+    }));
+    ok(same(got, name === 'few' ? ['2,0', '6,0'] : ['3,0', '12,0']), `with ${name} words none lies on another or leaves the drawing (words, and how many do: ${got.join(' and ')})`);
+  });
+});
 
 part('§13 · the list of the sources', (ok) => visit({ script: false }, async (page) => {
   const lost = await page.evaluate(() => [...document.querySelectorAll('.u-sources li')].flatMap((li, i) => {
@@ -866,19 +925,19 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
   ok(rings.n > 500 && !rings.cut.length, `the ring around what the Tab key reaches is nowhere cut off (${rings.n} links and buttons; ${rings.cut.slice(0, 4).join(', ')})`);
 }));
 
-part('§17 · what stands under the facts', async (ok) => {
+part('§17 · what stands under the sections', async (ok) => {
   await visit({ time: AT }, async (page) => {
     await page.locator('#outlook .kicker').first().waitFor();
     const got = await page.evaluate(() => ({
       links: [...document.querySelectorAll('.u-pages a')].map((a) => `${a.textContent} ${a.getAttribute('href')}`),
-      rail: [...document.querySelectorAll('.u-rail li')].map((li) => [...li.children].map((c) => c.textContent).join(' | ')),
       order: ['.u-page', '.u-pages', '.u-rail', '#outlook'].map((s) => document.querySelector(s).getBoundingClientRect().top),
       outlook: document.querySelector('#outlook').textContent, titles: document.querySelectorAll('#page-title').length,
+      coming: [...document.querySelector('#outlook .u-when').parentElement.parentElement.parentElement.parentElement.children].map((entry) => entry.firstElementChild.children[1].textContent),
     }));
     ok(same(got.links, ['FCMP++ /future/protocol?p=fcmp', 'Seraphis /future/protocol?p=seraphis', 'Jamtis /future/protocol?p=jamtis', 'Carrot /future/protocol?p=carrot', 'Cuprate /future/protocol?p=cuprate', 'Superstress hub /operate/superstress']), `links to the five protocol pages and the Superstress hub (${got.links.join(', ')})`);
-    ok(same(got.rail, ['v16 | Ring 16 · CLSAG | 2022 · live', 'v17 ● NEXT | FCMP++ on larger curves, new addresses | no date set', 'v18 | Only the new transactions | no date set', 'Later | Post-quantum Monero | research']), `the rail (${got.rail.join(' · ')})`);
     ok(/Privacy demand is structural/.test(got.outlook) && /The final accounting/.test(got.outlook) && got.titles === 1, 'and the Outlook, whole and without a title of its own');
-    ok(got.order.every((y, i) => !i || y > got.order[i - 1]), 'in that order, below the facts');
+    ok(got.order.every((y, i) => !i || y > got.order[i - 1]), 'in that order, below the sections');
+    ok(same(got.coming, ['EU AMLR Full Enforcement', 'FCMP++', 'Fifth Bitcoin Halving', 'Seraphis', 'Jamtis']), `what the Outlook says is coming, in its order (${got.coming.join(', ')})`);
   });
   for (const [path, to] of [['/future#outlook', '/future#outlook'], ['/future/outlook', '/future#outlook'], ['/monero/future', '/future']]) await visit({ path, date: AT }, async (page) => {
     await until(page, (want) => location.pathname + location.hash === want && document.querySelector('.u-asof span') && document.querySelector('#outlook .kicker'), to);

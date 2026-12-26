@@ -2,20 +2,25 @@
  * pages/monero/OutlookTab.tsx — Monero 2027+ forward outlook: the demand thesis,
  * the upcoming-upgrades timeline, and the final BTC/XMR accounting.
  * Ported from five01 bottom-line.jsx → MoneroOutlook. Editorial content — verify figures before publishing.
+ * What it says of the upgrade is not: those entries are of the facts of the Updates page, under which it stands.
  */
 
-import * as React from "react";
 import { Card } from "@/design/primitives";
 import { EduChapter, EduMilestone } from "@/pages/_education/EduAtoms";
+import { nameOf } from "@/updates/Under";
+import { useFacts } from "@/updates/useFacts";
 
 /* ══ 2027+ OUTLOOK TAB ══════════════════════════════════════ */
 export function OutlookTab() {
-  const FUTURE: { d: string; t: string; c: string; b: string }[] = [
-    { d: "July 2027 (expected)", t: "EU AMLR Full Enforcement", c: "var(--y-50)", b: "The EU Anti-Money-Laundering Regulation becomes fully effective. CASPs are prohibited from offering privacy coins — but self-custody wallets and peer-to-peer trading remain accessible. The rules target service providers, not the technology." },
-    { d: "No date set", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)", b: "Full-Chain Membership Proofs replace ring signatures with anonymity sets of 150M+ outputs — every transaction hiding among the entire history of the chain. Bundled with CARROT addressing; backward compatible with 95-character addresses." },
-    { d: "April 2028 (expected)", t: "Fifth Bitcoin Halving", c: "var(--c-50)", b: "Block ~1,050,000. The reward drops from 3.125 to 1.5625 BTC; daily supply falls to ~225 BTC. By then 97%+ of all Bitcoin will have been mined." },
-    { d: "No date set", t: "Seraphis & Jamtis", c: "var(--p-50)", b: "Seraphis redesigns the transaction protocol; Jamtis brings new addressing with forward secrecy and tiered wallet permissions — the most ambitious protocol evolution since RingCT." },
-  ];
+  const { protocols } = useFacts();
+  const protocol = (id: string, tone: string) =>
+    protocols
+      .filter((p) => p.id === id)
+      .map((p) => (
+        <EduMilestone key={id} date={<span className="u-when">{p.when}</span>} title={nameOf(id)} tone={tone}>
+          {p.line} {p.now}
+        </EduMilestone>
+      ));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 30 }}>
       <div>
@@ -24,7 +29,7 @@ export function OutlookTab() {
           The road <em style={{ color: "var(--p-50)", textShadow: "var(--glow-soft-p)", fontStyle: "normal" }}>ahead</em>.
         </h2>
         <p className="mono dim" style={{ margin: "6px 0 0", fontSize: "var(--fs-body)" }}>
-          Where the two monetary paths go next — surveillance frameworks tightening on one side, the largest privacy upgrade in Monero&apos;s history landing on the other.
+          Where the two monetary paths go next — surveillance frameworks tightening on one side, Monero&apos;s developers at work on its privacy on the other.
         </p>
       </div>
 
@@ -42,9 +47,15 @@ export function OutlookTab() {
         <EduChapter n="2027+" kicker="Upcoming" title="What's coming"
           sub="Hard forks, regulatory deadlines, and the upgrades that define the next era of private money." />
         <div>
-          {FUTURE.map((f, i) => (
-            <EduMilestone key={i} date={f.d} title={f.t} tone={f.c}>{f.b}</EduMilestone>
-          ))}
+          <EduMilestone date="July 2027 (expected)" title="EU AMLR Full Enforcement" tone="var(--y-50)">
+            The EU Anti-Money-Laundering Regulation becomes fully effective. CASPs are prohibited from offering privacy coins — but self-custody wallets and peer-to-peer trading remain accessible. The rules target service providers, not the technology.
+          </EduMilestone>
+          {protocol("fcmp", "var(--tk-accent)")}
+          <EduMilestone date="April 2028 (expected)" title="Fifth Bitcoin Halving" tone="var(--c-50)">
+            Block ~1,050,000. The reward drops from 3.125 to 1.5625 BTC; daily supply falls to ~225 BTC. By then 97%+ of all Bitcoin will have been mined.
+          </EduMilestone>
+          {protocol("seraphis", "var(--p-50)")}
+          {protocol("jamtis", "var(--p-50)")}
         </div>
       </section>
 

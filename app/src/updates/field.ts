@@ -1,7 +1,7 @@
 /**
  * updates/field.ts — the moving model at the top of the page: its two small fields, and the hand that draws them.
  *
- * Every dot is a point of y² = x³ − 3x + 7 over a field of 251 numbers, or of 383 for the curves that are proposed. A key is made
+ * Every dot is a point of y² = x³ − 3x + 7 over a field of 251 numbers, or of 389 for the curves that are proposed. A key is made
  * on it as on the real ones: the start point is added to itself, hop by hop. Four stages cross over into one another, because
  * nothing is switched on or off: each part has a level that glides to where the stage wants it.
  *
@@ -13,7 +13,8 @@ import { observeDrawable } from "@/design/usePageActive";
 
 export type Stage = 1 | 2 | 3 | 4;
 
-export const FIELDS = { today: 251, next: 383 } as const;
+/** Their sizes are the model's own and say nothing of the real ones. */
+export const FIELDS = { today: 251, next: 389 } as const;
 
 /** The labels in the drawing, by the names the engine moves them by. */
 export const LABELS = ["start", "ring", "front", "real", "old", "all"] as const;

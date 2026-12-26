@@ -2,8 +2,9 @@
  * updates/Top.tsx — the first screen: what is going on in one line, that no date is set, and the upgrade in four stages beside a
  * moving model that plays through them.
  *
- * The four captions are of the facts, and so are the strengths the bar shows. The sentences about the model are its own, and the
- * figures in them are read out of the captions: where a caption has none, the model names none.
+ * The four captions are of the facts, and so are the strengths the bar shows and what is said of the last stage. The other
+ * sentences about the model are its own, and the figures in them are read out of the captions: where a caption has none, the model
+ * names none.
  */
 
 import * as React from "react";
@@ -25,7 +26,7 @@ const power = (n: number) => `2${String(n).replace(/\d/g, (digit) => "⁰¹²³�
 
 export function Top() {
   const facts = useFacts();
-  const { head, fork, brief, strength } = facts;
+  const { head, fork, brief, strength, changes } = facts;
   const reduced = useReducedMotion();
   const [stage, setStage] = React.useState<Stage>(1);
   /** What the reader asked for. Until then the model moves, unless less motion is asked for on the whole. */
@@ -77,7 +78,7 @@ export function Top() {
       .filter(Boolean)
       .join(" "),
     3: `${rumoured ? `On the ${next ? `${next}-bit` : "larger"} field the same attack would still leave about ${rumoured.next}. ` : ""}Rings stay until the fork.`,
-    4: "With FCMP++ the ring goes away. A spend hides among every output on the chain.",
+    4: changes.find((c) => c.id === "ring")?.text ?? brief[3].text,
   };
   const words: Record<Label, string> = {
     start: "start",
@@ -250,7 +251,7 @@ const MovingDot = React.memo(function MovingDot({ today, next }: { today: number
           what the rumoured attack would make easier.
         </p>
         <p>
-          Here the dot visits every point and loops back to the start after 232 hops on the small field and 387 on the larger one.{" "}
+          Here the dot visits every point and loops back to the start after 232 hops on the small field and 408 on the larger one.{" "}
           {today && next
             ? `On Monero's real curves the count runs to about ${power(today)} today and about ${power(next)} in the proposal.`
             : "On Monero's real curves the count runs far higher."}

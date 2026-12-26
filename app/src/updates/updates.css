@@ -1459,7 +1459,7 @@
   text-decoration: none;
 }
 
-/* under the facts, in the site's own look: the links to the protocol pages, the rail and the Outlook */
+/* under the sections, in the site's own look: the links to the protocol pages, the rail and the Outlook */
 .upd .u-under {
   --fs-label: 12px; /* on wide screens the site's is 11 */
   display: flex;
@@ -1492,7 +1492,7 @@
 }
 .upd .u-rail {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
@@ -1528,6 +1528,13 @@
 .upd .u-rail span:first-child {
   color: var(--stop);
   text-transform: none;
+}
+/* what the facts say of a date, at the head of an entry of the Outlook */
+.upd .u-when {
+  display: inline-block;
+}
+.upd .u-when::first-letter {
+  text-transform: uppercase;
 }
 
 @media (max-width: 1279px) {
