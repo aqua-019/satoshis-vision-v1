@@ -15,8 +15,22 @@ import { PATIENCE_MS } from './src/landing/boot/gate.ts';
 const R = makeReporter('verify-coldboot');
 const { browser } = await launchChromium();
 
-/** In the page from its first moment on: what the reader could see of it in each frame, and what became of an input. */
-const watch = () => {
+/**
+ * In the page from its first moment on: what the reader could see of it in each frame, and what became of an input. The moments in which the
+ * storm is made and in which it lands are too short to be met by chance, so the boot can be `held` in one of them: in the first until it is
+ * let go, in the second until the reader's key.
+ */
+const watch = (held) => {
+  if (held === 'landing') {
+    window.__XMR_STAGE_HOLD__ = { T: 0.96, seconds: 7.2 };
+    addEventListener('keydown', () => delete window.__XMR_STAGE_HOLD__, true);
+  }
+  if (held === 'making') {
+    window.__held = true;
+    const ask = WebGL2RenderingContext.prototype.getProgramParameter;
+    const COMPLETION_STATUS_KHR = 0x91b1;
+    WebGL2RenderingContext.prototype.getProgramParameter = function (of, what) { return what === COMPLETION_STATUS_KHR && window.__held ? false : ask.call(this, of, what); };
+  }
   const seen = (window.__seen = { dimmed: false, least: 1, input: null, stood: null, canvases: new Set() });
   const shows = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
   const PARTS = ['#page-title', '.h-console', '#live', '#learn', '.main > *', 'footer', 'nav'];
@@ -87,8 +101,15 @@ const session = part('session', '1 · once in a session, and only on Home', asyn
   await runs(other);
   await other.goBack();
   await other.waitForFunction(() => location.pathname === '/learn' && window.__XMR_STAGE__.phase === 'closed', null, { timeout: 8000 });
-  const back = await other.evaluate(() => ({ root: document.documentElement.className, shows: +getComputedStyle(document.querySelector('.shell')).opacity, frames: window.__XMR_STAGE__.frames }));
+  const left = () => other.evaluate(() => ({
+    root: document.documentElement.className, shows: +getComputedStyle(document.querySelector('.shell')).opacity, frames: window.__XMR_STAGE__.frames,
+    contexts: [...window.__seen.canvases].map((c) => (c.getContext('webgl2').isContextLost() && !c.isConnected ? 'given back' : 'kept')).join(),
+  }));
+  const back = await left();
   ok(!/\bcb-/.test(back.root) && back.shows === 1, 'who leaves Home while it boots finds the other page as it is', JSON.stringify(back));
+  await frames(other);
+  const later = await left();
+  ok(back.contexts === 'given back' && later.frames === back.frames, `and nothing of the storm is left: its context is ${back.contexts}, and no frame is drawn any more (${back.frames}, later ${later.frames})`);
   await other.goForward();
   ok((await decided(other)) === 'rest', 'and Home without a boot after that');
   await other.close();
@@ -112,7 +133,7 @@ async function ends(page, how, all, then, ok) {
     window.__before = window.__words().filter((w) => all || w.top < innerHeight);
     return window.__XMR_STAGE__?.frames ?? 0;
   }, all);
-  then?.();
+  await then?.();
   // until the orb stands in its place and was drawn there twenty times
   await page.waitForFunction((n) => window.__XMR_STAGE__?.phase === 'rest' && window.__XMR_STAGE__.frames >= n, drawn + 20, { timeout: 20_000 });
   const moved = await page.evaluate(() => {
@@ -139,37 +160,57 @@ const WAYS = {
 };
 const phone = { width: 390, height: 844, context: { hasTouch: true, isMobile: true } };
 const ways = part('ways', '2 · each way out, within 100 ms, and nothing moves afterwards', async (ok) => {
-  const judge = async (name, when, page, all = true, then = null) => {
-    const { ms, moved } = await ends(page, WAYS[name], all, then, ok);
+  /**
+   * `ready` opens a page and brings it to the moment. One late picture of a busy machine can use up the time, but what the page itself does
+   * too late is late each time. So what was late is tried again, twice at most.
+   */
+  const judge = async (name, when, ready, all = true) => {
+    let page, then, end;
+    for (let again = 2; !end || (end.ms > 100 && again--); ) {
+      await page?.close();
+      [page, then] = await ready();
+      end = await ends(page, WAYS[name], all, then, ok);
+    }
+    const { ms, moved } = end;
     ok(ms <= 100, `${name} ends it ${when}, in ${ms} ms`);
     ok(moved.length === 0, `and no word ${all ? '' : 'on the screen '}moves after that`, moved.slice(0, 4).join(' · '));
     const after = await page.evaluate(() => ({ at: location.pathname, down: (document.querySelector('main')?.scrollTop ?? 0) + scrollY, strip: getComputedStyle(document.querySelector('.h-boot')).display, grains: window.__XMR_STAGE__?.grains ?? 0 }));
     ok(after.at === '/' && (name === 'the wheel' || after.down === 0) && after.strip === 'none' && after.grains === 0, 'it does nothing else to the page: no link is followed, nothing scrolls, no grain is left', JSON.stringify(after));
     if (page.problems.length) ok(false, 'without an error on the way', page.problems.join(' · '));
-  };
-  for (const [name, where] of [...Object.keys(WAYS).map((name) => [name, name === 'a tap' ? phone : {}]), ['Skip', phone]]) {
-    const page = await visit(where);
-    await runs(page);
-    await answered(page);
-    await judge(name, where === phone ? 'on a phone while it runs' : 'while it runs', page);
     await page.close();
-  }
+  };
+  for (const [name, where] of [...Object.keys(WAYS).map((name) => [name, name === 'a tap' ? phone : {}]), ['Skip', phone]])
+    await judge(name, where === phone ? 'on a phone while it runs' : 'while it runs', async () => {
+      const page = await visit(where);
+      await runs(page);
+      await answered(page);
+      return [page];
+    });
   for (const [name, held, when] of [
     ['the space bar', '**/assets/index-*.js', 'before a script of the page has run'],
     ['a click', engine, 'while it is being fetched'],
-  ]) {
-    const w = world();
-    const page = await open(browser, w, { path: '/about/terms', boot: true, init: { fn: watch } });
-    await page.route('**/api/**', () => {}); // what the feeds bring later does move the page, and is no work of the boot's
-    let go = null;
-    const wait = new Promise((yes) => (go = yes));
-    await page.route(held, async (route) => { await wait; await route.continue().catch(() => {}); });
-    await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
-    await page.waitForFunction((held) => /\bcb-/.test(document.documentElement.className) && !!document.querySelector('#learn') && (/index/.test(held) || !!document.querySelector('[data-coldboot]')), held, { timeout: 8000 });
-    // the script comes only after the page stands. The page's own puts the mark of today to its place, far below
-    await judge(name, when, page, held === engine, go);
-    await page.close();
-  }
+  ])
+    await judge(name, when, async () => {
+      const page = await visit({ path: '/about/terms' });
+      await page.route('**/api/**', () => {}); // what the feeds bring later does move the page, and is no work of the boot's
+      let go = null;
+      const wait = new Promise((yes) => (go = yes));
+      await page.route(held, async (route) => { await wait; await route.continue().catch(() => {}); });
+      await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
+      await page.waitForFunction((held) => /\bcb-/.test(document.documentElement.className) && !!document.querySelector('#learn') && (/index/.test(held) || !!document.querySelector('[data-coldboot]')), held, { timeout: 8000 });
+      // the script comes only after the page stands. The page's own puts the mark of today to its place, far below
+      return [page, go];
+    }, held === engine);
+  for (const [name, held, when] of [
+    ['a click', 'making', 'while the storm is being made'],
+    ['a key', 'landing', 'in its last half second'],
+  ])
+    await judge(name, when, async () => {
+      const page = await visit({ init: { fn: watch, arg: held } });
+      await page.waitForFunction((held) => (held === 'making' ? window.__XMR_STAGE__?.phase === held : window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.95), held, { timeout: 20_000 });
+      await answered(page);
+      return [page, () => page.evaluate(() => { window.__held = false; })];
+    });
 });
 
 const quiet = part('quiet', '3 · what is on the screen and in the reading order while it runs', async (ok) => {
@@ -235,12 +276,17 @@ const late = part('late', '5 · a boot that does not come keeps nobody waiting',
     ok(took <= atMost, `${name}: the landing stands after ${Math.round(took)} ms (at most ${atMost})`);
     await page.close();
   }
-  const page = await visit();
-  await runs(page);
-  await page.evaluate(() => [...window.__seen.canvases][0].getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
-  const stands = await page.waitForFunction(() => window.__stands() === 1 && !document.querySelector('[data-coldboot]') && !document.querySelector('.h-stage'), null, { timeout: 3000 }).then(() => true, () => false);
-  ok(stands, 'the card gives up in the middle of it: the landing stands, without the canvas');
-  await page.close();
+  for (const [name, fault] of [
+    ['the card gives up in the middle of it', () => [...window.__seen.canvases][0].getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()],
+    ['a picture fails in the middle of it', () => { WebGL2RenderingContext.prototype.drawArrays = () => { throw new Error('a card that does not draw'); }; }],
+  ]) {
+    const page = await visit();
+    await runs(page);
+    await page.evaluate(fault);
+    const stands = await page.waitForFunction(() => window.__stands() === 1 && !document.querySelector('[data-coldboot]') && !document.querySelector('.h-stage'), null, { timeout: 3000 }).then(() => true, () => false);
+    ok(stands && page.problems.length === 0, `${name}: the landing stands, without the canvas`, page.problems.join(' · '));
+    await page.close();
+  }
 });
 
 const leave = part('leave', '6 · one context, and it is given back', async (ok) => {

@@ -9,7 +9,7 @@ import { NodeProvenance } from "@/design/provenance";
 import { Clover, Tag } from "./bits";
 import type { Census } from "./census";
 import { DASH, full, kB, TIERS, TRANSFER_BYTES, type Bar, type Figures } from "./figures";
-import { LiveTail, TAIL_KEYS } from "./LiveTail";
+import { LiveTail } from "./LiveTail";
 import { Ring } from "./Ring";
 
 const Bars = ({ of, children }: { of: readonly Bar[]; children?: React.ReactNode }) => (
@@ -143,7 +143,7 @@ export function Console({ data, f, census, orb, glow }: ConsoleProps) {
           <p className="h-say">Monero, live. Read from public nodes, checked on this screen.</p>
           <div className="h-rule" />
           <h2>
-            Live tail <NodeProvenance source="node" keys={TAIL_KEYS} status={data.status} />
+            Live tail <NodeProvenance source="node" keys={["blocks", "mempool", "network", "fees"]} status={data.status} />
           </h2>
           <LiveTail data={data} f={f} />
           <dl className="h-stats">

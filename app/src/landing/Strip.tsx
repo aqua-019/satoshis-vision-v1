@@ -1,6 +1,9 @@
 /** landing/Strip.tsx — the network right now, in six figures. */
 import * as React from "react";
+import type { FeedStatusMap } from "@/data/feed-status";
+import { NodeProvenance } from "@/design/provenance";
 import { useFreshSecond } from "@/design/useFreshClock";
+import { Old } from "./bits";
 import type { Census } from "./census";
 import { ago, DASH, type Figures } from "./figures";
 import * as page from "./names";
@@ -11,10 +14,13 @@ function TipAge({ at }: { at: number | null }) {
   return <>{at === null ? DASH : ago(at, Date.now())}</>;
 }
 
-export const Strip = React.memo(function Strip({ f, census }: { f: Figures; census: Census }) {
+export const Strip = React.memo(function Strip({ f, census, status }: { f: Figures; census: Census; status: FeedStatusMap }) {
   return (
     <section className="h-sec" id="live" aria-labelledby="h-live">
-      <span className="h-eyebrow">{page.live.name}</span>
+      <span className="h-eyebrow">
+        {page.live.name} <Old keys={["blocks", "mempool", "network", "fees"]} status={status} />{" "}
+        {census.phase === "stale" ? <NodeProvenance source="network" phase={census.phase} /> : null}
+      </span>
       <h2 id="h-live">The network, right now</h2>
       <dl className="h-strip">
         <div>

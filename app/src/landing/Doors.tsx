@@ -1,7 +1,8 @@
 /** landing/Doors.tsx — the three doors. What is drawn in them is in still.ts, or comes from the stage of the first screen. */
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { Arrow } from "./bits";
+import type { FeedStatusMap } from "@/data/feed-status";
+import { Arrow, Old } from "./bits";
 import { day } from "./dates";
 import type { DoorFacts } from "./door-facts";
 import { full, type Figures } from "./figures";
@@ -44,11 +45,12 @@ const Door = ({ id, to, name, text, go, meta, canvas, children }: DoorProps) => 
 );
 
 interface DoorsProps {
+  readonly status: FeedStatusMap;
   readonly f: Figures;
   readonly door: DoorFacts;
   readonly canvases: React.MutableRefObject<Canvases>;
 }
-const DoorsOnly: React.ForwardRefRenderFunction<HTMLElement, DoorsProps> = ({ f, door, canvases }, ref) => {
+const DoorsOnly: React.ForwardRefRenderFunction<HTMLElement, DoorsProps> = ({ status, f, door, canvases }, ref) => {
   const put = React.useMemo(() => {
     const of = (name: keyof Canvases) => (el: HTMLCanvasElement | null) => void (canvases.current[name] = el);
     return { mempool: of("mempool"), updates: of("updates"), tree: of("tree") };
@@ -67,7 +69,7 @@ const DoorsOnly: React.ForwardRefRenderFunction<HTMLElement, DoorsProps> = ({ f,
           canvas={put.mempool}
           meta={
             <>
-              <b>{f.pool}</b> tx waiting · next block <b>{f.fill}</b> full
+              <b>{f.pool}</b> tx waiting · next block <b>{f.fill}</b> full <Old keys={["mempool", "network", "blocks"]} status={status} />
             </>
           }
         >

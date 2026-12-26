@@ -386,6 +386,11 @@ async function newPage(opts) {
   const notes = v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? [];
   ok(notes.length === 3, `E: [no list] the three mempool notes on the Network page say the route has no list (${notes.length})`);
 
+  // An answer that has nothing of a pool in it is no empty pool either.
+  v = await show({}, { load: true, polls: 2, until: { ...everywhere('—'), network: /no list from any node/ } });
+  ok(lies(v).length === 0, `E: [an empty answer] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
+  same('[an empty answer] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '— tx | — | — | — tx');
+
   // A pool the server could read only in part: the true count and the node's own
   // weight, and a dash for whatever would have to be worked out from the part.
   const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };

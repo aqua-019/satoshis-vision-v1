@@ -348,6 +348,9 @@ await coldBootOffBrowser(b);
       `B4b: the PRERENDERED page is readable (${st.len} chars) — the removal must be UNCONDITIONAL in the watchdog's ` +
       'body, not inside its `childElementCount === 0` branch, which prerendering made unreachable (see B1)');
     ok(st.boot === 'dead', `B4b: the watchdog's existing work still happens too (data-boot="${st.boot}")`);
+    // What ends a boot does nothing else to the page. Here there is no boot any more, so the reader's first click has to count.
+    await p.locator('#door-updates').click();
+    ok(await p.waitForURL('**/future', { timeout: 4000 }).then(() => true, () => false), `B4b: and the first click on one of its links is followed (${new URL(p.url()).pathname})`);
     await p.context().close();
   }
   // B4c · the same load with the watchdog pinned far out: what B4b saw was a removal.
@@ -361,6 +364,10 @@ await coldBootOffBrowser(b);
     const later = await state(p);
     ok(later.cls.includes('cb-pending') && later.shows === 1 && later.since > 4900 && later.since < 6500 && later.len > 300,
       `B4c: and without any script it comes back by its stylesheet after five seconds (opacity ${later.shows} after ${Math.round(later.since)} ms, class still "${later.cls}")`);
+    const gone = await p.waitForFunction(() => !document.querySelector('.h-skip').checkVisibility({ opacityProperty: true, visibilityProperty: true }), null, { timeout: 3000 }).then(() => true, () => false);
+    ok(gone, "B4c: and the boot's own strip goes, which has nothing to skip any more");
+    await p.keyboard.press('PageDown');
+    ok(await p.waitForFunction(() => scrollY > 100, null, { timeout: 4000 }).then(() => true, () => false), `B4c: and there the first key does what it always does (${await p.evaluate(() => scrollY)} px down)`);
     await p.context().close();
   }
 }

@@ -201,6 +201,29 @@ await inParts(R, [
     const kept = await figures(page);
     ok(stale && live.every((k) => /\d/.test(full[k]) && kept[k] === full[k]), 'when it falls silent again, the last ones stand, and the page says that they are old', JSON.stringify([full, kept]));
     await page.context().close();
+
+    // One feed alone. The site's banner does not come for that, so each place that still shows a figure of it has to say so itself.
+    const some = world();
+    const one = await home(some, { every: { fast: 400, chain: 400 } });
+    await answered(one);
+    const PLACES = { 'the console': '.h-mid h2', 'the strip': '#live', 'the door to the pool': '#door-mempool' };
+    const all = Object.keys(PLACES).join(', '), two = all.replace(/, [^,]*$/, '');
+    const old = (page) => page.evaluate((places) => Object.keys(places).filter((name) => /stale/i.test(document.querySelector(places[name]).textContent)).join(', '), PLACES);
+    const becomes = (wanted) => one.waitForFunction(([places, wanted]) => Object.keys(places).filter((name) => /stale/i.test(document.querySelector(places[name]).textContent)).join(', ') === wanted, [PLACES, wanted], { timeout: 12_000 }).catch(() => {});
+    ok((await old(one)) === '', 'while all of them answer, no place says that a figure is old', await old(one));
+    // the chain is read again only when a block has come
+    const mines = setInterval(() => { const [tip] = some.blocks; some.blocks = [{ ...tip, height: tip.height + 1, hash: `${tip.height}`.padEnd(64, 'e'), timestamp: tip.timestamp + 60 }, ...some.blocks]; }, 300);
+    for (const [feed, where] of [['/api/xmr/mempool', all], ['/api/xmr/blocks', all], ['/api/xmr/network', all], ['/api/xmr/fees', two]]) {
+      some.down.add(feed);
+      await becomes(where);
+      const said = await old(one);
+      ok(said === where && !/^\D*$/.test((await figures(one)).pool), `${feed} alone falls silent: ${where} say that a figure there is old`, `it is said by: ${said || 'none'}`);
+      some.down.clear();
+      await becomes('');
+    }
+    clearInterval(mines);
+    ok((await old(one)) === '', 'and when they answer again, none does any more', await old(one));
+    await one.context().close();
   }),
 
   part('doors', 'the doors say what the facts and the navigation say', async (ok) => {
@@ -331,6 +354,31 @@ await inParts(R, [
     await page.waitForFunction((n) => window.__XMR_STAGE__.frames > n + 2, frames, { timeout: 15_000 });
     const moved = await light();
     ok(Math.round(still.slot.y - moved.slot.y) === 120 && moved.lit > 0.2 && middle(moved), 'and it goes along when the page is scrolled', JSON.stringify([still, moved]));
+
+    /** The brightest spot in the place of a part of the site's frame while the part itself is away: what lies behind its words. */
+    const behind = async (part, clip) => {
+      const box = await page.evaluate(([part, clip]) => {
+        const el = document.querySelector(part), { x, y, width, height } = el.getBoundingClientRect();
+        el.style.visibility = 'hidden';
+        document.querySelector('.h-stage').style.clipPath = clip;
+        return { x, y, width, height };
+      }, [part, clip]);
+      const png = (await page.screenshot({ clip: box })).toString('base64');
+      return page.evaluate(async ([png, part]) => {
+        document.querySelector(part).style.visibility = document.querySelector('.h-stage').style.clipPath = '';
+        const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const x = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+        x.drawImage(picture, 0, 0);
+        return x.getImageData(0, 0, picture.width, picture.height).data.reduce((most, v, i) => (i % 4 < 3 && v > most ? v : most), 0);
+      }, [png, part]);
+    };
+    for (const [part, name, high, down] of [['.topbar', 'bar', 900, 320], ['.footer-tele', 'foot', 640, 0]]) {
+      await page.setViewportSize({ width: 1440, height: high });
+      const from = await page.evaluate((down) => { document.querySelector('main').scrollTop = down; return window.__XMR_STAGE__.frames; }, down);
+      await page.waitForFunction((n) => window.__XMR_STAGE__.frames > n + 4, from, { timeout: 15_000 });
+      const [shown, whole] = [await behind(part, ''), await behind(part, 'none')];
+      ok(shown < 40 && whole > 100, `where the orb would lie behind the words of the site's ${name}, it ends before it (${shown} of 255 at its brightest, ${whole} if it went on)`);
+    }
     ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
 
     const without = await open(browser, world({ down: new Set(['/api/nodes']) }));
@@ -344,6 +392,8 @@ await inParts(R, [
     await old.waitForFunction(() => /\d/.test(document.querySelector('[data-hm-census] b').textContent), null, { timeout: 15_000 });
     const three = [await says(page), await says(old), await says(without)];
     ok(/monero\.fail census$/i.test(three[0]) && /stale/i.test(three[1]) && /unavailable/i.test(three[2]), 'over it stands whether the census is fresh, is some minutes old or did not come', three.join(' | '));
+    const strip = [await text(page, '#live .h-eyebrow'), await text(old, '#live .h-eyebrow')];
+    ok(!/network|stale/i.test(strip[0]) && /network\W+stale/i.test(strip[1]), 'and the strip, which shows its figures too, says it when they are old', strip.join(' | '));
     for (const one of [page, old, without]) await one.context().close();
   }),
 ]);

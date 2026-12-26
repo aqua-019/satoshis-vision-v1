@@ -7,7 +7,7 @@ import { useIsoLayoutEffect } from "./bits";
 import { clock, DASH, full, kB, type Figures } from "./figures";
 import { EMPTY, step, type Row } from "./tail";
 
-export const TAIL_KEYS = ["blocks", "mempool"] as const;
+const TAIL_KEYS = ["blocks", "mempool"] as const;
 
 function useTail({ status, blocks, mempool, pool }: MoneroLive): readonly Row[] {
   const [tail, take] = React.useReducer(step, EMPTY);

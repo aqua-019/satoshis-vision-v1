@@ -86,8 +86,8 @@ export function LandingPage() {
       <Console data={data} f={f} census={census} orb={orb} glow={glow} />
       <div className="h-home">
         <div className="h-wrap">
-          <Strip f={f} census={census} />
-          <Doors ref={doors} f={f} door={door} canvases={canvases} />
+          <Strip status={data.status} f={f} census={census} />
+          <Doors ref={doors} status={data.status} f={f} door={door} canvases={canvases} />
           <Learn door={door} />
           <Newest news={newest} />
         </div>

@@ -207,6 +207,9 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     at.y = s.top + s.height / 2 + scrolled;
     at.r = Math.max(28, Math.min(s.width, s.height) / 2 / 1.5);
     for (const d of doors) [d.w, d.h] = [d.canvas.clientWidth, d.canvas.clientHeight];
+    const frame = main.getBoundingClientRect();
+    canvas.style.setProperty("--h-top", `${Math.max(0, frame.top)}px`);
+    canvas.style.setProperty("--h-foot", `${Math.max(0, at.H - frame.bottom)}px`);
   }
 
   /* ---------- how much the machine can take ---------- */
@@ -609,9 +612,16 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     }
   }
 
+  /** If one of them fails, the page stands without its stage. Under the boot nobody else would show it again. */
   function frame(ms: number): void {
     asked = 0;
-    if (!runs()) return;
+    try {
+      if (runs()) turn(ms);
+    } catch (why) {
+      lost(why);
+    }
+  }
+  function turn(ms: number): void {
     const now = ms / 1000;
     const raw = last ? now - last : 0;
     if (!booting && raw && raw < gap / governorScale() - 0.002) {
@@ -768,6 +778,8 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     await task();
     if (storm) {
       await weigh();
+      await task();
+      if (card.isReady(orbProgram)) card.use(orbProgram); // a card that does not take it is to find that out before the boot begins
       report.made = [from, performance.now()];
       await looked();
       if (over) return;

@@ -1,5 +1,7 @@
 /** landing/bits.tsx — the small pieces that several parts of the landing share. */
 import * as React from "react";
+import { isStale, type FeedKey, type FeedStatusMap } from "@/data/feed-status";
+import { NodeProvenance } from "@/design/provenance";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 
 /** Before the browser paints. On the server, where nothing is painted, it does nothing and says nothing of it. */
@@ -7,6 +9,15 @@ export const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffec
 
 /** A label that says in words where something is read. Where a feed's own state counts, `NodeProvenance` stands instead. */
 export const Tag = ({ children }: { children: React.ReactNode }) => <span className="h-tag">{children}</span>;
+
+/**
+ * Below the console no label says where a figure is read, as in the mockup. The site's own comes there only while a feed that is read there
+ * has stopped answering, because its last figure stands on.
+ */
+export function Old({ keys, status }: { keys: readonly FeedKey[]; status: FeedStatusMap }) {
+  const old = keys.filter((k) => isStale(status[k]));
+  return old.length ? <NodeProvenance source="node" keys={old as [FeedKey]} status={status} /> : null;
+}
 
 export const Arrow = () => (
   <svg className="h-arrow" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">

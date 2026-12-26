@@ -192,9 +192,12 @@
         var tell = null, ways = ["keydown", "pointerdown", "click", "wheel"];
         function swallow(e) { e.preventDefault(); e.stopPropagation(); }
         function end(e) {
-          var told = tell;
+          var told = tell, page = document.querySelector(".hm > :not(.h-boot)");
+          // a page that has come up by itself, because its script did not come in time, gets all that the reader does
+          var stands = page && getComputedStyle(page).pointerEvents !== "none";
           ends(null);
           told();
+          if (stands) return;
           if (e.type === "pointerdown") {
             addEventListener("click", swallow, { capture: true, once: true });
             ["pointerdown", "keydown"].forEach(function (next) {
