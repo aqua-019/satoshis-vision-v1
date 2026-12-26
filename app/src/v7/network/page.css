@@ -57,17 +57,20 @@
 .p-network .figs2 b { display: block; font: 500 28px/1.1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .p-network .figs2 span { font-size: 14.5px; color: var(--mut); }
 .p-network .sh .work { min-height: 3.1em; }
+/* its own place for what stands in it unseen, or the shell round the page could be scrolled */
+.p-network .sh { position: relative; }
 
 /* a drawing keeps its room when there is nothing to draw */
 .p-network .cv { position: relative; width: 100%; }
 .p-network .cv canvas, .p-network .sun canvas { position: absolute; inset: 0; }
+/* a grain lies over the words of a drawing: no word hides a block */
+.p-network .cv canvas { z-index: 1; }
 .p-network .cv-wait { aspect-ratio: 860 / 500; }
 .p-network .cv-room { aspect-ratio: 1328 / 430; }
 .p-network .cv-work { aspect-ratio: 1328 / 440; }
 .p-network .cv-fees { aspect-ratio: 860 / 362; }
-.p-network .cv .on { position: absolute; z-index: 1; font: 500 12.5px/1 var(--mono); white-space: nowrap; color: #FFB070; }
-/* a grain may lie under these letters, as bright as they are */
-.p-network .cv-room .on { right: 4px; margin-top: -20px; background: rgba(5, 5, 6, .82); box-shadow: 0 0 0 3px rgba(5, 5, 6, .82); }
+.p-network .cv .on { position: absolute; font: 500 12.5px/1 var(--mono); white-space: nowrap; color: #FFB070; }
+.p-network .cv-room .on { right: 4px; margin-top: -20px; }
 .p-network .cv-room .hi { color: #FF9AAA; }
 .p-network .cv-room .lo { color: #FFD25E; }
 .p-network .nil { color: var(--low); font: 500 13px/1.4 var(--mono); }
@@ -105,7 +108,7 @@
 .p-network .sun.nil { width: 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .p-network .of { font: 500 16px/1.2 var(--sans); text-align: center; white-space: nowrap; }
 
-/* its own place for what stands in it unseen, which would make the page wider otherwise */
+/* the same, or the page would be wider */
 .p-network .tw { position: relative; overflow-x: auto; min-height: 480px; }
 .p-network .tb1 { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .p-network .tb1 th { padding: 0 16px 10px 0; font: 500 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; white-space: nowrap; color: var(--low); }

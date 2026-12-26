@@ -197,10 +197,10 @@ The base commit is `2903663f`, and since then -54's branch was merged into this 
 | Around it, Nodes that open their door | Public nodes, on the open internet, behind Tor, answered, did not, the time of the list | `/api/nodes` |
 | Hashrate, Difficulty, Payments ever, The chain | The hashrate is the difficulty divided by 120 s | `/api/xmr/network` |
 | Waiting now | Payments and their size | `/api/xmr/mempool` |
-| Next upgrade | Its date or “No date set”, and its name | `/api/feeds?src=upgrade&part=fork`, through `useStanding` |
+| Next upgrade | Its date or “No date set”. Its name, FCMP++, is typed | `/api/feeds?src=upgrade&part=fork`, through `useStanding` |
 | Two minutes is an average | Average, middle one, under a minute, ten minutes or more, one grain for each block | As the dial. The line of pure chance is worked out and says MODEL |
 | Room to grow | Each block at its size and minute | As the dial. The two limits: `/api/xmr/network` |
-| Who found the last 240 | Pool, count, proven or claimed or not known | `/api/feeds?src=blockattr`, matched to the blocks of the dial |
+| Who found the last 240 | Pool, count, proven or claimed or not known, and how many nobody has looked at yet | `/api/feeds?src=blockattr`, matched to the blocks of the dial. The pools' own lists are a part of that answer that can be silent alone |
 | The work behind every block | Since 2014 | `/api/feeds?src=chainrecord`, and the newest block of the dial at its end |
 | | Last 24 hours | As the dial |
 | What a payment costs | Average size, how many paid which level | `/api/feeds?src=blockfees` |
@@ -274,6 +274,7 @@ All statements of the old page were read one by one, in `NetworkPage.tsx`, `page
 | **Fees** | |
 | “Fee histogram” of the waiting payments, “median ~20,000 pcn/B”, “Over 8 mempool tx”, “low”, “high” | Left out by the mockup, which shows what was paid in the last 240 blocks. What waits stands on the Mempool page with its fees. With fewer than four payments each count was drawn eight times |
 | “/api/xmr/fees not answering — no fee data to bucket” | Wrong: the bars did not come from there |
+| “Mempool reachable — no size samples recorded yet”, “Mempool answered with no fee-paying transactions” | The page has neither drawing. An empty pool is “0 payments” |
 | The four levels in “pcn/B” and in “XMR/kB” | The same levels in the unit of the mockup, nXMR a byte |
 | **Pools** | |
 | “unattributed”, “100%”, “14/14 recent blocks report pool "Unknown"”, “Pool Unknown” | Wrong: the server typed that on every row |
@@ -289,13 +290,14 @@ All statements of the old page were read one by one, in `NetworkPage.tsx`, `page
 | “Alt blocks 0” | Wrong: a restricted node always says 0. Now “this node does not say” |
 | “DB size 311.4 GB” without a word | It stays, with “rounded up”: a restricted node rounds up to 5 GiB |
 | “Your node · peer telemetry”, “Soon”, “peer telemetry paused”, “Peer topology …”, “The public node cascade …” | Shorter: “The site's own node, with its peers and its own view of the network, comes with V8.” |
-| The bar of the median against the limit, “penalty zone”, “quadratic” | In plain words: “a bigger block costs a part of it”. The bar was always half full, by rule |
+| The bar of the median against the limit, “penalty zone”, “quadratic”, “is 2× the median” | In plain words: “a bigger block costs a part of it”. Room to grow has both limits as lines with their figures. The bar was always half full, by rule |
 | “Age 3m20s”, twelve rows | Wrong: the age stood still after the list was read. Now the time in UTC, and ten rows as in the mockup |
 | **The left rail** | |
 | XMR/USD and its day | Said elsewhere: in the header |
 | XMR/BTC | Said elsewhere: on Markets |
 | The price of this visit with “max” and “min” | Left out by the mockup |
-| The clock, “Data & sources →” | Said elsewhere: in the footer |
+| The clock | Left out by the mockup. It was the time of the node's last answer and did not say so. A figure that is old now has that time beside it |
+| “Data & sources →” | Said elsewhere: in the footer |
 | Height, hashrate, difficulty, target, what waits, version, network, size, sync, newest block, levels, all payments | In the page |
 
 The title in the tab and the description come with -78.
@@ -308,28 +310,32 @@ The title in the tab and the description come with -78.
 - **The lights of the finders** come up with their blocks and not before them.
 - **Behind the small letters on the dial** lies a soft dark plate. The light goes round behind them, and without it they had 3 to 1 for a second in each turn.
 - **More than 150,000 payments a day:** one grain stands for several then, and the lede says so.
-- **“Nobody claims it”** for an unknown block became “No clear claim, and we don't guess.”, because for a disputed one two do.
-- **The cost of a payment** uses the average size of the last 240 blocks and not 1,533 bytes. “which is what most of them pay” stands there only when that is so.
+- **“Nobody claims it”** for an unknown block became “No clear claim, and we don't guess.”, because for a disputed one two do. Beside it stands how many blocks nobody has looked at yet: the names always come some minutes after the block. In the table such a block says “Not looked at yet”, as on the Mempool page.
+- **The cost of a payment** uses the average size of the last 240 blocks and not 1,533 bytes. “which is what most of them pay” stands there only when that is so. When the record of the fees has stopped, the sentence names the block up to which it goes.
 - **What the node says about itself** has “rounded up” and “this node does not say” where a restricted node hides something.
-- **An old figure** says from when it is, and a feed that is silent has a sentence.
+- **An old figure** says from when it is, and a feed that is silent has a sentence. “Last 24 hours” says it when the rest of the day is missing.
 - **Links** at the fixed facts, at the pools' names and at the block numbers. The mockup has the facts without them.
 - **Words and figures of the drawings** are text of the page and not painted, so they can be read aloud. The ticks of the axes stay painted.
-- **A line for each power of ten** in the work behind every block, as its sentence says.
+- **A line for each power of ten** in the work behind every block, as its sentence says. The columns of dots under it stand 4 px apart, so the bright bands that the mockup has from 2014 to 2016, where its points lie close, are not there.
+- **The hours under Room to grow** leave out one that would be cut off at the edge. The mockup writes it.
 - **The door to the next page** at the foot of the mockup is not there yet. It comes with -55, for all pages.
 
 ### Each new assertion, and when it was red
 
-Seven broken copies of the tree with 58 planted faults, in one browser. Every one of the 60 assertions of `verify-p-network` was red at least once.
+Thirteen broken copies of the tree with 79 planted faults, in one browser. Every one of the 74 assertions of `verify-p-network` was red at least once.
 
 | Assertion | Red when |
 |---|---|
-| At every place stands what its feed says: a day with a gap, another day | The hashrate keeps the mockup's 6.77 GH/s |
+| At every place stands what its feed says: a day with a gap | The hashrate keeps the mockup's 6.77 GH/s. “A part of the list was missing” although nothing is |
+| The same, on another day | The same figure. A block that nobody has looked at counts as “Not known” |
 | The same, with one of each | “1 payments” |
-| The same, on a full and slow day | “One grain is one payment” although it is five |
+| The same, on a fast day | It is said to be short, although all of its 720 blocks are there |
+| The same, on a full and slow day | “One grain is one payment” although it is five. “The last 240 blocks” although the record of the fees stopped 40 blocks ago |
 | Each feed is asked once | The fees are asked twice |
 | All feeds silent | “0 blocks” and not an em-dash |
 | Answers that make no sense | “0.00 MH/s” for an answer without a difficulty |
 | Only `blockrecord` silent | A short day is not said to be short |
+| And “Last 24 hours” says so, too | It does not |
 | Only `blockfees` | “A payment of 0 bytes” |
 | Only `blockattr` | “Who found the last 240” although nobody is known |
 | Only `chainrecord` | The mockup's 497,692 |
@@ -341,6 +347,12 @@ Seven broken copies of the tree with 58 planted faults, in one browser. Every on
 | Only `mempool` | “0.0 kB” waiting |
 | Only `fees` | The levels of the node are not used |
 | Only `coingecko` | “$0.00” |
+| Only the pools' own lists | Their blocks count as blocks that no list claims |
+| Only `network`, after a good answer: its figures stay, say from when they are, and the others go on | The hashrate does not say it |
+| The same for `mempool` | “Waiting now” goes by the age of another feed |
+| For `coingecko` | The price has the time of another feed |
+| For `blockrecord`, `blockfees` and `blockattr` | The time of the last answer is missing |
+| For the pools' own lists | The names that they gave are gone, or the time is missing |
 | Before the first answer | It says that the record does not answer |
 | After all fall silent | An old figure does not say from when it is |
 | The site says that they are old | The banner is off |
@@ -355,25 +367,28 @@ Seven broken copies of the tree with 58 planted faults, in one browser. Every on
 | The picture goes on from where it was | The dial jumps to its new place |
 | The marks go with their blocks, and to a new one that is more | The longest wait stays where it was |
 | Engine and scene fetched once, and nothing went wrong | The scene complains on the console |
-| Without motion: 720 blocks on the still | All grains in one row |
+| Without motion: 720 blocks on the still | All grains in one row. A block that nobody has looked at has a mark for its finder |
 | “6 h ago” and the others at their hours | It stands at five |
 | The three views can be reached | All three are the first |
 | Neither engine nor scene is fetched | The page asks for the scene |
 | A new block, first in the record or first in the list: everything changes in one step, each drawing once | Record, fees and names come in three steps, and names that say the same are a new picture |
 | While the keyboard is in the list of blocks or of pools, its rows stay | They change |
+| A link in it that was pressed with the mouse holds nothing back | The rows stay |
 | A grain for each block over its half minute | A wait goes to the nearest half minute |
 | The line of pure chance | It is too high |
 | Room to grow: five blocks at size and minute | Two hundredths too low |
+| A block lies over the words in a drawing | The words lie over it |
 | Since 2014: five points | The years stand evenly |
-| The last 24 hours: five points | Each block has the first one's difficulty |
+| The last 24 hours: five points | Each block has the first one's difficulty. A whole day is said to be short |
 | Grains for each level, a light for each node | One grain too few |
 | Each of the 240 blocks has a mark | One missing for each pool |
 | The unknown ones are as large | They are smaller |
 | Full, half, empty | Claimed looks like proven |
 | Nobody is called a solo miner | “so a solo miner” |
 | Five buttons, with the keyboard and by touch, read out | Nothing is read out, and a button is 20 px high |
+| A new block is not read out | The difficulty of each new block is |
 | The Tab key goes through all and shows where it is | No outline in the table |
-| No letter under 12 px, over another or over the edge, at 390, 1,440 and 1,760 px | 11 px, a label over the edge, a row wider than the window |
+| No letter under 12 px, over another or over the edge, at 390, 1,440 and 1,760 px | 11 px, a label over the edge, a row wider than the window, a shell that scrolls round the page |
 | The letters over the picture have 4.5 to 1 with a full day behind them | The plate is missing: 2.9 |
 
 ### What the shared gates no longer ask here
@@ -384,8 +399,8 @@ Seven broken copies of the tree with 58 planted faults, in one browser. Every on
 |---|---|---|
 | `verify-nodes-dom`, all of it | The census: counts, networks, agreement, lagging set, states | `verify-p-network` for the counts, the networks and the states. The rest is not on the page |
 | `verify-stream`, all of it | The curve of 24 hours and its words | `verify-p-network`: the last 24 hours at five points |
-| `verify-failure`, all of it | A panel that breaks is caught by its boundary | Nobody: there are no panels. `verify-p-network` feeds answers that make no sense |
-| `verify-resilience-dom` C and F | The same, and the last good figures of a panel | The last good figures: `verify-p-network` |
+| `verify-failure`, all of it | When one address fails after it had answered, exactly what it feeds is marked as old and keeps its last figures, and the rest stays live | `verify-p-network`: seven feeds fall silent, one at a time, after a good answer |
+| `verify-resilience-dom` C and F | A panel that breaks is caught by its boundary, and the last good figures of a panel | The boundary: nobody, because there are no panels. `verify-p-network` feeds answers that make no sense, and asks for the last good figures |
 | `verify-tiers-dom` E | A list that comes late | `verify-p-network`: the list has a block first |
 | `verify-charts` 2 to 5 | The read-out under the pointer, reduced motion, a label at the edge | Reduced motion and the edge: `verify-p-network`. There is no read-out |
 | `verify-allreal-dom` A and E | An em-dash for the height, the figures of the pool | `verify-p-network` |

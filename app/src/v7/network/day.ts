@@ -92,21 +92,23 @@ export interface Facts {
   missing: number;
   /** Hours from the first to the last. */
   hours: number;
+  /** Much of the day is not here. With all its blocks it is whole, however fast they came. */
+  short: boolean;
 }
 export function read(day: readonly Blk[]): Facts | null {
   if (!day.length) return null;
   const first = day[0], last = day[day.length - 1];
   const most = <T extends Blk>(all: readonly T[], of: (b: T) => number): T | null => all.reduce<T | null>((a, b) => (of(b) > (a ? of(a) : 0) ? b : a), null);
-  const waits = day.flatMap((b) => (b.wait === null ? [] : [b.wait])).sort((a, b) => a - b);
+  const waits = day.flatMap((b) => (b.wait === null ? [] : [b.wait])).sort((a, b) => a - b), hours = (last.t - first.t) / 3600;
   return {
-    first, last, waits,
+    first, last, waits, hours,
     tx: day.reduce((s, b) => s + b.tx, 0),
     busiest: most(day, (b) => b.tx),
     longest: most(day, (b) => b.wait ?? 0),
     mean: waits.length ? waits.reduce((a, b) => a + b, 0) / waits.length : null,
     middle: waits.length ? waits[waits.length >> 1] : null,
     missing: last.h - first.h + 1 - day.length,
-    hours: (last.t - first.t) / 3600,
+    short: hours < 20 && day.length < DAY_BLOCKS,
   };
 }
 

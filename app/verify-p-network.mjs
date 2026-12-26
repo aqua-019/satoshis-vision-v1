@@ -7,7 +7,7 @@
 
      cd app && npm run build && node scripts/serve-dist.mjs 4173 &
      node verify-p-network.mjs                                                                         */
-// ci-seconds: 60
+// ci-seconds: 70
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
@@ -49,39 +49,44 @@ function blocks({ seed, top, now, n = 720, tx: [lo, hi], weigh = 1500, reward, w
 const V = 'viewkey', S = 'sidechain', L = 'list', many = (n, x) => Array(n).fill(x);
 const WHO = [...many(9, [V, 'supportxmr']), ...many(4, [V, 'hashvault']), [V, 'moneroocean'], ...many(3, [S, 'p2pool']), ...many(6, [L, 'nanopool']), ...many(2, [L, 'kryptex']), ['shape', 'p2pool'], ['disputed', null], ['other', 'kryptex'], ...many(2, [null, null])];
 
-/** `known`: how many of the blocks the list and the recorder have. `seen`: how many there were when the page was opened. */
+/**
+ * `known`: how many of the blocks the list and the recorder have. `seen`: how many there were when the page was opened.
+ * `late`: by how many blocks the names, the pools' own lists and the fees are behind the recorder. `old`: when a feed that is silent now last answered.
+ */
 function world(o) {
   const later = o.later?.length ?? 0, all = blocks(o), n = all.length - later;
-  return { lost: [], up: null, ...o, all, known: { list: n, record: n }, seen: n, dead: new Set(), old: null, asked: [], answered: new Set(), errors: [], clock: o.now + 41 };
+  return { lost: [], up: null, late: {}, ...o, all, known: { list: n, record: n }, seen: n, dead: new Set(), old: {}, asked: [], answered: new Set(), errors: [], clock: o.now + 41 };
 }
-/** A gap of 40 minutes, half a day ago. The list of nodes knows none in I2P. */
+/** A gap of 40 minutes, half a day ago. The list of nodes has no part for I2P, as the public one has none. */
 const DAY_A = {
-  seed: 11, top: 5_204_719, now: Date.UTC(2031, 2, 5, 14, 7, 41) / 1000, tx: [20, 99], reward: 6.2e11, work: 9.053e11, gap: [370, 2400], who: WHO, pay: [70, 14, 13, 3], later: [[31, 333], [3120, 41]],
+  seed: 11, top: 5_204_719, now: Date.UTC(2031, 2, 5, 14, 7, 41) / 1000, tx: [20, 99], reward: 6.2e11, work: 9.053e11, gap: [370, 2400], who: WHO, pay: [70, 14, 13, 3], later: [[31, 333], [3120, 41], [95, 60]],
   net: { difficulty: 905_300_000_000, target_seconds: 120, tx_count_total: 91_234_567, block_weight_median: 412_300, block_weight_limit: 824_600, database_size: 402_653_184_000, version: '', alt_blocks_count: 0, major_version: 17, nettype: 'mainnet', synchronized: true, randomx_seed_hash: hex(5, 1) },
-  tiers: [22_000, 88_000, 352_000, 4_400_000], price: 731.42, pool: { listed: 17, bytes: 2100 }, nodes: { clear: 61, onion: 37, i2p: 0, down: 5, at: '2031-03-05T13:52:00Z' }, past: [[Date.UTC(2014, 4, 3) / 1000, 1_234_567], 7.1e11],
+  tiers: [22_000, 88_000, 352_000, 4_400_000], price: 731.42, pool: { listed: 17, bytes: 2100 }, nodes: { clear: 61, onion: 37, down: 5, at: '2031-03-05T13:52:00Z' }, past: [[Date.UTC(2014, 4, 3) / 1000, 1_234_567], 7.1e11],
 };
-/** Another in everything: a record with holes, half the list of what waits, a node that tells more, and nodes in I2P. */
+/** Another in everything: a record with holes, names and fees that come a little later, half the list of what waits, a node that tells more, and nodes in I2P. */
 const DAY_B = {
-  seed: 23, top: 6_377_902, now: Date.UTC(2033, 10, 19, 3, 52, 8) / 1000, n: 651, tx: [100, 180], weigh: 1700, reward: 6.9e11, work: 1.372e12, every: 121, lost: [402, 403, 404], who: [...WHO.slice(9), ...many(8, [L, 'c3pool']), ...many(3, [L, 'skypool'])], pay: [31, 40, 20, 9],
+  seed: 23, top: 6_377_902, now: Date.UTC(2033, 10, 19, 3, 52, 8) / 1000, n: 651, tx: [100, 180], weigh: 1700, reward: 6.9e11, work: 1.372e12, every: 121, lost: [402, 403, 404], late: { names: 2, lists: 5, fees: 3 }, who: [...WHO.slice(9), ...many(8, [L, 'c3pool']), ...many(3, [L, 'skypool'])], pay: [31, 40, 20, 9],
   net: { difficulty: 1_372_000_000_000, target_seconds: 120, tx_count_total: 123_456_789, block_weight_median: 512_700, block_weight_limit: 2_900_000, database_size: 512_345_678_901, version: '0.19.2.1-release', alt_blocks_count: 3, major_version: 18, nettype: 'stagenet', synchronized: false, randomx_seed_hash: hex(6, 1) },
-  tiers: [7_300, 29_200, 116_800, 1_460_000], price: 1208.9, pool: { listed: 100, bytes: 1800, all: 812, buckets: [1_234_000, 210_000, 90_000, 8_000] }, nodes: { clear: 133, onion: 71, i2p: 9, down: 12, bad: 2, odd: true, at: '2033-11-19T03:40:00Z' }, past: [[Date.UTC(2015, 6, 20) / 1000, 88_123], 1.1e12],
+  tiers: [7_300, 29_200, 116_800, 1_460_000], price: 1208.9, pool: { listed: 100, bytes: 1800, all: 812, buckets: [1_234_000, 210_000, 90_000, 8_000] }, nodes: { clear: 133, onion: 71, i2p: 9, down: 12, bad: 2, at: '2033-11-19T03:40:00Z' }, past: [[Date.UTC(2015, 6, 20) / 1000, 88_123], 1.1e12],
   up: { label: 'Set for height 6,500,000' },
 };
 /** One of each. */
 const DAY_ONE = { ...DAY_A, seed: 31, top: 7_000_001, now: Date.UTC(2034, 0, 2, 9, 5, 0) / 1000, n: 1, tx: [1, 2], gap: [], who: [[V, 'hashvault']], pay: [1, 0, 0, 0], later: [], price: 91_234.5, pool: { listed: 1, bytes: 1500 }, nodes: { clear: 1, onion: 0, i2p: 0, down: 0, at: '2034-01-02T09:00:00Z' } };
-/** A slow day of large blocks: more payments than the dial has grains, and more hours than a day has. */
-const DAY_FULL = { ...DAY_B, seed: 47, top: 8_123_456, now: Date.UTC(2035, 4, 6, 18, 30, 30) / 1000, n: 720, lost: [], tx: [220, 700], weigh: 700, every: 141, pay: [1, 1, 1, 9], price: 0.21, nodes: { clear: 0, onion: 44, i2p: 0, down: 44, at: '2035-05-06T18:00:00Z' } };
+/** All the blocks of a day in much less than one, which is no short record. */
+const DAY_FAST = { ...DAY_ONE, seed: 37, n: 720, tx: [2, 9], every: 84 };
+/** A slow day of large blocks: more payments than the dial has grains, and more hours than a day has. The recorder has fallen far behind with names and fees, and the list of nodes lacks a part. */
+const DAY_FULL = { ...DAY_B, seed: 47, top: 8_123_456, now: Date.UTC(2035, 4, 6, 18, 30, 30) / 1000, n: 720, lost: [], tx: [220, 700], weigh: 700, every: 141, late: { names: 100, lists: 130, fees: 40 }, pay: [1, 1, 1, 9], price: 0.21, nodes: { onion: 44, down: 44, at: '2035-05-06T18:00:00Z' } };
 
-/** What the page can have of the last `n` that a feed answers with: a few that it has seen stay for as long as the list needs them. */
-const rows = (w, n, have) => w.all.slice(Math.max(0, w.seen - n, have - n - 3), have).filter((b) => !w.lost.includes(w.seen - 1 - w.all.indexOf(b)));
+/** What the page can have of the last `n` that the recorder answers with, or of those that are `late`: a few that it has seen stay for as long as the list needs them. */
+const rows = (w, n, late = 0) => w.all.slice(Math.max(0, w.seen - late - n, w.known.record - late - n - 3), w.known.record - late).filter((b) => !w.lost.includes(w.seen - 1 - w.all.indexOf(b)));
 
 /* ── the answers of the server ────────────────────────────────────────── */
 
 /** The list of monero.fail with so many nodes in it, through the site's own function. */
 async function census(w) {
-  const { clear, onion, i2p, down, bad = 0, odd, at } = w.nodes, all = [];
+  const { clear, onion, i2p, down, bad = 0, at } = w.nodes, all = [], has = (n, part) => (n === undefined ? {} : part);
   const part = (n, name) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}${i}`, { available: all.push(0) > down, checks: [true], datetime_checked: at, last_height: w.all.at(-1).h }]));
-  const list = { monero: { clear: { ...part(clear, 'c'), ...Object.fromEntries(many(bad, 0).map((_, i) => [`x${i}`, null])) }, onion: part(onion, 'o'), i2p: part(i2p, 'i'), ...(odd ? { other: {} } : {}) } };
+  const list = { monero: { ...has(clear, { clear: { ...part(clear, 'c'), ...Object.fromEntries(many(bad, 0).map((_, i) => [`x${i}`, null])) } }), onion: part(onion, 'o'), ...has(i2p, { i2p: part(i2p, 'i') }) } };
   const real = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => list });
   nodes._resetCache();
@@ -95,13 +100,13 @@ const v1 = (rows) => ({ v: 1, updatedAt: '2031-01-01T00:00:00.000Z', rows });
 
 /** What the server has to say, and what it says when it has nothing (`null`: it does not answer). */
 const ANSWERS = {
-  blockrecord: (w) => rec.blockEnvelope({ ...v1(rows(w, 720, w.known.record).slice(-720).map((b) => [b.h, b.t, b.t + 3, b.size, b.tx, b.reward, b.d, 1, null, null, null, null, null, null])), day: null }, null),
-  blockfees: (w) => rec.feeEnvelope(v1(rows(w, 240, w.known.record).slice(-240).map((b) => { const k = b.tx ? [1, 2, 3] : [null, null, null]; return [b.h, b.tx, b.tx && 7, sum(b.b4, (x) => x), ...b.n4, ...b.b4, ...k, ...w.tiers.map((t) => t * 3)]; }))),
+  blockrecord: (w) => rec.blockEnvelope({ ...v1(rows(w, 720).slice(-720).map((b) => [b.h, b.t, b.t + 3, b.size, b.tx, b.reward, b.d, 1, null, null, null, null, null, null])), day: null }, null),
+  blockfees: (w) => rec.feeEnvelope(v1(rows(w, 240, w.late.fees).slice(-240).map((b) => { const k = b.tx ? [1, 2, 3] : [null, null, null]; return [b.h, b.tx, b.tx && 7, sum(b.b4, (x) => x), ...b.n4, ...b.b4, ...k, ...w.tiers.map((t) => t * 3)]; }))),
   blockattr: (w) => {
-    const own = rows(w, 240, w.known.record).slice(-240), P = { viewkey: (b) => [b.who[1], 'viewkey', 0], sidechain: () => ['p2pool', 'shape', null], shape: () => ['p2pool', 'shape', null] };
+    const own = rows(w, 240, w.late.names).slice(-240), P = { viewkey: (b) => [b.who[1], 'viewkey', 0], sidechain: () => ['p2pool', 'shape', null], shape: () => ['p2pool', 'shape', null] };
     const env = rec.attrEnvelope(v1(own.map((b) => [b.h, ...(P[b.who[0]]?.(b) ?? [null, null, null]), 3, '1.2.3', 4, 1, 1])), REGISTRY);
-    const said = own.map((b) => [b.h, (b.who[0] === 'other' ? hex(99, b.h) : b.hash).slice(0, 16), ...(b.who[0] === 'disputed' ? [null, 'disputed', 1] : [S, L, 'other'].includes(b.who[0]) ? [b.who[1], b.who[0] === S ? S : L, 1] : [null, null, null])]);
-    return { ...env, claims: claims.claimsEnvelope({ ...v1(said), sources: {} }, env.rows) };
+    const said = rows(w, 240, w.late.lists).slice(-240).map((b) => [b.h, (b.who[0] === 'other' ? hex(99, b.h) : b.hash).slice(0, 16), ...(b.who[0] === 'disputed' ? [null, 'disputed', 1] : [S, L, 'other'].includes(b.who[0]) ? [b.who[1], b.who[0] === S ? S : L, 1] : [null, null, null])]);
+    return { ...env, claims: w.dead.has('lists') ? claims.claimsDegraded() : claims.claimsEnvelope({ ...v1(said), sources: {} }, env.rows) };
   },
   chainrecord: (w) => rec.chainEnvelope({ v: 1, updatedAt: null, target: 120, hourly: [], daily: past(w).slice(-9).map(([t, d], i) => [t, 9e6 + i, d]), seed: { step: rec.SEED_STEP, next: 1, points: past(w).slice(0, -9).map(([t, d], i) => [i * rec.SEED_STEP, t, d]) } }),
   upgrade: (w) => (w.up ? { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: new Date(Date.parse(CHECKED) + 1000).toISOString(), fork: { ...FORK, ...w.up } } } : { source: 'upgrade', status: 'unavailable', facts: null }),
@@ -141,41 +146,41 @@ const cents = (usd) => { const c = Math.round(usd * 1000) / 10; return usd < 0.0
 
 /** The blocks that the page can know, each with the time since the one before it. */
 function dayOf(w) {
-  const on = (f) => !w.dead.has(f), list = on('blocks') ? w.all.slice(0, w.known.list).slice(-100) : [], own = on('blockrecord') ? rows(w, 720, w.known.record) : [];
+  const on = (f) => !w.dead.has(f), list = on('blocks') ? w.all.slice(0, w.known.list).slice(-100) : [], own = on('blockrecord') ? rows(w, 720) : [];
   const all = [...new Map([...own, ...list].map((b) => [b.h, b])).values()].filter((b) => !list.length || b.h <= list.at(-1).h).sort((a, b) => a.h - b.h);
   return all.map((b, i) => ({ ...b, hashed: list.includes(b), wait: all[i - 1]?.h === b.h - 1 ? b.t - all[i - 1].t : null })).slice(-720);
 }
-const feesOf = (w, last) => (w.dead.has('blockfees') ? [] : rows(w, 240, w.known.record).filter((b) => !last || b.h <= last.h).slice(-240));
-/** Who found it, as sure as that is: [mark, pool]. */
+const feesOf = (w, last) => (w.dead.has('blockfees') ? [] : rows(w, 240, w.late.fees).filter((b) => !last || b.h <= last.h).slice(-240));
+/** Who found it, as sure as that is: [mark, pool], and whether nobody has looked yet. A key proves it alone. For the rest the lists have to know this block, and not another one at its height. */
 function finder(w, b) {
-  const [how, id] = b.who, own = !w.dead.has('blockattr') && rows(w, 240, w.known.record).some((x) => x.h === b.h);
+  const [how, id] = b.who, has = (late) => rows(w, 240, late).some((x) => x.h === b.h), lists = !w.dead.has('lists'), looked = has(w.late.names) && (how === V || !lists || (has(w.late.lists) && !(how === 'other' && b.hashed)));
   const pool = [...REGISTRY, ...POOL_LISTS, { id: 'p2pool', name: 'P2Pool', source: 'https://p2pool.io' }].find((p) => p.id === id);
-  return !own || !(how === V || how === S || how === L || (how === 'other' && !b.hashed)) ? ['none', null] : [how === V || how === S ? 'proven' : 'claimed', { ...pool, page: pool.source ?? `https://${pool.site}` }];
+  return !looked || !(how === V || (lists && [S, L, 'other'].includes(how))) ? ['none', null, !looked] : [how === V || how === S ? 'proven' : 'claimed', { ...pool, page: pool.source ?? `https://${pool.site}` }, false];
 }
 
 const PHRASES = {
   most: 'which is what most of them pay', short: 'The rest of the day is not on our record right now.', holes: 'or one that our record has missed', i2p: 'behind Tor or in I2P', part: 'A part of the list was missing', bad: 'of its lines could not be read',
-  list: 'from the list of the newest blocks', own: 'from our own record', silent: 'Our own record does not answer right now.', gone: 'The list does not answer right now.', wait: 'Not read yet.', half: 'rounded up', shut: 'this node does not say',
+  list: 'from the list of the newest blocks', own: 'from our own record', silent: 'Our own record does not answer right now.', gone: 'The list does not answer right now.', wait: 'Not read yet.', half: 'rounded up', shut: 'this node does not say', ends: 'blocks up to #', lists: 'The pools’ lists do not answer right now',
 };
 const at = (n, rest) => rest.split(', ').map((r) => `.wrap > section:nth-of-type(${n}) ${r}`).join(', ');
 /** Every place with something live. Where `say` gives a list, the words have to be the same; where it gives a sentence, its figures, each with the word after it. */
 const PLACES = {
   lede: '.lede', newest: '.core b, .core i', busiest: '[data-pin=busiest] :is(b, p)', around: '[data-pin=nodes] :is(b, p)', longest: '[data-pin=wait] :is(b, p)', now: '.now :is(b, p)',
-  waits: at(1, '.figs2 b'), room: at(2, '.sh p, .sh .src'), lines: '.cv-room .on', 'who found': at(3, 'h2, .src'), pools: '.pools li', work: '.work', cost: at(5, '.big'), 'what it costs': at(5, '.lead, .src'), levels: '.levels li',
+  waits: at(1, '.figs2 b'), room: at(2, '.sh p, .sh .src'), lines: '.cv-room .on', 'who found': at(3, 'h2, .mk li, .src'), pools: '.pools li', work: '.work', cost: at(5, '.big'), 'what it costs': at(5, '.lead, .src'), levels: '.levels li',
   census: at(6, '.of, .figs2 b'), 'list of nodes': at(6, '.src'), latest: '.tb1 tbody td', node: '.nodecard dd', empty: '.nil',
 };
 /** What has a figure in it and is no figure of a feed. */
 const FIXED = ['6 h ago', '12 h ago', '18 h ago', 'the target, 2 min', 'Since 2014', 'Last 24 hours', 'The site’s own node, with its peers and its own view of the network, comes with V8.'];
 
 function say(w) {
-  const on = (f) => !w.dead.has(f), day = dayOf(w), last = day.at(-1) ?? null, tx = sum(day, (b) => b.tx), net = on('network') ? w.net : null, old = w.old && `as of ${w.old} UTC`;
+  const on = (f) => !w.dead.has(f), day = dayOf(w), last = day.at(-1) ?? null, tx = sum(day, (b) => b.tx), net = on('network') ? w.net : null, since = (f) => w.old[f] && `${w.old[f]} UTC`, of = (f, words) => (w.old[f] ? `as of ${since(f)}` : words);
   const waits = day.flatMap((b) => (b.wait === null ? [] : [b.wait])).sort((a, b) => a - b), top = (of) => day.reduce((a, b) => ((of(b) ?? 0) > (a ? of(a) : 0) ? b : a), null);
   const busiest = top((b) => b.tx), longest = top((b) => b.wait), hours = last && (last.t - day[0].t) / 3600, holes = last ? last.h - day[0].h + 1 - day.length : 0;
   const grain = [1, 2, 5, 10, 20].find((m) => tx / m <= 150_000), silent = `${D} ${PHRASES.silent}`, empty = [];
   const c = on('nodes') ? w.census : null, sky = c?.split, hidden = sky ? sky.tor + sky.i2p : null;
-  const fees = feesOf(w, last), paid = [0, 1, 2, 3].map((i) => sum(fees, (b) => b.n4[i])), ntx = sum(paid, (x) => x), each = ntx ? sum(fees, (b) => sum(b.b4, (x) => x)) / ntx : null;
+  const fees = feesOf(w, last), paid = [0, 1, 2, 3].map((i) => sum(fees, (b) => b.n4[i])), ntx = sum(paid, (x) => x), each = ntx ? sum(fees, (b) => sum(b.b4, (x) => x)) / ntx : null, behind = fees.length && last && last.h - fees.at(-1).h > 15;
   const level = on('fees') || on('network') ? w.tiers : fees.length ? w.tiers.map((t) => t * 3) : null, usd = on('coingecko') ? w.price : null, xmr = each && level ? (each * level[0]) / 1e12 : null;
-  const named = on('blockattr') ? day.slice(-240).filter((b) => rows(w, 240, w.known.record)[0].h <= b.h).map((b) => finder(w, b)) : [], pools = new Map();
+  const named = on('blockattr') ? day.slice(-240).filter((b) => rows(w, 240, w.late.names)[0].h <= b.h).map((b) => finder(w, b)) : [], pools = new Map();
   for (const [mark, pool] of named) { const p = pools.get(pool?.id) ?? { pool, n: 0, proven: 0, claimed: 0, none: 0 }; p.n++; p[mark]++; pools.set(pool?.id, p); }
   const shares = [...pools.values()].sort((a, b) => !a.pool - !b.pool || b.n - a.n || (a.pool.name < b.pool.name ? -1 : 1));
   const years = on('chainrecord') ? past(w) : null, times = [22, 88, 352].length && level?.map((t) => { const n = t / 1000; return n >= 100 ? N(n) : String(Math.round(n * 10) / 10); });
@@ -185,8 +190,8 @@ function say(w) {
   if (!fees.length) empty.push(silent);
   if (!c) empty.push(...many(2, `${D} ${PHRASES.gone}`)); else for (const n of [sky.clear, sky.tor]) if (!n) empty.push('');
   const stands = {
-    most: ntx > 0 && paid[0] * 2 > ntx, short: hours !== null && hours < 20, holes: holes > 0, i2p: sky?.i2p > 0, part: c?.partial, bad: c?.counts.excluded > 0, list: last && !on('blockrecord'), own: !last || on('blockrecord'),
-    silent: empty.includes(silent), gone: !c, wait: false, half: net && !net.version && !old, shut: net && !net.version,
+    most: ntx > 0 && paid[0] * 2 > ntx, short: hours !== null && hours < 20 && day.length < 720, holes: holes > 0, i2p: sky?.i2p > 0, part: c && (w.nodes.clear === undefined || w.nodes.onion === undefined), bad: c?.counts.excluded > 0, list: last && !on('blockrecord'), own: !last || on('blockrecord'),
+    silent: empty.includes(silent), gone: !c, wait: false, half: net && !net.version && !w.old.network, shut: net && !net.version, ends: behind, lists: named.length > 0 && !on('lists'),
   };
   return {
     lede: `${some(last && day.length, 'block')} and ${some(last && tx, 'payment')}. ${grain > 1 ? some(grain, 'payment') : ''}`,
@@ -195,22 +200,22 @@ function say(w) {
     around: [some(c && sky.total, 'public node'), hidden === 0 ? 'One light each.' : `One light each, violet for the ${hidden === null ? D : N(hidden)} behind Tor${sky?.i2p ? ' or in I2P' : ''}.`],
     longest: [longest ? (longest.wait < 60 ? `${longest.wait} s` : `${Math.floor(longest.wait / 60)} min ${longest.wait % 60} s`) : D, `A gap in the ring is time in which nobody found a block${holes ? `, or one that our record has missed: ${N(holes)}` : ''}.`],
     now: [
-      net ? unit(net.difficulty / net.target_seconds, [[1e9, 'GH/s', 2]]) : D, old ?? 'worked out, not measured', net ? unit(net.difficulty, [[1e12, 'T', 2], [1e9, 'G', 1]]) : D, old ?? 'changes with every block',
-      some(on('mempool') ? w.pool.all ?? w.pool.listed : null, 'payment'), old ?? (on('mempool') ? bytes(w.pool.buckets ? sum(w.pool.buckets, (b) => b) : w.pool.listed * w.pool.bytes) : D),
-      net ? N(net.tx_count_total) : D, old ?? '', net ? bytes(net.database_size) : D, old ?? `as this node keeps it${net && !net.version ? ', rounded up' : ''}`, on('upgrade') && w.up ? w.up.label : FORK.label, 'FCMP++',
+      net ? unit(net.difficulty / net.target_seconds, [[1e9, 'GH/s', 2]]) : D, of('network', 'worked out, not measured'), net ? unit(net.difficulty, [[1e12, 'T', 2], [1e9, 'G', 1]]) : D, of('network', 'changes with every block'),
+      some(on('mempool') ? w.pool.all ?? w.pool.listed : null, 'payment'), of('mempool', on('mempool') ? bytes(w.pool.buckets ? sum(w.pool.buckets, (b) => b) : w.pool.listed * w.pool.bytes) : D),
+      net ? N(net.tx_count_total) : D, of('network', ''), net ? bytes(net.database_size) : D, of('network', `as this node keeps it${net && !net.version ? ', rounded up' : ''}`), on('upgrade') && w.up ? w.up.label : FORK.label, 'FCMP++',
     ],
     waits: last && waits.length ? [`${N(sum(waits, (x) => x) / waits.length)} s`, `${N(waits[waits.length >> 1])} s`, N(waits.filter((s) => s < 60).length), N(waits.filter((s) => s >= 600).length)] : [D, D, last ? '0' : D, last ? '0' : D],
-    room: `Up to ${net ? limit(net.block_weight_median) : D} a miner ${Math.round(hours) === 1 ? '' : `${last ? Math.round(hours) : D} hours,`} ${w.old ? `${w.old} UTC` : ''}`,
+    room: `Up to ${net ? limit(net.block_weight_median) : D} a miner ${Math.round(hours) === 1 ? '' : `${last ? Math.round(hours) : D} hours,`} ${since('blockrecord') ?? ''}`,
     lines: [`the most a block could be today, ${net ? limit(net.block_weight_limit) : D}`, `free up to here, ${net ? limit(net.block_weight_median) : D}`],
-    'who found': `${named.length > 1 ? named.length : ''} ${w.old ? `${w.old} UTC` : ''}`,
+    'who found': `${named.length > 1 ? named.length : ''} ${!named.length ? D : on('lists') ? named.filter(([, , open]) => open).length : ''}. ${since('blockattr') ?? ''}, ${since('lists') ?? ''}`,
     pools: shares.map((p) => [p.pool?.name ?? 'Not known', p.n, ['proven', 'claimed'].filter((m) => p[m]).map((m) => (p[m] < p.n ? `${p[m]} ${m}` : m)).join(', ')].join(' ').trim()),
     work: `It was ${years ? `${words(years[0][1])} on ${date(years[0][0], true)} and` : `${D} and`} stands at ${last ? words(last.d) : years ? words(years.at(-1)[1]) : D} ${last || years ? '' : 'today'}`,
     cost: [xmr !== null && usd !== null ? cents(xmr * usd) : D],
-    'what it costs': `A payment of ${each ? N(each) : D} bytes, ${fees.length ? some(fees.length, 'block') : ''}, ${ntx && grainOf(paid) > 10 ? `${grainOf(paid)} payments` : ''}. ${xmr === null ? D : xmr >= 0.001 ? xmr.toFixed(4) : xmr.toFixed(7)} XMR, at ${usd === null ? D : `$${dollars(usd)}`} for one ${usd === null ? '' : `${w.old ?? hhmm(w.clock)} UTC`} ${w.old ? `${w.old} UTC` : ''}`,
+    'what it costs': `A payment of ${each ? N(each) : D} bytes, ${fees.length ? some(fees.length, 'block') : ''} ${behind ? `up to #${N(fees.at(-1).h)}` : ''}, ${ntx && grainOf(paid) > 10 ? `${grainOf(paid)} payments` : ''}. ${xmr === null ? D : xmr >= 0.001 ? xmr.toFixed(4) : xmr.toFixed(7)} XMR, at ${usd === null ? D : `$${dollars(usd)}`} for one ${usd === null ? '' : since('coingecko') ?? `${hhmm(w.clock)} UTC`} ${since('blockfees') ?? ''}`,
     levels: ['Slow', 'Normal', 'Fast', 'Fastest'].map((l, i) => `${l} ${some(fees.length ? paid[i] : null, 'payment')} ${times ? times[i] : D} nXMR a byte or more`),
     census: [...[['Open internet', sky?.clear], ['Tor', sky?.tor], ...(sky?.i2p ? [['I2P', sky.i2p]] : [])].map(([t, n]) => `${t}, ${n == null ? D : N(n)}`), ...[c?.counts.reachable, c && c.counts.seen - c.counts.reachable, sky?.clear, sky?.tor, ...(sky?.i2p ? [sky.i2p] : [])].map((n) => (n == null ? D : N(n)))],
     'list of nodes': c ? `read ${date(Date.parse(c.sampledAt) / 1000)}, ${c.sampledAt.slice(11, 16)} UTC ${c.counts.excluded ? `${c.counts.excluded} of` : ''}` : `read ${D}`,
-    latest: last ? day.slice(-10).reverse().flatMap((b) => { const [mark, pool] = finder(w, b); return [N(b.h), b.hashed ? `${b.hash.slice(0, 8)}…${b.hash.slice(-6)}` : D, N(b.tx), bytes(b.size), `${(b.reward / 1e12).toFixed(4)} XMR`, pool ? `${pool.name}, ${mark}` : 'Not known', hhmm(b.t)]; }) : many(7, D),
+    latest: last ? day.slice(-10).reverse().flatMap((b) => { const [mark, pool, open] = finder(w, b); return [N(b.h), b.hashed ? `${b.hash.slice(0, 8)}…${b.hash.slice(-6)}` : D, N(b.tx), bytes(b.size), `${(b.reward / 1e12).toFixed(4)} XMR`, !on('blockattr') ? D : pool ? `${pool.name}, ${mark}` : open ? 'Not looked at yet' : 'Not known', hhmm(b.t)]; }) : many(7, D),
     node: net ? [`${net.nettype}, protocol version ${net.major_version}${net.version ? `, software ${net.version}` : ''}`, net.synchronized ? 'yes' : 'no', `${limit(net.block_weight_median)} and ${limit(net.block_weight_limit)}`, net.version ? N(net.alt_blocks_count) : PHRASES.shut, `${net.randomx_seed_hash.slice(0, 12)}…${net.randomx_seed_hash.slice(-7)}`, `${hhmm(w.now + 9)} UTC`] : many(6, D),
     empty,
     labels: `Free up to ${net ? limit(net.block_weight_median) : D}, and ${net ? limit(net.block_weight_limit) : D} at most. since 2014; ${['Slow', 'Normal', 'Fast', 'Fastest'].map((l, i) => `${l} ${fees.length ? N(paid[i]) : D}`).join(', ')}; ${some(c && c.counts.seen, 'public node')}: Open internet ${c ? N(sky.clear) : D}, Tor ${c ? N(sky.tor) : D}${sky?.i2p ? `, I2P ${N(sky.i2p)}` : ''}`,
@@ -241,6 +246,13 @@ const wrong = (want, got) => Object.entries(want).flatMap(([k, a]) => {
   return i < 0 && y.length <= x.length ? [] : [`${k}: “${y[i < 0 ? x.length : i] ?? 'nothing'}” and not “${i < 0 ? 'nothing' : x[i]}”`];
 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** These feeds have nothing new to say from now on, and a quarter of an hour goes by. Each timer has asked again before that, so no answer from before is still on its way. */
+async function silence(page, w, feeds) {
+  const asked = w.asked.length;
+  w.old = Object.fromEntries(feeds.map((f) => [f, hhmm(w.clock)])); w.dead = new Set(feeds);
+  while (!['blockrecord', 'tip', 'mempool', 'coingecko'].every((f) => w.asked.slice(asked).some((u) => feedOf(new URL(u, BASE)) === f))) await pause(20);
+  await page.clock.setFixedTime((w.clock += 900) * 1000);
+}
 /** Waits until every feed has answered and the page says what it has to, twice in a row, and gives back what is still wrong. Before the last answer a text that fits proves nothing. */
 async function settled(page, w, ms = 12_000) {
   for (let end = Date.now() + ms, fits = 0; ; await pause(100)) {
@@ -353,7 +365,7 @@ const part = (title, run) => JOBS.push({ title, run, said: [] });
 const list = (a, n = 6) => a.slice(0, n).join('\n     ') + (a.length > n ? `\n     and ${a.length - n} more` : '');
 const EVERY = Object.keys(ANSWERS), silent = (o, dead = EVERY) => Object.assign(world(o), { dead: new Set(dead) });
 
-for (const [name, o] of [['a day with a gap', DAY_A], ['another day', DAY_B], ['one of each', DAY_ONE], ['a full and slow day', DAY_FULL]]) part('What it says', async (ok, open) => {
+for (const [name, o] of [['a day with a gap', DAY_A], ['another day', DAY_B], ['one of each', DAY_ONE], ['a fast day', DAY_FAST], ['a full and slow day', DAY_FULL]]) part('What it says', async (ok, open) => {
   const w = world(o), page = await open(w), bad = await settled(page, w);
   ok(!bad.length && !w.errors.length, `${name}: at every place stands what its feed says, and nothing else on the page is a figure`, list([...bad, ...w.errors]));
   if (o !== DAY_A) return;
@@ -373,9 +385,20 @@ part('When feeds are silent', async (ok, open) => {
   const page = await open(w, { fast: true }), bad = await settled(page, w);
   ok(!bad.length && !w.errors.length, 'an answer that makes no sense is no answer', list([...bad, ...w.errors]));
 });
-for (const f of EVERY) part('When feeds are silent', async (ok, open) => {
+for (const f of [...EVERY, 'lists']) part('When feeds are silent', async (ok, open) => {
   const w = silent(DAY_B, [f]), page = await open(w, { fast: true }), bad = await settled(page, w);
-  ok(!bad.length && !w.errors.length, `only ${f}: what it feeds is an em-dash or comes from another feed, and the rest stands`, list([...bad, ...w.errors]));
+  ok(!bad.length && !w.errors.length, `only ${f === 'lists' ? 'the pools’ own lists' : f}: what it feeds is an em-dash or comes from another feed, and the rest stands`, list([...bad, ...w.errors]));
+  if (f !== 'blockrecord') return;
+  await page.getByRole('button', { name: 'Last 24 hours' }).click();
+  const text = await page.locator('.work').innerText();
+  ok(text.endsWith(PHRASES.short), 'and “Last 24 hours” says that the rest of them is missing', text);
+});
+for (const f of ['network', 'mempool', 'coingecko', 'blockrecord', 'blockfees', 'blockattr', 'lists']) part('When feeds are silent', async (ok, open) => {
+  const w = world(DAY_A), page = await open(w, { fast: true }), first = await settled(page, w);
+  // without the word that the tip is where it was, the network is asked each time
+  await silence(page, w, f === 'network' ? [f, 'tip'] : [f]);
+  const bad = await settled(page, { ...w, dead: new Set() });
+  ok(!first.length && !bad.length, `only ${f === 'lists' ? 'the pools’ own lists' : f}, after a good answer: its last figures stay and say from when they are, and the others go on`, list([...first, ...bad]));
 });
 part('When feeds are silent', async (ok, open) => {
   const w = world(DAY_A);
@@ -387,8 +410,8 @@ part('When feeds are silent', async (ok, open) => {
   ok(text.every((t) => t === `${D} ${PHRASES.wait}`), 'while nothing has answered yet it says so, and not that something is silent', text.join(' ; '));
   answer(); w.hold = null;
   const first = await settled(page, w);
-  w.old = hhmm(w.clock); w.dead = new Set(EVERY); w.how = {};
-  await page.clock.setFixedTime((w.clock + 900) * 1000);
+  w.how = {}; // no answer at all, where the feeds alone say that they have none
+  await silence(page, w, EVERY);
   const bad = await settled(page, { ...w, dead: new Set() });
   ok(!first.length && !bad.length, 'once all fall silent the last good figures stay, with the time from which they are', list([...first, ...bad]));
   ok(await page.locator('.degraded-banner[data-kind=degraded]').isVisible(), 'and the site says that they are old');
@@ -503,9 +526,9 @@ part('The moving picture', async (ok, open) => {
 });
 
 part('The day without motion', async (ok, open) => {
-  const w = world(DAY_A), page = await open(w), day = dayOf(w), { angle, turn } = clockOf(day), bad = [];
-  /** The drawing with all that the feeds have in it, once it is another one than that. */
-  const marks = sum(day, (b) => b.tx + 1) + 2 * (w.nodes.clear + w.nodes.onion) + 13 * 240, look = (was) => until(page, ([marks, was]) => {
+  const w = world({ ...DAY_A, late: { names: 2, lists: 6 } }), page = await open(w), day = dayOf(w), { angle, turn } = clockOf(day), bad = [];
+  /** The drawing with all that the feeds have in it, once it is another one than that. Who found a block is thirteen dots round it, and none where nobody has looked yet. */
+  const looked = day.slice(-240).filter((b) => !finder(w, b)[2]).length, marks = sum(day, (b) => b.tx + 1) + 2 * (w.nodes.clear + w.nodes.onion) + 13 * looked, look = (was) => until(page, ([marks, was]) => {
     const c = document.querySelector('.flat.up'), dots = c?.__ops?.filter((o) => o[0] === 'fillRect') ?? [], key = dots.slice(0, 999).map((o) => o[3]).join(), b = document.querySelector('[data-stage] .live');
     return dots.length === marks && key !== was && { key, ops: c.__ops, box: [b.clientWidth, b.clientHeight], at: Object.fromEntries([...document.querySelectorAll('[data-at]')].map((e) => [e.dataset.at, e.style.transform.match(/-?[\d.]+/g).map(Number)])) };
   }, [marks, was]).then((got) => got.jsonValue());
@@ -566,6 +589,14 @@ for (const [who, first, then, inside] of [['the recorder', 'record', 'list', '.t
   await page.evaluate(() => document.activeElement.blur());
   const bad = await settled(page, w);
   ok(before && held && still && !bad.length, `while the keyboard is in ${inside === '.tb1' ? 'the list of blocks' : 'the list of pools'} its rows stay, nothing moves its place, and afterwards they catch up`, list([held ? '' : 'its rows changed', still ? '' : 'something moved', ...bad].filter(Boolean)));
+
+  // a link that was pressed with the mouse has the focus as well, but there nobody is reading
+  const link = page.locator(`${inside} a`).first();
+  await link.scrollIntoViewIfNeeded(); await link.hover(); await page.mouse.down(); await page.mouse.move(1, 1); await page.mouse.up();
+  const on = await link.evaluate((e) => e === document.activeElement);
+  w.known.list = w.known.record = 723;
+  const late = await settled(page, w);
+  ok(on && !late.length, 'and a link that was pressed with the mouse holds nothing back', list([on ? '' : 'the link has no focus', ...late].filter(Boolean)));
 });
 
 part('The drawings', async (ok, open) => {
@@ -590,6 +621,8 @@ part('The drawings', async (ok, open) => {
   const bad = five.filter((i) => !near(kb(room[i][3]), day[i].size, 900) || !near(when(room[i][2]), day[i].t, 60)).map((i) => `block ${day[i].h}: ${Math.round(kb(room[i][3]))} bytes and not ${day[i].size}`);
   if (!near(kb(level('255, 210, 94')), w.net.block_weight_median, 900)) bad.push('the line of what is free');
   ok(room.length === 720 && !bad.length, 'room to grow: 720 blocks, and five of them at their size and minute between the two limits', bad.join('\n     '));
+  const hides = await page.evaluate(() => [...document.querySelectorAll('.cv .on')].filter((e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.tagName !== 'CANVAS'; }).map((e) => e.innerText));
+  ok(!hides.length, 'a block lies over the words in a drawing, and no word over a block', hides.join('\n     '));
 
   /** What the line of the difficulty says at some of its points, read off its two axes. */
   const work = async (at, log) => {
@@ -603,7 +636,8 @@ part('The drawings', async (ok, open) => {
   const told = await page.locator('.work').innerText();
   await page.getByRole('button', { name: 'Last 24 hours' }).click(); await drawAll(page);
   const today = await work(five.map((i) => [i, day[i].t, day[i].d]), false);
-  ok(today[0] === 720 && !today[1].length && told !== (await page.locator('.work').innerText()), 'the last 24 hours: the same for each block of the day', today.join('\n     '));
+  const now = await page.locator('.work').innerText();
+  ok(today[0] === 720 && !today[1].length && told !== now && !now.includes(PHRASES.short), 'the last 24 hours: the same for each block of the day', [...today, now].join('\n     '));
 
   const paid = [0, 1, 2, 3].map((i) => sum(feesOf(w, last), (b) => b.n4[i])), grains = await ops('.cv-fees canvas', 'arc'), per = ['#7fc4ff', '#8cffb8', '#ffd25e', '#ff9a4a'].map((c) => grains.filter((o) => o[1] === c).length), g = grainOf(paid);
   const discs = await page.evaluate(() => [...document.querySelectorAll('.sun canvas')].map((c) => c.__ops.filter((o) => o[0] === 'arc').length));
@@ -634,8 +668,8 @@ part('Who found them', async (ok, open) => {
 });
 
 for (const width of [1440, 390]) part('By hand', async (ok, open) => {
-  const w = world(DAY_A), touch = width < 700, page = await open(w, { width, touch }), bad = await settled(page, w);
-  const groups = [[VIEWS, '.say', ['Payments', 'Size', 'Waiting time']], [['Since 2014', 'Last 24 hours'], '.work']];
+  const w = world(DAY_A), touch = width < 700, page = await open(w, { width, touch, fast: !touch }), bad = await settled(page, w);
+  const groups = [[VIEWS, '.say'], [['Since 2014', 'Last 24 hours'], '.work + span']];
   for (const [names, says] of groups) for (const name of [...names.slice(1), names[0]]) {
     const b = page.getByRole('button', { name, exact: true }), region = page.locator(says), was = await region.innerText();
     if (touch) { await b.tap(); const box = await b.boundingBox(); if (box.height < 24 || box.width < 24) bad.push(`${name} is ${box.width} by ${box.height} px`); } else { await b.focus(); await page.keyboard.press(name.length % 2 ? 'Enter' : 'Space'); }
@@ -652,6 +686,11 @@ for (const width of [1440, 390]) part('By hand', async (ok, open) => {
     await page.keyboard.press('Tab');
   }
   ok(stops > 25 && !missed.length, `the Tab key goes through all ${stops} links and buttons in their order, and shows where it is`, list(missed));
+
+  const work = () => page.locator('.work').innerText(), aloud = () => page.evaluate(() => [...document.querySelectorAll('.v7 [aria-live]')].map((e) => e.textContent).join(' | ')), [told, heard] = [await work(), await aloud()];
+  w.known.list = w.known.record = 721;
+  await until(page, (told) => document.querySelector('.work').innerText !== told, told);
+  ok(heard.includes('Difficulty') && heard === (await aloud()), 'a new block, which changes the text beside the buttons, is not read out', `${await aloud()}\n     and not ${heard}`);
 });
 
 for (const width of [390, 1440, 1760]) part('Letters and room', async (ok, open) => {
@@ -673,6 +712,8 @@ for (const width of [390, 1440, 1760]) part('Letters and room', async (ok, open)
     const out = [], root = document.querySelector('.v7'), main = document.querySelector('main'), all = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), said = new Set();
     for (let n; (n = all.nextNode()); ) { const e = n.parentElement; if (!n.data.trim() || said.has(e) || !e.checkVisibility() || e.closest('.sr-only')) continue; said.add(e); const px = parseFloat(getComputedStyle(e).fontSize), b = e.getBoundingClientRect(); if (px < 12) out.push(`“${n.data.trim().slice(0, 30)}” has ${px} px`); if ((b.right > innerWidth + 0.5 || b.left < -0.5) && !e.closest('.tw, .tags')) out.push(`“${n.data.trim().slice(0, 30)}” goes over the edge`); }
     if (main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) out.push('the page can be pushed sideways');
+    // from 769 px on it is main that scrolls, and nothing round it
+    if (innerWidth > 768) for (let e = main.parentElement; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1) out.push(`${e.className || e.tagName} can be scrolled round the page`);
     return out;
   })));
   ok(new Set(letters.map((t) => t[0])).size === 4 && letters.length > (width < 700 ? 24 : 40) && !bad.length, `${width} px: no letter is under 12 px, over another one or over the edge, in the text and in the drawings`, list([`${letters.length} letters in the drawings`, ...bad]));

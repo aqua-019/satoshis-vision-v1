@@ -41,7 +41,7 @@ export function useReads(newest: { height: number; hash: string } | undefined): 
     // the years are long and can come late; the three that belong to the day come in one step, so that the page moves once
     const years = Promise.resolve(ask("chainrecord", parsePast, old(past, PAST_MS))).then((v) => { setReads((h) => ({ ...h, past: next(h.past, v) })); return v !== null; });
     const named = (due: boolean) => ask("blockattr", parseNames, due);
-    const early = named(!newest || !foundBy(names.value, newest.height, newest.hash).pool || old(names, NAMES_MS));
+    const early = named(!newest || !names.value || !foundBy(names.value, newest.height, newest.hash).pool || old(names, NAMES_MS));
     const [record, fees] = await Promise.all([ask("blockrecord", parseRecord), ask("blockfees", parseFees)]);
     // the recorder can have a block before the list has it: then it comes with its finder
     const who = await (early ?? named(!!record && !names.value?.rows.has(Math.max(...record.map((r) => r.h)))));

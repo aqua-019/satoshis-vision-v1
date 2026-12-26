@@ -28,7 +28,10 @@ import { DASH, cents, coin, cut, dollars, limit, long, many, nano, nf, rate, si,
 import.meta.glob("./stills/index.ts", { eager: true });
 
 const NAMED = 240, LATEST = 10;
+/** The recorder is always some blocks behind the chain. Up to half an hour of them is its own pace; more is a record that has stopped. */
+const BEHIND = 15;
 
+const REST = " The rest of the day is not on our record right now.";
 const SAY = ["Height: payments in the block", "Height: the block’s size", "Height: how long it took"];
 const VIEWS = ["Payments", "Size", "Waiting time"];
 
@@ -49,11 +52,11 @@ function Since({ id, on }: { id: keyof typeof FACTS; on?: boolean }) {
   return <span data-fact={id}>{on ? `${dmy(f.day, true)}, ${f.text}` : `${f.text} since ${dmy(f.day, true)}`}: <Out href={f.href}>{f.at}</Out></span>;
 }
 
-/** The last of these that was not being read: while the keyboard is in a list, its rows stay where they are. */
+/** The last of these that was not being read: while the keyboard is in a list, its rows stay where they are. A link that was pressed with the mouse keeps the focus too, and holds nothing. */
 function useCalm<T>(value: T) {
   const [inside, setInside] = React.useState(false), held = React.useRef(value);
   if (!inside) held.current = value;
-  return [held.current, { onFocus: () => setInside(true), onBlur: (e: React.FocusEvent) => setInside(e.currentTarget.contains(e.relatedTarget)) }] as const;
+  return [held.current, { onFocus: (e: React.FocusEvent) => setInside(e.target.matches(":focus-visible")), onBlur: (e: React.FocusEvent) => setInside(e.currentTarget.contains(e.relatedTarget)) }] as const;
 }
 
 export default function Network() {
@@ -72,7 +75,7 @@ export default function Network() {
   const [view, setView] = React.useState(0);
   const who = reads.names.value, open = nodes?.split.clear ?? 0, hidden = nodes ? nodes.split.tor + nodes.split.i2p : 0;
   // as one word, because an answer about the finders that says the same as the last one is no new picture
-  const hues = React.useMemo(() => day.map((b, i) => (i >= day.length - NAMED && who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")).join(), [day, who]);
+  const hues = React.useMemo(() => day.map((b, i) => (who && i >= day.length - NAMED ? ((f) => (f.open ? "" : hueOf(f.pool)))(foundBy(who, b.h, b.hash)) : "")).join(), [day, who]);
   const picture = React.useMemo((): Picture => ({
     day: day.map((b): Cell => [b.h, b.t, b.size, b.tx, b.wait]), who: hues.split(","),
     busiest: f?.busiest?.h ?? null, longest: f?.longest?.h ?? null,
@@ -89,7 +92,7 @@ export default function Network() {
         <h1 id="page-title" className="t">One day of Monero, <em>block by block.</em></h1>
         <p className="lede">
           {many(f && day.length, "block")} and {many(f && f.tx, "payment")},<br />standing where the clock put them.<br />One grain is {per > 1 ? many(per, "payment") : "one payment"}.
-          {f && f.hours < 20 ? " The rest of the day is not on our record right now." : null}
+          {f?.short ? REST : null}
         </p>
         <Dial box={tags} last={f && f.last} />
         <Marks f={f} nodes={nodes && nodes.split} />
@@ -210,16 +213,16 @@ const RoomToGrow = React.memo(function RoomToGrow({ day, f, free, most, none, re
   );
 });
 
-const MARKS: readonly [Mark, string, string][] = [
+const MARKS: readonly [Mark, string, string?][] = [
   ["proven", "Proven", "The block itself shows it."],
   ["claimed", "Claimed", "The pool says so on its own list."],
-  ["none", "Not known", "No clear claim, and we don’t guess."],
+  ["none", "Not known"],
 ];
 /** The mark and the pool's name, which leads to its own page. */
-function Finder({ found: { mark, pool } }: { found: Found }) {
+function Finder({ found: { mark, pool, open } }: { found: Found }) {
   return (
     <span className={`pk ${mark}`} style={{ "--c": hueOf(pool) } as React.CSSProperties}>
-      <i />{pool ? pool.page ? <a href={pool.page} target="_blank" rel="noopener noreferrer">{pool.name}</a> : pool.name : "Not known"}
+      <i />{pool ? pool.page ? <a href={pool.page} target="_blank" rel="noopener noreferrer">{pool.name}</a> : pool.name : open ? "Not looked at yet" : "Not known"}
       <span className="sr-only">{pool ? `, ${mark}` : ""}</span>
     </span>
   );
@@ -228,7 +231,8 @@ function Finder({ found: { mark, pool } }: { found: Found }) {
 const Finders = React.memo(function Finders({ day, names }: { day: readonly Blk[]; names: Held<Names> }) {
   const n = names.value;
   const all = React.useMemo(() => (n ? shares(day.slice(-NAMED).filter((b) => b.h >= n.from).map((b) => foundBy(n, b.h, b.hash))) : []), [day, n]);
-  const [list, calm] = useCalm(all), blocks = list.reduce((s, p) => s + p.marks.length, 0);
+  const [list, calm] = useCalm(all), blocks = list.reduce((s, p) => s + p.marks.length, 0), open = list.reduce((s, p) => s + p.open, 0);
+  const unknown = n && !n.claims ? "The pools’ lists do not answer right now, and we don’t guess." : `No clear claim, and we don’t guess. Not looked at yet: ${blocks ? nf(open) : DASH}.`;
   return (
     <section className="b two2 rev">
       <div className="pools" {...calm}>
@@ -248,33 +252,34 @@ const Finders = React.memo(function Finders({ day, names }: { day: readonly Blk[
       <div>
         <h2 className="t">Who found <em>the last {blocks > 1 ? nf(blocks) : "blocks"}</em></h2>
         <p className="mut lead">A pool gets its name here only when the block proves it, or when the pool lists the block as its own. The mark shows which.</p>
-        <ul className="mk">{MARKS.map(([m, t, p]) => <li key={m}><i className={m} /><b>{t}</b><p>{p}</p></li>)}</ul>
-        <p className="src more">Every block and its proof is on <a href={R.LIVE_MEMPOOL}>the Mempool page</a>{n && names.silent ? `. Names last read at ${at(names.at)}` : ""}</p>
+        <ul className="mk">{MARKS.map(([m, t, p]) => <li key={m}><i className={m} /><b>{t}</b><p>{p ?? unknown}</p></li>)}</ul>
+        <p className="src more">
+          Every block and its proof is on <a href={R.LIVE_MEMPOOL}>the Mempool page</a>{n && names.silent ? `. Names last read at ${at(names.at)}` : ""}{n?.claims && n.lists.silent ? `. The pools’ lists last read at ${at(n.lists.at)}` : ""}
+        </p>
       </div>
     </section>
   );
 });
 
 const Effort = React.memo(function Effort({ day, f, past, none }: { day: readonly Blk[]; f: Facts | null; past: Held<Point[]>; none: string | null }) {
-  const [years, setYears] = React.useState(true);
+  const [years, setYears] = React.useState(true), [heard, hear] = React.useState("");
   const points = React.useMemo((): readonly Point[] => {
     const own = day.map((b): Point => [b.t, b.difficulty]), all = past.value ?? [], end = all.length ? all[all.length - 1][0] : 0;
     return !years ? own : all.length ? [...all, ...own.slice(-1).filter((p) => p[0] > end)] : all;
   }, [day, past.value, years]);
   const first = past.value?.[0], now = f ? f.last.difficulty : past.value?.[past.value.length - 1][1];
-  const text = years
+  const tell = (all: boolean) => all
     ? `Difficulty is the number of tries a block takes on average. It was ${first ? `${spoken(first[1])} on ${dmy(first[0] * 1e3, true)}` : DASH} and stands at ${now ? spoken(now) : DASH} today. Each line is ten times the one below.`
-    : "It moves a little with every block, so that the next ones keep taking about two minutes.";
+    : `It moves a little with every block, so that the next ones keep taking about two minutes.${f?.short ? REST : ""}`;
+  /** What a button changed is read out, and not the difficulty of each new block. */
+  const show = (all: boolean, name: string) => <button type="button" aria-pressed={years === all} onClick={() => { setYears(all); hear(tell(all)); }}>{name}</button>;
   return (
     <section className="b">
       <div className="sh">
-        <div><h2 className="t">The work behind <em>every block</em></h2><p className="work" aria-live="polite">{text}</p></div>
-        <div className="seg" role="group" aria-label="Time shown">
-          <button type="button" aria-pressed={years} onClick={() => setYears(true)}>Since 2014</button>
-          <button type="button" aria-pressed={!years} onClick={() => setYears(false)}>Last 24 hours</button>
-        </div>
+        <div><h2 className="t">The work behind <em>every block</em></h2><p className="work">{tell(years)}</p><span className="sr-only" aria-live="polite">{heard}</span></div>
+        <div className="seg" role="group" aria-label="Time shown">{show(true, "Since 2014")}{show(false, "Last 24 hours")}</div>
       </div>
-      <Work points={points} years={years} none={points.length > 1 ? null : years ? why(past, false) : none} label={years ? "Mining difficulty since 2014" : "Mining difficulty of each block of the last day"} />
+      <Work points={points} years={years} none={points.length > 1 ? null : years ? why(past, false) : none} label={`Mining difficulty${years ? " since 2014" : ", block by block"}`} />
       <p className="src more"><Since id="asics" on /> · <Since id="randomx" on /></p>
     </section>
   );
@@ -288,14 +293,14 @@ const Cost = React.memo(function Cost({ fees, last, floors, price, priced }: { f
   const n = React.useMemo(() => (rows.length ? LEVELS.map((_, i) => rows.reduce((s, r) => s + r.n[i], 0)) : NOTHING), [rows]);
   const tx = rows.reduce((s, r) => s + r.tx, 0), bytes = tx ? rows.reduce((s, r) => s + r.bytes, 0) / tx : null;
   const level = floors.length === LEVELS.length ? floors : rows.length ? rows[rows.length - 1].floor : [];
-  const xmr = bytes && level.length ? (bytes * level[0]) / 1e12 : null, grain = n.length ? grainOf(n) : 10;
+  const xmr = bytes && level.length ? (bytes * level[0]) / 1e12 : null, grain = n.length ? grainOf(n) : 10, end = rows.length ? rows[rows.length - 1].h : last;
   return (
     <section className="b two2">
       <div>
         <h2 className="t">What a payment <em>costs</em></h2>
         <div className="big">{xmr !== null && price !== null ? cents(xmr * price) : DASH}</div>
         <p className="mut lead">
-          A payment of {bytes ? nf(bytes) : DASH} bytes, the average of the last {rows.length ? many(rows.length, "block") : "blocks"}, at the lowest fee{tx && n[0] * 2 > tx ? ", which is what most of them pay" : ""}. One grain is {GRAIN[grain] ?? many(grain, "payment")}.
+          A payment of {bytes ? nf(bytes) : DASH} bytes, the average of {last - end > BEHIND ? `${many(rows.length, "block")} up to #${nf(end)}` : `the last ${rows.length ? many(rows.length, "block") : "blocks"}`}, at the lowest fee{tx && n[0] * 2 > tx ? ", which is what most of them pay" : ""}. One grain is {GRAIN[grain] ?? many(grain, "payment")}.
         </p>
         <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : dollars(price)} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}{fees.value && fees.silent ? `. Fees last read at ${at(fees.at)}` : ""}</p>
       </div>
@@ -329,7 +334,7 @@ const Open = React.memo(function Open({ nodes, failed }: { nodes: { counts: { se
         </ul>
         <p className="src more">
           List: <Out href={LIST}>monero.fail</Out>, read {read ? `${dmy(read)}, ${at(read)}` : DASH}
-          {nodes?.partial ? ". A part of the list was missing" : ""}{c?.excluded ? `. ${nf(c.excluded)} of its lines could not be read` : ""}
+          {nodes?.partial && !(nodes.split.clear && nodes.split.tor) ? ". A part of the list was missing" : ""}{c?.excluded ? `. ${nf(c.excluded)} of its lines could not be read` : ""}
         </p>
       </div>
     </section>
@@ -352,7 +357,7 @@ const Latest = React.memo(function Latest({ day, names }: { day: readonly Blk[];
                 <td className="num r">{nf(b.tx)}</td>
                 <td className="num r">{size(b.size)}</td>
                 <td className="num r">{b.reward.toFixed(4)} XMR</td>
-                <td><Finder found={foundBy(names, b.h, b.hash)} /></td>
+                <td>{names ? <Finder found={foundBy(names, b.h, b.hash)} /> : DASH}</td>
                 <td className="num r">{hm(b.t * 1e3)}</td>
               </tr>
             ))}
