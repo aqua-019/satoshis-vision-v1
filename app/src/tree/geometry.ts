@@ -72,6 +72,8 @@ export interface Shape {
   /** kind, which one, which of its events, place, birth, end */
   picks: { ty: Uint8Array; ref: Uint16Array; ev: Uint8Array; p: Float32Array; t: Float64Array; te: Float64Array };
   shells: { y: number; t: number; h: number; r: number }[];
+  /** how many grains and how many lines there are up to the end of each of nine parts (./parts.ts) */
+  points: number[]; lines: number[];
 }
 
 /** @param rho how much there is of what only fills, @param pd how many grains stand on the same fibre */
@@ -506,6 +508,6 @@ export function growTree(F: Facts, M: Merges, rho: number, pd: number): Shape {
     commits: commits.map((c) => Float32Array.from(c)), comments: comments.map((c) => Float32Array.from(c)),
     spots: Object.fromEntries(Object.entries(spots).map(([k, v]) => [k, Float32Array.from(v)])) as Shape["spots"],
     picks: { ty: Uint8Array.from(pk.ty), ref: Uint16Array.from(pk.ref), ev: Uint8Array.from(pk.ev), p: Float32Array.from(pk.p), t: Float64Array.from(pk.t), te: Float64Array.from(pk.te) },
-    shells,
+    shells, points: [], lines: [],
   };
 }

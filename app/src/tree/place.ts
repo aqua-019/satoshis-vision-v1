@@ -2,7 +2,9 @@
     itself only when the place is in the page from the start. */
 export function toPlace(hash: string): void {
   const at = hash.length > 1 && hash === location.hash ? document.getElementById(hash.slice(1)) : null;
-  if (!at?.closest(".tree")) return;
+  const page = at?.closest<HTMLElement>(".tree");
+  if (!at || !page) return;
+  page.dataset.whole = ""; // among parts that still wait for their layout no place can be found
   let opened = false;
   for (let fold = at.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) if (!fold.open) opened = fold.open = true;
   if (opened || !at.matches(":target")) at.scrollIntoView();

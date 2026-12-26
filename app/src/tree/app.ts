@@ -1,15 +1,15 @@
 /* What the page can do beyond its words. It stands in a layer of its own over the still, and the page's own markup stays as it
    came. The record and everything that takes long to make is the worker's (./tree.worker.ts). */
 
+import { readReducedMotion } from "../design/useReducedMotion.ts";
+import { startClock } from "./clock.ts";
 import type { Facts, Merges } from "./facts.ts";
 import { logOf, logRows } from "./log.ts";
 import { keyPanel, logPanel, sourcesPanel, topRow, type Panel } from "./panels.ts";
+import { pause } from "./pause.ts";
 import { toPlace } from "./place.ts";
 import type { Words } from "./slots.ts";
 import type { Answer, Answers, Question } from "./tree.worker.ts";
-
-/** Lets the page answer its reader between two pieces of work. */
-const pause = (): Promise<void> => new Promise((go) => setTimeout(go));
 
 /** A question to the worker is a promise of its answer. */
 function askWorker(signal: AbortSignal) {
@@ -33,6 +33,17 @@ function askWorker(signal: AbortSignal) {
   });
 }
 
+/** What the tree is drawn on. There is none where motion is not welcome, where data is saved, and without a graphics card: a
+    tree that the processor draws would take seconds for each frame. */
+function openCanvas(): WebGL2RenderingContext | null {
+  const { connection } = navigator as { connection?: { saveData?: boolean } };
+  if (readReducedMotion() || connection?.saveData) return null;
+  const canvas = document.createElement("canvas");
+  canvas.className = "t-gl";
+  canvas.setAttribute("aria-hidden", "true");
+  return canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !window.__XMR_TREE__ });
+}
+
 export function start(stage: HTMLElement): () => void {
   const gone = new AbortController();
   run(stage, gone.signal).catch((e: unknown) => {
@@ -50,6 +61,7 @@ async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
   let F: Facts, M: Merges;
   try {
     [F, M] = [await ask("facts"), await ask("merges")];
+    await pause();
   } catch (e) {
     // The static page has its words. A reader who came from another page has none yet, and gets them from the static page.
     for (const said of page.querySelectorAll(".t-wait")) said.innerHTML = 'The record could not be read. <a href="/future/tree">Load the page again</a>';
@@ -88,9 +100,10 @@ async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
 
   /* ---------- the panels ---------- */
   const panels: Panel[] = ["key", "log", "src"];
-  layer.innerHTML = topRow(panels) + logPanel() + keyPanel() + sourcesPanel(F, false);
+  layer.innerHTML = `<div class="t-free"></div>${topRow(panels)}${logPanel()}${keyPanel()}${sourcesPanel(F, false)}`;
   stage.append(layer);
-  stage.dataset.app = "still";
+  await pause();
+  page.dataset.app = "still";
   const at = (selector: string): HTMLElement => layer.querySelector<HTMLElement>(selector)!;
   const narrow = (): boolean => stage.clientWidth <= 820;
 
@@ -124,5 +137,32 @@ async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
   if (stage.clientWidth >= 1700) {
     toggle("log", true);
     if (stage.clientHeight >= 900) toggle("key", true);
+  }
+
+  /* ---------- the living tree ---------- */
+  const clock = startClock(F, signal);
+  await pause();
+  const gl = signal.aborted ? null : openCanvas();
+  if (!gl) return;
+  const canvas = gl.canvas as HTMLCanvasElement, life = new AbortController(), end = (): void => life.abort();
+  signal.addEventListener("abort", end);
+  // A lost context does not come back during this visit: the still stands in for it.
+  canvas.addEventListener("webglcontextlost", end);
+  life.signal.addEventListener("abort", () => {
+    if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    canvas.remove();
+    page.dataset.app = "still";
+  });
+  try {
+    await pause();
+    performance.mark("tree:start");
+    const { raiseTree } = await import("./scene.ts");
+    await pause();
+    layer.prepend(canvas);
+    await raiseTree({ gl, stage, clock, F, grow: (rho, pd) => ask("grow", rho, pd), signal: life.signal });
+  } catch (e) {
+    if (life.signal.aborted) return;
+    end();
+    throw e;
   }
 }

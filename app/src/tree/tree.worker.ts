@@ -22,15 +22,23 @@ const answers = {
     const { facts, merges } = await record;
     return mergesTable(facts, merges, year);
   },
+  /** The tree's shape. Its script comes only now, because without a graphics card nobody asks. */
+  grow: async (rho: number, pd: number) => {
+    const [{ facts, merges }, { growTree }, { inParts }] = await Promise.all([record, import("./geometry.ts"), import("./parts.ts")]);
+    return inParts(growTree(facts, merges, rho, pd));
+  },
 };
 export type Answers = { [K in keyof typeof answers]: Awaited<ReturnType<(typeof answers)[K]>> };
 export type Question = [id: number, want: keyof Answers, ...details: number[]];
 export type Answer = [id: number, answer: unknown, failed?: string];
 
+/** The memory of all arrays in an answer, to be handed over and not copied. */
+const memory = (x: unknown): Transferable[] => (ArrayBuffer.isView(x) ? [x.buffer as ArrayBuffer] : x && typeof x === "object" ? Object.values(x).flatMap(memory) : []);
+
 const page = self as unknown as { onmessage: ((e: MessageEvent<Question>) => void) | null; postMessage(answer: Answer, transfer?: Transferable[]): void };
 page.onmessage = ({ data: [id, want, ...details] }) => {
   (answers[want] as (...details: number[]) => Promise<unknown>)(...details).then(
-    (answer) => page.postMessage([id, answer]),
+    (answer) => page.postMessage([id, answer], want === "grow" ? memory(answer) : []),
     (e: unknown) => page.postMessage([id, null, e instanceof Error ? e.message : String(e)]),
   );
 };
