@@ -1579,17 +1579,17 @@ const naming = async (page, log, ...ids) => {
   const all = [...await page.evaluate(() => [JSON.stringify(history.state), document.title, window.name, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]), ...(await steps(page)).map(String), ...log.console.map((c) => c.text), ...log.reqs];
   return all.filter((s) => ids.some((x) => s.toLowerCase().includes(x.slice(0, 16)))).map((s) => s.replace(ORIGIN, ''));
 };
-/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. As long as the dialog of the time before fades out it does not listen. The field is ready when it has the focus and is empty: as it opens it still holds the old words. */
+/** What the map behind `⌘K` puts first in the line under its field for these words, which is then opened with the Enter key. The site listens for its keys once its clock goes, but not as long as the dialog of the time before fades out. */
 const cmdk = async (page, words) => {
   await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent) && !document.querySelector('[role="dialog"]'));
   await page.keyboard.press('Control+k');
-  await page.waitForFunction(() => document.activeElement.matches('[role="dialog"] input') && document.activeElement.value === '');
+  await page.waitForFunction(() => document.activeElement.matches('[role="dialog"] input'));
   await page.locator('[role="dialog"] input').fill(words);
-  const row = await page.waitForFunction(() => { const e = document.querySelector('.cmdk-row.is-sel'); return /^Inspect/.test(e?.querySelector('.cmdk-lb').textContent) && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.querySelector('.cmdk-lb').textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
+  const row = await page.waitForFunction(() => { const e = document.querySelector('[role="dialog"] .ap-more .is-first'); return e && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
   await page.keyboard.press('Enter');
   return row;
 };
-const BLOCK_ROW = (h) => ['a', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}?block=${h}`, `href=${AT}?block=${h}`, `Inspect block #${fI(h)}`], ID_ROW = (x) => ['button', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}`, 'type=button', `Inspect transaction or block ${x.slice(0, 10)}…${x.slice(-6)}`];
+const BLOCK_ROW = (h) => ['a', `href=${AT}?block=${h}`, `Block ${fI(h)} opens in the Mempool`], ID_ROW = (x) => ['button', 'type=button', `Payment or block ${x.slice(0, 8)}… opens in the Mempool, and stays out of the address`];
 /** Where the reader is in the history, and the addresses in it. */
 const walked = (page) => page.evaluate((n) => [navigation.currentEntry.index, ...navigation.entries().map((e) => e.url.slice(n))], ORIGIN.length);
 const LOOKUP = /^\/api\/xmr\/(tx|decoys)\/[0-9a-f]{64}$/;

@@ -44,7 +44,6 @@ import * as React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useMoneroLive } from "@/data/DataContext";
-import { DesignPanel } from "@/design/DesignPanel";
 import { useReducedMotion } from "@/design/useReducedMotion";
 // p3·17: from the LEAF, never from "@/data/releases". NavTop is eager, and
 // releases.ts carries the five curated release notes — importing it here put
@@ -53,19 +52,11 @@ import { SITE_VERSION } from "@/data/siteVersion";
 import { CHAIN_MARKET_CHROME_KEYS, hasData } from "@/data/feed-status";
 import { CHROME_LABEL, chromeDetail, useChromeState, type ChromeState } from "@/design/useOnline";
 import { IA, NAV_IA, sectionForPath, sectionLandingPath, type IaSection } from "@/nav/ia";
-import { usePaletteHotkey } from "@/nav/usePaletteHotkey";
+import { useMapKey } from "@/nav/useMapKey";
 import { preloadRoutePath } from "@/nav/usePrefetch";
 import { R, ROUTES } from "../../scripts/routes.mjs";
 
-// CommandPalette.tsx is React.lazy and imported ONLY here, on first ⌘K — see
-// nav/usePaletteHotkey.ts's header for why the hook that triggers it is
-// eager while this is not. Defining the lazy wrapper at module scope (rather
-// than inside the component) does not by itself fetch anything: React.lazy's
-// factory only runs the first time the resulting component is actually
-// rendered, which only happens once `everOpened` below goes true.
-const LazyCommandPalette = React.lazy(() =>
-  import("@/nav/CommandPalette").then((m) => ({ default: m.CommandPalette })),
-);
+const AllPages = React.lazy(() => import("@/nav/AllPages").then((m) => ({ default: m.AllPages })));
 
 /** D1542 — 150ms to open, 220ms to close. Zeroed under reduced motion (the
  *  delay is UX smoothing tied to motion, not a functional gate — every
@@ -104,19 +95,10 @@ export function NavTop() {
 
   const activeKey = sectionForPath(location.pathname)?.key ?? null;
 
-  // ── ⌘K command palette trigger ──────────────────────────────────────────
-  // usePaletteHotkey (eager, tiny) owns `open`. `everOpened` is this
-  // component's own — the palette chunk must not even be REQUESTED until
-  // the first ⌘K/click, but once it has been, the mounted LazyCommandPalette
-  // stays in the tree (toggling its own `open` prop) rather than being
-  // torn down and re-fetched on every close; V6Modal (which it wraps) is
-  // itself what keeps `[role="dialog"]` absent from the DOM while closed,
-  // so "mounted" here does not mean "a dialog exists" — see verify-discrete.mjs
-  // §3, no dialog before one is opened, which this satisfies through V6Modal's
-  // own present/open split, not through this flag.
-  const palette = usePaletteHotkey();
-  const paletteEverOpened = React.useRef(false);
-  if (palette.open) paletteEverOpened.current = true;
+  // The map stays mounted once it was opened. Its dialog is in the page only while it is open.
+  const [mapOpen, setMapOpen] = useMapKey();
+  const mapWasOpen = React.useRef(false);
+  if (mapOpen) mapWasOpen.current = true;
 
   const topbarRef = React.useRef<HTMLDivElement>(null);
   const navRef = React.useRef<HTMLElement>(null);
@@ -424,8 +406,8 @@ export function NavTop() {
           <button
             type="button"
             className="nav-kbd"
-            onClick={() => palette.setOpen(true)}
-            aria-label="Search and jump to a page"
+            onClick={() => setMapOpen(true)}
+            aria-label="All pages"
           >
             <span className="nav-kbd__key" aria-hidden="true">⌘K</span>
             <span className="nav-kbd__touch" aria-hidden="true">Search</span>
@@ -484,7 +466,6 @@ export function NavTop() {
             BTC <b>{mkt ? `$${Math.round(data.btc).toLocaleString()}` : "—"}</b>
             {chg(data.btcChg)}
           </span>
-          <DesignPanel />
         </div>
 
         <nav className="nav-noscript" aria-label="All pages">
@@ -549,9 +530,9 @@ export function NavTop() {
           and already resolving by the time React would need to paint
           anything in its place, and a visible "loading…" here would be a
           worse first frame than a one-tick-late dialog. */}
-      {paletteEverOpened.current ? (
+      {mapWasOpen.current ? (
         <React.Suspense fallback={null}>
-          <LazyCommandPalette open={palette.open} onClose={() => palette.setOpen(false)} />
+          <AllPages open={mapOpen} onClose={() => setMapOpen(false)} />
         </React.Suspense>
       ) : null}
     </>

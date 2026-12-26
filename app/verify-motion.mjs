@@ -15,7 +15,7 @@
 // Run from app/: `npm run build && (node scripts/serve-dist.mjs &) && node verify-motion.mjs`
 
 import { readFileSync } from 'node:fs';
-import { launch, makeReporter, BASE, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { launch, makeReporter, openMap, BASE, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 
 
 /** Click a real in-app link through the v6.1.6 nav.
@@ -261,12 +261,11 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   R.ok(before === 'classic', `4 · starts on classic (got ${before})`);
 
   await resetCalls(page);
-  const trigger = await page.$('[data-testid="design-panel-trigger"]');
-  if (!trigger) {
-    R.ok(false, '4 · the ⌘ DESIGN trigger is reachable');
+  const map = await openMap(page).catch(() => null);
+  if (!map) {
+    R.ok(false, '4 · the map with the site\'s colours opens');
   } else {
-    await trigger.click();
-    await page.getByTestId('theme-toggle').getByText(/indigo/i).click({ timeout: 5000 });
+    await map.getByText('Indigo', { exact: true }).click({ timeout: 5000 });
     // Same settle idiom verify-contrast.mjs uses for a theme flip.
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 

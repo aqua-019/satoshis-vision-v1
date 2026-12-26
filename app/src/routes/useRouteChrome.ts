@@ -47,7 +47,7 @@
  *   2. Otherwise, location.hash is present            → do nothing.
  *      SourcesPage.tsx owns that case with its own scrollIntoView; scrolling
  *      to top first would fight it, visibly.
- *   3. Otherwise, the pathname changed                → every target to 0.
+ *   3. Otherwise, the page changed (`pageKey`)        → every target to 0.
  *      This is the new-page case, and the replacement for the two dead
  *      window.scrollTo calls.
  *   4. Otherwise (search-only change)                 → leave the scroll alone.
@@ -80,6 +80,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
+import { pageAt } from "@/nav/ia";
 import { pageOf } from "./shell";
 
 /** [document.scrollingElement, main.main, the mempool page] */
@@ -93,13 +94,20 @@ type Snap = [number, number, number];
 const positions = new Map<string, Snap>();
 const MAX_POSITIONS = 200;
 
-/** The pathname of the last location this hook processed. Module scope so it
+/** The page of the last location this hook processed. Module scope so it
  *  survives any layout remount across sessions/error boundaries. */
-let lastPathname: string | null = null;
+let lastPage: string | null = null;
 
 /** `null` until the first navigation completes — the initial page load must
  *  not steal focus, and must not be mistaken for a route change. */
-let focusedPathname: string | null = null;
+let focusedPage: string | null = null;
+
+/** What tells one page from another: the pathname, and for the protocols, which
+ *  share one, the query with which the list of pages names them. */
+function pageKey({ pathname, search }: { pathname: string; search: string }): string {
+  const page = pageAt(pathname, search);
+  return page?.p.startsWith(`${pathname}?`) ? page.p : pathname;
+}
 
 /** Suppression window for the save listener, in `performance.now()` ms. A
  *  programmatic `scrollTop =` fires a real scroll event; without this, the
@@ -254,6 +262,7 @@ export function useRouteChrome(): void {
   const at = useLocation();
   const location = pageOf(at);
   const key = location.key;
+  const page = pageKey(location);
 
   // ── history.scrollRestoration, once per document ────────────────────────
   React.useEffect(() => {
@@ -283,15 +292,15 @@ export function useRouteChrome(): void {
     } else if (location.hash) {
       // (2) SourcesPage.tsx:57-62 owns the anchor scroll. Stay out of its way.
       decision = "hash";
-    } else if (!taken && lastPathname !== location.pathname) {
+    } else if (!taken && lastPage !== page) {
       decision = "top";
       cancel = restoreSnap([0, 0, 0]);
     } else {
-      // (4) search-only change on the same path, or (0).
+      // (4) search-only change on the same page, or (0).
       decision = "keep";
     }
 
-    lastPathname = location.pathname;
+    lastPage = page;
     if (typeof window !== "undefined") {
       (window as unknown as { __XMR_NAV_DEBUG__?: unknown }).__XMR_NAV_DEBUG__ = {
         decision,
@@ -356,20 +365,19 @@ export function useRouteChrome(): void {
   }, [key]);
 
   // ── focus, after paint ──────────────────────────────────────────────────
-  // Only on a PATHNAME change. A `?v=`/`?p=`/`?range=` change is driven by a
+  // Only on a change of PAGE. A `?range=` or a simulator's `?p=` is driven by a
   // control inside the page — pulling focus out of the control you just
   // clicked and dumping it on <main> would be hostile, and the content it
   // labels has not changed identity. The first page load is skipped too: the
   // browser announces that one itself, and a page that steals focus on load
   // breaks "start reading from the top".
   React.useEffect(() => {
-    const path = location.pathname;
-    if (focusedPathname === null) {
-      focusedPathname = path;
+    if (focusedPage === null) {
+      focusedPage = page;
       return;
     }
-    if (focusedPathname === path) return;
-    focusedPathname = path;
+    if (focusedPage === page) return;
+    focusedPage = page;
 
     const main = document.getElementById("main");
     if (!main) return;
@@ -378,5 +386,5 @@ export function useRouteChrome(): void {
     // preventScroll: the scroll position was already decided above, and
     // focus() would otherwise scroll <main> back into view and undo a restore.
     main.focus({ preventScroll: true });
-  }, [location.pathname]);
+  }, [page]);
 }

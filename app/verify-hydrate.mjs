@@ -20,7 +20,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeReporter, launchChromium, BASE, coldBootOff, throttle, PHONE } from './verify-lib.mjs';
+import { makeReporter, launchChromium, BASE, coldBootOff, openMap, throttle, PHONE } from './verify-lib.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { R as RT } from './scripts/routes.mjs';
 
@@ -565,9 +565,9 @@ try {
       );
     }
 
-    // §1c · Live post-hydration UI theme toggle + Ambient knob + reload persistence
+    // §1c · A colour chosen in the map after hydration, and again after a reload,
     //       + `?tier=mid` override check (proves VisualContext's mount effect +
-    //       setTheme/setAmbient work cleanly with the redundant [theme]/[tier] effects removed).
+    //       setTheme work cleanly with the redundant [theme]/[tier] effects removed).
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
@@ -580,7 +580,6 @@ try {
       await waitBootSettled(page, RT.ABOUT_TERMS);
       await page.evaluate(() => {
         localStorage.setItem('xmri.theme', 'indigo');
-        localStorage.setItem('xmri.ambient', 'calm');
       });
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
@@ -589,23 +588,20 @@ try {
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
       }));
-      await page.locator('[data-testid="design-panel-trigger"]').click();
-      await page.locator('[data-testid="theme-toggle"] input[id$="-phosphor"]').click();
-      await page.locator('#design-panel-ambient-busy').click();
+      await (await openMap(page)).getByText('Phosphor', { exact: true }).click();
+      // the site crossfades to it, so the root names it a frame later
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'phosphor', null, { timeout: 5000 }).catch(() => {});
       const afterToggle = await page.evaluate(() => ({
         theme: document.documentElement.getAttribute('data-theme'),
         lsTheme: localStorage.getItem('xmri.theme'),
-        lsAmbient: localStorage.getItem('xmri.ambient'),
       }));
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
-      await page.locator('[data-testid="design-panel-trigger"]').click();
+      const checked = await (await openMap(page)).getByRole('radio', { name: 'Phosphor' }).isChecked();
       const afterReload = await page.evaluate(() => ({
         mode: window.__XMR_BOOT__?.mode,
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
-        themeChecked: Boolean(document.querySelector('[data-testid="theme-toggle"] input[id$="-phosphor"]:checked')),
-        ambientChecked: Boolean(document.querySelector('#design-panel-ambient-busy:checked')),
       }));
       await ctx.close();
 
@@ -627,20 +623,18 @@ try {
         before.theme === 'indigo' &&
         afterToggle.theme === 'phosphor' &&
         afterToggle.lsTheme === 'phosphor' &&
-        afterToggle.lsAmbient === 'busy' &&
         afterReload.mode === 'hydrate' &&
         afterReload.rec === 0 &&
         afterReload.theme === 'phosphor' &&
-        afterReload.themeChecked &&
-        afterReload.ambientChecked &&
+        checked &&
         tierRes.mode === 'render' &&
         tierRes.tier === 'mid' &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         okUi,
-        `post-hydration UI theme toggle (indigo→phosphor) + Ambient knob (calm→busy) persist across reload, and ?tier=mid stamps data-tier="mid"`,
-        okUi ? '' : JSON.stringify({ before, afterToggle, afterReload, tierRes, errs }),
+        `a colour chosen in the map after hydration (indigo→phosphor) stands after a reload, there too, and ?tier=mid stamps data-tier="mid"`,
+        okUi ? '' : JSON.stringify({ before, afterToggle, checked, afterReload, tierRes, errs }),
       );
     }
   }

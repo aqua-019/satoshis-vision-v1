@@ -1,0 +1,62 @@
+/*
+ * styles-nav.css: the way through the site. The header with its words and their row, the phone's bar, the door at the end of a
+ * page and the foot. The map behind "All pages" has a sheet of its own (nav/all-pages.css), which comes with its script and
+ * takes the colours and the button from here.
+ *
+ * Both stand in the last layer, because they look the same on every page: no rule of a page or a theme for links, fields or
+ * pictures reaches into them.
+ */
+
+@layer utilities {
+  /* A theme changes words and lines. What has a page's own colour (`--c`) or a picture stays as it is. */
+  :root {
+    --n-ink: 245 239 230;
+    --n-tx: #f5efe6;
+    --n-mut: rgb(var(--n-ink) / 0.74);
+    --n-low: rgb(var(--n-ink) / 0.58);
+    --n-line: rgb(var(--n-ink) / 0.13);
+    --n-line2: rgb(var(--n-ink) / 0.24);
+    --n-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  }
+  :root[data-theme="indigo"] {
+    --n-ink: 236 234 246;
+    --n-tx: #eceaf6;
+    --n-mut: rgb(var(--n-ink) / 0.76);
+    --n-low: rgb(var(--n-ink) / 0.6);
+    --n-line: rgb(169 156 245 / 0.24);
+    --n-line2: rgb(169 156 245 / 0.4);
+  }
+  :root[data-theme="phosphor"] {
+    --n-ink: 200 240 200;
+    --n-tx: #c8f0c8;
+    --n-mut: rgb(var(--n-ink) / 0.76);
+    --n-low: rgb(var(--n-ink) / 0.6);
+    --n-line: rgb(51 255 51 / 0.18);
+    --n-line2: rgb(51 255 51 / 0.32);
+  }
+
+  .n-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 10px;
+    background: rgb(8 8 10 / 0.6);
+    box-shadow: inset 0 0 0 1px var(--n-line2);
+    color: var(--n-tx);
+    font: 500 13px/1 var(--f-mono);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .n-btn:hover {
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+  @media (max-width: 900px) {
+    .n-btn {
+      height: 44px;
+    }
+  }
+}

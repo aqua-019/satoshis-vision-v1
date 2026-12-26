@@ -29,6 +29,7 @@ import "./styles.css";
 import "./styles-ambient.css";
 import "./styles-theme.css";
 import "./styles-motion.css";
+import "./styles-nav.css";
 import "./styles-legibility.css";
 
 // v6.0.7 — boot defensively. Every failure path here used to end in a blank

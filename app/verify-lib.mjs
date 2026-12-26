@@ -509,4 +509,12 @@ export async function mockStatus(ctx, { fail = false, ...overrides } = {}) {
  * copied reporter is a second place where "12 passed · 3 fixtured · 1 skipped"
  * could drift into reading as "16 passed". See verify-reporter.mjs's header.
  */
+/** Opens the map behind "All pages" (src/nav/AllPages.tsx) with a press on its button, which the page has once React has taken it over. */
+export async function openMap(page) {
+  await page.getByRole('button', { name: /^All pages/ }).click();
+  const map = page.getByRole('dialog', { name: 'All pages' });
+  await map.waitFor();
+  return map;
+}
+
 export { makeReporter } from './verify-reporter.mjs';

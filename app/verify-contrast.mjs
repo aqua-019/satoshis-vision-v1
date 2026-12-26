@@ -11,7 +11,7 @@
 // engine's actual sRGB output) rather than parsed out of CSS, so the numbers are
 // the ones a user's eye receives.
 
-import { launch, newThemedPage, makeReporter, BASE } from './verify-lib.mjs';
+import { launch, newThemedPage, makeReporter, openMap, BASE } from './verify-lib.mjs';
 
 const R = makeReporter('verify-contrast');
 const { browser, engine } = await launch();
@@ -167,23 +167,12 @@ for (const theme of ['indigo', 'classic', 'phosphor']) {
   // not because the test was wrong. Resist "fixing" it back to 'indigo'.
   R.ok(before.theme === 'classic', `starts on classic (got ${before.theme})`);
 
-  // Both selectors below are testid-based, not positional. HomePage.tsx used
-  // to mount a second <ThemeToggle/> beside its hero CTA row, so a page could
-  // carry two theme controls with identical "Classic"/"Phosphor"/"Indigo"
-  // labels at once and an unscoped text match could bind to the wrong one.
-  // That mount was removed in p4·M2 and the dropdown's is now the only one —
-  // but the testid stays, because the scoping is what makes this gate immune
-  // to a second instance coming back, and this gate runs on /live/markets,
-  // where the Home instance was never in scope anyway.
-  const trigger = await page.$('[data-testid="design-panel-trigger"]');
-  if (!trigger) {
-    R.ok(false, 'the ⌘ DESIGN trigger is reachable at 390px');
+  // The site's colours stand at the foot of the map behind "All pages", and nowhere else (verify-palette §5).
+  const map = await openMap(page).catch(() => null);
+  if (!map) {
+    R.ok(false, 'the map with the site\'s colours opens at 390px');
   } else {
-    await trigger.click();
-    // Scoped to THIS control (the popover's <ThemeToggle/>), not a page-wide
-    // .first() — see the comment above.
-    const target = page.getByTestId('theme-toggle').getByText(/indigo/i);
-    await target.click({ timeout: 5000 }).catch(() => {});
+    await map.getByText('Indigo', { exact: true }).click({ timeout: 5000 }).catch(() => {});
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const after = await sample();
 

@@ -31,18 +31,14 @@ export interface ArtBackgroundProps {
 }
 
 export function ArtBackground({ intensity = "busy", scan = false }: ArtBackgroundProps) {
-  // The user's ⌘ DESIGN → Ambient choice, when set, overrides every page's
-  // own `intensity` prop (see design/VisualContext.tsx); `ambient === null`
-  // means no override, so this page's own prop wins as before.
-  const { ambient, tier } = useVisual();
-  const effectiveIntensity = ambient ?? intensity;
+  const { tier } = useVisual();
   return (
     <>
       <div className="art-grid" />
       {tier === "low" ? null : (
         <ParticleField
-          density={effectiveIntensity === "calm" ? 0.45 : effectiveIntensity === "chaotic" ? 1.6 : 1.0}
-          speed={effectiveIntensity === "chaotic" ? 1.6 : 1.0}
+          density={intensity === "calm" ? 0.45 : intensity === "chaotic" ? 1.6 : 1.0}
+          speed={intensity === "chaotic" ? 1.6 : 1.0}
         />
       )}
       <div className="art-noise" />

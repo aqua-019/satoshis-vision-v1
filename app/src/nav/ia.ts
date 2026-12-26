@@ -40,6 +40,8 @@ export interface IaSection {
 
 const page = (id: string, l: string, p: string, hue: string, line: string): IaItem => ({ id, l, p, hue, line });
 
+// The marks tell the bundler that nothing but the result counts. `ia.ts?words` then holds the search words alone.
+/* @__NO_SIDE_EFFECTS__ */
 function section(key: string, label: string, blurb: string, h: string, pages: IaItem[], nav?: "footer"): IaSection {
   const items = pages
     .filter(({ id }) => id !== "tree") // /future/tree has no route yet. Whoever lands second, -55 or -58, takes this line away.
@@ -93,10 +95,10 @@ export const IA: readonly IaSection[] = [
 ];
 
 /** The five words of the header and of the phone's bar. */
-export const NAV_IA: readonly IaSection[] = IA.filter((s) => s.nav !== "footer");
+export const NAV_IA: readonly IaSection[] = /* @__PURE__ */ IA.filter((s) => s.nav !== "footer");
 
 /** Every page in reading order: the door leads along it. */
-export const PAGES: readonly IaItem[] = IA.flatMap((s) => s.cols.flatMap((c) => c.items));
+export const PAGES: readonly IaItem[] = /* @__PURE__ */ IA.flatMap((s) => s.cols.flatMap((c) => c.items));
 
 /** Home is no page of the line. The mark leads to it, and so does the last door. */
 export const HOME = { l: "Home", p: R.HOME, hue: "#FF8C3B", line: "Back to where the line begins" };

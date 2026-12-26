@@ -80,7 +80,7 @@
  *                               browser counting off-origin requests; p4·05 adds
  *                               /about/site to that list, so the page's claim covers
  *                               the page itself.
- *   · 12 self-hosted woff2      `ls app/public/fonts` → 12.
+ *   · 13 self-hosted woff2      `ls app/public/fonts` → 13.
  *   · prerendered, JS-off       scripts/prerender.mjs + verify-nojs.mjs.
  *   · no tracking code          swept for analytics/gtag/plausible/fathom/
  *                               umami/posthog/segment/mixpanel/sentry/
@@ -398,7 +398,7 @@ export function SitePage() {
             browser counting the requests that actually leave, this page among them.
           </Claim>
 
-          <Claim head="Even the fonts are local" mech="app/public/fonts — 12 files, no CDN">
+          <Claim head="Even the fonts are local" mech="app/public/fonts — 13 files, no CDN">
             Typefaces are served from this origin. No font network sees a request for a page you
             opened, because there is no font network in the loop.
           </Claim>

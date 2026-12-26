@@ -1,6 +1,6 @@
 /**
  * pages/future/V6Modal.tsx — the app's dialog shell: the partner briefs, the
- * thesis briefs, the command palette and the phone's section sheet.
+ * thesis briefs, the map behind "All pages" and the phone's section sheet.
  *
  * Ported from the v6 future.jsx prototype's V6Modal, hardened for
  * accessibility: portal to document.body (`.art` is `overflow:hidden` +
@@ -50,7 +50,9 @@
 import * as React from "react";
 import ReactDOM from "react-dom";
 
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Of a group of radio buttons only the chosen one stands in the tab order. */
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled], [type="radio"]:not(:checked)), [tabindex]:not([tabindex="-1"])';
 
 /** Longest (duration + delay) across an element's computed transition list,
  *  in ms. `transition-duration`/`transition-delay` are comma-separated lists
@@ -135,7 +137,7 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
   React.useEffect(() => {
     if (!open) return;
     priorFocusRef.current = document.activeElement as HTMLElement | null;
-    boxRef.current?.focus();
+    boxRef.current?.focus({ preventScroll: true });
     return () => {
       priorFocusRef.current?.focus();
     };

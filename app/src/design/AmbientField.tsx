@@ -21,7 +21,7 @@ import { byTier } from "./deviceTier";
 import { mulberry32 } from "./prng";
 import { useGovernorScale } from "./useAnimationClock";
 
-const ORB_COUNT = { calm: 10, busy: 30, chaotic: 60 } as const;
+const ORB_COUNT = 30;
 
 // v6.0.8 tier gating — see deviceTier.ts's header for why this exists at
 // all: 43 unconditional compositor layers at the default `busy` was a
@@ -46,7 +46,7 @@ const DUST_COUNT = { high: 2, mid: 1, low: 0 } as const;
 // this is a different consumer (decor, not data) with a different contract,
 // so prng.ts is a separate module rather than reaching across that boundary.
 
-// Fixed, arbitrary seed. Only `count` (from the Ambient knob) varies the
+// Fixed, arbitrary seed. Only `count` (from the device tier) varies the
 // output — the same count always yields the same field.
 const ORB_SEED = 0x0c0ffee;
 
@@ -100,30 +100,21 @@ type OrbCSSVars = React.CSSProperties &
   Partial<Record<"--x" | "--s" | "--d" | "--dl" | "--o" | "--sw" | "--c", string | number>>;
 
 export function AmbientField() {
-  const { ambient, tier } = useVisual();
+  const { tier } = useVisual();
   const reduced = useReducedMotion();
 
-  // AmbientField is global (one mount for the whole app), not per-page, so
-  // it has no "page's own value" to fall back to the way ArtBackground's
-  // `intensity` prop does (§5) — null just means "no user override yet",
-  // so it takes the same default ArtBackground itself defaults to ("busy").
-  const count = ORB_COUNT[ambient ?? "busy"];
-
-  // Tier caps the Ambient knob rather than replacing it: `mid` still honours
-  // calm/busy/chaotic's *relative* ordering, just clamped to 10 so `chaotic`
-  // (60) doesn't reappear through the back door on a mid-tier phone. `low`
-  // drops orbs entirely — the two surviving plates (below) carry the whole
-  // visual on that tier.
-  const orbCount = byTier(tier, { high: count, mid: Math.min(10, count), low: 0 });
+  // `low` drops orbs entirely — the two surviving plates (below) carry the
+  // whole visual on that tier.
+  const orbCount = byTier(tier, { high: ORB_COUNT, mid: 10, low: 0 });
 
   // Under reduced motion, skip the orb spans entirely rather than mounting
-  // (up to 60) elements the CSS is just going to hide via
+  // (up to 30) elements the CSS is just going to hide via
   // `opacity: 0 !important` anyway — cheaper, same visible result.
   const ORBS = React.useMemo(() => (reduced ? [] : seedOrbs(orbCount)), [orbCount, reduced]);
 
   // D0692 — the frame-budget governor, applied to the one count here that is
-  // actually a lever. Orbs run from 0 to 60 animated compositor layers (the
-  // Ambient knob × tier), and they are the cheapest thing in the stack to lose:
+  // actually a lever. Orbs run from 0 to 30 animated compositor layers (by
+  // tier), and they are the cheapest thing in the stack to lose:
   // each is a blurred, semi-transparent blob on a 22–48s rise, so a thinner
   // field reads as "calmer", not as "broken".
   //
@@ -143,7 +134,7 @@ export function AmbientField() {
   // per-tier census (high 8/2/1/1, mid 4/1/0/0, low 2/0/0/0), i.e. another gate
   // owns them as a fixed MOUNT budget. Making them load-dependent would trade a
   // deterministic, reviewable invariant for at most 12 layers, while the orbs
-  // alone are up to 60. If they are ever governed, that census has to become a
+  // alone are up to 30. If they are ever governed, that census has to become a
   // range in the same change, and verify-perf.mjs is not this file's to edit.
   const gov = useGovernorScale();
   const drawnOrbs = Math.round(ORBS.length * gov);

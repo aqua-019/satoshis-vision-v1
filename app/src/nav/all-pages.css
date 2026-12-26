@@ -1,0 +1,254 @@
+/*
+ * nav/all-pages.css: the map behind "All pages". It comes with nav/AllPages.tsx. The colours, `.n-btn` and the reason for the
+ * layer are in styles-nav.css.
+ */
+
+@layer utilities {
+  /* the dialog of the site (pages/future/V6Modal.tsx), as wide as the window */
+  .v6-modal-veil--map {
+    display: block;
+    place-items: normal; /* centred, a block would be as wide as what it holds */
+    padding: 30px 28px 40px;
+    background: rgb(4 4 6 / 0.93);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+    overscroll-behavior: contain;
+  }
+  .v6-modal--map {
+    width: auto;
+    max-width: 1384px;
+    max-height: none;
+    margin: 0 auto;
+    overflow: visible;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .v6-modal--map:focus-visible {
+    outline: none;
+  }
+
+  .ap {
+    color: var(--n-tx);
+    font: 400 14.5px/1.4 var(--f-sans);
+  }
+  .ap :is(h3, p, ul) {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ap-ask {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--n-line2);
+  }
+  .ap-ask input {
+    flex: 1;
+    min-width: 0;
+    padding: 0 2px;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--n-tx);
+    font: italic 500 46px/1.1 var(--f-serif);
+    letter-spacing: -0.015em;
+  }
+  .ap-ask input::placeholder {
+    color: rgb(var(--n-ink) / 0.5);
+    opacity: 1;
+  }
+  .ap-ask:has(input:focus-visible) {
+    border-color: var(--c);
+  }
+
+  .ap-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    margin-top: 16px;
+    color: var(--n-mut);
+  }
+  .ap-more .n-btn {
+    gap: 5px 18px;
+  }
+  .ap-more small {
+    color: var(--n-mut);
+    font: 400 13px/1.3 var(--f-sans);
+  }
+  .ap-more .is-first {
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+
+  .ap-words {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 26px;
+    margin-top: 20px;
+  }
+  .ap-words h3 {
+    color: var(--n-tx);
+    font: italic 500 29px/1.05 var(--f-serif);
+    letter-spacing: 0;
+  }
+  .ap-words section > p {
+    min-height: 37px;
+    margin-top: 5px;
+    color: var(--n-mut);
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+  .ap-words ul {
+    margin-top: 12px;
+    list-style: none;
+  }
+  .ap-words a {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    margin: 0 -6px;
+    padding: 6px;
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .ap-words a:hover {
+    background: rgb(var(--n-ink) / 0.07);
+  }
+  .ap-words img {
+    display: block;
+    width: 62px;
+    height: 44px;
+    border-radius: 8px;
+    background: #111;
+    box-shadow: 0 0 0 1px var(--n-line);
+    object-fit: cover;
+    transition: opacity var(--d-2) linear;
+  }
+  .ap-words :is(b, small) {
+    display: block;
+  }
+  .ap-words b {
+    font: 500 15.5px/1.2 var(--f-sans);
+  }
+  .ap-words small {
+    margin-top: 2px;
+    color: var(--n-mut);
+    font: 400 12.5px/1.3 var(--f-sans);
+  }
+  .ap-words a[aria-current] b {
+    color: var(--c);
+  }
+  .ap-words a[aria-current] img {
+    box-shadow: 0 0 0 2px var(--c);
+  }
+  .ap.is-asked a:not(.is-hit) img {
+    opacity: 0.2;
+  }
+  .ap.is-asked .ap-words a:not(.is-hit) :is(b, small) {
+    color: var(--n-low);
+  }
+  .ap-words a.is-top {
+    background: rgb(var(--n-ink) / 0.1);
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+
+  .ap-colours {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 22px;
+    min-width: 0;
+    margin: 30px 0 0;
+    padding: 18px 0 0;
+    border: 0;
+    border-top: 1px solid var(--n-line);
+  }
+  .ap-colours legend {
+    float: left;
+    padding: 0;
+    font: italic 500 22px/1 var(--f-serif);
+  }
+  .ap-colours label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 4px;
+    cursor: pointer;
+  }
+  .ap-colours input {
+    position: absolute;
+    opacity: 0;
+  }
+  .ap-colours i {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--c);
+    opacity: 0.55;
+  }
+  .ap-colours input:checked + i {
+    opacity: 1;
+    box-shadow:
+      0 0 0 3px #08080a,
+      0 0 0 5px var(--c);
+  }
+  .ap-colours input:focus-visible + i {
+    outline: 2px solid var(--n-tx);
+    outline-offset: 6px;
+  }
+  .ap-colours span {
+    margin-left: auto;
+    color: var(--n-mut);
+    font-size: 13.5px;
+  }
+
+  @media (max-width: 1180px) {
+    .ap-words {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 900px) {
+    .v6-modal-veil--map {
+      padding: 14px 16px 40px;
+    }
+    .ap-more {
+      min-height: 44px;
+    }
+    .ap-more .n-btn {
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 44px;
+      padding-block: 8px;
+      white-space: normal;
+    }
+    .ap-ask input {
+      min-height: 44px;
+      font-size: 34px;
+    }
+    .ap-words {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 30px;
+    }
+    .ap-words section > p {
+      min-height: 0;
+    }
+    .ap-words a {
+      padding: 7px 6px;
+    }
+    .ap.is-asked .ap-words :is(a:not(.is-hit), section:not(:has(.is-hit))) {
+      display: none;
+    }
+    .ap-colours label {
+      padding: 12px 4px;
+    }
+    .ap-colours span {
+      margin-left: 0;
+    }
+  }
+}

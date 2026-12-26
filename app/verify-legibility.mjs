@@ -98,12 +98,16 @@ const stylesPath = "src/styles.css";
 // they match on the document root and read like they belong at top level, so
 // an unlayered rule there would outrank every layered rule in the app.
 const motionPath = "src/styles-motion.css";
+const navPath = "src/styles-nav.css";
+const mapPath = "src/nav/all-pages.css";
 
 const legSrc = read(legPath);
 const themeSrc = read(themePath);
 const ambSrc = read(ambPath);
 const stylesSrc = read(stylesPath);
 const motionSrc = read(motionPath);
+const navSrc = read(navPath);
+const mapSrc = read(mapPath);
 
 let failed = false;
 const checks = [];
@@ -575,6 +579,8 @@ for (const [label, src, path] of [
     [themePath, themeSrc],
     [ambPath, ambSrc],
     [motionPath, motionSrc],
+    [navPath, navSrc],
+    [mapPath, mapSrc],
   ];
 
   const occurrences = [];
