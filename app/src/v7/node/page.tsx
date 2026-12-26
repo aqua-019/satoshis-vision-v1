@@ -15,16 +15,17 @@ import { Late } from "./late";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
-const MODES = ["Full node", "Pruned node", "Play the first sync"];
+/** What the tower shows, and what is said about it. */
+const MODES = [["Full node", "One dot is 100 blocks, one floor is a year."], ["Pruned node", "A pruned node keeps one part in eight whole, and the newest blocks."], ["Play the first sync", "A first sync fetches and checks every block, oldest first."]];
 
 /** One element for good: a new one would be a change, and the sections cannot take one before their script is there. */
 const Below = lazyWithRetry("node-below", () => import("./below"));
 const BELOW = <Late id="node"><Below /></Late>;
 
-/** Where a still shows a place: from its middle, in its own pixels. */
-function onStill(at: string, pose?: Pose): [number, number] {
+/** Where a still shows a place: from its middle, in its own pixels. Nowhere, if that year began after it was taken. */
+function onStill(at: string, pose?: Pose): number[] {
   const M = pose?.M, p = pose?.places?.[at];
-  if (!M || !p) return [0, 0];
+  if (!M || !p) return [];
   const on = (k: number) => M[k] * p[0] + M[k + 4] * p[1] + M[k + 8] * p[2] + M[k + 12];
   return [Math.round(((on(0) / on(3)) * pose.w) / 2), Math.round(((-on(1) / on(3)) * pose.h) / 2)];
 }
@@ -51,7 +52,6 @@ export default function Node() {
       if (s) (li as HTMLElement).style.transform = `translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px)`;
     }
   };
-  const resting = moves ? "" : " The picture stays still on this device.";
 
   return (
     <>
@@ -74,16 +74,13 @@ export default function Node() {
         </ol>
         <div className="dock">
           <div className="seg" role="group" aria-label="What the tower shows">
-            {MODES.map((name, m) => <button key={name} type="button" aria-pressed={mode === m} onClick={() => show(m)}>{name}</button>)}
+            {MODES.map(([name], m) => <button key={name} type="button" aria-pressed={mode === m} onClick={() => show(m)}>{name}</button>)}
           </div>
           <a className="btn" href="#ways">Pick a way in ↓</a>
           <div className="says">
             {mode === 2 ? <span className="chip model">Model</span> : null}
-            <p role="status">
-              {mode === 0 ? "One dot is 100 blocks, one floor is a year."
-                : mode === 1 ? `A pruned node keeps one part in eight whole, and the newest blocks.${resting || " They stay bright."}`
-                : `A first sync fetches and checks every block, oldest first.${resting}`}
-            </p>
+            <p role="status">{MODES[mode][1]}{!mode ? "" : !moves ? " The picture stands still." : mode === 1 ? " They stay bright." : ""}</p>
+            {MODES.slice(1).map(([name, says]) => <p key={name} className="unpressed">{says}</p>)}
             {mode === 2 && moves ? <span className="num" ref={count} /> : null}
           </div>
         </div>

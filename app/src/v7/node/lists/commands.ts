@@ -10,7 +10,7 @@ export interface Command {
   /** Where it was read. */
   from: string;
   /** The word in it that the reader replaces, or that a live figure does. */
-  own?: "VERSION" | "YOUR_ADDRESS" | "YOUR_WALLET_ADDRESS" | "192.168.1.10";
+  own?: "VERSION" | "/YOUR_DRIVE" | "YOUR_ADDRESS" | "YOUR_WALLET_ADDRESS" | "192.168.1.10";
   /** A line of a file, and not of a terminal. */
   file?: true;
   /** Why it runs as root. */
@@ -26,6 +26,8 @@ const BUILD = "https://github.com/monero-project/monero#compiling-monero-from-so
 const NETWORKS = "https://github.com/monero-project/monero/blob/master/docs/ANONYMITY_NETWORKS.md";
 const DOCKER = "Docker takes orders from root only";
 const TOR = "the file belongs to Tor";
+/** A pruned node that keeps to itself: no port at the router, and answers for this machine only. */
+const PRUNED = "--prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach";
 
 export const COMMANDS = {
   // Docker. The image has a signature: the name in it is the workflow that builds it.
@@ -44,19 +46,21 @@ export const COMMANDS = {
   piList: { run: "wget https://www.getmonero.org/downloads/hashes.txt https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc", from: GUIDE },
   piCheck: { run: `gpg --import binaryfate.asc && gpg --decrypt hashes.txt | grep "$(sha256sum linuxarm8 | cut -d ' ' -f 1)"`, from: GUIDE },
   piOpen: { run: "tar xf linuxarm8 && cd monero-*", from: "https://www.getmonero.org/downloads/" },
-  piRun: { run: "./monerod --prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach", from: "https://github.com/monero-project/monero#on-the-raspberry-pi" },
+  piRun: { run: `./monerod --data-dir=/YOUR_DRIVE/monero ${PRUNED}`, from: "https://github.com/monero-project/monero#on-the-raspberry-pi", own: "/YOUR_DRIVE" },
 
-  // From source
+  // From source. The keys come in before the checkout: a released version lacks those of some who sign.
   sourceGet: { run: "git clone --recursive https://github.com/monero-project/monero", from: BUILD, check: "sourceCheck" },
-  sourceTag: { run: "cd monero && git checkout vVERSION && git submodule update --init --force", from: BUILD, own: "VERSION" },
-  sourceCheck: { run: "gpg --import utils/gpg_keys/*.asc && git verify-tag vVERSION", from: "https://github.com/monero-project/monero/tree/master/utils/gpg_keys", own: "VERSION" },
+  sourceCheck: { run: "cd monero && gpg --import utils/gpg_keys/*.asc && git verify-tag vVERSION", from: "https://github.com/monero-project/monero/tree/master/utils/gpg_keys", own: "VERSION" },
+  sourceTag: { run: "git checkout vVERSION && git submodule update --init --force", from: BUILD, own: "VERSION" },
   sourceMake: { run: "make -j$(nproc)", from: BUILD },
+  sourceRun: { run: `cd build/*/*vVERSION*/release/bin && ./monerod ${PRUNED}`, from: "https://github.com/monero-project/monero/blob/master/Makefile", own: "VERSION" },
 
   // Behind Tor and I2P
   onionDir: { run: "HiddenServiceDir /var/lib/tor/monero", from: NETWORKS, file: true },
   onionPort: { run: "HiddenServicePort 18084 127.0.0.1:18084", from: NETWORKS, file: true },
   onionStart: { run: "sudo systemctl restart tor", from: NETWORKS, root: "Tor belongs to the system" },
   onionName: { run: "sudo cat /var/lib/tor/monero/hostname", from: NETWORKS, root: TOR },
+  stop: { run: "./monerod exit", from: "https://github.com/monero-project/monero/blob/master/src/daemon/command_server.cpp" },
   outTor: { run: "tx-proxy=tor,127.0.0.1:9050,16", from: NETWORKS, file: true },
   outI2p: { run: "tx-proxy=i2p,127.0.0.1:4447,16", from: NETWORKS, file: true },
   inTor: { run: "anonymous-inbound=YOUR_ADDRESS.onion:18084,127.0.0.1:18084,16", from: NETWORKS, own: "YOUR_ADDRESS", file: true },

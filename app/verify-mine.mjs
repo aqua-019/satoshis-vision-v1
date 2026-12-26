@@ -47,15 +47,16 @@ const RUN = {
   phoneBuild: 'cmake .. -DWITH_HWLOC=OFF && make -j$(nproc)',
   phoneMiner: './xmrig -o 192.168.1.10:3333',
 };
-/** Where each of them stands, in the order in which somebody types them. */
-const ON = {
-  windows: ['winNode', 'winPool', 'winMiner'],
-  linux: ['pages', 'node', 'pool', 'miner', 'log'],
-  macos: ['macNeeds', 'macGet', 'macCheck', 'macBuild', 'node', 'pool', 'miner'],
-  android: ['phoneNeeds', 'phoneGet', 'phoneCheck', 'phoneBuild', 'phoneMiner'],
+/** The terminal of each system: its title, and its steps and lines in the order in which somebody types them. */
+const TERMS = {
+  windows: ['Command prompt', '1 · Your node', 'winNode', '2 · P2Pool, once the node is synced', 'winPool', '3 · The miner', 'winMiner'],
+  linux: ['Terminal', '1 · Large pages for all three', 'pages', '2 · Your node', 'node', '3 · P2Pool, once the node is synced', 'pool', '4 · The miner', 'miner', '5 · A quiet answer here is a good one', 'log'],
+  macos: ['Terminal', '1 · What the build needs', 'macNeeds', '2 · Get P2Pool', 'macGet', '3 · See which commit you have', 'macCheck', '4 · Build it', 'macBuild', '5 · Your node', 'node', '6 · P2Pool, once the node is synced', 'pool', '7 · The miner', 'miner'],
+  android: ['Termux', '1 · What the build needs', 'phoneNeeds', '2 · Get the miner', 'phoneGet', '3 · Check who signed it', 'phoneCheck', '4 · Build it', 'phoneBuild', '5 · Point it at a P2Pool you run at home', 'phoneMiner'],
 };
 /** The flags, ports and names that stand in the sentences. */
-const CODE = ['--no-zmq', '--out-peers 8 --in-peers 16', '--rpc-port 18089', '--zmq-pub=tcp://0.0.0.0:18083', '-p 127.0.0.1:18083:18083', '192.168.1.10', '9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409', 'Get-FileHash', 'Monero', 'YOUR_WALLET_ADDRESS', 'sha256sum', 'shasum -a 256'];
+const KEY = '9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409';
+const CODE = ['--no-zmq', '--out-peers 8 --in-peers 16', '--rpc-port 18089', '--zmq-pub=tcp://0.0.0.0:18083', '-p 127.0.0.1:18083:18083', '192.168.1.10', KEY, 'Get-FileHash', 'Monero', 'YOUR_WALLET_ADDRESS', 'cmd', 'sha256sum', 'shasum -a 256'];
 
 const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
 R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
@@ -90,30 +91,38 @@ for (const [rule, broken] of Object.entries(RULES)) {
 }
 
 const READ = '2026-12-26', RANDOMX = 'https://github.com/tevador/RandomX', P2POOL = 'https://github.com/SChernykh/p2pool', XMRIG = 'https://github.com/xmrig/xmrig';
-const WAYS = P2POOL + '#pool-mining-vs-solo-mining-vs-p2pool-mining';
+const NOTES = [RANDOMX + '#readme', 'RandomX’s own notes'], WAYS = [P2POOL + '#pool-mining-vs-solo-mining-vs-p2pool-mining', 'P2Pool’s comparison'], STEPS = [P2POOL + '#mining-on-gnulinux', 'P2Pool’s own steps'];
+/** Each fact: its day, its source, what the link is called, and what it says. */
 const KNOWN = {
-  memory: [READ, RANDOMX + '#readme'],
-  light: [READ, RANDOMX + '#readme'],
-  cache: [READ, RANDOMX + '#readme'],
-  speeds: [READ, RANDOMX + '#cpu-performance'],
-  pool: [READ, WAYS],
-  alone: [READ, WAYS],
-  p2pool: [READ, WAYS],
-  sixHours: [READ, WAYS],
-  tips: [READ, P2POOL + '#general-considerations'],
-  firstSync: [READ, P2POOL + '#mining-on-gnulinux'],
-  upload: [READ, P2POOL + '#mining-on-gnulinux'],
-  unsigned: [READ, P2POOL + '/commits/master'],
-  termux: [READ, 'https://github.com/termux/termux-app#installation'],
-  key: [READ, XMRIG + '/blob/master/doc/gpg_keys/xmrig.asc'],
-  superbrain: [READ, '/operate/superstress'],
-  tail: [READ, 'https://www.getmonero.org/resources/moneropedia/tail-emission.html'],
-  since: ['2019-11-30', 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
-  reviews: ['2019-08', RANDOMX + '#audits'],
-  donation: [READ, XMRIG + '#donations'],
+  memory: [READ, ...NOTES, '2,080 MiB'],
+  light: [READ, ...NOTES, '256 MiB'],
+  cache: [READ, ...NOTES, '2 MiB'],
+  speeds: [READ, RANDOMX + '#cpu-performance', 'RandomX’s own table', 'how fast four processors are'],
+  pool: [READ, ...WAYS, '0 to 3%, from 0.001 to 0.01 XMR'],
+  alone: [READ, ...WAYS, 'no fee, from 0.6 XMR'],
+  p2pool: [READ, ...WAYS, 'no fee, from about 0.00027 XMR'],
+  sixHours: [READ, ...WAYS, 'shares go unpaid if P2Pool needs more than six hours for a block'],
+  sync: [READ, 'https://github.com/getumbrel/umbrel-apps/blob/master/monero/umbrel-app.yml', 'Umbrel’s Monero app', 'several days'],
+  tips: [READ, P2POOL + '#general-considerations', 'Its authors’ advice', 'a new wallet, and a user account with few rights'],
+  firstSync: [READ, ...STEPS, 'no more than ten minutes'],
+  upload: [READ, ...STEPS, '10 Mbit'],
+  unsigned: [READ, P2POOL + '/commits/master', 'P2Pool’s list of commits', 'P2Pool doesn’t sign its source'],
+  termux: [READ, 'https://github.com/termux/termux-app#installation', 'Termux’s own notes', 'from F-Droid or its own GitHub page, not from Google Play'],
+  key: [READ, XMRIG + '/blob/master/doc/gpg_keys/xmrig.asc', 'XMRig’s key', KEY],
+  superbrain: [READ, '/operate/superstress', 'Superbrain', 'P2Pool and XMRig in one app'],
+  tail: [READ, 'https://www.getmonero.org/resources/moneropedia/tail-emission.html', 'Tail emission', '0.6 XMR'],
+  since: ['2019-11-30', 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades', 'Monero’s upgrades', '30 November 2019'],
+  reviews: ['2019-08', RANDOMX + '#audits', 'The four reviews', 'four outside reviews'],
+  donation: [READ, XMRIG + '#donations', 'XMRig’s notes', '1%'],
 };
-const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link]]));
-R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the day and the source this gate knows`, differ(facts, KNOWN));
+/** Every link that leaves the site: what it is called, and where it goes. The one of `sync` stands in the sentence itself. */
+const LINKS = [
+  ...Object.entries(KNOWN).map(([id, [, to, name, says]]) => [id === 'sync' ? says : name, to]).filter(([, to]) => to[0] !== '/'),
+  ['Monero', 'https://www.getmonero.org/downloads/'], ['P2Pool', P2POOL + '/releases/latest'], ['XMRig', XMRIG + '/releases/latest'],
+  ['P2Pool’s own steps', P2POOL + '#mining-on-windows'], ['Open research', 'https://github.com/monero-project/research-lab/issues'],
+].map(([name, to]) => `${name} → ${to}`);
+const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link, f.of, f.says]]));
+R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the words, the day and the source this gate knows`, differ(facts, KNOWN));
 
 // RandomX's own table, in hashes a second: i9-9900K 5770, Ryzen 7 1700 4100, i7-8550U 1700, i3-3220 510
 R.ok(same(CPUS.map((c) => [c.name, c.rate]), [['Intel i9-9900K', 5770], ['AMD Ryzen 7 1700', 4100], ['Intel i7-8550U', 1700], ['Intel i3-3220', 510]]), 'four processors are as fast as in RandomX’s table', JSON.stringify(CPUS));
@@ -131,18 +140,18 @@ const version = (id, value, on) => ({ id, name: id, value, on, note: '', links: 
 /** Later than any copy of the daily facts that a build can have in it, so the page takes the answer. */
 const checkedAt = new Date((NOW + 86400) * 1000).toISOString();
 /** What the site's server says. What is left out goes unanswered. */
-const answer = ({ difficulty, rewards, price, p2pool, xmrig }) => ({
+const answer = ({ difficulty, size, rewards, price, p2pool, xmrig }) => ({
   ...(difficulty ? {
     '/api/xmr/tip': { height: 3836621, hash: hex('a'), timestamp: NOW - 40 },
-    '/api/xmr/network': { height: 3836622, difficulty, hashrate_ghs: difficulty / 120 / 1e9, target_seconds: 120, major_version: 16, version: '0', database_size: 3e11, synchronized: true, nettype: 'mainnet', adjusted_time: NOW, top_block_hash: hex('a') },
+    '/api/xmr/network': { height: 3836622, difficulty, hashrate_ghs: difficulty / 120 / 1e9, target_seconds: 120, major_version: 16, version: '0', database_size: size, synchronized: true, nettype: 'mainnet', adjusted_time: NOW, top_block_hash: hex('a') },
   } : {}),
   '/api/xmr/blocks': rewards?.map((reward, k) => ({ height: 3836621 - k, hash: hex('abc'[k]), timestamp: NOW - 40 - 120 * k, reward: reward * 1e12, difficulty, block_weight: 9e4, tx_count: 30 })),
   '/api/coingecko': price && { monero: { usd: price, usd_24h_change: 1.2 }, bitcoin: { usd: 9e4, usd_24h_change: 0.4 } },
   '/api/feeds?src=upgrade&part=versions': p2pool && { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt, versions: [version('p2pool', ...p2pool), version('xmrig', ...xmrig)] } },
 });
-const A = { difficulty: 815733328494, rewards: [0.6012, 0.604, 0.6068], price: 412.5, p2pool: ['4.19', '2026-12-01'], xmrig: ['6.27.0', '2026-11-23'] };
+const A = { difficulty: 815733328494, size: 311385128960, rewards: [0.6012, 0.604, 0.6068], price: 412.5, p2pool: ['4.19', '2026-12-01'], xmrig: ['6.27.0', '2026-11-23'] };
 /** Twice the network, other rewards, another price, newer versions. */
-const B = { difficulty: 1.6e12, rewards: [0.7, 0.75, 0.8], price: 88, p2pool: ['5.0.1', '2027-02-03'], xmrig: ['7.1', '2027-03-04'] };
+const B = { difficulty: 1.6e12, size: 342523641856, rewards: [0.7, 0.75, 0.8], price: 88, p2pool: ['5.0.1', '2027-02-03'], xmrig: ['7.1', '2027-03-04'] };
 
 const { browser } = await launchChromium({ gl: true });
 async function open(what, { width = 1440, height = 900, scripts = true, moving = false, touch = false, before } = {}) {
@@ -175,12 +184,12 @@ const SILENT = { network: '—', equals: '—', wait: '—', earns: '—', worth
 
 /** By hand, for each processor: how many the network is, a day's part of 720 blocks in XMR, and in dollars. */
 const WANT = [
-  [A, { network: '6.80 GH/s', p2pool: 'P2Pool 4.19, 1 Dec 2026', xmrig: 'XMRig 6.27.0, 23 Nov 2026' }, [['1,178,000', '0.00037 XMR', '$0.15'], ['1,658,000', '0.00026 XMR', '$0.11'], ['3,999,000', '0.00011 XMR', '$0.04'], ['13,329,000', '0.000033 XMR', '$0.01']]],
-  [B, { network: '13.33 GH/s', p2pool: 'P2Pool 5.0.1, 3 Feb 2027', xmrig: 'XMRig 7.1, 4 Mar 2027' }, [['2,311,000', '0.00023 XMR', '$0.02'], ['3,252,000', '0.00017 XMR', '$0.01'], ['7,843,000', '0.000069 XMR', 'less than a cent'], ['26,144,000', '0.000021 XMR', 'less than a cent']]],
+  [A, { network: '6.80 GH/s', chain: '311 GB', p2pool: 'P2Pool 4.19, 1 Dec 2026', xmrig: 'XMRig 6.27.0, 23 Nov 2026' }, [['1,178,000', '0.00037 XMR', '$0.15'], ['1,658,000', '0.00026 XMR', '$0.11'], ['3,999,000', '0.00011 XMR', '$0.04'], ['13,329,000', '0.000033 XMR', '$0.01']]],
+  [B, { network: '13.33 GH/s', chain: '343 GB', p2pool: 'P2Pool 5.0.1, 3 Feb 2027', xmrig: 'XMRig 7.1, 4 Mar 2027' }, [['2,311,000', '0.00023 XMR', '$0.02'], ['3,252,000', '0.00017 XMR', '$0.01'], ['7,843,000', '0.000069 XMR', 'less than a cent'], ['26,144,000', '0.000021 XMR', 'less than a cent']]],
 ];
 /** The page as it opens: the third processor is picked. */
 const asOpened = (k) => ({ ...WANT[k][1], equals: WANT[k][2][2][0], wait: `${HAND[k][1][2].toFixed(1)} years`, earns: WANT[k][2][2][1], worth: WANT[k][2][2][2] });
-const shown = Object.values(ON).flat().map((k) => RUN[k]);
+const shown = Object.values(TERMS).flat().filter((l) => RUN[l]).map((k) => RUN[k]);
 
 /* ══ §2 · without a script ════════════════════════════════════════════════ */
 for (const width of [390, 1440]) {
@@ -192,7 +201,10 @@ for (const width of [390, 1440]) {
     return {
       titles: document.querySelectorAll('h1#page-title').length,
       hidden: [...at.querySelectorAll('.pin, .way, .way :is(h3, p, li, .ln), section h2, section :is(p, dt, dd):not(.sr-only)')].filter((e) => !visible(e)).map((e) => e.textContent.slice(0, 40)),
-      lines: Object.fromEntries([...at.querySelectorAll('.way')].map((w) => [w.id, [...w.querySelectorAll('.ln code')].filter(visible).map((e) => e.textContent)])),
+      memory: [...at.querySelectorAll('[data-pin=mem] :is(b, p)')].filter(visible).map((e) => e.textContent),
+      terms: Object.fromEntries([...at.querySelectorAll('.way')].map((w) => [w.id, [...w.querySelectorAll('.tb, .ln')].filter(visible).map((e) => (e.querySelector('code') ?? e).textContent)])),
+      unmarked: [...at.querySelectorAll('.ln code')].filter((e) => [...e.querySelectorAll('mark')].map((m) => m.textContent).join() !== (e.textContent.match(/\/YOUR_DRIVE|YOUR_[A-Z_]+|VERSION|192\.168[\d.]+/g) ?? []).join()).map((e) => e.textContent),
+      links: [...at.querySelectorAll('a')].filter((a) => new URL(a.href).origin !== location.origin).map((a) => `${a.textContent.replace(' ↗', '')} → ${a.getAttribute('href')}`),
       code: [...at.querySelectorAll('code')].filter((e) => !e.closest('.term')).map((e) => e.textContent),
       facts: [...at.querySelectorAll('a[data-fact]')].filter(visible).flatMap((a) => a.dataset.fact.split(' ').map((id) => [id, a.getAttribute('href')])),
       warned: visible(warning) && !!(warning.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -202,8 +214,11 @@ for (const width of [390, 1440]) {
     };
   }, ROOT);
   R.ok(seen.titles === 1 && !seen.hidden.length, 'one title, and every pin, system, line and paragraph stands there', JSON.stringify(seen.hidden));
-  const lines = Object.fromEntries(Object.entries(ON).map(([id, all]) => [id, all.map((k) => RUN[k])]));
-  R.ok(!differ(seen.lines, lines), `${shown.length} lines of four systems, each from the list and in its order`, differ(seen.lines, lines));
+  R.ok(same(seen.memory, ['2,080 MiB', 'Every program reads from it at random. One dot is 32 KiB.', '256 MiB', 'Light mode needs an eighth of it and is much slower. It is meant for checking blocks.']), 'and what each of the two modes would say', JSON.stringify(seen.memory));
+  const terms = Object.fromEntries(Object.entries(TERMS).map(([id, all]) => [id, all.map((l) => RUN[l] ?? l)]));
+  R.ok(!differ(seen.terms, terms) && Object.values(RUN).every((run) => shown.includes(run)), `${shown.length} lines of four systems, each from the list, in its terminal and its place`, differ(seen.terms, terms));
+  R.ok(!seen.unmarked.length, 'and what the reader puts his own word for is marked in it', seen.unmarked.join('\n     '));
+  R.ok(same([...new Set(seen.links)].sort(), [...new Set(LINKS)].sort()), `${new Set(LINKS).size} links leave the site, and each goes where its name says`, [...seen.links.filter((l) => !LINKS.includes(l)), ...LINKS.filter((l) => !seen.links.includes(l)).map((l) => 'not there: ' + l)].join('\n     '));
   R.ok(same([...new Set(seen.code)].sort(), CODE), `${CODE.length} flags, ports and names in the sentences are the ones this gate knows`, JSON.stringify(seen.code));
   R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(Object.keys(KNOWN).filter((id) => !seen.facts.some(([had]) => had === id))));
   R.ok(seen.warned, 'the warning that an address is public stands before the first line that asks for one');
@@ -224,7 +239,7 @@ for (const comes of [true, false]) {
   if (comes) {
     // figures have come and a button is pressed while they still wait: either could make React throw their text away
     await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
-    await page.click('text=Light mode');
+    await page.click('.dock >> text=Light mode');
     await page.waitForSelector('.dock [aria-pressed=true] >> text=Light mode');
     const waiting = [await page.locator(`${ROOT} .ln code`).count(), await open4()];
     free();
@@ -259,7 +274,9 @@ for (const [k, [what, , rows]] of WANT.entries()) {
   R.ok(same(seen, want), 'four processors, each as by hand, and read out', differ(seen, want));
   const words = await text(page);
   R.ok(!BROKEN.test(words) && !page.errors.length, 'and no broken word round them', BROKEN.exec(words)?.[0] ?? page.errors[0]);
-  R.ok(words.match(/H\/s/gi)?.length === 1, 'the network’s is the only speed in the text: how fast a computer is, the table says', `${words.match(/.{0,30}H\/s/gi)}`);
+  // with the systems that are closed at the moment
+  const all = await page.$eval(ROOT, (e) => e.textContent);
+  R.ok(all.match(/H\/s/gi)?.length === 1, 'the network’s is the only speed in the text: how fast a computer is, the table says', `${all.match(/.{0,30}H\/s/gi)}`);
   await page.context().close();
 }
 for (const [what, gone, name] of [
@@ -313,6 +330,23 @@ for (const [what, k, many, most] of [[A, 0, [3999, 13329], 13329], [B, 1, [7843,
   R.ok(said === 'Intel i9-9900K. How large the network is hasn’t come through.', 'and a processor picked meanwhile is read out without a figure', said);
   await page.context().close();
 }
+{
+  let free;
+  const held = new Promise((done) => (free = done));
+  const page = await open(A, { before: (p) => p.route('**/api/xmr/network', async (r) => { await held; await r.fallback(); }) }), said = () => page.$eval('.dr [role=status]', (e) => e.textContent);
+  await page.click('text=Intel i9-9900K');
+  const early = await page.waitForSelector('.dr [role=status]:not(:empty)', { state: 'attached' }).then(said);
+  free();
+  await page.waitForFunction((many) => document.querySelector('[data-live=equals]').textContent === many, WANT[0][2][0][0], { timeout: 15000 }).catch(() => {});
+  R.ok(early.endsWith('hasn’t come through.') && await said() === '' && (await live(page)).equals === WANT[0][2][0][0], 'which is gone as soon as the figures have come', `${early} → ${await said()}`);
+  await page.context().close();
+}
+
+/** The button over the picture has led to the warning: all of it is on the screen, below the site's header, and the heading after it too. */
+const lands = (page) => page.waitForFunction(() => {
+  const box = (e) => e.getBoundingClientRect(), bar = document.querySelector('.topbar'), top = Math.max(0, box(bar).bottom), after = document.querySelector('.warn').closest('section').nextElementSibling.querySelector('h2');
+  return box(document.querySelector('.warn')).top >= top - 1 && box(after).bottom <= innerHeight;
+}, null, { timeout: 5000 }).then(() => true, () => false);
 
 /* ══ §5 · the other controls, by keyboard ═════════════════════════════════ */
 R.group('§5 · by keyboard, with a picture that rests');
@@ -322,15 +356,16 @@ R.group('§5 · by keyboard, with a picture that rests');
   const pin = () => page.$eval('[data-pin=mem] [role=status]', (e) => e.innerText.replace(/\s+/g, ' ')), states = [];
   await page.focus('.dock button');
   for (const go of [['Tab', 'Enter'], ['Shift+Tab', 'Space']]) { for (const k of go) await key(k); states.push([await pressed(page, 'How RandomX runs'), await pin()]); }
-  R.ok(same(states, [['false,true', '256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', '2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out', JSON.stringify(states));
+  const chip = await page.$$eval('.dock .chip.model', (all) => all.map((e) => e.textContent));
+  R.ok(same(chip, ['Model']) && same(states, [['false,true', '256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', '2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out, and the picture is a model', JSON.stringify([chip, states]));
   await key('Tab'); await key('Tab'); await key('Enter');
-  const down = await page.waitForFunction(() => document.querySelector('#start').getBoundingClientRect().top < innerHeight / 2, null, { timeout: 5000 }).then(() => true, () => false);
-  R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the four systems, and the site’s header stays where it is');
+  const down = await lands(page);
+  R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the warning, with the four systems right below, and the site’s header stays where it is');
 
   // every system by its arrow, every line by its button, and what the clipboard holds
   const order = [], copied = [];
   await page.focus('[role=tab][aria-selected=true]');
-  for (const [w, id] of Object.keys(ON).entries()) {
+  for (const [w, id] of Object.keys(TERMS).entries()) {
     if (w) await key('ArrowRight');
     order.push(await page.evaluate(() => { const t = document.activeElement, on = [...document.querySelectorAll('[role=tabpanel]')].filter((e) => e.checkVisibility()); return on.length === 1 && on[0].id === t.getAttribute('aria-controls') && t.getAttribute('aria-selected') === 'true' ? on[0].id : 'none'; }));
     for (const button of await page.locator(`#${id} .cp`).all()) {
@@ -342,7 +377,7 @@ R.group('§5 · by keyboard, with a picture that rests');
     }
     await page.focus('[role=tab][aria-selected=true]');
   }
-  R.ok(same(order, Object.keys(ON)), 'four systems, one at a time', order.join());
+  R.ok(same(order, Object.keys(TERMS)), 'four systems, one at a time', order.join());
   R.ok(same(copied, shown), 'each line is copied as it is shown', copied.filter((s, k) => s !== shown[k]).join('\n     '));
 
   // a browser that does not let the page copy
@@ -354,32 +389,61 @@ R.group('§5 · by keyboard, with a picture that rests');
   await page.context().close();
 }
 
+{
+  const page = await open(A, { height: 800 });
+  const hit = await page.$$eval(`${ROOT} .dock :is(a, button)`, (all) => all.map((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 1)); }));
+  R.ok(same(hit, [true, true, true]), 'the buttons over the picture stand on the first screen of a window 800 px high', JSON.stringify(hit));
+  await page.context().close();
+}
+
 /* ══ §6 · touch, and a picture that moves ═════════════════════════════════ */
 R.group('§6 · by touch, 390 px, with a picture that moves');
 {
   const page = await open(A, { width: 390, height: 844, touch: true, moving: true });
   await settled(page, asOpened(0));
   await page.waitForSelector(`${ROOT} .live canvas.on`, { timeout: 60000 });
-  await page.tap('text=Light mode');
+  await page.tap('.dock >> text=Light mode');
+  await page.tap('text=Start mining');
+  const warned = await lands(page);
   await page.tap('text=Intel i9-9900K');
   await page.tap('#tab-android');
   await page.tap('#android .cp >> nth=2');
   await page.waitForFunction(() => document.querySelector('#android [role=status]').textContent === 'Copied.', null, { timeout: 3000 }).catch(() => {});
   const got = [await page.$eval('[data-pin=mem] b', (e) => e.textContent), (await live(page)).wait, await page.isVisible('#android') && !(await page.isVisible('#windows')), await page.evaluate(() => navigator.clipboard.readText())];
-  R.ok(same(got, ['256 MiB', '4.5 years', true, RUN.phoneCheck]), 'the mode, a processor, a system and its line answer to a finger', JSON.stringify(got));
+  R.ok(warned && same(got, ['256 MiB', '4.5 years', true, RUN.phoneCheck]), 'the mode, the way to the warning, a processor, a system and its line answer to a finger', JSON.stringify([warned, ...got]));
   const small = await page.$$eval(`${ROOT} .cp, ${ROOT} .seg button, ${ROOT} [role=tab]`, (all) => all.filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 32 || r.width < 40).length);
   R.ok(!small && !page.errors.length, 'nothing to hit is too small for one', `${small} are`);
   await page.context().close();
 }
 
+/** What keeps somebody from losing an evening, his coins or his privacy, and what was ruled. */
+const ROUTER = 'For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.';
+const EACH = ['Before you unpack a file, compare its SHA-256 with the one on the page you got it from.', 'The address in the P2Pool line is the one that gets paid.', ROUTER];
+const SAID = {
+  '.needs, .pin, .says': ['2,080 MiB', '256 MiB', '2 MiB'],
+  '.dr': ['on average, mining alone', 'on average, before the power bill', 'the rest from the live feed'],
+  '.three': ['0 to 3%', '0.001 to 0.01 XMR', '0.6 XMR', 'about 0.00027 XMR'],
+  '.duo': ['about every six hours', 'That is no promise for your week.', 'can’t be read from the chain alone'],
+  '.warn': ['On P2Pool, your address is public.', 'So make a new wallet just for mining.', 'What shows is that this address belongs to a miner, and what it was paid.'],
+  '.sh': ['put the address of a wallet made just for mining, the kind that starts with 4, in place of YOUR_WALLET_ADDRESS', 'Your node comes first. It fetches the whole chain, and that can take several days'],
+  '#windows': [...EACH, 'Get-FileHash shows yours', 'Open a command prompt for each step in the folder with P2Pool in it.', 'If its firewall asks, choose Allow.'],
+  '#linux': [...EACH, 'sha256sum shows yours', 'P2Pool’s first sync should take no more than ten minutes. With less than 10 Mbit of upload, use --out-peers 8 --in-peers 16.'],
+  '#macos': [...EACH, 'shasum -a 256 shows yours', 'If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.', 'P2Pool doesn’t sign its source. What you can compare is the commit: step 3 has to print the newest one'],
+  '#android': ['To take part, not to earn. The phone must be 64-bit. Install Termux from F-Droid or its own GitHub page, not from Google Play, and don’t mix the two.', 'Mine on a charger, somewhere cool, for short stretches.', `Go on after step 3 only if it says Good signature with the key ${KEY}.`, 'In place of 192.168.1.10 goes the address of the computer that runs your P2Pool.', 'The address in the P2Pool line on that computer is the one that gets paid.'],
+  '.under': ['Leave out --no-zmq, because P2Pool needs that channel.', 'brings P2Pool and XMRig in one app'],
+  '.half, .pad': ['Every block pays 0.6 XMR and its fees', 'It has done so since 30 November 2019, after four outside reviews that year.', 'XMRig gives 1% of your mining time to its authors', 'An option can raise that. Turning it off takes a change in the source code.'],
+};
+
 /* ══ §7 · what was ruled ══════════════════════════════════════════════════ */
 R.group('§7 · the words that were ruled');
 {
   const page = await open(A, { scripts: false }), words = (await text(page)).toLowerCase();
-  const there = ['On P2Pool, your address is public.', 'So make a new wallet just for mining.', 'on average, mining alone', 'on average, before the power bill', 'That is no promise for your week.', 'An option can raise that. Turning it off takes a change in the source code.', 'because P2Pool needs that channel', 'Leave 3333 closed', '0 to 3%', '0.001 to 0.01 XMR', 'about 0.00027 XMR', 'about every six hours', 'can’t be read from the chain alone', 'the rest from the live feed', 'To take part, not to earn.', ...['memory', 'cache', 'firstSync', 'upload', 'unsigned', 'termux', 'key', 'superbrain', 'tail', 'since', 'reviews', 'donation'].map((k) => FACTS[k].says)];
-  const missing = there.filter((s) => !words.includes(s.toLowerCase()));
-  R.ok(!missing.length, `${there.length} sentences and facts are said`, missing.join(' | '));
-  const gone = /can be turned down|configuration option|randomx 2|guarantee|will earn|you earn|profit|cannot be measured|(share|\d%) of the network|yellow words|each one is complete/.exec(words);
+  const missing = await page.evaluate(([root, said]) => Object.entries(said).flatMap(([at, all]) => {
+    const words = [...document.querySelector(root).querySelectorAll(at)].map((e) => e.textContent).join(' ').toLowerCase();
+    return all.filter((s) => !words.includes(s.toLowerCase())).map((s) => `${at}: ${s}`);
+  }), [ROOT, SAID]);
+  R.ok(!missing.length, `${Object.values(SAID).flat().length} sentences and facts are said, each in its place`, missing.join('\n     '));
+  const gone = /can be turned down|configuration option|randomx 2|guarantee|will earn|you earn|profit|cannot be measured|(share|\d%) of the network|yellow words|each one is complete|(randomx|proof of work)[^.]{0,80}\b(will|guaranteed|forever|always)\b/.exec(words);
   R.ok(!gone, 'and none of those that are wrong, or that promise something', gone?.[0]);
   await page.context().close();
 }

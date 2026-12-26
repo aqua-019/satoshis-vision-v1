@@ -96,15 +96,19 @@ export interface Way { id: string; name: string; sub: string }
  * page as long as no script runs.
  */
 export function Ways({ label, ways, children }: { label: string; ways: readonly Way[]; children: (id: string) => React.ReactNode }) {
-  const [on, setOn] = React.useState(ways[0].id), bar = React.useRef<HTMLDivElement>(null);
-  // an address that names a way opens it
+  const [on, setOn] = React.useState(ways[0].id), bar = React.useRef<HTMLDivElement>(null), asked = React.useRef("");
+  // an address that names a way opens it, and leads there as soon as it stands
   React.useEffect(() => {
-    const asked = location.hash.slice(1);
-    if (!ways.some((w) => w.id === asked)) return;
-    setOn(asked);
-    const f = requestAnimationFrame(() => document.getElementById(asked)?.scrollIntoView());
-    return () => cancelAnimationFrame(f);
+    const to = location.hash.slice(1);
+    if (!ways.some((w) => w.id === to)) return;
+    asked.current = to;
+    setOn(to);
   }, [ways]);
+  React.useEffect(() => {
+    if (asked.current !== on) return;
+    asked.current = "";
+    document.getElementById(on)?.scrollIntoView();
+  });
   const key = (e: React.KeyboardEvent) => {
     const at = ways.findIndex((w) => w.id === on), last = ways.length - 1;
     const to = ({ ArrowRight: at < last ? at + 1 : 0, ArrowLeft: at ? at - 1 : last, Home: 0, End: last, " ": at } as Record<string, number>)[e.key];

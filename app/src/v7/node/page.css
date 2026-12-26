@@ -6,16 +6,22 @@
 .p-node .lede { margin-top: 18px; max-width: 30ch; }
 .p-node [data-pin="top"] { right: 28px; top: 52px; }
 .p-node [data-pin="net"] { left: 28px; bottom: 104px; width: 252px; --pin: #9CC4E8; }
+/* The lowest stage is 760 px high, and the site's header and foot leave less in a window of 800 px. There the row of
+   buttons moves up, so that it stands on the first screen as in the mockup. */
+.p-node .dock { bottom: clamp(22px, 768px + var(--head, 61px) + var(--foot, 28.5px) - 100dvh, 57px); }
 .p-node .says { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--mut); font: 500 12px/1.4 var(--mono); letter-spacing: .02em; }
 
 /* The years beside their floors. As long as the still stands alone, they hang where it shows each floor: --x and --y
-   from its middle in its own pixels, --tx and --ty in the one for tall screens. Then onFrame says where. */
+   from its middle in its own pixels, --tx and --ty in the one for tall screens. Then onFrame says where. Blocks on
+   their way in fly past behind them, so each has a ground of its own. */
 .p-node .ytags { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; container-type: size; }
-.p-node .ytag { position: absolute; left: 0; top: 0; margin-top: -6px; white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); --k: max(100cqw / 1600, 100cqh / 900); transform: translate(calc(50cqw + var(--x) * var(--k)), calc(50cqh + var(--y) * var(--k))); }
+/* a year without a place in the picture waits outside it, and in the list that is read out */
+.p-node .ytag { position: absolute; left: -6px; top: -10px; padding: 4px 6px; border-radius: 6px; background: rgba(5, 5, 6, .74); white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); --k: max(100cqw / 1600, 100cqh / 900); transform: translate(calc(50cqw + var(--x, -9999) * var(--k)), calc(50cqh + var(--y, 0) * var(--k))); }
 .p-node .ytag b { margin-right: 9px; font-weight: 500; color: var(--tx); }
-.p-node .ytag i { margin-left: 4px; padding: 4px 5px; border-radius: 5px; font-style: normal; color: var(--hue); background: rgba(5, 5, 6, .74); }
+.p-node .ytag i { margin-left: 9px; font-style: normal; color: var(--hue); }
+.p-node .pin { z-index: 1; }
 @media (max-aspect-ratio: 1/1) {
-  .p-node .ytag { --k: max(100cqw / 800, 100cqh / 1000); transform: translate(calc(50cqw + var(--tx) * var(--k)), calc(50cqh + var(--ty) * var(--k))); }
+  .p-node .ytag { --k: max(100cqw / 800, 100cqh / 1000); transform: translate(calc(50cqw + var(--tx, -9999) * var(--k)), calc(50cqh + var(--ty, 0) * var(--k))); }
 }
 .p-node .years { padding-top: 16px; }
 .p-node .sh > .chip { justify-self: start; }
@@ -32,6 +38,8 @@
 .p-node .way + .way { margin-top: 14px; }
 .p-node:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way { margin-top: 0; }
 .p-node:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way:not([data-on]) { display: none; }
+/* and so does what the buttons over the picture would say */
+.p-node:is([data-tier]:not([data-boot="dead"]) *) .unpressed { display: none; }
 .p-node .way h3 { font: italic 500 32px/1.05 var(--voice); }
 .p-node .way p { margin-top: 12px; color: var(--mut); }
 .p-node .way .src { margin-top: 16px; color: var(--low); }
@@ -101,8 +109,8 @@
 
 @media (max-width: 900px) {
   .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; container-type: normal; }
-  .p-node .ytag { position: static; margin: 0; white-space: normal; line-height: 1.5; transform: none !important; }
-  .p-node .ytag i { display: block; margin: 0; padding: 0; background: none; }
+  .p-node .ytag { position: static; padding: 0; background: none; white-space: normal; line-height: 1.5; transform: none !important; }
+  .p-node .ytag i { display: block; margin: 0; }
   .p-node .says { flex-basis: 100%; }
   .p-node .way { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px; }
   .p-node .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }

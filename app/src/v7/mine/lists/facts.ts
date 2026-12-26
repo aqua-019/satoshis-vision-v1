@@ -18,6 +18,7 @@ export const FACTS = {
   alone: { says: "no fee, from 0.6 XMR", day: READ, ...WAYS },
   p2pool: { says: "no fee, from about 0.00027 XMR", day: READ, ...WAYS },
   sixHours: { says: "shares go unpaid if P2Pool needs more than six hours for a block", day: READ, ...WAYS },
+  sync: { says: "several days", day: READ, link: "https://github.com/getumbrel/umbrel-apps/blob/master/monero/umbrel-app.yml", of: "Umbrel’s Monero app" },
   tips: { says: "a new wallet, and a user account with few rights", day: READ, link: "https://github.com/SChernykh/p2pool#general-considerations", of: "Its authors’ advice" },
   firstSync: { says: "no more than ten minutes", day: READ, ...STEPS },
   upload: { says: "10 Mbit", day: READ, ...STEPS },

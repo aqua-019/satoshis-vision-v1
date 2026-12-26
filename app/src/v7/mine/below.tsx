@@ -29,6 +29,7 @@ const Ports = () => <li>Nothing here opens your router. For more peers, open por
 
 export default function Below() {
   const live = useMoneroLive(), chain = hasData(live.status.network);
+  const bytes = chain && live.databaseSize > 0 ? live.databaseSize : null;
   const network = chain && live.hashrate > 0 ? live.hashrate : null, difficulty = chain && live.difficulty > 0 ? live.difficulty : null;
   const paid = hasData(live.status.blocks) ? live.blocks.map((b) => b.reward).filter((r) => r > 0) : [];
   const reward = paid.length ? paid.reduce((a, b) => a + b) / paid.length : null, price = hasData(live.status.market) && live.price > 0 ? live.price : null;
@@ -51,6 +52,8 @@ export default function Below() {
       network && reward && `In a day: ${c.earns}, on average.`,
     ].filter(Boolean).join(" "));
   };
+  // what was read out holds for the figures of that moment
+  React.useEffect(() => say(""), [network, difficulty, reward]);
   const box = useDrawing({ dots, most }, (c, w, _h, css) => {
     const k = w / 620, mid = w / 2, edge = Math.min(mid - 8 * k, (mid - 30 * k - 27) / 0.814 - 16 * k);
     // the four discs share one scale, and the largest of them has to fit
@@ -86,10 +89,11 @@ export default function Below() {
           <p>Get the newest P2Pool and XMRig, unpack both into one folder, and put Monero’s programs into a folder named <code>Monero</code> inside it. Run XMRig once as administrator, so that it gets large memory pages.</p>
           <ul>
             <li>Before you unpack a file, compare its SHA-256 with the one on the page you got it from. In PowerShell, <code>Get-FileHash</code> shows yours.</li>
-            <li>Windows may still block files from the internet. Open each program once, choose More info, then Run anyway, and close it again.</li>
+            <li>Windows may still block files from the internet. Open each program once, choose More info, then Run anyway, and close it again. If its firewall asks, choose Allow.</li>
+            <li>Open a command prompt for each step in the folder with P2Pool in it. Typing <code>cmd</code> into its address bar does that.</li>
             <Works /><Paid /><Ports />
           </ul>
-          <p className="src">{MONERO} · {P2POOL} · {XMRIG}</p>
+          <p className="src">{MONERO} · {P2POOL} · {XMRIG} · <Out href="https://github.com/SChernykh/p2pool#mining-on-windows">P2Pool’s own steps</Out></p>
         </div>
         <Term title="Command prompt" lines={[{ step: "1 · Your node" }, { c: C.winNode }, { step: "2 · P2Pool, once the node is synced" }, { c: C.winPool }, { step: "3 · The miner" }, { c: C.winMiner }]} />
       </>
@@ -113,14 +117,15 @@ export default function Below() {
       <>
         <div>
           <h3>macOS</h3>
-          <p>Monero and XMRig come ready-made, and P2Pool is built from source in a few commands. Start each one in its own folder.</p>
+          <p>Monero and XMRig come ready-made. P2Pool is built from source here, in a few commands. Start each one in its own folder.</p>
           <ul>
+            <li>If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.</li>
             <li>{F.unsigned.says}. What you can compare is the commit: step 3 has to print the newest one on its own list.</li>
             <li>Before you unpack a file, compare its SHA-256 with the one on the page you got it from. <code>shasum -a 256</code> shows yours.</li>
             <li>A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.</li>
             <Works /><Paid /><Ports />
           </ul>
-          <Src of={{ unsigned: F.unsigned }}>{MONERO} · {XMRIG} · </Src>
+          <Src of={{ unsigned: F.unsigned }}>{MONERO} · {P2POOL} · {XMRIG} · </Src>
         </div>
         <Term title="Terminal" lines={[{ step: "1 · What the build needs" }, { c: C.macNeeds }, { step: "2 · Get P2Pool" }, { c: C.macGet }, { step: "3 · See which commit you have" }, { c: C.macCheck }, { step: "4 · Build it" }, { c: C.macBuild }, { step: "5 · Your node" }, { c: C.node }, { step: "6 · P2Pool, once the node is synced" }, { c: C.pool }, { step: "7 · The miner" }, { c: C.miner }]} />
       </>
@@ -185,7 +190,7 @@ export default function Below() {
         </div>
       </section>
 
-      <section className="b">
+      <section className="b" id="address">
         <div className="card warn">
           <span className="m">Before you paste an address</span>
           <h2 className="t">On P2Pool, <em>your address is public.</em></h2>
@@ -195,9 +200,13 @@ export default function Below() {
         </div>
       </section>
 
-      <section className="b" id="start">
+      <section className="b">
         <div className="sh">
-          <div><h2 className="t">Start on <em>what you have</em></h2><p>Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put your own address, the kind that starts with 4, in place of <code>YOUR_WALLET_ADDRESS</code>.</p></div>
+          <div>
+            <h2 className="t">Start on <em>what you have</em></h2>
+            <p>Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put the address of a wallet made just for mining, the kind that starts with 4, in place of <code>YOUR_WALLET_ADDRESS</code>.</p>
+            <p>Your node comes first. It fetches the whole chain{bytes ? <>, about <b data-live="chain">{Math.round(bytes / 1e9).toLocaleString("en-US")} GB</b> today</> : null}, and that can take <Out href={F.sync.link} data-fact="sync">{F.sync.says}</Out>. <a href={R.OPERATE_NODE}>Will it fit on your drive?</a></p>
+          </div>
           <p className="news">
             {(["p2pool", "xmrig"] as const).map((id) => { const v = newest(id); return <span key={id} className="chip on" data-live={id}>{id === "xmrig" ? "XMRig" : "P2Pool"} {v ? `${v.value}, ${dmy(Date.parse(v.on), true)}` : "—"}</span>; })}
           </p>

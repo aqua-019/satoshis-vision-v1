@@ -6,7 +6,7 @@ import { Photo } from "@/stage";
 import { dmy, dotg, useDrawing } from "@/stage/draw";
 import { useStanding } from "../standing";
 import { DRIVES, fit, n } from "./chain";
-import { COMMANDS as C } from "./lists/commands";
+import { COMMANDS as C, type Command } from "./lists/commands";
 import { FACTS as F } from "./lists/facts";
 import { Out, Src, Term, Ways } from "./parts";
 
@@ -90,6 +90,7 @@ export default function Below() {
           <p>A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.</p>
           <ul>
             <li>Go on only if the check says <b>Good signature</b> with the key <code>{F.key.says}</code>, and ends with the line of your file.</li>
+            <li>In place of <code>{C.piRun.own}</code> goes the path of your drive, as <code>lsblk</code> shows it.</li>
             <li>Give an external drive enough power. Monero’s own notes name the setting for it.</li>
           </ul>
           <Src of={{ key: F.key, power: F.power }}><Out href="https://www.getmonero.org/downloads/">Downloads</Out> · </Src>
@@ -101,19 +102,20 @@ export default function Below() {
       <>
         <div>
           <h3>From source</h3>
-          <p>Build it yourself. The notes name the packages that your system needs first. When it is done, <code>monerod</code> is in a folder <code>release/bin</code> under <code>build</code>.</p>
+          <p>Build it yourself. The notes name the packages that your system needs first.</p>
           <ul>
+            <li>Go on after step 2 only if it says <b>Good signature</b> with the key <code>{F.signer.says}</code>. Now and then another maintainer signs. Then find that key in Monero’s own list first.</li>
             <li>Give each parallel job {F.jobs.says}, or lower the number.</li>
             <li>{version ? <>These lines build <b data-live="build">{version}</b>, the newest one.</> : <>Put the number of the newest version in the place of <code>VERSION</code>.</>}</li>
           </ul>
-          <Src of={{ jobs: F.jobs }} />
+          <Src of={{ signer: F.signer, jobs: F.jobs }} />
         </div>
-        <Term title="Terminal" lines={[{ step: "1 · Get the source" }, { c: C.sourceGet }, at(C.sourceTag), { step: "2 · Check who signed it" }, at(C.sourceCheck), { step: "3 · Build it" }, { c: C.sourceMake }]} />
+        <Term title="Terminal" lines={[{ step: "1 · Get the source" }, { c: C.sourceGet }, { step: "2 · Check who signed it" }, at(C.sourceCheck), { step: "3 · Build it" }, at(C.sourceTag), { c: C.sourceMake }, { step: "4 · Start your node" }, at(C.sourceRun)]} />
       </>
     ),
   };
   /** A command with the newest version in it, once that is known. */
-  function at(c: typeof C.sourceTag) { return { c, run: version ? c.run.replace(c.own, version) : undefined }; }
+  function at(c: Command & { own: string }) { return { c, run: version ? c.run.replace(c.own, version) : undefined }; }
 
   return (
     <div className="wrap">
@@ -170,7 +172,8 @@ export default function Below() {
             <ol className="st">
               <li>Install <code>tor</code> and <code>i2pd</code>, and let them start with the system. The ports your node uses are open to your own machine only.</li>
               <li>Two lines in Tor’s own file give your node an onion address. Start Tor again and read it.</li>
-              <li>Add three lines to <code>~/.bitmonero/bitmonero.conf</code>, with your own onion address, and start your node again.</li>
+              <li>Add three lines to <code>~/.bitmonero/bitmonero.conf</code>, with your own onion address. Make the folder and the file if they aren’t there.</li>
+              <li>Stop your node in the folder of <code>monerod</code>, and start it as before. A second start alone changes nothing.</li>
               <li>Ask for your onion address through Tor. An empty reply is the right one: your node is there, and it is no website.</li>
             </ol>
           </div>
@@ -182,7 +185,7 @@ export default function Below() {
           </div>
           <div>
             <Term title="~/.bitmonero/bitmonero.conf" lines={[{ c: C.outTor }, { c: C.outI2p }, { c: C.inTor }]} />
-            <Term title="Terminal" lines={[{ c: C.onionAsk }]} />
+            <Term title="Terminal" lines={[{ step: "Stop your node, and start it as before" }, { c: C.stop }, { step: "Then ask for its onion address" }, { c: C.onionAsk }]} />
           </div>
         </div>
         <p className="mut under">This is for a node that runs on the machine itself, as from source or on the Pi. If no other node can be reached that way, your transactions wait. Monero’s own notes still call it experimental.</p>
@@ -194,6 +197,7 @@ export default function Below() {
           <h2 className="t">Is it <em>in step?</em></h2>
           <p className="mut how">Ask it for its height. That is the number of blocks it holds, one more than the number of the newest one. It grows by one about every two minutes.</p>
           <p className="mut how">You need <code>curl</code> and <code>jq</code> for it. The app’s own node, and one that you start without options, answer on port 18081.</p>
+          <p className="mut how">If nothing comes back, start your node once without <code>--detach</code>. It then says what is wrong.</p>
         </div>
         <Term title="Terminal" lines={[{ c: C.ask }, { out: <><b data-live="height">{blocks ?? "—"}</b><br />120<br />"mainnet"</> }]} />
       </section>

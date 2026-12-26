@@ -8,6 +8,9 @@
 .p-mine [data-pin="mem"] { right: 28px; top: 52px; --pin: #6FD8E8; }
 .p-mine [data-pin="hit"] { right: 28px; bottom: 104px; --pin: #FFD98C; }
 .p-mine [data-pin="core"] { left: 28px; bottom: 104px; width: 246px; }
+/* The lowest stage is 760 px high, and the site's header and foot leave less in a window of 800 px. There the row of
+   buttons moves up, so that it stands on the first screen as in the mockup. */
+.p-mine .dock { bottom: clamp(22px, 768px + var(--head, 61px) + var(--foot, 28.5px) - 100dvh, 57px); }
 .p-mine .needs { padding-top: 16px; }
 
 /* you and the network */
@@ -63,6 +66,8 @@
 .p-mine .way + .way { margin-top: 14px; }
 .p-mine:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way { margin-top: 0; }
 .p-mine:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way:not([data-on]) { display: none; }
+/* and so does what the buttons over the picture would say */
+.p-mine:is([data-tier]:not([data-boot="dead"]) *) .unpressed { display: none; }
 .p-mine .way h3 { font: italic 500 32px/1.05 var(--voice); }
 .p-mine .way p { margin-top: 12px; color: var(--mut); }
 .p-mine .way .src { margin-top: 16px; color: var(--low); }

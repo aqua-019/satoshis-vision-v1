@@ -24,6 +24,7 @@ export const FACTS = {
   ring16: { says: NOTES[2022], day: "2022-08-13", link: UPGRADES, of: "Monero’s upgrades" },
   image: { says: "kept by Seth For Privacy, built from Monero’s source, not official", day: READ, link: "https://github.com/sethforprivacy/simple-monerod-docker", of: "Image and its notes" },
   key: { says: "81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92", day: READ, link: "https://www.getmonero.org/resources/user-guides/verification-allos-advanced.html", of: "How to check a download" },
+  signer: { says: "8777 AB8F 778E E894 87A2 F8E7 F4AC A018 3641 E010", day: READ, link: "https://github.com/monero-project/monero/tree/master/utils/gpg_keys", of: "Monero’s list of keys" },
   umbrel: { says: "Monero Node, by deverickapollo", day: READ, link: "https://github.com/deverickapollo/umbrel-monero", of: "The app" },
   umbrelSpace: { says: "about 300 GB", day: READ, link: UMBREL, of: "What it says of itself" },
   power: { says: "a setting for the power of an external drive", day: READ, link: "https://github.com/monero-project/monero#on-the-raspberry-pi", of: "Notes for the Pi" },

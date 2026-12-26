@@ -31,15 +31,17 @@ const RUN = {
   piList: 'wget https://www.getmonero.org/downloads/hashes.txt https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc',
   piCheck: `gpg --import binaryfate.asc && gpg --decrypt hashes.txt | grep "$(sha256sum linuxarm8 | cut -d ' ' -f 1)"`,
   piOpen: 'tar xf linuxarm8 && cd monero-*',
-  piRun: './monerod --prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach',
+  piRun: './monerod --data-dir=/YOUR_DRIVE/monero --prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach',
   sourceGet: 'git clone --recursive https://github.com/monero-project/monero',
-  sourceTag: 'cd monero && git checkout vVERSION && git submodule update --init --force',
-  sourceCheck: 'gpg --import utils/gpg_keys/*.asc && git verify-tag vVERSION',
+  sourceCheck: 'cd monero && gpg --import utils/gpg_keys/*.asc && git verify-tag vVERSION',
+  sourceTag: 'git checkout vVERSION && git submodule update --init --force',
   sourceMake: 'make -j$(nproc)',
+  sourceRun: 'cd build/*/*vVERSION*/release/bin && ./monerod --prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach',
   onionDir: 'HiddenServiceDir /var/lib/tor/monero',
   onionPort: 'HiddenServicePort 18084 127.0.0.1:18084',
   onionStart: 'sudo systemctl restart tor',
   onionName: 'sudo cat /var/lib/tor/monero/hostname',
+  stop: './monerod exit',
   outTor: 'tx-proxy=tor,127.0.0.1:9050,16',
   outI2p: 'tx-proxy=i2p,127.0.0.1:4447,16',
   inTor: 'anonymous-inbound=YOUR_ADDRESS.onion:18084,127.0.0.1:18084,16',
@@ -47,7 +49,8 @@ const RUN = {
   ask: `curl -s http://localhost:18089/get_info | jq '.height, .target, .nettype'`,
 };
 /** The flags, paths and names that stand in the sentences. */
-const CODE = ['--prune-blockchain', '81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92', 'VERSION', 'build', 'curl', 'i2pd', 'jq', 'monerod', 'release/bin', 'tor', '~/.bitmonero/bitmonero.conf'];
+const KEY = '81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92', SIGNER = '8777 AB8F 778E E894 87A2 F8E7 F4AC A018 3641 E010';
+const CODE = ['--detach', '--prune-blockchain', '/YOUR_DRIVE', KEY, SIGNER, 'VERSION', 'curl', 'i2pd', 'jq', 'lsblk', 'monerod', 'tor', '~/.bitmonero/bitmonero.conf'].sort();
 const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
 R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
 
@@ -58,7 +61,7 @@ const RULES = {
     // inside a container that publishes to this machine alone, the node may listen on every address
     const wide = /0\.0\.0\.0|\[::\]/.test(run) && !/^sudo docker run /.test(run);
     const says = /--(public-node|confirm-external-bind|rpc-login)/.exec(run);
-    const upnp = /^(\.\/monerod |sudo docker run )/.test(run) && !/ --no-igd\b/.test(run);
+    const upnp = /(^|&& )\.\/monerod (?!exit$)|^sudo docker run /.test(run) && !/ --no-igd\b/.test(run);
     return open.length ? `publishes ${open}` : wide ? 'listens on every address' : says ? says[0] : upnp ? 'asks the router for a port' : '';
   },
   'none runs as root without need': ({ run, root }) => {
@@ -78,24 +81,33 @@ for (const [rule, broken] of Object.entries(RULES)) {
 }
 
 const READ = '2026-12-26', MONERO = 'https://github.com/monero-project/monero', UMBREL = 'https://github.com/getumbrel/umbrel-apps/blob/master/monero/umbrel-app.yml';
+const GUIDE = 'https://www.getmonero.org/resources/user-guides/verification-allos-advanced.html', UPGRADES = MONERO + '#scheduled-softwarenetwork-upgrades';
+/** Each fact: its day, its source, what the link is called, and what it says. */
 const KNOWN = {
-  years: [READ, '/live/mempool?block=3577876'],
-  twoMinutes: ['2016-03-22', MONERO + '#scheduled-softwarenetwork-upgrades'],
-  randomx: ['2019-11-30', MONERO + '#scheduled-softwarenetwork-upgrades'],
-  ring16: ['2022-08-13', MONERO + '#scheduled-softwarenetwork-upgrades'],
-  image: [READ, 'https://github.com/sethforprivacy/simple-monerod-docker'],
-  key: [READ, 'https://www.getmonero.org/resources/user-guides/verification-allos-advanced.html'],
-  umbrel: [READ, 'https://github.com/deverickapollo/umbrel-monero'],
-  umbrelSpace: [READ, UMBREL],
-  power: [READ, MONERO + '#on-the-raspberry-pi'],
-  jobs: [READ, MONERO + '#compiling-monero-from-source'],
-  pruned: [READ, MONERO + '#pruning'],
-  memory: [READ, 'https://guides.monero.com/docs/tutorials/monero-node'],
-  firstSync: [READ, UMBREL],
-  networks: [READ, MONERO + '/blob/master/docs/ANONYMITY_NETWORKS.md'],
+  years: [READ, '/live/mempool?block=3577876', 'The first block of 2026', 'how many blocks each year has'],
+  twoMinutes: ['2016-03-22', UPGRADES, 'Monero’s upgrades', 'a block every 2 minutes from March'],
+  randomx: ['2019-11-30', UPGRADES, 'Monero’s upgrades', 'RandomX in November'],
+  ring16: ['2022-08-13', UPGRADES, 'Monero’s upgrades', 'ring size 16 in August'],
+  image: [READ, 'https://github.com/sethforprivacy/simple-monerod-docker', 'Image and its notes', 'kept by Seth For Privacy, built from Monero’s source, not official'],
+  key: [READ, GUIDE, 'How to check a download', KEY],
+  signer: [READ, MONERO + '/tree/master/utils/gpg_keys', 'Monero’s list of keys', SIGNER],
+  umbrel: [READ, 'https://github.com/deverickapollo/umbrel-monero', 'The app', 'Monero Node, by deverickapollo'],
+  umbrelSpace: [READ, UMBREL, 'What it says of itself', 'about 300 GB'],
+  power: [READ, MONERO + '#on-the-raspberry-pi', 'Notes for the Pi', 'a setting for the power of an external drive'],
+  jobs: [READ, MONERO + '#compiling-monero-from-source', 'Build notes', 'about 2 GB of memory'],
+  pruned: [READ, MONERO + '#pruning', 'Monero’s own notes', 'how much a full and a pruned chain take'],
+  memory: [READ, 'https://guides.monero.com/docs/tutorials/monero-node', 'Monero’s guide', '2 GB at least, 4 GB is better'],
+  firstSync: [READ, UMBREL, 'Umbrel’s Monero app', 'up to several days'],
+  networks: [READ, MONERO + '/blob/master/docs/ANONYMITY_NETWORKS.md', 'Monero’s notes on Tor and I2P', 'only your own transactions go over Tor or I2P'],
 };
-const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link]]));
-R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the day and the source this gate knows`, differ(facts, KNOWN));
+/** Every link that leaves the site: what it is called, and where it goes. */
+const LINKS = [
+  ...Object.values(KNOWN).map(([, to, name]) => [name, to]).filter(([, to]) => to[0] !== '/'),
+  ['Cosign', 'https://docs.sigstore.dev/cosign/system_config/installation/'], ['Downloads', 'https://www.getmonero.org/downloads/'],
+  ['Signed hashes', 'https://www.getmonero.org/downloads/hashes.txt'], ['How to check them', GUIDE],
+].map(([name, to]) => `${name} → ${to}`);
+const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link, f.of, f.says]]));
+R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the words, the day and the source this gate knows`, differ(facts, KNOWN));
 
 R.ok(same(STARTS, [0, 372369, 892866, 1213861, 1477201, 1738923, 2001315, 2264584, 2527316, 2789763, 3051991, 3315383, 3577876]), 'each year begins with the block read from the chain');
 // 720 blocks a day, and 2028 has a day more
@@ -126,7 +138,7 @@ const A = { height: 3836622, db: 311385128960, monero: '0.18.5.5', on: '2026-12-
 const B = { height: 4220284, db: 342523641856, monero: '0.19.1', on: '2027-02-03', app: '0.19.0.2', full: 330, pruned: 110 };
 
 const { browser } = await launchChromium({ gl: true });
-async function open(what, { width = 1440, height = 900, scripts = true, moving = false, touch = false, before } = {}) {
+async function open(what, { width = 1440, height = 900, to = '', scripts = true, moving = false, touch = false, before } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: scripts, reducedMotion: moving ? 'no-preference' : 'reduce', hasTouch: touch, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage(), says = what ? answer(what) : {};
   page.errors = [];
@@ -136,7 +148,7 @@ async function open(what, { width = 1440, height = 900, scripts = true, moving =
     return body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
   });
   await before?.(page);
-  await page.goto(PAGE, { waitUntil: 'load' });
+  await page.goto(PAGE + to, { waitUntil: 'load' });
   if (scripts) await page.waitForFunction(() => document.documentElement.dataset.boot === 'ok');
   return page;
 }
@@ -163,11 +175,29 @@ const SILENT = {
   ...(had ? { size: `${Math.round(COPY.sizes.full)} GB` } : {}),
 };
 const runs = (v) => Object.values(RUN).map((run) => run.replace('VERSION', v ?? 'VERSION')).sort();
+/** Each terminal: whose lines they are, and its steps and commands in the order in which somebody types them. */
+const TERMS = [
+  ['Terminal', '1 · Check who built the image', 'imageCheck', '2 · Start your node', 'imageRun', '3 · Watch it sync', 'imageLog'],
+  ['What to get', 'Monero GUI from getmonero.org', 'Check the hash against the signed list before you open it'],
+  ['App Store', `Monero Node ${SILENT.app}, by deverickapollo`, 'It asks for about 300 GB and warns that the first sync can take several days'],
+  ['Terminal, on the Pi', '1 · Get Monero, the list of hashes and its key', 'piGet', 'piList', '2 · Check them', 'piCheck', '3 · Start your node', 'piOpen', 'piRun'],
+  ['Terminal', '1 · Get the source', 'sourceGet', '2 · Check who signed it', 'sourceCheck', '3 · Build it', 'sourceTag', 'sourceMake', '4 · Start your node', 'sourceRun'],
+  ['/etc/tor/torrc', 'onionDir', 'onionPort'],
+  ['Terminal', 'onionStart', 'onionName'],
+  ['~/.bitmonero/bitmonero.conf', 'outTor', 'outI2p', 'inTor'],
+  ['Terminal', 'Stop your node, and start it as before', 'stop', 'Then ask for its onion address', 'onionAsk'],
+  ['Terminal', 'ask', '—120"mainnet"'],
+];
+/** The labels beside the tower, but for the year that still runs. */
+const FULL = ['2014 372,369', '2015 520,497', '2016 320,995 a block every 2 minutes from March', '2017 263,340', '2018 261,722', '2019 262,392 RandomX in November', '2020 263,269', '2021 262,732', '2022 262,447 ring size 16 in August', '2023 262,228', '2024 263,392', '2025 262,493'];
 
 const WANT = [
-  [A, { newest: '3,836,621', year: '258,746', monero: 'Monero 0.18.5.5, 7 Dec 2026', app: '0.18.5.6', build: '0.18.5.5', drive: '61% full', size: '311 GB', height: '3836622' }],
-  [B, { newest: '4,220,283', year: 'about 116,808', monero: 'Monero 0.19.1, 3 Feb 2027', app: '0.19.0.2', build: '0.19.1', drive: '67% full', size: '343 GB', height: '4220284' }],
+  [A, { newest: '3,836,621', year: '258,746', monero: 'Monero 0.18.5.5, 7 Dec 2026', app: '0.18.5.6', build: '0.18.5.5', drive: '61% full', size: '311 GB', height: '3836622' }, ['2026 258,746']],
+  [B, { newest: '4,220,283', year: 'about 116,808', monero: 'Monero 0.19.1, 3 Feb 2027', app: '0.19.0.2', build: '0.19.1', drive: '67% full', size: '343 GB', height: '4220284' }, ['2026 about 262,800', '2027 about 262,800', '2028 about 116,808']],
 ];
+
+/** What each button over the picture says about the tower. */
+const SAYS = ['One dot is 100 blocks, one floor is a year.', 'A pruned node keeps one part in eight whole, and the newest blocks.', 'A first sync fetches and checks every block, oldest first.'];
 
 /* ══ §2 · without a script ════════════════════════════════════════════════ */
 for (const width of [390, 1440]) {
@@ -178,17 +208,24 @@ for (const width of [390, 1440]) {
     return {
       titles: document.querySelectorAll('h1#page-title').length,
       hidden: [...at.querySelectorAll('.way, .way :is(h3, p, li, .ln), section h2, section p, .ask li, .st li, .ytag')].filter((e) => !shown(e)).map((e) => e.textContent.slice(0, 40)),
-      code: [...at.querySelectorAll('.ln:not(.out) code')].filter(shown).map((e) => e.textContent),
+      says: [...at.querySelectorAll('.says p')].filter(shown).map((e) => e.textContent),
+      terms: [...at.querySelectorAll('.term')].map((t) => [t.querySelector('.tb').textContent, ...[...t.querySelectorAll('.ln')].filter(shown).map((l) => (l.querySelector('code') ?? l).textContent)]),
+      unmarked: [...at.querySelectorAll('.ln code')].filter((e) => [...e.querySelectorAll('mark')].map((m) => m.textContent).join() !== (e.textContent.match(/\/YOUR_DRIVE|YOUR_[A-Z_]+|VERSION|192\.168[\d.]+/g) ?? []).join()).map((e) => e.textContent),
+      links: [...at.querySelectorAll('a')].filter((a) => new URL(a.href).origin !== location.origin).map((a) => `${a.textContent.replace(' ↗', '')} → ${a.getAttribute('href')}`),
       facts: [...at.querySelectorAll('a[data-fact]')].filter(shown).flatMap((a) => a.dataset.fact.split(' ').map((id) => [id, a.getAttribute('href')])),
       words: [...at.querySelectorAll('code')].filter((e) => !e.closest('.term') && shown(e)).map((e) => e.textContent),
-      years: [...at.querySelectorAll('.ytag')].map((e) => `${e.querySelector('b').textContent} ${e.querySelector('span').textContent}`),
+      years: [...at.querySelectorAll('.ytag')].map((e) => [...e.children].map((c) => c.textContent).join(' ')),
     };
   }, ROOT);
   R.ok(seen.titles === 1 && !seen.hidden.length, 'one title, and every way, line and paragraph stands there', JSON.stringify(seen.hidden));
-  R.ok(same([...seen.code].sort(), runs(inCopy('monero')?.value)), `each of the ${Object.keys(RUN).length} commands stands there once`, `${seen.code.length} are shown`);
+  R.ok(same(seen.says, SAYS), 'and what each button over the picture would say', JSON.stringify(seen.says));
+  const terms = TERMS.map((t) => t.map((l) => RUN[l]?.replace('VERSION', inCopy('monero')?.value ?? 'VERSION') ?? l));
+  R.ok(!differ(seen.terms, terms) && same(TERMS.flat().filter((l) => RUN[l]).sort(), Object.keys(RUN).sort()), `each of the ${Object.keys(RUN).length} commands stands there once, in its terminal and its place`, differ(seen.terms, terms));
+  R.ok(!seen.unmarked.length, 'and what the reader puts his own word for is marked in it', seen.unmarked.join('\n     '));
+  R.ok(same([...new Set(seen.links)].sort(), [...new Set(LINKS)].sort()), `${new Set(LINKS).size} links leave the site, and each goes where its name says`, [...seen.links.filter((l) => !LINKS.includes(l)), ...LINKS.filter((l) => !seen.links.includes(l)).map((l) => 'not there: ' + l)].join('\n     '));
   R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(seen.facts.filter(([id, href]) => href !== KNOWN[id]?.[1])));
   R.ok(same([...new Set(seen.words)].sort(), CODE), `${CODE.length} flags, paths and names in the sentences are the ones this gate knows`, JSON.stringify(seen.words));
-  R.ok(same(seen.years, ['2014 372,369', '2015 520,497', '2016 320,995', '2017 263,340', '2018 261,722', '2019 262,392', '2020 263,269', '2021 262,732', '2022 262,447', '2023 262,228', '2024 263,392', '2025 262,493', '2026 —']), 'the blocks of each full year are there, and the running one waits', JSON.stringify(seen.years));
+  R.ok(same(seen.years, [...FULL, '2026 —']), 'the blocks of each full year are there with what happened in it, and the running one waits', JSON.stringify(seen.years));
   const figures = await live(page), words = await text(page);
   R.ok(!Object.keys({ ...figures, ...SILENT }).some((k) => figures[k] !== SILENT[k]) && !BROKEN.test(words), 'no figure stands there but those of the build’s own copy', differ(figures, SILENT));
   await page.context().close();
@@ -210,7 +247,7 @@ for (const comes of [true, false]) {
     await settled(page, WANT[0][1]);
     await page.click('#tab-pi');
     const kept = await page.evaluate(() => window.__XMR_BOOT__.recoverable.length);
-    R.ok(same(waiting, [26, 1]) && await page.isVisible('#pi') && !kept && !page.errors.length, 'they stand while it is on its way, and answer once it is there', JSON.stringify({ waiting, kept, errors: page.errors }));
+    R.ok(same(waiting, [28, 1]) && await page.isVisible('#pi') && !kept && !page.errors.length, 'they stand while it is on its way, and answer once it is there', JSON.stringify({ waiting, kept, errors: page.errors }));
   } else {
     await page.waitForSelector(`${ROOT} .bare`, { timeout: 20000 }).catch(() => {});
     const words = await text(page).catch(() => '');
@@ -221,12 +258,30 @@ for (const comes of [true, false]) {
 
 /* ══ §3 · the figures ═════════════════════════════════════════════════════ */
 R.group('§3 · every live figure is what the server says');
-for (const [what, want] of WANT) {
+for (const [what, want, last] of WANT) {
   const page = await open(what);
   await settled(page, want);
   const got = await live(page), words = await text(page);
   R.ok(same(got, want), `${Object.keys(want).length} figures at ${want.newest} blocks`, differ(got, want));
   R.ok(!BROKEN.test(words) && !page.errors.length, 'and no broken word round them', BROKEN.exec(words)?.[0] ?? page.errors[0]);
+  // the picture rests here: it shows the tower of the day on which its still was taken, and no year that began later
+  const tags = await page.$$eval(`${ROOT} .ytag`, (all) => all.map((e) => { const r = e.getBoundingClientRect(); return [[...e.children].map((c) => c.textContent).join(' '), r.right > 0 ? Math.round(r.top) : null]; }));
+  R.ok(same(tags.map(([says]) => says), [...FULL, ...last]) && tags.every(([, y], k) => (k < 13 ? !k || y < tags[k - 1][1] : y === null)), `${tags.length} years, those worked out say “about”, and each stands above the one before or is not in the picture`, JSON.stringify(tags));
+  await page.context().close();
+}
+{
+  const page = await open({ ...A, monero: '0.18.5.5; echo x' });
+  await settled(page, { monero: 'Monero 0.18.5.5; echo x, 7 Dec 2026' });
+  const code = await page.$$eval(`${ROOT} .ln:not(.out) code`, (all) => all.map((e) => e.textContent));
+  R.ok((await live(page)).monero.includes('echo') && same(code.sort(), runs(null)), 'nothing but a version gets into a command', JSON.stringify(code.filter((c) => c.includes('echo'))));
+  await page.context().close();
+}
+{
+  const page = await open({ ...A, db: 600e9, full: 600, pruned: 270 });
+  await settled(page, { size: '600 GB' });
+  const says = async (gb) => { await page.click(`[aria-label="Size of the drive"] >> text=${gb}`); return page.$eval('.dr [role=status] .mut', (e) => e.textContent); };
+  const both = [await says('512 GB'), await says('256 GB')];
+  R.ok(both[0].endsWith(' It doesn’t fit on this drive. A pruned node does.') && both[1].endsWith(' It doesn’t fit on this drive.'), 'a pruned node is named only for a drive on which it fits', JSON.stringify(both));
   await page.context().close();
 }
 {
@@ -283,9 +338,9 @@ R.group('§5 · by keyboard, with a picture that rests');
   const says = () => page.$eval('.says [role=status]', (e) => e.textContent), pressed = (group) => page.$$eval(`[aria-label="${group}"] button`, (all) => all.map((e) => e.getAttribute('aria-pressed')).join());
   const states = [];
   await page.focus('.dock button');
-  for (let k = 0; k < 3; k++) { if (k) await key('Tab'); await key('Enter'); states.push([await pressed('What the tower shows'), await says(), await page.locator('.says .chip').count()]); }
-  R.ok(same(states.map(([p, , c]) => [p, c]), [['true,false,false', 0], ['false,true,false', 0], ['false,false,true', 1]]) && new Set(states.map(([, s]) => s)).size === 3, 'three states of the tower, each read out, and only the first sync is a model', JSON.stringify(states));
-  R.ok(states.slice(1).every(([, s]) => s.endsWith('The picture stays still on this device.')), 'and a picture that rests says so');
+  for (let k = 0; k < 3; k++) { if (k) await key('Tab'); await key('Enter'); states.push([await pressed('What the tower shows'), await says(), await page.locator('.says .chip').count(), await page.locator('.says p:visible').count()]); }
+  R.ok(same(states.map(([p, , c, n]) => [p, c, n]), [['true,false,false', 0, 1], ['false,true,false', 0, 1], ['false,false,true', 1, 1]]) && states.every(([, s], k) => s.startsWith(SAYS[k])), 'three states of the tower, each read out, one at a time, and only the first sync is a model', JSON.stringify(states));
+  R.ok(states.slice(1).every(([, s]) => s.endsWith('The picture stands still.')), 'and a picture that rests says so');
   await key('Tab'); await key('Enter');
   const down = await page.waitForFunction(() => document.querySelector('#ways').getBoundingClientRect().top < innerHeight / 2, null, { timeout: 5000 }).then(() => true, () => false);
   R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the ways, and the site’s header stays where it is');
@@ -311,8 +366,6 @@ R.group('§5 · by keyboard, with a picture that rests');
   for (const id of ['docker', 'pi', 'source']) { await page.focus('[role=tab][aria-selected=true]'); await key('Home'); for (let k = 0; k < order.indexOf(id); k++) await key('ArrowRight'); await copyAll('#' + id); }
   await copyAll('section:not(#ways)');
   R.ok(same(Object.keys(copied).sort(), Object.keys(RUN).sort()) && Object.values(copied).every(Boolean), 'each command is copied as it is shown, with the newest version in its place', JSON.stringify(Object.keys(RUN).filter((k) => !copied[k])));
-  const first = await page.$$eval(`${ROOT} .ln:not(.out) code`, (all) => all.map((e) => e.textContent)), at = (k) => first.indexOf(RUN[k].replace('VERSION', A.monero));
-  R.ok(at('imageCheck') < at('imageRun') && at('piGet') < at('piCheck') && at('piCheck') < at('piOpen') && at('sourceGet') < at('sourceCheck') && at('sourceCheck') < at('sourceMake'), 'each check stands before what it is for');
 
   const drive = async () => [await page.$eval('.big', (e) => e.textContent), await page.$eval('.dr [role=status] .mut', (e) => e.textContent)];
   const sizes = [];
@@ -335,6 +388,26 @@ R.group('§5 · by keyboard, with a picture that rests');
   await page.context().close();
 }
 
+{
+  const page = await open(A, { height: 800 });
+  const [hit, bare] = await page.evaluate((root) => {
+    const ground = (e) => +(/^rgba\(.*, ([\d.]+)\)$/.exec(getComputedStyle(e).backgroundColor)?.[1] ?? 1);
+    return [
+      [...document.querySelectorAll(`${root} .dock :is(a, button)`)].map((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 1)); }),
+      [...document.querySelectorAll(`${root} .ytag`)].filter((e) => ground(e) < 0.7).map((e) => e.textContent),
+    ];
+  }, ROOT);
+  R.ok(same(hit, [true, true, true, true]), 'the buttons over the picture stand on the first screen of a window 800 px high', JSON.stringify(hit));
+  R.ok(!bare.length, 'and each year has a ground of its own, because blocks on their way in fly past behind it', bare.join(' | '));
+  await page.context().close();
+}
+{
+  const page = await open(A, { to: '#pi', before: async (p) => (await p.context().newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: 4 }) });
+  const there = await page.waitForFunction(() => { const r = document.querySelector('#pi').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.top < innerHeight / 2; }, null, { timeout: 15000 }).then(() => true, () => false);
+  R.ok(there, 'an address that names a way opens it and leads there, on a slow computer too', `${await page.$eval('#pi', (e) => Math.round(e.getBoundingClientRect().top))} px`);
+  await page.context().close();
+}
+
 /* ══ §6 · touch, and a picture that moves ═════════════════════════════════ */
 R.group('§6 · by touch, 390 px, and the first sync as it plays');
 {
@@ -345,10 +418,10 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
   const count = () => page.$eval('.says .num', (e) => e.textContent);
   await page.waitForFunction(() => /^[1-9]/.test(document.querySelector('.says .num')?.textContent ?? ''));
   const one = await count();
-  await page.waitForFunction((had) => document.querySelector('.says .num').textContent !== had, one);
-  const two = await count(), blocks = (s) => +s.split(' ')[0].replaceAll(',', '');
-  R.ok([one, two].every((s) => /^[\d,]+ of 3,836,622 blocks, 20\d\d$/.test(s)) && blocks(two) > blocks(one), 'the first sync counts up to the newest block', `${one} → ${two}`);
-  R.ok(await page.locator('.says .chip').textContent() === 'Model' && !(await text(page)).includes('stays still'), 'and says that it is a model');
+  await page.waitForFunction(() => !document.querySelector('.says .num').textContent.endsWith('2014'));
+  const two = await count(), blocks = (s) => +s.split(' ')[0].replaceAll(',', ''), year = (s) => 2014 + STARTS.findLastIndex((from) => from <= blocks(s));
+  R.ok([one, two].every((s) => s.endsWith(` of 3,836,622 blocks, ${year(s)}`)) && blocks(two) > blocks(one), 'the first sync counts up to the newest block, and says which year it is in', `${one} → ${two}`);
+  R.ok(await page.locator('.says .chip').textContent() === 'Model' && !(await text(page)).includes('stands still'), 'and says that it is a model');
   await page.tap('#tab-pi');
   await page.tap('#pi .cp >> nth=2');
   await page.waitForFunction(() => document.querySelector('#pi [role=status]').textContent === 'Copied.', null, { timeout: 3000 }).catch(() => {});
@@ -361,13 +434,28 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
   await page.context().close();
 }
 
+/** What keeps somebody from losing an evening, his coins or his privacy, and what was ruled. */
+const SAID = {
+  '#docker': ['This one starts a pruned node.', 'It is not an official one.', 'Port 18089 stays on your own machine here. Docker opens ports past your firewall, so publish it only on purpose.', 'If others should find yours too, publish port 18080 as well.'],
+  '#app': ['Plain Simple mode uses other people’s nodes and never gets you one of your own.'],
+  '#umbrel': ['Transactions you send go out over Tor. Blocks still sync over your normal connection.'],
+  '#pi': ['A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.', `Go on only if the check says Good signature with the key ${KEY}, and ends with the line of your file.`, 'In place of /YOUR_DRIVE goes the path of your drive', 'Give an external drive enough power.'],
+  '#source': [`Go on after step 2 only if it says Good signature with the key ${SIGNER}.`, 'Then find that key in Monero’s own list first.', 'Give each parallel job about 2 GB of memory, or lower the number.'],
+  '.ask': ['2 GB', 'at least. 4 GB is better.', 'up to several days'],
+  '.tor': ['Only those go that way. Blocks still sync over your normal connection.', 'open to your own machine only', 'Stop your node in the folder of monerod, and start it as before. A second start alone changes nothing.', 'An empty reply is the right one'],
+  '.under': ['a node that runs on the machine itself, as from source or on the Pi', 'If no other node can be reached that way, your transactions wait.'],
+  '.how': ['one more than the number of the newest one', 'answer on port 18081', 'If nothing comes back, start your node once without --detach.'],
+};
+
 /* ══ §7 · what was ruled ══════════════════════════════════════════════════ */
 R.group('§7 · the words that were ruled');
 {
   const page = await open(A, { scripts: false }), words = await text(page);
-  const there = ['It is not an official one.', 'Docker opens ports past your firewall, so publish it only on purpose.', 'A quiet box that stays on all day.', '2 GB at least. 4 GB is better.', FACTS.firstSync.says, FACTS.jobs.says, FACTS.umbrelSpace.says, FACTS.key.says, 'Only those go that way. Blocks still sync over your normal connection.', FACTS.twoMinutes.says, FACTS.randomx.says, FACTS.ring16.says];
-  const missing = there.filter((s) => !words.toLowerCase().includes(s.toLowerCase()));
-  R.ok(!missing.length, `${there.length} sentences and facts are said`, missing.join(' | '));
+  const missing = await page.evaluate(([root, said]) => Object.entries(said).flatMap(([at, all]) => {
+    const words = [...document.querySelector(root).querySelectorAll(at)].map((e) => e.textContent).join(' ').toLowerCase();
+    return all.filter((s) => !words.includes(s.toLowerCase())).map((s) => `${at}: ${s}`);
+  }), [ROOT, SAID]);
+  R.ok(!missing.length, `${Object.values(SAID).flat().length} sentences and facts are said, each in its place`, missing.join('\n     '));
   const gone = /takes minutes|\d+ minutes on top|12 minutes|60 seconds|Your time|Traffic|GB a day|\d+ to \d+ hours|monerod\.conf|official image|neither your IP/i.exec(words);
   R.ok(!gone, 'and none of those that nobody has measured, or that are wrong', gone?.[0]);
   const sizes = await page.$$eval(`${ROOT} *`, (all) => Math.min(...all.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))));
