@@ -21,7 +21,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
-import { BASE, coldBootOff, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const V7 = join(APP, 'src/v7');
@@ -538,7 +538,6 @@ async function open(id, { facts = null, whole = facts, pulse = null, chain = () 
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, javaScriptEnabled: script });
   let release = () => {};
   if (late) { const held = new Promise((r) => { release = r; }); await ctx.route(late, async (route) => { await held; await route.continue(); }); }
-  await coldBootOff(ctx);
   // the words of a page: what stands in <noscript> is text of the file, and nothing that a reader with a script sees
   if (script) await ctx.addInitScript(() => { window.__words = () => { const v = document.querySelector('.v7').cloneNode(true); v.querySelectorAll('noscript').forEach((e) => e.remove()); return v.textContent.replace(/\s+/g, ' ').trim(); }; });
   const page = await ctx.newPage(), asked = [], wrong = [], files = [];
