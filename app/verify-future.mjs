@@ -14,6 +14,7 @@
 //   §8  how still the page stands                  §17 what stands under the sections
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
 //                                                  §19 the lanes of the work
+//                                                  §20 the live wire
 //
 // §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
 //
@@ -51,7 +52,7 @@ const OUTSIDE = ['agency', 'lab', 'paper', 'letter', 'browser'];
 /** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
 const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
 const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
-const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', work: 'The work', sources: 'Sources' };
+const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', wire: 'Live wire', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', work: 'The work', sources: 'Sources' };
 /** What the strip leads to, in its order. */
 const STRIP = ['Status', 'When', 'Story', 'Decisions', 'Changes', 'Curves', 'The work', 'Sources'];
 
@@ -114,6 +115,22 @@ const numbers = (words, repo) => (repo ? [...words.matchAll(/(meeting |Tech )?#(
 const pulls = (f) => [['open', 'draft'], ['merged', 'closed']].map((states) => f.prs.filter((p) => states.includes(p.state)));
 const leading = (f) => [true, false].map((lead) => f.people.filter((p) => p.lead === lead));
 
+/** The tabs of the wire after the first, each with what stands beside its entries. */
+const TABS = { github: ['GitHub', 'GitHub'], chat: ['Dev chat', 'Chat'], news: ['News', 'News'], official: ['Official', 'Official'], outside: ['Outside', 'Outside'] };
+/** All that has a day, the newest first, and what the server has read of the news. Of one day the entries with a time stand first. */
+const wired = (f, { observer = null, official = null } = {}) => [
+  ...f.messages.map((m) => ({ kind: 'chat', at: m.at, who: `${m.who} · ${f.channels[m.channel]}`, text: m.text, to: [m.href] })),
+  ...f.repos.flatMap((r) => r.events.map((e) => ({ kind: 'github', at: e.on, who: r.name, text: e.text, to: [numbers(e.text, repoAt(r.href))[0] ?? r.href] }))),
+  ...f.outside.map((o) => ({ kind: 'outside', at: o.on, who: o.who, text: o.text, to: o.links })),
+  ...[['news', 'Monero Observer', observer], ['official', 'getmonero.org', official]].flatMap(([kind, who, all]) => (all ?? []).map((n) => ({ kind, at: n.day, who, text: n.title, to: [n.link] }))),
+].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ at, ...e }) => ({ ...e, as: TABS[e.kind][1], day: new Date(at).toUTCString().slice(5, 16).replace(/^0/, ''), time: at.slice(11, 16) || '·' }));
+/** The wire as the page has to show it. Which of two entries of the same time stands above the other is not said, so both are put into one order. */
+const wire = (f, read = {}) => {
+  const all = wired(f, read), [first] = all, of = (kind) => all.filter((e) => e.kind === kind).length;
+  return { entries: all.map((e) => JSON.stringify(e)).sort(), sorted: true, tabs: [`All ${all.length}`, ...Object.entries(TABS).map(([kind, [name]]) => `${name} ${(kind === 'news' && !read.observer) || (kind === 'official' && !read.official) ? '—' : of(kind)}`)],
+    latest: [`${first.day.slice(0, -5)}${first.time === '·' ? '' : ` ${first.time}`}`, `${first.who.split(' · ')[0]}: ${first.text}`, first.to[0], '1 / 8'], feeds: f.sources.map((s) => `${s.name} · ${s.text} → ${s.href}`) };
+};
+
 /** What the page has to say of a state of the facts, in the shape `said` reads it in. */
 const told = (f) => ({
   top: { headline: f.head.title.join(''), strong: f.head.title.filter((_, i) => i % 2), label: f.fork.label, text: f.fork.text, at: [f.fork.href], brief: f.brief.map((b) => `${b.title} ${b.text}`) },
@@ -125,6 +142,7 @@ const told = (f) => ({
     rows: f.poll.rows.map((r) => ({ text: `${r.id} ${r.text}`, votes: r.votes.flatMap((n, i) => (n ? [`${i}: ${n}`] : [])), read: f.poll.columns.map((c, i) => `${c} ${r.votes[i]}`).join(', ') })) },
   guesses: f.activation.map((g) => ({ who: g.who, text: g.text, read: `(Q${Math.floor(g.month / 3) + 1} 2027)` })),
   story: f.story.map((s) => ({ label: s.label, title: s.title, text: s.text, href: s.links[0], at: s.links })),
+  wire: wire(f),
   decisions: { bar: TONES.map((tone) => `${by(f, tone).length} ${COLUMNS[tone][1]}`), read: TONES.map((tone) => `${by(f, tone).length} ${COLUMNS[tone][1]}`).join(', '),
     columns: TONES.map((tone) => ({ tone, title: `${COLUMNS[tone][0]} ${by(f, tone).length}`, fold: fold(by(f, tone).length, 4), all: by(f, tone).map((d) => ({ title: d.title, text: d.text, by: d.by, href: d.links[0], at: d.links })) })) },
   changes: f.changes.map((c) => ({ name: c.name, href: c.href, state: c.state, tone: c.tone, text: c.text, fold: fold(c.points.length, 3),
@@ -167,6 +185,9 @@ const said = (page) => page.evaluate(() => {
   const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   const green = (c) => { if (c === 'none') return false; dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const [r, g] = dot.getImageData(0, 0, 1, 1).data; return g > 200 && r < 200; };
   const drawn = (el) => { const s = getComputedStyle(el); return !green(s.stroke) && !green(s.fill) ? 'other' : s.strokeDasharray === 'none' ? 'whole' : 'dashed'; };
+  /** An entry of the wire, in the shape of `wired`. */
+  const entry = (li) => { const who = text(one('p > span', li)), as = one('small', li).textContent; return { kind: li.dataset.kind, who: who.slice(as.length + 1), text: text(one('p', li)).slice(who.length).trim(), to: all(':scope > span:last-child a', (a) => a.getAttribute('href'), li), as, day: one('h3', li.closest('.u-day')).textContent, time: (one('time', li) ?? li.firstChild).textContent }; };
+  const entries = all('.u-list li', entry), times = entries.map((e) => Date.parse(`${e.day} ${e.time === '·' ? '00:00' : e.time} UTC`));
   const audits = one('.u-drawing circle[cy="46"]').closest('svg'), words = (y) => all(`text[y="${y}"]`, text, audits), [over, under] = [words(20), words(84)];
   return {
     top: { headline: one('#page-title').textContent, strong: all('#page-title em', text), label: text(one('.u-verdict > b')), text: text(one('.u-verdict > span:last-child')), at: at(one('.u-verdict')), brief: all('.u-brief li', text) },
@@ -178,6 +199,8 @@ const said = (page) => page.evaluate(() => {
       rows: all('.u-poll li', (li) => ({ text: text(one('p', li)), votes: all('[data-vote]', (v) => `${v.dataset.vote}: ${v.textContent}`, li), read: one('[role="img"]', li).getAttribute('aria-label') })) },
     guesses: all('.u-guesses li', (li) => ({ who: text(one('b', li)), text: text(one(':scope > span', li)), read: read(':scope > span', li) })),
     story: all('.u-story li', (li) => ({ label: text(one('.u-mono', li)), title: text(one('b', li)), text: text(one('p', li)), href: href('b a', li), at: at(li) })),
+    wire: { entries: entries.map((e) => JSON.stringify(e)).sort(), sorted: times.every((t, i) => !i || t <= times[i - 1]), tabs: all('.u-kinds label', text),
+      latest: [...all('.u-latest > .u-mono:not(b)', text).slice(0, 1), text(one('.u-latest a')), href('.u-latest a'), ...all('.u-latest > .u-mono:not(b)', text).slice(1)], feeds: all('.u-feeds li', (li) => `${text(li)} → ${href('a', li)}`) },
     decisions: { bar: all('.u-meter span', text), read: one('.u-meter').getAttribute('aria-label'),
       columns: all('.u-board > div', (col) => ({ tone: col.dataset.tone, title: text(one('h3', col)), fold: one('summary span', col)?.textContent ?? '', all: all('li', (li) => ({ title: text(one('b', li)), text: text(one('p', li)), by: text(one('small', li)), href: href('b a', li), at: at(li) }), col) })) },
     changes: all('.u-changes > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('.u-lead p', li)), fold: one('summary span', li)?.textContent ?? '',
@@ -225,7 +248,7 @@ const line = (page) => page.evaluate(() => {
   };
 });
 /** Gives each part of the page its layout, for one that waits to be seen has none yet or still the one it had, and lets no colour be on its way to another. */
-const laidOut = (page) => page.evaluateHandle((rules) => { const style = document.createElement('style'); style.textContent = rules; document.head.append(style); return style; }, '.upd .u-later { content-visibility: visible !important; } .upd * { transition: none !important; }'); // Playwright's own way waits for a script
+const laidOut = (page) => page.evaluateHandle((rules) => { const style = document.createElement('style'); style.textContent = rules; document.head.append(style); return style; }, '.upd :is(.u-later, .u-wire) { content-visibility: visible !important; } .upd * { transition: none !important; }'); // Playwright's own way waits for a script
 /** The marks of the lanes that are not at their day, or as near to it as the ones beside them let them, and the days that a lane names. */
 const lanes = (f, { lanes, days }) => {
   const all = f.repos.flatMap((r) => r.events.map((e) => Date.parse(e.on))), to = Math.max(Date.parse(f.checkedAt.slice(0, 10)), ...all), from = Math.min(to - 14 * 24 * HOUR, ...all), named = [from, (from + to) / 2, to].map(dayOf);
@@ -369,6 +392,8 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.line, want.line), `a mark for each of these on the line, with its number and in its kind`);
   ok(same(got.poll, want.poll) && same(got.guesses, want.guesses), `the poll with what the story says of it, and ${want.guesses.length} guesses in the words they were made in`);
   ok(same(got.story, want.story), `${want.story.length} steps`);
+  ok(same(got.wire, want.wire), `the live wire with all of its ${got.wire.entries.length} entries, the newest first, each with a link to its source, how many are under each tab (${got.wire.tabs.join(', ')}), the newest in the line under the strip, and ${got.wire.feeds.length} feeds`);
+  ok(same(await page.locator('.u-next').allTextContents(), [`${SNAPSHOT.meetings[0].name} · ${dayOf(SNAPSHOT.meetings[0].at)}`]), `and the next meeting, with its day (${await page.locator('.u-next').allTextContents()})`);
   ok(same(got.decisions, want.decisions), `${SNAPSHOT.decisions.length} decisions, each in its column, under the title of that (${got.decisions.columns.map((c) => c.title).join(', ')})`);
   ok(same(got.changes, want.changes), `${want.changes.length} cards with their ${points} facts`);
   ok(same(got.strength, want.strength), `the strengths that are known and rumoured (${got.strength.drawn.join(', ')})`);
@@ -444,8 +469,11 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
     });
     release();
     await newer(page);
+    const more = await page.locator('.u-wire button.u-mono').textContent(); // beside the sections it is in the window, so it waits to be asked
+    await page.locator('.u-wire button.u-mono').click();
     const got = await said(page), check = await page.locator('.u-asof b').textContent(), old = differs(got, told(NEWER)), kept = Object.keys(want).filter((key) => same(got[key], want[key])), wrong = await misplaced(page, NEWER);
     ok(!old.length && !kept.length, `all that the page says is the newer one, with its figures, links, kinds and numbers (not: ${old.join(', ') || 'none'}; as before: ${kept.join(', ') || 'none'})`);
+    ok(more === `Show ${got.wire.entries.length} new`, `the wire, which is in the window, says how many entries are new before it shows them (${more})`);
     ok(!(await lost(page, NEWER)).out.length, 'and so are the people that its names lead to');
     ok(!wrong.length, `and so is all that it draws (not: ${wrong.join(', ') || 'none'})`);
     ok(check === '25 Dec 2026, 19:20 UTC', `and so is the time of the check (${check})`);
@@ -457,16 +485,20 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
 });
 
 /** The facts that stand, and what the server has read by itself since: when that was, the states, the pushes and the news. */
-const hourly = (at, states, pushes) => ({ ...live(SNAPSHOT), github: { states: Object.fromEntries(Object.entries(states).map(([n, state]) => [`monero-project/monero#${n}`, { state, updatedAt: iso(at - HOUR) }])), statesReadAt: iso(at), pushes: Object.fromEntries(Object.entries(pushes).map(([repo, ms]) => [repo, iso(ms)])), pushesReadAt: iso(at) }, news: { official: [], officialReadAt: null, observer: [], observerReadAt: null } });
+const hourly = (at, states, pushes, news = {}) => ({ ...live(SNAPSHOT), github: { states: Object.fromEntries(Object.entries(states).map(([n, state]) => [`monero-project/monero#${n}`, { state, updatedAt: iso(at - HOUR) }])), statesReadAt: iso(at), pushes: Object.fromEntries(Object.entries(pushes).map(([repo, ms]) => [repo, iso(ms)])), pushesReadAt: iso(at) }, news: Object.fromEntries(['official', 'observer'].flatMap((place) => [[place, news[place] ?? []], [`${place}ReadAt`, news[place] ? iso(at) : null]])) });
+/** What the server has read of the news: a few of one place, the newest on the day of the last check, and none of the other. */
+const NEWS = { observer: [25, 24, 21].map((d) => ({ day: `2026-12-${d}`, title: `A headline of the ${d}th`, link: `https://monero.observer/${d}/` })), official: [] };
 part('§3 · what the server reads every hour, with the same facts', async (ok) => {
   const [open, merged] = pulls(SNAPSHOT).map((all) => all[0].number), NOW = CHECKED + 6 * HOUR, states = { [open]: 'merged', [merged]: 'draft' }, pushes = { 'monero-project/monero': CHECKED + 3 * HOUR, 'jeffro256/carrot': Date.UTC(2026, 11, 2) };
-  const got = await Promise.all([['after the last check', CHECKED + 5 * HOUR], ['before it', CHECKED - HOUR]].map(([, at]) => visit({ answer: json(hourly(at, states, pushes)), time: NOW }, async (page, seen) => {
+  const got = await Promise.all([['after the last check', CHECKED + 5 * HOUR], ['before it', CHECKED - HOUR]].map(([, at]) => visit({ answer: json(hourly(at, states, pushes, at > CHECKED ? NEWS : {})), time: NOW }, async (page, seen) => {
     await until(page, () => /ago/.test(document.querySelector('.u-push').textContent));
+    await settle(page);
     const is = await said(page), row = (n) => is.prs.flatMap((all, i) => all.filter((p) => p.cells[1] === `#${n} ↗`).map((p) => `${i ? 'folded' : 'shown'}: ${p.cells[3]}`)).join();
-    return { not: differs(is, want), rows: [row(open), row(merged)], sizes: is.prs.map((all) => all.length), pushes: await page.locator('.u-push').allTextContents(), errors: seen.errors };
+    return { not: differs(is, want), wire: is.wire, rows: [row(open), row(merged)], sizes: is.prs.map((all) => all.length), pushes: await page.locator('.u-push').allTextContents(), errors: seen.errors };
   })));
   const [after, before] = got, moved = want.prs.map((all) => all.length);
-  ok(same(after.not, ['prs']) && same(after.rows, ['folded: merged after the last check', 'shown: draft after the last check']) && same(after.sizes, moved) && !after.errors.length, `a pull request that was merged since is among the merged ones, one that was opened again among the open ones, both say so, and nothing else is another (${after.rows.join(', ')}; ${after.not})`);
+  ok(same(after.not, ['wire', 'prs']) && same(after.rows, ['folded: merged after the last check', 'shown: draft after the last check']) && same(after.sizes, moved) && !after.errors.length, `a pull request that was merged since is among the merged ones, one that was opened again among the open ones, both say so, and but for the news nothing else is another (${after.rows.join(', ')}; ${after.not})`);
+  ok(same(after.wire, wire(SNAPSHOT, NEWS)), `the news stand in the wire with all the rest, and the newest of them in the line under the strip (${after.wire.tabs.join(', ')}; ${after.wire.latest[1]})`);
   ok(!before.not.length && !before.errors.length, `what was read before the last check changes none (${before.rows.join(', ')})`);
   ok(same(after.pushes, ['Last push 3 h ago · after the last check', ...Array(3).fill('Last push —'), 'Last push 2 Dec 2026', ...Array(2).fill('Last push —')]), `each repository says when somebody pushed to it, and whether that was after the last check (${after.pushes.join(' | ')})`);
 });
@@ -563,20 +595,23 @@ part('§7 · what the facts say does no harm', (ok) => {
     Object.assign(f.changes[1], { id: '__proto__', href: 'http://example.org/' });
     f.changes[2].points[0] = { text: IMG, links: [HIT, 'https://example.org/fine'] };
     f.changes[3].points = f.changes[3].points.slice(0, 2);
+    Object.assign(f.messages.at(-1), { who: '<b>who</b>', channel: 'constructor', text: IMG, href: HIT });
+    f.outside.at(-1).links = [HIT, 'https://example.org/fine'];
+    f.sources[0].href = f.meetings[0].href = HIT;
   });
   return visit({ answer: json(live(nasty)), time: CHECKED + 6 * HOUR }, async (page, seen) => {
     await newer(page);
     const got = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('.u-changes > li')], flat = (el) => el.textContent.replace(/\s+/g, ' ');
       return {
-        texts: [flat(document.querySelector('#page-title')), flat(cards[0].querySelector('h3')), flat(cards[2].querySelector('ul li'))],
+        texts: [flat(document.querySelector('#page-title')), flat(cards[0].querySelector('h3')), flat(cards[2].querySelector('ul li')), flat(document.querySelector('.u-list li')), flat(document.querySelector('.u-latest > span:not(.u-mono)'))],
         made: document.querySelectorAll('#nasty, .u-page img, .u-changes i, .u-changes small b').length, hit: window.__hit,
         bad: [...document.querySelectorAll('.u-page a')].map((a) => a.getAttribute('href')).filter((h) => !/^(#|https:\/\/|\/)/.test(h)),
         chips: [document.querySelector('.u-stages li:nth-child(2)'), ...cards.slice(0, 2).map((c) => c.querySelector('small'))].map((el) => el.querySelectorAll('.u-chip').length),
         names: cards.slice(0, 2).map((c) => c.querySelectorAll('h3 a').length), drawn: cards.slice(0, 2).map((c) => c.querySelector('svg').childElementCount), folds: cards[3].querySelectorAll('details').length,
       };
     });
-    ok(got.texts[0] === 'New <b id="nasty">bold</b> headline' && got.texts[1] === 'A <i>name</i>' && /^<img src=x onerror="window.__hit = 1"> \d+$/.test(got.texts[2]) && !got.made && got.hit === undefined, `text stays text (${got.texts.join(' · ')})`);
+    ok(got.texts[0] === 'New <b id="nasty">bold</b> headline' && got.texts[1] === 'A <i>name</i>' && /^<img src=x onerror="window.__hit = 1"> \d+$/.test(got.texts[2]) && /^\d\d:\d\dChat <b>who<\/b> <img src=x onerror="window.__hit = 1">$/.test(got.texts[3]) && got.texts[4] === '<b>who</b>: <img src=x onerror="window.__hit = 1">' && !got.made && got.hit === undefined, `text stays text (${got.texts.join(' · ')})`);
     ok(!got.bad.length && same(got.chips, [1, 0, 0]) && same(got.names, [0, 0]), `what does not begin with https:// is no link and has no number (${got.bad}; ${got.chips})`);
     ok(same(got.drawn, [0, 0]) && !got.folds, 'a card with a name the page does not know has no drawing, and one with few facts no fold');
     ok(!seen.errors.length, `no error (${seen.errors})`);
@@ -608,6 +643,8 @@ part('§8 · how still the page stands, from the start until 8 s after a newer a
   for (const [width, name, sum, of, there] of got) ok(there && sum <= 0.01, `${width} px, ${name}: ${sum.toFixed(4)} of 0.01 ${of.join(' | ')}`);
 });
 
+/** The facts with one thing more: a message of an hour after the last check. */
+const LATER = changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; f.messages.push({ ...f.messages.at(-1), at: iso(CHECKED + HOUR), text: 'A later message.' }); });
 /** A newer state that changes how high the page is, above each of its sections. It comes when it is called for. */
 const TALLER = changed((f) => {
   const more = ' And one sentence more than there was before, so that this takes a line or two more than it did.';
@@ -617,6 +654,7 @@ const TALLER = changed((f) => {
   f.fork.points[0].text += more;
   f.targets.splice(3, 0, { ...f.targets[2], text: 'One more meeting.' }, { ...f.targets[2], text: 'And another.' });
   f.story.unshift(...[1, 2, 3].map((n) => ({ ...f.story.at(-1), title: `One more step ${n}` })));
+  f.messages.push(...LATER.messages.slice(-1));
   for (const { text, ...rest } of f.decisions.slice(0, 2)) f.decisions.push({ ...rest, title: `${rest.title} again`, text: text + more });
   f.changes[0].points[0].text += more;
 });
@@ -645,6 +683,17 @@ for (const width of [390, 1440]) part(`§8 · what is being read when newer fact
   }); }));
   ok(got.every(([, by]) => Math.abs(by) <= 1), `it stays where it is (moved by ${got.map(([name, by]) => `${name} ${by.toFixed(1)}`).join(', ')})`);
 });
+// Where the window scrolls, up to 768 px, Chromium counts each part whose place is kept as one that has moved, because the site clips what stands around the page. So there it is only looked at whether it moves, which is above.
+for (const width of [1180, 1440]) part(`§8 · how still the page stands further down when newer facts and news come, at ${width} px`, (ok) => { let call; const called = new Promise((go) => { call = go; }); return visit({ width, date: AT, path: '/future#work', answer: async (r) => { await called; await json({ ...hourly(CHECKED + 6 * HOUR, {}, {}, NEWS), facts: TALLER })(r); } }, async (page) => {
+  await page.evaluate(() => document.fonts.ready);
+  await rest(page, '#work');
+  await page.evaluate(() => { window.__moved = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__moved.push(e.value); }).observe({ type: 'layout-shift' }); });
+  call();
+  await newer(page);
+  await page.waitForTimeout(1000);
+  const sum = (await page.evaluate(() => window.__moved)).reduce((n, v) => n + v, 0), says = await page.locator('.u-wire button.u-mono').textContent();
+  ok(sum <= 0.01 && says === 'Show 4 new', `${sum.toFixed(4)} of 0.01, with the wire in the window, which says what has come (${says})`);
+}); });
 part('§8 · when one of the four captions gets longer', (ok) => { const { answer, call } = onCall(); return visit({ width: 768, date: AT, answer }, async (page) => {
   const look = () => page.evaluate(() => [Math.round(document.querySelector('.u-brief').getBoundingClientRect().height), ...[...document.querySelectorAll('.u-brief button span span')].map((s) => parseFloat(getComputedStyle(s).fontSize))]);
   const [high, size] = await look();
@@ -684,6 +733,30 @@ part('§9 · the strip and the stages', (ok) => visit({ time: AT }, async (page)
   ok(SNAPSHOT.stages.every((s, i) => got.to[i] === (got.sections.includes(s.to) ? `#${s.to}` : null)), `a stage links to its section where that is there, and only there (${got.to.map((t) => t ?? '–').join(' ')})`);
 }));
 
+part('§9 · the line under the strip', (ok) => { const { answer, call } = onCall(LATER); return visit({ date: AT, answer }, async (page) => {
+  const line = page.locator('.u-latest'), read = () => line.evaluate((el) => [el.querySelector('span:not(.u-mono)').textContent.trim(), [...el.querySelectorAll('.u-mono')].at(-1).textContent]);
+  const eight = await page.evaluate(() => [...document.querySelectorAll('.u-list li')].slice(0, 8).map((li) => { const p = li.querySelector('p'); return `${li.querySelector('b').textContent}: ${p.textContent.slice(p.firstChild.textContent.length).trim()}`; }));
+  const got = [];
+  for (let i = 0; i < 9; i++) { got.push(await read()); await line.getByRole('button', { name: 'Earlier item' }).click(); }
+  ok(new Set(eight).size === 8 && same(got, [...eight, eight[0]].map((text, i) => [text, `${(i % 8) + 1} / 8`])), `it goes through the eight newest of the wire, and then begins again (${got.map(([, n]) => n[0]).join(' ')})`);
+  await line.getByRole('button', { name: 'Later item' }).click();
+  const was = await read();
+  call();
+  await newer(page);
+  const is = await read();
+  ok(was[0] === is[0] && was[1] === '1 / 8' && is[1] === '2 / 8', `the one the reader has gone to stays when a newer one comes (${was[1]} → ${is[1]})`);
+}); });
+part('§9 · the next meeting in the strip', (ok) => visit({ time: AT }, async (page) => {
+  const [first, second] = SNAPSHOT.meetings, from = Date.parse(first.at), got = [];
+  for (const [at, want] of [[AT, `${first.name} · in 3 d 2 h`], [from - 125 * 60_000, `${first.name} · in 2 h 0`], [from - 12 * 60_000, `${first.name} · in 1`], [from + HOUR, `${first.name} · now`], [from + 1.9 * HOUR, `${second.name} · in 22 h 0`], [Date.parse(SNAPSHOT.meetings.at(-1).at) + 2 * HOUR, '']]) {
+    await page.clock.fastForward(at + 21_000 - (await page.evaluate(() => Date.now()))); // it looks at the clock every 20 s
+    await until(page, (w) => { const said = document.querySelector('.u-next')?.textContent ?? ''; return w ? said.startsWith(w) : !said; }, want);
+    const said = await page.evaluate(() => document.querySelector('.u-next')?.textContent ?? '');
+    got.push([said, want ? said.startsWith(want) : !said]);
+  }
+  ok(got.every(([, fine]) => fine), `how long it is until then, "now" while it can still be going on, then the one after it, and after the last none (${got.map(([said]) => said || '–').join(' | ')})`);
+}));
+
 /** Once a place of the page has come to rest: how far below the strip it stands. */
 const rest = async (page, sel) => {
   const at = () => page.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().top - document.querySelector('.u-strip').getBoundingClientRect().bottom), sel);
@@ -696,10 +769,11 @@ for (const [width, script] of [[390, true], [768, true], [1440, true], [390, fal
   const got = await Promise.all(STRIP.map((_, i) => i + 1).map((n) => visit({ width, script, ...(script && { date: AT }) }, async (page) => {
     await page.waitForLoadState('load');
     const link = page.locator(`.u-strip nav a:nth-child(${n})`), to = await link.getAttribute('href');
+    const seen = n === 1 ? '.u-latest' : to, was = await rest(page, seen);
     await link.click();
-    return [to, await rest(page, to), await page.locator(`${to}:target`).count()];
+    return [to, await rest(page, seen), await page.locator(`${to}:target`).count(), was];
   })));
-  ok(got.every(([, y, target], i) => Math.abs(y - (i ? 16 : 0)) <= 2 && target), `the first to the top of the page, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
+  ok(got.every(([, y, target, was], i) => Math.abs(y - (i ? 16 : was)) <= 2 && target), `the first to the top of the page, where the newest of the wire stands, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
 });
 
 // When the site gets no data it says so in a bar of its own, which lies where the strip is. On a phone it goes away with the page.
@@ -969,7 +1043,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
       const drawn = el instanceof SVGElement ? el.getScreenCTM().a : 1; // a drawing's type is as large as the drawing is shown
       sizes.push([Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 100) / 100, `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}"`]);
     }
-    /* Whether a text can be seen, and how it stands against its ground. What is only read out, what the model puts up and takes away, the other word of a fold and the marks of a lane that are not picked are not there to be seen at any one time. */
+    /* Whether a text can be seen, and how it stands against its ground. What is only read out, what the model puts up and takes away, the other word of a fold, the marks of a lane that are not picked and what an empty tab says are not there to be seen at any one time, and on a small screen neither is the next meeting. */
     const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
     const ink = (c) => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const [r, g, b, a] = dot.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
     const over = (top, under) => under.map((v, i) => (i < 3 ? top[i] * top[3] + v * (1 - top[3]) : 1));
@@ -977,7 +1051,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
     const unseen = [], faint = [];
     let lowest = 99;
     for (const el of main.querySelectorAll('.u-page *')) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (el.closest('.u-lane p') && !el.checkVisibility()) || (innerWidth <= 768 && el.matches('.u-meter b'))) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (el.closest('.u-lane p') && !el.checkVisibility()) || (innerWidth <= 768 && el.matches('.u-meter b')) || el.matches('.u-none') || (innerWidth <= 980 && el.closest('.u-next')) || (innerWidth <= 560 && el.matches('.u-latest > span.u-mono:last-of-type'))) continue;
       const box = el.getBoundingClientRect(), s = getComputedStyle(el), name = `${el.className?.baseVal ?? (el.className || el.tagName.toLowerCase())} "${el.textContent.trim().slice(0, 24)}"`;
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || box.width < 2 || box.height < 2) { unseen.push(name); continue; }
       const grounds = [];
@@ -1002,7 +1076,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
 
   await page.keyboard.press('Tab'); // from here on a focus is one of the keyboard
   const rings = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('.u-page :is(a[href], button, summary)')].filter((el) => !el.closest('.u-lane p') || el.checkVisibility()); // a lane shows the text of one mark
+    const all = [...document.querySelectorAll('.u-page :is(a[href], button, summary)')].filter((el) => el.checkVisibility()); // a lane shows the text of one mark, and a small screen no next meeting
     return { n: all.length, cut: all.filter((el) => {
       el.focus();
       const s = getComputedStyle(el), wide = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth), rects = [...el.getClientRects()];
@@ -1238,6 +1312,118 @@ part('§19 · a mark that was picked, when newer facts come', (ok) => {
     ok(got[0] === `${dayOf(first.events[1].on)} ${first.events[1].text}` && got.length === others.length + 1 && got.slice(1).every((said) => said === '25 Dec One thing more'), `it stays, and where none was, the newest is read out (${got.slice(0, 2).join(' | ')})`);
   });
 });
+
+/* ── the live wire ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/** What can be read in the list of the wire, and how far it is scrolled. */
+const listed = (page) => page.evaluate(() => [...document.querySelectorAll('.u-list :is(li, .u-none)')].filter((el) => el.checkVisibility({ visibilityProperty: true })).map((el) => `${el.dataset.kind}: ${el.textContent}`));
+const tab = (page, name) => page.locator('.u-kinds label', { hasText: name });
+for (const [width, script] of [[390, false], [1440, true]]) part(`§20 · the tabs of the wire, at ${width} px${script ? ', with news' : ' without a script'}`, (ok) => visit({ width, script, ...(script && { date: AT, answer: json(hourly(AT, {}, {}, NEWS)) }) }, async (page) => {
+  if (script) await until(page, () => /News 3/.test(document.querySelector('.u-kinds').textContent));
+  const all = wired(SNAPSHOT, script ? NEWS : {}), got = [];
+  for (const [kind, name] of [...Object.entries(TABS).map(([id, [title]]) => [id, title]), ['all', 'All']]) {
+    if (script) await page.locator('.u-list').evaluate((el) => { el.scrollTop = 1e6; });
+    await press(tab(page, name));
+    const of = all.filter((e) => kind === 'all' || e.kind === kind), is = await listed(page), n = await tab(page, name).locator('i').textContent();
+    const none = !of.length && (script ? ['0', `${kind}: Nothing of this kind yet.`] : ['—', `${kind}: Not read yet.`]);
+    const top = await page.locator('.u-list').evaluate((el) => el.scrollTop);
+    got.push([name, n, none ? n === none[0] && same(is, [none[1]]) : +n === of.length && is.length === of.length && is.every((text) => kind === 'all' || text.startsWith(`${kind}: `)) && is[0].includes(of[0].text) && (!script || top === 0)]);
+  }
+  ok(got.every(([, , fine]) => fine), `under each stand as many as it says, the newest at the top, and one with nothing in it says so (${got.map(([name, n, fine]) => `${name} ${n}${fine ? '' : ' not so'}`).join(', ')})`);
+  if (!script) ok(!(await page.locator('.u-replay').count()), 'and nothing offers to play what only a script can');
+}));
+
+for (const width of [390, 768, 1180, 1440, 1760]) part(`§20 · where the wire stands, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+  await page.waitForLoadState('load');
+  await laidOut(page);
+  const beside = width >= 1180, got = await page.evaluate(async () => {
+    const box = (id) => document.getElementById(id).getBoundingClientRect(), frame = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go)));
+    const [story, wire, next] = [document.querySelector('.u-story').getBoundingClientRect(), box('wire'), document.querySelector('.u-board').getBoundingClientRect()], from = box('story').top, at = {}, over = [];
+    for (const id of ['story', 'decisions', 'changes', 'curves', 'work', 'sources']) for (const block of ['start', 'end']) {
+      document.getElementById(id).scrollIntoView({ block });
+      await frame();
+      const w = box('wire'), strip = document.querySelector('.u-strip').getBoundingClientRect().bottom, free = [[4, 20], [-4, 20], [4, -20], [-4, -20]].every(([x, y]) => document.elementFromPoint((x > 0 ? w.left : w.right) + x, (y > 0 ? w.top : w.bottom) + y)?.closest('#wire'));
+      at[`${id} ${block}`] = w.top >= strip && w.bottom <= innerHeight && free;
+      for (const s of document.querySelectorAll('.u-page section:not(#wire)')) { const r = s.getBoundingClientRect(); if (r.left < w.right - 1 && r.right > w.left + 1 && r.top < w.bottom - 1 && r.bottom > w.top + 1) over.push(`${s.id} at ${id}`); }
+    }
+    return { story, wire, next, from, at, over };
+  });
+  const { story, wire: w, next, from, at, over } = got, away = Object.keys(at).filter((k) => !at[k]);
+  if (beside) ok(w.left >= story.right + 20 && w.width === 372 && Math.abs(w.top - from - 34) < 1 && same(away, ['story start', 'sources start', 'sources end'].filter((k) => away.includes(k))), `beside the sections, from the story on, and in view while each of them passes, from its head to its foot (${Math.round(w.left - story.right)} px beside them; not in view at ${away.join(', ') || 'none'})`);
+  else ok(w.top >= story.bottom && w.bottom <= next.top && Math.abs(w.left - story.left) < 1 && Math.abs(w.right - story.right) < 1, `between the story and the decisions, and as wide as they are (${Math.round(w.width)} of ${Math.round(story.width)})`);
+  ok(!over.length, `it lies over no section (${over.slice(0, 3).join(', ') || 'none'})`);
+  const where = () => page.evaluate(() => document.activeElement.closest('section')?.id), keys = [], LINKS = 'a[href], button, summary, input';
+  await page.locator(`#story :is(${LINKS})`).last().focus();
+  await page.keyboard.press('Tab');
+  keys.push(await where());
+  await page.locator('.u-skip').focus();
+  await page.keyboard.press('Enter');
+  await until(page, () => location.hash === '#decisions');
+  await page.keyboard.press('Tab');
+  keys.push(await where());
+  await page.locator(`#decisions :is(${LINKS})`).first().focus();
+  await page.keyboard.press('Shift+Tab');
+  keys.push(await where());
+  ok(same(keys, ['wire', 'decisions', 'wire']), `the Tab key goes from the story to the wire and on to the decisions, and one link skips it (${keys.join(', ')})`);
+  if (!beside) {
+    await page.locator('#wire').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await until(page, () => !document.querySelector('.u-strip [aria-current]'));
+    ok(!(await page.locator('.u-strip [aria-current]').count()), 'while it is read the strip marks no section');
+  }
+}));
+
+part('§20 · a replay, and newer facts during it', (ok) => { const { answer, call } = onCall(LATER); return visit({ time: AT, answer }, async (page, seen) => {
+  const button = page.locator('.u-replay'), was = await listed(page), at = wired(SNAPSHOT).map((e) => Date.parse(`${e.day} ${e.time === '·' ? '00:00' : e.time} UTC`)), counts = [], first = [];
+  await button.click();
+  for (let i = 0; i < 150 && (await button.textContent()) === 'Stop replay'; i++) {
+    const is = await listed(page);
+    counts.push(is.length);
+    first.push(await page.evaluate(() => { const l = document.querySelector('.u-list'), now = l.querySelector('[data-now]'); return !now || Math.abs(now.getBoundingClientRect().top - l.getBoundingClientRect().top - now.closest('.u-day').querySelector('h3').offsetHeight) <= 1; }));
+    if (i === 3) { call(); await newer(page); }
+    await page.clock.fastForward(420);
+    await until(page, (n) => document.querySelector('.u-replay').textContent !== 'Stop replay' || [...document.querySelectorAll('.u-list li')].filter((li) => li.checkVisibility({ visibilityProperty: true })).length !== n, is.length);
+  }
+  const older = at.filter((t) => t < at[0] - 10 * 24 * HOUR).length;
+  ok(counts[0] === older && counts.every((n, i) => n === older + i) && counts.at(-1) === was.length && first.every(Boolean), `it begins with what is older than ten days, and one entry after the other comes in, at the top of the list (${counts[0]} … ${counts.at(-1)})`);
+  ok(same(await listed(page), was) && (await button.textContent()) === 'Replay 10 days' && (await page.locator('.u-wire [role="status"]').textContent()) === 'Replay finished.', `it ends by itself with the same list as before (${was.length} entries)`);
+  const more = page.locator('.u-wire button.u-mono'), says = await more.textContent();
+  await more.click();
+  ok(says === 'Show 1 new' && same((await said(page)).wire, wire(LATER)) && !seen.errors.length, `what came during it is offered then, and shown when it is asked for (${says}; ${seen.errors})`);
+}); });
+part('§20 · a replay that is stopped, and none for a reader who asks for less motion', async (ok) => {
+  await visit({ width: 390, time: AT }, async (page) => {
+    await tab(page, 'Outside').click();
+    const button = page.locator('.u-replay'), was = await listed(page);
+    await button.click();
+    const during = [(await listed(page)).length];
+    await page.clock.fastForward(420);
+    await until(page, (n) => [...document.querySelectorAll('.u-list li')].filter((li) => li.checkVisibility({ visibilityProperty: true })).length !== n, during[0]);
+    during.push((await listed(page)).length);
+    await button.click();
+    ok(during[0] < was.length && during[1] === during[0] + 1 && same(await listed(page), was) && (await button.textContent()) === 'Replay 10 days' && !(await page.locator('.u-list').evaluate((el) => el.scrollTop)), `its button stops it, and the list is whole again (${during.join(', ')}, ${was.length} from outside)`);
+    await button.click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await until(page, () => !document.querySelector('.u-replay'));
+    ok(same(await listed(page), was), 'so does a reader who asks for less motion while it plays');
+  });
+  await visit({ date: AT, before: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) }, async (page) => {
+    await until(page, () => document.querySelector('.u-next')?.textContent.includes(' in ')); // the page's clock, which the button waits for too
+    ok(!(await page.locator('.u-replay').count()) && (await listed(page)).length === wired(SNAPSHOT).length, 'and who has asked for it before finds the whole list and no button');
+  });
+});
+for (const width of [390, 1440]) part(`§20 · an entry that comes while the wire is read, at ${width} px`, (ok) => { const { answer, call } = onCall(LATER); return visit({ width, date: AT, answer }, async (page) => {
+  await page.locator('.u-wire').evaluate((el) => { el.scrollIntoView({ block: 'center' }); el.querySelector('.u-list').scrollTop = 300; });
+  const at = () => page.evaluate(() => { const list = document.querySelector('.u-list'), top = list.getBoundingClientRect().top, li = [...list.querySelectorAll('li')].find((x) => x.getBoundingClientRect().top >= top); return [li.textContent, Math.round(li.getBoundingClientRect().top)]; });
+  const was = await at();
+  call();
+  await newer(page);
+  await until(page, () => document.querySelector('.u-wire button.u-mono'));
+  const is = await at(), more = page.locator('.u-wire button.u-mono'), says = await more.textContent();
+  ok(same(was, is) && says === 'Show 1 new', `what is read stays in its place, and the wire says that there is more (${says})`);
+  await more.click();
+  const [first] = await listed(page), then = await page.evaluate(() => [document.querySelector('.u-list').scrollTop, document.activeElement.className]);
+  ok(first.includes('A later message.') && same(then, [0, 'u-list']), `it stands at the top once it is asked for, and the keyboard is in the list (${first.slice(0, 40)}; ${then})`);
+}); });
 
 for (const { title, lines, done } of parts) {
   await done;

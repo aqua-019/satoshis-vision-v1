@@ -1,12 +1,19 @@
 /**
- * updates/Strip.tsx — the strip that stays at the top of the page: its sections, and whether the facts are fresh.
+ * updates/Strip.tsx — the strip that stays at the top of the page: its sections, the next meeting, and whether the facts are fresh.
  */
 
 import * as React from "react";
+import { Out } from "./bits";
+import { useNow } from "./clock";
+import { day, until } from "./dates";
 import { FreshMark } from "./Fresh";
 import { SECTIONS } from "./sections";
+import { useFacts } from "./useFacts";
 
-/** The section the reader is in: the first one that stands in the window, under the strip. */
+/** What stands on the page in this order. Between the story and the decisions, where it is not at their side, there is the wire. */
+const PARTS = SECTIONS.flatMap(([id]) => (id === "story" ? [id, "wire"] : [id]));
+
+/** The section the reader is in: the first one that stands in the window, under the strip. Who reads the wire is in none. */
 function useCurrent(): string | null {
   const [current, setCurrent] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -17,11 +24,12 @@ function useCurrent(): string | null {
           if (isIntersecting) seen.add(target.id);
           else seen.delete(target.id);
         }
-        setCurrent(SECTIONS.find(([id]) => seen.has(id))?.[0] ?? null);
+        setCurrent(PARTS.find((id) => seen.has(id)) ?? null);
       },
-      { rootMargin: "-176px 0px -10% 0px" }, // so far down a link brings a section while the site's own bar stands above
+      // From the top: so far down a link brings a section while the site's own bar stands above. From the right: what is at the side.
+      { rootMargin: "-176px -50% -10% 0px" },
     );
-    for (const [id] of SECTIONS) {
+    for (const id of PARTS) {
       const el = document.getElementById(id);
       if (el) io.observe(el);
     }
@@ -64,8 +72,25 @@ export function Strip() {
             </a>
           ))}
         </nav>
+        <NextMeeting />
         <FreshMark />
       </div>
     </div>
+  );
+}
+
+/** The next meeting that is known: in the static page its day, and then how long it is until it begins. */
+function NextMeeting() {
+  const { meetings, checkedAt } = useFacts();
+  const now = useNow();
+  const next = meetings.find((m) => until(Date.parse(m.at), now ?? Date.parse(checkedAt)));
+  if (!next) return null;
+  const at = Date.parse(next.at);
+  return (
+    <span className="u-next">
+      <Out to={next.href} arrow={false}>
+        <span>{next.name}</span> <span>· {now === null ? day(at) : until(at, now)}</span>
+      </Out>
+    </span>
   );
 }

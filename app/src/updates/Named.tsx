@@ -12,6 +12,9 @@ export const GITHUB = "https://github.com/";
 /** The repository at an address of GitHub, if it is the address of one. */
 export const repoAt = (href: string) => /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)$/.exec(href)?.[1];
 
+/** The numbers of pull requests and issues in a text about a repository. The number of a meeting is none of them. */
+export const issuesIn = (text: string) => [...text.matchAll(/(meeting |Tech )?#(\d+)/g)].flatMap(([, meeting, number]) => (meeting ? [] : number));
+
 /** Where on the page it stands what somebody does. */
 export const placeOf = (name: string) => `p-${name.toLowerCase().replace(/[^\w-]+/g, "-")}`;
 
@@ -33,8 +36,7 @@ export function Named({ children, repo }: { children: string; repo?: string }) {
   for (let i = 1; i < parts.length; i += 3) {
     const [before, name, after] = parts.slice(i, i + 3);
     text += before;
-    // the number of a meeting is none of a pull request
-    if (name[0] === "#" && (!repo || /(meeting|Tech) $/.test(text))) text += name;
+    if (name[0] === "#" && (!repo || !issuesIn(text + name).includes(name.slice(1)))) text += name;
     else {
       const to = name[0] === "#" ? { href: `${GITHUB}${repo}/issues/${name.slice(1)}`, target: "_blank", rel: "noopener noreferrer" } : { href: `#${placeOf(name)}` };
       out.push(text, <a key={i} className="u-in" {...to}>{name}</a>);

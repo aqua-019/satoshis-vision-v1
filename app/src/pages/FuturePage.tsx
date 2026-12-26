@@ -15,6 +15,7 @@ import { Changes } from "@/updates/Changes";
 import { Curves } from "@/updates/Curves";
 import { Clock } from "@/updates/clock";
 import { Decisions } from "@/updates/Decisions";
+import { Latest } from "@/updates/Latest";
 import { Sources } from "@/updates/Sources";
 import { Stands } from "@/updates/Stands";
 import { Story } from "@/updates/Story";
@@ -23,6 +24,7 @@ import { Top } from "@/updates/Top";
 import { Pages, Rail } from "@/updates/Under";
 import { StandingFacts } from "@/updates/useFacts";
 import { When } from "@/updates/When";
+import { Wire } from "@/updates/Wire";
 import { Work } from "@/updates/Work";
 import "@/updates/updates.css";
 
@@ -48,10 +50,12 @@ export function FuturePage() {
           <div className="u-page">
             <Strip />
             <div className="u-wrap">
+              <Latest />
               <Top />
               <Stands />
               <When />
               <Story />
+              <Wire />
               <Decisions />
               <Changes />
               <Curves />

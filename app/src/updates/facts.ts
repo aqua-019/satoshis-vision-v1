@@ -305,7 +305,7 @@ const readable = record({
   ready: list(record({ name: text, state: text, tone, text, links }), 1),
   funding: list(record({ who: text, what: text, raised: number, goal: some, on: time, links })),
   channels: each(text),
-  messages: list(record({ at: time, channel: text, who: text, text, href: text })),
+  messages: list(record({ at: time, channel: text, who: text, text, href: text }), 1),
   outside: list(record({ on: time, who: text, text, links })),
   sources: list(record({ name: text, text, href: text }), 1),
   meetings: list(record({ at: time, name: text, href: text })),
