@@ -339,7 +339,8 @@ const ALSO_REFUSED = [
   [(d) => { d.messages.at(-1).at = '2026-12-25T16:03:00Z'; }, 'messages[38] is in the future'],
   [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
   [dated({ href: 'https://github.com/monero-project/monero-site/releases/tag/x' }), 'fork is set without a primary source'],
-  [dated({ href: 'https://github.com/tevador/y?https://www.getmonero.org/2027/' }), 'fork is set without a primary source'],
+  [dated({ href: 'https://www.eff.org/y?https://www.getmonero.org/2027/' }), 'fork is set without a primary source'],
+  [dated({ href: 'https://www.eff.org/y?https://github.com/monero-project/monero/releases/tag/v1' }), 'fork is set without a primary source'],
   [dated({ date: null, height: 3_900_000 }), 'fork is set without a date'],
   [(d) => { d.channels['title[0]'] = ' x'; }, 'file.channels has a bad name'],
   [(d) => { d.channels.title = 'x '; }, 'file.channels[8] starts or ends with a space'],
@@ -349,32 +350,15 @@ await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rul
   ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
   ALSO_REFUSED.map(([, problem]) => [problem]),
 ]);
-await is('the shape with its limits, the patterns in `RE`, the hosts, the accounts and the 60 problems at most are those of the named commit, but for what came here first: `versions`, `sizes`, the pattern of a version and four accounts', () => {
-  const tables = JSON.parse(JSON.stringify(TABLES, (_, v) => (v instanceof RegExp ? String(v) : v)));
-  const [, , , accounts, { f: shape }, patterns] = tables;
-  const four = ['brainchainz', 'deverickapollo', 'SChernykh', 'xmrig'];
-  const first = [accounts.filter((name) => four.includes(name)), shape.versions, shape.sizes, patterns.version];
-  tables[3] = accounts.filter((name) => !four.includes(name));
-  delete shape.versions;
-  delete shape.sizes;
-  delete patterns.version;
-  const text = (max, min = 1) => ({ t: 'string', max, min });
-  const how = (max) => ({ on: { t: 'day' }, note: text(max, 0), links: { t: 'list', of: { t: 'link' }, min: 1, max: 4 } });
-  const programs = ['monero', 'p2pool', 'xmrig', 'monero-node', 'superbrain', 'superpay', 'monerospace', 'superstress', 'superatomic'];
-
+await is('the shape with its limits, the patterns in `RE`, `PAGES`, `TO_READ`, `ENDING` and `PAPER`, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
   /* the hash of the same tables in scripts/check-core.mjs of aqua-019/irishupdates at commit
-     0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c. That the lines of the big title may end in a space is said
+     83c5fe823444af0bd935101c75600ee324f130ad. That the lines of the big title may end in a space is said
      here by the shape, and there by the check */
-  const [before, after, ...more] = JSON.stringify(tables).split(',"edges":true');
+  const [before, after, ...more] = JSON.stringify(TABLES, (_, v) => (v instanceof RegExp ? String(v) : v)).split(',"edges":true');
   const many = facts((d) => { for (const m of d.messages) Object.assign(m, { who: 5, text: 5 }); });
   return [
-    [createHash('sha256').update(before + after).digest('hex'), /"head":\{"t":"object","f":\{"title":\{"t":"list","of":\{[^{}]*$/.test(before), more, problems(many).length, first],
-    ['1072286d41868833c429d9bb2f03b0783fae6b08d5e452469ff19213355ce221', true, [], 60, [
-      four,
-      { t: 'list', of: { t: 'object', f: { id: { t: 'enum', v: programs }, name: text(30), value: text(16), ...how(120) } }, min: 3, max: 12, opt: true },
-      { t: 'object', f: { full: { t: 'number', min: 100, max: 5000 }, pruned: { t: 'number', min: 20, max: 2000 }, ...how(160) }, opt: true },
-      '/^\\d+(?:\\.\\d+){1,3}$/',
-    ]],
+    [createHash('sha256').update(before + after).digest('hex'), /"head":\{"t":"object","f":\{"title":\{"t":"list","of":\{[^{}]*$/.test(before), more, problems(many).length],
+    ['9147e755b714e8c34993beebaa25b0b6e54046993c1134cbdf87350ed697bfe0', true, [], 60],
   ];
 });
 
@@ -408,6 +392,59 @@ await is('a problem says where, and never what the file has there', () => {
   const found = problems(marked);
   return [[found.length, found.filter((text) => text.includes(MARK))], [9, []]];
 });
+
+/* ── where a link leads ── */
+
+const HASH = '0123456789abcdef0123456789abcdef01234567';
+const CODE = 'https://github.com/monero-project/monero';
+const GIST = `https://gist.github.com/tevador/${HASH.slice(8)}`;
+const GITLAB = 'https://repo.getmonero.org/monero-project/ccs-proposals';
+const SITE = 'https://www.getmonero.org';
+const below = (address, ...ends) => ends.map((end) => address + end);
+const TO_A_PAGE = [
+  'https://github.com/tevador', 'https://github.com/tevador/', CODE,
+  ...below(`${CODE}/`, '', 'releases', 'releases/', 'releases/latest', 'releases/tag/v0.18.5.1', 'releases/tag/v0.19.0.0-beta.3+1', 'releases/tag/v0.19.0.0-beta.3%2B1', 'tags', 'issues', 'pulls', 'discussions', 'milestones'),
+  ...below(`${CODE}/`, 'issues/9000', 'issues/9000#issuecomment-1', 'pull/9000', 'pull/9000#discussion_r1', 'discussions/9000', 'milestone/9'),
+  ...below(`${CODE}/`, `commit/${HASH}`, `commit/${HASH.slice(0, 7)}`, 'blob/master/README.md', 'blob/master/src/a_b.cpp#L1-L2', 'blob/master/a.zip', 'tree/release-v0.18/src'),
+  'https://gist.github.com/tevador', ...below(GIST, '', '/', '#file-a-md', '?permalink_comment_id=5341134', '?permalink_comment_id=5341134#gistcomment-5341134'), `https://gist.github.com/tevador/${HASH.slice(20)}`,
+  ...below(GITLAB, '', '/', '/-/merge_requests/600', '/-/merge_requests/600#note_1', '/-/issues/60'),
+  ...below('https://arxiv.org/', 'abs/2612.13694', 'abs/2612.13694v1', 'pdf/2612.13694v12', 'pdf/2612.13694v1.pdf'),
+  ...below(`${SITE}/`, '', 'a', 'a/', 'a.html', 'a.html/', 'a.htm', 'a.md', 'a.txt', 'a.pdf', 'A.PDF', 'a.pdf?x=1.zip', 'a.html#a.zip', 'a.zip/b', '0.18.5.1', 'v0.18.5.1/', 'v0.18.5.1-released/', 'a%2Ehtml'),
+];
+const NOT_TO_A_PAGE = {
+  'at github.com: every other kind of address below a repository, a commit with an ending, and whatever has something behind a `?`': [
+    ...['releases/download/v1/a.zip', 'releases/latest/download/a.zip', 'releases/tag', 'releases/tag/a/b', 'releases/new', 'releases.atom', 'archive/master.zip', 'archive/refs/tags/v1.tar.gz', 'zipball/master', 'tarball/master', 'raw/master/a.exe', 'files/1/a.zip', 'assets/1/2'],
+    ...['suites/1/artifacts/2', 'actions', 'actions/runs/1/artifacts/2', 'commits', 'commits/master', 'compare/a...b', 'blame/master/a', 'wiki', 'wiki/a', 'security', 'labels/a', 'projects/1', 'blob', 'blob/', 'tree', 'releases%2Fdownload%2Fv1%2Fa.zip', '%zz'],
+    ...['issues/new', 'issues/1/a', 'issues/1.a', 'issues/a', 'pull', 'pull/1/files', 'pull/1.diff', 'pull/1.patch', 'pulls/a', 'discussions/a', 'discussions/categories/a', 'milestone', 'milestone/a', 'tags/a'],
+    ...['commit', `commit/${HASH}.patch`, `commit/${HASH}.diff`, `commit/${HASH}/a`, `commit/${HASH}0`, 'commit/012345', 'commit/master'],
+    ...['?tab=readme-ov-file', 'releases?page=2', 'releases/latest?a', 'releases/tag/v1?a=1', 'issues?q=a', 'issues/1?a=1#a', 'pull/1?diff=split', `commit/${HASH}?a=1`, 'blob/master/a.pdf?raw=true', 'blob/master/a.pdf?raw=1#a', 'tree/master?permalink_comment_id=1'],
+  ].map((path) => `${CODE}/${path}`).concat('https://github.com/tevador?tab=repositories'),
+  'at gist.github.com: everything after the number of a gist, but for `?permalink_comment_id=` with a number': [
+    ...below(GIST, '/raw', '/raw/a.txt', `/archive/${HASH}.zip`, '/revisions', '/forks', '.js', '.git', '.md', '?a=1', '?file=a', '?permalink_comment_id=', '?permalink_comment_id=a', '?permalink_comment_id=1&a=1', '?a=1&permalink_comment_id=1', '?a=1?permalink_comment_id=1', '/raw?permalink_comment_id=1'),
+    ...below('https://gist.github.com/tevador', '/starred', `/${HASH.slice(21)}`, `/${HASH}0`, '?page=2'),
+  ],
+  'at repo.getmonero.org: everything but a project, an issue and a merge request': [
+    ...below(GITLAB, '/-/raw/master/a.zip', '/-/archive/master/a.zip', '/-/blob/master/a.md', '/-/tree/master', '/-/jobs/1/artifacts/download', '/-/releases', '/-/issues', '/-/merge_requests', '/-/merge_requests/a', '/uploads/1/a.zip', '/issues/1', '/merge_requests/1', '/a'),
+    ...below(`${GITLAB}/-/merge_requests/1`, '/diffs', '.diff', '.patch', '?a=1'), ...below(`${GITLAB}/-/issues/1`, '/a', '.json', '?a=1'), `${GITLAB}?a=1`, `${GITLAB}?permalink_comment_id=1`,
+    ...below('https://repo.getmonero.org/', '', 'monero-project', 'monero-project/', '-/project/1/uploads/2/a.zip'),
+  ],
+  'elsewhere: a last part with another ending, also in capitals, before a `/`, a `?` or a `#`, and when a letter or the dot is written with `%`. And a `%` that stands for no letter': [
+    ...below(`${SITE}/a.`, 'zip', 'exe', '7z', 'mp4', 'tar.gz', 'tar.bz2', 'AppImage', 'EXE', 'Zip', 'pdf.exe', 'htmlx', '0.18.5.1.zip', 'b'.repeat(12), 'zip/', 'zip//', 'zip?a', 'zip?a=b.html', 'zip#a', 'zip#a.html', 'zip/?a#b', '%7Aip', 'z%69p', 'zi%70', '%37z', '%65x%65/', 'zip%2F'),
+    ...below(`${SITE}/a`, '%2Ezip', '%2ezip', '%2E%7a%69%70?a', '/b.zip', '%2Fb.zip', '.html%23b.zip', '.html%3Fb.zip', '%zz', '/%E0%A4%A'),
+    ...below('https://arxiv.org/', 'abs/2612.13694v1.zip', 'abs/2612.13694a', 'abs/2612.136v1', 'abs/12612.13694v1'), 'https://monero.observer/a.torrent', 'https://ccs.getmonero.org/a.msi',
+  ],
+};
+/** Those of `addresses` that do not have exactly the problems `want`, as a link in `sources` or as one in `versions`. */
+const judgedOtherwise = (addresses, want) => addresses.filter((to) =>
+  ['sources[0].href', 'versions[0].links[0]'].some((place) => !isDeepStrictEqual(problems(both(put(place, to))), want(place))));
+await is(`a link may lead to each of ${TO_A_PAGE.length} pages: an account, a repository, its releases, issues, pull requests, commits and files, a gist and a comment on it, a project, a paper, and what ends with \`/\`, .html, .md, .txt or .pdf`, () => [
+  judgedOtherwise(TO_A_PAGE, () => []),
+  [],
+]);
+for (const [what, addresses] of Object.entries(NOT_TO_A_PAGE)) await is(`refused as a link ${what} (${addresses.length} addresses)`, () => [
+  judgedOtherwise(addresses, (place) => [`file.${place} leads to a file and not to a page`]),
+  [],
+]);
 
 /* ── the four keys ── */
 
@@ -530,7 +567,7 @@ await is('once one is set, the label, the next fork and the `when` of fcmp, wher
 });
 await is('the date is from a release of Monero or a dated page of getmonero.org, by the link as it is written and as a browser reads it', () => {
   const others = [
-    ...['pull/1', 'releases', 'releases/latest', 'releases/tag'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
+    ...['pull/1', 'releases', 'releases/latest', 'tree/releases/tag/v0.20.0.0', 'releases/tag%2Fv0.20.0.0'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
     ...['2027', '202/x', '20270/x', 'blog/x', 'downloads/', '2027/../downloads/', 'downloads/../2027/01/01/fork.html'].map((path) => `https://www.getmonero.org/${path}`),
   ];
   return [[RELEASE, PAGE, ...others].map((href) => problems(full(dated({ href })))), [[], [], ...others.map(() => ['fork is set without a primary source'])]];
@@ -610,16 +647,38 @@ await is('the pruned chain is smaller than the full one: as large is refused, an
   const wrong = ['sizes.pruned is not smaller than sizes.full'];
   return [[299, 300, 301].map((pruned) => problems(both(put('sizes.pruned', pruned)))), [[], wrong, wrong]];
 });
+await is('no version and no size of the chain is from a day after the check, whatever day it is by the clock and in the last good file. The day of the check itself is good', () => {
+  const places = ['versions[0]', 'versions[4]', 'sizes'];
+  const file = (day, on, those = places) => both((d) => { d.checkedAt = `${day}T14:20:00Z`; for (const place of those) put(`${place}.on`, on)(d); });
+  const late = (those) => those.map((place) => `${place}.on is after the check`);
+  const cases = [
+    ['2026-12-25', '2026-12-25', places, []],
+    ...places.map((place) => ['2026-12-25', '2026-12-26', [place], late([place])]),
+    ['2026-12-25', '2027-01-01', places, late(places)],
+    ['2026-12-24', '2026-12-24', places, []],
+    ['2026-12-24', '2026-12-25', places, late(places)],
+  ];
+  return [
+    cases.map(([day, on, those]) => [null, file('2026-12-23', '2026-12-23')].map((previous) => problems(file(day, on, those), { previous }))),
+    cases.map(([, , , found]) => [found, found]),
+  ];
+});
 /** The file with only `key` of the six that it may lack, or with none of them. */
 const alone = (key, change = () => {}) => both((d) => { change(d); without(...Object.keys({ ...FOUR, ...TWO }).filter((other) => other !== key))(d); });
-await is('no version, one `id` twice and a pruned chain that is too large are refused too when the file has only that one of the six keys, at the first record and at the last', () => {
+await is('no version, one `id` twice, a pruned chain that is too large and a day after the check are refused too when the file has only that one of the six keys, at the first record and at the last, by itself and after a good file. So they are with both keys, after a good file with both and after one with neither', () => {
   const cases = [
     ['versions', put('versions[0].value', 'latest'), 'versions[0].value is not a version like 0.18.5.5'],
     ['versions', put('versions[4].value', 'latest'), 'versions[4].value is not a version like 0.18.5.5'],
     ['versions', put('versions[4].id', 'monero'), 'versions has the same record twice'],
+    ['versions', put('versions[0].on', '2026-12-26'), 'versions[0].on is after the check'],
+    ['versions', put('versions[4].on', '2026-12-26'), 'versions[4].on is after the check'],
     ['sizes', put('sizes.pruned', 300), 'sizes.pruned is not smaller than sizes.full'],
+    ['sizes', put('sizes.on', '2026-12-26'), 'sizes.on is after the check'],
   ];
-  return [cases.map(([key, change]) => problems(alone(key, change))), cases.map(([, , problem]) => [problem])];
+  return [
+    cases.map(([key, change]) => [[alone(key, change), null], [alone(key, change), alone(key)], [both(change), both()], [both(change), full()]].map(([d, previous]) => problems(d, { previous }))),
+    cases.map(([, , problem]) => [[problem], [problem], [problem], [problem]]),
+  ];
 });
 await is('while the last good file has only one of the two, that one is asked for, and `versions` has to keep half of its records', () => [
   [...Object.keys(TWO).map((key) => problems(alone(), { previous: alone(key) })), problems(alone('versions'), { previous: alone('versions', (d) => { d.versions.push(...d.versions, {}); }) })],
@@ -713,10 +772,17 @@ await is('with more repositories among the pull requests than a run asks for lis
   return [[kept.prs.readAt, reply.unread, github(w).filter((path) => path.endsWith(LIST)).length], [null, ['prs'], 3]];
 });
 await is('the last push is asked for only where the address is `https://github.com/<owner>/<name>`', async () => {
-  const others = ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador', 'https://github.com/tevador/b?x=1', 'https://gist.github.com/tevador/b'];
-  const w = world({ file: JSON.stringify(facts((d) => { others.forEach((href, i) => { d.repos[i].href = href; }); })) });
-  await run(w);
-  return [github(w).filter((path) => !path.includes('/issues')), REPOS.slice(others.length)];
+  const others = [
+    ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador/b#x', 'https://github.com/tevador/b?'],
+    ['https://github.com/tevador', `https://gist.github.com/tevador/${HASH.slice(20)}`, 'https://www.eff.org/y?https://github.com/tevador/b'],
+  ];
+  const asked = [];
+  for (const hrefs of others) {
+    const w = world({ file: JSON.stringify(facts((d) => { hrefs.forEach((href, i) => { d.repos[i].href = href; }); })) });
+    await run(w);
+    asked.push(github(w).filter((path) => !path.includes('/issues')));
+  }
+  return [asked, others.map((hrefs) => REPOS.slice(hrefs.length))];
 });
 await is('a merged draft reads `merged`, one closed without a merge `closed`, and an issue has no state and is not asked for again', async () => {
   const w = world();
@@ -964,6 +1030,7 @@ await is('a part of another form in the store counts as never read, and the rest
     ['github', 'pushes', (v) => { v.repos.pushes['a/b'] = 5; }],
     ['news', 'official', (v) => { v.news.official.items[0].link = `https://${MARK}.org/`; }],
     ['news', 'official', (v) => { v.news.official.items[0].day = 'soon'; }],
+    ['news', 'observer', (v) => { v.news.observer.items[0].link = 'https://monero.observer/x.zip'; }],
     ['news', 'observer', (v) => { v.news.observer.items = {}; }],
     ['news', 'observer', (v) => { v.news.observer.readAt = 5; }],
   ];
@@ -1042,10 +1109,10 @@ await is('when `Range` is not honoured the feed is dropped unread, and an answer
   }
   return [found, [[true, 0, 1], [true, 0, 1], [true, 0, 1], [true, 9 * 16_384, 1]]];
 });
-await is('a headline needs a day, and a plain link to the feed\'s own host once its entities are decoded; a feed that has none about the upgrade gives an empty list with its time', async () => {
+await is('a headline needs a day, and a plain link to a page of the feed\'s own host once its entities are decoded; a feed that has none about the upgrade gives an empty list with its time', async () => {
   const bad = [
     { ...item('FCMP++'), link: 'https://github.com/x' }, { ...item('FCMP++'), link: 'https://monero.observer.example.org/x' }, { ...item('FCMP++'), link: 'http://monero.observer/x' },
-    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), link: 'https://monero.observer/&#34;x' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
+    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), link: 'https://monero.observer/&#34;x' }, { ...item('FCMP++'), link: 'https://monero.observer/x&#46;zip' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
   ];
   const fine = { title: 'FCMP++ is fine', link: 'https://monero.observer/fcmp&#43;&#x2b;-alpha/' };
   const w = world({ observer: rss([...bad, fine]), official: atom([{ title: 'Elsewhere', link: 'https://monero.observer/x' }, { title: 'No day', link: 'https://www.getmonero.org/x', day: 'x' }, post(1)]) });
