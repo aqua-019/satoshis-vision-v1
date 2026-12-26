@@ -316,7 +316,7 @@ async function mockFeeds(ctx, { blogFails = false, pulseFails = false } = {}, co
      request. One call here covers all five mockFeeds call sites. */
   await mockStatus(ctx);
   // Partner sites: intercept so clicking a card never leaves the sandbox.
-  for (const host of ['xmrhub.org', 'kyc.rip', 'xmr.club']) {
+  for (const host of ['xmrhub.io', 'kyc.rip', 'xmr.club']) {
     await ctx.route(`**://${host}/**`, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: `<title>${host}</title>` }));
   }
 }
@@ -659,7 +659,7 @@ console.log('engine:', engine, '\n');
   ok((await visit.count()) === 1, '10 · modal shows exactly one VISIT anchor');
   const href = await visit.getAttribute('href');
   const rel = (await visit.getAttribute('rel')) || '';
-  ok(!!href && /xmrhub\.org|kyc\.rip|xmr\.club/.test(href), `10 · VISIT href points at the partner (${href})`);
+  ok(!!href && /xmrhub\.io|kyc\.rip|xmr\.club/.test(href), `10 · VISIT href points at the partner (${href})`);
   ok((await visit.getAttribute('target')) === '_blank' && rel.includes('noopener'), '10 · VISIT is target=_blank + rel=noopener');
   const border = await visit.evaluate((el) => getComputedStyle(el).borderTopWidth);
   ok(border !== '0px', `10 · VISIT anchor is actually styled — a.proto-btn matched (border ${border})`);
