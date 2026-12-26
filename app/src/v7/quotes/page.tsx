@@ -8,7 +8,7 @@ import "./page.css";
 import * as React from "react";
 import { Stage, useStage } from "@/stage";
 import { useDrawing } from "@/stage/draw";
-import { useToday, written, yearsSince } from "../timeline/today";
+import { useToday, written, yearsSince } from "../timeline/shared/when";
 import { DRAWERS, LAST, MESSAGES, QUOTES, START, type Drawer, type Quote } from "./facts";
 import { drawMonths, monthsOf } from "./months";
 

@@ -3,7 +3,7 @@
 @layer page {
 .p-quotes { --hue: #FFD59A; --hue2: #FFF0DA; }
 
-.p-quotes h1.t { margin-top: 24px; max-width: 9ch; }
+.p-quotes h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-quotes .dock .num { font-size: 14px; }
 .p-quotes .by a { color: inherit; text-decoration-color: var(--line2); text-underline-offset: 3px; }
 .p-quotes .by a:hover { color: var(--tx); }

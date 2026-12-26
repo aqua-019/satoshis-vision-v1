@@ -14,7 +14,7 @@ import type { Place, View } from "@/stage/types";
 import { useStanding } from "../journey/standing";
 import { EVENTS, KINDS, type Kind } from "./facts";
 import { ERAS, START, daysOf, pictureOf, riverOf, yearsOf, type Stop } from "./river";
-import { useToday, written, yearsSince } from "./today";
+import { useToday, written, yearsSince } from "./shared/when";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -41,8 +41,8 @@ export default function Timeline() {
   const [i, setI] = React.useState(START), [off, setOff] = React.useState<readonly Kind[]>([]);
   const take = useStage(), go = (k: number) => setI(Math.min(river.length - 1, Math.max(0, k)));
   useIsoLayoutEffect(() => take({ i }), [i]);
-  const [after, setAfter] = React.useState<typeof import("./after")>();
-  React.useEffect(() => { import("./after").then(setAfter, () => {}); }, []);
+  const [after, setAfter] = React.useState<typeof import("./after/after")>();
+  React.useEffect(() => { import("./after/after").then(setAfter, () => {}); }, []);
 
   // the links of the old page name an event
   const { search } = useLocation(), old = after?.OLD[new URLSearchParams(search).get("e") ?? ""];
@@ -77,7 +77,7 @@ export default function Timeline() {
         {today !== null && (
           // the slider and the list say the same to who does not see the river
           <div className="tags" aria-hidden="true" ref={tags} onMouseDown={(e) => e.preventDefault()}>
-            {river.map((s, k) => <button key={s.title} type="button" className="rtag" tabIndex={-1} style={hueOf(s.kind)} onClick={() => pick(k)}><b>{s.title}</b><span>{whenOf(s)}</span></button>)}
+            {river.map((s, k) => <button key={s.title} type="button" className="rtag" hidden tabIndex={-1} data-name={s.title} data-when={whenOf(s)} style={hueOf(s.kind)} onClick={() => pick(k)} />)}
           </div>
         )}
         <Pin at={"e" + i} style={hueOf(chosen.kind, "--pin")} aria-live="polite" aria-atomic="true">

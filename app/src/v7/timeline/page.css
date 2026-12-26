@@ -3,17 +3,22 @@
 @layer page {
 .p-timeline { --hue: #7FD9FF; --hue2: #DDF4FF; }
 
-.p-timeline h1.t { margin-top: 24px; max-width: 8ch; }
+.p-timeline h1.t { margin-top: 24px; max-width: 4.56em; }
 .p-timeline .lede { margin-top: 18px; max-width: 25ch; }
 .p-timeline .pin { left: 28px; bottom: 112px; width: 306px; }
 .p-timeline .pin .src { margin-top: 8px; font-size: 12px; }
 .p-timeline .src { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 
-/* a name beside its lantern: page.tsx says where, in each picture */
-.p-timeline .rtag { position: absolute; left: 0; top: 0; transform-origin: 0 50%; text-align: left; white-space: nowrap; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 14px #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
-.p-timeline .rtag b { display: block; font: italic 500 21px/1.05 var(--voice); }
-.p-timeline .rtag span { font: 500 12.5px/1.4 var(--mono); color: var(--c); }
-.p-timeline .rtag:hover b { color: var(--c); }
+/*
+ * A name beside its lantern: names.ts says where, how large (--k) and how bright (--o), in each picture. It is part of
+ * the picture and no text of the page: the list has the same words. Its own ground is dark enough on the brightest water.
+ */
+.p-timeline .rtag { position: absolute; left: 0; top: 0; text-align: left; white-space: nowrap; border-radius: 5px; background: rgba(5, 6, 10, .8); box-shadow: 0 0 8px 4px rgba(5, 6, 10, .8); transition: opacity .25s; transition: opacity .25s, display .25s allow-discrete; }
+.p-timeline .rtag[hidden] { display: none; opacity: 0; }
+@starting-style { .p-timeline .rtag { opacity: 0; } }
+.p-timeline .rtag::before { content: attr(data-name); display: block; font: italic 500 calc(21px * var(--k))/1.05 var(--voice); opacity: max(.85, var(--o)); }
+.p-timeline .rtag::after { content: attr(data-when); display: block; font: 500 max(12px, 12.5px * var(--k))/1.4 var(--mono); color: var(--c); opacity: max(.9, var(--o)); }
+.p-timeline .rtag:hover::before { color: var(--c); opacity: 1; }
 
 .p-timeline .scrub { flex: 1; display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-radius: 13px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
 .p-timeline .scrub button { width: 38px; height: 34px; border-radius: 8px; font: 500 17px/1 var(--sans); box-shadow: inset 0 0 0 1px var(--line); }
@@ -52,6 +57,9 @@
 
 @media (max-width: 900px) {
   .p-timeline .rtag { display: none; }
+  /* here the river runs behind these words: it comes out of the dark below them */
+  .p-timeline .lede { position: relative; }
+  .p-timeline .lede::before { content: ""; position: absolute; z-index: -1; inset: -160px -30vw -70px -16px; background: linear-gradient(transparent, rgba(5, 5, 7, .62) 130px calc(100% - 80px), transparent); }
   /* the bar at the foot of a phone */
   .p-timeline .stage { scroll-margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .p-timeline .eras section { grid-template-columns: minmax(0, 1fr); gap: 16px; }

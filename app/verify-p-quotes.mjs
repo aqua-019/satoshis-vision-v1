@@ -15,7 +15,7 @@
  */
 // ci-seconds: 30
 import { registerHooks } from 'node:module';
-import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 // the page's own modules, as Node reads them
 registerHooks({ resolve: (s, c, next) => next(s.startsWith('@/') ? new URL(`./src/${s.slice(2)}.ts`, import.meta.url).href : s, c) });
@@ -69,7 +69,6 @@ const written = (day) => { const [y, m, d] = day.split('-'); return `${+d} ${MON
 
 const R = makeReporter('verify-p-quotes');
 const { browser } = await launchChromium(), said = [];
-await coldBootOffBrowser(browser);
 /** The same for each of a list, all at the same time. What each one finds is told in the order of the list. */
 const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));

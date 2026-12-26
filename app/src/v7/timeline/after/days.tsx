@@ -1,8 +1,8 @@
 /** One grain for every day since the paper. Ported from drawDays in docs/v7-mockups/pages/src/learn/22-timeline-page.js. */
 import * as React from "react";
 import { dotg, txt, useDrawing, type Draw } from "@/stage/draw";
-import { KINDS } from "./facts";
-import { MONERO, PAPER, yearsOf, type Stop } from "./river";
+import { KINDS } from "../facts";
+import { MONERO, PAPER, yearsOf, type Stop } from "../river";
 
 const DAY = 864e5, year = (t: number) => new Date(t).getUTCFullYear();
 

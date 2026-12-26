@@ -10,7 +10,7 @@
 .p-journey .first { top: 0; height: calc(var(--stage) * 1.5); }
 .p-journey .last { bottom: 0; height: calc(var(--stage) * 1.2); }
 .p-journey .first > div { position: sticky; top: 0; height: var(--stage); padding: 26px 28px 22px; }
-.p-journey h1.t { margin-top: 24px; max-width: 9ch; }
+.p-journey h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-journey .lede { position: absolute; left: 28px; bottom: 44px; max-width: 34ch; }
 .p-journey .first .chip { position: absolute; right: 28px; bottom: 22px; }
 .p-journey .outro { position: sticky; top: calc(var(--stage) - 52px - 1.04em); width: max-content; margin-left: 28px; font-size: clamp(56px, 7vw, 104px); }
@@ -18,8 +18,7 @@
 /* only for who walks by keys */
 .p-journey .skip { position: absolute; z-index: 4; left: 28px; top: 12px; }
 .p-journey .skip:not(:focus) { clip-path: inset(50%); }
-.p-journey .keys { opacity: 0; }
-.p-journey .walk:has(article:focus-visible) .keys { opacity: 1; }
+.p-journey .walk:not(:has(article:focus-visible)) .keys { display: none; }
 
 .p-journey article { position: absolute; z-index: 3; left: 28px; width: 392px; top: calc(14.61% + var(--k) * 8.021%); margin-top: 20px; scroll-margin-top: calc(var(--stage) * .3686 + 20px); padding: 24px 26px 26px; border-radius: 16px; background: rgba(8, 7, 8, .76); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .55); }
 .p-journey article:focus-visible { border-radius: 16px; }

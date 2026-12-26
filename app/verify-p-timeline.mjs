@@ -18,15 +18,15 @@
 // ci-seconds: 20
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 // the page's own modules, as Node reads them
 registerHooks({ resolve: (s, c, next) => next(s.startsWith('@/') ? new URL(`./src/${s.slice(2)}.ts`, import.meta.url).href : /^\..*\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
 const { EVENTS } = await import('./src/v7/timeline/facts.ts');
 const { riverOf, pictureOf } = await import('./src/v7/timeline/river.ts');
-const { OLD: MEANS } = await import('./src/v7/timeline/old.ts');
+const { OLD: MEANS } = await import('./src/v7/timeline/after/old.ts');
 const { default: scene } = await import('./src/v7/timeline/scene.ts');
-const { startOf } = await import('./src/v7/journey/start.ts');
+const { startOf } = await import('./src/v7/timeline/shared/when.ts');
 const { STONES } = await import('./src/v7/journey/facts.ts');
 const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
 const OLD = [...readFileSync(new URL('./src/data/timeline.ts', import.meta.url), 'utf8').matchAll(/\bslug: ?"([^"]+)"/g)].map((m) => m[1]);
@@ -103,7 +103,6 @@ const NONE = { set: false, date: null, label: 'No date set' }, SET = (date) => (
 
 const R = makeReporter('verify-p-timeline');
 const { browser } = await launchChromium(), said = [];
-await coldBootOffBrowser(browser);
 /** The same for each of a list, all at the same time. What each one finds is told in the order of the list. */
 const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));
@@ -152,6 +151,26 @@ const hiddenWords = (sel) => {
     }
   }
   return out;
+};
+
+/** The lines of the names on the water that cannot be read: under 12 px, or under 4.5 to 1 on what this photograph has behind them, em by em. Runs in the page. */
+const faint = async (png) => {
+  const img = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))])), x = new OffscreenCanvas(img.width, img.height).getContext('2d');
+  x.drawImage(img, 0, 0);
+  const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), light = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const lines = [...document.querySelectorAll('.rtag:not([hidden])')].flatMap((e) => {
+    const r = e.getBoundingClientRect(), first = parseFloat(getComputedStyle(e, '::before').height);
+    return [['::before', r.top, first], ['::after', r.top + first, r.height - first]].map(([side, top, high]) => {
+      const s = getComputedStyle(e, side), size = parseFloat(s.fontSize), ink = s.color.match(/[\d.]+/g).slice(0, 3).map(Number), n = Math.max(1, Math.round(r.width / size)), w = r.width / n;
+      const ratios = Array.from({ length: n }, (_, k) => {
+        const px = x.getImageData(Math.floor(r.left + k * w), Math.floor(top), Math.ceil(w), Math.ceil(high)).data, on = [0, 1, 2].map((j) => px.filter((_, i) => i % 4 === j).reduce((a, v) => a + v, 0) / (px.length / 4));
+        const [A, B] = [light(on), light(on.map((v, j) => ink[j] * s.opacity + v * (1 - s.opacity)))];
+        return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05);
+      });
+      return { say: `${e.dataset[side === '::before' ? 'name' : 'when']}: ${size.toFixed(1)} px, ${Math.min(...ratios).toFixed(2)} to 1`, ok: size >= 12 && Math.min(...ratios) >= 4.5 };
+    });
+  });
+  return { n: lines.length, bad: lines.filter((l) => !l.ok).map((l) => l.say) };
 };
 
 /** The list as the page has it: day, title, words and links of each event. Runs in the page. */
@@ -289,23 +308,49 @@ R.group('§5 · what can be pressed');
   const start = async () => { await press('.scrub input', 'Home', 0); for (let i = 1; i <= 18 && !bad.length; i++) await press('.scrub input', 'ArrowRight', i); };
   await start();
   // the names follow the card in the picture after it
-  const names = () => page.waitForFunction(() => document.querySelectorAll('.rtag')[18].style.opacity === '0', null, { timeout: 8000 }).catch(() => {}).then(() => page.evaluate(() => [...document.querySelectorAll('.rtag')].flatMap((e, i) => { const r = e.getBoundingClientRect(), [x, y] = (e.style.transform.match(/-?[\d.]+/g) ?? []).map(Number); return +e.style.opacity > 0 ? [{ i, x, y, box: [r.left, r.top, r.right, r.bottom] }] : []; })));
+  const names = () => page.waitForFunction(() => { const all = document.querySelectorAll('.rtag'); return all[18].hidden && [...all].some((e) => !e.hidden); }, null, { timeout: 8000 }).catch(() => {}).then(() => page.evaluate(() => [...document.querySelectorAll('.rtag')].flatMap((e, i) => {
+    const r = e.getBoundingClientRect(), s = e.closest('[data-stage]').getBoundingClientRect();
+    return e.hidden ? [] : [{ i, x: r.left - s.left, y: (r.top + r.bottom) / 2 - s.top, box: [r.left, r.top, r.right, r.bottom] }];
+  })));
   const shown = await names(), over = shown.flatMap((a) => shown.filter((b) => b.i > a.i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]).map((b) => `${a.i} and ${b.i}`));
   R.ok(shown.length > 5 && !shown.some((n) => n.i === 18) && !over.length, `${shown.length} names stand on the water, none over another, and not that of the card`, over.join(' · '));
   for (const n of [shown[0], shown.at(-1)]) {
     await page.mouse.click((n.box[0] + n.box[2]) / 2, (n.box[1] + n.box[3]) / 2);
-    const now = await says(page, n.i), at = await page.waitForFunction((n) => { const c = document.querySelector('.leads circle'), x = +c?.getAttribute('cx'), y = +c?.getAttribute('cy'); return Math.abs(x + 14 - n.x) < 1 && Math.abs(y - 9 - n.y) < 1; }, n, { timeout: 8000 }).then(() => true, () => false);
+    const now = await says(page, n.i), at = await page.waitForFunction((n) => { const c = document.querySelector('.leads circle'), x = +c?.getAttribute('cx'), y = +c?.getAttribute('cy'); return Math.abs(x + 14 - n.x) < 1 && Math.abs(y + 11 - n.y) < 1; }, n, { timeout: 8000 }).then(() => true, () => false);
     if (now || !at) bad.push(`${n.i}: ${now || 'not at its lantern'}`);
     await start();
   }
   R.ok(!bad.length, 'a name stands beside its own lantern, and a click on it takes you there', bad.splice(0).join('\n     '));
   await page.context().close();
 }
+{
+  // here the picture moves, and the camera is never quite still
+  const page = await open({ now: NOW }), bad = [];
+  await page.waitForSelector('[data-stage] canvas.on');
+  await page.addStyleTag({ content: '.rtag::before, .rtag::after { -webkit-text-fill-color: transparent !important; } .rtag { transition: none !important; }' });
+  let lines = 0;
+  for (const i of [18, 8, 37]) {
+    await page.fill('.scrub input', String(i));
+    await page.waitForFunction((i) => {
+      const c = document.querySelector('.leads circle'), at = [c?.getAttribute('cx'), c?.getAttribute('cy')], w = (window.__rest ??= { at, n: 0 });
+      w.n = c && document.querySelectorAll('.rtag')[i].hidden && Math.hypot(at[0] - w.at[0], at[1] - w.at[1]) < 1.5 ? w.n + 1 : 0; w.at = at;
+      return w.n > 6 && delete window.__rest;
+    }, i, { timeout: 15000, polling: 60 }).catch(() => bad.push(`${i}: it does not come to rest`));
+    // the darkest ink on the water is that of a rule, and the pointer gives it to the name, too
+    const rule = await page.evaluate(() => { const r = [...document.querySelectorAll('.rtag:not([hidden])')].find((e) => e.style.getPropertyValue('--c') === '#FF6B7F')?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; });
+    if (rule) await page.mouse.move(...rule);
+    const got = await page.evaluate(faint, (await page.screenshot()).toString('base64'));
+    lines += got.n;
+    bad.push(...got.bad.map((b) => `${i}: ${b}`));
+  }
+  R.ok(lines > 20 && !bad.length, `at three places of the river ${lines} lines of names, none under 12 px or under 4.5 to 1`, bad.splice(0).join('\n     '));
+  await page.context().close();
+}
 /** What is switched off, and what is left of it: in the list and on the water. Runs in the page. */
 const left = () => ({
   off: [...document.querySelectorAll('.fil button[aria-pressed="false"]')].map((b) => b.textContent.split(' ')[0]).join(),
   list: [...document.querySelectorAll('.eras li')].flatMap((l, i) => (l.checkVisibility() ? [i] : [])),
-  names: [...document.querySelectorAll('.rtag')].flatMap((e, i) => (+e.style.opacity > 0 ? [i] : [])),
+  names: [...document.querySelectorAll('.rtag')].flatMap((e, i) => (e.hidden ? [] : [i])),
   read: document.querySelector('.fil [role="status"]').textContent,
 });
 const KIND = [...EVENT.map((e) => e[1]), 'Both', 'Monero'];

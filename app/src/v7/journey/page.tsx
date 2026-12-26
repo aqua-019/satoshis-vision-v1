@@ -14,13 +14,12 @@ import { Stage } from "@/stage";
 import { R } from "../../../scripts/routes.mjs";
 import { folders } from "../folders";
 import { ADDRESS } from "../ids";
-import { useToday } from "../timeline/today";
+import { startOf, useToday } from "../timeline/shared/when";
 import { STONES, WALLETS } from "./facts";
 import letters from "./img/quotes.webp";
 import machines from "./img/simulators.webp";
 import river from "./img/timeline.webp";
 import { useStanding } from "./standing";
-import { startOf } from "./start";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -56,11 +55,13 @@ function useWalk(walk: React.RefObject<HTMLDivElement>, turn: React.RefObject<HT
     const title = box.querySelector<HTMLElement>(".first > div")!, last = box.querySelector<HTMLElement>(".outro")!;
     const stones = [...box.querySelectorAll<HTMLElement>("article")];
 
+    /** Faded out, it is cut away, and not only clear: so it is still there for who has it read out. */
+    const show = (el: HTMLElement, by: number) => { el.style.opacity = by > 0 ? String(by) : ""; el.style.clipPath = by > 0 ? "" : "inset(50%)"; };
     const fade = () => {
       const a = run.getBoundingClientRect(), b = stage.getBoundingClientRect(), P = (b.top - a.top) / Math.max(1, a.height - b.height);
       const f = Math.min(1, Math.max(0, (P - 0.972) / 0.023));
-      title.style.opacity = String(Math.min(1, Math.max(0, 1 - P * 22)));
-      last.style.opacity = String(f * f * (3 - 2 * f));
+      show(title, Math.min(1, 1 - P * 22));
+      show(last, f * f * (3 - 2 * f));
     };
 
     let goal = 0, pressed = -1e9;

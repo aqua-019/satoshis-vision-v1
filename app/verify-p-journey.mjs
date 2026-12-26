@@ -17,12 +17,12 @@
 // ci-seconds: 45
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 // the page's own modules, as Node reads them
 registerHooks({ resolve: (s, c, next) => next(s.startsWith('@/') ? new URL(`./src/${s.slice(2)}.ts`, import.meta.url).href : s, c) });
 const { STONES, WALLETS } = await import('./src/v7/journey/facts.ts');
-const { startOf } = await import('./src/v7/journey/start.ts');
+const { startOf } = await import('./src/v7/timeline/shared/when.ts');
 const { default: scene, JZ, zAt } = await import('./src/v7/journey/scene.ts');
 const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
 
@@ -62,7 +62,6 @@ const REST = [
 
 const R = makeReporter('verify-p-journey');
 const { browser } = await launchChromium();
-await coldBootOffBrowser(browser);
 /** The same for each of a list, all at the same time. What each one finds is told in the order of the list. */
 const atOnce = async (list, look) => {
   const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));

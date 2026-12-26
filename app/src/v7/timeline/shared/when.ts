@@ -1,4 +1,6 @@
+/** What Journey, Timeline and Quotes say about time: the day that it is, a day in words, the years since, and when FCMP++ starts. */
 import * as React from "react";
+import type { Fork } from "@/updates/snapshot/updates.json?fork";
 
 const DAY = 864e5;
 const today = (): number => Math.floor(Date.now() / DAY) * DAY;
@@ -24,4 +26,11 @@ export function written(day: string): string {
 export function yearsSince(day: string, today: number): number {
   const now = new Date(today).toISOString();
   return +now.slice(0, 4) - +day.slice(0, 4) - (now.slice(5, 10) < day.slice(5, 10) ? 1 : 0);
+}
+
+/** When FCMP++ starts, as a part of a sentence: the day, or what the daily check says while there is none. */
+export function startOf(fork: Pick<Fork, "set" | "date" | "label"> | null): string {
+  if (!fork) return "—";
+  if (fork.set && fork.date) return new Date(fork.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  return fork.label.slice(0, 1).toLowerCase() + fork.label.slice(1);
 }

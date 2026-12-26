@@ -1,9 +1,9 @@
 /** The fifty lanterns on the river: what is over, today, and the next upgrade. */
 import type { Fork } from "@/updates/snapshot/updates.json?fork";
 import { R } from "../../../scripts/routes.mjs";
-import { startOf } from "../journey/start";
 import { EVENTS, KINDS, type Told } from "./facts";
 import type { River } from "./scene";
+import { startOf } from "./shared/when";
 
 /** One of them as the page shows it. */
 export interface Stop extends Told {
