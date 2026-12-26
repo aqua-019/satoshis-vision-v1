@@ -106,6 +106,9 @@ const NODE = {
 const updatedAt = new RealDate(clock).toISOString();
 const minute = (t) => [t, TIP - 1, 1000, 0, 0, 0, 1, 0, 0, 0, 20_000, 80_000, 320_000, 4_000_000];
 const AVATAR = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+const fixture = (name) => readFileSync(new URL(`../_fixtures/${name}`, import.meta.url), 'utf8');
+/* a real file of facts, with `versions` and `sizes` that are made up */
+const FACTS = { ...JSON.parse(fixture('irishupdates-ec2f698.json')), ...JSON.parse(fixture('irishupdates-versions-sizes.json')) };
 const STORE = {
   [LEDGER_KEY]: { polledAt: updatedAt, pulls: [], commits: Array.from({ length: 25 }, (_, i) => ({ sha: `${10 + i}`.repeat(20), short: `${10 + i}`.repeat(4), note: `commit ${i}`, date: '2026-12-23', url: `https://github.com/aqua-019/satoshis-vision-v1/commit/${i}` })) },
   [CODEBASE_KEY]: { polledAt: updatedAt, releases: { mainnet: [], stressnet: [] }, milestone: null, merged: [] },
@@ -123,12 +126,11 @@ const STORE = {
   [record.BLOCKFEES_KEY]: { v: 1, updatedAt, rows: [] },
   [record.BLOCKATTR_KEY]: { v: 1, updatedAt, rows: [[TIP - 1, null, null, null, 1, '1.2', 8, 0, 1]] },
   [BLOCKCLAIMS_KEY]: { v: 1, updatedAt, rows: [], sources: {} },
-  [UPGRADE_KEY]: { v: 1, file: { facts: JSON.parse(readFileSync(new URL('../_fixtures/irishupdates-b01f35e.json', import.meta.url), 'utf8')), readAt: updatedAt, refusedSince: null, problems: 0 } },
+  [UPGRADE_KEY]: { v: 1, file: { facts: FACTS, readAt: updatedAt, refusedSince: null, problems: 0 } },
 };
 
 const REPO = 'https://github.com/aqua-019/satoshis-vision-v1';
 const prices = () => Array.from({ length: 90 }, (_, i) => [clock - (90 - i) * 86_400 * SECOND, 300 + i]);
-const fixture = (name) => readFileSync(new URL(`../_fixtures/${name}`, import.meta.url), 'utf8');
 const KV = 'https://kv.example';
 const OTHERS = {
   'https://api.github.com/': (path) => {
@@ -246,7 +248,7 @@ const PLAIN = {
     ['/api/feeds?src=x&handle=moneroresearchl&n=1', 's-maxage=60, stale-while-revalidate=600', '1 store'],
     ['/api/feeds?src=xavatar&handle=monero', 's-maxage=86400, stale-while-revalidate=604800', '1 store'],
     ['/api/feeds?src=codebase', 's-maxage=300, stale-while-revalidate=3600', '1 store'],
-    ['/api/feeds?src=upgrade', 's-maxage=900, stale-while-revalidate=3600', '1 store'],
+    ...['', '&part=fork', '&part=protocols', '&part=versions', '&part=sizes'].map((part) => [`/api/feeds?src=upgrade${part}`, 's-maxage=900, stale-while-revalidate=3600', '1 store']),
     ['/api/feeds?src=poolrecord', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=1m', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=10m', 's-maxage=300, stale-while-revalidate=1200', '1 store'],
@@ -377,6 +379,7 @@ const PARAMETERS = [
   ['/api/feeds?src=xavatar&handle=monero', 'handle', ['nope']],
   ['/api/feeds?src=ghrepo&repo=monero-project/monero', 'repo', ['monero-project/nope']],
   ['/api/feeds?src=poolrecord&res=1m', 'res', ['5m', '1']],
+  ['/api/feeds?src=upgrade&part=fork', 'part', ['news', 'facts', 'toString']],
   ['/api/releases?src=ledger', 'src', ['nope']],
   ...['path', 'ids', 'vs_currencies', 'include_24hr_change'].map((name) => [SPOT, name, ['nope']]),
   [CHART, 'vs_currency', ['eur']],
@@ -409,7 +412,7 @@ for (const [way, changed] of Object.entries(WAYS)) {
 }
 await refused('a parameter out of its range or list', PARAMETERS.flatMap(([address, name, texts]) => texts.map((text) => put(address, name, text))));
 await refused('a parameter that this address does not have', [
-  '/api/feeds?src=mrl&handle=monero', '/api/feeds?src=chainrecord&n=5', '/api/feeds?src=poolrecord&res=1m&n=5', '/api/releases?src=ledger&n=5', `${SPOT}&days=30`, '/api/markets?days=30&n=5', '/api/nodes?n=5', '/api/status?n=5', '/api/xmr/tip?limit=5',
+  '/api/feeds?src=mrl&handle=monero', '/api/feeds?src=chainrecord&n=5', '/api/feeds?src=poolrecord&res=1m&n=5', '/api/feeds?src=upgrade&part=fork&n=5', '/api/feeds?src=mrl&part=fork', '/api/feeds?part=fork', '/api/releases?src=ledger&n=5', `${SPOT}&days=30`, '/api/markets?days=30&n=5', '/api/nodes?n=5', '/api/status?n=5', '/api/xmr/tip?limit=5',
   '/api/xmr/blocks?limit=5&page=0', `/api/xmr/block/${H}?limit=5`, `/api/xmr/block/${H}/weights?page=0`, '/api/xmr/network/difficulty?range=1d&limit=5', `/api/xmr/tx/${idOf(H)}?n=5`,
 ]);
 await refused('a parameter that has to be there', ['/api/coingecko', '/api/coingecko?path=simple/price', '/api/coingecko?path=coins/monero/market_chart&vs_currency=usd', '/api/feeds?src=ghrepo', '/api/feeds?src=xavatar']);
@@ -434,6 +437,7 @@ is((await oneByOne(MORE.map(([address]) => address))).map(({ status, body, cache
 /* For how many seconds the first answer is good, and how often it asks. */
 const HELD = [
   ['/api/feeds?src=mrl&n=6', 86_400, 1], ['/api/feeds?src=ghrepo&repo=monero-project/monero', 86_400, 2], ['/api/feeds?src=poolrecord', 60, 1], ['/api/feeds?src=blockrecord', 60, 2],
+  ['/api/feeds?src=upgrade', 900, 1], ['/api/feeds?src=upgrade&part=fork', 900, 1],
   ['/api/feeds?src=xavatar&handle=monero', 86_400, 1], ['/api/releases', 300, 1], [SPOT, 300, 1], [CHART, 3600, 1], ['/api/coingecko?path=coins/monero/tickers', 900, 1],
   ['/api/xmr/tip', 10, 2], ['/api/xmr/blocks/tip', 10, 2], ['/api/xmr/network', 15, 5], ['/api/xmr/blocks', 15, 3], ['/api/xmr/block_intervals', 60, 3], ['/api/xmr/network/hashrate', 300, 3],
   ['/api/xmr/network/difficulty?range=1h', 300, 3], ['/api/xmr/emission', 300, 2],
@@ -474,8 +478,9 @@ const QUESTIONS = [
   ['/api/feeds?src=mrl&n=1', ['mrl', [200]]], ['/api/feeds?src=mrl&n=2', ['mrl', [200, 199]]],
   ['/api/feeds?src=x&n=2', ['x', ['MoneroResearchL', 'monero']]], ['/api/feeds?src=x&handle=monero&n=2', ['x', ['monero', 'monero']]],
   ['/api/feeds?src=poolrecord', ['poolrecord', '1m']], ['/api/feeds?src=poolrecord&res=10m', ['poolrecord', '10m']], [SPOT, ['monero', null]], [CHART, ['prices', null]],
+  ['/api/feeds?src=upgrade', ['upgrade', Object.keys(FACTS)]], ...['fork', 'protocols', 'versions', 'sizes'].map((part) => [`/api/feeds?src=upgrade&part=${part}`, ['upgrade', ['schema', 'checkedAt', part]]]),
 ];
-const whatItIs = ({ body }) => { const data = JSON.parse(body); return [data.source ?? Object.keys(data)[0], data.res ?? data.items?.map((item) => item.username ?? item.n) ?? null]; };
+const whatItIs = ({ body }) => { const data = JSON.parse(body); return [data.source ?? Object.keys(data)[0], data.res ?? data.items?.map((item) => item.username ?? item.n) ?? (data.facts ? Object.keys(data.facts) : null)]; };
 muchLater();
 const together = await Promise.all(QUESTIONS.map(([address]) => ask(address)));
 is([...together, ...await oneByOne(QUESTIONS.map(([address]) => address))].map(whatItIs), [...QUESTIONS, ...QUESTIONS].map(([, what]) => what), 'each question gets its own answer, also when others are asked at the same time');
