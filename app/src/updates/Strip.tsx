@@ -10,10 +10,10 @@ import { FreshMark } from "./Fresh";
 import { SECTIONS } from "./sections";
 import { useFacts } from "./useFacts";
 
-/** What stands on the page in this order. Between the story and the decisions, where it is not at their side, there is the wire. */
-const PARTS = SECTIONS.flatMap(([id]) => (id === "story" ? [id, "wire"] : [id]));
+/** What stands on the page in this order: the sections, and two parts that have no name in the strip. */
+const PARTS = SECTIONS.flatMap(([id]) => (id === "story" ? [id, "wire"] : id === "sources" ? ["ahead", id] : [id]));
 
-/** The section the reader is in: the first one that stands in the window, under the strip. Who reads the wire is in none. */
+/** The section the reader is in: the first one that stands in the window, under the strip. Who reads one of those two is in none. */
 function useCurrent(): string | null {
   const [current, setCurrent] = React.useState<string | null>(null);
   React.useEffect(() => {

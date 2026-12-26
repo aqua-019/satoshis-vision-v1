@@ -11,6 +11,7 @@ import { useLocation } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { OutlookTab } from "@/pages/monero/OutlookTab";
 import { useIsoLayoutEffect, useLater } from "@/updates/bits";
+import { Ahead } from "@/updates/Ahead";
 import { Changes } from "@/updates/Changes";
 import { Curves } from "@/updates/Curves";
 import { Clock } from "@/updates/clock";
@@ -60,6 +61,7 @@ export function FuturePage() {
               <Changes />
               <Curves />
               <Work />
+              <Ahead />
               <Sources />
             </div>
           </div>

@@ -711,8 +711,8 @@ R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px �
       // Outlook folded to /future#outlook, Explorer folded to /operate/superstress#explorer)
       const menuExpected = [
         ['Live', [Routes.LIVE_NETWORK, Routes.LIVE_MARKETS]],
-        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.MARKETS_THESIS, Routes.LEARN, Routes.LEARN_SIM, Routes.FUTURE_PROTOCOL]],
-        ['Updates', [Routes.FUTURE, `${Routes.FUTURE}#outlook`]],
+        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.MARKETS_THESIS, Routes.LEARN, Routes.LEARN_SIM]],
+        ['Updates', [Routes.FUTURE, `${Routes.FUTURE}#outlook`, Routes.FUTURE_PROTOCOL]],
         ['Operate', [Routes.OPERATE_NODE, Routes.OPERATE_MINE, Routes.OPERATE_SUPERSTRESS, `${Routes.OPERATE_SUPERSTRESS}#explorer`, Routes.OPERATE_PEERS]],
       ];
       for (let mi = 0; mi < menuExpected.length; mi++) {
@@ -739,6 +739,7 @@ R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px �
           const marketThesis = linkMeta.find((l) => l.href === Routes.MARKETS_THESIS);
           R.ok(Boolean(moneroThesis && marketThesis && moneroThesis.label !== marketThesis.label),
             `1440px: Learn menu distinguishes /monero/thesis ("${moneroThesis?.label}") from /live/markets/thesis ("${marketThesis?.label}")`);
+          R.ok(!hrefs.some((h) => h.startsWith(Routes.FUTURE)), '1440px: Learn menu no longer lists the protocols (moved to Updates)');
         }
         await page.keyboard.press('Escape');
       }
@@ -925,6 +926,21 @@ R.group('── §9 · mobile bottom tab bar (≤720px) ────────
   );
 
   await widePage.context().close();
+
+  // The menus of the phone say what those of the desk do: the protocols stand under Updates and not under Learn.
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
+  await open(phone, Routes.OPERATE_NODE);
+  const lists = {};
+  for (const tab of ['Learn', 'Updates']) {
+    await phone.locator('a.tabbar-item', { hasText: tab }).tap();
+    await soft(phone.waitForFunction((name) => document.querySelector('[role="dialog"]')?.textContent.startsWith(name), tab, { timeout: 8000 }));
+    lists[tab] = await phone.evaluate(() => [...document.querySelectorAll('[role="dialog"] a[href]')].map((a) => a.getAttribute('href')).filter((h) => h.startsWith('/future')));
+    await phone.keyboard.press('Escape');
+    await soft(phone.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 8000 }));
+  }
+  R.ok(!lists.Learn.length && lists.Updates[0] === Routes.FUTURE && lists.Updates.includes(Routes.FUTURE_PROTOCOL) && lists.Updates.filter((h) => h.startsWith(`${Routes.FUTURE_PROTOCOL}?p=`)).length === 5,
+    `390px: Updates lists the page, the Outlook and the protocols, and Learn none of them (${lists.Updates.join(', ')} | ${lists.Learn.join(', ') || 'none'})`);
+  await phone.context().close();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -996,8 +1012,8 @@ R.group('── §10 · morphing pill tracking ±2px & full 28-route active stat
     if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'Mempool';
     if (p === Routes.MARKETS_THESIS) return 'Learn';
     if (p.startsWith('/live/')) return 'Live';
-    if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'Learn';
-    if (p === '/future') return 'Updates';
+    if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/')) return 'Learn';
+    if (p === '/future' || p === '/future/protocol') return 'Updates';
     if (p.startsWith('/operate/')) return 'Operate';
     return '__unknown__';
   };

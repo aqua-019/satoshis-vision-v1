@@ -158,8 +158,8 @@ const SECTION_FOR_HREF = (href) => {
   if (href === Routes.LIVE_MEMPOOL) return 'Mempool';
   if (href === Routes.MARKETS_THESIS) return 'Learn';
   if (href.startsWith('/live/')) return 'Live';
-  if (href.startsWith('/monero') || href.startsWith('/learn') || href.startsWith('/future/protocol')) return 'Learn';
-  if (href === Routes.FUTURE) return 'Updates';
+  if (href.startsWith('/monero') || href.startsWith('/learn')) return 'Learn';
+  if (href === Routes.FUTURE || href.startsWith('/future/protocol')) return 'Updates';
   if (href.startsWith('/operate/')) return 'Operate';
   if (href.startsWith('/about/')) return 'Footer';
   return null;

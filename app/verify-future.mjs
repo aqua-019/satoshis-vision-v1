@@ -15,6 +15,7 @@
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
 //                                                  §19 the lanes of the work
 //                                                  §20 the live wire
+//                                                  §21 what happens next
 //
 // §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
 //
@@ -52,7 +53,8 @@ const OUTSIDE = ['agency', 'lab', 'paper', 'letter', 'browser'];
 /** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
 const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
 const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
-const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', wire: 'Live wire', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', work: 'The work', sources: 'Sources' };
+const NEXT = { meeting: 'Meeting or due date', due: 'Meeting or due date', target: 'Target voiced', outside: 'Outside date' };
+const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', wire: 'Live wire', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', work: 'The work', ahead: 'What happens next', sources: 'Sources' };
 /** What the strip leads to, in its order. */
 const STRIP = ['Status', 'When', 'Story', 'Decisions', 'Changes', 'Curves', 'The work', 'Sources'];
 
@@ -131,6 +133,9 @@ const wire = (f, read = {}) => {
     latest: [`${first.day.slice(0, -5)}${first.time === '·' ? '' : ` ${first.time}`}`, `${first.who.split(' · ')[0]}: ${first.text}`, first.to[0], '1 / 8'], feeds: f.sources.map((s) => `${s.name} · ${s.text} → ${s.href}`) };
 };
 
+/** The three targets that come next at a time. The day of one lasts until midnight. */
+const ahead = (f, now) => f.targets.filter((t) => Date.parse(t.at) + 24 * HOUR > now).slice(0, 3).map((t) => ({ kind: NEXT[t.kind], label: t.label, text: `${t.text} Source ↗`, href: t.links[0] }));
+
 /** What the page has to say of a state of the facts, in the shape `said` reads it in. */
 const told = (f) => ({
   top: { headline: f.head.title.join(''), strong: f.head.title.filter((_, i) => i % 2), label: f.fork.label, text: f.fork.text, at: [f.fork.href], brief: f.brief.map((b) => `${b.title} ${b.text}`) },
@@ -164,6 +169,7 @@ const told = (f) => ({
   milestone: [`${f.milestone.closed} closed, ${f.milestone.open} open ↗`, f.milestone.href],
   people: leading(f).map((all) => all.map((p) => ({ name: p.name, role: p.role, text: p.text, github: p.github && `https://github.com/${p.github}`, at: p.links }))),
   ready: f.ready.map((r) => ({ name: r.name, state: r.state, tone: r.tone, text: r.text, at: r.links })),
+  ahead: ahead(f, Date.parse(f.checkedAt)),
   funding: f.funding.map((x) => ({ who: x.who, what: `${x.what}${x.raised >= x.goal ? ' · complete' : ''}`, raised: `${x.raised} of ${x.goal} XMR`, on: `read ${dayOf(x.on)}`, at: x.links })),
   /** The addresses of all of that, each once, in the order the page comes to them. */
   sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
@@ -223,6 +229,7 @@ const said = (page) => page.evaluate(() => {
     people: all('.u-people', (ul) => all('li', (li) => ({ name: text(one('b', li)), role: text(one('span', li)), text: text(one('p', li)), github: one('small a', li)?.getAttribute('href') ?? '', at: at(li) }), ul)),
     ready: all('.u-ready li', (li) => ({ name: text(one('b', li)), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('p', li)), at: at(li) })),
     funding: all('.u-funds li', (li) => ({ who: text(one('b', li)), what: text(one('div', li)), raised: text(one('p', li)).replace(` ${text(one('small', li))}`, ''), on: text(one('small', li)), at: at(li) })),
+    ahead: all('.u-ahead li', (li) => ({ kind: text(one('.u-mono', li)), label: text(one('b', li)), text: text(one('p', li)), href: href('p a[target]', li) })),
     sources: all('.u-sources li', (li) => href('span a', li)),
   };
 });
@@ -404,6 +411,7 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.prs, want.prs) && same(got.milestone, want.milestone), `${got.prs[0].length} pull requests that are open or a draft, and ${got.prs[1].length} that are merged or closed, and of the milestone ${got.milestone[0]}`);
   ok(same(got.people, want.people), `${got.people[0].length} people who lead and ${got.people[1].length} others, each with what they do and where they sign`);
   ok(same(got.ready, want.ready) && same(got.funding, want.funding), `who is ready (${got.ready.map((r) => `${r.name}: ${r.state}`).join(', ')}) and what is funded (${got.funding.map((x) => `${x.who} ${x.raised}`).join(', ')})`);
+  ok(got.ahead.length === 3 && same(got.ahead, want.ahead), `what happens next, by the day of the last check (${got.ahead.map((t) => `${t.label}, ${t.kind}`).join(' | ')})`);
   const { leads, out } = await lost(page, SNAPSHOT);
   ok(leads > 100 && !out.length, `each name of one of the people, in any text of the page, leads to their card (${leads}; not: ${out.join(' | ').slice(0, 200) || 'none'})`);
   ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
@@ -1424,6 +1432,27 @@ for (const width of [390, 1440]) part(`§20 · an entry that comes while the wir
   const [first] = await listed(page), then = await page.evaluate(() => [document.querySelector('.u-list').scrollTop, document.activeElement.className]);
   ok(first.includes('A later message.') && same(then, [0, 'u-list']), `it stands at the top once it is asked for, and the keyboard is in the list (${first.slice(0, 40)}; ${then})`);
 }); });
+
+part('§21 · what happens next, by the clock of who reads', async (ok) => {
+  const got = [];
+  // The clock of a page can go on by some days only, so the end of the list is seen on another one.
+  for (const [from, steps] of [[AT, [[AT, '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 28, 23, 59), '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 29), '29 Dec, 30 Dec, 31 Dec']]], [Date.UTC(2027, 10, 15, 23), [[Date.UTC(2027, 10, 15, 23), 'Q4 2027'], [Date.UTC(2027, 10, 16), '']]]]) await visit({ time: from }, async (page) => {
+    for (const [at, want] of steps) {
+      await page.clock.fastForward(at + 21_000 - (await page.evaluate(() => Date.now()))); // it looks at the clock every 20 s
+      await until(page, (w) => [...document.querySelectorAll('.u-ahead b')].map((b) => b.textContent).join(', ') === w, want);
+      got.push([(await page.locator('.u-ahead b').allTextContents()).join(', '), want]);
+    }
+    if (from === AT) {
+      await page.evaluate(() => document.querySelector('#ahead').scrollIntoView());
+      await until(page, () => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]'));
+      ok(await page.evaluate(() => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]')), 'while this is read, the strip, which does not name it, marks no other section');
+    } else {
+      const says = (await page.locator('#ahead > p').allTextContents()).at(-1);
+      ok(says === 'No date on the list is still ahead.', `when nothing is left it says so (${says})`);
+    }
+  });
+  ok(got.every(([is, want]) => is === want), `the next three, each until its day is over, and in the end the last one (${got.map(([is]) => is || '–').join(' | ')})`);
+});
 
 for (const { title, lines, done } of parts) {
   await done;
