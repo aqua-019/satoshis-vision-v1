@@ -57,7 +57,7 @@ export default function Simulators({ asked }: { asked?: string }) {
             <span className="m">{sim.what}</span><b>{sim.name}</b><p>{sim.line}</p>
             <a ref={run} className="btn" href={sim.href}>Run it →<span className="sr-only"> {sim.name}</span></a>
           </div>
-          <div className="dock"><span className="chip model">Models, not live data</span><span className="m low">Point at a screen</span></div>
+          <div className="dock"><span className="chip model">Models, not live data</span><span className="m mut">Point at a screen</span></div>
         </Stage>
       </div>
       <div className="wrap">

@@ -42,7 +42,7 @@ import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
-import { FOLDERS } from './scripts/folders.mjs';
+import { FOLDERS, SIMULATORS } from './scripts/folders.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const DIST = join(APP, 'dist');
@@ -2192,7 +2192,11 @@ const CHUNK_BAND = 4;
  *
  * What only folders load is in none of the site's sums above. A chunk that an old page loads as well
  * stays with the old page. All folders together have FOLDERS_RAW, the engine with them, and the engine
- * has ENGINE_GZ beyond every first load. */
+ * has ENGINE_GZ beyond every first load.
+ *
+ * A simulator is a folder in the folder of its page, src/v7/sim/<p>/, and has its own limits.json. Its
+ * first load is that of the page with its form, its cssGz what it links beside the sheet of the page, or
+ * 0. The page has a line for each of them, and room for it, so that adding one moves no other limit. */
 const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000, FOLDERS_RAW = 600_000;
 /** What the folders cost the pages outside them: each has a LINE in the entry, and what one shares with an
  *  old page is CUT out into a chunk of its own, which packs worse. The old pages get that much more room,
@@ -2213,14 +2217,16 @@ const minus = (files, ...sets) => [...files].filter((f) => !sets.some((s) => s.h
 const cssOf = (files) => new Set([...files].flatMap((f) => byFile.get(f).css));
 const names = (chunks) => chunks.map((c) => c.fileName);
 const engineFiles = new Set(names(chunksFor(ENGINE)));
-const folders = FOLDERS.map(({ id, dir }) => ({ id, dir, page: names(chunksFor(`src/v7/${id}/page.tsx`)), sceneAt: names(chunksFor(`src/v7/${id}/scene.ts`)) }));
+const folders = [...FOLDERS.map((f) => ({ ...f, file: 'page.tsx' })), ...SIMULATORS.map((f) => ({ ...f, file: 'form.tsx', within: 'sim' }))]
+  .map(({ id, dir, file, within }) => ({ id, dir, within, page: names(chunksFor(`src/v7/${id}/${file}`)), sceneAt: names(chunksFor(`src/v7/${id}/scene.ts`)) }));
 const doors = new Set([...engineFiles, ...folders.flatMap((p) => p.page)]);
 /** What the site loads without any folder. */
 const SITE = reach(entry ? [entry.fileName] : [], (f) => doors.has(f));
 for (const p of folders) {
-  p.first = new Set([...EAGER, ...p.page.flatMap((f) => [...staticClosure(f)])]);
-  p.all = reach(p.page, (f) => SITE.has(f) || engineFiles.has(f));
-  p.css = minus(cssOf(p.first), cssOf(SITE));
+  const under = folders.find((q) => q.id === p.within); // it stands before p in the list
+  p.first = new Set([...EAGER, ...[...(under?.page ?? []), ...p.page].flatMap((f) => [...staticClosure(f)])]);
+  p.all = reach(p.page, (f) => SITE.has(f) || (doors.has(f) && !p.page.includes(f)));
+  p.css = minus(cssOf(p.first), cssOf(SITE), new Set(under?.css));
 }
 for (const p of folders) {
   const own = minus(p.all, ...folders.filter((q) => q !== p).map((q) => q.all));
@@ -2492,20 +2498,23 @@ R.group('3d · -54 · the pages in folders, each held to its own limits.json, an
 const pagesIn = (list) => list.flatMap((m) => m.match(/^src\/v7\/([^/]+)\/page\.tsx$/)?.[1] ?? []).sort().join(', ');
 const onDisk = pagesIn(readdirSync(join(APP, 'src/v7')).filter((d) => existsSync(join(APP, 'src/v7', d, 'page.tsx'))).map((d) => `src/v7/${d}/page.tsx`));
 R.ok(FOLDERS.some((f) => f.id === 'gap') && [pagesIn(graph.chunks.flatMap((c) => c.modules)), FOLDERS.map((f) => f.id).sort().join(', ')].every((l) => l === onDisk),
-  `src/v7 has ${folders.length} page(s), ids.ts has an address for each, and the build has the same (${onDisk})`,
+  `src/v7 has ${FOLDERS.length} page(s), ids.ts has an address for each, and the build has the same (${onDisk})`,
   `in the build: ${pagesIn(graph.chunks.flatMap((c) => c.modules))} · with an address: ${FOLDERS.map((f) => f.id).sort().join(', ')}`);
+const formsIn = graph.chunks.flatMap((c) => c.modules).flatMap((m) => m.match(/^src\/v7\/(sim\/[^/]+)\/form\.tsx$/)?.[1] ?? []).sort().join(', ');
+R.ok(formsIn === SIMULATORS.map((s) => s.id).sort().join(', '), `src/v7/sim has ${SIMULATORS.length} simulator(s) in folders, and the build has the same (${formsIn})`);
 const LIMITS = ['firstLoadGz', 'scriptsRaw', 'cssGz', 'sceneGz'];
 for (const p of folders) {
   const file = `src/v7/${p.id}/limits.json`, scene = existsSync(join(p.dir, 'scene.ts'));
   let limits = {};
   try { limits = JSON.parse(readFileSync(join(p.dir, 'limits.json'), 'utf8')); } catch { /* said in the next line */ }
-  R.ok(Object.keys(limits).sort().join() === [...LIMITS].sort().join() && LIMITS.every((k) => Number.isInteger(limits[k]) && limits[k] > (k === 'sceneGz' && !scene ? -1 : 0)),
+  R.ok(Object.keys(limits).sort().join() === [...LIMITS].sort().join() && LIMITS.every((k) => Number.isInteger(limits[k]) && limits[k] > ((k === 'sceneGz' && !scene) || (k === 'cssGz' && p.within) ? -1 : 0)),
     `${p.id}: limits.json has ${LIMITS.join(', ')}`, `it says ${JSON.stringify(limits)}`);
   R.ok(p.page.length === 1 && p.sceneAt.length === (scene ? 1 : 0) && !p.sceneAt.some((f) => p.first.has(f)),
     `${p.id}: the page is one lazy chunk${scene ? ', and its scene is another that comes after it' : ''} (${[...p.page, ...p.sceneAt].join(', ')})`,
     'a page that something imports at once is paid by others, and a scene that its page imports at once stands before the text');
   const is = { firstLoadGz: sum([...p.first], 'gz') + INFLATE, scriptsRaw: sum(p.scripts, 'raw') + INFLATE, cssGz: sum(p.css, 'gz') + INFLATE, sceneGz: sum(p.scene, 'gz') + INFLATE };
-  const max = { ...limits, firstLoadGz: limits.firstLoadGz + room('gz', EAGER) };
+  const more = p.id === 'sim' || p.within === 'sim' ? SIMULATORS.length : 0; // their lines, in the script of the page
+  const max = { ...limits, firstLoadGz: limits.firstLoadGz + room('gz', EAGER) + LINE.gz * more, scriptsRaw: limits.scriptsRaw + (p.within ? 0 : LINE.raw * more) };
   R.ok(LIMITS.every((k) => is[k] <= max[k]), `${p.id}: ${LIMITS.map((k) => `${k} ${is[k]} ≤ ${max[k]}`).join(' · ')}`, `the limits are in ${file}`);
 }
 const engineGz = sum(engineJs, 'gz') + INFLATE, foldersRaw = sum([...V7_JS], 'raw') + INFLATE;

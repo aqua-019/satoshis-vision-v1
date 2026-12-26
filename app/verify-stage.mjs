@@ -37,7 +37,7 @@ const url = (f) => BASE + (f.at === '*' ? '/no/such/page' : f.at);
 /** The files that hold the stage, the engine or a scene, as this build named them. */
 const { chunks } = JSON.parse(read(join(APP, '.perf/bundle-graph.json')));
 const holding = (re) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m))).map((c) => `/${c.fileName}`);
-const ENGINE = holding(/^src\/stage\/engine\.ts$/), PAGES = holding(/^src\/v7\/\w+\/page\.tsx$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\/\w+\/\w+\.ts$/).filter((f) => !PAGES.includes(f));
+const ENGINE = holding(/^src\/stage\/engine\.ts$/), PAGES = holding(/^src\/v7\/\w+\/page\.tsx$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\/(?!sim\/)\w+\/\w+\.ts$|^src\/v7\/sim\/\w+\/scene\.ts$/).filter((f) => !PAGES.includes(f)); // what the simulators share is no scene
 
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -237,11 +237,11 @@ R.ok(FOLDERS.some((f) => f.id === 'gap'), `pages in folders: ${FOLDERS.map((f) =
   R.ok(docs.length > 20 && held.every((f) => OLD.includes(f) && !files.has(f)), `of ${docs.length} static files none holds a canvas, but for the old pages' own (${held.join(', ')})`);
 }
 for (const f of asked) {
-  const has = (name) => existsSync(join(f.dir, name)), css = has('page.css') ? read(join(f.dir, 'page.css')) : '', stills = has('stills') ? readdirSync(join(f.dir, 'stills')).filter((n) => n.endsWith('.webp')) : [];
+  const has = (name) => existsSync(join(f.dir, name)), css = has('page.css') ? read(join(f.dir, 'page.css')) : '', stills = readdirSync(f.dir, { recursive: true }).map(String).filter((n) => /(^|[\\/])stills[\\/][^\\/]+\.webp$/.test(n)); // in sim each simulator has its own
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').replace(/@layer frame, page;/, '');
   const foreign = [...rules.matchAll(/(?<=^|[{}])\s*([^{}@]+?)\s*\{/g)].flatMap((m) => m[1].split(/,(?![^(]*\))/)).map((s) => s.trim()).filter((s) => !new RegExp(`^(:root\\S* )?\\.p-${f.id}\\b`).test(s));
   R.ok(css.startsWith('@layer frame, page;') && /@layer page \{/.test(css) && !foreign.length, `${f.id}: page.css begins with the two layers, and each of its rules begins with .p-${f.id}`, foreign.slice(0, 5).join(' | '));
-  const heavy = stills.map((n) => [n, readFileSync(join(f.dir, 'stills', n)).length]).filter(([n, b]) => b > (/-wide\.webp$/.test(n) ? 90_000 : /-tall\.webp$/.test(n) ? 45_000 : 120_000));
+  const heavy = stills.map((n) => [n, readFileSync(join(f.dir, n)).length]).filter(([n, b]) => b > (/-wide\.webp$/.test(n) ? 90_000 : /-tall\.webp$/.test(n) ? 45_000 : 120_000));
   R.ok(stills.length > 0 && !heavy.length, `${f.id}: ${stills.length} stills, none heavier than 90 kB, 45 kB for a narrow screen`, heavy.join(' | '));
 }
 

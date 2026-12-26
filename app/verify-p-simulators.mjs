@@ -8,6 +8,7 @@
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-simulators.mjs
  */
+// ci-seconds: 30
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
