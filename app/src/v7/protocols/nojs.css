@@ -2,9 +2,8 @@
 
 @layer page {
 .p-protocols .whole { margin-top: 40px; }
-.p-protocols .whole::before { content: attr(aria-label) ":"; display: block; margin-bottom: 14px; color: var(--mut); }
+.p-protocols .whole > p { margin-bottom: 14px; color: var(--mut); }
 .p-protocols .whole summary { padding: 13px 4px; border-top: 1px solid var(--line); color: var(--hue); font: italic 500 26px/1.2 var(--voice); cursor: pointer; }
-.p-protocols .whole summary::before { content: attr(aria-label); }
 .p-protocols .whole details:last-child { border-bottom: 1px solid var(--line); }
 .p-protocols .whole details[open] { padding-bottom: 60px; }
 .p-protocols .whole details > h2.t { margin-top: 26px; }

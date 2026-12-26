@@ -516,7 +516,7 @@ async function overview() {
       const want = lines(await own.page.evaluate(() => { for (const e of document.querySelectorAll('.v7 button, .v7 .btn, .v7 section:last-of-type:has(.oth)')) e.remove(); for (const e of document.querySelectorAll('.v7 h1 em')) e.style.display = 'inline'; return document.querySelector('.v7').innerText; }));
       n += want.length;
       lost.push(...want.filter((l) => !there.has(l) && !l.startsWith('Tap any character')).map((l) => `${id}: ${l}`));
-      if (await row.locator('summary').getAttribute('aria-label') !== NAMES[id] || want.length < 40) lost.push(`${id} has ${want.length} lines`);
+      if (await row.locator('summary').textContent() !== NAMES[id] || want.length < 40) lost.push(`${id} has ${want.length} lines`);
       await own.close();
     }
     const wide = await bare.evaluate(() => [...document.querySelectorAll('.v7 .whole *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.swipe')).map((e) => `${e.tagName}.${e.className}`).slice(0, 4));

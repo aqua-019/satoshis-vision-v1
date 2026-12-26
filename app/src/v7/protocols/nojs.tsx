@@ -32,17 +32,17 @@ const PAGES: Record<Id, readonly [(five: Five) => Words, React.ComponentType<{ f
 };
 const SHEETS = [panes, fcmpSheet, seraphisSheet, jamtisSheet, carrotSheet, cuprateSheet, sheet].join("");
 
-/** The names come from the stylesheet, by their labels: with them written out, the page would have more lines than with a script. */
 export default function Whole({ five }: { five: Five }) {
   return (
-    <div className="whole" role="group" aria-label="Without a script, the five pages open here">
+    <div className="whole">
       {/* the build's own sheets, as they are: written as a child, every ">" in them would be escaped */}
       <style dangerouslySetInnerHTML={{ __html: SHEETS }} />
+      <p>Without a script, the five pages open here:</p>
       {IDS.map((id) => {
         const [words, Sections] = PAGES[id], w = words(five);
         return (
           <details key={id} className={`p-${id}`}>
-            <summary aria-label={NAME[id]} />
+            <summary>{NAME[id]}</summary>
             <h2 className="t">{w.title}</h2>
             <p className="lede">{w.lede}</p>
             <States of={five.of[id]} when />
