@@ -134,9 +134,9 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
       const el = bar.current?.children[k] as HTMLElement | undefined;
       if (!el) return;
       // one that is outside the picture waits at its edge, so that the keyboard comes to it as well
-      const [x, y] = s ?? [v.w / 2, v.h / 2];
+      const [x, y] = s ?? [v.w / 2, v.h / 2], off = s && x < 0 ? "left" : s && x > v.w ? "right" : !s || y < 0 || y > v.h ? "out" : null;
       el.style.visibility = "visible";
-      el.toggleAttribute("data-off", !s || x < 0 || x > v.w || y < 0 || y > v.h);
+      if (off !== el.getAttribute("data-off")) off ? el.setAttribute("data-off", off) : el.removeAttribute("data-off");
       move(el, [clamp(x, 22, v.w - 22), clamp(y, 22, v.h - 22)]);
     });
     if (is !== stands) { stands = is; told.forEach((f) => f()); }

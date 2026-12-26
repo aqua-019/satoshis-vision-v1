@@ -5,12 +5,15 @@
 .p-simulators h1.t { margin-top: 18px; font-size: clamp(38px, 4vw, 60px); }
 .p-simulators .lede { margin-top: 10px; }
 .p-simulators .wall[data-near] { cursor: pointer; }
+.p-simulators .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-width: 2.5; stroke-linejoin: round; }
 .p-simulators .pin { right: 28px; bottom: 26px; width: 270px; }
 .p-simulators .pin .btn { margin-top: 12px; }
 /* the empty part of the dock lies over the picture, on a phone over all of it */
 .p-simulators .stage .dock { pointer-events: none; }
 .p-simulators .stage .dock > * { pointer-events: auto; }
 .p-simulators .dock .m { text-transform: none; letter-spacing: .02em; }
+/* nothing answers to the pointer there */
+@media (scripting: none) { .p-simulators .dock .m::after { content: ", or take one from the list below"; } }
 
 .p-simulators .simlist section { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; padding: 30px 0; border-top: 1px solid var(--line); }
 .p-simulators .simlist h3 { font: italic 500 29px/1.1 var(--voice); color: var(--c); }

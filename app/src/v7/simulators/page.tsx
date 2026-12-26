@@ -9,16 +9,27 @@ import "./page.css";
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { Stage, useStage, type View } from "@/stage";
+import { quiet } from "@/stage/host";
 import { PROTOCOL_GROUP_ORDER } from "@/views/protocol-meta";
 import { HUES, SIMS } from "../sim/list";
-import { FIRST, SCREENS, screen } from "./screens";
+import { FIRST, SCREENS, corners, screen } from "./screens";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
+const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
 export default function Simulators({ asked }: { asked?: string }) {
   const [sel, setSel] = React.useState(FIRST), [near, setNear] = React.useState(false), [read, setRead] = React.useState(true);
-  const view = React.useRef<View>(), run = React.useRef<HTMLAnchorElement>(null), set = useStage();
+  const view = React.useRef<View>(), run = React.useRef<HTMLAnchorElement>(null), ring = React.useRef<SVGPolygonElement>(null), set = useStage();
   const sim = SIMS[sel];
+
+  /** Where the picture stands still no other screen can light up, so a line goes round the one that is picked. */
+  const mark = () => {
+    const v = view.current, el = ring.current;
+    if (v && !v.moving && quiet()) el?.setAttribute("points", corners(sel).map((p) => (v.project(p) ?? [-9, -9]).map(Math.round).join()).join(" "));
+    else if (el?.hasAttribute("points")) el.removeAttribute("points");
+  };
+  useIsoLayoutEffect(mark);
 
   /** `aloud`: from the picture. A link of the list says by itself what the card says. */
   const pick = (k: number, aloud: boolean) => { set({ sel: k }); setSel(k); setRead(aloud); };
@@ -48,8 +59,9 @@ export default function Simulators({ asked }: { asked?: string }) {
   return (
     <>
       <div className="wall" data-near={near || undefined} onPointerMove={point} onClick={press}>
-        <Stage id="simulators" scene={() => import("./scene")} onFrame={(v) => { view.current = v; }}>
+        <Stage id="simulators" scene={() => import("./scene")} onFrame={(v) => { view.current = v; mark(); }}>
           <div className="crumb" />
+          <svg className="ring" aria-hidden="true"><polygon ref={ring} stroke={HUES[sim.group][0]} /></svg>
           {asked === undefined
             ? <h1 id="page-title" className="t">Twenty-one machines <em>you can touch.</em></h1>
             : <><h1 id="page-title" className="t">There is no machine <em>by that name.</em></h1><p className="lede" role="alert">You asked for “{asked}”. These are the 21 that there are.</p></>}

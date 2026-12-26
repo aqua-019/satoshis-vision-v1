@@ -53,7 +53,7 @@ export function age(L: number): string {
     : s < 63072000 ? `${Math.round(s / 2629800)} months` : `${(s / 31557600).toFixed(1)} years`;
 }
 
-/** 16 coins in the order of their buoys from the left: how old each is, where it lies (x and z), and which is the real one. */
+/** 16 coins, and the buoy of each: how old it is, where it lies (x and z), and which is the real one. They lie about in this order from the left, but the camera stands to the right of the middle, so neighbours may have changed places in the picture. */
 export interface Cast { ages: number[]; at: [number, number][]; real: number }
 
 /** The real one always comes from the wallet's curve, because that is how people spend. */

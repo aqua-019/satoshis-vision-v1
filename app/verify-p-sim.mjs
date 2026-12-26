@@ -372,6 +372,13 @@ const frame = async () => {
   await inView(wall);
   const none = await wall.evaluate(() => ({ h1: document.querySelector('h1#page-title').innerText.replace(/\s+/g, ' '), says: document.querySelector('.over').innerText, list: document.querySelectorAll('.simlist a').length, sim: document.querySelectorAll('.art.proto, .play').length, img: document.querySelectorAll('.over img[src="x"]').length }));
   R.ok(/no machine by that name/i.test(none.h1) && none.says.includes('%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E') && none.list === 21 && !none.sim && !none.img, 'a name that there is no simulator of is named as it was asked for, over the wall of the 21, and opens no other', JSON.stringify(none));
+  // names that every object has are none either
+  const taken = [];
+  for (const p of ['constructor', 'toString', '__proto__']) {
+    await go(wall, `${SIM}?p=${p}`);
+    if (!await until(wall.waitForFunction((p) => /no machine by that name/i.test(document.querySelector('h1#page-title')?.textContent) && document.querySelector('.over .lede')?.textContent.includes(`“${p}”`) && document.querySelectorAll('.simlist a').length === 21, p, { timeout: 5000 }))) taken.push(p);
+  }
+  R.ok(!taken.length, 'nor is one that every object in JavaScript knows', taken.join(', '));
   await wall.context().close();
 
   // the script of a simulator is late, or does not come at all
@@ -434,6 +441,8 @@ const frame = async () => {
     await calm.context().close();
     const is = await page.evaluate(() => ({ text: document.querySelector('.v7').innerText.replace(/\s+/g, ' '), chips: document.querySelector('.chips').innerText, drawings: [...document.querySelectorAll('.cv')].map((e) => getComputedStyle(e, '::before').content.length > 20 && getComputedStyle(e, '::before').content.includes(e.getAttribute('aria-label').slice(0, 20))), img: document.querySelector('.live img')?.naturalWidth, list: document.querySelectorAll('.more21 a').length, hidden: [...document.querySelectorAll('.v7 :is(h1, h2, p, b, span, a, button)')].filter((e) => e.textContent.trim() && !e.closest('.sr-only, .lab, .dmk, .spots') && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.outerHTML.slice(0, 80)) }));
     R.ok(is.img > 700 && is.list === 21 && !is.hidden.length && /still picture/i.test(is.chips) && is.drawings.join() === 'true,true,true' && ['One of these 16 is yours.', 'No guess yet', 'Cast again', 'Why the choice matters', 'The curve in the wallet'].every((t) => is.text.includes(t)), `${width} px, without a script: the still and its chip, the card, the parts below with a description for each drawing, and the 21 are there`, `${is.img} · ${is.chips} · ${is.drawings} · ${is.list} · ${is.hidden.slice(0, 3).join(' ')}`);
+    const added = await page.evaluate(() => ['.dock', '.chip.here'].map((q) => getComputedStyle(document.querySelector(q), '::after').content));
+    R.ok(/need JavaScript/.test(added[0]) && /when this page was built/.test(added[1]), `${width} px, without a script: it says that the controls need one, and where the figures come from`, added.join(' · '));
     const bad = await badly(page);
     R.ok(!bad.length, `${width} px, without a script: no text is under 12 px, and nothing stands out to the side`, bad.slice(0, 5).join('\n     '));
     await page.context().close();

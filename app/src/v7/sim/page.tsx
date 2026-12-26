@@ -26,8 +26,13 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect
 /** Without a name it is Time tide. A name that there is no simulator of opens no other one. */
 const named = (search: string): string => new URLSearchParams(search).get("p") || "decoy";
 
-const forms: Record<string, React.ComponentType<Opened>> = {};
-const form = (id: string) => (forms[id] ??= lazyWithRetry(`v7/sim/${id}`, opens(id)));
+// a Map, because an object knows names of its own, "constructor" among them
+const forms = new Map<string, React.ComponentType<Opened>>();
+const form = (id: string) => {
+  const Form = forms.get(id) ?? lazyWithRetry(`v7/sim/${id}`, opens(id));
+  forms.set(id, Form);
+  return Form;
+};
 
 // it is asked for at once, and not when React has come to it
 if (typeof window !== "undefined" && window.location.pathname === R.LEARN_SIM) opens(named(window.location.search))().catch(() => {});

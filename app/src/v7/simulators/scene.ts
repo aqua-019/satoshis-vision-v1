@@ -9,7 +9,7 @@ import { Camera } from "@/stage/camera";
 import { hexl, mix3, mul, rng } from "@/stage/geo";
 import type { Scene } from "@/stage/types";
 import { HUES, SIMS } from "../sim/list";
-import { FIRST, SCREENS, screen } from "./screens";
+import { FIRST, HALF, SCREENS, screen } from "./screens";
 
 const cam = Camera({ yaw: 0, pitch: 0.02, d: 1010, tx: 0, ty: 6, tz: 0, fov: 44 });
 
@@ -56,7 +56,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       for (let i = 0; i < 3000; i++) G.pt(a, y, 0, mul(c, 0.62 + 0.4 * r()), 1.75, 0, r(), k, r(), r(), r());
       for (let i = 0; i < 620; i++) G.pt(a, y, 0, mul(c, 0.7), 1.8, 1, r(), k, r(), r(), r());
       // the frame of the screen, and a glow on its glass
-      const rt = [Math.cos(a), 0, Math.sin(a)], n: [number, number, number] = [-Math.sin(a), 0, Math.cos(a)], W = 104, H = 66;
+      const rt = [Math.cos(a), 0, Math.sin(a)], n: [number, number, number] = [-Math.sin(a), 0, Math.cos(a)], [W, H] = HALF;
       for (let i = 0; i < 900; i++) {
         const e = r() * 4, t = r() * 2 - 1;
         const [u, v] = e < 1.3 ? [t * W, H] : e < 2.6 ? [t * W, -H] : e < 3.3 ? [-W, t * H] : [W, t * H];

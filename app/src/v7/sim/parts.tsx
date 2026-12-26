@@ -46,8 +46,8 @@ export function Part({ title, text, side, children }: { title: React.ReactNode; 
   );
 }
 
-/** Beside the title of a part whose figures come out of this browser. */
-export const WorkedOut = () => <span className="chip model">Worked out in your browser</span>;
+/** Beside the title of a part whose figures come out of this browser. Without a script page.css adds where they come from then. */
+export const WorkedOut = () => <span className="chip model here">Worked out in your browser</span>;
 
 /** The link of a fixed fact. Every export of a facts.ts is one: where it stands, its day or at least its year, and what it says. */
 export function Source({ of, children }: { of: { href: string; day: string }; children: React.ReactNode }) {

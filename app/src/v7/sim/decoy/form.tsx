@@ -31,7 +31,7 @@ export default function Decoy() {
       spots={{
         label: "The 16 buoys", far: 46, pick: tap,
         // the sea of the still is the wallet's
-        list: ages.map((_, k) => ({ at: buoy(now, k, even && !still ? 1 : 0), name: `Buoy ${k + 1} of 16, from the left`, on: told && k === real })),
+        list: ages.map((_, k) => ({ at: buoy(now, k, even && !still ? 1 : 0), name: `Buoy ${k + 1} of 16, ${age(ages[k])} old`, on: told && k === real })),
       }}
       say={
         <>
@@ -41,7 +41,7 @@ export default function Decoy() {
               <b>{guess < 0 ? "This one." : !right ? "No. It was the orange one." : even ? "Right." : "Right. That was luck."}</b>
               <p>
                 It is {age(ages[real])} old, number {ages.filter((L) => L <= ages[real]).length} of 16 by age.{guess < 0 || right ? "" : ` Yours was ${age(ages[guess])} old.`}
-                <span className="sr-only"> From the left it is buoy {real + 1}.</span>
+                <span className="sr-only"> It is buoy {real + 1}.</span>
               </p>
             </>
           ) : <><b>One of these 16 is yours.</b><p>Your boat has a line to every buoy. The signature proves that one of them is spent, and not which. Tap the one that you think is real.</p></>}
@@ -65,7 +65,7 @@ export default function Decoy() {
       </Part>
       <Part
         title={<>The curve <em>in the wallet</em></>} side={<Source of={curve}>gamma, shape {curve.shape}, rate {curve.rate}</Source>}
-        text={<>3,000 picks, one grain each. The wallet expects most coins to be spent again within days, so most of the others come from there too. Whether people really spend like that is another question. <a href={simAddress("ospead")}>Open the OSPEAD simulator →</a></>}
+        text={<>3,000 picks, one grain each. A pick is an age, and a coin that is about as old is then taken. The wallet expects most coins to be spent again within days, so most of the others come from there too. Whether people really spend like that is another question. <a href={simAddress("ospead")}>Open the OSPEAD simulator →</a></>}
       >
         <Curve />
       </Part>

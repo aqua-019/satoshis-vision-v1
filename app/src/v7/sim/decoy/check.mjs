@@ -26,14 +26,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const card = () => page.locator('.dcard').evaluate((e) => { const c = e.cloneNode(true); for (const x of c.querySelectorAll('.sr-only')) x.remove(); return [...c.querySelectorAll('b, p, .d-sc')].filter((x) => !x.parentElement.closest('.d-sc, p')).map((x) => x.textContent.trim()).join(' '); }), press = (name) => page.getByRole('button', { name, exact: true }).click();
   const pick = async (k) => { await page.locator('.spots button').nth(k).focus(); await page.keyboard.press('Enter'); };
   const now = T.cast(47), rank = now.ages.filter((L) => L <= now.ages[now.real]).length;
+  const names = await page.locator('.spots button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')));
+  R.ok(names.length === 16 && names.every((n, k) => n === `Buoy ${k + 1} of 16, ${T.age(now.ages[k])} old`), 'each buoy is read out with its number and its age, which is how far out it lies in the picture', names.find((n, k) => n !== `Buoy ${k + 1} of 16, ${T.age(now.ages[k])} old`));
   await pick(now.real);
   const right = await card();
   await press('Cast again');
   const next = T.cast(48), wrong = (next.real + 1) % 16;
   await pick(wrong);
-  const no = await card(), ring = await page.locator('.spots button').evaluateAll((all) => all.flatMap((e, i) => (e.hasAttribute('data-on') ? [i] : [])));
+  const no = await card(), ear = await page.locator('.dcard p .sr-only').textContent(), ring = await page.locator('.spots button').evaluateAll((all) => all.flatMap((e, i) => (e.hasAttribute('data-on') ? [i] : [])));
   R.ok(rank === 9 && right.startsWith(`Right. That was luck. It is ${T.age(now.ages[now.real])} old, number 9 of 16 by age.`) && / 1 right of 1 · luck alone: 1 in 16$/.test(right), 'the first cast: the real one is the ninth of sixteen by age, and to guess it is luck', right);
-  R.ok(no.startsWith(`No. It was the orange one. It is ${T.age(next.ages[next.real])} old,`) && no.includes(`Yours was ${T.age(next.ages[wrong])} old.`) && / 1 right of 2 · luck/.test(no) && ring.join() === String(next.real), 'a wrong guess: it says how old both are, and which was the real one', `${no} · ring ${ring}`);
+  R.ok(no.startsWith(`No. It was the orange one. It is ${T.age(next.ages[next.real])} old,`) && no.includes(`Yours was ${T.age(next.ages[wrong])} old.`) && / 1 right of 2 · luck/.test(no) && ring.join() === String(next.real) && ear.trim() === `It is buoy ${next.real + 1}.`, 'a wrong guess: it says how old both are, and which was the real one', `${no} · ring ${ring} · ${ear}`);
   await press('Picked evenly from all years');
   const anew = await card(), even = T.cast(49, true);
   await pick(even.real);
@@ -42,6 +44,19 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await page.getByRole('link', { name: /OSPEAD simulator/ }).click();
   R.ok(await until(page.waitForFunction(() => location.search === '?p=ospead' && /^Camouflage tailor/.test(document.querySelector('h1')?.textContent), null, { timeout: 15_000 })), 'it leads to the simulator of OSPEAD');
   await page.context().close();
+
+  // on a phone the real one of the first cast lies outside the picture
+  for (const reducedMotion of ['reduce', 'no-preference']) {
+    const phone = await open({ width: 390, height: 844, hasTouch: true, isMobile: true, reducedMotion, pace: 250 });
+    await ready(phone);
+    await phone.getByRole('button', { name: 'Show me' }).tap();
+    const edge = await until(phone.waitForFunction((k) => {
+      const e = document.querySelectorAll('.spots button')[k], b = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(), style = getComputedStyle(e);
+      return e.hasAttribute('data-on') && e.dataset.off === 'left' && b.x >= s.x && b.x < s.x + 4 && style.visibility === 'visible' && style.boxShadow.includes('rgb(255, 178, 122)') && getComputedStyle(e, '::after').content === '"→"' && getComputedStyle(e, '::after').transform.startsWith('matrix(-1');
+    }, now.real, { timeout: 8000 }));
+    R.ok(edge, `390 px, ${reducedMotion === 'reduce' ? 'reduced motion' : 'with motion'}: the real one lies outside the picture, and a ring with an arrow at its edge shows where`, await phone.locator('.spots button').nth(now.real).evaluate((e) => `${e.outerHTML} ${getComputedStyle(e).boxShadow} ${getComputedStyle(e, '::after').content}`));
+    await phone.context().close();
+  }
 
   // the picture itself shows which one was real: there it turns from violet to orange
   const live = await open(), warm = () => live.evaluate((k) => {

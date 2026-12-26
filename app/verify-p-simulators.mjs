@@ -17,6 +17,8 @@ const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 const wall = read('../docs/v7-mockups/pages/src/learn/40-wall.js');
 const { SIM, SG, SCR } = new Function(`${wall.slice(wall.indexOf('const SIM='), wall.indexOf('/* where each one is'))}; return { SIM, SG, SCR };`)();
+// the address of each: there Time tide is the page itself, and the names of its other pages may end in "sim"
+const SID = JSON.parse(wall.match(/const SID=(\[[^\]]+\])/)[1].replaceAll("'", '"')).map((s) => (s === 'sim' ? 'decoy' : s.replace(/sim$/, '')));
 const words = SIM.map(([name, what, line, g]) => [SG[g][0], name, what, line].join(' | '));
 const ids = [...read('./src/views/protocol-meta.ts').matchAll(/\{ id: "(\w+)"/g)].map((m) => m[1]);
 const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -71,7 +73,7 @@ R.group('1 · what the wall says');
 {
   const page = await open({ still: true }), l = await list(page);
   R.ok(l.length === 21 && l.every((x, i) => x.says === words[i]), 'the 21 simulators of the mockup in their four groups and their order, each with its name, its line and what it explains', l.map((x) => x.says).find((x, i) => x !== words[i]));
-  R.ok(ids.length === 21 && [...ids].sort().join() === l.map((x) => x.id).sort().join(), 'each leads to its own address, and ?p= keeps every name');
+  R.ok(l.length === 21 && l.every((x, i) => x.id === SID[i]) && [...ids].sort().join() === [...SID].sort().join(), 'each leads to its own address, and ?p= keeps every name', l.filter((x, i) => x.id !== SID[i]).map((x) => `${x.says.split(' | ')[1]} leads to ${x.id}`).join(', '));
   R.ok(l.every((x, i) => x.hue === rgb(SG[SIM[i][3]][1])), 'each has the colour of its group');
   R.ok(await page.locator('h1').count() === 1 && /^Twenty-one machines\s+you can touch\.$/.test(await page.locator('h1#page-title').innerText()), 'one title');
   R.ok(/^models, not live data$/i.test(await page.locator('.dock .chip.model').innerText()), 'it says that these are models');
@@ -85,6 +87,7 @@ for (const width of [390, 1440]) {
   R.ok(await page.locator('.live img').evaluate((e) => e.naturalWidth > 700) && (await card(page)).says === SIM[5].slice(0, 3).join(' | '), `${width} px: the still, and the card of the screen that is lit on it`);
   const out = await page.$$eval('.over *, .wrap *', (all) => all.filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; }).map((e) => e.outerHTML.slice(0, 80)));
   R.ok(out.length === 0, `${width} px: nothing stands out to the side`, out[0]);
+  R.ok(/list below/.test(await page.$eval('.dock .m', (e) => getComputedStyle(e, '::after').content)), `${width} px: it does not only ask to point at a screen, which nothing answers there`);
   await page.context().close();
 }
 
@@ -95,11 +98,15 @@ for (const calm of [false, true]) {
   order.push(...l.map((x) => x.id).slice(order.length));
   const at = await places(page, calm ? JSON.parse(read('./src/v7/simulators/stills/index.ts').match(/addStills\((.+)\);/)[1].replace(/:s\d/g, ':0')).simulators.wide : undefined), wrong = [];
   R.ok(await page.locator('[data-stage] canvas').count() === (calm ? 0 : 1), calm ? 'reduced motion: the still stays, and there is no canvas' : 'motion: one canvas');
+  const line = () => page.$eval('.ring polygon', (e) => { const b = e.getBoundingClientRect(); return b.width ? [b.x + b.width / 2, b.y + b.height / 2, b.width] : null; }), off = [];
   for (let k = 20; k >= 0 && wrong.length < 3; k--) {
     await page.mouse.move(...at[k], { steps: 2 });
     if ((await shows(page, k, l[k].id))?.live !== 'polite') wrong.push(`${SIM[k][0]}: ${JSON.stringify(await card(page))}`);
+    const b = await line();
+    if (calm ? !b || Math.hypot(b[0] - at[k][0], b[1] - at[k][1]) > 12 || b[2] < 100 : b) off.push(`${SIM[k][0]}: ${b?.map(Math.round)} and the screen is at ${at[k].map(Math.round)}`);
   }
   R.ok(wrong.length === 0, `${name}: each of the 21 shows its card, which is read out`, wrong.join('\n     '));
+  R.ok(off.length === 0, calm ? 'reduced motion: a line goes round the screen that the card names' : 'motion: no line is needed, for the screen lights up', off.join('\n     '));
   await page.mouse.move(...at[8], { steps: 2 });
   await shows(page, 8, 'seraphis');
   await page.mouse.click(...at[8]);
