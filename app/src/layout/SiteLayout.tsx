@@ -36,31 +36,37 @@ import { ChromeStatus } from "@/design/ChromeStatus";
 import { DEFAULT_SHELL, pageOf, shellFor } from "@/routes/shell";
 import { Folder, useFolder } from "@/v7/pages";
 
-/** The page that the visit began with, as long as the tab has the title of its file. */
-let first = typeof window === "undefined" ? "" : pageOf(window.location).pathname;
-/** What says the title from then on. It comes with the first move, or at once where `?p=` stands. */
-let heads: typeof import("@/routes/heads") | undefined;
+/** Has the head follow the page that stands. It comes with the first move, or at once where the address has a search. */
+let follow: typeof import("@/routes/heads").default | undefined;
+/** The heading of the page that the tab names. */
+let named: string | undefined;
+/** Has the tab name the page that stands. */
+let say: () => void;
+const load = () => import("@/routes/heads").then((m) => { follow = m.default; say(); }, () => {});
 
 function RouteChrome(): null {
   useRouteChrome();
-  const { pathname, search } = pageOf(useLocation());
-  const p = new URLSearchParams(search).get("p");
+  const at = pageOf(useLocation());
   // This runs in the step in which a page stands, and its end in the one in which the reader leaves.
   React.useLayoutEffect(() => {
-    const say = () => heads?.follow(pathname, p);
-    const load = () => import("@/routes/heads").then((m) => void (heads = m), () => {});
-    if (heads) say();
-    else if (p || first !== pathname) {
-      const heading = document.getElementById("page-title");
-      if (first !== pathname && heading) {
-        // Until the title has come, the page's own heading, so that the tab never says the page before.
-        document.title = `${heading.textContent} · XMR.IRISH`;
-        first = "";
-      }
-      void load().then(say);
-    }
-    return () => void load();
-  }, [pathname, p]);
+    const watch = new MutationObserver(say = () => {
+      const heading = document.getElementById("page-title")?.textContent;
+      // A page that loads a part of itself has its heading later, and the tab waits for that.
+      if (!heading) return;
+      watch.disconnect();
+      // Until its title has come, a page is named by its heading. The one that a visit begins with has a title from its file.
+      if (!(follow?.(at) || heading === (named ??= heading))) document.title = heading;
+      named = heading;
+    });
+    watch.observe(document, { childList: true, subtree: true });
+    say();
+    if (at.search) void load();
+    return () => {
+      watch.disconnect();
+      named ??= "";
+      void load();
+    };
+  }, [at.pathname, at.search]);
   return null;
 }
 
