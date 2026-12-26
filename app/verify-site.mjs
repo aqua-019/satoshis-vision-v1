@@ -229,7 +229,7 @@ R.group('§8 · the ways to support link out and print no numbers');
   R.ok(!!fund && fund.rel.includes('noopener') && fund.rel.includes('noreferrer') && fund.target === '_blank',
     `8 · the way to the fund opens beside the page and tells it nothing (rel="${fund?.rel}", target="${fund?.target}")`);
   const said = await p.locator('[data-site-section="support"]').innerText();
-  R.ok(said.length > 200,
+  R.ok(said.length > 400,
     `8 · the section's prose was captured (${said.length} chars)`,
     'the no-figures check below is vacuous over an empty selection');
   const bad = /(?:[$€£]\s?\d|\d+\s?(?:XMR|%)|\braised\b|\bgoal\b|\bof target\b)/i;
@@ -333,8 +333,8 @@ R.group('§12 · section order, and asking for support is no nag');
       const pos = getComputedStyle(n).position;
       if (pos === 'fixed' || pos === 'sticky') { stuck = n.tagName.toLowerCase() + '/' + pos; break; }
     }
-    const tall = [...document.querySelectorAll('.agst .btn')].map((b) => Math.round(b.getBoundingClientRect().height));
-    return { tag: el.tagName.toLowerCase(), stuck, dialog: !!el.closest('dialog, [role="dialog"], [aria-modal="true"]'), digits: /\d/.test(el.textContent), tall };
+    const look = [...document.querySelectorAll('.agst .btn')].map((b) => { const c = getComputedStyle(b); return [Math.round(b.getBoundingClientRect().height) + 'px high', c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.borderColor].join(', '); });
+    return { tag: el.tagName.toLowerCase(), stuck, dialog: !!el.closest('dialog, [role="dialog"], [aria-modal="true"]'), digits: /\d/.test(el.textContent), look };
   });
   R.ok(cta.tag === 'a', `12 · it is an ANCHOR, not a scripted button (<${cta.tag}>)`);
   R.ok(cta.stuck === null,
@@ -342,8 +342,8 @@ R.group('§12 · section order, and asking for support is no nag');
     'a donate control that follows the reader down the page is a nag');
   R.ok(cta.dialog === false, '12 · and it is not inside a dialog or modal');
   R.ok(!cta.digits, '12 · the control itself prints no digit — no total, no goal');
-  R.ok(cta.tall.length === 3 && new Set(cta.tall).size === 1 && cta.tall[0] >= 24,
-    `12 · the three ways weigh the same (${cta.tall.join(', ')}px high)`);
+  R.ok(cta.look.length === 3 && new Set(cta.look).size === 1 && parseInt(cta.look[0]) >= 24,
+    `12 · the three ways weigh the same (${[...new Set(cta.look)].join(' · ')})`);
   await octx.close();
 }
 
