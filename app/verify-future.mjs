@@ -903,7 +903,7 @@ part('§17 · what stands under the facts', async (ok) => {
 /* ── the whole site ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 const FOUR = 'fcmp|carrot|seraphis|jamtis';
-const NAMED = new RegExp(`${FOUR}|full-chain membership|\\b(?:hard|mainnet|next|the) fork\\b|\\bfork v?\\d|\\bv1[789]\\b`, 'i');
+const NAMED = new RegExp(`${FOUR}|full-chain membership|\\b(?:hard|mainnet|next|the) fork\\b|\\bfork v?\\d|\\bv1[789]\\b|\\b(?:network|monero|next|the) upgrade\\b|\\bmainnet activation\\b|\\bactivates? on mainnet\\b`, 'i');
 const TIME = /(?:\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?:\d{1,2},?\s+)?|\bq\s*([1-4])\s*)?(?<!\d)(20[2-9]\d)(?!\d)(?:\s*[-–/]\s*(\d\d)(?!\d))?/gi;
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
 /** A month or a quarter that says its year. */
@@ -913,7 +913,8 @@ const LOOSE = new RegExp(`\\b(?!may)${MONTH}(?![\\w-])|\\b(?:in|by|for|of|to|on|
 /**
  * The times in a text that say when FCMP++, Carrot, Seraphis or Jamtis will come. A time is one to come when it begins after `now`, or
  * when a word beside it makes it one, and also when it does not say its year. A text says it of one of the four when it names it,
- * or when it stands in a place that is about it alone (`own`). What has happened, a law and the halving are none of that.
+ * when it names the fork or the upgrade that is to bring them, or when it stands in a place that is about it alone (`own`). What
+ * has happened, a law and the halving are none of that.
  */
 const toCome = (text, own = false, now = CHECKED) => !own && !NAMED.test(text) ? [] : [...text.matchAll(TIME)].filter(([, month, quarter, year, end]) => {
   const at = month ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month.toLowerCase()) / 3 : quarter ? (quarter - 1) * 3 : 0;
@@ -1000,10 +1001,11 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ['src/pages/MinePage.tsx', '"FCMP++ activates in the third quarter"'], ['src/pages/MinePage.tsx', '"Carrot comes with it in spring"'], ['src/pages/MinePage.tsx', '`The hard fork comes\n  by the end of May`'],
     ['src/pages/SimulatePage.tsx', '<p>\n  <b>FCMP++</b> activates on mainnet{" "}\n  in <i>October\n  2027</i>.\n</p>'], ['src/pages/SimulatePage.tsx', '"Seraphis is expected " +\n  "next year"'],
     ['src/data/timeline.ts', '[{\n  d: "Q3 2027",\n  t: "FCMP++ Mainnet Hard Fork",\n}]'], ['src/pages/future/data.ts', '[{\n  id: "jamtis",\n  metrics: [\n    ["First wallet", "Summer"],\n  ],\n}]'],
-    ['src/pages/_education/Journey.tsx', '<EduMilestone\n  date="Mid-March"\n  title="Carrot"\n/>'],
+    ['src/pages/_education/Journey.tsx', '<EduMilestone\n  date="Mid-March"\n  title="Carrot"\n/>'], ['src/pages/MinePage.tsx', '"The network upgrade activates in March 2027"'],
+    ['src/pages/MinePage.tsx', '"Mainnet activation: March 2027"'], ['src/pages/MinePage.tsx', '"The upgrade is planned for March 2027"'],
   ].map(([path, text]) => ({ path, text: `const x = ${text};` }));
   const lost = BROKEN.filter((one) => !monthsIn([one], THEN).length).map((one) => one.text.replace(/\s+/g, ' '));
-  ok(!lost.length, `and so is one that does not say its year, or is broken over lines (${lost})`);
+  ok(!lost.length, `and so is one that does not say its year, is broken over lines, or speaks of the upgrade without naming any of the four (${lost})`);
   const FINE = [
     ['src/pages/monero/OutlookTab.tsx', '{ d: "July 2027 (expected)", t: "EU AMLR Full Enforcement",'], ['src/pages/monero/OutlookTab.tsx', '{ d: "April 2028 (expected)", t: "Fifth Bitcoin Halving",'],
     ['src/data/timeline.ts', '{ d: "May 6, 2026", t: "FCMP++ Beta Stressnet Launches", b: "… exercised before the mainnet hard fork.",'], ['src/data/timeline.ts', '{ d: "2026", t: "Seraphis & Jamtis in Beta",'],

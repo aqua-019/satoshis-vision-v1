@@ -974,7 +974,7 @@ try {
    * ═══════════════════════════════════════════════════════════════════════ */
   R.group("── 4a · reading on, and links within the page, before the page's script is there ──");
   {
-    const early = async (width, route, modules, use) => {
+    const early = async (width, route, modules, use, from) => {
       const ctx = await browser.newContext({ viewport: { width, height: 900 } });
       await coldBootOff(ctx);
       await installApiMocks(ctx);
@@ -982,14 +982,21 @@ try {
         window.__XMR_LOADING__ = 0;
         new MutationObserver(() => { if (document.querySelector('.route-loading')) window.__XMR_LOADING__++; }).observe(document, { childList: true, subtree: true });
       });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      const arrived = (at) => page.waitForFunction((to) => window.__XMR_NAV_DEBUG__?.pathname === to, at, { polling: 50 });
+      if (from) {
+        await page.goto(BASE + from);
+        await arrived(from);
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), route);
+        await arrived(route);
+      }
       const release = [];
       for (const id of modules) {
         const come = new Promise((r) => release.push(r));
         await ctx.route(`**/${chunkFileFor(id)}`, (r) => come.then(() => r.continue()));
       }
-      const page = await ctx.newPage();
-      const errs = attachErrorCollector(page);
-      await page.goto(BASE + route, { waitUntil: 'commit' });
+      await (from ? page.reload({ waitUntil: 'commit' }) : page.goto(BASE + route, { waitUntil: 'commit' }));
       // the frame around the page is React's, and nothing is left to do for it
       await page.waitForFunction(() => Object.keys(document.getElementById('main') ?? {}).some((k) => k.startsWith('__reactFiber$')), null, { polling: 50 });
       await page.evaluate(() => new Promise((r) => requestIdleCallback(r)));
@@ -1082,6 +1089,19 @@ try {
       });
       R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.sources, got.stands) && near(got.second, got.back) && near(got.first, got.start),
         `one link before that and one after it, with the cold boot's script still to come: it stands at the second's target (${got.stands} of ${got.sources}), and Back leads to where each was followed (${got.back} of ${got.second}, ${got.start} of ${got.first})`,
+        JSON.stringify(got));
+    }
+    {
+      // The page is loaded again, and the entry before is another page: that one is the router's to show, and it does so at once.
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ page, back }) => {
+        const title = () => page.evaluate(() => document.getElementById('page-title')?.textContent);
+        const was = await title();
+        await back();
+        const shows = await page.waitForFunction((old) => { const now = document.getElementById('page-title')?.textContent; return now && now !== old && now; }, was, { polling: 50, timeout: 5_000 }).then((h) => h.jsonValue(), () => 'still the page that was left');
+        return { was, shows, at: await page.evaluate(() => location.pathname), kept: 'the other page' };
+      }, RT.ABOUT_SOURCES);
+      R.ok(got.was && got.shows === 'Data & sources' && got.at === RT.ABOUT_SOURCES,
+        `${RT.FUTURE} loaded again, and Back to ${RT.ABOUT_SOURCES} before its script: that page stands ("${got.shows}")`,
         JSON.stringify(got));
     }
   }

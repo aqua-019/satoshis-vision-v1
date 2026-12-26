@@ -69,20 +69,20 @@ export const CI_SHARDS = Object.freeze([
     'node verify-cls.mjs',
   ]),
 
-  // Shard 4 · ~350 s · verify-hydrate 186, verify-mm-cells 109
+  // Shard 4 · ~390 s · verify-hydrate ~210, verify-mm-cells 109
   Object.freeze([
     'node verify-hydrate.mjs',
     'node verify-origins.mjs',
     'node verify-mm-cells.mjs',
     'node verify-stream.mjs',
     'node verify-resilience-dom.mjs',
+    'node verify-tiers-dom.mjs',
   ]),
 
-  // Shard 5 · ~430 s · verify-vitals ~125, verify-coldboot 107, verify-orb 64, verify-future ~40; uploads .perf/
+  // Shard 5 · ~440 s · verify-vitals ~125, verify-coldboot 107, verify-future ~70, verify-orb 64; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',
-    'node verify-tiers-dom.mjs',
     'node verify-future.mjs',
     'node verify-csp-dom.mjs',
     'node verify-legality.mjs',

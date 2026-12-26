@@ -133,6 +133,9 @@ let standing: { key: string; start: Snap } | null = null;
  *  static page away and show "loading…" until the page's script is there. */
 let staticPage = typeof document === "undefined" ? null : document.querySelector("#main > *");
 
+/** The path of that page. What leads to another one is for the router, which shows that at once. */
+const staticPath = typeof window === "undefined" ? "" : pageOf(window.location).pathname;
+
 /** What the router calls the history entry that stands. */
 const entryKey = (): string => (window.history.state as { key?: string } | null)?.key ?? "default";
 
@@ -157,7 +160,7 @@ if (typeof window !== "undefined") {
   window.addEventListener("click", () => void (staticPage && positions.set(entryKey(), readSnap())), true);
   window.addEventListener("popstate", (e) => {
     keyOwnEntry();
-    if (!staticPage?.isConnected || !e.isTrusted) return;
+    if (!staticPage?.isConnected || !e.isTrusted || pageOf(window.location).pathname !== staticPath) return;
     e.stopImmediatePropagation();
     const saved = positions.get(entryKey());
     if (saved) restoreSnap(saved);

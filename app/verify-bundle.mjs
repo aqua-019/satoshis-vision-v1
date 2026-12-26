@@ -1631,10 +1631,10 @@ const ROUTE_BUDGET_GZ = {
                                      //           only the default sim's chunk.
   '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
-  '/future':                131_012, // U-1: RAISED 115,250 -> 131,012, once, with the page that took the old one's
+  '/future':                131_022, // U-1: RAISED 115,250 -> 131,022, once, with the page that took the old one's
                                      //  place. Measured plus 2,000, as its handoff sets it (XMRIRISH-20261225-47).
-                                     //  Built 129,012: 90,167 that every page loads, 18,076 for the page's
-                                     //  script, 19,866 for the facts of the day of the build, 903 for what the
+                                     //  Built 129,022: 90,180 that every page loads, 18,075 for the page's
+                                     //  script, 19,866 for the facts of the day of the build, 901 for what the
                                      //  Outlook shares with other pages. The old page: 114,366.
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
@@ -2245,7 +2245,7 @@ const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
  * them. A file that fails it goes back into the rows above, where there is no room for it.
  * Each limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib
  * level 9):
- *   assets/FuturePage-*.js     raw 47,078 · gzip 18,076
+ *   assets/FuturePage-*.js     raw 47,078 · gzip 18,075
  *   assets/updates-facts-*.js  raw 74,236 · gzip 19,866
  *   assets/FuturePage-*.css    gzip 5,914 */
 const UPD_ROUTE = '/future';
