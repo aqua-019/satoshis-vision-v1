@@ -68,4 +68,8 @@
   .p-timeline .eras h3 { position: static; }
   .p-timeline .eras ol { grid-template-columns: minmax(0, 1fr); }
 }
+/* the slider stands on the first screen of a phone, clear of that bar: the site's header is so much higher than the mockup's */
+@media (max-width: 720px) {
+  .p-timeline .stage .dock { padding-top: calc(46svh - 46px); }
+}
 }

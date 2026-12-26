@@ -356,7 +356,8 @@ const left = () => ({
 });
 const KIND = [...EVENT.map((e) => e[1]), 'Both', 'Monero'];
 await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) => {
-  const page = await open({ now: NOW, width }), bad = [], want = (...off) => KIND.flatMap((k, i) => (off.includes(k) ? [] : [i]));
+  const page = await open({ now: NOW, width }), bad = [], want = (...off) => KIND.flatMap((k, i) => (off.includes(k) ? [] : [i])), under = await page.evaluate(hiddenWords, 'h1, .lede, .scrub');
+  if (width < 700) ok(!under.length, 'the first screen of a phone has the title, what it is about, and the slider clear of the bar at the foot', under.join(' · '));
   for (const kinds of [['Bitcoin'], ['Monero'], ['Rules'], ['Both'], ['Bitcoin', 'Monero', 'Rules', 'Both']]) {
     for (const on of [false, true]) {
       for (const k of kinds) { const chip = page.locator('.fil button', { hasText: k }); if (width > 700) { await chip.focus(); await page.keyboard.press('Space'); } else await chip.tap(); }

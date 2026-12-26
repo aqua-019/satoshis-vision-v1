@@ -53,4 +53,8 @@
   .p-journey .turn, .p-journey .next { grid-template-columns: minmax(0, 1fr); }
   .p-journey .turn { gap: 26px; }
 }
+/* on a phone the site's bar lies over the end of the first screen, and the chip has to stand clear of it */
+@media (max-width: 720px) {
+  .p-journey .first .chip { bottom: calc(var(--stage) + var(--head, 91px) - 100svh + 82px + env(safe-area-inset-bottom)); }
+}
 }

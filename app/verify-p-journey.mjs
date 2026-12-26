@@ -205,7 +205,8 @@ R.group('§4 · leaving, touching, and less motion');
   R.ok(!shown.length && passed, 'a link at its start leads past the path, and can be seen while it has the focus');
   await tab.context().close();
 
-  const phone = await open({ width: 390 }), cdp = await phone.context().newCDPSession(phone), P = [];
+  const phone = await open({ width: 390 }), cdp = await phone.context().newCDPSession(phone), P = [], under = await phone.evaluate(hiddenWords, '.first :is(h1, .lede, .chip.on)');
+  R.ok(!under.length, 'the first screen of a phone has the title, what it is about, and “Scroll to walk” clear of the bar at the foot', under.join(' · '));
   const finger = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 195, y }] : [] });
   for (let i = 0; i < 3; i++) {
     const before = (await phone.evaluate(place)).P;
