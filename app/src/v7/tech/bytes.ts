@@ -1,5 +1,5 @@
 /**
- * The payment of ../overview/payment.tsx, byte by byte, in the order in which it travels. The 205 bytes that stand
+ * The payment of ../overview/shared/payment.tsx, byte by byte, in the order in which it travels. The 205 bytes that stand
  * here as they are were read from the chain on 26 Dec 2026. The other 1,328 are the sealed amounts, the range proof
  * and the signature: random numbers take their place, and the page says so.
  *

@@ -123,11 +123,11 @@ try {
     const dead = await open({}, { width, js: false }), there = await lines(dead.page), gone = all.filter((l) => !there.some((t) => t.includes(l)));
     R.ok(all.length > 110 && !gone.length, `${width} px: all ${all.length} lines can be read without a script`, gone.slice(0, 6).join(' · '));
     const got = await dead.page.evaluate(() => ({
-      rows: ['h1#page-title', '.pin', '.leg > li', '.five > li', '.plot li', 'canvas'].map((s) => document.querySelectorAll(`.p-tech ${s}`).length).join(),
+      rows: ['h1', 'h1#page-title', '.p-tech .pin', '.p-tech .leg > li', '.p-tech .five > li', '.p-tech .plot li', '.p-tech canvas'].map((s) => document.querySelectorAll(s).length).join(),
       cells: [...document.querySelectorAll('.p-tech .bytes path')].reduce((n, p) => n + [...p.getAttribute('d').matchAll(/h(\d+)/g)].reduce((k, m) => k + Number(m[1]), 0), 0),
       live: ['height', 'reward', 'more', 'share'].map((k) => document.querySelector(`.p-tech [data-live="${k}"]`)?.textContent ?? 'none').join(' '), start: document.querySelector('.p-tech [data-live="start"]').textContent, sizes: [...document.querySelectorAll('.p-tech [data-live="size"]')].map((e) => e.textContent),
     }));
-    R.ok(got.rows === '1,4,11,6,37,0' && got.cells === 1533, `${width} px: one title, 4 pins, 11 kinds of bytes, 6 tools, 37 years and a plain map of ${whole(got.cells)} bytes are in the file, and no canvas (${got.rows})`);
+    R.ok(got.rows === '1,1,4,11,6,37,0' && got.cells === 1533, `${width} px: one title, 4 pins, 11 kinds of bytes, 6 tools, 37 years and a plain map of ${whole(got.cells)} bytes are in the file, and no canvas (${got.rows})`);
     const sizes = COPY.protocols.find((p) => p.id === 'fcmp').figures.filter((f) => f.id.startsWith('size')).map((f) => f.value);
     R.ok(got.live === '— — — none' && got.start === COPY.fork.label && sizes.length > 0 && same(got.sizes, sizes), `${width} px: what the node says is a dash, and the start and the sizes after the upgrade are those of the daily facts at the time of the build (${got.start}, ${got.sizes.join(', ')})`, JSON.stringify(got));
     const words = await told(dead.page);
@@ -241,10 +241,10 @@ try {
   /* ── §3 ── */
   R.group('§3 · the bytes');
   {
-    const sums = PARTS.map(bytesIn);
-    R.ok(same(sums, [682, 720, 110, 21]) && WANT.length === 1533, `put together from the fields of the payment it has ${whole(WANT.length)} bytes: ${PARTS.map((p, i) => `${sums[i]} ${p.toLowerCase()}`).join(', ')}`);
     const { ctx, page } = await open(), map = page.locator('.p-tech .bytes'), told = () => map.getAttribute('aria-valuetext');
     const pins = await page.$$eval('.p-tech .pin button', (e) => e.map((b) => [b.querySelector('.m').textContent, b.querySelector('b').textContent]));
+    const sums = PARTS.map(bytesIn), sum = pins.reduce((n, [, bytes]) => n + Number.parseInt(bytes, 10), 0);
+    R.ok(sum === 1533 && WANT.length === 1533 && same(sums, [682, 720, 110, 21]), `the 4 parts add up to ${whole(sum)} bytes, as many as the fields of the payment put together: ${PARTS.map((p, i) => `${sums[i]} ${p.toLowerCase()}`).join(', ')}`, pins.join(' · '));
     const kinds = await page.$$eval('.p-tech .leg button', (e) => e.map((b) => [b.querySelector('b').textContent, b.querySelector('span').textContent]));
     R.ok(same(pins, PIN.map((p) => [p, `${bytesIn(p)} bytes`])) && same(kinds.map((k) => k.join()).sort(), Object.entries(IS).map(([is, [name, part]]) => `${count((b) => b[0] === is)},${name}. ${part}`).sort()), 'the 4 pins and the 11 entries of the list say the same numbers', JSON.stringify([pins, kinds]));
 
@@ -296,6 +296,7 @@ try {
     const list = [];
     for (const [n, [, name]] of kinds.entries()) {
       const b = page.locator('.p-tech .leg button').nth(n), is = Object.keys(IS).find((k) => name === IS[k].join('. '));
+      if (!is) { list.push(name); continue; }
       await b.focus();
       await page.keyboard.press(n % 2 ? 'Space' : 'Enter');
       const said = `${IS[is][0]}: these ${count((x) => x[0] === is)} bytes stand out. ${IS[is][1]}.`;
@@ -478,7 +479,8 @@ try {
       return seen.size === runs ? out : [`only ${seen.size} of ${runs} bytes were seen`];
     }, RUNS.length);
     await page.evaluate(() => new Promise((r) => { let n = 30; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
-    await seg(page, 0).click();
+    // a click of the page's own: a page that grows would never hold still for one of the browser's
+    await seg(page, 0).evaluate((b) => b.click());
     const b = await look();
     R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states nothing lies on anything else, on the stage, round the map and along the axes`, [...new Set([...a.hit, ...b.hit])].join(' · '));
     R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));

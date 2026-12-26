@@ -62,8 +62,8 @@ try {
     await live.ctx.close();
     const dead = await open({ width, js: false }), there = await lines(dead.page), gone = all.filter((l) => !there.some((t) => t.includes(l)));
     R.ok(all.length > 75 && !gone.length, `${width} px: all ${all.length} lines can be read without a script`, gone.slice(0, 6).join(' · '));
-    const rows = await dead.page.evaluate(() => ['h1#page-title', '.p-origin .pin', '.p-origin .days > li', '.p-origin .seven > li', '.p-origin .ups > li', '.p-origin .agst > li', '.p-origin canvas'].map((s) => document.querySelectorAll(s).length).join());
-    R.ok(rows === '1,3,6,7,11,5,0', `${width} px: one title, 3 pins, 6 days, 7 names, 11 upgrades and 5 more entries are in the file, and no canvas (${rows})`);
+    const rows = await dead.page.evaluate(() => ['h1', 'h1#page-title', '.p-origin .pin', '.p-origin .days > li', '.p-origin .seven > li', '.p-origin .ups > li', '.p-origin .agst > li', '.p-origin canvas'].map((s) => document.querySelectorAll(s).length).join());
+    R.ok(rows === '1,1,3,6,7,11,5,0', `${width} px: one title, 3 pins, 6 days, 7 names, 11 upgrades and 5 more entries are in the file, and no canvas (${rows})`);
     const words = await told(dead.page);
     R.ok(said.length > 40 && words === said, `${width} px: the state that is not shown is told there, in the words that are read out for it`, `${words} · ${said}`);
     await dead.ctx.close();
@@ -196,7 +196,8 @@ try {
     await page.waitForFunction(() => [...document.querySelectorAll('.p-origin .day')].every((e) => e.querySelector('canvas')), null, { timeout: 8_000 }).catch(() => {});
     const drawn = await page.locator('.p-origin .day canvas').count(), a = await look();
     await page.evaluate(() => new Promise((r) => { let n = 30; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
-    await seg(page, 0).click();
+    // a click of the page's own: a page that grows would never hold still for one of the browser's
+    await seg(page, 0).evaluate((b) => b.click());
     const b = await look();
     R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states no pin lies on another, on the title or on the buttons`, [...a.hit, ...b.hit].join(' · '));
     R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
