@@ -171,6 +171,7 @@ function same(a, b) {
  */
 async function legible(page) {
   const seen = new Set(), low = [], small = [], phone = page.viewportSize().width < 769;
+  let title = false;
   const css = await page.addStyleTag({ content: '[data-v7-page] * { -webkit-text-fill-color: transparent !important; transition: none !important; } [data-v7-page] svg text { fill: transparent !important; }' }).catch(() => null);
   if (!css) throw new Error('the page let no style in');
   let worst = { ratio: 99 };
@@ -189,14 +190,14 @@ async function legible(page) {
         const size = parseFloat(cs.fontSize) * (svg ? Math.abs(el.getScreenCTM().a) : 1), range = document.createRange();
         range.selectNodeContents(n);
         [...range.getClientRects()].forEach((r, j) => {
-          if (r.width > 1 && r.top >= from - 1 && r.bottom <= to + 1 && over(r)) out.push({ key: `${i}/${j}`, t: n.nodeValue.trim().slice(0, 32), x: r.x, y: r.y + (r.height - size) / 2, w: r.width, size, ink: svg ? cs.fill : cs.color, shown });
+          if (r.width > 1 && r.top >= from - 1 && r.bottom <= to + 1 && over(r)) out.push({ key: `${i}/${j}`, h1: !!el.closest('h1'), t: n.nodeValue.trim().slice(0, 32), x: r.x, y: r.y + (r.height - size) / 2, w: r.width, size, ink: svg ? cs.fill : cs.color, shown });
         });
       }
       const max = box.scrollHeight - box.clientHeight;
       return [out, box.scrollTop >= max - 1 ? null : Math.min(max, y + (to - from) * 0.6)];
     }, [y, phone]);
     const fresh = lines.filter((l) => !seen.has(l.key));
-    fresh.forEach((l) => seen.add(l.key));
+    fresh.forEach((l) => { seen.add(l.key); title ||= l.h1; });
     small.push(...fresh.filter((l) => l.size < 11.99).map((l) => `${l.t} (${l.size.toFixed(1)} px)`));
     if (fresh.length) {
       const png = (await page.screenshot({ type: 'png' })).toString('base64');
@@ -206,7 +207,7 @@ async function legible(page) {
     y = next;
   }
   await css.evaluate((e) => e.remove());
-  return { lines: seen.size, low, small, worst };
+  return { lines: seen.size, title, low, small, worst };
 }
 const ratios = async ([png, wide, lines]) => {
   const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob()), c = document.createElement('canvas'), z = img.width / wide;
@@ -329,7 +330,7 @@ for (const f of asked) {
     for (const theme of name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic']) {
       await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
       const l = await legible(page);
-      R.ok(l.lines > 3 && !l.low.length && !l.small.length, `§4 ${name}, ${theme}: ${l.lines} lines of text, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, [...l.low, ...l.small].slice(0, 5).join(' | '));
+      R.ok(l.title && !l.low.length && !l.small.length, `§4 ${name}, ${theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, [...l.low, ...l.small].slice(0, 5).join(' | '));
     }
     const foreign = page.asked.filter((u) => u.origin !== new URL(BASE).origin && u.protocol !== 'data:');
     R.ok(!foreign.length, `§4 ${name}: the browser speaks to the site alone (${page.asked.length} requests)`, foreign.slice(0, 3).join(' | '));
