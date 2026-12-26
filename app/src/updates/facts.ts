@@ -12,7 +12,7 @@
 import file from "./snapshot/updates.json";
 
 /** The commit of `aqua-019/irishupdates` that `snapshot/updates.json` was taken from. */
-export const SNAPSHOT_COMMIT = "ec2f698efe09016f9c5cc07828ce0e8d9ec6b5ce";
+export const SNAPSHOT_COMMIT = "1a90aaf4d6e9bc36b6962198faee1d32474e4f5f";
 
 export type Tone = "done" | "lean" | "open";
 
