@@ -149,13 +149,13 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: in progress. Both pages stand with their gates, and `verify-stage` and `verify-contrast` are green for them. Open: the two reviews, -54 in `v7`, the last merge with section 6, the draft. L2 may want to look first at DECISIONS 2, 3 and 4 and at NOTES 1 to 3.
+MODEL: the lead on the session's configured model, which wrote the code, the gates and this report. `design-reviewer` and `director-quality` on the models pinned for their seats, with no override.  No writing worker, no fallback. Five reading agents on the session's model went through the old pages and the old gates; they changed nothing.
+EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
+GATE-TALLY: none yet
+REVIEW: none yet
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
+LOOP LOG: none yet
 DECISIONS:
 
 - **QUESTION of 26 Dec 2026, answered the same day.** Section 2 says that the old Superstress page has a live view of the test network, and that the new page reads the same feed. The repo has no such feed:
@@ -177,17 +177,208 @@ DECISIONS:
   - `verify-explorer` follows: `#explorer` leads to the wind tunnel, it says MODEL, and nothing there claims a live reading. What it held about the old explorer is named with its subject.
   - Both boxes of section 5 stay. "The test network silent" now means that this part of the daily facts is silent.
 
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
+1. **The base is `2903663f`,** the head of -54's branch on 26 Dec 2026, because -54 was not in `v7`. Its later heads `a414522` and `9fe8a4e` came in by merges, so both pages stand on the real `useStanding`, `limits.json` and `verify-stage`. The stand-in for `useStanding` was in `5910c2a` alone. 
+2. **Superstress needs no other app.** Its manifest names no dependency, because it brings its own node. The mockup says "The one app all five need", "All five need it" and "Needs Monero" on its card, and the old page had the same mistake. The page says four now.
+3. **MoneroSpace, for L2 to confirm.** Part E wants its §5 as strict as it is, and the approved card differs from what §5 held: it says "Why it matters" and has no note on an open question. The page follows the approved card, but for the sentence on its look, which is left out. §5 is a closed list now: everything that its card and its pin may say stands there word by word, and any other sentence that names it is red.
+4. **"No public address" is said of Superstress** and not of the test chain, as the mockup has it. The test network is the developers' own and has public nodes: the app itself is set to three of them. The reason beside it is the mockup's, and it leads to the store's own text.
+5. **What is tested** is the sentence of the daily facts, whole, with its link. The mockup had shortened it by hand. The day beside "No date set" is the day of the daily check.
+6. **The wind tunnel** fits its twelve blocks to the width, where the mockup is pushed sideways on a phone. A sentence under it names the two figures that its last read-out rests on, each with its note and its link.
+7. **Peers: what a day says.** The mockup dates the pictures in the head, 18 August 2026 for all of them. Two are artwork and one is new. So each picture says itself what it is and from which day, on the card and in the panel. The day beside a link is the day on which our words were read there.
+8. **Peers: two sentences say less than the mockup's,** because the rest is not borne out. Monerica says "some may be affiliate links" and not which ones. That nobody asks for an account can be seen for Privacy Gateway's pool alone.
+9. **Peers: the list picks, too.** Section 5 asks for it, and the mockup's cards have no control for it. Each card has "Show this light", and the picked card has an outline. The lamp in the picture can be picked as well as its name.
+10. **Peers: a name is a link to its card,** and "Show this light" a link to its name. With a script both open the panel. So the page answers without a script, too, and nothing on it is hidden there.
+11. **Peers: a soft dark lies behind the nine names and the sentence under the headline.** Beams pass behind them, and on a phone the moon stands there. With the mockup's shadow alone the faintest name fell to 1.7 to 1. Now it has 7.0 at 1,440 px, the lowest of 48 moments.
+12. **Peers between 901 and 1,280 px:** nine names have no room side by side. Every second one of the back row stands higher, and the outermost ones stand to the left of their lines.
+13. **Without a script** both pages say every word. On Superstress the slider and its drawing are gone then, because they would do nothing, and the figures stand for the storm that is written beside them. "Copy" is a plain word, and one click on the command picks all of it.
+LEDGER-LINE: none proposed
+INFERRED: 0 of 9 corrected by L2 so far; the brief leaves these open.
+- "Its place in the rack" is the card at the picture that follows the picked app, with its line to the unit. The picture itself shows no version.
+- "The test network silent" is the part `protocols` silent, or without FCMP++, or without one of the two figures. Each was tried.
+- "Picked in the list" is the control on the card.
+- "By touch" was tried on a phone, where the names stand under the picture, and on a tablet, where they stand in it.
+- XMRHUB's new picture has no day of its own. Its chart ends at about 12:55, and it came with a commit of 26 Dec 2026, so the page says 26 Dec 2026.
+- "The links are today's" means all links of the old window of each project, and not only the one on the old card.
+- A fixed fact's day is the day on which we read the source, and not the day on which something happened there.
+- "What the new ones do not say" leaves out names of buttons, heads and the path at the top.
+- "The first load" is what `verify-bundle` counts: scripts alone, gzip.
+SCOPE SWEEP: 39 files beside this one, all inside YOURS: 15 in `app/src/v7/superstress`, 18 in `app/src/v7/peers`, the three gates of part F, two new ones named `verify-p-superstress` and `verify-p-peers`, and the mockup's `img/peer-xmrhub.webp`.
 DISCLOSED:
-PR:
+- **The branch was pushed several times before the gates were through,** as a backup, without a pull request.
+- **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
+- **Faults of mine that the gates of -54 found, and that are repaired:** 28 lines of Peers and the word "Copy" were missing without a script. `verify-contrast` found the names in the harbour, and on a phone the sentence under the headline, fainter than 4.5 to 1.
+- **Faults of mine that my own checks found, and that are repaired:** a link within the page moved the whole site by up to 61 px, because lines for screen readers stretched its shell; XMRHUB's name lay under a neighbour's line in a window of 1,000 by 1,300 px.
+- **Three public repositories were read in copies outside the repo,** at the commits that the page links to or names: the store, SuperAtomic's source and the node app. For Cake Wallet its two public repositories.
+- **The five sites of XMRHUB, kyc.rip, xmr.club, Monerica and Privacy Gateway could not be read from this session.** Its network refuses them. What the cards say of them rests on the old page's words and on the pictures, which is why four of them carry 18 Aug 2026
+- **Chromium 148.0.7778.96** was downloaded into the scratch folder, because the container's own browser is another one than CI's. Nothing was installed in the repo.
+- **The history of the session was summarized several times.** The handoff was read again after each.
+PR: none yet
 LOG-LINE:
-NOTES:
+- XMRIRISH-20261226-61 · done · v7 — Superstress and Peers as approved: five apps in a rack over a test chain, with what is tested and its figures from the daily facts and a wind tunnel that says MODEL; nine lights round a harbour that can be picked in the picture and in the list; every fixed fact with its link and its day, and both pages whole without a script
+NOTES: for L2 and the next handoffs
+1. **Superbrain pays its makers, and the page does not say so. A decision for Aqua.** By the store's own text (`superbrainapps.md`) a fresh Superbrain mines to its developers' wallet until its owner sets a wallet, and after that 1% goes to them unless it is switched off. SuperAtomic has "a 1% maker dev tip" in its price. The approved page tells a reader to point a miner at Superbrain and is silent on both, and Peers vouches for the store. One sentence beside the command would do: "Set your own wallet first. Until then it mines for its makers, and after that 1% goes to them unless you switch it off."
+2. **The versions are dashes until the daily facts have the part `versions`.** The page asks it for `monero-node`, `superbrain`, `superpay`, `monerospace`, `superstress` and `superatomic`.
+3. **The old rule for figures of the test chain** (a banner, a colour and a badge of their own, line 26 of the list below) was written for live data, which will never come. The page names the network beside its one figure instead. Should the rule go?
+4. **`/about/sources` explains confirmations one short:** "the chain tip minus a block's height". `/live/mempool` counts one more, and right.
+5. **The same block takes two times on this site.** `/learn/sim?p=stressnet` counts with 3.5 kB and 35 ms and gets 7.1 s. This page counts with the daily facts, 7.6 kB and 37 ms, and gets 3.4 s. That is for whoever builds the simulators.
+6. **"We vouch for all of them"** on Peers stands beside "Mention is not endorsement" on `/about/terms`.
+7. **The menu still says "Beta-chain explorer · simulated"** for `#explorer`, which is the wind tunnel now (`nav/ia.ts`, OUT here).
+8. **The picture on Superstress has a cable from the node to all five apps,** also to the one that has its own. The scene was ported one to one.
+9. **For the ground, solved in the folders:** the router does not follow a `#place` when a link comes from another page, so each page has to · a line for screen readers can stretch the site's shell, so a page needs `position: relative` · `useDrawing` makes a new canvas for each value, so the tunnel has its own · `verify-stage` looks at one moment, so a page whose lights sweep behind its words needs room above 4.5 · `verify-contrast` does not count a shadow, so a halo has to be a ground of its own.
+10. **`verify-contrast` and `verify-hydrate` see Superstress with dashes for versions,** until their fixtures have the part. `verify-p-superstress` sees it with both.
+11. **The approved panel on Peers covers the lights at the right edge** (Monerica, Privacy Gateway, Kathie) while it is open. Escape or Close uncovers them, and the list under the picture has all nine.
+12. **Pictures of the mockup:** Cake Wallet's has lost its transparent ground and shows black with specks round the phones; Kathie's has a dark line at its upper edge; the five of the apps are 780 by 930 px, of which only the middle is seen.
+13. **Low, not repaired:** in a window of about 1,000 by 1,300 px two thin lines cross the last letters of two names on Peers · the site's bar for missing data covers 10 px of the open panel's picture · a screen reader hears "Navigated to operate peers" at each pick, as before.
+14. **The model lets the median grow to 510 kB at most,** 1.7 times the long-term one. The page does not say so.
+15. **`src/App.tsx` still loads the chunk of the old explorer** when somebody asks for it. It goes with the old pages (-69).
 
 Base commit: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the head of -54's branch, because -54 was not in `v7` on 26 Dec 2026.
 
-Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
+**EVERY LIVE FIGURE WITH ITS FEED.** All of them stand on Superstress. The browser asks `/api/feeds?src=upgrade&part=…`, and the build's own copy stands there first. Peers has none: the mockup shows no pulse of a repository.
+
+| On the page | Feed | Silent |
+|---|---|---|
+| Version of each of the five apps, on its card and on the card at the rack | `useStanding("versions")` | — |
+| Version of Monero Node, at the picture | `useStanding("versions")`, `monero-node` | — |
+| "Versions from the daily check of …" | `useCheckedAt("versions")` | "The daily facts name no versions right now" |
+| What is tested here, with its link | `useStanding("protocols")`, `fcmp`, `now` | the page says so |
+| Size of a transaction, 7.6 kB, with its note and link | the same, figure `size` | the page says so, and names no figure |
+| Time to verify it, 37 ms, with its note and link | the same, figure `verify` | the page says so, and names no figure |
+| "Time to check it", 3.4 s of 120 | those two through the model | — |
+| "No date set", with its link | `useStanding("fork")` | cannot be silent, the server's check wants it |
+| "From the daily check of …" | `useCheckedAt("fork")` | the same |
+
+The other four read-outs of the wind tunnel (next block, cost to the miner, fees, left waiting) come from the model alone, and its heading says "Model, nothing here was measured".
+
+**THE FIXED FACTS,** each with its link and its day on the page. Superstress has 4: what each app is and needs (the store, 26 Dec 2026) · who makes the node app (its repository, 26 Dec 2026) · the licence of SuperAtomic's engine (its source, 26 Dec 2026) · that Superstress is a stack of its own behind Tor (the store's text, 26 Dec 2026). Peers has 8, one for each project that can be read somewhere: XMRHUB, Superbrain and Cake Wallet 26 Dec 2026 · kyc.rip, xmr.club, Monerica and Privacy Gateway 18 Aug 2026 · Kathie 23 Aug 2026. No fact had to be left out for want of a source.
+
+**FIRST LOAD,** gzip, as `verify-bundle` counts it, and the sizes:
+
+| | before | after | at most | scene, gzip | still, wide and tall |
+|---|---|---|---|---|---|
+| `/operate/superstress` | 110,607 | 106,937 | 110,000 | 3,592 | 89,338 and 44,868 |
+| `/operate/peers` | 106,910 | 101,084 | 106,200 | 3,236 | 87,996 and 42,572 |
+
+**WHERE THE PAGES DIFFER FROM THE MOCKUP, AND WHY**
+
+*Both*
+- The path above the headline, the foot and the door to the next page are not there. They come with -55.
+- The links and days of the fixed facts stand beside the words (part C).
+- The widths of the headlines are given in em and not in ch, so that a line breaks at the same word before the font is there.
+
+*Superstress*
+- "each fed by a node of your own" for "all fed by your own node", "The node four of them read" for "The one app all five need", "Four of the five read it, and Superstress brings its own." for "All five need it.", "Needs no other app" for "Needs Monero" on its card (DECISION 2).
+- MoneroSpace's card has one sentence less, the one on its look (part E).
+- The six versions are dashes today, and the line above the cards says why. "Versions from the store's own files" is "What each app is and needs: the store's own files" under the cards, because the versions do not come from there.
+- "What is tested here" has the whole sentence of the facts in place of "Beta 3.1, on the old curves".
+- "Superstress has no public address" for "The test chain has no public address" (DECISION 4).
+- "by deverickapollo and CryptoGrampy" for "by deverickapollo". The app's own README names both. The version beside it is gone from the fixed line, because it is live.
+- The tunnel fits the width, and a sentence under it names its two figures.
+
+*Peers*
+- XMRHUB's address, label and picture (part E).
+- Monerica: "It says openly that some of its links may pay it" for "It says openly which of its links pay it". Privacy Gateway: "The pool asks for nothing but the address it pays to" for "None of them asks for an account".
+- "The pictures are copies" for "The pictures are captures", and what each is, with its day, stands on it.
+- The further links of the old page stand on the cards: six X accounts, Kathie's page for tips, the five apps on this site, and Cake Wallet's source, second app, manual and build for Monero alone.
+- "Show this light" on each card, the outline of the picked card, and the lamp that can be picked.
+- The picked light stands in the address (`?p=`), as on the old page. The panel takes the focus and gives it back, and Escape closes it.
+- The soft dark behind the names and the sentence, and the places of the names between 901 and 1,280 px (DECISIONS 11 and 12).
+- No `pow()` of a number below zero in the shader. The picture is the same.
+
+**WHAT THE GATES LOST, WITH ITS SUBJECT.** No line of a shared gate was changed.
+
+*`verify-superstress`,* 92 assertions before and 31 now. 25 stay, 30 live on in another form, here or in `verify-p-superstress`, and 37 went with their subject: rows that open and close (8) · the maintainer's quotes, word for word (5) · whose ports the page names, and that they are settings (5) · the note on MoneroSpace's open question (4), whose place the closed list of §5 takes · the brief on Peers with the same five lines (2) · the table of the node app (2) and that I2P is only named as missing (1) · the two empty boxes (2) · the two technical reasons for no live panel (2) · the rule for test-chain data (2) · the pulse of the repository (2) · four links to other pages (1) · a second table of the apps in the source (1).
+
+*`verify-explorer`,* 78 before and 25 now. 24 stay, 26 live on in another form, and 28 went: the banner that stays in sight, also on a phone, and its words (12) · the simulated payments and their ids (4) · the colour of its own (3) · confirmations of simulated blocks (3) · the row of links (3) · the four tiers of fees (2) · that "simulated" is said three times (1). In its place: `#explorer` and the old address lead to the wind tunnel, it says MODEL, nothing in it claims a live reading, and its figures and its picture follow the slider.
+
+*`verify-peers`,* 73 before and 22 now, with 25 more in `verify-p-peers`. What went: the four steps to install the store, and the five apps by name (both in `verify-superstress` §2 and §4 now) · the pulse of the repository, live and silent, with last push and last issue as two readings · the window over the page, and that it has two columns only with a picture · that a card shows no picture · that a click anywhere on a card opens it · that "Links" stands only over links.
+
+What six shared gates leave to these: `verify-discrete` §3 to §5 (the window of a project) is in `verify-p-peers` §2 · `verify-mobile` §9 in `verify-peers` §6 · `verify-origins` in `verify-peers` §5 · `verify-palette` in `verify-p-peers` §3 · `verify-protocol` §5 to §8 in `verify-peers` §3 and §6 · `verify-contrast` §3 opens the nine panels through `opens.mjs` of the folder.
+
+**EACH ASSERTION WAS SEEN RED ONCE,** in Chromium, on a copy with one of these faults:
+
+- `verify-superstress`, 31 of 31: its static file is gone · a card lacks what it needs, without scripts · the heading has another id · an app is spelled in another way · the lede counts six · the page opens with another app · every button up to the picked one is pressed · the card at the rack says why, too · a picture is missing · the pictures have a text that nobody sees · Superstress is said to need Monero · the first step says that all five read the node · the last step names another app · the node is not said to be on mainnet · the steps have no numbers · the steps begin with another one · the command has another port · MoneroSpace's card has one sentence more · Superbrain has the words of MoneroSpace · another sentence speaks of MoneroSpace · the store's repository is not linked · the panel is only not there yet · the panel has no reason · a sentence promises an endpoint · the test chain is not marked · a port of the node stands on the page · the third way is I2P · a link leads to no place · the terminal is wider than a phone · a text is 10 px · something moves with reduced motion.
+- `verify-explorer`, 25 of 25: `#explorer` is another section · the old address is no redirect · the page does not follow the hash itself · the mark says something else · the mark is not seen · a sentence claims to be a reading · the picture has another label · the page reads the main chain · something looks like a hash · a port of the test chain is named · a live view is promised · the slider ends at 90 · the model has another rule · a read-out has another name · nothing waits is not said · the storm is not said to be too much · the middle is not said to hold · the picture is painted once · the grains are laid by lot, in the source and in the build · reduced motion has other figures · something moves with reduced motion.
+- `verify-p-superstress`, 36 of 36: the page takes no answer · one figure keeps the mockup's value · the copy has another fork · the card in the rack has one version for all · both figures get the name of the network · the notes of the figures are lost · a figure without a note ends in a comma · a silent part is not said to be silent · silent versions are not said to be silent · figures that are missing are not said to be · a version that is missing is a question mark · a fixed fact is not on the page · a fixed fact was read tomorrow · a day is typed in another file · a link cannot be reached · a button does not show that it has the focus · the card at the rack is not read out · the figures are not read out · "Install them" leads to the tunnel · Copy takes the prompt along · two apps have one place in the rack · the card lies over the picture on a phone · a sentence is missing without scripts · without scripts a button is hidden with its word · the slider stands there without scripts · without scripts one click picks no command · a hidden line stretches the site's shell · the place moves when the script comes · a link within the page leaves no way back.
+- `verify-peers`, 22 of 22: its static file is gone · a card lacks its text without a script · another heading · the picture says another kind · the lede counts eight · XMRHUB has its old address · a link takes the page along · the ninth says that it comes soon · xmr.club with a count · a picture comes from elsewhere · a picture has the box of another · a picture says nothing of itself · a capture is not called one · artwork with a day · an empty box promises a picture · XMRHUB has another picture · every panel shows one picture · a name is wider than a phone · a card is wider than a phone · small text in the panel alone · a control is too low · two columns everywhere · the heading pulses · a script asks elsewhere.
+- `verify-p-peers`, 25 of 25: a day that is still to come · a year typed into the page · the lamp in the picture answers nothing · the control of a card is a bare link · neither the picture nor the list says which light is picked · the panel lies out of sight on a tablet · a phone does not go to the panel · Escape does nothing · the focus stays on the control · closing loses the focus · the list marks another card · no ring round what has the focus · "See all nine" leads nowhere · the shell can be scrolled by a link · an address takes the focus · an unknown address opens a light · a pick leaves no way back · the link to the apps leads elsewhere · one Escape closes both · the stylesheet puts a name elsewhere · every name at the same height · names too large for a wide screen · the scene does not hear of the light · a sentence only with a script · a hint that is hidden without a script · a panel in the static file · a name leads to another card · the card does not show that it was picked.
+
+**THE WALKS** (`verify` skill): <<LATER>>
+
+**THE LIST OF D.** What the two old pages say and the new ones do not. What has no line here is said on the new pages, in their own words. "The store" is the public repository `brainchainz/Monero-Superbrain`, read on 26 Dec 2026.
+
+*Superstress, wrong on the old page*
+
+1. "The official Monero app is the one prerequisite every app here shares", "Monero: every app in the store needs it", and "needs · Monero" on Superstress. Four of the five need it. Superstress needs no other app, by its manifest, and brings its own node. The mockup has the same mistake.
+2. MoneroSpace "additionally needs Bitcoin and Electrs". Its manifest asks for Monero alone. Only SuperAtomic needs the other two.
+3. "Monero Node v0.18.5.1". Out of date. The version comes from the daily facts now.
+4. MoneroSpace reads the beta chain ("monerospace on the beta chain", "MoneroSpace points at that chain", "a visual mempool for the beta chain"). It reads the mainnet node, by the settings that it exports.
+5. Superstress's own ports "are not documented anywhere this site can cite". The store's file for the app names them.
+6. The parameters of the chain "are not documented anywhere we can cite", not even whether it is a fork of a testnet. It is one. The app starts its node with `--testnet`, and the first stressnet left Monero's testnet on 3 Oct 2025 at block 2,847,330, as `/learn/timeline` says.
+7. "A community FCMP++ stress-test chain running on Umbrel nodes." It is the developers' test network, open to everyone since May 2026 (`/future`). The app joins it.
+8. "It runs the same software as the real chain." It runs the test version of the next rules, which mainnet does not have yet.
+
+*Superstress, said elsewhere*
+
+9. P2Pool has no company, no operator, no account and no balance that somebody holds for you: `/operate/mine`.
+10. FCMP++ puts a proof over the whole chain in the place of the ring signature, as fork v17: `/future/protocol?p=fcmp`.
+11. The browser may speak to this site alone: `/about/terms` and `/about/site`.
+12. The links to the stressnet simulator, the FCMP++ page, Peers and Node: the menu of every page.
+
+*Superstress, left out by the mockup*
+
+13. The pulse of the store's repository: stars, open issues, last push, last issue. It was the one live reading of the old page, and stood on the old Peers page, too.
+14. The store is "a third-party catalogue", "not a login", and "stays up exactly as long as you keep it running". The new page has: "It is a list that your Umbrel reads", "None of them is a service."
+15. SuperPay: the payment goes straight to your wallet, and nobody in between can freeze it or take a percentage.
+16. SuperAtomic: its engine is a fork of `eigenwallet/core`, its complete source is published, and that is worth saying in public. Why it needs Bitcoin and Electrs: it reads Bitcoin's chain. The link to the source and its licence stay.
+17. MoneroSpace: that the origin of its look is an open question. The new page says nothing of its look at all.
+18. The wallet lab: that it shows a transaction from inside, and what it is good for: a wallet's author finds the mistake before the users do.
+19. Why Superstress uses Tor alone: taking part does not show where you are, and so few take part that a list of their addresses is worth something.
+20. The node app: whose image it runs, its own port 9976, that I2P is not bundled, and that its ports are settings. In the app's own repository the image has another name today and the page another port, 8889. What Umbrel's store says was not read.
+21. The ports 18081, 18083 and 18089, and the maintainer's own words with "We asked. This is what came back." The three ways in stay. The ports stand on `/operate/mine` and `/operate/node`.
+22. All three ways end on your own box, so this site cannot show what your node returns, and a way through this site would put it between you and your machine.
+23. What a public endpoint would be: one machine that everybody reads and has to trust, and a single point of failure. That none is planned. That the site argues the same of mainnet.
+24. Of the stressnet: "proofs at speed" (`/learn/sim?p=stressnet` has it), and why a fork cannot be taken back: every node follows the new rules or leaves, and there is no rehearsal and no rollback.
+25. A change of the rules breaks wallets as readily as nodes.
+26. The rule for figures of the test chain, should this site ever show any live: a banner, a colour and a badge of their own, and never in one panel with mainnet's. NOTE 3 asks about it.
+27. "What you have at the end": a summary. Its parts stand on the page.
+28. The label "sovereignty tooling", and five boxes for screenshots that never held one.
+
+*The simulated explorer, left out by the ruling of 26 Dec 2026.* Everything that it showed was made by the model: twelve blocks with their payments and confirmations, a fee structure in four tiers, 33 payments with ids that begin with `sim:`, the detail of a picked block, a clock at thirty times the speed. Of its sentences:
+
+29. Wrong: "Confirmations are tip − height." That is one short. `/live/mempool` counts right (NOTE 4).
+30. Wrong: "NORMAL clears once the pool drains, ~5 blocks", "ECONOMY outbid while the storm holds". At that storm the pool was empty after every block.
+31. Wrong: "the same scheme the mainnet explorer uses", "same layout, same four-tier vocabulary", "a NODE badge on every panel". The mempool page has the node's four tiers under other names, another layout, and panels that say MODEL.
+32. Wrong: "FCMP++ verification for a block this size is 7.1s of the 120s budget (5.9%)." It counted with 3.5 kB and 35 ms. With the figures of the daily facts the same block takes 3.4 s.
+33. Said elsewhere: the penalty as ((B/M)−1)², and the cap at twice the median, on `/learn/sim?p=stressnet` and `/live/network`. That blocks come at random: `/live/mempool` and `/live/network`.
+34. Said in other words: "NOT a reading" is "Model, nothing here was measured" now, and "cap exceeded, backlog growing" is "More arrives than fits. The rest waits".
+35. Left out: that the storm is the only input, which block is the newest, and the links to the simulator and to the real mempool. The menu has both.
+
+*Peers, wrong on the old page*
+
+36. XMRHUB's address and picture. Both are from before its relaunch; the page has the new ones.
+37. Superbrain: lines 1 and 2 again.
+38. Monerica "is the oldest directory … which is why it leads". It stood fifth, and it does now.
+39. Privacy Gateway: "Our own mining guide argues that a pool's honesty is visible in what it discloses before you connect." The guide has no such argument.
+40. "Read and described from their own sources." Not Privacy Gateway and not Cake Wallet, as the old page said itself. Cake Wallet was read again, in its own repository, on 26 Dec 2026.
+
+*Peers, said elsewhere*
+
+41. The path back to the home page: the bar at the top. The five apps by name, how to install them, and the fork of `eigenwallet/core`: `/operate/superstress`, to which Superbrain's card leads (and line 16).
+
+*Peers, left out by the mockup*
+
+42. The pulse of the store's repository, as in line 13.
+43. "The surfaces around the protocol", the labels "partner" and "collaborator", and that they link to us as we do to them. Since XMRHUB's relaunch nobody has checked that.
+44. XMRHUB: that both sites are sisters, and "Deep-link targets land here once finalized", an announcement.
+45. kyc.rip: what the name means ("rest in peace, KYC"), that Monero hides a payment but not how you came by the coins, that its swap desk wants no account, and the other tools beside it.
+46. xmr.club: that nobody can submit an entry, what published rules are good for, how it differs from kyc.rip, and that whoever keeps the list names what they use themselves.
+47. Superbrain: line 14 again, and "Umbrel app store listing · link pending", an empty place.
+48. Monerica: that it is the oldest here and was the first to link back, its American words of freedom, merchant services and VPNs, that it is indexed by hand, that a link there is no endorsement, that it needs no JavaScript and no cookies, that each listing has a mark, and two opinions on it.
+49. Privacy Gateway: that its swap desk is without KYC, what each of the four rails is for, the pool's own address and its way of paying (PPLNS), that scheme, fee and floor stand beside the field for the address, and that this text rests on the picture and on what the operator says.
+50. Kathie: her designs by name, that XMR Bazaar is a market for Monero, that she is the only person among the nine, what her tipping page shows, that her X account is behind a login, and the thought that a currency is one only if somebody takes it.
+51. Cake Wallet: who makes it and since when, that it holds other coins, the name Cupcake (the link stays), how the two phones pay together (one holds the view keys, the other signs, and they read each other's screens), the coins and systems of both, Apple's privacy label, the audit, and that swaps inside the wallet go through other companies.
+52. Monero Arts Culture: what is meant by the iconography, that it is what we mean to build next, and why we say openly that it is ours.
+53. The long text and the wide window of each project. The panel over the harbour and the card say the same words now.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
