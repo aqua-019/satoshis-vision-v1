@@ -10,7 +10,8 @@
 //   §6  without scripts the tab says the page's title
 //   §7  a page that is opened asks for no picture, and for no titles
 //   §8  a walk, there and back: at every change of the heading or the tab, the tab says the page that stands
-//   §9  a page, a heading, titles and their script that come late, and titles that do not come
+//   §9  a page, a heading, titles and their script that come late, titles that do not come, and a page that is left before it
+//       is alive
 //   §10 `?p=`: it leads to a page, and the title and the tags follow after the first load
 //   §11 a payment and a block opened on the mempool page leave no trace
 //
@@ -198,7 +199,7 @@ const watch = () => {
   let n = 0;
   const look = () => {
     const h = document.getElementById('page-title');
-    const now = { page: h?.getClientRects().length ? `${(h.__n ??= ++n)} ${h.textContent.trim()}` : '', title: document.title };
+    const now = { page: h?.getClientRects().length ? `${(h.__n ??= ++n)} ${h.textContent.trim().replace(/\s+/g, ' ')}` : '', title: document.title };
     const last = window.__seen.at(-1);
     if (now.page !== last?.page || now.title !== last.title) window.__seen.push(now);
   };
@@ -259,53 +260,96 @@ R.group('§8 · a walk');
 
 R.group('§9 · late');
 {
-  /** The page `at` stands, at 1440, with what matches `holds` held back until `come()`. */
-  const opened = async (holds, at = AT.ABOUT_TERMS) => {
+  /** A page at 1440. What `hold` matches is held back until `come()`. */
+  const empty = async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    await page.goto(BASE + at, { waitUntil: 'networkidle' });
-    await page.waitForFunction(stands);
     let come;
     const held = new Promise((r) => { come = r; });
-    if (holds) await page.route(holds, (r) => held.then(() => r.continue()));
-    return { ctx, page, come };
+    return { ctx, page, come, hold: (what) => page.route(what, (r) => held.then(() => r.continue())) };
+  };
+  /** The page `at` stands, and from then on what matches `holds` is held back. */
+  const opened = async (holds, at = AT.ABOUT_TERMS) => {
+    const made = await empty();
+    await made.page.goto(BASE + at, { waitUntil: 'networkidle' });
+    await made.page.waitForFunction(stands);
+    if (holds) await made.hold(holds);
+    return made;
   };
   /** The page at `to` stands, and the tab says its heading. */
   const saysHeading = (page, to) => came(page, (to) => {
     const h = document.getElementById('page-title');
-    return location.pathname + location.search === to && h?.getClientRects().length && document.title === h.textContent.trim();
+    return location.pathname + location.search === to && h?.getClientRects().length && document.title === h.textContent.trim().replace(/\s+/g, ' ');
   }, to);
 
   const TITLES = /\/heads\/titles\.json$/, SCRIPT = /\/assets\/heads-/;
-  for (const [what, holds, from, to] of [
+  for (const [what, holds, from, to, back] of [
     ['titles', TITLES, AT.ABOUT_TERMS, AT.OPERATE_MINE],
     ['their script', SCRIPT, AT.ABOUT_TERMS, AT.OPERATE_MINE],
     ['titles, and only the p changes', TITLES, AT.FUTURE_PROTOCOL, `${AT.FUTURE_PROTOCOL}?p=fcmp`],
     ['their script, and the heading after its page', SCRIPT, AT.ABOUT_TERMS, `${AT.LEARN_SIM}?p=decoy`],
+    ['their script, and Back to the first page', SCRIPT, AT.ABOUT_TERMS, AT.OPERATE_MINE, true],
   ]) {
     const { ctx, page, come } = await opened(holds, from);
     await go(page, to);
-    const before = await saysHeading(page, to), said = await page.title();
+    let before = await saysHeading(page, to);
+    if (back) {
+      await page.evaluate(() => history.back());
+      before &&= await saysHeading(page, from);
+    }
+    const said = await page.title();
     come();
-    const after = await titleIs(page, HEADS[to].title);
+    const after = await titleIs(page, HEADS[back ? from : to].title);
     R.ok(before && after, `late: ${what}. The tab says the heading of the page that stands, and then its title`, `"${said}", then "${await page.title()}"`);
     await ctx.close();
   }
   {
-    const { ctx, page, come } = await opened(/\/assets\/(?!heads-)[^/]*\.js$/);
-    const titles = page.waitForResponse(TITLES, { timeout: 8_000 }).then((r) => r.finished(), () => {});
+    const { ctx, page, hold, come } = await opened();
+    await go(page, AT.ABOUT_SITE);
+    const there = await titleIs(page, HEADS[AT.ABOUT_SITE].title);
+    await hold(/\/assets\/[^/]*\.js$/);
     await go(page, AT.OPERATE_MINE);
-    await titles;
-    await came(page, () => !document.getElementById('page-title')?.getClientRects().length);
-    const during = await page.title();
+    const gone = await came(page, () => !document.getElementById('page-title')?.getClientRects().length), during = await page.title();
     come();
-    R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'late: the page. The tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
+    R.ok(there && gone && during === HEADS[AT.ABOUT_SITE].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'late: the page. The tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
+    await ctx.close();
+  }
+  // A first page that is left while its own scripts are on their way: one that is on the screen, from its file, and one that
+  // is still loading.
+  const scriptsOf = async (at) => {
+    const { ctx, page } = await empty(), asked = [];
+    page.on('request', (r) => { if (/\/assets\/(?!heads-)[^/]*\.js$/.test(r.url())) asked.push(new URL(r.url()).pathname); });
+    await page.goto(BASE + at, { waitUntil: 'networkidle' });
+    await ctx.close();
+    return asked;
+  };
+  const next = await scriptsOf(AT.OPERATE_MINE);
+  for (const first of [AT.ABOUT_TERMS, `${AT.LEARN_SIM}?p=carrot`]) {
+    const own = (await scriptsOf(first)).filter((f) => !next.includes(f));
+    const { ctx, page, hold, come } = await empty(), thrown = [];
+    page.on('pageerror', (e) => thrown.push(String(e)));
+    await hold((url) => own.includes(url.pathname));
+    await page.goto(BASE + first, { waitUntil: 'commit' });
+    // The link counts as soon as the site takes it. Until then nothing happens.
+    const taken = await came(page, (to) => {
+      const a = Object.assign(document.createElement('a'), { href: to });
+      let took = false;
+      window.addEventListener('click', (e) => { took = e.defaultPrevented; e.preventDefault(); }, { once: true });
+      document.body?.append(a);
+      a.click();
+      a.remove();
+      return took;
+    }, AT.OPERATE_MINE);
+    const right = await titleIs(page, HEADS[AT.OPERATE_MINE].title), wrong = [...strange(await tagsOf(page), AT.OPERATE_MINE), ...thrown];
+    R.ok(own.length && taken && right && !wrong.length, `${first}, left before it is alive: the tab and the head name the page that stands`, `${own.length} scripts held, "${await page.title()}" ${wrong.join(', ')}`);
+    come();
     await ctx.close();
   }
   {
     const { ctx, page, come } = await opened(TITLES, AT.OPERATE_PEERS);
     await page.evaluate(watch);
-    await page.locator('main [data-peer-brief]').first().click();
+    // by its address, because each page has its own way to open one
+    await go(page, `${AT.OPERATE_PEERS}?p=superbrain`);
     const open = await came(page, () => new URLSearchParams(location.search).has('p'));
     const titles = page.waitForResponse(TITLES, { timeout: 8_000 }).then((r) => r.finished(), () => 'never');
     come();
@@ -375,11 +419,15 @@ R.group('§11 · the mempool page');
     await page.locator('main form.mm-find input').fill(String(HEIGHT));
     await page.locator('main form.mm-find input').press('Enter');
     await page.locator('main [data-mm-find-open]').press('Enter');
-    if (!(await came(page, (h) => new URLSearchParams(location.search).get('block') === h, String(HEIGHT)))) wrong.push('the block was not opened');
+    if (!(await came(page, (h) => new URLSearchParams(location.search).get('block') === h && document.querySelector('main [data-mm-insp="block"]')?.getClientRects().length, String(HEIGHT)))) wrong.push('the block was not opened');
   };
   await block();
   wrong.push(...(await looks(String(HEIGHT))));
-  R.ok(!asked.length, 'opening one is no move, so nothing asks for the titles', asked.join(' '));
+  // the page opens it past the router, which hears of it when it is closed
+  await page.keyboard.press('Escape');
+  if (!(await came(page, () => !location.search && !document.querySelector('main [data-mm-insp="block"]')?.getClientRects().length))) wrong.push('the block was not closed');
+  wrong.push(...(await looks(ID)));
+  R.ok(!asked.length, 'opening and closing one is no move, so nothing asks for the titles', asked.join(' '));
   // and once more after a move, when the script is there
   await go(page, AT.ABOUT_TERMS);
   await titleIs(page, HEADS[AT.ABOUT_TERMS].title);
