@@ -285,6 +285,8 @@ async function open(w, { width = 1440, height = width < 700 ? 844 : 900, clock =
   await page.goto(PAGE);
   return page;
 }
+/** An empty page, which can take a picture of another one apart. */
+const table = await browser.newPage();
 const until = (page, fn, arg, ms = 15_000) => page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
 
 /** Goes down the page until each drawing has been seen and made: they are made when they are seen, and made anew for other data. */
@@ -293,6 +295,32 @@ const drawAll = (page) => page.evaluate(async () => {
   for (const e of document.querySelectorAll('.v7 :is(.cv, .sun:not(.nil))')) { e.scrollIntoView({ block: 'center' }); while (!e.querySelector('canvas')?.__ops) await new Promise((r) => setTimeout(r, 25)); }
   main.scrollTop = top;
 });
+
+/** The letters over the picture with less than 4.5 to 1: their colour against the mean of what is behind each of them, read from the screen while they are not there. */
+async function faint(page) {
+  const css = await page.addStyleTag({ content: '[data-stage] * { -webkit-text-fill-color: transparent !important; transition: none !important; }' });
+  const lines = await page.evaluate(() => {
+    const all = document.createTreeWalker(document.querySelector('[data-stage]'), NodeFilter.SHOW_TEXT), r = document.createRange(), out = [];
+    for (let n; (n = all.nextNode()); ) {
+      const e = n.parentElement, s = getComputedStyle(e), px = parseFloat(s.fontSize);
+      r.selectNodeContents(n);
+      if (n.data.trim() && e.checkVisibility() && !e.closest('.sr-only')) for (const b of r.getClientRects()) out.push([n.data.trim(), s.color.match(/[\d.]+/g).map(Number), b.x, b.y + (b.height - px) / 2, b.width, px]);
+    }
+    return out;
+  });
+  const png = (await page.screenshot()).toString('base64');
+  await css.evaluate((e) => e.remove());
+  return table.evaluate(async ([png, lines]) => {
+    const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob()), x = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true });
+    x.drawImage(i, 0, 0);
+    const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), sum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+    return lines.map(([t, [r, g, b, a = 1], l, top, wide, px]) => [t, Math.min(...Array.from({ length: Math.max(1, Math.round(wide / px)) }, (_, k) => {
+      const d = x.getImageData(l + k * px, top, px, px).data, back = [0, 1, 2].map((c) => { let m = 0; for (let j = c; j < d.length; j += 4) m += lin(d[j]); return m / (d.length / 4); });
+      const [ink, ground] = [sum([r, g, b].map((v, c) => lin(v) * a + back[c] * (1 - a))), sum(back)];
+      return Math.max(ink, ground) / Math.min(ink, ground);
+    }))]).filter(([, ratio]) => ratio < 4.5).map(([t, ratio]) => `“${t.slice(0, 30)}” has ${ratio.toFixed(2)}`);
+  }, [png, lines]);
+}
 
 /* ── the dial, in numbers ─────────────────────────────────────────────── */
 
@@ -304,8 +332,8 @@ const seen = (m, [x, y, z]) => { const c = m[3] * x + m[7] * y + m[11] * z + m[1
 /** How high a point is that stands at this angle and is seen so far down. */
 const highAt = (m, a, r, down) => { const [x, , z] = ring(a, r, 0), k = 1 - 2 * down, up = m[1] * x + m[9] * z + m[13], w = m[3] * x + m[11] * z + m[15]; return (k * w - up) / (m[5] - k * m[7]); };
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-/** The three rows in which the blocks stand, and where the pins point to. */
-const row = (h) => 322 + ((h + 2) % 3) * 15, PIN = 334;
+/** The three rows in which the blocks stand, and where the pins point to: a little under the last grain. */
+const row = (h) => 322 + ((h + 2) % 3) * 15, PIN = 334, UNDER = 2 / 2.05;
 /** What a block's height is in each of the three views. Two grains make a row, or they fill the height evenly and the last one stands half a grain below its top. */
 const full = (b) => (b.tx + 0.5) / (b.tx + 1), RISE = [(b) => b.tx >> 1, (b) => b.size * full(b), (b) => Math.max(0, b.wait ?? 0) * full(b)], VIEWS = ['Payments', 'Size', 'Waiting time'];
 /** Whether so many heights are to each other as those values are. */
@@ -380,8 +408,8 @@ for (const width of [390, 1440]) part('Without a script', async (ok, open) => {
   ok(need.every((n) => links.some(([to]) => to === n)) && links.every(([to, rel]) => to.startsWith('https:') && rel === 'noopener noreferrer'), 'the four sources are there, and no link tells where the reader came from', JSON.stringify(links));
 });
 
-part('The moving picture', async (ok, open) => {
-  const w = world(DAY_A), page = await open(w, { width: 1100, height: 760, clock: true, fast: true });
+/** The moving picture of a page whose clock is the gate's. */
+function picture(page) {
   const step = (n, ms) => page.evaluate(([n, ms]) => { for (let i = 0; i < n; i++) window.__step(ms); }, [n, ms]);
   /** The time stands still until the points of so many blocks are on the card. */
   const built = async (n) => { for (const end = Date.now() + 25_000; Date.now() < end; await pause(40)) { await step(1, 0); if ((await marks()).filter((m) => m.state < 2).length === n) return; } throw new Error(`no picture of ${n} blocks`); };
@@ -396,6 +424,11 @@ part('The moving picture', async (ok, open) => {
     }
     return [...by.values()].sort((x, y) => x.a - y.a);
   });
+  return { step, built, marks };
+}
+
+part('The moving picture', async (ok, open) => {
+  const w = world(DAY_A), page = await open(w, { width: 1100, height: 760, clock: true, fast: true }), { step, built, marks } = picture(page);
   const look = () => page.evaluate(() => ({ cam: window.__cam, box: ['clientWidth', 'clientHeight'].map((k) => document.querySelector('[data-stage] .live')[k]), pins: Object.fromEntries([...document.querySelectorAll('[data-pin]')].map((p, i) => [p.dataset.pin, ['cx', 'cy'].map((k) => +document.querySelectorAll('.leads circle')[i].getAttribute(k))])), at: Object.fromEntries([...document.querySelectorAll('[data-at]')].map((e) => [e.dataset.at, e.style.transform.match(/-?[\d.]+/g).map(Number)])) }));
   /** The brightest pixel of the picture round some points of it: a grain, where there is one. */
   const light = (at) => page.evaluate((at) => {
@@ -423,7 +456,7 @@ part('The moving picture', async (ok, open) => {
     const now = i ? await look() : { cam, pins }, most = day.reduce((a, b) => (RISE[i](b) > RISE[i](a) ? b : a)), y = tops[most.h][i], column = (f) => seen(now.cam, ring(angle(most.t), row(most.h), y * f + 2)), [lit, dark] = await light([column(0.93), column(1.09)]);
     if (!alike(day.map((b) => tops[b.h][i]), day.map(RISE[i]), 2.1)) bad.push(`${name}: the heights are not the feed’s`);
     if (!(lit > dark * 2)) bad.push(`${name}: the highest column does not end there: ${Math.round(lit)} under it and ${Math.round(dark)} over it`);
-    if (far(now.pins.busiest, spot(seen(now.cam, ring(angle(busy.t), PIN, tops[busy.h][i])))) > 2) bad.push(`${name}: the mark is not on the busiest block`);
+    if (far(now.pins.busiest, spot(seen(now.cam, ring(angle(busy.t), PIN, tops[busy.h][i] * UNDER)))) > 2) bad.push(`${name}: the mark is not on the busiest block`);
   }
   ok(!bad.length, 'in the three views a column is as high as its payments, its size and its wait, and the mark stays on the busiest one', bad.join('\n     '));
 
@@ -453,7 +486,7 @@ part('The moving picture', async (ok, open) => {
   ok(builds[0] === 1 && next.length === 720 && next.at(-1).n === 334 && next.at(-1).a === 0, 'a new block: the points are built once, with it at the top and without the oldest one', `${builds} times, ${next.length} blocks`);
   ok(first < Math.max(...usual) * 1.6, 'and the picture goes on from where it was, though it is the highest now', `${first.toFixed(2)} of change, and ${usual.map((u) => u.toFixed(2))} before it`);
   await step(8, 400);
-  const one = await look(), high = (await marks()).at(-1).high[0], misses = (l, name, p) => (far(l.pins[name], seen(l.cam, p).map((v, i) => v * box[i])) > 2 ? [name] : []);
+  const one = await look(), high = (await marks()).at(-1).high[0] * UNDER, misses = (l, name, p) => (far(l.pins[name], seen(l.cam, p).map((v, i) => v * box[i])) > 2 ? [name] : []);
   const lost = [...misses(one, 'busiest', ring(0, PIN, high)), ...misses(one, 'wait', ring(angle(long.t - 1200), PIN, 4))];
   await comes(722); await step(8, 400);
   day = dayOf(w); ({ turn, angle } = clockOf(day));
@@ -485,7 +518,7 @@ part('The day without motion', async (ok, open) => {
     const all = stacks(), high = five.map((b) => highAt(STILL.wide.M, angle(b.t), row(b.h) + ((b.tx % 2) - 0.5) * 5.4, down(all[day.indexOf(b)].at(-1)[1])) - 2);
     if (!alike(high, five.map(RISE[i]), i ? 0.3 : 0.1)) bad.push(`${name}: ${high.map((y) => y.toFixed(1))} for ${five.map(RISE[i]).map(Math.round)}`);
     const pins = now.ops.filter((op) => op[0] === 'arc').map((op) => [op[2], op[3]]);
-    if (far(pins[0], spot(ring(angle(busy.t), PIN, high[0]))) > 1 || far(pins[2], spot(ring(angle(long.t - 1200), PIN, 4))) > 1) bad.push(`${name}: a mark is not at its block`);
+    if (far(pins[0], spot(ring(angle(busy.t), PIN, high[0] * UNDER))) > 1 || far(pins[2], spot(ring(angle(long.t - 1200), PIN, 4))) > 1) bad.push(`${name}: a mark is not at its block`);
   }
   ok(!bad.length, 'the three views can be reached, and five blocks are as high in them as their payments, size and wait', bad.join('\n     '));
   ok(!w.engine, 'and neither engine nor scene is fetched');
@@ -637,6 +670,15 @@ for (const width of [390, 1440, 1760]) part('Letters and room', async (ok, open)
     return out;
   })));
   ok(new Set(letters.map((t) => t[0])).size === 4 && letters.length > (width < 700 ? 24 : 40) && !bad.length, `${width} px: no letter is under 12 px, over another one or over the edge, in the text and in the drawings`, list([`${letters.length} letters in the drawings`, ...bad]));
+});
+
+part('Letters and room', async (ok, open) => {
+  const w = world(DAY_FULL), page = await open(w, { clock: true }), { step, built } = picture(page), bad = [];
+  await built(720); await step(12, 400);
+  bad.push(...await faint(page));
+  // when the third view stands, the hand goes through the blocks in front, which are behind these letters
+  for (const [name, n] of [['Size', 8], ['Waiting time', 13]]) { await page.getByRole('button', { name, exact: true }).click(); await step(n, 400); bad.push(...(await faint(page)).map((b) => `${name}: ${b}`)); }
+  ok(!bad.length, '1440 px: with a full day behind them the letters over the picture have 4.5 to 1, in each of the three views', list(bad));
 });
 
 const ONLY = process.argv[2] && new RegExp(process.argv[2]);
