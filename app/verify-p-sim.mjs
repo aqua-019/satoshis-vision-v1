@@ -27,15 +27,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildSync } from 'esbuild';
+import { build } from 'esbuild';
 import * as P from './verify-contrast-page.mjs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { SIMULATORS } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-p-sim'), APP = fileURLToPath(new URL('.', import.meta.url)), SIM = '/learn/sim';
 const only = process.argv.slice(2), mine = SIMULATORS.filter((s) => !only.length || only.includes(s.p));
-/** What a file of the page says, without a browser. */
-const load = (file) => import(`data:text/javascript;base64,${Buffer.from(buildSync({ entryPoints: [file], bundle: true, write: false, format: 'esm', logLevel: 'error' }).outputFiles[0].contents).toString('base64')}`);
 const until = (p) => p.then(() => true, () => false);
 /** Where a page is so broken that a step cannot be done at all, that is one more line in red, and the rest is asked. */
 const whole = (ok, f) => f().catch((e) => ok(false, 'every step of this gate can be done', e.message.split('\n').slice(0, 3).join(' ')));
@@ -46,6 +44,12 @@ const { browser } = await launchChromium({ gl: true });
 /* ── the mockup ──────────────────────────────────────────────────────── */
 
 const tmp = mkdtempSync(join(tmpdir(), 'sims-')), html = join(tmp, 'mockup.html');
+/** What a file of the page says, without a browser. */
+const load = async (file) => {
+  const outfile = join(mkdtempSync(join(tmp, 'file-')), 'file.mjs');
+  await build({ entryPoints: [file], bundle: true, outfile, format: 'esm', logLevel: 'error' });
+  return import(pathToFileURL(outfile).href);
+};
 execFileSync(process.execPath, [join(APP, '../docs/v7-mockups/pages/build.mjs'), html]);
 const mock = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 /** 64 by 36 fields of a picture with their mean light, and how much of 100 is lit, as verify-stage has it. */
