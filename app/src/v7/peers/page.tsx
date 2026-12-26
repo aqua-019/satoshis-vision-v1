@@ -58,12 +58,17 @@ export default function Peers() {
       opener.current = null;
       return;
     }
-    if (from) panel.current!.focus({ preventScroll: true });
-    else opener.current = tags.current[k];
-    panel.current!.scrollIntoView({ block: "nearest" });
+    const show = () => panel.current!.scrollIntoView({ block: "nearest" });
+    let frame = 0;
+    if (from) { panel.current!.focus({ preventScroll: true }); show(); }
+    else {
+      opener.current = tags.current[k];
+      // D0699-EXEMPT: one look, a frame later: then the site has put a page that is opened anew at its top, and one that is come back to where the reader left it
+      frame = requestAnimationFrame(() => { if (!window.scrollY && !document.getElementById("main")!.scrollTop) show(); });
+    }
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role='dialog']")) setPicked(""); };
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    return () => { cancelAnimationFrame(frame); document.removeEventListener("keydown", key); };
   }, [k, set, setPicked]);
 
   // without a script a name leads to its card, and a card to its name

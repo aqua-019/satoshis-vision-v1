@@ -24,25 +24,25 @@ export interface Project {
   readonly picture?: { readonly src: string; readonly w: number; readonly h: number; readonly alt: string; readonly is: string; readonly on?: string };
 }
 
-const AUGUST = "2026-08-18", capture = (src: string, alt: string, on = AUGUST) => ({ src, w: 1000, h: 625, alt, is: "Captured", on });
+const capture = (src: string, alt: string, on = "2026-08-18") => ({ src, w: 1000, h: 625, alt, is: "Captured", on });
 
 export const PROJECTS: Record<PeerId, Project> = {
   xmrhub: {
     name: "XMRHUB", kind: "Directory and swap", head: "The ecosystem, in one directory.",
-    text: "A hand-kept directory of wallets, nodes, explorers, merchants and swap rails, with a swap page that works when you are in a hurry.",
+    text: "A directory of wallets, nodes, explorers, merchants and swap rails, with a swap page that works when you are in a hurry.",
     links: [["xmrhub.io", "https://xmrhub.io/", "2026-12-26"], ["@XMRHub_org on X", "https://x.com/XMRHub_org"]],
     picture: capture(xmrhub, "The XMR Hub home page: “The home of the world’s next global currency”, with buttons to buy XMR, to swap and to browse the directory, beside a chart of XMR in dollars.", "2026-12-26"),
   },
   kycrip: {
     name: "kyc.rip", kind: "No-KYC resources", head: "Exit the panopticon.",
-    text: "Where to get XMR from person to person, which services respect you, and what the big on-ramps really record. It runs its own swap desk beside the reading.",
-    links: [["kyc.rip", "https://kyc.rip/", AUGUST], ["@kyc_rip on X", "https://x.com/kyc_rip"]],
+    text: "The swaps of many services, side by side and without an account. Each is graded by what it asks of you and what it keeps, before you send anything. The site’s own privacy tools stand beside them.",
+    links: [["kyc.rip", "https://kyc.rip/", "2026-12-26"], ["@kyc_rip on X", "https://x.com/kyc_rip"]],
     picture: capture(kycrip, "The kyc.rip home page: a FINANCIAL PRIVACY banner beside a no-KYC exchange panel, above two operator-built tools."),
   },
   xmrclub: {
     name: "xmr.club", kind: "Audited directory", head: "The directory that shows its marking.",
     text: "No-KYC services, checked by hand and graded by rules that the site publishes. Each entry says when it was last checked.",
-    links: [["xmr.club", "https://xmr.club/", AUGUST], ["@xmr_club on X", "https://x.com/xmr_club"]],
+    links: [["xmr.club", "https://xmr.club/", "2026-12-26"], ["@xmr_club on X", "https://x.com/xmr_club"]],
     picture: capture(xmrclub, "The xmr.club front page: “No-KYC services for the Monero economy” beside a directory index, over a row of headline sponsors marked as paid placement."),
   },
   superbrain: {
@@ -54,13 +54,13 @@ export const PROJECTS: Record<PeerId, Project> = {
   monerica: {
     name: "Monerica", kind: "Circular economy", head: "The original directory.",
     text: "Where Monero is already spent and earned: shops, jobs, freelancers, hosting, non-profits. It says openly that some of its links may pay it.",
-    links: [["monerica.com", "https://monerica.com/", AUGUST], ["@MonericaProject on X", "https://x.com/MonericaProject"]],
+    links: [["monerica.com", "https://monerica.com/", "2026-12-26"], ["@MonericaProject on X", "https://x.com/MonericaProject"]],
     picture: capture(monerica, "The Monerica home page: a category sidebar beside sponsor listings, a mission statement about transacting freely and privately, and a legend of per-listing statuses."),
   },
   privacygateway: {
     name: "Privacy Gateway", kind: "Swap, pool and cards", head: "Swap, mine, spend.",
-    text: "One operator with several rails: a swap desk, a mining pool, prepaid cards and a public node. The pool asks for nothing but the address it pays to.",
-    links: [["privacygateway.io", "https://privacygateway.io/", AUGUST], ["@Privacygateway_ on X", "https://x.com/Privacygateway_"]],
+    text: "One operator with several rails: a swap desk, a mining pool, prepaid cards and a public node. Swapping and mining need no account. The card asks for a name and an email address.",
+    links: [["privacygateway.io", "https://privacygateway.io/", "2026-12-26"], ["@Privacygateway_ on X", "https://x.com/Privacygateway_"]],
     picture: capture(privacygateway, "Privacy Gateway’s mining pool page: a Cards / Swap / RPC node / Mining pool tab row above the pool address, a wallet-address field, a strip of pool statistics and a 24-hour hashrate chart."),
   },
   kathie: {

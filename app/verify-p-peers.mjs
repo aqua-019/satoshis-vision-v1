@@ -46,6 +46,16 @@ const shown = (page) => page.evaluate((s) => {
     focus: at === panel ? 'panel' : at.dataset.light ? `light ${at.dataset.light}` : at.closest('[data-peer]') ? `card ${at.closest('[data-peer]').dataset.peer}` : at.tagName,
   };
 }, PAGE);
+const inView = (page) => page.waitForFunction((s) => { const r = document.querySelector(`${s} [data-panel]`)?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight + 1; }, PAGE, { timeout: 4000 }).catch(() => {});
+/** Until nothing has scrolled for 12 frames: the site gives a page its place, too, and either may come last. */
+const settled = (page) => page.evaluate(() => new Promise((done) => {
+  let was = '', same = 0;
+  (function look() {
+    const now = `${scrollY} ${document.getElementById('main').scrollTop}`;
+    same = now === was ? same + 1 : 0; was = now;
+    if (same < 12) requestAnimationFrame(look); else done();
+  })();
+}));
 const gone = (page) => page.waitForSelector(`${PAGE} [data-panel]`, { state: 'detached', timeout: 4000 }).catch(() => {});
 /** The place over a lamp where its name stands, on the screen. The stylesheet and the script both put it there by `transform`. */
 const place = (e) => { const s = e.closest('.tags').getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(e).transform); return [s.x + m.e, s.y + m.f]; };
@@ -53,7 +63,7 @@ const place = (e) => { const s = e.closest('.tags').getBoundingClientRect(), m =
 try {
   R.group('§1 · every fixed fact has its link and its day');
   const page = await open(), source = readFileSync(join(dir, 'facts.ts'), 'utf8');
-  const listed = [...source.matchAll(/\["[^"]+", "(https:[^"]+)", (?:AUGUST|"\d{4}-\d{2}-\d{2}")\]/g)].map((m) => m[1]);
+  const listed = [...source.matchAll(/\["[^"]+", "(https:[^"]+)", "\d{4}-\d{2}-\d{2}"\]/g)].map((m) => m[1]);
   const facts = await page.$$eval(`${PAGE} [data-fact]`, (els) => els.map((e) => { const a = e.querySelector('a'), t = e.querySelector('time'); return { id: e.dataset.fact, card: e.closest('[data-peer]').dataset.peer, href: a?.getAttribute('href') ?? '', seen: !!a?.checkVisibility() && !!t?.checkVisibility(), at: t?.dateTime ?? '', day: t?.textContent ?? '' }; }));
   const bare = facts.filter((f) => !f.seen || f.id !== f.card || !/^\d{4}-\d{2}-\d{2}$/.test(f.at) || new Date(f.at) > new Date() || f.day !== day(f.at));
   R.ok(listed.length === 8 && facts.map((f) => f.href).join() === listed.join() && facts.map((f) => f.id).join() === IDS.slice(0, 8).join() && !bare.length,
@@ -85,7 +95,7 @@ try {
     for (const id of IDS) {
       const stuck = await done(pick(p, id));
       if (stuck) { wrong.push(`${id}: ${stuck}`); break; }
-      await p.waitForFunction((s) => { const r = document.querySelector(`${s} [data-panel]`)?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom <= innerHeight + 1; }, PAGE, { timeout: 4000 }).catch(() => {});
+      await inView(p);
       const now = await shown(p), wants = { panel: id, picture: id, list: id, card: id, address: id, ...cards[id], seen: true, focus: 'panel' }, off = Object.keys(wants).filter((k) => now[k] !== wants[k]);
       if (off.length) { wrong.push(`${id}: ${off.map((k) => `${k} is “${now[k]}”, not “${wants[k]}”`).join(', ')}`); break; }
       const held = await done(close(p, id));
@@ -115,14 +125,18 @@ try {
   await walk.context().close();
 
   R.group('§3 · each light has an address, and the way back works');
-  const cold = await open(), missed = [];
-  for (const id of IDS) {
-    await cold.goto(`${BASE}${PEERS}?p=${id}`, { waitUntil: 'load' });
-    await cold.waitForSelector(`${PAGE} [data-panel]`, { timeout: 5000 }).catch(() => {});
-    const now = await shown(cold);
-    if ([now.panel, now.picture, now.list, now.card].some((x) => x !== id) || now.name !== cards[id].name || now.focus !== 'BODY') missed.push(`?p=${id}: ${JSON.stringify(now)}`);
-  }
-  R.ok(!missed.length, `each of the nine addresses opens its own light and leaves the focus where a page begins (${IDS.length - missed.length})`, missed.join('\n'));
+  const cold = await open(), phone = await open(hand), missed = [];
+  await Promise.all([cold, phone].map(async (p) => {
+    for (const id of IDS) {
+      await p.goto(`${BASE}${PEERS}?p=${id}`, { waitUntil: 'load' });
+      await inView(p);
+      await settled(p);
+      const now = await shown(p);
+      if ([now.panel, now.picture, now.list, now.card].some((x) => x !== id) || now.name !== cards[id].name || now.focus !== 'BODY' || !now.seen) missed.push(`?p=${id}${p === phone ? ' on a phone' : ''}: ${JSON.stringify(now)}`);
+    }
+  }));
+  R.ok(!missed.length, `each of the nine addresses opens its own light, at the desk and on a phone, with its panel in view and the focus where a page begins (${2 * IDS.length - missed.length} of ${2 * IDS.length})`, missed.join('\n'));
+  await phone.context().close();
   await cold.goto(`${BASE}${PEERS}?p=nobody`, { waitUntil: 'load' });
   await mine(cold);
   const nobody = await shown(cold), left = await cold.$$eval(`${PAGE} :is(li[data-peer], .tags [data-light]), h1`, (els) => els.filter((e) => e.checkVisibility()).length);
@@ -135,10 +149,16 @@ try {
   R.ok(trail.join() === ['xmrhub', 'mac', 'xmrhub', '', 'xmrhub'].map(same).join(), 'one light after the other can be picked, and Back and Forward go the same way', trail.join('\n'));
   await cold.goto(`${BASE}${PEERS}?p=superbrain`, { waitUntil: 'load' });
   await mine(cold);
-  await cold.locator(`${PAGE} li[data-peer="superbrain"] .src a`).last().click();
+  const apps = cold.locator(`${PAGE} li[data-peer="superbrain"] .src a`).last();
+  // the site keeps a place once a frame has shown it, and no reader scrolls and clicks within one
+  await apps.scrollIntoViewIfNeeded();
+  await settled(cold);
+  await apps.click();
   const hub = await cold.waitForSelector('[data-v7-page="superstress"] h1', { timeout: 10000 }).then(() => new URL(cold.url()).pathname, () => 'nowhere');
   const again = await step(cold.goBack(), 'superbrain');
-  R.ok(hub === '/operate/superstress' && again === same('superbrain'), `the link from Superbrain’s card to the five apps arrives, and Back leads to the light that was open (${hub}, ${again.split('/')[0]})`);
+  await settled(cold);
+  const lands = await apps.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight ? 'in view' : `at ${Math.round(r.top)} px`; });
+  R.ok(hub === '/operate/superstress' && again === same('superbrain') && lands === 'in view', `the link from Superbrain’s card to the five apps arrives, and Back leads to the light that was open and to that link (${hub}, ${again.split('/')[0]}, ${lands})`);
   const palette = () => cold.locator('[role="dialog"]').count(), layers = [];
   await cold.keyboard.press('Control+k');
   await cold.waitForSelector('[role="dialog"]', { timeout: 5000 }).catch(() => {});

@@ -25,10 +25,12 @@ function Out({ href, children, ...rest }: { href: string } & React.AnchorHTMLAtt
   return <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>{children}{"\u00A0↗"}</a>;
 }
 
-/** The site at which a source of the daily facts stands. */
-function Source({ href }: { href: string }) {
-  const at = new URL(href).hostname.replace(/^www\./, "");
-  return <Out href={href}>{at === "libera.monerologs.net" ? "channel log" : at}</Out>;
+/** Where a sentence of the daily facts comes from: the site of each source, and the number of a request or an issue there. */
+function Sources({ of }: { of: readonly string[] }) {
+  return <span className="src">{of.map((href, i) => {
+    const { hostname, pathname } = new URL(href), at = hostname.replace(/^www\./, ""), n = pathname.match(/\/(?:pull|issues)\/(\d+)/)?.[1];
+    return <React.Fragment key={href}>{i > 0 && " · "}<Out href={href}>{at === "libera.monerologs.net" ? "channel log" : at}{n && ` #${n}`}</Out></React.Fragment>;
+  })}</span>;
 }
 
 /** A fixed fact: its words lead to where it stands, and the day beside them is the one on which it was read there. */
@@ -85,7 +87,7 @@ export default function Superstress() {
         <section className="b">
           <div className="sh">
             <div><h2 className="t">Five apps, <em>one at a time</em></h2><p>None of them is a service. They run on your box, read what your box can see, and hold no keys for anyone else.</p></div>
-            <span className="src">{APPS.some((a) => version(a.id) !== "—") ? `Versions from the daily check of ${day(versionsAt)}` : "The daily facts name no versions right now"}</span>
+            <span className="src">{APPS.some((a) => version(a.id) !== "—") ? `Versions from the daily check of ${day(versionsAt)}` : "The daily facts name no version of these five right now"}</span>
           </div>
           <ul className="apps">
             {APPS.map((a) => (
@@ -96,7 +98,7 @@ export default function Superstress() {
               </li>
             ))}
           </ul>
-          <p className="src under">What each app is and needs: <Fixed id="apps">the store’s own files</Fixed></p>
+          <p className="src under">What each app is and needs: <Fixed id="apps">the store’s own table</Fixed></p>
         </section>
         <section className="b two" id="install">
           <div>
@@ -106,7 +108,7 @@ export default function Superstress() {
               <li>Install <b>Monero Node</b> from Umbrel’s own store, and let it sync. Four of the five read it, and Superstress brings its own.</li>
               <li>Open <b>App Store</b>, then <b>Community App Stores</b>.</li>
               <li>Choose <b>Add</b> and paste <code>{STORE_ADDRESS}</code></li>
-              <li>Install what you want from the Brainchainz store. Only SuperAtomic wants <b>Bitcoin</b> and <b>Electrs</b> as well.</li>
+              <li>Install what you want from <Out href={STORE_ADDRESS}>the Brainchainz store</Out>. Only SuperAtomic wants <b>Bitcoin</b> and <b>Electrs</b> as well.</li>
             </ol>
           </div>
           <div>
@@ -130,8 +132,8 @@ export default function Superstress() {
             <p className="mut">A fork can’t be taken back. So the new rules get their beating first, on a chain where a crash is a bug report.</p>
           </div>
           <ul className="figs">
-            <li data-fig="tested"><span className="mut">What is tested here</span><b>{fcmp ? "FCMP++" : "—"}</b><p>{fcmp ? <>{fcmp.now} <span className="src"><Source href={fcmp.links[0]} /></span></> : "The daily facts say nothing of it right now."}</p></li>
-            <li data-fig="fork"><span className="mut">When it comes to mainnet</span><b>{fork?.label ?? "—"}</b><p>{fork ? <>From the daily check of {day(forkAt)}. <span className="src"><Source href={fork.href} /></span></> : "The daily facts say nothing of it right now."}</p></li>
+            <li data-fig="tested"><span className="mut">What is tested here</span><b>{fcmp ? "FCMP++" : "—"}</b><p>{fcmp ? <>{fcmp.now} <Sources of={fcmp.links} /></> : "The daily facts say nothing of it right now."}</p></li>
+            <li data-fig="fork"><span className="mut">When it comes to mainnet</span><b>{fork?.label ?? "—"}</b><p>{fork ? <>From the daily check of {day(forkAt)}. <Sources of={[fork.href]} /></> : "The daily facts say nothing of it right now."}</p></li>
             <li data-fig="panel"><span className="mut">A live panel here</span><b>There won’t be one</b><p>Superstress has no public address, on purpose. Everyone reads their own node, so no one can mislead them all. <span className="src"><Fixed id="alone">how it is built</Fixed></span></p></li>
           </ul>
         </section>
@@ -140,7 +142,7 @@ export default function Superstress() {
             <p className="src under">
               {size && time && kB && ms
                 ? <>The time to check a block rests on two figures of the daily facts. {[size, time].map((f) => <span key={f.id} data-figure={f.id}>{f.name}: <Out href={f.links[0]}>{f.value}</Out>{f.note && `, ${f.note}`}. </span>)}</>
-                : "The time to check a block rests on the size of a transaction and the time to verify it. The daily facts don’t give both in numbers right now."}
+                : "The time to check a block rests on the size of a transaction and the time to verify it. The daily facts don’t give both in a form that this model can use right now."}
             </p>
           </Tunnel>
         </section>

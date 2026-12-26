@@ -38,7 +38,7 @@ const OTHER = {
   versions: [...APPS, 'monero-node'].map((id, k) => ({ id, name: id, value: `7${k}.8.${k + 1}`, on: '2031-02-01', note: '', links: ['https://versions.example.org/'] })),
   protocols: [
     { id: 'carrot', now: 'Not this one.', links: ['https://wrong.example.org/'], figures: [] },
-    { id: 'fcmp', now: 'Beta 9 runs on another test network.', links: ['https://tested.example.org/b'], figures: [
+    { id: 'fcmp', now: 'Beta 9 runs on another test network.', links: ['https://tested.example.org/b', 'https://github.com/example/example/pull/90'], figures: [
       { id: 'ring', name: 'Not this one', value: '99 outputs', note: '', links: ['https://wrong.example.org/'] },
       { id: 'size', name: 'A transaction', value: '20 kB', note: 'on the second test network', links: ['https://size.example.org/c'] },
       { id: 'verify', name: 'To verify it', value: 'about 90 ms', note: 'on a slow machine', links: ['https://time.example.org/d'] },
@@ -82,7 +82,7 @@ const figures = (page) => page.$eval(PAGE, (root) => {
   for (const li of root.querySelectorAll('li[data-app]')) out[li.dataset.app] = li.querySelector('h3 .m').textContent;
   return {
     ...out, 'the picked app': said('.pin.app .m'), 'Monero Node': said('.pin.node .m'), 'day of the versions': said('.apps') && said('.sh .src'),
-    'what is tested': said('[data-fig="tested"] b + p'), 'its source': leads('[data-fig="tested"] a'), 'its name': said('[data-fig="tested"] b'),
+    'what is tested': said('[data-fig="tested"] b + p'), 'its sources': [...root.querySelectorAll('[data-fig="tested"] a')].map((a) => a.getAttribute('href')).join(' '), 'its name': said('[data-fig="tested"] b'),
     'the fork': said('[data-fig="fork"] b'), 'day of the fork': said('[data-fig="fork"] b + p'), 'source of the fork': leads('[data-fig="fork"] a'),
     size: said('[data-figure="size"]'), 'source of the size': leads('[data-figure="size"] a'), time: said('[data-figure="verify"]'), 'source of the time': leads('[data-figure="verify"] a'),
     'time to check a block': said('#explorer .tst li:last-child b'),
@@ -92,17 +92,18 @@ const figures = (page) => page.$eval(PAGE, (root) => {
 function expected(facts) {
   const version = (id) => facts.versions?.find((v) => v.id === id)?.value ?? '—', fcmp = facts.protocols?.find((p) => p.id === 'fcmp');
   const [size, time] = ['size', 'verify'].map((id) => fcmp?.figures.find((f) => f.id === id)), number = (f) => parseFloat(f.value.replace('about ', ''));
-  const figure = (f) => `${f.name}: ${f.value} ↗${f.note && `, ${f.note}`}.`, site = (href) => new URL(href).hostname.replace(/^www\./, '').replace('libera.monerologs.net', 'channel log'), silent = 'The daily facts say nothing of it right now.';
+  const figure = (f) => `${f.name}: ${f.value} ↗${f.note && `, ${f.note}`}.`, site = (href) => new URL(href).hostname.replace(/^www\./, '').replace('libera.monerologs.net', 'channel log') + (/\/(?:pull|issues)\/\d+/.test(href) ? ` #${href.match(/\d+/)}` : ''), silent = 'The daily facts say nothing of it right now.';
   return {
     ...Object.fromEntries(APPS.map((id) => [id, version(id)])), 'the picked app': `Superstress ${version('superstress')}`, 'Monero Node': `Monero Node ${version('monero-node')}`,
-    'day of the versions': facts.versions?.some((v) => APPS.includes(v.id)) ? `Versions from the daily check of ${day(facts.checkedAt)}` : 'The daily facts name no versions right now',
-    'what is tested': fcmp ? `${fcmp.now} ${site(fcmp.links[0])} ↗` : silent, 'its source': fcmp?.links[0] ?? '', 'its name': fcmp ? 'FCMP++' : '—',
+    'day of the versions': facts.versions?.some((v) => APPS.includes(v.id)) ? `Versions from the daily check of ${day(facts.checkedAt)}` : NO_VERSIONS,
+    'what is tested': fcmp ? `${fcmp.now} ${fcmp.links.map((href) => `${site(href)} ↗`).join(' · ')}` : silent, 'its sources': fcmp?.links.join(' ') ?? '', 'its name': fcmp ? 'FCMP++' : '—',
     'the fork': facts.fork.label, 'day of the fork': `From the daily check of ${day(facts.checkedAt)}. ${site(facts.fork.href)} ↗`, 'source of the fork': facts.fork.href,
     size: size && time ? figure(size) : '', 'source of the size': size && time ? size.links[0] : '', time: size && time ? figure(time) : '', 'source of the time': size && time ? time.links[0] : '',
     // the storm that the page opens with builds a block of this many kB, by the site's own model
     'time to check a block': size && time ? `${((BLOCK_KB / number(size)) * number(time) / 1000).toFixed(1)} s` : '—',
   };
 }
+const NO_VERSIONS = 'The daily facts name no version of these five right now', NO_NUMBERS = 'The daily facts don’t give both in a form that this model can use right now.';
 const BLOCK_KB = 55 + 0.42 ** 1.5 * 2400;
 const differ = (has, wants) => Object.keys(wants).filter((k) => has[k] !== wants[k]).map((k) => `${k}: “${has[k]}”, not “${wants[k]}”`);
 const words = (page) => page.$eval(PAGE, (e) => e.innerText);
@@ -135,18 +136,20 @@ try {
   await other.context().close();
 
   R.group('§3 · a part is silent, or lacks something');
-  const fcmp = OTHER.protocols[1], without = (id) => fcmp.figures.filter((f) => f.id !== id), said = { ...fcmp.figures[1], value: 'under 20 kB' };
+  const fcmp = OTHER.protocols[1], without = (id) => fcmp.figures.filter((f) => f.id !== id), said = { ...fcmp.figures[1], value: 'under 20 kB' }, seconds = { ...fcmp.figures[2], value: '0.09 s' };
   const states = [
-    ['the versions are silent', { ...OTHER, versions: [] }, 'The daily facts name no versions right now'],
+    ['the versions are silent', { ...OTHER, versions: [] }, NO_VERSIONS],
+    ['Monero Node alone has a version', { ...OTHER, versions: OTHER.versions.filter((v) => v.id === 'monero-node') }, NO_VERSIONS],
     ['the test network is silent', { ...OTHER, protocols: [] }, 'The daily facts say nothing of it right now.'],
     ['one app has no version', { ...OTHER, versions: OTHER.versions.filter((v) => v.id !== 'monerospace') }, 'MoneroSpace —'],
-    ['the test network has no size', { ...OTHER, protocols: [{ ...fcmp, figures: without('size') }] }, 'The daily facts don’t give both in numbers right now.'],
-    ['its size is not a number', { ...OTHER, protocols: [{ ...fcmp, figures: [said, fcmp.figures[2]] }] }, 'The daily facts don’t give both in numbers right now.'],
+    ['the test network has no size', { ...OTHER, protocols: [{ ...fcmp, figures: without('size') }] }, NO_NUMBERS],
+    ['its size is not a number', { ...OTHER, protocols: [{ ...fcmp, figures: [said, fcmp.figures[2]] }] }, NO_NUMBERS],
+    ['its time is in seconds', { ...OTHER, protocols: [{ ...fcmp, figures: [fcmp.figures[1], seconds] }] }, NO_NUMBERS],
     ['a figure has no note', { ...OTHER, protocols: [{ ...fcmp, figures: fcmp.figures.map((f) => ({ ...f, note: '' })) }] }, 'A transaction: 20 kB'],
   ];
   for (const [name, facts, sentence] of states) {
     const p = await open(facts), wants = expected(facts);
-    if (name === 'its size is not a number') Object.assign(wants, { size: '', 'source of the size': '', time: '', 'source of the time': '', 'time to check a block': '—' });
+    if (['its size is not a number', 'its time is in seconds'].includes(name)) Object.assign(wants, { size: '', 'source of the size': '', time: '', 'source of the time': '', 'time to check a block': '—' });
     if (name === 'one app has no version') await p.locator(`${PAGE} .dock .seg button`).nth(2).click();
     const has = await figures(p), all = await words(p), bad = differ({ ...has, 'the picked app': wants['the picked app'] }, wants), odd = all.match(NONSENSE);
     if (name === 'the test network is silent' && /\bnetwork\b.{0,60}\d+ (?:kB|ms)\b/.test(all)) bad.push('a figure stands beside its name');
@@ -156,12 +159,15 @@ try {
 
   R.group('§4 · every fixed fact has its link and its day');
   const listed = [...readFileSync(join(dir, 'facts.ts'), 'utf8').matchAll(/^ {2}(\w+): \{ on: /gm)].map((m) => m[1]);
+  // the file that says it, and not the front page of its repository
+  const GITHUB = 'https://github.com/', PAPERS = `${GITHUB}brainchainz/Monero-Superbrain/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/superbrainapps.md`;
+  const LEADS = { apps: `${PAPERS}#the-suite-at-a-glance`, node: `${GITHUB}deverickapollo/umbrel-monero`, swap: `${GITHUB}brainchainz/eigenwallet-core`, alone: `${PAPERS}#5-monero-superstress-fcmp-stressnet` };
   const shown = await page.$$eval(`${PAGE} [data-fact]`, (els) => els.map((a) => {
     const t = a.nextElementSibling;
-    return { id: a.dataset.fact, words: a.textContent.trim(), https: a.href.startsWith('https://') && !a.closest('[hidden]') && a.checkVisibility(), at: t?.tagName === 'TIME' && t.checkVisibility() ? t.dateTime : '', day: t?.textContent ?? '' };
+    return { id: a.dataset.fact, words: a.textContent.trim(), href: a.href, seen: !a.closest('[hidden]') && a.checkVisibility(), at: t?.tagName === 'TIME' && t.checkVisibility() ? t.dateTime : '', day: t?.textContent ?? '' };
   }));
-  const bare = shown.filter((f) => !f.https || !/^\d{4}-\d{2}-\d{2}$/.test(f.at) || new Date(f.at) > new Date() || f.day !== day(f.at) || f.words.length < 6);
-  R.ok(listed.length > 0 && shown.map((f) => f.id).sort().join() === [...listed].sort().join() && !bare.length, `all ${listed.length} of facts.ts stand on the page once, each with a link and a day (${shown.map((f) => f.id).join(', ')})`, JSON.stringify(bare));
+  const bare = shown.filter((f) => f.href !== LEADS[f.id] || !f.seen || !/^\d{4}-\d{2}-\d{2}$/.test(f.at) || new Date(f.at) > new Date() || f.day !== day(f.at) || f.words.length < 6);
+  R.ok(listed.length > 0 && shown.map((f) => f.id).sort().join() === [...listed].sort().join() && !bare.length, `all ${listed.length} of facts.ts stand on the page once, each with a day and with the link that bears it out (${shown.map((f) => f.id).join(', ')})`, JSON.stringify(bare));
   // the scene has no words, only the numbers of its geometry
   const rest = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && f !== 'facts.ts' && f !== 'scene.ts').map((f) => [f, readFileSync(join(dir, f), 'utf8')]);
   const dated = /\b(?:19|20)\d\d\b|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b|\b\d+\.\d+\.\d+\b|\b\d[\d.]* (?:kB|MB|ms|minutes)\b/;

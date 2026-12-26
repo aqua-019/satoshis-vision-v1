@@ -8,17 +8,19 @@ export interface Fixed {
 }
 
 const READ = "2026-12-26", STORE = "https://github.com/brainchainz/Monero-Superbrain";
+/** What the store writes about its apps, as it stood on that day. */
+const PAPERS = STORE + "/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/superbrainapps.md";
 
 /** What a reader pastes into Umbrel. */
 export const STORE_ADDRESS = STORE;
 
 export const FIXED = {
-  /** Five apps, and what each needs, by the `dependencies` of their manifests. */
-  apps: { on: READ, href: STORE },
+  /** What each app is for and what it requires, in one table. The front page of the store says that every app needs Monero Node, which Superstress does not. */
+  apps: { on: READ, href: PAPERS + "#the-suite-at-a-glance" },
   /** Who makes the node app that four of them read. */
   node: { on: READ, href: "https://github.com/deverickapollo/umbrel-monero" },
   /** The licence of SuperAtomic's swap engine. */
   swap: { on: READ, href: "https://github.com/brainchainz/eigenwallet-core" },
   /** Superstress is a stack of its own with its own node of the FCMP++ test network, and all of it goes through Tor. */
-  alone: { on: READ, href: STORE + "/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/superbrainapps.md#5-monero-superstress-fcmp-stressnet" },
+  alone: { on: READ, href: PAPERS + "#5-monero-superstress-fcmp-stressnet" },
 } satisfies Record<string, Fixed>;
