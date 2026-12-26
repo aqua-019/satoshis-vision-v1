@@ -390,7 +390,7 @@ await is('a problem says where, and never what the file has there', () => {
 const REFUSED_IN_FULL = {
   'two next forks, the first and the last': [(d) => { d.phases[1].next = false; d.phases[0].next = d.phases[3].next = true; d.phases[0].state = 'no date set'; }, 'phases has more than one next fork'],
   'a fork twice': [(d) => { d.phases[3].fork = d.phases[0].fork; }, 'phases has the same record twice'],
-  'a protocol twice': [(d) => { for (const key of ['id', 'when']) d.protocols[4][key] = d.protocols[0][key]; }, 'protocols has the same record twice'],
+  'a protocol twice': [(d) => { Object.assign(d.protocols[4], { id: 'fcmp', when: 'no date set' }); }, 'protocols has the same record twice'],
   'one of the five protocols missing': [(d) => { d.protocols.splice(1, 1); }, 'file.protocols has 4 records, allowed 5 to 5'],
   'a figure twice in one protocol, the first and the last of seven': [(d) => { d.protocols[2].figures[6].id = d.protocols[2].figures[0].id; }, 'protocols[2].figures has the same record twice'],
   'a figure twice in the last protocol': [(d) => { d.protocols[4].figures[1].id = d.protocols[4].figures[0].id; }, 'protocols[4].figures has the same record twice'],
@@ -444,7 +444,7 @@ await is('refused in a text: a website that is not on the list, also one that en
   const strange = 'has a letter or a space of another kind';
   const sign = 'has a character that is not allowed';
   const texts = [
-    ...['example.org', 'hardforks.cpp.org', 'github.com.example.org', 'evil-github.com', 'login.github.com', 'monero.org', 'gov.uk', 'github.com and example.org'].map((text) => [text, website]),
+    ...['example.org', 'hardforks.cpp.org', 'github.com.example.org', 'evil-github.com', 'login.github.com', 'login.getmonero.org', 'monero.org', 'gov.uk', 'github.com and example.org'].map((text) => [text, website]),
     ['example.org or example.net', website, website], ['example.org and example.org', website, website],
     ['x'.repeat(60), long], [`${'x'.repeat(25)}1`, long],
     ['p\u0430per', strange], ['e\u0301', strange], ['\uff36\uff11', strange], ['a\u00a0b', strange], ['a\u2009b', strange], ['a\u3000b', strange],
