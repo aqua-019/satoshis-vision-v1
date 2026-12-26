@@ -3,7 +3,7 @@ import type * as React from "react";
 /** The build finds every folder with a page in it, so that no list has to name one. */
 const files = import.meta.glob<{ default: React.ComponentType }>("./*/page.tsx");
 
-/** Address → id, by vite.config.ts out of ids.ts: only what is there, because every page of the site loads it. */
+/** Address → id, by vite.config.ts out of ids.ts, with the second addresses of vercel.json: only what is there, because every page of the site loads it. */
 declare const __V7_AT__: Record<string, string>;
 const place = new Map(Object.entries(__V7_AT__));
 

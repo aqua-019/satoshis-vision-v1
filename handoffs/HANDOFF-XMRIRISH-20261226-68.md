@@ -181,20 +181,21 @@ REVIEW: to follow
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: to follow
 
-*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `9fe8a4e` merged in. to follow*
+*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `39a44c4` merged in. to follow*
 
 **How a simulator is added, for -71 to -77**
 
 1. Make `app/src/v7/sim/<p>/`, with the name that `?p=` has today. No other file changes. `decoy/` is the example, and the head of `sim/page.tsx` lists the files.
-2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s, `spots` what can be picked in the picture, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
+2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s, `spots` what can be picked in the picture, each with a name for the ear that says what it is, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
 3. `scene.ts` is the mockup's, one to one, with `GX`, `stars`, `seg` and the others from `../gx`. `glide()` replaces what the mockup eases by a constant for each picture. `pow()` of what may be below zero becomes a product. More than 100,000 points go into a `*build` with a `yield` every 5,000: a `yield` draws no random number, so it changes nothing in the picture.
 4. The sums stand in a file without React, with `lcg` and `rng` from `../random`. Drawn in the same order, the random numbers are the mockup's, and so are its figures.
-5. In `facts.ts` every export has `href` and `day`, and a `<Source of={…}>` shows it. The gate counts them.
-6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out by its own clock reaches the page as a place, read in `onFrame`.
+5. In `facts.ts` every export has `href` and `day`, and a `<Source of={…}>` shows it. The gate counts them, and a source that is none of them is red.
+6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out by its own clock reaches the page as a place, read in `onFrame`. With a slider the words change within five steps of an arrow key.
 7. `Thousand` and `Grains` are there. The canvas of a drawing of your own lies `position: absolute` in a box of fixed height, or it grows with every frame. Its `aria-label` is what stands there without a script.
 8. `npm run build`, `node scripts/take-stills.mjs sim/<p>`, `npm run build`. Then `limits.json`, from what `npm run verify:bundle` prints.
-9. `node verify-p-sim.mjs <p>` asks the rest. What only yours has to hold goes into a `check.mjs` in the folder, as `decoy/` has one. With live data it exports `feeds` as well, and a `mockup.json` holds the mockup's.
-10. `verify-sims`, `verify-reduce` and `verify-chart-legibility` leave the old one out by themselves. What they held and yours loses, name it.
+9. `node verify-p-sim.mjs <p>` asks the rest. **It compares yours with the mockup's:** the parts and the controls by name, and at least as many labels, drawings and sources. What only yours has to hold goes into a `check.mjs` in the folder, as `decoy/` has one. Where yours differs from the mockup on purpose, that file exports `has`, with the reason beside it. With live data it exports `feeds` as well, and a `mockup.json` holds the mockup's.
+10. **Where the picture stands still,** `useStill()` is true: with reduced motion, saved data or no WebGL2, and when the scene or the engine does not come. The frame has the chip and the rings. What else your picture would have shown, the card says.
+11. `verify-sims`, `verify-reduce` and `verify-chart-legibility` leave the old one out by themselves. What they held and yours loses, name it.
 
 **Live figures:** none. Time tide is a model, and so is the wall.
 
@@ -202,11 +203,11 @@ LOOP LOG: to follow
 
 | | Before | Now | Scene, gzip | Stills |
 |---|---|---|---|---|
-| `/learn/simulators` | 108,954, a tab of `/learn` | 97,125 | 3,181 | 81,526 and 43,758 |
-| `/learn/sim` | 93,979 | 92,655 | | |
-| Time tide in it | | 105,215 with its form | 2,946 | 87,630 and 42,560 |
+| `/learn/simulators` | 108,954, a tab of `/learn` | 97,618 | 3,183 | 81,526 and 43,758 |
+| `/learn/sim` | 93,979 | 92,656 | | |
+| Time tide in it | | 105,540 with its form | 2,951 | 87,630 and 42,560 |
 
-**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,215 for Time tide: 90,919 are the site's own script, 1,736 the page, 3,965 the stage, 8,595 the frame, the parts and Time tide itself. That is 5,015 over the 100,200.
+**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,540 for Time tide: 90,911 are the site's own script, 1,745 the page, 4,107 the stage, 8,777 the frame, the parts and Time tide itself. That is 5,340 over the 100,200.
 
 **The list of D: what the old pages say and the new ones do not.** `M` = left out by the mockup.
 
@@ -220,7 +221,8 @@ LOOP LOG: to follow
 | View tags: "256× wallet scan acceleration with a 1-byte hint." | Wrong, as section 3 says. "One byte tells a wallet what to skip." |
 | Jamtis: "75 characters with meaning, and a checksum that bites." | Wrong, as section 3 says. "Weaves addresses with separate powers." |
 | FCMP++: "Ring of 16 → anonymity set of 150M+ outputs." | "From a ring of 16 to the whole flock." The number stands in the simulator and in the tab Tech of `/monero`. |
-| Decoy selection: "Gamma-over-log-age decoy sampling across the timeline." Dandelion++: "Stem-then-fluff propagation hides the origin peer." RingCT: "Output → confidential tx in five stations." Stealth address: "Diffie-Hellman exchange across silent rooms." Seraphis: "Membership, ownership and amount proofs pulled apart." Carrot: "Incoming visible; spends and balance sealed." Cuprate: "Two implementations agreeing block by block." Stressnet: "FCMP++ under deliberate load; dynamic block size responds." OSPEAD: "The decoy distribution vs how outputs are really spent." Hearth: "Volumetric flame — subsidy vs tail over 50 years." Metronome: "The 2-minute block heartbeat." Silo: "BTC fixed cap vs XMR perpetual faucet." Thermostat: "Two needles tracking toward target." Lighthouse: "Sweep speed = hashrate; difficulty keeps the rhythm at 2:00." Auction: "Bidding paddles set the fee market." Skyline: "City skyline + HHI concentration index." Bloodhound: "A hound losing the scent." Balance: "Sealed envelope on a balance scale." | The lines of the mockup's list. What the old line said is what that simulator shows and says itself. The names "Stealth address", "Block target", "Monetary policy", "Difficulty adjustment", "Hashrate rotation", "Mempool fees", "Pool decentralization" and "Confidential amounts" are the mockup's now, too. |
+| Decoy selection: "Gamma-over-log-age decoy sampling across the timeline." | "The wallet fishes 15 others out of the past." That the curve lies over the logarithm of the age: M. |
+| Dandelion++: "Stem-then-fluff propagation hides the origin peer." RingCT: "Output → confidential tx in five stations." Stealth address: "Diffie-Hellman exchange across silent rooms." Seraphis: "Membership, ownership and amount proofs pulled apart." Carrot: "Incoming visible; spends and balance sealed." Cuprate: "Two implementations agreeing block by block." Stressnet: "FCMP++ under deliberate load; dynamic block size responds." OSPEAD: "The decoy distribution vs how outputs are really spent." Hearth: "Volumetric flame — subsidy vs tail over 50 years." Metronome: "The 2-minute block heartbeat." Silo: "BTC fixed cap vs XMR perpetual faucet." Thermostat: "Two needles tracking toward target." Lighthouse: "Sweep speed = hashrate; difficulty keeps the rhythm at 2:00." Auction: "Bidding paddles set the fee market." Skyline: "City skyline + HHI concentration index." Bloodhound: "A hound losing the scent." Balance: "Sealed envelope on a balance scale." | The lines of the mockup's list. What the old line said is what that simulator shows and says itself. The names "Stressnet", "Stealth address", "Block target", "Monetary policy", "Difficulty adjustment", "Hashrate rotation", "Mempool fees", "Pool decentralization" and "Confidential amounts" are the mockup's now, too. |
 | The status "PRIVACY IS NOT OPTIONAL" and the four tabs of Learn | M. The way to Journey, Timeline and Quotes is the navigation. |
 | **The old page of a simulator** (`/learn/sim`) | |
 | "educational models of protocol behaviour — not live chain data" beside the badge MODEL | The chip "Model, not live data" on every simulator, old and new. |
@@ -234,7 +236,8 @@ LOOP LOG: to follow
 | "Decoy selection — 16 statistical twins" | "Which one is real?" and "One of these 16 is yours." |
 | "The signer chooses 15 decoys from the chain's own UTXO set, weighted toward recent ages." | On the wall: "The wallet fishes 15 others out of the past." Here: "The wallet expects most coins to be spent again within days, so most of the others come from there too." |
 | "From the verifier's seat, none of the 16 is distinguishable from any other." | "The signature proves that one of them is spent, and not which." |
-| "gamma over log-age · model approx", "Drawn here: log-space approx", "The curve drawn here is a log-space approximation of that shape, not the wallet's exact sampler." | Wrong now: the ages come from the wallet's curve itself. |
+| "gamma over log-age · model approx", "Drawn here: log-space approx", "The curve drawn here is a log-space approximation of that shape" | Wrong now: the ages come from the wallet's curve itself. |
+| "not the wallet's exact sampler" | **Still true, and M.** The wallet does not draw an age under twenty minutes again, as the page does, but puts it anywhere into the first half hour. It counts the age in outputs, by the pace of the last year. And it takes none from before RingCT. |
 | "DENSITY CURVE = SAMPLING WEIGHT", "The curve is the sampling density." | M, in words. The sea is still as high as many coins are picked at that age, and the histogram below counts 3,000 picks. |
 | "AGE OF OUTPUT ⟶ (days since mined)", "◀ MORE RECENT · OLDER ▶", 0 to 90 days | "an hour old, a day, a week, a month, a year" on the water, and the same marks below the histogram. |
 | "↓ TRUE SPENDER", shown from the start | Only when it is asked for: "Show me". |
@@ -243,10 +246,11 @@ LOOP LOG: to follow
 | "P(spotting real spender) → 1/16", "P(guess) 1/16 ≈ 6.25%", "Anonymity set 16", "Ring size 16" | "luck alone: 1 in 16". The term "anonymity set" stands in `?p=fcmp`. |
 | "The buoys are 16 UTXOs the wallet pulled up from the chain. One of them is the real spender. Fifteen are statistical doppelgängers." | "Your boat has a line to every buoy. The signature proves that one of them is spent, and not which." The word UTXO: M. |
 | "Monero samples each ring member from a gamma distribution applied to the log of output age (wallet2's gamma_picker, shape ≈ 19.28, rate ≈ 1.61) — heavy near recent outputs, where most real spends occur, tapering into older ones." | "The curve in the wallet", with "gamma, shape 19.28, rate 1.61" and the link to the file. That it lies over the logarithm of the age: M. |
-| "The intent is that the distribution matches real spending behaviour … whether it actually does is the open question OSPEAD studies." "this whole mechanism rests on the decoy distribution matching how outputs are really spent. Monero Research Lab's OSPEAD work asks whether it does." | "Whether people really spend like that is another question. Open the OSPEAD simulator →" That it is work of the Monero Research Lab stands there. |
+| "The intent is that the distribution matches real spending behaviour, so the true spender's age is always somewhere on the wave the verifier already expects" | "The wallet expects most coins to be spent again within days, so most of the others come from there too." |
+| "whether it actually does is the open question OSPEAD studies." "this whole mechanism rests on the decoy distribution matching how outputs are really spent. Monero Research Lab's OSPEAD work asks whether it does." | "Whether people really spend like that is another question. Open the OSPEAD simulator →" That it is work of the Monero Research Lab stands there. |
 | "True spender age 7d" | Another one with each cast. The card says how old it is and which one by age. |
 | "Sample 15 ages. From the gamma picker over log-age. Most land in the last week." | "3,000 picks, one grain each", and the sentence after it. |
-| "Resolve to UTXOs. Pick a random output that existed at each sampled age." | M, and it stands nowhere else. |
+| "Resolve to UTXOs. Pick a random output that existed at each sampled age." | "A pick is an age, and a coin that is about as old is then taken." The mockup does not have this sentence. |
 | "Shuffle. Mix the real spender in among the 15. Order is uniform." | M, and it stands nowhere else. The buoys lie in such an order. |
 | "Sign ring. CLSAG — one of the 16 keys produces a valid signature." | "The signature proves that one of them is spent, and not which." |
 | "Cracks in the wall: heuristic analysis can sometimes shift probability away from 1/16 toward a smaller set (output-age outliers, multi-input pattern matching)." | The part about age is "Why the choice matters". The part about several inputs: M, and it stands nowhere else. |
@@ -257,29 +261,33 @@ LOOP LOG: to follow
 *The wall*
 - The shader of the mockup takes `pow()` of numbers below zero. Here they are squared by hand.
 - The zoom before a screen opens was for the film. A click opens the screen that is lit. A finger lights one up first and opens it with the second tap.
-- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink, for 4.5 to 1.
+- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink, for 4.5 to 1. Without a script it goes on: "or take one from the list below".
+- Where the picture stands still, no other screen can light up. A line goes round the one that the card names.
 
 *The frame*
 - The card is read out when it changes. The line of crumbs is there and hidden: the row of -55 says it.
 - The labels on the picture stand in full ink on a thin dark ground, because the sea behind them moves and has every brightness.
-- **Where the picture stands still** there is a chip "Still picture", the buoys have rings, and the card says that the picture shows the first cast. Every state can be reached, in words and rings.
-- A page for a simulator whose script did not come. Without a script a drawing is described in words.
+- **Where the picture stands still** there is a chip "Still picture", the buoys have rings, and the card says that the picture shows the first cast. Every state can be reached, in words and rings. It is so, too, when the scene or the engine does not come.
+- A page for a simulator whose script did not come. Without a script a drawing is described in words, the dock says that the controls need JavaScript, and "Worked out in your browser" goes on with "or when this page was built".
 
 *Time tide*
 - `Cast again` does not show the next real one for a second, as the mockup does. The lines from the boat stand in the first picture already.
 - "Right." has no "That was luck." when the others are picked evenly, because then it was not.
 - The link to `?p=ospead`, which the handoff asks for, stands below the curve.
 - Room for 190,000 points instead of 320,000. It has 186,074, as the mockup.
+- On a phone some of the sixteen lie outside the picture, as in the mockup, and the real one of the first cast is one of them. A ring with an arrow at the edge shows where it is.
+- For a screen reader each buoy has its number and its age, and the card says the number of the real one.
+- "A pick is an age, and a coin that is about as old is then taken" stands below the curve, because the page works with ages and the wallet with coins.
 - At 390 px "929" and the names below the curve no longer run into each other.
 
 **The faults that were planted.** Each line of a gate that is new or changed was red once, on a copy with the fault:
 
 | Gate | Fault → what turned red |
 |---|---|
-| `verify-p-simulators`, 23 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide. *In use:* a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer |
-| `verify-p-sim`, for each folder | the day of the fact gone · a drawing without a height · "Show me" off while the picture stands · the dock swallows keys · an interval that never ends · labels at 30% ink · a text of 11 px · the dock covered at 390 px · a `console.error` · the camera turned by .04 (picture 86.0, still 85.4 of 100) · all 21 as copies of `decoy`: 20 wrong titles, 20 wrong pictures, 2 wrong chips · no folder at all: "0 in folders" |
-| `verify-p-sim`, Time tide's own | another cast · another seed · other words on the card · a wrong age · a count that is not set back · a link that leads elsewhere · no light for "Show me" · ages times 1.01 |
-| `verify-p-sim`, the frame | `aria-live` off · a seed that is .001 off · easing by picture instead of time · a name that is not encoded · the page not at its top after a link · the chip gone · an interval that never ends · labels in the wrong unit · the chip not without a script · no boundary round a simulator · another one as the first · the static page gone too early · a drawing without its words |
+| `verify-p-simulators`, 28 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · two simulators with each other's address · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide · the dock with nothing but "Point at a screen". *In use:* the line always round Murmuration · a line in every picture that stands · no line where the scene does not come · a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer |
+| `verify-p-sim`, for each folder | the day of the fact gone · a drawing without a height · "Show me" off while the picture stands · the dock swallows keys · an interval that never ends · labels at 30% ink · a text of 11 px · the dock covered at 390 px · a `console.error` · the camera turned by .04 (picture 86.0, still 85.4 of 100) · another title of a part, two labels and a drawing less · a source that is no fact · no picture at 390 px, twice red · a slider that says nothing, while one whose words change with every third step passes · all 21 as copies of `decoy`: 20 wrong titles, 20 wrong pictures, 2 wrong chips · no folder at all: "0 in folders" |
+| `verify-p-sim`, Time tide's own | another cast · another seed · other words on the card · a wrong age · a count that is not set back · a link that leads elsewhere · no light for "Show me" · ages times 1.01 · the buoys called "from the left" · a wrong number for the real one · no ring at the edge |
+| `verify-p-sim`, the frame | `aria-live` off · a seed that is .001 off · easing by picture instead of time · a name that is not encoded · a name that every object has, `constructor` and two others · the page not at its top after a link · the chip gone · an interval that never ends · labels in the wrong unit · the chip not without a script · the words about controls and figures not without a script · a scene or an engine that does not come and nobody notices · no boundary round a simulator · another one as the first · the static page gone too early · a drawing without its words |
 | `verify-bundle` | the scene in the script of the form · a folder that the build does not know · no `limits.json` |
 | `verify-stage` | the scene fetched with reduced motion · a still 9,000 bytes heavier, in the folder of a simulator |
 | `verify-sims` | two names open the same one · the chip gone · a link that leads elsewhere · an old one that works 25 ms for each picture |
@@ -299,10 +307,11 @@ LOOP LOG: to follow
 - `/learn/simulators`: from the palette. The screen under the pointer lights up and its card says so, a click opens it, Back leads to the wall with one canvas. With the script of the scene blocked the still stands and the cards work. Shrunk and widened, the canvas follows. Classic, Indigo and Phosphor.
 - `?p=decoy`: from the wall, at its top. "Show me", "Cast again", a buoy picked in the picture, the other way to pick: the card says each time what happened. Nothing stands out to the side. From the list on to Murmuration, whose own controls work, and back.
 - `?p=fcmp`, `?p=skyline`, `?p=stressnet`: the old ones in the new frame, whole. `?p=nonsense`: "There is no machine by that name. You asked for “nonsense”." and the wall with its 21 links.
+- After the first review, and again on the ground's next commit: the still wall by mouse and by touch, from 900 to 1,760 px, with motion switched on and off while it is open, in three themes. `?p=constructor`. "Show me" six times on a phone, with motion and without. Scene and engine blocked, each once. Scripts held back for a second: the static page stands until then. Both pages without a script.
 - The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
 DECISIONS:
-- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,125 and `/learn/sim` 92,655, so both keep the smaller number too.
+- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,618 and `/learn/sim` 92,656, so both keep the smaller number too.
 LEDGER-LINE: none.
 INFERRED:
 - **A folder may also have a `check.mjs`** for what only that simulator has to hold, and a `mockup.json`. Section 3 does not name them. Without them it is judged as well.
@@ -311,7 +320,7 @@ INFERRED:
 - **"About as often as the page says":** the page says 67 and 929 of 1,000, with the seeds of the mockup. Thirty thousand other payments each way give 61.9 and 926.5. The gate allows three standard deviations.
 SCOPE SWEEP: the two folders with their pictures, two new gates, `protocol-meta.ts`, the 34 files of the mockup, `folders.mjs`, `take-stills.mjs` and `verify-bundle`, and of the shared gates `verify-sims`, `verify-reduce`, `verify-chart-legibility`, `verify-vitals` and `verify-stage`. Nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets or `api/`.
 DISCLOSED:
-- **`verify-stage.mjs` was changed.** YOURS does not name it, but its lines for `sim` were red. Three expressions: stills are looked for in the folders of the simulators too, and what the simulators share is no scene.
+- **`verify-stage.mjs` was changed.** YOURS does not name it, but its lines for `sim` were red. Two expressions: stills are looked for in the folders of the simulators, too.
 - **`verify-ground.mjs` was changed and put back.** The rows that I had written could not fail.
 - **`verify-sims` measures a simulator that is too slow a second time.** It was red once in some sixty measurements, at 42 pictures a second where 54 to 60 are usual.
 - **Seven files of the mockup were overwritten** by those of the archive, as ordered. The trial with the metronome ran in a second working tree, which is gone.
@@ -325,6 +334,14 @@ NOTES, for L2:
 - `verify-contrast` §1 wants to know every dialog. No simulator of the mockup has one. If one ever does, it belongs into a file `opens.mjs`.
 - `src/nav/registries.d.mts` still names the old four groups. -55 takes the file away.
 - The tab says the name of the site for every `?p=`. -78 brings the titles.
+- **The ground cannot tell a page that its scene did not come.** So the frame and the wall ask for the engine as well, and see it fail. A scene that a graphics card refuses leaves the still without the chip. If `src/stage` gets a word for it, a few lines in both go.
+- Low findings of the reviews, not repaired:
+  - The description of the histogram says that its top is near one day and that it ends at 12 years. It is a broad hill from 7 to 29 hours, and the oldest pick is 12.7 years old.
+  - An unknown name is shown as it stands in the address, `two%20words`, and a long one can end within a sign. The old page showed `two words`.
+  - The line "the still, and the card of the screen that is lit on it" does not look which screen is lit on the still. The comparison of `verify-stage` does.
+  - A second "Show me" says nothing new.
+  - On a phone the answer on the card lies below the bar with the tabs, and two to five of the sixteen buoys lie outside the picture. Both belong to 7.1.
+  - The chip "Model, not live data" stands over Lighthouse, Thermostat and Auction, too, which read the live feed and show 0 when it is silent. It was so before. It is for the sessions that bring them.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 

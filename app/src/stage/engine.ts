@@ -82,7 +82,7 @@ export default function engine(gl: WebGL2RenderingContext) {
       if (mesh) S.free(mesh);
       mesh = next; data = d;
     };
-    try { await again(data); } catch (e) { gl.deleteProgram(prog.p); throw e; }
+    try { await again(data); } catch (e) { S.free(null, prog); throw e; }
     return {
       scene, again,
       draw(m, set) {
@@ -99,14 +99,15 @@ export default function engine(gl: WebGL2RenderingContext) {
     act,
     /** One picture beside the stage, as an address for an <img>. */
     async photo(make: Make, data: unknown, w: number, h: number, pr: number, lossless: boolean): Promise<string> {
-      const scene = make(), prog = S.program(scene.glsl);
-      await Promise.race([document.fonts?.load('500 60px "JetBrains Mono"').catch(() => 0), pause(3000)]);
-      const mesh = (await points(scene, data, () => true))!, W = Math.round(w * pr), H = Math.round(h * pr);
-      const [st] = look(scene, data, new Float32Array(64), { t: scene.still, w, h, scroll: 0, moving: false, pr, inn: 1, back: 1 }, {});
-      const px = S.read(prog, mesh, st, W, H), c = document.createElement("canvas");
-      S.free(mesh, prog);
-      c.width = W; c.height = H;
-      c.getContext("2d")!.putImageData(new ImageData(px, W, H), 0, 0);
+      const scene = make(), prog = S.program(scene.glsl), W = Math.round(w * pr), H = Math.round(h * pr), c = document.createElement("canvas");
+      let mesh: Mesh | null = null;
+      try {
+        await Promise.race([document.fonts?.load('500 60px "JetBrains Mono"').catch(() => 0), pause(3000)]);
+        mesh = (await points(scene, data, () => true))!;
+        const [st] = look(scene, data, new Float32Array(64), { t: scene.still, w, h, scroll: 0, moving: false, pr, inn: 1, back: 1 }, {});
+        c.width = W; c.height = H;
+        c.getContext("2d")!.putImageData(new ImageData(S.read(prog, mesh, st, W, H), W, H), 0, 0);
+      } finally { S.free(mesh, prog); }
       return lossless ? c.toDataURL() : c.toDataURL("image/webp", 0.9);
     },
     /** No stage is open: what is big goes back. The context stays for the next page. */
