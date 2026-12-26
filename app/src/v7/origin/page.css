@@ -54,6 +54,8 @@
 .p-origin .ringd b { position: absolute; inset: 0; display: grid; place-items: center; font: 500 21px/1 var(--sans); }
 
 @media (max-width: 900px) {
+  /* the buttons stand on the first screen, above the bar at its foot */
+  .p-origin .stage .dock { padding-top: clamp(170px, 100svh - var(--head, 91px) - 405px, 46svh); }
   /* so wide that it takes as many lines in the font that stands in for its own */
   .p-origin .lede { max-width: 20.6em; }
   .p-origin .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }

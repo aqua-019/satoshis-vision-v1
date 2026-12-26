@@ -35,3 +35,6 @@ function subscribe(f: () => void): () => void {
 }
 
 export const useCoins = (): Coins => React.useSyncExternalStore(subscribe, () => now, () => NONE);
+
+/** The coins go on with the tip. So where the tip has fallen silent, or never came, they stand still, and the page says so. */
+export const aged = (coins: Coins, tip: FeedPhase): FeedPhase => (coins.phase === "live" && (tip === "stale" || tip === "error") ? "stale" : coins.phase);

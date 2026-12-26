@@ -5,19 +5,20 @@
       picture and with a moving one, and readable in all three themes also where verify-contrast does not look
    §3 the bytes, put together once more from the fields of the payment: each with its value and its part, by
       keyboard, pointer and touch, in the map as it is painted and in the scene that ships
-   §4 the live figures: two answers of the node, a tip that moves on, a node that is silent; and the daily facts
-      with other values, with none, and with the script for them not coming
-   §5 the fixed facts, counted: each with its day and its link
+   §4 the live figures: two answers of the node, a tip that moves on, falls silent or never comes, a node that is
+      silent; the daily facts with other values, with none, and with the script for them not coming; the drawings
+      without theirs
+   §5 the fixed facts, counted: each with its day, also in words, and its link; what is random says MODEL
    §6 the new coins of each year against Monero's own formula, and each column against the lines beside it
    §7 the payment opens in the mempool, and no address holds its id
-   §8 the layout at 390, 1,440 and 1,760 px
+   §8 the layout at 390, 1,440 and 1,760 px, on a sharp screen
 
    Blind to: whether a source says what the page says of it, whether the picture is beautiful, and what the node
    and the daily facts really answer today. The emission's answer is made by the route's own code, the rest by
    verify-mm-page's made-up node.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-tech.mjs */
-// ci-seconds: 45
+// ci-seconds: 58
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -35,9 +36,15 @@ const { handleEmission } = createRequire(import.meta.url)('../api/xmr.js');
 const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
 const R = makeReporter('verify-p-tech');
 const { browser } = await launchChromium({ gl: true });
-const PATH = `${AT.MONERO}/tech`, ID = '08cef678e63e81960cd7569314bf268792411fc3bf429af7a2c786ea50207a3e';
+const PATH = `${AT.MONERO}/tech`, ID = '08cef678e63e81960cd7569314bf268792411fc3bf429af7a2c786ea50207a3e', BLOCK = 3_836_454;
 const whole = (n) => Math.round(n).toLocaleString('en-US');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** The words in which a day may stand on the page: as exactly as its attribute has it, or by its month. */
+const words = (day) => {
+  const [y, m, d] = day.slice(0, 10).split('-'), M = MONTH[m - 1], short = `${Number(d)} ${M?.slice(0, 3)} ${y}`;
+  return !m ? [y] : !d ? [`${M} ${y}`] : [`${Number(d)} ${M} ${y}`, `${M} ${y}`, short, `${short}, ${day.slice(11, 16)} UTC`];
+};
 
 /* The payment as the chain has it, read on 26 Dec 2026, in the order in which Monero sends one (cryptonote_basic.h, rctTypes.h).
    A number stands for that many bytes which nobody can read: the page draws random ones. */
@@ -68,17 +75,19 @@ const right = (text, i) => {
   return !!m && m[1] === whole(i + 1) && (v === null ? m[2] < 256 && !!m[3] : Number(m[2]) === v && !m[3]) && m[4] === name && m[5] === part;
 };
 
-/** The page over a made-up node. `head` is its newest block, `coins` what the emission route says, `facts` what the daily facts say; null is silence. */
-async function open(w = {}, { width = 1440, height = width < 700 ? 844 : 900, js = true, calm = true, touch = false, without = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: js, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: touch });
-  const page = await ctx.newPage(), node = Object.assign(world({ known: { [`tx/${ID}`]: txIn(ID, 3_836_454) } }), { coins: null, facts: null }, w), answer = handler(node), none = { status: 503, body: '' };
+/** The page over a made-up node. `head` is its newest block, `coins` what the emission route says, `facts` what the daily facts say; null is silence. `mute`: the feed that brings the height never answers. */
+async function open(w = {}, { width = 1440, height = width < 700 ? 844 : 900, js = true, calm = true, touch = false, without = null, sharp = 1 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, javaScriptEnabled: js, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: touch });
+  const page = await ctx.newPage(), node = Object.assign(world({ known: { [`tx/${ID}`]: txIn(ID, BLOCK) } }), { coins: null, facts: null }, w), answer = handler(node), none = { status: 503, body: '' };
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
   if (js) await page.addInitScript(() => { window.__XMR_TIER_MS__ = { fast: 500, chain: 300, record: 1000 }; });
   if (without) await page.route(without, (r) => r.abort());
   await page.route('**/api/**', (r) => {
     const u = new URL(r.request().url()), part = u.searchParams.get('src') === 'upgrade' && u.searchParams.get('part');
     if (part) return r.fulfill(node.facts ? { json: { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: '2031-01-01T00:00:00Z', [part]: node.facts[part] } } } : none);
     if (u.pathname.endsWith('/xmr/emission')) return r.fulfill(node.coins ? { json: node.coins } : none);
-    return node.silent ? r.fulfill(none) : answer(r);
+    return node.silent || (node.mute && u.pathname.endsWith('/xmr/network')) ? r.fulfill(none) : answer(r);
   });
   await page.goto(BASE + PATH, { waitUntil: 'load' });
   // the page has been taken over by its script once the pins hang on their lines
@@ -107,8 +116,20 @@ async function lookFor(page, want) {
   return is;
 }
 const like = (is, want) => Object.entries(want).every(([k, v]) => is[k] === v);
+/** The six drawings of the tools, as pictures or as canvases: how many can be seen, and with something in them. */
+const drawings = (page) => page.evaluate(async () => {
+  for (const e of document.querySelectorAll('.p-tech .draw')) { e.scrollIntoView({ block: 'center' }); await Promise.all([...e.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))); }
+  return [...document.querySelectorAll('.p-tech .draw')].filter((e) => { const i = e.querySelector('img'), b = i?.getBoundingClientRect(), d = e.getBoundingClientRect(); return i?.checkVisibility() && i.naturalWidth > 500 && Math.abs(b.width - d.width) < 1 && Math.abs(b.height - d.height) < 1; }).length;
+});
 const APART = { on: 'false,true', off: 0, hang: 4 }, SENT = { on: 'true,false', off: 4, hang: 0, lit: '', veil: 0 };
 const stands = (n) => `${PIN[n]}: these ${bytesIn(PIN[n])} bytes stand out in the picture.`;
+
+/** The reader goes on to another page, by a link as any page may have one. What was thrown until then stands in page.errors. */
+async function leave(page) {
+  await page.evaluate(() => { window.__stays = true; const a = document.createElement('a'); a.href = '/monero/attacks'; document.querySelector('main').append(a); a.click(); });
+  await page.waitForFunction(() => window.__stays && location.pathname === '/monero/attacks' && !document.querySelector('.p-tech'));
+  await page.evaluate(() => new Promise((r) => { let n = 20; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
+}
 
 try {
   /* ── §1 ── */
@@ -130,8 +151,10 @@ try {
     R.ok(got.rows === '1,1,4,11,6,37,0' && got.cells === 1533, `${width} px: one title, 4 pins, 11 kinds of bytes, 6 tools, 37 years and a plain map of ${whole(got.cells)} bytes are in the file, and no canvas (${got.rows})`);
     const sizes = COPY.protocols.find((p) => p.id === 'fcmp').figures.filter((f) => f.id.startsWith('size')).map((f) => f.value);
     R.ok(got.live === '— — — none' && got.start === COPY.fork.label && sizes.length > 0 && same(got.sizes, sizes), `${width} px: what the node says is a dash, and the start and the sizes after the upgrade are those of the daily facts at the time of the build (${got.start}, ${got.sizes.join(', ')})`, JSON.stringify(got));
-    const words = await told(dead.page);
-    R.ok(said.length > 40 && words === said, `${width} px: the state that is not shown is told there, in the words that are read out for it`, `${words} · ${said}`);
+    const tells = await told(dead.page);
+    R.ok(said.length > 40 && tells === said, `${width} px: the state that is not shown is told there, in the words that are read out for it`, `${tells} · ${said}`);
+    const pay = await dead.page.evaluate((id) => ({ whole: document.querySelector('.p-tech').innerText.includes(id), link: [...document.querySelectorAll('.p-tech [data-opens]')].some((e) => e.checkVisibility()) }), ID), seen = await drawings(dead.page);
+    R.ok(pay.whole && !pay.link && seen === 6, `${width} px: the payment's id stands there whole, no link promises to open it, and each of the ${seen} tools has its picture`, JSON.stringify(pay));
     await dead.ctx.close();
   }
 
@@ -299,14 +322,20 @@ try {
       if (!is) { list.push(name); continue; }
       await b.focus();
       await page.keyboard.press(n % 2 ? 'Space' : 'Enter');
-      const said = `${IS[is][0]}: these ${count((x) => x[0] === is)} bytes stand out. ${IS[is][1]}.`;
+      const random = WANT.find((x) => x[0] === is)[1] === null, said = `${IS[is][0]}: these ${count((x) => x[0] === is)} bytes stand out${random ? ', random ones in place of the real' : ''}. ${IS[is][1]}.`;
       await page.waitForFunction((t) => document.querySelector('.p-tech [role="status"]').textContent === t, said, { timeout: 2_000 }).catch(() => {});
-      const px = await paint(), ok = px.every((p, i) => (WANT[i][0] === is ? p[3] >= 70 : p[3] <= 40));
+      const px = await paint(), line = await page.locator('.p-tech .read').textContent(), ok = px.every((p, i) => (WANT[i][0] === is ? p[3] >= 70 : p[3] <= 40)) && line === `${count((x) => x[0] === is)} bytes${random ? 'Model' : ''}${IS[is].join(' ')}`;
       if (!ok || await page.locator('.p-tech [role="status"]').textContent() !== said || await page.$$eval('.p-tech .leg button[aria-pressed="true"]', (e) => e.length) !== 1) list.push(name);
     }
     await page.keyboard.press('Enter');
     const all = await page.waitForFunction(() => document.querySelector('.p-tech [role="status"]').textContent === 'All bytes are equally bright again.' && !document.querySelector('.p-tech .leg button[aria-pressed="true"]'), null, { timeout: 2_000 }).then(() => true, () => false);
-    R.ok(kinds.length === 11 && !list.length && all, 'by keyboard alone each of the 11 entries lights its own bytes in the map and no others, one at a time, read out, and off again', list.join(' · '));
+    R.ok(kinds.length === 11 && !list.length && all, 'by keyboard alone each of the 11 entries lights its own bytes in the map and no others, one at a time, read out, with MODEL where they are random, and off again', list.join(' · '));
+    // whoever clicked a byte and goes on to the list
+    await page.mouse.click(...at(700));
+    const held = await page.locator('.p-tech .read').textContent();
+    await page.locator('.p-tech .leg button').nth(3).hover();
+    const gave = await page.waitForFunction(() => /^64 bytes\s*Two one-time keys/.test(document.querySelector('.p-tech .read').textContent), null, { timeout: 2_000 }).then(() => true, () => false);
+    R.ok(held.startsWith('Byte 701 ') && gave, 'a byte that was clicked stays, until the pointer rests on an entry of the list', `${held} · ${await page.locator('.p-tech .read').textContent()}`);
     await ctx.close();
 
     const phone = await open({}, { width: 390, touch: true }), tapped = [];
@@ -314,12 +343,31 @@ try {
     await phone.page.evaluate(() => document.querySelector('.p-tech .read').scrollIntoView({ block: 'start' }));
     for (const is of Object.keys(IS)) {
       const i = WANT.findIndex(([k]) => k === is), b = await phone.page.locator('.p-tech .bytes').boundingBox();
-      await phone.page.touchscreen.tap(...at(i, 40, b));
+      await phone.page.touchscreen.tap(...at(i, 64, b));
       await phone.page.waitForFunction((n) => document.querySelector('.p-tech .bytes').getAttribute('aria-valuenow') === n, String(i + 1), { timeout: 2_000 }).catch(() => {});
       const line = await phone.page.locator('.p-tech .read').textContent(), [name, part] = IS[is];
       if (!line.startsWith(`Byte ${whole(i + 1)} `) || !line.endsWith(`${name} ${part}`)) tapped.push(`${name}: ${line}`);
     }
     R.ok(!tapped.length, 'by touch, at 390 px: a tap on a byte of each of the 11 kinds says what it is and to which part it belongs', tapped.slice(0, 3).join(' · '));
+    {
+      // a finger that only scrolls the page, and begins on the map
+      const { page } = phone, cdp = await phone.ctx.newCDPSession(page), line = () => page.locator('.p-tech .read').textContent(), now = () => page.evaluate(() => scrollY);
+      const still = async () => { for (let was = NaN, n = 0; n < 6; ) { await page.evaluate(() => new Promise((r) => requestAnimationFrame(r))); const y = await now(); n = y === was ? n + 1 : 0; was = y; } };
+      await page.evaluate(() => { document.activeElement.blur(); document.querySelector('.p-tech .bytes').scrollIntoView({ block: 'end' }); scrollBy(0, 80); });
+      await still();
+      const from = await now(), b = await page.locator('.p-tech .bytes').boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2, touch = (type, dy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - dy }] });
+      await touch('touchStart', 0);
+      for (let dy = 12; dy <= 240; dy += 12) { await touch('touchMove', dy); await page.evaluate(() => new Promise((r) => requestAnimationFrame(r))); }
+      await touch('touchEnd');
+      await still();
+      const far = await now() - from, after = await line();
+      // the map and its list fit between the top of the screen and the bar at its foot, so that what is lit can be seen
+      const high = await page.evaluate(() => document.querySelector('.p-tech .leg').getBoundingClientRect().bottom - document.querySelector('.p-tech .bytes').getBoundingClientRect().top), bar = await page.evaluate(() => { const at = (y) => document.elementFromPoint(innerWidth / 2, y)?.closest('nav'), nav = at(innerHeight - 8); return nav ? nav.getBoundingClientRect().top : innerHeight; });
+      await page.locator('.p-tech .leg button').nth(9).tap();
+      const lit = await page.waitForFunction(() => /^576 bytes/.test(document.querySelector('.p-tech .read').textContent), null, { timeout: 2_000 }).then(() => true, () => false);
+      R.ok(far > 100 && after.startsWith('Point at a byte') && lit, `a finger that scrolls the page from there (${far.toFixed()} px) chooses no byte, and a tap on the list lights its own`, `${after} · ${await line()}`);
+      R.ok(high < bar && bar < 800, `the map and its list are ${high.toFixed()} px high there, and fit on the ${bar.toFixed()} px over the bar at the foot`);
+    }
     await phone.ctx.close();
 
     const assets = fileURLToPath(new URL('./dist/assets/', import.meta.url)), file = readdirSync(assets).filter((f) => /^tech-scene-.*\.js$/.test(f));
@@ -351,7 +399,19 @@ try {
     a.node.head += 2;
     const on = await like(a.page, say(one, 3_836_625));
     R.ok(same(on, say(one, 3_836_625)), `the tip moves on by 2 blocks, and the height goes with it (${on.height})`, JSON.stringify(on));
+    // the coins go on with the tip. Where that stands still they do too, and the page has to say it
+    const source = async (page, what) => { await page.waitForFunction((what) => new RegExp(what, 'i').test(document.querySelector('.p-tech .two2 .prov')?.textContent ?? ''), what, { timeout: 10_000 }).catch(() => {}); return page.locator('.p-tech .two2 .prov').first().textContent(); };
+    const fresh = await source(a.page, '^NODE$');
+    a.node.silent = true;
+    const later = await source(a.page, 'stale'), still = await figures(a.page);
+    R.ok(fresh === 'NODE' && /stale/i.test(later) && same(still, on), `the tip falls silent: the figures stay, and the source says so (${fresh}, then ${later})`, JSON.stringify(still));
     await a.ctx.close();
+    const never = await open({ head: 3_836_900, coins: one, mute: true }), old = await like(never.page, say(one, one.current_height));
+    // it is asked for again with the next block
+    never.node.head++;
+    const said = await source(never.page, 'stale');
+    R.ok(same(old, say(one, one.current_height)) && /stale/i.test(said), `the tip never came, but the emission did: its own block, ${old.height}, and the source says that it is old (${said})`, JSON.stringify(old));
+    await never.ctx.close();
     const b = await open({ head: 4_200_008, coins: two }), other = await like(b.page, say(two, 4_200_009));
     R.ok(same(other, say(two, 4_200_009)) && Object.keys(first).every((k) => first[k] !== other[k]), `another answer changes every one of them: ${Object.values(other).join(', ')}`, JSON.stringify(say(two, 4_200_009)));
     await b.ctx.close();
@@ -381,6 +441,11 @@ try {
     const kept = await rows(e.page), upset = await e.page.evaluate(() => window.__XMR_BOOT__?.recoverable?.map((x) => x.message) ?? ['no boot']);
     R.ok(same(kept, built) && !upset.length, 'if the script for the card never comes, the rows of the static file stay, also while the page goes on changing', JSON.stringify([kept, upset]));
     await e.ctx.close();
+    const f = await open({}, { without: '**/assets/drawings-*.js' });
+    await f.page.waitForFunction(() => document.querySelectorAll('.p-tech .draw img').length === 6, null, { timeout: 8_000 }).catch(() => {});
+    const seen = await drawings(f.page);
+    R.ok(seen === 6, `if the script for the drawings never comes, each of the 6 tools has its picture instead (${seen})`);
+    await f.ctx.close();
   }
 
   /* ── §5 and §6, on one page ── */
@@ -395,6 +460,13 @@ try {
     // how a one-time address works has no day of its own: that is the day on which its page was read
     const dated = known.filter(([k]) => k !== 'address'), late = dated.filter(([k, f]) => !shown.find((s) => s.is === k)?.days.includes(f.day)).map(([k]) => k);
     R.ok(dated.length === 6 && !late.length, `and the ${dated.length} that happened on a day or in a month show it`, late.join());
+    const days = await page.$$eval('.p-tech time', (e) => e.map((t) => [t.dateTime, t.textContent])), wrote = days.filter(([day, text]) => !words(day).includes(text));
+    R.ok(days.length === dated.length + 2 && !wrote.length, `the ${days.length} days on the page say in words what stands in their attribute: ${days.map((d) => d[1]).join(', ')}`, wrote.join(' · '));
+    const told = await page.evaluate(() => ['.lede', '.dock .say', '.which .src', '.then'].map((s) => document.querySelector(`.p-tech ${s}`).textContent));
+    R.ok(told[0].startsWith('1,533 bytes. ') && told[1].startsWith(`A payment from block ${whole(BLOCK)}, `) && told[2].includes(`Block ${whole(BLOCK)}, `) && told[3].includes('The payment above1,533 bytes'), `its size and its block are those on the chain, wherever they stand (1,533 bytes, block ${whole(BLOCK)})`, told.join(' · '));
+    // where something is random or worked out: the picture, the map, the years to come
+    const model = await page.$$eval('.p-tech .chip', (e) => e.filter((x) => x.checkVisibility() && x.textContent === 'Model').map((x) => x.nextSibling?.data.trim()));
+    R.ok(same(model, ['Sealed amounts and proofs are drawn as random bytes, which is nearly how they look.', 'Sealed amounts and proofs are random bytes here too.', 'The dim years are worked out from the rule.']), `what is random or worked out says MODEL, and what it is: ${model.join(' ')}`);
     const lead = await page.locator('.p-tech .two2 .lead').textContent();
     R.ok(A_YEAR === 0.3 * 60 * 24 * 365.25 && lead.includes(`about ${whole(A_YEAR)} a year`), `${whole(A_YEAR)} a year are 0.3 a minute for a year of 365.25 days`);
 
@@ -440,6 +512,15 @@ try {
 
   /* ── §7 ── */
   R.group('§7 · the payment in the mempool');
+  {
+    const file = await (await fetch(BASE + PATH)).text(), { ctx, page } = await open(), link = page.locator('.p-tech [data-opens="payment"]'), there = file.includes(ID), inFile = file.match(new RegExp(`(?:href|src|srcset|action)="[^"]*(?:${ID.slice(0, 8)}|${ID.slice(-10)})[^"]*"`, 'g')) ?? [];
+    const inPage = await page.evaluate((id) => [...document.querySelectorAll('*')].flatMap((e) => ['href', 'src', 'srcset', 'action', 'formaction'].map((a) => e.getAttribute(a) ?? '')).filter((v) => v.includes(id.slice(0, 8)) || v.includes(id.slice(-10))), ID);
+    const [tab] = await Promise.all([ctx.waitForEvent('page', { timeout: 10_000 }), link.click({ button: 'middle' })]);
+    await tab.waitForURL((u) => u.protocol !== 'about:', { waitUntil: 'commit', timeout: 10_000 });
+    const at = tab.url().replace(BASE, '');
+    R.ok(there && !inFile.length && !inPage.length && at === '/live/mempool', `no address in the static file or on the page holds its id, and a new tab opens at ${at}`, [...inFile, ...inPage].join(' · '));
+    await ctx.close();
+  }
   for (const by of ['a click', 'the keyboard']) {
     const { ctx, page } = await open(), link = page.locator('.p-tech [data-opens="payment"]'), before = await page.evaluate(() => history.length);
     if (by === 'a click') await link.click(); else { await link.focus(); await page.keyboard.press('Enter'); }
@@ -452,7 +533,11 @@ try {
   /* ── §8 ── */
   R.group('§8 · the layout');
   for (const width of [390, 1440, 1760]) {
-    const { ctx, page } = await open({ head: 3_836_622, coins: handleEmission(3_836_623) }, { width, height: width === 1760 ? 990 : undefined });
+    const { ctx, page } = await open({ head: 3_836_622, coins: handleEmission(3_836_623) }, { width, height: width === 1760 ? 990 : undefined, sharp: 2 });
+    if (width === 390) {
+      const free = await page.evaluate(() => [...document.querySelectorAll('.p-tech .seg button')].filter((b) => { const r = b.getBoundingClientRect(); return [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].every((y) => document.elementFromPoint((r.left + r.right) / 2, y)?.closest('button') === b); }).length);
+      R.ok(free === 2, `on a phone of 390 by 844 px both buttons stand on the first screen, above the bar at its foot (${free} of 2)`);
+    }
     await page.locator('.p-tech [data-live="share"]').waitFor({ state: 'attached', timeout: 10_000 });
     const look = () => page.evaluate(() => {
       const main = document.querySelector('main.main') ?? document.documentElement, box = (e) => e.getBoundingClientRect(), wide = innerWidth, hit = [];
@@ -461,6 +546,8 @@ try {
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => { const p = box(a), q = box(b); if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${a.className || a.tagName} ${a.textContent.slice(0, 12)} on ${b.className || b.tagName} ${b.textContent.slice(0, 12)}`); }));
       }
       const out = [...document.querySelectorAll('.p-tech *')].filter((e) => !e.closest('.live, .leads, .sr-only') && e.checkVisibility() && (box(e).right > wide + 0.5 || box(e).left < -0.5)).map((e) => e.className || e.tagName);
+      // a canvas is as large as its box, however sharp the screen, or its box cuts it off
+      for (const c of document.querySelectorAll('.p-tech canvas')) if (!c.closest('.live') && getComputedStyle(c.parentElement).overflow !== 'hidden' && (Math.abs(box(c).width - box(c.parentElement).width) > 1 || Math.abs(box(c).height - box(c.parentElement).height) > 1)) out.push(`a drawing of ${box(c).width.toFixed()} by ${box(c).height.toFixed()} px in ${c.parentElement.className || 'a box'} of ${box(c.parentElement).width.toFixed()} by ${box(c.parentElement).height.toFixed()}`);
       return { hit, out, high: main.scrollHeight };
     });
     // the drawings are made when they are seen, and none of them may make its box higher
@@ -483,8 +570,10 @@ try {
     await seg(page, 0).evaluate((b) => b.click());
     const b = await look();
     R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states nothing lies on anything else, on the stage, round the map and along the axes`, [...new Set([...a.hit, ...b.hit])].join(' · '));
-    R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
+    R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window, and no drawing past its box on a sharp screen`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
     R.ok(drawn === 8 && a.high === b.high && !jumps.length, `${width} px: the map, the 6 tools and the years are drawn, the map stays where it is whatever a byte says, and 30 pictures later the page is as high as before (${a.high} px)`, `${drawn} drawn, ${b.high} px · ${jumps.slice(0, 2).join(' · ')}`);
+    await leave(page);
+    R.ok(!page.errors.length, `${width} px: nothing was thrown, also not when the reader went on to another page`, [...new Set(page.errors)].join(' · '));
     await ctx.close();
   }
 } catch (e) {

@@ -13,7 +13,7 @@ import { Pin, Stage, useStage, type V3, type View } from "@/stage";
 import { useDrawing } from "@/stage/draw";
 import { Links } from "../overview/shared/Links";
 import { Standstill, Told, useStandstill } from "../overview/shared/Standstill";
-import { useCoins } from "../overview/shared/coins";
+import { aged, useCoins } from "../overview/shared/coins";
 import { OpenPayment, PAYMENT } from "../overview/shared/payment";
 import { Flat } from "./Flat";
 import { BLOCKS_A_YEAR, Tail } from "./Tail";
@@ -71,16 +71,20 @@ function Shade({ round }: { round: string }) {
 const Next = React.lazy(() => import("./late/Next").catch(() => new Promise<never>(() => {})));
 const Then = React.memo(() => <React.Suspense fallback={<p className="src">{typeof document === "undefined" ? "loading…" : "—"}</p>}><Next /></React.Suspense>);
 
+/** The six drawings as pictures, for whoever gets no script for them. They were saved from the page as it draws them: save them again when one changes. */
+const PLAIN = Object.values(import.meta.glob<string>("./tools/*.webp", { eager: true, query: "?url", import: "default" }));
+
 interface ToolProps { i: number; ask: string; name: string; colour: string; words?: readonly (readonly [string, number, number])[]; children: React.ReactNode }
 /** One question, a small drawing, and the tool that answers it. The words stand in the drawing, from the left and from the top in percent. */
 function Tool({ i, ask, name, colour, words = [], children }: ToolProps) {
-  const [drawings, setDrawings] = React.useState<typeof import("./late/drawings")>();
-  React.useEffect(() => void import("./late/drawings").then(setDrawings, () => {}), []);
+  const [drawings, setDrawings] = React.useState<typeof import("./late/drawings") | null>();
+  React.useEffect(() => void import("./late/drawings").then(setDrawings, () => setDrawings(null)), []);
   const box = useDrawing(drawings ? i : null, (c, w) => drawings?.draw(i, c, w));
   return (
     <li style={{ "--c": colour } as React.CSSProperties}>
       <div className="draw" aria-hidden="true">
         <div ref={box} />
+        {drawings === null ? <img src={PLAIN[i]} alt="" /> : <noscript dangerouslySetInnerHTML={{ __html: `<img src="${PLAIN[i]}" alt="">` }} />}
         {words.map(([word, x, y]) => <span key={word} style={{ left: `${x}%`, top: `${y}%` }}>{word}</span>)}
       </div>
       <p className="m">{ask}</p>
@@ -154,7 +158,7 @@ export default function Tech() {
           <div className="sh">
             <div>
               <h2 className="t">Byte <em>by byte</em></h2>
-              <p>The same payment, flat, in the order in which it travels. The brighter a cell, the higher its value.</p>
+              <p>The same payment, flat, in the order in which it travels. The brighter a cell, the higher its value. <span className="chip model">Model</span> Sealed amounts and proofs are random bytes here too.</p>
             </div>
             <div className="which" data-fact="payment">
               <p className="src">{PAYMENT.id.slice(0, 8)}…{PAYMENT.id.slice(-8)}<br />Block {whole(PAYMENT.block)}, <time dateTime={PAYMENT.at}>26 Dec 2026, 14:18 UTC</time></p>
@@ -175,7 +179,7 @@ export default function Tech() {
               <p className="src" data-fact="ring">16 since <time dateTime={FACTS.ring.day}>13 August 2022</time>: <Links of={FACTS.ring.links} />.</p>
             </Tool>
             <Tool i={1} ask="To whom?" name="One-time address" colour="#6FE8C4" words={[["you", 14.8, 65.9]]}>
-              <p>From your address the sender works out a new one for this payment only. Your wallet recognises it. Apart from the sender, nobody can link it to you, or to your next one.</p>
+              <p>Your own address never appears on the chain. From it the sender works out a new one for this payment only, which your wallet recognises. Apart from the sender, nobody can link that one to you, or to your next.</p>
               <p className="src" data-fact="address">How it works: <Links of={FACTS.address.links} />.</p>
             </Tool>
             <Tool i={2} ask="How much?" name="Hidden amounts" colour="#FFC46B" words={[["in", 19.9, 91.6], ["out, and the fee", 80.1, 91.6]]}>
@@ -200,11 +204,11 @@ export default function Tech() {
         <section className="b two2">
           <div>
             <h2 className="t">0.6 XMR a block, <em>for good</em></h2>
-            <p className="mut lead">Miners guard the chain, and they need to be paid in a hundred years too. So Monero never stops making a few new coins: about {whole(A_YEAR)} a year, at the same rate every year, of a stock that grows. The share it adds shrinks for ever.</p>
-            <p className="src" data-fact="rule">Since <time dateTime={FACTS.rule.day}>June 2022</time>. Worked out from <Links of={FACTS.rule.links} />.</p>
+            <p className="mut lead">Miners guard the chain, and they need to be paid in a hundred years too. So Monero never stops making a few new coins: about {whole(A_YEAR)} a year, the same number every year, of a stock that grows. The share it adds shrinks for ever.</p>
+            <p className="src" data-fact="rule">Since <time dateTime={FACTS.rule.day}>June 2022</time>, and worked out from the rule: <Links of={FACTS.rule.links} />.</p>
             <p className="src">
               At block <b data-live="height">{at ? whole(at) : "—"}</b>: <b data-live="reward">{heard ? coins.reward : "—"}</b> XMR a block, and in a year <b data-live="more">{share === null ? "—" : `${(share * 100).toFixed(2)}%`}</b> more coins.<br />
-              <NodeProvenance source="node" bare phase={heard && status.network.phase === "stale" ? "stale" : coins.phase} />
+              <NodeProvenance source="node" bare phase={aged(coins, status.network.phase)} />
             </p>
           </div>
           <Tail height={at} share={share} />

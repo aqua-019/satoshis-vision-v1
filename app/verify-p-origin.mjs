@@ -4,9 +4,9 @@
    §2 the two states: by keyboard alone, by touch alone, read out, with a still picture and with a moving one,
       and readable in all three themes also where verify-contrast does not look
    §3 the grains of the ice, counted in the scene that ships: 18 above the water to 82 below
-   §4 the fixed facts, counted: each with its day and its link; the upgrades against Monero's own table
+   §4 the fixed facts, counted: each with its day, also in words, and its link; the upgrades against Monero's own table
    §5 the seven who took over, and nobody else
-   §6 the layout at 390, 1,440 and 1,760 px
+   §6 the layout at 390, 1,440 and 1,760 px, on a sharp screen
 
    Blind to: whether a source says what the page says of it, and whether the picture is beautiful. Origin
    has no live figure, so no answer of a feed is tried here.
@@ -25,10 +25,18 @@ const R = makeReporter('verify-p-origin');
 const { browser } = await launchChromium({ gl: true });
 const PATH = `${AT.MONERO}/origin`, STATES = ['As it was announced', 'As it was'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** The words in which a day may stand on the page: as exactly as its attribute has it, or by its month. */
+const words = (day) => {
+  const [y, m, d] = day.slice(0, 10).split('-'), M = MONTH[m - 1], short = `${Number(d)} ${M?.slice(0, 3)} ${y}`;
+  return !m ? [y] : !d ? [`${M} ${y}`] : [`${Number(d)} ${M} ${y}`, `${M} ${y}`, short, `${short}, ${day.slice(11, 16)} UTC`];
+};
 
-async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, calm = true, touch = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: js, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: touch });
+async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, calm = true, touch = false, sharp = 1 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, javaScriptEnabled: js, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
   await page.route('**/api/**', P.feeds());
   await page.goto(BASE + PATH, { waitUntil: 'load' });
   // the page has been taken over by its script once the pins hang on their lines
@@ -50,6 +58,13 @@ const look = (page) => page.evaluate(() => ({
 async function lookFor(page, m) {
   await page.waitForFunction((m) => document.querySelectorAll('.p-origin .seg button')[m].getAttribute('aria-pressed') === 'true' && document.querySelector('.p-origin .below').hasAttribute('data-off') === !m, m, { timeout: 4_000 }).catch(() => {});
   return look(page);
+}
+
+/** The reader goes on to another page, by a link as any page may have one. What was thrown until then stands in page.errors. */
+async function leave(page) {
+  await page.evaluate(() => { window.__stays = true; const a = document.createElement('a'); a.href = '/monero/attacks'; document.querySelector('main').append(a); a.click(); });
+  await page.waitForFunction(() => window.__stays && location.pathname === '/monero/attacks' && !document.querySelector('.p-origin'));
+  await page.evaluate(() => new Promise((r) => { let n = 20; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
 }
 
 try {
@@ -155,12 +170,19 @@ try {
     R.group('§4 · the fixed facts');
     const shown = await page.$$eval('.p-origin [data-fact]', (e) => e.map((x) => ({ is: x.dataset.fact, days: [...x.querySelectorAll('time')].map((t) => t.dateTime), links: [...x.querySelectorAll('a')].map((a) => [a.href, a.rel]) })));
     const known = Object.entries(FACTS), bad = known.filter(([, f]) => !/^20\d\d(-\d\d(-\d\d)?)?$/.test(f.day) || !f.links.length || !f.links.every(([name, href]) => name && /^https:\/\/[^/]+\/./.test(href) || href === 'https://ccs.getmonero.org/'));
-    R.ok(known.length === 13 && !bad.length, `facts.ts holds ${known.length} facts, each with a day or a month and a link`, bad.map(([k]) => k).join());
+    R.ok(known.length === 14 && !bad.length, `facts.ts holds ${known.length} facts, each with a day or a month and a link`, bad.map(([k]) => k).join());
     const off = known.filter(([k, f]) => !shown.some((s) => s.is === k && f.links.every(([, href]) => s.links.some(([h, rel]) => h === href && rel === 'noopener noreferrer')))).map(([k]) => k);
     R.ok(!off.length && shown.length === known.length, `each of them stands on the page with its link: ${shown.map((s) => s.is).join(', ')}`, off.join());
     // what goes on has no day of its own: company, pay, talk and core were read on one
     const dated = known.filter(([, f]) => !f.day.startsWith('2026')), late = dated.filter(([k, f]) => !shown.find((s) => s.is === k)?.days.includes(f.day)).map(([k]) => k);
-    R.ok(dated.length === 9 && !late.length, `and the ${dated.length} that happened on a day show it`, late.join());
+    R.ok(dated.length === 10 && !late.length, `and the ${dated.length} that happened on a day show it`, late.join());
+    // the six days in April stand without their year: they are asked for below
+    const days = await page.$$eval('.p-origin time', (e) => e.filter((t) => !t.closest('.days')).map((t) => [t.dateTime, t.textContent])), wrong = days.filter(([day, text]) => !words(day).includes(text));
+    R.ok(days.length === dated.length - 1 + UPGRADES.length && !wrong.length, `the ${days.length} days on the page say in words what stands in their attribute`, wrong.join(' · '));
+    const reports = ['seven', 'left'].map((k) => [FACTS[k].day, FACTS[k].links[0][1]]);
+    R.ok(reports.every(([day, href]) => href.includes(`/${day.replaceAll('-', '/')}/`)), `and the two reports have the day that stands in their own address (${reports.map((r) => r[0]).join(', ')})`, reports.join(' · '));
+    const model = await page.$$eval('.p-origin .chip', (e) => e.filter((x) => x.checkVisibility() && x.textContent === 'Model').map((x) => x.closest('section')?.querySelector('h2').textContent));
+    R.ok(same(model, ['Six days in April']), `the grains of the six days say MODEL, because their pace is the planned one (${model.join(', ')})`);
 
     // https://github.com/monero-project/monero, README.md, read on 26 Dec 2026: the first day of each upgrade, its versions and the smallest ring
     const TABLE = '2016-03-22 v2 3|2016-09-21 v3 3|2017-01-05 v4 3|2017-04-15 v5 3|2017-09-16 v6 5|2018-04-06 v7 7|2018-10-18 v8, v9 11|2019-03-09 v10, v11 11|2019-11-30 v12 11|2020-10-17 v13, v14 11|2022-08-13 v15, v16 16';
@@ -183,12 +205,18 @@ try {
   /* ── §6 ── */
   R.group('§6 · the layout');
   for (const width of [390, 1440, 1760]) {
-    const { ctx, page } = await open({ width, height: width === 1760 ? 990 : undefined });
+    const { ctx, page } = await open({ width, height: width === 1760 ? 990 : undefined, sharp: 2 });
+    if (width === 390) {
+      const free = await page.evaluate(() => [...document.querySelectorAll('.p-origin .seg button')].filter((b) => { const r = b.getBoundingClientRect(); return [r.top + 1, (r.top + r.bottom) / 2, r.bottom - 1].every((y) => document.elementFromPoint((r.left + r.right) / 2, y)?.closest('button') === b); }).length);
+      R.ok(free === 2, `on a phone of 390 by 844 px both buttons stand on the first screen, above the bar at its foot (${free} of 2)`);
+    }
     const look = () => page.evaluate(() => {
       const main = document.querySelector('main.main') ?? document.documentElement, box = (e) => e.getBoundingClientRect(), wide = innerWidth;
       const over = [...document.querySelectorAll('.p-origin .pin, .p-origin h1, .p-origin .lede, .p-origin .dock > *')], hit = [];
       over.forEach((a, i) => over.slice(i + 1).forEach((b) => { const p = box(a), q = box(b); if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${a.className || a.tagName} on ${b.className || b.tagName}`); }));
       const out = [...document.querySelectorAll('.p-origin *')].filter((e) => !e.closest('.live, .leads, .sr-only') && e.checkVisibility() && (box(e).right > wide + 0.5 || box(e).left < -0.5)).map((e) => e.className || e.tagName);
+      // a canvas is as large as its box, however sharp the screen, or its box cuts it off
+      for (const c of document.querySelectorAll('.p-origin canvas')) if (!c.closest('.live') && getComputedStyle(c.parentElement).overflow !== 'hidden' && (Math.abs(box(c).width - box(c.parentElement).width) > 1 || Math.abs(box(c).height - box(c.parentElement).height) > 1)) out.push(`a drawing of ${box(c).width.toFixed()} by ${box(c).height.toFixed()} px in ${c.parentElement.className || 'a box'} of ${box(c.parentElement).width.toFixed()} by ${box(c.parentElement).height.toFixed()}`);
       return { hit, out, high: main.scrollHeight };
     });
     // the drawings are made when they are seen, and none of them may make its box higher
@@ -200,8 +228,10 @@ try {
     await seg(page, 0).evaluate((b) => b.click());
     const b = await look();
     R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states no pin lies on another, on the title or on the buttons`, [...a.hit, ...b.hit].join(' · '));
-    R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
+    R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window, and no drawing past its box on a sharp screen`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
     R.ok(drawn === 6 && a.high === b.high, `${width} px: the 6 days are drawn, and 30 pictures later the page is as high as before (${a.high} px)`, `${drawn} drawn, ${b.high} px`);
+    await leave(page);
+    R.ok(!page.errors.length, `${width} px: nothing was thrown, also not when the reader went on to another page`, [...new Set(page.errors)].join(' · '));
     await ctx.close();
   }
 } catch (e) {

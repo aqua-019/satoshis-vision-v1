@@ -1,5 +1,5 @@
 /**
- * The same payment, flat: one cell is one byte, 88 to a row and 40 on a narrow screen. The byte that is
+ * The same payment, flat: one cell is one byte, 88 to a row and 64 on a narrow screen. The byte that is
  * pointed at, tapped or walked to says what it is and to which part it belongs, and the list under the map
  * lights one kind of byte at a time.
  *
@@ -17,7 +17,7 @@ const COUNT = KINDS.map((_, k) => KIND.filter((is) => is === k).length);
 const RUNS = KIND.flatMap((k, i) => (k === KIND[i - 1] ? [] : [i]));
 
 /** The stylesheet says how high the map is, and so how many cells stand in a row. */
-const grid = (w: number, h: number) => { const per = w > h * 2 ? 88 : 40, s = w / per; return { per, s, row: s * 1.437 }; };
+const grid = (w: number, h: number) => { const per = w > h * 2 ? 88 : 64, s = w / per; return { per, s, row: s * 1.437 }; };
 
 const says = (i: number) => {
   const [name, part] = KINDS[KIND[i]];
@@ -39,7 +39,7 @@ const PLAIN = (() => {
 })();
 
 /** Without scripts no byte can be asked. The colours say the most of it. */
-const STILL = '<style>.p-tech .read{display:none}.p-tech .bytes{aspect-ratio:88/25.6}</style><p class="told">The colour of a byte says to which part it belongs, and the list under the map says what it is.</p>';
+const STILL = '<style>.p-tech .read,.p-tech .draw>div{display:none}.p-tech .bytes{aspect-ratio:88/25.6}</style><p class="told">The colour of a byte says to which part it belongs, and the list under the map says what it is.</p>';
 
 export function Flat({ say }: { say: (s: string) => void }) {
   const box = React.useRef<HTMLDivElement>(null), paint = React.useRef(() => {}), last = React.useRef(0);
@@ -48,7 +48,8 @@ export function Flat({ say }: { say: (s: string) => void }) {
   const lit = at === null ? over ?? kept : KIND[at];
 
   paint.current = () => {
-    const el = box.current!, w = el.clientWidth, h = el.clientHeight, cv = el.querySelector("canvas");
+    // once the reader has gone to another page, the map is out of it before its watcher is
+    const el = box.current, w = el?.clientWidth, h = el?.clientHeight, cv = el?.querySelector("canvas");
     if (!cv || !w || !h) return;
     const c = cvs(cv, w, h), { per, s, row } = grid(w, h);
     const cell = (i: number, d: number, r: number) => { c.beginPath(); c.roundRect((i % per) * s + s / 2 - d, Math.floor(i / per) * row + s / 2 - d, 2 * d, 2 * d, r); };
@@ -88,8 +89,9 @@ export function Flat({ say }: { say: (s: string) => void }) {
   };
   const press = (k: number) => {
     const off = kept === k, [name, part] = KINDS[k];
+    go(null);
     keep(off ? null : k);
-    say(off ? "All bytes are equally bright again." : `${name}: these ${COUNT[k]} bytes stand out. ${ASK[part]}.`);
+    say(off ? "All bytes are equally bright again." : `${name}: these ${COUNT[k]} bytes stand out${DRAWN.includes(k) ? ", random ones in place of the real" : ""}. ${ASK[part]}.`);
   };
 
   return (
@@ -97,7 +99,7 @@ export function Flat({ say }: { say: (s: string) => void }) {
       <p className="read" aria-hidden="true">
         {lit === null ? HINT : (
           <>
-            {at === null ? <b>{COUNT[lit]} bytes</b> : <><b>Byte {whole(at + 1)}</b> <span>value {VALUE[at]}</span>{DRAWN.includes(lit) ? <span className="chip model">Model</span> : null}</>}
+            {at === null ? <b>{COUNT[lit]} bytes</b> : <><b>Byte {whole(at + 1)}</b> <span>value {VALUE[at]}</span></>}{DRAWN.includes(lit) ? <span className="chip model">Model</span> : null}
             <span><i style={{ background: HUE[KINDS[lit][1]] }} />{KINDS[lit][0]}</span> <em>{ASK[KINDS[lit][1]]}</em>
           </>
         )}
@@ -106,7 +108,7 @@ export function Flat({ say }: { say: (s: string) => void }) {
       <div
         ref={box} className="bytes" tabIndex={0} role="slider" aria-label={`The ${whole(ALL)} bytes of the payment, in their order`}
         aria-valuemin={1} aria-valuemax={ALL} aria-valuenow={(at ?? last.current) + 1} aria-valuetext={says(at ?? last.current)}
-        onPointerMove={(e) => go(find(e))} onClick={(e) => go(find(e))}
+        onPointerMove={(e) => { if (e.pointerType !== "touch") go(find(e)); }} onClick={(e) => go(find(e))}
         onPointerLeave={(e) => { if (e.pointerType !== "touch" && document.activeElement !== box.current) go(null); }}
         onFocus={() => { if (at === null) go(last.current); }} onBlur={() => go(null)} onKeyDown={walk}
       >
@@ -117,7 +119,7 @@ export function Flat({ say }: { say: (s: string) => void }) {
           <li key={name}>
             <button
               type="button" aria-pressed={kept === k} style={{ "--c": HUE[part] } as React.CSSProperties} onClick={() => press(k)}
-              onPointerEnter={(e) => { if (e.pointerType !== "touch") hover(k); }} onPointerLeave={() => hover(null)}
+              onPointerEnter={(e) => { if (e.pointerType !== "touch") { go(null); hover(k); } }} onPointerLeave={() => hover(null)}
             >
               <i aria-hidden="true" /><b>{COUNT[k]}</b> <span>{name}<span className="sr-only">. {ASK[part]}</span></span>
             </button>

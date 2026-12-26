@@ -12,17 +12,19 @@ export const FACTS = {
   shown: { day: "2014-03-12", links: [["its own thread", `${FORUM}512747.0`]] },
   /** Of 100 coins 82 were mined before that. */
   gone: { day: "2014-08", links: [["what others found", `${FORUM}740112.0`]] },
-  announced: { day: "2014-04-09", links: [["the announcement", `${FORUM}563821.0`]] },
+  /** thankful_for_today took Bytecoin's code for it. */
+  announced: { day: "2014-04-09", links: [["the announcement", `${FORUM}563821.0`], ["where its code came from", `${PROJECT}library/Zero-to-Monero-2-0-0.pdf`]] },
   /** BitMonero becomes Monero. */
   name: { day: "2014-04-23", links: [["the new name", `${FORUM}563821.msg6362485#msg6362485`]] },
-  /** What thankful_for_today wanted, and that the community did not. */
-  split: { day: "2014-04", links: [["Monero's own history", `${PROJECT}resources/about/`]] },
-  /** All seven sign the first. In the second David Latapie and eizh leave, and two others are new. */
-  seven: { day: "2015-01-05", links: [["the report that all seven signed", `${PROJECT}2015/01/05/monero-missive-2014-year-in-review.html`], ["the one in which two of them leave", `${PROJECT}2016/02/10/monero-missive-2015-year-in-review.html`]] },
+  /** What thankful_for_today wanted, and that the community did not. The seven took over "from the end of April". */
+  split: { day: "2014-04", links: [["Monero’s own history", `${PROJECT}resources/about/`], ["the report of the seven", `${PROJECT}2015/01/05/monero-missive-2014-year-in-review.html`]] },
+  seven: { day: "2015-01-05", links: [["the report that all seven signed", `${PROJECT}2015/01/05/monero-missive-2014-year-in-review.html`]] },
+  /** David Latapie and eizh. Two others are new in it. */
+  left: { day: "2016-02-10", links: [["the one in which two of them leave", `${PROJECT}2016/02/10/monero-missive-2015-year-in-review.html`]] },
   first: { day: "2012-12-12", links: [["the paper as it stood", "https://web.archive.org/web/20170709190317/https://cryptonote.org/whitepaper_v1.pdf"]] },
-  second: { day: "2013-10-17", links: [["the paper, with notes by Monero's researchers", `${PROJECT}resources/research-lab/pubs/whitepaper_annotated.pdf`]] },
-  upgrades: { day: "2022-08-13", links: [["Monero's table of upgrades", "https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades"]] },
-  company: { day: "2026-12-26", links: [["the project's answers", `${PROJECT}get-started/faq/`], ["its history", `${PROJECT}resources/about/`]] },
+  second: { day: "2013-10-17", links: [["the paper, with notes by Monero’s researchers", `${PROJECT}resources/research-lab/pubs/whitepaper_annotated.pdf`]] },
+  upgrades: { day: "2022-08-13", links: [["Monero’s table of upgrades", "https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades"]] },
+  company: { day: "2026-12-26", links: [["the project’s answers", `${PROJECT}get-started/faq/`], ["its history", `${PROJECT}resources/about/`]] },
   pay: { day: "2026-12-26", links: [["the proposals", "https://ccs.getmonero.org/"]] },
   talk: { day: "2026-12-26", links: [["the meetings and their logs", "https://github.com/monero-project/meta/issues"]] },
   core: { day: "2026-12-26", links: [["what the project says", `${PROJECT}community/workgroups/`]] },

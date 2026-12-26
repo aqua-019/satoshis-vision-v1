@@ -13,9 +13,12 @@ export const PAYMENT = {
   block: 3_836_454,
   at: "2026-12-26T14:18:36Z",
   size: 1_533,
-  fee: 0.00049,
+  fee: 0.00049056,
   ring: 16,
 } as const;
+
+/** Without scripts that link could only lead to an empty mempool. So the whole id stands in its place. */
+const BY_HAND = `<style>[data-opens]{display:none!important}</style><p class="src byhand">Open it in the mempool with scripts on, or look it up anywhere by its id: <b>${PAYMENT.id}</b></p>`;
 
 export function OpenPayment({ className = "btn" }: { className?: string }) {
   const go = useViewTransitionNavigate();
@@ -25,5 +28,10 @@ export function OpenPayment({ className = "btn" }: { className?: string }) {
     wanted.what = { kind: "tx", id: PAYMENT.id };
     go(R.LIVE_MEMPOOL);
   };
-  return <a className={className} href={R.LIVE_MEMPOOL} onClick={open} data-no-vt="" data-opens="payment">Open it in the mempool</a>;
+  return (
+    <>
+      <a className={className} href={R.LIVE_MEMPOOL} onClick={open} data-no-vt="" data-opens="payment">Open it in the mempool</a>
+      <noscript dangerouslySetInnerHTML={{ __html: BY_HAND }} />
+    </>
+  );
 }

@@ -18,7 +18,7 @@ import { ADDRESS } from "../ids";
 import { FACTS, TAIL_BLOCK } from "./facts";
 import { Links } from "./shared/Links";
 import { Standstill, Told, useStandstill } from "./shared/Standstill";
-import { useCoins } from "./shared/coins";
+import { aged, useCoins } from "./shared/coins";
 import { OpenPayment, PAYMENT } from "./shared/payment";
 import { YEARS } from "./shared/years";
 
@@ -201,7 +201,7 @@ export default function Overview() {
             <p className="src sum">
               <span data-live="coins">{all === null ? "—" : `${(all / 1e6).toFixed(2)} million`}</span> XMR at block <span data-live="height">{at ? whole(at) : "—"}</span><br />
               {heard ? "about " : ""}<span data-live="year">{heard ? whole(coins.reward * A_YEAR) : "—"}</span> XMR more in a year<br />
-              <NodeProvenance source="node" bare phase={heard && status.network.phase === "stale" ? "stale" : coins.phase} />
+              <NodeProvenance source="node" bare phase={aged(coins, status.network.phase)} />
             </p>
           </div>
           <ol className="years" aria-label="New coins of each year, in XMR">
@@ -211,8 +211,8 @@ export default function Overview() {
             <Year name={`since ${LAST[0] + 1}`} coins={since} i={YEARS.length} />
           </ol>
           <p className="src">
-            <span data-fact="tail">0.6 a block since <time dateTime={FACTS.tail.day}>9 June 2022</time>, block {whole(TAIL_BLOCK)}, and less for a block over the usual size: <Links of={FACTS.tail.links} />.</span>{" "}
-            <span data-fact="years">The whole years, <time dateTime={String(YEARS[0][0])}>{YEARS[0][0]}</time> to <time dateTime={FACTS.years.day}>{LAST[0]}</time>, follow <Links of={FACTS.years.links} />.</span>
+            <span data-fact="tail">0.6 a block since <time dateTime={FACTS.tail.day}>9 June 2022</time>, block {whole(TAIL_BLOCK)}: <Links of={FACTS.tail.links} />.</span>{" "}
+            <span data-fact="years">The whole years, <time dateTime={String(YEARS[0][0])}>{YEARS[0][0]}</time> to <time dateTime={FACTS.years.day}>{LAST[0]}</time>, follow <Links of={FACTS.years.links} />, which gives less for a block over the usual size.</span>
           </p>
         </section>
 

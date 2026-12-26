@@ -25,8 +25,8 @@ const tell = (m: number) => `${SHOWN[m]}. ${SAY[m]}`;
 const SEVEN: readonly (readonly [handle: string, name?: string])[] = [["tacotime"], ["eizh"], ["smooth"], ["fluffypony", "Riccardo Spagni"], ["othe"], ["davidlatapie", "David Latapie"], ["NoodleDoodle"]];
 
 /** Six days of 1,440 blocks, one a minute, and what happened on two of them. */
-const DAYS: readonly string[] = ["The first block, and one a minute from then on, as thankful_for_today planned it.", "", "", "", "", "The community rejects the founder's changes. Seven people go on alone, and BitMonero becomes Monero."];
-/** So far into the six days the seven take over. */
+const DAYS: readonly string[] = ["The first block, and one a minute from then on, as thankful_for_today planned it.", "", "", "", "", "BitMonero becomes Monero. The community rejects the founder’s changes, and by the end of the month seven others have taken over."];
+/** So far into the six days the coin gets its new name. */
 const TURN = 0.86;
 
 /** One day in 360 grains, 24 to a row. */
@@ -86,7 +86,7 @@ export default function Origin() {
           <div className="sh">
             <div>
               <h2 className="t">Six days <em>in April</em></h2>
-              <p>One grain is four blocks, at the planned one a minute <span className="chip model">Model</span>. The coin was announced on 9 April 2014 and its first block was made on the 18th.</p>
+              <p>thankful_for_today took Bytecoin’s open code and started a new coin with it, BitMonero. It was announced on 9 April 2014, and its first block was made on the 18th. One grain is four blocks, at the planned one a minute <span className="chip model">Model</span>, and amber since the coin has its new name.</p>
             </div>
             <p className="src">
               <span data-fact="announced"><time dateTime={FACTS.announced.day}>9 April 2014</time>: <Links of={FACTS.announced.links} /></span><br />
@@ -103,7 +103,10 @@ export default function Origin() {
               <h2 className="t">The seven <em>who took over</em></h2>
               <p>Two of them used their own name. The others never had to give one.</p>
             </div>
-            <p className="src" data-fact="seven"><time dateTime={FACTS.seven.day}>5 January 2015</time>: <Links of={FACTS.seven.links} /></p>
+            <p className="src">
+              <span data-fact="seven"><time dateTime={FACTS.seven.day}>5 January 2015</time>: <Links of={FACTS.seven.links} /></span><br />
+              <span data-fact="left"><time dateTime={FACTS.left.day}>10 February 2016</time>: <Links of={FACTS.left.links} /></span>
+            </p>
           </div>
           <ul className="seven">{SEVEN.map(([handle, name]) => <li key={handle}><i aria-hidden="true" /><b>{handle}</b><p>{name ?? "only a name on a screen"}</p></li>)}</ul>
         </section>
@@ -111,7 +114,7 @@ export default function Origin() {
         <section className="b two2">
           <div>
             <h2 className="t">The paper <em>came first</em></h2>
-            <p className="mut lead">The idea is older than the coin. Its author signed as Nicolas van Saberhagen, and nobody has found out who that is.</p>
+            <p className="mut lead">The idea is older than the coin. Its author signed as Nicolas van Saberhagen.</p>
           </div>
           <ul className="agst">
             <li data-fact="first"><b><time dateTime={FACTS.first.day}>12 December 2012</time></b><p>The date on the first CryptoNote paper: payments that can’t be linked to each other or traced back.</p><p className="src"><Links of={FACTS.first.links} /></p></li>
@@ -145,7 +148,7 @@ export default function Origin() {
         <section className="b two2">
           <div>
             <h2 className="t">Nobody <em>owns it</em></h2>
-            <p className="mut lead">There is no company, no token sale and no share of the blocks for the makers.</p>
+            <p className="mut lead">There is no company, nothing was mined in advance, and no share of the blocks goes to the makers.</p>
             <p className="src" data-fact="company"><Links of={FACTS.company.links} /></p>
           </div>
           <ul className="agst">

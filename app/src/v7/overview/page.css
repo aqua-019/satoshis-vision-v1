@@ -7,7 +7,8 @@
 .p-overview .who { left: 28px; top: 468px; width: 236px; }
 .p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }
 .p-overview .whom { right: 28px; top: 70px; width: 240px; --pin: #6FE8C4; }
-.p-overview .say { text-transform: none; letter-spacing: .02em; }
+/* over the picture the lower ink would fall under 4.5 to 1 in places */
+.p-overview .say { text-transform: none; letter-spacing: .02em; color: var(--mut); }
 .p-overview .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-overview .chip { height: 20px; padding: 0 7px; margin-left: 9px; vertical-align: 2px; }
 
@@ -16,6 +17,7 @@
 .p-overview .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
 .p-overview .lead { margin: 14px 0 0; max-width: 46ch; }
 .p-overview .open { margin-top: 22px; }
+.p-overview .byhand { margin-top: 18px; overflow-wrap: anywhere; }
 .p-overview .rec { margin: 0; padding: 22px 31px 24px; border-radius: 17px; background: #0F0E13; box-shadow: inset 0 0 0 1px rgba(var(--ink), .16); }
 .p-overview .rec > div { display: grid; grid-template-columns: 144px minmax(0, 1fr); align-items: center; min-height: 45px; border-top: 1px solid rgba(var(--ink), .09); }
 .p-overview .rec > div:first-child { border-top: 0; }
@@ -43,7 +45,8 @@
 .p-overview .years { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); }
 .p-overview .years li { position: relative; display: grid; grid-template-rows: 324px auto auto; align-items: end; }
 .p-overview .years li:nth-child(n + 9) { --hue: #FFC46B; }
-.p-overview .grains { width: 100%; max-width: 86.4px; height: calc(var(--up) * 10px); }
+/* a year without a grain is as high as nothing, and the empty canvas in it must not lie over the lines below */
+.p-overview .grains { width: 100%; max-width: 86.4px; height: calc(var(--up) * 10px); overflow: hidden; }
 .p-overview .grains:empty { --k: calc(100% * (mod(var(--n) - 1, 9) + 1) / 9); background: radial-gradient(circle closest-side, var(--hue) 77%, transparent 84%) 0 100% / 11.111% 10px; clip-path: polygon(0 100%, 100% 100%, 100% 10px, var(--k) 10px, var(--k) 0, 0 0); }
 .p-overview .years b { max-width: 86.4px; border-top: 1px solid rgba(var(--ink), .25); padding-top: 8px; font: 500 15px/1.3 var(--sans); }
 .p-overview .years span { font: 500 12.5px/1.5 var(--mono); color: var(--mut); }
@@ -59,6 +62,8 @@
 .p-overview .chapters a:hover b { color: var(--c); }
 
 @media (max-width: 900px) {
+  /* the buttons stand on the first screen, above the bar at its foot */
+  .p-overview .stage .dock { padding-top: clamp(170px, 100svh - var(--head, 91px) - 398px, 46svh); }
   /* so wide that it takes as many lines in the font that stands in for its own */
   .p-overview .lede { max-width: 20.6em; }
   .p-overview .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }

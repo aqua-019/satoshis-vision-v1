@@ -7,8 +7,8 @@ import type { Fact } from "../overview/facts";
 const PROJECT = "https://www.getmonero.org/", PEDIA = `${PROJECT}resources/moneropedia/`, UPGRADE = `${PROJECT}2022/04/20/network-upgrade-july-2022.html`;
 
 export const FACTS = {
-  /** 0.3 XMR a minute for good. Moneropedia says end of May 2022; by the formula it was block 2,641,623, of 9 June. */
-  rule: { day: "2022-06-09", links: [["the rule in the code", "https://github.com/monero-project/monero/blob/master/src/cryptonote_config.h"], ["why it is there", `${PEDIA}tail-emission.html`]] },
+  /** 0.3 XMR a minute for good. Moneropedia says end of May 2022, the news of the day names block 2,641,623. */
+  rule: { day: "2022-06-09", links: [["the code", "https://github.com/monero-project/monero/blob/master/src/cryptonote_config.h"], ["why it is there", `${PEDIA}tail-emission.html`], ["the news of its first day", "https://monero.observer/monero-enters-tail-emission-era/"]] },
   /** From 11 to 16. */
   ring: { day: "2022-08-13", links: [["the upgrade", UPGRADE], ["ring signatures", `${PEDIA}ringsignatures.html`]] },
   address: { day: "2026-12-26", links: [["stealth addresses", `${PEDIA}stealthaddress.html`]] },
