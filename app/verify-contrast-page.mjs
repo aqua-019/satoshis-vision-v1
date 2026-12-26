@@ -8,10 +8,14 @@
    pixels of that picture, one em of the text after the other. The worst em is the text's contrast.
 
      · the size is the computed one times whatever scales it, a drawing's own scale among them
-     · the ink is the computed colour times every opacity from the text up to the page
+     · the ink is the computed colour times every opacity from the text up to the page, and where a style
+       sheet makes that go up and down, as it is at its faintest. A mark that blinks, a dot and no word,
+       counts as it is in between
      · a text on a <canvas> is noted when it is drawn, and not drawn, so it has a clean picture too
      · a text's glow is taken away with it: it belongs to the text and not to what is behind it
-     · a filter, a mask or a blend changes the ink in a way that is not worked out here: `odd` says so
+     · a filter, a mask, a blend, or a colour that a style sheet moves, changes the ink in a way that is not
+       worked out here: `odd` says so
+     · a text that takes room and is not to be seen is told by its name: `unseen`
 
    Every /api/* answer is a fixture, so a run says the same thing twice. All ids, prices and pools are
    made up. */
@@ -21,7 +25,7 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { inflate } from 'node:zlib';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
-import { T0, handler, id, world } from './verify-mm-page.mjs';
+import { H, T0, coinbaseOf, handler, id, poolTx, txIn, world } from './verify-mm-page.mjs';
 import { R, ROUTES } from './scripts/routes.mjs';
 import { IA } from './src/nav/ia.ts';
 
@@ -29,11 +33,13 @@ import { IA } from './src/nav/ia.ts';
 
 /** An address that no page has. */
 export const NOWHERE = '/no-such-page';
+/** The page of a transaction: of one in the pool, one in a block, a block's own, and one that nobody knows. */
+export const TXS = [id(1), id(0x777), coinbaseOf(H - 1), 'f'.repeat(64)].map((x) => `${R.LIVE_MEMPOOL}/tx/${x}`);
 /** Every address of the site, from the lists that the site itself is made from: the routes, and what the menu
     leads to, which has each tab, simulator and protocol page. One transaction, and three addresses that lead nowhere. */
 export function addresses() {
   const menu = IA.flatMap((s) => s.cols.flatMap((c) => c.items.map((i) => i.p)));
-  return [...new Set([...ROUTES, ...menu.map((p) => p.split('#')[0]), `${R.LIVE_MEMPOOL}/tx/${id(1)}`, `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
+  return [...new Set([...ROUTES, ...menu.map((p) => p.split('#')[0]), TXS[0], `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
 }
 
 /** The paths of App.tsx's own table that none of the addresses opens: a page may be in the router and in no list. */
@@ -120,9 +126,16 @@ const nodes = await (async () => {
   return { ...body, at: iso(NOW), sampledAt: iso(NOW - HOUR) };
 })();
 
+/** How hard the blocks of the last hour were. */
+const difficulty = { ok: true, range: '1h', window_seconds: 3_600, target_seconds: 120, tip: H, points: walk(30, 120_000, 5.9e11).map(([t, difficulty], i) => ({ height: H - 29 + i, timestamp: Math.round(t / 1000), difficulty: Math.round(difficulty) })) };
+
+/** What a page asked for and no answer here was made for: it was told nothing, so what it says of it was not seen. */
+export const UNANSWERED = new Set();
+const FEEDS = /^\/api\/(?:xmr\/(?:tip|network|blocks|fees|mempool|mempool\/queue|(?:tx|block|decoys)\/.+)|coingecko\?.*path=simple(?:%2F|\/)price|feeds\?.*src=(?:blockrecord|blockfees|blockattr|poolrecord|chainrecord))/;
+
 /** Every feed of the site. As long as `failed()` says so, none of them answers. */
 export function feeds(failed = () => false) {
-  const mempool = handler(world({ long: 100, answer: { receive_time_source: 'first_seen' } }));
+  const mempool = handler(world({ long: 100, answer: { receive_time_source: 'first_seen' }, known: { [`tx/${id(1)}`]: poolTx(1), [`tx/${id(0x777)}`]: txIn(id(0x777), H - 3) } }));
   return (route) => {
     const u = new URL(route.request().url()), p = u.pathname, q = u.searchParams;
     const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }).catch(() => {});
@@ -131,11 +144,14 @@ export function feeds(failed = () => false) {
     if (p === '/api/nodes') return json(nodes);
     if (p === '/api/status') return json(STATUS_FIXTURE);
     if (p === '/api/releases') return json(ledger);
+    if (p === '/api/xmr/network/difficulty') return json(difficulty);
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
     if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
     const cg = p === '/api/coingecko' ? coingecko(q) : null;
-    return cg ? json(cg) : mempool(route);
+    if (cg) return json(cg);
+    if (!FEEDS.test(p + u.search)) UNANSWERED.add(p + u.search);
+    return mempool(route);
   };
 }
 
@@ -151,13 +167,19 @@ const BEFORE = () => {
   // what a simulator leaves to chance comes out the same each time
   let last = 1;
   Math.random = () => (last = (last * 48_271) % 2_147_483_647) / 2_147_483_647;
+  // the script keeps to the wish for less motion that it began with: `stir` lets the style sheets alone hear of another
+  const ask = window.matchMedia.bind(window), calm = ask('(prefers-reduced-motion: reduce)').matches;
+  window.matchMedia = (q) => (/prefers-reduced-motion/.test(q) ? { media: q, matches: /no-preference/.test(q) !== calm, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : ask(q));
   // another theme or page is there at once, as in a browser that knows no view transitions
   delete Document.prototype.startViewTransition;
   // for a picture of all of it the window is as large as the page: what watches the window hears of it afterwards, if it
-  // still watches
-  const Watch = IntersectionObserver;
+  // still watches. And it hears that all is in sight: some charts are only drawn once a reader has got to them
+  const Watch = IntersectionObserver, inSight = (e) => {
+    const box = e.boundingClientRect;
+    return e.isIntersecting || !box.width || !box.height ? e : { target: e.target, time: e.time, rootBounds: e.rootBounds, boundingClientRect: box, intersectionRect: box, intersectionRatio: 1, isIntersecting: true };
+  };
   window.IntersectionObserver = class extends Watch {
-    constructor(tell, how) { super((list, me) => { if (w.held) w.held.push(() => me.done || tell(list, me)); else tell(list, me); }, how); }
+    constructor(tell, how) { super((got, me) => { const list = got.map(inSight); if (w.held) w.held.push(() => me.done || tell(list, me)); else tell(list, me); }, how); }
     observe(e) { this.done = false; super.observe(e); }
     disconnect() { this.done = true; super.disconnect(); }
   };
@@ -243,13 +265,39 @@ export const IN_PAGE = () => {
     return Boolean(last?.parentElement.querySelector('feGaussianBlur')) && ![last, ...last.children].some((e) => [e.getAttribute('in'), e.getAttribute('in2')].includes('SourceGraphic') && e.tagName !== 'feGaussianBlur');
   };
 
+  /** The style sheets' animations: what runs once goes to its end, and what runs on to the step at which its element is
+      faintest. How faint and how small that is comes back, and whether it changes something else too. */
+  const WORKED_OUT = /^(?:offset|computedOffset|easing|composite|opacity|transform|scale|translate|rotate|boxShadow|textShadow|strokeDash\w+|backgroundPosition\w*)$/;
+  const settled = (a) => {
+    const f = a.effect, cs = getComputedStyle(f.target, f.pseudoElement), { iterations, duration, delay } = f.getTiming();
+    const now = () => { const m = new DOMMatrix(cs.transform === 'none' ? '' : cs.transform), k = cs.scale === 'none' ? [1] : cs.scale.split(' ').map(Number); return { op: parseFloat(cs.opacity), k: Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) * Math.min(...k), at: a.currentTime }; };
+    if (iterations !== Infinity) { a.finish(); return now(); }
+    a.pause();
+    const steps = Array.from({ length: 13 }, (_, i) => { a.currentTime = delay + (duration * i) / 12; return now(); }), low = steps.reduce((x, y) => (y.op * y.k < x.op * x.k ? y : x));
+    a.currentTime = low.at;
+    return { ...low, odd: f.getKeyframes().some((k) => !Object.keys(k).every((p) => WORKED_OUT.test(p))) };
+  };
+  const moving = () => document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect?.target && a.timeline instanceof DocumentTimeline);
+  /** What the style sheets move on a page whose script stands still, by element: read while they are told that motion is welcome. */
+  let stirs = new Map();
+  w.stir = () => {
+    stirs = new Map();
+    for (const a of moving()) {
+      const e = a.effect.target, side = a.effect.pseudoElement ?? '', got = settled(a), all = stirs.get(e) ?? stirs.set(e, {}).get(e), was = all[side];
+      all[side] = was ? { op: Math.min(was.op, got.op), k: Math.min(was.k, got.k), odd: was.odd || got.odd } : got;
+    }
+  };
+
   /** What an element does to all that stands in it: its opacity, its scale, how it cuts, and what leaves its ink unknown. */
   let known = new Map();
+  /** A control that cannot be used right now, and not whatever says so of itself. */
+  const OFF = ':is(button, input, select, textarea):disabled, :is(a, button, input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"])[aria-disabled="true"]';
   const about = (el) => {
-    if (!el || el === document.documentElement) return { op: 1, sx: 1, sy: 1, clips: [], off: false, odd: '' };
+    if (!el || el === document.documentElement) return { op: 1, sx: 1, sy: 1, clips: [], low: 1, k: 1, off: false, odd: '' };
     if (known.has(el)) return known.get(el);
-    const up = about(el.parentElement), cs = getComputedStyle(el);
-    const out = { op: up.op * parseFloat(cs.opacity), sx: up.sx, sy: up.sy, clips: up.clips, off: up.off || el.hasAttribute('disabled') || el.getAttribute('aria-disabled') === 'true', odd: up.odd || (changes(cs.filter) ? 'filtered' : cs.maskImage !== 'none' ? 'masked' : cs.mixBlendMode !== 'normal' ? 'blended' : '') };
+    const up = about(el.parentElement), cs = getComputedStyle(el), own = parseFloat(cs.opacity), low = stirs.get(el)?.[''], k = Math.min(1, low?.k ?? 1);
+    const out = { op: up.op * own, low: up.low * Math.min(own, low?.op ?? own), k: up.k * k, sx: up.sx, sy: up.sy, clips: up.clips, off: up.off || el.matches(OFF),
+      odd: up.odd || (low?.odd ? 'moved' : changes(cs.filter) ? 'filtered' : cs.maskImage !== 'none' ? 'masked' : cs.mixBlendMode !== 'normal' ? 'blended' : '') };
     if (cs.scale !== 'none') { const [x, y = x] = cs.scale.split(' ').map(Number); out.sx *= x; out.sy *= y; }
     if (cs.transform !== 'none' && !(el instanceof SVGElement && el.ownerSVGElement)) {
       const m = new DOMMatrix(cs.transform);
@@ -258,7 +306,8 @@ export const IN_PAGE = () => {
     const inSvg = el instanceof SVGElement && el.ownerSVGElement;
     const cut = !inSvg && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible');
     const inset = cs.clipPath !== 'none' && /^inset\((\d+)%/.exec(cs.clipPath);
-    if (cut || inset) out.clips = [...up.clips, { el, gone: Boolean(inset && +inset[1] >= 50), x: cs.overflowX, y: cs.overflowY }];
+    // cut to nothing, it is there for screen readers alone
+    if (cut || inset) out.clips = [...up.clips, { el, gone: Boolean((inset && +inset[1] >= 50) || (cut && el.offsetWidth === 1 && el.offsetHeight === 1)), x: cs.overflowX, y: cs.overflowY }];
     known.set(el, out);
     return out;
   };
@@ -272,24 +321,24 @@ export const IN_PAGE = () => {
     });
   };
 
-  /** Where the parts of a text stand on the page, less what is cut away. `by`: the box that has to be scrolled to show the rest. */
+  /** Where the parts of a text stand on the page, less what is cut away. `by`: the boxes that have to be scrolled to show the rest. */
   const shown = (rects, a) => {
     const boxes = [], de = document.documentElement, wide = Math.max(de.scrollWidth, innerWidth) - scrollX, high = Math.max(de.scrollHeight, innerHeight) - scrollY;
-    let by = null;
+    const by = new Set();
     for (const r of rects) {
       if (r.width < 1 || r.height < 1) continue;
       let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = Math.min(r.right, wide), b = Math.min(r.bottom, high);
       for (let i = a.clips.length - 1; i >= 0; i--) {
         const c = a.clips[i];
-        if (c.gone) return { boxes: [], by: null };
+        if (c.gone) return { boxes: [], by: [], gone: true };
         const q = c.el.getBoundingClientRect(), cut = [l, t, ri, b];
         if (c.x !== 'visible') { l = Math.max(l, q.left + c.el.clientLeft); ri = Math.min(ri, q.right); }
         if (c.y !== 'visible') { t = Math.max(t, q.top + c.el.clientTop); b = Math.min(b, q.bottom); }
-        if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by ??= c.el;
+        if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by.add(c.el);
       }
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
-    return { boxes, by: by && !lost(by) ? by : null };
+    return { boxes, by: [...by].filter((e) => !lost(e)) };
   };
 
   const range = document.createRange();
@@ -308,8 +357,10 @@ export const IN_PAGE = () => {
     }
     for (const el of [root, ...root.querySelectorAll('*')]) {
       if (el instanceof SVGElement || SKIP.has(el.tagName)) continue;
-      for (const side of ['::before', '::after']) {
-        const c = getComputedStyle(el, side).content;
+      for (const side of ['::before', '::after', '::marker']) {
+        const own = getComputedStyle(el), mark = getComputedStyle(el, side), item = side === '::marker';
+        if (item ? own.display !== 'list-item' : mark.display === 'none' || mark.visibility !== 'visible') continue;
+        const c = item && mark.content === 'normal' ? own.listStyleType : mark.content;
         if (!c || c === 'none' || c === 'normal' || c === '""') continue;
         const text = say(c.replace(/^"|"$/g, '').replace(/"\s*"/g, ''));
         if (!text || text.startsWith('url(')) continue;
@@ -334,11 +385,11 @@ export const IN_PAGE = () => {
 
   /** The size on the screen, the weight and the ink of a text. */
   const look = (t) => {
-    const a = about(t.el);
+    const a = about(t.el), word = /[\p{L}\p{N}]/u.test(t.text), op = word ? a.low : a.op, blinks = a.low < a.op || a.k < 1 ? (word ? 'word' : 'mark') : '';
     if (t.kind === 'canvas') {
       const q = t.el.getBoundingClientRect(), m = t.d.m, k = Math.min((Math.hypot(m.a, m.b) * q.width) / t.el.width, (Math.hypot(m.c, m.d) * q.height) / t.el.height);
       const f = /(?:^|\s)(\d{3}|bold)?\s*([\d.]+)px/.exec(t.d.font), ink = rgba(t.d.ink);
-      return { fs: +f[2] * k, bold: f[1] === 'bold' || +f[1] >= 700, ink: [ink[0], ink[1], ink[2], ink[3] * t.d.alpha * a.op], off: a.off };
+      return { fs: +f[2] * k * a.k, bold: f[1] === 'bold' || +f[1] >= 700, ink: [ink[0], ink[1], ink[2], ink[3] * t.d.alpha * op], off: a.off, blinks };
     }
     const cs = getComputedStyle(t.el, t.kind.startsWith('::') ? t.kind : t.kind === 'placeholder' ? '::placeholder' : null);
     const bold = +cs.fontWeight >= 700;
@@ -346,12 +397,12 @@ export const IN_PAGE = () => {
       const m = t.el.getScreenCTM?.();
       const k = m ? Math.min(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)) : 1;
       const line = cs.fill === 'none', ink = rgba(line ? cs.stroke : cs.fill), o = parseFloat(line ? cs.strokeOpacity : cs.fillOpacity);
-      return { fs: parseFloat(cs.fontSize) * k, bold, ink: [ink[0], ink[1], ink[2], ink[3] * o * a.op], off: a.off };
+      return { fs: parseFloat(cs.fontSize) * k * a.k, bold, ink: [ink[0], ink[1], ink[2], ink[3] * o * op], off: a.off, blinks };
     }
-    const mark = t.kind.startsWith('::'), own = (mark || t.kind === 'placeholder' ? parseFloat(cs.opacity) : 1) * a.op;
+    const mark = t.kind.startsWith('::'), low = stirs.get(t.el)?.[t.kind], full = mark || t.kind === 'placeholder' ? parseFloat(cs.opacity) : 1, own = (word ? Math.min(full, low?.op ?? full) : full) * op;
     const ink = rgba(cs.color), on = rgba(cs.backgroundColor);
     // where in its box a mark stands is not known, so a ground of its own is not looked for in the picture
-    return { fs: parseFloat(cs.fontSize) * Math.min(a.sx, a.sy) * (t.el.currentCSSZoom ?? 1), bold, ink: [ink[0], ink[1], ink[2], ink[3] * own], ...(mark && on[3] > 0 && { on: [on[0], on[1], on[2], on[3] * own] }), off: a.off || t.el.matches(':disabled') };
+    return { fs: parseFloat(cs.fontSize) * Math.min(a.sx, a.sy) * a.k * (t.el.currentCSSZoom ?? 1), bold, ink: [ink[0], ink[1], ink[2], ink[3] * own], ...(mark && on[3] > 0 && { on: [on[0], on[1], on[2], on[3] * own] }), off: a.off, blinks: blinks || (low?.op < full ? (word ? 'word' : 'mark') : '') };
   };
 
   /** Does the head of the panel say it too, what a decoration in that panel says? As a text of its own: a sentence
@@ -363,7 +414,7 @@ export const IN_PAGE = () => {
     return false;
   };
 
-  let turns = [], left = [], undo = [], stuck = [], through = new Set(), spot = new Map(), within;
+  let turns = [], left = [], undo = [], stuck = [], through = new Set(), spot = new Map(), held = [], within;
   const styled = (e, set) => {
     const was = e.getAttribute('style');
     undo.push(() => (was === null ? e.removeAttribute('style') : e.setAttribute('style', was)));
@@ -384,8 +435,15 @@ export const IN_PAGE = () => {
     const all = [...document.body.querySelectorAll('*')], fixed = all.filter((e) => getComputedStyle(e).position === 'fixed');
     // what sticks to an edge of the window as the page goes by stands in its own place
     for (const e of all) if (getComputedStyle(e).position === 'sticky') { styled(e, { position: 'relative', inset: 'auto' }); stuck.push(e); }
-    // a box that scrolls up and down is opened to its full length
-    for (const e of all) if (e.clientHeight && e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY) && ![...fixed, ...stuck].some((b) => b.contains(e))) styled(e, { 'max-height': 'none', height: 'auto' });
+    // a box that scrolls up and down is opened to its full length: paged through, a long list needs a picture for each
+    // step. What it now runs out of grows with it: the next box may cut it off, or be the ground that its texts stand on
+    const free = { 'max-height': 'none', height: 'auto', flex: 'none' }, cuts = (e) => e.clientHeight && e.scrollHeight > e.clientHeight + 1;
+    for (const e of all) if (cuts(e) && /auto|scroll/.test(getComputedStyle(e).overflowY) && !fixed.some((b) => b.contains(e))) {
+      const around = [];
+      for (let b = e.parentElement; b !== document.body; b = b.parentElement) if (!cuts(b)) around.push(b);
+      styled(e, free);
+      for (const b of around) if (cuts(b)) styled(b, free);
+    }
     return true;
   };
   const back = () => { for (const e of document.querySelectorAll('[data-text-aside]')) e.removeAttribute('data-text-aside'); };
@@ -404,23 +462,35 @@ export const IN_PAGE = () => {
     return on >= 0 && (at < 0 || on < at);
   };
 
+  /** In a part that is folded away a text has its place only for a script that asks. */
+  const folded = (el) => el.closest('details:not([open])') && !(getComputedStyle(el).display === 'contents' ? el.parentElement : el).checkVisibility();
+  /** What makes this invisible: the outermost of all that do. */
+  const darkened = (el) => {
+    let by = el;
+    for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.visibility !== 'visible' || cs.opacity < 0.01) by = e; }
+    const veil = by.matches('.sk-body') && by.parentElement.querySelector(':scope > .sk-veil');
+    return veil && getComputedStyle(veil).opacity === '1' ? 'a skeleton' : nameOf(by);
+  };
+
   /** What can be seen now of the texts that are on the list. Those stay on it that a box has to be scrolled for. */
   const take = () => {
     known = new Map();
     const out = [], rest = [], unseen = [];
     for (const t of left) {
-      const pass = (why) => { if (!t.seen) unseen.push({ why, text: t.text.slice(0, 60), at: nameOf(t.el) }); };
+      const pass = (why, by) => { if (!t.seen) unseen.push({ why, text: t.text.slice(0, 60), at: nameOf(t.el), ...(by && { by }) }); };
       if (!t.el.isConnected) { pass('gone'); continue; }
-      const a = about(t.el), rects = getComputedStyle(t.el).visibility === 'visible' && a.op >= 0.01 ? t.rects() : [];
-      if (!rects.some((r) => r.width >= 1 && r.height >= 1)) { pass('not shown'); continue; }
-      const { boxes, by } = shown(rects, a);
+      const a = about(t.el), rects = t.rects();
+      if (!rects.some((r) => r.width >= 1 && r.height >= 1) || folded(t.el)) { pass('not shown'); continue; }
+      // it has its place, and nobody sees it
+      if (getComputedStyle(t.el).visibility !== 'visible' || a.op < 0.01) { pass('invisible', darkened(t.el)); continue; }
+      const { boxes, by, gone } = shown(rects, a);
       if (boxes.length) {
         const l = look(t);
         if (l.ink[3] < 0.01) { pass('no ink'); continue; }
         t.seen = true;
-        out.push({ id: t.id, kind: t.kind, text: t.text.slice(0, 80), at: nameOf(t.el), ...l, odd: a.odd, ...(t.el.closest('[data-decorative]') && { decor: true, again: again(t) }), ...(t.el.closest('[data-past]') && { past: true }), boxes: boxes.slice(0, 60).map(([x, y, r, b]) => [x + scrollX, y + scrollY, r + scrollX, b + scrollY]), whole: t.kind.startsWith('::') || t.kind === 'value' || t.kind === 'placeholder' });
+        out.push({ id: t.id, kind: t.kind, text: t.text.slice(0, 80), at: nameOf(t.el), ...l, odd: a.odd, ...(t.el.closest('[data-decorative]') && { decor: true, again: again(t) }), boxes: boxes.slice(0, 60).map(([x, y, r, b]) => [x + scrollX, y + scrollY, r + scrollX, b + scrollY]), whole: t.kind.startsWith('::') || t.kind === 'value' || t.kind === 'placeholder' });
       }
-      if (by) rest.push(Object.assign(t, { by })); else if (!t.seen) pass('cut away');
+      if (by.length) rest.push(Object.assign(t, { by })); else if (!t.seen) pass(gone ? 'for screen readers' : 'cut away');
     }
     left = rest;
     return { out, unseen };
@@ -430,8 +500,9 @@ export const IN_PAGE = () => {
       moved they begin again. False when each has been through. */
   const further = () => {
     const moved = [], deep = (e) => { let n = 0; for (let p = e; p; p = p.parentElement) n++; return n; };
-    for (const e of [...new Set(left.map((t) => t.by))].sort((a, b) => deep(b) - deep(a))) {
-      if (through.has(e) || moved.some((o) => e.contains(o))) continue;
+    for (const e of [...new Set(left.flatMap((t) => t.by))].sort((a, b) => deep(b) - deep(a))) {
+      // one that is out of sight waits for the box around it
+      if (through.has(e) || moved.some((o) => e.contains(o)) || !shown([e.getBoundingClientRect()], about(e.parentElement)).boxes.length) continue;
       const cs = getComputedStyle(e), room = (o, all, own) => (/auto|scroll/.test(o) ? all - own : 0);
       const [x, y] = spot.get(e) ?? [0, 0], wide = room(cs.overflowX, e.scrollWidth, e.clientWidth), high = room(cs.overflowY, e.scrollHeight, e.clientHeight);
       const next = x < wide - 1 ? [Math.min(wide, x + e.clientWidth - 24), y] : y < high - 1 ? [0, Math.min(high, y + e.clientHeight - 40)] : null;
@@ -464,13 +535,16 @@ export const IN_PAGE = () => {
     if (n === 0) {
       const all0 = sel ? [...document.querySelectorAll(sel)] : [document.body], roots = all0.filter((r) => !all0.some((o) => o !== r && o.contains(r)));
       if (!roots.length) return { none: true };
+      for (const a of (held = moving())) settled(a);
       moved = w.lay(open);
       if (!sel) { moved ||= scrollY > 0; scrollTo({ top: 0, behavior: 'instant' }); }
       spot = new Map();
       await settle(moved);
-      // one that lies behind the page is part of its ground
-      const bars = [...document.body.querySelectorAll('*')].filter((e) => { const cs = getComputedStyle(e); return stuck.includes(e) || (/fixed|sticky/.test(cs.position) && !(cs.zIndex < 0)); });
-      const all = roots.flatMap(texts).map((t, id) => Object.assign(t, { id })), on = open ? [] : all.filter((t) => bars.some((e) => e.contains(t.el)));
+      const all = roots.flatMap(texts).map((t, id) => Object.assign(t, { id })), at = stuck.length ? all.map((t) => [t.el, t.rects()]) : [];
+      // what sticks may lie over something in its own place too. One that lies behind the page is part of its ground
+      const lies = (e) => { const q = e.getBoundingClientRect(); return at.some(([el, rects]) => !e.contains(el) && rects.some((r) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1)); };
+      const bars = [...document.body.querySelectorAll('*')].filter((e) => { const cs = getComputedStyle(e); return (/fixed|sticky/.test(cs.position) || (stuck.includes(e) && lies(e))) && !(cs.zIndex < 0); });
+      const on = open ? [] : all.filter((t) => bars.some((e) => e.contains(t.el)));
       turns = [{ list: on, aside: [] }, { list: all.filter((t) => !on.includes(t)), aside: open ? bars.filter((e) => !roots.some((r) => r.contains(e) || e.contains(r)) && roots.some((r) => over(e, r))) : bars }];
       within = (e) => !open || roots.some((r) => r.contains(e));
       moved = false;
@@ -495,8 +569,8 @@ export const IN_PAGE = () => {
     }
   };
 
-  /** The last picture has been taken: what was put aside for it is there again. */
-  w.done = () => { back(); w.tell(); };
+  /** The last picture has been taken: what was put aside for it is there again, and moves on. */
+  w.done = () => { back(); w.tell(); for (const a of held) if (a.playState === 'paused') a.play(); };
 
   /** The page has begun, nothing of it is loading, and it has said the same for some frames with nothing left to do:
       three while it loads, and two when only its look has changed. */
@@ -527,9 +601,10 @@ export const IN_PAGE = () => {
     const button = document.querySelector('[data-testid="design-panel-trigger"]');
     if ((de.dataset.theme ?? 'classic') === name) return name;
     if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    const at = ['classic', 'phosphor', 'indigo'].indexOf(name);
-    const radio = await until(() => document.querySelectorAll('[data-testid="theme-toggle"] input')[at], 'the design panel');
-    radio.click();
+    const says = (l) => l.textContent.trim().toLowerCase(), all = () => [...document.querySelectorAll('[data-testid="theme-toggle"] label')];
+    const label = await until(() => all().find((l) => says(l) === name), 'the design panel');
+    w.themes = all().map(says);
+    label.click();
     await until(() => de.dataset.theme === name, `the theme ${name}`);
     if (stay) return name;
     // by its button: the Escape key would close whatever else is open
@@ -620,7 +695,7 @@ export async function openContext(browser, width, { failed = false, height = wid
   const phone = width < 700, ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, reducedMotion: motion ? 'no-preference' : 'reduce' });
   if (!coldBoot) await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
   await ctx.addInitScript(BEFORE);
-  const p = { ctx, failed, width, height };
+  const p = { ctx, failed, motion, width, height };
   await ctx.route('**/api/**', feeds(() => p.failed));
   const page = await ctx.newPage(), open = new Set(), asked = { n: 0 };
   page.on('request', (r) => { asked.n++; open.add(r); });
@@ -659,10 +734,19 @@ export async function rest({ page, open, asked }, frames) {
   throw new Error(`the page asks without an end: ${[...open].map((r) => r.url()).join(' ').slice(0, 200)}`);
 }
 
+/** How faint does it get, what the style sheets move on this page? For a moment they are told that motion is welcome. */
+export async function stir({ page, motion }) {
+  if (motion) return;
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => window.__text.stir());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+}
+
 export async function visit(p, base, address) {
   await p.page.goto(base + address, { waitUntil: 'domcontentloaded' });
   await p.page.evaluate(IN_PAGE);
   await rest(p, 3);
+  await stir(p);
 }
 
 /** No feed answers any more, and every part of the page has noticed. Its clock has to be `held`. */
@@ -671,6 +755,7 @@ export async function fail(p) {
   // a step is longer than any wait between two questions, and each tier asks three times
   for (let i = 0; i < 4; i++) { await p.page.clock.fastForward(200_000); await rest(p, 3); }
   await p.page.waitForSelector('.degraded-banner[data-kind="degraded"]');
+  await stir(p);
 }
 
 /** As much of a page as goes into one picture. */

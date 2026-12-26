@@ -17,14 +17,16 @@
      §8 the inks     on their ground, and the steps between them
      §9 the flip     another theme on a phone, without a frame that is not dressed
 
-   A new address is in §2 by itself. A new page in the router that no list names, and a new file that opens
-   something without being named in §3, turn §1 red.
+   A new address is in §2 by itself. A new page in the router that no list names, a new theme, and one more
+   place in the code that opens something without being known to §3, turn §1 red.
 
    WHAT IT DOES NOT SEE: a text that lies over another one, runs out of its box, or has a bar over it
    wherever the page stands; a veil that a text shows through; letters that are part of a picture (the
-   cold boot's falling ones are copied from one); a simulator between its moments; what only comes when a
-   control inside a page is used; the widths between the two. Of all these verify-legibility holds the
-   sizes, rule by rule, and nothing holds the contrast. */
+   cold boot's falling ones are copied from one); a simulator between its moments; what a script fades
+   outside of the simulators; what only comes when a control inside a page is used, and the ink of one that
+   has the pointer or the focus; an answer of a feed that its fixture does not give; a page without its
+   script; any other width. Where such a text is styled in px, verify-legibility holds its size, rule by
+   rule. Nothing holds its contrast. */
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -39,15 +41,20 @@ const add = (part, width, theme, at, m) => rows.push({ part, width, theme, at, .
 
 /* ── the exceptions ────────────────────────────────────────────────────── */
 
-/** What may be fainter, and why. Nothing may be smaller. The measure knows a third one: a control that cannot be
-    used right now has to reach 3 to 1. */
+/** What may be fainter, and why. Nothing may be smaller. The measure knows two more: a control that cannot be used
+    right now has to reach 3 to 1, and a mark that blinks 4.5 to 1 only in between. */
 const EXCUSED = [
-  { name: 'the Updates page fades the dates that have passed', why: 'its sheet belongs to XMRIRISH-20261225-48, which is told of it',
-    is: (r, t) => r.at === PATH.FUTURE && t.past && t.ratio >= 2.7 },
   { name: 'STALE, written large across a chart', why: 'a watermark: the head of the same panel says it in an ink that can be read',
     is: (r, t) => t.decor && t.again && t.text === 'STALE' && t.fs >= 24 },
 ];
 const used = new Map(EXCUSED.map((e) => [e, []]));
+/** What has its place on a page and is not to be seen there, and why. The first two are opened in §3. */
+const UNSEEN = [
+  { name: 'a link past the menu, or past a list', why: 'it shows itself when it has the focus', is: (u) => /\.(skip-link|u-skip)$/.test(u.at) },
+  { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span' },
+  { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u) => u.by === 'a skeleton' },
+  { name: 'a line of the cold boot\'s log', why: 'on a phone the first ones have rolled out of it', is: (u, r) => r.part === 'cold boot' && u.why === 'cut away' },
+];
 
 /* ── what opens ────────────────────────────────────────────────────────── */
 
@@ -64,6 +71,7 @@ const leave = ({ page }) => page.evaluate(() => document.activeElement.blur());
 const escape = async ({ page }) => { await page.keyboard.press('Escape'); await page.waitForSelector(DIALOG, { state: 'detached' }); };
 const press = (sel) => async (p, i) => P.press(p, ...await spot(p, sel, i));
 const over = (sel, fx, fy) => async (p, i) => P.point(p, ...await spot(p, sel, i, fx, fy));
+const unfold = ({ page }) => page.locator('[data-mm-insp] details').evaluateAll((all) => all.forEach((d) => { d.open = true; }));
 const ASKED = [['', '.cmdk-in input'], ['pro', '.cmdk-hit'], ['zzqx', '.cmdk-empty'], ['3700123', '.cmdk-lb[data-lookup]'], ['ab'.repeat(32), '.cmdk-lb[data-lookup]']];
 
 /** The feeds as they were in April 2011: only there do events stand so close that one mark holds several. */
@@ -77,10 +85,11 @@ const aged = async (p) => {
 };
 
 /** All that opens, by the address it is opened on. `n`: how many of it there are, or what they are: each is opened, and
-    of those that only differ in what they say and where they stand, one is measured. `from`: the files that open it. */
+    of those that only differ in what they say and where they stand, one is measured. `from`: the files that open it, and
+    in how many places of the code they do so: one more may be another thing. */
 const OPENS = [
   { at: PATH.MARKETS_THESIS, list: [
-    { name: 'menu', from: ['layout/NavTop.tsx'], w: WIDE, n: 'button.navitem', box: '#nav-dd-panel.on',
+    { name: 'menu', from: { 'layout/NavTop.tsx': 2 }, w: WIDE, n: 'button.navitem', box: '#nav-dd-panel.on',
       open: async (p, i) => {
         const label = (await p.page.locator('button.navitem').nth(i).textContent()).replace(/\d+$/, '');
         await over('button.navitem')(p, i);
@@ -88,43 +97,48 @@ const OPENS = [
         await over('#nav-dd-panel a')(p, -1);
       },
       close: async (p) => { await P.point(p, 700, 880); await p.page.waitForSelector('#nav-dd-panel.on', { state: 'hidden' }); } },
-    { name: 'note on the cycles', from: ['pages/monero/MarketsThesisTab.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
+    { name: 'note on the cycles', from: { 'pages/monero/MarketsThesisTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
   { at: PATH.LIVE_MARKETS, list: [
-    { name: 'palette', from: ['nav/CommandPalette.tsx'], n: ASKED.length, box: DIALOG, close: escape,
+    { name: 'palette', from: { 'nav/CommandPalette.tsx': 1 }, n: ASKED.length, box: DIALOG, close: escape,
       open: async (p, i) => { await press('button.nav-kbd')(p); await p.page.locator('.cmdk-in input').fill(ASKED[i][0]); await p.page.waitForSelector(ASKED[i][1]); } },
-    { name: 'design panel', from: ['design/DesignPanel.tsx'], open: press('[data-testid="design-panel-trigger"]'), box: '#design-panel-popover', close: press('[data-testid="design-panel-trigger"]') },
+    { name: 'design panel', from: { 'design/DesignPanel.tsx': 1 }, open: press('[data-testid="design-panel-trigger"]'), box: '#design-panel-popover', close: press('[data-testid="design-panel-trigger"]') },
     { name: 'skip link', open: ({ page }) => page.locator('.skip-link').focus(), box: '.skip-link:focus', close: leave },
-    { name: 'note on a candle', from: ['pages/markets/CandleCanvas.tsx'], open: over('.cc-stage', 0.45, 0.45), box: '.cc-tip:not([hidden])', close: off },
-    { name: 'note on a line', from: ['pages/markets/charts.tsx'], n: '.mk-syncbox svg', open: over('.mk-syncbox svg', 0.62, 0.4), box: '.mk-syncbox:has(svg:hover) .mk-tip:not([hidden])', close: off },
+    { name: 'note on a candle', from: { 'pages/markets/CandleCanvas.tsx': 1 }, open: over('.cc-stage', 0.45, 0.45), box: '.cc-tip:not([hidden])', close: off },
+    { name: 'note on a line', from: { 'pages/markets/charts.tsx': 4 }, n: '.mk-syncbox svg', open: over('.mk-syncbox svg', 0.62, 0.4), box: '.mk-syncbox:has(svg:hover) .mk-tip:not([hidden])', close: off },
   ] },
   { at: `${PATH.LIVE_MARKETS}?range=1Y`, before: aged, list: [
-    { name: 'note on an event', from: ['pages/markets/annotations.tsx'], w: WIDE, n: DOT, open: over(DOT), box: '.mk-ann-tip', also: '.mk-anns:not(.mk-anns-compact) .mk-ann-badge', close: off },
+    { name: 'note on an event', from: { 'pages/markets/annotations.tsx': 2 }, w: WIDE, n: DOT, open: over(DOT), box: '.mk-ann-tip', also: '.mk-anns:not(.mk-anns-compact) .mk-ann-badge', close: off },
   ] },
   { at: PATH.LIVE_NETWORK, list: [
-    { name: 'sheet of the tab bar', from: ['layout/BottomTabBar.tsx', 'layout/SectionSheet.tsx'], w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
-    { name: 'note on a chart', from: ['design/primitives.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
+    { name: 'sheet of the tab bar', from: { 'layout/BottomTabBar.tsx': 2, 'layout/SectionSheet.tsx': 1 }, w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
+    { name: 'note on a chart', from: { 'design/primitives.tsx': 2 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
   { at: PATH.LIVE_NETWORK, list: [{ name: 'offline', open: ({ ctx }) => ctx.setOffline(true), box: '.degraded-banner' }] },
   { at: PATH.LIVE_MEMPOOL, list: [
-    { name: 'note on the field', from: ['moneromempool/Field.tsx'], open: async ({ page }) => { await page.locator('[data-mm-field-open]').focus(); await page.keyboard.press('ArrowRight'); }, box: '.mm-tip:not([hidden])', close: leave },
+    { name: 'note on the field', from: { 'moneromempool/Field.tsx': 1 }, open: async ({ page }) => { await page.locator('[data-mm-field-open]').focus(); await page.keyboard.press('ArrowRight'); }, box: '.mm-tip:not([hidden])', close: leave },
     { name: 'block, with what is folded in it', box: '[data-mm-insp="block"]', close: press('[data-mm-insp] [data-mm-close]'),
-      open: async (p) => { await press('.mm-it[data-kind="mined"] button')(p); await p.page.waitForSelector('[data-mm-insp="block"] details'); await p.page.locator('[data-mm-insp="block"] details').evaluateAll((all) => all.forEach((d) => { d.open = true; })); } },
+      open: async (p) => { await press('.mm-it[data-kind="mined"] button')(p); await p.page.waitForSelector('[data-mm-insp="block"] details'); await unfold(p); } },
     { name: 'next block', open: press('[data-mm-fc="1"] button'), box: '[data-mm-insp="next"]', close: press('[data-mm-insp] [data-mm-close]') },
   ] },
-  { at: `${PATH.MONERO}/tech`, list: [{ name: 'note on the emission', from: ['pages/monero/TechTab.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off }] },
-  { at: `${PATH.MONERO}/thesis`, list: [{ name: 'brief', from: ['pages/monero/ThesisTab.tsx'], n: '.th-panel', open: press('.th-panel'), box: DIALOG, close: escape }] },
+  ...P.TXS.slice(1).map((at, i) => ({ at, list: [{ name: ['a transaction in a block', 'what a block pays', 'a transaction that nobody knows'][i], open: unfold, box: '[data-mm-insp]' }] })),
+  { at: `${PATH.MONERO}/tech`, list: [{ name: 'note on the emission', from: { 'pages/monero/TechTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off }] },
+  { at: `${PATH.MONERO}/thesis`, list: [{ name: 'brief', from: { 'pages/monero/ThesisTab.tsx': 1 }, n: '.th-panel', open: press('.th-panel'), box: DIALOG, close: escape }] },
   { at: `${PATH.MONERO}/legality`, list: [
-    { name: 'note on a country', from: ['pages/monero/legality/JurisdictionRow.tsx'], w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
+    { name: 'note on a country', from: { 'pages/monero/legality/JurisdictionRow.tsx': 2 }, w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
     { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },
   ] },
-  { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: ['pages/future/EcoPopup.tsx'], n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
+  { at: PATH.FUTURE, list: [
+    { name: 'stage of the wheel', n: '.u-brief button', open: async (p, i) => { await press('.u-brief button')(p, i); await p.page.waitForSelector(`.u-field[data-stage="${i + 1}"]`); }, box: '.u-field' },
+    { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
+  ] },
+  { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: { 'pages/future/EcoPopup.tsx': 1 }, n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
 ];
 /** Laid open where they stand, so §2 has them. */
-const UNFOLDED = ['design/Disclosure.tsx'];
-const OPENER = /<V6Modal\b|<ChartTip\b|<dialog\b|\spopover[\s=>]|role="(?:tooltip|menu|listbox)"|aria-haspopup=|aria-expanded=|className="[\w-]+-(?:tip|pop)"/;
+const UNFOLDED = { 'design/Disclosure.tsx': 1 };
+const OPENER = /<V6Modal\b|<ChartTip\b|<dialog\b|\spopover[\s=>]|role="(?:tooltip|menu|listbox)"|aria-haspopup=|aria-expanded=|className="[\w-]+-(?:tip|pop)"/g;
 const src = fileURLToPath(new URL('./src/', import.meta.url));
-const openers = () => readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && OPENER.test(readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')));
+const code = readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => [f, readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')]);
 
 /* ── the work ──────────────────────────────────────────────────────────── */
 
@@ -159,7 +173,7 @@ const said = (p) => p.page.evaluate(() => {
 const live = new Map(), left = new Map();
 for (const a of ALL) if (!isSim(a)) left.set(pathOf(a), [...(left.get(pathOf(a)) ?? []), a]);
 const kinds = new Map(), kindOf = (t) => `${t.at} ${t.fs.toFixed(1)} ${t.ink.map((v) => v.toFixed(2))}`;
-for (const width of P.WIDTHS) for (const at of ALL) job(3, `${width} ${at}`, async (browser, pages) => {
+for (const width of P.WIDTHS) for (const at of ALL) job(at === PATH.FUTURE ? 20 : 3, `${width} ${at}`, async (browser, pages) => {
   const p = (pages[width] ??= await P.openContext(browser, width));
   try {
     await P.visit(p, BASE, at);
@@ -183,7 +197,7 @@ for (const width of P.WIDTHS) for (const { at, before, list } of OPENS) {
     await P.visit(p, BASE, at);
     // without the glyphs, and without a transition to wait for
     await p.page.evaluate(() => window.__text.lay(true));
-    const pass = new Set();
+    const pass = new Set(), stirred = new Set();
     await inEach(p, async (theme) => {
       for (const o of here) {
         if (typeof o.n === 'string') await p.page.waitForSelector(o.n, { state: 'attached' });
@@ -194,7 +208,11 @@ for (const width of P.WIDTHS) for (const { at, before, list } of OPENS) {
           await o.open(p, i);
           await p.page.waitForSelector(o.box, { state: 'visible' });
           await P.rest(p);
-          const looks = await p.page.$eval(o.box, (box) => [box, ...box.querySelectorAll('*')].map((e) => `${e.tagName} ${e.getAttribute('class')} ${(e.getAttribute('style') ?? '').replace(/(^|;)\s*(left|top|right|bottom|transform|translate)\s*:[^;]*/g, '')} ${Object.keys(e.dataset)}`));
+          if (!i && !stirred.has(o)) { await P.stir(p); stirred.add(o); }
+          const looks = await p.page.$eval(o.box, (box) => [box, ...box.querySelectorAll('*')].map((e) => {
+            const cs = getComputedStyle(e);
+            return [e.tagName, e.getAttribute('class'), Object.keys(e.dataset), cs.color, cs.fill, cs.opacity, cs.fontSize, cs.fontWeight, cs.backgroundColor, cs.backgroundImage, cs.filter].join(' ');
+          }));
           if (i && looks.every((l) => seen.has(l))) pass.add(name);
           else { for (const l of looks) seen.add(l); add('opened', width, theme, name, await P.measure(p, o.also ? `${o.box}, ${o.also}` : o.box, true)); }
           await o.close?.(p, i);
@@ -205,11 +223,13 @@ for (const width of P.WIDTHS) for (const { at, before, list } of OPENS) {
 }
 
 // §4
+/** Of a transaction's page what it adds: the rest is the mempool's, which has an address of its own. */
+const partOf = (at) => (P.TXS.includes(at) ? '[data-mm-insp]' : null);
 /** The feeds have answered, and then they do so no more. */
 const stopped = (width, at) => (browser) => alone(browser, width, { held: true }, async (p) => {
   await P.visit(p, BASE, at);
   await P.fail(p);
-  await inEach(p, async (theme) => add('no data', width, theme, `${at}, the feeds stopped`, await P.measure(p)));
+  await inEach(p, async (theme) => add('no data', width, theme, `${at}, the feeds stopped`, await P.measure(p, partOf(at))));
 });
 /** Of the addresses of one page the first that says something else when no feed has ever answered. */
 const never = (path, width = P.WIDTHS[0]) => async (browser) => {
@@ -218,7 +238,7 @@ const never = (path, width = P.WIDTHS[0]) => async (browser) => {
     await P.visit(p, BASE, at);
     if (first && (await said(p)).every((s) => live.get(at).has(s))) return false;
     await P.fail(p);
-    await inEach(p, async (theme) => add('no data', width, theme, `${at}, no feed answered`, await P.measure(p)));
+    await inEach(p, async (theme) => add('no data', width, theme, `${at}, no feed answered`, await P.measure(p, partOf(at))));
     return true;
   })) {
     if (first) for (const w of P.WIDTHS.slice(1)) job(4, `${w} ${at}, no feed answered`, never([at], w));
@@ -232,6 +252,7 @@ for (const width of P.WIDTHS) {
     await p.page.goto(BASE + PATH.LIVE_NETWORK, { waitUntil: 'domcontentloaded' });
     await p.page.evaluate(P.IN_PAGE);
     await still();
+    await P.stir(p);
     await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, the feeds are still asked`, await P.measure(p)), still);
   }));
   job(3, `${width} panels that fail`, (browser) => alone(browser, width, {}, async (p) => {
@@ -247,6 +268,17 @@ for (const width of P.WIDTHS) {
     await p.page.waitForSelector('#root > [role="alert"]');
     await p.page.evaluate(P.IN_PAGE);
     add('no data', width, 'classic', `${PATH.LIVE_NETWORK}, it did not load`, await P.measure(p, '#root > [role="alert"]', true));
+  }));
+  // or it is on its way
+  job(1, `${width} a page that is still loading`, (browser) => alone(browser, width, {}, async (p) => {
+    await P.visit(p, BASE, PATH.HOME);
+    await p.ctx.route('**/assets/NetworkPage*.js', () => {});
+    await p.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, PATH.LIVE_NETWORK);
+    await p.page.waitForSelector('main .route-loading');
+    for (const theme of P.THEMES) {
+      await p.page.evaluate((t) => window.__text.theme(t), theme);
+      add('no data', width, theme, `${PATH.LIVE_NETWORK}, it is still loading`, await P.measure(p, 'main .route-loading', true));
+    }
   }));
 }
 
@@ -280,6 +312,7 @@ for (const width of P.WIDTHS) for (const theme of P.THEMES) job(5, `${width} ${t
   // until then the page is there, and nothing of it is shown
   await p.page.waitForFunction(() => !document.documentElement.classList.contains('cb-pending') && document.querySelector('[data-coldboot="console"]'));
   await P.rest(p);
+  await P.stir(p);
   add('cold boot', width, theme, 'the console', await P.measure(p, `${COLDBOOT_SEL}, [data-orb]`, true));
   if (!WIDE(width)) return;
   await over(`${COLDBOOT_SEL} [aria-label="Matrix row 3"]`)(p);
@@ -291,6 +324,7 @@ for (const width of P.WIDTHS) for (const theme of P.THEMES) job(5, `${width} ${t
 // reader has opened it, and it is measured as such
 const ON = 'position: relative; width: 640px; padding: 8px; background: #fff; color: #000; font: 12px/1.5 sans-serif';
 const PLANTED = [
+  ['where no reader has got to yet', '<p class="planted-late" style="height: 20px; margin: 4000px 0 0; color: #777">', 12, 4.48, 'faint'],
   ['as faint as may be', '<p style="color: #767676">', 12, 4.54],
   ['too faint', '<p style="color: #777">', 12, 4.48, 'faint'],
   ['too small', '<p style="font-size: 11.9px">', 11.9, 21, 'small'],
@@ -326,6 +360,14 @@ const PLANTED = [
   ['not bold enough to be large', '<p style="font: 600 18.7px sans-serif; color: #949494">', 18.7, 3.03, 'faint'],
   ['not to be used now', '<button disabled style="all: unset; color: #949494">', 12, 3.03],
   ['not to be used now, and too faint', '<button disabled style="all: unset; color: #999">', 12, 2.85, 'faint'],
+  ['in a part of a page that says so of itself', '<section aria-disabled="true"><p style="color: #949494">', 12, 3.03, 'faint'],
+  ['a word that blinks', '<p class="planted-blink">', 12, 3.95, 'faint'],
+  ['a mark that blinks', '<p class="planted-blink">●', 12, 21],
+  ['at the head of a list', '<ul style="list-style: inside"><li class="planted-item">own', 11, 21, 'small'],
+  ['in a box that scrolls, and that one in another', '<div style="width: 200px; overflow: auto"><div style="width: 200px; margin-left: 900px; overflow: auto; white-space: nowrap"><span style="margin-left: 900px; color: #777">', 12, 4.48, 'faint'],
+  ['far down in a box that scrolls, on the ground of the one around it', '<div style="padding-bottom: 200px"><div style="height: 40px; background: #000"><div style="height: 40px; overflow: auto"><p style="margin-top: 99px; color: #777">', 12, 4.69],
+  ['under what sticks to the window, in its place', '<div style="position: sticky; top: 0; z-index: 9; height: 60px; margin-bottom: -60px; background: #000"></div><p style="color: #777">', 12, 4.48, 'faint'],
+  ['beside what is folded away, in what a reader has opened', '<details><summary>TEXT</summary><p>FOLDED', 12, 21, '', true],
 ];
 const wrong = (t) => [P.small(t) && 'small', P.faint(t) && 'faint', t.odd, t.ratio === null && 'not measured'].filter(Boolean).join(' and ');
 
@@ -345,9 +387,10 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
       return { ...got, chosen: [chosen.color, chosen.backgroundColor].map(window.__text.rgba) };
     }, ['--surface-ground', ...INKS.map(([n]) => n)]);
   });
+  kept.themes = await p.page.evaluate(() => window.__text.themes);
   await p.page.evaluate(([list, on]) => {
     const style = document.head.appendChild(document.createElement('style'));
-    style.textContent = '.planted-mark::before { content: "TEXT"; font-size: 11px } .planted-hint::placeholder { color: #999; opacity: 1 }';
+    style.textContent = '.planted-mark::before { content: "TEXT"; font-size: 11px } .planted-hint::placeholder { color: #999; opacity: 1 } .planted-item::marker { content: "TEXT"; font-size: 11px } .planted-gone::before { content: "HIDDEN"; display: none } @media (prefers-reduced-motion: no-preference) { .planted-blink { animation: planted 1s infinite } } @keyframes planted { 50% { opacity: .5 } }';
     const all = document.querySelector('main').appendChild(document.createElement('div'));
     all.id = 'planted';
     for (const [name, html] of list) {
@@ -359,7 +402,8 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
         // the text goes to the innermost of it
         let at = own.lastElementChild;
         while (at.lastElementChild) at = at.lastElementChild;
-        if (!at.matches('input, .planted-mark')) at.textContent = 'TEXT';
+        if (at.matches('.planted-late')) new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) at.textContent = 'TEXT'; }).observe(at);
+        else if (!at.textContent && !at.matches('input, .planted-mark')) at.textContent = 'TEXT';
       } else {
         const c = own.appendChild(document.createElement('canvas')), k = html.half ? 2 : 1;
         c.width = 200 * k; c.height = 40 * k; c.style.width = '200px';
@@ -368,16 +412,20 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
         x.fillText('TEXT', 20, 60);
       }
     }
-    // what nobody sees must not be found
-    all.insertAdjacentHTML('beforeend', '<p style="display: none">HIDDEN</p><p style="visibility: hidden">HIDDEN</p><p style="opacity: 0">HIDDEN</p><p class="sr-only">HIDDEN</p>');
+    // what nobody sees must not be found, but told by name
+    all.insertAdjacentHTML('beforeend', '<p class="planted-gone"></p>' + ['class="sr-only"', ...['display: none', 'visibility: hidden', 'opacity: 0', 'color: transparent', 'height: 0; overflow: hidden'].map((x) => `style="${x}"`)].map((x) => `<p ${x}>HIDDEN</p>`).join(''));
   }, [PLANTED, ON]);
+  await P.stir(p);
   kept.planted = [];
+  const shut = () => p.page.evaluate(() => window.__text.shut());
   for (const [name, , , , , open] of PLANTED) {
     const own = `[data-name="${name}"] > :last-child`;
+    await shut();
     if (open) await p.page.locator(own).evaluate((e) => e.scrollIntoView({ block: 'center' }));
     kept.planted.push((await P.measure(p, own, open)).texts);
   }
-  kept.hidden = (await P.measure(p, '#planted')).texts;
+  await shut();
+  kept.hidden = await P.measure(p, '#planted');
 }));
 
 // §9 · index.html dresses a page before its first frame when it is loaded. On the open page `data-theme` changes and every
@@ -426,31 +474,37 @@ const some = (list, n = 25) => list.slice(0, n).join('\n     ') + (list.length >
 const lines = (list) => {
   const by = new Map();
   for (const [r, t] of list) {
-    const k = `${r.at} · ${t.at} · ${t.fs.toFixed(2)} px · ${t.ratio === null ? 'not measured' : `${t.ratio.toFixed(2)} to 1, needs ${P.needs(t)}`}${t.odd && `, ${t.odd}`}`;
+    const k = `${r.at} · ${t.at} · ${t.fs.toFixed(2)} px · ${t.ratio === null ? 'not measured' : `${t.ratio.toFixed(2)} to 1, needs ${P.needs(t)}`}${t.odd && `, ${t.odd}`}${t.blinks === 'word' ? ', at the faintest that it gets' : ''}`;
     by.set(k, [...(by.get(k) ?? []), t.text]);
   }
   return some([...by].map(([k, texts]) => `${k} · “${texts[0].slice(0, 50)}”${texts.length > 1 ? ` and ${texts.length - 1} more` : ''}`));
 };
 const share = (n, all) => `${n} (${((100 * n) / all).toFixed(1)}%)`;
-/** Of one part, for each width and theme: its texts, and which of them cannot be read. */
-const judge = (part, least) => {
-  for (const width of P.WIDTHS) for (const theme of P.THEMES) {
+/** Of one part, for each width and theme: its texts, and which of them cannot be read. `least`: as many there have to be. */
+const judge = (part, ...least) => {
+  for (const [i, width] of P.WIDTHS.entries()) for (const theme of P.THEMES) {
     const here = rows.filter((r) => r.part === part && r.width === width && r.theme === theme), all = here.flatMap((r) => r.texts.map((t) => [r, t]));
     const tiny = all.filter(([, t]) => P.small(t)), dim = all.filter(([, t]) => P.faint(t) || t.ratio === null || t.odd);
     const open = dim.filter(([r, t]) => { const e = t.ratio !== null && !t.odd && EXCUSED.find((x) => x.is(r, t)); if (e) used.get(e).push(t.ratio); return !e; });
     const name = `${String(width).padStart(4)} px ${theme.padEnd(8)}`;
-    R.ok(all.length >= least && !tiny.length, `${name} · ${here.length} looks, ${all.length} texts · none is under 12 px`, all.length < least ? `there should be ${least} texts` : lines(tiny));
+    const due = least[i] ?? least[0];
+    R.ok(all.length >= due && !tiny.length, `${name} · ${here.length} looks, ${all.length} texts · none is under 12 px`, [all.length < due && `there should be ${due} texts: what is gone?`, lines(tiny)].filter(Boolean).join('\n     '));
     R.ok(!open.length, `${name} · none is too faint, and of none the ink is unknown${dim.length > open.length ? ` (${dim.length - open.length} excused)` : ''}`, lines(open));
   }
 };
 
 console.log('engine:', engine);
 R.group('── §1 · nothing is left out ──────────────────────────────────');
-const none = P.unopened(), files = openers(), named = new Set([...OPENS.flatMap((o) => o.list.flatMap((x) => x.from ?? [])), ...UNFOLDED]);
+const none = P.unopened(), named = Object.assign({}, UNFOLDED, ...OPENS.flatMap((o) => o.list.map((x) => x.from)));
+const places = Object.fromEntries(code.map(([f, text]) => [f, text.match(OPENER)?.length ?? 0]).filter(([f, n]) => n && f.endsWith('.tsx')));
+const other = [...new Set([...Object.keys(places), ...Object.keys(named)])].filter((f) => places[f] !== named[f]).map((f) => `${f}: ${places[f] ?? 0} places, and ${named[f] ?? 0} are known`);
 R.ok(!none.length, `every page that App.tsx knows is opened, by ${ALL.length} addresses`, some(none));
 R.ok(P.unopened(ALL.filter((a) => a !== PATH.ABOUT_TERMS)).join() === PATH.ABOUT_TERMS, 'and one that is on no list would be named here');
-R.ok(files.length >= 10 && files.every((x) => named.has(x)), `each of the ${files.length} files that open something is named in §3`, some(files.filter((x) => !named.has(x))));
-R.ok([...named].every((x) => files.includes(x)), 'and each that is named there still opens something', some([...named].filter((x) => !files.includes(x))));
+R.ok(Object.keys(places).length >= 10 && !other.length, `each of the ${Object.values(places).reduce((a, b) => a + b)} places in ${Object.keys(places).length} files that open something is known to §3`, some(other));
+R.ok(kept.themes?.toSorted().join() === P.THEMES.toSorted().join(), `the design panel offers the themes that are looked at: ${P.THEMES.join(', ')}`, `it offers ${kept.themes?.join(', ')}`);
+R.ok(!P.UNANSWERED.size, 'every feed that a page asks has an answer made for it', some([...P.UNANSWERED]));
+const filled = code.filter(([, text]) => /text-fill-color|textFillColor/i.test(text)).map(([f]) => f);
+R.ok(!filled.length, 'no text has a fill of its own: its ink is read from `color`', some(filled));
 R.ok(!broken.length, 'all of it could be looked at', some(broken));
 
 R.group('── §2 · the pages, at rest ───────────────────────────────────');
@@ -458,7 +512,7 @@ for (const width of P.WIDTHS) for (const theme of P.THEMES) {
   const t = rows.filter((r) => r.part === 'pages' && r.width === width && r.theme === theme).flatMap((r) => r.texts);
   R.info(`${String(width).padStart(4)} px ${theme.padEnd(8)} · ${t.length} texts · under 12 px ${share(t.filter(P.small).length, t.length)} · too faint ${share(t.filter(P.faint).length, t.length)}`);
 }
-judge('pages', 9_000);
+judge('pages', 13_000, 12_400);
 // a page that has gone empty still has the menu and the foot, as the one that is not there
 const pages = rows.filter((r) => r.part === 'pages'), bare = (r) => pages.find((b) => b.at === P.NOWHERE && b.width === r.width && b.theme === r.theme)?.texts.length ?? Infinity;
 const thin = pages.filter((r) => r.at !== P.NOWHERE && r.texts.length < bare(r) + 10).map((r) => `${r.width} ${r.theme} ${r.at}: ${r.texts.length} texts, and there ${bare(r)}`);
@@ -490,19 +544,27 @@ R.group('── §6 · the cold boot ──────────────�
 judge('cold boot', 150);
 
 R.group('── what is left out, and what is excused ─────────────────────');
-// the first lines of the console's log have rolled out of it on a phone
-const cut = rows.filter((r) => r.part !== 'cold boot').flatMap((r) => r.unseen.filter((u) => u.why !== 'not shown' && !/\.(sr-only|u-sr|skip-link)\b/.test(u.at)).map((u) => `${r.at} · ${u.at} · “${u.text}” · ${u.why}`));
-R.ok(new Set(cut).size <= 1, 'what is there and cannot be seen is for screen readers, or a number beyond the edge of its chart', some([...new Set(cut)]));
-R.ok(EXCUSED.length + 1 <= 10, `${EXCUSED.length + 1} kinds of exception, each with its reason`);
+const hidden = new Map(UNSEEN.map((e) => [e, 0])), lost = new Set();
+for (const r of rows) for (const u of r.unseen) {
+  if (/^(not shown|for screen readers)$/.test(u.why)) continue;
+  const e = UNSEEN.find((x) => x.is(u, r));
+  if (e) hidden.set(e, hidden.get(e) + 1); else lost.add(`${r.at} · ${u.at} · “${u.text}” · ${u.why}${u.by ? ` by ${u.by}` : ''}`);
+}
+R.ok(!lost.size, 'what has its place and cannot be seen is for screen readers, or one of these', some([...lost]));
+for (const [e, n] of hidden) R.info(n ? `${n} times: ${e.name}. ${e.why}` : `no longer needed: ${e.name}`);
+R.ok(EXCUSED.length + 2 <= 10, `${EXCUSED.length + 2} kinds of exception, each with its reason`);
 for (const [e, list] of used) R.info(list.length ? `${list.length} times: ${e.name} (at least ${Math.min(...list).toFixed(2)} to 1). ${e.why}` : `no longer needed: ${e.name}`);
-R.info(`${rows.flatMap((r) => r.texts).filter((t) => t.off).length} times: a control that cannot be used right now needs 3 to 1`);
+const every = rows.flatMap((r) => r.texts);
+R.info(`${every.filter((t) => t.off).length} times: a control that cannot be used right now. It needs 3 to 1`);
+R.info(`${every.filter((t) => t.blinks === 'mark').length} times: a mark that blinks (${[...new Set(every.filter((t) => t.blinks === 'mark').map((t) => t.text))].join(' ')}). It is no text, and the word beside it says the same`);
 
 R.group('── §7 · the measure itself ───────────────────────────────────');
 PLANTED.forEach(([name, , fs, ratio, bad = ''], i) => {
-  const t = kept.planted?.[i]?.find((x) => x.text === 'TEXT');
-  R.ok(t && Math.abs(t.fs - fs) < 0.05 && Math.abs(t.ratio - ratio) < 0.04 && wrong(t) === bad, `${name}: ${fs} px, ${ratio} to 1${bad ? `, ${bad}` : ', good'}`, t ? `it says ${t.fs.toFixed(2)} px, ${t.ratio?.toFixed(2)} to 1, ${wrong(t) || 'good'}` : 'it is not found');
+  const all = kept.planted?.[i], t = all?.find((x) => /^(TEXT|●)$/.test(x.text));
+  R.ok(t && !all.some((x) => x.text === 'FOLDED') && Math.abs(t.fs - fs) < 0.05 && Math.abs(t.ratio - ratio) < 0.04 && wrong(t) === bad, `${name}: ${fs} px, ${ratio} to 1${bad ? `, ${bad}` : ', good'}`, t ? `it says ${t.fs.toFixed(2)} px, ${t.ratio?.toFixed(2)} to 1, ${wrong(t) || 'good'}` : 'it is not found');
 });
-R.ok(kept.hidden?.length >= PLANTED.length && !kept.hidden.some((t) => /HIDDEN/.test(t.text)), 'and what nobody can see is not counted');
+const told = kept.hidden?.unseen.filter((u) => u.text === 'HIDDEN').map((u) => u.why).join(', ');
+R.ok(kept.hidden?.texts.length >= PLANTED.length && !kept.hidden.texts.some((t) => /HIDDEN/.test(t.text)) && told === 'for screen readers, not shown, invisible, invisible, no ink, cut away', `what nobody can see is not counted, but told: ${told}`);
 
 R.group('── §8 · the inks on --surface-ground ─────────────────────────');
 // classic is held to what it is: --ink-80 was 5.79, --ink-60 3.00 and --ink-40 1.74 until XMRIRISH-20261225-51
