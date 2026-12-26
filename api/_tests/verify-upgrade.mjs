@@ -221,7 +221,7 @@ R.group('A · the check');
 
 const problems = (d, options) => checkUpdates(d, { now: NOW, ...options });
 const LINK = 'https://github.com/monero-project/monero/pull/1';
-await is('today\'s file passes', () => [problems(facts(), { bytes: Buffer.byteLength(FILE) }), []]);
+await is('the first file passes, which has none of the four keys', () => [problems(facts(), { bytes: Buffer.byteLength(FILE) }), []]);
 await is('the one that has the four keys passes', () => [problems(full(), { bytes: Buffer.byteLength(FULL) }), []]);
 
 /** Leaves `n` of the 257 records. */
@@ -247,6 +247,7 @@ const REFUSED = {
   'one that climbs out of an account on the list': [(d) => { d.sources[0].href = 'https://github.com/tevador/../x/y'; }, `${HREF} goes to a GitHub account that is not on the list`],
   'an account on the list in other capitals': [(d) => { d.sources[0].href = 'https://github.com/Tevador/x'; }, `${HREF} goes to a GitHub account that is not on the list`],
   'a host under one on the list': [(d) => { d.sources[0].href = 'https://user.cuprate.org/x'; }, `${HREF} goes to a host that is not on the list`],
+  '`www.` before a host on the list': [(d) => { d.sources[0].href = 'https://www.cuprate.org/x'; }, `${HREF} goes to a host that is not on the list`],
   'Cuprate in small letters at github.com': [(d) => { d.sources[0].href = 'https://github.com/cuprate/cuprate'; }, `${HREF} goes to a GitHub account that is not on the list`],
   'a link that ends with its host': [(d) => { d.sources[0].href = 'https://github.com'; }, `${HREF} is not written plainly`],
   'a link with an empty login': [(d) => { d.sources[0].href = 'https://@github.com/tevador/x'; }, `${HREF} is not written plainly`],
@@ -372,31 +373,48 @@ await is('a problem says where, and never what the file has there', () => {
 /* ── the four keys ── */
 
 const REFUSED_IN_FULL = {
-  'two next forks': [(d) => { d.phases[2].next = true; }, 'phases has more than one next fork'],
-  'a fork twice': [(d) => { d.phases[2].fork = d.phases[0].fork; }, 'phases has the same record twice'],
+  'two next forks, the first and the last': [(d) => { d.phases[1].next = false; d.phases[0].next = d.phases[3].next = true; }, 'phases has more than one next fork'],
+  'a fork twice': [(d) => { d.phases[3].fork = d.phases[0].fork; }, 'phases has the same record twice'],
   'a protocol twice': [(d) => { d.protocols[4].id = d.protocols[0].id; }, 'protocols has the same record twice'],
   'one of the five protocols missing': [(d) => { d.protocols.splice(1, 1); }, 'file.protocols has 4 records, allowed 5 to 5'],
-  'a figure twice in one protocol': [(d) => { d.protocols[2].figures[6].id = d.protocols[2].figures[0].id; }, 'protocols[2].figures has the same record twice'],
+  'a figure twice in one protocol, the first and the last of seven': [(d) => { d.protocols[2].figures[6].id = d.protocols[2].figures[0].id; }, 'protocols[2].figures has the same record twice'],
+  'a figure twice in the last protocol': [(d) => { d.protocols[4].figures[1].id = d.protocols[4].figures[0].id; }, 'protocols[4].figures has the same record twice'],
   'a tone that is none of the three': [(d) => { d.protocols[4].tone = 'paused'; }, 'file.protocols[4].tone is not one of done, lean, open'],
   'a part of an address with a length of 0': [(d) => { d.protocols[2].parts[1].length = 0; }, 'file.protocols[2].parts[1].length is not a number from 1 to 1000'],
   '`<b>` in a `now`': [(d) => { d.protocols[0].now = 'It is <b>here'; }, 'file.protocols[0].now has a character that is not allowed'],
   'a figure without a link': [(d) => { d.protocols[0].figures[3].links = []; }, 'file.protocols[0].figures[3].links has 0 records, allowed 1 to 4'],
   'a figure without its `links`': [(d) => { delete d.protocols[0].figures[3].links; }, 'file.protocols[0].figures[3] has no links'],
   'an unknown key inside a protocol': [(d) => { d.protocols[3].extra = 1; }, 'file.protocols[3] has an unknown key'],
+  'the text on the curves without its `links`': [(d) => { delete d.curveText.links; }, 'file.curveText has no links'],
+  'an unknown key in the drawings': [(d) => { d.drawings.extra = 1; }, 'file.drawings has an unknown key'],
+  'an audit in the drawings with another tone': [(d) => { d.drawings.audits[0].tone = 'paused'; }, 'file.drawings.audits[0].tone is not one of done, lean, open'],
 };
 for (const [what, [change, problem]] of Object.entries(REFUSED_IN_FULL)) await is(`refused: ${what}`, () => [problems(full(change)), [problem]]);
-await is('refused after a good file with the four keys: one that has lost any of them, or has null in its place', () => [
-  Object.keys(FOUR).map((key) => [without(key), (d) => { d[key] = null; }].map((change) => problems(full(change), { previous: full() }))),
-  Object.entries(FOUR).map(([key, what]) => [[`has lost ${key}`], [`file.${key} is not ${what}`]]),
+await is('each of these is refused too when the file has only that one of the four keys', () => {
+  const cases = Object.values(REFUSED_IN_FULL);
+  const others = (problem) => Object.keys(FOUR).filter((key) => !problem.includes(key));
+  return [cases.map(([change, problem]) => problems(full((d) => { change(d); without(...others(problem))(d); }))), cases.map(([, problem]) => [problem])];
+});
+await is('refused after a good file with the four keys: one that has lost any of them, or all, or has null in its place', () => [
+  [...Object.keys(FOUR).map((key) => [without(key), (d) => { d[key] = null; }]), [without(...Object.keys(FOUR))]].map((some) => some.map((change) => problems(full(change), { previous: full() }))),
+  [...Object.entries(FOUR).map(([key, what]) => [[`has lost ${key}`], [`file.${key} is not ${what}`]]), [Object.keys(FOUR).map((key) => `has lost ${key}`)]],
+]);
+await is('while the last good file has only one of the four, that one is asked for', () => [
+  Object.keys(FOUR).map((key) => problems(full(without(...Object.keys(FOUR))), { previous: full(without(...Object.keys(FOUR).filter((other) => other !== key))) })),
+  Object.keys(FOUR).map((key) => [`has lost ${key}`]),
 ]);
 await is('while the last good file does without one of them, or all four, the next one may too, and may have them', () => {
   const cases = [...Object.keys(FOUR).map((key) => without(key)), without(...Object.keys(FOUR))];
   return [cases.map((change) => [change, () => {}].map((next) => problems(full(next), { previous: full(change) }))), cases.map(() => [[], []])];
 });
-await is('a problem names no fork and no figure that is there twice, and a lost key that is none of ours is none', () => {
-  const twice = full((d) => { for (const i of [0, 1]) { d.phases[i].fork = MARK; d.protocols[0].figures[i].id = MARK; } });
-  return [problems(twice, { previous: full((d) => { d[MARK] = 1; }) }), ['phases has the same record twice', 'protocols[0].figures has the same record twice']];
+await is('a lost key, a fork twice and a figure twice are three problems. None names the fork or the figure, and a lost key that is none of ours is none', () => {
+  const three = full((d) => { delete d.drawings; for (const i of [0, 1]) { d.phases[i].fork = MARK; d.protocols[0].figures[i].id = MARK; } });
+  return [problems(three, { previous: full((d) => { d[MARK] = 1; }) }), ['has lost drawings', 'phases has the same record twice', 'protocols[0].figures has the same record twice']];
 });
+await is('the forks and the protocols count as records: 186 of 265 are enough, 185 are not', () => [
+  [177, 176].map((others) => problems(full(records(others)), { previous: full() })),
+  [[], ['has far fewer records than the last good file']],
+]);
 
 /* ═════════════════════════════════════════════════════════════════════════ */
 R.group('B · the job');
@@ -613,14 +631,16 @@ await is('a file that is older or much smaller than the last good one is refused
   for (const file of [FILE, smaller]) { const { kept } = await run(Object.assign(w, { file }), 1); found.push([kept.file.problems, JSON.stringify(kept.file.facts) === NEWER]); }
   return [found, [[1, true], [1, true]]];
 });
-await is('after a file with the four keys, one that has lost any of them is refused by the job, and the last good one stays', async () => {
+await is('after a file with the four keys, one that has lost any of them is refused by the job, and the last good one stays in the store and in the answer, up to 30 days on', async () => {
   const w = world({ file: FULL });
   await run(w);
   const found = [];
-  for (const key of Object.keys(FOUR)) {
+  for (const [i, key] of Object.keys(FOUR).entries()) {
     w.file = JSON.stringify(full((d) => { d.checkedAt = '2026-12-25T15:30:00Z'; delete d[key]; }));
-    const { kept: { file } } = await run(w, 1);
-    const { body } = await read(w);
+    const hours = 1 + i * 240;
+    const { kept: { file } } = await run(w, hours);
+    clock = NOW + hours * HOUR;
+    const { body } = await read(w).finally(() => { clock = NOW; });
     found.push([file.problems, ...[file, body].map((x) => JSON.stringify(x.facts) === JSON.stringify(full()))]);
   }
   return [found, Object.keys(FOUR).map(() => [1, true, true])];
