@@ -567,7 +567,7 @@ await is('once one is set, the label, the next fork and the `when` of fcmp, wher
 });
 await is('the date is from a release of Monero or a dated page of getmonero.org, by the link as it is written and as a browser reads it', () => {
   const others = [
-    ...['pull/1', 'releases', 'releases/latest', 'tree/releases/tag/v0.20.0.0'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
+    ...['pull/1', 'releases', 'releases/latest', 'tree/releases/tag/v0.20.0.0', 'releases/tag%2Fv0.20.0.0'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
     ...['2027', '202/x', '20270/x', 'blog/x', 'downloads/', '2027/../downloads/', 'downloads/../2027/01/01/fork.html'].map((path) => `https://www.getmonero.org/${path}`),
   ];
   return [[RELEASE, PAGE, ...others].map((href) => problems(full(dated({ href })))), [[], [], ...others.map(() => ['fork is set without a primary source'])]];
@@ -665,7 +665,7 @@ await is('no version and no size of the chain is from a day after the check, wha
 });
 /** The file with only `key` of the six that it may lack, or with none of them. */
 const alone = (key, change = () => {}) => both((d) => { change(d); without(...Object.keys({ ...FOUR, ...TWO }).filter((other) => other !== key))(d); });
-await is('no version, one `id` twice, a pruned chain that is too large and a day after the check are refused too when the file has only that one of the six keys, at the first record and at the last, by itself and after a good file. So they are with both keys after a good file with both', () => {
+await is('no version, one `id` twice, a pruned chain that is too large and a day after the check are refused too when the file has only that one of the six keys, at the first record and at the last, by itself and after a good file. So they are with both keys, after a good file with both and after one with neither', () => {
   const cases = [
     ['versions', put('versions[0].value', 'latest'), 'versions[0].value is not a version like 0.18.5.5'],
     ['versions', put('versions[4].value', 'latest'), 'versions[4].value is not a version like 0.18.5.5'],
@@ -676,8 +676,8 @@ await is('no version, one `id` twice, a pruned chain that is too large and a day
     ['sizes', put('sizes.on', '2026-12-26'), 'sizes.on is after the check'],
   ];
   return [
-    cases.map(([key, change]) => [[alone(key, change), null], [alone(key, change), alone(key)], [both(change), both()]].map(([d, previous]) => problems(d, { previous }))),
-    cases.map(([, , problem]) => [[problem], [problem], [problem]]),
+    cases.map(([key, change]) => [[alone(key, change), null], [alone(key, change), alone(key)], [both(change), both()], [both(change), full()]].map(([d, previous]) => problems(d, { previous }))),
+    cases.map(([, , problem]) => [[problem], [problem], [problem], [problem]]),
   ];
 });
 await is('while the last good file has only one of the two, that one is asked for, and `versions` has to keep half of its records', () => [
@@ -772,10 +772,17 @@ await is('with more repositories among the pull requests than a run asks for lis
   return [[kept.prs.readAt, reply.unread, github(w).filter((path) => path.endsWith(LIST)).length], [null, ['prs'], 3]];
 });
 await is('the last push is asked for only where the address is `https://github.com/<owner>/<name>`', async () => {
-  const others = ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador', 'https://github.com/tevador/b#x', `https://gist.github.com/tevador/${HASH.slice(20)}`];
-  const w = world({ file: JSON.stringify(facts((d) => { others.forEach((href, i) => { d.repos[i].href = href; }); })) });
-  await run(w);
-  return [github(w).filter((path) => !path.includes('/issues')), REPOS.slice(others.length)];
+  const others = [
+    ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador/b#x', 'https://github.com/tevador/b?'],
+    ['https://github.com/tevador', `https://gist.github.com/tevador/${HASH.slice(20)}`, 'https://www.eff.org/y?https://github.com/tevador/b'],
+  ];
+  const asked = [];
+  for (const hrefs of others) {
+    const w = world({ file: JSON.stringify(facts((d) => { hrefs.forEach((href, i) => { d.repos[i].href = href; }); })) });
+    await run(w);
+    asked.push(github(w).filter((path) => !path.includes('/issues')));
+  }
+  return [asked, others.map((hrefs) => REPOS.slice(hrefs.length))];
 });
 await is('a merged draft reads `merged`, one closed without a merge `closed`, and an issue has no state and is not asked for again', async () => {
   const w = world();
