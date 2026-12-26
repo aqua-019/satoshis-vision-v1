@@ -1,0 +1,363 @@
+/**
+ * Network: a day of Monero round one dial, block by block, and under it what the network does.
+ * Ported from #p-network in docs/v7-mockups/pages/src/live.
+ *
+ * One value of the day (day.ts) feeds the dial, its marks, the list and the counts, so a new block
+ * moves them together. Every other figure comes from its own feed, and is an em-dash until it is there.
+ */
+import "../frame.css";
+import "./page.css";
+import * as React from "react";
+import { hasData, type FeedKey } from "@/data/feed-status";
+import { poolBytes, poolCount, type MoneroLive } from "@/data/types";
+import { useMoneroLive } from "@/data/DataContext";
+import { useNodePopulation } from "@/data/useNodePopulation";
+import { dmy, hm } from "@/stage/draw";
+import { R } from "../../../scripts/routes.mjs";
+import { DAY_BLOCKS, dayOf, read, sameDay, type Blk, type Facts, type FeeRow, type Point } from "./day";
+import { Disc, Fees, LEVELS, Room, Waits, Work, grainOf } from "./drawings";
+import { FACTS, GROWS, LIST, type Fact } from "./facts";
+import { foundBy, hueOf, shares, type Found, type Mark, type Names } from "./names";
+import { useReads, type Held } from "./reads";
+import { useStanding } from "./standing";
+import { DASH, cents, coin, cut, limit, long, many, nano, nf, rate, si, size, spoken } from "./words";
+
+const NAMED = 240, LATEST = 10;
+
+const SAY = ["Height: payments in the block", "Height: the block’s size", "Height: how long it took"];
+const VIEWS = ["Payments", "Size", "Waiting time"];
+
+/** What stands in a drawing that has nothing to draw. */
+const why = (h: Held<unknown>, there: boolean): string | null => (there ? null : h.silent ? "Our own record does not answer right now." : "Not read yet.");
+const at = (ms: number) => `${hm(ms)} UTC`;
+
+function Out({ href, children }: { href: string; children: React.ReactNode }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
+}
+/** A fixed fact with its day and the place that says so. */
+function Since({ id, on }: { id: keyof typeof FACTS; on?: boolean }) {
+  const f: Fact = FACTS[id];
+  return <span data-fact={id}>{on ? `${dmy(f.day, true)}, ${f.text}` : `${f.text} since ${dmy(f.day, true)}`}: <Out href={f.href}>{f.at}</Out></span>;
+}
+
+/** The last of these that was not being read: while the keyboard is in a list, its rows stay where they are. */
+function useCalm<T>(value: T) {
+  const [inside, setInside] = React.useState(false), held = React.useRef(value);
+  if (!inside) held.current = value;
+  return [held.current, { onFocus: () => setInside(true), onBlur: (e: React.FocusEvent) => setInside(e.currentTarget.contains(e.relatedTarget)) }] as const;
+}
+
+export default function Network() {
+  const live = useMoneroLive(), { status } = live;
+  const reads = useReads(live.blocks[0]);
+  const { data: census, status: asked } = useNodePopulation();
+  const listed = status.blocks.phase === "live", record = reads.record.value;
+
+  const made = React.useMemo(() => dayOf(record, live.blocks, listed), [record, live.blocks, listed]);
+  const kept = React.useRef(made);
+  if (kept.current !== made && !sameDay(kept.current, made)) kept.current = made;
+  const day = kept.current, f = React.useMemo(() => read(day), [day]);
+  const nodes = census && census.status !== "unavailable" ? census : null;
+  const has = (k: FeedKey) => hasData(status[k]);
+
+  const [view, setView] = React.useState(0);
+  const none = why(reads.record, day.length > 0);
+  return (
+    <>
+      <div className="stage"><div className="over">
+        <div className="crumb" />
+        <h1 id="page-title" className="t">One day of Monero, <em>block by block.</em></h1>
+        <p className="lede">
+          {many(f && day.length, "block")} and {many(f && f.tx, "payment")}, standing where the clock put them. One grain is one payment.
+          {f && f.hours < 20 ? " The rest of the day is not on our record right now." : null}
+        </p>
+        <Dial last={f && f.last} />
+        <Marks f={f} nodes={nodes && nodes.split} />
+        <div className="dock">
+          <div className="seg" role="group" aria-label="What the height of a block shows">
+            {VIEWS.map((v, i) => <button key={v} type="button" aria-pressed={i === view} onClick={() => setView(i)}>{v}</button>)}
+          </div>
+          <span className="m low say" aria-live="polite">{SAY[view]}</span>
+        </div>
+      </div></div>
+      <div className="wrap">
+        <Now live={live} />
+        <section className="b two2">
+          <div>
+            <h2 className="t">Two minutes is an average, <em>not a promise</em></h2>
+            <p className="mut lead">Finding a block is luck, so the waits scatter. One grain is one block, stacked by how long it took. The line is what pure chance would give. Miners write the times themselves, so some are a little off.</p>
+            <ul className="figs2">
+              {([[f && f.mean, "on average"], [f && f.middle, "the middle one"]] as const).map(([s, t]) => <li key={t}><b>{s === null ? DASH : `${nf(s)} s`}</b><span>{t}</span></li>)}
+              {([[(s: number) => s < 60, "took less than a minute"], [(s: number) => s >= 600, "took ten minutes or more"]] as const).map(([is, t]) => <li key={t}><b>{f ? nf(f.waits.filter(is).length) : DASH}</b><span>{t}</span></li>)}
+            </ul>
+            <p className="src more"><span className="chip model">Model</span> the line of pure chance</p>
+            <p className="src more"><Since id="target" /></p>
+          </div>
+          <Waits waits={f ? f.waits : NOTHING} none={none} />
+        </section>
+        <RoomToGrow day={day} f={f} none={none} free={has("network") ? live.blockWeightMedian : null} most={has("network") ? live.blockWeightLimit : null} record={reads.record} />
+        <Finders day={day} names={reads.names} />
+        <Effort day={day} f={f} past={reads.past} none={none} />
+        <Cost fees={reads.fees} floors={has("fees") || has("network") ? live.feeTiers : NOTHING} price={has("market") ? live.price : null} priced={status.market.at} />
+        <Open nodes={nodes} failed={census?.status === "unavailable" || asked === "error"} />
+        <Latest day={day} names={reads.names.value} />
+        <Node live={live} />
+      </div>
+    </>
+  );
+}
+const NOTHING: readonly number[] = [];
+
+/* ── on the picture ───────────────────────────────────────────────────── */
+
+function Dial({ last }: { last: Blk | null }) {
+  return (
+    <div className="tags">
+      <span className="ytag t0"><b>Now</b></span>
+      <span className="ytag t6">6 h ago</span><span className="ytag t12">12 h ago</span><span className="ytag t18">18 h ago</span>
+      <span className="ytag tw0">Who found them</span>
+      <div className="core"><div>
+        <span className="m">Newest block</span>
+        <b>{last ? `#${nf(last.h)}` : DASH}</b>
+        <i>{last ? `${many(last.tx, "payment")}, ${at(last.t * 1e3)}` : `${DASH} payments`}</i>
+      </div></div>
+    </div>
+  );
+}
+
+function Marks({ f, nodes }: { f: Facts | null; nodes: { clear: number; tor: number; i2p: number; total: number } | null }) {
+  const busiest = f && f.busiest, longest = f && f.longest;
+  return (
+    <>
+      <div className="pin full" data-pin="busiest">
+        <span className="m">The busiest one</span>
+        <b>{many(busiest && busiest.tx, "payment")}</b>
+        <p>{busiest ? `Block #${nf(busiest.h)}, at ${at(busiest.t * 1e3)}.` : `Block ${DASH}`}</p>
+      </div>
+      <div className="pin around" data-pin="nodes">
+        <span className="m">Around it</span>
+        <b>{many(nodes && nodes.total, "public node")}</b>
+        <p>One light each{nodes && !nodes.tor && !nodes.i2p ? "" : `, violet for the ${nodes ? nf(nodes.tor + nodes.i2p) : DASH} ${nodes?.i2p ? "behind Tor or in I2P" : "behind Tor"}`}.</p>
+      </div>
+      <div className="pin wait" data-pin="wait">
+        <span className="m">The longest wait</span>
+        <b>{longest ? long(longest.wait!) : DASH}</b>
+        <p>A gap in the ring is time in which nobody found a block{f?.missing ? `, or one that our record has missed: ${nf(f.missing)}` : ""}.</p>
+      </div>
+    </>
+  );
+}
+
+/* ── under it ─────────────────────────────────────────────────────────── */
+
+function Now({ live }: { live: MoneroLive }) {
+  const { status } = live, net = hasData(status.network), fork = useStanding("fork");
+  const waiting = hasData(status.mempool) ? poolCount(live) : DASH, bytes = hasData(status.mempool) ? poolBytes(live) : null;
+  const row = (name: string, value: string, under: string) => <li key={name}><span className="m">{name}</span><b>{value}</b><p>{under}</p></li>;
+  return (
+    <ul className="now">
+      {row("Hashrate", net && live.blockTarget > 0 ? rate(live.difficulty / live.blockTarget) : DASH, "worked out, not measured")}
+      {row("Difficulty", net ? si(live.difficulty) : DASH, "changes with every block")}
+      {row("Waiting now", waiting === DASH ? `${DASH} payments` : many(waiting, "payment"), bytes === null ? DASH : size(bytes))}
+      {row("Payments ever", net ? nf(live.txCountTotal) : DASH, "")}
+      {row("The chain", net ? size(live.databaseSize) : DASH, "as this node keeps it")}
+      {row("Next upgrade", fork ? fork.label : DASH, "FCMP++")}
+    </ul>
+  );
+}
+
+const RoomToGrow = React.memo(function RoomToGrow({ day, f, free, most, none, record }: { day: readonly Blk[]; f: Facts | null; free: number | null; most: number | null; none: string | null; record: Held<unknown> }) {
+  const span = f && Math.round(f.hours);
+  return (
+    <section className="b">
+      <div className="sh">
+        <div>
+          <h2 className="t">Room <em>to grow</em></h2>
+          <p>Each grain is a block, as high as it was big. Up to {free === null ? DASH : limit(free)} a miner keeps the whole reward. Above that, a bigger block costs a part of it, so the size only grows when people really need it.</p>
+        </div>
+        <span className="src">
+          {span === 1 ? "Last hour" : `Last ${span ?? DASH} hours`}, from {f && !record.value ? "the list of the newest blocks" : "our own record"}{record.value && record.silent ? `, which last answered at ${at(record.at)}` : ""}
+        </span>
+      </div>
+      <Room day={day} free={free} most={most} none={none} />
+      <p className="src more"><Since id="free" /> · <span>How a block grows with demand: <Out href={GROWS}>Moneropedia</Out></span></p>
+    </section>
+  );
+});
+
+const MARKS: readonly [Mark, string, string][] = [
+  ["proven", "Proven", "The block itself shows it."],
+  ["claimed", "Claimed", "The pool says so on its own list."],
+  ["none", "Not known", "No clear claim, and we don’t guess."],
+];
+/** The mark and the pool's name, which leads to its own page. */
+function Finder({ found: { mark, pool } }: { found: Found }) {
+  return (
+    <span className={`pk ${mark}`} style={{ "--c": hueOf(pool) } as React.CSSProperties}>
+      <i />{pool ? pool.page ? <a href={pool.page} target="_blank" rel="noopener noreferrer">{pool.name}</a> : pool.name : "Not known"}
+      <span className="sr-only">{pool ? `, ${mark}` : ""}</span>
+    </span>
+  );
+}
+
+const Finders = React.memo(function Finders({ day, names }: { day: readonly Blk[]; names: Held<Names> }) {
+  const n = names.value;
+  const all = React.useMemo(() => (n ? shares(day.slice(-NAMED).filter((b) => b.h >= n.from).map((b) => foundBy(n, b.h, b.hash))) : []), [day, n]);
+  const [list, calm] = useCalm(all), blocks = list.reduce((s, p) => s + p.marks.length, 0);
+  return (
+    <section className="b two2 rev">
+      <div className="pools" {...calm}>
+        {blocks ? (
+          <ul>
+            {list.map(({ pool, marks }) => (
+              <li key={pool?.id ?? ""} data-pool={pool?.id ?? "none"} style={{ "--c": hueOf(pool) } as React.CSSProperties}>
+                <span className="who">{pool ? pool.page ? <a href={pool.page} target="_blank" rel="noopener noreferrer">{pool.name}</a> : pool.name : "Not known"}</span>
+                <span className="n">{nf(marks.length)}</span>
+                <span className="sr-only">{(["proven", "claimed"] as const).flatMap((m) => { const c = marks.filter((x) => x === m).length; return c ? [`${c} ${m}`] : []; }).join(", ")}</span>
+                <span className="marks" aria-hidden="true">{marks.map((m, i) => <i key={i} className={m} />)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="nil"><b>{DASH}</b> {why(names, false)}</p>}
+      </div>
+      <div>
+        <h2 className="t">Who found <em>the last {blocks > 1 ? nf(blocks) : "blocks"}</em></h2>
+        <p className="mut lead">A pool gets its name here only when the block proves it, or when the pool lists the block as its own. The mark shows which.</p>
+        <ul className="mk">{MARKS.map(([m, t, p]) => <li key={m}><i className={m} /><b>{t}</b><p>{p}</p></li>)}</ul>
+        <p className="src more">Every block and its proof is on <a href={R.LIVE_MEMPOOL}>the Mempool page</a></p>
+      </div>
+    </section>
+  );
+});
+
+const Effort = React.memo(function Effort({ day, f, past, none }: { day: readonly Blk[]; f: Facts | null; past: Held<Point[]>; none: string | null }) {
+  const [years, setYears] = React.useState(true);
+  const points = React.useMemo((): readonly Point[] => {
+    const own = day.map((b): Point => [b.t, b.difficulty]), all = past.value ?? [], end = all.length ? all[all.length - 1][0] : 0;
+    return !years ? own : all.length ? [...all, ...own.slice(-1).filter((p) => p[0] > end)] : all;
+  }, [day, past.value, years]);
+  const first = past.value?.[0], now = f ? f.last.difficulty : past.value?.[past.value.length - 1][1];
+  const text = years
+    ? `Difficulty is the number of tries a block takes on average. It was ${first ? `${spoken(first[1])} on ${dmy(first[0] * 1e3, true)}` : DASH} and stands at ${now ? spoken(now) : DASH} today. Each line is ten times the one below.`
+    : "It moves a little with every block, so that the next ones keep taking about two minutes.";
+  return (
+    <section className="b">
+      <div className="sh">
+        <div><h2 className="t">The work behind <em>every block</em></h2><p className="work" aria-live="polite">{text}</p></div>
+        <div className="seg" role="group" aria-label="Time shown">
+          <button type="button" aria-pressed={years} onClick={() => setYears(true)}>Since 2014</button>
+          <button type="button" aria-pressed={!years} onClick={() => setYears(false)}>Last 24 hours</button>
+        </div>
+      </div>
+      <Work points={points} years={years} none={points.length > 1 ? null : years ? why(past, false) : none} label={years ? "Mining difficulty since 2014" : "Mining difficulty of each block of the last day"} />
+      <p className="src more"><Since id="asics" on /> · <Since id="randomx" on /></p>
+    </section>
+  );
+});
+
+const GRAIN: Record<number, string> = { 1: "one payment", 2: "two payments", 5: "five payments", 10: "ten payments" };
+
+const Cost = React.memo(function Cost({ fees, floors, price, priced }: { fees: Held<FeeRow[]>; floors: readonly number[]; price: number | null; priced: number | null }) {
+  const rows = React.useMemo(() => (fees.value ?? []).slice(-NAMED), [fees.value]);
+  const n = React.useMemo(() => (rows.length ? LEVELS.map((_, i) => rows.reduce((s, r) => s + r.n[i], 0)) : NOTHING), [rows]);
+  const tx = rows.reduce((s, r) => s + r.tx, 0), bytes = tx ? rows.reduce((s, r) => s + r.bytes, 0) / tx : null;
+  const level = floors.length === LEVELS.length ? floors : rows.length ? rows[rows.length - 1].floor : [];
+  const xmr = bytes && level.length ? (bytes * level[0]) / 1e12 : null, grain = n.length ? grainOf(n) : 10;
+  return (
+    <section className="b two2">
+      <div>
+        <h2 className="t">What a payment <em>costs</em></h2>
+        <div className="big">{xmr !== null && price !== null ? cents(xmr * price) : DASH}</div>
+        <p className="mut lead">
+          A payment of {bytes ? nf(bytes) : DASH} bytes, the average of the last {rows.length ? many(rows.length, "block") : "blocks"}, at the lowest fee{tx && n[0] * 2 > tx ? ", which is what most of them pay" : ""}. One grain is {GRAIN[grain] ?? many(grain, "payment")}.
+        </p>
+        <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : `$${price.toFixed(2)}`} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}</p>
+      </div>
+      <div>
+        <Fees n={n} none={why(fees, n.length > 0)} label={`Payments by the fee they paid: ${LEVELS.map(([name], i) => `${name} ${n.length ? nf(n[i]) : DASH}`).join(", ")}`} />
+        <ul className="levels">
+          {LEVELS.map(([name], i) => <li key={name}><b>{name}</b><span>{many(n.length ? n[i] : null, "payment")}</span><span className="low">{level.length ? nano(level[i]) : DASH} nXMR a byte or more</span></li>)}
+        </ul>
+      </div>
+    </section>
+  );
+});
+
+const Open = React.memo(function Open({ nodes, failed }: { nodes: { counts: { seen: number; reachable: number; excluded: number }; split: { clear: number; tor: number; i2p: number }; sampledAt: string | null; partial: boolean } | null; failed: boolean }) {
+  const s = nodes?.split, c = nodes?.counts, read = Date.parse(nodes?.sampledAt ?? "");
+  const discs: [string, number | null, string][] = [["Open internet", s ? s.clear : null, "#7FC4FF"], ["Tor", s ? s.tor : null, "#B99BFF"]];
+  if (s?.i2p) discs.push(["I2P", s.i2p, "#8CFFB8"]);
+  const fig = (v: number | null | undefined, t: string) => <li key={t}><b>{v == null ? DASH : nf(v)}</b><span>{t}</span></li>;
+  return (
+    <section className="b two2 rev">
+      <div className="cens" role="img" aria-label={`${many(c ? c.seen : null, "public node")}: ${discs.map(([t, n]) => `${t} ${n === null ? DASH : nf(n)}`).join(", ")}`}
+        style={{ gridTemplateColumns: discs.map(([, n]) => `minmax(64px, ${n ? Math.sqrt(n).toFixed(2) : 1}fr)`).join(" ") }}>
+        {discs.map(([t, n, hue]) => (n ? <Disc key={t} n={n} hue={hue} /> : <p key={t} className="sun nil"><b>{DASH}</b> {n === 0 ? "" : failed ? "The list does not answer right now." : "Not read yet."}</p>))}
+        {discs.map(([t, n]) => <p key={t + "n"} className="of">{t}, {n === null ? DASH : nf(n)}</p>)}
+      </div>
+      <div>
+        <h2 className="t">Nodes that <em>open their door</em></h2>
+        <p className="mut lead">These run in public, so a wallet can use them. Most nodes never show up on such a list, so this is not the size of the network.</p>
+        <ul className="figs2">
+          {fig(c?.reachable, "answered when asked")}{fig(c && c.seen - c.reachable, "did not")}{fig(s?.clear, "on the open internet")}{fig(s?.tor, "behind Tor")}{s?.i2p ? fig(s.i2p, "in I2P") : null}
+        </ul>
+        <p className="src more">
+          List: <Out href={LIST}>monero.fail</Out>, read {read ? `${dmy(read)}, ${at(read)}` : DASH}
+          {nodes?.partial ? ". A part of the list was missing" : ""}{c?.excluded ? `. ${nf(c.excluded)} of its lines could not be read` : ""}
+        </p>
+      </div>
+    </section>
+  );
+});
+
+const Latest = React.memo(function Latest({ day, names }: { day: readonly Blk[]; names: Names | null }) {
+  const [rows, calm] = useCalm(day.slice(-LATEST).reverse());
+  return (
+    <section className="b">
+      <div className="sh"><div><h2 className="t">The latest <em>blocks</em></h2></div><a className="btn" href={R.LIVE_MEMPOOL}>Open the Mempool page →</a></div>
+      <div className="tw" {...calm}>
+        <table className="tb1">
+          <thead><tr><th scope="col">Block</th><th scope="col">Hash</th><th scope="col" className="r">Payments</th><th scope="col" className="r">Size</th><th scope="col" className="r">Reward</th><th scope="col">Found by</th><th scope="col" className="r">Time, UTC</th></tr></thead>
+          <tbody>
+            {rows.map((b) => (
+              <tr key={b.h}>
+                <td className="num"><a href={`${R.LIVE_MEMPOOL}?block=${b.h}`}>{nf(b.h)}</a></td>
+                <td className="num low">{b.hash ? cut(b.hash, 8, 6) : DASH}</td>
+                <td className="num r">{nf(b.tx)}</td>
+                <td className="num r">{size(b.size)}</td>
+                <td className="num r">{b.reward.toFixed(4)} XMR</td>
+                <td><Finder found={foundBy(names, b.h, b.hash)} /></td>
+                <td className="num r">{hm(b.t * 1e3)}</td>
+              </tr>
+            ))}
+            {rows.length ? null : <tr>{Array.from({ length: 7 }, (_, i) => <td key={i} className={i > 1 && i !== 5 ? "num r" : "num"}>{DASH}</td>)}</tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+});
+
+function Node({ live }: { live: MoneroLive }) {
+  const net = hasData(live.status.network), is = (v: string) => (net && v ? v : DASH);
+  const lines = [
+    ["Network", is([live.nettype, live.majorVersion ? `protocol version ${live.majorVersion}` : "", live.version ? `software ${live.version}` : ""].filter(Boolean).join(", "))],
+    ["Synchronised", is(live.synchronized ? "yes" : "no")],
+    ["Block size, free and most", is(live.blockWeightLimit ? `${limit(live.blockWeightMedian)} and ${limit(live.blockWeightLimit)}` : "")],
+    ["Blocks beside the chain", is(nf(live.altBlocksCount))],
+    ["RandomX key", is(cut(live.randomxSeedHash, 12, 7))],
+    ["Its clock when it was read", is(live.adjustedTime ? at(live.adjustedTime * 1e3) : "")],
+  ];
+  return (
+    <section className="b">
+      <div className="card pad nodecard">
+        <div>
+          <h2 className="t">The node this page reads</h2>
+          <p className="mut">The figures of the chain come from one node at a time. When it stops answering, the site asks the next one. When none does, the last figures stay, and the page says that they are old.</p>
+          <p className="mut">The site’s own node, with its peers and its own view of the network, comes with V8.</p>
+        </div>
+        <dl>{lines.map(([t, d]) => <React.Fragment key={t}><dt>{t}</dt><dd>{d}</dd></React.Fragment>)}</dl>
+      </div>
+    </section>
+  );
+}
