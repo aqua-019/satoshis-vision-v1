@@ -1,0 +1,114 @@
+@layer frame, page;
+
+@layer page {
+.p-sources { --hue: #9FE8FF; --hue2: #E6FAFF; --card: clamp(220px, 50cqw - 376px, 300px); }
+.p-sources h1.t { margin-top: 22px; max-width: 5.13em; }
+.p-sources :is(.front, .front > .kept) { display: contents; }
+.p-sources .kept .dock { display: none; }
+
+/*
+ * The labels over the picture. Until it moves, each stands where the still has its place: --x and --y are that
+ * place from the middle of the still, in its own pixels, and --z is how large the still is shown. The script then
+ * writes `translate` itself, so nothing here has a place in the flow that could jump. A number never goes under the
+ * card or over the edge, where a part of it would read as another number.
+ */
+.p-sources .hang { --z: max(100cqw / 1600, var(--stage) / 900); --from: 8px; --to: calc(100cqw - 100% - 8px); position: absolute; left: 0; top: 0; translate: clamp(var(--from), calc(50cqw + var(--x) * var(--z) - 50%), var(--to)) calc(var(--stage) / 2 + var(--y) * var(--z)); white-space: nowrap; }
+.p-sources .ntag { --from: calc(var(--card) + 36px); transform: translateY(19px); padding: 2px 6px; text-align: center; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 16px #000; }
+.p-sources .ntag > * { display: block; }
+.p-sources .ntag b { max-width: 200px; margin: 0 auto; white-space: normal; font: 500 21px/1.15 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.p-sources .ntag span { margin-top: 4px; font: 500 12.5px/1.35 var(--mono); color: var(--mut); }
+.p-sources .ntag i { font: 500 12px/1.35 var(--mono); color: #FFC46B; }
+.p-sources .ntag[data-state="old"] b { color: #B9A98A; }
+.p-sources .ntag:hover b { color: var(--c); }
+.p-sources .ntag[aria-pressed="true"] b { color: var(--c); font-size: 26px; }
+.p-sources .ntag[aria-pressed="true"] span { color: var(--tx); }
+.p-sources .stag2 { transform: translateY(-50%); font: 500 12.5px/1 var(--mono); color: var(--mut); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+.p-sources .stag2.on { color: var(--c); }
+/* three threads run behind this one */
+.p-sources .stag2.rg { padding: 9px 16px; color: var(--tx); background: radial-gradient(closest-side, rgb(0 0 0 / .62) 50%, transparent); }
+.p-sources .pin { left: 28px; bottom: 84px; width: var(--card); }
+.p-sources .pin .ev { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--tx); }
+.p-sources .pin strong { display: block; margin-bottom: 4px; font: 500 12px/1.35 var(--mono); color: #FFC46B; }
+
+.p-sources .hours { position: relative; height: 24px; margin-left: 250px; font-size: 12.5px; line-height: 1; color: rgba(var(--ink), .6); }
+.p-sources .hours span { position: absolute; translate: -50%; }
+.p-sources .hours span:nth-child(1) { left: 0; translate: 0; }
+.p-sources .hours span:nth-child(2) { left: 25%; }
+.p-sources .hours span:nth-child(3) { left: 50%; }
+.p-sources .hours span:nth-child(4) { left: 75%; }
+.p-sources .hours span:nth-child(5) { left: auto; right: 0; translate: 0; }
+.p-sources .day { list-style: none; margin: 0; padding: 0; }
+.p-sources .day li { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: center; margin-bottom: 14px; }
+.p-sources .day li > div:first-child { padding-right: 20px; }
+.p-sources .day b { display: block; font-size: 16px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.p-sources .day .num { display: block; font-size: 12.5px; line-height: 1.2; color: var(--c); }
+/* the glow of the first and the last dot has room beside the hours */
+.p-sources .run6 { height: 34px; margin: 0 -12px; }
+.p-sources .run6.many { height: auto; min-height: 0; margin-bottom: 18px; aspect-ratio: 160.8 / var(--lines); }
+
+.p-sources .three3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; }
+.p-sources .strand { height: 150px; }
+.p-sources .nx { display: block; margin-top: 2px; font: 500 30px/1.1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: right; }
+.p-sources .nx.dim { color: #B9A98A; }
+.p-sources .nx.dim span { margin-left: 8px; font: 500 13px/1 var(--mono); letter-spacing: 0; color: #FFC46B; }
+.p-sources .nx.off { color: var(--low); }
+.p-sources .three3 p { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--mut); }
+
+.p-sources .ends { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px 32px; }
+.p-sources .ends li { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; }
+.p-sources .ends i { width: 11px; height: 11px; margin-top: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 16px var(--c); }
+.p-sources .ends b { font: italic 500 25px/1.1 var(--voice); }
+.p-sources .ends p { margin-top: 6px; font-size: 15px; line-height: 1.46; color: var(--mut); }
+.p-sources .ends .num { display: block; margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--c); }
+.p-sources .ends .src { display: block; margin-top: 8px; }
+.p-sources .ends strong { font-weight: 500; color: #FFC46B; }
+
+.p-sources .tw { overflow-x: auto; }
+.p-sources .tb1 { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.p-sources .tb1 th { padding: 0 16px 10px 0; font: 500 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; white-space: nowrap; color: var(--low); }
+.p-sources .tb1 td { padding: 12px 16px 12px 0; border-top: 1px solid var(--line); font-size: 15px; white-space: nowrap; }
+.p-sources .tb1 td.num { font-size: 14px; }
+.p-sources .tb1 .r { text-align: right; }
+.p-sources .tb1 .r:last-child { width: 130px; padding-right: 0; }
+
+.p-sources .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; padding-bottom: 72px; }
+.p-sources .lead { margin-top: 14px; max-width: 46ch; }
+.p-sources .two2 .btn { margin-top: 20px; }
+/* room for the six before they are there */
+.p-sources .rel { min-height: 372px; }
+.p-sources .rel ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.p-sources .rel li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 70px; gap: 14px; align-items: baseline; padding: 15px 0; border-top: 1px solid var(--line); }
+.p-sources .rel .num { font-size: 13.5px; color: var(--hue); text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.p-sources .rel .low { color: var(--low); text-align: right; }
+.p-sources .rel b { font-size: 16.5px; font-weight: 500; line-height: 1.35; }
+
+@media (min-width: 901px) { .p-sources .stage { container-type: inline-size; } }
+@media (min-width: 901px) and (max-aspect-ratio: 1/1) { .p-sources .hang { --z: max(100cqw / 800, var(--stage) / 1000); --x: var(--x2); --y: var(--y2); } }
+/* the numbers would lie on each other here, so they stand below the picture */
+@media (max-width: 1179px) {
+  .p-sources .over { display: flex; flex-direction: column; }
+  .p-sources .tags { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; align-items: start; margin-top: auto; }
+  .p-sources .ntag { position: static; transform: none; translate: none !important; padding: 4px 0; text-align: left; white-space: normal; }
+  .p-sources .ntag b { max-width: none; }
+}
+@media (min-width: 901px) and (max-width: 1179px) {
+  .p-sources { --grid: 262px; }
+  .p-sources .stage { height: calc(var(--stage) + var(--grid)); }
+  .p-sources .live { height: var(--stage); bottom: auto; mask-image: linear-gradient(#000 90%, transparent); }
+  .p-sources :is(.pin, .dock) { translate: 0 calc(-1 * var(--grid)); }
+}
+@media (max-width: 900px) {
+  .p-sources .tags { order: 7; grid-template-columns: 1fr 1fr; margin-top: 24px; }
+  .p-sources .stag2 { display: none; }
+  .p-sources :is(.three3, .ends, .two2) { grid-template-columns: minmax(0, 1fr); }
+  .p-sources .two2 { gap: 26px; }
+  .p-sources .hours { margin-left: 0; }
+  .p-sources .hours span:nth-child(even) { display: none; }
+  .p-sources .day li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .p-sources .day li > div:first-child { display: flex; justify-content: space-between; gap: 12px; padding: 0; }
+  .p-sources .tb1 td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 158px; }
+  /* here the titles break into three lines and more, and the end of the page stands right below them */
+  .p-sources .rel { min-height: clamp(372px, 880px - 66vw, 620px); }
+  .p-sources .rel li { grid-template-columns: 54px minmax(0, 1fr) 56px; }
+}
+}

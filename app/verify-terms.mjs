@@ -588,10 +588,11 @@ R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
   }
 }
 
-/** Where a clause stands, below what scrolls, and whether the site's header is still in the window. */
+/** Where a clause stands, below what scrolls, and whether the site's header is still in the window. Without a script the
+ *  window itself scrolls past the site's notice, whose height is no whole number of pixels: hence the one pixel. */
 const standing = (p, id) => p.evaluate((id) => {
   const main = document.querySelector('main'), li = document.getElementById(id), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
-  return { below: Math.round(li.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0)), header: !inside || document.querySelector('.nav-shell').getBoundingClientRect().top >= 0 };
+  return { below: Math.round(li.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0)), header: !inside || document.querySelector('.nav-shell').getBoundingClientRect().top > -1 };
 }, id);
 
 /* ══ §8 · without scripts ═══════════════════════════════════════════════ */
@@ -603,7 +604,8 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   const at = await standing(p, 'custody'), full = p.locator('#custody .full');
   R.ok(Math.abs(at.below) <= 2 && at.header, `8 · ${width}: #custody opens with clause 3 at the top, and the navigation is where it was`, JSON.stringify(at));
   const before = await full.isVisible();
-  await p.click('#custody summary');
+  const box = await p.locator('#custody summary').boundingBox();
+  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // `click` can wait for ever on a page without a script
   const after = await full.isVisible(), left = await p.locator('#clauses .full').evaluateAll((l) => l.filter((e) => e.checkVisibility()).length);
   R.ok(!before && after && left === 2, `8 · ${width}: it is folded, a click unfolds it, and the second one is still open (${left} open)`);
   await ctx.close();

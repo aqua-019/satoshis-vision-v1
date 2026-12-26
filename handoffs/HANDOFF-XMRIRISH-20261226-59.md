@@ -174,10 +174,15 @@ LEDGER-LINE:
 INFERRED:
 - "Off by more than a tenth" (Mission): a kind may also be off by five, because a tenth of two pictures is nothing. The sum has to be within a tenth.
 - "The ways to support are today's, character for character": their labels and addresses. The words round them are the mockup's.
+- **The branch of -54 came in three times before it was in `v7`,** at `a414522`, `e5dc013` and `9fe8a4e`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. The merge of `v7` itself still follows.
+- **When an answer counts as too old** (Sources), measured by the time that the answer itself gives: the pools after 30 minutes, GitHub after 3 hours, the census after 24, our daily checks after 36. Each is some of the job's own rounds. Then the number stands on with STALE and its age.
+- **A feed whose first request failed has no value** (Sources), although the site's hooks still say "loading" then. The page says "since you opened this page" and shows a dash.
+- **The share of SupportXMR** (Sources) counts a block by the proof on the chain, or else by the pool's own claim. Only then does it agree with the mempool page.
+- **The globe of nodes** in the picture of Sources keeps the 464 dots of the mockup. No word on the page counts them.
 SCOPE SWEEP:
 DISCLOSED:
 - One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
-- One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields.
+- One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields. Later a second read was denied for the same reason. I did not ask again and looked into the history here.
 PR:
 LOG-LINE:
 NOTES:
@@ -185,6 +190,11 @@ NOTES:
 - For Aqua and L2: clause 7 of the terms says of the source code "see section 10". The source code is section 11. It stands so on today's page and was carried over word for word.
 - The shell's "DEGRADED" bar lies over the top of `main`. On a phone it covers the first line of the title of every page in a folder. It belongs to `src/layout`, so nothing was done here.
 - `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
+- For L2: `verify-origins` opens every page and counts, which takes about 50 seconds more than before. With it the slowest shard in CI is close to its limit of 460 seconds.
+- For -69: the badges NODE, COINGECKO, NETWORK, SESSION and MODEL had their legend on the old Sources page. The new one explains the ends in plain words and not these five. Whoever takes the old pages out has to look whether a badge is left without its meaning.
+- For -54 or whoever builds next: `verify-stage` takes every chunk that holds a `src/v7/<id>/<word>.ts` for a scene, so a part that loads later may hold none: `facts.ts` belongs into the page's own script, or the file gets a hyphen in its name. And a width given in `ch` moves the page when its letters arrive; `em` does not.
+- **React can miss that a script is lost while feeds answer.** When the script of a part that loads later never came, and answers changed the page meanwhile, 7 of 60 pages kept that part as the file had it, with buttons that do nothing. Sources asks for the script itself now and puts the plain words there: 60 of 60. Every page with a part that loads later and live figures above it can have this.
+- Small: if the script of the clauses is lost on the way from another page to `/about/terms#legal`, the page loads anew with all clauses, but stays at its top.
 
 Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
 
@@ -223,11 +233,56 @@ Also give: the base commit · the list of D · every live figure with its feed �
 | The list of all pages | left out by the mockup; the menu, `⌘K` and `sitemap.xml` have them |
 | The clovers that flew over the page as it opened, and the small one that stood in it | left out by the mockup; the meadow has taken their place |
 
+**Sources**
+
+| Old page | Why it is not on the new one |
+|---|---|
+| "Every figure on this site is attributed to exactly one of five sources. This is the legend.", with the five words NODE, COINGECKO, NETWORK, SESSION and MODEL | left out by the mockup: eight ends with plain names have taken their place. The badges with those words still stand on the old pages, until -69 |
+| "read-only · non-custodial" and the paragraph under "What this is": no funds, no accounts, no custody, no wallets, no sign-ups | said elsewhere: clauses 1, 2 and 3 of the terms |
+| "Your browser only ever talks to this origin: all live data arrives through same-origin /api/* proxies" | said here in other words ("it speaks to xmr.irish and to nobody else"), and the table names the addresses |
+| "every chart is drawn locally with self-hosted Canvas 2D" | left out by the mockup |
+| "no trackers, no analytics, and no external fonts or scripts" | said elsewhere: clause 4, and the promises on Mission |
+| The badge is no "fake data" warning; no fabricated data is left since v5.0.18 | said elsewhere: Mission (the fifth generation) and clause 6. Here: "It is never a guess." |
+| NODE: the fork version and the details of a payment come from nodes, too; polling goes on and recovers by itself | left out by the mockup |
+| COINGECKO: the change in 24 hours, the candles | left out by the mockup, which says "the price history" |
+| SESSION: the number of confirmations as the example | another example stands in its place, the fee in cents |
+| MODEL: "The /simulate simulators" | wrong: they stand at `/learn/sim`. What a model is, is said here |
+| NETWORK: the census says "which versions and protocol features they advertise" | wrong: what the site gets from it (`/api/nodes`) has neither |
+| NETWORK: a third party makes it, the site names no hosts of nodes, and NODE and NETWORK are two different things | left out by the mockup, up to "A count, never a map of people." |
+| "why one panel is empty": peer data needs a node of our own | said elsewhere: `/live/network`, in that panel |
+| "What this deployment answers", left column: the addresses and settings from `/api/status`, and that this is no check of whether a node answers | ruled by L2: the page takes the number of nodes from it and nothing else |
+| The same, right column: what this browser has seen of each address | here under each end: the time of its last good answer, or what broke and since when. The table has the time that each address took |
+| "active · versioned maintenance" | left out by the mockup |
+| "Ordered by ship date, not version number …", "older ones by version" | wrong for this list, which has no versions |
+| The notes from v5.0.14 to v5.0.20 | left out by the mockup. What lasts of them is on Mission (the fifth generation) and in clause 5 |
+| Once the server has answered: how many changes and how many commits there are, the commits, the whole text of each change | left out by the mockup: the newest six, each with its link, and a link to all |
+
 ### Live figures and their feeds
 
 **Terms.** None.
 
-**Mission.** The requests, by kind and in all: `app/src/v7/mission/requests.json`, written by `node verify-origins.mjs --count` with the day. On 26 December 2026: 614 on 27 pages, 236 code and styles, 180 live figures, 169 letters, 27 pages, 2 pictures, none elsewhere.
+**Mission.** The requests, by kind and in all: `app/src/v7/mission/requests.json`, written by `node verify-origins.mjs --count` with the day. On 26 December 2026: 630 on 27 pages, 245 code and styles, 184 live figures, 171 letters, 27 pages, 3 pictures, none elsewhere.
+
+**Sources**
+
+| Figure | Where it comes from |
+|---|---|
+| price, and the same in bitcoin | `/api/coingecko` by the site's feed (`price`, `btcRatio`) |
+| blocks so far | `/api/xmr/blocks?limit=100` by the site's feed: the newest height and one, because the first block has the height 0. Not from the tip, which can come from another node |
+| payments waiting | `/api/xmr/mempool` by the site's feed |
+| mining | `/api/xmr/network` by the site's feed |
+| public nodes, and those on Tor | `/api/nodes` by `useNodePopulation` (`split`) |
+| blocks by SupportXMR in the last 240 | `/api/feeds?src=blockattr`: the rows, and for a row without a name the pool's own list (`claims`) |
+| start of FCMP++ | `useStanding("fork")`, its `label` |
+| newest Monero | `/api/feeds?src=codebase`, `releases.mainnet[0]` |
+| an ordinary fee | the lowest fee of `/api/xmr/fees`, times 1,530 (one coin in, two out, as on the mempool page), times the price |
+| how many nodes are asked in turn | `/api/status` |
+| the state of each thread, and since when | the answers above, as L2 ruled |
+| 2,016 trips a day, by job | the jobs in `vercel.json`, counted by the build |
+| how long each address took | the browser's own record of the requests of this page |
+| what changed lately | `/api/releases?src=ledger` by `useReleaseLedger` |
+
+`1 in 16`, a lucky guess, is a model and says MODEL.
 
 ### Fixed facts and their sources
 
@@ -236,14 +291,20 @@ Also give: the base commit · the list of D · every live figure with its feed �
 - the fifth, 16 June 2026: pull request 111, whose text says that every invented figure went
 - the sixth, 31 July 2026: pull request 146, whose text says that the 22 pages went and every route became a static page
 
+**Sources**, in `facts.ts`:
+- a payment hides its sender among 16 since 13 August 2022: getmonero.org, "Monero will undergo a network upgrade on 13th August, 2022", which names "A ring-size increase from 11 to 16"
+
 **Terms.** None but its own day.
 
 ### First load, scenes and stills
 
 | Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
 |---|---|---|---|---|---|---|
-| `/about/terms` | 98,279 | 96,332 | 97,600 | 2,608 | 228,493 | 87,660 / 43,426 |
-| `/about/site` | 99,128 | 96,788 | 98,400 | 2,577 | 256,452 | 88,518 / 43,078 |
+| `/about/terms` | 98,279 | 96,493 | 97,600 | 2,607 | 228,493 | 87,660 / 43,426 |
+| `/about/site` | 99,128 | 97,188 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
+| `/about/sources` | 99,541 | 96,807 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
+
+Of Sources, 11,549 bytes come after the first picture: the twelve numbers and all below the stage.
 
 ### Where it differs from the mockup, and why
 
@@ -258,8 +319,19 @@ Also give: the base commit · the list of D · every live figure with its feed �
 - The clover of four leaves answers as far as its leaves reach, and its place goes with the wind. The mockup had a circle of 44 px round a point on its stem, up to 60 px beside its head.
 - On the still, where nothing can light up, a golden ring shows the find.
 - After a find with the pointer the button also says "Hide it again". In the mockup it went on offering "Show me".
-- 614 requests, not 624, and fourteen font files. The count and the generations 4 to 6 have their day and their link.
+- 630 requests, not 624, and fourteen font files. The count and the generations 4 to 6 have their day and their link.
 - The two sentences over the promises and the operator's slot are back, as section 3 asks. The buttons of the ways to support have today's labels.
+
+**Sources**
+- At 1,179 px and narrower the twelve numbers stand in a grid under the picture. In the mockup two of them lie on each other there, and one goes half under the card: 3,700,124 reads as 700,124. From 1,180 px on they hang in the picture as in the mockup, each kept between the card and the edge. For the same reason the card gets narrower below about 1,350 px.
+- A broken thread loses its light in the picture, too. With reduced motion, where only the still shows, the number, the card and the list say it.
+- Under each end stands the time of its last good answer, or what broke, since when and what is shown meanwhile. An old number says STALE and its age, the lucky guess says MODEL.
+- `xmr.irish, the one door` has dark behind it. Over the light of the ring it was under 4.5 to 1 in Indigo.
+- Texts that were not right: "Six public nodes are asked in turn" (the number comes from `/api/status`, in the name of the end), "which version they run" (the census has none), "history every hour" (that of a week is kept for 15 minutes).
+- Added: for words the server also reads X, getmonero.org and monero.observer. "Six places outside" would leave them out otherwise. And the ring's day with its link under "A model", because "1 in 16" rests on it.
+- The dots of a day stand at the minutes at which the jobs really run, not spread evenly over the hour.
+- The table has the twelve addresses that this page asks, and says "this page". The mockup had seven, one of which only the Markets page asks.
+- The numbers of the changes lead to GitHub, and a line over the list says when it was read there. Room is kept for the list, so that nothing moves when it comes.
 
 ### Verify skill
 
@@ -273,6 +345,12 @@ Also give: the base commit · the list of D · every live figure with its feed �
 - From the command palette: the page opens at its top with all five sections. Back and forward work.
 - Reduced motion: the still, a ring round the clover once it is found, no engine and no scene fetched.
 - Broken on purpose: without the scene's script the still stays and the button shows the ring. Without the script of the lower part the page used to end in the site's error screen. Fixed, and in the gate: every word of the static page stays. Made narrow while it loads: nothing stands out.
+- `/about/sources`, with a made-up API: 1,760, 1,440 and 768 with the mouse, 390 by touch, classic, every section; indigo and phosphor at 1,440. The button goes on from number to number, a number itself can be pulled, the card, the light in the picture and the words for a screen reader follow. No side scrolling, nothing in the console.
+- `/about/sources` with CoinGecko silent, 1,760, 1,440 and 390. From the start: price, bitcoin and fee show a dash, their drops are dark, the card says "No good answer since you opened this page. A dash until one comes." After a good answer: the three numbers stay, each with STALE, and the card says since when and how old they are. The other nine do not change.
+- With Tab alone: button, the twelve numbers, the day of the ring, the table, `All of them`, the six changes, each with its outline and in view.
+- From the command palette: the page opens at its top with all twelve numbers. Back and forward work. `/about/sources#release-notes` at 390: the list stands at the top.
+- Reduced motion: the still, no engine and no scene fetched, every number can be pulled.
+- Broken on purpose: without the scene's script the still stays. Without the script for the numbers, typed address or from another page: every word of the static file stays, and the button goes. Made narrow while it loads: nothing stands out.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
