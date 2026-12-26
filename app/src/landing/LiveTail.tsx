@@ -3,6 +3,7 @@ import * as React from "react";
 import { hasData } from "@/data/feed-status";
 import { shortHash, type MoneroLive } from "@/data/types";
 import { CHROME_LABEL, chromeDetail, useChromeState } from "@/design/useOnline";
+import { useIsoLayoutEffect } from "./bits";
 import { clock, DASH, full, kB, type Figures } from "./figures";
 import { EMPTY, step, type Row } from "./tail";
 
@@ -12,7 +13,8 @@ function useTail({ status, blocks, mempool, pool }: MoneroLive): readonly Row[] 
   const [tail, take] = React.useReducer(step, EMPTY);
   const read = status.mempool.at;
   const answered = hasData(status.blocks);
-  React.useEffect(() => {
+  // before the next picture, so that no figure stands above a list that has not got it yet
+  useIsoLayoutEffect(() => {
     take({
       blocks: answered ? blocks : null,
       payments: read === null ? null : mempool,
