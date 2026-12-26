@@ -297,7 +297,7 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | 22 May 2010, 10,000 BTC for two pizzas | Elsewhere: Timeline |
 | | They were Papa John's, "the first real-world Bitcoin transaction", Bitcoin Pizza Day every year and why it is kept | Left out |
 | | 12 December 2010, the last public message, then silence | Kept, stone 4 |
-| | "No farewell" | Wrong: the last emails came in April 2011. Now "a few emails", with the link to the last one |
+| | "No farewell" | Wrong: the last emails came in April 2011. Now "a few emails", with the link to one of 23 April 2011 |
 | | "roughly 1 million unmoved BTC" | Wrong as "unmoved": almost none has ever moved. The figure, about 1.1 million, stands behind the link "The coins" |
 | | "a protocol that would change the world" | A view |
 | | Pull quote on the central bank and the banks, 11 February 2009 | Elsewhere: Quotes, two of its cards of that day |
@@ -386,9 +386,9 @@ Head: "From Satoshi's genesis block to the regulatory storm — every pivotal mo
 | June 2011 · WikiLeaks Accepts Bitcoin | 14 June 2011 | "validating censorship resistance": a view |
 | Jul 4, 2012 · Bytecoin Launches | Wrong: 12 March 2014. 2012 is what it says of itself | "~80% premined" is 82 of 100. "The first CryptoNote coin", with rings and one-time addresses: left out. "motivating a fair-launch alternative": elsewhere, Origin |
 | Dec 12, 2012 · CryptoNote v1 Whitepaper | Same day | Rings and one-time addresses stand at version 2.0. "criticizes Bitcoin's transparent ledger": left out |
-| Feb 2013 · Bitcoin Hits $1,000 | Wrong: 28 Nov 2013 | "drawing investors and regulators": left out |
+| Feb 2013 · Bitcoin Hits $1,000 | Wrong: 28 Nov 2013, on the average of the exchanges | "drawing investors and regulators": left out |
 | March 2013 · CryptoNote v2 Whitepaper | Wrong: 17 Oct 2013 | "formalizes unlinkability and untraceability": left out |
-| Oct 2013 · Silk Road Shut Down | 2 Oct 2013 | "FBI seizes 144,000 BTC": left out |
+| Oct 2013 · Silk Road Shut Down | 2 Oct 2013 | "FBI seizes 144,000 BTC": left out. "The investigation relied heavily on Bitcoin's transparent blockchain": no source, the press release does not say so. "pseudonymous, not anonymous": elsewhere in sense, 25 Nov 2009 |
 | 2013 – 2014 · Chain Analysis Firms Founded | 2014, `Tracing becomes a business` | Elliptic (2013) and "dozens of agencies": left out. "a surveillance tool": a view |
 | Feb 2014 · Mt. Gox Collapse | 28 Feb 2014 | "Accelerates self-custody": left out |
 | Apr 18, 2014 · Monero (BitMonero) Launched | Same day | "A community fork of Bytecoin without the premine": elsewhere, Origin, "They take the open code with them … with nothing mined in advance". "Ring signatures and stealth addresses from day one": left out. "privacy mandatory and default": wrong for the first years, cover is the rule since 22 March 2016 |
@@ -409,7 +409,7 @@ Head: "From Satoshi's genesis block to the regulatory storm — every pivotal mo
 | Jul 2023 · View Tags Implemented | Wrong: 13 Aug 2022, with `A ring of 16` | "~40% faster sync", "no privacy trade-off": left out, now 255 of 256 outputs skipped |
 | Jan 2024 · EU Bans Anonymous Crypto >€1000 | Left out | Wrong as a day: the rule for companies holds from 10 July 2027. Elsewhere: Legality, Market thesis. The limit of €1,000 has no source |
 | May 2024 · Binance Delists Monero | Wrong: 20 Feb 2024 | "independence from CEXes demonstrated": a view |
-| June 2024 · Dubai DFSA Bans Privacy Tokens | Wrong: 12 Jan 2026 | "Dubai's crypto-friendly stance", "a growing global regulatory consensus": views |
+| June 2024 · Dubai DFSA Bans Privacy Tokens | Wrong: the ban is of 1 Nov 2022, and 12 Jan 2026 widened it | "Dubai's crypto-friendly stance", "a growing global regulatory consensus": views |
 | Nov 2024 · Zcash Governance Crisis | Left out | No source. "the most reliable privacy cryptocurrency": a view |
 | Jan 2025 · XMR Hits ~$800 ATH | Wrong: 14 Jan 2026, $797.73 | "Surging demand despite delistings": a view. "73 delistings correlate with a +195% price increase": no source |
 | 2024 – 2025 · 73 Exchanges Delist XMR | Left out here | Elsewhere: Thesis, Markets, as the count of 2025, and Thesis, "people kept using it". "P2P, atomic swaps and DEXs absorb volume": no source. "No company to sue, no CEO to arrest": elsewhere in sense, Origin, "There is no company" |
