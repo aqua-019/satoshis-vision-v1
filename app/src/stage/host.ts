@@ -9,6 +9,7 @@
 import { getDeviceTier, prefersReducedMotion, prefersSaveData } from "@/design/deviceTier";
 import { governorScale, resetFrameBudgetBaseline, sampleFrameBudget } from "@/design/useAnimationClock";
 import { observeDrawable } from "@/design/usePageActive";
+import type { Lens } from "./camera";
 import type { Act, Engine, Make } from "./engine";
 import { TALL, stepBack, stillOf, type Pose } from "./stills";
 import type { Place, V3, View } from "./types";
@@ -156,10 +157,11 @@ function larger(r: Open): number {
   return p && w && h ? ((Math.max(w / p.w, h / p.h) * p.h) / h) * (stepBack(w, h) / (p.back ?? 1)) : 1;
 }
 
+const say = (r: Open, e: unknown) => console.error(`stage ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
+
 /** One line in the console, and the still. The next page tries again. */
 function fail(r: Open, e: unknown): void {
-  r.spent = true;
-  console.error(`stage ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
+  r.spent = true; say(r, e);
   if (cur !== r) return;
   drop(); pose();
 }
@@ -199,7 +201,13 @@ function frame(dt: number): void {
   const f = clamp(k / (apart ? APART : phase === "build" ? BUILD : SETTLE));
   if (apart) inn = 1 - ease(f);
   else { inn = phase === "build" ? ease(f) : 1; zoom = phase === "settle" ? over + (1 - over) * ease(f) : 1; scroll = scrolled(r); }
-  const m = { t, w, h, scroll, moving: !one, pr, inn, zoom, back: one?.back }, lens = a.draw(m, turned);
+  const m = { t, w, h, scroll, moving: !one, pr, inn, zoom, back: one?.back };
+  let lens: Lens;
+  try { lens = a.draw(m, turned); } catch (e) {
+    if (!apart) throw e;
+    // the scene of the page that was left cannot do without it: its grains are gone sooner, and that is all
+    say(own!, e); return landed(r);
+  }
   if (f === 1) { if (apart) return landed(r); phase = ""; }
   if (apart) return;
   const place: Place = (n) => a.scene.places?.[n]?.(t) ?? null;
@@ -238,6 +246,15 @@ function pose(): void {
   };
   r.leads.style.opacity = "";
   hang(r, { t: stillOf(r.id)?.t ?? 0, w, h, scroll: scrolled(r), moving: false, project }, (n) => p?.places?.[n] ?? null);
+}
+
+let due = 0;
+const follow = () => { due ||= requestAnimationFrame(() => { due = 0; pose(); }); };
+/** While the picture moves, each frame asks how far a long stage is scrolled. While its still stands, the scrolling itself has to say so. */
+function heed(on: boolean): void {
+  const how = { capture: true, passive: true };
+  document.removeEventListener("scroll", follow, how); cancelAnimationFrame(due); due = 0;
+  if (on) { document.addEventListener("scroll", follow, how); follow(); }
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -285,10 +302,11 @@ export function open(r: Open): () => void {
   clearTimeout(gone);
   cur = r; seen = false; q = steps(); slow = 0;
   dials = { ...r.dials, ...dials };
+  const still = quiet();
   let off = () => {};
   // calls pose() before the next paint, and not sooner: only then has React given the page its refs for onFrame
   watch().observe(r.box);
-  if (quiet()) drop();
+  if (still) drop();
   else {
     if (own === r) turned = dials;
     else if (act && flies) {
@@ -299,10 +317,15 @@ export function open(r: Open): () => void {
       // nobody sees it, because the page opened further down: then it is not kept for later
       gone = window.setTimeout(() => { if (phase === "apart" && !raf) { drop(); pose(); if (seen) void begin(r); } }, KEEP_MS);
     } else drop();
-    off = observeDrawable(r.live, (on) => { seen = on; if (!on) return halt(); void begin(r); go(); });
   }
+  if (!still || r.run) off = observeDrawable(r.live, (on) => {
+    seen = on;
+    if (r.run) heed(on);
+    if (!on) return halt();
+    if (!still) { void begin(r); go(); }
+  });
   return () => {
-    off(); watch().unobserve(r.box);
+    off(); heed(false); watch().unobserve(r.box);
     r.next?.a.free(); r.next = undefined;
     if (cur !== r) return;
     flies = raf > 0 && cv!.getBoundingClientRect().bottom > 80;
