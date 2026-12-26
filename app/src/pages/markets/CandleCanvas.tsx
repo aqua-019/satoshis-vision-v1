@@ -155,7 +155,7 @@ const dpr = (): number => Math.min(2, typeof window === "undefined" ? 1 : window
 
 interface Geom {
   W: number; H: number;
-  padL: number; innerW: number; priceH: number; volTop: number; volH: number;
+  padL: number; padT: number; innerW: number; priceH: number; volTop: number; volH: number;
   yMin: number; yMax: number;
   x: (t: number) => number;
   y: (v: number) => number;
@@ -179,16 +179,18 @@ function geometry(s: DrawnSeries, win: TimeWindow, W: number, H: number, tickFs:
   // plot, which reclaims ~50px of a 358px canvas.
   const yInside = W < 420;
   const padL = yInside ? 8 : Math.ceil(estTextW(widest, tickFs)) + 10;
+  // there the change has a line of its own above the plot: in it, it would lie on the candles and the values
+  const padT = yInside ? 30 : PAD.t;
   const innerW = Math.max(10, W - padL - PAD.r);
   const volH = Math.max(24, Math.round(H * VOL_FRAC));
-  const priceH = Math.max(40, H - PAD.t - volH - PAD.b - 8);
-  const volTop = PAD.t + priceH + 8;
+  const priceH = Math.max(40, H - padT - volH - PAD.b - 8);
+  const volTop = padT + priceH + 8;
 
   const span = Math.max(1, win.to - win.from);
   return {
-    W, H, padL, innerW, priceH, volTop, volH, yMin, yMax,
+    W, H, padL, padT, innerW, priceH, volTop, volH, yMin, yMax,
     x: (t) => padL + ((t - win.from) / span) * innerW,
-    y: (v) => PAD.t + priceH - ((v - yMin) / yRng) * priceH,
+    y: (v) => padT + priceH - ((v - yMin) / yRng) * priceH,
     slotPx: (bucketMs / span) * innerW,
   };
 }
@@ -245,7 +247,7 @@ function paint(
   ctx.beginPath();
   for (const t of xTicks.slice(1, -1)) {
     const x = Math.round(g.x(t)) + 0.5;
-    ctx.moveTo(x, PAD.t); ctx.lineTo(x, PAD.t + g.priceH);
+    ctx.moveTo(x, g.padT); ctx.lineTo(x, g.padT + g.priceH);
   }
   ctx.stroke();
   ctx.setLineDash([]);
@@ -334,7 +336,7 @@ function paint(
     const x = Math.round(g.x(cursorT)) + 0.5;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(x, PAD.t); ctx.lineTo(x, g.volTop + g.volH);
+    ctx.moveTo(x, g.padT); ctx.lineTo(x, g.volTop + g.volH);
     ctx.strokeStyle = C.accent; ctx.globalAlpha = 0.6; ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
@@ -747,8 +749,7 @@ export function CandleCanvasImpl({
               ) : null}
               <span
                 className="cc-change"
-                // where the values of the axis stand in the plot: below the one in its corner, and clear of the event flags
-                style={{ left: geom.padL + 4, top: yInside ? Math.max(PAD.t + 9, ...priceTicks.map((t) => geom.y(t)).filter((y) => y < PAD.t + 38).map((y) => y + 4)) : PAD.t + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
+                style={{ left: geom.padL + 4, top: yInside ? 0 : geom.padT + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
               >{(changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1)}%</span>
               {status === "stale" ? <span className="cc-stale" data-decorative>STALE</span> : null}
               {/* Mounted unconditionally and filled imperatively — the whole
@@ -759,7 +760,7 @@ export function CandleCanvasImpl({
                 className="cc-tip"
                 data-candle-tip=""
                 hidden
-                style={{ top: PAD.t + 6 }}
+                style={{ top: geom.padT + 6 }}
               >
                 <b ref={(el) => { tipRows.current[0] = el; }} />
                 <span ref={(el) => { tipRows.current[1] = el; }} />
@@ -775,8 +776,8 @@ export function CandleCanvasImpl({
             {annLayers ? (
               <TimeAnnotations
                 placement={plotFlags}
-                top={PAD.t}
-                bottom={height - (PAD.t + geom.priceH)}
+                top={geom.padT}
+                bottom={height - (geom.padT + geom.priceH)}
                 onZoom={(from, to) => onWindow(padWindow(from, to))}
               />
             ) : null}

@@ -89,7 +89,7 @@ export function SimulatePage() {
               return (
                 <div key={group} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <div className="kicker" style={{ color: "var(--ink-40)" }}>{group}</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                     {inGroup.map((p) => {
                       const on = p.id === activeId;
                       return (
@@ -102,7 +102,7 @@ export function SimulatePage() {
                             appearance: "none", cursor: "pointer", background: "transparent",
                             border: "1px solid " + (on ? "var(--tk-accent)" : "var(--ink-10)"),
                             color: on ? "var(--tk-accent)" : "var(--ink-60)",
-                            padding: "6px 10px",
+                            padding: "6px 8px",
                             fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)",
                             letterSpacing: "0.1em", textTransform: "uppercase",
                             boxShadow: on ? "var(--glow-1)" : "none",

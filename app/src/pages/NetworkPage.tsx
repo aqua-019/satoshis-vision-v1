@@ -820,7 +820,7 @@ export function NetworkPage() {
         <PanelFrame
           title="Your node · peer telemetry"
           right={<><Provenance source="node" /><span className="soon-badge">Soon</span></>}
-          style={{ borderStyle: "dashed" }}
+          style={{ borderStyle: "dashed", borderColor: "var(--mark)" }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 12, fontFamily: "var(--f-mono)" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>

@@ -120,7 +120,8 @@ export function SourcesPage() {
         },
         {
           k: "endpoints",
-          v: apiStatus.data.endpoints.map((e) => `${e.path} (${e.kind})`).join(" · "),
+          // a line breaks after the point and never before it
+          v: apiStatus.data.endpoints.map((e) => `${e.path}\u00a0(${e.kind})`).join("\u00a0· "),
         },
         { k: "note", v: `“${apiStatus.data.note}”` },
         { k: "reported at", v: apiStatus.data.at },

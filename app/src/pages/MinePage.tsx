@@ -829,7 +829,7 @@ export function MinePage() {
               audits that year. The timeline has the event; the network page has the live seed hash
               and the difficulty it feeds.
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
               <Link className="acc mono" to={`${R.LEARN}/timeline?e=randomx-activated`} style={{ fontSize: "var(--fs-label)" }}>/learn/timeline →</Link>
               <Link className="acc mono" to={R.LIVE_NETWORK} style={{ fontSize: "var(--fs-label)" }}>/live/network →</Link>
             </div>

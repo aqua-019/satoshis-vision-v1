@@ -179,7 +179,7 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
             {showBuoyLabel[i] ? (
               /* beside its buoy, on the side where the wave is not (its crest is at 2.7 days) */
               <text x={q(x + (r.age < 2.7 ? -8 : r.real ? 16 : 8))} y={q(y - (r.age < 2.7 ? 0 : 6))} textAnchor={r.age < 2.7 ? "end" : "start"} fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)}
-                fill={r.real ? "#ffce8a" : "#ffc88c"}>
+                fill={r.real ? "#ffce8a" : "rgba(255,200,140,0.7)"}>
                 #{i.toString().padStart(2, "0")}
               </text>
             ) : null}

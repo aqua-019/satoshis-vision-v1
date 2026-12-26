@@ -77,15 +77,15 @@ import { useNodePopulation, heightAgreementPct } from "@/data/useNodePopulation"
 import { usePendingDelay } from "@/design/usePendingDelay";
 
 /* ── fixed-height budget — see the docblock's NODE_PANEL_H note ────────────
-   Every number below is a DECLARED box height (React `height`, not
-   `minHeight`), not a measurement of rendered text, so the sum is exact by
-   construction rather than approximate. */
-const ROW_H = 20;       // one mono label/value line (--fs-mono, ≤14px, lh 20px)
-const DETAIL_H = 18;    // one --fs-label (≤12px) detail line, lh 18px
-const CAPTION_H = 36;   // two --fs-label lines, lh 18px — the worst-case wrap
-                        // width for the transport-split caption at 390px (see
-                        // arithmetic below); wider viewports render one line
-                        // into the same reserved box, never a taller one.
+   Every number below is a DECLARED box height, not a measurement of rendered
+   text, so the sum is exact by construction rather than approximate. They are
+   `minHeight`: on a phone some texts take a line more, and a fixed height cut
+   that line off or laid it over the next row. NODE_PANEL_RESERVE knows of it. */
+const ROW_H = 20;       // one mono label/value line (--fs-mono, ≤14.5px, lh 20px)
+const DETAIL_H = 18;    // one --fs-label (≤13px) detail line, lh 18px
+const CAPTION_H = 36;   // two --fs-label lines, lh 18px, for the transport-split
+                        // caption; a wide panel renders one line into the same
+                        // box, and a phone three.
 const BAR_H = 14;       // proportion-bar track — matches NetworkPage.tsx:598's
                         // existing height:14 idiom exactly.
 const MINIBAR_H = 36;   // MiniBar's own default `height` prop. Deterministic
@@ -115,6 +115,8 @@ const GAP_TIGHT = 6;    // gap between a headline and its own detail line
     ───────────────────────────────────────────────────────────────────────
     total                                                                 = 348  */
 const NODE_PANEL_H = 348;
+/** Below 414px the caption takes a third line and the lagging set's detail a second one. */
+const NODE_PANEL_RESERVE = `clamp(${NODE_PANEL_H}px, ${NODE_PANEL_H}px + (414px - 100vw) * 100, ${NODE_PANEL_H + 2 * DETAIL_H}px)`;
 
 function Row({ label, value, valueColor }: { label: React.ReactNode; value: React.ReactNode; valueColor?: string }) {
   return (
@@ -124,7 +126,7 @@ function Row({ label, value, valueColor }: { label: React.ReactNode; value: Reac
         // not a grid: the phone's collapse rule would put the value on the next row's label
         display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10,
         fontSize: "var(--fs-mono)", fontVariantNumeric: "tabular-nums",
-        height: ROW_H, lineHeight: ROW_H + "px",
+        minHeight: ROW_H, lineHeight: ROW_H + "px",
       }}
     >
       <span className="dim">{label}</span>
@@ -137,7 +139,7 @@ function Detail({ children }: { children: React.ReactNode }) {
   return (
     <p
       className="mono dim2"
-      style={{ margin: 0, fontSize: "var(--fs-label)", lineHeight: DETAIL_H + "px", height: DETAIL_H, overflow: "hidden" }}
+      style={{ margin: 0, fontSize: "var(--fs-label)", lineHeight: DETAIL_H + "px", minHeight: DETAIL_H }}
     >
       {children}
     </p>
@@ -251,7 +253,7 @@ export function NodePopulationPanel() {
               </>
             ) : null}
           </div>
-          <p className="mono dim2" style={{ margin: 0, fontSize: "var(--fs-label)", lineHeight: (CAPTION_H / 2) + "px", height: CAPTION_H, overflow: "hidden" }}>
+          <p className="mono dim2" style={{ margin: 0, fontSize: "var(--fs-label)", lineHeight: (CAPTION_H / 2) + "px", minHeight: CAPTION_H }}>
             Tor and I2P have no location — monero.fail returns hosts, not coordinates.
           </p>
         </div>
@@ -285,7 +287,7 @@ export function NodePopulationPanel() {
 
         {/* 5 · Availability · rolling checks */}
         <div style={{ display: "flex", flexDirection: "column", gap: GAP_SM }}>
-          <div className="mono dim" style={{ fontSize: "var(--fs-mono)", height: ROW_H, lineHeight: ROW_H + "px" }}>
+          <div className="mono dim" style={{ fontSize: "var(--fs-mono)", minHeight: ROW_H, lineHeight: ROW_H + "px" }}>
             Availability · rolling checks
           </div>
           <MiniBar data={availability.map((b) => b.count)} labels={availLabels} hover />
@@ -308,7 +310,7 @@ export function NodePopulationPanel() {
       >
         <Swap
           ready={status !== "loading"}
-          reserve={NODE_PANEL_H}
+          reserve={NODE_PANEL_RESERVE}
           skeleton={<SkeletonRows n={6} cols="1fr auto" rowH={ROW_H} gap={GAP_ROW} />}
         >
           {body}

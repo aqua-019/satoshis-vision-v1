@@ -97,8 +97,7 @@ const PROV_ROW_STYLE: React.CSSProperties = { display: "flex", gap: 8, alignItem
 const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", color: "var(--ink-40)", marginLeft: 4 };
 
 const CARDS_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 3, gap: 12 };
-const CARD_HEAD_STYLE: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };
-const CARD_TITLE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.18em", textTransform: "uppercase" };
+const CARD_TITLE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase" };
 const CARD_META_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
 const CARD_BODY_STYLE: React.CSSProperties = { margin: "8px 0 0", fontFamily: "var(--f-mono)", fontSize: "var(--fs-body)", lineHeight: 1.55, color: "var(--ink-60)" };
 const CARD_CTA_STYLE: React.CSSProperties = { display: "block", marginTop: 12, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
@@ -240,9 +239,9 @@ export function HomePage() {
         <div className="kicker" style={{ marginBottom: 12 }}>The site · 6 sections</div>
         <div className="kpi-grid" style={CARDS_GRID_STYLE}>
           {HOME_SECTIONS.map((s) => (
-            <Link key={s.to} to={s.to} style={CARD_LINK_STYLE}>
+            <Link key={s.to} className="hm-card" to={s.to} style={CARD_LINK_STYLE}>
               <Card style={{ padding: 14, height: "100%" }}>
-                <div style={CARD_HEAD_STYLE}>
+                <div className="hm-card-head">
                   <span style={{ ...CARD_TITLE_STYLE, color: s.color }}>{s.title}</span>
                   <span style={CARD_META_STYLE}>{s.meta}</span>
                 </div>

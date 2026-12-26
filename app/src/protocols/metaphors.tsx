@@ -225,7 +225,6 @@ function MetronomeStage() {
       {/* pedestal — wood metronome body */}
       <polygon points="350,360 540,360 510,150 380,150" fill="url(#metroPedestal)"
         stroke="rgba(255,122,26,0.35)" strokeWidth="1" />
-      <rect x="365" y="170" width="160" height="20" fill="rgba(0,0,0,0.5)" />
       {/* swinging arm + bob */}
       <g transform={`translate(445, 360) rotate(${angle})`}>
         <line x1="0" y1="0" x2="0" y2="-220" stroke="rgba(255,122,26,0.7)" strokeWidth="2" />
@@ -238,8 +237,6 @@ function MetronomeStage() {
       <g filter="url(#metroPlate)">
         <text x="445" y="184" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
           fill="var(--tk-accent)" letterSpacing="0.14em">2:00</text>
-      </g>
-      <g filter="url(#metroPlate)">
         <text x="445" y={184 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
           fill="var(--ink-60)" letterSpacing="0.18em">BLOCK TARGET</text>
       </g>
@@ -592,11 +589,11 @@ function AuctionStage({ mempool, height }: { mempool: Tx[]; height: number }) {
               strokeWidth="1"
               style={isSeated ? { filter: "drop-shadow(0 0 5px rgba(255,122,26,0.5))" } : undefined} />
             <text x="22" y={u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-              fill={isSeated ? "#ffc88c" : "var(--ink-40)"}>FEE</text>
+              fill={isSeated ? "var(--accent-data-hi)" : "var(--ink-40)"}>FEE</text>
             <text x="22" y={u(32)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
               fill={isSeated ? "#fff1e0" : "var(--ink-60)"}>{(t.perB / 1000).toFixed(1)}</text>
             <text x="22" y={u(48)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-              fill={isSeated ? "#ffc88c" : "var(--ink-40)"}>k/B</text>
+              fill={isSeated ? "var(--accent-data-hi)" : "var(--ink-40)"}>k/B</text>
           </g>
         );
       })}
@@ -942,8 +939,10 @@ function BloodhoundStage() {
           <line x1="-10" y1="10" x2="-10" y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
           <line x1="0"   y1="10" x2="0"   y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
           <line x1="10"  y1="10" x2="10"  y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
-          <text x="36" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" style={{ filter: "drop-shadow(0 0 4px var(--p-50))" }}>?</text>
-          <text x="32" y={-12 - u(11)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)">?</text>
+          <g filter="url(#fx-plate)">
+            <text x="36" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" style={{ filter: "drop-shadow(0 0 4px var(--p-50))" }}>?</text>
+            <text x={36 + u(10)} y={-12 - u(9)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)">?</text>
+          </g>
           <g filter="url(#fx-plate)">
             <text x="0" y="40" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
               fill="var(--p-50)" letterSpacing="0.1em">CHAINALYSIS</text>
@@ -1055,7 +1054,8 @@ function BalanceStage() {
                 <line x1="0" y1="0" x2="20" y2="14" stroke="var(--tk-accent)" strokeWidth="0.5" />
                 <line x1="40" y1="0" x2="20" y2="14" stroke="var(--tk-accent)" strokeWidth="0.5" />
                 {/* wax seal */}
-                <circle cx="20" cy="14" r={u(7.5)} fill="#2a0a12" stroke="var(--r-50)" strokeWidth="0.8" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--surface-ground)" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--r-50)" fillOpacity="0.14" stroke="var(--r-50)" strokeWidth="0.8" />
                 <text x="20" y={14 + u(4.3)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
               </g>
             ))}
@@ -1071,7 +1071,8 @@ function BalanceStage() {
                 <rect x="0" y="0" width="40" height="28" fill="url(#purpleEnv)" stroke="var(--p-50)" strokeWidth="0.5" filter="url(#fx-glow)" />
                 <line x1="0" y1="0" x2="20" y2="14" stroke="var(--p-50)" strokeWidth="0.5" />
                 <line x1="40" y1="0" x2="20" y2="14" stroke="var(--p-50)" strokeWidth="0.5" />
-                <circle cx="20" cy="14" r={u(7.5)} fill="#08222b" stroke="var(--c-50)" strokeWidth="0.8" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--surface-ground)" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--c-50)" fillOpacity="0.14" stroke="var(--c-50)" strokeWidth="0.8" />
                 <text x="20" y={14 + u(4.3)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
               </g>
             ))}

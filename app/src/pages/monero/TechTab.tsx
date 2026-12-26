@@ -88,7 +88,7 @@ function EmissionCurve() {
   const yOfE = (v: number): number => +(padT + innerH - (Math.log10(v + 1) / Math.log10(maxEmit + 1)) * innerH).toFixed(3);
   const supplyPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfS(p.supply)}`).join(" L ");
   const emitPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfE(p.emit)}`).join(" L ");
-  const supplyTicks = niceTicks(0, maxSupply, 5);
+  const supplyTicks = niceTicks(0, maxSupply, 5).filter((t) => t <= maxSupply);
 
   const reduced = useReducedMotion();
   const [fade, setFade] = React.useState(reduced ? 1 : 0);

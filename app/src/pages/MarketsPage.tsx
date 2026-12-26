@@ -195,7 +195,7 @@ const CANDLE_CHART_HEIGHT = 320;
  *  (the table's `--mk-cols` / row `gridTemplateColumns`) and its SkeletonRows
  *  placeholder — so a skeleton row can never drift out of alignment with the
  *  columns it is standing in for. */
-const TICKER_COLS = "130px 1fr 80px 70px";
+const TICKER_COLS = "172px 1fr 80px 70px";
 const LIQUIDITY_COLS = "minmax(90px, 120px) 1fr minmax(70px, 90px) minmax(64px, 80px)";
 
 /** Minimum height for an N-row skeleton reservation, matching SkeletonRows'
