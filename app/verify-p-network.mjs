@@ -52,7 +52,7 @@ const WHO = [...many(9, [V, 'supportxmr']), ...many(4, [V, 'hashvault']), [V, 'm
 /** `known`: how many of the blocks the list and the recorder have. `seen`: how many there were when the page was opened. */
 function world(o) {
   const later = o.later?.length ?? 0, all = blocks(o), n = all.length - later;
-  return { lost: [], up: null, ...o, all, known: { list: n, record: n }, seen: n, dead: new Set(), old: null, asked: [], errors: [], clock: o.now + 41 };
+  return { lost: [], up: null, ...o, all, known: { list: n, record: n }, seen: n, dead: new Set(), old: null, asked: [], answered: new Set(), errors: [], clock: o.now + 41 };
 }
 /** A gap of 40 minutes, half a day ago. The list of nodes knows none in I2P. */
 const DAY_A = {
@@ -124,6 +124,7 @@ async function serve(w, route) {
   if (w.hold) await w.hold;
   const a = w.dead.has(feed) ? (w.how ?? 'says so') === 'says so' ? NOTHING[feed]?.() ?? null : w.how[feed] ?? null : ANSWERS[feed]?.(w) ?? null;
   await route.fulfill(a === null ? { status: 503, contentType: 'application/json', body: '{"error":"down"}' } : { contentType: 'application/json', body: JSON.stringify(a) }).catch(() => {});
+  w.answered.add(feed);
 }
 
 /* ── what the page has to say ─────────────────────────────────────────── */
@@ -240,9 +241,13 @@ const wrong = (want, got) => Object.entries(want).flatMap(([k, a]) => {
   return i < 0 && y.length <= x.length ? [] : [`${k}: “${y[i < 0 ? x.length : i] ?? 'nothing'}” and not “${i < 0 ? 'nothing' : x[i]}”`];
 });
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Waits until the page says what it has to, and gives back what is still wrong. */
+/** Waits until every feed has answered and the page says what it has to, twice in a row, and gives back what is still wrong. Before the last answer a text that fits proves nothing. */
 async function settled(page, w, ms = 12_000) {
-  for (const end = Date.now() + ms; ; await pause(100)) { const bad = wrong(say(w), await page.evaluate(READ, SAID)); if (!bad.length || Date.now() > end) return bad; }
+  for (let end = Date.now() + ms, fits = 0; ; await pause(100)) {
+    const bad = [...wrong(say(w), await page.evaluate(READ, SAID)), ...EVERY.filter((f) => !w.answered.has(f)).map((f) => `${f} was not asked`)];
+    fits = bad.length ? 0 : fits + 1;
+    if (fits > 1 || Date.now() > end) return bad;
+  }
 }
 
 /* ── opening it ───────────────────────────────────────────────────────── */
@@ -390,7 +395,7 @@ part('When feeds are silent', async (ok, open) => {
 });
 
 for (const width of [390, 1440]) part('Without a script', async (ok, open) => {
-  const w = silent(DAY_A), [bare, full] = await Promise.all([open(w, { width, js: false }), open(silent(DAY_A), { width, fast: true })]);
+  const w = silent(DAY_A), [bare, full] = await Promise.all([open(w, { width, js: false }), open(w, { width, fast: true })]);
   await settled(full, w);
   const text = (p) => p.evaluate(() => document.querySelector('.v7').innerText.replace(/(Our own record|The list) does not answer right now\./g, 'Not read yet.').split('\n').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean));
   const [a, b] = await Promise.all([text(bare), text(full)]), i = b.findIndex((s, i) => s !== a[i]);
