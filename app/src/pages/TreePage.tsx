@@ -8,7 +8,9 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 
+import { useReducedMotion } from "@/design/useReducedMotion";
 import { PageShell } from "@/layout/PageShell";
+import type { App } from "@/tree/app";
 import { keyRows } from "@/tree/key";
 import { toPlace } from "@/tree/place";
 import { standing, type Words } from "@/tree/slots";
@@ -27,13 +29,15 @@ export function TreePage() {
   const { hash, key } = useLocation();
   React.useLayoutEffect(() => toPlace(hash), [hash, key]);
 
-  const stage = React.useRef<HTMLElement>(null);
+  const stage = React.useRef<HTMLElement>(null), app = React.useRef<App | null>(null);
   React.useEffect(() => {
-    let stop: (() => void) | null = null, left = false;
+    let left = false;
     // Without the app the page keeps its still and its words.
-    import("@/tree/app").then(({ start }) => { if (!left && stage.current) stop = start(stage.current); }, () => {});
-    return () => { left = true; stop?.(); };
+    import("@/tree/app").then(({ start }) => { if (!left && stage.current) app.current = start(stage.current); }, () => {});
+    return () => { left = true; app.current?.stop(); };
   }, []);
+  const reduced = useReducedMotion();
+  React.useEffect(() => { if (reduced) app.current?.rest(); }, [reduced]);
 
   return (
     <PageShell width="wide" className="tree">
@@ -53,6 +57,7 @@ export function TreePage() {
             three years ahead.
           </p>
           <Slot name="now" />
+          <p className="t-caption">The picture is of {dateText(parseTime(still.day))}</p>
         </div>
         <nav className="t-top t-links" aria-label="On this page">
           <a className="t-btn" href="#rec-key">Key</a>
@@ -60,7 +65,6 @@ export function TreePage() {
           <a className="t-btn" href="#rec-roots">Sources</a>
           <a className="t-btn" href="#record">Record</a>
         </nav>
-        <p className="t-caption">The picture is of {dateText(parseTime(still.day))}</p>
       </section>
 
       <div id="record" className="t-record" tabIndex={-1}>

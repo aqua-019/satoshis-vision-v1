@@ -8,7 +8,8 @@ import { clamp, dateText, isoOf, monthOf, monthStart, yearOf } from "./time.ts";
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 export const esc = (s: string | number): string => String(s).replace(/[&<>"]/g, (c) => ENTITIES[c]);
 
-export const fmt = (n: number): string => Math.round(n).toLocaleString("en-US");
+/** By hand: the browser's own takes a slow phone 70 ms the first time. */
+export const fmt = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",");
 const MANY: Record<string, string> = { leaf: "leaves", person: "people" };
 export const plural = (n: number, one: string): string => `${fmt(n)} ${n === 1 ? one : MANY[one] ?? `${one}s`}`;
 /** What there is of the parts, with a dot between them. */
@@ -76,11 +77,19 @@ export function dayLines(F: Facts, day: number): Line[] {
     day begins after the last recorded day, which counts to its end. */
 export const kindOf = (F: Facts, T: number): "git" | "rec" | "model" => (Math.floor(T) > Math.floor(F.now) ? "model" : T >= F.sea0 ? "rec" : "git");
 
-/** All commits, or merges, up to a moment. Inside a month they are spread evenly, for the history has them by month. */
-function soFar(F: Facts, before: number[], within: number[], T: number): number {
-  const t = Math.min(T, F.now), i = monthOf(t), from = monthStart(i), to = i === F.nowMonth ? F.now : monthStart(i + 1);
-  return before[i] + within[i] * clamp((t - from) / (to - from), 0, 1);
+/** How much of a month has gone by at a moment. Within it all is spread evenly, for the history has it by month. */
+function gone(F: Facts, i: number, T: number): number {
+  const from = monthStart(i), to = i === F.nowMonth ? F.now : monthStart(i + 1);
+  return clamp((Math.min(T, F.now) - from) / (to - from), 0, 1);
 }
+/** All commits, or merges, up to a moment. */
+function soFar(F: Facts, before: number[], within: number[], T: number): number {
+  const i = monthOf(Math.min(T, F.now));
+  return before[i] + within[i] * gone(F, i, T);
+}
+/** The commits of one limb up to a moment, counted as all of them are: so no limb has more than the whole tree. */
+export const commitsOf = (F: Facts, limb: string, T: number): number =>
+  Math.round(Object.entries(F.by[limb] ?? {}).reduce((sum, [i, [commits]]) => sum + commits * gone(F, +i, T), 0));
 
 /** What stands under the title on a day: the date, its kind, and the sums up to it. */
 export function dayHead(F: Facts, T: number): string {

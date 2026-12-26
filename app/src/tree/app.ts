@@ -1,13 +1,16 @@
 /* What the page can do beyond its words. It stands in a layer of its own over the still, and the page's own markup stays as it
-   came. The record and everything that takes long to make is the worker's (./tree.worker.ts). */
+   came. The record and everything that takes long to make is the worker's (./tree.worker.ts), and the living tree has a script of
+   its own (./life.ts), which is only asked for where the tree can live. */
 
 import { readReducedMotion } from "../design/useReducedMotion.ts";
 import { startClock } from "./clock.ts";
 import type { Facts, Merges } from "./facts.ts";
-import { logOf, logRows } from "./log.ts";
-import { keyPanel, logPanel, sourcesPanel, topRow, type Panel } from "./panels.ts";
+import { followDay } from "./follow.ts";
+import type { Held } from "./labels.ts";
+import { groups, panelsOf } from "./panels.ts";
 import { pause } from "./pause.ts";
 import { toPlace } from "./place.ts";
+import { openRails, timePanel, type Hand } from "./rails.ts";
 import type { Words } from "./slots.ts";
 import type { Answer, Answers, Question } from "./tree.worker.ts";
 
@@ -33,26 +36,32 @@ function askWorker(signal: AbortSignal) {
   });
 }
 
-/** What the tree is drawn on. There is none where motion is not welcome, where data is saved, and without a graphics card: a
-    tree that the processor draws would take seconds for each frame. */
+/** A tree lives only where motion is welcome and data is not saved. */
+const mayLive = (): boolean => !readReducedMotion() && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData && "WebGL2RenderingContext" in window;
+
+/** What it is drawn on. There is none without a graphics card: a tree that the processor draws would take seconds a frame. */
 function openCanvas(): WebGL2RenderingContext | null {
-  const { connection } = navigator as { connection?: { saveData?: boolean } };
-  if (readReducedMotion() || connection?.saveData) return null;
   const canvas = document.createElement("canvas");
   canvas.className = "t-gl";
   canvas.setAttribute("aria-hidden", "true");
   return canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !window.__XMR_TREE__ });
 }
 
-export function start(stage: HTMLElement): () => void {
-  const gone = new AbortController();
-  run(stage, gone.signal).catch((e: unknown) => {
+export interface App {
+  stop(): void;
+  /** Motion is no longer welcome: from now on the still stands there. */
+  rest(): void;
+}
+export function start(stage: HTMLElement): App {
+  const gone = new AbortController(), life = new AbortController();
+  gone.signal.addEventListener("abort", () => life.abort());
+  run(stage, gone.signal, life).catch((e: unknown) => {
     if (!gone.signal.aborted) console.warn("The Tree:", e);
   });
-  return () => gone.abort();
+  return { stop: () => gone.abort(), rest: () => life.abort() };
 }
 
-async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
+async function run(stage: HTMLElement, signal: AbortSignal, life: AbortController): Promise<void> {
   const page = stage.parentElement!, record = page.querySelector<HTMLElement>("#record")!;
   const ask = askWorker(signal);
   const layer = document.createElement("div");
@@ -99,40 +108,75 @@ async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
   openFolds();
 
   /* ---------- the panels ---------- */
-  const panels: Panel[] = ["key", "log", "src"];
-  layer.innerHTML = `<div class="t-free"></div>${topRow(panels)}${logPanel()}${keyPanel()}${sourcesPanel(F, false)}`;
-  stage.append(layer);
-  await pause();
-  page.dataset.app = "still";
   const at = (selector: string): HTMLElement => layer.querySelector<HTMLElement>(selector)!;
-  const narrow = (): boolean => stage.clientWidth <= 820;
+  layer.innerHTML = `<div class="t-free"></div>${panelsOf(F)}`;
+  await pause();
+  layer.insertAdjacentHTML("beforeend", `${timePanel(F)}<p class="t-sr" aria-live="polite"></p>`);
+  await pause();
+  if (signal.aborted) return;
+  stage.dataset.app = mayLive() && !life.signal.aborted ? "soon" : "still";
+  stage.append(layer);
+  const isOpen = (id: string): boolean => !at(`#t-${id}`).hidden, narrow = (): boolean => stage.clientWidth <= 820;
+  const all = (): string[] => [...layer.querySelectorAll(".t-panel")].map((p) => p.id.slice(2));
+  /* How much of the stage's end is the time panel's, how much of its side the rail's, and how much of its top lies under the site's
+     bar for missing data, which is as high as its text is long: the panels keep clear of all three. */
+  const measure = (): void => {
+    const rail = at(".t-rail") as HTMLElement | null, bar = document.querySelector<HTMLElement>(".degraded-banner");
+    layer.style.setProperty("--tb", `${stage.clientHeight - at(".t-time").offsetTop + 8}px`);
+    layer.style.setProperty("--rail", `${rail ? rail.offsetHeight + 8 : 0}px`);
+    if (narrow()) for (const id of all().filter(isOpen).slice(0, -1)) toggle(id, false); // it was wide before
+    if (!bar) return;
+    sizes.observe(bar);
+    for (const part of [stage, page.querySelector<HTMLElement>(".t-bar")!]) part.style.setProperty("--degraded-h", `${bar.offsetHeight}px`);
+  };
+  let soon = 0;
+  const sizes = new ResizeObserver(() => { // it changes the size of what is observed, so not at once
+    clearTimeout(soon);
+    soon = window.setTimeout(measure);
+  });
+  measure();
+  for (const part of [stage, at(".t-time"), at(".t-free")]) sizes.observe(part); // `t-free` changes when that bar comes or goes
+  signal.addEventListener("abort", () => {
+    sizes.disconnect();
+    clearTimeout(soon);
+  });
+  await pause();
 
-  function writeLog(): void {
-    const { head, note, rows } = logOf(F, M, F.now), said = at("#t-log .note");
-    at("#t-log-name").innerHTML = head;
-    said.hidden = !note;
-    said.textContent = note;
-    at(".t-log").innerHTML = logRows(rows, false);
-  }
+  const clock = startClock(F, signal), held: Held = { pin: null, hover: null, touched: false };
+  const hand: Hand = { by: (days) => clock.settle(Math.min(Math.max(clock.day + days, 0), F.fut - 2)), rest() {} };
+  openRails(at(".t-time"), F, clock, hand, signal);
+  const day = followDay({ F, M, page, layer, clock, signal });
+
   /** On a wide stage the key stays beside one other panel. On a narrow one there is one panel at a time. */
-  function toggle(id: Panel, open: boolean): void {
+  function toggle(id: string, open: boolean): void {
     if (open) {
-      for (const other of panels) if (other !== id && !at(`#t-${other}`).hidden && (narrow() || (id !== "key" && other !== "key"))) toggle(other, false);
-      if (id === "log") writeLog();
+      for (const other of all()) if (other !== id && isOpen(other) && (narrow() || (id !== "key" && other !== "key"))) toggle(other, false);
       if (id === "key") at("#t-key .t-scroll").replaceChildren(...[".t-key", ".t-real"].map((s) => record.querySelector(s)!.cloneNode(true)));
     }
     at(`#t-${id}`).hidden = !open;
     at(`[data-open="${id}"]`).setAttribute("aria-expanded", String(open));
+    if (open && id === "log") day.writeLog();
   }
-  layer.addEventListener("click", (e) => {
-    const button = (e.target as Element).closest<HTMLElement>("[data-open], [data-close]");
-    if (!button) return;
-    const { open, close } = button.dataset as { open?: Panel; close?: Panel };
-    if (open) toggle(open, at(`#t-${open}`).hidden);
+  let tree: { goTo(code: string, far: boolean): void } | null = null;
+  page.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLElement>("[data-open], [data-close], [data-go]"), { open, close, go } = button?.dataset ?? {};
+    if (open) toggle(open, !isOpen(open));
     else if (close) {
       toggle(close, false);
       at(`[data-open="${close}"]`).focus();
+    } else if (go && tree) {
+      const far = record.contains(button);
+      if (narrow() && !far) for (const id of all()) toggle(id, false); // they hide the tree there
+      tree.goTo(go, far);
     }
+  }, { signal });
+  // Escape closes the panel one is in, then lets go of what is picked (./hands.ts), and then closes the other panels.
+  stage.addEventListener("keydown", (e) => {
+    const inside = (e.target as Element).closest(".t-panel")?.id.slice(2), open = inside ? [inside] : held.pin ? [] : all().filter(isOpen);
+    if (e.key !== "Escape" || !open.length) return;
+    for (const id of open) toggle(id, false);
+    if (inside) at(`[data-open="${inside}"]`).focus();
+    e.preventDefault();
   }, { signal });
   if (stage.clientWidth >= 1700) {
     toggle("log", true);
@@ -140,26 +184,45 @@ async function run(stage: HTMLElement, signal: AbortSignal): Promise<void> {
   }
 
   /* ---------- the living tree ---------- */
-  const clock = startClock(F, signal);
   await pause();
-  const gl = signal.aborted ? null : openCanvas();
-  if (!gl) return;
-  const canvas = gl.canvas as HTMLCanvasElement, life = new AbortController(), end = (): void => life.abort();
-  signal.addEventListener("abort", end);
-  // A lost context does not come back during this visit: the still stands in for it.
-  canvas.addEventListener("webglcontextlost", end);
+  const gl = life.signal.aborted || stage.dataset.app !== "soon" ? null : openCanvas();
+  if (!gl) {
+    stage.dataset.app = "still";
+    return;
+  }
+  const canvas = gl.canvas as HTMLCanvasElement, end = (): void => life.abort();
   life.signal.addEventListener("abort", () => {
+    tree = null;
+    stage.dataset.app = "still";
+    record.removeAttribute("data-lives");
     if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
     canvas.remove();
-    page.dataset.app = "still";
+    at(".t-groups").innerHTML = groups(F, false);
+    day.live(false);
   });
+  // A lost context does not come back during this visit: the still stands in for it.
+  canvas.addEventListener("webglcontextlost", end);
   try {
     await pause();
     performance.mark("tree:start");
-    const { raiseTree } = await import("./scene.ts");
+    const { bringToLife } = await import("./life.ts");
     await pause();
     layer.prepend(canvas);
-    await raiseTree({ gl, stage, clock, F, grow: (rho, pd) => ask("grow", rho, pd), signal: life.signal });
+    const { begin, goTo } = await bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow: (rho, pd) => ask("grow", rho, pd), say: day.say, signal: life.signal });
+    sizes.observe(at(".t-rail"));
+    begin(() => {
+      performance.measure("tree", "tree:start");
+      void pause().then(async () => {
+        if (life.signal.aborted) return;
+        stage.dataset.app = "scene";
+        tree = { goTo };
+        at(".t-groups").innerHTML = groups(F, true);
+        day.live(true);
+        await pause(200);
+        // Thousands of elements hear of this, so it waits until the first words stand on the tree.
+        if (!life.signal.aborted) record.setAttribute("data-lives", "");
+      });
+    });
   } catch (e) {
     if (life.signal.aborted) return;
     end();

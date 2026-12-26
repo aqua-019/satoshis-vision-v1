@@ -48,7 +48,7 @@
 .tree :is(.t-stage, .t-bar) {
   --bar: 0px;
 }
-.tree :is(.t-stage, .t-bar):is(.degraded-banner ~ * *) {
+.degraded-banner ~ * .tree :is(.t-stage, .t-bar) {
   --bar: var(--degraded-h, 44px);
 }
 .tree :where(*, *::before, *::after) {
@@ -123,17 +123,17 @@
   opacity: 0;
   transition: opacity 0.7s;
 }
-.tree[data-app="scene"] .t-gl {
+.tree [data-app="scene"] .t-gl {
   opacity: 1;
 }
-.tree[data-app="scene"] :is(.t-still, .t-caption) {
+.tree [data-app="scene"] :is(.t-still, .t-caption) {
   visibility: hidden;
   transition: visibility 0s 0.7s;
 }
 .tree .t-caption {
   position: absolute;
-  bottom: var(--tb);
-  left: var(--gl);
+  top: 100%;
+  margin-top: 6px;
   color: var(--low);
   font-size: 12px;
 }
@@ -238,7 +238,7 @@
   box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.32);
 }
 /* the app has buttons in their place */
-.tree[data-app] .t-links {
+.tree [data-app] .t-links {
   display: none;
 }
 
@@ -368,7 +368,7 @@
   padding-top: 9px;
   box-shadow: 0 -1px 0 var(--line);
 }
-.tree .t-panel:where(#t-src, #t-layers) {
+.tree .t-panel:where(#t-src, #t-view) {
   top: calc(var(--bar) + 50px);
   right: var(--gr);
   z-index: 7;
@@ -431,6 +431,610 @@
 .tree .t-groups i {
   color: var(--trk);
   font: 500 12px/1 var(--f-mono);
+}
+
+/* ---------- the time panel ---------- */
+/* Sizes that change with this panel's own, or with the site's bar, are of no use in it: a change of them ends here. */
+.tree .t-time {
+  --tb: 0px;
+  --rail: 0px;
+  --bar: 0px;
+  --degraded-h: 0px;
+  position: absolute;
+  right: var(--gr);
+  bottom: 14px;
+  left: var(--gl);
+  z-index: 6;
+  padding: 10px 14px;
+}
+.tree .t-time i {
+  font-style: normal;
+}
+.tree .t-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tree .t-tb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 40px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--mut);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tree .t-tb:hover {
+  color: var(--tx);
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
+.tree .t-tb[aria-pressed="true"] {
+  color: var(--tx);
+  background: rgba(245, 239, 230, 0.14);
+}
+.tree .t-tb svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+.tree .t-play {
+  min-width: 84px;
+  color: #050506;
+  background: var(--tx);
+  box-shadow: none;
+}
+.tree .t-play:hover {
+  color: #050506;
+  background: #fff;
+}
+.tree .t-grow,
+.tree .t-grow[aria-pressed="true"] {
+  color: var(--g2);
+  box-shadow: inset 0 0 0 1px rgba(43, 214, 115, 0.45);
+}
+.tree .t-grow[aria-pressed="true"] {
+  background: rgba(43, 214, 115, 0.16);
+}
+.tree .t-lab {
+  color: var(--low);
+  font: 12px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tree .t-row .t-lab {
+  margin: 0 2px 0 14px;
+}
+.tree .t-hint {
+  margin-left: auto;
+  color: var(--low);
+  font: 12px/1.2 var(--f-mono);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.tree .t-seg {
+  display: flex;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+}
+.tree .t-seg button {
+  flex: 1 0 auto;
+  min-width: 40px;
+  min-height: 32px;
+  padding: 0 6px;
+  color: var(--mut);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.03em;
+  text-align: center;
+  white-space: nowrap;
+}
+.tree .t-seg button + button {
+  box-shadow: -1px 0 0 var(--line);
+}
+.tree .t-seg button[aria-pressed="true"] {
+  color: var(--tx);
+  background: rgba(245, 239, 230, 0.12);
+}
+.tree .t-seg button:focus-visible {
+  outline-offset: -2px;
+}
+.tree button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.4;
+  cursor: default;
+}
+/* where no tree lives there is nothing that these could move */
+.tree [data-app="still"] .t-alive {
+  display: none;
+}
+
+/* a rail, its picture, and its thumb */
+.tree .t-track {
+  position: relative;
+  height: 34px;
+  margin-top: 10px;
+  border-radius: 8px;
+  background: rgba(245, 239, 230, 0.03);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+.tree .t-track[data-rail="sea"] {
+  height: 42px;
+  margin-top: 4px;
+}
+.tree .t-track svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tree .t-track p {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  color: var(--low);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tree .t-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, rgba(43, 214, 115, 0.02), rgba(43, 214, 115, 0.12));
+  box-shadow: inset -1px 0 0 rgba(245, 239, 230, 0.9);
+}
+.tree .t-win {
+  position: absolute;
+  inset: 0 auto;
+  min-width: 3px;
+  border-radius: 2px;
+  background: rgba(143, 200, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(143, 200, 255, 0.75);
+}
+.tree .t-ahead {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 140, 59, 0.13) 0 6px, rgba(255, 140, 59, 0.03) 6px 12px);
+  box-shadow: inset 1px 0 0 rgba(255, 140, 59, 0.75);
+}
+.tree .t-ahead p {
+  left: 6px;
+  color: var(--trk);
+}
+.tree .t-thumb {
+  position: absolute;
+  inset: 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  margin-left: -14px;
+  cursor: ew-resize;
+}
+.tree .t-thumb::before {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--tx);
+  box-shadow: 0 0 12px rgba(245, 239, 230, 0.7);
+}
+.tree .t-thumb::after {
+  content: "";
+  position: relative;
+  width: 14px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--tx);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+.tree .t-thumb.off {
+  opacity: 0.28;
+}
+.tree .t-thumb:focus-visible {
+  outline-offset: -2px;
+}
+.tree .t-axis {
+  position: relative;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--low);
+  font: 12px/16px var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tree .t-axis span {
+  position: absolute;
+  white-space: nowrap;
+}
+.tree .t-axis .fut {
+  color: var(--trk);
+}
+.tree .t-axis .t-check {
+  padding-left: 5px;
+  color: var(--tx);
+}
+.tree .t-axis .t-check::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 0;
+  width: 1px;
+  height: 7px;
+  background: var(--tx);
+}
+.tree .t-axis .t-left {
+  padding: 0 5px 0 0;
+  transform: translateX(-100%);
+}
+.tree .t-axis .t-left::before {
+  left: 100%;
+}
+.tree .t-axis .t-under {
+  visibility: hidden;
+}
+
+/* ---------- what lies over a living tree ---------- */
+.tree .t-hit {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tree .t-hit.drag {
+  cursor: grabbing;
+}
+.tree .t-hit:focus-visible {
+  outline-offset: -3px;
+}
+.tree .t-keys {
+  position: absolute;
+  bottom: var(--tb);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  width: max-content;
+  max-width: calc(100% - 300px);
+  padding: 9px 14px;
+  background: var(--glass2);
+  color: var(--mut);
+  font: 12px/1.3 var(--f-mono);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.tree .t-keys b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.tree .t-hit:not(:focus-visible) + .t-keys {
+  visibility: hidden;
+}
+.tree :is(.t-leads, .t-labels, .t-pin) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tree .t-leads path {
+  fill: none;
+  stroke: rgba(245, 239, 230, 0.42);
+}
+.tree .t-leads path + path {
+  stroke: rgba(245, 239, 230, 0.8);
+  stroke-width: 1.2;
+}
+.tree .t-lb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.16s linear,
+    visibility 0s 0.16s;
+}
+.tree .t-lb.on {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.16s linear;
+}
+.tree .t-plate {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(8, 9, 10, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.12);
+  font: 500 12px/1.25 var(--f-mono);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.tree .t-plate small {
+  display: block;
+  color: var(--mut);
+  font: 12px/1.3 var(--f-sans);
+  letter-spacing: 0;
+}
+.tree .t-plate:is(.root, .fut) {
+  color: var(--trk);
+}
+.tree .t-plate.fut {
+  box-shadow: inset 0 0 0 1px rgba(255, 140, 59, 0.4);
+}
+.tree .t-pill {
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: rgba(8, 9, 10, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(43, 214, 115, 0.55);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.tree .t-pill.merged {
+  color: var(--trk);
+  box-shadow: inset 0 0 0 1px rgba(255, 102, 0, 0.6);
+}
+.tree .t-pill.closed {
+  color: #a3aba6;
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.14);
+}
+.tree .t-year {
+  color: rgba(245, 239, 230, 0.68);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+}
+.tree .t-year.fut {
+  color: #ff9e5c;
+}
+.tree .t-box {
+  width: 236px;
+  padding: 9px 11px 10px 13px;
+  border-radius: 10px;
+  background: rgba(9, 10, 11, 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 239, 230, 0.15),
+    0 10px 30px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  -webkit-backdrop-filter: blur(11px) saturate(1.3);
+  backdrop-filter: blur(11px) saturate(1.3);
+}
+.tree .t-box.pin {
+  width: 304px;
+  background: rgba(9, 10, 11, 0.8);
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 239, 230, 0.4),
+    0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.tree .t-box::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--side, var(--mark, var(--edge)));
+}
+.tree .t-box.issue {
+  --side: repeating-linear-gradient(var(--mint) 0 4px, transparent 4px 7px);
+}
+.tree .t-box.limb {
+  --side: linear-gradient(var(--g2), #0b5a2b);
+}
+.tree .t-box.root {
+  --side: #8a4a17;
+}
+.tree .t-box.upg {
+  --side: var(--gold);
+}
+.tree .t-box p {
+  margin-top: 4px;
+  color: var(--mut);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.tree .t-box .k {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.tree .t-box .k i {
+  padding: 3px 5px;
+  border-radius: 4px;
+  color: var(--g2);
+  box-shadow: inset 0 0 0 1px rgba(43, 214, 115, 0.5);
+  font-style: normal;
+}
+.tree .t-box .k .merged {
+  color: var(--trk);
+  box-shadow: inset 0 0 0 1px rgba(255, 102, 0, 0.65);
+}
+.tree .t-box .k .closed {
+  color: #a3aba6;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tree .t-box .k .model {
+  color: #050506;
+  background: var(--ac);
+  box-shadow: none;
+}
+.tree .t-box .t {
+  margin-top: 7px;
+  color: var(--tx);
+  font: 500 14px/1.3 var(--f-sans);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.tree .t-box code {
+  margin-right: 1px;
+  color: var(--mut);
+  font: 500 13px/1 var(--f-mono);
+}
+.tree .t-box .s {
+  margin-top: 9px;
+  color: rgba(245, 239, 230, 0.88);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.tree .t-box .s b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--low);
+  font: 500 12px/1.2 var(--f-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.tree .t-box .v {
+  margin-top: 7px;
+  padding-top: 7px;
+  box-shadow: 0 -1px 0 var(--line);
+}
+.tree .t-box .v b {
+  color: var(--tx);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tree .t-box .hrs {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 26px;
+  margin: 8px 0 2px;
+}
+.tree .t-box .hrs i {
+  flex: 1;
+  min-height: 1px;
+  border-radius: 1px;
+  background: var(--talk);
+  opacity: 0.85;
+}
+.tree .t-box .hrs .none {
+  opacity: 0.2;
+}
+.tree .t-box .hx {
+  display: flex;
+  justify-content: space-between;
+  color: var(--low);
+  font: 12px/1 var(--f-mono);
+}
+.tree .t-box a {
+  display: block;
+  width: fit-content;
+  margin: 2px 0 -8px auto;
+  padding: 8px 0 8px 12px;
+  color: var(--mut);
+  font: 12px/1 var(--f-mono);
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.tree .t-box a::after {
+  content: " ↗";
+}
+.tree .t-box a:is(:hover, :focus-visible) {
+  color: var(--tx);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tree .t-rail {
+  position: absolute;
+  right: var(--gr);
+  bottom: var(--tb);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: 104px;
+  padding: 6px;
+}
+.tree .t-rail > button {
+  height: 32px;
+  border-radius: 7px;
+  color: var(--tx);
+  font: 500 16px/1 var(--f-mono);
+  text-align: center;
+}
+.tree .t-rail > button:hover {
+  background: rgba(245, 239, 230, 0.09);
+}
+.tree .t-rail > p {
+  padding: 5px 0 2px;
+  color: var(--low);
+  font: 12px/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.tree .t-stops {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0;
+  padding: 4px 0;
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 1px 0 var(--line);
+}
+.tree .t-stops button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--low);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tree .t-stops button::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.tree .t-stops button:is(:hover, [aria-pressed="true"]) {
+  color: var(--tx);
+}
+.tree .t-stops button[aria-pressed="true"] {
+  background: rgba(245, 239, 230, 0.1);
+}
+.tree .t-stops button[aria-pressed="true"]::before {
+  background: var(--g);
+  box-shadow: none;
+}
+.tree .t-layers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 2px 0;
+}
+.tree .t-places {
+  display: none;
 }
 
 /* ---------- the record beneath the tree: the same data as text ---------- */
@@ -575,7 +1179,8 @@
    before it showed anything. Until then it stands about as high as it will be. This ends as soon as the address names a place, and
    is only for browsers that keep the reader's place when something above it grows. */
 @supports (overflow-anchor: auto) and (contain-intrinsic-height: auto 1px) {
-  .tree:not([data-whole], :has(:target)) .t-record section {
+  /* :has() is asked of the record alone: above it, each word that comes to the tree would make the browser look through all rows */
+  .tree .t-record:not([data-whole], :has(:target)) section {
     content-visibility: auto;
     contain-intrinsic-height: auto var(--tall);
   }
@@ -808,7 +1413,7 @@
 .tree .go:hover {
   background: rgba(43, 214, 115, 0.16);
 }
-.tree:not([data-app="scene"]) :is(.go, .on-tree) {
+.tree #record:not([data-lives]) :is(.go, .on-tree) {
   visibility: hidden;
 }
 
@@ -941,6 +1546,11 @@
     --in-x: 18px;
   }
 }
+@media (max-width: 1380px) {
+  .tree .t-hint {
+    display: none;
+  }
+}
 @media (max-width: 1180px) {
   .tree .t-head h1 {
     font-size: 28px;
@@ -996,8 +1606,83 @@
     inset: auto var(--gr) var(--tb) var(--gl);
     z-index: 7;
     width: auto;
-    max-height: 50%;
+    max-height: min(50%, calc(100% - var(--tb) - var(--bar) - 50px));
     background: var(--glass2);
+  }
+  .tree .t-time {
+    padding: 8px 10px;
+  }
+  .tree .t-row {
+    gap: 5px;
+  }
+  .tree :is(.t-row .t-lab, .t-tb i, .t-track > p, .t-ahead i, .t-axis i, .t-axis .t-more) {
+    display: none;
+  }
+  .tree .t-axis .t-under {
+    visibility: visible;
+  }
+  /* the site takes each least width away here, so these are as wide as their padding makes them */
+  .tree .t-tb {
+    padding: 0 13px;
+  }
+  .tree :is(.t-grow, [data-latest]) {
+    padding: 0 8px;
+  }
+  .tree .t-play {
+    position: relative;
+    padding: 0 16px;
+  }
+  .tree .t-play span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tree .t-row .t-seg {
+    margin-left: auto;
+  }
+  .tree .t-track {
+    height: 30px;
+    margin-top: 8px;
+  }
+  .tree .t-track[data-rail="sea"] {
+    height: 40px;
+  }
+  .tree .t-rail {
+    width: 44px;
+    padding: 4px;
+  }
+  .tree :is(.t-stops, .t-rail > p) {
+    display: none;
+  }
+  .tree .t-places {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .tree .t-places .t-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+  }
+  .tree .t-places button {
+    background: #0d0e0f;
+    box-shadow: none;
+  }
+  .tree .t-places button[aria-pressed="true"] {
+    background: #2a2a29;
+  }
+  .tree .t-keys {
+    left: var(--gl);
+    max-width: calc(100% - 92px);
+    transform: none;
+  }
+  .tree .t-box,
+  .tree .t-box.pin {
+    width: calc(100vw - 88px);
+    max-width: 420px;
   }
   .tree .t-rhead h2 {
     font-size: 30px;
@@ -1070,7 +1755,7 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .tree :is(.t-bar, .t-glass) {
+  .tree :is(.t-bar, .t-glass, .t-plate, .t-pill, .t-box, .t-box.pin) {
     background: #0b0c0d;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;

@@ -36,9 +36,15 @@ export interface Scene {
   view: View | "";
   /** Seconds since somebody did something here. After four of them the tree begins to sway a little. */
   idle: number;
+  /** Whether a finger or the mouse has hold of the tree. It does not turn on by itself then. */
+  held: boolean;
   /** Whether a pulse runs up from the roots, as it does with each recorded day. */
   beat: boolean;
-  movers: Mover[]; after: (() => void)[];
+  movers: Mover[];
+  /** Is told after each frame but the first three. */
+  after: (() => void)[];
+  /** Begins to draw. `shown` hears of the first frame. */
+  begin(shown: () => void): void;
   go(view: View, ms?: number): void;
   /** Draws a frame, and more for as long as something moves. */
   wake(): void;
@@ -96,7 +102,7 @@ export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
   }
 
   /* ---------- the loop ---------- */
-  let raf = 0, last = 0, seen = false, again = false;
+  let raf = 0, last = 0, seen = false, again = false, first: (() => void) | null = null;
   const tick = (now: number): void => {
     again = false;
     if (last) sample(now - last);
@@ -108,8 +114,8 @@ export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
     if (scene.on.light) light += dtc;
     scene.idle += dtc;
     for (const move of scene.movers) if (move(now, dt)) again = true;
-    if (eye.step(now, dtc, false)) [again, scene.idle] = [true, 0];
-    if (!scene.on.light || scene.view === "top") scene.idle = 0;
+    if (eye.step(now, dtc, scene.held)) [again, scene.idle] = [true, 0];
+    if (scene.held || !scene.on.light || scene.view === "top") scene.idle = 0;
     if (stale) resize();
 
     const { T } = clock, beat = scene.beat && scene.on.light ? 1 : 0, ahead = scene.on.room ? (scene.view === "room" || T > F.now ? 1 : 0.42) : 0;
@@ -125,16 +131,42 @@ export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
       vp: eye.vp, T, clock: light, front: -320 + (T - Math.floor(T)) * 1700, pulse, pr, fpx: (eye.lens * cv.height) / 2, mo: scene.on.light ? 1 : 0,
       room, talk: scene.on.talk ? 1 : 0, fog: eye.at.d, pd, eighths, c1: [c1[0] * pr, (eye.H - c1[1]) * pr], c2: [c2[0] * pr, (eye.H - c2[1]) * pr],
     });
-    if (!frames++) {
-      stage.parentElement!.dataset.app = "scene";
-      performance.measure("tree", "tree:start");
-    }
-    for (const tell of scene.after) tell();
+    frames++;
+    // The words on it come a few frames after the tree itself, or the first ones would have too much to do.
+    if (frames < 4) again = true;
+    else for (const tell of scene.after) tell();
+    first?.();
+    first = null;
     raf = seen && (again || scene.on.light) ? requestAnimationFrame(tick) : 0;
   };
 
   const scene: Scene = {
-    clock, eye, where, shape, on: { room: true, talk: true, boxes: true, light: true }, view: "tree", idle: 0, beat: false, movers: [], after: [],
+    clock, eye, where, shape, on: { room: true, talk: true, boxes: true, light: true }, view: "tree", idle: 0, held: false, beat: false, movers: [], after: [],
+    begin(shown) {
+      first = shown;
+      measure();
+      clock.follow(scene.wake, signal);
+      let soon = 0;
+      const sizes = new ResizeObserver(() => {
+        clearTimeout(soon);
+        soon = window.setTimeout(measure, 120);
+      });
+      sizes.observe(free);
+      const unwatch = observeDrawable(stage, (on) => {
+        seen = on;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (on) scene.wake();
+      });
+      signal.addEventListener("abort", () => {
+        unwatch();
+        seen = false;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        sizes.disconnect();
+        clearTimeout(soon);
+      });
+    },
     go(view, ms = 900) {
       scene.view = view;
       eye.fly(place(view), ms);
@@ -150,28 +182,6 @@ export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
     stats: () => ({ busy: raf > 0, frames, ...pen.count(eighths), w: cv.width, h: cv.height, dial: dial.scale }),
   };
 
-  measure();
-  clock.follow(scene.wake, signal);
-  let soon = 0;
-  const sizes = new ResizeObserver(() => {
-    clearTimeout(soon);
-    soon = window.setTimeout(measure, 120);
-  });
-  sizes.observe(free);
-  const unwatch = observeDrawable(stage, (on) => {
-    seen = on;
-    cancelAnimationFrame(raf);
-    raf = 0;
-    if (on) scene.wake();
-  });
-  signal.addEventListener("abort", () => {
-    unwatch();
-    seen = false;
-    cancelAnimationFrame(raf);
-    raf = 0;
-    sizes.disconnect();
-    clearTimeout(soon);
-  });
   if (window.__XMR_TREE__) window.__XMR_TREE__.scene = scene;
   return scene;
 }
