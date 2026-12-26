@@ -51,6 +51,7 @@ import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootB
 import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
 import { MONERO_TABS } from './src/pages/monero/tabs.ts';
 import { EDU_TABS } from './src/pages/_education/tabs.ts';
+import { HOME, PAGES, wordOf } from './src/nav/ia.ts';
 
 const R = makeReporter('verify-nav');
 const SETTLE = 500;
@@ -1125,6 +1126,82 @@ R.group('── §11 · RedirectTo: the client mirror, at runtime ────�
     `landed on ${backTo} — a redirect that pushes instead of replacing traps Back`);
 
   await page.context().close();
+}
+
+R.group('── §12 · the door at the end of a page ───────────────────────');
+{
+  /** What stands at the end of the page that is open, and where that page is in the list. */
+  const door = (page) => page.evaluate(() => {
+    const nav = document.querySelector('.n-door');
+    if (!nav) return null;
+    const [next, back] = [nav.querySelector('.n-next'), nav.querySelector('.n-btn')];
+    const to = (a) => a.pathname + a.search;
+    return JSON.stringify([
+      location.pathname + location.search, to(next), [...next.children].filter((e) => e.tagName !== 'IMG').map((e) => e.textContent), to(back), back.textContent,
+      nav.querySelector('.n-along').lastElementChild.textContent, [...nav.querySelectorAll('li a')].map((a) => (a.className ? '*' : '') + to(a)).join(' '),
+    ]);
+  });
+  const at = (page, p) => soft(page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname, p, { timeout: 15000 }));
+
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await open(page, PAGES[0].p);
+  const wrong = [];
+  for (const [i, x] of PAGES.entries()) {
+    await at(page, x.p);
+    await soft(page.waitForSelector('.n-door', { state: 'attached', timeout: 15000 }));
+    const [next, back] = [PAGES[i + 1] ?? HOME, PAGES[i - 1] ?? HOME], word = wordOf(PAGES[i + 1]);
+    const want = JSON.stringify([
+      x.p, next.p, [word && word !== wordOf(x) ? `Next · ${word.label}` : 'Next', next.l, next.line], back.p, `← ${back.l}`,
+      `Page ${i + 1} of ${PAGES.length}`, PAGES.map((y) => (y === x ? '*' : '') + y.p).join(' '),
+    ]);
+    const got = await door(page);
+    if (got !== want) { wrong.push(`${x.p}: got ${got}, want ${want}`); break; }
+    await soft(page.click('.n-next', { timeout: 5000 }));
+  }
+  await at(page, HOME.p);
+  const end = await page.evaluate(() => [location.pathname, document.querySelectorAll('.n-door').length]);
+  R.ok(!wrong.length && String(end) === `${HOME.p},0`, `from the Mempool the doors lead through all ${PAGES.length} pages in the list's order and then Home, which has none (${end})`, wrong.join('; '));
+
+  await open(page, '/nowhere');
+  await waitForHeading(page);
+  const lost = await door(page);
+  await open(page, `${Routes.LEARN_SIM}?p=fcmp`);
+  await still(page);
+  const sim = await door(page);
+  R.ok(lost === null && sim?.includes(`"Page ${PAGES.findIndex((x) => x.id === 'simulators') + 1} of`), `an address that nobody serves has no door, and a simulator has the one of Simulators (${lost}; ${sim})`);
+  await page.context().close();
+
+  /* What it is drawn with is asked for when it comes near, and on the way back it stands as high as before it was drawn. Under a
+   * simulator, which is as high as the window, it is near from the start. */
+  for (const [width, route, scroller, key, far = true] of [
+    [1440, Routes.LIVE_MEMPOOL, '[data-mm-root]', 'mempool'], [1440, Routes.FUTURE, 'main.main', 'main'],
+    [1440, `${Routes.LEARN_SIM}?p=fcmp`, 'main.main', 'main', false], [390, '/monero/tech', 'doc', 'doc'],
+  ]) {
+    const one = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
+    const asked = [];
+    one.on('request', (r) => { const m = /nav\/(nx-\w+)|fonts\/(newsreader-italic-500)/.exec(r.url()); if (m) asked.push(m[1] ?? m[2]); });
+    await open(one, route);
+    await still(one);
+    const early = [...asked];
+    const [to, picture] = await one.evaluate(() => { const a = document.querySelector('.n-next'); return [a.pathname + a.search, a.querySelector('img').getAttribute('src').slice(5, -5)]; });
+    await one.evaluate(async (sel) => {
+      const el = sel === 'doc' ? document.scrollingElement : document.querySelector(sel);
+      for (let same = 0; same < 10; ) { const was = el.scrollTop; el.scrollTop = el.scrollHeight; await new Promise(requestAnimationFrame); same = el.scrollTop === was ? same + 1 : 0; }
+    }, scroller);
+    await still(one);
+    const left = (await scrollTops(one))[key];
+    if (far) R.ok(!early.length && String(asked.sort()) === String(['newsreader-italic-500', picture].sort()), `${width}, ${route}: its picture and its face are asked for when it comes near, and not before (${early.join() || 'none'}; then ${asked})`);
+    await keyActivate(one, '.n-next', '');
+    await at(one, to);
+    await still(one);
+    const there = await one.evaluate(() => [document.activeElement.id, scrollY, ...['main.main', '[data-mm-root]'].map((s) => document.querySelector(s)?.scrollTop ?? 0)].join());
+    await one.goBack();
+    await at(one, route);
+    await still(one);
+    const back = (await scrollTops(one))[key];
+    R.ok(there === 'main,0,0,0' && left > 0 && Math.abs(back - left) <= TOL, `${width}, ${route}: it opens the next page at its top with the focus in it (${there}), and Back returns to where the page was left (${left} and ${back})`);
+    await one.context().close();
+  }
 }
 
 await browser.close();

@@ -17,6 +17,7 @@
     --n-line: rgb(var(--n-ink) / 0.13);
     --n-line2: rgb(var(--n-ink) / 0.24);
     --n-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+    --n-voice: "Newsreader Voice", Charter, Georgia, serif;
   }
   :root[data-theme="indigo"] {
     --n-ink: 236 234 246;
@@ -57,6 +58,181 @@
   @media (max-width: 900px) {
     .n-btn {
       height: 44px;
+    }
+  }
+
+  /* The door. Until it comes near nothing in it is drawn, so neither its picture nor the face of its name is asked for. It is
+     as high as is said here either way: nothing moves when it is. */
+  .n-door {
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1338px;
+    margin: 35px auto 0;
+    padding: 5px; /* for the ring of the focus, which would be cut off */
+    content-visibility: auto;
+    contain-intrinsic-height: 322px;
+  }
+  .n-next {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    box-sizing: border-box;
+    height: 264px;
+    padding: 34px 38px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #08080a;
+    box-shadow: inset 0 0 0 1px var(--n-line);
+    color: var(--c);
+    text-decoration: none;
+  }
+  .n-next:hover {
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+  /* over the picture and under the words, which stand on it */
+  .n-next::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(5 5 6 / 0.9), rgb(5 5 6 / 0.62) 30%, transparent 58%);
+    content: "";
+  }
+  .n-next::after {
+    position: absolute;
+    top: 30px;
+    right: 38px;
+    font: 500 30px/1 var(--f-sans);
+    content: "→";
+    content: "→" / "";
+  }
+  .n-next img {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale calc(4 * var(--d-3)) var(--n-ease);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .n-next:hover img {
+      scale: 1.035;
+    }
+  }
+  .n-next :is(span, b) {
+    display: block;
+  }
+  .n-next b {
+    margin: 26px 0 10px;
+    color: var(--n-tx);
+    font: italic 500 clamp(46px, 6vw, 86px) / 1 var(--n-voice);
+    letter-spacing: -0.02em;
+  }
+  .n-next > span {
+    font: 500 12px/1.35 var(--f-mono);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .n-next > b ~ span {
+    color: var(--n-tx);
+    font: 400 18px/1.55 var(--f-sans);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .n-along {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    margin-top: 18px;
+    color: var(--n-mut);
+    font: 400 13px/1.55 var(--f-mono);
+    white-space: nowrap;
+  }
+  .n-along ol {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .n-along li {
+    flex: 0 1 24px;
+  }
+  .n-along li.is-first:not(:first-child) {
+    margin-left: 15px;
+  }
+  .n-along li a {
+    display: grid;
+    place-items: center;
+    height: 24px;
+  }
+  .n-along li a::after {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(var(--n-ink) / 0.34);
+    content: "";
+  }
+  .n-along li a:hover::after {
+    width: 10px;
+    height: 10px;
+    background: var(--c);
+  }
+  .n-along li a.is-here::after {
+    width: 12px;
+    height: 12px;
+    background: var(--c);
+    box-shadow: 0 0 14px var(--c);
+  }
+  @media (max-width: 900px) {
+    .n-door {
+      contain-intrinsic-height: 330px;
+    }
+    .n-next {
+      height: 236px;
+      padding: 24px 22px;
+    }
+    .n-next::before {
+      background: linear-gradient(0deg, rgb(5 5 6 / 0.95), rgb(5 5 6 / 0.8) 46%, rgb(5 5 6 / 0.1) 88%);
+    }
+    .n-next::after {
+      top: 20px;
+      right: 22px;
+    }
+    .n-next img {
+      object-position: 58% 50%;
+    }
+    .n-next b {
+      margin: 62px 0 6px;
+    }
+    .n-next > b ~ span {
+      font-size: 16px;
+    }
+    .n-along {
+      flex-wrap: wrap;
+      gap: 14px 16px;
+    }
+    .n-along > :last-child {
+      margin-left: auto;
+    }
+    /* so small it is there to be seen, not to be touched */
+    .n-along ol {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .n-along li {
+      flex: 0 1 9px;
+    }
+    .n-along li.is-first:not(:first-child) {
+      margin-left: 3px;
+    }
+    .n-along li a {
+      height: 18px;
     }
   }
 }

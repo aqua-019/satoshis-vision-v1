@@ -52,7 +52,7 @@
     outline: 0;
     background: none;
     color: var(--n-tx);
-    font: italic 500 46px/1.1 var(--f-serif);
+    font: italic 500 46px/1.1 var(--n-voice);
     letter-spacing: -0.015em;
   }
   .ap-ask input::placeholder {
@@ -91,7 +91,7 @@
   }
   .ap-words h3 {
     color: var(--n-tx);
-    font: italic 500 29px/1.05 var(--f-serif);
+    font: italic 500 29px/1.05 var(--n-voice);
     letter-spacing: 0;
   }
   .ap-words section > p {
@@ -171,7 +171,7 @@
   .ap-colours legend {
     float: left;
     padding: 0;
-    font: italic 500 22px/1 var(--f-serif);
+    font: italic 500 22px/1 var(--n-voice);
   }
   .ap-colours label {
     position: relative;

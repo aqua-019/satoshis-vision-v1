@@ -33,7 +33,8 @@ import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
 import { ChromeStatus } from "@/design/ChromeStatus";
-import { shellFor } from "@/routes/shell";
+import { Door } from "@/nav/Door";
+import { isMempool, shellFor } from "@/routes/shell";
 
 function RouteChrome(): null {
   useRouteChrome();
@@ -67,6 +68,8 @@ export function SiteLayout() {
           <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (fluid ? " main--fluid" : "")}>
             <React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}>
               <Outlet />
+              {/* the Mempool scrolls by itself, and has the door in there */}
+              {isMempool(pathname) ? null : <Door />}
               <RouteChrome />
             </React.Suspense>
           </main>

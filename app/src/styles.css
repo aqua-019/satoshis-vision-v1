@@ -21,11 +21,13 @@
 @font-face { font-family:"Newsreader"; font-style:normal; font-weight:500; font-display:swap; src:url(/fonts/newsreader-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Newsreader"; font-style:normal; font-weight:600; font-display:swap; src:url(/fonts/newsreader-600.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Newsreader"; font-style:italic; font-weight:400; font-display:swap; src:url(/fonts/newsreader-italic-400.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family:"Newsreader"; font-style:italic; font-weight:500; font-display:swap; src:url(/fonts/newsreader-italic-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:400; font-display:swap; src:url(/fonts/geist-400.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:500; font-display:swap; src:url(/fonts/geist-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:600; font-display:swap; src:url(/fonts/geist-600.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:700; font-display:swap; src:url(/fonts/geist-700.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* The voice of the navigation (styles-nav.css). It has a name of its own so that no page that asks for this weight gets another
+   face, or another file, than before. */
+@font-face { font-family:"Newsreader Voice"; font-style:italic; font-weight:500; font-display:swap; src:url(/fonts/newsreader-italic-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 /* ─── v6.1.2 · role-token @property registrations ─────────────────────
    UNLAYERED — @property is not subject to @layer at all, so this block
@@ -695,9 +697,9 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 /* ── main column ─────────────────────────────────────────────── */
 
 .main { padding: 18px var(--pad-main); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-/* full-bleed main (AppShell `fluid` prop) — was an inline style; classed so a
-   media query can win on mobile. Reproduces the old inline values exactly. */
-.main--fluid { padding: 0; overflow: hidden; }
+/* full-bleed main (`fluid` in routes/shell.ts), classed so a media query can win on mobile. The page in it is as high as it is.
+   A simulator has the door under it, and the Mempool scrolls by itself. */
+.main--fluid { padding: 0; }
 /* D0721 — Suspense fallback inside persistent #main. Desktop's .art is
    height: 100dvh with .main scrolling internally, so Footer is already
    pinned; phones (<=768px) flow naturally, so the <=768px layer below

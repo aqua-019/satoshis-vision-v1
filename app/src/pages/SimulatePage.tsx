@@ -57,7 +57,8 @@ export function SimulatePage() {
 
   return (
     <PageShell width="fluid">
-      <div style={{ height: "100%", display: "grid", gridTemplateRows: "auto 1fr" }}>
+      {/* as high as the window leaves room for, whatever stands under it */}
+      <div style={{ flex: "none", height: "100%", display: "grid", gridTemplateRows: "auto 1fr" }}>
         {/* D0744 — the simulator surface's visible title is ProtoArtboard's
             `<div class="title">`, rendered by 21 protocol modules; promoting
             that to an <h1> would put a heading inside every embedded artboard,
