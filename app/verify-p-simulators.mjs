@@ -26,7 +26,7 @@ const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 1
 const { browser } = await launchChromium({ gl: true });
 const errors = [];
 /** `still`: the engine draws one picture and stops, so that a screen stays where it is. */
-const open = async ({ width = 1440, height = 900, still = false, ...ctx } = {}) => {
+const open = async ({ width = 1440, height = 900, still = false, before, ...ctx } = {}) => {
   const page = await (await browser.newContext({ viewport: { width, height }, ...ctx })).newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -44,6 +44,7 @@ const open = async ({ width = 1440, height = 900, still = false, ...ctx } = {}) 
       return s / 2400;
     };
   }, still);
+  await before?.(page);
   await page.goto(BASE + AT, { waitUntil: 'load' });
   return page;
 };
@@ -91,12 +92,12 @@ for (const width of [390, 1440]) {
   await page.context().close();
 }
 
-const order = [];
+const order = [], STILL = JSON.parse(read('./src/v7/simulators/stills/index.ts').match(/addStills\((.+)\);/)[1].replace(/:s\d/g, ':0')).simulators.wide;
 R.group('3 · pointing at a screen');
 for (const calm of [false, true]) {
   const page = await open(calm ? { reducedMotion: 'reduce' } : { still: true }), name = calm ? 'reduced motion' : 'motion', l = await list(page);
   order.push(...l.map((x) => x.id).slice(order.length));
-  const at = await places(page, calm ? JSON.parse(read('./src/v7/simulators/stills/index.ts').match(/addStills\((.+)\);/)[1].replace(/:s\d/g, ':0')).simulators.wide : undefined), wrong = [];
+  const at = await places(page, calm ? STILL : undefined), wrong = [];
   R.ok(await page.locator('[data-stage] canvas').count() === (calm ? 0 : 1), calm ? 'reduced motion: the still stays, and there is no canvas' : 'motion: one canvas');
   const line = () => page.$eval('.ring polygon', (e) => { const b = e.getBoundingClientRect(); return b.width ? [b.x + b.width / 2, b.y + b.height / 2, b.width] : null; }), off = [];
   for (let k = 20; k >= 0 && wrong.length < 3; k--) {
@@ -111,6 +112,17 @@ for (const calm of [false, true]) {
   await shows(page, 8, 'seraphis');
   await page.mouse.click(...at[8]);
   R.ok(await until(page.waitForURL('**/learn/sim?p=seraphis', { timeout: 8000 })), `${name}: a click opens the one that is lit`);
+  await page.context().close();
+}
+
+{
+  const page = await open({ before: (p) => p.route('**/assets/simulators-scene-*.js', (r) => r.abort()) }), at = await places(page, STILL);
+  await until(page.waitForFunction(() => document.querySelector('.ring polygon').getBoundingClientRect().width > 0, null, { timeout: 15_000 }));
+  await page.mouse.move(...at[8], { steps: 2 });
+  await shows(page, 8, 'seraphis');
+  const b = await page.$eval('.ring polygon', (e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+  R.ok(Math.hypot(b[0] - at[8][0], b[1] - at[8][1]) < 12, 'where its scene does not come, the still has this line as well', b.map(Math.round).join());
+  errors.splice(0, errors.length, ...errors.filter((e) => !/^stage simulators: /.test(e))); // what the ground says of it
   await page.context().close();
 }
 

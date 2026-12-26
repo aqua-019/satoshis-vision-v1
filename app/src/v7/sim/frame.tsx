@@ -23,7 +23,7 @@ import { Model, More, hueOf } from "./more";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
-/* With reduced motion, saved data or no WebGL2 there is one picture, that of the first moment. */
+/* With reduced motion, saved data or no WebGL2 there is one picture, that of the first moment, and where its scripts do not come as well. */
 let stands = false;
 const told = new Set<() => void>();
 const listen = (f: () => void) => { told.add(f); return () => { told.delete(f); }; };
@@ -111,13 +111,13 @@ export interface FrameProps<D> extends Pick<StageProps<D>, "scene" | "data" | "o
 export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 10, chips, over, spots, say, score, running, aloud = true, card, dock, past, children }: FrameProps<D>) {
   const play = React.useRef<HTMLDivElement>(null), bar = React.useRef<HTMLDivElement>(null);
   const [labels] = React.useState(() => new Set<React.MutableRefObject<Hung | null>>());
-  const last = React.useRef<[View, Place] | null>(null), stand = React.useRef<([number, number] | null)[]>([]);
+  const cut = React.useRef(false), last = React.useRef<[View, Place] | null>(null), stand = React.useRef<([number, number] | null)[]>([]);
   const [tab, setTab] = React.useState(0), [asked, ask] = React.useState(0);
   const still = useStill(), set = useStage(), n = spots?.list.length ?? 0, stage = id === "decoy" ? "sim" : `sim-${id}`;
 
   const hang = (v: View, place: Place) => {
     last.current = [v, place];
-    const is = !v.moving && quiet(), see = (at: At) => { const p = typeof at === "string" ? place(at) : at; return p && v.project(p); };
+    const is = !v.moving && (quiet() || cut.current), see = (at: At) => { const p = typeof at === "string" ? place(at) : at; return p && v.project(p); };
     const move = (el: HTMLElement, s: [number, number], own = "") => { el.style.transform = `${own}translate(${s[0].toFixed(1)}px, ${s[1].toFixed(1)}px)`; };
     let before = -Infinity;
     for (const { current: l } of labels) {
@@ -141,6 +141,12 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
     });
     if (is !== stands) { stands = is; told.forEach((f) => f()); }
     onFrame?.(v, place);
+  };
+  /** Where the scene or the engine does not come, the ground keeps the still and does not tell the page. */
+  const load: typeof scene = () => {
+    const both = Promise.all([scene(), import("@/stage/engine")]);
+    both.catch(() => { cut.current = true; const l = last.current; if (play.current && l && !l[0].moving) hang(...l); });
+    return both.then(([made]) => made);
   };
   // a picture that stands is not drawn again, so what hangs on it is moved when the page has changed
   useIsoLayoutEffect(() => { const l = last.current; if (l && !l[0].moving) hang(...l); });
@@ -179,7 +185,7 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
           onClick: (e: React.MouseEvent) => { const k = under(e); if (k >= 0) pick(k); },
         } : {})}
       >
-        <Stage id={stage} scene={scene} data={data} onFrame={hang}>
+        <Stage id={stage} scene={load} data={data} onFrame={hang}>
           <div className="crumb" />
           <h1 id="page-title" className="t" style={{ maxWidth: `${+(wide * 0.57).toFixed(2)}em` }}><span className="sr-only">{SIMS.find((s) => s.id === id)!.name}: </span>{title}</h1>
           <div className="chips">{chips ?? <Model />}<span className="chip stands">Still picture</span></div>

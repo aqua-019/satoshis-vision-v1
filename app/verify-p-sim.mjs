@@ -3,6 +3,7 @@
  *
  * It walks over every folder of src/v7/sim by itself, and holds each to the same things:
  *   it opens at its address with the title, the chip and the picture that the mockup has;
+ *   it has the mockup's parts and controls, and as many labels, drawings and sources;
  *   what is written over the picture can be read while it moves, in all three themes;
  *   each control works with the keyboard alone, with motion and without, and by touch alone, and what
  *   follows is read out;
@@ -11,12 +12,14 @@
  * So a new simulator needs no line here. What only that one has to hold stands in a check.mjs in its
  * folder (decoy/ has one). Its default export is handed { R, open, load, mock, until, ready }. One with live
  * data exports `feeds` as well: (url) => the answer of that address of /api/. If its scene has live data,
- * a mockup.json beside it holds the mockup's, by the name of the stage, as verify-stage has it.
+ * a mockup.json beside it holds the mockup's, by the name of the stage, as verify-stage has it. One that
+ * differs from the mockup on purpose exports `has` with what it has instead, and the reason beside it:
+ * { parts: [titles], controls: [names], labels: n, drawings: n, sources: n }, or only some of them.
  *
  * WHAT IT DOES NOT SEE: a part of the picture that gives less than a tenth of its light may be missing, as
  * Time tide's boat may (the measure is verify-stage's); whether a text below the picture is faint
- * (verify-contrast looks at every ?p=, where nothing moves); and whether a figure in a text is true. The
- * simulators that have no folder yet are held by verify-sims.
+ * (verify-contrast looks at every ?p=, where nothing moves); whether a figure in a text is true; and a fact
+ * that a sentence states without a link. The simulators that have no folder yet are held by verify-sims.
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-sim.mjs [id … | frame]
  */
@@ -78,12 +81,18 @@ await mock.evaluate((text) => { window.__sims = (0, eval)(text); }, `(()=>{${['0
   return { SIM, SID, GX, rng, lcg, onb, inb, dsc, nrm, VI, GO, WH, BL, GN, AM, RD, CY, stars, seg, cage, to }})()`);
 /** The name of its stage. Time tide is the page's own, as in the mockup. */
 const stageOf = (p) => (p === 'decoy' ? 'sim' : `sim-${p}`);
-/** The page of a simulator in the mockup: its picture at the second of its still, its title and its chip. */
+/** The page of a simulator in the mockup: its picture at the second of its still, its title and its chip, and what it has. */
 const model = (name) => mock.evaluate((name) => {
   App.go(__sims.SID[__sims.SIM.findIndex((s) => s[0] === name)]);
   __frame(App.cur.still || 4);
-  const r = App.cur.root, one = (q) => r.querySelector(q).textContent.replace(/\s+/g, ' ').trim();
-  return { pic: __fields(App.cv), w: App.cv.clientWidth, h: App.cv.clientHeight, title: one('h1'), chips: one('.chips') };
+  const r = App.cur.root, text = (e) => e.textContent.replace(/\s+/g, ' ').trim(), one = (q) => text(r.querySelector(q)), all = (q) => [...r.querySelectorAll(q)];
+  return {
+    pic: __fields(App.cv), w: App.cv.clientWidth, h: App.cv.clientHeight, title: one('h1'), chips: one('.chips'),
+    has: {
+      parts: all('.wrap h2').map(text), controls: all('.dock :is(button, input)').map((e) => text(e.closest('label')?.querySelector('span') ?? e)),
+      labels: all('.stage :is(.lab, .dmk)').filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length, drawings: all('.wrap canvas').length, sources: all('.src a').length,
+    },
+  };
 }, name);
 /** How much of the light above the ground two pictures have at the same place, in parts of 100. verify-stage has measured what 90 lets through. */
 const SAME = 90, alike = (a, b) => {
@@ -172,8 +181,9 @@ async function byKeys(page) {
     const { slider, says } = list[i];
     if (!await speaks(page, async () => {
       if (!slider) return page.keyboard.press(i % 2 ? 'Space' : 'Enter');
+      // one step may be too small for other words
       const end = await page.evaluate((i) => window.__c[i].value === window.__c[i].max, i);
-      await page.keyboard.press(end ? 'ArrowLeft' : 'ArrowRight');
+      for (let j = 0; j < 5; j++) await page.keyboard.press(end ? 'ArrowLeft' : 'ArrowRight');
     }, slider ? i : undefined)) wrong.push(`“${says}” says nothing`);
     if (!await page.evaluate((i) => document.activeElement === window.__c[i], i)) wrong.push(`“${says}” loses the focus`);
   };
@@ -226,14 +236,17 @@ async function byTouch(page) {
 /** The words over the picture, at two moments in each theme: those that are too faint or too small there. */
 async function overPicture(at) {
   const bad = new Set();
-  let n = 0;
+  let least = Infinity;
   await Promise.all(P.WIDTHS.map(async (width) => {
     const p = await P.openContext(browser, width, { motion: true });
     const jump = () => p.page.clock.fastForward(400); // one picture, and the scene is as much further as it can be in one
     await P.visit(p, BASE, at);
     await p.page.clock.runFor(1600); // the stage waits for the first text, or for 90 frames
     for (let i = 0; i < 80 && !await p.page.$('.stage canvas.on'); i++) await jump();
-    for (const theme of await p.page.$('.stage canvas.on') ? P.THEMES : []) for (let k = 0; k < 2; k++) {
+    const runs = await p.page.$('.stage canvas.on');
+    let n = 0;
+    if (!runs) bad.add(`${width} px: no picture has come`);
+    for (const theme of runs ? P.THEMES : []) for (let k = 0; k < 2; k++) {
       await jump();
       await jump();
       await p.page.evaluate((t) => window.__text.theme(t), theme);
@@ -242,9 +255,10 @@ async function overPicture(at) {
       n += texts.length;
       for (const t of texts) if (P.faint(t) || P.small(t)) bad.add(`${width} px ${theme} “${t.text.slice(0, 40)}” ${t.fs.toFixed(1)} px, ${t.ratio?.toFixed(2)} to 1`);
     }
+    least = Math.min(least, n);
     await p.ctx.close();
   }));
-  return { n, bad: [...bad] };
+  return { n: least, bad: [...bad] };
 }
 
 /** The page that a simulator is left for, and the scripts that ask for frames and time there on a page that never had one. */
@@ -292,8 +306,15 @@ const ask = async ({ p, at, dir }, ok) => {
       ok(own && alike(...own) >= SAME, `its still is this picture: ${own ? alike(...own).toFixed(1) : 0} of 100. If not, take the stills again`);
       if (two !== page) await two.context().close();
 
+      const due = { ...m.has, ...check.has }, here = { controls: (await controls(page)).map((c) => c.says), ...await page.evaluate(() => {
+        const all = (q) => [...document.querySelectorAll(q)];
+        return { parts: all('.wrap h2').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), labels: all('.stage :is(.lab, .dmk)').filter((e) => e.checkVisibility({ visibilityProperty: true })).length, drawings: all('.wrap .cv').length, sources: all('.src a').length };
+      }) }, less = Object.keys(due).filter((k) => (Array.isArray(due[k]) ? due[k].join('|') !== here[k].join('|') : here[k] < due[k]));
+      ok(!less.length, `it has the mockup's ${due.parts.length} parts and ${due.controls.length} controls, by name, and at least its ${due.labels} labels, ${due.drawings} drawings and ${due.sources} sources`, less.map((k) => `${k}: ${JSON.stringify(here[k])}, and there ${JSON.stringify(due[k])}`).join('\n     '));
+
+      const sources = await page.$$eval('.src a', (all) => all.map((a) => a.href)), strange = sources.filter((s) => !facts.some(([, f]) => URL.canParse(f?.href) && new URL(f.href).href === s));
       const links = await page.$$eval('main a[href]', (all) => all.map((a) => a.href)), bare = facts.filter(([, f]) => !/^https:\/\//.test(f?.href) || !/^\d{4}(-\d\d){0,2}$/.test(f?.day) || !links.includes(new URL(f.href).href));
-      ok(!bare.length, `${facts.length} fixed facts, each with a link that stands on the page and with its day`, bare.map(([k, f]) => `${k}: ${JSON.stringify(f)}`).join(', '));
+      ok(!bare.length && !strange.length, `${facts.length} fixed facts, each with a link that stands on the page and with its day, and no source that is none of them`, [...bare.map(([k, f]) => `${k}: ${JSON.stringify(f)}`), ...strange.map((s) => `not in facts.ts: ${s}`)].join(', '));
 
       // what is drawn below comes when it is seen, and nothing makes room for it then
       const boxes = page.locator('.wrap .cv'), n = await boxes.count(), high = () => page.$$eval('.wrap .cv', (all) => all.map((e) => Math.round(e.getBoundingClientRect().height)).join()), before = await high(), empty = [];
@@ -327,14 +348,14 @@ const ask = async ({ p, at, dir }, ok) => {
     async () => {
       const page = await open(at, { width: 390, height: 844, hasTouch: true, isMobile: true, pace: 250, feeds });
       await page.waitForSelector(`[data-stage="${stageOf(p)}"] canvas.on`, { timeout: 60_000 }).catch(() => {});
-      const wrong = await byTouch(page), bad = await badly(page);
-      ok(!wrong.length, '390 px: every control works by touch alone, and what follows is read out', wrong.join(' · '));
+      const wrong = await byTouch(page), bad = await badly(page), runs = await page.locator('.stage canvas.on').count();
+      ok(runs === 1 && !wrong.length, '390 px, with motion: every control works by touch alone, and what follows is read out', wrong.join(' · ') || `${runs} pictures`);
       ok(!bad.length, '390 px: no text is under 12 px, and nothing stands out to the side', bad.slice(0, 5).join('\n     '));
       await page.context().close();
     },
   ].map((f) => whole(ok, f)));
   const { n, bad } = await overPicture(at);
-  ok(n >= 60 && !bad.length, `while it moves, what is written over the picture can be read (${n} looks, 390 and 1440 px, three themes)`, bad.slice(0, 5).join('\n     '));
+  ok(n >= 24 && !bad.length, `while it moves, what is written over the picture can be read (at least ${n} looks at each of 390 and 1440 px, in three themes)`, bad.slice(0, 5).join('\n     '));
   await whole(ok, async () => check.default?.({ R: { ok }, open: (o) => open(at, { feeds, ...o }), load: (f) => load(join(dir, f)), mock, until, ready }));
   const said = errors[at] ?? [];
   ok(!said.length, 'no error on the way', said.slice(0, 5).join('\n     '));
@@ -397,6 +418,18 @@ const frame = async () => {
   R.ok(told && await until(off.getByRole('button', { name: 'Load it again' }).click()) && await until(off.waitForFunction(() => /^Time tide: /.test(document.querySelector('h1#page-title')?.textContent), null, { timeout: 15_000 })), 'one whose script does not come says so, with the site round it, and can be loaded again', `said so: ${told}`);
   await off.context().close();
   errors[SIM].length = before; // what React says of the script that did not come
+
+  const still = [];
+  await Promise.all([['1440 px, no scene', '**/assets/scene-*.js', {}], ['390 px, no engine', '**/assets/engine-*.js', { width: 390, height: 844, hasTouch: true, isMobile: true }]].map(async ([what, script, o]) => {
+    const at = `${SIM}?p=decoy`, page = await open(at, { ...o, before: (p) => p.route(script, (r) => r.abort()) });
+    const says = await until(page.waitForFunction(() => document.querySelector('.play[data-still]') && document.querySelector('.chip.stands').checkVisibility(), null, { timeout: 15_000 }));
+    await page.getByRole('button', { name: 'Show me' }).click();
+    const ring = await until(page.waitForFunction(() => { const e = document.querySelector('.spots [data-on]'); return e && getComputedStyle(e).boxShadow !== 'none'; }, null, { timeout: 5000 }));
+    if (!says || !ring) still.push(`${what}: says so ${says}, ring ${ring}`);
+    errors[at] = (errors[at] ?? []).filter((e) => !/^stage sim: /.test(e)); // what the ground says of it
+    await page.context().close();
+  }));
+  R.ok(!still.length, 'where the scene or the engine does not come, the picture stands and says so, and a ring shows what the light would have shown', still.join(' · '));
 
   const old = SIMS.filter((s) => !SIMULATORS.some((m) => m.p === s.id)), page = await open(SIM);
   await inView(page);

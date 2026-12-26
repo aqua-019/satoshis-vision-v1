@@ -20,16 +20,22 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect
 
 export default function Simulators({ asked }: { asked?: string }) {
   const [sel, setSel] = React.useState(FIRST), [near, setNear] = React.useState(false), [read, setRead] = React.useState(true);
-  const view = React.useRef<View>(), run = React.useRef<HTMLAnchorElement>(null), ring = React.useRef<SVGPolygonElement>(null), set = useStage();
+  const view = React.useRef<View>(), run = React.useRef<HTMLAnchorElement>(null), ring = React.useRef<SVGPolygonElement>(null), cut = React.useRef(false), set = useStage();
   const sim = SIMS[sel];
 
   /** Where the picture stands still no other screen can light up, so a line goes round the one that is picked. */
   const mark = () => {
     const v = view.current, el = ring.current;
-    if (v && !v.moving && quiet()) el?.setAttribute("points", corners(sel).map((p) => (v.project(p) ?? [-9, -9]).map(Math.round).join()).join(" "));
+    if (v && !v.moving && (quiet() || cut.current)) el?.setAttribute("points", corners(sel).map((p) => (v.project(p) ?? [-9, -9]).map(Math.round).join()).join(" "));
     else if (el?.hasAttribute("points")) el.removeAttribute("points");
   };
   useIsoLayoutEffect(mark);
+  /** Where the scene or the engine does not come, the still stays as well. */
+  const load = () => {
+    const both = Promise.all([import("./scene"), import("@/stage/engine")]);
+    both.catch(() => { cut.current = true; mark(); });
+    return both.then(([made]) => made);
+  };
 
   /** `aloud`: from the picture. A link of the list says by itself what the card says. */
   const pick = (k: number, aloud: boolean) => { set({ sel: k }); setSel(k); setRead(aloud); };
@@ -59,7 +65,7 @@ export default function Simulators({ asked }: { asked?: string }) {
   return (
     <>
       <div className="wall" data-near={near || undefined} onPointerMove={point} onClick={press}>
-        <Stage id="simulators" scene={() => import("./scene")} onFrame={(v) => { view.current = v; mark(); }}>
+        <Stage id="simulators" scene={load} onFrame={(v) => { view.current = v; mark(); }}>
           <div className="crumb" />
           <svg className="ring" aria-hidden="true"><polygon ref={ring} stroke={HUES[sim.group][0]} /></svg>
           {asked === undefined
