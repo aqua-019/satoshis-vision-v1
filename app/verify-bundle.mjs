@@ -2183,7 +2183,11 @@ const ROUTE_BUDGET_GZ = {
    `mempool-shared`, `mem-stats`, `live-detail`, `tx-detail`, `MempoolPage` and
    `MempoolTxPage` with their sources; and two shared ones, `PanelBoundary` and `index`
    (the registry of the views), which Rollup folded into chunks that stay. None arrived. */
-const CHUNK_COUNT = 58;
+/* -58 — RE-CENTRED 58 -> 63, the band's width untouched. The build measures 63 against the base's 57,
+   and each of the six that came can be named, all of them the Tree's: `TreePage`, its router chunk; `app`
+   and `life`, which it asks for one after the other; and of the worker, which Vite builds apart,
+   `tree.worker`, `geometry` and `parts`. §3d holds that nothing else loads one of them. */
+const CHUNK_COUNT = 63;
 const CHUNK_BAND = 4;
 
 /* ── MM-1 (XMRIRISH-20261221-24) · THE MEMPOOL PAGE'S FILES ARE CARVED OUT ──
@@ -2271,8 +2275,42 @@ const UPD_JS = new Set(updJsOk ? [updJsFile] : []);
 const UPD_FACTS = new Set(updFactsOk ? [updFactsFile] : []);
 const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
 
-const siteJs = jsFiles.filter((f) => !MM_JS.has(f) && !UPD_JS.has(f) && !UPD_FACTS.has(f));
-const siteCss = cssFiles.filter((f) => !MM_CSS.has(f) && !UPD_CSS.has(f));
+/* ── XMRIRISH-20261226-58 · AND SO ARE THE TREE'S ──────────────────────────
+ * `/future/tree` has a stylesheet and six scripts of its own: the page, what works on it, the living tree,
+ * and the three of the worker, which Vite builds apart, so the graph does not know them: what names them in
+ * the build is the script that starts the worker, or one of the three. They are taken out of the site's rows
+ * on the same condition: that nothing but this page loads them. A file that fails it goes back into the rows
+ * above, where there is no room for it. The living tree is the scene's chunk, which the handoff holds to
+ * 45,000 bytes gzip. Each other limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet
+ * (Node 22, zlib level 9):
+ *   the six scripts           raw 114,230   (life 44,443 · tree.worker 24,473 · app 22,119 · geometry 13,629 ·
+ *                                            TreePage 8,596 · parts 970)
+ *   assets/life-*.js          gzip 20,500
+ *   assets/TreePage-*.css     gzip 6,425 */
+const TREE_ROUTE = '/future/tree';
+const TREE_BUDGET = {
+  jsRaw: 116_230,
+  sceneGz: 45_000,
+  cssGz: 6_936,
+};
+const treePage = chunksFor(PAGE_MODULE[TREE_ROUTE]);
+const treeApp = graph.chunks.filter((c) => treePage[0]?.dynamicImports.includes(c.fileName));
+const treeLife = graph.chunks.filter((c) => treeApp[0]?.dynamicImports.includes(c.fileName) && !EAGER.has(c.fileName));
+const treeWorker = jsFiles.filter((f) => !byFile.has(f));
+const treeCss = cssFiles.filter((f) => /^assets\/TreePage-[A-Za-z0-9_-]+\.css$/.test(f));
+const treeFiles = [...treePage, ...treeApp, ...treeLife].map((c) => c.fileName).concat(treeWorker);
+/** The scripts of the build that name this one: those that load it, and none other. */
+const namedBy = (file) => jsFiles.filter((f) => f !== file && readFileSync(join(DIST, f), 'utf8').includes(file.slice('assets/'.length)));
+const treeStrangers = [...new Set(treeFiles.slice(1).flatMap(namedBy))].filter((f) => !treeFiles.includes(f));
+const treeStems = treeFiles.map((f) => /^assets\/(.+)-[A-Za-z0-9_-]{8}\.js$/.exec(f)?.[1]);
+const treeLinked = documentsWith(treeCss);
+const treeJsOk = treeStems.join() === 'TreePage,app,life,geometry,parts,tree.worker' && !treeStrangers.length && treeFiles.every((f) => !EAGER.has(f)) && pathsWith(treeFiles[0]).join() === TREE_ROUTE;
+const treeCssOk = treeCss.length === 1 && treeLinked.join() === `${TREE_ROUTE.slice(1)}/index.html`;
+const TREE_JS = new Set(treeJsOk ? treeFiles : []);
+const TREE_CSS = new Set(treeCssOk ? treeCss : []);
+
+const siteJs = jsFiles.filter((f) => !MM_JS.has(f) && !UPD_JS.has(f) && !UPD_FACTS.has(f) && !TREE_JS.has(f));
+const siteCss = cssFiles.filter((f) => !MM_CSS.has(f) && !UPD_CSS.has(f) && !TREE_CSS.has(f));
 
 const kb = (n) => (n / 1024).toFixed(2).padStart(8);
 const pct = (m, b) => `${((m / b) * 100).toFixed(0)}%`.padStart(5);
@@ -2304,6 +2342,10 @@ const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
 const updJsRaw = sum([...UPD_JS], 'raw') + INFLATE;
 const updFactsRaw = sum([...UPD_FACTS], 'raw') + INFLATE;
 const updCssGz = sum([...UPD_CSS], 'gz') + INFLATE;
+/* -58: and the Tree's three. */
+const treeJsRaw = sum([...TREE_JS], 'raw') + INFLATE;
+const treeSceneGz = sum(treeLife.map((c) => c.fileName), 'gz') + INFLATE;
+const treeCssGz = sum([...TREE_CSS], 'gz') + INFLATE;
 /* `+ INFLATE` on all of these readings, deliberately. Each is an independent
  * measurement, so the hook must be able to redden each one on its own — a new
  * budget the break-test hook cannot reach is a budget nobody can prove goes
@@ -2323,6 +2365,10 @@ R.info(`  the Updates page, carved out as well: ${[...UPD_JS, ...UPD_FACTS, ...U
 R.info(`updJsRaw       ${kb(updJsRaw)}    ${kb(UPD_BUDGET.jsRaw)}   ${pct(updJsRaw, UPD_BUDGET.jsRaw)}`);
 R.info(`updFactsRaw    ${kb(updFactsRaw)}    ${kb(UPD_BUDGET.factsRaw)}   ${pct(updFactsRaw, UPD_BUDGET.factsRaw)}`);
 R.info(`updCssGz       ${kb(updCssGz)}    ${kb(UPD_BUDGET.cssGz)}   ${pct(updCssGz, UPD_BUDGET.cssGz)}`);
+R.info(`  the Tree, carved out as well: ${[...TREE_JS, ...TREE_CSS].join(', ') || 'none'}`);
+R.info(`treeJsRaw      ${kb(treeJsRaw)}    ${kb(TREE_BUDGET.jsRaw)}   ${pct(treeJsRaw, TREE_BUDGET.jsRaw)}`);
+R.info(`treeSceneGz    ${kb(treeSceneGz)}    ${kb(TREE_BUDGET.sceneGz)}   ${pct(treeSceneGz, TREE_BUDGET.sceneGz)}`);
+R.info(`treeCssGz      ${kb(treeCssGz)}    ${kb(TREE_BUDGET.cssGz)}   ${pct(treeCssGz, TREE_BUDGET.cssGz)}`);
 // 254,399 = `wc -c` over the five sheets main.tsx:26-30 imports. The old
 // literal here said 203,896 and was ~50 kB stale — the worst placement such a
 // figure can have, since this line PRINTS two measured numbers beside one
@@ -2426,6 +2472,23 @@ R.ok(updFactsOk && updFactsRaw <= UPD_BUDGET.factsRaw,
   'its own ceiling, the measured size + 2,000; a newer snapshot may need another');
 R.ok(updCssOk && updCssGz <= UPD_BUDGET.cssGz,
   `Updates CSS ${updCssGz} B gzip ≤ ${UPD_BUDGET.cssGz}`,
+  'its own ceiling, the measured size + 500');
+
+R.group('3d · -58 · the Tree\'s scripts and stylesheet, carved out in the same way');
+R.ok(treeJsOk,
+  `${TREE_ROUTE} has six scripts of its own, and nothing else loads one of them (${treeFiles.join(', ')})`,
+  `named elsewhere by: ${treeStrangers.join(', ') || 'none'} · the page is loaded by: ${pathsWith(treeFiles[0]).join(', ') || 'none'}`);
+R.ok(treeCssOk,
+  `${TREE_ROUTE} has one stylesheet of its own, and no other prerendered page links it (${treeCss.join(', ') || 'none'})`,
+  `linked from: ${treeLinked.join(', ') || 'none'}`);
+R.ok(treeJsOk && treeJsRaw <= TREE_BUDGET.jsRaw,
+  `the Tree's JS ${treeJsRaw} B raw ≤ ${TREE_BUDGET.jsRaw}`,
+  'its own ceiling, the measured size + 2,000 (handoff XMRIRISH-20261226-58)');
+R.ok(treeLife.length === 1 && treeSceneGz <= TREE_BUDGET.sceneGz,
+  `the living tree ${treeSceneGz} B gzip ≤ ${TREE_BUDGET.sceneGz}`,
+  'the scene\'s chunk, held to what the handoff allows it');
+R.ok(treeCssOk && treeCssGz <= TREE_BUDGET.cssGz,
+  `the Tree's CSS ${treeCssGz} B gzip ≤ ${TREE_BUDGET.cssGz}`,
   'its own ceiling, the measured size + 500');
 
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];

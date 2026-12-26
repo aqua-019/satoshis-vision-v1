@@ -333,7 +333,7 @@ export const IN_PAGE = () => {
     let cutter;
     for (const r of rects) {
       if (r.width < 1 || r.height < 1) continue;
-      let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = Math.min(r.right, wide), b = Math.min(r.bottom, high);
+      let l = r.left, t = r.top, ri = r.right, b = r.bottom;
       for (let i = a.clips.length - 1; i >= 0; i--) {
         const c = a.clips[i];
         if (c.gone || c.wiped) return { boxes: [], by: [], gone: c.gone, cutter: c.el };
@@ -343,6 +343,8 @@ export const IN_PAGE = () => {
         if (ri - l < 1.5 || b - t < 1.5) cutter ??= c.el;
         if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by.add(c.el);
       }
+      // the edges of the page come last: a box as wide as the page has more to show when it is scrolled
+      l = Math.max(l, -scrollX); t = Math.max(t, -scrollY); ri = Math.min(ri, wide); b = Math.min(b, high);
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
     return { boxes, by: [...by].filter((e) => !lost(e)), cutter };

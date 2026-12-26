@@ -36,10 +36,11 @@ function dayBand(F: Facts, day: number): string {
     const k = F.talk[id];
     return { mark: "talk", text: `#${k.ch}: ${plural(k.n, "message")}, ${plural(k.nk, "person")}`, url: chatUrl(k), sub: `busiest ${hour(k.pk)} UTC`, go: `k:${id}` };
   });
-  return band(
-    ` id="day-${iso}" data-day="${day}"`, `<a href="#day-${iso}">${dateText(day)}</a>`,
+  const lines = [...dayLines(F, day), ...talk];
+  return band( // the page comes on the last recorded day: it is marked as ./follow.ts marks each
+    ` id="day-${iso}" data-day="${day}"${day === Math.floor(F.now) ? ' aria-current="date"' : ""}`, `<a href="#day-${iso}">${dateText(day)}</a>`,
     dots(WEEKDAYS[dateOf(day).getUTCDay()], d.mg && plural(d.mg, "merge"), day > F.until.logs ? "chat not read" : plural(d.msg, "message")),
-    (note ? `<p>${esc(note)}</p>` : "") + list([...dayLines(F, day), ...talk]), `D:${day}`,
+    (note ? `<p>${esc(note)}</p>` : "") + (list(lines) || `<p class="note">Nothing recorded for this day. ${out(commitsUrl(F, day, day), "Its commits on GitHub")}</p>`), `D:${day}`,
   );
 }
 
@@ -90,7 +91,7 @@ function yearsTable(F: Facts, M: Merges): string[] {
         ));
       }
       return fold(
-        ` data-year="${y}"`, String(y),
+        ` data-year="${y}"${y === F.nowYear ? " data-on" : ""}`, String(y),
         dots(
           plural(commits(y), "commit"), plural(F.listed[y] ?? 0, "merge"), F.authors[y] && `${plural(F.authors[y], "author")} on the trunk`, tags && plural(tags, "tag"),
           ...inYear(F.upgrades, y).map((u) => `<i>${esc(u.name)}</i>`), born.length && `new: ${esc(born.join(", "))}`,

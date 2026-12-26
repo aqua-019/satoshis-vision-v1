@@ -762,6 +762,8 @@ try {
       await page.goto(BASE + route, { waitUntil: 'load' });
       await Promise.all([gotMempool, gotNetwork]);
       await waitBootSettled(page, route, { waitDecided: true });
+      // A page that brings no words has them from the Tree's record. They are whole once its stage says how it stands.
+      if (route === RT.FUTURE_TREE) await page.waitForSelector('.t-stage[data-app]', { timeout: 10_000 }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
       if (route === RT.LIVE_NETWORK) {

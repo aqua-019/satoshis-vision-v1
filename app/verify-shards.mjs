@@ -129,9 +129,9 @@ const res = auditShards({ shards: CI_SHARDS, expectedInvocations: expected, appD
 R.ok(CI_SHARDS.length >= 4 && CI_SHARDS.length <= 5,
   `shard count is 4 or 5 (got ${CI_SHARDS.length})`);
 // The floor sits ON the measured inventory, so losing any gate without a recount
-// reds. (MM-6b: 54 → 48, the six that went with the old mempool page.)
-R.ok(expected.length >= 48,
-  `expected hardening gate floor >= 48 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
+// reds. (MM-6b: 54 → 48, the six that went with the old mempool page. -58: 49, with the Tree's.)
+R.ok(expected.length >= 49,
+  `expected hardening gate floor >= 49 (got ${expected.length}: ${expected.length - EXTRA_SCRIPTS.length} e2e + ${EXTRA_SCRIPTS.length} standalone)`);
 R.ok(res.emptyShards.length === 0,
   'every shard is non-empty',
   res.emptyShards.join(', '));

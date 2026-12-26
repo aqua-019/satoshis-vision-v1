@@ -109,7 +109,7 @@ const ROUTES = [
   // U-1 — the Updates page bends its container: its ground goes from edge to edge, and what stands on it is as wide as `wrap`.
   { path: '/future',             label: '/future',              tier: 'wide', wrap: 1360 },
   // The Tree bends its container the same way: the stage goes from edge to edge, the record under it is as wide as `wrap`.
-  { path: '/future/tree',        label: '/future/tree',         tier: 'wide', wrap: 1248 },
+  { path: '/future/tree',        label: '/future/tree',         tier: 'wide', wrap: 1280 },
   { path: '/future/protocol',    label: '/future/protocol (index)',   tier: 'standard' },
   { path: '/operate/peers',      label: '/operate/peers',             tier: 'standard' },
   { path: '/learn/sim',          label: '/learn/sim',            tier: 'fluid' },
@@ -200,7 +200,7 @@ function probe() {
       psW: shells.length ? r(shells[0]) : null,
       psDataW: shells.length ? shells[0].getAttribute('data-w') : null,
       psClass: shells.length ? shells[0].className : null,
-      wraps: Array.from(document.querySelectorAll('.page-shell .u-wrap')).map((el) => {
+      wraps: Array.from(document.querySelectorAll('.page-shell :is(.u-wrap, .t-wrap)')).map((el) => {
         const [at, box] = [el.getBoundingClientRect(), shells[0].getBoundingClientRect()];
         return [at.width, at.left - box.left, box.right - at.right].map(Math.round);
       }),

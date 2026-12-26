@@ -25,6 +25,7 @@
   --gold: #ffd173;
   --glass: rgba(11, 12, 13, 0.6);
   --glass2: rgba(11, 12, 13, 0.78);
+  --shade: rgba(5, 5, 6, 0.88);
   --gl: max(16px, env(safe-area-inset-left, 0px));
   --gr: max(16px, env(safe-area-inset-right, 0px));
   /* what the site's page box keeps free at its edges, and this page does not */
@@ -146,6 +147,17 @@
   width: min(380px, calc(100% - 32px));
   pointer-events: none;
 }
+/* Whatever one turns behind a word, and the tree's tip is nearly white, the word can be read: the title and the years stand on a
+   shade of the stage's own black, and glass dims what shines through it. */
+.tree .t-head::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--shade);
+  box-shadow: 0 0 14px 7px var(--shade);
+}
 .tree .t-head h1 {
   color: inherit;
   font: italic 500 34px/1.05 var(--f-serif);
@@ -223,7 +235,7 @@
   padding: 0 11px;
   border-radius: 8px;
   color: var(--mut);
-  background: rgba(11, 12, 13, 0.5);
+  background: rgba(11, 12, 13, 0.88);
   box-shadow: inset 0 0 0 1px var(--line);
   font: 500 12px/1 var(--f-mono);
   letter-spacing: 0.06em;
@@ -249,8 +261,8 @@
   box-shadow:
     0 0 0 1px var(--line),
     0 12px 40px rgba(0, 0, 0, 0.45);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
-  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25) brightness(0.3);
+  backdrop-filter: blur(12px) saturate(1.25) brightness(0.3);
 }
 .tree .t-panel {
   position: absolute;
@@ -603,6 +615,11 @@
   background: rgba(143, 200, 255, 0.1);
   box-shadow: inset 0 0 0 1px rgba(143, 200, 255, 0.75);
 }
+.tree .t-track > p { /* bars come behind its letters */
+  border-radius: 4px;
+  background: rgba(5, 5, 6, 0.84);
+  box-shadow: 0 0 4px 3px rgba(5, 5, 6, 0.84);
+}
 .tree .t-ahead {
   position: absolute;
   inset: 0;
@@ -701,30 +718,40 @@
 .tree .t-hit:focus-visible {
   outline-offset: -3px;
 }
-.tree .t-keys {
+.tree .t-keys { /* between the panels and the rail, and the words keep over it (./labels.ts) */
   position: absolute;
+  right: 134px;
   bottom: var(--tb);
-  left: 50%;
+  left: var(--gl);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px 16px;
-  width: max-content;
-  max-width: calc(100% - 300px);
+  width: fit-content;
+  margin-inline: auto;
   padding: 9px 14px;
   background: var(--glass2);
   color: var(--mut);
   font: 12px/1.3 var(--f-mono);
-  transform: translateX(-50%);
   pointer-events: none;
+}
+.tree #t-key:not([hidden]) ~ .t-keys {
+  left: calc(var(--gl) + 332px);
+}
+.tree :is(#t-src, #t-view):not([hidden]) ~ .t-keys {
+  right: 348px;
 }
 .tree .t-keys b {
   color: var(--tx);
   font-weight: 500;
 }
-.tree .t-hit:not(:focus-visible) + .t-keys {
-  visibility: hidden;
+.tree .t-hit:not(:focus-visible) + .t-keys,
+.tree .t-keys[hidden] {
+  display: none;
+}
+.tree .t-hit:focus-visible ~ .t-pin {
+  --above: 128px;
 }
 .tree :is(.t-leads, .t-labels, .t-pin) {
   position: absolute;
@@ -733,6 +760,9 @@
   height: 100%;
   overflow: hidden;
   pointer-events: none;
+}
+.tree :is(.t-labels, .t-pin) {
+  z-index: 4; /* over the title's shade */
 }
 .tree .t-leads path {
   fill: none;
@@ -765,8 +795,8 @@
   font: 500 12px/1.25 var(--f-mono);
   letter-spacing: 0.05em;
   white-space: nowrap;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px) brightness(0.35);
+  backdrop-filter: blur(8px) brightness(0.35);
 }
 .tree .t-plate small {
   display: block;
@@ -783,7 +813,7 @@
 .tree .t-pill {
   padding: 4px 6px;
   border-radius: 5px;
-  background: rgba(8, 9, 10, 0.72);
+  background: rgba(8, 9, 10, 0.88);
   box-shadow: inset 0 0 0 1px rgba(43, 214, 115, 0.55);
   font: 500 12px/1 var(--f-mono);
   letter-spacing: 0.03em;
@@ -798,6 +828,9 @@
   box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.14);
 }
 .tree .t-year {
+  border-radius: 6px;
+  background: rgba(5, 5, 6, 0.8);
+  box-shadow: 0 0 5px 4px rgba(5, 5, 6, 0.8);
   color: rgba(245, 239, 230, 0.68);
   font: 500 12px/1 var(--f-mono);
   letter-spacing: 0.06em;
@@ -814,8 +847,8 @@
     inset 0 0 0 1px rgba(245, 239, 230, 0.15),
     0 10px 30px rgba(0, 0, 0, 0.4);
   overflow: hidden;
-  -webkit-backdrop-filter: blur(11px) saturate(1.3);
-  backdrop-filter: blur(11px) saturate(1.3);
+  -webkit-backdrop-filter: blur(11px) saturate(1.3) brightness(0.35);
+  backdrop-filter: blur(11px) saturate(1.3) brightness(0.35);
 }
 .tree .t-box.pin {
   width: 304px;
@@ -823,6 +856,23 @@
   box-shadow:
     inset 0 0 0 1px rgba(245, 239, 230, 0.4),
     0 10px 30px rgba(0, 0, 0, 0.5);
+}
+/* what is picked can have a long story: it never covers the title, the buttons or the time panel */
+.tree .t-box.pin {
+  display: flex;
+  max-height: calc(100% - var(--bar) - var(--tb) - var(--above, 66px));
+  padding-block: 0;
+}
+.tree .t-box.pin > div {
+  flex: 1;
+  min-width: 0;
+  padding-block: 9px 10px;
+  overflow: hidden;
+}
+.tree .t-box.pin > .long {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
 }
 .tree .t-box::before {
   content: "";
@@ -1582,6 +1632,7 @@
     top: calc(var(--bar) + 96px);
   }
   .tree .t-head {
+    --shade: rgba(5, 5, 6, 0.66); /* its faint lines are not there */
     top: calc(var(--bar) + 54px);
   }
   .tree .t-head h1 {
@@ -1675,12 +1726,15 @@
     background: #2a2a29;
   }
   .tree .t-keys {
-    left: var(--gl);
-    max-width: calc(100% - 92px);
-    transform: none;
+    right: 76px;
+    margin-inline: 0;
+  }
+  .tree .t-panel:not([hidden]) ~ .t-keys { /* it covers all of that place */
+    display: none;
   }
   .tree .t-box,
   .tree .t-box.pin {
+    --above: 122px;
     width: calc(100vw - 88px);
     max-width: 420px;
   }
@@ -1755,9 +1809,12 @@
   }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .tree :is(.t-bar, .t-glass, .t-plate, .t-pill, .t-box, .t-box.pin) {
+  .tree :is(.t-bar, .t-glass, .t-btn, .t-plate, .t-pill, .t-year, .t-box, .t-box.pin) {
     background: #0b0c0d;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  .tree .t-head {
+    --shade: var(--bg);
   }
 }

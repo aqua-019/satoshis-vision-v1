@@ -1,7 +1,7 @@
 /**
  * app/scripts/ci-shards.mjs — single source of truth for CI hardening shards (V7-00b).
  *
- * Balances all 48 browser hardening gates (46 from `verify:e2e` plus the 2
+ * Balances all 49 browser hardening gates (47 from `verify:e2e` plus the 2
  * standalone gates `verify-mobile` and `verify-perf`) across 5 parallel shards,
  * so that each one takes about the same time.
  *
@@ -16,8 +16,8 @@
  *     `mm-insp`, `cls`, `hydrate`, `coldboot`.
  *
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
- * those of run 51951201229, and ~175 for verify-contrast, which measures every
- * page since XMRIRISH-20261225-51. A shard may take 460 s.
+ * those of run 51951201229, and shard 2's those of run 51985121665. What has a ~
+ * was not measured there. A shard may take 460 s.
  */
 
 export const STATIC_SHARD = 1;
@@ -40,8 +40,9 @@ export const CI_SHARDS = Object.freeze([
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~451 s · verify-contrast ~175, verify-mm-insp 96, verify-mm-list 91, verify-tor 89
+  // Shard 2 · ~450 s · verify-contrast ~130, verify-tor 90, verify-mm-insp 83, verify-mm-list 82, verify-p-tree ~65
   Object.freeze([
+    'node verify-p-tree.mjs',
     'node verify-tor.mjs',
     'node verify-mm-list.mjs',
     'node verify-mm-insp.mjs',

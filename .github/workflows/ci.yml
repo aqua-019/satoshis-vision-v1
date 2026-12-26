@@ -275,8 +275,8 @@ jobs:
         run: node verify-feedcache.mjs
 
   verify_shard:
-    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 48
-    # (46 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
+    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 49
+    # (47 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
     # balanced from the measured time of each.
     # Single source of truth: app/scripts/ci-shards.mjs, pinned by verify-shards.mjs
     # in verify:static so no gate or flag can be dropped silently.

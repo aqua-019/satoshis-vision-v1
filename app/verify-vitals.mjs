@@ -96,6 +96,7 @@ const BUDGETS = {
   [RT.LIVE_MARKETS]: { lcpMs: 2600, blockingMs: 400 }, // sandbox: LCP 1896 (1868-1924) · block 170.0 · CI #161: 2052 / 141
   [RT.LEARN_SIM]:    { lcpMs: 6000, blockingMs: 500 }, // sandbox: LCP 2292 median · block 253.5 — but see BIMODAL below
   [RT.FUTURE]:       { lcpMs: 3000, blockingMs: 400 }, // ruled with the Updates page (XMRIRISH-20261225-47), not set from a measurement
+  [RT.FUTURE_TREE]:  { lcpMs: 3000, blockingMs: 400 }, // ruled with the Tree (XMRIRISH-20261226-58), not set from a measurement
 };
 
 /* ── THE MEMPOOL CEILING: 4000 → 4350, AND WHY IT IS A CALIBRATION ─────────

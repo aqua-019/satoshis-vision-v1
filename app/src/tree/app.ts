@@ -39,7 +39,8 @@ function askWorker(signal: AbortSignal) {
 /** A tree lives only where motion is welcome and data is not saved. */
 const mayLive = (): boolean => !readReducedMotion() && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData && "WebGL2RenderingContext" in window;
 
-/** What it is drawn on. There is none without a graphics card: a tree that the processor draws would take seconds a frame. */
+/** What it is drawn on. There is none without a graphics card, where the browser says so: a tree that the processor draws would take
+ *  up to two seconds a frame. Not every browser does, and ./scene.ts ends such a tree. */
 function openCanvas(): WebGL2RenderingContext | null {
   const canvas = document.createElement("canvas");
   canvas.className = "t-gl";
@@ -208,7 +209,7 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
     const { bringToLife } = await import("./life.ts");
     await pause();
     layer.prepend(canvas);
-    const { begin, goTo } = await bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow: (rho, pd) => ask("grow", rho, pd), say: day.say, signal: life.signal });
+    const { begin, goTo } = await bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow: (rho, pd) => ask("grow", rho, pd), say: day.say, end, signal: life.signal });
     sizes.observe(at(".t-rail"));
     begin(() => {
       performance.measure("tree", "tree:start");

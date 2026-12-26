@@ -1,5 +1,6 @@
 /* The living tree: what is drawn, how much of it, and when. A frame is drawn only while the stage can be seen and something on
-   it moves. Where frames come too slowly, the governor's dial takes grains and picture points away, and gives them back. */
+   it moves. Where frames come too slowly, the governor's dial takes grains and picture points away, and gives them back. Where
+   that is not enough, the tree ends. */
 
 import { governorReset, governorSample, NO_BASELINE, RESUME_GAP_MS, type GovernorState } from "../design/governor.ts";
 import { observeDrawable } from "../design/usePageActive.ts";
@@ -52,8 +53,8 @@ export interface Scene {
   stats(): { busy: boolean; frames: number; grains: number; ends: number; w: number; h: number; dial: number };
 }
 
-export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
-  gl: WebGL2RenderingContext; stage: HTMLElement; clock: Clock; F: Facts; grow: (rho: number, pd: number) => Promise<Shape>; signal: AbortSignal;
+export async function raiseTree({ gl, stage, clock, F, grow, end, signal }: {
+  gl: WebGL2RenderingContext; stage: HTMLElement; clock: Clock; F: Facts; grow: (rho: number, pd: number) => Promise<Shape>; end: () => void; signal: AbortSignal;
 }): Promise<Scene> {
   const cv = gl.canvas as HTMLCanvasElement, phone = stage.clientWidth <= 820, [rho, pd] = amount(phone), steps = phone ? PHONE : DESK;
   // The worker begins at once, and what takes the page itself some time is done in small pieces.
@@ -88,12 +89,17 @@ export async function raiseTree({ gl, stage, clock, F, grow, signal }: {
 
   /* ---------- the dial ---------- */
   const dial: GovernorState = { scale: 1, ema: 60, lastTs: NO_BASELINE };
-  let time = 0;
+  let time = 0, slow = 0;
   function sample(ms: number): void {
     if (held) return;
-    // The governor takes a long gap for a pause. Here every gap is a frame that took so long.
-    time += Math.min(ms, RESUME_GAP_MS - 1);
-    if (!governorSample(dial, time)) return;
+    // Nothing is left to take away, and frame after frame still takes a fifth of a second. The still does better then.
+    slow = step === steps.length - 1 && ms > 200 ? slow + 1 : 0;
+    if (slow === 8) setTimeout(end);
+    // The governor takes a long gap for a pause. Here every gap is a frame that took so long, and a very long one counts for
+    // several, or a tree that the processor draws would need minutes to thin out.
+    let moved = false;
+    for (let n = Math.min(8, Math.ceil(ms / 50)); n > 0; n--) moved = governorSample(dial, (time += Math.min(ms, RESUME_GAP_MS - 1))) || moved;
+    if (!moved) return;
     const at = (1 - dial.scale) * 8;
     if (Math.abs(at - step) <= 0.75) return;
     step = Math.round(at);

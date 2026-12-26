@@ -29,7 +29,7 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
   const $ = (s: string): HTMLElement => layer.querySelector<HTMLElement>(s)!;
   const [lines, points] = layer.querySelectorAll<SVGPathElement>(".t-leads path");
   const [free, rail, time] = [".t-free", ".t-rail", ".t-time"].map($), head = stage.querySelector<HTMLElement>(".t-head")!, bar = $(".t-top");
-  const panels = [...layer.querySelectorAll<HTMLElement>(".t-panel")];
+  const panels = [...layer.querySelectorAll<HTMLElement>(".t-panel")], keys = $(".t-keys"); // these are seen while a keyboard has its focus on the tree
 
   /* The examples beside the whole tree are the record's own choice. */
   const examples = F.show.map((code): Thing => {
@@ -41,8 +41,9 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
   let walls: Rect[] = [], floor = 0, ceiling = 54, left = 16, right = 0, under = 0, sheet = false, stale = true;
   function measure(): void {
     const narrow = stage.clientWidth <= 820, open = panels.filter((p) => !p.hidden), box = (e: HTMLElement): Rect => [e.offsetLeft - 4, e.offsetTop - 4, e.offsetLeft + e.offsetWidth + 4, e.offsetTop + e.offsetHeight + 4];
-    walls = [head, bar, rail, time, ...open].map(box);
-    [floor, ceiling, under] = [time.offsetTop, free.offsetTop - (narrow ? 42 : 6), head.offsetTop + head.offsetHeight];
+    const lowest = keys.offsetHeight ? keys : time;
+    walls = [head, bar, rail, time, lowest, ...open].map(box);
+    [floor, ceiling, under] = [lowest.offsetTop, free.offsetTop - (narrow ? 42 : 6), head.offsetTop + head.offsetHeight];
     [left, right] = [16, rail.offsetLeft - 12];
     if (!narrow) {
       for (const p of open) {
@@ -51,6 +52,8 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
       }
     }
     sheet = narrow && open.length > 0;
+    const pin = pool.get("pin");
+    if (pin) pin.fresh = true; // how high it can be follows from the stage
     labels.renew();
   }
 
@@ -87,8 +90,8 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
       if (!at || seen.has(name)) return;
       seen.add(name);
       wish(key, at, weight, "box", () => {
-        const b = boxes.of(x, T, detail);
-        return [`t-box ${b.look}${key === "pin" ? " pin" : ""}`, boxes.html(b, detail)];
+        const b = boxes.of(x, T, detail), html = boxes.html(b, detail);
+        return key === "pin" ? [`t-box ${b.look} pin`, `<div>${html}</div>`] : [`t-box ${b.look}`, html];
       });
     };
     if (!scene.on.boxes || sheet) return all;
@@ -168,17 +171,24 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
   }
 
   function lay(): void {
-    for (const o of pool.values()) if (o.fresh) [o.w, o.h, o.fresh] = [o.el.offsetWidth, o.el.offsetHeight, false];
+    for (const [key, o] of pool) {
+      if (!o.fresh) continue;
+      [o.w, o.h, o.fresh] = [o.el.offsetWidth, o.el.offsetHeight, false];
+      const text = o.el.firstElementChild!; // a story with more lines than there is room for can be scrolled
+      if (key === "pin") text.classList.toggle("long", text.scrollHeight > text.clientHeight + 1);
+    }
     const { T } = clock, { W, H, near } = eye, narrow = W <= 820, all = wishes(T), taken = walls.slice(), used = new Set<string>();
+    if (keys.hidden !== (narrow && !!held.pin)) keys.hidden = !keys.hidden; // there is no room for both there
     const most = narrow ? 1 : (near < 2.2 ? 5 : 4) + (W < 1300 ? 0 : 2);
     if (narrow) { // there the box is a sheet over the time panel, and the names keep clear of it
       const i = all.findIndex((c) => c.kind === "box");
       if (i > 0) all.unshift(...all.splice(i, 1));
     }
-    let cost: ((r: Rect) => number) | null = null, stand = 0, news = 0, [leads, ends] = ["", ""];
+    let cost: ((r: Rect) => number) | null = null, stand = 0, news = 0, lost = 0, [leads, ends] = ["", ""];
     for (const c of all) {
       const isBox = c.kind === "box";
-      if (isBox && stand + news >= most && (c.weight < OVER || narrow)) continue;
+      // The more there was no place for, the more new ones are written at once: it is over in a few frames.
+      if (isBox && stand + news >= most + (stand < most && !pool.get(c.key)?.w ? lost : 0) && (c.weight < OVER || narrow)) continue;
       const o = label(c), { w, h } = o;
       if (!w) { // a new one stands from the next frame on
         if (isBox) news++;
@@ -196,6 +206,7 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
           if (!isBox && i === o.side) break;
         }
         if (!at) {
+          if (isBox) lost++;
           if (c.weight < OVER) continue;
           const l = clamp(c.x + 28, 6, W - w - 6) - 5, t = clamp(c.y - h / 2, ceiling + 4, Math.max(ceiling + 6, floor - h - 12)) - 5;
           [at, side] = [[l, t, l + w + 10, t + h + 10], 0];
@@ -236,7 +247,7 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
     },
   };
   const sizes = new ResizeObserver(measure);
-  for (const part of [stage, free, head, rail, time, ...panels]) sizes.observe(part); // `free` changes with the site's bar for no data
+  for (const part of [stage, free, head, rail, time, keys, ...panels]) sizes.observe(part); // `free` changes with the site's bar for no data
   document.fonts.addEventListener("loadingdone", () => {
     for (const o of pool.values()) o.fresh = true;
     labels.renew();

@@ -20,11 +20,11 @@ const ROUND: Record<Thing["ty"], [high: number, wide: number]> = {
   b: [70, 130], n: [70, 130], c: [60, 110], m: [60, 110], v: [60, 110], d: [50, 90], t: [60, 110], w: [150, 330], k: [110, 240], l: [260, 380], g: [360, 700], r: [120, 220], u: [200, 300], y: [200, 300],
 };
 
-export async function bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow, say, signal }: {
+export async function bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow, say, end, signal }: {
   gl: WebGL2RenderingContext; stage: HTMLElement; layer: HTMLElement; clock: Clock; F: Facts; M: Merges; hand: Hand; held: Held;
-  grow: (rho: number, pd: number) => Promise<Shape>; say: (text: string) => void; signal: AbortSignal;
+  grow: (rho: number, pd: number) => Promise<Shape>; say: (text: string) => void; end: () => void; signal: AbortSignal;
 }): Promise<{ begin: Scene["begin"]; goTo: (code: string, far: boolean) => void }> {
-  const scene = await raiseTree({ gl, stage, clock, F, grow, signal }), { eye, on } = scene, $ = (s: string): HTMLElement => layer.querySelector<HTMLElement>(s)!;
+  const scene = await raiseTree({ gl, stage, clock, F, grow, end, signal }), { eye, on } = scene, $ = (s: string): HTMLElement => layer.querySelector<HTMLElement>(s)!;
   const rest = async (): Promise<void> => { await pause(); signal.throwIfAborted(); };
   await rest();
 
