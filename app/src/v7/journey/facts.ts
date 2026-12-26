@@ -55,7 +55,7 @@ export const STONES: readonly Stone[] = [
     text: "One last public post, a few emails, and then nothing. Of the coins that Satoshi is thought to have mined, almost none has ever moved.",
     facts: [
       { day: "2010-12-12", name: "The post", href: "https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/" },
-      { day: "2011-04-23", name: "The last email", href: "https://plan99.net/~mike/satoshi-emails/thread5.html" },
+      { day: "2011-04-23", name: "An email of April 2011", href: "https://plan99.net/~mike/satoshi-emails/thread5.html" },
       { day: "2026-12-26", name: "The coins", href: "https://bitquery.io/investigations/satoshi-nakamoto-net-worth" },
     ],
   },

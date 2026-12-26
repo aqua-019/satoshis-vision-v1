@@ -58,7 +58,7 @@ const OUT = ['If we have to hide transaction amounts', 'For privacy, it’s best
 const REST = [
   'The chair is empty. The letters stayed.',
   '581 messages, and then silence', 'One grain is one post or email that the archive has from Satoshi. A single line from the old account came in 2014, and nobody knows who wrote it.',
-  '— years without a public word',
+  'By month from October 2008 to December 2010: 542 posts on a forum and 39 emails. The most are 146 in July 2010 and 129 in August. After that there is one line, in March 2014.', '— years without a public word',
   'Twenty-eight letters, four drawers', 'Each was compared with the archive of Satoshi’s posts. Three that could not be found there are gone.',
   'Privacy 4', 'Money 11', 'Technique 6', 'Farewell and people 7',
 ];
@@ -156,14 +156,15 @@ R.group('§1 · word for word');
 R.group('§2 · every word can be seen with scripts blocked');
 await atOnce([390, 1440], async (width, ok) => {
   const page = await open({ width, js: false });
-  const parts = await page.$$eval('[data-v7-page="quotes"] :is(h1, .qcard, .sh > *, .months > p, .drawers h3, .drawers li)', (e) => e.map((x, i) => { x.dataset.part = i; return i; }));
+  const parts = await page.$$eval('[data-v7-page="quotes"] :is(h1, .qcard, .sh > *, .months p, .drawers h3, .drawers li)', (e) => e.map((x, i) => { x.dataset.part = i; return i; }));
   const hidden = [];
   for (const i of parts) {
     const part = `[data-part="${i}"]`;
     await page.$eval(part, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
     hidden.push(...await page.evaluate(hiddenWords, part));
   }
-  ok(parts.length === 39 && !hidden.length, `${width} px: ${parts.length} parts, and each can be scrolled to and read whole`, hidden.slice(0, 5).join(' · '));
+  const empty = await page.$eval('.months > div', (e) => e.offsetHeight);
+  ok(parts.length === 40 && !hidden.length && !empty, `${width} px: ${parts.length} parts, and each can be scrolled to and read whole, the words of the drawing among them`, [...hidden.slice(0, 5), `${parts.length} parts, and an empty box of ${empty} px`].join(' · '));
   await page.context().close();
 });
 

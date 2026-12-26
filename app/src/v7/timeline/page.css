@@ -34,6 +34,8 @@
 .p-timeline .grains { container-type: inline-size; }
 .p-timeline .grains > div { height: calc(var(--rows) * (46 * ((100cqw + 10px) / 7 - 8px) / 8 + 30px)); }
 @container (min-width: 700px) { .p-timeline .grains > div { height: calc(46 * ((100cqw + 10px) / var(--wide) - 13px) / 8 + 30px); } }
+/* nothing is drawn without a script */
+@media (scripting: none) { .p-timeline .grains { display: none; } }
 
 /* relative: its line for screen readers would otherwise hang on a box outside `main` and make that one scroll */
 .p-timeline .fil { position: relative; display: flex; gap: 8px; flex-wrap: wrap; }

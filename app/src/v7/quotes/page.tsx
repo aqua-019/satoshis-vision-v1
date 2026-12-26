@@ -19,6 +19,8 @@ const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : Rea
 const LETTERS = { hues: QUOTES.map((q) => DRAWERS[q.drawer][1]), start: START };
 const hueOf = (drawer: Drawer) => ({ "--c": DRAWERS[drawer][1] }) as React.CSSProperties;
 const whenOf = (q: Quote) => written(q.day);
+/** The drawing of the months in words, for who hears the page and for a page without scripts. */
+const DRAWN = "By month from October 2008 to December 2010: 542 posts on a forum and 39 emails. The most are 146 in July 2010 and 129 in August. After that there is one line, in March 2014.";
 
 const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 
@@ -65,7 +67,8 @@ export default function Quotes() {
             <span className="src"><Out to="https://satoshi.nakamotoinstitute.org/">Counted in the archive</Out></span>
           </div>
           <div className="months" style={{ "--months": monthsOf(today) } as React.CSSProperties}>
-            <div ref={months} role="img" aria-label="Messages by month from October 2008. The most, 146, are from July 2010. The last is from December 2010." />
+            <div ref={months} role="img" aria-label={DRAWN} />
+            <noscript><p>{DRAWN}</p></noscript>
             <p>{today === null ? "—" : yearsSince(LAST, today)} years without a public word</p>
           </div>
         </section>
