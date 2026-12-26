@@ -12,7 +12,7 @@
 //
 //   A. stylesheet blocked, JS on   — the literal Brave-Shields case
 //   B. JS bundle blocked, JS on    — the case <noscript> cannot cover
-//   C. lazy /simulate chunk dropped — routine over a 10s-RTT Tor circuit
+//   C. a page's lazy chunk dropped — routine over a 10s-RTT Tor circuit
 //   D. engine without oklch()       — pre-111 Chrome / pre-113 Firefox (the
 //                                     ESR line Tor Browser tracks)
 //
@@ -125,6 +125,7 @@ const stripCssComments = (src) =>
 
 // v6.1.8 cold boot: navigates to `/` four times (:141 :199 :259 :319).
 import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 let b, engine = 'chromium';
 try {
@@ -367,42 +368,46 @@ await coldBootOffBrowser(b);
   await ctx.close();
 }
 
-// ── C) lazy /simulate chunk dropped — a routine Tor outcome ─────────────────
+// ── C) a page's lazy chunk dropped — a routine Tor outcome ─────────────────
 // Persistent drop: retries once, reloads once (guarded by sessionStorage so it
-// cannot loop), then renders the inline chunk boundary rather than unmounting
-// or reload-looping. Engines that remember failed dynamic import() per document
+// cannot loop), then says what happened rather than unmounting or reload-looping:
+// the site's own error page, and in place of the simulators a message inside the
+// frame. Engines that remember failed dynamic import() per document
 // (e.g. Chromium 148 / Firefox ESR) make 1 HTTP attempt per load (attempts >= 2);
 // newer engines that refetch on retry make 2 per load (attempts === 4).
-{
+const DROPPED = [['/future', 'FuturePage', /Something failed while rendering this page/i]];
+if (oldPage('/learn/sim', 'C: without its script the page of the simulators says so inside the frame, and the rest of the site stays')) DROPPED.push(['/learn/sim', 'SimulatePage', /failed to load/i]);
+for (const [at, chunk, says] of DROPPED) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   let docLoads = 0;
   let chunkHits = 0;
   // Count real HTTP document navigation requests (not same-document history.replaceState).
   p.on('request', (req) => {
-    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/learn/sim')) docLoads++;
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes(at)) docLoads++;
   });
   await p.route('**/api/**', (r) => r.abort());
-  await p.route('**/assets/SimulatePage-*.js', (r) => { chunkHits++; return r.abort(); });
-  await p.goto(base + '/learn/sim', { waitUntil: 'load' });
+  await p.route(`**/assets/${chunk}-*.js`, (r) => { chunkHits++; return r.abort(); });
+  await p.goto(base + at, { waitUntil: 'load' });
   await p.waitForTimeout(2000);
 
   const text = await p.evaluate(() => document.body.innerText);
-  ok(/failed to load/i.test(text), 'C: the chunk boundary renders its message instead of unmounting');
-  ok(docLoads === 2, `C: persistent chunk failure reloads once and stops (doc loads: ${docLoads}, expected 2)`);
-  ok(chunkHits >= 2, `C: chunk import attempted at least once per load before degrading (attempts: ${chunkHits}, expected >=2)`);
+  ok(says.test(text), `C: ${at}: the chunk boundary renders its message instead of unmounting`);
+  ok(docLoads === 2, `C: ${at}: persistent chunk failure reloads once and stops (doc loads: ${docLoads}, expected 2)`);
+  ok(chunkHits >= 2, `C: ${at}: chunk import attempted at least once per load before degrading (attempts: ${chunkHits}, expected >=2)`);
 
   const reloadGuard = await p.evaluate(() => {
     try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; }
   });
-  ok(typeof reloadGuard === 'string' && reloadGuard.startsWith('/learn/sim|'),
-    `C: sessionStorage reload guard set for /learn/sim (got ${JSON.stringify(reloadGuard)})`);
+  ok(typeof reloadGuard === 'string' && reloadGuard.startsWith(`${at}|`),
+    `C: sessionStorage reload guard set for ${at} (got ${JSON.stringify(reloadGuard)})`);
 
   const rootChildren = await p.evaluate(() => document.getElementById('root')?.childElementCount ?? 0);
-  ok(rootChildren > 0, `C: the app is still mounted — only the route degraded (#root children: ${rootChildren})`);
+  ok(rootChildren > 0, `C: ${at}: something stands in place of the page (#root children: ${rootChildren})`);
+  if (at === '/learn/sim') ok(await p.locator('.topbar').count() === 1 && await p.locator('#main').count() === 1, 'C: and the app is still mounted, with its header and its main column: only the route degraded');
 
   const bg = await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  ok(bg !== 'rgb(255, 255, 255)', `C: page did not go white (got ${bg})`);
+  ok(bg !== 'rgb(255, 255, 255)', `C: ${at}: page did not go white (got ${bg})`);
   await ctx.close();
 }
 
@@ -415,16 +420,16 @@ await coldBootOffBrowser(b);
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   let docLoads = 0;
-  let simHits = 0;
+  let pageHits = 0;
   p.on('request', (req) => {
-    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/learn/sim')) docLoads++;
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().includes('/future')) docLoads++;
   });
   await p.route('**/api/**', (r) => r.abort());
-  await p.route('**/assets/SimulatePage-*.js', (r) => {
-    simHits++;
-    return simHits === 1 ? r.abort() : r.continue();
+  await p.route('**/assets/FuturePage-*.js', (r) => {
+    pageHits++;
+    return pageHits === 1 ? r.abort() : r.continue();
   });
-  await p.goto(base + '/learn/sim', { waitUntil: 'load' });
+  await p.goto(base + '/future', { waitUntil: 'load' });
   await p.waitForTimeout(2000);
 
   const res = await p.evaluate(() => ({
@@ -432,10 +437,10 @@ await coldBootOffBrowser(b);
     guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
   }));
   const via = docLoads === 1 ? 'retry' : 'reload';
-  ok(!/failed to load/i.test(res.text) && /simulator/i.test(res.text),
-    `C2: transient SimulatePage chunk drop recovers via ${via} without falling back`);
-  ok(simHits >= 2 && docLoads >= 1 && docLoads <= 2 && res.guard === null,
-    `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${simHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
+  ok(!DROPPED[0][2].test(res.text) && /Where it stands/i.test(res.text),
+    `C2: transient FuturePage chunk drop recovers via ${via} without falling back`);
+  ok(pageHits >= 2 && docLoads >= 1 && docLoads <= 2 && res.guard === null,
+    `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${pageHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
   await ctx.close();
 }
 {

@@ -28,9 +28,11 @@
  * honestly say it didn't.
  */
 import { makeReporter, launchChromium, BASE } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const base = process.env.VERIFY_BASE || BASE;
 const R = makeReporter('verify-failure');
+if (!oldPage('/live/network', 'the whole gate: when one address fails, exactly what it feeds is marked as stale and keeps its last figures, and the rest stays live', R)) process.exit(R.finish());
 
 /* Compressed tiers, the documented test override. Real cadence is 3s/15s/60s;
    STALE_AFTER is 2 consecutive failures, so a 300ms tier crosses it in ~600ms. */

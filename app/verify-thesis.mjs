@@ -44,10 +44,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-thesis');
+if (!oldPage('/monero/thesis', 'the whole gate: the seven briefs, a source for every one that is cited, the pairs between them, the size of the type, reduced motion', R)) process.exit(R.finish());
 const ok = (c, m) => R.ok(c, m);
 
 const src = (rel) => readFileSync(join(__dirname, rel), 'utf8');

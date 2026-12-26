@@ -2,7 +2,7 @@
 /**
  * app/scripts/run-shard.mjs <n> — execute hardening shard <n> (1-indexed).
  *
- * Runs every gate in CI_SHARDS[n - 1] sequentially, continuing past any red
+ * Runs every gate in SHARDS[n - 1] sequentially, continuing past any red
  * gate so one failure never hides later failures in the same shard. Prints
  * ✅/❌ per gate, emits GitHub Actions `::error::` annotations naming each
  * failed gate and its failing assertion lines, and exits non-zero if any gate
@@ -15,18 +15,18 @@
 import { spawn } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CI_SHARDS } from './ci-shards.mjs';
+import { CI_SHARDS, SHARD_LIMIT_S, SHARDS } from './ci-shards.mjs';
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const rawArg = process.argv[2];
 const shardNum = Number.parseInt(rawArg ?? '', 10);
 
-if (!Number.isInteger(shardNum) || shardNum < 1 || shardNum > CI_SHARDS.length) {
-  console.error(`Usage: node scripts/run-shard.mjs <1..${CI_SHARDS.length}> (got ${JSON.stringify(rawArg)})`);
+if (!Number.isInteger(shardNum) || shardNum < 1 || shardNum > SHARDS.length) {
+  console.error(`Usage: node scripts/run-shard.mjs <1..${SHARDS.length}> (got ${JSON.stringify(rawArg)})`);
   process.exit(2);
 }
 
-const gates = CI_SHARDS[shardNum - 1];
+const gates = SHARDS[shardNum - 1];
 
 function sanitizeAnnotation(line) {
   return String(line).replace(/\r/g, '').replace(/\n/g, ' ').slice(0, 400);
@@ -68,7 +68,7 @@ const shardStart = Date.now();
 const results = [];
 const failedGates = [];
 
-console.log(`══ hardening shard ${shardNum}/${CI_SHARDS.length} (${gates.length} gates) ══`);
+console.log(`══ hardening shard ${shardNum}/${SHARDS.length} (${gates.length} gates) ══`);
 
 for (let i = 0; i < gates.length; i++) {
   const invocation = gates[i];
@@ -103,6 +103,9 @@ const totalS = (Date.now() - shardStart) / 1000;
 console.log(`\n══ shard ${shardNum} summary (${totalS.toFixed(1)}s) ══`);
 for (const r of results) {
   console.log(`  ${r.passed ? '✅' : '❌'} ${r.gateName} · ${r.elapsedS.toFixed(1)}s${r.passed ? '' : ` (exit ${r.code})`}`);
+}
+if (shardNum > CI_SHARDS.length && totalS > SHARD_LIMIT_S) {
+  console.log(`::warning::shard ${shardNum} took ${totalS.toFixed(0)} s, and ${SHARD_LIMIT_S} is what one may take: put the seconds above into the gates' lines \`// ci-seconds: <n>\``);
 }
 
 if (failedGates.length > 0) {

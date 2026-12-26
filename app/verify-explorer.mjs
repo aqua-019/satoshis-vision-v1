@@ -53,10 +53,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-explorer');
+if (!oldPage('/operate/superstress', 'the whole gate: the explorer says all the time that it is simulated, no id and no address that could be taken for a real one, the wind tunnel moves the figures, reduced motion, 390 px', R)) process.exit(R.finish());
 
 const { R: ROUTE } = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
 const HUB = ROUTE.OPERATE_SUPERSTRESS;

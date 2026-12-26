@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { PLACES } from "./scripts/folders.mjs";
 
 /**
  * bundleGraph — emits the chunk import graph for verify-bundle.mjs. v6.1.5.
@@ -68,7 +69,7 @@ function bundleGraph(): Plugin {
           // Rollup drops it when the scene or the engine takes something out of the same chunk.
           modules: Object.keys(c.modules).map((id) => relative(appDir, id).replace(/\\/g, "/")),
           // Its stylesheets, for prerender.mjs, too.
-          css: [...(c.viteMetadata?.importedCss ?? [])],
+          css: Array.from(c.viteMetadata?.importedCss ?? []),
         }))
         .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
@@ -96,6 +97,8 @@ function bundleGraph(): Plugin {
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
   plugins: [react(), bundleGraph()],
+  // which page in a folder stands at which address, for src/v7/folders.ts
+  define: { __V7_AT__: JSON.stringify(PLACES) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   base: process.env.VITE_BASE ?? "/",
   build: {

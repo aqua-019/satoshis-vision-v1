@@ -28,6 +28,7 @@
 //       broken prerender pass unnoticed. Same reason ci.yml uses it.)
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
+import { oldPage } from './scripts/folders.mjs';
 
 const base = 'http://localhost:4173';
 
@@ -303,7 +304,8 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
     await p.close();
   };
 
-  await Promise.all([caughtUp('/live/mempool', 1), caughtUp('/live/network', 4), neverCatchesUp('/live/network')]);
+  const network = oldPage('/live/network', 'E: this page catches up with a late list too, and one that never does costs one pull a check, marks no feed and gives the hashrate chart no sample');
+  await Promise.all([caughtUp('/live/mempool', 1), caughtUp(network ? '/live/network' : '/live/mempool', 4), network && neverCatchesUp('/live/network')]);
 }
 
 await b.close();

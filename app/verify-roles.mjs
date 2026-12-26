@@ -301,8 +301,8 @@ const results = {}; // theme -> { actual, initial }
 for (const theme of THEMES) {
   R.group(`── ${theme} · role tokens ──────────────────────────────────`);
   const page = await newThemedPage(browser, { width: 1440, height: 900 }, theme);
-  await page.goto(BASE + '/live/markets', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
+  await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('main.main', { timeout: 15000 });
 
   const roleNames = ROLES.map((r) => r.name);
   // Every theme needs the initial-value literal resolved too (it's a

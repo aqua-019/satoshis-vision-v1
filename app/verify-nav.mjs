@@ -49,6 +49,7 @@
 
 import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 import { MONERO_TABS, EDU_TABS } from './src/nav/registries.mjs';
 
 const R = makeReporter('verify-nav');
@@ -267,6 +268,7 @@ R.group('── §2 · live region + post-navigation focus ───────
   R.ok(after.len === before + 1, `a nav link PUSHES one history entry (${before} → ${after.len})`);
 
   // A search-only change must NOT steal focus from the control that caused it.
+  if (oldPage(Routes.LIVE_MARKETS, '§2: a change of ?range= leaves the focus on the button that made it', R)) {
   await page.click('button[aria-pressed="false"].proto-btn');
   await soft(page.waitForFunction(() => location.search.includes('range='), null, { timeout: 10000 }));
   await page.waitForTimeout(SETTLE);
@@ -275,6 +277,7 @@ R.group('── §2 · live region + post-navigation focus ───────
     id: document.activeElement ? document.activeElement.id : null,
   }));
   R.ok(afterRange.id !== 'main', `a ?range= change leaves focus on the control (got ${afterRange.active})`);
+  }
 
   await page.context().close();
 }
@@ -283,7 +286,7 @@ R.group('── §2 · live region + post-navigation focus ───────
 // §3 · scroll restoration — three scrollers
 // ─────────────────────────────────────────────────────────────────────────────
 R.group('── §3a · main.main (the desktop scroller) at 1440 ────────────');
-{
+if (oldPage('/monero/tech', '§3a: another tab of the page begins at its top, and Back returns to where this one was read', R)) {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
   // /monero's OVERVIEW tab has zero overflow in this data-less sandbox, so the
@@ -362,7 +365,7 @@ R.group('── §3b · the mempool page (its own scroller) at 1440 ────
 }
 
 R.group('── §3c · document.scrollingElement at 390 (dual-target) ──────');
-{
+if (oldPage('/monero/tech', '§3c: the same at 390 px, where the window scrolls', R)) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 
   // Below 768px styles.css flips .main to overflow:visible and the DOCUMENT
@@ -399,6 +402,7 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
 
   // Rule 2 — a hash target belongs to SourcesPage.tsx's own scrollIntoView.
   // This hook must decide "hash" and touch nothing, or the two fight visibly.
+  if (oldPage(Routes.ABOUT_SOURCES, '§3d: the version in the header leads to #release-notes, the page scrolls there itself and nothing takes it back', R)) {
   await open(page, '/');
   await page.waitForTimeout(SETTLE);
   await page.click(`.brand-col a[href="${Routes.ABOUT_SOURCES}#release-notes"]`);
@@ -410,6 +414,7 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   R.ok(hashPath === Routes.ABOUT_SOURCES, `nav link changed pathname to ${Routes.ABOUT_SOURCES} (got ${hashPath})`);
   R.ok(hashDec?.decision === 'hash', `precedence rule 2 fired: decision="${hashDec?.decision}" (expected "hash")`);
   R.ok((hashPos.main ?? 0) > 0, `SourcesPage's own anchor scroll survived (main.main at ${hashPos.main})`);
+  }
 
   // Rule 4 — a search-only change leaves the reader where they were. Driven
   // through the app's own control (Markets' range buttons write `?range=`),
@@ -420,6 +425,7 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   // logic turns on router-key and history-entry semantics, and a <Navigate
   // replace> redirect inserts exactly the entry type that logic is sensitive to.
   // It was asserting rule 4 against a different navigation than it names.
+  if (oldPage(Routes.LIVE_MARKETS, '§3d: a change of ?range= leaves the page where it was scrolled to', R)) {
   await open(page, Routes.LIVE_MARKETS);
   await soft(page.waitForSelector('#page-title', { timeout: 15000 }));
   await page.waitForTimeout(SETTLE * 2);
@@ -433,6 +439,7 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   const keepDec = await navDebug(page);
   R.ok(keepDec?.decision === 'keep', `precedence rule 4 fired: decision="${keepDec?.decision}" (expected "keep")`);
   R.ok(Math.abs((keep.main ?? -1) - 400) <= TOL, `a search-only change leaves the scroll alone (got ${keep.main})`);
+  }
 
   await page.context().close();
 }
@@ -445,7 +452,7 @@ const still = async (page) => {
 };
 
 R.group('── §3e · a link within the page, and Back from it ─────────────');
-{
+if (oldPage(Routes.OPERATE_SUPERSTRESS, '§3e: a link to a place on the same page leads there, and Back returns to where it was followed', R)) {
   /* Such a link is the browser's own, and the entry it makes has no key. All of
    * them used to count as the first entry of the visit: once the reader had
    * scrolled, the link led nowhere, and Back stayed where it was. The page is
@@ -537,7 +544,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 R.group('── §3h · what is read stays where it is when something above it grows ─');
 /* The browser sees to that, by the first thing in the window that moves with the page. Up to 768px the window scrolls, and there
  * it took a background layer for it, which is as tall as the page and never moves: on no page did it do anything. */
-for (const width of [390, 768, 1440]) for (const route of [Routes.FUTURE, Routes.OPERATE_NODE]) {
+const GROWN = [Routes.FUTURE, Routes.OPERATE_NODE].filter((at) => oldPage(at, '§3h: what is read stays where it is when something above it grows', R));
+for (const width of [390, 768, 1440]) for (const route of GROWN) {
   const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage();
   await open(page, route);
   await still(page);
@@ -570,7 +578,7 @@ for (const width of [390, 768, 1440]) for (const route of [Routes.FUTURE, Routes
  * it, by verify-mm. */
 
 R.group('── §4b · ?range= replaces, and 30D writes no param ───────────');
-{
+if (oldPage(Routes.LIVE_MARKETS, '§4b: a range that is picked stands in the address without an entry in the history, and the one it begins with is not written', R)) {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
 
   await open(page, Routes.LIVE_MARKETS);

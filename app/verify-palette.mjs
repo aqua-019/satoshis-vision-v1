@@ -39,6 +39,7 @@
 import { BASE, launch, makeReporter, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { IA, sectionLandingPath } from './src/nav/ia.ts';
 import { R } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const REPORT = makeReporter('verify-palette');
 const SETTLE = 300;
@@ -394,7 +395,7 @@ REPORT.group('── §7 · dialog-stack and typing-field guards ─────
   // 7a — an unrelated dialog is already open (TrustedPeersPage's "our
   // brief" popup, built on the same V6Modal) — Ctrl+K must not stack a
   // second [role="dialog"] on top of it.
-  {
+  if (oldPage(R.OPERATE_PEERS, '7a, ⌘K does not open the palette over a dialog that this page has open', REPORT)) {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await open(page, R.OPERATE_PEERS);
     await soft(page.waitForSelector('#page-title', { timeout: 15000 }));

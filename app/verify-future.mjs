@@ -31,6 +31,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-future');
@@ -1269,7 +1270,7 @@ part('§17 · what stands under the sections', async (ok) => {
     const at = await page.evaluate(() => [location.pathname + location.hash, Math.round(document.querySelector('#outlook')?.getBoundingClientRect().top ?? -1)]);
     ok(at[0] === to && (!to.includes('#') || (at[1] >= 0 && at[1] < 200)), `${path} leads to ${at[0]}${to.includes('#') ? `, ${at[1]} px below the top` : ''}`);
   });
-  await visit({ path: '/learn/sim?p=stressnet', date: AT }, async (page) => {
+  if (oldPage('/learn/sim', '§17: the page of the stress test leads to the Superstress hub', R)) await visit({ path: '/learn/sim?p=stressnet', date: AT }, async (page) => {
     const hub = page.locator('main a', { hasText: 'See the Superstress hub' });
     await hub.waitFor({ timeout: 8000 }).catch(() => {});
     ok((await hub.count()) === 1 && (await hub.getAttribute('href')) === '/operate/superstress', 'the stress test\'s own page leads to the hub, and no longer to a card here');
@@ -1280,7 +1281,8 @@ part('§17 · what stands under the sections', async (ok) => {
   const left = [...SRC, ...built].flatMap((f) => OLD.filter((name) => f.text.includes(name)).map((name) => `${name} in ${f.path}`));
   ok(built.length > 60 && !left.length, `nothing is left of the old cards in ${SRC.length} files of app/src and ${built.length} of the build (${left.slice(0, 4).join(', ')})`);
   const tabs = new Set(read(join(APP, 'dist/monero/index.html')).match(/href="\/monero\/[a-z]+"/g)), future = built.filter((f) => f.path.endsWith('.html') && f.text.includes('href="/monero/future"')).map((f) => f.path);
-  ok(tabs.size > 5 && !future.length, `the Monero page has ${tabs.size} tabs with an address of their own, and none is the Future tab of old (${future})`);
+  if (oldPage('/monero', '§17: its tabs have an address of their own', R)) ok(tabs.size > 5, `the Monero page has ${tabs.size} tabs with an address of their own`);
+  ok(!future.length, `and nothing leads to the Future tab of old (${future})`);
 });
 
 /* ── the whole site ────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -1412,18 +1414,21 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);
   });
   const script = [...FOUR.split('|').map((id) => `/learn/sim?p=${id}`), ...FOUR.split('|').map((id) => `/future/protocol?p=${id}`)], pages = {};
+  // The months are asked of every page that stands there. That there is no date yet, and in which words, is asked of the old ones.
+  const sims = oldPage('/learn/sim', '§18: its pages of the four say that there is no date yet', R), index = oldPage('/future/protocol', '§18: the row of FCMP++ says that no date is set', R);
+  const old = script.filter((path) => (path.startsWith('/learn') ? sims : oldPage(path, '§18: it says that there is no date yet, and what the facts say of the addresses, of Carrot and of Jamtis', R)));
   await Promise.all(script.map((path) => visit({ path, date: AT }, async (page) => {
-    await page.locator(path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
+    await page.locator(!old.includes(path) ? 'main #page-title' : path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
     pages[path] = { text: await page.locator('main').textContent(), months: (await sayings(page)).flatMap((text) => toCome(text, true)) };
   })));
-  const say = script.filter((path) => pages[path].months.length || !/no date set|BETA/i.test(pages[path].text));
+  const say = script.filter((path) => pages[path].months.length || (old.includes(path) && !/no date set|BETA/i.test(pages[path].text)));
   ok(!say.length, `nor on the ${script.length} pages about the four that need a script (${say.map((path) => `${path}: ${pages[path].months}`)})`);
 
   const WORDS = { fcmp: ["It needs new addresses: the curves it is moving to don't fit today's.", "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."],
     carrot: ['BETA · unlikely on the new curves', "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."] };
-  const untold = Object.entries(WORDS).flatMap(([id, words]) => words.filter((w) => !pages[`/future/protocol?p=${id}`].text.includes(w)));
-  const index = read(join(APP, 'dist/future/protocol/index.html')).replace(/<[^>]+>/g, '');
-  ok(!untold.length && index.includes('no date set · leaning for the next fork'), `their pages say what the facts say of the addresses, of Carrot and of Jamtis (${untold})`);
+  const untold = Object.entries(WORDS).flatMap(([id, words]) => (old.includes(`/future/protocol?p=${id}`) ? words.filter((w) => !pages[`/future/protocol?p=${id}`].text.includes(w)) : []));
+  const listed18 = !index || read(join(APP, 'dist/future/protocol/index.html')).replace(/<[^>]+>/g, '').includes('no date set · leaning for the next fork');
+  ok(!untold.length && listed18, `their pages say what the facts say of the addresses, of Carrot and of Jamtis (${untold})`);
   const back = [...SRC, ...DIST.filter((f) => /\.(js|html)$/.test(f)).map((f) => ({ path: `dist/${f}`, text: read(join(APP, 'dist', f)) }))].filter((f) => GONE.test(f.text)).map((f) => `${f.path}: ${f.text.match(GONE)[0]}`);
   ok(!back.length, `and what they contradict is gone (${back.slice(0, 3).join(' · ')})`);
 });

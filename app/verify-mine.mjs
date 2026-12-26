@@ -58,10 +58,12 @@ import { fileURLToPath } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-mine');
+if (!oldPage('/operate/mine', 'the whole gate: the four walkthroughs in the static page, every command as upstream has it, what the page may never print, its one live figure, 390 px, reduced motion', R)) process.exit(R.finish());
 
 const MINE = '/operate/mine';
 

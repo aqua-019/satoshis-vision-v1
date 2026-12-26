@@ -6,17 +6,19 @@
  * a CLI flag (such as `verify-redirects.mjs --live`), duplicate a gate, point
  * to a missing script, separate `verify-vitals` from `verify-perf`, or drift
  * from `.github/workflows/ci.yml`. And that `scripts/verify-all.mjs` names every
- * gate in `api/_tests/` (XMRIRISH-20261224-41).
+ * gate in `api/_tests/` (XMRIRISH-20261224-41). And that the gates of the pages in
+ * folders run by their names alone (XMRIRISH-20261226-54).
  *
  * Wired into `npm run verify:static`. Offline, no browser.
  * Run: node verify-shards.mjs
  */
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
-import { CI_SHARDS, STATIC_SHARD, VITALS_SHARD } from './scripts/ci-shards.mjs';
+import { CI_SHARDS, PAGE_SHARDS, SHARD_LIMIT_S, SHARDS, STATIC_SHARD, VITALS_SHARD, pack, pageGates } from './scripts/ci-shards.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, '..');
@@ -161,9 +163,15 @@ R.ok(res.anchorsApart,
 R.group('§2 · .github/workflows/ci.yml matches CI_SHARDS and keeps required check name');
 {
   const ciYml = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
-  const expectedMatrix = `[${CI_SHARDS.map((_, i) => i + 1).join(', ')}]`;
-  R.ok(ciYml.includes(`shard: ${expectedMatrix}`),
-    `ci.yml matrix declares shard: ${expectedMatrix}`);
+  /* The list of shards is made in CI, in a job before them, because no list here names the gates of folders. */
+  const plan = /^  plan:\n([\s\S]*?)^  \w+:\n/m.exec(ciYml)?.[1] ?? '';
+  R.ok(/shards: \$\{\{ steps\.shards\.outputs\.shards \}\}/.test(plan) && /id: shards\n\s+run: node scripts\/ci-shards\.mjs >> "\$GITHUB_OUTPUT"/.test(plan),
+    'ci.yml has a job `plan` that asks scripts/ci-shards.mjs for the shards');
+  R.ok(/needs: \[build, plan\]/.test(ciYml) && ciYml.includes('shard: ${{ fromJSON(needs.plan.outputs.shards) }}'),
+    'ci.yml runs the shards that `plan` names');
+  const said = execFileSync('node', [join(APP_DIR, 'scripts', 'ci-shards.mjs')], { encoding: 'utf8' });
+  R.ok(said === `shards=${JSON.stringify(SHARDS.map((_, i) => i + 1))}\n` && CI_SHARDS.every((s, i) => SHARDS[i] === s),
+    `scripts/ci-shards.mjs answers with the five and those of the folders' gates (${said.trim()})`);
   R.ok(/fail-fast:\s*false/.test(ciYml),
     'ci.yml sets fail-fast: false on the shard matrix');
   R.ok(ciYml.includes('name: hardening shard ${{ matrix.shard }}'),
@@ -236,6 +244,26 @@ R.group('§4 · scripts/verify-all.mjs names every gate in api/_tests/');
   R.ok(missingIn(without).join() === one,
     `CONTROL 6: taking ${one} out of the list goes RED`,
     missingIn(without).join(', '));
+}
+
+// ── §5 · the gates of the pages in folders, found by name ────────────────
+R.group('§5 · app/verify-p-<name>.mjs runs in CI by its name alone');
+{
+  const files = readdirSync(APP_DIR).filter((f) => /^verify-p-.+\.mjs$/.test(f));
+  const runs = (shards, f) => shards.flatMap((b) => b.cmds).filter((c) => c.split(' ')[1] === f).length;
+  const notOnce = (shards) => files.filter((f) => runs(shards, f) !== 1);
+  R.ok(notOnce(PAGE_SHARDS).length === 0, `each of the ${files.length} gates of that name runs in one shard, once`, notOnce(PAGE_SHARDS).join(', '));
+  R.ok(PAGE_SHARDS.every((b) => b.cmds.length > 0 && (b.s <= SHARD_LIMIT_S || b.cmds.length === 1)),
+    `none of the ${PAGE_SHARDS.length} shards after the five takes more than ${SHARD_LIMIT_S} s, by what its gates say`, PAGE_SHARDS.map((b) => `${b.s} s`).join(', '));
+
+  const made = { 'verify-p-b.mjs': 'x\n// ci-seconds: 40\n', 'verify-p-a.mjs': 'x // ci-seconds: 7\n', 'verify-mm.mjs': '', 'verify-p-.mjs': '', 'verify-lib.mjs': '' };
+  const found = pageGates(Object.keys(made), (f) => made[f]);
+  R.ok(JSON.stringify(found) === JSON.stringify([{ cmd: 'node verify-p-a.mjs', s: 90 }, { cmd: 'node verify-p-b.mjs', s: 40 }]),
+    'CONTROL 7: of five made-up files the two of that name are found, one with the seconds that its own line says', JSON.stringify(found));
+  const split = (...s) => pack(s.map((n, i) => ({ cmd: `node verify-p-${i}.mjs`, s: n }))).map((b) => b.s).join(' + ');
+  R.ok(SHARD_LIMIT_S === 460 && split(230, 230) === '460' && split(230, 231) === '231 + 230' && split() === '' && split(500, 30, 40) === '500 + 70' && split(200, 200, 200, 200, 200) === '400 + 400 + 200',
+    'CONTROL 8: 460 s are one shard and 461 are two; one gate that is too long by itself keeps the others whole',
+    [split(230, 230), split(230, 231), split(), split(500, 30, 40), split(200, 200, 200, 200, 200)].join(' | '));
 }
 
 process.exit(R.finish());

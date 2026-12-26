@@ -254,8 +254,8 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
 {
   R.group('── 4 · theme toggle runs a "theme"-kind transition ────────────');
   const page = await newProbePage(browser, { width: 1440, height: 900 }, { theme: 'classic' });
-  await page.goto(BASE + '/live/markets', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
+  await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { timeout: 15000 }); // the page's script runs
 
   const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
   R.ok(before === 'classic', `4 · starts on classic (got ${before})`);

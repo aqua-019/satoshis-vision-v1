@@ -27,6 +27,7 @@
 
 import { launch, newThemedPage, freezeAmbient, makeReporter, BASE, SIM_ROUTES,
          coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-ground');
 const { browser, engine } = await launch();
@@ -225,6 +226,13 @@ async function occludes(page, selector) {
   return { found: true, animated: false, identical: signal.changed === 0, noise, signal };
 }
 
+// One representative simulator per family plus the two worst offenders from
+// the device screenshots (decoy density curve, Dandelion stem/fluff).
+const PROBES = oldPage('/learn/sim', 'the aurora does not shine through the stage and the panel of a simulator', R)
+  ? ['/learn/sim?p=decoy', '/learn/sim?p=dandelion', '/learn/sim?p=bloodhound'] : [];
+// Data panels on the two densest pages.
+const PANELS = ['/live/markets', '/live/network'].filter((at) => oldPage(at, 'the aurora does not shine through a panel of this page', R));
+
 for (const vp of VIEWPORTS) {
   for (const theme of ['indigo', 'classic']) {
     R.group(`── ${vp.name}px · ${theme} ─────────────────────────────`);
@@ -233,10 +241,7 @@ for (const vp of VIEWPORTS) {
     // so this stills most simulators outright rather than relying on the fallback
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
-    // One representative simulator per family plus the two worst offenders from
-    // the device screenshots (decoy density curve, Dandelion stem/fluff).
-    const probes = ['/learn/sim?p=decoy', '/learn/sim?p=dandelion', '/learn/sim?p=bloodhound'];
-    for (const route of probes) {
+    for (const route of PROBES) {
       await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.page-shell, .proto-stage, main', { timeout: 15000 });
       await freezeAmbient(page);
@@ -253,8 +258,7 @@ for (const vp of VIEWPORTS) {
       }
     }
 
-    // Data panels on the two densest pages.
-    for (const route of ['/live/markets', '/live/network']) {
+    for (const route of PANELS) {
       await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('.page-shell, .proto-stage, main', { timeout: 15000 });
       await freezeAmbient(page);

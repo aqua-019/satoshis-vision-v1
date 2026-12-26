@@ -389,7 +389,7 @@ R.group('── 0 · derived sweep audit: every /-reaching gate installs the byp
     if (!/\b(?:chromium|webkit)\.launch\b|launchChromium\(|\blaunch\(\)/.test(src)) continue;
 
     reaching.push(f);
-    const wired = wiredText.includes(f);
+    const wired = wiredText.includes(f) || f.startsWith('verify-p-'); // scripts/ci-shards.mjs finds those by name
     const hasBypass = /coldBootOffBrowser\s*\(|coldBootOff\s*\(/.test(src);
     if (hasBypass) bypassing.push(f);
     if (!wired) { orphanReaching.push(f); continue; }

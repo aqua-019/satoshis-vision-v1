@@ -18,6 +18,7 @@ import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { oldPage } from './scripts/folders.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const base = 'http://localhost:4173';
@@ -56,7 +57,10 @@ const FEED_CONCURRENT = 4;
  * allowance would happily absorb a request that had started repeating every
  * tick — an allowance that hides the thing it was granted for.
  */
-const ONE_SHOT_PATHS = ['/api/nodes', '/api/xmr/network/difficulty'];
+const NETWORK = oldPage('/live/network', '1: the two requests of this page itself, for the nodes and for the difficulty, are made once and no more');
+/** The page that asks the most. Once a folder stands there: the Updates page, with one of its own. */
+const PAGE = NETWORK ? '/live/network' : '/future';
+const ONE_SHOT_PATHS = NETWORK ? ['/api/nodes', '/api/xmr/network/difficulty'] : ['/api/feeds'];
 
 /**
  * DERIVED, never a second literal. A `PAGE_ONESHOTS = 2` beside a two-entry
@@ -188,7 +192,7 @@ console.log('engine:', engine);
     await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
 
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForTimeout(20000);
 
   ok(peak <= CONCURRENCY_CEILING,
@@ -242,7 +246,7 @@ console.log('engine:', engine);
   // test-only override to shipping code for a scenario that runs once.
   await p.route('**/api/**', async () => { await sleep(120000); });
 
-  await p.goto(base + '/live/network', { waitUntil: 'load' }).catch(() => {});
+  await p.goto(base + PAGE, { waitUntil: 'load' }).catch(() => {});
   await p.waitForTimeout(26000);
 
   ok(aborted.length > 0, `2: a hung request is aborted rather than wedging the tier (${aborted.length} aborted)`);
@@ -260,7 +264,7 @@ console.log('engine:', engine);
     await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
   });
 
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   count = 0; // measure the steady state, not the boot burst
   await p.waitForTimeout(30000);
 
@@ -286,7 +290,7 @@ console.log('engine:', engine);
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
 
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForTimeout(12000);
 
   // One boot round is expected; HIDDEN_MS (60s) means no second round lands.

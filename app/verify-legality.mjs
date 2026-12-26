@@ -57,8 +57,10 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, newThemedPage, makeReporter, BASE } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-legality');
+if (!oldPage('/monero/legality', 'the whole gate: the countries with filter and search, a source for every claim, honest days of review, a status that is not told by colour alone, 320 px', R)) process.exit(R.finish());
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const { browser, engine } = await launch();
 console.log('engine:', engine);

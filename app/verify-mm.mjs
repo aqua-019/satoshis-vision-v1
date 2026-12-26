@@ -44,6 +44,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { PHONE } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 import {
   ORIGIN, H, SP, T0, id, hex, txsOf, wOf, MISSING, MINED_IDS, QROWS, feeRowOf, txIn, weightsOf, world, fI, fKB, fAge, fClk, R, boot, LOGS, open,
   ready, readStrip, readRibbon, readForecast, chunkReqs, MM_TEXT, sect, FACES, readField, pickFace, cellReady, says,
@@ -584,15 +585,15 @@ await sect(async () => {
   const m = await shellOf(page), x = await page.$eval('[data-mm-root]', (e) => [e.getBoundingClientRect().left, e.getBoundingClientRect().width]);
   await ctx.close();
   // the two routes with a rail: the key means nothing there
-  const other = [];
-  for (const path of ['/live/markets', '/live/network']) {
+  const other = [], railed = ['/live/markets', '/live/network'].filter((at) => oldPage(at, 'with ?mm=1 the rail stands beside this page as it does without', R));
+  for (const path of railed) {
     const { ctx, page } = await open(world(), { path, qs: '?mm=1', mm: false });
     await page.waitForSelector('#main', { timeout: 15_000 });
     await page.waitForTimeout(800);
     other.push((await shellOf(page)).rail);
     await ctx.close();
   }
-  R.ok(other.join() === '1,1', 'on /live/markets and /live/network `?mm=1` changes nothing: the rail stands', other.join());
+  if (railed.length) R.ok(other.every((n) => n === 1), `on ${railed.join(' and ')} \`?mm=1\` changes nothing: the rail stands`, other.join());
   R.ok(m.log.commits > 1 && m.log.with === 0 && m.rail === 0, `no rail in any of ${m.log.commits} states of the document, from the static file on`, JSON.stringify(m));
   R.ok(x[0] === 0 && x[1] === 1440, `1440px: the page starts at the window's left edge and fills it (${x.join(' + ')})`);
 });

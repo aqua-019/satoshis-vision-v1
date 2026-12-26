@@ -47,10 +47,12 @@ import { fileURLToPath } from 'node:url';
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-superstress');
+if (!oldPage('/operate/superstress', 'the whole gate: the panels in the static page, the five apps, the walkthrough, MoneroSpace by what it does and by nothing else, betanet and every port with its source, 390 px, reduced motion', R)) process.exit(R.finish());
 
 const HUB = '/operate/superstress';
 
@@ -328,6 +330,7 @@ try {
      inside the Superbrain brief. Comparing the hub's rendered summaries to
      THAT rendered list is the only version of this assertion that could ever
      have caught the drift it exists to prevent. */
+  if (oldPage('/operate/peers', '§3, the brief of this partner says of the five apps what the hub says, word for word', R)) {
   const peers = await browser.newPage();
   await peers.route('**/api/feeds*', (r) => r.fulfill({ status: 500, body: '{}' }));
   await peers.goto(BASE + '/operate/peers', { waitUntil: 'networkidle' });
@@ -364,6 +367,7 @@ try {
         : `${drift.length} sentence(s) the hub says and the partner brief does not: ${drift.join(' | ')}`);
   }
   await peers.close();
+  }
 
   /* ══ §4 · the install walkthrough ════════════════════════════════════ */
   R.group('§4 · install walkthrough — ordered, complete, and an <ol>');

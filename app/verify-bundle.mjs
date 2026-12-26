@@ -42,6 +42,7 @@ import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
+import { FOLDERS } from './scripts/folders.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const DIST = join(APP, 'dist');
@@ -97,6 +98,10 @@ if (!existsSync(ASSETS) || !existsSync(GRAPH)) {
 }
 
 const graph = JSON.parse(readFileSync(GRAPH, 'utf8'));
+if (graph.schema !== 2) {
+  R.ok(false, 'bundle-graph.json says which modules and sheets each chunk has (schema 2)', 'it is of an older build — build it: npm run build');
+  process.exit(R.finish());
+}
 const byFile = new Map(graph.chunks.map((c) => [c.fileName, c]));
 
 /* Keyed by the DIST-RELATIVE path ("assets/index-abc.js"), which is exactly
@@ -192,15 +197,9 @@ const TX_ELEMENT = inApp(/<Route path=\{`\$\{R\.LIVE_MEMPOOL\}\/tx\/:txid`\}\s+e
 const TX_COMPONENT = inApp(new RegExp(`const ${TX_ELEMENT}\\s*= <(\\w+)`));
 PAGE_MODULE[TX_PATH] = `src/${inApp(new RegExp(`const ${TX_COMPONENT}\\s*= lazyRoute\\(.*import\\("@/([^"]+)"\\)`))}.tsx`;
 
-/** Rollup leaves facadeModuleId null when a chunk is not a pure facade. Fall
- *  back to the chunk NAME, which Vite derives from the module basename, and let
- *  the caller assert exactly one match either way. */
-function chunksFor(moduleId) {
-  const byFacade = graph.chunks.filter((c) => c.facadeModuleId === moduleId);
-  if (byFacade.length) return byFacade;
-  const base = moduleId.split('/').pop().replace(/\.tsx?$/, '');
-  return graph.chunks.filter((c) => c.isDynamicEntry && c.name === base);
-}
+/** The lazy chunk that a module is in. By its modules and not by facadeModuleId, which Rollup leaves
+ *  null as soon as another chunk takes something out of this one. */
+const chunksFor = (moduleId) => graph.chunks.filter((c) => c.isDynamicEntry && c.modules.includes(moduleId));
 
 const entry = graph.chunks.find((c) => c.isEntry);
 const EAGER = entry ? staticClosure(entry.fileName) : new Set();
@@ -1575,7 +1574,8 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes, 89,254 ->
      89,440) crossed it. 97,000 restores 841 B margin without touching
      eagerJsGz or totalJsRaw. */
-  '/live/markets/thesis':    97_500, // -14 (V7-00b degraded-200 readers): raised 97_250 -> 97_500 (measured 97,274 B gz via eager entry)
+  '/live/markets/thesis':    98_000, // -54 (the ground for the pages of V7): raised 97_500 -> 98_000 (measured 97,800 B gz: every first load has 481 more, for the router to find the folders)
+                                     // -14 (V7-00b degraded-200 readers): raised 97_250 -> 97_500 (measured 97,274 B gz via eager entry)
   // -27 (whole mempool, the stamp alone): raised 117_000 -> 117_250 (measured 117,001 B gz; Aqua approved)
   '/live/network':          117_250, // p3·14b: built 114,402 on the FINAL tree, margin 2,598.
                                      //  (The mid-flight reading was 113,880; ceiling unchanged,
@@ -1624,7 +1624,8 @@ const ROUTE_BUDGET_GZ = {
                                      //  reports staleness has to not BE stale, which is why the
                                      //  numbers above were re-run rather than left standing.
                                      //  -10 (nav shell C): raised 108_250 -> 108_500 (measured 108,337 B gz via eager entry)
-  '/learn':                 108_750, // -27 (whole mempool): raised 108_500 -> 108_750 (measured 108,611 B gz; Aqua approved)
+  '/learn':                 109_250, // -54 (the ground for the pages of V7): raised 108_750 -> 109_250 (measured 108,933 B gz, as at /live/markets/thesis)
+                                     // -27 (whole mempool): raised 108_500 -> 108_750 (measured 108,611 B gz; Aqua approved)
   '/learn/sim':              94_500, // -14 (V7-00b degraded-200 readers): raised 94_250 -> 94_500 (measured 94,284 B gz via eager entry)
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
@@ -2183,6 +2184,61 @@ const ROUTE_BUDGET_GZ = {
 const CHUNK_COUNT = 58;
 const CHUNK_BAND = 4;
 
+/* ── XMRIRISH-20261226-54 · THE PAGES IN FOLDERS HAVE THEIR LIMITS BESIDE THEM ──
+ * scripts/folders.mjs finds them, so none is named here. app/src/v7/<id>/limits.json holds what the
+ * page may weigh: firstLoadGz, the entry with it · scriptsRaw, all that no other folder loads, but the
+ * scene · cssGz, the sheets that it links beside the site's · sceneGz, or 0 without a scene.ts. Write
+ * there what this gate prints, plus 2,000 bytes for the first two and 500 for the others.
+ *
+ * What only folders load is in none of the site's sums above. A chunk that an old page loads as well
+ * stays with the old page. All folders together have FOLDERS_RAW, the engine with them, and the engine
+ * has ENGINE_GZ beyond every first load. */
+const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000, FOLDERS_RAW = 600_000;
+/** What the folders cost the pages outside them: each has a LINE in the entry, and what one shares with an
+ *  old page is CUT out into a chunk of its own, which packs worse. The old pages get that much more room,
+ *  so that a session that adds a folder has no limit to raise here. Measured with 30 folders: 70 B gzip and
+ *  212 raw a line, up to 889 and 505 a cut. */
+const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
+/** All that can be loaded from these files, at once or later, up to the files where `stop` says so. */
+function reach(files, stop) {
+  const seen = new Set(), todo = [...files];
+  for (let f; (f = todo.pop());) {
+    if (seen.has(f) || !byFile.has(f) || stop(f)) continue;
+    seen.add(f);
+    todo.push(...byFile.get(f).imports, ...byFile.get(f).dynamicImports);
+  }
+  return seen;
+}
+const minus = (files, ...sets) => [...files].filter((f) => !sets.some((s) => s.has(f)));
+const cssOf = (files) => new Set([...files].flatMap((f) => byFile.get(f).css));
+const names = (chunks) => chunks.map((c) => c.fileName);
+const engineFiles = new Set(names(chunksFor(ENGINE)));
+const folders = FOLDERS.map(({ id, dir }) => ({ id, dir, page: names(chunksFor(`src/v7/${id}/page.tsx`)), sceneAt: names(chunksFor(`src/v7/${id}/scene.ts`)) }));
+const doors = new Set([...engineFiles, ...folders.flatMap((p) => p.page)]);
+/** What the site loads without any folder. */
+const SITE = reach(entry ? [entry.fileName] : [], (f) => doors.has(f));
+for (const p of folders) {
+  p.first = new Set([...EAGER, ...p.page.flatMap((f) => [...staticClosure(f)])]);
+  p.all = reach(p.page, (f) => SITE.has(f) || engineFiles.has(f));
+  p.css = minus(cssOf(p.first), cssOf(SITE));
+}
+for (const p of folders) {
+  const own = minus(p.all, ...folders.filter((q) => q !== p).map((q) => q.all));
+  p.scene = p.sceneAt.flatMap((f) => [...staticClosure(f)]).filter((f) => own.includes(f) && !p.first.has(f));
+  p.scripts = minus(own, new Set(p.scene));
+}
+const V7_JS = new Set([...engineFiles, ...folders.flatMap((p) => [...p.all])]);
+const V7_CSS = new Set(minus(cssOf(V7_JS), cssOf(SITE)));
+/** What comes with the engine after the page. */
+const engineJs = [...engineFiles].flatMap((f) => [...staticClosure(f)]).filter((f) => !folders.some((p) => p.first.has(f)));
+/** Chunks of old pages that a folder loads, too. Those that would be one with another if it did not are cut out. */
+const roots = [...SITE].filter((f) => byFile.get(f).isEntry || byFile.get(f).isDynamicEntry);
+const usersOf = (f) => roots.filter((r) => staticClosure(r).has(f)).join();
+const shared = minus(SITE, EAGER, new Set(roots)).filter((f) => folders.some((p) => p.first.has(f)));
+const cut = shared.filter((f, i) => [...SITE].some((g) => usersOf(g) === usersOf(f) && (!shared.includes(g) || shared.indexOf(g) < i)));
+const cutFrom = (page) => cut.filter((f) => usersOf(f) === page);
+const room = (unit, files) => LINE[unit] * FOLDERS.length + CUT[unit] * cut.filter((f) => files.has(f)).length;
+
 /* ── MM-1 (XMRIRISH-20261221-24) · THE MEMPOOL PAGE'S FILES ARE CARVED OUT ──
  * `/live/mempool` is ONE lazy chunk with ONE stylesheet of its own, and both
  * are held to their own three ceilings below, each its measured size plus 15%.
@@ -2236,7 +2292,7 @@ const mmRouteHits = pathsWith(mmJsFile);
 const mmLinked = documentsWith(mmCssFiles);
 const mmJsOk = mmJsFile !== null && mmJsChunks[0].isDynamicEntry && !EAGER.has(mmJsFile) && mmRouteHits.join() === MM_PATHS.join();
 const mmCssOk = mmCssFiles.length === 1 && mmLinked.join() === `${MM_ROUTE.slice(1)}/index.html`;
-const MM_JS = new Set(mmJsOk ? [mmJsFile] : []);
+const MM_JS = new Set(mmJsOk ? [mmJsFile, ...cutFrom(mmJsFile)] : []);
 const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
 
 /* ── U-1, U-2 (XMRIRISH-20261225-47, -48) · AND SO ARE THE UPDATES PAGE'S ──
@@ -2264,12 +2320,17 @@ const updLinked = documentsWith(updCssFiles);
 const updJsOk = updJsFile !== null && updJsChunks[0].isDynamicEntry && !EAGER.has(updJsFile) && pathsWith(updJsFile).join() === UPD_ROUTE;
 const updFactsOk = updJsOk && updFactsFile !== null && updFactsUsers.join() === updJsFile;
 const updCssOk = updCssFiles.length === 1 && updLinked.join() === `${UPD_ROUTE.slice(1)}/index.html`;
-const UPD_JS = new Set(updJsOk ? [updJsFile] : []);
+const UPD_JS = new Set(updJsOk ? [updJsFile, ...cutFrom(updJsFile)] : []);
 const UPD_FACTS = new Set(updFactsOk ? [updFactsFile] : []);
 const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
 
-const siteJs = jsFiles.filter((f) => !MM_JS.has(f) && !UPD_JS.has(f) && !UPD_FACTS.has(f));
-const siteCss = cssFiles.filter((f) => !MM_CSS.has(f) && !UPD_CSS.has(f));
+const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, V7_JS);
+const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, V7_CSS);
+
+BUDGETS.eagerJsGz += room('gz', EAGER);
+BUDGETS.eagerJsRaw += room('raw', EAGER);
+for (const row of ['lazyJsRaw', 'totalJsRaw']) BUDGETS[row] += room('raw', new Set(siteJs));
+UPD_BUDGET.jsRaw += CUT.raw * cutFrom(updJsFile).length;
 
 const kb = (n) => (n / 1024).toFixed(2).padStart(8);
 const pct = (m, b) => `${((m / b) * 100).toFixed(0)}%`.padStart(5);
@@ -2325,6 +2386,7 @@ R.info(`updCssGz       ${kb(updCssGz)}    ${kb(UPD_BUDGET.cssGz)}   ${pct(updCss
 // figure can have, since this line PRINTS two measured numbers beside one
 // remembered one on every single run.
 R.info(`  css raw ${cssRaw} → gzip ${cssGz} (source across 5 sheets: 254,399)`);
+R.info(`  the ${FOLDERS.length} page(s) in folders are not in these rows. The budgets of JS have room for a line in the entry for each and for the ${cut.length} chunks cut out for them`);
 
 /* ══ 2 · per-route first load ════════════════════════════════════════════ */
 R.group('2 · per-route first load (gzip) — EAGER ∪ the route chunk\'s static closure');
@@ -2354,8 +2416,9 @@ for (const route of PATHS) {
   }
   const gz = sum([...closure], 'gz') + INFLATE;
   routeMeasured[route] = gz;
-  const budget = ROUTE_BUDGET_GZ[route];
-  R.info(`${route.padEnd(11)} ${kb(gz)}    ${budget ? kb(budget) : '       —'}   ${budget ? pct(gz, budget) : '    —'}   (${closure.size} chunks)`);
+  const budget = (ROUTE_BUDGET_GZ[route] += room('gz', closure));
+  const by = FOLDERS.find((f) => f.at === route)?.id;
+  R.info(`${route.padEnd(11)} ${kb(gz)}    ${budget ? kb(budget) : '       —'}   ${budget ? pct(gz, budget) : '    —'}   (${closure.size} chunks${by ? `; the old page, the address opens the folder ${by}` : ''})`);
 }
 
 /* ══ 3 · assertions ═════════════════════════════════════════════════════ */
@@ -2425,6 +2488,36 @@ R.ok(updCssOk && updCssGz <= UPD_BUDGET.cssGz,
   `Updates CSS ${updCssGz} B gzip ≤ ${UPD_BUDGET.cssGz}`,
   'its own ceiling, the measured size + 500');
 
+R.group('3d · -54 · the pages in folders, each held to its own limits.json, and the engine');
+const pagesIn = (list) => list.flatMap((m) => m.match(/^src\/v7\/([^/]+)\/page\.tsx$/)?.[1] ?? []).sort().join(', ');
+const onDisk = pagesIn(readdirSync(join(APP, 'src/v7')).filter((d) => existsSync(join(APP, 'src/v7', d, 'page.tsx'))).map((d) => `src/v7/${d}/page.tsx`));
+R.ok(FOLDERS.some((f) => f.id === 'gap') && [pagesIn(graph.chunks.flatMap((c) => c.modules)), FOLDERS.map((f) => f.id).sort().join(', ')].every((l) => l === onDisk),
+  `src/v7 has ${folders.length} page(s), ids.ts has an address for each, and the build has the same (${onDisk})`,
+  `in the build: ${pagesIn(graph.chunks.flatMap((c) => c.modules))} · with an address: ${FOLDERS.map((f) => f.id).sort().join(', ')}`);
+const LIMITS = ['firstLoadGz', 'scriptsRaw', 'cssGz', 'sceneGz'];
+for (const p of folders) {
+  const file = `src/v7/${p.id}/limits.json`, scene = existsSync(join(p.dir, 'scene.ts'));
+  let limits = {};
+  try { limits = JSON.parse(readFileSync(join(p.dir, 'limits.json'), 'utf8')); } catch { /* said in the next line */ }
+  R.ok(Object.keys(limits).sort().join() === [...LIMITS].sort().join() && LIMITS.every((k) => Number.isInteger(limits[k]) && limits[k] > (k === 'sceneGz' && !scene ? -1 : 0)),
+    `${p.id}: limits.json has ${LIMITS.join(', ')}`, `it says ${JSON.stringify(limits)}`);
+  R.ok(p.page.length === 1 && p.sceneAt.length === (scene ? 1 : 0) && !p.sceneAt.some((f) => p.first.has(f)),
+    `${p.id}: the page is one lazy chunk${scene ? ', and its scene is another that comes after it' : ''} (${[...p.page, ...p.sceneAt].join(', ')})`,
+    'a page that something imports at once is paid by others, and a scene that its page imports at once stands before the text');
+  const is = { firstLoadGz: sum([...p.first], 'gz') + INFLATE, scriptsRaw: sum(p.scripts, 'raw') + INFLATE, cssGz: sum(p.css, 'gz') + INFLATE, sceneGz: sum(p.scene, 'gz') + INFLATE };
+  const max = { ...limits, firstLoadGz: limits.firstLoadGz + room('gz', EAGER) };
+  R.ok(LIMITS.every((k) => is[k] <= max[k]), `${p.id}: ${LIMITS.map((k) => `${k} ${is[k]} ≤ ${max[k]}`).join(' · ')}`, `the limits are in ${file}`);
+}
+const engineGz = sum(engineJs, 'gz') + INFLATE, foldersRaw = sum([...V7_JS], 'raw') + INFLATE;
+/** The head of every shader: it finds the engine, too, where a part of it slipped into another chunk. */
+const draws = (f) => readFileSync(join(DIST, f), 'utf8').includes('#version 300 es');
+const early = [...Object.entries(PAGE_MODULE).map(([route, mod]) => [route, [...EAGER, ...(mod ? chunksFor(mod).flatMap((c) => [...staticClosure(c.fileName)]) : [])]]), ...folders.map((p) => [`folder ${p.id}`, [...p.first]])]
+  .filter(([, files]) => files.some((f) => engineFiles.has(f) || draws(f))).map(([route]) => route);
+R.ok(engineFiles.size === 1 && engineJs.some(draws) && engineGz <= ENGINE_GZ, `the engine, with all that comes with it, ${engineGz} B gzip ≤ ${ENGINE_GZ} (${engineJs.join(', ') || 'none'})`,
+  `it is ${ENGINE}, in one lazy chunk, and it has the heads of its shaders`);
+R.ok(early.length === 0, 'the engine is in no page\'s first load', `it is in that of ${early.join(', ')}`);
+R.ok(foldersRaw <= FOLDERS_RAW, `all folders together, with the engine, ${foldersRaw} B raw ≤ ${FOLDERS_RAW}`, 'the sum that holds V7\'s pages, whoever adds the next one');
+
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];
 R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,
   `largest chunk ${biggest[0]} ${biggest[1] + INFLATE} B raw ≤ ${BUDGETS.maxChunkRaw} (Vite's own warning threshold)`,
@@ -2455,8 +2548,9 @@ R.ok(unknown.length === 0,
   'PAGE_MODULE names no route that scripts/routes.mjs has dropped',
   `stale: ${unknown.join(', ')}`);
 
-R.ok(Math.abs(jsFiles.length - CHUNK_COUNT) <= CHUNK_BAND,
-  `chunk count ${jsFiles.length} within ${CHUNK_COUNT}±${CHUNK_BAND}`,
+const chunkCount = jsFiles.length - V7_JS.size - cut.length;
+R.ok(Math.abs(chunkCount - CHUNK_COUNT) <= CHUNK_BAND,
+  `chunk count ${chunkCount} within ${CHUNK_COUNT}±${CHUNK_BAND}, without the ${V7_JS.size} of the folders and the ${cut.length} cut out for them`,
   'a count that moves this far is usually a manualChunks accident, not a feature');
 
 /* V7-02 · no chunk for a removed mempool view ships, Classic and the two old

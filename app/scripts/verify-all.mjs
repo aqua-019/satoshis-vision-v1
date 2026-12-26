@@ -32,6 +32,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PAGE_SHARDS } from './ci-shards.mjs';
 
 const APP = dirname(dirname(fileURLToPath(import.meta.url)));
 const PORT = 4173;
@@ -79,7 +80,7 @@ const PHASES = [
       'node verify-bundle.mjs',
     ])],
   },
-  { n: 2, name: 'browser gates', needsServer: true, cmds: chain('verify:e2e') },
+  { n: 2, name: 'browser gates', needsServer: true, cmds: [...chain('verify:e2e'), ...PAGE_SHARDS.flatMap((b) => b.cmds)] },
 ];
 
 /* ── server lifecycle ────────────────────────────────────────────────────── */

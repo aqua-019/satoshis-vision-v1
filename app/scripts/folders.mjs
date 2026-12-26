@@ -19,5 +19,25 @@ export const FOLDERS = Object.entries(ADDRESS)
   .filter(([id]) => existsSync(join(V7, id, "page.tsx")))
   .map(([id, at]) => ({ id, at, dir: join(V7, id), file: fileOf(at) }));
 
+/**
+ * What the router has to know, address → id. An address with a query whose folder is not there yet is in
+ * it, too, with no id: its old page stands, and the folder at the path must not take it.
+ */
+export const PLACES = Object.fromEntries(Object.entries(ADDRESS)
+  .map(([id, at]) => [at, FOLDERS.some((f) => f.id === id) ? id : ""])
+  .filter(([at, id]) => id || FOLDERS.some((f) => at.startsWith(`${f.at}?`))));
+
 /** The page in a folder that stands at an address, if there is one. */
 export const folderAt = (at) => FOLDERS.find((f) => f.at === at);
+
+/**
+ * Does the old page still stand at an address? What a shared gate asks of the content of an old page, it
+ * asks only then. Where a folder has taken its place, the report names what was left out (`what`), and what
+ * of it still applies is asked by that page's own gate, verify-p-<name>.mjs. The last handoff of V7 takes
+ * the old pages away, and these questions with them.
+ */
+export const oldPage = (at, what, R) => {
+  const f = folderAt(at);
+  if (f) (R?.skip ?? ((label, why) => console.log(`  ⏭  ${label} — SKIPPED: ${why}`)))(what, `src/v7/${f.id} stands at ${at} now`);
+  return !f;
+};

@@ -25,6 +25,7 @@
  */
 import { chromium } from 'playwright';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { oldPage } from './scripts/folders.mjs';
 
 /* Same executable resolution verify-perf.mjs uses: CI images and this sandbox
    ship a full chromium under PLAYWRIGHT_BROWSERS_PATH but not always the
@@ -179,6 +180,8 @@ let fails = 0;
 const ok = (m) => console.log('✅ ' + m);
 const bad = (m) => { fails++; console.log('❌ ' + m); };
 const is = (c, m) => (c ? ok(m) : bad(m));
+
+if (!oldPage('/live/markets', 'the whole gate: the panels and their counts, the candles and their readout, the brush, one cursor for all charts, the events on the chart, 390 and 1,440 px, no feed')) process.exit(0);
 
 const exe = findChrome();
 const b = await chromium.launch(exe ? { executablePath: exe } : {});
@@ -1191,6 +1194,7 @@ console.log('\nverify-markets-dom — annotations');
      against the SOURCE rather than against a snapshot of itself: every event
      still renders, in order, with its date, title and body byte-identical to
      the data — plus the one thing that IS new, a stable id to deep-link to. */
+  if (oldPage('/learn/timeline', 'e: all 49 events in their order, word for word from src/data/timeline.ts, each with its id, and ?e=<slug> marks the one it names')) {
   await a.goto(base + '/learn/timeline', { waitUntil: 'load' });
   await a.waitForSelector('[data-tl-slug]', { timeout: 20000 });
   await a.waitForTimeout(600);
@@ -1218,6 +1222,7 @@ console.log('\nverify-markets-dom — annotations');
   const focused = await a.evaluate(() => [...document.querySelectorAll('[data-tl-focus]')].map((n) => n.getAttribute('data-tl-slug')));
   is(focused.length === 1 && focused[0] === firstSingle.slug,
     `?e=<slug> marks exactly the linked entry (${JSON.stringify(focused)})`);
+  }
 
   /* ── f · the new DOM is legible and does not shift the page ──
      verify-legibility excludes SVG presentation attributes by design, which is
