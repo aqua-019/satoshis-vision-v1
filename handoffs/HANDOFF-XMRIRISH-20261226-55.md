@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-55
 branch: claude/focused-pasteur-3wi7u4
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "Five words, one row, one map and one door lead through V7, and every page is two presses away from every other."
@@ -144,7 +144,20 @@ Then, with the built site served as `verify-nav.mjs` says, these one after the o
 
 ## 7 · REPORT
 
-STATUS:
+QUESTION: 26 Dec 2026. The ruling of that day says to stop if anything but `app/verify-future.mjs` clashes. Merging `origin/v7` (559c6a8, with #283) into this branch clashes in four more files. Nothing has been merged yet.
+
+| File | What clashes | Proposed |
+|---|---|---|
+| `app/src/pages/_education/EduTabs.tsx` | -51 added a `ref` to each tab, -55 changed the line under it | keep both lines. Part G deletes the file |
+| `app/src/pages/monero/MoneroTabs.tsx` | the same | the same |
+| `app/src/styles.css` | -51 recoloured the old ⌘K search, -55 took it out with the search | leave it out |
+| `app/verify-contrast.mjs` | -51 wrote it anew, -55 changed how it opens the looks panel | v7's side whole. Then its places for the old menus, search and panel are pointed at the new ones |
+
+`origin/main` (b702227, with #284) clashes only as the ruling says. Tried in a throwaway copy with these answers, v7's side in `verify-future.mjs` and `xmrhub.io` in `verify-peers.mjs`: type check, build, `verify:static`, `verify:bundle` and the gates under `api/_tests` pass, and `SITE_PR` and LOG are as `main` has them. No browser gate was run on that copy.
+
+Done until here: parts A and C, each with its commit. Open: D, B with F, E with G and H, I.
+
+STATUS: blocked, waiting for the answer to the question above
 MODEL:
 EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
 GATE-TALLY:
