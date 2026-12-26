@@ -27,7 +27,8 @@ export function Links({ of, name }: { of: readonly string[]; name?: string }) {
 
 /** A fixed fact: a date, a figure, or what somebody did. It has a day and a link, and the page shows both beside `data-fact`. */
 export interface Fixed { readonly day: string; readonly href: string; readonly name?: string }
-export const Day = ({ of: f }: { of: Fixed }) => <time dateTime={f.day}>{f.day.length < 7 ? f.day : dayOf(f.day)}</time>;
+/** "2014-04" is only a month, and "2021" only a year. */
+export const Day = ({ of: { day } }: { of: Fixed }) => <time dateTime={day}>{day.length < 5 ? day : day.length < 8 ? dayOf(day).slice(2) : dayOf(day)}</time>;
 /** Its source. One of the site's own pages opens here. */
 export const Source = ({ of: f }: { of: Fixed }) => (f.href.startsWith("/") ? <a href={f.href}>{f.name}</a> : <Links of={[f.href]} name={f.name} />);
 

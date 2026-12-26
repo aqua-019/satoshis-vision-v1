@@ -51,6 +51,9 @@ for (const p of OTHER.protocols) if (p.tiers.length) p.tiers.push({ name: 'Now a
 fig(OTHER, 'jamtis', 'view-tag').value = 'Now 1 byte';
 // and the pull request of Carrot, whose lines are counted, is the same one a day later, but merged
 fig(OTHER, 'carrot', 'pull-request').value = 'Now #9559, merged';
+// Cuprate syncs in half as much time again, so its dial has other minutes, and its state still speaks of FCMP++
+fig(OTHER, 'cuprate', 'sync').value = 'Now about 90 minutes';
+of(OTHER, 'cuprate').state = 'Now its FCMP++ work goes on';
 const number = (text) => +(text.match(/\d[\d,]*(?:\.\d+)?/)?.[0] ?? 'NaN').replace(/,/g, '');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -297,6 +300,60 @@ async function keys() {
     await close();
   }
 }
+/** What the state of Cuprate says of FCMP++, and what the step "Code" says of it in monerod. */
+const beside = (f) => { const { name, state } = f.stages.find((s) => s.id === 'code'), low = (s) => s.charAt(0).toLowerCase() + s.slice(1); return [`${low(name)} ${low(state)}`, of(f, 'cuprate').state.match(/FCMP\+\+ (.+)/)[1]]; };
+const minutes = (f) => (f === OTHER ? 90 : 60);
+PAGES.cuprate = {
+  shows: (f) => {
+    const g = (name) => fig(f, 'cuprate', name), p = of(f, 'cuprate');
+    return [p.state, p.when, g('release').value, `${cap(g('release').note)}.`, `The whole chain in ${g('sync').value}`, `${g('sync').name}: ${g('sync').value}, ${g('sync').note}.`, `${p.when}${g('release').name}: ${g('release').value}`, ...beside(f), p.now, ...all(g('release')), ...all(g('sync')), ...cards(f, 'cuprate'), minute(f.checkedAt)];
+  },
+  links: (f) => [...of(f, 'cuprate').links, ...of(f, 'cuprate').figures.flatMap((x) => x.links), ...f.stages.find((s) => s.id === 'code').links],
+  keys: ['stages'], near: (f) => beside(f)[0],
+  always: ['Two engines, one verdict.', 'Cuprate is a second Monero node, written from the ground up in Rust. Both check the same blocks.', 'Monero has run on it since 2014.', 'If the two ever disagree on a block, one of them has a bug.', 'Model', 'The blocks here are a picture, not live ones.', 'They share the rules and the network. The code was written apart.', 'Written in', 'since 2014', 'Monero’s launch, Apr 2014'],
+  photos: { cdial: (f) => [`A dial of ${minutes(f)} minutes`, `filled with ${thousands(Math.round(FIXED.cuprate.height.blocks / 1000))} grains`] },
+  // of kind 0 is a grain: one for a thousand blocks
+  scene: { file: 'dial', data: (f) => ({ grains: f === OTHER ? 4_795 : 3_836, minutes: minutes(f) }), kind: 0, count: (f) => (f === OTHER ? 4_795 : 3_836) },
+  also: dial,
+};
+/** The dial of Cuprate: the blocks are those of the chain now, the wedges are the minutes of the facts, and what it can't show it doesn't. */
+async function dial() {
+  const TIP = 3_912_345, net = (path) => (path === '/api/xmr/network' ? { height: TIP, difficulty: 6e11, hashrate_ghs: 5, tx_pool_size: 9 } : null), then = FIXED.cuprate.height;
+  for (const calm of [false, true]) {
+    const { page, wrong, close } = await open('cuprate', { chain: net, calm });
+    await page.waitForFunction((s) => document.querySelector('.v7').textContent.includes(s), thousands(TIP)).catch(() => {});
+    await page.locator('[data-photo="cdial"]').scrollIntoViewIfNeeded();
+    if (!calm) await page.waitForFunction(() => document.querySelector('[data-photo="cdial"]').src.startsWith('data:'), null, { timeout: 45_000 }).catch(() => {});
+    const it = await read(page), alt = it.photos.cdial?.alt ?? '', as = it.text.includes(`drawn as of ${then.name}, ${day(then.day)}`), grains = thousands(Math.round((calm ? then.blocks : TIP) / 1000));
+    R.ok(it.text.includes(`The chain has ${thousands(TIP)} blocks now.`) && alt.includes(`filled with ${grains} grains`) && it.photos.cdial.src.startsWith('data:') === !calm && as === calm && !wrong.length, `cuprate: with a height from the nodes the words have it, and ${calm ? 'where nothing is drawn the picture says of which block it is' : 'the dial is drawn anew with it'} (${alt.slice(0, 60)})${few(wrong)}`);
+    await close();
+  }
+  const { page: quiet, close: shut } = await open('cuprate');
+  R.ok((await read(quiet)).text.includes('The chain has — blocks now.'), 'cuprate: without a height there is a dash');
+  await shut();
+  // a time that no dial of minutes can show, and a state that says nothing of FCMP++
+  {
+    const f = structuredClone(OTHER);
+    fig(f, 'cuprate', 'sync').value = 'Now less than a day';
+    of(f, 'cuprate').state = 'Now on its way';
+    const { page, close } = await open('cuprate', { facts: f, calm: false });
+    await page.waitForFunction((s) => document.querySelector('.v7').textContent.includes(s), minute(f.checkedAt));
+    await down(page);
+    const it = await read(page);
+    R.ok(!it.photos.cdial && !/wedge|drawn as of/.test(it.text) && it.text.includes('The whole chain in Now less than a day') && !lacking(it.text, [`${fig(f, 'cuprate', 'sync').name}: Now less than a day`]).length, 'cuprate: a time that the dial can’t show takes it away, and the words stay');
+    R.ok(!it.text.includes(beside(OTHER)[0]) && it.text.includes('Checks the rules itself'), 'cuprate: a state that says nothing of FCMP++ has no row for it');
+    await close();
+  }
+  {
+    const { page, close } = await open('cuprate'), [file] = readdirSync(join(APP, 'dist/assets')).filter((f) => /^cuprate-dial-[\w-]+\.js$/.test(f));
+    const got = await page.evaluate(`(async () => {
+      const s = (await import(${JSON.stringify(`/assets/${file}`)})).default();
+      return [10, 45, 60, 90, 180].map((minutes) => { const aux = [], G = { n: 0, pt(x, y, z, c, size, k, seed, a) { if (k === 0) aux.push(a); return this.n++; } }; s.build(G, { grains: 3836, minutes }); return [minutes, new Set(aux).size, aux.length, G.n < s.cap]; });
+    })()`);
+    R.ok(got.every(([m, wedges, n, fits]) => wedges === m && n === 3836 && fits), `cuprate: the dial has one wedge for each minute, and all its grains${few(got.filter(([m, w, n]) => w !== m || n !== 3836))}`);
+    await close();
+  }
+}
 const IDS = Object.keys(PAGES).filter((id) => !only.length || only.includes(id));
 const address = (id) => (id === 'protocols' ? '/future/protocol' : `/future/protocol?p=${id}`);
 
@@ -306,9 +363,9 @@ const { browser } = await launchChromium({ gl: true });
 const answer = (facts, part) => ({ source: 'upgrade', status: 'live', facts: part ? { schema: facts.schema, checkedAt: facts.checkedAt, [part]: facts[part] ?? null } : facts, file: null });
 const PULSE = (repo) => ({ source: 'ghrepo', fetchedAt: new Date().toISOString(), repo, stars: 4242, pushed: new Date(Date.now() - 200 * 86_400_000).toISOString(), issues: 1717, issueAt: null });
 
-/** A page of its own, with an answer for the parts, one for the whole feed, and one for the repositories. No answer is a 503. */
-async function open(id, { facts = null, whole = facts, pulse = null, calm = true, width = 1440, touch = false, path = address(id) } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch });
+/** A page of its own, with an answer for the parts, one for the whole feed, one for the repositories, and one for the chain. No answer is a 503. */
+async function open(id, { facts = null, whole = facts, pulse = null, chain = () => null, calm = true, width = 1440, height = 900, touch = false, path = address(id) } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch });
   await coldBootOff(ctx);
   const page = await ctx.newPage(), asked = [], wrong = [], files = [];
   page.on('pageerror', (e) => wrong.push(e.message));
@@ -317,7 +374,7 @@ async function open(id, { facts = null, whole = facts, pulse = null, calm = true
   await ctx.route('**/api/**', (route) => {
     const u = new URL(route.request().url()), src = u.pathname === '/api/feeds' ? u.searchParams.get('src') : '', part = u.searchParams.get('part');
     asked.push(u.pathname + u.search);
-    const body = src === 'ghrepo' && pulse ? pulse(u.searchParams.get('repo')) : src !== 'upgrade' ? null : part ? facts && answer(facts, part) : whole && answer(whole);
+    const body = src === 'ghrepo' && pulse ? pulse(u.searchParams.get('repo')) : src !== 'upgrade' ? chain(u.pathname) : part ? facts && answer(facts, part) : whole && answer(whole);
     return route.fulfill(body ? { json: body } : { status: 503, json: { error: 'silent' } });
   });
   await page.goto(BASE + path, { waitUntil: 'load' });
@@ -362,12 +419,12 @@ R.group('§1 what is typed');
   const away = files.filter((f) => !f.endsWith('/facts.ts')).flatMap((f) => literals(f).filter((t) => /https?:\/\/(?!github\.com\/$)\S/.test(t)).map((t) => `${f.slice(V7.length + 1)}: ${t}`));
   R.ok(!away.length, `an address outside the site stands in the facts or in a facts.ts${few(away)}`);
 }
-const FIXED = {};
+const FIXED = {}, OWN = {};
 for (const id of IDS) {
   const file = join(V7, id, 'facts.ts');
-  FIXED[id] = existsSync(file) ? (await import(pathToFileURL(file).href)).FACTS : {};
+  ({ FACTS: FIXED[id] = {}, ...OWN[id] } = existsSync(file) ? await import(pathToFileURL(file).href) : {});
   const facts = Object.entries(FIXED[id]);
-  const loose = facts.filter(([, f]) => !/^\d{4}(-\d\d-\d\d)?$/.test(f.day) || !/^(https:\/\/|\/)\S+$/.test(f.href)).map(([k]) => k);
+  const loose = facts.filter(([, f]) => !/^\d{4}(-\d\d){0,2}$/.test(f.day) || !/^(https:\/\/|\/)\S+$/.test(f.href)).map(([k]) => k);
   R.ok(!loose.length, `${id}: each of its ${facts.length} fixed facts has a day and a link${few(loose)}`);
 }
 
@@ -382,7 +439,7 @@ for (const id of IDS) {
   R.ok(!gone.length, `${id}: it says all ${new Set(p.shows(FACTS)).size} things that the facts have for it${few(gone)}`);
   const links = p.links(FACTS).filter((l) => !it.links.includes(l));
   R.ok(!links.length && !it.out, `${id}: their ${new Set(p.links(FACTS)).size} sources are linked, and each link out opens a tab of its own${few(links)}`);
-  const mine = new Set([...JSON.stringify(FACTS).matchAll(/"(https:[^"]+)"/g)].map((m) => m[1]).concat(Object.values(FIXED[id]).map((f) => f.href)));
+  const mine = new Set([...JSON.stringify(FACTS).matchAll(/"(https:[^"]+)"/g)].map((m) => m[1]).concat(Object.values(FIXED[id]).map((f) => f.href), Object.values(OWN[id])));
   const strange = it.links.filter((l) => !mine.has(l) && !/^https:\/\/github\.com\/[\w-]+\/[\w.-]+$/.test(l));
   R.ok(!strange.length, `${id}: no link leads anywhere else${few(strange)}`);
   R.ok(!BAD.test(it.text) && !it.empty.length && !wrong.length, `${id}: no hole in the words, no empty card, no error${few([...(it.text.match(BAD) ?? []), ...it.empty, ...wrong])}`);
@@ -457,8 +514,9 @@ R.group('§5 when it asks');
 const isWhole = (a) => a.startsWith('/api/feeds') && a.includes('src=upgrade') && !a.includes('part=');
 for (const id of IDS.filter((i) => PAGES[i].keys.length)) {
   const p = PAGES[id];
-  // the parts are silent: what is new can only come from the whole feed, and only its own keys may
-  const { page, asked, close } = await open(id, { whole: OTHER });
+  // the parts are silent: what is new can only come from the whole feed, and only its own keys may. In a low window no
+  // section that needs it is near at first; in a higher one the second section can be
+  const { page, asked, close } = await open(id, { whole: OTHER, height: 600 });
   await page.waitForTimeout(400);
   const early = asked.filter(isWhole).length;
   await down(page);
