@@ -1,0 +1,17 @@
+
+/* ---------- the Peers page ---------- */
+const PEER={
+ xmrhub:['Directory and swap','The ecosystem, in one directory.','A hand-kept directory of wallets, nodes, explorers, merchants and swap rails, with a swap page that works when you are in a hurry.','xmrhub.org','https://xmrhub.org/index.html','peer-xmrhub'],
+ kycrip:['No-KYC resources','Exit the panopticon.','Where to get XMR from person to person, which services respect you, and what the big on-ramps really record. It runs its own swap desk beside the reading.','kyc.rip','https://kyc.rip/','peer-kycrip'],
+ xmrclub:['Audited directory','The directory that shows its marking.','No-KYC services, checked by hand and graded by rules that the site publishes. Each entry says when it was last checked.','xmr.club','https://xmr.club/','peer-xmrclub'],
+ superbrain:['Self-hosting','Run the whole stack yourself.','An app store for Umbrel with five Monero apps. Not a site you visit but tools you run on your own hardware.','github.com','https://github.com/brainchainz/Monero-Superbrain','peer-superbrain'],
+ monerica:['Circular economy','The original directory.','Where Monero is already spent and earned: shops, jobs, freelancers, hosting, non-profits. It says openly which of its links pay it.','monerica.com','https://monerica.com/','peer-monerica'],
+ gateway:['Swap, pool and cards','Swap, mine, spend.','One operator with several rails: a swap desk, a mining pool, prepaid cards and a public node. None of them asks for an account.','privacygateway.io','https://privacygateway.io/','peer-privacygateway'],
+ kathie:['Artist','Stickers, on XMR Bazaar.','She sells stickers as kafi, under a bio of three words: “i sell art”.','xmrbazaar.com','https://xmrbazaar.com/user/kafi','peer-kathie'],
+ cake:['Wallet','Keys on one phone, the internet on the other.','An open-source wallet that leaves the keys with you. A second app turns another phone into the one that holds them.','cakewallet.com','https://cakewallet.com/','peer-cakewallet'],
+ mac:['Our own, an art collective','Physical and digital, in Monero’s own iconography.','A collective for fine art, both things and files. It is named here before it exists.','','','']};
+App.pages.peers.init=function(root){const A=this;
+ $('#h-tags',root).innerHTML=HB.map((h,i)=>'<button type="button" class="htag" id="h-'+h[0]+'" data-pe="'+i+'" style="--c:'+h[5]+'"><b>'+h[1]+'</b><span>'+PEER[h[0]][0]+'</span></button>').join('');
+ const P=$('#h-panel',root),open=i=>{A.sel=i;if(i<0){P.hidden=true;return}const h=HB[i],p=PEER[h[0]];P.hidden=false;P.style.setProperty('--pin',h[5]);P.innerHTML=(p[5]?'<img alt="" src="'+IMG[p[5]]+'">':'')+'<div><span class="m">'+p[0]+'</span><b>'+h[1]+'</b><p>'+p[2]+'</p><div class="pl">'+(p[4]?'<a class="btn" href="'+p[4]+'" target="_blank" rel="noopener">Visit '+p[3]+' ↗</a>':'<span class="chip">No site yet</span>')+'<button type="button" class="btn" id="h-x">Close</button></div></div>';$('#h-x',P).onclick=()=>open(-1)};A.open=open;
+ $$('[data-pe]',root).forEach(b=>b.onclick=()=>open(+b.dataset.pe));
+ $('#h-list',root).innerHTML=HB.map(h=>{const p=PEER[h[0]];return '<li style="--c:'+h[5]+'"><div class="cap">'+(p[5]?'<img alt="'+h[1]+', its page as we captured it" src="'+IMG[p[5]]+'" loading="lazy">':'<div class="none"></div>')+'</div><span class="m">'+p[0]+'</span><h3>'+h[1]+'</h3><b>'+p[1]+'</b><p>'+p[2]+'</p><span class="src">'+(p[4]?'<a href="'+p[4]+'">'+p[3]+' ↗</a>':'no site yet')+'</span></li>'}).join('')};

@@ -1,0 +1,2 @@
+App.pages.journey.init=function(root){$$('[data-fork]').forEach(e=>e.textContent=FACTS.fork.label.toLowerCase());
+ $('#j-next',root).innerHTML=[['timeline','The river','Every event since 2008','#7FD9FF'],['quotes','The letters','What Satoshi wrote','#FFD59A'],['simulators','The machines','Try it with your own hands','#B7D7FF']].map(c=>'<li><a href="#'+c[0]+'" style="--c:'+c[3]+'"><img alt="" src="'+(IMG['le-'+c[0]]||'data:image/gif;base64,R0lGODlhAQABAAAAACw=')+'"><div><b>'+c[1]+'</b><p>'+c[2]+'</p></div></a></li>').join('')};

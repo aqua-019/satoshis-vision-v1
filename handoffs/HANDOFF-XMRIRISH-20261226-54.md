@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-54
 branch: claude/charming-cori-k4vc63
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Every new page of V7 is a folder of its own on one shared engine, and the 404 page is the first to stand there."
@@ -173,8 +173,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: BLOCKED on 26 Dec 2026, before any work on A to G. `V7-pages.zip` did not reach the session.
-QUESTION: please attach `V7-pages.zip` again (4,289,645 bytes, SHA-256 `78f04713…fde031`). The session's record holds the text of this handoff and no file, and nothing of that size is on its disk. What section 2 says about the repo was checked against `c055258` in the meantime and holds; what it says about the attached file could not be.
+STATUS: in progress. The file came on 26 Dec 2026 and matches in size and SHA-256.
 MODEL:
 EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
 GATE-TALLY:

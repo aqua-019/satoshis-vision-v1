@@ -1,0 +1,116 @@
+<div id="top"></div>
+<main id="p-fcmp" hidden>
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <a href="#protocols">Protocols</a> <span>/</span> <b>FCMP++</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:9.5ch">From a ring of 16 <em>to the whole chain.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:33ch">Today a spend hides in a ring of 16 outputs. With FCMP++ it hides among every output on the chain.</p>
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip on"><i class="dot"></i><span data-f="fcmp.state"></span></span><span class="chip" data-f="fcmp.when"></span></div>
+  <div class="pin" id="f-ring" style="left:28px;top:560px;width:216px;--pin:#FFB066"><span class="m">Today</span><b>16 outputs</b><p>One is real, fifteen are decoys.</p></div>
+  <div class="pin" id="f-root" style="right:28px;top:84px"><span class="m">The root</span><b>One point for all of them</b><p>A spend proves that its output is under this root. Which one it is stays hidden.</p></div>
+  <div class="pin" id="f-sea" style="right:28px;top:520px"><span class="m">With FCMP++</span><b>Every output on the chain</b><p>More than 150 million. One dot here stands for a thousand.</p></div>
+  <div class="dock"><div class="seg" role="group" aria-label="What the picture shows"><button data-fm="loop" aria-pressed="true">Play both</button><button data-fm="today" aria-pressed="false">Today</button><button data-fm="after" aria-pressed="false">With FCMP++</button></div><a class="btn" href="#fcmp">Run the simulator →</a><span class="chip model">Model</span><span class="m low" style="text-transform:none;letter-spacing:.02em">The picture is a model. The figures are from the daily check of <span data-check></span>.</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="sh"><div><h2 class="t">How one spend <em>is proven</em></h2></div><span class="src">Explained in the <a href="https://www.getmonero.org/2024/04/27/fcmps.html">getmonero.org post ↗</a></span></div>
+   <ol class="how"><li><img alt="" src="{{img:fc1.webp}}"><b><i>1</i>Every output is a leaf</b><p>All outputs lie in one set. New ones join it as blocks are added.</p></li><li><img alt="" src="{{img:fc2.webp}}"><b><i>2</i>The leaves are folded up</b><p>Groups of leaves become one point, groups of those the next, on two curves that take turns.</p></li><li><img alt="" src="{{img:fc3.webp}}"><b><i>3</i>The proof points at the root</b><p>The wallet proves that its output is under the root and that it may spend it. Not which leaf it is.</p></li><li><img alt="" src="{{img:fc4.webp}}"><b><i>4</i>The ring goes away</b><p>There are no decoys left to tell apart. A key image still stops an output from being spent twice.</p></li></ol></section>
+  <section class="b"><div class="sh"><div><h2 class="t">What a spend <em>weighs</em></h2><p>One grain is one byte. All three are the same payment: one input, two outputs.</p></div><span class="src">Today: read from the chain. The others: <a href="https://github.com/seraphis-migration/monero/issues/317">test network ↗</a> · <a href="https://libera.monerologs.net/monero-research-lounge/20261210#c733858-c733865">estimate ↗</a></span></div><div class="card weigh"><img alt="Three balls of grains, one grain for each byte. The first holds about 1,500, the second 7,600 of which 6,200 are violet, the third about 14,100." src="{{img:fw.webp}}"><div class="wrow" id="f-weigh"></div></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Before <em>and after</em></h2></div></div><div class="card ba" id="f-ba"></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Where it <em>stands</em></h2><p data-f="fcmp.now"></p></div><span class="chip on">Checked <span data-check></span></span></div><div data-rail></div></section>
+  <section class="b two"><div><h2 class="t">Who has <em>checked it</em></h2><p class="mut" style="margin:14px 0 24px;max-width:46ch">Each review covers one part, at one moment. None of them is a review of a running network: FCMP++ is not on mainnet.</p><div class="card pad"><span class="m hue">Trail of Bits, 15 July 2026</span><p style="margin-top:10px">Six findings, all of them informational. Five were resolved, the last one in part.</p><p class="mut" style="margin-top:10px">The review ran from 11 to 22 May 2026 and covered the cryptography code, the first phase of the integration.</p><p class="src" style="margin-top:14px"><a href="https://github.com/trailofbits/publications/blob/master/reviews/2026-07-magicgrants-monerofcmp++crypto-securityreview.pdf">Read the report ↗</a></p></div></div><ul class="aud" id="f-aud"></ul></section>
+  <section class="b"><div class="sh"><div><h2 class="t">The other <em>four</em></h2></div></div><div data-others="fcmp"></div></section>
+ </div>
+</main>
+<main id="p-jamtis" hidden>
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <a href="#protocols">Protocols</a> <span>/</span> <b>Jamtis</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:13ch">An address you can <em>check at a glance.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:40ch">247 characters, and you compare the first 30. Change one anywhere in the address and they change with it.</p>
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip on"><i class="dot"></i><span data-f="jamtis.state"></span></span><span class="chip" data-f="jamtis.when"></span></div>
+  <div class="pin" id="j-rest" style="right:28px;top:40px"><span class="m">The other 217</span><b>Three keys and a tag</b><p>Nobody has to read them. The checksum is worked out from them.</p></div>
+  <div class="pin" id="j-head" style="left:28px;bottom:96px;width:226px;--pin:#F5DFBE"><span class="m">Header</span><b>5 characters</b><p>xmr, a version, and m for mainnet. They never change.</p></div>
+  <div class="pin" id="j-check" style="left:44%;bottom:96px"><span class="m">Checksum</span><b>22 characters</b><p>A 128-bit hash of everything else in the address.</p></div>
+  <div class="pin" id="j-first" style="right:28px;bottom:96px;width:226px;--pin:#9DB8FF"><span class="m">First of the rest</span><b>3 characters</b><p>They fill the last group of five.</p></div>
+  <div class="dock"><button class="btn pri" id="j-turn">Change one character</button><a class="btn" href="#jamtis">Run the simulator →</a><span class="chip model">Model</span><span class="m low" style="text-transform:none;letter-spacing:.02em">Not a real address. The figures are from the daily check of <span data-check></span>.</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="sh"><div><h2 class="t">All 247, <em>part by part</em></h2><p>Tap any character. It changes, and the checksum up front is worked out again.</p></div><span class="chip model">Model, not a real address</span></div>
+   <div class="card jbox"><div class="jbig" id="j-big" aria-hidden="true"></div><div id="j-map"></div></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Five levels, <em>five views</em></h2><p>One wallet, opened with each level of access. You can hand out a lower one without handing out the coins.</p></div><span class="src"><a href="https://gist.github.com/tevador/8fc1e47ef9bce264a614fad71e335801">tevador’s draft ↗</a></span></div><div id="j-panes"></div></section>
+  <section class="b"><div class="card tagc"><img alt="A field of 65,536 dots with a single one lit" src="{{img:jt.webp}}"><div><h2 class="t">One in 65,536 <em>looks like yours</em></h2><p>Each output carries a short view tag, <span data-f="jamtis.view-tag"></span> long. A wallet checks it first and skips everything that doesn’t match.</p><p>Of 65,536 outputs that belong to others, about one matches by chance. Only that one gets a second, slower look.</p><p class="src">One dot is one output · <a href="https://github.com/monero-project/meta/issues/1511#issuecomment-8074361421">2 bytes since 25 Dec ↗</a></p></div></div></section>
+  <section class="b two"><div><h2 class="t">Where it <em>stands</em></h2><p class="mut" style="margin:14px 0 22px;max-width:52ch" data-f="jamtis.now"></p><span class="chip on">Checked <span data-check></span></span></div><div id="j-dec"></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">The other <em>four</em></h2></div></div><div data-others="jamtis"></div></section>
+ </div>
+</main>
+<main id="p-fweigh" hidden><div class="stage"></div></main>
+<main id="p-jtag" hidden><div class="stage"></div></main>
+<main id="p-seraphis" hidden>
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <a href="#protocols">Protocols</a> <span>/</span> <b>Seraphis</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:8ch">One plan. <em>Two parts live on.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:31ch">Seraphis was to be Monero’s next kind of transaction. FCMP++ and Jamtis both came out of it.</p>
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip on"><i class="dot"></i><span data-f="seraphis.state"></span></span></div>
+  <div class="pin" id="s-f" style="right:28px;top:372px;--pin:#B99BFF"><span class="m">FCMP++</span><b>Split off in 2024</b><p>It was planned as a part of Seraphis first. On its own it can come sooner.</p></div>
+  <div class="pin" id="s-r" style="right:28px;bottom:104px"><span class="m">The rest</span><b>Not on the way to the fork</b><p>New key images and proofs that could be swapped one by one.</p></div>
+  <div class="pin" id="s-j" style="left:28px;bottom:104px;width:236px;--pin:#7CF0B4"><span class="m">Jamtis</span><b>Its address scheme</b><p>It goes on by itself, cut down for the new curves.</p></div>
+  <div class="dock"><a class="btn pri" href="#fcmp">Go to FCMP++</a><a class="btn" href="#jamtis">Go to Jamtis</a><a class="btn" href="#seraphis">Run the simulator →</a><span class="chip model">Model</span><span class="m low" style="text-transform:none;letter-spacing:.02em">A picture of the plan, not of data.</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="sh"><div><h2 class="t">What it set out to do, <em>and where that is now</em></h2></div></div><ul class="smap" id="s-map"></ul></section>
+  <section class="b"><div class="sh"><div><h2 class="t"><span id="s-n"></span> days, <em>day by day</em></h2><p>One dot is one day, one column is one week. The plan is orange until FCMP++ leaves it.</p></div><span class="src">Up to the check of <span data-check></span></span></div><div class="card sdays"><img alt="A ribbon of dots, one for each day since October 2021. In April 2024 it parts into a violet and a green ribbon, and the orange one ends in December 2024." src="{{img:sd.webp}}"><ul id="s-ev"></ul></div></section>
+  <section class="b two"><div><h2 class="t">Where it <em>stands</em></h2><p class="mut" style="margin:14px 0 22px;max-width:56ch" data-f="seraphis.now"></p><span class="chip on">Checked <span data-check></span></span></div><ul class="figs" id="s-fig"></ul></section>
+  <section class="b"><div class="sh"><div><h2 class="t">The other <em>four</em></h2></div></div><div data-others="seraphis"></div></section>
+ </div>
+</main>
+<main id="p-sdays" hidden><div class="stage"></div></main>
+<main id="p-carrot" hidden>
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <a href="#protocols">Protocols</a> <span>/</span> <b>Carrot</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:9ch">See some of it, <em>not all of it.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:32ch">Carrot opens a wallet in four steps. Each key shows a little more of what is inside.</p>
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip on"><i class="dot"></i><span data-f="carrot.state"></span></span></div>
+  <div class="pin" id="c-key" style="left:28px;bottom:104px;width:268px"><span class="m" id="c-n"></span><b id="c-b"></b><p id="c-can"></p><p id="c-not" style="color:var(--low)"></p></div>
+  <div class="dock"><div class="seg" role="group" aria-label="Which key"><button data-ck="loop" aria-pressed="true">All in turn</button><button data-ck="0" aria-pressed="false">Generate address</button><button data-ck="1" aria-pressed="false">View received</button><button data-ck="2" aria-pressed="false">View all</button><button data-ck="3" aria-pressed="false">Master</button></div><a class="btn" href="#carrot">Run the simulator →</a><span class="chip model">Model</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="sh"><div><h2 class="t">Four levels, <em>four views</em></h2><p>The same small wallet, opened with each of them.</p></div><span class="src"><a href="https://github.com/jeffro256/carrot/blob/master/carrot.md">The specification ↗</a></span></div><div id="c-panes" class="p4"></div></section>
+  <section class="b"><div class="card tagc code"><img alt="A carrot made of grains. The orange root has 5,685 of them, the green leaves 4,469." src="{{img:cc.webp}}"><div><h2 class="t"><span id="c-sum"></span> lines, <em>not merged</em></h2><p>One grain is one line. The root is Carrot’s core with <b id="c-core"></b> lines, the leaves are its tests with <b id="c-test"></b>.</p><p>The code is written, and it was reviewed for today’s curves. Its pull request has not been merged.</p><p class="src">Counted in <a href="https://github.com/monero-project/monero/pull/9559">pull request #9559 ↗</a> as of <span id="c-on"></span></p></div></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Carrot <em>or Jamtis</em></h2><p>For the fork the developers lean to Jamtis. That is no formal decision.</p></div></div><div class="card ba" id="c-ba"></div></section>
+  <section class="b two"><div><h2 class="t">Where it <em>stands</em></h2><p class="mut" style="margin:14px 0 22px;max-width:56ch" data-f="carrot.now"></p><span class="chip on">Checked <span data-check></span></span></div><ul class="figs" id="c-fig"></ul></section>
+  <section class="b"><div class="sh"><div><h2 class="t">The other <em>four</em></h2></div></div><div data-others="carrot"></div></section>
+ </div>
+</main>
+<main id="p-ccode" hidden><div class="stage"></div></main>
+<main id="p-cuprate" hidden>
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <a href="#protocols">Protocols</a> <span>/</span> <b>Cuprate</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:11ch">Two engines, <em>one verdict.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:30ch">Cuprate is a second Monero node, written from the ground up in Rust. Both check the same blocks.</p>
+  <div style="margin-top:20px;display:flex;gap:8px;flex-wrap:wrap"><span class="chip on"><i class="dot"></i><span data-f="cuprate.state"></span></span><span class="chip" data-f="cuprate.when"></span></div>
+  <div class="pin" id="u-a" style="right:28px;top:56px;--pin:#EDE3D2"><span class="m">monerod · C++</span><b>The node of today</b><p>Monero has run on it since 2014.</p></div>
+  <div class="pin" id="u-b" style="left:28px;bottom:104px;width:226px"><span class="m">Cuprate · Rust</span><b data-f="cuprate.release"></b><p>A preview is out. Wallets can sync and send through it.</p></div>
+  <div class="pin" id="u-v" style="right:28px;bottom:104px;--pin:#7CF0B4"><span class="m">The verdict</span><b>Valid, or not</b><p>If the two ever disagree on a block, one of them has a bug.</p></div>
+  <div class="dock"><a class="btn pri" href="#cuprate">Run the simulator →</a><a class="btn" href="https://cuprate.org">cuprate.org ↗</a><span class="chip model">Model</span><span class="m low" style="text-transform:none;letter-spacing:.02em">The blocks here are a picture, not live ones.</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="card tagc dialc"><img alt="A dial of sixty minutes, filled with 3,836 grains. Each grain stands for 1,000 blocks." src="{{img:cd.webp}}"><div><h2 class="t">The whole chain <em>in about an hour</em></h2><p>One grain is 1,000 blocks, one wedge is a minute. All of them together are the <b id="u-h"></b> blocks of the chain.</p><p>About an hour is the project’s own figure for a first sync, with a fast connection.</p><p class="src"><a href="https://cuprate.org/blog/release-cuprate-0-1-0-preview-kesterite/">Release notes of 0.1.0-preview ↗</a> · height of 26 Dec</p></div></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Two nodes, <em>side by side</em></h2><p>They share the rules and the network. The code was written apart.</p></div></div><div class="card ba" id="u-ba"></div></section>
+  <section class="b two"><div><h2 class="t">Where it <em>stands</em></h2><p class="mut" style="margin:14px 0 22px;max-width:56ch" data-f="cuprate.now"></p><span class="chip on">Checked <span data-check></span></span></div><ul class="figs" id="u-fig"></ul></section>
+  <section class="b"><div class="sh"><div><h2 class="t">The other <em>four</em></h2></div></div><div data-others="cuprate"></div></section>
+ </div>
+</main>
+<main id="p-cdial" hidden><div class="stage"></div></main>
+<main id="p-protocols">
+ <div class="stage"><div class="over">
+  <div class="crumb m">Updates <span>/</span> <b>Protocols</b></div>
+  <h1 class="t" style="margin-top:24px;max-width:10ch">Five names. <em>How they fit.</em></h1>
+  <p class="lede" style="margin-top:18px;max-width:27ch">Two of them are on their way to the next fork. One was the plan they came from.</p>
+  <div id="o-tags"></div>
+  <div class="dock"><a class="btn pri" href="#fcmp">Start with FCMP++</a><a class="btn" href="#protocols">Back to Updates</a><span class="chip on">Checked <span data-check></span></span><span class="key"><i></i>on its way</span><span class="key dash"><i></i>leaning that way</span></div>
+ </div></div>
+ <div class="wrap">
+  <section class="b"><div class="sh"><div><h2 class="t">One at <em>a time</em></h2></div></div><div id="o-all"></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Four gates <em>on one road</em></h2><p>What each fork brings. The first one is behind us, the second is next.</p></div><span class="src">From the <a href="https://github.com/monero-project/research-lab/issues/170">roadmap in the research repository ↗</a></span></div><div class="card sdays gates"><img alt="Four ring gates on a road of light. The first is green and passed, the second glows orange, the third and fourth are faint." src="{{img:og.webp}}"><ul id="o-ph"></ul></div></section>
+  <section class="b"><div class="sh"><div><h2 class="t">Where the next one <em>stands</em></h2></div><span class="chip on">Checked <span data-check></span></span></div><div data-rail></div></section>
+ </div>
+</main>
+<main id="p-ogates" hidden><div class="stage"></div></main>
