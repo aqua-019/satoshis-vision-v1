@@ -388,8 +388,8 @@
  *   attr part: 0 node calls, always (it judges the `get_block` answers the block
  *     part already holds); ~ a few ms of CPU per block (`proveCoinbase`, five
  *     registry entries).
- *   GitHub: ZERO calls from this job. The GitHub budget stays <= 28 of 60 per
- *   hour (releases <= 24 + codebase <= 4); X is untouched.
+ *   GitHub: ZERO calls from this job. The GitHub budget stays <= 44 of 60 per
+ *   hour (releases <= 24 + codebase <= 4 + upgrade <= 16); X is untouched.
  * Store commands (Upstash REST: GET and SET only, no lists, no expiry, no SDK):
  *   per minute 1 GET + 1 SET = 2 -> 2,880/day
  *   10-minute blob: + 1 GET + 1 SET every 10 minutes -> 288/day

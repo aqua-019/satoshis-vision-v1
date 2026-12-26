@@ -72,6 +72,7 @@ const PHASES = [
       'node ../api/_tests/verify-releases-pipe.mjs',
       'node ../api/_tests/verify-status.mjs',
       'node ../api/_tests/verify-tx-parse.mjs',
+      'node ../api/_tests/verify-upgrade.mjs',
       'node ../api/_tests/verify-viewkey.mjs',
       'node ../api/_tests/verify-weights.mjs',
       'node ../api/_tests/verify-x.mjs',

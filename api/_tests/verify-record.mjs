@@ -246,8 +246,9 @@ function mkRes() {
 
 /* ── the KV router: serves the stub store, throws on everything else ──── */
 
-/* `node(url, init)`, off by default, answers what is not the store; without it such a fetch throws. */
-function mkRouter({ seed = {}, getFail = false, setFail = null, node = null } = {}) {
+/* `node(url, init)`, off by default, answers what is not the store; without it such a fetch throws.
+   `odd(verb, key)`, off by default, is what that command is answered with, by a 200, in place of being done. */
+function mkRouter({ seed = {}, getFail = false, setFail = null, odd = () => undefined, node = null } = {}) {
   const data = new Map();
   for (const [k, v] of Object.entries(seed)) data.set(k, JSON.stringify(v));
   const calls = [];
@@ -269,8 +270,8 @@ function mkRouter({ seed = {}, getFail = false, setFail = null, node = null } = 
       if (getFail === true || (typeof getFail === 'function' && getFail(key))) {
         return { ok: false, status: 500, json: async () => ({}), text: async () => 'kv read error' };
       }
-      const result = data.has(key) ? data.get(key) : null;
-      return { ok: true, status: 200, json: async () => ({ result }), text: async () => JSON.stringify({ result }) };
+      const said = odd('get', key) ?? { result: data.has(key) ? data.get(key) : null };
+      return { ok: true, status: 200, json: async () => said, text: async () => JSON.stringify(said) };
     }
     if (u.startsWith(`${KV_URL}/set/`)) {
       const key = decodeURIComponent(u.slice(`${KV_URL}/set/`.length).split('?', 1)[0]);
@@ -278,8 +279,10 @@ function mkRouter({ seed = {}, getFail = false, setFail = null, node = null } = 
       if (method !== 'POST') throw new Error(`UNEXPECTED METHOD ${method} on /set/`);
       const value = JSON.parse(init.body);
       const fail = typeof setFail === 'function' && setFail(key);
-      writes.push({ key, value, ok: !fail });
+      const said = odd('set', key);
+      writes.push({ key, value, ok: !fail && !said });
       if (fail) return { ok: false, status: 500, json: async () => ({}), text: async () => 'kv write error' };
+      if (said) return { ok: true, status: 200, json: async () => said, text: async () => JSON.stringify(said) };
       data.set(key, JSON.stringify(value));
       return { ok: true, status: 200, json: async () => ({ result: 'OK' }), text: async () => '{"result":"OK"}' };
     }
@@ -5835,6 +5838,65 @@ await runCase('F9 serve · poolrecord gives them in its 1-minute answer, and not
   const none = { source: 'poolrecord', status: 'unavailable', res: '1m', updatedAt: null, rule: core.POOL_RULE, fields: [...core.POOL_FIELDS], samples: [] };
   c.eq((await feed({})).body, JSON.stringify({ ...none, first: null }), 'an empty store: today\'s answer and first: null');
   c.eq((await feed({}, { res: '10m' })).body, JSON.stringify({ ...none, res: '10m' }), 'and for 10 minutes today\'s');
+});
+
+/* ═════════════════════════════════════════════════════════════════════════
+   O · a store that answers and says nothing (XMRIRISH-20261225-49)
+   ═════════════════════════════════════════════════════════════════════════ */
+R.group('O · a 200 of the store without a result');
+
+/* A minute at which every part has something to do: ten minutes and an hour are over, and the first block
+   of a new day is in. So all seven keys are read, and written. */
+const DAY_20 = ['2026-12-20', 2, 5, 61_000, 1_200_000_000_000, 111, 222, NOW_S - 45_300, NOW_S - 45_180, 1, 3, 2, 1, 0, 0];
+const DAY_19 = ['2026-12-19', 700, 1, 2, 3, 4, 5, 6, 7, 0, null, null, null, null, null];
+const OLD = {
+  [K1M]: mk1m(mkRing(5, NOW_S - 60), { last10m: NOW_S - 600, lastChain: NOW_S - 3600, lastBlock: NEWEST - 1 }),
+  [K10M]: mk10m(mkRing(5, NOW_S - 600, 600)),
+  [KCHAIN]: mkChain({ hourly: [hourlyRowAt(NOW_S - 7200, TIP_HEIGHT - 60), hourlyRowAt(NOW_S - 3600, TIP_HEIGHT - 30)] }),
+  [KBLOCKS]: mkBlocks([storedRow(NEWEST - 1, NOW_S - 45_180)], DAY_20),
+  [KDAYS]: mkDays([DAY_19]),
+  [KATTR]: mkAttr([attrRowOf('ocean', NEWEST - 1)]),
+  [KFEES]: mkFees([refRow(NEWEST - 1, 0)]),
+};
+const PART_OF = { [K10M]: 'coarse', [KCHAIN]: 'chain', [KBLOCKS]: 'blocks', [KDAYS]: 'blocks', [KATTR]: 'attr', [KFEES]: 'fees' };
+const everyPart = (o = {}) => runJob({ stubs: attrStubs({ [NEWEST]: 'support' }), seed: OLD, ...o });
+/** The same minute, with a store that answers `verb` at `key` with nothing but an error. */
+const oddAt = (verb, key) => everyPart({ routerOpts: { odd: (v, k) => (v === verb && k === key ? { error: 'ERR' } : undefined) } });
+const rowsIn = (blob) => (blob?.samples ?? blob?.hourly ?? blob?.rows)?.length;
+
+await runCase('O1 job · a store that answers {"error":"…"} with a 200: 500, and no record is begun over the old one', async (c) => {
+  const first = await oddAt('get', K1M);
+  c.eq([first.status, first.json], [500, { ok: false, error: 'store read failed' }], 'the 1-minute key: 500 "store read failed"');
+  c.eq([first.router.calls.length, first.router.attempts().length, first.stubs.rpcCalls.length + first.stubs.mempoolCalls + first.stubs.tipCalls], [1, 0, 0], 'the 1-minute key: that one read, no write and no node call');
+  for (const [key, part] of Object.entries(PART_OF)) {
+    const j = await oddAt('get', key);
+    c.eq([j.status, j.json?.error, j.json?.[part]], [500, 'store read failed', 'failed'], `${key}: 500 "store read failed", ${part}=failed`);
+    c.eq([j.router.gets(key).length, j.router.attempts(key).length, j.router.stored(key)], [1, 0, OLD[key]], `${key}: read once, not written, and left as it was`);
+    c.eq(rowsIn(j.router.stored(K1M)), 6, `${key}: the pool minute is still kept`);
+  }
+});
+
+await runCase('O2 job · {"result":null} is a key that does not exist: its record begins', async (c) => {
+  const all = await everyPart();
+  c.eq([all.status, keysOf(all.router.sets()).sort()], [200, Object.keys(OLD).sort()], 'the same minute with every record there writes all seven');
+  c.eq(Object.keys(OLD).map((key) => rowsIn(all.router.stored(key)) - rowsIn(OLD[key])), Array(7).fill(1), 'one row more in each');
+  for (const key of Object.keys(OLD)) {
+    const { [key]: _, ...others } = OLD;
+    const j = await everyPart({ seed: others });
+    c.eq([j.status, j.router.gets(key).length, rowsIn(j.router.stored(key))], [200, 1, 1], `${key}: 200, and a record of one row`);
+  }
+});
+
+await runCase('O3 job · a write that is answered {"error":"…"} with a 200 did not happen: 500, and the next run makes up for it', async (c) => {
+  for (const key of Object.keys(OLD)) {
+    const j = await oddAt('set', key);
+    c.eq([j.status, j.json?.error, j.router.attempts(key).length, j.router.stored(key)], [500, 'store write failed', 1, OLD[key]], `${key}: 500 "store write failed" after one attempt`);
+    const next = await everyPart({ nowMs: NOW_MS + 60_000, seed: carry(j) });
+    c.eq(next.router.stored(KDAYS)?.rows, [DAY_19, DAY_20], `${key}: after the next run the finished day is in its record`);
+    /* the attribution of a block is never made up for, whatever it failed on: the recorder's header says so */
+    const short = Object.keys(OLD).filter((k) => !(rowsIn(next.router.stored(k)) > rowsIn(OLD[k])));
+    c.eq([next.status, short], [200, key === KATTR ? [KATTR] : []], `${key}: and the other records have grown too`);
+  }
 });
 
 process.exit(R.finish());

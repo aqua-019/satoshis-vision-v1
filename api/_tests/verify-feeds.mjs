@@ -66,6 +66,15 @@ ok(Array.isArray(parseAtom('<feed></feed>', 5)) && parseAtom('<feed></feed>', 5)
 ok(parseAtom(fixture, 2).length === 2, 'parseAtom respects n (n=2 returns 2)');
 ok(parseAtom(fixture, 1).length === 1, 'parseAtom respects n (n=1 returns 1)');
 
+/* Only the first 2,000 characters of a post are looked at. */
+const titlesWhenLinkEndsAt = (end) => {
+  const [title, link] = ['<title>A</title>', '<link href="https://a.org/"'];
+  const post = title + 'x'.repeat(end - title.length - link.length) + link;
+  return parseAtom(`<feed><entry>${post}/></entry><entry><title>B</title><link href="https://b.org/"/></entry></feed>`, 5).map((i) => i.title).join();
+};
+ok(titlesWhenLinkEndsAt(2000) === 'A,B', 'a post whose link ends with its 2,000th character is read');
+ok(titlesWhenLinkEndsAt(2001) === 'B', 'one whose link ends with the 2,001st is not, and the next one is');
+
 /* ── parseRepoParam ────────────────────────────────────────────────── */
 
 ok(parseRepoParam('monero-project/monero') === 'monero-project/monero', 'parseRepoParam accepts owner/name');

@@ -14,8 +14,9 @@
  *
  *   api/cron/releases.js : <= 4 calls/run x 6 runs/hr (`*​/10 * * * *`) = <= 24 calls/hr
  *   api/cron/codebase.js : <= 4 calls/run x 1 run/hr  (`17 * * * *`)    = <=  4 calls/hr
+ *   api/cron/upgrade.js  : <= 16 calls/run x 1 run/hr (`52 * * * *`)    = <= 16 calls/hr
  *   ────────────────────────────────────────────────────────────────────────────────────
- *   Combined GitHub budget                                               <= 28 of 60 calls/hour
+ *   Combined GitHub budget                                               <= 44 of 60 calls/hour
  *
  * One run of this handler costs:
  *   Wave 1 (parallel):

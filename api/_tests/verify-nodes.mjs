@@ -777,8 +777,9 @@ try {
   /* U1 -17: 6 -> 7 for api/cron/codebase.js */
   /* XMRIRISH-20261221-20: 7 -> 8 for api/cron/record.js */
   /* XMRIRISH-20261222-33: 8 -> 9 for api/cron/poolclaims.js */
-  R.ok(Object.keys(functions).length === 9,
-    `vercel.json functions declares exactly 9 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
+  /* XMRIRISH-20261225-46: 9 -> 10 for api/cron/upgrade.js */
+  R.ok(Object.keys(functions).length === 10,
+    `vercel.json functions declares exactly 10 entries (found ${Object.keys(functions).length}: ${Object.keys(functions).join(', ') || 'none'})`);
   for (const key of Object.keys(functions)) {
     R.ok(existsSync(join(API_DIR, '..', key)),
       `vercel.json functions key "${key}" exists on disk (no stale keys)`);

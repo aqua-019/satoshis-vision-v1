@@ -121,6 +121,7 @@ function textRes(text, { ok = false, status = 503, headers = {} } = {}) {
 function createRouter({
   kv = createKvStore(),
   kvReadError = false,
+  kvAnswer = null, // what a read is answered with, by a 200, in place of the value
   kvWriteError = false,
   routes = [],
   forbidGithub = false,
@@ -150,6 +151,7 @@ function createRouter({
       if (kvReadError) {
         return textRes('kv read error', { ok: false, status: 500 });
       }
+      if (kvAnswer) return jsonRes(kvAnswer);
       const key = decodeURIComponent(u.slice(`${KV_URL}/get/`.length).split('?', 1)[0]);
       const result = kv.data.has(key) ? kv.data.get(key) : null;
       return jsonRes({ result });
@@ -725,6 +727,13 @@ R.group('§4 · Cron (/api/cron/codebase)');
   R.ok(
     resKvErr.statusCode === 500 && rKvErr.githubCalls === 0 && rKvErr.kv.writes === 0,
     'KV store read HTTP 500 -> 500 (0 GitHub calls, 0 writes)',
+  );
+
+  const rKvOdd = createRouter({ kvAnswer: { error: 'ERR' } });
+  const resKvOdd = await runCron({ router: rKvOdd });
+  R.ok(
+    resKvOdd.statusCode === 500 && resKvOdd.json?.error === 'store read failed' && rKvOdd.githubCalls === 0 && rKvOdd.kv.writes === 0,
+    'KV store answers {"error":"…"} with a 200 -> 500 store read failed (0 GitHub calls, 0 writes)',
   );
 
   // 2. Normal run (exactly 4 GitHub calls, GH_HEADERS, blob shape, log line)
