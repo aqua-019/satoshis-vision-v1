@@ -12,7 +12,10 @@ import { NodeProvenance, Provenance } from "@/design/provenance";
 import { Pin, Stage, useStage } from "@/stage";
 import { dotg, lin, useDrawing, type Draw } from "@/stage/draw";
 import { rng } from "@/stage/geo";
-import { bitcoins, pace, payouts, type Pay } from "./coins";
+import { TALL } from "@/stage/stills";
+import tall from "./before/tall.webp";
+import wide from "./before/wide.webp";
+import { MONERO_A_DAY, bitcoins, pace, payouts, type Pay } from "./coins";
 import { FACTS, READ, date, type Fact, type FactId } from "./facts";
 import { useSupply } from "./supply";
 
@@ -27,13 +30,14 @@ const nf = (n: number) => Math.round(n).toLocaleString("en-US");
 const million = (n: number, digits: number) => (n / 1e6).toFixed(digits) + " million";
 const rate = (h: number) => (h >= 1e9 ? `${(h / 1e9).toFixed(2)} GH/s` : `${(h / 1e6).toFixed(1)} MH/s`);
 
-/** The link of a fixed fact. */
+/** The link of a fixed fact. One of them stands on this site. */
 function Src({ of, children }: { of: FactId; children?: React.ReactNode }) {
-  const f: Fact = FACTS[of];
-  return <a href={f.href} target="_blank" rel="noopener noreferrer" data-fact={of}>{children ?? f.name} ↗</a>;
+  const { href, name }: Fact = FACTS[of];
+  if (href.startsWith("/")) return <a href={href} data-fact={of}>{children ?? name}</a>;
+  return <a href={href} target="_blank" rel="noopener noreferrer" data-fact={of}>{children ?? name} ↗</a>;
 }
 
-/** What the picture shows, in words: it is read out, and it is all that changes while only the still stands. */
+/** What the picture shows, in words, which are read out. */
 const SHOWN = [
   { name: "Tonight", says: "One house shows all it has. Of the other you see that somebody is home." },
   { name: "Where the coins were before", says: "Every house that these coins were in before, and the way from each to the next." },
@@ -42,12 +46,16 @@ const SHOWN = [
 function Dock() {
   const set = useStage(), [mode, setMode] = React.useState(0);
   return (
-    <div className="dock">
-      <div className="seg" role="group" aria-label="What is shown">
-        {SHOWN.map((s, i) => <button key={s.name} type="button" aria-pressed={mode === i} onClick={() => { setMode(i); set({ mode: i }); }}>{s.name}</button>)}
+    <>
+      {/* where nothing moves, the second one has a still as well. Where the canvas is, page.css does not show it, and so nobody fetches it */}
+      {mode ? <picture className="before"><source media={TALL} srcSet={tall} /><img loading="lazy" src={wide} alt="" /></picture> : null}
+      <div className="dock">
+        <div className="seg" role="group" aria-label="What is shown">
+          {SHOWN.map((s, i) => <button key={s.name} type="button" aria-pressed={mode === i} onClick={() => { setMode(i); set({ mode: i }); }}>{s.name}</button>)}
+        </div>
+        <span className="src" aria-live="polite">{SHOWN[mode].says}</span>
       </div>
-      <span className="src" aria-live="polite">{SHOWN[mode].says}</span>
-    </div>
+    </>
   );
 }
 
@@ -140,20 +148,20 @@ function Year({ year, btc, xmr }: Pay) {
 }
 
 function Guards({ today }: { today: number }) {
-  const pay = payouts(today), [{ btc, xmr }] = pay;
+  const pay = payouts(today), even = Math.abs(bitcoins(today).aDay / MONERO_A_DAY - 1) < 0.1;
   return (
     <section className="b">
       <div className="sh">
         <div>
           <h2 className="t">Who pays the guards <em>in 2060?</em></h2>
           <p>
-            One grain is {nf(GRAIN)} new coins in a year. {Math.abs(btc / xmr - 1) < 0.1 ? "Today both make nearly the same number." : "Today Monero makes more of them."} Bitcoin’s
+            One grain is {nf(GRAIN)} new coins in a year. {even ? "Today both make nearly the same number." : "Today Monero makes more of them."} Bitcoin’s
             half goes every four years, until fees alone have to pay the miners. Monero’s stays as it is.
           </p>
         </div>
         <span className="chip model">Model</span>
       </div>
-      <p className="key"><span>Bitcoin</span><span>Monero, {nf(xmr)} every year</span></p>
+      <p className="key"><span>Bitcoin</span><span>Monero, {nf(pay[0].xmr)} every year</span></p>
       <ol className="yrs" aria-label="New coins in a year">{pay.map((p) => <Year key={p.year} {...p} />)}</ol>
       <p className="src">
         Worked out from the two rules, <Src of="btcEnd">Bitcoin’s</Src> and <Src of="xmrEnd">Monero’s</Src>, for a year of 365 days. Where Bitcoin’s number is halved, the year shows
@@ -237,9 +245,9 @@ export default function Bitcoin() {
           <div data-side="btc">
             <h2 className="t">Where Bitcoin <em>is stronger</em></h2>
             <ul className="agst">
-              <li><b>It is everywhere</b><p>Monero is not: by some reports, 73 exchanges dropped it in {FACTS.dropped.day}. And buying a large amount of bitcoin moves the price less.</p><span className="src"><Src of="dropped" /></span></li>
+              <li><b>It is everywhere</b><p>Almost every exchange has it, and buying a large amount moves the price less. Monero is on fewer of them: by some reports, 73 dropped it in {FACTS.dropped.day}.</p><span className="src"><Src of="dropped">TRM Labs, on the 73</Src></span></li>
               <li><b>Anyone can add it up</b><p>All coins lie in the open, so counting them is a sum. Monero needs a proof for that.</p></li>
-              <li><b>It is lighter</b><p>A payment takes about a seventh of the space.</p><span className="src"><Src of="size">222 bytes against 1,533, with one input and two outputs</Src></span></li>
+              <li><b>It is lighter</b><p>A payment takes about a seventh of the space.</p><span className="src">222 bytes by the parts that <Src of="size" /> lists, against 1,533 in <Src of="sizeXmr" />. Each has one input and two outputs.</span></li>
             </ul>
           </div>
           <div data-side="xmr">

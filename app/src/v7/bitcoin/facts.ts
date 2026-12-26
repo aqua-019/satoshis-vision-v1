@@ -3,6 +3,8 @@
  * source that says so, and the page shows the link. What happened has the day on which it did, and what a
  * code or a site says has the day on which it was read.
  */
+import { R } from "../../../scripts/routes.mjs";
+
 export interface Fact { day: string; name: string; href: string }
 
 /** The day on which the sources were read. The static page has its numbers of this day. */
@@ -31,8 +33,9 @@ export const FACTS = {
   // a change that old versions live with, and one that all move to on one day
   taproot: { day: "2021-11-14", name: "The Block", href: "https://www.theblock.co/linked/124276/bitcoin-taproot-activated" },
   xmrMove: { day: "2022-08-13", name: "table of upgrades", href: MONERO + "#scheduled-softwarenetwork-upgrades" },
-  // one input and two outputs: 222 bytes on the disk, and 1,533 in Monero
+  // one input and two outputs: the parts that Optech lists are 222 bytes on the disk, with a signature of 71. In Monero it is a payment that anybody can open
   size: { day: READ, name: "Bitcoin Optech", href: "https://bitcoinops.org/en/tools/calc-size/" },
+  sizeXmr: { day: READ, name: "payment 08cef678… of block 3,836,454", href: R.LIVE_MEMPOOL + "?block=3836454" },
   // by "some reports", which TRM Labs cites
   dropped: { day: "2025", name: "TRM Labs", href: "https://www.trmlabs.com/resources/blog/monero-in-2025-persistent-use-and-emerging-network-layer-insights" },
 } satisfies Record<string, Fact>;

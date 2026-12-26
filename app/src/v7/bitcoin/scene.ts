@@ -198,7 +198,8 @@ export default (): Scene => ({
   glsl,
   build,
   state(v, a, set) {
-    a[0] += ((set.mode ?? 0) - a[0]) * (v.moving ? 0.06 : 1);
+    // the first picture has at once what was picked before it came
+    a[0] += ((set.mode ?? 0) - a[0]) * (v.moving && a[1] ? 0.06 : 1); a[1] = 1;
     const m = a[0];
     return {
       exp: 1.12, ap: 4, focus: 880, fog: [2300, 4600], bloom: 1.08,

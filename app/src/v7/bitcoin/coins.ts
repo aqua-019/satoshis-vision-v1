@@ -11,6 +11,7 @@ const DAY = 86_400_000, YEAR = 365, LAST = 2060;
 const ERA = 210_000 / 144;
 /** The fourth halving. Until then 210,000 times 50, 25, 12.5 and 6.25 had come, and 450 a day have come since. */
 const HALVED = Date.UTC(2024, 3, 20), THERE = 19_687_500, A_DAY = 450;
+export const MONERO_A_DAY = 0.3 * 1440;
 
 /** The bitcoins there are on a day, and how many come in a day then. */
 export function bitcoins(now: number): { there: number; aDay: number } {
@@ -21,12 +22,11 @@ export function bitcoins(now: number): { there: number; aDay: number } {
 
 export interface Pay { year: number; btc: number; xmr: number }
 
-/** New coins in a year: today, and after each halving of Bitcoin's until 2060. */
+/** New coins in a year: in this one, and until 2060 in each in which Bitcoin's are halved. Such a year has what is paid after that. */
 export function payouts(now: number): Pay[] {
-  const xmr = Math.round(0.3 * 1440 * YEAR), year = new Date(now).getUTCFullYear();
-  const out: Pay[] = [{ year, btc: bitcoins(now).aDay * YEAR, xmr }];
-  for (let y = 2028; y <= LAST; y += 4) if (y > year) out.push({ year: y, btc: (A_DAY * YEAR) / 2 ** ((y - 2024) / 4), xmr });
-  return out;
+  const year = new Date(now).getUTCFullYear(), years = [year];
+  for (let y = year + 1; y <= LAST; y++) if (y % 4 === 0) years.push(y);
+  return years.map((y) => ({ year: y, btc: (A_DAY * YEAR) / 2 ** Math.floor((y - 2024) / 4), xmr: MONERO_A_DAY * YEAR }));
 }
 
 /** What each of the last blocks took on average, "1:57", by the clocks of their miners. Null if there are too few of them. */
