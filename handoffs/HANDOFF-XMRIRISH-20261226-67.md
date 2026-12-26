@@ -271,11 +271,11 @@ Also give: the base commit · the list of D · every live figure with its feed �
 
 ### The list of D: what the old pages say and the new ones do not
 
-Read so: **wrong** = it does not hold, and what holds stands beside it. **Elsewhere** = the approved page of V7 that says it. **Left out** = the mockup leaves it out, and no page of V7 says it. What the new page still says is named as **kept**, so that nothing is skipped. "No source" = none here and none on the old page, so it does not ship.
+Read so: **wrong** = it does not hold, and what holds stands beside it. **Elsewhere** = the approved page of V7 that says it. **Left out** = the mockup leaves it out, and no page of V7 says it. What the new page still says is named as **kept**, so that nothing is skipped. "No source" = none here and none on the old page, so it does not ship. "A view" = no fact in it, and it is left out.
 
 The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overview `/monero` · Origin `/monero/origin` · Technology `/monero/tech` · Legality `/monero/legality` · Monero and Bitcoin `/monero/comparison` · Attacks `/monero/attacks` · Thesis `/monero/thesis` · Bottom line `/monero/bottomline` · Markets `/live/markets` · Market thesis `/live/markets/thesis` · Protocols `/future/protocol`. Each comes with its own handoff.
 
-**All three old pages:** the line `PRIVACY IS NOT OPTIONAL` beside the path is left out. The row of tabs is the menu now.
+**All three old pages:** the line `PRIVACY IS NOT OPTIONAL` beside the path is left out. The row of tabs is the menu now. The old titles are gone: those of the pages ("The Genesis of Privacy", "The Privacy Evolution Timeline", "Satoshi, in his own words"), of the ten chapters, of the five eras and of the events. The new ones are the mockup's, and the list below gives an event's new name where it differs.
 
 #### Journey, the head and ten chapters
 
@@ -286,27 +286,29 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | Buttons to the timeline and to the quotes | Kept, as pictures at the end |
 | 01 | "Before there was a price. Before there were exchanges. There was an idea …" | Left out. The first price is on the Timeline, 5 October 2009 |
 | | 31 October 2008, a paper of nine pages on a mailing list, hardly anybody notices, the banks are falling | Kept, stone 1 |
-| | "the worst financial crisis since the Great Depression" | Left out |
+| | "On Halloween night", "the worst financial crisis since the Great Depression" | Left out |
 | | The paper's title, "Bitcoin: A Peer-to-Peer Electronic Cash System" | Left out. The link "The nine pages" opens it |
 | | 3 January 2009, the first block with a headline of The Times | Kept, stone 2 |
 | | The hour of it, 18:15 UTC | Left out |
 | | The headline in full | Elsewhere: Quotes, 3 January 2009, with the note that these are not Satoshi's own words |
-| | "born not from greed, but from disgust at a system that privatized profits and socialized losses" | Left out, a reading and no fact |
+| | "A timestamp. A manifesto. Proof that Bitcoin was born not from greed, but from disgust at a system that privatized profits and socialized losses" | Left out, a reading and no fact |
 | | 12 January 2009, Hal Finney receives 10 BTC | Kept, stone 2. Block 170: Timeline |
 | | Finney "had worked on PGP, tweets simply: Running bitcoin." | Left out |
 | | 22 May 2010, 10,000 BTC for two pizzas | Elsewhere: Timeline |
-| | They were Papa John's, "the first real-world Bitcoin transaction", Bitcoin Pizza Day every year | Left out |
+| | They were Papa John's, "the first real-world Bitcoin transaction", Bitcoin Pizza Day every year and why it is kept | Left out |
 | | 12 December 2010, the last public message, then silence | Kept, stone 4 |
 | | "No farewell" | Wrong: the last emails came in April 2011. Now "a few emails", with the link to the last one |
 | | "roughly 1 million unmoved BTC" | Wrong as "unmoved": almost none has ever moved. The figure, about 1.1 million, stands behind the link "The coins" |
+| | "a protocol that would change the world" | A view |
 | | Pull quote on the central bank and the banks, 11 February 2009 | Elsewhere: Quotes, two of its cards of that day |
 | 02 | Satoshi knew that the privacy was incomplete and thought about it on the forum in August 2010 | Kept, stone 3 |
 | | Thread #174 "Not a suggestion", 10 to 13 August 2010 | Elsewhere: Timeline, 13 August 2010, and Quotes. Its number is left out |
-| | "A user named Red raised concerns about Bitcoin's completely public transaction history" | Left out |
+| | "A user named Red raised concerns about Bitcoin's completely public transaction history", "one of the most overlooked conversations in cryptocurrency history" | Left out, the second is a view |
 | | Satoshi described "the exact primitives that would become Monero's core privacy layer" | Wrong: he thought aloud and found no way to build it in, as stone 3 says. What Monero does of it stands in the notes on Quotes |
-| | Two pull quotes, on key blinding and on group signatures | Elsewhere: Quotes, 13 August 2010, word for word |
+| | Pull quote on group signatures | Elsewhere: Quotes, 13 August 2010, word for word |
+| | Pull quote on key blinding | Its first half is elsewhere: Quotes, 13 August 2010, word for word. Its second half is wrong as a quote: "others could not tell the blinded public keys belong to the owner of the original" is in no letter. The letter has "Others could not tell if a blinded key is related to the root key" |
 | | "who would finish the work?" | Kept in sense, stone 5: somebody "publishes the missing part" |
-| 03 | "privacy remains its Achilles heel" | Left out, a view |
+| 03 | "Through careful consensus it has evolved, though privacy remains its Achilles heel" | A view |
 | | SegWit, August 2017: signatures apart from the data, more room, the way to Lightning, and a quarrel that made Bitcoin Cash | Left out. Lightning alone is elsewhere: Monero and Bitcoin |
 | | Taproot, 14 November 2021: complicated payments look like simple ones, and sender, receiver and amount stay visible | Elsewhere: Timeline |
 | | Its block 709,632, Schnorr signatures, MAST, Tapscript | Left out |
@@ -321,8 +323,9 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | Monero is Esperanto for "coin" | Left out |
 | | "January 2017: Ring Confidential Transactions make hiding amounts mandatory" | Wrong: possible since January 2017, the rule since September. Stone 7 says both |
 | | "the first cryptocurrency where sender, receiver, and amount are all hidden by default" | Left out, no source for "the first" |
-| | Bulletproofs, October 2018, payments about 80% smaller | Kept, stone 8 |
+| | Bulletproofs, October 2018, payments about 80% smaller | Kept, stone 8. "cheaper": Timeline, "and so does its fee". "faster": left out |
 | | FCMP++: from rings of 16 to the whole chain, no date yet | Kept, stone 10, with the live start |
+| | "beyond probabilistic privacy toward provable untraceability" | Left out. What it does is elsewhere: Protocols, FCMP++ |
 | | "150M+ outputs" | Elsewhere: Protocols, FCMP++, live |
 | | The beta stressnet of May 2026 | Elsewhere: Timeline, 6 May 2026 |
 | | Cuprate | Elsewhere: Protocols, Cuprate |
@@ -331,7 +334,7 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | "One currency that cannot be traced" | Elsewhere: Bottom line, "Not by reading the chain", with the ways that do work |
 | | "Every single Monero transaction is private — by design, by default" | Elsewhere: Overview, "private for everyone, not only for those who ask". Wrong for the early years: cover is the rule since March 2016, hidden amounts since September 2017 (Timeline) |
 | 06 | "Same ethos. Different implementations. One chose transparency. One chose privacy." | Elsewhere: Monero and Bitcoin, "One shows everything. The other proves everything and shows nothing." |
-| | First block of each, supply of each (21 million, 0.6 a block without end) | Elsewhere: Monero and Bitcoin |
+| | First block of each, supply of each (21 million, 0.6 a block without end) | Elsewhere: Monero and Bitcoin. "first cryptocurrency": left out. "community fork": elsewhere, Origin |
 | | "last coin ~2140", "deflationary" | Left out |
 | | Who can read a payment, coins that can be refused for their past | Elsewhere: Monero and Bitcoin, and Overview |
 | | Mining: special machines against any processor | Elsewhere: Monero and Bitcoin. The name SHA-256 is left out |
@@ -346,8 +349,10 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | "6+ countries with trading bans" | Elsewhere: Legality, twenty-one places one by one |
 | | "10+ years running, zero proven exploits" | Wrong: a forged block split the chain in September 2014 (Timeline), and Attacks lists the others. The years: Timeline, live in days |
 | | "3 privacy layers: RingCT, Stealth, Dandelion++" | Elsewhere: Technology. Wrong as a count, the same page named four |
-| | "Delisted. Targeted by governments. Hunted by intelligence agencies … because Monero works" | Left out, a view |
-| | "The real reason … It's not about crime. It's about control" | Left out, a view. What it rests on is elsewhere, with sources: Thesis and Legality |
+| | "Delisted. Targeted by governments. Hunted by intelligence agencies … because Monero works" | A view |
+| | "Chain-analysis firms built a billion-dollar industry on it" | Left out, the figure has no source. That it is a business: Timeline, 2014 |
+| | "There is no transparent mode" | Elsewhere: Overview, "private for everyone, not only for those who ask" |
+| | "The modern financial system runs on one assumption: every transaction can be watched", "This is why regulators treat it differently", "It's not about crime. It's about control" | A view. What it rests on is elsewhere, with sources: Thesis and Legality |
 | 08 | The whole chapter on Wagyu: fees of 3 to 4% in truth, "$300K+" sold each day, four advantages of one company | Left out. No source for any figure, and V7 recommends no company |
 | 09 | "Not your keys, not your coins" | Left out as a saying. "Write its secret words on paper and tell nobody" is on the page |
 | | Bitcoin wallets: Coldcard, Trezor, Ledger, Keystone, Sparrow, Electrum, Bitcoin Core, and CoinJoin with Wasabi or JoinMarket | Left out |
@@ -355,94 +360,95 @@ The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overvie
 | | Monero CLI, monero.com, Cupcake, and that Feather has Tor built in | Left out |
 | | "Privacy is default. No mixing required" | Elsewhere: Overview |
 | | Haveno, atomic swaps | Elsewhere: Markets, "Get a little" leads there |
-| | LocalMonero, closed in 2024 | Elsewhere: Timeline, 7 November 2024 |
+| | Wagyu once more, "Exchange-level pricing, no KYC" | Left out, as in 08 |
+| | LocalMonero, closed in 2024, "alternatives emerging" | Elsewhere: Timeline, 7 November 2024. The ways that there are: Markets |
 | 10 | "Your Financial Privacy Is Not Negotiable", "Satoshi created Bitcoin to free money from institutional control … Monero finished what Satoshi started" | Left out, views |
 | | "The question isn't whether you need privacy today. It's whether you'll still have the option tomorrow." | Left out |
 | | Button to the bottom line | Left out, the page is in the menu under Monero |
 
 #### Timeline, its head and 49 events
 
-Head: "every pivotal moment in the evolution of financial privacy" is left out. "49 events, 18 years, 5 eras" is fifty events, a live number of years, and five eras with other names. The four kinds stay (Crossover is `Both`, Regulatory is `Rules`), and the old filter dimmed what the new one hides. Nine of the fifty are new and have no line here: `A forged block`, `No payment without cover`, `Japan`, `South Korea`, `Taproot`, `The donations are stolen`, `Kraken in Europe`, `LocalMonero closes`, `Eighteen blocks rewritten`.
+Head: "From Satoshi's genesis block to the regulatory storm — every pivotal moment in the evolution of financial privacy" is left out. "49 events, 18 years, 5 eras" is fifty events, a live number of years, and five eras with other names. The four kinds stay (Crossover is `Both`, Regulatory is `Rules`), and the old filter dimmed what the new one hides. Ten of the fifty are new and have no line here: `You are here`, `A forged block`, `No payment without cover`, `Japan`, `South Korea`, `Taproot`, `The donations are stolen`, `Kraken in Europe`, `LocalMonero closes`, `Eighteen blocks rewritten`.
 
-| Old day and title | Now | Of its words, not kept |
+| Old day and title | Now | Of its words, not kept, or changed |
 |---|---|---|
-| Oct 31, 2008 · Bitcoin Whitepaper Published | Same day | Section 10 on the limits of addresses and a new key for each payment: left out |
-| Jan 3, 2009 · Genesis Block Mined | Same day | "50 BTC permanently unspendable": left out |
-| Jan 12, 2009 · First Bitcoin Transaction | Same day | |
+| Oct 31, 2008 · Bitcoin Whitepaper Published | Same day | The title of the paper: see chapter 01 above. Section 10 on the limits of addresses and a new key for each payment: left out |
+| Jan 3, 2009 · Genesis Block Mined | Same day | "a philosophical statement": a view. "50 BTC permanently unspendable": left out |
+| Jan 12, 2009 · First Bitcoin Transaction | Same day | "cryptographer": left out |
 | Oct 5, 2009 · First BTC Price Established | Same day, as 1,309 bitcoins for a dollar | "$0.00076" is the same figure turned round |
 | May 22, 2010 · Bitcoin Pizza Day | Same day | "first commercial transaction", "becomes a medium of exchange": left out |
-| Jul 7–8, 2010 · Satoshi's Anonymity Thread (#82) | 25 Nov 2009, `How anonymous is it?` | The old day has no source. What Satoshi answered is told from his letter of 2009 |
-| Aug 10–13, 2010 · The 'Not a Suggestion' Thread (#174) | 13 Aug 2010 | "hiding amounts": wrong, in no letter. "the exact features that became Monero's core": wrong, see chapter 02 above |
-| Aug 15, 2010 · Value Overflow Bug | Same day | |
+| Jul 7–8, 2010 · Satoshi's Anonymity Thread (#82) | 25 Nov 2009, `How anonymous is it?` | The thread and its days are real, by the archive's own data: left out. "Satoshi acknowledges the limitations": wrong, his one post there is about a network cut in two. What he did answer is told from 25 Nov 2009 |
+| Aug 10–13, 2010 · The 'Not a Suggestion' Thread (#174) | 13 Aug 2010 | "hiding amounts": elsewhere, Quotes, 11 Aug 2010, "It doesn't know what transactions or amounts they belong to". "the exact features that became Monero's core": wrong, see chapter 02 above |
+| Aug 15, 2010 · Value Overflow Bug | Same day | "demonstrating both vulnerability and rapid response": a view |
 | Dec 5, 2010 · Satoshi's Last Public Post | Wrong, it is two posts: `The hornet's nest` on 11 Dec 2010 and `The last public post` on 12 Dec 2010 | That he found the open ledger unfit for WikiLeaks: wrong, he feared the attention |
 | Dec 12, 2010 · Satoshi's Last Known Activity | Same day, `The last public post` | "~1.1M BTC remains untouched": wrong, see chapter 01 above |
 | Apr 23, 2011 · Satoshi's Final Email | Same day | Gavin's name: left out |
-| June 2011 · WikiLeaks Accepts Bitcoin | 14 June 2011 | |
-| Jul 4, 2012 · Bytecoin Launches | Wrong: 12 March 2014. 2012 is what it says of itself | "~80% premined" is 82 of 100 |
-| Dec 12, 2012 · CryptoNote v1 Whitepaper | Same day | Rings and one-time addresses stand at version 2.0 |
+| June 2011 · WikiLeaks Accepts Bitcoin | 14 June 2011 | "validating censorship resistance": a view |
+| Jul 4, 2012 · Bytecoin Launches | Wrong: 12 March 2014. 2012 is what it says of itself | "~80% premined" is 82 of 100. "The first CryptoNote coin", with rings and one-time addresses: left out. "motivating a fair-launch alternative": elsewhere, Origin |
+| Dec 12, 2012 · CryptoNote v1 Whitepaper | Same day | Rings and one-time addresses stand at version 2.0. "criticizes Bitcoin's transparent ledger": left out |
 | Feb 2013 · Bitcoin Hits $1,000 | Wrong: 28 Nov 2013 | "drawing investors and regulators": left out |
-| March 2013 · CryptoNote v2 Whitepaper | Wrong: 17 Oct 2013 | |
+| March 2013 · CryptoNote v2 Whitepaper | Wrong: 17 Oct 2013 | "formalizes unlinkability and untraceability": left out |
 | Oct 2013 · Silk Road Shut Down | 2 Oct 2013 | "FBI seizes 144,000 BTC": left out |
-| 2013 – 2014 · Chain Analysis Firms Founded | 2014, `Tracing becomes a business` | Elliptic (2013) and "dozens of agencies": left out |
+| 2013 – 2014 · Chain Analysis Firms Founded | 2014, `Tracing becomes a business` | Elliptic (2013) and "dozens of agencies": left out. "a surveillance tool": a view |
 | Feb 2014 · Mt. Gox Collapse | 28 Feb 2014 | "Accelerates self-custody": left out |
-| Apr 18, 2014 · Monero (BitMonero) Launched | Same day | "privacy mandatory and default from day one": wrong, cover is the rule since 22 March 2016 |
+| Apr 18, 2014 · Monero (BitMonero) Launched | Same day | "A community fork of Bytecoin without the premine": elsewhere, Origin, "They take the open code with them … with nothing mined in advance". "Ring signatures and stealth addresses from day one": left out. "privacy mandatory and default": wrong for the first years, cover is the rule since 22 March 2016 |
 | Sept 2014 · Monero Community Takeover | Wrong: 23 April 2014 | "decentralized, community-driven": elsewhere, Origin, who decides |
-| Jan 10, 2017 · RingCT Activated | Wrong: 5 Jan 2017 | "Completes the trifecta": from September on, and the page says so |
-| May 2017 · WannaCry Ransomware | 12 May 2017 | |
-| March 2018 · Bulletproofs Implemented | Wrong: 18 Oct 2018 | |
-| Sept 2018 · Sub-address System | Left out | Wrong month, too: they came with version 0.12 on 29 March 2018 (getmonero.org) |
-| Nov 2019 · RandomX Activated | 30 Nov 2019 | |
+| Jan 10, 2017 · RingCT Activated | Wrong: 5 Jan 2017 | "Pedersen commitments": left out, see chapter 05 above. "Completes the trifecta": from September on, and the page says so |
+| May 2017 · WannaCry Ransomware | 12 May 2017 | "a real-world consequence of Bitcoin's traceability": a view |
+| March 2018 · Bulletproofs Implemented | Wrong: 18 Oct 2018 | "Privacy and scalability prove compatible": a view |
+| Sept 2018 · Sub-address System | Left out | "Unlimited unique receiving addresses from one wallet": on no page of V7. Wrong month, too: they came with version 0.12 on 29 March 2018 (getmonero.org) |
+| Nov 2019 · RandomX Activated | 30 Nov 2019 | "preserving decentralization": a view |
 | Jul 2020 · CipherTrace Claims Partial Tracing | 31 Aug 2020 | The contract with the DHS: left out |
-| Sept 2020 · IRS Offers $625K Bounty | 30 Sept 2020 | "22 companies apply", the two names: left out. "effectively unclaimed": wrong, two companies were hired |
-| Oct 2020 · CLSAG Signatures | 17 Oct 2020 | "25% smaller, ~20% faster": left out, now "smaller and faster to check" |
+| Sept 2020 · IRS Offers $625K Bounty | 30 Sept 2020 | "22 companies apply", the two names: left out. "validates Monero's privacy": a view. "effectively unclaimed": wrong, two companies were hired |
+| Oct 2020 · CLSAG Signatures | 17 Oct 2020 | "25% smaller, ~20% faster" and the name MLSAG: left out, now "smaller and faster to check" |
 | Nov 2020 · Chainalysis Wins IRS Contract | The same event as 30 Sept 2020 | "$22M": no source. The leaked training: elsewhere, Attacks |
-| Apr 2021 · Coinbase Refuses to List XMR | Left out | No source |
-| 2021 – 2022 · Exchange Delisting Wave (Bittrex, Huobi) | Left out | No source. Single exchanges with their day: Timeline, Legality, Markets |
+| Apr 2021 · Coinbase Refuses to List XMR | Left out | No source. "A turning point": a view |
+| 2021 – 2022 · Exchange Delisting Wave (Bittrex, Huobi) | Left out | No source, also for "the shift toward DEXs and P2P". Single exchanges with their day: Timeline, Legality, Markets |
 | Aug 2022 · Tail Emission Begins | Wrong: 9 June 2022 | "Unlike Bitcoin's": elsewhere, Monero and Bitcoin |
 | Dec 2022 · EU MiCA Regulation Passed | Wrong: in force since 29 June 2023 | What it means for exchanges: elsewhere, Legality |
-| Jul 2023 · View Tags Implemented | Wrong: 13 Aug 2022, with `A ring of 16` | "~40% faster sync": left out, now 255 of 256 outputs skipped |
+| Jul 2023 · View Tags Implemented | Wrong: 13 Aug 2022, with `A ring of 16` | "~40% faster sync", "no privacy trade-off": left out, now 255 of 256 outputs skipped |
 | Jan 2024 · EU Bans Anonymous Crypto >€1000 | Left out | Wrong as a day: the rule for companies holds from 10 July 2027. Elsewhere: Legality, Market thesis. The limit of €1,000 has no source |
-| May 2024 · Binance Delists Monero | Wrong: 20 Feb 2024 | |
-| June 2024 · Dubai DFSA Bans Privacy Tokens | Wrong: 12 Jan 2026 | |
-| Nov 2024 · Zcash Governance Crisis | Left out | No source |
-| Jan 2025 · XMR Hits ~$800 ATH | Wrong: 14 Jan 2026, $797.73 | "73 delistings correlate with a +195% price increase": no source |
-| 2024 – 2025 · 73 Exchanges Delist XMR | Left out here | Elsewhere: Thesis, Markets, as the count of 2025 |
+| May 2024 · Binance Delists Monero | Wrong: 20 Feb 2024 | "independence from CEXes demonstrated": a view |
+| June 2024 · Dubai DFSA Bans Privacy Tokens | Wrong: 12 Jan 2026 | "Dubai's crypto-friendly stance", "a growing global regulatory consensus": views |
+| Nov 2024 · Zcash Governance Crisis | Left out | No source. "the most reliable privacy cryptocurrency": a view |
+| Jan 2025 · XMR Hits ~$800 ATH | Wrong: 14 Jan 2026, $797.73 | "Surging demand despite delistings": a view. "73 delistings correlate with a +195% price increase": no source |
+| 2024 – 2025 · 73 Exchanges Delist XMR | Left out here | Elsewhere: Thesis, Markets, as the count of 2025, and Thesis, "people kept using it". "P2P, atomic swaps and DEXs absorb volume": no source. "No company to sue, no CEO to arrest": elsewhere in sense, Origin, "There is no company" |
 | Mar–Apr 2024 · FCMP++ Proposal Published | 27 April 2024, `FCMP++ is explained` | kayabaNerve (Luke Parker) as its author: left out |
-| Oct 3, 2025 · FCMP++ Alpha Stressnet Launches | Same day | Block 2,847,330, versions 1 to 1.6, "5× proof speedup", the audit by Veridise: left out. What was audited: elsewhere, Protocols, FCMP++ |
+| Oct 3, 2025 · FCMP++ Alpha Stressnet Launches | Same day | Block 2,847,330, versions 1 to 1.6 and what each brought ("CARROT addressing, RAM optimizations, and a 5× proof speedup"), the audit by Veridise: left out. Carrot: elsewhere, Protocols, Carrot. What was audited: elsewhere, Protocols, FCMP++ |
 | Jan 2026 · EU DAC8 Directive Activates | 1 Jan 2026 | "the most comprehensive surveillance framework yet": left out, a view |
-| 2026 · CLARITY Act & GENIUS Act | Wrong for CLARITY: it failed on 15 Sept 2026 | GENIUS and the form 1099-DA: elsewhere, Thesis |
-| May 6, 2026 · FCMP++ Beta Stressnet Launches | Same day | Which wallets were tried on it: left out |
-| 2026 · Cuprate Rust Node | Left out here | Elsewhere: Protocols, Cuprate |
-| 2026 · Seraphis & Jamtis in Beta | Left out here | Wrong: Seraphis is no longer on its way, two parts of it live on. Elsewhere: Protocols, Seraphis and Jamtis |
+| 2026 · CLARITY Act & GENIUS Act | Wrong for CLARITY: it failed on 15 Sept 2026 | GENIUS and the form 1099-DA: elsewhere, Thesis. "a comprehensive surveillance framework — and driving demand for privacy alternatives": a view |
+| May 6, 2026 · FCMP++ Beta Stressnet Launches | Same day | "Final scaling parameters", and which wallets were tried on it: left out |
+| 2026 · Cuprate Rust Node | Left out here | A second node, written apart and in Rust: elsewhere, Protocols, Cuprate. That one bug then cannot stop all nodes, and that Rust's memory safety leaves less to attack: left out |
+| 2026 · Seraphis & Jamtis in Beta | Left out here | Wrong: Seraphis is no longer on its way, two parts of it live on. Elsewhere: Protocols, Seraphis and Jamtis, with its levels of access. "forward secrecy": left out |
 | No date set · FCMP++ Mainnet Hard Fork | `Next`, live | "150M+" and why it needs new addresses: elsewhere, Protocols, FCMP++ |
 
 #### Quotes, 31 of the old page
 
-The new page shows the words that carry a quote, and its link opens the whole letter. So the rest of each sentence is one click away. The six groups and the mark `★ KEY` are four drawers now. Kept with the same day: 17. Kept with another day, or a more exact one: 11. Out: 3.
+The new page shows the words that carry a quote, and its link opens the whole letter. So the rest of each sentence is one click away, as far as it was Satoshi's. In four of the old quotes a part was not, and their rows say so (compared with the 582 posts and emails in the archive's own data). The six groups and the mark `★ KEY` are four drawers now. Kept with the same day: 17. Kept with another day, or a more exact one: 11. Out: 3.
 
-The head: "Complete archive" is wrong, the archive has 581 messages until 13 December 2010, as the page says now. "weighted toward the privacy discussions that predicted Monero's core design" is left out.
+The head: "Complete archive" is wrong, the archive has 581 messages until 13 December 2010, as the page says now. "weighted toward the privacy discussions that predicted Monero's core design" is left out, a view.
 
 | The old quote begins | Old day | Now |
 |---|---|---|
-| What we need is a way to generate additional blinded variations | August 11, 2010 | Wrong day: 13 Aug 2010 |
+| What we need is a way to generate additional blinded variations | August 11, 2010 | Wrong day: 13 Aug 2010. Wrong words after the first sentence: "The blinded variations would have the same properties as a public key and could be used to receive payments. Others could not tell the blinded public keys belong to the owner of the original public key" is in no letter |
 | With group signatures, it is possible for something to be signed | August 11, 2010 | Wrong day: 13 Aug 2010 |
-| The network would track a bunch of independent outpoints | August 11, 2010 | Same |
-| It's hard to think of how to apply zero-knowledge-proofs | August 10, 2010 | Wrong day: 11 Aug 2010 |
+| The network would track a bunch of independent outpoints | August 11, 2010 | Same day. Its last sentence is wrong: "A private key could have a counter so you can derive any number of random variations of the public key" is in no letter |
+| It's hard to think of how to apply zero-knowledge-proofs | August 10, 2010 | Wrong day: 11 Aug 2010. Its end was changed: the letter has "which seems to require knowing about all and checking that the something isn't included" |
 | If we have to hide transaction amounts | August 13, 2010 | Out: in no archive |
-| For privacy, it's best to use new addresses | July 8, 2010 | Out: in no archive |
+| For privacy, it's best to use new addresses | July 8, 2010 | Out: in no archive. What he did write stands in his letter of 25 Nov 2009: "For greater privacy, it's best to use bitcoin addresses only once" |
 | The possibility of a pseudo-anonymous currency | July 8, 2010 | Out: in no archive |
 | The root problem with conventional currency | February 11, 2009 | Same |
 | With e-currency based on cryptographic proof | February 11, 2009 | Same |
 | A lot of people automatically dismiss e-currency | February 11, 2009 | Wrong day: 15 Feb 2009 |
 | If you don't believe me or don't get it | July 29, 2010 | Same |
 | It's very attractive to the libertarian viewpoint | November 2008, "Email to Hal Finney" | 14 Nov 2008, on the mailing list |
-| I am not Dorian Nakamoto. | March 7, 2014 | Same day, with the note that nobody knows who wrote it |
+| I am not Dorian Nakamoto. | March 7, 2014, "after 5 years of silence" | Same day, with the note that nobody knows who wrote it. The five years: left out |
 | The Times 03/Jan/2009 Chancellor on brink | January 3, 2009 | Same day, with the note that it is a headline |
 | We have proposed a system for electronic transactions | October 31, 2008 | Same |
 | The nature of Bitcoin is such that once version 0.1 was released | June 17, 2010 | Same |
 | As long as a majority of CPU power is controlled by nodes | October 31, 2008 | Same |
 | The Bitcoin network might actually reduce spam | November 14, 2008 | Wrong day: 3 Nov 2008 |
-| SHA-256 is very strong | June 14, 2010 | Same |
+| SHA-256 is very strong | June 14, 2010 | Same day. Its second sentence was changed: the letter has "It's not like the incremental step from MD5 to SHA1" |
 | I'm sure that in 20 years | February 14, 2010 | Same |
 | Banks must be trusted to hold our money | February 11, 2009 | Same |
 | Lost coins only make everyone else's coins worth slightly more | June 21, 2010 | Same |
