@@ -238,7 +238,7 @@ const INTERACTIONS = {
    * now ONE interaction, not two. It is not comparable to a pre-v6.1.6 figure. */
   [RT.HOME]: ['.nav-kbd'],
   [RT.LIVE_MEMPOOL]: ['.mm-find input', '.mm-find button[type="submit"]'],
-  [RT.LIVE_MARKETS]: ['button.proto-btn[aria-pressed]'],
+  [RT.LIVE_MARKETS]: ['.p-markets .seg button[aria-pressed]'],
   [RT.FUTURE]: ['.u-ctl > button'], // the model's Pause
 };
 

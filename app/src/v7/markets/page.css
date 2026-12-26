@@ -1,0 +1,114 @@
+@layer frame, page;
+
+@layer page {
+.p-markets { --hue: #FFAA5C; --hue2: #FFE3C4; }
+/* until the fonts are there others stand in, and what is below must not move: the title has its three lines
+   in every face, and the words under it have a fixed room */
+.p-markets h1.t { margin-top: 24px; white-space: nowrap; }
+.p-markets h1.t em { display: block; }
+.p-markets .lede { margin-top: 18px; max-width: 29ch; height: 3em; }
+.p-markets .up { color: #8CFFB8; }
+.p-markets .dn { color: #FF9AAA; }
+.p-markets .warn { color: #FFD25E; }
+
+/* a ridge may come to stand behind the words, in any range and at any hour: they bring a ground without an edge */
+.p-markets :is(.lede, .quote span, .ktag) { background: rgba(5, 5, 6, var(--on, .5)); box-shadow: 0 0 10px 6px rgba(5, 5, 6, var(--on, .5)); border-radius: 6px; }
+.p-markets .quote { margin-top: 26px; }
+.p-markets .quote b { display: block; font: 500 58px/1 var(--sans); letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.p-markets .quote span { --on: .66; display: block; width: fit-content; margin-top: 9px; font: 500 14px/1.3 var(--mono); color: var(--mut); }
+.p-markets .quote i, .p-markets .ktag i { font-style: normal; }
+/* the names of the ridges stand where the still has them, until the page puts them */
+.p-markets .tags { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+.p-markets .ktag { --on: .8; position: absolute; left: calc(50cqw + 12px + var(--x) * max(100cqw, 177.78cqh)); top: calc(50cqh + var(--y) * max(100cqh, 56.25cqw)); margin-top: -9px; white-space: nowrap; font: 500 13px/1.35 var(--mono); color: var(--tx); pointer-events: none; }
+.p-markets .ktag i { margin-left: 8px; }
+/* the picture grows with the height of the stage, and so the summit moves: the card keeps to its left.
+   470px at 1440 by 900, as in the mockup */
+.p-markets .ath { right: calc(50% + 86px - .415 * var(--stage)); top: 22px; width: 262px; --pin: #FFE3C4; }
+/* the site's notice that a feed is down lies over the top of the page */
+.p-markets:is(.degraded-banner ~ * *) .ath { top: calc(var(--degraded-h, 44px) + 8px); }
+/* three of the five stretches do not reach the highest summit */
+.p-markets .ath[data-off] { visibility: hidden; }
+.p-markets .stretch { left: 28px; bottom: 104px; }
+.p-markets .prov-from { text-transform: none; letter-spacing: .02em; }
+.p-markets .prov-from a { text-decoration-color: var(--line2); text-underline-offset: 3px; }
+
+.p-markets .now { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.p-markets .now li { padding: 26px 18px 26px 0; }
+.p-markets .now li + li { padding-left: 18px; border-left: 1px solid var(--line); }
+.p-markets .now .m { color: var(--low); }
+.p-markets .now b { display: block; font: 500 27px/1.15 var(--sans); letter-spacing: -.025em; margin-top: 7px; font-variant-numeric: tabular-nums; }
+.p-markets .now p { font-size: 14px; color: var(--low); margin-top: 2px; }
+
+/* as narrow as the hidden box around it: at its own width it would stand out of a narrow phone */
+.p-markets [data-stretches] { table-layout: fixed; width: 100%; white-space: normal; }
+
+.p-markets .cv { position: relative; width: 100%; }
+.p-markets .cv canvas { display: block; }
+.p-markets .cand { height: 430px; cursor: crosshair; touch-action: pan-y; }
+.p-markets .btc { height: 406px; }
+.p-markets .race { height: 472px; }
+.p-markets .jarless { height: 340px; }
+.p-markets .quiet { position: absolute; inset: 0; display: grid; place-content: center; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.p-markets .old { color: #FFD25E; margin-top: 14px; }
+.p-markets .cv .old { position: absolute; right: 0; top: 0; z-index: 1; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--bg); }
+
+.p-markets .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-markets .two2.rev { grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr); }
+.p-markets .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-markets .lead a { text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.p-markets .big { font: 500 60px/1 var(--sans); letter-spacing: -.03em; margin: 26px 0 0; font-variant-numeric: tabular-nums; }
+
+.p-markets .pg { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 44px; align-items: center; }
+.p-markets .rank { list-style: none; margin: 0; padding: 0; }
+.p-markets .rank li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.p-markets .rank i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 12px var(--c); }
+.p-markets .rank b { font-weight: 500; }
+.p-markets .rank b small { font: 500 12px/1 var(--mono); color: var(--low); margin-left: 8px; }
+.p-markets .rank .num { font-size: 14px; }
+
+.p-markets .jars { list-style: none; margin: 0; padding: 0; display: flex; gap: 24px; }
+.p-markets .jars li { flex: var(--w) 1 0; min-width: 0; }
+.p-markets .jar { height: 264px; margin-bottom: 14px; }
+.p-markets .jars b { display: block; font: 500 17px/1.2 var(--sans); white-space: nowrap; }
+.p-markets .jars .num { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: var(--mut); }
+.p-markets .jars .num.low { color: var(--low); }
+.p-markets .rest { margin-top: 22px; }
+
+.p-markets .shut { list-style: none; margin: 0; padding: 0; }
+.p-markets .shut li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 18px; align-items: baseline; padding: 17px 0; border-top: 1px solid var(--line); }
+.p-markets .shut li:last-child { border-bottom: 1px solid var(--line); }
+.p-markets .shut .num { font-size: 14px; color: #FF9AAA; }
+.p-markets .shut b { font: italic 500 28px/1 var(--voice); }
+.p-markets .shut p { color: var(--mut); font-size: 15px; }
+.p-markets .shut a, .p-markets .dir a { text-decoration-line: underline; text-decoration-thickness: 1px; text-decoration-color: var(--line2); text-underline-offset: 4px; }
+.p-markets .shut a:hover, .p-markets .dir a:hover, .p-markets .lead a:hover { text-decoration-color: var(--hue); }
+
+.p-markets .tw { overflow-x: auto; }
+.p-markets .dir { width: 100%; border-collapse: collapse; }
+.p-markets .dir thead th { font: 500 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; color: var(--low); padding: 0 16px 10px 0; }
+.p-markets .dir tbody :is(th, td) { padding: 12px 16px 12px 0; border-top: 1px solid var(--line); text-align: left; font-size: 15px; font-weight: 400; color: var(--mut); }
+.p-markets .dir tbody th { font: italic 500 23px/1.2 var(--voice); white-space: nowrap; color: var(--tx); }
+.p-markets .dir em { font-style: normal; }
+.p-markets .end { margin-top: 60px; }
+
+/* a tall window has the tall still, and there only the page knows the places */
+@media (max-aspect-ratio: 1/1) { .p-markets .ktag:not([style*="left"]) { visibility: hidden; } }
+@media (max-width: 900px) {
+  .p-markets .lede { max-width: none; height: auto; min-height: 3em; }
+  .p-markets .ktag { display: none; }
+  .p-markets .ath[data-off] { visibility: visible; opacity: 1; }
+  .p-markets .seg { flex-wrap: wrap; }
+  .p-markets :is(.two2, .two2.rev, .pg) { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-markets .rev > .cv { order: 2; }
+  .p-markets .pg { gap: 20px; }
+  .p-markets .rank { min-height: 276px; }
+  .p-markets .now { grid-template-columns: 1fr 1fr; }
+  .p-markets .now li, .p-markets .now li + li { padding: 16px 12px 16px 0; border-left: 0; border-top: 1px solid var(--line); }
+  .p-markets .cand, .p-markets .btc, .p-markets .race { height: 320px; }
+  .p-markets .jars { flex-wrap: wrap; gap: 26px 18px; }
+  .p-markets .jars li { flex: 1 1 calc(25% - 18px); min-width: 130px; }
+  .p-markets .shut li { grid-template-columns: 104px minmax(0, 1fr); }
+  .p-markets .shut p { grid-column: 2; }
+  .p-markets .dir { min-width: 640px; }
+}
+}

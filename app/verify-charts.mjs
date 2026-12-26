@@ -138,7 +138,8 @@ const newPage = async (opts = {}) => {
 };
 
 /* ── 1 · gradient uniqueness ───────────────────────────────────────── */
-for (const path of ['/live/markets', '/live/network', '/']) {
+// without /live/markets, whose page in src/v7 has no gradient and no chart in SVG
+for (const path of ['/live/network', '/']) {
   const p = await newPage();
   await p.goto(base + path, { waitUntil: 'load' });
   // v6.1.8 PRECONDITION — Home only. A gradient/id census taken through the

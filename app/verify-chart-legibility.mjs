@@ -36,8 +36,8 @@ const PASSES = [
   { name: '1440', width: 1440, height: 900, floor: 12 }, // 11 until XMRIRISH-20261225-51
 ];
 
+// /live/markets is not here any more: it draws on canvas, and its own gate looks at the words there (verify-markets-dom, 6)
 const ROUTES = [
-  '/live/markets',
   '/live/markets/thesis',
   '/live/network',
   '/monero/tech',
