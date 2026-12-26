@@ -333,6 +333,102 @@ Of Sources, 11,549 bytes come after the first picture: the twelve numbers and al
 - The table has the twelve addresses that this page asks, and says "this page". The mockup had seven, one of which only the Markets page asks.
 - The numbers of the changes lead to GitHub, and a line over the list says when it was read there. Room is kept for the list, so that nothing moves when it comes.
 
+### The gates
+
+Each fault was planted in a copy of the built site. Each check that is new or was changed has been red at least once this way.
+
+**`verify-p-mission`, new, 41 checks**
+
+| Red are | when |
+|---|---|
+| words, count, scale and figures of the static file | six of them are changed |
+| the count's link, the three days with their links | the count leads elsewhere, a day has no year, a fact has no link |
+| the two fields of dots | a dot has a wrong colour, the empty field has dots, a field has no name |
+| no other clover answers | others do |
+| it answers as far as its leaves | it answers less far |
+| found by pointer, by touch, by keyboard, and the button knows | a press does nothing · the button only ever shows · it is out of the way of the Tab key |
+| nothing gives it away at first | it is found at the start |
+| its light goes on where the page looks | the page looks beside its place |
+| one box that is read out, no error | the box is made anew, the page has an error |
+| the button puts a ring round it | the ring stands beside the clover |
+| every word stays when the script of the lower part is lost | nothing is kept |
+
+**`verify-p-sources`, new, 83 checks**
+
+| Red are | when |
+|---|---|
+| dashes, names, figures and the one fixed fact of the static file | one figure, one name, one number more and one link are changed |
+| the weight of a payment, the times that the server keeps an answer, the rhythms of the jobs | each is another in the source that it is compared with |
+| every word stays when the script for the numbers is lost | nothing is kept |
+| all twelve numbers with one answer, and all eleven with another | one keeps the mockup's value · the first block is not counted |
+| the words for one, for none and for a block instead of a day · the number of nodes · the price in the three states | they are typed for many |
+| a fee reads well when it is small and when it is large | a small one reads as nothing |
+| the answers of the gate differ in every number | one is alike |
+| each of the six ends breaks its own numbers and no other, from the start and later | six numbers hang on one feed too many |
+| the card, the list and the words that are read out say what broke, since when and what is shown | what they say is vague · the break is not read out |
+| an answer with nothing in it, an old answer | each counts as a good one |
+| the button goes through all twelve | it leaves out every second one |
+| no number and no name lies under anything else, at four widths | one lies under something |
+| by keyboard, by touch | the numbers have no place for the Tab key · they are too low for a finger |
+| the picture follows, and a broken thread goes dark | the picture hears nothing |
+| trips, names, rhythms and grains, in the file and on the running page | the count is typed, a job has no name, grains are missing |
+| a job more is a row more | a job of one weekday counts for every day |
+| the table: addresses, times, a dash for the failed one, where it was measured | one address is missing, the times are typed, the failed one has a time |
+| no error | the console has one |
+
+A real build of a copy with one job more in `vercel.json` (every 30 minutes) says 2,064 trips and has a row more.
+
+**`verify-releases-dom`, follows the new list, 21 checks**
+
+| Red are | when |
+|---|---|
+| title, days, links that tell GitHub nothing | the title is another, a change has no day, a link tells where it comes from |
+| the newest six, in the order of the answer, and no commits | they are sorted by day · commits are among them |
+| the time over the list is that of the data | it is that of the answer |
+| empty, failed and foreign answers, each with its own words, and nothing of a foreign one | an empty one reads as "no changes" · nothing is said · a foreign one is told like none · it is shown |
+| the header names a release, and its link leads to the list | it names a change · it leads to the top of the page |
+| 390 px, reduced motion, nothing moves when the list comes | too small and too wide · something moves · no room is kept |
+
+Gone with its subject: the counts in the header line and the archive of five · the seam between two ways of counting versions · the commits as a second tier · the scroll box with its cap · the texts of the changes with their marks for a cut · "rev 1" and "Checked … ago", whose place the time over the list has taken · the words "deployment issue" and the address in the notices.
+
+**`verify-site`, follows the new Mission page, 50 checks**
+
+| Red are | when |
+|---|---|
+| eight sentences in the static file, no canvas in it | they are gone, it has one |
+| reduced motion: the still, no canvas, no engine, no scene, every word, nothing moves | the wish is not heard · the still does not load · an endless animation, SMIL and a hidden promise |
+| the layout shift | the title breaks anew when the letters come |
+| six promises, each with what proves it | five · another connect-src, another Referrer-Policy, twelve fonts, a test and a script that do not exist, `/about/site` not in `verify-origins`, "captcha" in the source |
+| the three ways to support, no total, no request elsewhere, their words | another address, a link that tells, "$5,000", a picture from elsewhere, no words |
+| the operator's slot | none · a state "maybe", above the ways, a second address in the source · a pending one that is a link, a handle in the source |
+| 390 px | too wide, text in a drawing, hidden sections |
+| the order, the sentences over the promises | two sections change places, the sentences stand below |
+| the ways ask and do not nag | one follows the reader, stands in a dialog, has a number, is bigger · one is a button |
+
+Gone with its subject: §2 to §4, the overlay with its clover (the meadow is judged by `verify-stage` and `verify-p-mission`) · §9, the list of all pages · in §7 the paths of files that the old promises named, for the new ones name six proofs · in §12 support as second and the list as last section, and one way that is bigger than the others, for the mockup has three alike.
+
+**`verify-terms`, 87 checks, none lost**
+
+| Red are | when |
+|---|---|
+| the clauses are text | a picture stands in a clause, the file has a canvas |
+| fourteen fonts | there is one more |
+| §7, wording, order, numbers, anchors, plain sentences, the day | one word of clause 9 is another |
+| the ten controls of §7 | the check of the wording is blind |
+| §8, without scripts: the anchor, folding | the anchor leads elsewhere, clause 3 stands open, the navigation is pushed out |
+| §9, from another page | the anchor leads nowhere |
+
+One check has another subject: "no picture on the page" is "no picture in the clauses", because the stage has one.
+
+**`verify-origins`, part 3 is new**
+
+| Red are | when |
+|---|---|
+| nothing goes elsewhere, the number of pages | a picture from elsewhere on one page, 26 pages in the file |
+| each kind within a tenth | 200 instead of 236 |
+| all of them within a tenth | each is just within, all together are not |
+| each request is of a known kind, every picture moves | a film on a page, a scene that never comes |
+
 ### Verify skill
 
 - `/about/terms`, 1,760, 1,440, 768 and 390, classic: the safe stands open, the moth flies, text and picture as in the mockup, nothing in the console. Indigo and phosphor at 1,440: inks change, the picture stays.
