@@ -4,6 +4,7 @@ import { StaticRouter } from "react-router-dom/server";
 import { App } from "./App";
 import { MONERO_TABS } from "./pages/monero/tabs";
 import { EDU_TABS } from "./pages/_education/tabs";
+import { readRecord } from "./tree/record";
 
 /**
  * Bookmarkable `/monero/:tab` and `/learn/:tab` sub-routes exported from the
@@ -45,6 +46,11 @@ export const SUB_TAB_ROUTES = [
  * this regex drifting apart is precisely how the gap opened.
  */
 export const SUSPENDED_RE = /loading(\s+[a-z]+)?[….]|does not support Suspense/i;
+
+/** The record of the Tree, as it will be served. Throws on a file that breaks its check, which stops the build. */
+export function provideRecord(text: string): void {
+  readRecord(JSON.parse(text));
+}
 
 export async function render(url: string, passes = 8): Promise<string> {
   let html = "";

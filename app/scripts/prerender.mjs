@@ -106,7 +106,16 @@ console.error = (first, ...rest) => {
 // two used to be separate literals, and they drifted by exactly one space —
 // which is how /simulate shipped an empty #root for an unknown number of
 // builds. One pattern, one place, both consumers.
-const { render, SUSPENDED_RE, SUB_TAB_ROUTES } = await import(pathToFileURL(join(dist + "-ssr", "entry-ssr.js")).href);
+const { render, provideRecord, SUSPENDED_RE, SUB_TAB_ROUTES } = await import(pathToFileURL(join(dist + "-ssr", "entry-ssr.js")).href);
+
+// The Tree's record is a file of its own that no script holds. A broken one stops here and not at a reader.
+try {
+  provideRecord(readFileSync(join(dist, "tree", "record.json"), "utf8"));
+} catch (e) {
+  console.error(`❌ tree/${e.message}`);
+  process.exit(1);
+}
+
 const PRERENDER_TARGETS = [...ROUTES, ...SUB_TAB_ROUTES];
 
 let failed = 0;
