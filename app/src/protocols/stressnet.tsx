@@ -42,7 +42,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
-import { ProtoCanvas } from "@/protocols/use-proto-canvas";
+import { FONT, INK_80, MONO, ProtoCanvas } from "@/protocols/use-proto-canvas";
 import type { ProtoDrawFn } from "@/protocols/use-proto-canvas";
 import { Stat } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
@@ -57,7 +57,6 @@ interface ViewProps {
   bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
 }
 
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
 export function StressnetView({ bg }: ViewProps) {
   const [intensity, setIntensity] = React.useState(28);
@@ -84,8 +83,8 @@ export function StressnetView({ bg }: ViewProps) {
       ctx.lineWidth = 1.3;
       ctx.beginPath(); ctx.moveTo(x - 11, y); ctx.lineTo(x, y); ctx.stroke();
     }
-    ctx.textAlign = "left"; ctx.font = `11px ${MONO}`;
-    ctx.fillStyle = "rgba(168,160,148,0.75)";
+    ctx.textAlign = "left"; ctx.font = FONT;
+    ctx.fillStyle = INK_80;
     ctx.fillText(`INCOMING · ${kb(s.demandKB)} of demand per block`, padX, 12);
 
     // ── block box · width tracks weight against the median and the 2× cap
@@ -108,7 +107,7 @@ export function StressnetView({ bg }: ViewProps) {
       ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(x, boxY - 8); ctx.lineTo(x, boxY + boxH + 8); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = col; ctx.font = `11px ${MONO}`; ctx.textAlign = "left";
+      ctx.fillStyle = col; ctx.font = FONT; ctx.textAlign = "left";
       ctx.fillText(text, Math.min(x + 4, Math.max(padX, w - 150)), boxY - 12);
     }
     ctx.fillStyle = "rgba(240,236,228,0.95)";
@@ -116,17 +115,21 @@ export function StressnetView({ bg }: ViewProps) {
     ctx.fillText(`BLOCK ${kb(s.blockKB)}`, padX + 6, boxY + boxH / 2 + 4);
 
     // ── verification + backlog meters
-    const mY = boxY + boxH + 28;
+    // on a phone what a meter says has two lines
+    const narrow = w < 470, two = narrow ? 15 : 0;
+    const mY = boxY + boxH + 28 + two;
     const mH = 12;
     const meter = (y: number, frac: number, col: string, text: string) => {
       ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.fillRect(padX, y, innerW, mH);
       ctx.fillStyle = col; ctx.fillRect(padX, y, Math.max(2, innerW * Math.min(1, frac)), mH);
-      ctx.fillStyle = "rgba(168,160,148,0.85)"; ctx.font = `11px ${MONO}`; ctx.textAlign = "left";
-      ctx.fillText(text, padX, y - 5);
+      ctx.fillStyle = INK_80; ctx.font = FONT; ctx.textAlign = "left";
+      const cut = narrow ? text.indexOf(" · ") + 2 : 0;
+      if (cut) ctx.fillText(text.slice(0, cut), padX, y - 5 - two);
+      ctx.fillText(text.slice(cut).trim(), padX, y - 5);
     };
     meter(mY, s.verifyPct / 100, "rgba(94,211,244,0.8)",
       `FCMP++ VERIFY · ${(s.verifyMs / 1000).toFixed(1)}s of the ${BLOCK_SEC}s budget (${s.verifyPct.toFixed(1)}%)`);
-    meter(mY + 36, s.broken ? Math.min(1, s.backlogKB / 1400) : 0,
+    meter(mY + 36 + two, s.broken ? Math.min(1, s.backlogKB / 1400) : 0,
       s.broken ? "rgba(255,77,109,0.85)" : "rgba(74,222,128,0.45)",
       s.broken
         ? `MEMPOOL BACKLOG · +${kb(s.backlogKB)} per block, growing`
@@ -157,7 +160,7 @@ export function StressnetView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. S1 · WIND TUNNEL · MODELLED, NOT MEASURED
           </div>
 

@@ -184,7 +184,7 @@ function useMiniPalette(): MiniPalette {
     y50: resolveVar("--y-50", "white"),
     r50: resolveVar("--r-50", "white"),
     accent: resolveVar("--tk-accent", "white"),
-    muted: resolveVar("--ink-40", "gray"),
+    muted: resolveVar("--mark", "gray"),
     line: resolveVar("--line", "gray"),
   }), []);
 }

@@ -311,8 +311,7 @@ console.log('\nverify-nodes-dom — scenario: 390px mobile');
   await mockNodesRoute(page.context(), liveEnvelope, 'populated');
   await page.goto(base + '/live/network', { waitUntil: 'networkidle' });
 
-  /* THE PANEL'S OWN TEXT, MEASURED — and the 11px/12px conflict reported, not
-   * silently resolved.
+  /* THE PANEL'S OWN TEXT, MEASURED.
    *
    * The previous version selected `[class*="grid"]`, which matches ZERO
    * elements in this panel: the grid is an inline `display:grid`, not a class.
@@ -320,42 +319,22 @@ console.log('\nverify-nodes-dom — scenario: 390px mobile');
    * the panel did in fact carry three sub-12px lines. Caught by the design
    * reviewer, whose independent method saw what the gate could not.
    *
-   * The rule this encodes: the panel's own text is EITHER >=12px, OR rendered
-   * at the site-wide `--fs-label` token (clamp(11px, 0.74vw, 12px)), which
-   * lands on 11px at 390px. `--fs-label` is the deliberate v6.0.10 floor that
-   * verify-legibility.mjs records, and the v6 prompt series asserts 12px — a
-   * documented standards conflict this gate reports rather than adjudicates.
-   * Anything else under 12px is a real failure: a hand-rolled small size that
-   * is neither the token nor legible. */
+   * `--fs-label` was excused here while it came to 11px. It is 12px and more
+   * since XMRIRISH-20261225-51, so nothing is excused any more. */
   const readoutSizes = await page.evaluate(() => {
     const panel = document.querySelector('[data-aux-key="nodes"]');
-    if (!panel) return { measured: 0, offenders: [], labelToken: [] };
+    if (!panel) return { measured: 0, offenders: [] };
 
-    // Resolve --fs-label at THIS viewport via a probe, rather than hardcoding
-    // 11 — the token is a clamp() and its value moves with the viewport.
-    const probe = document.createElement('span');
-    probe.style.fontSize = 'var(--fs-label)';
-    probe.style.position = 'absolute';
-    probe.style.visibility = 'hidden';
-    document.body.appendChild(probe);
-    const labelPx = parseFloat(getComputedStyle(probe).fontSize);
-    probe.remove();
-
-    const CHROME = '.panel-h, .prov, .panel-updated, .panel-refreshing';
     const offenders = [];
-    const labelToken = [];
     let measured = 0;
     for (const el of panel.querySelectorAll('*')) {
-      if (el.closest(CHROME)) continue;              // inherited, shared site-wide
       const text = (el.textContent || '').trim();
       if (!text || el.children.length) continue;     // leaf text only
       measured++;
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (fs >= 12) continue;
-      if (Math.abs(fs - labelPx) < 0.51) labelToken.push({ fs, text: text.slice(0, 40) });
-      else offenders.push({ fs, text: text.slice(0, 40) });
+      if (fs < 12) offenders.push({ fs, text: text.slice(0, 40) });
     }
-    return { measured, offenders, labelToken, labelPx };
+    return { measured, offenders };
   });
 
   /* GUARD FIRST. Without it a selector that matches nothing reports a clean
@@ -365,10 +344,8 @@ console.log('\nverify-nodes-dom — scenario: 390px mobile');
     'a selector matching nothing would otherwise report a clean pass');
 
   R.ok(readoutSizes.offenders.length === 0,
-    '390px: every panel-own value is >=12px or the --fs-label token, none hand-rolled smaller',
+    '390px: every text of the panel is >=12px, its head included',
     readoutSizes.offenders.map((o) => `${o.fs}px "${o.text}"`).join(' · '));
-
-  R.info(`390px: ${readoutSizes.labelToken.length} detail line(s) at --fs-label (${readoutSizes.labelPx}px) — the documented 11px-vs-12px conflict, token is site-wide; primary labels and values measured 12.5px`);
 
 
   /* No horizontal overflow */

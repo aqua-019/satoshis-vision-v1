@@ -207,7 +207,7 @@ const BADGE_ROW_STYLE: React.CSSProperties = {
 const ILLUSTRATIVE_BADGE_STYLE: React.CSSProperties = {
   fontFamily: "var(--f-mono)",
   fontSize: "var(--fs-label)",
-  letterSpacing: "0.14em",
+  letterSpacing: "0.06em",
   textTransform: "uppercase",
   color: "var(--y-50)",
   border: "1px solid color-mix(in srgb, var(--y-50) 40%, transparent)",

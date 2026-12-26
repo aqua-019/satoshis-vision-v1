@@ -83,7 +83,7 @@ export interface ChartMetricsOptions {
  * measure and in any environment where the tokens don't resolve. Keep in sync —
  * verify-legibility.mjs asserts the CSS side, and this is the fallback for it.
  */
-export const FS_FALLBACK: ChartFontScale = { tick: 11, label: 12 };
+export const FS_FALLBACK: ChartFontScale = { tick: 12, label: 12 };
 
 /**
  * Default cap for FIXED mode, and it is a legibility/geometry trade, not a
@@ -103,7 +103,7 @@ const DEFAULT_MAX_K = 1.7;
  *
  * These tokens are declared as PLAIN px, never clamp(): an unregistered custom
  * property computes to its token stream, so getComputedStyle would hand back the
- * literal string "clamp(11px, …)" and parseFloat would return 11 by accident
+ * literal string "clamp(12px, …)" and parseFloat would return 12 by accident
  * rather than by design. Plain px + a media-query override keeps CSS the single
  * source of truth for a number JS also needs, with no @property registration.
  */
@@ -130,6 +130,9 @@ export function estTextW(chars: number, fontPx: number): number {
   return chars * fontPx * 0.62;
 }
 
+/** The room between two labels of an axis, in em. It was one em at 11 px; at 12 px the gap gives way before a label does. */
+export const LABEL_GAP = 0.7;
+
 /**
  * Index step so that `n` labels of `avgChars` fit across `innerPx` without
  * touching. Replaces the hardcoded `Math.ceil(n / 7)` — seven date ticks is
@@ -138,7 +141,7 @@ export function estTextW(chars: number, fontPx: number): number {
  */
 export function labelStep(n: number, innerPx: number, fontPx: number, avgChars: number): number {
   if (n <= 1 || innerPx <= 0) return 1;
-  const per = estTextW(avgChars, fontPx) + fontPx; // one em of breathing room
+  const per = estTextW(avgChars, fontPx) + fontPx * LABEL_GAP;
   const fits = Math.max(1, Math.floor(innerPx / per));
   return Math.max(1, Math.ceil(n / fits));
 }
@@ -146,7 +149,8 @@ export function labelStep(n: number, innerPx: number, fontPx: number, avgChars: 
 /** How many y ticks fit in `innerPx` of height at `fontPx`. Clamped to 2..5. */
 export function tickCount(innerPx: number, fontPx: number): number {
   if (!(innerPx > 0)) return 2;
-  return Math.max(2, Math.min(5, Math.floor(innerPx / (fontPx * 2.4))));
+  // 2.2 em to a tick: at 12 px as many as there were at 11 px with 2.4
+  return Math.max(2, Math.min(5, Math.floor(innerPx / (fontPx * 2.2))));
 }
 
 /**

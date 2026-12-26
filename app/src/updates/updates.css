@@ -1023,6 +1023,10 @@
   --word: var(--ac);
 }
 .upd .u-line [data-past] {
+  --word: var(--low);
+}
+.upd .u-line path[data-past],
+.upd .u-line [data-past] :is(rect, circle, path) {
   opacity: 0.45;
 }
 .upd .u-line a text {
@@ -1062,7 +1066,8 @@
   --word: var(--ac);
 }
 .upd .u-targets li[data-past] {
-  opacity: 0.6;
+  --word: var(--low);
+  color: var(--low);
 }
 .upd .u-targets li > a {
   color: var(--word);

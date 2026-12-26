@@ -231,10 +231,10 @@ export function ThesisTab(_props: MoneroTabProps) {
         <svg className="th-loop-svg" viewBox="0 0 1000 760" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <marker id={markerId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M0,1 L9,5 L0,9 z" fill="var(--ink-40)" />
+              <path d="M0,1 L9,5 L0,9 z" fill="var(--mark)" />
             </marker>
           </defs>
-          <g fill="none" stroke="var(--ink-40)" strokeWidth="1.2" markerEnd={`url(#${markerId})`}>
+          <g fill="none" stroke="var(--mark)" strokeWidth="1.2" markerEnd={`url(#${markerId})`}>
             {["M300,70 C420,70 480,70 560,70",
               "M118,150 C118,200 118,220 118,258",
               "M300,325 C360,325 380,325 418,325",
@@ -246,7 +246,7 @@ export function ThesisTab(_props: MoneroTabProps) {
                 <path key={d} className="th-flow" d={d} />
               ))}
           </g>
-          <path d="M958,658 C990,560 990,138 350,58" fill="none" stroke="var(--ink-40)" strokeWidth="1.2"
+          <path d="M958,658 C990,560 990,138 350,58" fill="none" stroke="var(--mark)" strokeWidth="1.2"
                 strokeDasharray="2 6" markerEnd={`url(#${markerId})`} opacity=".65" />
         </svg>
 
@@ -260,7 +260,8 @@ export function ThesisTab(_props: MoneroTabProps) {
                 (p.id === "p2" ? " th-panel--hinge" : "") +
                 (lit ? (p.themes.includes(lit) ? " is-on" : "") : "")
               }
-              style={{ ["--ga" as string]: p.id, ["--hue" as string]: `var(${p.hue})` }}
+              // a panel without the traced theme loses its colour here: set inline, no rule could take it away
+              style={{ ["--ga" as string]: p.id, ["--hue" as string]: `var(${lit && !p.themes.includes(lit) ? "--ink-40" : p.hue})` }}
               data-thesis-panel={p.id}
               onClick={() => setOpenId(p.id)}
               aria-label={`${p.numeral} — ${p.title}. Open the full brief.`}

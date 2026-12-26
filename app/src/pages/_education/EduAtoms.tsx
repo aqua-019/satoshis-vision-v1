@@ -39,9 +39,9 @@ export interface EduMilestoneProps {
 
 export function EduMilestone({ date, title, children, tone = "var(--tk-accent)" }: EduMilestoneProps) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 24, padding: "18px 0", borderTop: "1px solid var(--rule)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "204px 1fr", gap: 20, padding: "18px 0", borderTop: "1px solid var(--rule)" }}>
       <div>
-        <div className="mono" style={{ fontSize: "var(--fs-label)", color: tone, letterSpacing: "0.04em", textShadow: tone === "var(--tk-accent)" ? "var(--glow-1)" : "none" }}>{date}</div>
+        <div className="mono" style={{ fontSize: "var(--fs-label)", color: tone, textShadow: tone === "var(--tk-accent)" ? "var(--glow-1)" : "none" }}>{date}</div>
         <div className="serif" style={{ fontSize: 21, fontWeight: 500, color: "var(--ink-100)", marginTop: 6, lineHeight: 1.2 }}>{title}</div>
       </div>
       <div className="mono" style={{ fontSize: "var(--fs-body)", lineHeight: 1.72, color: "var(--ink-80)" }}>{children}</div>

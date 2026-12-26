@@ -66,9 +66,9 @@ function QuoteCard({ q }: { q: Quote }) {
       background: q.key ? "color-mix(in srgb, var(--accent-structural) 3%, transparent)" : "color-mix(in srgb, var(--surface-raised) 60%, transparent)" }}>
       {q.key ? <div className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.18em", color: "var(--tk-accent)", textShadow: "var(--glow-1)" }}>★ KEY</div> : null}
       <blockquote className="serif" style={{ margin: 0, fontSize: 18, lineHeight: 1.5, color: "var(--ink-100)", fontStyle: "italic" }}>"{q.t}"</blockquote>
-      <figcaption className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-60)", display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <figcaption className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-60)", display: "flex", justifyContent: "space-between", gap: "4px 12px", flexWrap: "wrap" }}>
         <span style={{ color: "var(--ink-100)" }}>Satoshi Nakamoto</span>
-        <span className="dim2">{q.s} · {q.d}</span>
+        <span>{q.s} · {q.d}</span>
       </figcaption>
     </figure>
   );

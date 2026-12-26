@@ -187,12 +187,12 @@ function DandelionStage() {
           "STEM PHASE ── (private, deterministic)" caption at legible size
           was wider than half the artboard and collided with its twin. */}
       <text x={stem[Math.floor(FLUFF_AT / 2)].x} y="28" textAnchor="middle"
-        fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="rgba(184,122,255,0.85)"
+        fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="#b87aff"
         letterSpacing="0.08em" style={{ textShadow: "var(--glow-p)" }}>
         STEM PHASE
       </text>
       <text x={stem[Math.floor(FLUFF_AT / 2)].x} y="54" textAnchor="middle"
-        fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="rgba(184,122,255,0.6)"
+        fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="rgba(184,122,255,0.85)"
         letterSpacing="0.04em">
         private · deterministic
       </text>
@@ -202,7 +202,7 @@ function DandelionStage() {
         FLUFF PHASE
       </text>
       <text x={(stem[FLUFF_AT].x + W - 80) / 2} y="54" textAnchor="middle"
-        fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="rgba(255,180,80,0.6)"
+        fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="rgba(255,180,80,0.7)"
         letterSpacing="0.04em">
         gossip · broadcast
       </text>
@@ -238,7 +238,7 @@ export function DandelionView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 02 · BOTANICAL · STEM ⟶ FLUFF
           </div>
           <DandelionStage />

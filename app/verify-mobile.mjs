@@ -17,13 +17,12 @@
  * than 12px on a phone, the answer is to change the class or to change the
  * floor — not to teach the gate to look away.
  *
- * ── THE FLOOR IS 12px BELOW 720px, AND THAT IS AN ADJUDICATION ──────────────
- * CLAUDE.md said "no text under 12px anywhere"; `styles-legibility.css` ran a
- * deliberate, recorded 11px floor since v6.0.10. Both were quoted at each other
- * for ~25 releases because NEITHER NAMED A VIEWPORT. p4·02 split on viewport
- * instead of picking a winner: ≤720px (D1207's tab-bar threshold) is 12px hard,
- * >720px keeps the recorded 11px. This gate is the ≤720px half. See the
- * `THE TOUCH TYPE FLOOR` block in styles-legibility.css for the full argument.
+ * ── THE FLOOR IS 12px ───────────────────────────────────────────────────────
+ * Until XMRIRISH-20261225-51 it was that below 720px only (p4·02), and 11px on
+ * a wide screen. Now it is 12px at every width, and `verify-contrast.mjs`
+ * measures it at 1,440 and 390px, on every address and in every theme. This
+ * gate asks for it on the canonical routes as a phone without data shows them,
+ * and down to 320px.
  *
  * ── SECTIONS ───────────────────────────────────────────────────────────────
  *   §0  the build under test is this tree's build
@@ -32,7 +31,7 @@
  *   §3  BottomTabBar — present, six targets, each ≥40×40
  *   §4  the fixed bar does not occlude the end of the page
  *   §5  every route serves the same, version-free document title
- *   §6  SVG text in RENDERED space — bounded, not exempted
+ *   §6  SVG text in RENDERED space
  *   §7  the mempool page reflows and does not pan
  *   §8  320×568 — the narrowest phone still in service
  *   §9  the peers page's `our brief` control is a real 44px target
@@ -364,45 +363,18 @@ R.group('§5 · served document title');
 }
 
 // ═══ §6 · SVG text, in RENDERED space ══════════════════════════════════════
-/* SVG text is NOT exempted here, it is measured in the space the READER is in
- * and then BOUNDED. `getComputedStyle(text).fontSize` reports USER UNITS: on a
- * chart whose viewBox is downscaled, a "9px" label is not 9px to anybody. This
- * repo's own rule — "any assertion about an ABSOLUTE RENDERED QUANTITY must be
- * measured after every transform between the author and the reader" — makes an
- * authored-space floor for SVG a claim in the wrong space, which is why §1
- * excludes it rather than pretending.
+/* `getComputedStyle(text).fontSize` reports USER UNITS: on a chart whose
+ * viewBox is scaled down, a "9px" label is not 9px to anybody. So the size is
+ * taken through each node's own screen CTM, and not guessed from the viewBox's
+ * width: `preserveAspectRatio` defaults to `meet`, and where the height binds a
+ * guess is a hair off, which is what flips the verdict at exactly 12.
  *
- * MEASURED at 390 via each node's own screen CTM: 37 SVG text nodes across the
- * fourteen routes, of which 22 render under 12px, ALL of them on
- * /live/markets/thesis, whose chart carries a viewBox scale of 0.304 — so its
- * authored 8.5–10px labels reach the reader at 2.58–3.04px.
- *
- * TWO KNIFE-EDGES A FUTURE READER WILL OTHERWISE TRIP ON, both measured:
- *   · `/learn/sim` renders its ticks at **11.99935px** — authored 20.37735849
- *     × a screen-CTM scale of 0.5888569. It is DESIGNED to land on 12 and misses
- *     by 0.00065px for a sub-pixel layout reason, which is why `EPS` exists and
- *     why this section does not red on it. Note the scale must come from the
- *     CTM and not from the viewBox width: `preserveAspectRatio` defaults to
- *     `meet`, HEIGHT is the binding constraint on that SVG, and a
- *     width-derived guess gives 0.5888889 → exactly 12.000000, flipping the
- *     verdict. Guessing the scale is how this assertion would silently pass.
- *   · `ChartTip` (design/chart-kit.tsx:203) renders `tspan`s at **10.5px** in
- *     rendered space on /live/network — and this gate never sees them, because
- *     they exist only under a pointer. STATED BLIND SPOT: §1 and §6 walk the
- *     STATIC document. Text revealed only by hover, tap or focus is outside
- *     both, and a tap can reveal it on a phone.
- *
- * NOT FIXED HERE, and the reason is arithmetic rather than appetite: the repo's
- * own remedy for this is `useChartMetrics`'s FIXED mode, whose DEFAULT_MAX_K is
- * 1.7, and lifting 0.304 to a 12px floor needs 4.4×. It is the viewBox
- * downscale problem CLAUDE.md already records as belonging in its own change,
- * and it is p4·03's. What this section refuses to do is let it grow quietly:
- * the count and the route set are pinned, so a NEW sub-12px SVG label, or the
- * same defect appearing on a SECOND route, fails the build. */
+ * Until XMRIRISH-20261225-51 this was a bound and not a floor: 22 labels of
+ * /live/markets/thesis stood at 2.58–3.04px, and the bound kept them from
+ * growing in number. None is left. What opens under a pointer is measured by
+ * `verify-contrast.mjs` §3. */
 R.group('§6 · SVG text in rendered space');
 {
-  const KNOWN_ROUTE = '/live/markets/thesis';
-  const KNOWN_MAX = 22;
   let offenders = [];
   let totalSvg = 0;
   for (const route of ROUTES) {
@@ -429,16 +401,9 @@ R.group('§6 · SVG text in rendered space');
     if (svg.out.length) offenders.push({ route, n: svg.out.length, worst: Math.min(...svg.out.map((o) => o.rendered)), scale: svg.out[0].scale });
   }
   R.ok(totalSvg > 0, `there was SVG text to measure (${totalSvg} node(s) across ${ROUTES.length} routes)`);
-  const unexpected = offenders.filter((o) => o.route !== KNOWN_ROUTE);
-  R.ok(unexpected.length === 0,
-    `no route other than ${KNOWN_ROUTE} renders SVG text below ${FLOOR}px`,
-    unexpected.map((o) => `${o.route}: ${o.n} node(s), worst ${o.worst}px`).join('\n     '));
-  const known = offenders.find((o) => o.route === KNOWN_ROUTE);
-  const knownN = known ? known.n : 0;
-  R.ok(knownN <= KNOWN_MAX,
-    `${KNOWN_ROUTE}'s documented viewBox-downscale defect has not grown (${knownN} ≤ ${KNOWN_MAX} node(s)`
-    + (known ? `, worst ${known.worst}px at scale ${known.scale}` : '') + ')',
-    'this is a bound on a known, ledgered defect — not an exemption. See the section comment.');
+  R.ok(offenders.length === 0,
+    `no route renders SVG text below ${FLOOR}px`,
+    offenders.map((o) => `${o.route}: ${o.n} node(s), worst ${o.worst}px at scale ${o.scale}`).join('\n     '));
 }
 
 // ═══ §7 · the mempool page reflows ═════════════════════════════════════════

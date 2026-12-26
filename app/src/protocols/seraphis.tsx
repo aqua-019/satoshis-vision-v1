@@ -8,7 +8,7 @@ import * as React from "react";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
 import { Stat } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
-import { ProtoCanvas, type ProtoDrawFn } from "@/protocols/use-proto-canvas";
+import { FONT, INK_40, INK_60, INK_80, ProtoCanvas, type ProtoDrawFn } from "@/protocols/use-proto-canvas";
 import type { MoneroLive } from "@/data/types";
 
 interface ViewProps {
@@ -16,7 +16,6 @@ interface ViewProps {
   bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
 }
 
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
 // The old fixed-literal ACCENT constant is gone — it was consumed exclusively
 // by ctx.fillStyle / ctx.strokeStyle inside drawAssembly() and drawLadder()
 // below, both canvas 2D draw callbacks, never SVG or a CSS string, despite
@@ -27,9 +26,7 @@ const MONO = "'JetBrains Mono', ui-monospace, monospace";
 const PURPLE = "#b87aff";
 const CYAN = "#5ed3f4";
 const GREEN = "#4ade80";
-const INK_80 = "rgba(168,160,148,0.85)";
-const INK_60 = "rgba(168,160,148,0.55)";
-const INK_40 = "rgba(168,160,148,0.32)";
+const ARROW = "rgba(168,160,148,0.32)";
 const RULE = "rgba(255,255,255,0.12)";
 
 /**
@@ -49,6 +46,9 @@ function resolveAccentData(): string {
   const fallback = root.getPropertyValue("--tk-accent").trim();
   return /^#[0-9a-fA-F]{6}$/.test(fallback) ? fallback : "#ffffff";
 }
+
+/** As the range buttons of /live/markets: the chosen one has the accent, the others the ink. */
+const NOT_CHOSEN: React.CSSProperties = { color: "var(--ink-60)", borderColor: "var(--ink-20)", boxShadow: "none" };
 
 type Backend = "grootle" | "fcmp";
 
@@ -111,7 +111,9 @@ export function SeraphisView({ bg }: ViewProps) {
     ctx.clearRect(0, 0, w, h);
     const accent = resolveAccentData(); // resolved once per draw pass — canvas can't read var()
     const pad = 14;
-    const leftW = Math.min(150, w * 0.32);
+    // on a phone the blob's column is narrower and its line breaks, so that the boxes keep their text
+    const narrow = w < 470;
+    const leftW = narrow ? 90 : 150;
     const cx = pad + leftW / 2;
     const cy = h / 2 - 4;
     const baseR = Math.min(leftW, h - 40) * 0.3;
@@ -128,14 +130,14 @@ export function SeraphisView({ bg }: ViewProps) {
     ctx.fillStyle = "rgba(255,122,26,0.10)"; ctx.fill();
     ctx.strokeStyle = "rgba(255,122,26,0.55)"; ctx.lineWidth = 1.4; ctx.stroke();
 
-    ctx.fillStyle = INK_40; ctx.font = `11px ${MONO}`; ctx.textAlign = "left";
+    ctx.fillStyle = INK_40; ctx.font = FONT; ctx.textAlign = "left";
     ctx.fillText("TODAY · CLSAG", pad, 16);
-    ctx.fillStyle = INK_80; ctx.font = `10px ${MONO}`; ctx.textAlign = "center";
-    ctx.fillText("membership + ownership", cx, cy - 2);
-    ctx.fillText("+ amount, one blob", cx, cy + 11);
+    ctx.fillStyle = INK_80; ctx.textAlign = "center";
+    const blob = narrow ? ["membership", "+ ownership", "+ amount,", "one blob"] : ["membership + ownership", "+ amount, one blob"];
+    blob.forEach((line, i) => ctx.fillText(line, cx, cy + 4 + (i - (blob.length - 1) / 2) * 14));
 
     const arrowX = pad + leftW + 8;
-    ctx.strokeStyle = INK_40; ctx.lineWidth = 1;
+    ctx.strokeStyle = ARROW; ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(arrowX, cy); ctx.lineTo(arrowX + 20, cy);
     ctx.moveTo(arrowX + 14, cy - 5); ctx.lineTo(arrowX + 20, cy); ctx.lineTo(arrowX + 14, cy + 5);
@@ -153,13 +155,13 @@ export function SeraphisView({ bg }: ViewProps) {
       ctx.fillStyle = "rgba(255,255,255,0.03)"; ctx.fillRect(rx, ry, rw, bh);
       ctx.strokeStyle = color; ctx.lineWidth = i === 0 ? 1.6 : 1;
       ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, bh - 1);
-      ctx.fillStyle = color; ctx.font = `11px ${MONO}`; ctx.textAlign = "left";
-      ctx.fillText(label, rx + 8, ry + bh / 2 - 2);
-      ctx.fillStyle = INK_60; ctx.font = `10px ${MONO}`;
-      ctx.fillText(sub, rx + 8, ry + bh / 2 + 11);
+      ctx.fillStyle = color; ctx.textAlign = "left";
+      ctx.fillText(label, rx + 8, ry + bh / 2 - 3);
+      ctx.fillStyle = INK_60;
+      ctx.fillText(sub, rx + 8, ry + bh / 2 + 13);
     });
 
-    ctx.fillStyle = INK_40; ctx.font = `11px ${MONO}`; ctx.textAlign = "right";
+    ctx.fillStyle = INK_40; ctx.textAlign = "right";
     ctx.fillText("SERAPHIS · separable", w - pad, 16);
   };
 
@@ -170,6 +172,7 @@ export function SeraphisView({ bg }: ViewProps) {
     const pad = 20, y = h * 0.58;
     const x0 = pad, x1 = w - pad, step = (x1 - x0) / (TIERS.length - 1);
 
+    ctx.font = FONT;
     ctx.strokeStyle = RULE; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
     ctx.strokeStyle = accent; ctx.lineWidth = 2;
@@ -185,16 +188,16 @@ export function SeraphisView({ bg }: ViewProps) {
         ctx.strokeStyle = accent; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.font = `10px ${MONO}`; ctx.textAlign = "center";
+      ctx.textAlign = "center";
       ctx.fillStyle = on ? accent : INK_60;
-      ctx.fillText(String(tr.n), x, y + 20);
+      ctx.fillText(String(tr.n), x, y + 24);
       if (tr.tag) {
-        ctx.font = `9px ${MONO}`; ctx.fillStyle = on ? accent : INK_40;
-        ctx.fillText(tr.tag, x, y - 14);
+        ctx.fillStyle = on ? accent : INK_40;
+        ctx.fillText(tr.tag, x, y - 16);
       }
     }
 
-    ctx.font = `10px ${MONO}`; ctx.fillStyle = INK_40;
+    ctx.fillStyle = INK_40;
     ctx.textAlign = "left"; ctx.fillText("ADDRESS ONLY", x0, 16);
     ctx.textAlign = "right"; ctx.fillText("FULL SPEND", x1, 16);
   };
@@ -218,7 +221,7 @@ export function SeraphisView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. SERAPHIS · MODULAR PROOFS · KEY LADDER
           </div>
 
@@ -226,7 +229,7 @@ export function SeraphisView({ bg }: ViewProps) {
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }} role="group" aria-label="Choose the membership-proof backend">
             {(Object.keys(BACKENDS) as Backend[]).map((k) => (
               <button key={k} type="button" className="proto-btn" aria-pressed={backend === k}
-                style={{ opacity: backend === k ? 1 : 0.5, fontSize: "var(--fs-label)", padding: "5px 9px" }}
+                style={{ ...(backend === k ? null : NOT_CHOSEN), padding: "5px 9px" }}
                 onClick={() => setBackend(k)}>
                 {backend === k ? "› " : ""}{BACKENDS[k].label}
               </button>
@@ -247,7 +250,7 @@ export function SeraphisView({ bg }: ViewProps) {
           <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 8 }} role="group" aria-label="Select a wallet-key tier">
             {TIERS.map((tr) => (
               <button key={tr.n} type="button" className="proto-btn" aria-pressed={tier === tr.n}
-                style={{ opacity: tier === tr.n ? 1 : 0.5, fontSize: "var(--fs-label)", padding: "5px 8px" }}
+                style={{ ...(tier === tr.n ? null : NOT_CHOSEN), padding: "5px 8px" }}
                 onClick={() => setTier(tr.n)}>
                 {tier === tr.n ? "› " : ""}{tr.n} · {tr.label}
               </button>
