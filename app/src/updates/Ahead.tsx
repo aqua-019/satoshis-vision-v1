@@ -20,8 +20,8 @@ export function Ahead() {
     <Section id="ahead" title="What happens next" sub="The next dated things on the list. This page changes when they do.">
       {next.length > 0 ? (
         <ol className="u-ahead">
-          {next.map((t) => (
-            <li key={`${t.at} ${t.label} ${t.text}`} className="u-card">
+          {next.map((t, i) => (
+            <li key={i} className="u-card">
               <span className="u-mono">{KINDS[t.kind]}</span> <b>{t.label}</b>
               <p>
                 <Named>{t.text}</Named>{" "}

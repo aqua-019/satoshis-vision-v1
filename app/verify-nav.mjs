@@ -934,12 +934,14 @@ R.group('── §9 · mobile bottom tab bar (≤720px) ────────
   for (const tab of ['Learn', 'Updates']) {
     await phone.locator('a.tabbar-item', { hasText: tab }).tap();
     await soft(phone.waitForFunction((name) => document.querySelector('[role="dialog"]')?.textContent.startsWith(name), tab, { timeout: 8000 }));
-    lists[tab] = await phone.evaluate(() => [...document.querySelectorAll('[role="dialog"] a[href]')].map((a) => a.getAttribute('href')).filter((h) => h.startsWith('/future')));
+    lists[tab] = await phone.evaluate(() => [...document.querySelectorAll('[role="dialog"] a[href]')].map((a) => a.getAttribute('href')));
     await phone.keyboard.press('Escape');
     await soft(phone.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 8000 }));
   }
-  R.ok(!lists.Learn.length && lists.Updates[0] === Routes.FUTURE && lists.Updates.includes(Routes.FUTURE_PROTOCOL) && lists.Updates.filter((h) => h.startsWith(`${Routes.FUTURE_PROTOCOL}?p=`)).length === 5,
-    `390px: Updates lists the page, the Outlook and the protocols, and Learn none of them (${lists.Updates.join(', ')} | ${lists.Learn.join(', ') || 'none'})`);
+  const inLearn = lists.Learn.filter((h) => h.startsWith(Routes.FUTURE));
+  R.ok(lists.Updates[0] === Routes.FUTURE && lists.Updates.includes(Routes.FUTURE_PROTOCOL) && lists.Updates.filter((h) => h.startsWith(`${Routes.FUTURE_PROTOCOL}?p=`)).length === 5,
+    `390px: Updates lists the page, the Outlook and the protocols (${lists.Updates.join(', ')})`);
+  R.ok(lists.Learn.includes(Routes.LEARN) && lists.Learn.length > 5 && !inLearn.length, `390px: Learn lists its own ${lists.Learn.length} and none of those (${inLearn.join(', ') || 'none'})`);
   await phone.context().close();
 }
 

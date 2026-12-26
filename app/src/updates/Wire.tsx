@@ -3,8 +3,9 @@
  *
  * It is one element between the story and the decisions, and where there is room updates.css puts it beside the sections. The tabs
  * are radio buttons, so they need no script. Nothing in it moves by itself: while it is in the window, or its list is not at the
- * top, the list stays as it is, and a button says how many entries have come since. Its day is the one of what it shows. A replay hides the entries of the last ten days
- * and lets them come back one by one. They all keep their places, and the list is moved along them.
+ * top, the list stays as it is, and a button says how many entries have come since, or that some have changed or gone. Its day is
+ * the one of what it shows. A replay hides the entries of the last ten days and lets them come back one by one. They all keep their
+ * places, and the list is moved along them.
  */
 
 import * as React from "react";
@@ -37,7 +38,7 @@ export function Wire() {
   const { items, unread, checked } = shown;
   const known = new Set(items.map(({ key }) => key));
   const since = newest.items.filter(({ key }) => !known.has(key)).length;
-  const alike = since === 0 && newest.items.length === items.length;
+  const alike = shown === newest || JSON.stringify(newest.items) === JSON.stringify(items);
   /** How many of the newest entries are still to come. Null when nothing is played. */
   const [coming, setComing] = React.useState<number | null>(null);
   const [said, setSaid] = React.useState("");
@@ -52,9 +53,9 @@ export function Wire() {
   }, [shown, newest, alike, seen, coming]);
 
   const top = () => void (list.current!.scrollTop = 0);
+  const played = items.filter((item) => item.at >= items[0].at - DAYS * DAY);
   const play = () => {
-    const older = items.findIndex((item) => item.at < items[0].at - DAYS * DAY);
-    setComing(older < 0 ? items.length : older);
+    setComing(played.length);
     setSaid("");
   };
   const stop = () => {
@@ -101,7 +102,7 @@ export function Wire() {
           <a className="u-skip" href="#decisions">
             Skip the wire
           </a>
-          {coming === null && since > 0 ? (
+          {coming === null && !alike ? (
             <button
               type="button"
               className="u-mono"
@@ -111,7 +112,7 @@ export function Wire() {
                 list.current!.focus({ preventScroll: true }); // the button goes with the press
               }}
             >
-              Show {since} new
+              {since ? `Show ${since} new` : "Show update"}
             </button>
           ) : (
             <span className="u-mono">
@@ -131,7 +132,7 @@ export function Wire() {
         <div className="u-kinds" role="radiogroup" aria-label="Kind" onChange={() => coming === null && top()}>
           {[["all", "All"] as const, ...KINDS].map(([kind, name]) => (
             <label key={kind}>
-              <input type="radio" name="wire" value={kind} defaultChecked={kind === first} />
+              <input type="radio" name="wire" value={kind} defaultChecked={kind === first} data-still={!played.some((item) => kind === "all" || item.kind === kind) || undefined} />
               {name} <i>{count(kind)}</i>
             </label>
           ))}
@@ -157,10 +158,12 @@ export function Wire() {
           )}
         </div>
         <div className="u-feeds">
-          <h3 className="u-mono">Feeds</h3>
+          <h3 className="u-mono">
+            Feeds <span>Times are UTC</span>
+          </h3>
           <ul>
-            {sources.map((s) => (
-              <li key={s.name}>
+            {sources.map((s, i) => (
+              <li key={i}>
                 <Out to={s.href} arrow={false}>
                   {s.name}
                 </Out>{" "}

@@ -206,7 +206,7 @@ export interface Protocol {
 
 export interface Facts {
   readonly checkedAt: string;
-  readonly fork: { readonly label: string; readonly text: string; readonly href: string; readonly points: readonly Fact[] };
+  readonly fork: { readonly set: boolean; readonly label: string; readonly text: string; readonly href: string; readonly points: readonly Fact[] };
   /** The headline in parts, every second one emphasised, and what it says in full. */
   readonly head: { readonly title: readonly string[]; readonly lede: string };
   readonly brief: readonly { readonly title: string; readonly text: string }[];
@@ -274,7 +274,7 @@ const pull = one("open", "draft", "merged", "closed");
 const readable = record({
   schema: one(1),
   checkedAt: time,
-  fork: record({ label: text, text, href: text, points: list(fact) }),
+  fork: record({ set: flag, label: text, text, href: text, points: list(fact) }),
   head: record({ title: list(text, 1), lede: text }),
   brief: list(record({ title: text, text }), 4, 4),
   stages: list(record({ id: text, name: text, state: text, tone, text, to: text, links }), 1),

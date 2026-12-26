@@ -18,17 +18,19 @@ const KINDS: Record<Target["kind"], string> = { meeting: "Meeting", due: "Due", 
 const isPast = (t: Target, now: number | null) => now !== null && (!t.approx || /^\d{1,2} /.test(t.label)) && Date.parse(t.at) + DAY <= now;
 
 export function When() {
-  const { fork, targets } = useFacts();
+  const { fork, targets, activation } = useFacts();
   const now = useNow();
   return (
-    <Section id="when" title="Targets voiced, not dates set" inParts>
-      <ul className="u-points">
-        {fork.points.map((p, i) => (
-          <li key={i}>
-            <Said at={`plan-${i}`} fact={p} />
-          </li>
-        ))}
-      </ul>
+    <Section id="when" title={fork.set ? "Targets voiced" : "Targets voiced, not dates set"} inParts>
+      {fork.points.length > 0 && (
+        <ul className="u-points">
+          {fork.points.map((p, i) => (
+            <li key={i}>
+              <Said at={`plan-${i}`} fact={p} />
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="u-sub">Green circles are targets someone named. Cream squares are meetings and due dates. Orange diamonds are dates from outside.</p>
       <div ref={useLater("line")} className="u-card u-pad u-later">
         <div className="u-scroll">
@@ -53,7 +55,7 @@ export function When() {
       </div>
       <div className="u-two">
         <Poll />
-        <Guesses now={now} />
+        {activation.length > 0 && <Guesses now={now} />}
       </div>
     </Section>
   );
@@ -74,8 +76,8 @@ function Poll() {
         <Chips at="poll" links={[poll.href]} />
       </p>
       <ol className="u-poll">
-        {poll.rows.map((r) => (
-          <li key={r.id}>
+        {poll.rows.map((r, k) => (
+          <li key={k}>
             <p>
               <b>{r.id}</b> {r.text}
             </p>

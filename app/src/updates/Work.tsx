@@ -18,7 +18,8 @@ import { useFacts, useHourly } from "./useFacts";
 const SINCE = "after the last check";
 
 export function Work() {
-  const { releases, people } = useFacts();
+  const { releases, people, funding } = useFacts();
+  const leading = people.filter((p) => p.lead);
   const others = people.filter((p) => !p.lead);
   return (
     <Section
@@ -40,7 +41,7 @@ export function Work() {
       <Lanes />
       <Pulls />
       <h3>Who is doing what</h3>
-      <People of={people.filter((p) => p.lead)} />
+      {leading.length > 0 && <People of={leading} />}
       {others.length > 0 && (
         <More label={`Show the other ${others.length}`}>
           <People of={others} />
@@ -48,8 +49,12 @@ export function Work() {
       )}
       <h3>Who is ready</h3>
       <WhoIsReady />
-      <h3>What is being funded</h3>
-      <Funding />
+      {funding.length > 0 && (
+        <>
+          <h3>What is being funded</h3>
+          <Funding />
+        </>
+      )}
     </Section>
   );
 }
@@ -101,11 +106,25 @@ function Lanes() {
   );
 }
 
+/** How a mark is told from the others of its lane. */
+const label = (e: Happening) => `${day(Date.parse(e.on))}: ${e.text}`;
+/** The mark of a lane that is picked when the script comes. */
+const picked = (lane: string) =>
+  typeof document === "undefined" ? undefined : [...document.getElementsByName(lane)].find((el) => (el as HTMLInputElement).checked)?.getAttribute("aria-label");
+
 /**
  * The marks of what happened, each at its day, or beside it where two would lie on one another. The one that is picked is read out
- * below, and as long as none is, the newest: that needs no script (updates.css), and a pick stays when newer facts come.
+ * below: the newest, until the reader picks another. That one stays when newer facts come.
  */
-function Lane({ of: { name, href, events }, from, to }: { of: Repo; from: number; to: number }) {
+function Lane({ of: { name, href, events: all }, from, to }: { of: Repo; from: number; to: number }) {
+  const events = all.filter((e, i) => all.findIndex((other) => label(other) === label(e)) === i); // a thing that is told twice is one mark
+  const lane = `lane ${name}`;
+  const newest = events.length ? label(events[events.length - 1]) : undefined;
+  const [pick, setPick] = React.useState(() => {
+    const before = picked(lane);
+    return before === newest ? undefined : before;
+  });
+  const now = events.some((e) => label(e) === pick) ? pick : newest;
   const gap = Math.min(5, 100 / Math.max(1, events.length - 1));
   const end = { room: 0, weight: 1e6 };
   const at = (on: string) => (100 * (Date.parse(on) - from)) / (to - from);
@@ -117,17 +136,22 @@ function Lane({ of: { name, href, events }, from, to }: { of: Repo; from: number
           {day(t)}
         </span>
       ))}
-      {events.map((e, i) => {
-        const on = day(Date.parse(e.on));
-        return (
-          <React.Fragment key={e.on + e.text}>
-            <input type="radio" name={`lane ${name}`} data-what={e.kind} aria-label={`${on}: ${e.text}`} style={{ left: `${places[i + 1].toFixed(2)}%` }} />
-            <p>
-              <b className="u-mono">{on}</b> <Named repo={repoAt(href)}>{e.text}</Named>
-            </p>
-          </React.Fragment>
-        );
-      })}
+      {events.map((e, i) => (
+        <React.Fragment key={label(e)}>
+          <input
+            type="radio"
+            name={lane}
+            checked={label(e) === now}
+            onChange={() => setPick(label(e))}
+            data-what={e.kind}
+            aria-label={label(e)}
+            style={{ left: `${places[i + 1].toFixed(2)}%` }}
+          />
+          <p>
+            <b className="u-mono">{day(Date.parse(e.on))}</b> <Named repo={repoAt(href)}>{e.text}</Named>
+          </p>
+        </React.Fragment>
+      ))}
       {events.length === 0 && <p>Nothing noted since {day(from)}.</p>}
     </div>
   );
@@ -197,7 +221,7 @@ function Pulls() {
           {milestone.closed} closed, {milestone.open} open
         </Out>
       </p>
-      {table(rows.ahead)}
+      {rows.ahead.length > 0 && table(rows.ahead)}
       {rows.over.length > 0 && <More label={`Show the ${rows.over.length} merged or closed`}>{table(rows.over)}</More>}
     </>
   );

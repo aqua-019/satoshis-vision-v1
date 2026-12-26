@@ -10,7 +10,7 @@
 //   §4  any other answer                           §13 from a number to its source and back
 //   §5  when it asks                               §14 words that may not come back
 //   §6  the late mark                              §15 MoneroSpace: named and linked, no lineage claimed
-//   §7  what the facts say does no harm            §16 type, ink, width, and whom the page asks
+//   §7  what the facts say does no harm            §16 type, ink, width, keyboard, whom the page asks
 //   §8  how still the page stands                  §17 what stands under the sections
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
 //                                                  §19 the lanes of the work
@@ -26,6 +26,7 @@
 // broken prerender would pass unnoticed; serve-dist mirrors Vercel's real-file → directory-index → SPA-shell order.
 //   npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-future.mjs
 import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -126,11 +127,13 @@ const wired = (f, { observer = null, official = null } = {}) => [
   ...f.outside.map((o) => ({ kind: 'outside', at: o.on, who: o.who, text: o.text, to: o.links })),
   ...[['news', 'Monero Observer', observer], ['official', 'getmonero.org', official]].flatMap(([kind, who, all]) => (all ?? []).map((n) => ({ kind, at: n.day, who, text: n.title, to: [n.link] }))),
 ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ at, ...e }) => ({ ...e, as: TABS[e.kind][1], day: new Date(at).toUTCString().slice(5, 16).replace(/^0/, ''), time: at.slice(11, 16) || '·' }));
+/** When an entry of the wire was, and whether that is one of the ten days that a replay has. */
+const when = (e) => Date.parse(`${e.day} ${e.time === '·' ? '00:00' : e.time} UTC`), recent = (e, _, all) => when(e) >= when(all[0]) - 10 * 24 * HOUR;
 /** The wire as the page has to show it. Which of two entries of the same time stands above the other is not said, so both are put into one order. */
 const wire = (f, read = {}) => {
   const all = wired(f, read), [first] = all, of = (kind) => all.filter((e) => e.kind === kind).length;
   return { entries: all.map((e) => JSON.stringify(e)).sort(), sorted: true, tabs: [`All ${all.length}`, ...Object.entries(TABS).map(([kind, [name]]) => `${name} ${(kind === 'news' && !read.observer) || (kind === 'official' && !read.official) ? '—' : of(kind)}`)],
-    latest: [`${first.day.slice(0, -5)}${first.time === '·' ? '' : ` ${first.time}`}`, `${first.who.split(' · ')[0]}: ${first.text}`, first.to[0], '1 / 8'], feeds: f.sources.map((s) => `${s.name} · ${s.text} → ${s.href}`) };
+    latest: [`${first.day.slice(0, -5)}${first.time === '·' ? '' : ` ${first.time} UTC`}`, `${first.who.split(' · ')[0]}: ${first.text}`, first.to[0], '1 / 8'], feeds: f.sources.map((s) => `${s.name} · ${s.text} → ${s.href}`) };
 };
 
 /** The three targets that come next at a time. The day of one lasts until midnight. */
@@ -312,13 +315,15 @@ const waiting = [];
 /**
  * Opens a page of the site and closes it again. `answer` answers what the page asks for the facts, and `seen` has each such
  * question, how many of them are over, each error and every address asked. With `time` the page has that time and a clock that only moves when it is
- * told to; with `date` it has that date and a clock that goes on by itself.
+ * told to; with `date` it has that date and a clock that goes on by itself. The reader's own day is another one than UTC's for eleven hours of each day,
+ * because all days of the page are UTC's.
  */
-async function visit({ answer = none, path = '/future', width = 1440, script = true, time, date, before }, use) {
+async function visit({ answer = none, path = '/future', width = 1440, script = true, theme, time, date, before }, use) {
   if (free > 0) free--;
   else await new Promise((go) => waiting.push(go));
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: script });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: script, timezoneId: 'Pacific/Pago_Pago' });
   try {
+    if (theme) await ctx.addInitScript((id) => localStorage.setItem('xmri.theme', id), theme);
     const seen = { asked: [], done: 0, errors: [], addresses: [] };
     await ctx.route('**/api/**', json({ error: 'off' }, 503));
     await mockStatus(ctx);
@@ -354,16 +359,25 @@ const settle = async (page) => { await page.clock.runFor(50); await page.evaluat
 const see = (page, state) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }, state);
 /** Once the browser has told whoever watches it whether the model is on the screen, which it does with a frame of its own. */
 const watched = (page) => page.evaluate(() => new Promise((go) => { const io = new IntersectionObserver(() => { io.disconnect(); go(); }); io.observe(document.querySelector('.u-canvas')); }));
-/** Clicks something once it lies still in the middle of the window. Without a script Playwright's own click can hang on what still moves: from its third try on it waits by a timer of the page. */
+/**
+ * Clicks something once it lies free and still in the window, and brings it back to the middle when what stands above it grows. It does so with the mouse
+ * itself: in a page without a script neither a timer nor a frame of the page runs, and Playwright's own click hangs on them when its first try fails.
+ */
 const press = async (el) => {
-  let was;
+  const mouse = el.page().mouse;
+  let was, still = 0;
   for (let i = 0; i < 100; i++) {
-    const y = await el.evaluate((e, first) => { if (first) e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) ? r.top : null; }, !i);
-    if (y !== null && y === was) break;
-    was = y;
-    await new Promise((go) => setTimeout(go, 30));
+    const at = await el.evaluate((e, top) => {
+      if (e.getBoundingClientRect().top !== top) e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return e.contains(document.elementFromPoint(x, y)) ? { x, y, top: r.top } : null;
+    }, was?.top);
+    still = at && same(at, was) ? still + 1 : 0;
+    if (still === 2) return mouse.click(at.x, at.y);
+    was = at;
+    await mouse.move(at?.x ?? 1, at?.y ?? 1); // the browser does that with its next frame, so there is one between two looks
   }
-  await el.click({ timeout: 5000 });
+  throw new Error('what is to be clicked never lies free and still');
 };
 const count = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((el) => el.checkVisibility()).length, sel);
 
@@ -464,7 +478,8 @@ part('§2 · what only this page loads', async (ok) => {
 part('§3 · a newer answer takes the place of all of it at once', (ok) => {
   let release;
   const held = new Promise((go) => { release = go; });
-  return visit({ answer: async (r) => { await held; await json(live(NEWER))(r); }, time: CHECKED + 6 * HOUR }, async (page, seen) => {
+  // The clock goes on: while it stands still, React does all of its work in one go, and what is mixed for a moment only would not be seen.
+  return visit({ answer: async (r) => { await held; await json(live(NEWER))(r); }, date: CHECKED + 6 * HOUR }, async (page, seen) => {
     await page.locator('.u-board [data-tone="open"] summary').click();
     await page.locator('.u-changes > li:nth-child(5) summary').click();
     await page.evaluate(() => {
@@ -515,6 +530,30 @@ part('§3 · what the server reads every hour, with the same facts', async (ok) 
 const CHECKS = {};
 new Function('exports', ts.transpileModule(read(join(APP, 'src/updates/facts.ts')).replace(/^import file .*$/m, 'const file = {};'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(CHECKS);
 
+part('§3 · of two readings of one thing the later one stands', async (ok) => {
+  const read = (at, state, title) => CHECKS.hourly.bind(null, hourly(at, { 1: state }, { 'monero-project/monero': at - HOUR }, { observer: [{ day: '2026-12-25', title, link: 'https://monero.observer/a/' }], official: [] }));
+  const first = read(AT, 'draft', 'One')({}), earlier = read(AT - HOUR, 'open', 'Another')(first), later = read(AT + HOUR, 'merged', 'A third')(first);
+  ok(Object.values(first).every((part) => part.at === iso(AT)) && same(earlier, first) && Object.keys(later).length === 4 && Object.values(later).every((part) => part.at === iso(AT + HOUR)), `an earlier one changes none of the ${Object.keys(first).length} (${[first, earlier, later].map((r) => `${r.states.of['monero-project/monero#1'].state}, ${r.observer.of[0].title}`).join(' | ')})`);
+});
+
+part('§3 · two entries with one name leave nothing behind', (ok) => {
+  const TWICE = changed((f) => {
+    f.checkedAt = NEWER.checkedAt;
+    for (const list of [f.compare, f.curves, f.sources, f.repos.find((r) => r.events.length > 2).events, f.poll.rows, f.messages, f.outside, f.targets]) list[0] = structuredClone(list[1]);
+  }), RIGHT = changed((f) => { f.checkedAt = iso(Date.parse(NEWER.checkedAt) + HOUR); });
+  return visit({ time: AT, answer: (r, n) => json(live(n === 1 ? TWICE : RIGHT))(r) }, async (page, seen) => {
+    const costs = [];
+    for (const f of [TWICE, RIGHT]) {
+      await settle(page);
+      await until(page, (at) => document.querySelector('.u-asof b').textContent.includes(at), f.checkedAt.slice(11, 16));
+      costs.push(await page.locator('.u-costs > li').count());
+      await page.clock.fastForward(15 * 60_000 + 1000);
+    }
+    const not = differs(await said(page), told(RIGHT));
+    ok(same(costs, Array(2).fill(SNAPSHOT.compare.length)) && !not.length && !seen.errors.length, `the next right answer stands on the page by itself (${costs.join(', then ')} costs; other than it should be: ${not.join(', ') || 'nothing'})`);
+  });
+});
+
 part('§4 · which keys an answer has to have, each of its kind', async (ok) => {
   const LATER = changed((f) => { f.checkedAt = NEWER.checkedAt; });
   /** The way to each thing in the facts, in a list to its last entry. */
@@ -524,8 +563,61 @@ part('§4 · which keys an answer has to have, each of its kind', async (ok) => 
   const all = ways(LATER).filter((way) => way.length), spare = all.filter((way) => without(way) || taken(way, (at, k) => { at[k] = /number|boolean/.test(typeof at[k]) ? 'x' : 5; }));
   const names = [...new Set(spare.map((way) => way.map((k) => (typeof k === 'number' ? '*' : k)).slice(0, 3).join('.')))];
   /** What the file has for others than this page. */
-  const OTHERS = ['fork.set', 'fork.date', 'fork.height', 'ready.*.on', 'outside.*.kind', 'phases.*.links', ...['state', 'tone', 'links', 'figures', 'parts', 'tiers'].map((k) => `protocols.*.${k}`)];
+  const OTHERS = ['fork.date', 'fork.height', 'ready.*.on', 'outside.*.kind', 'phases.*.links', ...['state', 'tone', 'links', 'figures', 'parts', 'tiers'].map((k) => `protocols.*.${k}`)];
   ok(all.length > 200 && CHECKS.newer(live(LATER), SNAPSHOT) && same(names.sort(), OTHERS.sort()), `an answer that lacks one of the ${all.length - spare.length} things the page reads, or has another kind of thing there, is not taken (it does not need ${names.join(', ')})`);
+});
+
+const { TABLES, checkUpdates } = createRequire(import.meta.url)(join(APP, '../api/_updates-core.js'));
+/**
+ * A file that the site's server would let through, made from its own table. `most`: each list, text and number is as long or as high as that allows,
+ * each text is one word, and the fork has a date. `one`: they are as short and as low, with one entry in a list. `none`: and with no entry and no word
+ * where there may be none. Only the most of everything at once would be too large for it.
+ */
+const extreme = (size) => {
+  const most = size === 'most', least = size === 'one' ? 1 : 0, used = new Map();
+  let n = 0;
+  const say = (long) => `${(++n).toString(36).slice(-long || 9)}${'_as_a_name_in_the_code'.repeat(50)}`.slice(0, long);
+  const next = (v) => { used.set(v, (used.get(v) ?? -1) + 1); return v[used.get(v) % v.length]; };
+  const kinds = {
+    object: ({ f }) => Object.fromEntries(Object.entries(f).map(([k, rule]) => [k, make(rule)])),
+    list: ({ of, min, max }) => Array.from({ length: most ? max : Math.max(least, min) }, () => make(of)),
+    map: ({ of }) => ({ channel: make(of) }),
+    string: ({ min, max }) => say(most ? max : Math.max(least, min)),
+    number: ({ min, max }) => (most ? max : min),
+    enum: ({ v }) => next(v),
+    null: () => null,
+    bool: () => false,
+    day: () => '2026-12-20',
+    time: () => '2026-12-20T15:00:00Z',
+    link: () => `https://github.com/monero-project/monero/pull/${++n}`,
+    repo: () => `monero-project/name-${++n}`,
+    channel: () => 'channel',
+  };
+  const make = (rule) => (kinds[rule.t] ?? (() => `name-${++n}`))(rule);
+  const file = make(TABLES[4]);
+  if (most) Object.assign(file.fork, { set: true, date: '2027-10-14', height: 3_600_000 });
+  return { ...file, checkedAt: NEWER.checkedAt, funding: file.funding.map((x) => ({ ...x, goal: x.goal || 1 })) };
+};
+
+part('§4 · whatever the site\'s server lets through, the page can show', async (ok) => {
+  for (const [size, width] of [['none', 1440], ['one', 390], ['most', 390], ['most', 1180]]) {
+    const file = extreme(size), most = size === 'most', problems = checkUpdates(file, { now: CHECKED + 6 * HOUR });
+    await visit({ answer: json(live(file)), date: CHECKED + 6 * HOUR, width }, async (page, seen) => {
+      await until(page, () => document.querySelector('.u-asof b').textContent.includes('19:20'));
+      const got = await page.evaluate(() => {
+        const page = document.querySelector('.upd'), main = document.querySelector('main.main');
+        page.dataset.whole = '';
+        for (const fold of page.querySelectorAll('details')) fold.open = true;
+        return {
+          check: document.querySelector('.u-asof b').textContent, over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth),
+          costs: [...new Set([...document.querySelectorAll('.u-costs i')].map((i) => i.style.width))], when: document.querySelector('#when h2').textContent,
+          odd: page.innerHTML.match(/NaN|Infinity|undefined|\[object/g) ?? [], empty: [...page.querySelectorAll(':is(ul, ol, tbody, p:not(.u-sr)):empty')].map((el) => el.className || el.parentElement.className),
+        };
+      });
+      const fine = !problems.length && got.check.includes('19:20') && got.over <= 0 && same(got.costs, [most ? '48%' : '0%']) && got.when === (most ? 'Targets voiced' : 'Targets voiced, not dates set') && ![...got.odd, ...got.empty, ...seen.errors].length;
+      ok(fine, `${{ none: 'none of what may be missing', one: 'the least', most: 'the most' }[size]} of everything, at ${width} px (${[...problems.slice(0, 3), got.check, `${got.over} px over`, `costs ${got.costs}`, `"${got.when}"`, ...got.odd, ...got.empty.map((what) => `empty: ${what}`), ...seen.errors].slice(0, 9).join(', ')})`);
+    });
+  }
 });
 
 part('§4 · any other answer changes nothing and shows no error', (ok) => {
@@ -1018,10 +1110,10 @@ for (const [width, script] of [[1440, true], [390, true], [1440, false]]) part(`
 part('§14 · words that may not come back', async (ok) => {
   const banned = SRC.filter((f) => /friend's|paid-tier|x_bearer/i.test(f.text)).map((f) => f.path);
   ok(SRC.length > 100 && !banned.length, `no "friend's", "paid-tier" or "X_BEARER" in ${SRC.length} files of app/src (${banned})`);
-  /* What the page and the Outlook say of the upgrade is of the facts, so none of its names stands in their code but in a comment. An id is not written like a name. */
+  /* What the page and the Outlook say of the upgrade is of the facts, so none of its names and numbers stands in their code but in a comment. An id is not written like a name. */
   const own = SRC.filter((f) => /^src\/updates\/|\/OutlookTab\.tsx$/.test(f.path)), bare = (f) => (f.path.endsWith('.css') ? f.text.replace(/\/\*[^]*?\*\//g, '') : ts.transpileModule(f.text, { compilerOptions: { removeComments: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext } }).outputText);
-  const typed = own.flatMap((f) => [...bare(f).matchAll(/.*(?:carrot|jamtis|seraphis|v17|v18|383).*/gi)].map(([row]) => [f.path, row.trim()])).filter(([, row]) => !/["'](?:carrot|jamtis|seraphis)["']/.test(row) || /Carrot|CARROT|Jamtis|JAMTIS|Seraphis|SERAPHIS|v17|v18|383/.test(row));
-  ok(own.length > 20 && !typed.length, `no Carrot, Jamtis, Seraphis, v17, v18 or 383 is typed in the ${own.length} files of the page and the Outlook, but as an id (${typed.map(([path, row]) => `${path}: ${row.slice(0, 60)}`).join(' · ')})`);
+  const typed = own.flatMap((f) => [...bare(f).replace(/["'](?:carrot|jamtis|seraphis|fcmp)["']/g, '').matchAll(/.*(?:carrot|jamtis|seraphis|fcmp|v17|v18|v0\.\d|383).*/gi)].map(([row]) => [f.path, row.trim()]));
+  ok(own.length > 20 && !typed.length, `no Carrot, Jamtis, Seraphis, FCMP++, v17, v18, v0.19 or 383 is typed in the ${own.length} files of the page and the Outlook, but as an id (${typed.map(([path, row]) => `${path}: ${row.slice(0, 60)}`).join(' · ')})`);
 });
 
 part('§15 · MoneroSpace is named and its repo is linked, and no lineage is claimed', async (ok) => {
@@ -1038,7 +1130,7 @@ part('§15 · MoneroSpace is named and its repo is linked, and no lineage is cla
 
 /* ── the whole page ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${width} px`, (ok) => visit({ width, date: AT }, async (page, seen) => {
+for (const [width, theme] of [[390], [768], [1180], [1440], [1760], [390, 'indigo'], [1440, 'indigo'], [390, 'phosphor'], [1440, 'phosphor']]) part(`§16 · the page at ${width} px${theme ? `, ${theme}` : ''}`, (ok) => visit({ width, theme, date: AT }, async (page, seen) => {
   await page.locator('#outlook .kicker').first().waitFor();
   await page.evaluate(() => { for (const d of document.querySelectorAll('.u-page details')) d.open = true; });
   await page.waitForLoadState('load');
@@ -1059,7 +1151,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
     const unseen = [], faint = [];
     let lowest = 99;
     for (const el of main.querySelectorAll('.u-page *')) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (el.closest('.u-lane p') && !el.checkVisibility()) || (innerWidth <= 768 && el.matches('.u-meter b')) || el.matches('.u-none') || (innerWidth <= 980 && el.closest('.u-next')) || (innerWidth <= 560 && el.matches('.u-latest > span.u-mono:last-of-type'))) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (el.closest('.u-lane p') && !el.checkVisibility()) || (innerWidth <= 768 && el.matches('.u-meter b')) || el.matches('.u-none') || (innerWidth <= 1090 && el.closest('.u-next')) || (innerWidth <= 560 && el.matches('.u-latest > span.u-mono:last-of-type, .u-latest i'))) continue;
       const box = el.getBoundingClientRect(), s = getComputedStyle(el), name = `${el.className?.baseVal ?? (el.className || el.tagName.toLowerCase())} "${el.textContent.trim().slice(0, 24)}"`;
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || box.width < 2 || box.height < 2) { unseen.push(name); continue; }
       const grounds = [];
@@ -1072,12 +1164,12 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
     }
     const past = [...main.querySelectorAll('*')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && r.right > innerWidth + 0.5 && !el.closest('.u-scroll, .u-stages, .u-strip nav, .u-drawing'); });
     const rows = [...main.querySelectorAll('.u-scroll, .u-stages, .u-strip nav')].filter((el) => innerWidth >= 1180 && el.scrollWidth > el.clientWidth).map((el) => `${el.className || el.tagName} by ${el.scrollWidth - el.clientWidth}`);
-    return { boot: window.__XMR_BOOT__, rows, unseen, faint, lowest, n: sizes.length, small: sizes.filter(([px]) => px < 11.99), over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth), past: past.map((el) => el.className?.baseVal ?? el.className) };
+    return { boot: window.__XMR_BOOT__, theme: document.documentElement.dataset.theme, rows, unseen, faint, lowest, n: sizes.length, small: sizes.filter(([px]) => px < 11.99), over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth), past: past.map((el) => el.className?.baseVal ?? el.className) };
   });
   await all.evaluate((style) => style.remove());
   ok(got.boot.mode === 'hydrate' && !got.boot.recoverable.length && !seen.errors.length, `the script takes the static page over with no error (${got.boot.mode}, ${got.boot.recoverable.length}, ${seen.errors.slice(0, 2)})`);
   ok(got.n > 500 && !got.small.length, `no text is under 12 px (${got.n} read; ${got.small.slice(0, 3).map((s) => s.join(' ')).join(', ')})`);
-  ok(!got.unseen.length && !got.faint.length && got.lowest < 21, `each text of the facts can be seen, and stands out from its ground by 4.5 to 1 or more (hidden: ${got.unseen.slice(0, 3).join(', ') || 'none'}; ${got.faint.slice(0, 3).join(', ') || `the lowest ${got.lowest.toFixed(2)}`})`);
+  ok(got.theme === (theme ?? 'classic') && !got.unseen.length && !got.faint.length && got.lowest < 21, `each text of the facts can be seen, and stands out from its ground by 4.5 to 1 or more (hidden: ${got.unseen.slice(0, 3).join(', ') || 'none'}; ${got.faint.slice(0, 3).join(', ') || `the lowest ${got.lowest.toFixed(2)}`})`);
   ok(got.over <= 0 && !got.past.length && !got.rows.length, `nothing scrolls sideways or runs off the page (over by ${got.over}; ${got.past.slice(0, 3)}${got.rows})`);
   const strangers = seen.addresses.filter((a) => !a.startsWith(BASE) && !/^(data|blob):/.test(a));
   ok(seen.addresses.length > 10 && !strangers.length, `the browser asks only this site (${seen.addresses.length} addresses; ${strangers.slice(0, 3)})`);
@@ -1099,6 +1191,25 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
     }).map((el) => el.textContent.trim().slice(0, 24)) };
   });
   ok(rings.n > 500 && !rings.cut.length, `the ring around what the Tab key reaches is nowhere cut off (${rings.n} links and buttons; ${rings.cut.slice(0, 4).join(', ')})`);
+}));
+for (const width of [390, 1440]) part(`§16 · what the keyboard reaches, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+  await laidOut(page);
+  const got = await page.evaluate(() => {
+    const page = document.querySelector('.upd'), phone = innerWidth <= 768, scroller = phone ? document.scrollingElement : document.querySelector('main'), under = [];
+    const [head, foot] = phone ? [0, innerHeight] : [scroller.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom], bar = phone ? document.querySelector('.tabbar-anchor').getBoundingClientRect().top : foot;
+    for (const fold of page.querySelectorAll('details')) fold.open = true;
+    const all = [...page.querySelectorAll('a[href], button, summary, input, [tabindex]')].filter((el) => el.checkVisibility() && !el.closest('.u-strip') && el.offsetHeight < 300), box = (el) => el.getBoundingClientRect();
+    // Each is put at the very edge of the window, where the strip or the site's bar covers it, and has to come out when the focus gets there.
+    for (const el of all) for (const edge of ['top', 'bottom']) {
+      document.activeElement.blur();
+      scroller.scrollTop += box(el)[edge] - (edge === 'top' ? head : foot);
+      el.focus({ focusVisible: true });
+      const { top, bottom } = box(el), strip = box(page.querySelector('.u-strip')).bottom;
+      if (top < strip - 1 || bottom > bar + 1) under.push(`${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent).slice(0, 30)}" at ${Math.round(top)} to ${Math.round(bottom)} of ${Math.round(strip)} to ${Math.round(bar)}`);
+    }
+    return { n: all.length, under };
+  });
+  ok(got.n > 300 && !got.under.length, `nothing that has the focus is under the strip or the site's bar (${got.n} looked at, ${got.under.length} are: ${got.under.slice(0, 3).join(' · ') || 'none'})`);
 }));
 
 part('§17 · what stands under the sections', async (ok) => {
@@ -1296,13 +1407,14 @@ for (const [width, script] of [[390, false], [1440, true]]) part(`§19 · the la
   }).map((mark) => mark.getAttribute('aria-label')));
   ok(!hidden.length, `no mark hides another (${hidden.slice(0, 3).join(' · ') || 'none'})`);
   const lane = page.locator('.u-lane').nth(most), marks = lane.locator('input'), said = [], rings = [];
+  await lane.evaluate((el) => [...el.closest('li').querySelectorAll('a')].filter((a) => a.compareDocumentPosition(el) & 4).at(-1).focus());
   await page.keyboard.press('Tab');
-  await marks.first().focus();
-  await page.keyboard.press('Space');
+  const on = await page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+  ok(on?.replace(':', '') === words[most].at(-1) && (await lane.locator('input:checked').count()) === 1, `and that is where the Tab key leads (${on})`);
   for (let i = 0; i < words[most].length; i++) {
+    await page.keyboard.press('ArrowRight'); // from the newest to the oldest
     said.push((await heard(page))[most]);
     rings.push(await marks.nth(i).evaluate((el) => { const s = getComputedStyle(el, '::after'); return `${s.outlineStyle} ${s.outlineWidth} ${s.boxShadow === 'none' ? 'plain' : 'ringed'}`; }));
-    await page.keyboard.press('ArrowRight');
   }
   ok(same(said, words[most]) && same([...new Set(rings)], ['solid 2px ringed']), `with the arrow keys each of the ${said.length} marks of ${SNAPSHOT.repos[most].name} is picked and read out, and it shows where the keyboard is (${[...new Set(rings)].join(' | ')})`);
   await press(marks.nth(2));
@@ -1321,6 +1433,28 @@ part('§19 · a mark that was picked, when newer facts come', (ok) => {
   });
 });
 
+part('§19 · what the looks of the curves and the work say', (ok) => visit({ time: AT }, async (page) => {
+  await laidOut(page);
+  const got = await page.evaluate(() => {
+    const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const tint = (css) => { pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = css; pixel.fillRect(0, 0, 1, 1); const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data; return !a ? 'none' : g > r ? 'green' : r - b > 90 ? 'orange' : 'cream'; };
+    /** The colour of a bar, and whether it is full, striped at 45 degrees or only an outline. */
+    const bar = (el) => { const s = getComputedStyle(el), of = (css) => tint(css.match(/(?:oklch|rgba?)\([^)]*\)/)[0]); return s.backgroundImage.startsWith('repeating-linear-gradient(135deg') ? `striped ${of(s.backgroundImage)}` : tint(s.backgroundColor) === 'none' ? `outlined ${of(s.boxShadow)}` : tint(s.backgroundColor); };
+    const all = (sel, of) => [...document.querySelectorAll(sel)].map(of), columns = (el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat), state = document.querySelector('.u-ready .u-state');
+    return {
+      strengths: all('.u-strengths ul', (ul) => [...ul.querySelectorAll('i')].map(bar)), funds: all('.u-funds li', (li) => [bar(li.querySelector('i i')), li.querySelector('i').offsetHeight, li.textContent.includes('· complete')]),
+      ready: [columns(document.querySelector('.u-ready li')).slice(0, 2), state.offsetHeight, getComputedStyle(state).fontSize], fund: columns(document.querySelector('.u-funds li')),
+      feeds: [...new Set(all('.u-feeds li', (li) => tint(getComputedStyle(li, '::before').backgroundColor)))],
+    };
+  });
+  const LOOKS = { known: () => 'cream', rumoured: (bits) => (bits >= 128 ? 'outlined green' : 'orange'), published: (bits) => `striped ${bits >= 128 ? 'green' : 'orange'}` }, due = ['today', 'next'].map((when) => SNAPSHOT.strength.map((s) => LOOKS[s.id](s[when])));
+  ok(same(got.strengths, due), `the known attacks are cream, the rumoured one is orange and where it reaches the line green, the published one striped (${got.strengths.map((of) => of.join(', ')).join(' | ')})`);
+  const full = SNAPSHOT.funding.map((x) => x.raised >= x.goal);
+  ok(full.includes(true) && full.includes(false) && same(got.funds, full.map((is) => [is ? 'green' : 'cream', 8, is])), `what is paid for is green and says so, and the bars are 8 px high (${got.funds.map(([tint, high, says]) => `${tint} ${high}${says ? ' complete' : ''}`).join(', ')})`);
+  ok(same(got.ready, [[220, 150], 22, '12px']) && got.fund[0] === 140 && got.fund[2] === 150, `the columns are as wide as they were drawn, and a state is 22 px high in 12 px (${got.ready.flat().join(', ')} | ${got.fund.map(Math.round).join(', ')})`);
+  ok(same(got.feeds, ['cream']), `and the dot of a feed says nothing of how it is, for nobody knows that (${got.feeds})`);
+}));
+
 /* ── the live wire ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** What can be read in the list of the wire, and how far it is scrolled. */
@@ -1328,7 +1462,7 @@ const listed = (page) => page.evaluate(() => [...document.querySelectorAll('.u-l
 const tab = (page, name) => page.locator('.u-kinds label', { hasText: name });
 for (const [width, script] of [[390, false], [1440, true]]) part(`§20 · the tabs of the wire, at ${width} px${script ? ', with news' : ' without a script'}`, (ok) => visit({ width, script, ...(script && { date: AT, answer: json(hourly(AT, {}, {}, NEWS)) }) }, async (page) => {
   if (script) await until(page, () => /News 3/.test(document.querySelector('.u-kinds').textContent));
-  const all = wired(SNAPSHOT, script ? NEWS : {}), got = [];
+  const all = wired(SNAPSHOT, script ? NEWS : {}), late = all.filter(recent), got = [], plays = [];
   for (const [kind, name] of [...Object.entries(TABS).map(([id, [title]]) => [id, title]), ['all', 'All']]) {
     if (script) await page.locator('.u-list').evaluate((el) => { el.scrollTop = 1e6; });
     await press(tab(page, name));
@@ -1336,9 +1470,12 @@ for (const [width, script] of [[390, false], [1440, true]]) part(`§20 · the ta
     const none = !of.length && (script ? ['0', `${kind}: Nothing of this kind yet.`] : ['—', `${kind}: Not read yet.`]);
     const top = await page.locator('.u-list').evaluate((el) => el.scrollTop);
     got.push([name, n, none ? n === none[0] && same(is, [none[1]]) : +n === of.length && is.length === of.length && is.every((text) => kind === 'all' || text.startsWith(`${kind}: `)) && is[0].includes(of[0].text) && (!script || top === 0)]);
+    plays.push([name, await page.locator('.u-replay').isVisible(), late.some((e) => kind === 'all' || e.kind === kind)]);
   }
   ok(got.every(([, , fine]) => fine), `under each stand as many as it says, the newest at the top, and one with nothing in it says so (${got.map(([name, n, fine]) => `${name} ${n}${fine ? '' : ' not so'}`).join(', ')})`);
-  if (!script) ok(!(await page.locator('.u-replay').count()), 'and nothing offers to play what only a script can');
+  ok((await page.locator('.u-feeds h3').textContent()).endsWith('Times are UTC'), 'the wire says once in which zone its times are');
+  if (script) ok(plays.every(([, is, due]) => is === due) && plays.some(([, , due]) => !due), `a replay is offered where one of the last ten days has something of the kind (${plays.map(([name, is]) => `${name} ${is ? 'yes' : 'no'}`).join(', ')})`);
+  else ok(!(await page.locator('.u-replay').count()), 'and nothing offers to play what only a script can');
 }));
 
 for (const width of [390, 768, 1180, 1440, 1760]) part(`§20 · where the wire stands, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
@@ -1380,8 +1517,12 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§20 · where the wire s
   }
 }));
 
+part('§20 · the wire beside the sections without a script', (ok) => visit({ script: false, path: '/future#work' }, async (page) => {
+  const box = await page.evaluateHandle(() => { const [w, m] = [document.querySelector('#wire'), document.querySelector('main')].map((el) => el.getBoundingClientRect()); return { top: w.top, foot: m.bottom - w.bottom, held: w.top - m.top < 100 }; }), { foot, held } = await box.jsonValue();
+  ok(held && foot >= 0, `it ends above the foot of the window, under the list of the site's pages too (${Math.round(foot)} px above it)`);
+}));
 part('§20 · a replay, and newer facts during it', (ok) => { const { answer, call } = onCall(LATER); return visit({ time: AT, answer }, async (page, seen) => {
-  const button = page.locator('.u-replay'), was = await listed(page), at = wired(SNAPSHOT).map((e) => Date.parse(`${e.day} ${e.time === '·' ? '00:00' : e.time} UTC`)), counts = [], first = [];
+  const button = page.locator('.u-replay'), was = await listed(page), counts = [], first = [];
   await button.click();
   for (let i = 0; i < 150 && (await button.textContent()) === 'Stop replay'; i++) {
     const is = await listed(page);
@@ -1391,7 +1532,7 @@ part('§20 · a replay, and newer facts during it', (ok) => { const { answer, ca
     await page.clock.fastForward(420);
     await until(page, (n) => document.querySelector('.u-replay').textContent !== 'Stop replay' || [...document.querySelectorAll('.u-list li')].filter((li) => li.checkVisibility({ visibilityProperty: true })).length !== n, is.length);
   }
-  const older = at.filter((t) => t < at[0] - 10 * 24 * HOUR).length;
+  const older = was.length - wired(SNAPSHOT).filter(recent).length;
   ok(counts[0] === older && counts.every((n, i) => n === older + i) && counts.at(-1) === was.length && first.every(Boolean), `it begins with what is older than ten days, and one entry after the other comes in, at the top of the list (${counts[0]} … ${counts.at(-1)})`);
   ok(same(await listed(page), was) && (await button.textContent()) === 'Replay 10 days' && (await page.locator('.u-wire [role="status"]').textContent()) === 'Replay finished.', `it ends by itself with the same list as before (${was.length} entries)`);
   const more = page.locator('.u-wire button.u-mono'), says = await more.textContent();
@@ -1417,6 +1558,19 @@ part('§20 · a replay that is stopped, and none for a reader who asks for less 
   await visit({ date: AT, before: (page) => page.emulateMedia({ reducedMotion: 'reduce' }) }, async (page) => {
     await until(page, () => document.querySelector('.u-next')?.textContent.includes(' in ')); // the page's clock, which the button waits for too
     ok(!(await page.locator('.u-replay').count()) && (await listed(page)).length === wired(SNAPSHOT).length, 'and who has asked for it before finds the whole list and no button');
+  });
+});
+part('§20 · an entry that is put right or taken back while the wire is read', (ok) => {
+  const FEWER = changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; f.messages.at(-1).text += ' And that is all.'; f.messages.shift(); }), { answer, call } = onCall(FEWER);
+  return visit({ date: AT, answer }, async (page) => {
+    await page.locator('#wire').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const was = await listed(page), more = page.locator('.u-wire button.u-mono');
+    call();
+    await newer(page);
+    await more.waitFor();
+    const is = await listed(page), says = await more.textContent();
+    await more.click();
+    ok(same(is, was) && says === 'Show update' && same((await said(page)).wire, wire(FEWER)), `nothing moves, the wire says that there is an update and calls none of it new, and shows it when it is asked for (${says}; ${was.length}, then ${(await listed(page)).length})`);
   });
 });
 for (const width of [390, 1440]) part(`§20 · an entry that comes while the wire is read, at ${width} px`, (ok) => { const { answer, call } = onCall(LATER); return visit({ width, date: AT, answer }, async (page) => {

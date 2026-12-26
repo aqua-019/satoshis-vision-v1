@@ -19,7 +19,10 @@ export function Latest() {
   return (
     <div className="u-latest" data-started={started || undefined} onFocus={() => setNear(true)}>
       <b className="u-mono">Latest</b>{" "}
-      <span className="u-mono">{dayOf(items[i])}</span>{" "}
+      <span className="u-mono">
+        {dayOf(items[i])}
+        {items[i].timed && <i> UTC</i>}
+      </span>{" "}
       <span aria-live={near ? "polite" : undefined}>
         <span key={key} data-turned={key ? true : undefined}>
           <Out to={links[0]} arrow={false}>

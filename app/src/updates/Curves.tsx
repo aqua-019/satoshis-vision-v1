@@ -36,12 +36,12 @@ export function Curves() {
           </p>
           <ul className="u-costs">
             {compare.map(({ name, today, next, values, links }, i) => (
-              <li key={name}>
+              <li key={i}>
                 {name}
                 <Chips at={`cost-${i}`} links={links} />
                 {[today, next].map((words, k) => (
                   <p key={k}>
-                    <i style={{ width: `${(48 * values[k]) / Math.max(...values)}%` }} />
+                    <i style={{ width: `${(48 * values[k]) / (Math.max(...values) || 1)}%` }} />
                     <span className="u-sr">{k ? "Proposed: " : "Today: "}</span>
                     <span>{words}</span>
                   </p>
@@ -64,7 +64,7 @@ export function Curves() {
           name="u-parameters"
           head={["What", "Value", "Used for, or why"]}
           rows={curves.map(({ name, value, text, links }, i) => [
-            name,
+            `${i}`,
             [
               name,
               value,
@@ -75,10 +75,12 @@ export function Curves() {
             ],
           ])}
         />
-        <p className="u-note">
-          <Named>{curveText.note}</Named>
-          <Chips at="curves-note" links={curveText.links} />
-        </p>
+        {curveText.note && (
+          <p className="u-note">
+            <Named>{curveText.note}</Named>
+            <Chips at="curves-note" links={curveText.links} />
+          </p>
+        )}
       </More>
     </Section>
   );

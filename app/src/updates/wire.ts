@@ -49,10 +49,10 @@ function wireOf({ checkedAt, messages, channels, repos, outside }: Facts, read: 
   const items: Item[] = [];
   const seen = new Map<string, number>();
   const add = (kind: Kind, on: string, item: Pick<Item, "who" | "where" | "text" | "links" | "repo">) => {
-    const said = [kind, on, item.who, item.text].join(" ");
-    const again = seen.get(said) ?? 0;
-    seen.set(said, again + 1);
-    items.push({ ...item, kind, key: again ? `${said} ${again}` : said, at: Date.parse(on), timed: on.length > 10 });
+    const from = [kind, on, item.who, item.links[0]].join(" "); // and not its words, which can be put right later
+    const again = seen.get(from) ?? 0;
+    seen.set(from, again + 1);
+    items.push({ ...item, kind, key: again ? `${from} ${again}` : from, at: Date.parse(on), timed: on.length > 10 });
   };
   // The facts have the oldest first and the news the newest. On one day an item with a time stands above one without.
   for (const m of [...messages].reverse()) {
