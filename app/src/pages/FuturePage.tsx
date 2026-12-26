@@ -2,7 +2,7 @@
  * pages/FuturePage.tsx — the Updates page (/future): what is known about Monero's next upgrade, how it came to that, what is
  * decided and what would change, each fact with its source. The facts are in the page's static HTML and then as new as the
  * site's own server has them (src/updates). Under them stand the links to the protocol pages, the rail of the hard forks and the
- * Outlook.
+ * Outlook, and what these say of the upgrade is of the same facts.
  */
 
 import * as React from "react";
@@ -11,9 +11,12 @@ import { useLocation } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { OutlookTab } from "@/pages/monero/OutlookTab";
 import { useIsoLayoutEffect, useLater } from "@/updates/bits";
+import { Ahead } from "@/updates/Ahead";
 import { Changes } from "@/updates/Changes";
+import { Curves } from "@/updates/Curves";
 import { Clock } from "@/updates/clock";
 import { Decisions } from "@/updates/Decisions";
+import { Latest } from "@/updates/Latest";
 import { Sources } from "@/updates/Sources";
 import { Stands } from "@/updates/Stands";
 import { Story } from "@/updates/Story";
@@ -22,6 +25,8 @@ import { Top } from "@/updates/Top";
 import { Pages, Rail } from "@/updates/Under";
 import { StandingFacts } from "@/updates/useFacts";
 import { When } from "@/updates/When";
+import { Wire } from "@/updates/Wire";
+import { Work } from "@/updates/Work";
 import "@/updates/updates.css";
 
 export function FuturePage() {
@@ -41,30 +46,35 @@ export function FuturePage() {
 
   return (
     <PageShell width="wide" className="upd">
-      <div className="u-page">
-        <StandingFacts>
-          <Clock>
+      <StandingFacts>
+        <Clock>
+          <div className="u-page">
             <Strip />
             <div className="u-wrap">
+              <Latest />
               <Top />
               <Stands />
               <When />
               <Story />
+              <Wire />
               <Decisions />
               <Changes />
+              <Curves />
+              <Work />
+              <Ahead />
               <Sources />
             </div>
-          </Clock>
-        </StandingFacts>
-      </div>
+          </div>
 
-      <div className="u-under u-wrap">
-        <Pages />
-        <Rail />
-        <section ref={useLater("outlook")} id="outlook" className="u-later">
-          <OutlookTab />
-        </section>
-      </div>
+          <div className="u-under u-wrap">
+            <Pages />
+            <Rail />
+            <section ref={useLater("outlook")} id="outlook" className="u-later">
+              <OutlookTab />
+            </section>
+          </div>
+        </Clock>
+      </StandingFacts>
     </PageShell>
   );
 }

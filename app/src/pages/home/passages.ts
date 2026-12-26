@@ -166,20 +166,16 @@ export const PASSAGES: Passage[] = [
   },
   {
     id: "fcmp-outlook",
-    lines: [
-      "every transaction hiding",
-      "among the entire history",
-      "of the chain",
-    ],
+    lines: ["A spend hides among", "every output", "on the chain."],
     lede: "FCMP++ replaces ring signatures with full-chain membership proofs, bundled with CARROT addressing.",
     who: "Full-Chain Membership Proofs",
     meta: "No date set",
     where: "Future · Outlook",
     href: `${R.FUTURE}#outlook`,
-    // SUBSTRING: a mid-sentence clause, not the quoted literal's start or
-    // whole. Source file sits under pages/monero/ even though the tab moved
-    // to /future/outlook — that is correct, not a stray import.
-    source: { file: "pages/monero/OutlookTab.tsx", mode: "substring" },
+    // EXACT: the line the Outlook says of FCMP++. The Outlook takes it from
+    // the facts of the Updates page, so that file is the source. The sentence
+    // quoted here before was typed in the Outlook and is gone from it.
+    source: { file: "updates/snapshot/updates.json", mode: "exact" },
   },
 ];
 

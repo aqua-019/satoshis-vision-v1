@@ -5,6 +5,7 @@
 
 import { Chips, Out, Rest, Section } from "./bits";
 import type { Decision, Tone } from "./facts";
+import { Named } from "./Named";
 import { TONES } from "./sources";
 import { useFacts } from "./useFacts";
 
@@ -60,9 +61,11 @@ function Choices({ of }: { of: readonly Decision[] }) {
               {d.title}
             </Out>
           </b>
-          <p>{d.text}</p>
+          <p>
+            <Named>{d.text}</Named>
+          </p>
           <small>
-            {d.by}
+            <Named>{d.by}</Named>
             <Chips at={`decision-${d.id}`} links={d.links} />
           </small>
         </li>

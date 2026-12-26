@@ -1,10 +1,11 @@
 /**
- * updates/bits.tsx — what every part of the page is made of: a section, a fact and the numbers of its sources, a link out, and
- * a fold.
+ * updates/bits.tsx — what every part of the page is made of: a section, a fact and the numbers of its sources, a link out, a
+ * fold, and a table.
  */
 
 import * as React from "react";
 import type { Fact } from "./facts";
+import { Named } from "./Named";
 import { address } from "./sources";
 import { useSources } from "./useFacts";
 
@@ -64,8 +65,12 @@ export function Said({ at, fact: { text, links } }: { at: string; fact: Fact }) 
   const end = text.indexOf(": ") + 1;
   return (
     <>
-      {end > 0 && <b>{text.slice(0, end)}</b>}
-      {text.slice(end)}
+      {end > 0 && (
+        <b>
+          <Named>{text.slice(0, end)}</Named>
+        </b>
+      )}
+      <Named>{text.slice(end)}</Named>
       <Chips at={at} links={links} />
     </>
   );
@@ -93,5 +98,43 @@ export function Rest({ all, children }: { all: number; children: React.ReactNode
       </summary>
       {children}
     </details>
+  );
+}
+
+/** Something beside the list above it, out of sight until the reader asks for it. */
+export function More({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="u-more">
+      <summary>{label}</summary>
+      {children}
+    </details>
+  );
+}
+
+/** A table. On a narrow screen each row is a small block, and the roles keep it a table for a screen reader then. */
+export function Table({ name, head, rows }: { name: string; head: readonly string[]; rows: readonly (readonly [id: string, cells: readonly React.ReactNode[]])[] }) {
+  return (
+    <table className={`u-card u-table ${name}`} role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          {head.map((title) => (
+            <th key={title} role="columnheader" className="u-mono">
+              {title}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {rows.map(([id, cells]) => (
+          <tr key={id} role="row">
+            {cells.map((cell, k) => (
+              <td key={k} role="cell">
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

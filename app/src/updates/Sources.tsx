@@ -13,7 +13,7 @@ export function Sources() {
     <Section
       id="sources"
       title="Sources"
-      sub="Every log page, thread, note and statement this page draws on, with its permalink. The numbers match the small numbers beside the claims above; the arrow after each takes you back to where it is used."
+      sub="Every log page, thread, note and statement the sections above draw on, with its permalink. The numbers match the small numbers beside the claims; the arrow after each takes you back to where it is used. What the live wire lists has its own link beside it."
     >
       <ol className="u-sources">
         {[...sources.values()].map((s) => (

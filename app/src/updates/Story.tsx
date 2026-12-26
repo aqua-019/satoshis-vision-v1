@@ -3,6 +3,7 @@
  */
 
 import { Chips, Out, Section } from "./bits";
+import { Named } from "./Named";
 import { useFacts } from "./useFacts";
 
 export function Story() {
@@ -19,7 +20,9 @@ export function Story() {
               </Out>
               <Chips at={`step-${i}`} links={s.links} />
             </b>
-            <p>{s.text}</p>
+            <p>
+              <Named>{s.text}</Named>
+            </p>
           </li>
         ))}
       </ol>

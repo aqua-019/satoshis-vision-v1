@@ -5,7 +5,7 @@
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
- * e6f4da84d12da8e20c16ca1a8e751bbaa829b209, with the same shape, limits, hosts, accounts and rules. This
+ * ec2f698efe09016f9c5cc07828ce0e8d9ec6b5ce, with the same shape, limits, hosts, accounts and rules. This
  * copy is the one that counts here. Only data is ever read from there, never code, so a rule that changes
  * there changes here only by hand.
  *
@@ -27,14 +27,14 @@ const MAX_PROBLEMS = 60; // where the look at the shape ends
    repositories in `prs`, may only name these accounts. A new host or account is added by hand, on
    purpose, here and in the other repository, and with it the hash in api/_tests/verify-upgrade.mjs. */
 const HOSTS = [
-  'arxiv.org', 'blog.google', 'ccs.getmonero.org', 'claude.com', 'cryptography-letter.ai', 'cyber.gouv.fr',
+  'arxiv.org', 'blog.google', 'ccs.getmonero.org', 'claude.com', 'cryptography-letter.ai', 'cuprate.org', 'cyber.gouv.fr',
   'gist.github.com', 'github.com', 'hexagonmath.org', 'libera.monerologs.net', 'magicgrants.org', 'monero.observer',
   'mrelay.p2pool.observer', 'ncsc.gov.uk', 'openai.com', 'projectbullrun.org', 'repo.getmonero.org',
   'reports.zksecurity.xyz', 'www.anthropic.com', 'www.bsi.bund.de', 'www.eff.org', 'www.getmonero.org',
   'www.nist.gov', 'www.nsa.gov', 'www.whitehouse.gov',
 ];
 const ACCOUNTS = [
-  'anthropics', 'apple', 'ArticMine', 'cake-tech', 'jeffro256', 'monero-oxide', 'monero-project', 'plowsof',
+  'anthropics', 'apple', 'ArticMine', 'cake-tech', 'Cuprate', 'jeffro256', 'monero-oxide', 'monero-project', 'plowsof',
   'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder',
 ];
 
@@ -44,6 +44,7 @@ const num = (min, max) => ({ t: 'number', min, max });
 const list = (of, min, max) => ({ t: 'list', of, min, max });
 const obj = (f) => ({ t: 'object', f });
 const nil = (of) => ({ t: 'null', of });
+const opt = (of) => ({ ...of, opt: true }); // a key that a file may do without
 const day = { t: 'day' }, time = { t: 'time' }, bool = { t: 'bool' }, link = { t: 'link' }, id = { t: 'id' };
 const links = list(link, 1, 4), someLinks = list(link, 0, 4);
 const tone = oneOf('done', 'lean', 'open');
@@ -77,6 +78,15 @@ const SHAPE = obj({
   ready: list(obj({ name: s(50), state: s(30), tone, text: s(200), on: day, links }), 3, 24),
   funding: list(obj({ who: s(30), what: s(80), raised: num(0, 100_000), goal: num(0, 100_000), on: day, links }), 0, 20),
   sources: list(obj({ name: s(40), text: s(60), href: link }), 3, 12),
+  phases: opt(list(obj({ fork: s(12), brings: s(60), state: s(30), next: bool, links }), 3, 6)),
+  curveText: opt(obj({ lede: s(240), cost: s(160), pair: s(300), note: s(200, 0), names: list(s(20), 3, 3), links })),
+  drawings: opt(obj({ addresses: list(obj({ text: s(16), tone }), 2, 3), audits: list(obj({ text: s(12), tone }), 3, 6) })),
+  protocols: opt(list(obj({
+    id: oneOf('fcmp', 'seraphis', 'jamtis', 'carrot', 'cuprate'), state: s(40), tone, when: s(50), line: s(90), now: s(500), links,
+    figures: list(obj({ id, name: s(40), value: s(40), note: s(120, 0), links }), 0, 20),
+    parts: list(obj({ name: s(24), length: num(1, 1000), text: s(120) }), 0, 8),
+    tiers: list(obj({ name: s(24), can: s(120), cannot: s(120, 0) }), 0, 8),
+  }), 5, 5)),
 });
 
 const RE = {
@@ -156,7 +166,7 @@ function walk(rule, v, at, out) {
       if (!isRecord(v)) return bad('is not a record');
       for (const key of Object.keys(rule.f)) {
         if (Object.hasOwn(v, key)) walk(rule.f[key], v[key], `${at}.${key}`, out);
-        else bad(`has no ${key}`);
+        else if (!rule.f[key].opt) bad(`has no ${key}`);
       }
       for (const key of Object.keys(v)) if (!Object.hasOwn(rule.f, key)) bad('has an unknown key');
   }
@@ -184,6 +194,8 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   bad(newerThan && !(checkedAt > Date.parse(newerThan)), 'checkedAt is not later than the time given');
   bad(previous && checkedAt < Date.parse(previous.checkedAt), 'checkedAt is older than the last good file');
   bad(previous && count(d) < 0.7 * count(previous), 'has far fewer records than the last good file');
+  /* a key that a file may do without stays once it is there */
+  for (const key of Object.keys(SHAPE.f)) bad(previous && Object.hasOwn(previous, key) && !Object.hasOwn(d, key), `has lost ${key}`);
 
   /* a fork date needs a primary source, and never stands beside "not set" */
   const { set, date, height, href } = d.fork;
@@ -195,6 +207,11 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   for (const name of ['stages', 'decisions', 'changes', 'strength', 'releases']) twice(name, d[name].map((x) => x.id));
   for (const name of ['people', 'repos', 'ready']) twice(name, d[name].map((x) => x.name));
   twice('prs', d.prs.map((x) => `${x.repo}#${x.number}`));
+  const { phases = [], protocols = [] } = d;
+  twice('phases', phases.map((x) => x.fork));
+  bad(phases.filter((x) => x.next).length > 1, 'phases has more than one next fork');
+  twice('protocols', protocols.map((x) => x.id));
+  protocols.forEach((p, i) => twice(`protocols[${i}].figures`, p.figures.map((x) => x.id)));
 
   const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
   for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));

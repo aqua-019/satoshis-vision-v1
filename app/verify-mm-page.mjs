@@ -553,7 +553,8 @@ export const rec = (page) => page.evaluate(() => {
 });
 export const HUES = ['#ff6600', '#ffa866', '#c96a1f', '#8a5a2b'];
 export const tape = async (page) => {
-  const t = await page.evaluate((H) => { const n = window.__tape.length; return { end: window.__strokeEnd, ts: window.__tape.map((f) => f.t), f: window.__tape.filter((_, i) => i < 2 || i % 2 === 0 || i > n - 3).map((f) => ({ t: f.t, q: f.q.map(([x, y, c, a]) => [x, y, H.indexOf(c), Math.round(a * 1000) / 1000]) })) }; }, HUES);
+  // As one string: unpacked number by number, a long recording holds this process up for seconds, and a wait of another part runs out that is long over in its page.
+  const t = JSON.parse(await page.evaluate((H) => { const n = window.__tape.length; return JSON.stringify({ end: window.__strokeEnd, ts: window.__tape.map((f) => f.t), f: window.__tape.filter((_, i) => i < 2 || i % 2 === 0 || i > n - 3).map((f) => ({ t: f.t, q: f.q.map(([x, y, c, a]) => [x, y, H.indexOf(c), Math.round(a * 1000) / 1000]) })) }); }, HUES));
   return t;
 };
 /** One drawing against a layout: the squares on each transaction's own seats, by its number, and all others. */

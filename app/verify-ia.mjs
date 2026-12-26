@@ -446,8 +446,8 @@ try {
       if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'mempool';
       if (p === '/live/markets/thesis') return 'learn';
       if (p.startsWith('/live/')) return 'live';
-      if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/') || p === '/future/protocol') return 'learn';
-      if (p === '/future') return 'updates';
+      if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/')) return 'learn';
+      if (p === '/future' || p === '/future/protocol') return 'updates';
       if (p.startsWith('/operate/')) return 'operate';
       return '__unknown__';
     };
@@ -734,6 +734,18 @@ try {
     protoCols.length === 1
       ? `exactly one IA column carries /future/protocol?p= links (header: "${protoCols[0].h}")`
       : `expected exactly 1 IA column with /future/protocol?p= links, found ${protoCols.length}`);
+
+  /* The next upgrade is made of these protocols, so their column stands under Updates, after the page that tells of it, and Learn has
+   * no way to /future. Updates itself goes on leading to that page first. */
+  const [learn, updates] = ['learn', 'updates'].map((key) => IA.find((s) => s.key === key)?.cols ?? []);
+  R.ok(updates.length === 2 && updates[0].h === 'Updates' && updates[1] === protoCols[0],
+    `Updates has the page's own column and then that of the protocols (${updates.map((c) => c.h).join(', ')})`);
+  const learnToFuture = learn.flatMap((c) => c.items).filter((i) => i.p.startsWith('/future'));
+  R.ok(learn.length > 0 && learnToFuture.length === 0,
+    `none of Learn's ${learn.length} columns leads to /future (${learnToFuture.map((i) => i.p).join(', ') || 'none'})`);
+  const [first] = updates[0]?.items ?? [];
+  R.ok(first?.p === '/future' && first.l === 'The next upgrade' && first.note === 'what is known, with its sources',
+    `Updates leads to /future first: "${first?.l}", ${first?.note}`);
 
   if (protoCols.length === 1 && futureIds.length > 0) {
     const col = protoCols[0];
