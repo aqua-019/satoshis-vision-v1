@@ -10,17 +10,18 @@
 //   §6  without scripts the tab says the page's title
 //   §7  a page that is opened asks for no picture, and for no titles
 //   §8  a walk, there and back: at every change of the heading or the tab, the tab says the page that stands
-//   §9  a page that comes late, titles that come late, titles that do not come
-//   §10 `?p=`: the title and the tags follow after the first load
+//   §9  a page, a heading, titles and their script that come late, and titles that do not come
+//   §10 `?p=`: it leads to a page, and the title and the tags follow after the first load
 //   §11 a payment and a block opened on the mempool page leave no trace
 //
 // CANNOT SEE: whether a title is a good one, and what a program that shows shared links makes of the tags. It reads the
 // tags as they are written. A picture is looked at by its size, not by what is on it.
 //
 // Run against serve-dist: npm run build && npm run wait-preview && node verify-p-heads.mjs
+// ci-seconds: 45
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
 import { R as AT, REDIRECTS, SITE_ORIGIN, absoluteUrl } from './scripts/routes.mjs';
@@ -63,7 +64,8 @@ R.ok(router.length > 15 && menu.length > 40 && files.length > 25 && Object.keys(
 none([...known, ...files].filter((at) => at !== '*' && !HEADS[wordsOf(at)]), 'every address of the router and of the menu, and every static page, has words, but for the 404 page');
 R.ok(!HEADS[AT.LEARN_SIM], '/learn/sim has none of its own');
 none(all.map(([at]) => at).filter((at) => REDIRECTS.some(({ from }) => from === at)), 'no address with words is one that only leads to another');
-const unbuilt = all.map(([at]) => at).filter((at) => !known.has(at) && !files.includes(at));
+/** Not built yet: a path without a file, whoever names it, and a `p` that the site names nowhere. */
+const unbuilt = all.map(([at]) => at).filter((at) => (at.includes('?') ? !known.has(at) : !files.includes(at)));
 R.info(`not built yet: ${unbuilt.join(' ') || 'none'}`);
 
 // ═══ §3 ═════════════════════════════════════════════════════════════════════
@@ -150,7 +152,11 @@ async function each(ctx, list, job) {
 }
 /** Waits for a state of the page, 8 s at most, and says whether it came. */
 const came = (page, state, arg) => page.waitForFunction(state, arg, { timeout: 8_000 }).then(() => true, () => false);
-const stands = () => !!document.getElementById('page-title')?.getClientRects().length && !document.querySelector('#main .route-loading');
+/** A page stands, and it is alive: React has its heading in hand, so that a click counts. */
+const stands = () => {
+  const h = document.getElementById('page-title');
+  return !!h?.getClientRects().length && Object.keys(h).some((k) => k.startsWith('__reactFiber$')) && !document.querySelector('#main .route-loading');
+};
 const asksFor = (page) => { const asked = []; page.on('request', (r) => { const at = new URL(r.url()).pathname; if (/^\/(cards|heads)\/|^\/assets\/heads-/.test(at)) asked.push(at); }); return asked; };
 const tagsOf = (page) => page.evaluate(() => [
   ['title', document.title],
@@ -205,7 +211,7 @@ const urlIs = (page, at) => came(page, (u) => document.querySelector('meta[prope
 function wrongIn(seen, from, to, headings) {
   const start = seen[0].page, at = seen.findIndex((s) => s.page && s.page !== start);
   if (at < 0) return [`no other page stood (${seen.length} changes)`];
-  return seen.filter(({ page, title }, i) => (i < at ? title !== from : title !== to && !(headings && title === page.replace(/^\d+ /, '') + SITE))).map(({ page, title }) => `the tab said "${title}" over "${page || 'loading'}"`);
+  return seen.filter(({ page, title }, i) => (i < at ? title !== from : title !== to && !(headings && title === page.replace(/^\d+ /, '')))).map(({ page, title }) => `the tab said "${title}" over "${page || 'loading'}"`);
 }
 /** After a move the head names the page, and has no words of another one. */
 const strange = (said, at) => { const want = headOf(at); return [...said.filter(([k, v]) => want[k] !== v).map(([k, v]) => `${k}: ${v}`), ...['title', 'canonical'].filter((k) => said.filter(([x]) => x === k).length !== 1)]; };
@@ -265,37 +271,43 @@ R.group('§9 · late');
     return { ctx, page, come };
   };
   /** The page at `to` stands, and the tab says its heading. */
-  const saysHeading = (page, to) => came(page, ([to, site]) => {
+  const saysHeading = (page, to) => came(page, (to) => {
     const h = document.getElementById('page-title');
-    return location.pathname === to && h?.getClientRects().length && document.title === h.textContent.trim() + site;
-  }, [to, SITE]);
+    return location.pathname + location.search === to && h?.getClientRects().length && document.title === h.textContent.trim();
+  }, to);
 
-  for (const [what, holds] of [['titles', /\/heads\/titles\.json$/], ['their script', /\/assets\/heads-/]]) {
-    const { ctx, page, come } = await opened(holds);
-    await go(page, AT.OPERATE_MINE);
-    const before = await saysHeading(page, AT.OPERATE_MINE), said = await page.title();
+  const TITLES = /\/heads\/titles\.json$/, SCRIPT = /\/assets\/heads-/;
+  for (const [what, holds, from, to] of [
+    ['titles', TITLES, AT.ABOUT_TERMS, AT.OPERATE_MINE],
+    ['their script', SCRIPT, AT.ABOUT_TERMS, AT.OPERATE_MINE],
+    ['titles, and only the p changes', TITLES, AT.FUTURE_PROTOCOL, `${AT.FUTURE_PROTOCOL}?p=fcmp`],
+    ['their script, and the heading after its page', SCRIPT, AT.ABOUT_TERMS, `${AT.LEARN_SIM}?p=decoy`],
+  ]) {
+    const { ctx, page, come } = await opened(holds, from);
+    await go(page, to);
+    const before = await saysHeading(page, to), said = await page.title();
     come();
-    const after = await titleIs(page, HEADS[AT.OPERATE_MINE].title);
-    R.ok(before && after, `${what} late: the tab says the heading of the page that stands, and then its title`, `"${said}", then "${await page.title()}"`);
+    const after = await titleIs(page, HEADS[to].title);
+    R.ok(before && after, `late: ${what}. The tab says the heading of the page that stands, and then its title`, `"${said}", then "${await page.title()}"`);
     await ctx.close();
   }
   {
     const { ctx, page, come } = await opened(/\/assets\/(?!heads-)[^/]*\.js$/);
-    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished(), () => {});
+    const titles = page.waitForResponse(TITLES, { timeout: 8_000 }).then((r) => r.finished(), () => {});
     await go(page, AT.OPERATE_MINE);
     await titles;
     await came(page, () => !document.getElementById('page-title')?.getClientRects().length);
     const during = await page.title();
     come();
-    R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'a page late: the tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
+    R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'late: the page. The tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
     await ctx.close();
   }
   {
-    const { ctx, page, come } = await opened(/\/heads\/titles\.json$/, AT.OPERATE_PEERS);
+    const { ctx, page, come } = await opened(TITLES, AT.OPERATE_PEERS);
     await page.evaluate(watch);
     await page.locator('main [data-peer-brief]').first().click();
     const open = await came(page, () => new URLSearchParams(location.search).has('p'));
-    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished(), () => 'never');
+    const titles = page.waitForResponse(TITLES, { timeout: 8_000 }).then((r) => r.finished(), () => 'never');
     come();
     const said = [open, await titles, ...new Set((await page.evaluate(() => window.__seen)).map((s) => s.title)), await page.title()];
     R.ok(said.join() === [true, null, HEADS[AT.OPERATE_PEERS].title, HEADS[AT.OPERATE_PEERS].title].join(), 'a brief that opens on the page is no move: the tab keeps its title, before the titles are there and after', said.join(' · '));
@@ -304,13 +316,16 @@ R.group('§9 · late');
   {
     const { ctx, page } = await opened();
     const errors = [], said = [];
-    let tries = 0;
+    let lost = true, tries = 0;
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.route(/\/heads\/titles\.json$/, (r) => (++tries < 3 ? r.abort() : r.continue()));
-    for (const to of [AT.OPERATE_MINE, AT.ABOUT_SITE]) { await go(page, to); said.push(await saysHeading(page, to)); }
-    await go(page, AT.ABOUT_SOURCES);
-    said.push(await titleIs(page, HEADS[AT.ABOUT_SOURCES].title));
-    R.ok(said.every(Boolean) && tries === 3 && !errors.length, 'titles that do not come: the tab says the heading of each page, asks again with each move, and nothing throws', `${said.join(' ')}, ${tries} tries ${errors.join(' ')}`);
+    await page.route(TITLES, (r) => { tries++; return lost ? r.abort() : r.continue(); });
+    const move = async (to, state) => { const before = tries; await go(page, to); said.push((await state(to)) && tries > before); };
+    // The address follows when a request for the titles has ended, so none is on its way when the next move begins.
+    const ended = (to) => came(page, (u) => document.querySelector('link[rel="canonical"]')?.href === u, absoluteUrl(to));
+    for (const to of [AT.OPERATE_MINE, AT.ABOUT_SITE]) await move(to, async () => (await saysHeading(page, to)) && ended(to));
+    lost = false;
+    await move(AT.ABOUT_SOURCES, (to) => titleIs(page, HEADS[to].title));
+    R.ok(said.every(Boolean) && !errors.length, 'titles that do not come: the tab says the heading of each page, each move asks again, and nothing throws', `${said.join(' ')}, ${tries} tries ${errors.join(' ')}`);
     await ctx.close();
   }
 }
@@ -319,22 +334,27 @@ R.group('§10 · an address with a p');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const own = all.map(([at]) => at).filter((at) => at.includes('?p=') && !unbuilt.includes(at));
+  /** The heading of the page at `at`, without the id, which a page that does not know it may say. */
+  const headingAt = async (page, at) => ((await came(page, stands)) ? page.evaluate((id) => document.getElementById('page-title').textContent.replaceAll(id, ''), at.split('?p=')[1]) : '');
+  const nowhere = {};
+  none(await each(ctx, [...new Set([...own.map((at) => at.split('?')[0]), AT.OPERATE_PEERS])], async (page, path, wrong) => {
+    const at = `${path}?p=nosuch`, of = wordsOf(path);
+    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished());
+    await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
+    await titles;
+    nowhere[path] = await headingAt(page, at);
+    if (!(await titleIs(page, HEADS[of].title))) wrong.push(`${at}: ${await page.title()}`);
+    wrong.push(...strange(await tagsOf(page), of).map((d) => `${at} has ${d}`));
+  }), 'a p that has no words says the page above it');
   const wrong = await each(ctx, own, async (page, at, wrong) => {
     await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
     await urlIs(page, at);
-    if (await page.evaluate(() => !document.querySelector('#page-title') || !!document.querySelector('[data-route-404]'))) wrong.push(`${at} leads to no page`);
+    const heading = await headingAt(page, at);
+    if (!heading || heading === nowhere[at.split('?')[0]] || (await page.locator('[data-route-404]').count())) wrong.push(`${at} leads to no page`);
     wrong.push(...differs(await tagsOf(page), headOf(at)).map((d) => `${at} ${d}`));
   });
   if (own.length < 20) wrong.push(`only ${own.length} addresses with a p`);
   none(wrong, `each of ${own.length} leads to a page, and has its title and all of its tags after the first load`);
-  const OTHER = { [`${AT.FUTURE_PROTOCOL}?p=nosuch`]: AT.FUTURE_PROTOCOL, [`${AT.LEARN_SIM}?p=nosuch`]: `${AT.LEARN}/simulators`, [`${AT.OPERATE_PEERS}?p=nosuch`]: AT.OPERATE_PEERS };
-  none(await each(ctx, Object.keys(OTHER), async (page, at, wrong) => {
-    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished());
-    await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
-    await titles;
-    if (!(await titleIs(page, HEADS[OTHER[at]].title))) wrong.push(`${at}: ${await page.title()}`);
-    wrong.push(...strange(await tagsOf(page), OTHER[at]).map((d) => `${at} has ${d}`));
-  }), 'a p that has no words says the page above it');
   await ctx.close();
 }
 
