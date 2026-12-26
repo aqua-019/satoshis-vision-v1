@@ -43,15 +43,27 @@ export function parseRecord(raw: unknown): Row[] | null {
 
 /** The record can have a block some seconds before the list has it. So far ahead it waits for the list. */
 const AHEAD = 2;
+/**
+ * Each answer of the recorder has as many blocks as the one before, so with a new one it lets go of the
+ * oldest. While the page still waits for the list, it needs that one: `low` is the lowest height of the new
+ * answer, and these stay from the old one. One more than wait, for the time that the oldest took.
+ */
+export const stays = (low: number) => (h: number): boolean => h < low && h >= low - AHEAD - 1;
+/** The rows of a new answer, and in front of them what stays of the one before. */
+export function joined<T extends { h: number }>(old: readonly T[] | null, next: readonly T[]): T[] {
+  const keep = stays(Math.min(...next.map((r) => r.h)));
+  return [...(old ?? []).filter((r) => keep(r.h)), ...next];
+}
 
 /**
  * `listed`: the list is alive. Then the page goes by it, and a block that only the record has waits, so
- * that the dial, the marks, the list and the counts move together and once.
+ * that the dial, the marks, the list and the counts move together and once. `shown` is the newest block on
+ * the page: one that stands already is not taken away again, and before there is any, none waits.
  */
-export function dayOf(record: readonly Row[] | null, list: readonly Block[], listed: boolean): Blk[] {
+export function dayOf(record: readonly Row[] | null, list: readonly Block[], listed: boolean, shown = 0): Blk[] {
   const by = new Map((record ?? []).map((r) => [r.h, r]));
   const top = list[0]?.height ?? 0, ahead = Math.max(0, ...by.keys()) - top;
-  if (listed && top && ahead <= AHEAD) for (let i = 1; i <= ahead; i++) by.delete(top + i);
+  if (listed && shown && top && ahead <= AHEAD) for (let h = Math.max(top, shown) + 1; h <= top + ahead; h++) by.delete(h);
   for (const b of list) {
     const t = b.timestamp ?? by.get(b.height)?.t;
     if (t) by.set(b.height, { h: b.height, t, size: Math.round(b.sizeKB * 1000), tx: b.txs, reward: b.reward, difficulty: b.difficulty, hash: b.hash });

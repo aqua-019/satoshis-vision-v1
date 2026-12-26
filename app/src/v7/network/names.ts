@@ -3,7 +3,7 @@
  * (moneromempool/who.ts): the strongest thing that is said about a block counts, and a pool's own word
  * is a claim and never a proof. This page has three marks for it, and no fourth.
  */
-import { columns, live } from "./day";
+import { columns, live, stays } from "./day";
 
 export type Mark = "proven" | "claimed" | "none";
 export interface Pool { id: string; name: string; page: string | null }
@@ -34,6 +34,12 @@ export function parseNames(raw: unknown): Names | null {
   const claimed = live(said.claims) ? columns(said.claims, ["height", "hash16", "pool", "how"]) : null;
   const claims = new Map((claimed ?? []).flatMap(([h, hash16, pool, how]) => (Number.isSafeInteger(h) && text(hash16) && text(how) ? [[h as number, { hash16, pool: text(pool) ? pool : null, how }] as const] : [])));
   return rows.size ? { rows, claims, pools, from: Math.min(...rows.keys()) } : null;
+}
+
+/** As `joined` in day.ts does it for rows. */
+export function joinedNames(old: Names | null, next: Names): Names {
+  const keep = stays(next.from), both = <T,>(a: ReadonlyMap<number, T>, b: ReadonlyMap<number, T>) => new Map([...[...a].filter(([h]) => keep(h)), ...b]);
+  return old ? { ...next, rows: both(old.rows, next.rows), claims: both(old.claims, next.claims), from: Math.min(next.from, ...[...old.rows.keys()].filter(keep)) } : next;
 }
 
 const NOBODY: Found = { mark: "none", pool: null };

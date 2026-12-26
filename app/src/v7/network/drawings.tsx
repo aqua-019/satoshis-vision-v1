@@ -19,7 +19,7 @@ const pct = (n: number) => `${(n * 100).toFixed(2)}%`;
 /** The box of a drawing: its name says in words what it shows, and what stands in it is read there. */
 function Box({ of, className, label, none, children }: { of: React.RefObject<HTMLDivElement>; className: string; label: string; none: string | null; children?: React.ReactNode }) {
   return (
-    <div ref={of} className={"cv " + className} role="img" aria-label={none ? `${label}: ${none}` : label}>
+    <div ref={of} className={"cv " + className} role="img" aria-label={none ? `${label.replace(/\.$/, "")}: ${none}` : label}>
       {children}
       {none ? <p className="nil"><b>{DASH}</b> {none}</p> : null}
     </div>

@@ -35,6 +35,10 @@ const VIEWS = ["Payments", "Size", "Waiting time"];
 /** What stands in a drawing that has nothing to draw. */
 const why = (h: Held<unknown>, there: boolean): string | null => (there ? null : h.silent ? "Our own record does not answer right now." : "Not read yet.");
 const at = (ms: number) => `${hm(ms)} UTC`;
+/** A node has answered. No chain has a difficulty of nought: an answer without one says nothing. */
+const answered = (live: MoneroLive) => hasData(live.status.network) && live.difficulty > 0;
+/** A public node mostly runs restricted. Then it tells no software version, 0 blocks beside the chain whatever it has, and the size of its chain rounded up to 5 GiB (core_rpc_server.cpp, on_get_info). */
+const tells = (live: MoneroLive) => live.version !== "";
 
 function Out({ href, children }: { href: string; children: React.ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>;
@@ -58,18 +62,18 @@ export default function Network() {
   const { data: census, status: asked } = useNodePopulation();
   const listed = status.blocks.phase === "live", record = reads.record.value;
 
-  const made = React.useMemo(() => dayOf(record, live.blocks, listed), [record, live.blocks, listed]);
-  const kept = React.useRef(made);
-  if (kept.current !== made && !sameDay(kept.current, made)) kept.current = made;
+  const kept = React.useRef<readonly Blk[]>([]);
+  const made = React.useMemo(() => dayOf(record, live.blocks, listed, kept.current[kept.current.length - 1]?.h), [record, live.blocks, listed]);
+  if (!sameDay(kept.current, made)) kept.current = made;
   const day = kept.current, f = React.useMemo(() => read(day), [day]);
   const nodes = census && census.status !== "unavailable" ? census : null;
-  const has = (k: FeedKey) => hasData(status[k]);
+  const has = (k: FeedKey) => (k === "network" ? answered(live) : hasData(status[k]));
 
   const [view, setView] = React.useState(0);
   const who = reads.names.value, open = nodes?.split.clear ?? 0, hidden = nodes ? nodes.split.tor + nodes.split.i2p : 0;
   const picture = React.useMemo((): Picture => ({
     day: day.map((b): Cell => [b.h, b.t, b.size, b.tx, b.wait]),
-    who: day.map((b) => (who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")),
+    who: day.map((b, i) => (i >= day.length - NAMED && who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")),
     busiest: f?.busiest?.h ?? null, longest: f?.longest?.h ?? null,
     nodes: [open, hidden],
   }), [day, f, who, open, hidden]);
@@ -113,7 +117,7 @@ export default function Network() {
         <RoomToGrow day={day} f={f} none={none} free={has("network") ? live.blockWeightMedian : null} most={has("network") ? live.blockWeightLimit : null} record={reads.record} />
         <Finders day={day} names={reads.names} />
         <Effort day={day} f={f} past={reads.past} none={none} />
-        <Cost fees={reads.fees} floors={has("fees") || has("network") ? live.feeTiers : NOTHING} price={has("market") ? live.price : null} priced={status.market.at} />
+        <Cost fees={reads.fees} last={f ? f.last.h : Infinity} floors={has("fees") || has("network") ? live.feeTiers : NOTHING} price={has("market") ? live.price : null} priced={status.market.at} />
         <Open nodes={nodes} failed={census?.status === "unavailable" || asked === "error"} />
         <Latest day={day} names={reads.names.value} />
         <Node live={live} />
@@ -169,7 +173,7 @@ function Marks({ f, nodes }: { f: Facts | null; nodes: { clear: number; tor: num
 /* ── under it ─────────────────────────────────────────────────────────── */
 
 function Now({ live }: { live: MoneroLive }) {
-  const { status } = live, net = hasData(status.network), fork = useStanding("fork");
+  const { status } = live, net = answered(live), fork = useStanding("fork");
   const waiting = hasData(status.mempool) ? poolCount(live) : DASH, bytes = hasData(status.mempool) ? poolBytes(live) : null;
   const row = (name: string, value: string, under: string) => <li key={name}><span className="m">{name}</span><b>{value}</b><p>{under}</p></li>;
   /** A figure that is not read any more says from when it is. */
@@ -179,8 +183,8 @@ function Now({ live }: { live: MoneroLive }) {
       {row("Hashrate", net && live.blockTarget > 0 ? rate(live.difficulty / live.blockTarget) : DASH, said("network", "worked out, not measured"))}
       {row("Difficulty", net ? si(live.difficulty) : DASH, said("network", "changes with every block"))}
       {row("Waiting now", waiting === DASH ? `${DASH} payments` : many(waiting, "payment"), said("mempool", bytes === null ? DASH : size(bytes)))}
-      {row("Payments ever", net ? nf(live.txCountTotal) : DASH, said("network", ""))}
-      {row("The chain", net ? size(live.databaseSize) : DASH, said("network", "as this node keeps it"))}
+      {row("Payments ever", net && live.txCountTotal ? nf(live.txCountTotal) : DASH, said("network", ""))}
+      {row("The chain", net && live.databaseSize ? size(live.databaseSize) : DASH, said("network", net && !tells(live) ? "as this node keeps it, rounded up" : "as this node keeps it"))}
       {row("Next upgrade", fork ? fork.label : DASH, "FCMP++")}
     </ul>
   );
@@ -277,8 +281,9 @@ const Effort = React.memo(function Effort({ day, f, past, none }: { day: readonl
 
 const GRAIN: Record<number, string> = { 1: "one payment", 2: "two payments", 5: "five payments", 10: "ten payments" };
 
-const Cost = React.memo(function Cost({ fees, floors, price, priced }: { fees: Held<FeeRow[]>; floors: readonly number[]; price: number | null; priced: number | null }) {
-  const rows = React.useMemo(() => (fees.value ?? []).slice(-NAMED), [fees.value]);
+/** `last`: the newest block on the page. What is known of a newer one waits for it. */
+const Cost = React.memo(function Cost({ fees, last, floors, price, priced }: { fees: Held<FeeRow[]>; last: number; floors: readonly number[]; price: number | null; priced: number | null }) {
+  const rows = React.useMemo(() => (fees.value ?? []).filter((r) => r.h <= last).slice(-NAMED), [fees.value, last]);
   const n = React.useMemo(() => (rows.length ? LEVELS.map((_, i) => rows.reduce((s, r) => s + r.n[i], 0)) : NOTHING), [rows]);
   const tx = rows.reduce((s, r) => s + r.tx, 0), bytes = tx ? rows.reduce((s, r) => s + r.bytes, 0) / tx : null;
   const level = floors.length === LEVELS.length ? floors : rows.length ? rows[rows.length - 1].floor : [];
@@ -359,12 +364,12 @@ const Latest = React.memo(function Latest({ day, names }: { day: readonly Blk[];
 });
 
 function Node({ live }: { live: MoneroLive }) {
-  const net = hasData(live.status.network), is = (v: string) => (net && v ? v : DASH);
+  const net = answered(live), is = (v: string) => (net && v ? v : DASH);
   const lines = [
     ["Network", is([live.nettype, live.majorVersion ? `protocol version ${live.majorVersion}` : "", live.version ? `software ${live.version}` : ""].filter(Boolean).join(", "))],
     ["Synchronised", is(live.synchronized ? "yes" : "no")],
     ["Block size, free and most", is(live.blockWeightLimit ? `${limit(live.blockWeightMedian)} and ${limit(live.blockWeightLimit)}` : "")],
-    ["Blocks beside the chain", is(nf(live.altBlocksCount))],
+    ["Blocks beside the chain", is(tells(live) ? nf(live.altBlocksCount) : "this node does not say")],
     ["RandomX key", is(cut(live.randomxSeedHash, 12, 7))],
     ["Its clock when it was read", is(live.adjustedTime ? at(live.adjustedTime * 1e3) : "")],
   ];
