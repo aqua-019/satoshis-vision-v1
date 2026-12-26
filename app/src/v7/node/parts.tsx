@@ -1,7 +1,7 @@
 /** What Node and Mine share: the terminal whose lines can be copied, the ways side by side, and the sources. */
 import * as React from "react";
-import type { Command } from "./commands";
-import type { Fact } from "./facts";
+import type { Command } from "./lists/commands";
+import type { Fact } from "./lists/facts";
 
 /** A link that leaves the site. */
 export function Out({ href, children, ...rest }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {

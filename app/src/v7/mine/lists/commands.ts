@@ -1,13 +1,13 @@
 /**
  * Every command of the Mine page, once. What stands in `run` is what the page shows and what it copies,
- * byte for byte, and verify-mine keeps a list of its own beside this one. The rules are those of
- * ../node/commands.ts: none opens a port to the world, none runs as root without need, and what one of
- * them fetches is checked before it runs.
+ * byte for byte, and verify-mine keeps a list of its own beside this one. The rules are those of Node:
+ * none opens a port to the world, none runs as root without need, and what one of them fetches is
+ * checked before it runs.
  *
  * The lines for the node and for P2Pool are P2Pool's own, with --no-igd and --no-upnp added to them. Without
  * these two both ask the router to open a port, and that is something to do on purpose.
  */
-import type { Command } from "../node/commands.ts";
+import type { Command } from "../../node/lists/commands.ts";
 
 const P2POOL = "https://github.com/SChernykh/p2pool", XMRIG = "https://github.com/xmrig/xmrig";
 const WINDOWS = `${P2POOL}#mining-on-windows`, LINUX = `${P2POOL}#mining-on-gnulinux`, MACOS = `${P2POOL}#macos`;

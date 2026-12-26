@@ -2,7 +2,7 @@
  * What stands fixed on the Mine page: each fact with its day and its source. The day is that of the
  * event, or the one on which the source was read. The page links all of them, and verify-mine counts.
  */
-import type { Fact } from "../node/facts.ts";
+import type { Fact } from "../../node/lists/facts.ts";
 
 const READ = "2026-12-26";
 const RANDOMX = { link: "https://github.com/tevador/RandomX#readme", of: "RandomX’s own notes" };

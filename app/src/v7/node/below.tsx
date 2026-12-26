@@ -6,8 +6,8 @@ import { Photo } from "@/stage";
 import { dmy, dotg, useDrawing } from "@/stage/draw";
 import { useStanding } from "../standing";
 import { DRIVES, fit, n } from "./chain";
-import { COMMANDS as C } from "./commands";
-import { FACTS as F } from "./facts";
+import { COMMANDS as C } from "./lists/commands";
+import { FACTS as F } from "./lists/facts";
 import { Out, Src, Term, Ways } from "./parts";
 
 const WAYS = [

@@ -15,8 +15,8 @@
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { ROUTES } from './scripts/routes.mjs';
-import { COMMANDS } from './src/v7/mine/commands.ts';
-import { FACTS } from './src/v7/mine/facts.ts';
+import { COMMANDS } from './src/v7/mine/lists/commands.ts';
+import { FACTS } from './src/v7/mine/lists/facts.ts';
 import { CPUS, dollars, equals, speed, wait } from './src/v7/mine/rig.ts';
 
 const R = makeReporter('verify-mine');

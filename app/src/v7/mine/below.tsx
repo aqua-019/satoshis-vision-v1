@@ -7,8 +7,8 @@ import { dmy, txt, useDrawing } from "@/stage/draw";
 import { R } from "../../../scripts/routes.mjs";
 import { Out, Src, Term, Ways } from "../node/parts";
 import { useStanding } from "../standing";
-import { COMMANDS as C } from "./commands";
-import { FACTS as F } from "./facts";
+import { COMMANDS as C } from "./lists/commands";
+import { FACTS as F } from "./lists/facts";
 import { CPUS, SLOWEST, day, dollars, equals, grains, wait, xmr } from "./rig";
 
 const SYSTEMS = [

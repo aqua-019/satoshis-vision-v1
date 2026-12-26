@@ -8,7 +8,7 @@ export const n = (x: number): string => Math.round(x).toLocaleString("en-US");
 /** The first block of each year since 2014, UTC. Each was read from the chain on 26 Dec 2026, with the one before it. */
 export const STARTS = [0, 372369, 892866, 1213861, 1477201, 1738923, 2001315, 2264584, 2527316, 2789763, 3051991, 3315383, 3577876];
 
-/** What happened in a year, beside its floor. facts.ts has the day and the source of each. */
+/** What happened in a year, beside its floor. lists/facts.ts has the day and the source of each. */
 export const NOTES: Readonly<Record<number, string>> = { 2016: "a block every 2 minutes from March", 2019: "RandomX in November", 2022: "ring size 16 in August" };
 
 /** The chain that the still shows, and the tower until the feed has answered: that of 26 Dec 2026. No figure in words comes from it. */

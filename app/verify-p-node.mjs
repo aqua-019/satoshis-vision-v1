@@ -9,8 +9,8 @@
 // ci-seconds: 45
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
-import { COMMANDS } from './src/v7/node/commands.ts';
-import { FACTS } from './src/v7/node/facts.ts';
+import { COMMANDS } from './src/v7/node/lists/commands.ts';
+import { FACTS } from './src/v7/node/lists/facts.ts';
 import { STARTS, dotsOf, fit, synced, years } from './src/v7/node/chain.ts';
 
 const R = makeReporter('verify-p-node');

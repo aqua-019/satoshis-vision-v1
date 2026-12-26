@@ -2,7 +2,7 @@
  * What stands fixed on the Node page: each fact with its day and its source. The day is that of the
  * event, or the one on which the source was read. The page links all of them, and verify-p-node counts.
  */
-import { NOTES } from "./chain.ts";
+import { NOTES } from "../chain.ts";
 
 export interface Fact {
   /** What the page says. */
