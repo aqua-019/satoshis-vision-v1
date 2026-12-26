@@ -9,6 +9,7 @@ import "../frame.css";
 import "./page.css";
 import * as React from "react";
 import { useLocation } from "react-router-dom";
+import { readReducedMotion } from "@/design/useReducedMotion";
 import { Pin, Stage, useStage } from "@/stage";
 import type { Place, View } from "@/stage/types";
 import { useStanding } from "../journey/standing";
@@ -63,7 +64,7 @@ export default function Timeline() {
   const fromList = (k: number) => {
     pick(k);
     // where the card stands below the picture, the end of the stage is what tells
-    slider.current!.closest(".stage")!.scrollIntoView({ block: innerWidth > 900 ? "start" : "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    slider.current!.closest(".stage")!.scrollIntoView({ block: innerWidth > 900 ? "start" : "end", behavior: readReducedMotion() ? "instant" : "smooth" });
   };
 
   const chosen = river[i], [paper, monero] = today === null ? ["—", "—"] : daysOf(today).map(nf), years = yearsOf(today);

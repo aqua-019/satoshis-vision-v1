@@ -10,6 +10,7 @@
 import "../frame.css";
 import "./page.css";
 import * as React from "react";
+import { readReducedMotion } from "@/design/useReducedMotion";
 import { Stage } from "@/stage";
 import { R } from "../../../scripts/routes.mjs";
 import { folders } from "../folders";
@@ -83,7 +84,7 @@ function useWalk(walk: React.RefObject<HTMLDivElement>, turn: React.RefObject<HT
       goal = to; pressed = way ? now : -1e9;
       const el = way ? [title.querySelector("h1")!, ...stones, last][to] : turn.current!;
       el.focus({ preventScroll: true });
-      const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+      const behavior = readReducedMotion() ? "instant" : "smooth";
       if (way) view.scrollBy({ top: far[to], behavior });
       else el.closest("section")!.scrollIntoView({ block: "start", behavior });
     };

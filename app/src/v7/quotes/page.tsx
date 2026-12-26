@@ -6,6 +6,7 @@
 import "../frame.css";
 import "./page.css";
 import * as React from "react";
+import { readReducedMotion } from "@/design/useReducedMotion";
 import { Stage, useStage } from "@/stage";
 import { useDrawing } from "@/stage/draw";
 import { useToday, written, yearsSince } from "../timeline/shared/when";
@@ -32,7 +33,7 @@ export default function Quotes() {
     // from there it goes on to the next one
     later.current!.focus({ preventScroll: true });
     // where the card stands below the picture, the end of the stage is what tells
-    later.current!.closest(".stage")!.scrollIntoView({ block: innerWidth > 900 ? "start" : "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    later.current!.closest(".stage")!.scrollIntoView({ block: innerWidth > 900 ? "start" : "end", behavior: readReducedMotion() ? "instant" : "smooth" });
   };
 
   const q = QUOTES[i], months = useDrawing(today, drawMonths(today));
