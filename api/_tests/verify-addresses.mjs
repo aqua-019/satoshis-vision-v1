@@ -109,6 +109,8 @@ const AVATAR = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
 const fixture = (name) => readFileSync(new URL(`../_fixtures/${name}`, import.meta.url), 'utf8');
 /* a real file of facts, with `versions` and `sizes` that are made up */
 const FACTS = { ...JSON.parse(fixture('irishupdates-ec2f698.json')), ...JSON.parse(fixture('irishupdates-versions-sizes.json')) };
+/* the address of all of them, and of each part that can be asked for alone */
+const PARTS = ['', 'fork', 'protocols', 'versions', 'sizes'].map((part) => [`/api/feeds?src=upgrade${part && `&part=${part}`}`, part]);
 const STORE = {
   [LEDGER_KEY]: { polledAt: updatedAt, pulls: [], commits: Array.from({ length: 25 }, (_, i) => ({ sha: `${10 + i}`.repeat(20), short: `${10 + i}`.repeat(4), note: `commit ${i}`, date: '2026-12-23', url: `https://github.com/aqua-019/satoshis-vision-v1/commit/${i}` })) },
   [CODEBASE_KEY]: { polledAt: updatedAt, releases: { mainnet: [], stressnet: [] }, milestone: null, merged: [] },
@@ -248,7 +250,7 @@ const PLAIN = {
     ['/api/feeds?src=x&handle=moneroresearchl&n=1', 's-maxage=60, stale-while-revalidate=600', '1 store'],
     ['/api/feeds?src=xavatar&handle=monero', 's-maxage=86400, stale-while-revalidate=604800', '1 store'],
     ['/api/feeds?src=codebase', 's-maxage=300, stale-while-revalidate=3600', '1 store'],
-    ...['', '&part=fork', '&part=protocols', '&part=versions', '&part=sizes'].map((part) => [`/api/feeds?src=upgrade${part}`, 's-maxage=900, stale-while-revalidate=3600', '1 store']),
+    ...PARTS.map(([address]) => [address, 's-maxage=900, stale-while-revalidate=3600', '1 store']),
     ['/api/feeds?src=poolrecord', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=1m', 's-maxage=60, stale-while-revalidate=120', '1 store'],
     ['/api/feeds?src=poolrecord&res=10m', 's-maxage=300, stale-while-revalidate=1200', '1 store'],
@@ -437,7 +439,7 @@ is((await oneByOne(MORE.map(([address]) => address))).map(({ status, body, cache
 /* For how many seconds the first answer is good, and how often it asks. */
 const HELD = [
   ['/api/feeds?src=mrl&n=6', 86_400, 1], ['/api/feeds?src=ghrepo&repo=monero-project/monero', 86_400, 2], ['/api/feeds?src=poolrecord', 60, 1], ['/api/feeds?src=blockrecord', 60, 2],
-  ['/api/feeds?src=upgrade', 900, 1], ['/api/feeds?src=upgrade&part=fork', 900, 1],
+  ...PARTS.map(([address]) => [address, 900, 1]),
   ['/api/feeds?src=xavatar&handle=monero', 86_400, 1], ['/api/releases', 300, 1], [SPOT, 300, 1], [CHART, 3600, 1], ['/api/coingecko?path=coins/monero/tickers', 900, 1],
   ['/api/xmr/tip', 10, 2], ['/api/xmr/blocks/tip', 10, 2], ['/api/xmr/network', 15, 5], ['/api/xmr/blocks', 15, 3], ['/api/xmr/block_intervals', 60, 3], ['/api/xmr/network/hashrate', 300, 3],
   ['/api/xmr/network/difficulty?range=1h', 300, 3], ['/api/xmr/emission', 300, 2],
@@ -478,7 +480,7 @@ const QUESTIONS = [
   ['/api/feeds?src=mrl&n=1', ['mrl', [200]]], ['/api/feeds?src=mrl&n=2', ['mrl', [200, 199]]],
   ['/api/feeds?src=x&n=2', ['x', ['MoneroResearchL', 'monero']]], ['/api/feeds?src=x&handle=monero&n=2', ['x', ['monero', 'monero']]],
   ['/api/feeds?src=poolrecord', ['poolrecord', '1m']], ['/api/feeds?src=poolrecord&res=10m', ['poolrecord', '10m']], [SPOT, ['monero', null]], [CHART, ['prices', null]],
-  ['/api/feeds?src=upgrade', ['upgrade', Object.keys(FACTS)]], ...['fork', 'protocols', 'versions', 'sizes'].map((part) => [`/api/feeds?src=upgrade&part=${part}`, ['upgrade', ['schema', 'checkedAt', part]]]),
+  ...PARTS.map(([address, part]) => [address, ['upgrade', part ? ['schema', 'checkedAt', part] : Object.keys(FACTS)]]),
 ];
 const whatItIs = ({ body }) => { const data = JSON.parse(body); return [data.source ?? Object.keys(data)[0], data.res ?? data.items?.map((item) => item.username ?? item.n) ?? (data.facts ? Object.keys(data.facts) : null)]; };
 muchLater();

@@ -172,8 +172,9 @@
 //   GET /api/feeds?src=upgrade&part=fork|protocols|versions|sizes
 //     → { source: "upgrade", status: "live", facts: { schema, checkedAt, <part> }, file }
 //     → one key of those facts, for a page that shows no more of them (XMRIRISH-20261226-56). It is cut
-//       out of the answer above: the same store read, the same check of all the facts, the same times
-//       and caching. `<part>` is null when the stored file lacks it. Unavailable is facts: null.
+//       out of the answer above, so all the facts have passed the check, and its caching is the same.
+//       `<part>` is null when the stored file lacks it. Unavailable is facts: null. Each address is held
+//       for itself, so two parts can come from two files: a page that shows both compares `checkedAt`.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -197,8 +198,9 @@
 //
 // One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/feeds, then the
 // parameters in the order they have above, each once and in small letters, a number as it is
-// printed and inside its range, `repo` as GH_ALLOWED spells it. `src` left out is getmonero. Any
-// other way to write it is 400 { error: "unknown address" }, no-store, and asks nobody.
+// printed and inside its range, `repo` as GH_ALLOWED spells it. `src` left out is getmonero. A
+// percent-encoded letter or an empty pair (`&&`) in the query makes no other address. Any other way
+// to write it is 400 { error: "unknown address" }, no-store, and asks nobody.
 // Every answer is held for as long as its own s-maxage says (api/_held.js), a degraded one too:
 // asked for again, it is the same bytes with what is left of its s-maxage, and nobody is asked.
 

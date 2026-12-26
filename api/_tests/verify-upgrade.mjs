@@ -610,6 +610,21 @@ await is('the pruned chain is smaller than the full one: as large is refused, an
   const wrong = ['sizes.pruned is not smaller than sizes.full'];
   return [[299, 300, 301].map((pruned) => problems(both(put('sizes.pruned', pruned)))), [[], wrong, wrong]];
 });
+/** The file with only `key` of the six that it may lack, or with none of them. */
+const alone = (key, change = () => {}) => both((d) => { change(d); without(...Object.keys({ ...FOUR, ...TWO }).filter((other) => other !== key))(d); });
+await is('no version, one `id` twice and a pruned chain that is too large are refused too when the file has only that one of the six keys, at the first record and at the last', () => {
+  const cases = [
+    ['versions', put('versions[0].value', 'latest'), 'versions[0].value is not a version like 0.18.5.5'],
+    ['versions', put('versions[4].value', 'latest'), 'versions[4].value is not a version like 0.18.5.5'],
+    ['versions', put('versions[4].id', 'monero'), 'versions has the same record twice'],
+    ['sizes', put('sizes.pruned', 300), 'sizes.pruned is not smaller than sizes.full'],
+  ];
+  return [cases.map(([key, change]) => problems(alone(key, change))), cases.map(([, , problem]) => [problem])];
+});
+await is('while the last good file has only one of the two, that one is asked for, and `versions` has to keep half of its records', () => [
+  [...Object.keys(TWO).map((key) => problems(alone(), { previous: alone(key) })), problems(alone('versions'), { previous: alone('versions', (d) => { d.versions.push(...d.versions, {}); }) })],
+  [...Object.keys(TWO).map((key) => [`has lost ${key}`]), [few('versions')]],
+]);
 await is('the four accounts that came with them may be linked to and have pull requests, in their own letters. In others, and at any other account, that is refused in both keys too', () => {
   const at = (name) => [...['versions[0].links[0]', 'sizes.links[0]'].map((place) => put(place, `https://github.com/${name}/x`)), put('prs[0].repo', `${name}/x`)].map((change) => problems(both(change)));
   const no = 'GitHub account that is not on the list';
@@ -1174,7 +1189,7 @@ await is('another parameter, a part that is none, or another way to write the ad
   const found = [];
   const ways = [
     'src=upgrade&n=5', 'src=upgrade&repo=a/b', 'src=upgrade&x=1', 'src=Upgrade', 'SRC=upgrade', 'src=upgrade&src=upgrade', 'src=upgrade%20',
-    ...['news', '', 'Fork', 'fork%20', 'fork,sizes', 'github', 'facts', 'schema', 'constructor'].map((part) => `src=upgrade&part=${part}`),
+    ...['news', '', 'Fork', 'fork%20', 'fork,sizes', 'github', 'facts', 'constructor', ...Object.keys(TABLES[4].f).filter((key) => !ONLY.includes(key))].map((part) => `src=upgrade&part=${part}`),
     'src=upgrade&part', 'src=upgrade&part=fork&part=fork', 'src=upgrade&part=fork&part=sizes', 'part=fork&src=upgrade', 'src=upgrade&PART=fork', 'src=upgrade&part=fork&n=5',
     'part=fork', 'src=mrl&part=fork', 'src=blockrecord&part=fork',
   ];
