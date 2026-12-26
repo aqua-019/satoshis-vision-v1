@@ -280,6 +280,7 @@ async function open(w, { width = 1440, height = width < 700 ? 844 : 900, clock =
   if (js) await ctx.addInitScript(watch, { fast, clock });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => w.errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) w.errors.push(m.text()); });
   page.on('request', (r) => { if (/\/assets\/(engine|network-scene)-/.test(r.url())) w.engine = (w.engine ?? 0) + 1; });
   if (js && !clock) await page.clock.setFixedTime(w.clock * 1000);
   await page.goto(PAGE);
@@ -674,10 +675,9 @@ for (const width of [390, 1440, 1760]) part('Letters and room', async (ok, open)
 
 part('Letters and room', async (ok, open) => {
   const w = world(DAY_FULL), page = await open(w, { clock: true }), { step, built } = picture(page), bad = [];
-  await built(720); await step(12, 400);
-  bad.push(...await faint(page));
-  // when the third view stands, the hand goes through the blocks in front, which are behind these letters
-  for (const [name, n] of [['Size', 8], ['Waiting time', 13]]) { await page.getByRole('button', { name, exact: true }).click(); await step(n, 400); bad.push(...(await faint(page)).map((b) => `${name}: ${b}`)); }
+  await built(720);
+  // the light goes round in fifteen seconds. Six after the start it is behind “Now”, and seven later in the blocks in front, which are behind the letters in the middle
+  for (const [name, n] of [['Payments', 15], ['Size', 20], ['Waiting time', 20]]) for (const more of [n, 17]) { if (more !== 17) await page.getByRole('button', { name, exact: true }).click(); await step(more, 400); bad.push(...(await faint(page)).map((b) => `${name}: ${b}`)); }
   ok(!bad.length, '1440 px: with a full day behind them the letters over the picture have 4.5 to 1, in each of the three views', list(bad));
 });
 
