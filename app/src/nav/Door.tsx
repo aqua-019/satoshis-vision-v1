@@ -12,10 +12,12 @@
 
 import * as React from "react";
 import { Link, useLocation } from "react-router-dom";
+import { R } from "../../scripts/routes.mjs";
 import { HOME, IA, PAGES, pageAt, wordOf } from "./ia";
 import { preloadRoutePath } from "./usePrefetch";
 
 const colour = (c: string) => ({ "--c": c }) as React.CSSProperties;
+const never = () => () => {};
 
 export function Door() {
   const { pathname, search } = useLocation();
@@ -40,16 +42,21 @@ export function Door() {
     return () => eye.disconnect();
   }, [next]);
 
+  // The static page of Protocols is served for each single one as well (`?p=`), and those have doors of their own. So its picture
+  // waits for the script there, which knows the address, or for a browser that runs none.
+  const sure = React.useSyncExternalStore(never, () => true, () => pathname !== R.FUTURE_PROTOCOL);
+
   if (!here) return null;
   const before = PAGES[n - 1] ?? HOME;
   const { l, p, hue, line } = next ?? HOME;
   const word = wordOf(next);
+  // `loading` stands first: React sets `src` in this order, and a browser asks for the picture then
+  const picture = next ? <img loading="lazy" src={`/nav/nx-${next.id}.webp`} width={1384} height={300} alt="" /> : null;
 
   return (
     <nav ref={door} className="n-door" aria-label="Go on">
       <Link to={p} className="n-next" style={colour(hue)}>
-        {/* `loading` stands first: React sets `src` in this order, and a browser asks for the picture then */}
-        {next ? <img loading="lazy" src={`/nav/nx-${next.id}.webp`} width={1384} height={300} alt="" /> : null}
+        {sure ? picture : <noscript>{picture}</noscript>}
         <span>Next{word && word !== wordOf(here) ? ` · ${word.label}` : null}</span>
         <b>{l}</b>
         <span>{line}</span>

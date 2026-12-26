@@ -19,8 +19,8 @@ import { Link, useLocation } from "react-router-dom";
 
 import { HOME, NAV_IA, pageAt, wordOf, type IaSection } from "@/nav/ia";
 import { SIMULATORS } from "@/nav/simulators";
-import { useMapKey } from "@/nav/useMapKey";
-import { mayFetchAhead, POINT_MS } from "@/nav/usePrefetch";
+import { MAP, useMapKey } from "@/nav/useMapKey";
+import { cameFor, forget, mayFetchAhead, POINT_MS, reloadOnce } from "@/nav/usePrefetch";
 import { shellFor } from "@/routes/shell";
 import { R } from "../../scripts/routes.mjs";
 
@@ -43,7 +43,10 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect
 
 const colour = (c: string) => ({ "--c": c }) as React.CSSProperties;
 
-const loadMap = () => import("@/nav/AllPages");
+/** One promise, kept when it fails too: some browsers do not ask a second time for a script that failed, and Vite's helper not for
+ *  a stylesheet. */
+let map: Promise<typeof import("@/nav/AllPages")> | undefined;
+const loadMap = () => (map ??= import("@/nav/AllPages"));
 const mapAhead = () => void (mayFetchAhead() && loadMap().then((m) => m.warm(), () => {}));
 
 export function NavTop() {
@@ -100,16 +103,24 @@ export function NavTop() {
     to.focus();
   };
 
-  // The map's script comes with the first press, or when its button is pointed at. If it cannot be had the page stays, and the
-  // next press asks again.
+  // The map's script comes with the first press, or when its button is pointed at. If it cannot be had but the site answers, the
+  // page is loaded anew and tries once by itself. Where that fails, or the site does not answer, the page stays until the next press.
   const [mapOpen, setMapOpen] = useMapKey();
   const [AllPages, setAllPages] = React.useState<Awaited<ReturnType<typeof loadMap>>["AllPages"] | null>(null);
   React.useEffect(() => {
     if (!mapOpen || AllPages) return;
     let wanted = true;
     loadMap().then(
-      (m) => wanted && setAllPages(() => m.AllPages),
-      () => wanted && setMapOpen(false),
+      (m) => {
+        forget(MAP);
+        if (wanted) setAllPages(() => m.AllPages);
+      },
+      async () => {
+        const again = cameFor(MAP);
+        forget(MAP);
+        const answers = !again && (await fetch("/", { method: "HEAD" }).then((r) => r.ok, () => false));
+        if (wanted && !(answers && reloadOnce(MAP))) setMapOpen(false);
+      },
     );
     return () => void (wanted = false);
   }, [mapOpen, AllPages, setMapOpen]);

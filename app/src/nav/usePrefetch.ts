@@ -26,37 +26,47 @@ const LOADERS: Record<string, () => Promise<unknown>> = {};
 
 const RELOAD_KEY = "xmrirish.chunkReload";
 
+/** The route's name out of the table and never its address, because an address can name a transaction. */
+const here = (): string => `${chunkKeyFor(location.pathname) ?? "*"}|`;
+
+/** Loads the page anew and notes what for: once per route, so that a failure that lasts and a blocked storage never loop.
+ *  False where it has been done already. */
+export function reloadOnce(key: string): boolean {
+  try {
+    if (sessionStorage.getItem(RELOAD_KEY)?.startsWith(here())) return false;
+    sessionStorage.setItem(RELOAD_KEY, here() + key);
+  } catch {
+    return false;
+  }
+  location.reload();
+  return true;
+}
+
+/** Whether the page was loaded anew for this. */
+export function cameFor(key: string): boolean {
+  try {
+    return sessionStorage.getItem(RELOAD_KEY) === here() + key;
+  } catch {
+    return false;
+  }
+}
+
+/** Takes that note away. */
+export function forget(key: string): void {
+  if (cameFor(key)) sessionStorage.removeItem(RELOAD_KEY);
+}
+
 /** Retry a failed dynamic import once; if it still fails, reload the page once
- *  per route (guarded by sessionStorage so persistent failures or blocked
- *  storage can never loop, and keyed so sibling chunk successes cannot clear
- *  the guard before the failing chunk settles). The guard is written under the
- *  route's name out of the table and never under the address, because an
- *  address can name a transaction. */
+ *  (keyed so sibling chunk successes cannot clear the guard before the failing
+ *  chunk settles). */
 function retryImport<T>(key: string, fn: () => Promise<T>): Promise<T> {
   const win = typeof window !== "undefined";
-  const here = (): string => `${chunkKeyFor(location.pathname) ?? "*"}|`;
-  const run = (): Promise<T> =>
-    fn().then((m) => {
-      if (win) try {
-        const s = sessionStorage;
-        if (s.getItem(RELOAD_KEY) === here() + key) s.removeItem(RELOAD_KEY);
-      } catch { /* ignore */ }
-      return m;
-    });
+  const run = (): Promise<T> => fn().then((m) => (forget(key), m));
   return run().catch(() =>
     new Promise<T>((res, rej) => {
       const retry = () =>
         run().then(res, (err) => {
-          if (win) {
-            let done = true;
-            try {
-              const s = sessionStorage;
-              done = !!s.getItem(RELOAD_KEY)?.startsWith(here());
-              if (!done) s.setItem(RELOAD_KEY, here() + key);
-            } catch { /* storage blocked: never loop */ }
-            if (!done) { location.reload(); return; }
-          }
-          rej(err);
+          if (!win || !reloadOnce(key)) rej(err);
         });
       if (win) setTimeout(retry, 150);
       else retry();

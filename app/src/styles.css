@@ -867,6 +867,13 @@ header > div > h1.serif {
 .degraded-banner b { color: var(--y-50); letter-spacing: 0.04em; }
 .degraded-banner[data-kind="offline"] b { color: var(--r-50); }
 .degraded-banner__paths { color: var(--ink-100); }
+.degraded-banner__short { display: none; }
+@media (max-width: 768px) {
+  /* one line here, and no higher than that, or it lies over the page's title and the small line above it */
+  .degraded-banner { min-height: 0; padding-block: 6px; }
+  .degraded-banner__short { display: inline; }
+  .degraded-banner__all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* D0858: reserved like .panel-updated's 7ch above — the chip appears and
    disappears on every refresh round, so an unreserved slot would reflow the
    header twice a minute on a healthy feed. `· checking` is 10 chars, and it

@@ -45,6 +45,10 @@
  * It spans the rail column as well as `main`, deliberately: the claim is global,
  * so scoping it to the content column would understate it.
  *
+ * It lies over the first lines of the page. On a phone the whole sentence would
+ * take four of them, the page's title among them: there the eye gets a short
+ * one, in a single line, and a screen reader gets the whole.
+ *
  * ── REDUCED MOTION: IT APPEARS, IT DOES NOT SLIDE ──────────────────────────
  * It comes without a slide, for everyone. A banner that animates in moves
  * content perceptually even when it does not move it in layout. The transitions
@@ -108,14 +112,20 @@ export function ChromeStatus() {
     >
       {offline ? (
         <span>
-          <b>OFFLINE</b> — no network connection. Nothing was requested, so no
-          reading on this page is being refreshed.
+          <b>OFFLINE</b> —{" "}
+          <span className="degraded-banner__all">
+            no network connection. Nothing was requested, so no reading on this page is being refreshed.
+          </span>
+          <span className="degraded-banner__short" aria-hidden="true">no reading is being refreshed</span>
         </span>
       ) : (
         <span>
-          <b>DEGRADED</b> — <span className="degraded-banner__paths">{failingPaths(data.status)}</span>{" "}
-          are not answering. Every figure below is the last good value, labelled
-          where it came from, and polling continues.
+          <b>DEGRADED</b> —{" "}
+          <span className="degraded-banner__all">
+            <span className="degraded-banner__paths">{failingPaths(data.status)}</span> are not answering. Every figure
+            below is the last good value, labelled where it came from, and polling continues.
+          </span>
+          <span className="degraded-banner__short" aria-hidden="true">showing the last good values</span>
         </span>
       )}
     </div>

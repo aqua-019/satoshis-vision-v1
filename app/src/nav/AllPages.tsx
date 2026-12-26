@@ -110,11 +110,10 @@ export function AllPages({ open, onClose }: Props) {
   const title = React.useId();
   const field = React.useRef<HTMLInputElement>(null);
 
-  // After V6Modal, which gives the focus to its box. Where a finger does the pointing the field would call up a keyboard that
-  // covers the pages, so there it waits to be touched. Wherever the focus is, what is typed goes into the field.
+  // After V6Modal, which gives the focus to its box. Wherever the focus is, what is typed goes into the field.
   React.useEffect(() => {
     if (!open) return;
-    if (!matchMedia("(pointer: coarse)").matches) field.current?.focus();
+    field.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) field.current?.focus();
     };
@@ -168,6 +167,7 @@ function Pages({ title, field, onClose }: { title: string; field: React.RefObjec
       className={q ? "ap is-asked" : "ap"}
       style={colour((here ?? HOME).hue)}
       data-no-vt // `press` changes the page
+      onTouchMove={() => field.current?.blur()} // a phone's keyboard lies over half of the pages, and goes when they are pulled at
     >
       <h2 id={title} className="sr-only">All pages</h2>
       <div className="ap-ask">

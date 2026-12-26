@@ -118,7 +118,7 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
       const last = focusable[focusable.length - 1];
       const active = document.activeElement as HTMLElement | null;
       if (e.shiftKey) {
-        if (active === first || !box.contains(active)) {
+        if (active === first || active === box || !box.contains(active)) {
           e.preventDefault();
           last.focus();
         }
@@ -139,7 +139,9 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
     priorFocusRef.current = document.activeElement as HTMLElement | null;
     boxRef.current?.focus({ preventScroll: true });
     return () => {
-      priorFocusRef.current?.focus();
+      // Up to 768 px `main`'s page scrolls in the window, and the lock below makes the body scroll instead. The header, which
+      // sticks to that, is far above then, and a focus that scrolls would take the reader to it.
+      priorFocusRef.current?.focus({ preventScroll: true });
     };
   }, [open]);
 
