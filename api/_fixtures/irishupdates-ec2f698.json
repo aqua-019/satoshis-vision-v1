@@ -163,7 +163,6 @@
     {"text":"If a device never gets support, users can restore from the original seed elsewhere.","links":["https://libera.monerologs.net/monero-research-lab/20261213#c737187-c737188"]},
     {"text":"Multisig isn’t ready, and kayabaNerve warns that one spend-key option would break it.","links":["https://mrelay.p2pool.observer/e/q5_N58oLNkZwd0Ns"]},
     {"text":"Payment IDs may go after Jamtis, since address tags do their job.","links":["https://libera.monerologs.net/no-wallet-left-behind/20261221#c740725-c740745"]},
-    {"text":"A warning: on 12 Dec plowsof reported that the web wallet themonerowallet.com was uploading its users’ seeds. The site is offline.","links":["https://libera.monerologs.net/monero-community/20261212#c736149"]},
     {"text":"Custom unlock times end. Coins locked past the fork unlock at the fork.","links":["https://www.getmonero.org/2026/05/10/deprecating-unlock-time.html"]},
     {"text":"Relative locks arrive: a fixed 3 days, optional.","links":["https://github.com/seraphis-migration/monero/pull/507","https://github.com/monero-project/research-lab/issues/161"]}
   ]},
