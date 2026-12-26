@@ -33,10 +33,12 @@ const load = async (name, change = (s) => s) => {
   writeFileSync(at, out.outputFiles[0].text);
   return import(pathToFileURL(at).href);
 };
-const { ACTS, ANSWERS, AT_FIRST, CHECKED, DOORS, PLACES, STATUS, answer, day, sphere } = await load('facts.ts');
+const { ACTS, ANSWERS, AT_FIRST, CHECKED, DOORS, PLACES, STATUS, answer, sphere } = await load('facts.ts');
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const range = (n) => [...Array(n).keys()];
+/** 26 December 2026, June 2026 or 2026. The gate writes a day in its own way, so that a mistake in the page's shows. */
+const day = (iso) => [iso.length > 7 && Number(iso.slice(8)), iso.length > 4 && new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(iso)), iso.slice(0, 4)].filter(Boolean).join(' ');
 /** The names of those that are not as they should be. */
 const wrong = (list, name, ok) => list.filter((x, i) => !ok(x, i)).map(name).join(' · ');
 /** What the page has to show of a rule and of a row. */
@@ -208,6 +210,11 @@ await page.waitForFunction(() => document.querySelector('.stage img')?.naturalWi
     if (!shows(await read(page), p)) lost.push(p.name);
   }
   R.ok(!lost.length, 'each of the 31 can be picked in the list, and the card and the list show the same row', lost.join(' · '));
+  const stands = await page.evaluate(() => {
+    const top = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
+    return { picture: top('.stage') - top('main'), frame: top('.art'), pushed: [...document.querySelectorAll('html, body, body *')].filter((e) => e.scrollTop && !e.closest('main')).map((e) => e.className) };
+  });
+  R.ok(!stands.picture && !stands.frame && !stands.pushed.length, 'and the picture is in sight again, while the head and the foot of the site stay where they are', JSON.stringify(stands));
 }
 
 /* ── §4 ────────────────────────────────────────────────────────────────── */

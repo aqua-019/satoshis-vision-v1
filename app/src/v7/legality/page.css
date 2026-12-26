@@ -35,7 +35,8 @@
 
 /* thirty-one rows */
 .p-legality .tw { overflow-x: auto; }
-.p-legality .ltab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+/* relative: the words that only a screen reader gets hang on the list, and not on the frame of the site, which could then be pushed up */
+.p-legality .ltab { position: relative; width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .p-legality .ltab thead th { padding: 0 16px 10px 0; font: 500 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: left; white-space: nowrap; color: var(--low); }
 .p-legality .ltab td, .p-legality .ltab tbody th { padding: 12px 14px 12px 0; border-top: 1px solid var(--line); text-align: left; font-size: 15px; font-weight: 400; }
 .p-legality .ltab tbody th button { font: italic 500 21px/1.2 var(--voice); white-space: nowrap; text-align: left; }
