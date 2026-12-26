@@ -118,7 +118,7 @@ export function Work({ points, years, none, label }: { points: readonly Point[];
     const Y = (v: number) => base - (((years ? Math.log10(v) : v) - lo) / (hi - lo)) * (base - 30);
     for (const v of years ? Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, i) => 10 ** (Math.ceil(lo) + i)) : steps(lo, hi)) {
       lin(c, L, Y(v), w, Y(v), css("--line"));
-      txt(c, si(v).replace(/\.0+(?= )/, ""), L - 12, Y(v) + 4, css("--low"), "right");
+      txt(c, si(v).replace(/\.0+(?= )/, ""), L - 8, Y(v) + 4, css("--low"), "right");
     }
     const col = (f: number) => `rgb(${Math.round(80 + 175 * sm(0.2, 1, f))},${Math.round(150 + 40 * (1 - f))},${Math.round(255 - 150 * sm(0.35, 1, f))})`;
     // a column of dots under a point, and none where the one before is nearer than a dot
@@ -136,10 +136,10 @@ export function Work({ points, years, none, label }: { points: readonly Point[];
     for (let y = from; y <= to; y += every) { const x = X(Date.UTC(y, 0, 1) / 1e3); if (x > L + 16 && x < w - 18) txt(c, String(y), x, base + 22, css("--mut"), "center"); }
     const { asics, randomx } = FACTS;
     for (const [f, right, y] of [[asics, false, 52], [randomx, true, 34]] as const) {
-      const x = X(f.day / 1e3);
+      const x = X(f.day / 1e3), said = `${dmy(f.day, true)}, ${f.text}`, after = right || x - L < said.length * 8 + 10;
       if (x < L || x > w) continue;
       lin(c, x, 24, x, base, "rgba(255,176,112,.55)", [4, 6]);
-      if (w > 700) txt(c, `${dmy(f.day, true)}, ${f.text}`, x + (right ? 10 : -10), y, "#FFB070", right ? "left" : "right");
+      if (w > 700) txt(c, said, x + (after ? 10 : -10), y, "#FFB070", after ? "left" : "right");
     }
   });
   return <Box of={box} className="cv-work" none={none} label={label} />;

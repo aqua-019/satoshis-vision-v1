@@ -3,7 +3,8 @@
  * Ported from docs/v7-mockups/pages/src/live/10-net.js: shader, geometry and camera are the same.
  *
  * What is added is how it goes on. With each new block the points are built again, and the dial is
- * turned back to where it stood and runs on from there: the new one grows, the oldest one sinks.
+ * turned back to where it stood and runs on from there: the new one grows, the oldest one sinks. When
+ * the highest of the day is another one, all of them find their new heights on the way.
  */
 import { camMat } from "@/stage/camera";
 import { ease, hexl, mix3, mul, rng, sm } from "@/stage/geo";
@@ -23,7 +24,8 @@ const TURN_ON = 1.6;
    seed: below 1 it stands, from 1 its block has just come, from 2 it goes.
    q of kind 2: x is 1 for a mark that belongs to a block, and 2 for one that belongs to an hour.
    a[55]: the first of the blocks that came · 56, 57: how much the dial is turned back, as a share and as
-   an angle · 58, 59: seconds since the day stood up, and since the last block · 60 to 62: the three heights. */
+   an angle · 58, 59: seconds since the day stood up, and since the last block · 60 to 62: how much of
+   each of the three heights is shown. */
 const glsl = `
 const float TAU=6.2832;
 float ease2(float t){return t*t*(3.-2.*t);}
@@ -86,6 +88,9 @@ export default (): Scene<Picture> => {
   let come = new Set<number>(), left: readonly Cell[] = [], next = { moved: false, come, left, lights };
   /** Seconds: when the day stood up, when the last block came, when the last picture was. */
   let since = 0, came = -99, was = -1, back = [0, 0];
+  /** Of the three heights: how much each is wanted, how much higher they were before the last block, and how much of that is left. */
+  const want = [0, 0, 0];
+  let from = [1, 1, 1], tall = from;
   let u: Float32Array = new Float32Array(64), size = "", near: V3 | null = null, busiest = 0, high: V3 = [0, 0, 0], longest = 0;
 
   /** Where an angle of the dial is while the dial turns on: the hours only move when a turn becomes longer. */
@@ -98,8 +103,9 @@ export default (): Scene<Picture> => {
     if (next.moved && shown?.day.length) {
       // where a block stood, said in the angles of now: x · (new turn / old turn), and the time that has passed
       back = [(d.turn / at.turn) * k - 1, ((d.last - at.last) / at.turn) * TAU * k + u[57]];
+      from = d.k.map((v, i) => (at.k[i] / v) * tall[i]);
       came = t;
-    } else if (next.moved) { since = t; back = [0, 0]; }
+    } else if (next.moved) { since = t; back = [0, 0]; from = [1, 1, 1]; }
     if (next.lights.length !== lights.length) size = "";
     ({ come, left, lights } = next);
     at = d; shown = data;
@@ -144,7 +150,8 @@ export default (): Scene<Picture> => {
       const e = v.moving ? 1 - ease(Math.min(1, (v.t - came) / TURN_ON)) : 0, k = v.moving && was >= 0 ? 1 - 0.92 ** ((v.t - was) * 60) : 1;
       u[56] = back[0] * e; u[57] = back[1] * e;
       u[58] = v.moving && !set.grown ? v.t - since : 99; u[59] = v.moving ? v.t - came : 99;
-      for (let i = 0; i < 3; i++) u[60 + i] += (+(i === (set.mode ?? 0)) - u[60 + i]) * k;
+      tall = from.map((v) => 1 + (v - 1) * e);
+      for (let i = 0; i < 3; i++) { want[i] += (+(i === (set.mode ?? 0)) - want[i]) * k; u[60 + i] = want[i] * tall[i]; }
       was = v.t;
       const cam = { ...CAM, yaw: -0.3 + Math.sin(v.t * 0.05) * 0.16, pitch: 0.5 + Math.sin(v.t * 0.043) * 0.03 };
       if (size !== v.w + "x" + v.h) {

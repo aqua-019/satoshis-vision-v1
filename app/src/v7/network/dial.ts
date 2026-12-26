@@ -30,8 +30,8 @@ export const lane = (h: number): number => RD + ((h + 2) % 3) * 15;
 /** A point on the dial: 0 is at the top, and below 0 is to the left of it. */
 export const ringP = (a: number, R: number, y = 0): V3 => [Math.sin(a) * R, y, -Math.cos(a) * R];
 
-/** The highest that a block stands, and how many grains there are at most. */
-const HIGH = 400, GRAINS = 150_000;
+/** The highest that a block stands, so that its top is still in the picture when it is at the back, and how many grains there are at most. */
+const HIGH = 320, GRAINS = 150_000;
 /** What one payment, one kilobyte and one second stand for in height. Two grains make a row. */
 const ROW = 4.1, KB = 0.62, SECOND = 0.3;
 
@@ -43,7 +43,7 @@ export function dialOf({ day }: Pick<Picture, "day">) {
   const per = perGrain(tx), most = (i: 2 | 3 | 4, k: number) => Math.min(1, HIGH / Math.max(1, k * Math.max(0, ...day.map((b) => b[i] ?? 0))));
   const k = [ROW * most(3, ROW / 2 / per), (KB / 1000) * most(2, KB / 1000), SECOND * most(4, SECOND)] as const;
   return {
-    last, turn, per,
+    last, turn, per, k,
     angle: (t: number) => (-(last - t) / turn) * TAU,
     grains: (b: Cell) => Math.round(b[3] / per) + 1,
     /** How high the grain `j` of `n` stands when the height is the payments, the size and the wait. */

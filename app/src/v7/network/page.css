@@ -1,11 +1,11 @@
-/* Ported from docs/v7-mockups/pages/src/live/page.css, with .p-network before each rule. */
 @layer frame, page;
+/* Ported from docs/v7-mockups/pages/src/live/page.css, with .p-network before each rule. */
 
 @layer page {
 .p-network { --hue: #7FC4FF; --hue2: #D6EDFF; }
 
 /* ── on the picture ── */
-.p-network h1.t { margin-top: 24px; max-width: 9ch; }
+.p-network h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-network .lede { margin-top: 18px; max-width: 27ch; min-height: 6em; }
 .p-network .pin.full { right: 28px; top: 40px; }
 .p-network .pin.around { right: 28px; bottom: 104px; --pin: #B99BFF; }
@@ -63,7 +63,8 @@
 .p-network .cv-work { aspect-ratio: 1328 / 440; }
 .p-network .cv-fees { aspect-ratio: 860 / 362; }
 .p-network .cv .on { position: absolute; z-index: 1; font: 500 12.5px/1 var(--mono); white-space: nowrap; color: #FFB070; }
-.p-network .cv-room .on { right: 4px; margin-top: -20px; }
+/* a grain may lie under these letters, as bright as they are */
+.p-network .cv-room .on { right: 4px; margin-top: -20px; background: rgba(5, 5, 6, .82); box-shadow: 0 0 0 3px rgba(5, 5, 6, .82); }
 .p-network .cv-room .hi { color: #FF9AAA; }
 .p-network .cv-room .lo { color: #FFD25E; }
 .p-network .nil { color: var(--low); font: 500 13px/1.4 var(--mono); }

@@ -59,7 +59,7 @@ function drawLines(cv: HTMLCanvasElement, v: View, place: Place, pins: Iterable<
   }
 }
 
-/** What the stage of this page needs: `onFrame` for it, the canvas for the flat day, and the box of the labels. */
+/** What the stage of this page needs: `onFrame` for it, the box of the labels, and the canvas for the flat day, which is there once it is `due`. */
 export function useDial(picture: Picture, mode: number) {
   const flat = React.useRef<HTMLCanvasElement>(null), tags = React.useRef<HTMLDivElement>(null);
   /** The camera and the places of the still. Null while the picture moves. */
@@ -82,24 +82,26 @@ export function useDial(picture: Picture, mode: number) {
   };
   const draw = () => {
     const cv = flat.current, s = still.current;
-    if (!cv || !s) return;
-    const on = there && due, place = on ? drawDay(cv, s[0], picture, mode) : s[1];
-    cv.classList.toggle("up", on);
+    if (!s) return;
+    const place = cv ? drawDay(cv, s[0], picture, mode) : s[1];
     put(s[0], place);
-    if (!on) return;
+    if (!cv) return;
+    cv.classList.add("up");
     // where the cards stand under the picture and not on it, a line would lead nowhere
     if (!matchMedia("(max-width: 900px)").matches) drawLines(cv, s[0], place, cv.parentElement!.querySelectorAll<HTMLElement>("[data-pin]"));
     // the blocks stand already, so they do not grow once more when the moving picture comes
     set({ grown: 1 });
   };
-  const now = React.useRef(draw);
+  const now = React.useRef(draw), asked = React.useRef(0);
   now.current = draw;
-  React.useEffect(() => { set({ mode }); now.current(); }, [set, picture, mode, due]);
+  // D0699-EXEMPT: a new block and the cards that it makes larger ask one after the other, and get one frame for all
+  const soon = () => { asked.current ||= requestAnimationFrame(() => { asked.current = 0; now.current(); }); };
+  React.useEffect(() => { set({ mode }); soon(); }, [set, picture, mode, due]);
 
   const onFrame = (v: View, place: Place) => {
-    if (!v.moving) { still.current = [v, place]; return now.current(); }
+    if (!v.moving) { still.current = [v, place]; return soon(); }
     if (still.current) { still.current = null; flat.current?.classList.remove("up"); }
     put(v, place);
   };
-  return { flat, tags, onFrame };
+  return { due: there && due, flat, tags, onFrame };
 }

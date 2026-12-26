@@ -23,7 +23,7 @@ import { useDial } from "./flat";
 import { foundBy, hueOf, shares, type Found, type Mark, type Names } from "./names";
 import { useReads, type Held } from "./reads";
 import { useStanding } from "../standing";
-import { DASH, cents, coin, cut, limit, long, many, nano, nf, rate, si, size, spoken } from "./words";
+import { DASH, cents, coin, cut, dollars, limit, long, many, nano, nf, rate, si, size, spoken } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -71,19 +71,20 @@ export default function Network() {
 
   const [view, setView] = React.useState(0);
   const who = reads.names.value, open = nodes?.split.clear ?? 0, hidden = nodes ? nodes.split.tor + nodes.split.i2p : 0;
+  // as one word, because an answer about the finders that says the same as the last one is no new picture
+  const hues = React.useMemo(() => day.map((b, i) => (i >= day.length - NAMED && who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")).join(), [day, who]);
   const picture = React.useMemo((): Picture => ({
-    day: day.map((b): Cell => [b.h, b.t, b.size, b.tx, b.wait]),
-    who: day.map((b, i) => (i >= day.length - NAMED && who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")),
+    day: day.map((b): Cell => [b.h, b.t, b.size, b.tx, b.wait]), who: hues.split(","),
     busiest: f?.busiest?.h ?? null, longest: f?.longest?.h ?? null,
     nodes: [open, hidden],
-  }), [day, f, who, open, hidden]);
-  const { flat, tags, onFrame } = useDial(picture, view);
+  }), [day, f, hues, open, hidden]);
+  const { due, flat, tags, onFrame } = useDial(picture, view);
 
   const none = why(reads.record, day.length > 0), per = f ? perGrain(f.tx) : 1;
   return (
     <>
       <Stage id="network" scene={() => import("./scene")} data={picture} onFrame={onFrame}>
-        <canvas ref={flat} className="flat" aria-hidden="true" />
+        {due ? <canvas ref={flat} className="flat" aria-hidden="true" /> : null}
         <div className="crumb" />
         <h1 id="page-title" className="t">One day of Monero, <em>block by block.</em></h1>
         <p className="lede">
@@ -296,7 +297,7 @@ const Cost = React.memo(function Cost({ fees, last, floors, price, priced }: { f
         <p className="mut lead">
           A payment of {bytes ? nf(bytes) : DASH} bytes, the average of the last {rows.length ? many(rows.length, "block") : "blocks"}, at the lowest fee{tx && n[0] * 2 > tx ? ", which is what most of them pay" : ""}. One grain is {GRAIN[grain] ?? many(grain, "payment")}.
         </p>
-        <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : `$${price.toFixed(2)}`} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}{fees.value && fees.silent ? `. Fees last read at ${at(fees.at)}` : ""}</p>
+        <p className="src more">{xmr === null ? DASH : coin(xmr)} XMR, at {price === null ? DASH : dollars(price)} for one. Price: CoinGecko{priced ? `, ${at(priced)}` : ""}{fees.value && fees.silent ? `. Fees last read at ${at(fees.at)}` : ""}</p>
       </div>
       <div>
         <Fees n={n} none={why(fees, n.length > 0)} label={`Payments by the fee they paid: ${LEVELS.map(([name], i) => `${name} ${n.length ? nf(n[i]) : DASH}`).join(", ")}`} />
@@ -317,7 +318,7 @@ const Open = React.memo(function Open({ nodes, failed }: { nodes: { counts: { se
     <section className="b two2 rev">
       <div className="cens" role="img" aria-label={`${many(c ? c.seen : null, "public node")}: ${discs.map(([t, n]) => `${t} ${n === null ? DASH : nf(n)}`).join(", ")}`}
         style={{ gridTemplateColumns: discs.map(([, n]) => `minmax(64px, ${n ? Math.sqrt(n).toFixed(2) : 1}fr)`).join(" ") }}>
-        {discs.map(([t, n, hue]) => (n ? <Disc key={t} n={n} hue={hue} /> : <p key={t} className="sun nil"><b>{DASH}</b> {n === 0 ? "" : failed ? "The list does not answer right now." : "Not read yet."}</p>))}
+        {discs.map(([t, n, hue]) => (n ? <Disc key={t} n={n} hue={hue} /> : <p key={t} className="sun nil">{n === 0 ? null : <><b>{DASH}</b> {failed ? "The list does not answer right now." : "Not read yet."}</>}</p>))}
         {discs.map(([t, n]) => <p key={t + "n"} className="of">{t}, {n === null ? DASH : nf(n)}</p>)}
       </div>
       <div>
@@ -340,7 +341,7 @@ const Latest = React.memo(function Latest({ day, names }: { day: readonly Blk[];
   return (
     <section className="b">
       <div className="sh"><div><h2 className="t">The latest <em>blocks</em></h2></div><a className="btn" href={R.LIVE_MEMPOOL}>Open the Mempool page →</a></div>
-      <div className="tw" {...calm}>
+      <div className="tw" data-wide {...calm}>
         <table className="tb1">
           <thead><tr><th scope="col">Block</th><th scope="col">Hash</th><th scope="col" className="r">Payments</th><th scope="col" className="r">Size</th><th scope="col" className="r">Reward</th><th scope="col">Found by</th><th scope="col" className="r">Time, UTC</th></tr></thead>
           <tbody>
@@ -371,7 +372,7 @@ function Node({ live }: { live: MoneroLive }) {
     ["Block size, free and most", is(live.blockWeightLimit ? `${limit(live.blockWeightMedian)} and ${limit(live.blockWeightLimit)}` : "")],
     ["Blocks beside the chain", is(tells(live) ? nf(live.altBlocksCount) : "this node does not say")],
     ["RandomX key", is(cut(live.randomxSeedHash, 12, 7))],
-    ["Its clock when it was read", is(live.adjustedTime ? at(live.adjustedTime * 1e3) : "")],
+    ["Its clock, by the last blocks", is(live.adjustedTime ? at(live.adjustedTime * 1e3) : "")],
   ];
   return (
     <section className="b">
