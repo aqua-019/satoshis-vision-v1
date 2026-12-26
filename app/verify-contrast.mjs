@@ -124,7 +124,8 @@ const OPENS = [
   ] },
   ...P.TXS.slice(1).map((at, i) => ({ at, list: [{ name: ['a transaction in a block', 'what a block pays', 'a transaction that nobody knows'][i], open: unfold, box: '[data-mm-insp]' }] })),
   { at: `${PATH.MONERO}/tech`, list: [{ name: 'note on the emission', from: { 'pages/monero/TechTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off }] },
-  { at: `${PATH.MONERO}/thesis`, list: [{ name: 'brief', from: { 'pages/monero/ThesisTab.tsx': 1 }, n: '.th-panel', open: press('.th-panel'), box: DIALOG, close: escape }] },
+  // ThesisTab.tsx is the old page, which nothing shows any more: its brief is known here for as long as the file is there
+  { at: `${PATH.MONERO}/thesis`, list: [{ name: 'card of the seven', from: { 'pages/monero/ThesisTab.tsx': 1 }, n: '.p-thesis7 .dock button', open: async (p, i) => { await press('.p-thesis7 .dock button')(p, i); await spot(p, '.p-thesis7 .pin'); }, box: '.p-thesis7 .pin' }] },
   { at: `${PATH.MONERO}/legality`, list: [
     { name: 'note on a country', from: { 'pages/monero/legality/JurisdictionRow.tsx': 2 }, w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
     { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },

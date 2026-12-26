@@ -1169,7 +1169,7 @@ try {
       { route: RT.LIVE_NETWORK, modules: ['src/pages/NetworkPage.tsx'] },
       { route: RT.LIVE_MEMPOOL, modules: ['src/moneromempool/mm.tsx'] },
       { route: `${RT.LIVE_MEMPOOL}/tx/${HEX('a')}`, modules: ['src/moneromempool/mm.tsx'] },
-      { route: `${RT.MONERO}/thesis`, modules: ['src/pages/MoneroPage.tsx', 'src/pages/monero/ThesisTab.tsx'] },
+      { route: `${RT.MONERO}/thesis`, modules: ['src/v7/thesis7/page.tsx'] },
       { route: RT.OPERATE_SUPERSTRESS, modules: ['src/pages/SuperstressPage.tsx', 'src/pages/operate/StressnetExplorerSection.tsx'] },
       { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
       { route: RT.FUTURE, modules: ['src/pages/FuturePage.tsx'] },

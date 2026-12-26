@@ -228,7 +228,7 @@ await coldBootOffBrowser(b);
      It carries exactly one outbound anchor, a `mailto:`, and no image — so
      phase 1 is satisfied by that sweep's own stated carve-out (an <a href>
      issues no request until a reader clicks it) and phase 2 should read ZERO,
-     with no popup to open first, unlike /operate/peers or /monero/thesis. */
+     with no popup to open first, unlike /operate/peers. */
   for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/monero', '/learn',
                        '/about/site', '/about/terms', '/future/protocol', '/operate/peers',
                        '/operate/superstress', '/monero/thesis']) {
@@ -256,60 +256,18 @@ await coldBootOffBrowser(b);
      * back to measuring an unopened page while looking like it had improved,
      * which is the same defect one layer up. `shotsSeen` is therefore asserted
      * POSITIVE — six same-origin image requests must actually have happened. */
-    /* p4·M11 — /monero/thesis IS THE SECOND ROUTE WHERE VISITING IT IS NOT
-     * ENOUGH, and for exactly the reason p4·M3 records below for peers.
-     *
-     * Every one of this page's source links lives inside a brief that V6Modal
-     * unmounts when closed, so an unopened /monero/thesis contains ZERO
-     * outbound anchors and ZERO off-origin-capable elements. Sweeping it
-     * unopened would be a true statement about the wrong subject — and this is
-     * the page in the whole sweep with the most off-origin links to get wrong:
-     * 27 source rows over 26 distinct URLs and 23 hosts, more than double
-     * /operate/peers' 9 hosts, which is the current maximum anywhere on the
-     * site. Every one is a plain <a>; nothing here may become a request.
-     *
-     * All seven briefs are opened. The FLOOR is asserted first: if the clicks
-     * silently did nothing this would go back to measuring an unopened page
-     * while looking like it had improved. `anchorsSeen` must be positive, and
-     * every anchor found must be an absolute https URL carrying
-     * rel="noopener noreferrer" — the one property no other gate in this suite
-     * checks for this page (verify-origins counts REQUESTS; the four existing
-     * rel checks are each scoped to a surface a Monero tab does not inherit). */
+    /* The sources of /monero/thesis stand open on the page: nothing has to be opened to see them. Each is a plain
+     * link, and none may become a request. How many there are comes first, because a page without them would pass
+     * all the rest. */
     if (route === '/monero/thesis') {
-      const panels = await p.evaluate(() =>
-        [...document.querySelectorAll('[data-thesis-panel]')].map((b) => b.getAttribute('data-thesis-panel')));
-      ok(panels.length === 7,
-         `2 · /monero/thesis exposes ${panels.length} brief controls to open (floor: an unopened page has no source anchor at all, so a zero here makes this sweep vacuous)`);
-
-      let anchorsSeen = 0;
-      const badRel = [];
-      const badScheme = [];
-      const hosts = new Set();
-      for (const id of panels) {
-        await p.click(`[data-thesis-panel="${id}"]`).catch(() => {});
-        await p.waitForSelector('.th-brief', { timeout: 4000 }).catch(() => {});
-        const found = await p.evaluate(() =>
-          [...document.querySelectorAll('.th-srcs a')].map((a) => ({
-            href: a.getAttribute('href') || '',
-            rel: a.getAttribute('rel') || '',
-            target: a.getAttribute('target') || '',
-          })));
-        for (const a of found) {
-          anchorsSeen++;
-          if (!/^https:\/\//.test(a.href)) badScheme.push(a.href);
-          if (a.target === '_blank' && !/noopener/.test(a.rel)) badRel.push(a.href);
-          if (!/noreferrer/.test(a.rel)) badRel.push(a.href);
-          try { hosts.add(new URL(a.href).host); } catch { badScheme.push(a.href); }
-        }
-        await p.keyboard.press('Escape');
-        await p.locator('.th-brief').waitFor({ state: 'hidden', timeout: 4000 }).catch(() => {});
-      }
-      ok(anchorsSeen >= 27,
-         `2 · the seven briefs rendered ${anchorsSeen} source anchors across ${hosts.size} hosts (floor 27 — the count is the sum of the seven srcs arrays, so a panel that stopped rendering its sources reds here)`);
-      ok(badScheme.length === 0,
-         `2 · every source href is an absolute https URL${badScheme.length ? ' — offenders: ' + badScheme.slice(0, 4).join(', ') : ''}`);
-      ok(badRel.length === 0,
-         `2 · every source anchor carries rel="noopener noreferrer"${badRel.length ? ' — offenders: ' + badRel.slice(0, 4).join(', ') : ''}`);
+      const links = await p.evaluate(() =>
+        [...document.querySelectorAll('[data-v7-page="thesis7"] a[data-fact]')].map((a) => ({ href: a.getAttribute('href') || '', rel: a.rel, seen: a.checkVisibility() })));
+      const hosts = new Set(links.map((a) => a.href.split('/')[2]));
+      ok(links.filter((a) => a.seen).length >= 15,
+         `2 · /monero/thesis shows ${links.length} links to its sources, on ${hosts.size} hosts (15 at least)`);
+      const bad = links.filter((a) => !/^https:\/\/[^/]+\//.test(a.href) || !/noopener/.test(a.rel) || !/noreferrer/.test(a.rel)).map((a) => `${a.href} (${a.rel})`);
+      ok(bad.length === 0,
+         `2 · each of them is an absolute https URL with rel="noopener noreferrer"${bad.length ? ' — offenders: ' + bad.slice(0, 4).join(', ') : ''}`);
     }
 
     if (route === '/operate/peers') {
