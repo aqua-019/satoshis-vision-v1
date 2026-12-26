@@ -288,7 +288,7 @@ export function TrustedPeersPage() {
                         rel="noopener noreferrer"
                         onClick={(ev) => ev.stopPropagation()}
                         aria-label={`Visit ${e.name} (opens in a new tab)`}
-                        style={{ fontSize: "var(--fs-mono)", color: e.c, textDecoration: "none" }}
+                        style={{ fontSize: "var(--fs-mono)", letterSpacing: "-0.01em", color: e.c, textDecoration: "none" }}
                       >
                         visit {primary} ↗
                       </a>

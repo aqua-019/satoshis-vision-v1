@@ -239,7 +239,8 @@ const SCRAM = "0123456789abcdefABCDEF!@#$%&*+=/\\<>[]{}()|~^?:;.,";
  *  them (index 0 = orange accent, 1 = light-orange flash, 2 = ink/ash body,
  *  3 = green rare-highlight) — see the file header's colour-mapping table. */
 const TINT_TOKENS: readonly string[] = ["--o-50", "--o-100", "--ink-100", "--g-50"];
-const ALPHAS: readonly number[] = [0.1, 0.2, 0.32, 0.48, 0.68, 1];
+/** The fifth is classic's `--ink-40`: what is there to be read is drawn at it or above. */
+const ALPHAS: readonly number[] = [0.1, 0.2, 0.32, 0.48, 0.76, 1];
 
 /** Below this an atlas tile would be invisible but not free to skip drawing
  *  — coldboot-splash.html:957. */
@@ -1385,7 +1386,7 @@ export function drawField(ctx: CanvasRenderingContext2D, w: number, h: number, T
           ci = target[i];
           const flash = lp < 1 ? 1 - lp : 0;
           tint = flash > 0.35 ? 1 : cls === 1 || cls === 4 ? 0 : 2;
-          alpha = (cls === 1 ? 1 : cls === 4 ? 0.95 : cls === 2 ? 0.9 : 0.55) * ig;
+          alpha = (cls === 1 ? 1 : cls === 4 ? 0.95 : cls === 2 ? 0.9 : ALPHAS[4]) * ig;
           alpha *= 1 - (cls === 1 ? conv : E.accel(seg(t, 0.76, 0.92)));
         }
       } else {

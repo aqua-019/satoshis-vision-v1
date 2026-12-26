@@ -16,15 +16,15 @@
  *     `mm-insp`, `cls`, `hydrate`, `coldboot`.
  *
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
- * those of run 51796065975, the last one before U-1, with what U-1's own checks
- * add as measured outside CI. A shard may take 460 s.
+ * those of run 51951201229, and ~175 for verify-contrast, which measures every
+ * page since XMRIRISH-20261225-51. A shard may take 460 s.
  */
 
 export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
 
 export const CI_SHARDS = Object.freeze([
-  // Shard 1 · ~425 s, and ~10 s of verify:static · verify-mm 181, verify-mobile 96
+  // Shard 1 · ~444 s, and ~10 s of verify:static · verify-mm 166, verify-mobile 99
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
@@ -36,27 +36,19 @@ export const CI_SHARDS = Object.freeze([
     'node verify-reduce.mjs',
     'node verify-terms.mjs',
     'node verify-thesis.mjs',
+    'node verify-degraded.mjs',
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~410 s · verify-mm-insp 100, verify-mm-list 90, verify-tor 89
+  // Shard 2 · ~451 s · verify-contrast ~175, verify-mm-insp 96, verify-mm-list 91, verify-tor 89
   Object.freeze([
-    'node verify-degraded.mjs',
     'node verify-tor.mjs',
-    'node verify-releases-dom.mjs',
     'node verify-mm-list.mjs',
     'node verify-mm-insp.mjs',
-    'node verify-mm-pics.mjs',
     'node verify-contrast.mjs',
-    'node verify-roles.mjs',
-    'node verify-nojs.mjs',
-    'node verify-redirects.mjs --live',
-    'node verify-allreal-dom.mjs',
-    'node verify-protocol.mjs',
-    'node verify-govern.mjs',
   ]),
 
-  // Shard 3 · ~425 s · verify-cls 135, verify-nav ~105
+  // Shard 3 · ~451 s · verify-cls 134, verify-nav 101
   Object.freeze([
     'node verify-nav.mjs',
     'node verify-shell.mjs',
@@ -66,28 +58,36 @@ export const CI_SHARDS = Object.freeze([
     'node verify-site.mjs',
     'node verify-ground.mjs',
     'node verify-motion.mjs',
+    'node verify-roles.mjs',
+    'node verify-nojs.mjs',
+    'node verify-redirects.mjs --live',
+    'node verify-govern.mjs',
+    'node verify-csp-dom.mjs',
     'node verify-cls.mjs',
   ]),
 
-  // Shard 4 · ~390 s · verify-hydrate ~210, verify-mm-cells 109
+  // Shard 4 · ~451 s · verify-hydrate 208, verify-mm-cells 113
   Object.freeze([
     'node verify-hydrate.mjs',
     'node verify-origins.mjs',
     'node verify-mm-cells.mjs',
+    'node verify-mm-pics.mjs',
     'node verify-stream.mjs',
+    'node verify-releases-dom.mjs',
     'node verify-resilience-dom.mjs',
     'node verify-tiers-dom.mjs',
+    'node verify-protocol.mjs',
   ]),
 
-  // Shard 5 · ~440 s · verify-vitals ~125, verify-coldboot 107, verify-future ~70, verify-orb 64; uploads .perf/
+  // Shard 5 · ~454 s · verify-vitals 127, verify-coldboot 107, verify-orb 64, verify-future 62; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',
     'node verify-future.mjs',
-    'node verify-csp-dom.mjs',
     'node verify-legality.mjs',
     'node verify-discrete.mjs',
     'node verify-failure.mjs',
+    'node verify-allreal-dom.mjs',
     'node verify-perf.mjs',
     'node verify-vitals.mjs',
   ]),

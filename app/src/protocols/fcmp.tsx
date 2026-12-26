@@ -76,10 +76,13 @@ export function Murmuration({ tick, t }: any) {
             <circle cx={p.x} cy={p.y} r="11" fill="url(#murmCore)" opacity={flicker} />
             <circle cx={p.x} cy={p.y} r="3.6" fill="#ffce8a"
               style={{ filter: "drop-shadow(0 0 4px var(--tk-accent))" }} />
-            <text x={p.x} y={p.y + 24} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-60)">#{i}</text>
           </g>
         );
       })}
+      {/* their numbers do not fade with them: they are there to read, or they are gone */}
+      {t < 0.25 ? ringPts.map((p, i) => (
+        <text key={i} x={p.x} y={p.y + 24} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-60)">#{i}</text>
+      )) : null}
 
       {/* the swarm — appears as t grows */}
       {swarm.map((p) => {
@@ -128,11 +131,11 @@ export function Murmuration({ tick, t }: any) {
       {t > 0.85 ? (
         <g>
           <text x={cx} y={cy + 4} textAnchor="middle" fontFamily="var(--f-serif)" fontSize={u(fs.label * 1.7)} fontWeight="500"
-            fill="var(--tk-accent)" style={{ textShadow: "var(--glow-3)" }} opacity={Math.min(1, (t - 0.85) / 0.1)}>
+            fill="var(--tk-accent)" style={{ textShadow: "var(--glow-3)" }}>
             ALL OF IT
           </text>
           <text x={cx} y={cy + 26} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
-            fill="var(--ink-60)" letterSpacing="0.18em" opacity={Math.min(1, (t - 0.85) / 0.1)}>
+            fill="var(--ink-60)" letterSpacing="0.18em">
             EVERY OUTPUT EVER MINED
           </text>
         </g>
@@ -224,7 +227,7 @@ export function FcmpView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 06 · MURMURATION · 16 → 150M+ · LIVE
           </div>
 

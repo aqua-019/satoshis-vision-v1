@@ -88,7 +88,7 @@ function EmissionCurve() {
   const yOfE = (v: number): number => +(padT + innerH - (Math.log10(v + 1) / Math.log10(maxEmit + 1)) * innerH).toFixed(3);
   const supplyPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfS(p.supply)}`).join(" L ");
   const emitPath = "M" + pts.map((p, i) => `${xOf(i)},${yOfE(p.emit)}`).join(" L ");
-  const supplyTicks = niceTicks(0, maxSupply, 5);
+  const supplyTicks = niceTicks(0, maxSupply, 5).filter((t) => t <= maxSupply);
 
   const reduced = useReducedMotion();
   const [fade, setFade] = React.useState(reduced ? 1 : 0);
@@ -103,7 +103,7 @@ function EmissionCurve() {
   // is inflated by u() to survive the viewBox downscale rather than the whole
   // thing being re-derived. Past the k cap it pans instead; see useChartMetrics.
   const boxRef = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth, w: measured } = useChartMetrics(boxRef, { vbWidth: W });
+  const { u, k, fs, minWidth, w: measured } = useChartMetrics(boxRef, { vbWidth: W });
   // This tab sits under `.main`, which pins every descendant's min-width to 0
   // (!important) for its own unrelated reason — stronger than the un-important
   // `.main .chart-box > svg` rule the pan floor relies on elsewhere, so
@@ -112,7 +112,7 @@ function EmissionCurve() {
   // so the curve overflows into a pan instead of being squeezed under the
   // 12px type floor.
   const svgW = Math.max(minWidth, measured || minWidth);
-  const [ref, vx, handlers] = useSvgCursor(W);
+  const [ref, vx, handlers, view] = useSvgCursor(W);
   const hoverI = nearestIndex(vx, { padL, innerW, n: years });
   const hp = hoverI != null ? pts[hoverI] : null;
   const isTail = hp ? hp.y >= 8 : false;
@@ -144,19 +144,19 @@ function EmissionCurve() {
       {supplyTicks.map((t) => (
         <g key={"gy" + t}>
           <line x1={padL} y1={yOfS(t)} x2={padL + innerW} y2={yOfS(t)} stroke={GRID} strokeDasharray="2 4" />
-          <text x={padL - 6} y={yOfS(t) + 3} textAnchor="end" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill={AXIS}>{fmtSupplyTick(t)}</text>
+          <text x={Math.max(padL - 6, u(fs.tick) * 1.8 + 1)} y={yOfS(t) + 3} textAnchor="end" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill={AXIS}>{fmtSupplyTick(t)}</text>
         </g>
       ))}
 
       <line x1={xOf(8)} y1={padT} x2={xOf(8)} y2={padT + innerH} stroke="var(--ink-20)" strokeDasharray="2 3" />
-      <text x={xOf(8) + 4} y={padT + 10} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.12em">TAIL BEGINS · 2022</text>
+      <text x={xOf(8) + 4} y={padT + 10 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.12em">TAIL BEGINS · 2022</text>
       <path d={emitPath} fill="none" stroke="var(--p-50)" strokeWidth="1.4" />
       <path d={supplyPath} fill="none" stroke="var(--tk-accent)" strokeWidth="1.6" style={{ filter: "drop-shadow(0 0 3px var(--tk-accent))" }} />
       <text x={padL} y={padT + 10} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--tk-accent)" letterSpacing="0.1em">SUPPLY (linear, asymptotic ~22M)</text>
-      <text x={padL + 280} y={padT + 10} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)" letterSpacing="0.1em">YEARLY EMISSION (log)</text>
+      <text x={padL + u(280)} y={padT + 10} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)" letterSpacing="0.1em">YEARLY EMISSION (log)</text>
       <text x={padL} y={H - 12} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">2014</text>
       <text x={xOf(50)} y={H - 12} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">2064</text>
-      <text x={xOf(99)} y={H - 12} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">2114</text>
+      <text x={xOf(99)} y={H - 12} textAnchor="end" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">2114</text>
 
       {/* hover: crosshair + focus dots on both curves + tooltip */}
       {hp && hoverI != null ? (
@@ -166,7 +166,7 @@ function EmissionCurve() {
             <circle cx={xOf(hoverI)} cy={yOfS(hp.supply)} r={3} fill="var(--tk-accent)" />
             <circle cx={xOf(hoverI)} cy={yOfE(hp.emit)} r={3} fill="var(--p-50)" />
           </g>
-          <ChartTip x={xOf(hoverI)} bounds={{ left: padL, right: padL + innerW }} rows={tipRows} />
+          <ChartTip x={xOf(hoverI)} bounds={{ left: Math.max(padL, view.left), right: Math.min(padL + innerW, view.right) }} k={k} rows={tipRows} />
         </>
       ) : null}
     </svg>

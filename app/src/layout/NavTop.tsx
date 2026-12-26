@@ -77,7 +77,7 @@ function noscriptLabel(p: string): string {
   return p === R.HOME ? "Home" : p.slice(1);
 }
 
-const LED_OFF: React.CSSProperties = { background: "var(--ink-40)", boxShadow: "none" };
+const LED_OFF: React.CSSProperties = { background: "var(--mark)", boxShadow: "none" };
 const NO_DEC: React.CSSProperties = { textDecoration: "none", color: "inherit" };
 const LED_STYLES = {
   error: { background: "var(--r-50)", boxShadow: "0 0 6px var(--r-50)" },
