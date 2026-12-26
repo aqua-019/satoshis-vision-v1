@@ -354,10 +354,12 @@ export const IN_PAGE = () => {
     return { fs: parseFloat(cs.fontSize) * Math.min(a.sx, a.sy) * (t.el.currentCSSZoom ?? 1), bold, ink: [ink[0], ink[1], ink[2], ink[3] * own], ...(mark && on[3] > 0 && { on: [on[0], on[1], on[2], on[3] * own] }), off: a.off || t.el.matches(':disabled') };
   };
 
-  /** Is what a decoration says there to be read as well, in the panel that it lies in? */
+  /** Does the head of the panel say it too, what a decoration in that panel says? As a text of its own: a sentence
+      in which the word only happens to stand tells nobody anything. */
   const again = (t) => {
-    const walk = document.createTreeWalker(t.el.closest('.panel') ?? t.el, NodeFilter.SHOW_TEXT), word = t.text.toLowerCase();
-    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.toLowerCase().includes(word) && !n.parentElement.closest('[data-decorative]') && n.parentElement.getClientRects().length) return true;
+    const only = (x) => x.toLowerCase().replace(/[^a-z]/g, ''), head = t.el.closest('.panel')?.querySelector('.panel-h');
+    const walk = head && document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+    for (let n = walk?.nextNode(); n; n = walk.nextNode()) if (only(n.data) === only(t.text) && n.parentElement.getClientRects().length) return true;
     return false;
   };
 
