@@ -139,8 +139,17 @@ none([...twice(locs).map((x) => `twice: ${x}`), ...listed.filter((x) => !locs.in
 // ═══ in the browser ═════════════════════════════════════════════════════════
 const { browser } = await launchChromium();
 await coldBootOffBrowser(browser);
-/** The same for each of `list`, on four pages at once. */
-const each = async (ctx, list, job) => { const rest = [...list]; await Promise.all([1, 2, 3, 4].map(async () => { const page = await ctx.newPage(); while (rest.length) await job(page, rest.shift()); })); };
+/** Does `job(page, x, wrong)` for each `x` of `list`, on four pages at once, and returns what was wrong. It ends early when a lot is. */
+async function each(ctx, list, job) {
+  const rest = [...list], wrong = [];
+  await Promise.all([1, 2, 3, 4].map(async () => {
+    const page = await ctx.newPage();
+    while (rest.length && wrong.length < 9) { const x = rest.shift(); await job(page, x, wrong).catch((e) => wrong.push(`${x}: ${String(e).split('\n')[0]}`)); }
+  }));
+  return wrong;
+}
+/** Waits for a state of the page, 8 s at most, and says whether it came. */
+const came = (page, state, arg) => page.waitForFunction(state, arg, { timeout: 8_000 }).then(() => true, () => false);
 const stands = () => !!document.getElementById('page-title')?.getClientRects().length && !document.querySelector('#main .route-loading');
 const asksFor = (page) => { const asked = []; page.on('request', (r) => { const at = new URL(r.url()).pathname; if (/^\/(cards|heads)\/|^\/assets\/heads-/.test(at)) asked.push(at); }); return asked; };
 const tagsOf = (page) => page.evaluate(() => [
@@ -151,8 +160,7 @@ const tagsOf = (page) => page.evaluate(() => [
 R.group('§6 · without scripts');
 {
   const ctx = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
-  const wrong = [];
-  await each(ctx, [...files, '/nosuch'], async (page, at) => {
+  const wrong = await each(ctx, [...files, '/nosuch'], async (page, at, wrong) => {
     await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
     const title = await page.title(), want = HEADS[wordsOf(at)]?.title ?? NO_PAGE;
     if (title !== want) wrong.push(`${at}: ${title}`);
@@ -164,11 +172,10 @@ R.group('§6 · without scripts');
 R.group('§7 · a page that is opened');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const wrong = [];
-  await each(ctx, files, async (page, at) => {
+  const wrong = await each(ctx, files, async (page, at, wrong) => {
     const asked = asksFor(page);
     await page.goto(BASE + at, { waitUntil: 'networkidle' });
-    await page.waitForFunction(stands);
+    if (!(await came(page, stands))) wrong.push(`${at} does not stand`);
     if (asked.length) wrong.push(`${at} asks for ${asked.join(' ')}`);
     const d = differs(await tagsOf(page), headOf(wordsOf(at)));
     if (d.length) wrong.push(`${at} ${d.join(', ')}`);
@@ -192,7 +199,8 @@ const watch = () => {
   new MutationObserver(() => queueMicrotask(look)).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style'] });
 };
 const go = (page, to) => page.evaluate((to) => { const a = Object.assign(document.createElement('a'), { href: to }); document.body.append(a); a.click(); a.remove(); }, to);
-const titleIs = (page, title) => page.waitForFunction((t) => document.title === t, title, { timeout: 10_000 }).then(() => true, () => false);
+const titleIs = (page, title) => came(page, (t) => document.title === t, title);
+const urlIs = (page, at) => came(page, (u) => document.querySelector('meta[property="og:url"]')?.content === u, absoluteUrl(at));
 /** What was wrong between leaving `from` and standing at `to`: the old title until the new heading stands, and the new one from then on. */
 function wrongIn(seen, from, to, headings) {
   const start = seen[0].page, at = seen.findIndex((s) => s.page && s.page !== start);
@@ -217,21 +225,21 @@ R.group('§8 · a walk');
   const step = async (from, to, move) => {
     await page.evaluate(() => window.__seen.splice(0, window.__seen.length - 1));
     await move();
-    const came = await titleIs(page, HEADS[to].title);
-    await page.waitForFunction(stands);
+    const right = (await titleIs(page, HEADS[to].title)) && (await came(page, stands));
     // the tags of an address with `?p=` come by themselves
-    if (to.includes('?')) await page.waitForFunction((u) => document.querySelector('meta[property="og:url"]')?.content === u, absoluteUrl(to), { timeout: 10_000 }).catch(() => {});
+    if (to.includes('?')) await urlIs(page, to);
     const seen = await page.evaluate(() => window.__seen);
     late += seen.some((s) => !s.page);
-    wrong.push(...[...(came ? [] : [`the title never came: "${await page.title()}"`]), ...wrongIn(seen, HEADS[from].title, HEADS[to].title, !atFirst)].map((w) => `${from} → ${to}: ${w}`));
+    wrong.push(...[...(right ? [] : [`the title never came: "${await page.title()}"`]), ...wrongIn(seen, HEADS[from].title, HEADS[to].title, !atFirst)].map((w) => `${from} → ${to}: ${w}`));
     const said = await tagsOf(page);
     heads.push(...[...strange(said, to), ...(to.includes('?') ? differs(said, headOf(to)) : [])].map((w) => `${to} has ${w}`));
     atFirst ??= [...asked];
   };
-  for (let i = 1; i < STOPS.length; i++) await step(STOPS[i - 1], STOPS[i], () => go(page, STOPS[i]));
+  const few = () => wrong.length < 6;
+  for (let i = 1; i < STOPS.length && few(); i++) await step(STOPS[i - 1], STOPS[i], () => go(page, STOPS[i]));
   const there = asked.length;
-  for (let i = STOPS.length - 1; i > 0; i--) await step(STOPS[i], STOPS[i - 1], () => page.evaluate(() => history.back()));
-  await step(STOPS[0], STOPS[1], () => page.evaluate(() => history.forward()));
+  for (let i = STOPS.length - 1; i > 0 && few(); i--) await step(STOPS[i], STOPS[i - 1], () => page.evaluate(() => history.back()));
+  if (few()) await step(STOPS[0], STOPS[1], () => page.evaluate(() => history.forward()));
   if (late < 5) wrong.push(`only ${late} pages had to be waited for`);
   none(wrong, `${STOPS.length - 1} pages there, back and one forward: at every change the tab says the page that stands, and the one before while the next is on its way (${late} of them were)`);
   none(heads, 'after each move the head names that page, and has no words and no picture of another');
@@ -244,74 +252,78 @@ R.group('§8 · a walk');
 }
 
 R.group('§9 · late');
-for (const [what, holds] of [['titles', /\/heads\/titles\.json$/], ['their script', /\/assets\/heads-/]]) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  await page.goto(BASE + AT.ABOUT_TERMS, { waitUntil: 'networkidle' });
-  await page.waitForFunction(stands);
-  let come;
-  const held = new Promise((r) => { come = r; });
-  await page.route(holds, (r) => held.then(() => r.continue()));
-  await go(page, AT.OPERATE_MINE);
-  const heading = await page.waitForFunction((old) => { const h = document.getElementById('page-title'); return document.title !== old && h.textContent.trim(); }, HEADS[AT.ABOUT_TERMS].title, { timeout: 10_000 }).then((h) => h.jsonValue(), () => '');
-  const before = await page.title();
-  come();
-  const after = await titleIs(page, HEADS[AT.OPERATE_MINE].title);
-  R.ok(heading && before === heading + SITE && after, `${what} late: the tab says the heading of the page that stands, and then its title`, `"${before}" over "${heading}", then ${after}`);
-  await ctx.close();
-}
 {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  await page.goto(BASE + AT.ABOUT_TERMS, { waitUntil: 'networkidle' });
-  await page.waitForFunction(stands);
-  let come, tries = 0;
-  const held = new Promise((r) => { come = r; });
-  await page.route(/\/assets\/(?!heads-)[^/]*\.js$/, (r) => held.then(() => r.continue()));
-  const titlesCame = page.waitForResponse(/\/heads\/titles\.json$/).then((r) => r.finished());
-  await go(page, AT.OPERATE_MINE);
-  await titlesCame;
-  await page.waitForFunction(() => !document.getElementById('page-title')?.getClientRects().length);
-  const during = await page.title();
-  come();
-  R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'a page late: the tab says the page before until it stands, though the titles are there', `"${during}"`);
-  await ctx.close();
+  /** A page at 1440 that stands, with what matches `holds` held back until `come()`. */
+  const opened = async (holds) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(BASE + AT.ABOUT_TERMS, { waitUntil: 'networkidle' });
+    await page.waitForFunction(stands);
+    let come;
+    const held = new Promise((r) => { come = r; });
+    if (holds) await page.route(holds, (r) => held.then(() => r.continue()));
+    return { ctx, page, come };
+  };
+  /** The page at `to` stands, and the tab says its heading. */
+  const saysHeading = (page, to) => came(page, ([to, site]) => {
+    const h = document.getElementById('page-title');
+    return location.pathname === to && h?.getClientRects().length && document.title === h.textContent.trim() + site;
+  }, [to, SITE]);
 
-  const again = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const p = await again.newPage();
-  const errors = [];
-  p.on('pageerror', (e) => errors.push(String(e)));
-  await p.route(/\/heads\/titles\.json$/, (r) => (tries++ ? r.continue() : r.abort()));
-  await p.goto(BASE + AT.ABOUT_TERMS, { waitUntil: 'networkidle' });
-  await p.waitForFunction(stands);
-  await go(p, AT.OPERATE_MINE);
-  await p.waitForFunction((t) => document.title !== t, HEADS[AT.ABOUT_TERMS].title);
-  await go(p, AT.ABOUT_SITE);
-  R.ok((await titleIs(p, HEADS[AT.ABOUT_SITE].title)) && tries === 2 && !errors.length, 'titles that did not come are asked for again with the next move, and nothing throws', `${tries} tries, ${errors.join(' ')}`);
-  await again.close();
+  for (const [what, holds] of [['titles', /\/heads\/titles\.json$/], ['their script', /\/assets\/heads-/]]) {
+    const { ctx, page, come } = await opened(holds);
+    await go(page, AT.OPERATE_MINE);
+    const before = await saysHeading(page, AT.OPERATE_MINE), said = await page.title();
+    come();
+    const after = await titleIs(page, HEADS[AT.OPERATE_MINE].title);
+    R.ok(before && after, `${what} late: the tab says the heading of the page that stands, and then its title`, `"${said}", then "${await page.title()}"`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, come } = await opened(/\/assets\/(?!heads-)[^/]*\.js$/);
+    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished(), () => {});
+    await go(page, AT.OPERATE_MINE);
+    await titles;
+    await came(page, () => !document.getElementById('page-title')?.getClientRects().length);
+    const during = await page.title();
+    come();
+    R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'a page late: the tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await opened();
+    const errors = [], said = [];
+    let tries = 0;
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.route(/\/heads\/titles\.json$/, (r) => (++tries < 3 ? r.abort() : r.continue()));
+    for (const to of [AT.OPERATE_MINE, AT.ABOUT_SITE]) { await go(page, to); said.push(await saysHeading(page, to)); }
+    await go(page, AT.ABOUT_SOURCES);
+    said.push(await titleIs(page, HEADS[AT.ABOUT_SOURCES].title));
+    R.ok(said.every(Boolean) && tries === 3 && !errors.length, 'titles that do not come: the tab says the heading of each page, asks again with each move, and nothing throws', `${said.join(' ')}, ${tries} tries ${errors.join(' ')}`);
+    await ctx.close();
+  }
 }
 
 R.group('§10 · an address with a p');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const wrong = [], own = all.map(([at]) => at).filter((at) => at.includes('?p=') && !unbuilt.includes(at));
-  await each(ctx, own, async (page, at) => {
+  const own = all.map(([at]) => at).filter((at) => at.includes('?p=') && !unbuilt.includes(at));
+  const wrong = await each(ctx, own, async (page, at, wrong) => {
     await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction((u) => document.querySelector('meta[property="og:url"]')?.content === u, absoluteUrl(at), { timeout: 10_000 }).catch(() => {});
+    await urlIs(page, at);
     if (await page.evaluate(() => !document.querySelector('#page-title') || !!document.querySelector('[data-route-404]'))) wrong.push(`${at} leads to no page`);
     wrong.push(...differs(await tagsOf(page), headOf(at)).map((d) => `${at} ${d}`));
   });
   if (own.length < 20) wrong.push(`only ${own.length} addresses with a p`);
   none(wrong, `each of ${own.length} leads to a page, and has its title and all of its tags after the first load`);
-  const other = [];
-  await each(ctx, [[`${AT.FUTURE_PROTOCOL}?p=nosuch`, AT.FUTURE_PROTOCOL], [`${AT.LEARN_SIM}?p=nosuch`, `${AT.LEARN}/simulators`], [`${AT.OPERATE_PEERS}?p=nosuch`, AT.OPERATE_PEERS]], async (page, [at, of]) => {
-    const came = page.waitForResponse(/\/heads\/titles\.json$/).then((r) => r.finished());
+  const OTHER = { [`${AT.FUTURE_PROTOCOL}?p=nosuch`]: AT.FUTURE_PROTOCOL, [`${AT.LEARN_SIM}?p=nosuch`]: `${AT.LEARN}/simulators`, [`${AT.OPERATE_PEERS}?p=nosuch`]: AT.OPERATE_PEERS };
+  none(await each(ctx, Object.keys(OTHER), async (page, at, wrong) => {
+    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished());
     await page.goto(BASE + at, { waitUntil: 'domcontentloaded' });
-    await came;
-    if (!(await titleIs(page, HEADS[of].title))) other.push(`${at}: ${await page.title()}`);
-    other.push(...strange(await tagsOf(page), of).map((d) => `${at} has ${d}`));
-  });
-  none(other, 'a p that has no words says the page above it');
+    await titles;
+    if (!(await titleIs(page, HEADS[OTHER[at]].title))) wrong.push(`${at}: ${await page.title()}`);
+    wrong.push(...strange(await tagsOf(page), OTHER[at]).map((d) => `${at} has ${d}`));
+  }), 'a p that has no words says the page above it');
   await ctx.close();
 }
 
@@ -332,7 +344,7 @@ R.group('§11 · the mempool page');
     await page.locator('main form.mm-find input').fill(String(HEIGHT));
     await page.locator('main form.mm-find input').press('Enter');
     await page.locator('main [data-mm-find-open]').press('Enter');
-    await page.waitForFunction((h) => new URLSearchParams(location.search).get('block') === h, String(HEIGHT));
+    if (!(await came(page, (h) => new URLSearchParams(location.search).get('block') === h, String(HEIGHT)))) wrong.push('the block was not opened');
   };
   await block();
   wrong.push(...(await looks(String(HEIGHT))));
