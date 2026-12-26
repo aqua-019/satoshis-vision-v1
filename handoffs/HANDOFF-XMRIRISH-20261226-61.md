@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-61
 branch: claude/loving-feynman-7rzi0l
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Superstress and Peers stand as approved: a rack of five apps over a chain that exists to be broken, and a harbour with nine lights."
@@ -149,7 +149,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: BLOCKED since 26 Dec 2026, waiting for the answer to the question under DECISIONS. Nothing is built yet.
+STATUS: in progress
 MODEL:
 EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
 GATE-TALLY:
@@ -158,7 +158,7 @@ SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 DECISIONS:
 
-- **QUESTION, open since 26 Dec 2026.** Section 2 says that the old Superstress page has a live view of the test network, and that the new page reads the same feed. The repo has no such feed:
+- **QUESTION of 26 Dec 2026, answered the same day.** Section 2 says that the old Superstress page has a live view of the test network, and that the new page reads the same feed. The repo has no such feed:
   - `StressnetExplorerSection` draws a simulation (`MODEL_SOURCE` in `app/src/protocols/stressnet-chain.ts`). Its banner says: "every number in this explorer is produced by a model on this site."
   - `SuperstressPage` says: "There is no public endpoint for the beta chain, none is planned, and the chain is self-hosted by design". All it reads live is the GitHub pulse of `brainchainz/Monero-Superbrain`.
   - Nothing in `api/` reads the test chain. `releases.stressnet` holds releases of the software, and `api/status.js` counts nodes from the settings.
@@ -169,6 +169,13 @@ DECISIONS:
   1. **As the mockup has it (proposed).** No live view. What the page says of the test network comes from the daily facts, `useStanding("protocols")`: the state of FCMP++, and the size and the time of a transaction (7.6 kB and 37 ms on 26 Dec), each with the network's name beside it. If that part is silent, the page says so and shows none. The wind tunnel stays a model. The simulated explorer goes into the list of D as left out by the mockup, and `#explorer`, where the old address `/operate/superstress/explorer` leads, becomes the wind tunnel.
   2. The simulated explorer stays as one more section, marked as a model. The mockup has no place for it.
   3. Another feed was meant. Then it has to be named.
+
+  **Ruled by L2, 26 Dec 2026: way 1.** Section 2 is wrong there: no live feed of the test network exists, and there won't be one. The limits of the ruling:
+  - The page says of the test network what the mockup says: what is tested, when it comes to mainnet, and that there won't be a live panel, with the reason. The first two come from the daily facts. If a part is silent, the page says so and shows no figure of it.
+  - A figure keeps its note from the facts. The size is from the test network. The time is not, so it does not carry that name.
+  - The wind tunnel stays, marked as a model. The simulated explorer goes into the list of D. `#explorer` keeps working and leads to the wind tunnel.
+  - `verify-explorer` follows: `#explorer` leads to the wind tunnel, it says MODEL, and nothing there claims a live reading. What it held about the old explorer is named with its subject.
+  - Both boxes of section 5 stay. "The test network silent" now means that this part of the daily facts is silent.
 
 LEDGER-LINE:
 INFERRED:
