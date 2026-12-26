@@ -188,18 +188,21 @@ STATUS: in progress. The three pages, their gates and this report stand; -54 is 
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: open until the last commit
-REVIEW: open
+REVIEW:
+- First round, 26 Dec 2026, each in a fresh context: three `design-reviewer`, one for a page, and two `director-quality`, one for the figures and the gates, one for the facts and the list of D. 153 things looked at, 69 findings: 2 High, 22 Medium, 45 Low. All 24 of Medium or higher are repaired. Of the Low ones, those about this report are mended, and the others stand in NOTES 7.
+- Second round, only what changed since: open.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: open
+LOOP LOG: round 1: 24 of Medium or higher, all repaired, no fingerprint twice · round 2: open
 DECISIONS:
 1. **What the three pages share stands in `overview/shared/`:** the links beside a fact, the still of the second state, the coins, the payment, the years. The three folders are the only place that is ours, and copies would drift apart.
 2. **Every state has a still.** The engine keeps one still for each stage, that of the state it opens with. For the other one a second picture lies over it as soon as it is asked for and the picture stands still (reduced motion, saved data, no WebGL2). It is taken by `take-stills.mjs` like any other `Photo`, once wide and once tall. On Tech the part that is lit is shown in the still by a veil over the other three.
 3. **Without scripts a button would be a promise that nothing keeps.** So the row of buttons gives way to a sentence that names the state shown and tells the other one, in the words that are read out for it.
-4. **All coins so far are carried on from the feed to the tip.** The feed is asked once. Each block that the tip has gone on since adds the reward that the feed named, so the figure moves with the chain and nothing is asked every few seconds.
+4. **All coins so far are carried on from the feed to the tip.** The feed is asked once. Each block that the tip has gone on since adds the reward that the feed named, so the figure moves with the chain and nothing is asked every few seconds. If the tip falls silent or never came, the badge beside the figures says `stale`.
 5. **205 bytes of the payment are the real ones, 1,328 are random numbers,** as in the mockup, and `MODEL` says so. The real ones were read from the chain and stand in the order in which the payment travels. The random ones are the sealed amounts, the range proof and the signature.
 6. **The payment opens in the mempool without its id in any address.** The page hands it over in memory, by the same way as the search does (`wanted` in `routes/shell`). `verify-p-overview` and `verify-p-tech` look at address, history, storage and title after it.
-7. **Tech loads two small parts after the page:** the card on FCMP++, because `useStanding` brings about 4 kB of all protocols, and the six drawings. Until then the rows of the static file stand there. If a part never comes, they stay.
-8. **A fact that has no day of its own** (how work is paid for, the meetings, the core team, no company, one-time addresses) has the day on which its page was read. `facts.ts` holds it, and the page shows the link alone.
+7. **Tech loads two small parts after the page:** the card on FCMP++, because `useStanding` brings about 4 kB of all protocols, and the six drawings. Until the card is there, the rows of the static file stand in it, and they stay if it never comes; whoever comes from another page sees a dash there meanwhile. The drawings have a picture each, for a reader without scripts and for one who never gets theirs. The six pictures were saved from the page itself.
+8. **What is on the first screen of a phone.** The two buttons of the stage stood half under the bar at the foot. The finished layout is 7.1, but the second state would have gone unseen until then, so each page gives its picture a little less room there. Nothing of the frame was touched.
+9. **A fact that has no day of its own** (how work is paid for, the meetings, the core team, no company, one-time addresses) has the day on which its page was read. `facts.ts` holds it, and the page shows the link alone.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
 - `Every word and every table is there` without scripts: the words that a control would bring stand there as one sentence for each state. A sentence for each of the 1,533 bytes does not; the colours of the map and the list under it say the most of it.
@@ -218,20 +221,33 @@ DISCLOSED:
 - **Where the work began.** The session's branch stood on the remote at `e6a3999`, a state of `main`, without a commit of its own. It was put on `2903663`, as the first paragraph of this file says.
 - **The pages were written before -54 was in `v7`,** with a stand-in for `useStanding` in `tech/late/`. The merge with the branch of -54 was tried in a private copy outside the repo, with all shared gates on it, and nothing was pushed from there. The stand-in went with the real merge.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
-- **Two assertions stayed green under their fault and were repaired:** the count of titles in `verify-p-origin` and `verify-p-tech` looked for `h1#page-title` alone, so a second `h1` passed. All three gates count every `h1` now.
-- **Faults of mine that my own checks found, and that are repaired:** lines of Overview and Origin that a reader without scripts did not get; a headline on Tech that broke differently until its font was there, and moved the page; 37 years with hidden texts for screen readers, so many that `verify-contrast` saw fewer texts than the page says (each bar has a label now); rows of the daily facts that weighed as much as half of Tech and took it over its limit.
+- **Three assertions stayed green under their fault and were repaired:** the count of titles in `verify-p-origin` and `verify-p-tech` looked for `h1#page-title` alone, so a second `h1` passed; all three gates count every `h1` now. The place of the two buttons on a phone was asked 3 px inside their edges, and Tech's lay only 5 px too low; it is asked 1 px inside now.
+- **Faults of mine that my own checks found, and that are repaired:** lines of Overview and Origin that a reader without scripts did not get; a headline on Tech that broke differently until its font was there, and moved the page; 37 years with hidden texts for screen readers, so many that `verify-contrast` saw fewer texts than the page says (each bar has a label now); rows of the daily facts that weighed as much as half of Tech and took it over its limit; and an error that was thrown whenever a reader left Tech.
 - **The live feeds were read once from the site itself.** The preview answers only after a login, so four reads (`GET`, nothing sent) went through the connected Vercel account to the address of the running production deployment. The tool that does this makes a temporary share link for the deployment, or takes the one that is there; such a link ends by itself after 23 hours.
-- **Four sources could not be reached from here,** see part C below.
+- **Every gate and the whole first review had measured at one device pixel for each pixel of the page.** On a sharp screen the map of the bytes on Tech was twice as large as its box and ran out of the page. I found it afterwards, by hand. It is repaired, and all three gates measure their drawings at two device pixels now, as the second review did.
+- **Three sources could not be reached from here,** see part C below.
 - **Shared lines touched beyond the two gates that F names:** four lines of `verify-contrast-page.mjs`, see SCOPE SWEEP.
+- **A wrong number in a commit message:** `2be68ff` says 27 more assertions. They are 29, and 34 more that run.
 PR: none yet
 LOG-LINE:
-- XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every figure comes from the node, every fact has its link, and 135 assertions hold them
+- XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every figure comes from the node, every fact has its link, and 169 assertions hold them
 NOTES: for L2 and the next handoffs
 1. **The emission feed names 15 May 2022 as the start of the tail** (`tail_emission_started_date`), against June in section 2, and gives 1,438 XMR less than Monero's formula in the tail (0.0076 %), because it counts from 18,132,000 at block 2,641,623. The page shows neither the date nor the difference. `api/` was out of scope.
-2. **For the frame (-54's ground), solved in the folders here:** a pin whose place is not in the picture goes to 30 % opacity, which is under 4.5 to 1. `useDrawing` hangs its canvas into the flow, so a page that forgets `position: absolute` grows without end, and it begins with an empty box at every change of its data. The sans face has no stand-in of the same width, so a headline can break differently until its font is there. `useStanding` brings about 4 kB of all protocols into the first load of a page.
-3. **For whoever builds the next pages:** a late part of a page may take in only shared chunks and its own files, or Vite no longer names the page's chunk and `verify-bundle` cannot find it. A part that loads late stands behind `React.memo`, or a change of the page throws the static file's rows away. Many small texts for screen readers turn `verify-contrast` red.
-4. **Three sentences stand as the mockup and section 2 have them, and their sources say a little less:** that the meetings are weekly is borne out by the community's calendar and not by the page of the meetings; that a proposal names its price is not said outright on getmonero.org; "or not" in Origin's upgrades leaves out that a node that stays behind can no longer take part.
-5. **In the still of Tech with "Who paid" lit** the strip of the amber layer that lies over the violet one stays bright. In the moving picture it goes dark.
+2. **For the frame (-54's ground), solved in the folders here:** a pin whose place is not in the picture goes to 30 % opacity, which is under 4.5 to 1. `useDrawing` hangs its canvas into the flow, so a page that forgets `position: absolute` grows without end, and it begins with an empty box at every change of its data. The sans face has no stand-in of the same width, so a headline can break differently until its font is there. `useStanding` brings about 4 kB of all protocols into the first load of a page. On a phone the buttons of the stage stand half under the bar at the foot.
+3. **For whoever builds the next pages:** a late part of a page may take in only shared chunks and its own files, or Vite no longer names the page's chunk and `verify-bundle` cannot find it. A part that loads late stands behind `React.memo`, or a change of the page throws the static file's rows away. Many small texts for screen readers turn `verify-contrast` red. Look at every canvas at two device pixels too: one without a width and a height of its own is twice as large there.
+4. **Three sentences stand as the mockup has them, and their sources say a little less:** that a proposal names its price is not said outright on getmonero.org; "or not" in Origin's upgrades leaves out that a node that stays behind can no longer take part; "Change to" in Overview's record is a guess, because every payment has two outputs, also when nothing comes back.
+5. **The timeline under Learn gives other days than the three pages,** and theirs have the sources: tail emission August 2022 (9 June 2022), view tags July 2023 (13 August 2022), Bulletproofs March 2018 (October 2018), CryptoNote v2 March 2013 (17 October 2013), the takeover September 2014 (end of April 2014). That page is -67's.
+6. **Old addresses under Origin and Tech.** `#outlook` and `#markets-thesis` sent a reader on from every tab of the old page. `/monero` still does it. Behind `/monero/origin` and `/monero/tech` they stay where they are now. No link of the site leads there.
+7. **Low, from the first review, and not repaired:**
+   - *On a phone, for 7.1:* the links beside the facts are 16 px high and close to each other; "since 2026" takes two lines; the pins of Tech stand under the picture that they light.
+   - *Without scripts:* the badge beside the live figures says `NODE · LOADING`, and nothing will load; the map on Tech is announced as a slider, and its pins and its list as buttons, and they do nothing; the coins with a past are plain coloured dots.
+   - *The still of the second state* is chosen once, wide or narrow. A window that changes its shape after that keeps the wrong one. In the still of Tech with "Who paid" lit, the strip of the amber layer that lies over the violet one stays bright. In the moving picture both are right.
+   - *Six of the eight chapters* have no line of their own in `nav/ia.ts`, so their cards have a name alone.
+   - *Daily facts of a wrong shape:* an entry `fcmp` without figures would throw the whole of Tech. The server checks the shape today. The card names no day of its check.
+   - *"At block N"* is the number of blocks, one more than the newest, as in the foot of the site and on Network. The mempool counts the other way.
+   - *The slider on Tech* goes down in value with the arrow up, because its map runs from the top to the bottom. The column of 2026 is as bright as the years before it, though part of it is worked out.
+   - *Held by no gate:* that the emission is asked again after half a minute, and that an answer of another shape is refused; how many lanterns and grains the pictures have; the years under the curve on Tech; that Back works after an old address.
+   - *Older than this branch:* a row of the palette that is chosen with the mouse adds two entries to the history.
 
 ### Base
 
@@ -250,17 +266,17 @@ NOTES: for L2 and the next handoffs
 | Tech | "Start" of FCMP++ | `useStanding("fork")`: label and link | — |
 | Tech | Size of such a payment then, one row for each figure of the protocol `fcmp` whose name begins with `size` | `useStanding("protocols")` | one row with — |
 
-The feed of the emission is asked once, and again every half minute until it answers. The badge beside the figures (`NODE`) shows the state of that answer, and `STALE` when the tip is stale. If the daily facts never come, the ones of the build stay.
+The feed of the emission is asked once, and again every half minute until it answers. The badge beside the figures (`NODE`) shows the state of that answer, and `stale` when the tip has fallen silent or never came. If the daily facts never come, the ones of the build stay.
 
 ### C · The fixed facts
 
-Overview 2, Origin 13 and the table of the 11 upgrades, Tech 7. All stand in the `facts.ts` of the page with a day and at least one link, and the page shows both. Where a thing goes on and has no day of its own (how work is paid for, the meetings, the core team, no company, one-time addresses), the day is the one on which its page was read, 26 Dec 2026, and the page shows the link without it.
+Overview 2 and the payment, Origin 14 and the table of the 11 upgrades, Tech 7. All stand in the `facts.ts` of the page with a day and at least one link, and the page shows both. Where a thing goes on and has no day of its own (how work is paid for, the meetings, the core team, no company, one-time addresses), the day is the one on which its page was read, 26 Dec 2026, and the page shows the link without it.
 
-- **Two links more than section 2 has,** because a sentence needed them: the project's report of 5 January 2015, which all seven signed, and its answers to common questions, for "no company, no token sale".
+- **Five links more than section 2 has,** because a sentence needed them: the project's report of 5 January 2015, which all seven signed and which says that they took over at the end of April 2014; its answers to common questions, for "no company"; `Zero to Monero`, which says that the code came from Bytecoin; the news of 9 June 2022 with block 2,641,623, because Moneropedia says "end of May" and the code has no day; and the file of Monero's code that has the formula for the coins of the whole years.
 - **Read here:** everything on getmonero.org, Monero's code and its table of upgrades. All 11 rows agree with the table.
-- **Not reachable from this container:** bitcointalk.org, web.archive.org, ccs.getmonero.org and the issues of `monero-project/meta`. Those facts stand on section 2's word.
-- **Left out for want of a link:** "One grain is 2.5 million coins" on Origin, which rests on Bytecoin's whole supply. The other facts without a source are in the list of D.
-- **The payment** was read from the chain here and agrees with section 2: block 3,836,454 of 26 Dec 2026, 14:18:36 UTC, 1,533 bytes, a fee of 0.00049 XMR, 1 input, 2 outputs, a ring of 16.
+- **Not reachable from this container:** bitcointalk.org, web.archive.org and ccs.getmonero.org. Those facts stand on section 2's word.
+- **Left out for want of a link:** on Origin "One grain is 2.5 million coins", which rests on Bytecoin's whole supply, "no token sale", and that nobody has found out who wrote the paper. The other facts without a source are in the list of D.
+- **The payment** was read from the chain here and agrees with section 2: block 3,836,454 of 26 Dec 2026, 14:18:36 UTC, 1,533 bytes, a fee of 0.00049056 XMR, 1 input, 2 outputs, a ring of 16.
 - **The coins against the formula:** at the end of each of the 12 years the page is at most 0.0074 % beside it, and in the tail 18.85 million against 18,850,438 at block 3,836,624.
 
 ### D · Old against new
@@ -273,7 +289,7 @@ The left column quotes the old page. **Wrong**: it is not so. **Elsewhere**: ano
 |---|---|
 | "Origin · philosophy · why now" | Mockup. |
 | "Eleven years old." | Wrong by now: the first block is of 18 April 2014. Origin has the day. |
-| "No premine, no founder reward" | Elsewhere: Origin, "nothing mined in advance" and "no share of the blocks for the makers". |
+| "No premine, no founder reward" | Elsewhere: Origin, "nothing was mined in advance, and no share of the blocks goes to the makers". |
 | "Built by a rotating cast of cypherpunks." | Mockup, and no link. |
 | "Bitcoin's privacy is opt-in and circumstantial." | Elsewhere: `/monero/comparison`, "Optional · CoinJoin". In V7 there: "Nobody has to ask for privacy". |
 | "Exchanges can't blacklist outputs because there are no addresses on chain to blacklist." | Wrong as a reason: the chain holds an address for each payment. What it means stands on the page ("A coin with a visible past can be refused for it") and on `/monero/comparison` ("No coin can be blacklisted on XMR"). |
@@ -287,18 +303,23 @@ Said on the new page too: the headline · no identity on the chain ("one of 16 e
 | The old page | Reason |
 |---|---|
 | "Lineage · CryptoNote · founders", "Lineage · 2012 → today" | Mockup. |
-| "BitMonero was a quiet rebellion. Monero is what happened when nobody was in charge." | Mockup. "Nobody owns it" keeps the sense. |
+| "Bytecoin was a botched launch. BitMonero was a quiet rebellion. Monero is what happened when nobody was in charge." | Mockup. "Bytecoin's start was not" sound, and "Nobody owns it", keep the sense. |
 | "OCT 2012", "CryptoNote v2 whitepaper" | Wrong: 12 December 2012 is the date on version 1.0, 17 October 2013 the one on 2.0. The page has both. |
+| "Anonymous “Nicolas van Saberhagen” publishes the foundational privacy framework." | The paper and the name are there. No link for "anonymous", so the page says what can be seen: "Its author signed as Nicolas van Saberhagen." |
 | "Ring signatures, stealth addresses, one-time keys" as what the paper brought | Elsewhere: Tech, one tool for each question. |
 | "Trust evaporates within weeks." | No link. The thread that counted the 82% is of August 2014, five months later. |
 | "Monero v0.1 (the rename)" | The rename is there, 23 April 2014. No link for "v0.1". |
 | "Seven anonymous developers — known as the Core Team"; "seven pseudonyms forked his fork. None of them had a name. None of them have one today."; "7 pseudonyms" | Wrong: two used their own name, Riccardo Spagni and David Latapie. |
+| "Community rejects his unilateral changes within 5 days." | Wrong as to the time: by the report of the seven they took over at the end of April, and the founder's last change is of the 30th. The page says so, with both links. |
+| "no token sale" (twice) | No link: neither Monero's history nor its answers speak of a sale. The page says what they do say, "nothing was mined in advance". |
+| "no CEO" | Said in short: "There is no company". The answers that the page links there say both. |
+| "Pseudonymous core team." | Said of the first seven: "Two of them used their own name. The others never had to give one." No link for today's. |
 | "120s block target" at the start | Wrong: a block a minute until 22 March 2016. The page has the day. |
 | "11 years, no insider exits" (twice) | Wrong: David Latapie and eizh leave in the report of 10 February 2016. The page links it. |
 | "Has shipped every hardfork on schedule." | Wrong: the notice of the last upgrade says "the release was delayed", from July to 13 August 2022. |
 | Today's team in seven cards. fluffypony: "Maintainer 2014–2019", "Public face for years. Stepped back to focus on Tari.", and a line on a private legal matter that is not repeated here · luigi1111: "Maintainer · still active", "Reproducible-build infrastructure, payment-tooling lead. Quiet and consistent." · binaryFate: "Cryptographer", "Bulletproofs+, RingCT review, FCMP++ co-author." · moneromooo: "Core dev · prolific", "Largest single contributor by commits. Real name still unknown." · Snipa22: "Infra / mining-pool dev", "Author of nodejs-pool, runs SupportXMR." · dEBRUYNE: "Community + comms", "Moderator on r/Monero, release notes, security disclosure routing." · selsta: "Maintainer · 2020–", "Current de-facto lead maintainer. Steady ship cadence." | No link for any of it. `SHEETS.md`: wrong for BinaryFate. |
-| "Every Monero feature since 2017 has been built via the CCS"; "Every protocol upgrade since 2017 was funded by" it; "No VCs … no foundation salary roll"; "No salaries; only deliverables"; "the reason Monero has never required a treasury or company" | No link for "every", nor for the reason. How it works is there ("Who pays for the work"), and "no company, no token sale". |
-| "Sample funded proposals": "Bulletproofs+ implementation" 112 XMR, "FCMP++ core proof system" 1,800 XMR, "P2Pool integration" 640 XMR, "CLSAG audit (Kudelski Security)" 12,000 EUR, "Monero GUI accessibility" 84 XMR, "Tor onion-services hardening" 55 XMR, "LWS (light-wallet server) v2" 210 XMR, "Atomic swap (Haveno fork)" 750 XMR; and twice "~25,000 XMR across ~150 proposals" | `SHEETS.md`: no source, and out. |
+| "Every Monero feature since 2017 has been built via the CCS"; "Every protocol upgrade since 2017 was funded by" it; "No VCs … no foundation salary roll"; "No salaries; only deliverables"; "the reason Monero has never required a treasury or company" | No link for "every", nor for the reason. How it works is there ("Who pays for the work"), and "There is no company". |
+| "Sample funded proposals", each with a sum, a name and a year: "Bulletproofs+ implementation" 112 XMR (binaryFate, 2022), "FCMP++ core proof system" 1,800 XMR (kayabaNerve + binaryFate, 2024), "P2Pool integration" 640 XMR (SChernykh, 2021), "CLSAG audit (Kudelski Security)" 12,000 EUR (2020, "paid in XMR"), "Monero GUI accessibility" 84 XMR (selsta, 2023), "Tor onion-services hardening" 55 XMR (rottenwheel, 2022), "LWS (light-wallet server) v2" 210 XMR (moneromooo, 2023), "Atomic swap (Haveno fork)" 750 XMR (Haveno team, 2023); and twice "~25,000 XMR across ~150 proposals", 2017 to 2026 | `SHEETS.md`: no source, and out. |
 | "Every feature since — RingCT, Bulletproofs, CLSAG, view tags, FCMP++ — has been built in the open, audited, and released under a community process." | Half of it is there: "Each upgrade was built in the open", and all but FCMP++ with their days. Wrong for FCMP++, which is not released. No link for "audited". |
 | "The “fair launch” lineage is rare; Monero is one of perhaps three major coins (with Bitcoin and Litecoin) that genuinely had one." | No link. `/monero/comparison` has "Both fair launches. Rare." |
 | What each of the seven did. tacotime: "Original architect", "Wrote the first official Monero codebase. Stepped back from public view within a year. Real identity unknown." · smooth: "Crypto + monetary", "Pushed the case for tail emission. Influential in the 2014 debate against thankful_for_today's 60-second block target. Active through 2018." · othe: "Core developer", "Early CryptoNote analyst. Co-authored the technical critique of Bytecoin's premine." · eizh: "Comms + advocacy", "Edited /r/Monero and the Monero StackExchange in its first years. Public-facing pseudonym; widely respected." · fluffypony: "Maintainer 2014–19", "The first developer to use his real name. Maintained for ~5 years. Now focused on Tari." · NoodleDoodle: "Crypto + GUI", "Wrote the early CLI wallet. Performance work on the daemon's transaction validation path." | No link for any of it. Wrong for tacotime, who still signs in February 2016. The page says of each only the name. |
@@ -307,9 +328,9 @@ Said on the new page too: the headline · no identity on the chain ("one of 16 e
 | "What kept it together when there was nothing holding it together." | Mockup. |
 | "No token holders, no DAO, no quadratic vote." | Mockup. "Who decides" says how it is done instead. |
 | "Protocol changes happen through MRL (Monero Research Lab) papers, public IRC/Matrix review, and CCS funding." | Said in short: "argued out in public, in weekly meetings whose logs stay online". |
-| "A change must clear three filters … rough consensus among ~30 active contributors. The bar is high; very few proposals ever ship." | No link. |
+| "A change must clear three filters: cryptographic correctness, performance acceptable to node operators, and rough consensus among ~30 active contributors. The bar is high; very few proposals ever ship." | No link. |
 | "Conflict, openly": "fluffypony's resignation, the 2018 bulletproof timeline debate, the tail-emission dispute. None of these caused a fork. The community ships its disagreements as PRs and CCS proposals, not as token-vote referendums." | No link. |
-| "Pseudonymous credibility": "By staying pseudonymous, contributors limit legal exposure … no “Monero Foundation CEO” to subpoena … Monero's design avoids the vacuum by never having a king." | No link, an opinion. |
+| "Pseudonymous credibility": "By staying pseudonymous, contributors limit legal exposure as anti-privacy regulation accelerates. There is no “Monero Foundation CEO” to subpoena, no compliance officer to threaten. The Bitcoin “Satoshi” departure created a power vacuum; Monero's design avoids the vacuum by never having a king." | No link, an opinion. |
 | "Notable shipping in the last 36 months": "2023-04", "Bulletproofs+ shipped · v15 hardfork", "binaryFate, with audit by Kudelski Security" | Wrong: 13 August 2022. The page has it. |
 | "2023-08", "P2Pool v3 · stratum hardening", "SChernykh + community" | No link. P2Pool: `/operate/mine`. |
 | "2024-01", "View-tags reach 30%+ sync time reduction", "selsta, moneromooo" | No link for the day. `/learn/timeline` has "~40% faster sync". |
@@ -319,7 +340,7 @@ Said on the new page too: the headline · no identity on the chain ("one of 16 e
 | "2025-07", "Seraphis spec freeze for review", "jeffro256, kayabaNerve" | No link. V7's page on Seraphis says that FCMP++ and Jamtis came out of it. |
 | "2026-01", "FCMP++ stressnet launches", "Core dev + MRL" | Wrong against `/learn/timeline`: 3 October 2025 and 6 May 2026. |
 
-Said on the new page too: the headline · Bytecoin in March 2014, its "2-year history" that was none, the 82% · "Why the fork was necessary": the open code kept, the start thrown out ("They take the open code with them, on a chain that has just begun, with nothing mined in advance") · thankful_for_today, a block a minute, turned down within five days, the seven, the new name · no reward for the founders, no stake to sell, no company, no token sale, paid for by donations · "CryptoNote was sound. Bytecoin was not." ("The idea was sound. Bytecoin's start was not.") · Nicolas van Saberhagen, whom nobody knows · propose, donate, pay by milestone.
+Said on the new page too: the headline · Bytecoin in March 2014, its "2-year history" that was none, the 82% · "Why the fork was necessary": the open code kept, the start thrown out ("They take the open code with them, on a chain that has just begun, with nothing mined in advance") · thankful_for_today, who took Bytecoin's code, a block a minute, changes that the community turned down, the seven, the new name · nothing mined in advance, no share for the founders, no company, paid for by donations · "CryptoNote was sound. Bytecoin was not." ("The idea was sound. Bytecoin's start was not.") · the paper and the name under it · propose, donate, pay by milestone.
 
 **Tech, `/monero/tech`**
 
@@ -331,74 +352,101 @@ Said on the new page too: the headline · Bytecoin in March 2014, its "2-year hi
 | "The sender groups 15 random unspent outputs" | Wrong: by Moneropedia the network cannot tell which are unspent, and they are not drawn evenly. Now: "15 earlier outputs of other people". |
 | "Pedersen commitments hide every amount as a homomorphic blob." | Said without the terms: "locked away so that they can still be added". Elsewhere by name: `/learn`. |
 | "a “stem” of hand-picked peers", "the origin is hidden" | Wrong: the node picks them, and it is harder to find and not hidden. Now: "usually not where it began". |
-| "Sync time dropped 30–40%. No privacy loss — the tag carries no identifying information." | Elsewhere: `/learn/timeline`, "~40% faster sync, no privacy trade-off". |
+| "Sync time dropped 30–40%. No privacy loss — the tag carries no identifying information." | Elsewhere: `/learn/timeline`, "~40% faster sync, no privacy trade-off", and the notice of the upgrade, which the page links beside the view tags, has the 30–40%. |
+| "Full-chain Membership Proofs", written out | Elsewhere: `/future/protocol`. |
 | "currently 150M+ outputs" | Elsewhere: `/learn`. In V7's page on FCMP++: "More than 150 million". |
-| "The anonymity multiplier goes from 16× to >10,000,000×." | Wrong against its own 150 million. In V7's page on FCMP++: "1 time in 150 million". |
+| "The anonymity multiplier goes from 16× to >10,000,000×." | Elsewhere, and more exactly: V7's page on FCMP++, "1 time in 150 million". |
 | "From 2014 to May 2022 … (block 1,978,433), it crossed the floor" | Wrong: June 2022, block 2,641,623. The block named is that of RandomX, 30 November 2019. |
-| "Approximately 157,680 XMR per year" | Now 157,788: 0.3 a minute for a year of 365.25 days. |
+| "Approximately 157,680 XMR per year" | Now "about 157,788": 0.3 a minute for a year of 365.25 days. |
 | "At ~18.5M circulating supply (2026), that's ~0.85% inflation." | Live now: the coins on Overview, the share on Tech. |
 | "By year 2050, with ~22M circulating, inflation drops to ~0.72%." | Wrong: 0.70% by the rule. |
 | "“It costs something to verify a chain forever. That something must be paid.”" | Mockup. Nobody is named as its author. |
 | "Bitcoin's halving schedule predicts zero new emission by ~2140. After that, miners must be paid entirely by fees." | Elsewhere: `/learn` ("last coin ~2140"), `/monero/comparison` ("0 BTC / block (predicted)"). In V7 there: "until fees alone have to pay the miners". |
 | "Whether fee revenue is sufficient … has never been empirically tested at scale. The security budget cliff is real." | No link, an opinion. |
 | "The hearth never goes cold. Privacy networks need this even more than transparent ones: no anonymity set survives if no miner shows up." | Mockup. |
-| The drawing: "SUPPLY (linear, asymptotic ~22M)" and "YEARLY EMISSION (log)", 2014 to 2114, "TAIL BEGINS · 2022" | Wrong: with 0.6 a block for good the coins have no upper end, and the curve did not follow Monero's formula. Now the share of new coins, 2014 to 2050, by the chain and the rule. |
+| The drawing: "SUPPLY (linear, asymptotic ~22M)" and "YEARLY EMISSION (log)", 2014 to 2114, "TAIL BEGINS · 2022", and under the pointer the year, the block, all coins and the new ones | Wrong: with 0.6 a block for good the coins have no upper end, and the curve did not follow Monero's formula. Now the share of new coins, 2014 to 2050, by the chain and the rule. |
 
-Said on the new page too, each under its question ("To whom?", "Who paid?", "How much?", "From which computer?", "Is it mine?", "How big is the crowd?"): your own address is not on the chain, each payment has a new one that only the receiver recognises · one of 16 signed, and nobody can tell which · what goes in equals what comes out, unseen · first along a stem, then to all · one byte that saves a wallet 255 of 256 · FCMP++ and that it has no date · 0.6 XMR a block for good, the same number every year and a share that shrinks, and that miners have to be paid.
+Said on the new page too, each under its question ("To whom?", "Who paid?", "How much?", "From which computer?", "Is it mine?", "How big is the crowd?"): "Your own address never appears on the chain", each payment has a new one that only the receiver recognises · one of 16 signed, and nobody can tell which · what goes in equals what comes out, unseen · first along a stem, then to all · one byte that saves a wallet 255 of 256 · FCMP++ and that it has no date · 0.6 XMR a block for good, the same number every year and a share that shrinks, and that miners have to be paid.
 
 ### Where the pages differ from the mockup, and why
 
 **All three**
 1. Without scripts the buttons cannot do anything. In their place stands which state the picture shows, and the other one in words (section 5, first box).
 2. The state that is not the first has a still of its own, for a reader whose picture stands still.
-3. Drawings (six days, coins, dust, tools, columns) have their words as text of the page and not in the canvas, and a plain form without scripts.
+3. Drawings (six days, coins, dust, tools, columns) have their words as text of the page and not in the canvas. Without scripts the map of the bytes and the columns on Tech stand in a plain form and the six tools as pictures; the days, the years and the coins keep their words and their figures.
 4. The widths of the headline and of the line under it are given in em and not in ch, so that nothing moves when the fonts come late.
-5. The card that leads on, the pager and the foot belong to the shell.
-6. Links and days beside the facts (part C).
+5. The card that leads on, the pager and the foot belong to the shell. So does the line "Learn / Overview" over the headline: the frame keeps its place free, and nothing stands there yet.
+6. Links and days beside the facts (part C), without the small arrow behind each link.
+7. On a phone the picture has a little less room, so that both buttons stand above the bar at the foot of the first screen.
 
 **Overview**
 1. "Nobody else can." is now "Nobody else can, unless one of you shows them.": a view key can be given away.
 2. "Only the right key finds this door." is now "Only you and the receiver know that it is this one.": the door of an output is on the chain for all to see.
-3. The record says "was waiting in the mempool on 26 December 2026" and "Block 3,836,454, 26 Dec 2026, 14:18 UTC" in place of "Seen 14:17". The covered lines have the word "covered" for screen readers.
-4. "Where no coin has a past" is now "shows a past": it has one, and nobody sees it. `MODEL` at "2.5 XMR" and at the coins with a past.
-5. The figure of all coins is live, with "about 157,788 XMR more in a year", `NODE`, and a line with the links. The last column is "since 2026" and grows.
-6. "It pays the miners" says "and less for a block over the usual size".
+3. The record says "was waiting in the mempool on 26 December 2026" and "Block 3,836,454, 26 Dec 2026, 14:18 UTC" in place of "Seen 14:17", and the fee in full, 0.00049056 XMR. The covered lines have the word "covered" for screen readers.
+4. "the network checked them, but nobody can read them" is now "the network checked that the amounts add up, but the chain does not show them": the two who made the payment can read them.
+5. "Where every coin carries its past" is now "shows its past", and "Where no coin has a past" is "Where no coin shows a past": it has one, and nobody sees it. `MODEL` at "2.5 XMR" and at the coins with a past.
+6. The figure of all coins is live, with "about 157,788 XMR more in a year", `NODE`, and a line with the links, which also says that a block over the usual size brings less. The last column is "since 2026" and grows.
 7. The chapters come from `src/nav/ia.ts`. Six of the eight have no line there, so they stand with their name alone.
-8. New: "Open it in the mempool".
+8. New: "Open it in the mempool". Without scripts, the whole id in its place.
+9. The line beside the buttons is a shade brighter, for 4.5 to 1 over the moving picture.
 
 **Origin**
 1. "two years old" is now "almost two years old": July 2012 to March 2014.
 2. "One grain is 2.5 million coins" is now "Every grain stands for as many coins as the next, on both sides of the water." (no link for the figure).
 3. "start again from the first block" is now "on a chain that has just begun": it was not Bytecoin's chain that began again.
-4. "Two of them used their own name", as section 2 rules.
-5. The six days are the planned ones, a block a minute, with `MODEL`. The first says who planned it, the last what the community turned down.
+4. "Two of them used their own name", as section 2 rules. Beside it both reports with their days: 5 January 2015, which all seven signed, and 10 February 2016, in which two of them leave.
+5. The six days are the planned ones, a block a minute, with `MODEL`, and the page says what the amber grains are: those since the coin has its new name. New in front of it: "thankful_for_today took Bytecoin’s open code and started a new coin with it, BitMonero." Under 23 April the mockup had the seven take over on that day. Their own report says "from the end of April", so now: "BitMonero becomes Monero. The community rejects the founder’s changes, and by the end of the month seven others have taken over."
 6. The upgrades follow Monero's table: "took effect at a block that was set beforehand", "the smallest ring it allowed", "or more" for v6 and v7, "new rules for how blocks grow" for v10.
 7. The pin of the state that is not shown keeps an ink that can be read, in place of 30 % opacity.
+8. "and nobody has found out who that is" went, and "no token sale" is now "nothing was mined in advance": the first has no source, and no linked page speaks of a sale.
 
 **Tech**
-1. The bytes stand in the order in which the payment travels, as the page says. 205 of them are the real ones, 1,328 are random numbers with `MODEL`. The list has eleven kinds; the mockup said twelve and showed eleven.
+1. The bytes stand in the order in which the payment travels, as the page says. 205 of them are the real ones, 1,328 are random numbers. `MODEL` says so on the stage, over the map, and in the line of each such byte. The list has eleven kinds; the mockup said twelve and showed eleven.
 2. "All but 21 of them keep a secret" is now "Nearly all of them": four bytes of the 110 are tags and lengths as well.
 3. "Together they leave nothing to read" is now "Together they hide who paid, who was paid and how much": the fee, the size and the time stay open.
 4. Pins: "a few zeros", "each made for this payment only", "neither is below zero".
-5. One-time address: "Apart from the sender, nobody can link it to you". Hidden amounts: "nothing coming out is below zero". Dandelion++: "usually not where it began". View tags: "about 255 of 256 outputs that are not its own". FCMP++: "will hide".
+5. One-time address: "Apart from the sender, nobody can link that one to you, or to your next", and "Your own address never appears on the chain." from the old page. Hidden amounts: "nothing coming out is below zero". Dandelion++: "usually not where it began". View tags: "about 255 of 256 outputs that are not its own". FCMP++: "will hide".
 6. "Start: no date set" and the sizes are live and have their links.
-7. The curve is worked out from the coins of each year and from the rule. "Today" is live, the years after it say `MODEL`, and 2050 is 0.70 %.
-8. Each byte can be asked with the pointer, a tap and the arrow keys, and the line above the map names it. The list lights one kind, the pins one part, both also by keyboard and touch.
+7. The curve is worked out from the coins of each year and from the rule. "Today" is live, the years after it say `MODEL`, and 2050 is 0.70 %. "about" stands before 157,788.
+8. Each byte can be asked with the pointer, a tap and the arrow keys, and the line above the map names it. The list lights one kind, the pins one part, both also by keyboard and touch. On a phone a row has 64 bytes and not 88, so that a finger finds one, and the map and its list fit on one screen.
 9. The head of the dandelion is flatter, because the mockup's frame cut it.
 10. The card on FCMP++ and the six drawings load after the page, for the first load.
 
+### Sizes
+
+First load is gzip, as `verify-bundle` adds it up: what every page takes in, and the page's own chunks and shared ones. "Before" is the base commit, where one chunk served all eight chapters. "After" is the tree with -54 in it.
+
+| | Overview | Origin | Tech | Limit |
+|---|---|---|---|---|
+| First load before | 116,294 | 116,294 | 116,294 | |
+| First load after | 105,002 | 102,916 | 108,252 | 110,000 |
+| The page's scripts, raw | 12,750 | 12,270 | 33,988 | |
+| Its stylesheet, gzip | 4,613 | 4,196 | 4,812 | |
+| Its scene, gzip | 2,776 | 2,776 | 1,944 | 5,500 |
+| Still, wide | 78,346 | 84,540 | 89,048 | 90,000 |
+| Still, tall | 38,554 | 40,218 | 43,094 | 45,000 |
+| Still of the second state | 105,494 | 105,288 | 116,046 | 120,000 |
+| The same, narrow | 68,608 | 78,582 | 36,544 | 120,000 |
+
+- The still of the second state is fetched only when somebody asks for that state.
+- Tech brings two parts after the page: the card on FCMP++ and the drawings of the cards. They count among its scripts.
+- The six drawings of Tech as pictures, 81,644 bytes in all, are fetched only where no script draws them.
+- The scenes of Overview and Origin are two files that happen to be equally large.
+
 ### The new and changed assertions, and the fault that turned each red
 
-One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once.
+One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once. In brackets: how many run, and how many different ones they are. Those marked ⁺ are new since the first review.
 
-**`verify-p-overview`** (31)
+**`verify-p-overview`** (56 run, 43 different)
 
 | It holds | The fault |
 |---|---|
 | Every line of both states without a script | the other state is not told |
 | One title, 8 lines of the payment, 13 years, every chapter in the file | the line of the fee is gone; a second `h1` |
 | The 4 live figures are dashes in the file | "18.85 million" is typed in place of the dash |
+| ⁺ Without a script the payment's id stands there whole, and no link promises to open it | the rule that hides the link is gone |
 | Tab and Enter show the other state, each pin says something else | the third pin keeps its words |
+| ⁺ What is only an example says `MODEL`, in both places | the chip beside the coins with a past is gone |
 | What the button changed is read out | nothing is read out |
 | The other state has a still of its own | the still never comes |
 | And back, everything stands there again | the still stays |
@@ -409,24 +457,32 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | The coins go on with the tip, asked once | the tip is left out |
 | Another answer changes all 4 figures | the last column is typed |
 | The emission is silent: dashes, and the block goes on | the typed figure again |
+| ⁺ The tip falls silent, or never came: the figures stay, and the source says that they are old (2) | the badge hears of the emission alone |
 | A silent node: 4 dashes, and the source says so | the badge always says that it is live |
+| ⁺ Each link under the years can be touched, also then | the empty drawings lie over them |
 | Two facts, each with day and link | one has no day |
 | Each stands on the page with both | one link is not shown |
+| ⁺ What a day says in words is what stands in its attribute | "9 May 2022" |
 | The payment has its day, and opens in the mempool | a day earlier |
+| ⁺ Its block is the one on the chain, its fee and its ring are those of its own bytes | a fee of 0.00049; another block |
 | The chapters are those of `nav/ia.ts` | in the other order |
 | The title counts them | "Seven" is typed |
 | Each has its picture | one file is gone |
 | 0.6 a block begins at the formula's block | the old page's block |
 | The coins of the 12 years agree with the formula | one year with 5 % more |
+| ⁺ These are the coins, and this is the block, that the page shows | one year with 2 % more |
 | And in the tail | 40,000 coins less |
 | `#markets-thesis` and `#outlook` land where they did (2) | nobody is sent on |
 | Any other hash stays | every hash is sent on |
+| ⁺ No address in the file or on the page holds the id, and a new tab opens at `/live/mempool` | the link itself has `?tx=` |
 | By click and by keyboard the payment opens, no address holds its id (2) | `?tx=` with the id |
+| ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
 | No pin on another, the title or the buttons | one pin laid on another |
-| Nothing goes past the edge | a paragraph 2,200 px wide |
-| The page keeps its height | a canvas that stands in the flow |
+| Nothing goes past the edge, ⁺ and no drawing past its box on a sharp screen | a paragraph 2,200 px wide; a canvas of 104 % |
+| ⁺ All 18 drawings are drawn, and the page keeps its height | the covered lines have none; a canvas that stands in the flow |
+| ⁺ Nothing was thrown, also not when the reader went on | something that still reads the page when it is gone |
 
-**`verify-p-origin`** (27)
+**`verify-p-origin`** (43 run, 31 different)
 
 | It holds | The fault |
 |---|---|
@@ -444,19 +500,23 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | 18 to 82, counted | 20 to 80 |
 | Each grain on its side of the water | the ice below begins 20 higher |
 | The words say the same | "80 of every 100" |
-| 13 facts, each with day and link | one without a day |
+| 14 facts, each with day and link | one without a day |
 | Each on the page with its link | one link is gone |
 | Those that happened on a day show it | one day without its mark |
+| ⁺ What a day says in words is what stands in its attribute | "May 2014" |
+| ⁺ The two reports have the day that stands in their own address | 6 January 2015 |
+| ⁺ The grains of the six days say `MODEL` | the chip is gone |
 | The 11 upgrades as in Monero's table | one ring of 7 in place of 11 |
 | As many dots as the ring says | one less |
 | The days are written out | the plain date |
 | The six days are the right ones | one day later |
 | The seven, and nobody else | BinaryFate for NoodleDoodle |
 | Two used their own name | "the name on their passport" |
-| Layout: no pin on another · nothing past the edge · 6 drawn, same height (3) | as on Overview |
+| ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
+| Layout: no pin on another · nothing past the edge, ⁺ no drawing past its box · 6 drawn, same height · ⁺ nothing thrown (4) | as on Overview |
 | The gate ran to its end | printed only when it broke off, as it did under two of these faults |
 
-**`verify-p-tech`** (42)
+**`verify-p-tech`** (70 run, 56 different)
 
 | It holds | The fault |
 |---|---|
@@ -464,6 +524,7 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | One title, 4 pins, 11 kinds, 6 tools, 37 years, 1,533 bytes in the plain map, no canvas | a second `h1` |
 | Dashes for the node, the daily facts of the build for start and sizes | "0.84%" is typed; one of the sizes is left out |
 | The state not shown is told | the wrong one |
+| ⁺ Without a script the payment's id stands there whole, no link promises to open it, and each tool has its picture | the rule that hides the link is gone; the six pictures are gone |
 | It opens taken apart, 4 pins on their lines | one pin points nowhere |
 | Tab and Enter: as it is sent, the pins step back, read out | nothing is read out |
 | A still of its own · and back (2) | it never comes · it stays |
@@ -480,24 +541,34 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | The map paints each in its colour, the brighter the higher | all alike |
 | By pointer the same, and `MODEL` where it is random | the chip is gone |
 | Once the pointer has left, the map is as it was | the last byte stays |
-| Each of the 11 entries lights its own bytes | one lights its neighbour too |
-| A tap on a byte | not taken |
+| Each of the 11 entries lights its own bytes, ⁺ with `MODEL` where they are random | one lights its neighbour too; the chip comes only for a single byte |
+| ⁺ A byte that was clicked stays, until the pointer rests on an entry | the list does not let go of it |
+| A tap on a byte of each of the 11 kinds | not taken; 60 bytes to a row |
+| ⁺ A finger that scrolls the page from the map chooses no byte | touch counts as pointing |
+| ⁺ On a phone the map and its list fit on one screen | a map that is too high for it |
 | The scene builds 1,533 towers, layer and height right | towers at three quarters of their height |
 | One answer of the node | "today" a year late |
 | The height goes with the tip | it stands still |
 | Another answer changes every one | the reward is typed |
+| ⁺ The tip falls silent, or never came: the figures stay, and the source says that they are old (2) | the badge hears of the emission alone |
 | A silent node leaves dashes | "0.84%" is typed |
 | Silent daily facts: those of the build stay | one of the sizes is left out |
 | Other facts, and facts without a size, change the card (2) | "No date set" is typed |
-| If the card's script never comes, the file's rows stay | the card is not held back from the page's changes |
+| On a first visit, if the card's script never comes, the file's rows stay | the card is not held back from the page's changes |
+| ⁺ If the drawings' script never comes, each tool has its picture | nobody hears that it failed |
 | 7 facts, each with day and link | one without a day |
 | Each on the page with its link | one link is gone |
 | Those that happened on a day or in a month show it | one day without its mark |
+| ⁺ What a day says in words is what stands in its attribute | "May 2020" |
+| ⁺ Size and block are those on the chain, wherever they stand | another block |
+| ⁺ What is random or worked out says `MODEL`, in all three places | the chip over the map is gone |
 | 157,788 a year are 0.3 a minute | 157,680 |
 | Each year's share by the formula | divided by the coins at the year's end |
 | Each column ends between the right lines | a fifth lower |
+| ⁺ No address in the file or on the page holds the id, and a new tab opens at `/live/mempool` | the link itself has `?tx=` |
 | By click and by keyboard the payment opens, no address holds its id (2) | `?tx=` with the id |
-| Layout: nothing on anything else · nothing past the edge · all drawn, the map stays, same height (3) | as on Overview |
+| ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
+| Layout: nothing on anything else · nothing past the edge, ⁺ no drawing past its box · all drawn, the map stays, same height · ⁺ nothing thrown (4) | as on Overview; the map without a size of its own, twice as large on a sharp screen; the page before the repair, which threw when it was left |
 
 **`verify-ia` §8** (3 changed): the page reads the fragment · it takes the pairs from `HASH_REDIRECTS` · it has no copy of their names. The fault for each: the fragment read in another way than the three that the gate knows · a list of its own · one name in it.
 
