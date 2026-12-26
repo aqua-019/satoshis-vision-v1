@@ -330,7 +330,8 @@ async function serializeRoot(page) {
         })
         .sort((a, b) => a[0].localeCompare(b[0]));
       const children = [];
-      for (const ch of el.childNodes) {
+      // What stands in a <noscript> is text to a parser that runs scripts, and React's client makes none of it.
+      for (const ch of tag === 'noscript' ? [] : el.childNodes) {
         const s = walk(ch);
         if (s === null || s === '') continue;
         if (typeof s === 'string' && typeof children[children.length - 1] === 'string') {

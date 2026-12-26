@@ -47,11 +47,9 @@
 // target really did reach 400. A restore test that silently ran against an
 // unscrollable element would pass forever and prove nothing.
 
-import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
-import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
-import { MONERO_TABS } from './src/pages/monero/tabs.ts';
-import { EDU_TABS } from './src/pages/_education/tabs.ts';
-import { HOME, PAGES, wordOf } from './src/nav/ia.ts';
+import { BASE, launch, makeReporter, ROUTES, goByNav, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { R as Routes } from './scripts/routes.mjs';
+import { HOME, IA, NAV_IA, PAGES, wordOf } from './src/nav/ia.ts';
 
 const R = makeReporter('verify-nav');
 const SETTLE = 500;
@@ -243,14 +241,7 @@ R.group('── §2 · live region + post-navigation focus ───────
   R.ok(region?.text === '', `live region is EMPTY on first load (got ${JSON.stringify(region?.text)})`);
 
   const before = await page.evaluate(() => history.length);
-  // Navigate to Markets using the dropdown nav. Open with arrow key and click the link.
-  const firstNavItem = page.locator('button.navitem').first();
-  await firstNavItem.focus();
-  await page.keyboard.press('ArrowDown'); // Open dropdown
-  await page.waitForTimeout(100);
-  // Click the Markets link in the dropdown panel
-  const marketsLink = page.locator(`#nav-dd-panel a[href="${Routes.LIVE_MARKETS}"]`);
-  await soft(marketsLink.click());
+  await soft(goByNav(page, Routes.LIVE_MARKETS));
   await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MARKETS, null, { timeout: 15000 }));
   await soft(page.waitForSelector('#page-title', { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
@@ -300,12 +291,12 @@ R.group('── §3a · main.main (the desktop scroller) at 1440 ─────
   const parked = await scrollTops(page);
   R.ok(Math.abs((parked.main ?? -1) - 400) <= TOL, `parked main.main at 400 (got ${parked.main})`);
 
-  await keyActivate(page, '.tabstrip a, .tabstrip button', 'legality');
+  await keyActivate(page, '.n-row a', 'legality');
   await soft(page.waitForFunction(() => location.pathname === '/monero/legality', null, { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
   const afterTab = await scrollTops(page);
   const decTab = await navDebug(page);
-  R.ok(afterTab.main === 0, `tab switch resets main.main to 0 (got ${afterTab.main})`);
+  R.ok(afterTab.main === 0, `another page of the row begins at its top (main.main ${afterTab.main})`);
   R.ok(decTab?.decision === 'top', `precedence rule 3 fired: decision="${decTab?.decision}" (expected "top")`);
 
   await page.goBack();
@@ -334,13 +325,7 @@ R.group('── §3b · the mempool page (its own scroller) at 1440 ────
   const parked = await scrollTops(page);
   R.ok(Math.abs((parked.mempool ?? -1) - 400) <= TOL, `parked the mempool page at 400 (got ${parked.mempool})`);
 
-  // Navigate to Markets using keyboard navigation through dropdown
-  const navItem = page.locator('button.navitem').first();
-  await navItem.focus();
-  await page.keyboard.press('ArrowDown'); // Open dropdown
-  await page.waitForTimeout(100);
-  const link = page.locator(`#nav-dd-panel a[href="${Routes.LIVE_MARKETS}"]`);
-  await soft(link.click());
+  await soft(goByNav(page, Routes.LIVE_MARKETS));
   await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MARKETS, null, { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
   const away = await scrollTops(page);
@@ -380,11 +365,11 @@ R.group('── §3c · document.scrollingElement at 390 (dual-target) ───
   const parked = await scrollTops(page);
   R.ok(Math.abs((parked.doc ?? -1) - 400) <= TOL, `parked document at 400 (got ${parked.doc})`);
 
-  await keyActivate(page, '.tabstrip a, .tabstrip button', 'legality');
+  await keyActivate(page, '.n-row a', 'legality');
   await soft(page.waitForFunction(() => location.pathname === '/monero/legality', null, { timeout: 15000 }));
   await page.waitForTimeout(SETTLE);
   const afterTab = await scrollTops(page);
-  R.ok(afterTab.doc === 0, `tab switch resets the document to 0 (got ${afterTab.doc})`);
+  R.ok(afterTab.doc === 0, `another page of the row begins at its top (the document ${afterTab.doc})`);
 
   await page.goBack();
   await soft(page.waitForFunction(() => location.pathname === '/monero/tech', null, { timeout: 15000 }));
@@ -403,15 +388,15 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   // This hook must decide "hash" and touch nothing, or the two fight visibly.
   await open(page, '/');
   await page.waitForTimeout(SETTLE);
-  await page.click(`.brand-col a[href="${Routes.ABOUT_SOURCES}#release-notes"]`);
+  await keyActivate(page, `.n-foot a[href="${Routes.ABOUT_SOURCES}#release-notes"]`, '');
   await soft(page.waitForFunction(() => location.pathname === Routes.ABOUT_SOURCES, null, { timeout: 15000 }));
   await page.waitForTimeout(1800); // the anchor scroll is `behavior: "smooth"`
   const hashDec = await navDebug(page);
   const hashPath = await page.evaluate(() => location.pathname);
-  const hashPos = await scrollTops(page);
-  R.ok(hashPath === Routes.ABOUT_SOURCES, `nav link changed pathname to ${Routes.ABOUT_SOURCES} (got ${hashPath})`);
+  const hashPos = await place(page, 'release-notes');
+  R.ok(hashPath === Routes.ABOUT_SOURCES, `the foot's link changed pathname to ${Routes.ABOUT_SOURCES} (got ${hashPath})`);
   R.ok(hashDec?.decision === 'hash', `precedence rule 2 fired: decision="${hashDec?.decision}" (expected "hash")`);
-  R.ok((hashPos.main ?? 0) > 0, `SourcesPage's own anchor scroll survived (main.main at ${hashPos.main})`);
+  R.ok(hashPos >= -TOL && hashPos < 100, `SourcesPage's own anchor scroll survived (the notes begin ${hashPos} px under the header)`);
 
   // Rule 4 — a search-only change leaves the reader where they were. Driven
   // through the app's own control (Markets' range buttons write `?range=`),
@@ -439,10 +424,15 @@ R.group('── §3d · precedence rules 2 and 4 ──────────�
   await page.context().close();
 }
 
+/** How far under the header the thing with this id begins. NaN, which is near nothing, where there is none. */
+function place(page, id) {
+  return page.evaluate((id) => Math.round((document.getElementById(id)?.getBoundingClientRect().top ?? NaN) - document.querySelector('.n-head').getBoundingClientRect().bottom), id);
+}
+
 /** Until the page's script runs and nothing on the page has moved for 300 ms: neither its scrollers nor what stands at its end. */
 const still = async (page) => {
   await soft(page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { timeout: 15000 }));
-  const look = () => page.evaluate(() => [scrollY, ...['main.main', '.page-shell > :last-child'].map((s) => { const el = document.querySelector(s); return el && [el.scrollTop, el.getBoundingClientRect().bottom]; })].join());
+  const look = () => page.evaluate(() => [scrollY, ...['main.main', '.page-shell > :last-child', '.n-door'].map((s) => { const el = document.querySelector(s); return el && [el.scrollTop, el.getBoundingClientRect().bottom]; })].join());
   for (let was, same = 0, i = 0; same < 6 && i < 160; i++) { const now = await look(); same = now === was ? same + 1 : 0; was = now; await page.waitForTimeout(50); }
 };
 
@@ -468,8 +458,8 @@ R.group('── §3e · a link within the page, and Back from it ─────
       await keyActivate(page, HUB_LINK, '');
       await soft(page.waitForFunction(() => location.hash === '#explorer', null, { timeout: 5000 }));
       await still(page);
-      const top = await page.evaluate(() => Math.round(document.getElementById('explorer').getBoundingClientRect().top));
-      R.ok(top >= -TOL && top < 200, `${width}, from ${from}: the link leads to its place (its top at ${top})`);
+      const top = await place(page, 'explorer');
+      R.ok(top >= -TOL && top < 100, `${width}, from ${from}: the link leads to its place (${top} px under the header)`);
       await page.goBack();
       await soft(page.waitForFunction(() => location.hash === '', null, { timeout: 5000 }));
       await still(page);
@@ -651,420 +641,6 @@ R.group('── §5 · skip link ───────────────�
 // between. The same `--stagger-i` contract on the /future and /peers card
 // grids is still gated, by verify-discrete §5.
 
-// ─────────────────────────────────────────────────────────────────────────────
-// §7 · navigation layout: 5 top-level Model C items, no wrap, exact destinations
-// ─────────────────────────────────────────────────────────────────────────────
-R.group('── §7 · 5 top-level items (Model C), no wrap at widths ≥360px ──');
-{
-  const EXPECTED_TABS = ['Mempool', 'Live', 'Learn', 'Updates', 'Operate'];
-  const widths = [360, 390, 480, 720, 725, 900, 1200, 1440];
-  for (const w of widths) {
-    const page = await (await browser.newContext({ viewport: { width: w, height: 900 } })).newPage();
-    await open(page, Routes.HOME);
-    await page.waitForTimeout(SETTLE);
-
-    const items = await page.evaluate(() => {
-      const els = document.querySelectorAll('nav.nav-main .navitem');
-      return {
-        count: els.length,
-        items: Array.from(els).map((el) => {
-          const r = el.getBoundingClientRect();
-          const label = Array.from(el.childNodes)
-            .filter((n) => n.nodeType === Node.TEXT_NODE)
-            .map((n) => n.textContent || '')
-            .join('')
-            .trim();
-          return {
-            tag: el.tagName,
-            label,
-            href: el.getAttribute('href'),
-            haspopup: el.getAttribute('aria-haspopup'),
-            top: r.top,
-            display: getComputedStyle(el).display,
-          };
-        }),
-      };
-    });
-
-    R.ok(items.count === 5, `${w}px: exactly 5 navitems (got ${items.count})`);
-    if (w === 1440) {
-      const labels = items.items.map((it) => it.label);
-      R.ok(
-        labels.join(',') === EXPECTED_TABS.join(','),
-        `1440px: exact tab order Mempool · Live · Learn · Updates · Operate (got ${labels.join(' · ')})`,
-      );
-      R.ok(
-        items.items[0]?.tag === 'A' && items.items[0]?.href === Routes.LIVE_MEMPOOL && !items.items[0]?.haspopup,
-        `1440px: Mempool is a direct <a href="/live/mempool"> with no menu`,
-      );
-      R.ok(
-        items.items.slice(1).every((it) => it.tag === 'BUTTON' && it.haspopup === 'true'),
-        '1440px: Live · Learn · Updates · Operate are menu <button> triggers',
-      );
-      R.ok(!labels.includes('About'), '1440px: About is absent from top nav');
-
-      const footerHrefs = await page.evaluate(() =>
-        [...document.querySelectorAll('.footer-tele a[href]')].map((a) => a.getAttribute('href')));
-      for (const aboutPath of [Routes.ABOUT_SOURCES, Routes.ABOUT_SITE, Routes.ABOUT_TERMS]) {
-        R.ok(footerHrefs.includes(aboutPath), `1440px: persistent footer links ${aboutPath}`);
-      }
-
-      // Check every menu dropdown's destinations against Model C §1 (-11: Market thesis in Learn,
-      // Outlook folded to /future#outlook, Explorer folded to /operate/superstress#explorer)
-      const menuExpected = [
-        ['Live', [Routes.LIVE_NETWORK, Routes.LIVE_MARKETS]],
-        ['Learn', [Routes.MONERO, '/monero/thesis', Routes.MARKETS_THESIS, Routes.LEARN, Routes.LEARN_SIM]],
-        ['Updates', [Routes.FUTURE, `${Routes.FUTURE}#outlook`, Routes.FUTURE_PROTOCOL]],
-        ['Operate', [Routes.OPERATE_NODE, Routes.OPERATE_MINE, Routes.OPERATE_SUPERSTRESS, `${Routes.OPERATE_SUPERSTRESS}#explorer`, Routes.OPERATE_PEERS]],
-      ];
-      for (let mi = 0; mi < menuExpected.length; mi++) {
-        const [secLabel, required] = menuExpected[mi];
-        const btn = page.locator('nav.nav-main button.navitem').nth(mi);
-        await btn.focus();
-        await page.keyboard.press('ArrowDown');
-        await page.waitForTimeout(100);
-        const linkMeta = await page.evaluate(() =>
-          [...document.querySelectorAll('#nav-dd-panel.on a[href]')].map((a) => ({
-            href: a.getAttribute('href'),
-            label: (a.querySelector('.dd-l')?.textContent || a.textContent || '').trim(),
-          })));
-        const hrefs = linkMeta.map((l) => l.href);
-        const missing = required.filter((p) => !hrefs.includes(p));
-        R.ok(missing.length === 0,
-          `1440px: ${secLabel} menu lists required destinations (${hrefs.length} links; missing: ${missing.join(', ') || 'none'})`);
-        if (secLabel === 'Live') {
-          R.ok(!hrefs.includes(Routes.MARKETS_THESIS),
-            '1440px: Live menu no longer lists /live/markets/thesis (moved to Learn)');
-        }
-        if (secLabel === 'Learn') {
-          const moneroThesis = linkMeta.find((l) => l.href === '/monero/thesis');
-          const marketThesis = linkMeta.find((l) => l.href === Routes.MARKETS_THESIS);
-          R.ok(Boolean(moneroThesis && marketThesis && moneroThesis.label !== marketThesis.label),
-            `1440px: Learn menu distinguishes /monero/thesis ("${moneroThesis?.label}") from /live/markets/thesis ("${marketThesis?.label}")`);
-          R.ok(!hrefs.some((h) => h.startsWith(Routes.FUTURE)), '1440px: Learn menu no longer lists the protocols (moved to Updates)');
-        }
-        await page.keyboard.press('Escape');
-      }
-
-      // Clicking Mempool goes straight to /live/mempool with no dropdown
-      await page.locator('nav.nav-main a.navitem').first().click();
-      await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MEMPOOL, null, { timeout: 10000 }));
-      const directLand = await page.evaluate(() => ({
-        path: location.pathname,
-        panelOpen: document.querySelectorAll('#nav-dd-panel.on').length,
-      }));
-      R.ok(directLand.path === Routes.LIVE_MEMPOOL && directLand.panelOpen === 0,
-        `1440px: clicking Mempool goes straight to /live/mempool with no menu (path=${directLand.path}, open=${directLand.panelOpen})`);
-    }
-
-    // At ≤720px, navitems should be hidden (display:none due to container query)
-    if (w <= 720) {
-      const allHidden = items.items.every((it) => it.display === 'none');
-      R.ok(allHidden, `${w}px (mobile): all navitems are display:none`);
-    } else {
-      // Above 720px, all 5 should be visible and on the same row (same top coordinate)
-      const visible = items.items.filter((it) => it.display !== 'none');
-      const allVisible = visible.length === 5;
-      R.ok(allVisible, `${w}px (desktop): all 5 navitems are visible`);
-
-      if (visible.length === 5) {
-        const tops = visible.map((it) => it.top);
-        const sameRow = tops.every((t) => Math.abs(t - tops[0]) <= 1);
-        R.ok(sameRow, `${w}px: all 5 navitems on same row (tops: ${tops.join(', ')})`);
-      }
-    }
-
-    await page.context().close();
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// §8 · hover intent: 150ms to open, 220ms to close (+ Mempool opens no panel)
-// ─────────────────────────────────────────────────────────────────────────────
-R.group('── §8 · hover-intent timing (150ms open / 220ms close) ────────');
-{
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-  await open(page, Routes.HOME);
-  await page.waitForTimeout(SETTLE);
-
-  // Direct link (Mempool) must never open the dropdown panel on hover
-  const directBox = await page.locator('nav.nav-main a.navitem').first().boundingBox();
-  if (directBox) {
-    await page.mouse.move(directBox.x + directBox.width / 2, directBox.y + directBox.height / 2);
-    await page.waitForTimeout(220);
-    const directPanel = await page.locator('#nav-dd-panel.on').count();
-    R.ok(directPanel === 0, 'hovering direct Mempool link (220ms) opens no dropdown panel');
-    await page.mouse.move(0, 0);
-  }
-
-  const navitem = page.locator('button.navitem').first();
-  const navitemBox = await navitem.boundingBox();
-  if (!navitemBox) {
-    R.ok(false, 'could not find navitem element');
-  } else {
-    const centerX = navitemBox.x + navitemBox.width / 2;
-    const centerY = navitemBox.y + navitemBox.height / 2;
-
-    // Test 1: Quick hover (enter and leave at 80ms) should NOT open
-    {
-      await page.mouse.move(centerX, centerY);
-      await page.waitForTimeout(80);
-      await page.mouse.move(0, 0); // Move mouse away
-      await page.waitForTimeout(250);
-      const panelOpen = await page.locator('#nav-dd-panel.on').count();
-      R.ok(panelOpen === 0, 'quick hover (80ms) does not open panel (below 150ms)');
-    }
-
-    // Test 2: Hover for 200ms should open (above 150ms)
-    {
-      await page.mouse.move(centerX, centerY);
-      await page.waitForTimeout(200);
-      const panelOpen = await page.locator('#nav-dd-panel.on').count();
-      R.ok(panelOpen === 1, 'hover 200ms opens panel (above 150ms threshold)');
-    }
-
-    // Test 3: Panel stays open while hovering
-    {
-      await page.waitForTimeout(140); // Total ~340ms
-      const panelStillOpen = await page.locator('#nav-dd-panel.on').count();
-      R.ok(panelStillOpen === 1, 'panel still open at 340ms');
-    }
-
-    // Test 4: Move mouse away, panel closes after ~220ms
-    {
-      /* 120ms, not 200ms. HOVER_CLOSE_MS is 220 (NavTop.tsx:90), and a 200ms
-       * wait leaves a 20ms DESIGN margin that measured 6.8ms in practice:
-       * elapsed from pointerleave to the DOM read ran 204.2-213.2ms over 8
-       * runs on an IDLE machine, while CDP round-trip jitter alone measured
-       * 7.3-59.2ms. This gate is in verify:e2e, so it runs on every PR on a
-       * shared runner — a correct tree would have started failing here as
-       * soon as the runner was loaded, and a gate that goes red for reasons
-       * unrelated to the tree is how people learn to ignore red
-       * (verify-reporter.mjs:38 cites verify-v510 for exactly this).
-       *
-       * 120ms keeps the assertion's meaning — the panel must still be open
-       * PART WAY through the close delay, which is what distinguishes a
-       * deliberate close timer from an instant one — with ~100ms of margin.
-       * The second read only benefits from jitter: it needs elapsed > 220ms,
-       * and every source of delay pushes it further past, not nearer. */
-      await page.mouse.move(0, 0); // Move mouse away
-      await page.waitForTimeout(120);
-      let panelOpen = await page.locator('#nav-dd-panel.on').count();
-      R.ok(panelOpen === 1, 'panel open 120ms after mouseaway (below the 220ms close delay)');
-
-      // Take the total past 220ms. Overshoot is safe here; undershoot is not.
-      await page.waitForTimeout(180);
-      panelOpen = await page.locator('#nav-dd-panel.on').count();
-      R.ok(panelOpen === 0, 'panel closed 300ms after mouseaway (above 220ms threshold)');
-    }
-  }
-
-  await page.context().close();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// §9 · mobile bottom tab bar: visible ≤720px, 6 tabs, aria-current, ≥12px labels
-// ─────────────────────────────────────────────────────────────────────────────
-R.group('── §9 · mobile bottom tab bar (≤720px) ──────────────────────');
-{
-  // Test at 720px (should be visible)
-  const page = await (await browser.newContext({ viewport: { width: 720, height: 844 } })).newPage();
-  await open(page, Routes.LIVE_MEMPOOL); // Use a route with an active section
-  await page.waitForTimeout(SETTLE);
-
-  const tabbarAnchor = await page.locator('.tabbar-anchor').count();
-  R.ok(tabbarAnchor === 1, 'tabbar-anchor element exists at 720px');
-
-  const tabs = await page.evaluate(() => {
-    const items = document.querySelectorAll('a.tabbar-item');
-    return {
-      count: items.length,
-      items: Array.from(items).map((el) => {
-        const span = el.querySelector('span');
-        const cs = getComputedStyle(span || el);
-        return {
-          current: el.getAttribute('aria-current'),
-          fontSize: cs.fontSize,
-          text: (el.textContent || '').trim(),
-        };
-      }),
-    };
-  });
-
-  R.ok(tabs.count === 5, `exactly 5 tabbar-items (got ${tabs.count})`);
-  R.ok(
-    tabs.items.map((t) => t.text).join(',') === 'Mempool,Live,Learn,Updates,Operate',
-    `phone bar tabs in exact order Mempool · Live · Learn · Updates · Operate (got ${tabs.items.map((t) => t.text).join(' · ')})`,
-  );
-
-  const hasActive = tabs.items.filter((t) => t.current === 'page').length;
-  R.ok(hasActive === 1, `exactly 1 item has aria-current="page" (got ${hasActive})`);
-
-  const fontSizes = tabs.items.map((t) => {
-    const match = t.fontSize.match(/(\d+)/);
-    return match ? parseInt(match[1], 10) : 0;
-  });
-  const allValid = fontSizes.every((fs) => fs >= 12);
-  R.ok(allValid, `all tab labels ≥12px (got ${fontSizes.join(', ')}px)`);
-
-  await page.context().close();
-
-  // Test at 721px (should be hidden)
-  const widePage = await (await browser.newContext({ viewport: { width: 721, height: 844 } })).newPage();
-  await open(widePage, Routes.LIVE_MEMPOOL);
-  await widePage.waitForTimeout(SETTLE);
-
-  const tabbarVisibility = await widePage.evaluate(() => {
-    const anchor = document.querySelector('.tabbar-anchor');
-    const nav = document.querySelector('.tabbar');
-    return {
-      anchorDisplay: anchor ? getComputedStyle(anchor).display : 'N/A',
-      navDisplay: nav ? getComputedStyle(nav).display : 'N/A',
-    };
-  });
-  R.ok(
-    tabbarVisibility.anchorDisplay === 'none' || tabbarVisibility.navDisplay === 'none',
-    `tabbar-anchor or nav hidden at 721px (anchor: ${tabbarVisibility.anchorDisplay}, nav: ${tabbarVisibility.navDisplay})`
-  );
-
-  await widePage.context().close();
-
-  // The menus of the phone say what those of the desk do: the protocols stand under Updates and not under Learn.
-  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
-  await open(phone, Routes.OPERATE_NODE);
-  const lists = {};
-  for (const tab of ['Learn', 'Updates']) {
-    await phone.locator('a.tabbar-item', { hasText: tab }).tap();
-    await soft(phone.waitForFunction((name) => document.querySelector('[role="dialog"]')?.textContent.startsWith(name), tab, { timeout: 8000 }));
-    lists[tab] = await phone.evaluate(() => [...document.querySelectorAll('[role="dialog"] a[href]')].map((a) => a.getAttribute('href')));
-    await phone.keyboard.press('Escape');
-    await soft(phone.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 8000 }));
-  }
-  const inLearn = lists.Learn.filter((h) => h.startsWith(Routes.FUTURE));
-  R.ok(lists.Updates[0] === Routes.FUTURE && lists.Updates.includes(Routes.FUTURE_PROTOCOL) && lists.Updates.filter((h) => h.startsWith(`${Routes.FUTURE_PROTOCOL}?p=`)).length === 5,
-    `390px: Updates lists the page, the Outlook and the protocols (${lists.Updates.join(', ')})`);
-  R.ok(lists.Learn.includes(Routes.LEARN) && lists.Learn.length > 5 && !inLearn.length, `390px: Learn lists its own ${lists.Learn.length} and none of those (${inLearn.join(', ') || 'none'})`);
-  await phone.context().close();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// §10 · morphing pill (±2px) + active-state sweep across all 27 routes + tx
-// ─────────────────────────────────────────────────────────────────────────────
-R.group('── §10 · morphing pill tracking ±2px & full 28-route active state ──');
-{
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
-
-  // One representative route per active tab
-  const testRoutes = [
-    { route: Routes.LIVE_MEMPOOL, label: 'Mempool' },
-    { route: Routes.LIVE_NETWORK, label: 'Live' },
-    { route: Routes.MONERO, label: 'Learn' },
-    { route: Routes.FUTURE, label: 'Updates' },
-    { route: Routes.OPERATE_NODE, label: 'Operate' },
-  ];
-
-  for (const { route, label } of testRoutes) {
-    await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
-    await soft(page.waitForSelector('.art-stage', { timeout: 20000 }));
-    await page.waitForTimeout(SETTLE);
-
-    const pillAlignment = await page.evaluate(() => {
-      const pill = document.querySelector('#pill');
-      const activeItem = document.querySelector('nav.nav-main .navitem[aria-current="page"]');
-
-      if (!pill || !activeItem) {
-        return { error: 'missing pill or active item' };
-      }
-
-      const nav = activeItem.closest('nav.nav-main');
-      if (!nav) return { error: 'no nav ancestor' };
-
-      const pillStyle = pill.style;
-      const pillW = parseFloat(pillStyle.width) || 0;
-      const pillTransform = pillStyle.transform;
-      const pillX = pillTransform ? parseFloat(pillTransform.match(/translateX\(([^)]+)px/)?.[1] || '0') : 0;
-
-      const navRect = nav.getBoundingClientRect();
-      const itemRect = activeItem.getBoundingClientRect();
-      const itemW = itemRect.width;
-      const itemX = itemRect.left - navRect.left;
-
-      return { pillW, pillX, itemW, itemX };
-    });
-
-    if (pillAlignment.error) {
-      R.ok(false, `${label}: ${pillAlignment.error}`);
-      continue;
-    }
-
-    const wDiff = Math.abs(pillAlignment.pillW - pillAlignment.itemW);
-    const xDiff = Math.abs(pillAlignment.pillX - pillAlignment.itemX);
-
-    R.ok(wDiff <= TOL, `${label}: pill width ±${TOL}px (pill ${pillAlignment.pillW}, item ${pillAlignment.itemW}, diff ${wDiff})`);
-    R.ok(xDiff <= TOL, `${label}: pill x-offset ±${TOL}px (pill ${pillAlignment.pillX}, item ${pillAlignment.itemX}, diff ${xDiff})`);
-  }
-
-  // Sweep all 27 prerendered routes + /live/mempool/tx/<64-hex> on desktop (1440) and phone (390)
-  const ALL_28 = [
-    ...PRIMARY_ROUTES,
-    ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-    ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
-    '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-  ];
-  const wantLabel = (p) => {
-    if (p === '/' || p.startsWith('/about/')) return null;
-    if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'Mempool';
-    if (p === Routes.MARKETS_THESIS) return 'Learn';
-    if (p.startsWith('/live/')) return 'Live';
-    if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/')) return 'Learn';
-    if (p === '/future' || p === '/future/protocol') return 'Updates';
-    if (p.startsWith('/operate/')) return 'Operate';
-    return '__unknown__';
-  };
-
-  const deskBad = [];
-  for (const route of ALL_28) {
-    await page.goto(BASE + route, { waitUntil: 'domcontentloaded' });
-    await soft(page.waitForSelector('.art-stage', { timeout: 15000 }));
-    await page.waitForTimeout(120);
-    const res = await page.evaluate(() => {
-      const actives = [...document.querySelectorAll('nav.nav-main .navitem[aria-current="page"]')].map((el) =>
-        Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent || '').join('').trim());
-      const pill = document.querySelector('#pill');
-      const pillW = pill ? parseFloat(pill.style.width) || 0 : -1;
-      return { actives, pillW };
-    });
-    const want = wantLabel(route);
-    const got = res.actives.length === 1 ? res.actives[0] : (res.actives.length === 0 ? null : res.actives.join('+'));
-    if (got !== want || (want === null && res.pillW !== 0)) {
-      deskBad.push(`${route}: got=${got} want=${want} pillW=${res.pillW}`);
-    }
-  }
-  R.ok(deskBad.length === 0 && ALL_28.length === 28,
-    `1440px: active tab (aria-current="page") exact on all 27 prerendered routes + tx route (Market thesis -> Learn, About/Home -> none)`,
-    deskBad.join('; '));
-
-  await page.context().close();
-
-  const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const phonePage = await phoneCtx.newPage();
-  const phoneBad = [];
-  for (const route of ALL_28) {
-    await phonePage.goto(BASE + route, { waitUntil: 'domcontentloaded' });
-    await soft(phonePage.waitForSelector('.art-stage', { timeout: 15000 }));
-    await phonePage.waitForTimeout(120);
-    const actives = await phonePage.evaluate(() =>
-      [...document.querySelectorAll('a.tabbar-item[aria-current="page"]')].map((el) => (el.textContent || '').trim()));
-    const want = wantLabel(route);
-    const got = actives.length === 1 ? actives[0] : (actives.length === 0 ? null : actives.join('+'));
-    if (got !== want) phoneBad.push(`${route}: got=${got} want=${want}`);
-  }
-  R.ok(phoneBad.length === 0 && ALL_28.length === 28,
-    `390px: phone bar active tab (aria-current="page") exact on all 27 prerendered routes + tx route (Market thesis -> Learn, About/Home -> none)`,
-    phoneBad.join('; '));
-  await phoneCtx.close();
-}
-
 R.group('── §11 · RedirectTo: the client mirror, at runtime ───────────');
 /* WHY THIS SECTION EXISTS, AND WHAT IT IS NOT
  *
@@ -1171,8 +747,7 @@ R.group('── §12 · the door at the end of a page ────────�
   R.ok(lost === null && sim?.includes(`"Page ${PAGES.findIndex((x) => x.id === 'simulators') + 1} of`), `an address that nobody serves has no door, and a simulator has the one of Simulators (${lost}; ${sim})`);
   await page.context().close();
 
-  /* What it is drawn with is asked for when it comes near, and on the way back it stands as high as before it was drawn. Under a
-   * simulator, which is as high as the window, it is near from the start. */
+  /* What it is drawn with is asked for when it comes near. Under a simulator, which is as high as the window, that is from the start. */
   for (const [width, route, scroller, key, far = true] of [
     [1440, Routes.LIVE_MEMPOOL, '[data-mm-root]', 'mempool'], [1440, Routes.FUTURE, 'main.main', 'main'],
     [1440, `${Routes.LEARN_SIM}?p=fcmp`, 'main.main', 'main', false], [390, '/monero/tech', 'doc', 'doc'],
@@ -1203,6 +778,374 @@ R.group('── §12 · the door at the end of a page ────────�
     await one.context().close();
   }
 }
+
+/* §7 to §10 · RETIRED with the menus they looked at. What they held is held anew:
+ * the five words and where they lead, in one line (§13), what a word that is
+ * pointed at does and after how long (§14), the word of each address, on the
+ * desk and on a phone (§17), and the phone's bar (§18). The pill has no
+ * successor: the line under the open word is a part of that word. */
+
+/** The parts below, each in tabs of its own and a few at a time. One that breaks off is a failure, and the others go on. */
+const parts = [];
+const part = (title, run) => parts.push(async () => {
+  const said = [() => R.group(`── ${title}`)], tabs = [];
+  const tab = async (path, on = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...on });
+    tabs.push(ctx);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(10000);
+    if (path) { await page.goto(BASE + path, { waitUntil: 'domcontentloaded' }); if (on.javaScriptEnabled !== false) await alive(page); }
+    return page;
+  };
+  const ok = (...a) => said.push(() => R.ok(...a));
+  const same = (a, b, what) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); ok(x === y, what, `got  ${x?.slice(0, 900)}\n     want ${y?.slice(0, 900)}`); };
+  try { await run({ tab, ok, same }); } catch (e) { ok(false, 'could be looked at to its end', String(e).slice(0, 500)); }
+  await Promise.all(tabs.map((c) => c.close()));
+  return () => said.forEach((say) => say());
+});
+
+/** The foot says what time it is once React has taken the page over. */
+const alive = (page) => page.waitForFunction(() => /UTC \d\d:\d\d/.test(document.querySelector('.n-foot')?.textContent), null, { timeout: 20000 });
+const pagesOf = (s) => s.cols.flatMap((c) => c.items);
+const ABOUT = IA.find((s) => s.nav === 'footer');
+/** The row as it is shown: the word it belongs to, its links, and which one is marked. */
+const row = (page) => page.evaluate(() => {
+  const nav = document.querySelector('.n-row');
+  return nav && [nav.ariaLabel, [...nav.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]), nav.querySelector('[aria-current="page"]')?.textContent ?? null];
+});
+const rowOf = (s, open = null) => [s.label, pagesOf(s).map((x) => [x.l, x.p]), open];
+const word = (key) => NAV_IA.find((s) => s.key === key);
+/** The middle of what this selector finds. */
+const middle = async (page, selector) => { const b = await page.locator(selector).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+const wordAt = (page, s) => middle(page, `.n-words a[href="${s.path}"]`);
+
+part('§13 · five words in one line, and under each its pages', async ({ tab, same, ok }) => {
+  for (const width of [1440, 1760]) {
+    const page = await tab('/about/terms', { viewport: { width, height: 900 } });
+    const [words, tops, mark, bar] = await page.evaluate(() => {
+      const all = [...document.querySelectorAll('.n-words a')], home = document.querySelector('.n-mark');
+      return [all.map((a) => [a.textContent, a.getAttribute('href')]), new Set(all.map((a) => a.getBoundingClientRect().top)).size, [home.getAttribute('href'), home.ariaLabel], document.querySelector('.n-bar').checkVisibility()];
+    });
+    same([words, tops, mark, bar], [NAV_IA.map((s) => [s.label, s.path]), 1, ['/', 'XMR.IRISH, home'], false], `${width}: the five words of the list in one line, each leads to its first page, the mark leads Home, and there is no bar`);
+    const rows = [await row(page)], off = [];
+    for (const s of NAV_IA) {
+      await page.mouse.move(...await wordAt(page, s));
+      await soft(page.waitForSelector(`.n-row[aria-label="${s.label}"]`, { timeout: 3000 }));
+      rows.push(await row(page));
+      const by = await page.evaluate((path) => {
+        const left = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; };
+        return left(document.querySelector('.n-row a')) - left(document.querySelector(`.n-words a[href="${path}"]`));
+      }, s.path);
+      if (Math.abs(by) > 5) off.push(`${s.label} by ${by.toFixed(1)}`); // where letters stand on whole pixels the mark is 4 px narrower
+    }
+    same(rows, [rowOf(ABOUT, 'Terms'), ...NAV_IA.map((s) => rowOf(s))], `${width}: Terms has the row of About, and each word that is pointed at shows its own pages, with the list's names and addresses`);
+    ok(off.length === 0, `${width}: each row hangs under its word`, off.join(', '));
+  }
+  const foot = await (await tab('/')).evaluate(() => [...document.querySelectorAll('.n-foot > a')].map((a) => [a.textContent, a.getAttribute('href')]));
+  same([foot[0][1], foot.slice(1)], [`${Routes.ABOUT_SOURCES}#release-notes`, pagesOf(ABOUT).map((x) => [x.l, x.p])], 'the foot leads to the release notes and to the pages about the site');
+});
+
+part('§14 · pointing at a word, by a clock that stands still', async ({ tab, same, ok }) => {
+  const page = await tab('/live/network');
+  const boxes = () => page.evaluate(() => ['.n-head', 'main.main', '.page-shell'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
+  /** What the page has at its upper edge, where a menu would open. */
+  const seen = () => page.evaluate(() => [0.2, 0.4, 0.6].map((x) => !!document.elementFromPoint(innerWidth * x, document.querySelector('.n-head').getBoundingClientRect().bottom + 6).closest('main')));
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 5000);
+  /** The word whose row is there after so many milliseconds. */
+  const after = async (ms) => { await page.clock.runFor(ms); await page.waitForTimeout(40); return (await row(page))?.[0]; };
+  const [away, learn] = [[720, 600], await wordAt(page, word('learn'))], was = [await boxes(), await seen()];
+  await page.mouse.move(...away);
+  await page.mouse.move(...learn);
+  const shown = [await after(129), await after(1)], then = [await boxes(), await seen()];
+  await page.mouse.move(...away);
+  const left = [await after(259), await after(1)];
+  same([shown, left], [['Live', 'Learn'], ['Learn', 'Live']], 'the row of Learn comes after 130 ms on its word, and the own one 260 ms after the header was left');
+  same([then, was[1]], [was, [true, true, true]], 'meanwhile the header and the page stand where they stood, and nothing lies over the page');
+  await page.mouse.move(...learn);
+  await after(130);
+  await page.mouse.move(700, 76, { steps: 4 });
+  const inRow = await after(3000);
+  await page.mouse.move(...away);
+  await after(200);
+  await page.mouse.move(700, 76);
+  const again = await after(3000);
+  await page.mouse.move(...away);
+  same([inRow, again, await after(260)], ['Learn', 'Learn', 'Live'], 'it stays while the pointer is in it, and when the pointer comes back in time');
+  const crossed = [];
+  for (const s of NAV_IA) { await page.mouse.move(...await wordAt(page, s)); crossed.push(await after(100)); }
+  await page.mouse.move(...away);
+  crossed.push(await after(3000));
+  same(crossed, Array(6).fill('Live'), 'a pointer that crosses all five words changes nothing');
+
+  const home = await tab('/');
+  const state = () => home.evaluate(() => [document.querySelectorAll('.n-row').length, document.querySelectorAll('.n-words [aria-current]').length, Math.round(document.querySelector('main.main').getBoundingClientRect().top)]);
+  const none = await state();
+  await home.mouse.move(...await wordAt(home, word('updates')));
+  await soft(home.waitForSelector('.n-row'));
+  const some = [await state(), await row(home)];
+  await home.mouse.move(...away);
+  await soft(home.waitForSelector('.n-row', { state: 'detached' }));
+  same([none.slice(0, 2), some, await state()], [[0, 0], [[1, 0, none[2]], rowOf(word('updates'))], none], 'on Home no word is marked and there is no row until one is pointed at, and the page does not move for it');
+});
+
+part('§15 · the keys', async ({ tab, same }) => {
+  const page = await tab('/monero/attacks');
+  await page.focus('.n-mark');
+  const got = [];
+  for (const key of ['Tab', 'ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowLeft', 'Escape', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowLeft', 'Tab']) {
+    await page.keyboard.press(key);
+    got.push(await page.evaluate((k) => `${k}: ${document.activeElement.textContent.trim()} · ${document.querySelector('.n-row').ariaLabel}`, key));
+  }
+  same(got, [
+    'Tab: Live · Live', 'ArrowDown: Mempool · Live', 'ArrowRight: Network · Live', 'ArrowLeft: Mempool · Live', 'ArrowLeft: Markets · Live', 'Escape: Live · Live',
+    'ArrowRight: Learn · Learn', 'ArrowDown: Attacks · Learn', 'ArrowRight: Demand · Learn', 'ArrowUp: Learn · Learn', 'ArrowLeft: Live · Live', 'ArrowLeft: Take part · Take part', 'Tab: All pages ⌘K · Learn',
+  ], 'a word shows its row as soon as it has the focus. Down leads into the row, to the open page or the first one, left and right lead along and around, Escape and up lead back to the word, and "All pages" has the own row again');
+  await page.focus('.n-mark');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  await page.mouse.move(...await wordAt(page, word('explore')));
+  await page.waitForTimeout(300);
+  const kept = await page.evaluate(() => [document.activeElement.textContent, document.querySelector('.n-row').ariaLabel]);
+  await page.keyboard.press('Enter');
+  await soft(page.waitForFunction((to) => location.pathname === to && document.activeElement.id === 'main', word('live').path));
+  same([kept, (await row(page))?.[2], await page.evaluate(() => document.activeElement.id)], [['Mempool', 'Live'], 'Mempool', 'main'], 'a pointer that rests on another word does not take the row away from the keyboard, and Enter opens the page with the focus in it');
+  const terms = await tab('/about/terms');
+  await terms.focus('.n-row a');
+  await terms.keyboard.press('Escape');
+  same(await terms.evaluate(() => document.activeElement.getAttribute('aria-label')), 'XMR.IRISH, home', 'the row of About has no word, and Escape leads to the mark');
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) part(`§16 · the row rolls up where the page has a strip of its own, ${width}`, async ({ tab, same, ok }) => {
+  /** How far down the window reaches what stays there while the page moves. */
+  const covered = (page) => page.evaluate(() => {
+    const stays = (e) => e?.closest('.n-head') ?? (() => { for (; e; e = e.parentElement) if (/sticky|fixed/.test(getComputedStyle(e).position)) return e; })();
+    return Math.max(...[0.03, 0.3, 0.5, 0.7].map((x) => { let low = 0; for (let y = 0; y < 400; y++) if (stays(document.elementFromPoint(innerWidth * x, y))) low = y + 1; return low; }));
+  });
+  /** Moves the page as a reader does, and waits until the row and the strip have stopped. */
+  const read = async (page, times, by) => {
+    await page.evaluate(async ([times, by]) => {
+      const box = [document.querySelector('[data-mm-root]'), document.querySelector('main.main'), document.scrollingElement].find((e) => e && e.scrollHeight > e.clientHeight + 5 && (e === document.scrollingElement || getComputedStyle(e).overflowY !== 'visible'));
+      for (let i = 0; i < times; i++) { box.scrollTop += by; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))); }
+    }, [times, by]);
+    await rested(page);
+  };
+  const rested = (page) => page.evaluate(async () => { for (let calm = 0; calm < 4; calm = document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === 'running') ? 0 : calm + 1) await new Promise((go) => requestAnimationFrame(go)); });
+  const up = (page) => page.evaluate(() => [document.documentElement.hasAttribute('data-up'), document.querySelector('.n-row').checkVisibility({ visibilityProperty: true })]);
+  const [UP, DOWN] = [[true, false], [false, true]];
+  for (const path of [Routes.FUTURE, Routes.LIVE_MEMPOOL]) {
+    const page = await tab(null, { viewport: { width, height } });
+    // the site is left waiting for its answers: a bad one brings the notice of a feed that is down, and in the midst of this
+    await page.route('**/api/**', () => {});
+    await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+    await alive(page);
+    const start = await up(page), most = await covered(page);
+    await read(page, 10, 90);
+    const reading = await up(page), least = await covered(page);
+    await read(page, 2, -40);
+    const back = [await up(page), await covered(page)];
+    same([start, reading, back], [DOWN, UP, [DOWN, most]], `${path}: the row rolls up while the page is read downwards, and comes back on the way up`);
+    ok(least >= 54 && least <= 110, `${path}: header and strip together cover ${least} px of the window while one reads, and ${most} before`);
+    await read(page, 4, 90);
+    const again = await up(page);
+    await page.focus('.n-mark');
+    await page.keyboard.press(width > 900 ? 'Tab' : 'Shift+Tab');
+    await page.keyboard.press(width > 900 ? 'Shift+Tab' : 'Tab');
+    await rested(page);
+    const keyed = await up(page);
+    await page.evaluate(() => document.activeElement.blur());
+    await soft(page.waitForSelector(':root[data-up]')); // a word that had the focus keeps its row for a moment
+    await rested(page);
+    same([again, keyed, await up(page)], [UP, DOWN, UP], `${path}: it is there as long as the keyboard is in the header`);
+    let pointed = DOWN;
+    if (width > 900) {
+      await page.mouse.move(...await wordAt(page, word('explore')));
+      await soft(page.waitForSelector('.n-row[aria-label="Explore"]'));
+      await rested(page);
+      pointed = await up(page);
+      await page.evaluate(() => [...document.querySelectorAll('.n-row a')].find((a) => a.textContent === 'Quotes').click());
+    } else await page.evaluate(() => document.querySelector('.n-bar a[href="/learn"]').click());
+    await page.waitForFunction(() => location.pathname.startsWith('/learn') && document.activeElement.id === 'main');
+    const there = await up(page);
+    await page.goBack();
+    await page.waitForFunction((to) => location.pathname === to && window.__XMR_NAV_DEBUG__?.pathname === to, path);
+    await rested(page);
+    same([pointed, there, await up(page)], [DOWN, DOWN, DOWN], `${path}: ${width > 900 ? 'a word that is pointed at brings a row back, ' : ''}the page that is opened from there has its row, and so has this one after Back`);
+  }
+  const other = await tab('/monero/tech', { viewport: { width, height } });
+  const before = await covered(other);
+  await read(other, 10, 90);
+  same([await up(other), await covered(other)], [DOWN, before], 'a page without a strip keeps its row');
+});
+
+/** What is marked in the navigation, and whether a reader can see it. */
+const marks = (page) => page.evaluate(() => {
+  const seen = (e) => { const b = e.getBoundingClientRect(); return e.checkVisibility() && b.left >= -0.5 && b.right <= innerWidth + 0.5 && b.width > 0; };
+  const all = (s) => [...document.querySelectorAll(s)].filter(seen).map((a) => a.textContent.trim()).join('+') || '-';
+  return [all('.n-words [aria-current="true"], .n-bar [aria-current="true"]'), all('.n-row [aria-current="page"]')].join(' › ');
+});
+const TX_PATH = `/live/mempool/tx/${'0123456789abcdef'.repeat(4)}`;
+/** Every address, and what is marked there. */
+const MARKED = [
+  ...PAGES.map((x) => [x.p, `${wordOf(x) === ABOUT ? '-' : wordOf(x).label} › ${x.l}`]),
+  [Routes.LEARN_SIM, 'Explore › Simulators'], [`${Routes.LEARN_SIM}?p=fcmp`, 'Explore › Simulators'], [TX_PATH, 'Live › Mempool'], ['/', '- › -'], ['/nowhere', '- › -'],
+];
+for (const [width, height] of [[1440, 900], [390, 844]]) for (const script of [false, true]) part(`§17 · the word and the page are marked, ${width}, ${script ? 'once the script runs' : 'in the static page'}`, async ({ tab, ok }) => {
+  // the static page of the protocols does not know which one is asked for
+  const all = script ? MARKED : MARKED.filter(([p]) => !p.includes('?')), bad = [], next = all.entries();
+  await Promise.all([0, 1].map(async () => {
+    const page = await tab(null, { viewport: { width, height }, javaScriptEnabled: script });
+    for (const [, [path, want]] of next) {
+      await page.goto(BASE + path, { waitUntil: script ? 'domcontentloaded' : 'load' });
+      if (script) await soft(alive(page));
+      const got = await marks(page);
+      if (got !== want) bad.push(`${path}: ${got}, not ${want}`);
+    }
+  }));
+  ok(all.length > 25 && bad.length === 0, `at ${all.length} addresses the word is marked and the open page is in view in its row`, bad.join('; '));
+  if (!script) return;
+  const page = await tab('/learn/sim?p=decoy', { viewport: { width, height } });
+  const [name, hue, colours] = await page.evaluate(() => {
+    const [w, x] = [document.querySelector(innerWidth > 900 ? '.n-words [aria-current]' : '.n-bar [aria-current]'), document.querySelector('.n-row [aria-current]')];
+    return [document.querySelector('.n-row > :last-child').textContent, x.style.getPropertyValue('--c'), [innerWidth > 900 ? getComputedStyle(w, '::after').backgroundColor : getComputedStyle(w).color, getComputedStyle(x).color]];
+  });
+  const rgb = `rgb(${[1, 3, 5].map((i) => parseInt(hue.slice(i, i + 2), 16)).join(', ')})`;
+  ok(name === 'Time tide' && hue === PAGES.find((x) => x.id === 'simulators').hue && colours.every((c) => c === rgb), `after Simulators stands the simulator's own name (${name}), and both marks have the page's colour (${hue}; ${colours.join(' ')})`);
+});
+
+part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
+  const small = (page, selector) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim(), e.getBoundingClientRect()])
+    .filter(([, b]) => b.height < 44 || b.width < 44).map(([name, b]) => `${name} ${Math.round(b.width)}x${Math.round(b.height)}`), selector);
+  const look = (page) => page.evaluate(() => {
+    const shown = (e) => e.checkVisibility(), box = (e) => e.getBoundingClientRect(), bar = [...document.querySelectorAll('.n-bar a')].filter(shown);
+    return {
+      words: bar.map((a) => [a.textContent, a.getAttribute('href')]), top: [...document.querySelectorAll('.n-words a')].filter(shown).length,
+      cut: bar.filter((a) => a.scrollWidth > a.clientWidth || parseFloat(getComputedStyle(a).fontSize) < 12).map((a) => a.textContent),
+      side: Math.max(...[document.scrollingElement, document.querySelector('main.main')].map((e) => e.scrollWidth - e.clientWidth)),
+      row: (() => { const a = document.querySelector('.n-row [aria-current]'); return !!a && box(a).left >= 0 && box(a).right <= innerWidth; })(),
+    };
+  });
+  const got = {}, ends = [];
+  await Promise.all([[320, 640], [360, 740], [390, 844], [430, 932]].map(async ([width, height]) => {
+    const page = await tab(null, { viewport: { width, height }, hasTouch: true, isMobile: true });
+    for (const path of ['/monero/bottomline', Routes.LIVE_MEMPOOL, '/about/terms']) {
+      await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+      await alive(page);
+      const here = got[`${width} ${path}`] = { ...await look(page), small: await small(page, '.n-head :is(a, button), .n-bar a') };
+      const end = await page.evaluate(async () => {
+        for (let same = 0, was = -1; same < 8; ) { scrollTo(0, document.documentElement.scrollHeight); await new Promise(requestAnimationFrame); same = scrollY === was ? same + 1 : 0; was = scrollY; }
+        const top = (s) => document.querySelector(s).getBoundingClientRect(), door = top('.n-along'), foot = top('.n-foot > :last-child');
+        return [Math.round(innerHeight - top('.n-bar').top), Math.round(top('.n-bar').top - foot.bottom), door.bottom < foot.top];
+      });
+      if (end[0] !== 60 || end[1] < 0 || !end[2]) ends.push(`${width} ${path}: ${end}`);
+      here.small.push(...await small(page, '.n-door a:not([tabindex]), .n-foot > a')); // what it is not near to has no size yet
+    }
+  }));
+  const all = Object.entries(got), bad = (key) => all.filter(([, x]) => (Array.isArray(x[key]) ? x[key].length : x[key])).map(([at, x]) => `${at}: ${x[key]}`);
+  ok(all.length === 12 && all.every(([, x]) => JSON.stringify(x.words) === JSON.stringify(NAV_IA.map((s) => [s.label, s.path])) && !x.top), 'at 320, 360, 390 and 430 px the five words stand in the bar, and not in the header', JSON.stringify(all[0]));
+  same([bad('cut'), bad('small'), bad('side'), all.filter(([, x]) => !x.row).map(([at]) => at)], [[], [], [], []], 'no word of it is cut, every target has 44 px, nothing runs off the side, and the open page is in view in its row');
+  ok(ends.length === 0, 'at the end of a page the door and the foot stand above the bar', ends.join('; '));
+
+  const edge = [];
+  for (const width of [900, 901]) {
+    const page = await tab('/monero/bottomline', { viewport: { width, height: 800 } }), { words, top } = await look(page);
+    edge.push([words.length, top]);
+  }
+  same(edge, [[5, 0], [0, 5]], 'up to 900 px the words are in the bar, and from 901 in the header');
+
+  // the page is held by its place in the window, and what stays there must not push it on
+  const page = await tab('/monero/attacks', { viewport: { width: 390, height: 844 } });
+  await page.evaluate(async () => { for (let i = 0; i < 10; i++) { scrollBy(0, 90); await new Promise(requestAnimationFrame); } });
+  await page.focus('.n-all');
+  const from = await page.evaluate(() => scrollY), at = [];
+  for (let i = 0; i < 14; i++) { await page.keyboard.press('Tab'); at.push(await page.evaluate(() => [document.activeElement.closest('.n-head, .n-bar')?.className ?? 'the page', scrollY])); }
+  const held = at.filter(([where]) => where !== 'the page');
+  ok(held.length === 14 && held.every(([, y]) => y === from), `the Tab key goes through the row and the bar, and the page stays at ${from}`, JSON.stringify(at));
+});
+
+part('§19 · the script of the next page comes before the press', async ({ tab, same }) => {
+  /** Every script and picture that a tab has asked for. */
+  const watch = (page) => {
+    const asked = [];
+    page.on('request', (r) => { const m = /\/(?:assets|nav)\/([\w]+)-[\w-]+\.(?:js|webp)$/.exec(r.url()); if (m) asked.push(m[1]); });
+    return (...names) => names.map((n) => asked.filter((x) => x === n).length);
+  };
+  const quiet = async (page) => { await page.waitForLoadState('load'); await page.waitForTimeout(400); };
+  const near = (page) => page.evaluate(async () => {
+    const box = [document.querySelector('main.main'), document.scrollingElement].find((e) => e.scrollHeight > e.clientHeight + 5 && (e === document.scrollingElement || getComputedStyle(e).overflowY !== 'visible'));
+    while (document.querySelector('.n-door').getBoundingClientRect().top > innerHeight * 1.8) { box.scrollTop += 200; await new Promise(requestAnimationFrame); }
+  });
+  for (const [width, height] of [[1440, 900], [390, 844]]) for (const saved of [false, true]) {
+    const page = await tab(null, { viewport: { width, height } }), count = watch(page);
+    if (saved) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'connection', { get: () => ({ saveData: true }) }));
+    await page.goto(BASE + '/monero/attacks');
+    await alive(page);
+    await quiet(page);
+    const before = count('ThesisTab', 'nx');
+    await near(page);
+    await quiet(page);
+    same([before, count('ThesisTab', 'nx')], [[0, 0], [saved ? 0 : 1, 1]], `${width}: ${saved ? 'where data is saved it does not, not even when the door is near' : 'not with the page, but when the door is less than a window away, and its picture then, too'}`);
+  }
+  const page = await tab(null), count = watch(page);
+  await page.goto(BASE + '/monero/attacks');
+  await alive(page);
+  await quiet(page);
+  const pages = ['mm', 'NetworkPage', 'NodePage', 'AllPages', 'th'], before = count(...pages);
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 5000);
+  /** The pointer goes there and stays so many milliseconds. */
+  const rest = async (at, ms) => { await page.mouse.move(...at); await page.clock.runFor(ms); await page.waitForTimeout(40); };
+  const button = await middle(page, 'button.n-all');
+  for (const at of [await wordAt(page, word('part')), button]) { await rest(at, 129); await rest([720, 600], 3000); }
+  await quiet(page);
+  const crossed = count(...pages);
+  await rest(await wordAt(page, word('live')), 130);
+  await rest(await middle(page, '.n-row a:text-is("Network")'), 130);
+  await rest(button, 130);
+  await quiet(page);
+  const pointed = count(...pages);
+  await page.mouse.click(...button);
+  await page.getByRole('dialog', { name: 'All pages' }).waitFor();
+  await quiet(page);
+  same([before, crossed, pointed, count(...pages)], [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 1, 0, 1, PAGES.length], [1, 1, 0, 1, PAGES.length]], 'that of a page whose name is pointed at comes, and the map with its pictures when its button is. A pointer that only crosses them fetches nothing, and the press that follows nothing more');
+  const keys = await tab(null), asked = watch(keys);
+  await keys.goto(BASE + '/monero/attacks');
+  await alive(keys);
+  await quiet(keys);
+  await keys.focus('.n-words a[href="/learn"]');
+  await keys.keyboard.press('Tab');
+  await quiet(keys);
+  same(asked('FuturePage', 'NodePage'), [1, 0], 'and that of a page whose name the keyboard comes to');
+});
+
+part('§20 · the door does not come into the window while a page is on its way', async ({ tab, same }) => {
+  /** Where the door was, frame by frame, and what the browser counts as moved. */
+  const record = () => {
+    window.__door = []; window.__moved = 0;
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.sources.some((s) => s.node?.parentElement?.closest('.n-door, .n-foot') || s.node?.closest?.('.n-door, .n-foot'))) window.__moved += e.value; }).observe({ type: 'layout-shift', buffered: true });
+    (function look() { const d = document.querySelector('.n-door'); if (d?.checkVisibility()) window.__door.push(Math.round(d.getBoundingClientRect().top - innerHeight)); requestAnimationFrame(look); })();
+  };
+  const got = [];
+  for (const [width, height] of [[1440, 900], [390, 844]]) for (const [from, press, sign] of [['/learn/sim?p=decoy', null, '#page-title'], ['/monero/attacks', '.n-row a[href="/monero/thesis"]', '.th-panel']]) {
+    const page = await tab(null, { viewport: { width, height } });
+    await page.addInitScript(record);
+    /** From now on each script takes its time. */
+    const slow = () => page.route('**/assets/*.js', async (r) => { await new Promise((go) => setTimeout(go, 400)); await soft(r.continue()); });
+    if (!press) await slow();
+    await page.goto(BASE + from, { waitUntil: 'domcontentloaded' });
+    if (press) { await alive(page); await page.waitForTimeout(300); await slow(); await page.evaluate(() => { window.__door = []; window.__moved = 0; }); await keyActivate(page, press, ''); }
+    await soft(page.waitForSelector(sign, { state: 'attached' }));
+    await alive(page);
+    await soft(page.waitForFunction(() => window.__door.length > 20));
+    const [first, moved] = await page.evaluate(() => [Math.min(...window.__door), window.__moved]);
+    got.push([width, from, first >= 0 && first < Infinity ? 'below the window' : `${first} px from its edge`, moved < 0.005 ? 0 : +moved.toFixed(4)]);
+  }
+  same(got, [1440, 390].flatMap((w) => ['/learn/sim?p=decoy', '/monero/attacks'].map((p) => [w, p, 'below the window', 0])), 'neither under a simulator that is typed, nor under a page whose own part comes late, and neither the door nor the foot is pushed away');
+});
+
+const queue = parts.map((run, i) => ({ run, i })), told = [];
+await Promise.all(Array.from({ length: 3 }, async () => { for (let next; (next = queue.shift()); ) told[next.i] = await next.run(); }));
+told.forEach((say) => say());
 
 await browser.close();
 process.exit(R.finish());

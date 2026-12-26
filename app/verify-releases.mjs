@@ -138,7 +138,7 @@ ok(eraSeamIndex(mergeReleases([{ v: '#186', note: 'x', date: '2026-08-16' }])) =
 
 // ── 7) the split that keeps the curated prose out of first paint ────────
 //
-// `SITE_VERSION` moved to `data/siteVersion.ts` because `NavTop` is EAGER:
+// `SITE_VERSION` moved to `data/siteVersion.ts` because what shows it is EAGER, the header then and the foot now:
 // importing it from `data/releases.ts` put all five curated notes into the
 // entry chunk on every route (measured at bda0491 — each prose string grepped
 // to exactly 1 in the served `dist/assets/index-*.js`).
@@ -192,11 +192,11 @@ ok(eraSeamIndex(mergeReleases([{ v: '#186', note: 'x', date: '2026-08-16' }])) =
   ok(valueImporters.length === 1 && valueImporters[0] === 'pages/SourcesPage.tsx',
     `data/releases.ts has exactly ONE value importer and it is the lazy SourcesPage (got: ${valueImporters.join(', ') || 'none'})`);
 
-  const navTop = strip(readFileSync(new URL('./src/layout/NavTop.tsx', import.meta.url), 'utf8'));
-  ok(/from\s+["']@\/data\/siteVersion["']/.test(navTop),
-    'NavTop imports SITE_VERSION from the leaf @/data/siteVersion');
-  ok(!RELEASES_ONCE.test(navTop),
-    'NavTop does NOT import from @/data/releases — this is what keeps the curated prose out of the entry chunk');
+  const foot = strip(readFileSync(new URL('./src/layout/Footer.tsx', import.meta.url), 'utf8'));
+  ok(/from\s+["']@\/data\/siteVersion["']/.test(foot),
+    'the foot imports SITE_VERSION from the leaf @/data/siteVersion');
+  ok(!RELEASES_ONCE.test(foot),
+    'the foot does NOT import from @/data/releases — this is what keeps the curated prose out of the entry chunk');
 
   // THE LEAF PROPERTY. siteVersion.ts is reachable from the eager entry, so the
   // invariant that actually protects first paint is that it imports NOTHING —

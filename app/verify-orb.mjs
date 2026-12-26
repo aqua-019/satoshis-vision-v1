@@ -1049,9 +1049,8 @@ async function installScrollProbe(page) {
        The first draft of this section hit-tested nine points through the bar's
        band and asserted none of them landed on `[data-orb]`. It passed at every
        live cell and it was VACUOUS. `document.elementFromPoint` returns ONLY
-       THE TOPMOST element, and inside this band that is `nav.nav-main` — the
-       full stack is `nav.nav-main > div.topbar > div.nav-shell > div.art-stage
-       > div.art` — so anything above the orb masks it and the answer is the
+       THE TOPMOST element, and inside this band that is a link of the header
+       — so anything above the orb masks it and the answer is the
        same whether the clip works, is broken, or is absent.
 
        It was caught by the `off.hits === off.tested` leg, the one added
@@ -1076,26 +1075,20 @@ async function installScrollProbe(page) {
        user see", the instrument is pixels — because hit-testing is a proxy, not
        because it cannot see the orb.
 
-       (§8's existing `R.info` does print `div.topbar`, but it samples the ORB
-       CANVAS CENTRE — a different point from this grid. It is a neighbouring
-       measurement, not a disproof of this one.)
-
        `bandGeom` supplies the geometry and the screenshot rect; the comparison
        itself is driven from Node, because a page cannot screenshot itself. */
     const bandGeom = () => {
-      const bar = document.querySelector('.topbar');
+      const bar = document.querySelector('.n-head');
       const orb = document.querySelector('[data-orb]');
       if (!bar || !orb) return { ok: false, overlap: 0, clip: null };
       const b = bar.getBoundingClientRect();
       const o = orb.getBoundingClientRect();
       /* Clipped to the orb's own columns rather than the whole bar: the bleed
-         can only appear where the orb is, and the rest of the band carries the
-         nav and the ticker, whose repaints are noise this measurement would
-         then have to tolerate. */
+         can only appear where the orb is. */
       const x0 = Math.max(0, Math.floor(o.left)), x1 = Math.min(innerWidth, Math.ceil(o.right));
       const y0 = Math.max(0, Math.floor(b.top)), y1 = Math.min(innerHeight, Math.ceil(b.bottom));
       return {
-        ok: true,
+        ok: b.height > 0 && o.height > 0,
         overlap: +Math.max(0, Math.min(b.bottom, o.bottom) - Math.max(b.top, o.top)).toFixed(2),
         bar: r4(b), orb: r4(o),
         clip: (x1 - x0) >= 1 && (y1 - y0) >= 1
@@ -1104,7 +1097,7 @@ async function installScrollProbe(page) {
     };
 
     /* ── THE FREEZE, AND WHY IT RESTORES THE QUEUE RATHER THAN THE FUNCTION ──
-       Five captures have to be comparable BYTE FOR BYTE, so nothing may repaint
+       Seven captures have to be comparable BYTE FOR BYTE, so nothing may repaint
        between them. The orb draws on rAF and so does the ambient field, so a
        CSS `animation: none` sweep alone leaves both running.
 
@@ -1137,13 +1130,18 @@ async function installScrollProbe(page) {
        rewrites [data-orb]'s inline style on its 24fps `seconds` tick and
        reverts an inline injection within ~42ms — the trap at :913-920. */
     let mutSt = null;
+    const MUTE = {
+      hidden: '[data-orb]{ display: none !important; }',
+      clipoff: '[data-orb]{ clip-path: none !important; }',
+      // the band as it is under the header, with the orb and without it
+      open: '.n-head, .n-head * { visibility: hidden !important; }',
+      openhidden: '.n-head, .n-head * { visibility: hidden !important; } [data-orb]{ display: none !important; }',
+    };
     const mutate = (mode) => {
       mutSt?.remove(); mutSt = null;
-      if (mode === 'clipoff' || mode === 'hidden') {
+      if (MUTE[mode]) {
         mutSt = document.createElement('style');
-        mutSt.textContent = mode === 'clipoff'
-          ? '[data-orb]{ clip-path: none !important; }'
-          : '[data-orb]{ display: none !important; }';
+        mutSt.textContent = MUTE[mode];
         document.head.appendChild(mutSt);
       }
       return getComputedStyle(document.querySelector('[data-orb]') ?? document.body).clipPath;
@@ -1164,11 +1162,13 @@ async function installScrollProbe(page) {
       };
       const A = await load(aB64), B = await load(bB64);
       if (A.w !== B.w || A.h !== B.h) return { same: false, diff: -1, total: 0, dims: `${A.w}x${A.h} vs ${B.w}x${B.h}` };
-      let n = 0;
+      let n = 0, most = 0;
       for (let i = 0; i < A.d.length; i += 4) {
-        if (A.d[i] !== B.d[i] || A.d[i + 1] !== B.d[i + 1] || A.d[i + 2] !== B.d[i + 2] || A.d[i + 3] !== B.d[i + 3]) n++;
+        const by = Math.max(...[0, 1, 2, 3].map((k) => Math.abs(A.d[i + k] - B.d[i + k])));
+        if (by) n++;
+        most = Math.max(most, by);
       }
-      return { same: n === 0, diff: n, total: A.d.length / 4, dims: `${A.w}x${A.h}` };
+      return { same: n === 0, diff: n, most, total: A.d.length / 4, dims: `${A.w}x${A.h}` };
     };
 
     window.__orbProbe = {
@@ -1282,11 +1282,12 @@ const fmtInset = (o) => (o ? SIDES.map((k) => `${o[k].toFixed(1)}`).join('/') : 
    would be ABSENCE against ABSENCE. No constant, and it cannot drift when the
    bar height, the orb radius or the breakpoints change. */
 
-/** The five captures, at ONE scroll position with the page frozen.
+/** The seven captures, at ONE scroll position with the page frozen.
  *
  *  h1 · orb hidden      the ground truth for "no orb in this band"
  *  on · shipped         what a visitor sees
  *  off · clip forced off  what they would see but for the clip
+ *  open, bare · header hidden, with the orb and without it  what the header stands over
  *  back · shipped again   restoration
  *  h2 · orb hidden      taken LAST, and `h1 === h2` is the vacuity guard for
  *                       every equality below: it proves the freeze held for the
@@ -1305,6 +1306,8 @@ async function bandBleed(page, clip) {
   await set('hidden');   await paint(); const h1 = await shot();
   const onCp = await set('none');    await paint(); const on = await shot();
   const offCp = await set('clipoff'); await paint(); const off = await shot();
+  await set('open');       await paint(); const open = await shot();
+  await set('openhidden'); await paint(); const bare = await shot();
   const backCp = await set('none');   await paint(); const back = await shot();
   await set('hidden');   await paint(); const h2 = await shot();
   await set('none');
@@ -1316,6 +1319,7 @@ async function bandBleed(page, clip) {
     stable: await d(h1, h2),
     onVsHidden: await d(on, h1),
     offVsHidden: await d(off, h1),
+    openVsBare: await d(open, bare),
     backVsOn: await d(back, on),
   };
 }
@@ -1358,10 +1362,14 @@ R.group('── 8 · [data-orb] tracks #hm-orb through a scroll, at every width 
       'Home is not tall enough here to scroll the depth asked for, so the assertions below would compare ' +
       'two identical positions and pass without measuring anything.');
 
+    R.ok(at0.band.ok, `${name}: precondition — the header and the orb are both there to be measured`);
+
     const rest = at0.orbTop - at0.boxTop;
     const restH = at0.orbH;
 
-    for (const d of DEPTHS.filter((x) => x <= at0.max)) {
+    // where the document scrolls the header covers the orb, once it is under it: its middle, so that it draws there
+    const under = at0.isDoc && at0.band.ok ? [Math.round(at0.orbTop + at0.orbH / 2 - at0.band.bar.h / 2)] : [], covered = [];
+    for (const d of [...DEPTHS, ...under].filter((x) => x <= at0.max)) {
       await page.evaluate((y) => { window.__orbProbe.resolve().scrollTop = y; }, d);
       await settleFrames(page, 3);
       const s = await page.evaluate(() => window.__orbProbe.snap());
@@ -1405,7 +1413,8 @@ R.group('── 8 · [data-orb] tracks #hm-orb through a scroll, at every width 
          pixel comparison runs wherever the orb actually paints into the band,
          and the widths that emit no clip assert that positively rather than
          skipping. Where the pixel comparison cannot run, the skip carries the
-         measurement that made it unavailable. */
+         measurement that made it unavailable. Where no clip is emitted the
+         header stays at the top of the window and is what covers the orb. */
       const g = s.geo, bd = s.band;
       const cell = `${name} @${d}px`;
 
@@ -1462,21 +1471,21 @@ R.group('── 8 · [data-orb] tracks #hm-orb through a scroll, at every width 
         const bb = bd.clip ? await bandBleed(page, bd.clip) : null;
 
         if (!bb) {
-          R.skip(`${cell}: topbar band pixels`,
+          R.skip(`${cell}: header band pixels`,
             'the orb\'s columns and the bar\'s band do not intersect the viewport in both axes at this depth, so ' +
             'there is no rectangle to capture. The arithmetic invariant above DID run at this cell.');
         } else if (!bb.stable.same) {
-          R.skip(`${cell}: topbar band pixels`,
+          R.skip(`${cell}: header band pixels`,
             `the page did not hold still across the measurement window — the two orb-hidden captures, taken first ` +
             `and last, differ by ${bb.stable.diff} of ${bb.stable.total} pixels (${bb.stable.dims}). Every ` +
             'comparison here is an equality between captures, so an unfrozen repaint would make "identical" and ' +
             `"different" both unreadable. freeze() ${bb.froze ? 'reported installed' : 'REFUSED — already frozen'}. ` +
             'Reported rather than passed: a noisy window is not evidence either way.');
         } else if (bb.offVsHidden.diff === 0) {
-          R.skip(`${cell}: topbar band pixels`,
+          R.skip(`${cell}: header band pixels`,
             `the orb paints nothing into this band even with the clip forced OFF — ${bb.offVsHidden.diff} of ` +
             `${bb.offVsHidden.total} pixels differ from the orb-hidden capture, against ${bd.overlap}px of ` +
-            `geometric overlap between .topbar (y ${bd.bar.y.toFixed(1)}..${(bd.bar.y + bd.bar.h).toFixed(1)}) and ` +
+            `geometric overlap between the header (y ${bd.bar.y.toFixed(1)}..${(bd.bar.y + bd.bar.h).toFixed(1)}) and ` +
             `the orb's unclipped box (bottom ${(bd.orb.y + bd.orb.h).toFixed(1)}). ` +
             (bd.overlap > 0
               ? 'The overlap is the BOX, and the box is not the globe: the orb is a circle inside a square, so its ' +
@@ -1488,13 +1497,12 @@ R.group('── 8 · [data-orb] tracks #hm-orb through a scroll, at every width 
         } else {
           const clean = bb.onVsHidden.diff === 0;
           R.ok(clean,
-            `${cell}: the topbar band is CLEAN — with the clip shipped it is pixel-identical to the same band ` +
+            `${cell}: the header band is CLEAN — with the clip shipped it is pixel-identical to the same band ` +
             `with the orb removed entirely (${bb.onVsHidden.diff} of ${bb.onVsHidden.total} pixels differ, ` +
             `${bb.onVsHidden.dims})`,
             clean ? '' :
               `${bb.onVsHidden.diff} of ${bb.onVsHidden.total} pixels inside the nav band differ from the ` +
-              'orb-hidden capture, so the globe is painting there. .topbar is background: rgba(0,0,0,0) with no ' +
-              'backdrop filter — fully transparent, not translucent — so this reads straight through the nav. The ' +
+              'orb-hidden capture, so the globe is painting there. At the top of a page the header has no ground of its own, so this reads straight through it. The ' +
               'clip in Orb.tsx:820-826 is the only thing that removes it.');
 
           const bleeds = bb.offVsHidden.diff > 0 && bb.offCp === 'none';
@@ -1526,24 +1534,29 @@ R.group('── 8 · [data-orb] tracks #hm-orb through a scroll, at every width 
         }
       } else if (g) {
         /* ── C · the <=768 positive assertion ────────────────────────────
-           Not a skip. styles.css:2075-2077 gives .main `overflow: visible`, so
+           Not a skip. The stylesheet gives .main `overflow: visible` there, so
            the walk finds nothing, `clip` is null and Orb.tsx emits no
            clip-path property at all — the phone path is untouched BY
-           CONSTRUCTION rather than by luck. Asserting the construction is what
-           would red if that breakpoint moved; and the 0px overlap is the
-           reason the phone never needed the clip, which Orb.tsx:804-807 states
-           and nothing until now checked. */
-        const off = g.clipPath === 'none' && !g.has && bd.overlap <= 0.5;
+           CONSTRUCTION rather than by luck. The document scrolls, and the
+           header stays at its top with a ground that lets through less than a
+           quarter of what passes under it, and that blurred: how strongly the orb
+           shows there is measured in the same pixels, with the header and
+           without. An orb that lay over the header would show in full. */
+        const bb = bd.clip ? await bandBleed(page, bd.clip) : null;
+        if (bb?.stable.same && bb.openVsBare.diff > 0) covered.push(d);
+        const off = g.clipPath === 'none' && !g.has && (!bb || (bb.stable.same && bb.onVsHidden.most <= bb.openVsBare.most / 4));
         R.ok(off,
-          `${cell}: no clipping ancestor (walk → ${g.name}), so NO clip-path is emitted ("${g.clipPath}") and ` +
-          `none is needed — ${bd.overlap}px of topbar overlap, because the document scrolls and the bar goes with it`,
+          `${cell}: no clipping ancestor (walk → ${g.name}), so NO clip-path is emitted ("${g.clipPath}"), and none is needed — ` +
+          `${bb ? `the header lets ${bb.onVsHidden.most} of 255 of the orb through at the most, which is ${bb.openVsBare.most} there without it` : 'the orb is out of its columns'}`,
           off ? '' :
-            `Walk → ${g.name}, clip-path "${g.clipPath}", overlap ${bd.overlap}px. At <=768 styles.css:2075-2077 ` +
-            'gives .main `overflow: visible` and the document scrolls, so all three should hold together. A ' +
-            'clipping ancestor appearing here means that breakpoint moved; an overlap appearing here means the ' +
-            'phone layout now has the bleed the desktop one needed the clip for, and this width needs the clip too.');
+            `Walk → ${g.name}, clip-path "${g.clipPath}", overlap ${bd.overlap}px${bb ? `, still: ${bb.stable.same}` : ''}. At <=768 the ` +
+            'stylesheet gives .main `overflow: visible` and the document scrolls. A clipping ancestor appearing here means that ' +
+            'breakpoint moved; pixels appearing here mean that the header lost its ground or its place over the orb.');
       }
     }
+
+    if (at0.isDoc) R.ok(covered.length > 0, `${name}: and at ${covered.join(' and ')}px it is the header that covers the orb, which draws under it`,
+      `at none of the depths (${[...DEPTHS, ...under].join(', ')}) does the orb draw where the header is, so nothing above says what covers it`);
 
     /* ── SELF-CHECK · permanent companion, this file's established idiom ────
        Reproduces the PRODUCTION MECHANISM rather than an arbitrary
@@ -1968,7 +1981,7 @@ R.group('── 9 · the orb renders at its backing store\'s ASPECT on the live 
     'A sample where the orb is NOT on the console slot is measuring Home, and its ratio is 1.0000 for a ' +
     'reason unrelated to what this section claims.');
 
-  /* The clip added for the topbar bleed is Home-only by construction; if it
+  /* The clip added for the header bleed is Home-only by construction; if it
      ever reached the splash it would crop the console orb, so it is asserted
      here rather than left to the eye. */
   R.ok(samples.length > 0 && samples.every((s) => s.clipPath === 'none'),

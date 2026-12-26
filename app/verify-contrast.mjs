@@ -9,7 +9,7 @@
 
      §1 the list     every page that the router knows is opened, and so is all that can be opened
      §2 the pages    each address at 1,440 and at 390 px, in the three themes
-     §3 what opens   menus, the palette, panels, dialogs, sheets, notes, one after the other
+     §3 what opens   the row of another word, the map, dialogs, notes, one after the other
      §4 no data      feeds that never answered, that stopped, that are still asked; a part that fails
      §5 in motion    the simulators, at moments that a held clock goes to
      §6 cold boot    its console
@@ -73,7 +73,10 @@ const escape = async ({ page }) => { await page.keyboard.press('Escape'); await 
 const press = (sel) => async (p, i) => P.press(p, ...await spot(p, sel, i));
 const over = (sel, fx, fy) => async (p, i) => P.point(p, ...await spot(p, sel, i, fx, fy));
 const unfold = ({ page }) => page.locator('[data-mm-insp] details').evaluateAll((all) => all.forEach((d) => { d.open = true; }));
-const ASKED = [['', '.cmdk-in input'], ['pro', '.cmdk-hit'], ['zzqx', '.cmdk-empty'], ['3700123', '.cmdk-lb[data-lookup]'], ['ab'.repeat(32), '.cmdk-lb[data-lookup]']];
+/** Another word of the header than the one that the page is under. */
+const OTHER = '.n-words a:not([aria-current])';
+/** What is typed in the map, and what comes of it: all pages, some of them, more simulators than there is room for, nothing, a block and an id. */
+const ASKED = [['', '.ap-colours'], ['pro', '.ap .is-top'], ['s', '.ap-more > span:text("more simulators")'], ['zzqx', '.ap-more > span:text("Nothing here")'], ['3700123', '.ap-more > a.is-first'], ['ab'.repeat(32), '.ap-more > button.is-first']];
 
 /** The feeds as they were in April 2011: only there do events stand so close that one mark holds several. */
 const aged = async (p) => {
@@ -90,20 +93,19 @@ const aged = async (p) => {
     in how many places of the code they do so: one more may be another thing. */
 const OPENS = [
   { at: PATH.MARKETS_THESIS, list: [
-    { name: 'menu', from: { 'layout/NavTop.tsx': 2 }, w: WIDE, n: 'button.navitem', box: '#nav-dd-panel.on',
+    { name: 'row of another word', w: WIDE, n: OTHER, box: '.n-head',
       open: async (p, i) => {
-        const label = (await p.page.locator('button.navitem').nth(i).textContent()).replace(/\d+$/, '');
-        await over('button.navitem')(p, i);
-        await p.page.waitForFunction((l) => document.querySelector('#nav-dd-panel.on')?.getAttribute('aria-label') === `${l} menu`, label);
-        await over('#nav-dd-panel a')(p, -1);
+        const label = await p.page.locator(OTHER).nth(i).textContent();
+        await over(OTHER)(p, i);
+        await p.page.waitForSelector(`.n-row[aria-label="${label}"]`);
+        await over('.n-row a')(p, -1);
       },
-      close: async (p) => { await P.point(p, 700, 880); await p.page.waitForSelector('#nav-dd-panel.on', { state: 'hidden' }); } },
+      close: async (p) => { await P.point(p, 700, 880); await p.page.waitForSelector('.n-row:has([aria-current])'); } },
     { name: 'note on the cycles', from: { 'pages/monero/MarketsThesisTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
   { at: PATH.LIVE_MARKETS, list: [
-    { name: 'palette', from: { 'nav/CommandPalette.tsx': 1 }, n: ASKED.length, box: DIALOG, close: escape,
-      open: async (p, i) => { await press('button.nav-kbd')(p); await p.page.locator('.cmdk-in input').fill(ASKED[i][0]); await p.page.waitForSelector(ASKED[i][1]); } },
-    { name: 'design panel', from: { 'design/DesignPanel.tsx': 1 }, open: press('[data-testid="design-panel-trigger"]'), box: '#design-panel-popover', close: press('[data-testid="design-panel-trigger"]') },
+    { name: 'map', from: { 'layout/NavTop.tsx': 1, 'nav/AllPages.tsx': 1 }, n: ASKED.length, box: DIALOG, close: escape,
+      open: async (p, i) => { await press('button.n-all')(p); await p.page.locator('.ap-ask input').fill(ASKED[i][0]); await p.page.waitForSelector(ASKED[i][1]); } },
     { name: 'skip link', open: ({ page }) => page.locator('.skip-link').focus(), box: '.skip-link:focus', close: leave },
     { name: 'note on a candle', from: { 'pages/markets/CandleCanvas.tsx': 1 }, open: over('.cc-stage', 0.45, 0.45), box: '.cc-tip:not([hidden])', close: off },
     { name: 'note on a line', from: { 'pages/markets/charts.tsx': 4 }, n: '.mk-syncbox svg', open: over('.mk-syncbox svg', 0.62, 0.4), box: '.mk-syncbox:has(svg:hover) .mk-tip:not([hidden])', close: off },
@@ -112,10 +114,10 @@ const OPENS = [
     { name: 'note on an event', from: { 'pages/markets/annotations.tsx': 2 }, w: WIDE, n: DOT, open: over(DOT), box: '.mk-ann-tip', also: '.mk-anns:not(.mk-anns-compact) .mk-ann-badge', close: off },
   ] },
   { at: PATH.LIVE_NETWORK, list: [
-    { name: 'sheet of the tab bar', from: { 'layout/BottomTabBar.tsx': 2, 'layout/SectionSheet.tsx': 1 }, w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
     { name: 'note on a chart', from: { 'design/primitives.tsx': 2 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
-  { at: PATH.LIVE_NETWORK, list: [{ name: 'offline', open: ({ ctx }) => ctx.setOffline(true), box: '.degraded-banner' }] },
+  // the map has the themes, and nobody can fetch it once this is so
+  { at: PATH.LIVE_NETWORK, list: [{ name: 'offline', open: async (p) => { await press('button.n-all')(p); await p.page.waitForSelector(DIALOG); await escape(p); await p.ctx.setOffline(true); }, box: '.degraded-banner' }] },
   { at: PATH.LIVE_MEMPOOL, list: [
     { name: 'note on the field', from: { 'moneromempool/Field.tsx': 1 }, open: async ({ page }) => { await page.locator('[data-mm-field-open]').focus(); await page.keyboard.press('ArrowRight'); }, box: '.mm-tip:not([hidden])', close: leave },
     { name: 'block, with what is folded in it', box: '[data-mm-insp="block"]', close: press('[data-mm-insp] [data-mm-close]'),
@@ -162,10 +164,10 @@ const alone = async (browser, width, how, f) => {
   try { return await f(p); } finally { await p.ctx.close(); }
 };
 const isSim = (a) => a.startsWith(`${PATH.LEARN_SIM}?`), pathOf = (a) => a.split('?')[0];
-/** What the page itself says, each text with the class it has. */
+/** What the page itself says, each text with the class it has. The foot is the site's: it has the time, and how the feeds are. */
 const said = (p) => p.page.evaluate(() => {
   const out = new Set(), walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\S/.test(n.data) && n.parentElement.getClientRects().length) out.add(`${n.parentElement.getAttribute('class')} ${n.data.trim()}`);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\S/.test(n.data) && !n.parentElement.closest('.n-foot') && n.parentElement.getClientRects().length) out.add(`${n.parentElement.getAttribute('class')} ${n.data.trim()}`);
   return [...out];
 });
 
@@ -368,6 +370,7 @@ const PLANTED = [
   ['in a box that scrolls, and that one in another', '<div style="width: 200px; overflow: auto"><div style="width: 200px; margin-left: 900px; overflow: auto; white-space: nowrap"><span style="margin-left: 900px; color: #777">', 12, 4.48, 'faint'],
   ['far down in a box that scrolls, on the ground of the one around it', '<div style="padding-bottom: 200px"><div style="height: 40px; background: #000"><div style="height: 40px; overflow: auto"><p style="margin-top: 99px; color: #777">', 12, 4.69],
   ['under what sticks to the window, in its place', '<div style="position: sticky; top: 0; z-index: 9; height: 60px; margin-bottom: -60px; background: #000"></div><p style="color: #777">', 12, 4.48, 'faint'],
+  ['far down in a box that scrolls and ends where the window does', '<div style="position: fixed; inset: 200px 0 0; overflow: auto; background: #fff"><p style="margin-top: 999px; color: #777">', 12, 4.48, 'faint', true],
   ['beside what is folded away, in what a reader has opened', '<details><summary>TEXT</summary><p>FOLDED', 12, 21, '', true],
 ];
 const wrong = (t) => [P.small(t) && 'small', P.faint(t) && 'faint', t.odd, t.ratio === null && 'not measured'].filter(Boolean).join(' and ');
@@ -394,6 +397,7 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
     style.textContent = '.planted-mark::before { content: "TEXT"; font-size: 11px } .planted-hint::placeholder { color: #999; opacity: 1 } .planted-item::marker { content: "TEXT"; font-size: 11px } .planted-gone::before { content: "HIDDEN"; display: none } @media (prefers-reduced-motion: no-preference) { .planted-blink { animation: planted 1s infinite } } @keyframes planted { 50% { opacity: .5 } }';
     const all = document.querySelector('main').appendChild(document.createElement('div'));
     all.id = 'planted';
+    all.style.position = 'relative'; // what is planted for screen readers hangs from here, and not from the box around the page, which could then be scrolled
     for (const [name, html] of list) {
       const own = all.appendChild(document.createElement('div'));
       own.style.cssText = on;
@@ -444,8 +448,8 @@ job(3, 'the flip on a phone', async (browser) => {
     return { theme: de.dataset.theme, ground: token('--surface-ground'), ink: token('--ink-60'), solid: cx.getImageData(0, 0, 1, 1).data[3] === 255 };
   });
   const before = await sample();
-  await page.click('[data-testid="design-panel-trigger"]');
-  await page.getByTestId('theme-toggle').getByText(/indigo/i).click();
+  await page.click('button.n-all');
+  await page.locator('.ap-colours label', { hasText: 'Indigo' }).click();
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   kept.flip = { before, after: await sample() };
   await page.context().close();
@@ -502,7 +506,7 @@ const other = [...new Set([...Object.keys(places), ...Object.keys(named)])].filt
 R.ok(!none.length, `every page that App.tsx knows is opened, by ${ALL.length} addresses`, some(none));
 R.ok(P.unopened(ALL.filter((a) => a !== PATH.ABOUT_TERMS)).join() === PATH.ABOUT_TERMS, 'and one that is on no list would be named here');
 R.ok(Object.keys(places).length >= 10 && !other.length, `each of the ${Object.values(places).reduce((a, b) => a + b)} places in ${Object.keys(places).length} files that open something is known to §3`, some(other));
-R.ok(kept.themes?.toSorted().join() === P.THEMES.toSorted().join(), `the design panel offers the themes that are looked at: ${P.THEMES.join(', ')}`, `it offers ${kept.themes?.join(', ')}`);
+R.ok(kept.themes?.toSorted().join() === P.THEMES.toSorted().join(), `the map offers the themes that are looked at: ${P.THEMES.join(', ')}`, `it offers ${kept.themes?.join(', ')}`);
 R.ok(!P.UNANSWERED.size, 'every feed that a page asks has an answer made for it', some([...P.UNANSWERED]));
 const filled = code.filter(([, text]) => /text-fill-color|textFillColor/i.test(text)).map(([f]) => f);
 R.ok(!filled.length, 'no text has a fill of its own: its ink is read from `color`', some(filled));
@@ -514,7 +518,7 @@ for (const width of P.WIDTHS) for (const theme of P.THEMES) {
   R.info(`${String(width).padStart(4)} px ${theme.padEnd(8)} · ${t.length} texts · under 12 px ${share(t.filter(P.small).length, t.length)} · too faint ${share(t.filter(P.faint).length, t.length)}`);
 }
 judge('pages', 13_000, 12_400);
-// a page that has gone empty still has the menu and the foot, as the one that is not there
+// a page that has gone empty still has the header and the foot, as the one that is not there
 const pages = rows.filter((r) => r.part === 'pages'), bare = (r) => pages.find((b) => b.at === P.NOWHERE && b.width === r.width && b.theme === r.theme)?.texts.length ?? Infinity;
 const thin = pages.filter((r) => r.at !== P.NOWHERE && r.texts.length < bare(r) + 10).map((r) => `${r.width} ${r.theme} ${r.at}: ${r.texts.length} texts, and there ${bare(r)}`);
 const less = ALL.map((at) => [at, pages.filter((r) => r.at === at).length]).filter(([, n]) => n !== 6).map(([at, n]) => `${at}: ${n} looks`);

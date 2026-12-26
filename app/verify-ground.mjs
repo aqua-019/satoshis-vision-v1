@@ -147,9 +147,9 @@ async function occludes(page, selector) {
   //   1. page.screenshot({clip}) only captures the viewport, and a .proto-panel
   //      is 729px tall starting at y=405 — it runs 234px off the bottom, and
   //      Playwright throws "clipped area is outside the resulting image".
-  //   2. .footer-tele overlaps the bottom of that box, and the footer is
-  //      TRANSPARENT on purpose — it is chrome in the margin, exactly where the
-  //      aurora is supposed to show. Including it made every simulator panel
+  //   2. what stays at the foot of the window overlaps the bottom of that box:
+  //      today the bar with the words, which a phone has and which lets what is
+  //      behind it shine through. Including it makes every simulator panel
   //      "fail" on pixels that were never the panel's.
   //
   // So walk the bottom edge up until the surface is actually the thing on top.

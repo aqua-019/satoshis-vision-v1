@@ -1028,7 +1028,8 @@ section('§12 · confirmations that nobody knows — an em-dash in the lane and 
 /* ══ §13 · the reads ══════════════════════════════════════════════════════ */
 const MINUTES_READ = '/api/feeds?src=poolrecord&res=1m', PAGE_READS = ['/api/coingecko', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', MINUTES_READ, '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip'];
 const HOURS_READ = '/api/feeds?src=chainrecord';
-const show = (page, cell) => page.$eval(cell, (e) => e.scrollIntoView({ block: 'center' }));
+/** In the middle of the window, and not of what the header and the bar leave of it: how near the next cell is does not depend on them. */
+const show = (page, cell) => middle(page, cell);
 /** Back to the first row, far above the cells. */
 const top = (page) => page.$eval('.mm-hd', (e) => e.scrollIntoView({ block: 'end' }));
 /** Time enough for the page to look whether a read is due, which it does every half second here. */

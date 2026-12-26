@@ -135,60 +135,27 @@ try {
     `the not-found renders no artboard while a real id does (${nfCanvas} vs ${okCanvas} canvases)`);
 
   // ══ §4 · the hollow anchors are gone from the RENDERED nav ═════════════
-  /* verify-ia §7c asserts this over the exported IA object. This asserts it
-   * over what a reader can actually click, which is a different subject: a
-   * nav that renders a link the IA does not contain is invisible to §7c.
+  /* What a reader can press in the header, on the page itself: each word is
+   * pointed at, and its row is read.
    *
    * -11 folded Outlook into /future as a real `<section id="outlook">`, so a
-   * `/future#<id>` nav link is hollow only when /future has no element with
-   * that id — verified against the live ids collected from /future once here,
+   * `/future#<id>` link is hollow only when /future has no element with that
+   * id — verified against the live ids collected from /future once here,
    * paired with a `/future#nope` planted control. */
   R.group('§4 · no rendered nav link is a hollow /future# fragment (every /future#<id> resolves on /future)');
 
-  /* THE DROPDOWN MUST BE OPENED, AND EVERY SECTION'S, and the first run of
-   * this section is why. Read off a freshly-loaded page the sweep found 55
-   * anchors and ZERO protocol links — the panel only renders the section
-   * currently open, so the absence assertion below was passing against a page
-   * that contained no nav leaves at all. The paired positive control is what
-   * caught it, which is the entire reason it is here.
-   *
-   * Sweeping only the Future column would be the same mistake one level in: a
-   * hollow anchor that reappeared in any OTHER column would go unseen. So all
-   * six open in turn and the hrefs accumulate. Hover, never click — the
-   * section button's onClick NAVIGATES. */
   await page.goto(`${BASE}/future`, { waitUntil: 'networkidle' });
   const futureIds = new Set(await page.evaluate(() =>
     [...document.querySelectorAll('[id]')].map((el) => el.id).filter(Boolean)));
   R.ok(futureIds.size > 0, `collected ${futureIds.size} element id(s) on /future (floor: empty set would misclassify every fragment)`);
-  const navShape = await page.evaluate(() => ({
-    direct: [...document.querySelectorAll('nav.nav-main a.navitem')].map((a) => a.textContent.trim()),
-    menus: [...document.querySelectorAll('nav.nav-main button.navitem')].map((b) => b.textContent.trim()),
-  }));
-  const sectionKeys = navShape.menus;
-  R.ok(navShape.direct.length === 1 && sectionKeys.length === 4,
-    `5 top-level nav items (1 direct: ${navShape.direct.join(', ')}; ${sectionKeys.length} dropdown sections to open: ${sectionKeys.join(', ')})`);
-
-  const navHrefs = [];
-  for (let i = 0; i < sectionKeys.length; i++) {
-    await page.locator('button.navitem').nth(i).hover();
-    /* WAIT ON *THIS* BUTTON, not on "some panel is open". The first version
-       waited for `[aria-expanded="true"].length === 1` plus a non-empty panel
-       — both already true of the PREVIOUS section, so the read raced the
-       switch: 108 anchors accumulated where six sections hold 67, the Future
-       column was missed entirely, and the positive control below read 0. The
-       p4·03 click-and-read race, in a hover. */
-    await page.waitForFunction(
-      (idx) => {
-        const btns = [...document.querySelectorAll('button.navitem')];
-        return btns[idx]?.getAttribute('aria-expanded') === 'true' &&
-               document.querySelectorAll('#nav-dd-panel a[href]').length > 0;
-      },
-      i, { timeout: 5000 },
-    ).catch(() => {});
-    navHrefs.push(...await page.evaluate(() =>
-      [...document.querySelectorAll('#nav-dd-panel a[href]')].map((a) => a.getAttribute('href'))));
+  const words = await page.$$eval('.n-words a', (all) => all.map((a) => a.textContent)), navHrefs = [];
+  for (const name of words) {
+    await page.hover(`.n-words a:text-is("${name}")`);
+    await page.waitForSelector(`.n-row[aria-label="${name}"]`, { timeout: 5000 }).catch(() => {});
+    navHrefs.push(...await page.$$eval('.n-row a', (all) => all.map((a) => a.getAttribute('href'))));
   }
-  R.ok(navHrefs.length > 0, `${navHrefs.length} rendered dropdown anchors across ${sectionKeys.length} sections (floor: a closed nav would pass vacuously)`);
+  R.ok(words.length === 5 && navHrefs.length > 20 && new Set(navHrefs).size === navHrefs.length,
+    `each of the five words shows a row of its own (${words.join(', ')}; ${navHrefs.length} names, ${new Set(navHrefs).size} addresses)`);
   const findHollowFutureAnchors = (hrefs, idSet) => hrefs.filter((h) => {
     if (!h || !h.includes('/future#')) return false;
     const frag = h.split('#')[1] || '';
@@ -204,8 +171,8 @@ try {
   R.ok(ctrlHollow.length === 1 && ctrlHollow[0] === '/future#nope',
     `CONTROL · injected /future#nope (id absent on /future) goes RED through the same hollow-anchor check (got: ${ctrlHollow.join(', ') || 'none'})`);
   const protoHrefs = navHrefs.filter((h) => h && h.includes('/future/protocol?p='));
-  R.ok(protoHrefs.length >= IDS.length,
-    `the protocol destinations render as real anchors (${protoHrefs.length} found) — the positive half, so the absence above cannot pass on a page with no links at all`);
+  R.ok(protoHrefs.length === IDS.length,
+    `each protocol has its name in a row (${protoHrefs.length} of ${IDS.length}) — the positive half, so the absence above cannot pass on a page with no links at all`);
 
   // ══ §5 · the peers relocation, in BOTH layers ══════════════════════════
   R.group('§5 · /about/peers -> /operate/peers is redirected server-side AND client-side');

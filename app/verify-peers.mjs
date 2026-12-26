@@ -220,7 +220,8 @@ try {
 
   // §4: Five apps rendered by name
   const appNames = ['Superbrain', 'SuperPay', 'MoneroSpace', 'Superstress', 'SuperAtomic'];
-  const bodyText = await page.content();
+  // the page itself and the open brief: the site's own list of pages names one of them on every page
+  const bodyText = await page.locator('.page-shell, [role="dialog"]').evaluateAll((all) => all.map((e) => e.innerHTML).join(''));
 
   appNames.forEach(name => {
     R.ok(bodyText.includes(name),
@@ -397,9 +398,9 @@ try {
 
   /* Non-vacuity: a page that failed to render returns zero findings, which is
    * indistinguishable from a clean pass. This is the guard §7 never had. */
-  const rootNodes = await page.evaluate(() => document.querySelectorAll('#root *').length);
+  const rootNodes = await page.evaluate(() => document.querySelectorAll('.page-shell *').length);
   R.ok(rootNodes > 80,
-    `§7 · the 390px sweep had a rendered page to measure (${rootNodes} elements under #root)`,
+    `§7 · the 390px sweep had a rendered page to measure (${rootNodes} elements in the page itself)`,
     'a low count means the floor result above was measured against a blank page');
 
   // §8: Reduced motion — cards render, zero animations

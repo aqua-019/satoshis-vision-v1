@@ -137,7 +137,7 @@ group('chromePhase');
   ok(chromePhase(mk({ network: down, blocks: down }), CHAIN_CHROME_KEYS) === 'stale',
      'chain pair down after a good start → stale');
   ok(chromePhase(mk({ network: never, market: up }), CHAIN_MARKET_CHROME_KEYS) === 'live',
-     'NavTop: price landing is enough to stop saying CONNECTING, as before');
+     'the foot and the home hero: price landing is enough to stop saying CONNECTING, as before');
 
   // It must NOT be a worst-wins roll-up — that would be a louder rule than ships today.
   ok(chromePhase(mk({ network: up, mempool: down }), CHAIN_CHROME_KEYS) !== 'stale',

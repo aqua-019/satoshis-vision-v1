@@ -125,6 +125,7 @@ const stripCssComments = (src) =>
 
 // v6.1.8 cold boot: navigates to `/` four times (:141 :199 :259 :319).
 import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { NAV_IA } from './src/nav/ia.ts';
 
 let b, engine = 'chromium';
 try {
@@ -231,11 +232,14 @@ await coldBootOffBrowser(b);
   });
   ok(!fallbackShown, 'B1: the boot fallback stays hidden — prerendered content is the better answer');
 
-  const hrefs = await p.evaluate(() =>
-    [...document.querySelectorAll('#root a')].map((a) => { try { return new URL(a.href).pathname; } catch { return ''; } }));
-  for (const route of ['/live/mempool', '/live/markets', '/live/network']) {
-    ok(hrefs.includes(route), `B1: ${route} is still a real anchor with the bundle dead`);
-  }
+  // The words of the bar are links, and so is each name in the row of the page that a word leads to
+  const shown = (row) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((a) => a.checkVisibility()).map((a) => a.getAttribute('href')).join(' '), row);
+  const words = await shown('.n-bar a');
+  ok(words === NAV_IA.map((s) => s.path).join(' '), `B1: the five words are still real anchors with the bundle dead (${words})`);
+  await p.click(`.n-bar a[href="${NAV_IA[0].path}"]`);
+  await p.waitForURL(base + NAV_IA[0].path);
+  const names = await shown('.n-row a');
+  ok(names === NAV_IA[0].cols.flatMap((c) => c.items).map((x) => x.p).join(' '), `B1: and one leads to its page, where the row has the others (${names})`);
   await ctx.close();
 }
 
@@ -263,9 +267,9 @@ await coldBootOffBrowser(b);
   const rootText = await p.evaluate(() => document.getElementById('root')?.innerText ?? '');
   ok(rootText.trim().length > 300 && rootText.includes('MoneroMempool'), `B2: it degrades to the readable static mempool page, not to Home or a blank page (${rootText.trim().length} chars)`);
 
-  const hrefs = await p.evaluate(() =>
-    [...document.querySelectorAll('#root a')].map((a) => { try { return new URL(a.href).pathname; } catch { return ''; } }));
-  ok(hrefs.includes('/learn'), 'B2: the nav still works from an un-prerenderable deep link');
+  await p.click('.n-bar a:text-is("Learn")');
+  await p.waitForURL(`${base}${NAV_IA[1].path}`);
+  ok(await p.evaluate(() => document.querySelector('.n-row [aria-current="page"]')?.textContent) === NAV_IA[1].cols[0].items[0].l, 'B2: the bar still leads on from an un-prerenderable deep link');
   await ctx.close();
 }
 
@@ -429,10 +433,12 @@ await coldBootOffBrowser(b);
 
   const res = await p.evaluate(() => ({
     text: document.body.innerText,
+    // the page's own heading: its name stands in the header, whatever became of the page
+    title: document.querySelector('main #page-title')?.textContent ?? '',
     guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
   }));
   const via = docLoads === 1 ? 'retry' : 'reload';
-  ok(!/failed to load/i.test(res.text) && /simulator/i.test(res.text),
+  ok(!/failed to load/i.test(res.text) && /^Simulate · /.test(res.title),
     `C2: transient SimulatePage chunk drop recovers via ${via} without falling back`);
   ok(simHits >= 2 && docLoads >= 1 && docLoads <= 2 && res.guard === null,
     `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${simHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);

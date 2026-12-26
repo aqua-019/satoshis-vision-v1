@@ -418,17 +418,17 @@ R.group('§4 · the fifteen sections render, in the shipped order');
   // about privacy and then leaks. There is exactly one outbound scheme here
   // and it is mailto:, which issues no request until a reader clicks it.
   const anchors = await p.evaluate(() => {
-    const main = document.querySelector('main');
-    const all = main ? [...main.querySelectorAll('a[href]')] : [];
+    // the page itself, without the door to the next one and the foot, which stand in <main> too
+    const all = [...document.querySelectorAll('main > .page-shell a[href]')];
     return {
       total: all.length,
       offOrigin: all.map((a) => a.href).filter((h) => h.startsWith('http') && !h.startsWith(location.origin)),
     };
   });
-  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a <main>
+  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a page
   // that renders no anchors at all, or by a selector that found nothing.
   R.ok(anchors.total >= 2,
-    `4 · <main> carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
+    `4 · the page carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
   R.ok(anchors.offOrigin.length === 0,
     `4 · and NONE of them leaves this origin (${anchors.offOrigin.length})`,
     anchors.offOrigin.join(', '));

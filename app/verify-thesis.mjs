@@ -299,11 +299,8 @@ try {
      structurally cannot exceed the viewport and would report a clean zero over
      a page hanging off the edge (p4·02's recorded finding).
      An element inside a HORIZONTAL SCROLLER is exempt and that is not a
-     loophole: `.tabstrip` is `overflow-x: auto` and genuinely scrollable
-     (scrollWidth 880 against clientWidth 334 at 390), so its later tabs sit
-     past the viewport BY DESIGN — the same swipe-the-columns pattern
-     styles.css grants `.table-scroll`. Four of them already did so with seven
-     tabs; this release adds a fifth. */
+     loophole: it is the swipe-the-columns pattern that styles.css grants
+     `.table-scroll`. */
   for (const [w, h] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);
@@ -315,9 +312,11 @@ try {
         }
         return false;
       };
+      // The first question about a part that is skipped (`content-visibility`, the door's) gets the last width's answer in Chromium 148.
+      const right = (el) => { el.getBoundingClientRect(); return el.getBoundingClientRect().right; };
       return [...document.querySelectorAll('main.main *')]
-        .filter((el) => el.getBoundingClientRect().right > vw + 0.5 && !scrolls(el))
-        .map((el) => `${Math.round(el.getBoundingClientRect().right)}px <${el.tagName.toLowerCase()} class="${el.className}">`);
+        .filter((el) => right(el) > vw + 0.5 && !scrolls(el))
+        .map((el) => `${Math.round(right(el))}px <${el.tagName.toLowerCase()} class="${el.className}">`);
     }, w);
     ok(over.length === 0,
        `§4c·${w} nothing outside a horizontal scroller extends past the viewport${over.length ? ` — ${over.length}: ` + over.slice(0, 4).join(' | ') : ''}`);

@@ -260,7 +260,7 @@ const BUDGETS = {
   // checks its slack. The evidence for 96,000 is the ~10% rule applied to a
   // measurement, plus the irreducibility check above. That is all it needs.
   eagerJsGz: 96_000,
-  // One render-blocking stylesheet. All five sheets are imported from
+  // One render-blocking stylesheet. All sheets of the site are imported from
   // main.tsx:26-30 (254,399 bytes of SOURCE) and Vite minifies them to one
   // file: measured 85,218 raw / 17,168 gzip. Budgeted because it blocks the
   // first paint and nothing has ever measured it.

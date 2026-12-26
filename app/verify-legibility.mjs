@@ -393,7 +393,7 @@ for (const [label, src, path] of [
         // after the :root scope is a COMPONENT OVERRIDE and must live in
         // `components` — because layer order beats specificity, and `theme` is
         // declared BEFORE `components`. A component override left in `theme`
-        // loses to styles.css's base `.topbar`/`.panel`/`.mblock` rules however
+        // loses to styles.css's base `.panel`/`.mblock` rules however
         // specific it is, and does nothing at all. That regressed once during
         // the v6.1.2 layer retrofit and no other assertion in this repo noticed:
         // they all check selector SHAPE, none check which declaration won.

@@ -11,6 +11,7 @@ import { existsSync, readdirSync } from 'node:fs';
 // cannot leave a filter here pointing at a path that no longer exists — which
 // is exactly how SIM_ROUTES silently became [] (see its comment below).
 import { R } from './scripts/routes.mjs';
+import { PAGES, wordOf } from './src/nav/ia.ts';
 // The /api/status fixture, re-exported so all 25+ e2e gates that import it
 // keep working, but imported from verify-fixtures.mjs so that api/verify-status.mjs
 // can load it without pulling in playwright (which would break the build job's
@@ -515,6 +516,22 @@ export async function openMap(page) {
   const map = page.getByRole('dialog', { name: 'All pages' });
   await map.waitFor();
   return map;
+}
+
+/** Goes to a page as a reader does: its word is pointed at, or pressed in the phone's bar, and then its name in the row. The mark leads Home. */
+export async function goByNav(page, path) {
+  if (path === R.HOME) return page.click('.n-mark');
+  const word = wordOf(PAGES.find((x) => x.p === path)), row = page.locator(`.n-row[aria-label="${word.label}"]`);
+  const wide = page.viewportSize().width > 900, name = `a[href="${word.path}"]`;
+  for (let left = 4; ; left--) {
+    if (!(await row.count())) {
+      await (wide ? page.hover(`.n-words ${name}`) : page.click(`.n-bar ${name}`));
+      if (!wide && word.path === path) return;
+    }
+    // a page that has only just come has its own row, whatever was pointed at before: then once more
+    try { return await row.locator(`a[href="${path}"]`).click({ timeout: left ? 3000 : 30_000 }); } catch (e) { if (!left) throw e; }
+    if (wide) await page.mouse.move(700, 600);
+  }
 }
 
 export { makeReporter } from './verify-reporter.mjs';

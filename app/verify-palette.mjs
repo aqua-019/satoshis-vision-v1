@@ -32,7 +32,7 @@ const part = (title, on, path, look) => async () => {
   return () => say.forEach((f) => f());
 };
 /** The foot shows the time once React has taken the page over, and the site listens for its keys from then on. */
-const alive = (page) => page.waitForFunction(() => /UTC \d\d:\d\d/.test(document.querySelector('footer, .footer-tele')?.textContent), null, { timeout: 20000 });
+const alive = (page) => page.waitForFunction(() => /UTC \d\d:\d\d/.test(document.querySelector('footer')?.textContent), null, { timeout: 20000 });
 
 const button = (page) => page.getByRole('button', { name: /^All pages/ });
 const map = (page) => page.getByRole('dialog', { name: 'All pages' });

@@ -288,14 +288,14 @@ R.info(`engine: ${engine}`);
   await ctx.close();
 }
 
-/* ── §5 · the topbar label, the other half of the defect ──────────────── */
+/* ── §5 · the release in the foot, the other half of the defect ────────── */
 {
   const { ctx, page } = await load(browser, { items: PULLS });
   const label = await page.evaluate(() => {
-    const a = [...document.querySelectorAll('a.kicker')].find((x) => /\/about\/sources#release-notes$/.test(x.getAttribute('href') || ''));
+    const a = document.querySelector('.n-foot > a[href="/about/sources#release-notes"]');
     return a ? { text: a.textContent.trim(), href: a.getAttribute('href') } : null;
   });
-  R.ok(label !== null, '§5 · the topbar version label renders and links to #release-notes');
+  R.ok(label !== null, '§5 · the version stands in the foot and links to #release-notes');
   R.ok(label !== null && /^v\d+ · r\d+$/.test(label.text),
     `§5 · the label is release-numbered (v<n> · r<n>), not a stale semver or PR number (got "${label?.text}")`);
   // The two-stale-versions defect was that these two surfaces disagreed. Assert
@@ -440,8 +440,8 @@ R.info(`engine: ${engine}`);
      ledger lands", which is a proxy for CLS and was chosen because a fixed
      height had been adopted on an UNMEASURED claim that a growing box "would
      shift every element below it". Measured, CLS is 0.00000 whether the box is
-     fixed or capped — `#release-notes` is the last content on the page and the
-     only thing after it is the fixed-position footer, which cannot shift. So
+     fixed or capped — `#release-notes` is the last content on the page, and
+     the door and the foot after it are out of the window. So
      the proxy was pinning a property that bought nothing while costing ~374px
      of dead space in the two degraded states.
      This asserts the thing actually cared about: the ledger arriving causes no

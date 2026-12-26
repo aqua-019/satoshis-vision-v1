@@ -288,6 +288,11 @@ export async function open(w, { qs = '', width = 1440, height = 900, reduce = fa
     const now = performance.now.bind(performance), f = window.fetch;
     window.__now = now;
     window.__nextFrame = window.requestAnimationFrame.bind(window);
+    // what the site leaves of the window, from here to there: its header stands over the page, with its row until that has rolled up, and so does the phone's bar
+    window.__clear = () => {
+      const show = [...document.querySelectorAll('.n-top, .n-row')].filter((e) => e.checkVisibility({ visibilityProperty: true })), bar = document.querySelector('.n-bar').getBoundingClientRect();
+      return [Math.max(...show.map((e) => e.getBoundingClientRect().bottom)), bar.height ? bar.top : innerHeight];
+    };
     window.__rq = [];
     window.fetch = (...a) => { const u = new URL(a[0]?.url ?? a[0], location.href); window.__rq.push([u.pathname + u.search, now(), a[1]?.cache ?? null]); return f(...a); };
     // who takes the frames of the clock that the site shares, and how many a second each asks for

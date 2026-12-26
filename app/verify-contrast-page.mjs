@@ -27,7 +27,8 @@ import { inflate } from 'node:zlib';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { H, T0, coinbaseOf, handler, id, poolTx, txIn, world } from './verify-mm-page.mjs';
 import { R, ROUTES } from './scripts/routes.mjs';
-import { IA } from './src/nav/ia.ts';
+import { PAGES } from './src/nav/ia.ts';
+import { SIMULATORS } from './src/nav/simulators.ts';
 
 /* ── the addresses ─────────────────────────────────────────────────────── */
 
@@ -35,11 +36,11 @@ import { IA } from './src/nav/ia.ts';
 export const NOWHERE = '/no-such-page';
 /** The page of a transaction: of one in the pool, one in a block, a block's own, and one that nobody knows. */
 export const TXS = [id(1), id(0x777), coinbaseOf(H - 1), 'f'.repeat(64)].map((x) => `${R.LIVE_MEMPOOL}/tx/${x}`);
-/** Every address of the site, from the lists that the site itself is made from: the routes, and what the menu
-    leads to, which has each tab, simulator and protocol page. One transaction, and three addresses that lead nowhere. */
+/** Every address of the site, from the lists that the site itself is made from: the routes, the pages of the
+    navigation, each chapter and protocol among them, and the simulators, which the map finds. Journey's second address, one
+    transaction, and three addresses that lead nowhere. */
 export function addresses() {
-  const menu = IA.flatMap((s) => s.cols.flatMap((c) => c.items.map((i) => i.p)));
-  return [...new Set([...ROUTES, ...menu.map((p) => p.split('#')[0]), TXS[0], `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
+  return [...new Set([...ROUTES, ...PAGES.map((x) => x.p), ...SIMULATORS.map((x) => `${R.LEARN_SIM}?p=${x.id}`), `${R.LEARN}/journey`, TXS[0], `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
 }
 
 /** The paths of App.tsx's own table that none of the addresses opens: a page may be in the router and in no list. */
@@ -333,7 +334,7 @@ export const IN_PAGE = () => {
     let cutter;
     for (const r of rects) {
       if (r.width < 1 || r.height < 1) continue;
-      let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = Math.min(r.right, wide), b = Math.min(r.bottom, high);
+      let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = r.right, b = r.bottom;
       for (let i = a.clips.length - 1; i >= 0; i--) {
         const c = a.clips[i];
         if (c.gone || c.wiped) return { boxes: [], by: [], gone: c.gone, cutter: c.el };
@@ -343,6 +344,8 @@ export const IN_PAGE = () => {
         if (ri - l < 1.5 || b - t < 1.5) cutter ??= c.el;
         if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by.add(c.el);
       }
+      // the end of the page comes last: a box may scroll and yet end there
+      ri = Math.min(ri, wide); b = Math.min(b, high);
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
     return { boxes, by: [...by].filter((e) => !lost(e)), cutter };
@@ -513,7 +516,7 @@ export const IN_PAGE = () => {
       if (through.has(e) || moved.some((o) => e.contains(o)) || !shown([e.getBoundingClientRect()], about(e.parentElement)).boxes.length) continue;
       const cs = getComputedStyle(e), room = (o, all, own) => (/auto|scroll/.test(o) ? all - own : 0);
       const [x, y] = spot.get(e) ?? [0, 0], wide = room(cs.overflowX, e.scrollWidth, e.clientWidth), high = room(cs.overflowY, e.scrollHeight, e.clientHeight);
-      const next = x < wide - 1 ? [Math.min(wide, x + e.clientWidth - 24), y] : y < high - 1 ? [0, Math.min(high, y + e.clientHeight - 40)] : null;
+      const next = x < wide - 1 ? [Math.min(wide, x + e.clientWidth - 24), y] : y < high - 1 ? [0, Math.min(high, y + Math.max(e.clientHeight - 40, 16))] : null;
       if (!next) { through.add(e); continue; }
       moved.push(e);
       spot.set(e, next);
@@ -603,21 +606,18 @@ export const IN_PAGE = () => {
     // a click has been answered by then
     queueMicrotask(look);
   });
-  /** Another theme on the open page, by the control that a reader has for it. `stay`: that panel is left open. */
-  w.theme = async (name, stay) => {
-    const de = document.documentElement;
-    const button = document.querySelector('[data-testid="design-panel-trigger"]');
+  /** Another theme on the open page, by the control that a reader has for it: the colours at the foot of the map. */
+  w.theme = async (name) => {
+    const de = document.documentElement, map = () => document.querySelector('.ap');
     if ((de.dataset.theme ?? 'classic') === name) return name;
-    if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    const says = (l) => l.textContent.trim().toLowerCase(), all = () => [...document.querySelectorAll('[data-testid="theme-toggle"] label')];
-    const label = await until(() => all().find((l) => says(l) === name), 'the design panel');
-    w.themes = all().map(says);
-    label.click();
+    document.querySelector('button.n-all').click();
+    const colours = await until(() => map() && [...map().querySelectorAll('.ap-colours input')], 'the map');
+    w.themes = colours.map((c) => c.value);
+    colours.find((c) => c.value === name).click();
     await until(() => de.dataset.theme === name, `the theme ${name}`);
-    if (stay) return name;
     // by its button: the Escape key would close whatever else is open
-    button.click();
-    await until(() => button.getAttribute('aria-expanded') === 'false', 'the design panel to close');
+    map().querySelector('.ap-ask button').click();
+    await until(() => !map(), 'the map to close');
     return name;
   };
 };
@@ -709,11 +709,12 @@ export async function openContext(browser, width, { failed = false, height = wid
   page.on('request', (r) => { asked.n++; open.add(r); });
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => open.delete(r));
   if (held) { await page.clock.install({ time: NOW - 60_000 }); await page.clock.pauseAt(NOW); } else await page.clock.setFixedTime(NOW);
-  // twenty frames a second show the same texts as sixty, and so do they without the lights that drift behind the page
+  // twenty frames a second show the same texts as sixty, and so do they without the lights that drift behind the page. And the
+  // map, which has the themes, goes at once: a clock that stands would keep it
   if (motion) await page.addInitScript(() => {
     window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 50);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
-    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.art-canvas { display: none !important; }' })));
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.art-canvas { display: none !important; } .v6-modal-veil, .v6-modal { transition: none !important; }' })));
   });
   const cdp = await ctx.newCDPSession(page);
   await paint(Object.assign(p, { page, cdp, open, asked }), SMALL);

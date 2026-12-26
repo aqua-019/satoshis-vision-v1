@@ -314,20 +314,7 @@ ok(rails.some((r) => r.shellChild),
 ok(rails.every((r) => !r.shellChild || r.display === 'none'),
   '/live/markets@1024: the shell-level NetRail is still collapsed at 1024');
 
-// ════════════════════════════════════════════════════════════════════════
-// 6. TAB STRIPS — wrap on wide desktop, scroll (nowrap) below 1280.
-// ════════════════════════════════════════════════════════════════════════
-console.log('\n──────── tab strips ────────');
-for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
-  await p.setViewportSize({ width: w, height: 1000 });
-  for (const r of ['/monero', '/learn']) {
-    await visit(r);
-    const strip = await p.$('.tabstrip');
-    if (!strip) { ok(false, `${r}@${w}: .tabstrip not found`); continue; }
-    const got = await strip.evaluate((el) => getComputedStyle(el).flexWrap);
-    ok(got === want, `${r}@${w}: .tabstrip flex-wrap is "${got}" (want "${want}")`);
-  }
-}
+// 6 went with its subject: the tab strips on /monero/* and /learn/* (XMRIRISH-20261226-55).
 
 // ════════════════════════════════════════════════════════════════════════
 // 7. THE MEMPOOL PAGE REFLOWS on phones instead of panning.

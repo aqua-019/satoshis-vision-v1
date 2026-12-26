@@ -199,8 +199,10 @@ try {
   R.ok(res.status() === 200, `${HUB} serves 200 (got ${res.status()})`);
   const html = await res.text();
 
-  R.ok(/<noscript>/.test(html), 'the prerendered document carries the shell <noscript> block');
-  R.ok(/nojs-reveal\[hidden\]/.test(html),
+  // comments and scripts of the page name such a block, too
+  const block = /<noscript>(?:(?!<\/noscript>)[^])*<style>(?:(?!<\/noscript>)[^])*/.exec(html.replace(/<!--[^]*?-->|<script[^]*?<\/script>/g, ''))?.[0] ?? '';
+  R.ok(block !== '', 'the prerendered document carries the shell <noscript> block');
+  R.ok(/nojs-reveal\[hidden\]/.test(block),
     'the <noscript> block carries the .nojs-reveal rule that opens collapsed panels with JS off',
     'without it the hub\'s per-app detail is unreachable for a reader with scripting disabled');
 
@@ -677,7 +679,7 @@ try {
 
   /* SCOPED TO `.page-shell`, which is this page's own container — NOT `#root`.
      The first version swept #root and collected 16 links, twelve of them
-     NavTop's dropdown and the footer. It then reported a fragment link
+     the header's and the footer's. It then reported a fragment link
      (`/about/sources#release-notes`) as a finding against this page, which
      does not render it: a true fact about the wrong subject, in a gate whose
      summary line says "on this page". Scope first, then assert. */
@@ -747,7 +749,7 @@ try {
      route to it.
 
      STILL SCOPED TO `.page-shell`, and the original reason survives the
-     change: `#root` would sweep NavTop and the footer, which are site chrome
+     change: `#root` would sweep the header, the door and the footer, which are site chrome
      this page does not own and which verify-mobile now covers site-wide.
      Scope is about SUBJECT here; it is not an exemption.
      NOT-MATCHED, unchanged: a floor is not contrast. */

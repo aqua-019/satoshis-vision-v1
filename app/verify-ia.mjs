@@ -36,7 +36,7 @@ import { makeReporter } from './verify-reporter.mjs';
 let REDIRECTS = [];
 let HASH_REDIRECTS = [];
 try { ({ REDIRECTS, HASH_REDIRECTS } = await import('./scripts/routes.mjs')); REDIRECTS ??= []; HASH_REDIRECTS ??= []; } catch { REDIRECTS = []; HASH_REDIRECTS = []; }
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -431,6 +431,26 @@ if (ia && R.ok(routes.length > 0 && tabPaths.length === 12 && protocolIds.length
   R.ok(bare.length === 0, `each page has a name, a line, a colour and words to find it by (bare: ${said(bare)})`);
   const stray = Object.keys(WORDS).filter((id) => id !== 'tree' && !PAGES.some((x) => x.id === id));
   R.ok(stray.length === 0, `and no words stand for a page that is not there (${said(stray)})`);
+
+  /* Its pictures: the small one in the map, the wide one on the door that leads to it. */
+  const size = (file) => {
+    if (!existsSync(file)) return 'missing';
+    const b = readFileSync(file);
+    const kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8 ') return `${b.readUInt16LE(26) & 0x3fff}x${b.readUInt16LE(28) & 0x3fff}`;
+    return kind === 'VP8X' ? `${b.readUIntLE(24, 3) + 1}x${b.readUIntLE(27, 3) + 1}` : `a ${kind} file`;
+  };
+  const drawn = PAGES.flatMap(({ id }) => [[`th-${id}`, '186x132'], [`nx-${id}`, '1384x300']])
+    .map(([name, is]) => [name, is, size(join(__dirname, 'public', 'nav', `${name}.webp`))]).filter(([, is, found]) => found !== is);
+  R.ok(drawn.length === 0, `each page has its two pictures, as large as the map and the door say (${said(drawn.map(([name, , found]) => `${name}: ${found}`))})`);
+
+  /* A name is typed in the list alone: not where the row, the bar, the foot, the door, the map and the error screen are drawn. */
+  const labels = [...PAGES.map((x) => x.l), ...IA.map((s) => s.label), ia.HOME.l];
+  const typedIn = (text) => labels.filter((l) => new RegExp(`["'\`>]\\s*${l.replace(/[+]/g, '\\$&')}\\s*["'\`<]`).test(text));
+  const DRAWN_IN = [['layout', 'NavTop.tsx'], ['layout', 'Footer.tsx'], ['nav', 'Door.tsx'], ['nav', 'AllPages.tsx'], ['design', 'RootBoundary.tsx']];
+  const typed = DRAWN_IN.flatMap((file) => typedIn(src(...file)).map((l) => `${l} in ${file[1]}`));
+  R.ok(typedIn(src('nav', 'ia.ts')).length === labels.length && typed.length === 0,
+    `each name is typed in ia.ts and in no file that draws it (${said(typed)})`);
 
   /* Lines that count something. */
   const line = (id) => PAGES.find((x) => x.id === id)?.line ?? '';

@@ -237,7 +237,7 @@ R.group('C · PanelBoundary containment');
       panels: document.querySelectorAll('.panel').length,
       alerts,
       retryButtons: [...document.querySelectorAll('[role="alert"] button')].map((b) => b.textContent || ''),
-      bodyLen: (document.body.innerText || '').length,
+      bodyLen: (document.querySelector('main > .page-shell')?.innerText || '').length,
     };
   });
 

@@ -6,7 +6,7 @@
 //   A. boot/outage  — every /api/* call aborted from the start: first paint
 //      shows CONNECTING + "—" placeholders; NO zero-numbers ($0.00) anywhere.
 //   B. live → stale — /api/* served from fixtures for ~2 poll rounds, then
-//      aborted: the NavTop pill flips to "STALE · reconnecting" while the
+//      aborted: the foot flips to "STALE · reconnecting" while the
 //      last-good height stays on screen (degrade keeps data, never invents it).
 //   C. markets stale-cache — localStorage pre-seeded with mh:v1:* entries and
 //      /api/coingecko aborted: /markets renders the cached series with a
@@ -22,9 +22,7 @@
 //       broken prerender pass unnoticed. Same reason ci.yml uses it.)
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
-import { coldBootOff } from './verify-lib.mjs';
-
-const base = 'http://localhost:4173';
+import { BASE as base, coldBootOff } from './verify-lib.mjs';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -107,6 +105,8 @@ async function newPage(opts) {
   await p.addInitScript((t) => { window.__XMR_TIER_MS__ = t; }, TEST_TIERS);
   return p;
 }
+/** What the foot says about the feeds, after the time, and what stands behind it. */
+const feeds = (p) => p.evaluate(() => { const e = document.querySelectorAll('.n-foot > span')[1]; return [e.textContent, e.title]; });
 
 /* ── Scenario A: total outage from first paint ───────────────────────── */
 /*
@@ -125,9 +125,8 @@ async function newPage(opts) {
 
   // A1 · the first frames, before any failure has been recorded: still LOADING.
   await p.waitForTimeout(200);
-  const early = await p.evaluate(() => document.body.innerText);
-  ok(/\bCONNECTING\b/.test(early) && !/NO NODE RESPONSE/.test(early),
-     'A1: before any poll has failed the pill says CONNECTING, not a failure');
+  const early = await feeds(p);
+  ok(early[0] === 'CONNECTING', `A1: before any poll has failed the foot says CONNECTING, not a failure (${early[0]})`);
 
   await p.waitForTimeout(1500);
   const body = await p.evaluate(() => document.body.innerText);
@@ -135,16 +134,14 @@ async function newPage(opts) {
   // A2 · once the failures have accumulated, it must STOP saying CONNECTING.
   // This is the defect the release exists to fix: a cold load with every node
   // down used to say CONNECTING forever — a spinner that would never resolve.
-  ok(/NO NODE RESPONSE/.test(body),
-     'A2: a settled total outage says NO NODE RESPONSE, not CONNECTING forever');
+  const [settled, detail] = await feeds(p);
+  ok(settled === 'NO NODE RESPONSE', `A2: a settled total outage says NO NODE RESPONSE, not CONNECTING forever (${settled})`);
   ok(!/\bCONNECTING\b/.test(body),
      'A2: …and the CONNECTING copy is gone once the answer is in');
-  // The endpoint is named — in the tooltip, because the pill has to fit a
-  // 202px ticker strip at 390px. Same contract verify-protocol §11 asserts for feeds.
-  const titles = await p.evaluate(() =>
-    [...document.querySelectorAll('[title]')].map((e) => e.getAttribute('title')).join(' | '));
-  ok(/\/api\/xmr\/network/.test(titles),
-     'A2: the failure names the endpoint that returned nothing');
+  // The endpoint is named — in the tooltip, because the foot has one line. Same
+  // contract verify-protocol §11 asserts for feeds.
+  ok(/\/api\/xmr\/network/.test(detail),
+     `A2: the failure names the endpoint that returned nothing (${detail})`);
   ok(!ZERO_PRICE.test(body), 'A: no $0.00 fabricated zero-price anywhere');
   ok(!body.includes('$NaN') && !body.includes('NaN'), 'A: no NaN leaked to the DOM');
   const heightKpi = await p.evaluate(() => {
@@ -166,11 +163,11 @@ async function newPage(opts) {
     .catch(() => {});
   let body = await p.evaluate(() => document.body.innerText);
   ok(body.includes(H.toLocaleString('en-US')), 'B: fixture height renders while live');
-  ok(/\bLIVE\b/.test(body), 'B: pill shows LIVE while the feed answers');
+  ok((await feeds(p))[0] === 'Feeds live', `B: the foot says that the feeds are live while they answer (${(await feeds(p))[0]})`);
   dead = true; // every poll from here on fails (>= 2 consecutive → stale)
-  await p.waitForFunction(() => /STALE/i.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
+  await p.waitForFunction(() => /^STALE/.test(document.querySelectorAll('.n-foot > span')[1].textContent), null, { timeout: 15000 }).catch(() => {});
   body = await p.evaluate(() => document.body.innerText);
-  ok(/STALE/i.test(body), 'B: pill flips to STALE · reconnecting after repeated poll failures');
+  ok((await feeds(p))[0] === 'STALE · reconnecting', `B: the foot flips to STALE · reconnecting after repeated poll failures (${(await feeds(p))[0]})`);
   ok(body.includes(H.toLocaleString('en-US')), 'B: last-good height is RETAINED while stale (no blanking, no invention)');
   await p.close();
 }
@@ -281,9 +278,7 @@ async function newPage(opts) {
   // Pairs, not an object literal: verify-coldboot-live audits which gates open Home
   // and reads '/' out of an array, so `{ home: '/' }` is a visit it cannot see.
   const PATHS = Object.fromEntries([['home', '/'], ['network', '/live/network'], ['auction', '/learn/sim?p=auction']]);
-  /** What each page's own content brings with it. The footer belongs to the shell
-   *  and prints its figure while the page is still a lazy chunk on its way, so a
-   *  read that waits for the footer alone finds no page on a slow machine. */
+  /** What each page's own content brings with it. */
   const BODY = { home: '.stat', network: '[data-panel-key="mempool"]', auction: '.stat' };
   const tabs = {}, answered = {};
   for (const id of Object.keys(PATHS)) {
@@ -307,17 +302,17 @@ async function newPage(opts) {
     const main = txt(document.querySelector('main'));
     return {
       tile: txt(tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
-      footer: txt(q('.footer-tele > span').find((e) => /^MEMPOOL/.test(e.textContent))), depth: kv('Mempool depth'), txPool: kv('Tx pool'),
+      depth: kv('Mempool depth'), txPool: kv('Tx pool'),
       panel: txt(q('.panel-h').find((e) => /^Mempool size/i.test(txt(e)))).match(/(\d+ tx now|—)$/)?.[1] ?? '(missing)', caption: main.match(/Over \d+(?: of \d+)? mempool tx/)?.[0] ?? '(missing)',
       backlog: main.match(/Right now: ([\d.]+ blocks deep \([^)]*\))/)?.[1] ?? '(none)',
       session: txt(q('[data-panel-key="mempool"] text[fill="var(--surface-base)"]')[0]), // the chart's tag on its last point
-      all: `${main} ${txt(document.querySelector('.footer-tele'))} ${q('.kv').map(txt).join(' ')}`,
+      all: `${main} ${q('.kv').map(txt).join(' ')}`,
     };
   });
   /** Load every tab on `next`, or let the open ones poll it, then read them. A
    *  place that never settles is read as it stands, so it reds by its text.
    *  `polls` more answers are let in first: a text that already stands after one
-   *  answer ("MEMPOOL —") cannot tell the second one has come. */
+   *  answer (a dash) cannot tell the second one has come. */
   const show = async (next, { load = false, polls = 0, until }) => {
     answer = next;
     const out = {};
@@ -330,21 +325,21 @@ async function newPage(opts) {
         await t.waitForSelector(BODY[id], { state: 'attached', timeout: 30000 }).catch(() => {});
       }
       for (let k = 0; k < polls; k++) await t.waitForResponse('**/api/xmr/mempool', { timeout: 15000 }).catch(() => {});
-      await t.waitForFunction(([rx]) => new RegExp(rx).test(document.querySelector('#root').textContent), [until[id].source], { timeout: 15000 }).catch(() => {});
+      await t.waitForFunction((rx) => new RegExp(rx, 'i').test(document.querySelector('#root').textContent), until[id].source, { timeout: 15000 }).catch(() => {});
       await t.waitForTimeout(300);
       out[id] = await read(t);
     }));
     return out;
   };
   const same = (what, got, want) => ok(got === want, `E: ${what} reads "${want}"${got === want ? '' : ` — got "${got}"`}`);
-  const footer = (n) => new RegExp(`MEMPOOL ${n}(?!\\d)`);
-  const everywhere = (n) => ({ home: footer(n), network: footer(n), auction: footer(n) });
+  /** The tile that each of the three pages has, with this figure on it. */
+  const tile = (n) => new RegExp(`mempool(?: depth)?${n}(?!\\d)`);
+  const everywhere = (n) => ({ home: tile(n), network: tile(n), auction: tile(n) });
 
   // 412 waiting, 100 sent, 300 fit in the next block.
   const weight = sum(ROWS.map((r) => r.size));
   let v = await show(pool(412, { fit: 300 }), { load: true, until: { ...everywhere(412), network: /412Depth is mempool bytes/ } });
   same('[cut] Home tile', v.home.tile, '412 tx');
-  for (const id of Object.keys(PATHS)) same(`[cut] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 412');
   same('[cut] rail depth on /live/network', v.network.depth, '412 tx');
   same('[cut] rail "Tx pool" on /live/network', v.network.txPool, `412 · ${kb(weight)}`);
   same('[cut] Network tile', `${v.network.tile} · ${v.network.tileSub}`, `412 tx · ${kb(weight)}`);
@@ -367,22 +362,22 @@ async function newPage(opts) {
   // A read, empty pool: zeros, and none of the 40 left.
   v = await show(pool(0), { until: everywhere(0) });
   same('[emptied] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '0 tx | 0 tx | 0 tx now | 0 tx');
-  same('[emptied] footer and rail', [v.home.footer, v.network.depth, v.network.txPool].join(' | '), 'MEMPOOL 0 | 0 tx | 0 · 0 B');
+  same('[emptied] rail', [v.network.depth, v.network.txPool].join(' | '), '0 tx | 0 · 0 B');
 
   // No list from the first answer on. Read twice: after one miss the feed is still
   // loading, after two it is down. Neither may print a pool.
-  const LIES = [/(?<![\d.,])0 tx/i, /MEMPOOL 0/, /mempool is empty/i, /answered with no fee-paying/, /node unreachable/, /\/api\/xmr\/mempool[^—]*not answering/];
+  const LIES = [/(?<![\d.,])0 tx/i, /mempool is empty/i, /answered with no fee-paying/, /node unreachable/, /\/api\/xmr\/mempool[^—]*not answering/];
   const lies = (views) => Object.entries(views).flatMap(([id, x]) => LIES.filter((rx) => rx.test(x.all)).map((rx) => `${id}: ${x.all.match(rx)[0]}`));
   let letGo;
   later = new Promise((done) => { letGo = done; });
   const one = await show(NO_LIST, { load: true, until: everywhere('—') });
-  ok(lies(one).length === 0 && one.home.footer === 'MEMPOOL —', `E: [no list, first answer] nothing calls the pool empty or its route silent ${lies(one).join(', ')}`.trim());
+  ok(lies(one).length === 0 && one.home.tile === '—', `E: [no list, first answer] nothing calls the pool empty or its route silent ${lies(one).join(', ')}`.trim());
   letGo(); later = null;
   v = await show(NO_LIST, { polls: 2, until: { ...everywhere('—'), network: /no list from any node/ } });
   ok(lies(v).length === 0, `E: [no list] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
   same('[no list] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.tileSub, v.network.panel, v.auction.tile].join(' | '), '— | — | — | — | — tx');
   same('[no list] Network prints no backlog', v.network.backlog, '(none)');
-  same('[no list] footer and rail', [v.home.footer, v.network.depth, v.network.txPool].join(' | '), 'MEMPOOL — | — | —');
+  same('[no list] rail', [v.network.depth, v.network.txPool].join(' | '), '— | —');
   const notes = v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? [];
   ok(notes.length === 3, `E: [no list] the three mempool notes on the Network page say the route has no list (${notes.length})`);
 
@@ -391,7 +386,6 @@ async function newPage(opts) {
   const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };
   v = await show(part, { load: true, until: { ...everywhere(2500), network: /2500Depth is mempool bytes/ } });
   same('[part] Home, Network tile, panel, auction', [v.home.tile, v.network.tile, v.network.panel, v.auction.tile].join(' | '), '2500 tx | 2500 tx | 2500 tx now | 2500 tx');
-  for (const id of Object.keys(PATHS)) same(`[part] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL 2500');
   same("[part] Network backlog, from the node's own weight", v.network.backlog, `${(4_250_000 / 600000).toFixed(2)} blocks deep (${kb(4_250_000)})`);
   v = await show({ ...part, tx_count: 2501, bytes_total: null }, { until: everywhere(2501) });
   same('[part, no weight from any node] Network claims no backlog', `${v.network.tile} · ${v.network.tileSub} · ${v.network.backlog}`, '2501 tx · — · (none)');
@@ -404,7 +398,6 @@ async function newPage(opts) {
   await tabs.network.clock.setFixedTime(new Date(clock + 3000)); // its session chart takes a sample whenever the time of the answer moves
   v = await show(inDoubt, { polls: 2, until: everywhere('—') });
   same('[in doubt] Home, auction, Network tile and backlog', [v.home.tile, v.auction.tile, v.network.tile, v.network.tileSub, v.network.backlog].join(' | '), '— tx | — tx | — tx | — | (none)');
-  for (const id of Object.keys(PATHS)) same(`[in doubt] footer on ${PATHS[id]}`, v[id].footer, 'MEMPOOL —');
   same('[in doubt] rail', `${v.network.depth} | ${v.network.txPool}`, '— tx | — · —');
   same('[in doubt] Network panel head and fee caption', (v.network.all.match(/— tx now|Over \d+ of — mempool tx/g) ?? []).join(' | '), '— tx now | Over 100 of — mempool tx');
   same('[in doubt] Network session chart takes no sample of it, last point', v.network.session, '2500');
