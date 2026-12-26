@@ -156,12 +156,12 @@ function ProtocolIndex() {
               padding: "20px 22px", textDecoration: "none", borderColor: p.c + "44",
             }}
           >
-            <span className="v6-status" style={{ color: p.sc }}>
+            <span className="v6-status" style={{ color: p.sc, letterSpacing: "0.04em" }}>
               <span className="led" style={{ background: p.sc, boxShadow: `0 0 8px ${p.sc}`, margin: 0 }} />
               {p.status}
             </span>
             <span className="serif" style={{ fontSize: "clamp(24px, 2vw, 32px)", color: p.c, textShadow: `0 0 14px ${p.c}55` }}>{p.tag}</span>
-            <span className="kicker">{[p.sub, p.etaLabel ? `${p.etaLabel} ${p.eta}` : p.eta].join(" · ")}</span>
+            <span className="kicker" style={{ letterSpacing: "0.08em" }}>{[p.sub, p.etaLabel ? `${p.etaLabel} ${p.eta}` : p.eta].join(" · ")}</span>
             <span className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.7 }}>{p.head}</span>
           </Link>
         </div>

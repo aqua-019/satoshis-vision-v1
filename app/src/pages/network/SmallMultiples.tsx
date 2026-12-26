@@ -49,7 +49,7 @@ export const TILE_H = 64;
 
 /** Header + caption + gap above each tile's chart box, measured from the
  *  rendered rows rather than counted from a formula. Used only to reserve. */
-export const TILE_CHROME_H = 38;
+export const TILE_CHROME_H = 53;
 
 /** Minimum tile width before the grid wraps. At 390px this yields one column,
  *  which is what keeps the 12px type floor reachable inside a 64px tile. */
@@ -125,12 +125,13 @@ export function SmallMultiples({
           const last = s.ys.length ? s.ys[s.ys.length - 1] : null;
           const zone = s.band && last != null && Number.isFinite(last) ? classify(last, s.band) : null;
           return (
-            <div key={s.id} data-tile={s.id} style={{ minHeight: TILE_H + TILE_CHROME_H }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
-                <span className="kicker" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.title}</span>
+            <div key={s.id} data-tile={s.id} style={{ minHeight: TILE_H + TILE_CHROME_H, display: "flex", flexDirection: "column" }}>
+              {/* the room below a short title is up here, so the charts of a row stay level */}
+              <div style={{ flex: 1, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
+                <span className="kicker" style={{ letterSpacing: "0.04em", lineHeight: 1.2 }}>{s.title}</span>
                 {zone
                   ? <HealthChip zone={zone} />
-                  : <span className="mono dim" title={s.noBandReason} style={{ fontSize: "var(--fs-mono)", color: "var(--ink-40)", cursor: s.noBandReason ? "help" : undefined }}>no band</span>}
+                  : <span className="mono dim" title={s.noBandReason} style={{ fontSize: "var(--fs-mono)", color: "var(--ink-40)", whiteSpace: "nowrap", cursor: s.noBandReason ? "help" : undefined }}>no band</span>}
               </div>
               <SeriesTile
                 xs={s.xs} ys={s.ys}

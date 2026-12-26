@@ -91,7 +91,7 @@ export function SyncShell({ columns }: { columns: readonly SyncColumn[] }) {
           <div
             key={c.id}
             data-sync-column={c.id}
-            style={{ minHeight: SYNC_COL_H, opacity: c.pending ? 0.62 : 1 }}
+            style={{ minHeight: SYNC_COL_H }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
               <span className="kicker">{c.label}</span>
@@ -114,7 +114,7 @@ export function SyncShell({ columns }: { columns: readonly SyncColumn[] }) {
                     {r.k}
                     {r.note ? <span style={{ color: "var(--ink-40)" }}> · {r.note}</span> : null}
                   </span>
-                  <span style={{ textAlign: "right", color: "var(--ink-80)", whiteSpace: "nowrap" }}>{r.v}</span>
+                  <span style={{ textAlign: "right", color: c.pending ? "var(--ink-40)" : "var(--ink-80)", whiteSpace: "nowrap" }}>{r.v}</span>
                 </React.Fragment>
               ))}
             </div>

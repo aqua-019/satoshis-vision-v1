@@ -143,6 +143,9 @@ function logTicks(min: number, max: number): number[] {
   return out;
 }
 
+/** The narrowest at which the names of the peaks stand clear of each other. */
+const MIN_W = 680;
+
 /**
  * CycleHighsChart — the "refusing-to-die" chart. Marks each stated cycle high
  * (and, where the copy states a trough dollar figure, its drawdown) on a
@@ -152,9 +155,22 @@ function logTicks(min: number, max: number): number[] {
  * cycles that was never measured. Marked points only — see handoff notes.
  */
 function CycleHighsChart() {
-  const H = 320;
+  // Drawn in the pixels it gets, so that its texts keep their size at every width.
+  // It keeps its shape, and where there is less than MIN_W it pans in its box.
+  // (Its own observer: useChartMetrics would be a chunk more on this route.)
+  const [W, setW] = React.useState<number>(VB_W);
+  const [ref, vx, handlers, view] = useSvgCursor(W);
+  React.useLayoutEffect(() => {
+    const svg = ref.current!;
+    const read = () => setW(Math.round(svg.getBoundingClientRect().width) || VB_W);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(svg);
+    return () => ro.disconnect();
+  }, [ref]);
+  const H = W * 0.32;
   const padL = 54, padR = 26, padT = 40, padB = 34;
-  const innerW = VB_W - padL - padR, innerH = H - padT - padB;
+  const innerW = W - padL - padR, innerH = H - padT - padB;
 
   const xMin = 2014, xMax = 2027.3;
   const yMin = 30, yMax = 950;
@@ -175,7 +191,6 @@ function CycleHighsChart() {
     return () => cancelAnimationFrame(id);
   }, [reduced]);
 
-  const [ref, vx, handlers] = useSvgCursor(VB_W);
   // Points aren't evenly spaced in time, so snap to nearest by pixel distance
   // rather than chart-kit's nearestIndex (which assumes uniform spacing).
   const xs = CYCLE_HIGHS.map((c) => xOf(yearFrac(c.peakDate)));
@@ -193,33 +208,36 @@ function CycleHighsChart() {
     : [];
 
   return (
+    <div className="chart-box" style={{ ["--chart-min" as string]: `${MIN_W}px` } as React.CSSProperties}>
     <svg
       ref={ref}
-      viewBox={`0 0 ${VB_W} ${H}`}
+      viewBox={`0 0 ${W} ${H}`}
       width="100%"
       style={{ display: "block", touchAction: "pan-y", opacity: fade, transition: reduced ? "none" : "opacity var(--d-3) var(--e-standard)" /* D0651: 0.35s → --d-3 */ }}
       {...handlers}
     >
-      <text x={padL} y={20} fontFamily="var(--f-mono)" fontSize="9" fill="var(--tk-accent)" letterSpacing="0.1em">CYCLE HIGH · USD (log)</text>
-      <text x={padL + 210} y={20} fontFamily="var(--f-mono)" fontSize="9" fill="var(--r-50)" letterSpacing="0.1em">DRAWDOWN → TROUGH</text>
+      <text x={padL} y={20} fontFamily="var(--f-mono)" className="c-tick" fill="var(--tk-accent)" letterSpacing="0.1em">CYCLE HIGH · USD (log)</text>
+      <text x={padL + 216} y={20} fontFamily="var(--f-mono)" className="c-tick" fill="var(--r-50)" letterSpacing="0.1em">DRAWDOWN → TROUGH</text>
 
       {/* y gridlines + log price ticks */}
       {yTicks.map((t) => (
         <g key={"yt" + t}>
           <line x1={padL} y1={py(t)} x2={padL + innerW} y2={py(t)} stroke={GRID} strokeDasharray="2 4" />
-          <text x={padL - 8} y={py(t) + 3} textAnchor="end" fontFamily="var(--f-mono)" fontSize="10" fill={AXIS}>{fmtPrice(t)}</text>
+          <text x={padL - 8} y={py(t) + 4} textAnchor="end" fontFamily="var(--f-mono)" className="c-tick" fill={AXIS}>{fmtPrice(t)}</text>
         </g>
       ))}
 
       {/* x axis + year ticks */}
       <line x1={padL} y1={padT + innerH} x2={padL + innerW} y2={padT + innerH} stroke={GRID} />
       {xTicks.map((yr) => (
-        <text key={"xt" + yr} x={xOf(yr)} y={H - 10} textAnchor="middle" fontFamily="var(--f-mono)" fontSize="9.5" fill={AXIS}>{yr}</text>
+        <text key={"xt" + yr} x={xOf(yr)} y={H - 10} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill={AXIS}>{yr}</text>
       ))}
 
       {/* marked cycle highs (+ stated troughs) — no interpolation between them */}
-      {CYCLE_HIGHS.map((c) => {
-        const x = xOf(yearFrac(c.peakDate));
+      {CYCLE_HIGHS.map((c, i) => {
+        const x = xs[i];
+        // the name stands beside the next mark, not on it, where the two are close
+        const tight = xs[i + 1] - x < 60;
         const yPeak = py(c.peakUsd);
         const yTrough = c.troughUsd != null ? py(c.troughUsd) : null;
         return (
@@ -227,13 +245,13 @@ function CycleHighsChart() {
             {yTrough != null ? (
               <>
                 <line x1={x} y1={yPeak} x2={x} y2={yTrough} stroke="var(--r-50)" strokeDasharray="2 3" strokeWidth={1} opacity={0.55} />
-                <circle cx={x} cy={yTrough} r={3} fill="var(--r-50)" />
-                <text x={x} y={yTrough + 14} textAnchor="middle" fontFamily="var(--f-mono)" fontSize="9" fill="var(--r-50)">{fmtPct(c.drawdownPct)}</text>
+                <circle cx={x} cy={yTrough} r={3.8} fill="var(--r-50)" />
+                <text x={x} y={yTrough + 16} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--r-50)">{fmtPct(c.drawdownPct)}</text>
               </>
             ) : null}
-            <circle cx={x} cy={yPeak} r={3.5} fill="var(--tk-accent)" style={{ filter: "drop-shadow(0 0 3px var(--tk-accent))" }} />
-            <text x={x} y={yPeak - 10} textAnchor="middle" fontFamily="var(--f-mono)" fontSize="9.5" fill="var(--ink-100)">{fmtPrice(c.peakUsd)}</text>
-            <text x={x} y={yPeak - 22} textAnchor="middle" fontFamily="var(--f-mono)" fontSize="8.5" fill="var(--ink-40)" letterSpacing="0.06em">{c.cyc.toUpperCase()}</text>
+            <circle cx={x} cy={yPeak} r={4.4} fill="var(--tk-accent)" style={{ filter: "drop-shadow(0 0 4px var(--tk-accent))" }} />
+            <text x={x} y={yPeak - 9} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-100)">{fmtPrice(c.peakUsd)}</text>
+            <text x={tight ? x + 14 : x} y={yPeak - 23} textAnchor={tight ? "end" : "middle"} fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-40)" letterSpacing="0.06em">{c.cyc.toUpperCase()}</text>
           </g>
         );
       })}
@@ -242,10 +260,11 @@ function CycleHighsChart() {
       {hover && hoverI != null ? (
         <>
           <ChartCrosshair x={xs[hoverI]} y1={padT} y2={padT + innerH} />
-          <ChartTip x={xs[hoverI]} bounds={{ left: padL, right: padL + innerW }} rows={tipRows} />
+          <ChartTip x={xs[hoverI]} bounds={{ left: Math.max(padL, view.left), right: Math.min(padL + innerW, view.right) }} rows={tipRows} />
         </>
       ) : null}
     </svg>
+    </div>
   );
 }
 

@@ -118,12 +118,10 @@ const SCALE = [
   ["--fs-hero", "clamp(36px, 3.3vw, 60px)"],
   ["--fs-h1", "clamp(28px, 2.4vw, 44px)"],
   ["--fs-h2", "clamp(21px, 1.7vw, 30px)"],
-  ["--fs-body", "clamp(14px, 1vw, 16.5px)"],
-  ["--fs-mono", "clamp(12.5px, 0.9vw, 14px)"],
-  // v6.0.10: floor raised 10.5 → 11. "Nothing below 11 ships" is now a
-  // site-wide rule, not just a chart rule, and --fs-label is the only
-  // token that was still under it.
-  ["--fs-label", "clamp(11px, 0.74vw, 12px)"],
+  ["--fs-body", "clamp(15px, 1.1vw, 17px)"],
+  ["--fs-mono", "clamp(13px, 0.95vw, 14.5px)"],
+  // 12 px is the smallest text of the site at every width (XMRIRISH-20261225-51); it was 11 on a wide screen
+  ["--fs-label", "clamp(12px, 0.86vw, 13px)"],
 ];
 
 /* THE SUBJECT OF "EXACTLY ONCE" IS THE BASE SCALE, NOT THE FILE — p4·02.
@@ -452,11 +450,11 @@ for (const [label, src, path] of [
 // Deliberately NOT appended to the SCALE array above: that loop asserts each
 // token is declared EXACTLY ONCE, and these two are declared twice on purpose —
 // once in :root and once in the ≤768px block, because §2.4 requires chart text
-// to scale UP on phones while prose scales down.
+// on a phone to be no smaller than on a wide screen, while prose scales down.
 {
   const CHART_TOKENS = [
     // [token, desktop, mobile]
-    ["--fs-chart-tick", "11px", "12px"],
+    ["--fs-chart-tick", "12px", "12px"],
     ["--fs-chart-label", "12px", "13px"],
   ];
   if (!legSrc) {
@@ -497,7 +495,7 @@ for (const [label, src, path] of [
       );
       const inMobile = mobile ? mobile.body.match(re) : null;
       assert(
-        `${name} steps UP to ${mobileVal} inside @media (max-width: 768px)`,
+        `${name} is ${mobileVal} inside @media (max-width: 768px)`,
         !!inMobile && inMobile[1].trim() === mobileVal,
         !mobile ? "no ≤768px block found"
           : !inMobile ? "not overridden on mobile — chart text would shrink with prose"
@@ -508,7 +506,7 @@ for (const [label, src, path] of [
     // Plain px, never clamp(): design/useChartMetrics.ts reads these back with
     // getComputedStyle to derive chart geometry, and an unregistered custom
     // property computes to its own token stream — a clamp() would hand JS the
-    // literal string "clamp(11px, …)" and parseFloat would return 11 by
+    // literal string "clamp(12px, …)" and parseFloat would return 12 by
     // accident rather than by design.
     for (const [name] of CHART_TOKENS) {
       const re = new RegExp(escapeRegExp(name) + "\\s*:\\s*([^;]+);", "g");
@@ -522,41 +520,54 @@ for (const [label, src, path] of [
   }
 }
 
-// ── 7) no sub-11 SVG fontSize ATTRIBUTE in the migrated file set ───────────
+// ── 7) no sub-12 SVG fontSize ATTRIBUTE in app/src/**/*.tsx ─────────────────
 // Assertion 2 above scans the `fontSize:` object form and deliberately excludes
 // the `fontSize="9"` presentation attribute. That exclusion is what let 3.2px
-// chart labels ship. This closes it — scoped to files that have actually been
-// migrated, so a file owned by another stream reports as ⚠ rather than ❌.
+// chart labels ship. This closes it: 11 in nine files until XMRIRISH-20261225-51,
+// 12 in all of them since. What a drawing's own scale makes of the number is
+// verify-contrast's to measure.
 {
-  const MIGRATED = [
-    "src/pages/markets/charts.tsx",
-    "src/protocols/metaphors.tsx",
-    "src/protocols/ringct.tsx",
-    "src/protocols/fcmp.tsx",
-    "src/protocols/dandelion.tsx",
-    "src/protocols/decoy-selection.tsx",
-    "src/protocols/stealth.tsx",
-    "src/protocols/lighthouse.tsx",
-    "src/pages/monero/TechTab.tsx",
-    // src/moneromempool/** is NOT listed: it draws no SVG text, and verify-mm
-    // and verify-mm-insp measure its type as it renders.
-  ];
   // `=` form only: fontSize="9" / fontSize={9}. The `:` form is assertion 2's.
   const re = /fontSize=(?:"([\d.]+)"|\{\s*([\d.]+)\s*\})/g;
   const violations = [];
-  for (const rel of MIGRATED) {
-    let src;
-    try { src = readFileSync(new URL("./" + rel, import.meta.url), "utf8"); }
-    catch { violations.push(`${rel}  (unreadable)`); continue; }
+  let sizes = 0;
+  for (const f of walk(join(appDir, "src"), ".tsx")) {
+    const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(re)) {
       const v = Number(m[1] ?? m[2]);
-      if (v < 11) violations.push(`${rel}:${lineOf(src, m.index)}  fontSize=${m[1] ?? m[2]}`);
+      sizes++;
+      if (v < 12) violations.push(`${relative(appDir, f)}:${lineOf(src, m.index)}  fontSize=${m[1] ?? m[2]}`);
     }
   }
   assert(
-    "no sub-11 SVG fontSize attribute remains in the migrated chart/diagram files",
-    violations.length === 0,
+    "no sub-12 SVG fontSize attribute in app/src/**/*.tsx",
+    sizes > 0 && violations.length === 0,
     violations.slice(0, 20).join("\n    ") + (violations.length > 20 ? `\n    …and ${violations.length - 20} more` : ""),
+  );
+}
+
+// ── 7b) no size under 12px in a style sheet, nor in a string of the code ────
+// verify-contrast measures the texts that stand on a page. The rule of a state
+// that it never opens is read here. Every number in px counts, those of a
+// clamp() too; what an `em` comes to is verify-contrast's to measure.
+{
+  const violations = [];
+  let sizes = 0;
+  const look = (file, src, re) => {
+    for (const m of src.matchAll(re)) {
+      const px = [...m[1].matchAll(/(?<![\w.])([\d.]+)px/g)].map((x) => Number(x[1]));
+      if (px.length) sizes++;
+      if (px.some((v) => v < 12)) violations.push(`${relative(appDir, file)}:${lineOf(src, m.index)}  ${m[0].replace(/\s+/g, " ")}`);
+    }
+  };
+  for (const f of walk(join(appDir, "src"), ".css"))
+    look(f, stripCssComments(readFileSync(f, "utf8")), /(?<![\w-])(?:font|font-size|--fs-[\w-]+)\s*:\s*([^;}]+)/g);
+  for (const f of [...walk(join(appDir, "src"), ".tsx"), ...walk(join(appDir, "src"), ".ts")])
+    look(f, readFileSync(f, "utf8"), /\b(?:font|fontSize)\s*[:=]\s*\{?\s*["'`]([^"'`]*)["'`]/g);
+  assert(
+    "no font size under 12px in app/src/**/*.css, nor in a string of a .ts or .tsx file",
+    sizes >= 150 && violations.length === 0,
+    violations.length ? `${violations.length} violation(s):\n    ` + violations.slice(0, 20).join("\n    ") : `${sizes} sizes read`,
   );
 }
 
@@ -644,20 +655,17 @@ for (const [label, src, path] of [
 }
 
 /* ── the fallback IS the floor, so scaling it down breaches it by construction ──
-   `useChartMetrics.ts:86` declares `FS_FALLBACK = { tick: 11, label: 12 }`, and 11
-   is the deliberate v6.0.10 floor itself. So `FS_FALLBACK.tick * 0.82` is not a
+   `useChartMetrics.ts` declares `FS_FALLBACK = { tick: 12, label: 12 }`, and 12
+   is the floor itself. So `FS_FALLBACK.tick * 0.82` is not a
    value that happens to be too small — it is a floor breach for EVERY factor below
    1, with no fraction that makes it legal. v2.1 introduced three of them in
-   sediment.tsx (9.02px, 7.92px, 9.02px), each below both sides of the live 11-vs-12
-   dispute and therefore endorsed by neither reading.
+   sediment.tsx (9.02px, 7.92px, 9.02px).
 
    Fixing those three fixes three instances of a PATTERN that regenerates the moment
    somebody wants slightly smaller tick text. This asserts the rule instead.
 
    Measured before adding: 0 sites on 6039d64, 0 sites after the v2.1 fix — so this
-   starts green and stays green, with no migration and no baseline to re-measure.
-   It says nothing about `--fs-label`'s sanctioned 11px, which is a different
-   question and stays open. */
+   starts green and stays green, with no migration and no baseline to re-measure. */
 {
   const scaled = [];
   for (const f of [...walk(join(appDir, "src"), ".tsx"), ...walk(join(appDir, "src"), ".ts")]) {

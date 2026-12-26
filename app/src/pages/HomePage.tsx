@@ -41,8 +41,9 @@ const HERO_GRID_STYLE: React.CSSProperties = {
   alignItems: "start",
 };
 const HERO_LEFT_STYLE: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 16, paddingTop: 18, minWidth: 0 };
-/** Empty, reserved — see the file header. Rendered by this file; filled by another. */
-const ORB_BOX_STYLE: React.CSSProperties = { position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "52vh" };
+/** Empty, reserved — see the file header. Rendered by this file; filled by another.
+ *  A little higher than a square of 52vh: the globe's captions stand in it as well, and take their part first. */
+const ORB_BOX_STYLE: React.CSSProperties = { position: "relative", width: "100%", aspectRatio: "1 / 1.08", maxHeight: "calc(52vh + 40px)" };
 
 /* The kicker is the ONE element above the reserved rotator, so anything that
  * changes its height moves the entire hero — and its text changes when the feed
@@ -93,11 +94,10 @@ const LEARN_CTA_STYLE: React.CSSProperties = { textDecoration: "none", borderCol
 
 const STRIP_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 5, gap: 8, marginTop: 20 };
 const PROV_ROW_STYLE: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 };
-const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", color: "var(--ink-20)", marginLeft: 4 };
+const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", color: "var(--ink-40)", marginLeft: 4 };
 
 const CARDS_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 3, gap: 12 };
-const CARD_HEAD_STYLE: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };
-const CARD_TITLE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.18em", textTransform: "uppercase" };
+const CARD_TITLE_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase" };
 const CARD_META_STYLE: React.CSSProperties = { fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
 const CARD_BODY_STYLE: React.CSSProperties = { margin: "8px 0 0", fontFamily: "var(--f-mono)", fontSize: "var(--fs-body)", lineHeight: 1.55, color: "var(--ink-60)" };
 const CARD_CTA_STYLE: React.CSSProperties = { display: "block", marginTop: 12, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" };
@@ -239,9 +239,9 @@ export function HomePage() {
         <div className="kicker" style={{ marginBottom: 12 }}>The site · 6 sections</div>
         <div className="kpi-grid" style={CARDS_GRID_STYLE}>
           {HOME_SECTIONS.map((s) => (
-            <Link key={s.to} to={s.to} style={CARD_LINK_STYLE}>
+            <Link key={s.to} className="hm-card" to={s.to} style={CARD_LINK_STYLE}>
               <Card style={{ padding: 14, height: "100%" }}>
-                <div style={CARD_HEAD_STYLE}>
+                <div className="hm-card-head">
                   <span style={{ ...CARD_TITLE_STYLE, color: s.color }}>{s.title}</span>
                   <span style={CARD_META_STYLE}>{s.meta}</span>
                 </div>

@@ -85,15 +85,16 @@ function useSessionSeries<T>(sample: T, key: number, cap = 120): T[] {
   return buf;
 }
 
-/** Mono key/value grid rows — the same idiom as the recent-blocks table. */
+/** Mono key/value rows. A row of its own for each pair and no common column: on a phone the longest value
+    needs the room that the shortest key leaves it, and what does not fit goes on a line of its own. */
 function KVRows({ rows }: { rows: [React.ReactNode, React.ReactNode][] }) {
   return (
-    <div className="mono keep-cols" style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: "9px 10px", fontSize: "var(--fs-mono)", alignItems: "center" }}>
+    <div className="mono" style={{ display: "flex", flexDirection: "column", gap: 9, fontSize: "var(--fs-mono)" }}>
       {rows.map(([k, v], i) => (
-        <React.Fragment key={i}>
+        <div key={i} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 6 }}>
           <span className="dim">{k}</span>
-          <span style={{ textAlign: "right", color: "var(--ink-80)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v}</span>
-        </React.Fragment>
+          <span style={{ marginLeft: "auto", color: "var(--ink-80)" }}>{v}</span>
+        </div>
       ))}
     </div>
   );
@@ -767,7 +768,7 @@ export function NetworkPage() {
                   {/* single full-width bar, matching the block-weight idiom below */}
                   <div style={{ height: 14, background: "var(--ink-10)", position: "relative", borderRadius: 1 }}>
                     {recentBlocks.length ? (
-                      <div style={{ position: "absolute", inset: "0 auto 0 0", width: unattributedPct + "%", background: "var(--ink-40)", opacity: 0.5, boxShadow: "0 0 8px var(--ink-40)" }} />
+                      <div style={{ position: "absolute", inset: "0 auto 0 0", width: unattributedPct + "%", background: "var(--mark)", opacity: 0.5, boxShadow: "0 0 8px var(--mark)" }} />
                     ) : null}
                   </div>
                 </div>
@@ -782,7 +783,7 @@ export function NetworkPage() {
             Coinbase outputs are one-time stealth addresses — pools can't be matched on-chain{" "}
             <span
               title="Real explorers show pool names from a maintained dataset of coinbase tx_extra signatures, or a third-party pool API. Both are off-limits here: a bundled list goes stale and is partial, and an API would break the zero-third-party privacy invariant. So 'Unknown' from the node alone is the honest representation."
-              style={{ cursor: "help", color: "var(--ink-60)", borderBottom: "1px dotted var(--ink-40)" }}
+              style={{ cursor: "help", color: "var(--ink-60)", borderBottom: "1px dotted var(--mark)" }}
             >why ⓘ</span>. HHI concentration is explored in the{" "}
             <Link to={`${R.LEARN_SIM}?p=skyline`} className="acc">Skyline simulator</Link>.
           </p>
@@ -819,7 +820,7 @@ export function NetworkPage() {
         <PanelFrame
           title="Your node · peer telemetry"
           right={<><Provenance source="node" /><span className="soon-badge">Soon</span></>}
-          style={{ opacity: 0.62 }}
+          style={{ borderStyle: "dashed", borderColor: "var(--mark)" }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: 12, fontFamily: "var(--f-mono)" }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>

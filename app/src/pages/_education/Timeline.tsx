@@ -25,25 +25,27 @@ import { TL_CAT, TL_ERAS, type TlCat, type TlEvent } from "@/data/timeline";
 
 function TlNode({ ev, dimmed, focused }: { ev: TlEvent; dimmed: boolean; focused: boolean }) {
   const cat = TL_CAT[ev.c];
+  // outside the filter an event loses its colours; its text stays readable
+  const ink = (c: string) => (dimmed ? "var(--ink-40)" : c), mark = dimmed ? "var(--ink-20)" : cat.color;
   return (
     <div
       id={ev.slug}
       data-tl-slug={ev.slug}
       data-tl-focus={focused ? "" : undefined}
       className={focused ? "tl-node tl-node-focus" : "tl-node"}
-      style={{ display: "grid", gridTemplateColumns: "24px 1fr", gap: 16, opacity: dimmed ? 0.18 : 1, transition: "opacity var(--d-3) var(--e-standard)" /* D0651: 0.3s exact → --d-3 */ }}
+      style={{ display: "grid", gridTemplateColumns: "24px 1fr", gap: 16 }}
     >
       <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
         <div style={{ position: "absolute", top: 6, bottom: -22, width: 1, background: "var(--rule)" }} />
-        <div style={{ width: 11, height: 11, borderRadius: 6, background: cat.color, boxShadow: `0 0 8px ${cat.color}`, marginTop: 4, zIndex: 1 }} />
+        <div style={{ width: 11, height: 11, borderRadius: 6, background: mark, boxShadow: dimmed ? "none" : `0 0 8px ${mark}`, marginTop: 4, zIndex: 1 }} />
       </div>
       <div style={{ paddingBottom: 22 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <span className="mono" style={{ fontSize: "var(--fs-label)", color: cat.color, letterSpacing: "0.04em" }}>{ev.d}</span>
-          <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase", color: cat.color, border: "1px solid " + cat.color, borderRadius: 2, padding: "1px 6px" }}>{cat.label}</span>
+          <span className="mono" style={{ fontSize: "var(--fs-label)", color: ink(cat.color), letterSpacing: "0.04em" }}>{ev.d}</span>
+          <span className="mono" style={{ fontSize: "var(--fs-label)", letterSpacing: "0.14em", textTransform: "uppercase", color: ink(cat.color), border: "1px solid " + mark, borderRadius: 2, padding: "1px 6px" }}>{cat.label}</span>
         </div>
-        <div className="serif" style={{ fontSize: 19, fontWeight: 500, color: "var(--ink-100)", margin: "5px 0 5px" }}>{ev.t}</div>
-        <p className="mono dim" style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.65, maxWidth: "80ch" }}>{ev.b}</p>
+        <div className="serif" style={{ fontSize: 19, fontWeight: 500, color: ink("var(--ink-100)"), margin: "5px 0 5px" }}>{ev.t}</div>
+        <p className={dimmed ? "mono dim2" : "mono dim"} style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.65, maxWidth: "80ch" }}>{ev.b}</p>
       </div>
     </div>
   );
