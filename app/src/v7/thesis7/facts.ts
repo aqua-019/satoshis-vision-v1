@@ -30,17 +30,17 @@ export const FACTS = {
   // III · cameras on a map, police agencies with a contract, and towns that said no
   cameras: { day: "2026-02-17", name: "NPR", href: NPR, n: 76_000 },
   agencies: { day: "2026-02-17", name: "NPR", href: NPR, n: 5_000 },
-  towns: { day: "2026", name: "Newsweek", href: "https://www.newsweek.com/map-shows-cities-canceling-flock-cameras-amid-backlash-12372862", n: 56 },
+  towns: { day: "2026-08", name: "Newsweek", href: "https://www.newsweek.com/map-shows-cities-canceling-flock-cameras-amid-backlash-12372862", n: 56 },
   // IV · people whose papers may have leaked, and e-mail and home addresses that did
   papers: { day: "2025-10", name: "Discord", href: "https://discord.com/press-releases/update-on-security-incident-involving-third-party-customer-service", n: 70_000 },
   mail: { day: "2020", name: "Ledger", href: LEDGER, n: 1_000_000 },
   homes: { day: "2020", name: "Ledger", href: LEDGER, n: 272_000 },
   // V · of a hundred darknet markets that opened, and exchanges that dropped it, by "some reports"
-  markets: { day: "2026-02", name: "TRM Labs", href: TRM, n: 48 },
-  dropped: { day: "2026-02", name: "TRM Labs", href: TRM, n: 73 },
+  markets: { day: "2026-02-13", name: "TRM Labs", href: TRM, n: 48 },
+  dropped: { day: "2026-02-13", name: "TRM Labs", href: TRM, n: 73 },
   // VI · what went to people and countries under sanctions, of all that Chainalysis counted, in billions of dollars
-  sanctions: { day: "2026-01-08", name: "The Block", href: "https://www.theblock.co/news/regulation/2026-01-08-crypto-crime-150-billion-usd-2025-state-actors-scale-onchain-chainalysis-384753", n: 104 },
-  illegal: { day: "2026-01", name: "Decrypt", href: "https://decrypt.co/360146/iran-regime-crypto-activity-topped-3-billion-illicit-transactions-2025", n: 154 },
+  sanctions: { day: "2026-03", name: "Decrypt", href: "https://decrypt.co/360146/iran-regime-crypto-activity-topped-3-billion-illicit-transactions-2025", n: 104 },
+  illegal: { day: "2026-01-08", name: "The Block", href: "https://www.theblock.co/news/regulation/2026-01-08-crypto-crime-150-billion-usd-2025-state-actors-scale-onchain-chainalysis-384753", n: 154 },
   // VII · the last of the rings below
   rings: { day: "2022-08-13", name: "Monero’s table of upgrades", href: "https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades", n: 16 },
 } satisfies Record<string, Fact>;

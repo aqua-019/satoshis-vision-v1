@@ -37,12 +37,12 @@ const PRESS: readonly Says[] = [
     from: [["form"], ["collect", "report"], ["inForce"], ["accounts"], ["clarity"]],
   },
   {
-    text: `Who issues a stablecoin must be able to freeze it, by law. Bitcoin’s privacy was sold as a service, so it had an owner. In ${date(FACTS.four.day.slice(0, 7))} the two founders of Samourai Wallet were sentenced to five and to four years.`,
+    text: `In the United States, who issues a stablecoin must be able to freeze it: the law takes hold in ${date(FACTS.inForce.day.slice(0, 7))}. Bitcoin’s privacy was sold as a service, so it had an owner. In ${date(FACTS.four.day.slice(0, 7))} the two founders of Samourai Wallet were sentenced to five and to four years.`,
     aside: "One grain is one day in prison.",
     from: [["signed"], ["four", "five"]],
   },
   {
-    text: `${nf(FACTS.cameras.n)} cameras that read number plates have been mapped in the United States. One maker alone has contracts with more than ${nf(FACTS.agencies.n)} police agencies. At least ${FACTS.towns.n} towns turned them off or turned them down in ${FACTS.towns.day}.`,
+    text: `${nf(FACTS.cameras.n)} cameras that read number plates have been mapped in the United States. One maker alone has contracts with more than ${nf(FACTS.agencies.n)} police agencies. At least ${FACTS.towns.n} towns turned them off or turned them down in ${FACTS.towns.day.slice(0, 4)}.`,
     aside: "One grain is 100 cameras.",
     from: [["cameras", "agencies"], ["towns"]],
   },
@@ -58,7 +58,7 @@ const PRESS: readonly Says[] = [
   },
   {
     text: `Countries and people under sanctions received ${FACTS.sanctions.n} billion dollars in 2025, on chains that can be read. That was two thirds of all the illegal flows Chainalysis counted.`,
-    aside: "One grain is a billion. That they will change to Monero is our guess, and it has not happened yet.",
+    aside: "One grain is a billion. That they will change to Monero is our guess.",
     from: [["sanctions"], ["illegal"]],
   },
 ];
@@ -151,7 +151,7 @@ export default function Demand() {
   const says = useSays(), names = React.useRef<(HTMLElement | null)[]>([]);
   const follow = React.useCallback((v: View, place: Place) => names.current.forEach((el, i) => {
     const p = place(`f${i}`), at = p && v.project(p);
-    if (el && at) el.style.transform = `translate(clamp(12px,${(at[0] + BESIDE[i][0]).toFixed(1)}px,100cqw - 100% - 12px),${(at[1] + BESIDE[i][1]).toFixed(1)}px)`;
+    if (el && at) el.style.transform = `translate(clamp(12px,${(at[0] + BESIDE[i][0]).toFixed(1)}px,100cqw - 100% - var(--r)),min(${(at[1] + BESIDE[i][1]).toFixed(1)}px,var(--b)))`;
   }), []);
   return (
     <>

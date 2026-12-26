@@ -32,7 +32,7 @@ const part = (title, check) => async () => {
 const { browser } = await launchChromium({ gl: true });
 
 /** The page as somebody has it open. Every grain set on a canvas is noted, and forgotten when the canvas is wiped. */
-async function open({ width = 1440, height = width < 700 ? 844 : width > 1500 ? 990 : 900, at = DAY, js = true, ...more } = {}) {
+async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1760: 990 }[width] ?? 900, at = DAY, js = true, ...more } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
   await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'no' } }).catch(() => {}));
   if (js) await ctx.clock.setFixedTime(new Date(at));
@@ -60,7 +60,7 @@ const words = async (page) => (await page.locator(PAGE).innerText()).split(/\s+/
 /* What was read in the sources, typed by hand from the handoff of this page (XMRIRISH-20261226-66, section 2). */
 const READ = {
   I: ['since 1 January 2026 companies in the EU collect', 'due in 2027', 'takes hold in January 2027', 'is no law: the Senate’s vote to take it up failed 49 to 50 on 15 September 2026'],
-  II: ['must be able to freeze it, by law', 'In November 2025 the two founders of Samourai Wallet were sentenced to five and to four years'],
+  II: ['In the United States, who issues a stablecoin must be able to freeze it: the law takes hold in January 2027', 'In November 2025 the two founders of Samourai Wallet were sentenced to five and to four years'],
   III: ['76,000 cameras', 'One maker alone has contracts with more than 5,000 police agencies', 'At least 56 towns turned them off or turned them down in 2026'],
   IV: ['In October 2025 Discord said', 'about 70,000 people may have leaked', 'of a million Ledger customers are out since 2020, and 272,000 home addresses with them'],
   V: ['48% of the darknet markets that opened in 2025', '73 exchanges dropped it in the same year, by reports TRM Labs cites'],
@@ -70,11 +70,19 @@ const READ = {
 const LINKS = {
   I: ['IRS, 2026', 'EU, DAC8, 1 Jan 2026', 'GENIUS, 18 Jan 2027', 'EU, no accounts without a name, 10 Jul 2027', 'The Block, 15 Sep 2026'],
   II: ['GENIUS, 18 Jul 2025', 'US Department of Justice, 19 Nov 2025'],
-  III: ['NPR, 17 Feb 2026', 'Newsweek, 2026'],
+  III: ['NPR, 17 Feb 2026', 'Newsweek, Aug 2026'],
   IV: ['Discord, Oct 2025', 'Ledger, 2020'],
-  V: ['TRM Labs, Feb 2026'],
-  VI: ['The Block, 8 Jan 2026', 'Decrypt, Jan 2026'],
+  V: ['TRM Labs, 13 Feb 2026'],
+  VI: ['Decrypt, Mar 2026', 'The Block, 8 Jan 2026'],
   VII: ['Monero’s table of upgrades, 13 Aug 2022'],
+};
+/* Which source gives which figure, and of which day. */
+const GIVEN = {
+  five: [5, 'www.justice.gov', '2025-11-06'], four: [4, 'www.justice.gov', '2025-11-19'],
+  cameras: [76_000, 'www.npr.org', '2026-02-17'], agencies: [5_000, 'www.npr.org', '2026-02-17'], towns: [56, 'www.newsweek.com', '2026-08'],
+  papers: [70_000, 'discord.com', '2025-10'], mail: [1_000_000, 'www.ledger.com', '2020'], homes: [272_000, 'www.ledger.com', '2020'],
+  markets: [48, 'www.trmlabs.com', '2026-02-13'], dropped: [73, 'www.trmlabs.com', '2026-02-13'],
+  sanctions: [104, 'decrypt.co', '2026-03'], illegal: [154, 'www.theblock.co', '2026-01-08'], rings: [16, 'github.com', '2022-08-13'],
 };
 
 const sentences = part('§1 · the seven sentences', async (ok, same) => {
@@ -94,6 +102,7 @@ const facts = part('§2 · the fixed facts', async (ok, same) => {
   const all = Object.entries(FACTS), page = await open();
   const bad = all.filter(([, f]) => !/^20\d\d(-\d\d){0,2}$/.test(f.day) || Number.isNaN(Date.parse(f.day)) || !/^https:\/\/\S+\/\S+$/.test(f.href) || !f.name);
   ok(all.length === 20 && !bad.length, `each of the ${all.length} fixed facts has a day, a month or a year, a name and a link`, bad.map(([id]) => id).join() || 'there were 20');
+  same(Object.fromEntries(all.filter(([, f]) => f.n).map(([id, f]) => [id, [f.n, new URL(f.href).host, f.day]])), GIVEN, 'each figure has the source that gives it, and the day of that');
   const links = await page.$$eval(`${PAGE} .sevens a[target], ${PAGE} a[data-fact]`, (as) => as.map((a) => ({ no: a.closest('li').dataset.force, ids: (a.dataset.fact ?? '').split(' '), href: a.href, tab: `${a.target} ${a.rel}`, says: a.checkVisibility() ? a.innerText.replace(/\s+/g, ' ') : '' })));
   same(links.flatMap((l) => l.ids).sort(), all.map(([id]) => id).sort(), 'the page shows the link of each of them once, and no other link');
   const off = links.filter((l) => l.ids.some((id) => FACTS[id]?.href !== l.href) || l.tab !== '_blank noopener noreferrer');
@@ -171,7 +180,7 @@ const seventh = part('§5 · the seventh', async (ok) => {
 });
 
 const picture = part('§6 · the picture', async (ok, same) => {
-  const all = await Promise.all([1440, 1760].map((width) => open({ width })));
+  const all = await Promise.all([1440, 1760, 1536, 1024].map((width) => open({ width })));
   for (const page of all) {
     const on = [];
     for (let i = 0; i < 8; i++) {
