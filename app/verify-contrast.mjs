@@ -125,18 +125,15 @@ const OPENS = [
   ...P.TXS.slice(1).map((at, i) => ({ at, list: [{ name: ['a transaction in a block', 'what a block pays', 'a transaction that nobody knows'][i], open: unfold, box: '[data-mm-insp]' }] })),
   { at: `${PATH.MONERO}/tech`, list: [{ name: 'note on the emission', from: { 'pages/monero/TechTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off }] },
   { at: `${PATH.MONERO}/thesis`, list: [{ name: 'brief', from: { 'pages/monero/ThesisTab.tsx': 1 }, n: '.th-panel', open: press('.th-panel'), box: DIALOG, close: escape }] },
-  { at: `${PATH.MONERO}/legality`, list: [
-    { name: 'note on a country', from: { 'pages/monero/legality/JurisdictionRow.tsx': 2 }, w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
-    { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },
-  ] },
+  { at: `${PATH.MONERO}/legality`, list: [{ name: 'place', n: '.ltab tbody button', open: press('.ltab tbody button'), box: '.lcard' }] },
   { at: PATH.FUTURE, list: [
     { name: 'stage of the wheel', n: '.u-brief button', open: async (p, i) => { await press('.u-brief button')(p, i); await p.page.waitForSelector(`.u-field[data-stage="${i + 1}"]`); }, box: '.u-field' },
     { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
   ] },
   { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: { 'pages/future/EcoPopup.tsx': 1 }, n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
 ];
-/** Laid open where they stand, so §2 has them. */
-const UNFOLDED = { 'design/Disclosure.tsx': 1 };
+/** Laid open where they stand, so §2 has them. And the rows of the old Legality page, which no address leads to any more. */
+const UNFOLDED = { 'design/Disclosure.tsx': 1, 'pages/monero/legality/JurisdictionRow.tsx': 2 };
 const OPENER = /<V6Modal\b|<ChartTip\b|<dialog\b|\spopover[\s=>]|role="(?:tooltip|menu|listbox)"|aria-haspopup=|aria-expanded=|className="[\w-]+-(?:tip|pop)"/g;
 const src = fileURLToPath(new URL('./src/', import.meta.url));
 const code = readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => [f, readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')]);
