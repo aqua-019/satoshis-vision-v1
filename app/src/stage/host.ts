@@ -102,12 +102,16 @@ export async function photo(load: Open["load"], data: unknown, w: number, h: num
 /** The text is on the screen, the still has come, and the browser has a moment. */
 const settled = (el: HTMLElement) => new Promise<void>((done) => {
   const idle = () => { if (typeof requestIdleCallback === "function") requestIdleCallback(() => done(), { timeout: 800 }); else setTimeout(done, 60); };
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  let n = 0;
+  const look = () => {
+    // the frame after the next one may be asked for before the first one is on the screen; the browser says when it is
+    if (++n < 2 || (n < 90 && !performance.getEntriesByName("first-contentful-paint").length)) return void requestAnimationFrame(look);
     const img = el.querySelector("img");
     if (!img || img.complete) return idle();
     img.addEventListener("load", idle, { once: true });
     img.addEventListener("error", idle, { once: true });
-  }));
+  };
+  requestAnimationFrame(look);
 });
 
 /** Engine and scene come once the stage is seen. The picture is built while the old one falls apart, and stands once that is gone. */
