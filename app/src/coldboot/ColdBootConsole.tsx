@@ -107,6 +107,11 @@ const ROOT_STYLE: React.CSSProperties = {
   borderRadius: 2,
   fontFamily: "var(--f-mono)",
   color: "var(--ink-100)",
+  /* One screen that does not scroll at the desk: the labels stop at 12 px here
+     and the figures keep the step they had. With the site's larger steps the
+     output table loses rows and a source's note runs out of its pane. */
+  ["--fs-label" as string]: "12px",
+  ["--fs-mono" as string]: "clamp(12.5px, 0.9vw, 14px)",
 };
 
 const TOPBAR_STYLE: React.CSSProperties = {
@@ -147,6 +152,10 @@ const TOPBAR_STYLE: React.CSSProperties = {
  * 1440x900 and this floor is nowhere near binding there.
  */
 const ORB_SLOT_MIN_PX = 400;
+/** Beside the other panes the slot takes what is left. On a low window that is
+ *  less than 400: the globe gives way there down to its own floor of 120 above a
+ *  caption of about 200, so that the pane keeps its last lines. */
+const ORB_SLOT_LOW_PX = 330;
 
 /** The three panes are NOT equal width. Verbatim from the mockup's `.con-grid`
  *  (docs/v6-mockups/coldboot-splash.html:185) — LOG is deliberately widest, and
@@ -193,6 +202,9 @@ function gridStyle(stacked: boolean): React.CSSProperties {
        orb was unreachable. The mockup solves it the same way — `.con-grid`
        gains `overflow-y:auto` inside its own 1100px block. */
     overflowY: stacked ? "auto" : "visible",
+    /* what stands in a pane moves closer together where the window is low, so that
+       the globe keeps the 400 px of its slot down to 800 px */
+    ["--cb-gap" as string]: stacked ? "10px" : "clamp(5px, 4.5vh - 30.5px, 10px)",
   };
 }
 
@@ -294,7 +306,7 @@ const LOG_LINES_STYLE: React.CSSProperties = { flex: "0 0 auto" };
 const PANE_STYLE: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 10,
+  gap: "var(--cb-gap)",
   minWidth: 0,
   minHeight: 0,
   border: "1px solid var(--line-d)",
@@ -393,6 +405,36 @@ const RING_DOTS: readonly RingDot[] = DECOY_RING.map((m) => {
   };
 });
 
+/** The ring gives way when its pane is short, its words do not: they stand in its
+ *  middle where it holds them at 12 px, and beside it where it is too small for
+ *  that, and then the two together stand in the middle of the pane. `cqh` is the
+ *  height the ring got; its radius is RING_R of RING_VB. */
+const RING_FITS = "(176px - 100cqh) * 999";
+const RING_WORDS_W = 10.4, RING_WORDS_GAP = 12;
+const RING_GROUP_STYLE: React.CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  fontSize: "var(--fs-label)",
+  transform: `translateX(calc(-1 * clamp(0px, ${RING_FITS}, ${RING_WORDS_W / 2}em + ${RING_WORDS_GAP / 2}px)))`,
+};
+const ringStyle = (stacked: boolean): React.CSSProperties => ({
+  position: "relative",
+  containerType: "size",
+  height: stacked ? "max(180px, 16.5vh)" : "clamp(140px, 16.5vh, 206px)",
+  minHeight: 34,
+});
+const RING_WORDS_STYLE: React.CSSProperties = {
+  position: "absolute",
+  top: "50%",
+  left: `calc(50% + clamp(0px, ${RING_FITS}, ${(100 * RING_R) / RING_VB}cqh + ${RING_WORDS_GAP}px))`,
+  transform: `translate(clamp(-50%, ${RING_FITS}, 0px), -50%)`,
+  width: `${RING_WORDS_W}em`,
+  textAlign: "center",
+  lineHeight: 1.35,
+  color: "var(--ink-40)",
+  pointerEvents: "none",
+};
+
 const RING_DOT_IDLE: readonly React.CSSProperties[] = RING_DOTS.map(() => ({
   fill: "var(--o-50)",
   fillOpacity: 0.46,
@@ -421,7 +463,7 @@ const HIST_POINT_IDLE: readonly React.CSSProperties[] = HIST_POINTS.map((p) => (
   height: p.real ? 7 : 5,
   borderRadius: "50%",
   transform: "translate(-50%, 50%)",
-  background: p.real ? "var(--tk-accent)" : "var(--ink-40)",
+  background: p.real ? "var(--tk-accent)" : "var(--mark)",
   boxShadow: p.real ? "var(--glow-1)" : "none",
   cursor: "pointer",
 }));
@@ -476,7 +518,7 @@ const MATRIX_HD_STYLE: React.CSSProperties = {
   gridTemplateColumns: MATRIX_COLS,
   gap: 6,
   fontSize: "var(--fs-label)",
-  color: "var(--ink-20)",
+  color: "var(--ink-40)",
   letterSpacing: "0.1em",
   textTransform: "uppercase",
   padding: "0 4px 4px",
@@ -790,38 +832,42 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
           </p>
 
           <div style={SUB_STYLE}>
-            Ring <span style={{ color: "var(--ink-20)", textTransform: "none", letterSpacing: 0 }}>{RING_COUNT} members · 1 signer</span>
+            Ring <span style={{ color: "var(--ink-40)", textTransform: "none", letterSpacing: 0 }}>{RING_COUNT} members · 1 signer</span>
           </div>
-          <svg
-            viewBox={`0 0 ${RING_VB} ${RING_VB}`}
-            style={{ width: "100%", height: "clamp(140px, 16.5vh, 206px)" }}
-            role="img"
-            aria-label="Ring of 16 candidate signers, indistinguishable from outside the transaction"
-          >
-            <circle cx={RING_CX} cy={RING_CY} r={RING_R} fill="none" stroke="rgba(255,122,26,0.24)" strokeWidth={1} />
-            {RING_DOTS.map((d) => (
-              <circle
-                key={d.i}
-                cx={d.cx}
-                cy={d.cy}
-                r={hoverI === d.i ? 5.5 : 3.2}
-                style={hoverI === d.i ? RING_DOT_HOT[d.i] : RING_DOT_IDLE[d.i]}
-                tabIndex={0}
-                role="button"
-                aria-label={`Ring member ${d.i}`}
-                onMouseEnter={() => setHoverI(d.i)}
-                onMouseLeave={() => setHoverI(-1)}
-                onFocus={() => setHoverI(d.i)}
-                onBlur={() => setHoverI(-1)}
-              />
-            ))}
-            <text x={RING_CX} y={RING_CY - 3} textAnchor="middle" fill="rgba(255,206,138,0.95)" fontSize={13} fontFamily="var(--f-mono)">
-              {hoverI >= 0 ? `#${String(hoverI).padStart(2, "0")}` : `${RING_COUNT} / ${RING_COUNT}`}
-            </text>
-            <text x={RING_CX} y={RING_CY + 13} textAnchor="middle" fill="rgba(168,160,148,0.5)" fontSize={11} fontFamily="var(--f-mono)">
-              {hoverI >= 0 ? "MEMBER" : "INDISTINGUISHABLE"}
-            </text>
-          </svg>
+          <div style={ringStyle(stacked)}>
+            <div style={RING_GROUP_STYLE}>
+              <svg
+                viewBox={`0 0 ${RING_VB} ${RING_VB}`}
+                style={{ width: "100%", height: "100%" }}
+                role="img"
+                aria-label="Ring of 16 candidate signers, indistinguishable from outside the transaction"
+              >
+                <circle cx={RING_CX} cy={RING_CY} r={RING_R} fill="none" stroke="rgba(255,122,26,0.24)" strokeWidth={1} />
+                {RING_DOTS.map((d) => (
+                  <circle
+                    key={d.i}
+                    cx={d.cx}
+                    cy={d.cy}
+                    r={hoverI === d.i ? 5.5 : 3.2}
+                    style={hoverI === d.i ? RING_DOT_HOT[d.i] : RING_DOT_IDLE[d.i]}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Ring member ${d.i}`}
+                    onMouseEnter={() => setHoverI(d.i)}
+                    onMouseLeave={() => setHoverI(-1)}
+                    onFocus={() => setHoverI(d.i)}
+                    onBlur={() => setHoverI(-1)}
+                  />
+                ))}
+              </svg>
+              <div aria-hidden="true" style={RING_WORDS_STYLE}>
+                <div style={{ color: "rgba(255,206,138,0.95)", fontSize: "var(--fs-mono)" }}>
+                  {hoverI >= 0 ? `#${String(hoverI).padStart(2, "0")}` : `${RING_COUNT} / ${RING_COUNT}`}
+                </div>
+                {hoverI >= 0 ? "MEMBER" : "INDISTINGUISHABLE"}
+              </div>
+            </div>
+          </div>
 
           <div
             style={{
@@ -876,11 +922,11 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
                 onFocus={() => setHoverI(m.i)}
                 onBlur={() => setHoverI(-1)}
               >
-                <span style={{ color: "var(--ink-20)" }}>{MATRIX_TEXT[m.i].n}</span>
+                <span style={{ color: "var(--ink-40)" }}>{MATRIX_TEXT[m.i].n}</span>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{MATRIX_TEXT[m.i].output}</span>
                 <span>{MATRIX_TEXT[m.i].age}</span>
                 <span>{MATRIX_TEXT[m.i].wt}</span>
-                <span style={{ color: "var(--ink-20)", letterSpacing: "0.06em" }}>▮▮▮▮</span>
+                <span style={{ color: "var(--ink-40)", letterSpacing: "0.06em" }}>▮▮▮▮</span>
               </div>
             ))}
           </div>
@@ -910,7 +956,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
 
           <div style={SUB_NOCAPS_STYLE}>
             Decoy age distribution{" "}
-            <span style={{ color: "var(--ink-20)", textTransform: "none", letterSpacing: 0 }}>
+            <span style={{ color: "var(--ink-40)", textTransform: "none", letterSpacing: 0 }}>
               log-normal µ {RING_MU.toFixed(2)} σ {RING_SIGMA.toFixed(2)}
             </span>
           </div>
@@ -934,7 +980,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
               />
             ))}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-20)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" }}>
             {HIST_AXIS_LABELS.map((l) => (
               <span key={l}>{l}</span>
             ))}
@@ -998,16 +1044,17 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
           <div
             ref={orbSlotRef}
             data-orb-slot="coldboot-console"
-            style={{ position: "relative", flex: "1 1 auto", minHeight: ORB_SLOT_MIN_PX, display: "flex", alignItems: "center", justifyContent: "center" }}
+            style={{ position: "relative", flex: "1 1 auto", minHeight: stacked ? ORB_SLOT_MIN_PX : ORB_SLOT_LOW_PX, display: "flex", alignItems: "center", justifyContent: "center" }}
           >
             {orbSlot}
           </div>
 
           <div style={{ fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" }}>
-            Dandelion++ · stem privately, then fluff to the world <Provenance source="model" detail="propagation paths, not observable from a node" />
+            <div style={{ letterSpacing: "-0.01em" }}>Dandelion++ · stem privately, then fluff to the world</div>
+            <Provenance source="model" detail="propagation paths, not observable from a node" style={{ whiteSpace: "normal", letterSpacing: 0 }} />
           </div>
 
-          <div style={{ display: "flex", height: 8, background: "var(--ink-10)", borderRadius: 1, overflow: "hidden" }}>
+          <div style={{ display: "flex", flex: "none", height: 8, background: "var(--ink-10)", borderRadius: 1, overflow: "hidden" }}>
             <div style={{ width: `${clearPct}%`, background: "var(--o-50)" }} />
             <div style={{ width: `${torPct}%`, background: "var(--p-50)" }} />
             <div style={{ width: `${i2pPct}%`, background: "var(--c-50)" }} />
@@ -1016,10 +1063,10 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
             <span><i style={SWATCH_CLEAR} />clear</span>
             <span><i style={SWATCH_TOR} />tor</span>
             <span><i style={SWATCH_I2P} />i2p</span>
-            <span style={{ color: "var(--ink-20)" }}>tor/i2p orbit — no location to place them at</span>
+            <span style={{ color: "var(--ink-40)" }}>tor/i2p orbit — no location to place them at</span>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "min(6px, var(--cb-gap))" }}>
             <NetRow label="Reachable nodes" value={nodeD ? nodeD.counts.reachable.toLocaleString() : "—"} />
             <NetRow label="clear / tor / i2p" value={nodeD ? `${nodeD.split.clear} / ${nodeD.split.tor} / ${nodeD.split.i2p}` : "—"} />
             <NetRow
@@ -1030,7 +1077,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
 
           <div style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", display: "flex", flexDirection: "column", gap: 4 }}>
             <div>
-              <Provenance source="network" detail="monero.fail" /> population · transports · agreement
+              <Provenance source="network" detail="monero.fail" /> population{"\u00a0"}· transports{"\u00a0"}· agreement
             </div>
           </div>
         </div>

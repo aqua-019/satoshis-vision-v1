@@ -5,13 +5,13 @@
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
- * ec2f698efe09016f9c5cc07828ce0e8d9ec6b5ce, with the same shape, limits, hosts, accounts and rules. This
- * copy is the one that counts here. Only data is ever read from there, never code, so a rule that changes
- * there changes here only by hand.
+ * 0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c, with the same shape, limits, patterns, hosts, accounts and
+ * rules (XMRIRISH-20261225-53). This copy is the one that counts here. Only data is ever read from there,
+ * never code, so a rule that changes there changes here only by hand.
  *
- * A problem says where it is and which rule it breaks, never what the file has there: no host and no
- * account, which the check there does name. Of a refused file the job keeps the number of its problems
- * and nothing else.
+ * A problem says where it is and which rule it breaks, never what the file has there: no host, no
+ * account and no name, which the check there does say. Of a refused file the job keeps the number of its
+ * problems and nothing else.
  *
  * Underscore-prefixed, so Vercel makes no function of it. CommonJS, like the job and the feed.
  */
@@ -96,10 +96,19 @@ const RE = {
   repo: /^[A-Za-z0-9][\w-]{0,38}\/[A-Za-z0-9][\w.-]{0,59}$/,
   handle: /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))?$/,
   // angle brackets, at-signs, backslashes, control characters, and invisible or direction-changing characters
-  bad: /[<>@\\\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
+  bad: /[<>@\\\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800\ufffc\ufffd]/u,
+  // letters that are not Latin (but for µ and ℓ), loose accents, wide forms, and spaces of another kind
+  strange: /(?![\p{Script=Latin}µℓ])\p{L}|[\p{M}\p{Nl}\u3000-\u303f\uff00-\uffef]|(?! )\p{Z}/u,
+  // a word that no sentence has: 60 characters, or 26 letters and digits with a digit among them
+  long: /\S{60,}|(?=[A-Za-z]*\d)[A-Za-z0-9]{26,}/,
+  // what reads like the name of a website, and the files that only look like one
+  site: /(?<![\p{L}\p{N}.-])[\p{L}\p{N}.-]*[\p{L}\p{N}-]\.\p{L}{2,}/gu,
+  file: /\.(?:cpp|hpp|json|toml|yml|txt|cmake)$/i,
+  fork: /^(?:v\d{1,3}|Later)$/,
 };
 const WEB_ADDRESS = /https?:\/\/|www\./i;
-const PRIMARY = /^https:\/\/(?:www\.getmonero\.org\/|github\.com\/monero-project\/monero\/)/;
+/* what may tell the date of the fork: a dated page of getmonero.org, or a release */
+const PRIMARY = /^https:\/\/(?:www\.getmonero\.org\/\d{4}\/|github\.com\/monero-project\/monero\/releases\/tag\/)/;
 
 /** `text` names a moment, and is how that moment is written: 30 February would come back as 2 March. */
 function isMoment(text) {
@@ -122,6 +131,9 @@ function linkProblem(v) {
   return '';
 }
 
+/** A text may name a website only if it is on the list, where it may have a `www.` before it. */
+const mayBeNamed = (name) => RE.file.test(name) || HOSTS.includes(name.toLowerCase()) || HOSTS.includes(`www.${name.toLowerCase()}`);
+
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Puts into `out` what is wrong with `v` by `rule`. `at` is the place. */
@@ -136,6 +148,9 @@ function walk(rule, v, at, out) {
       if (v !== v.trim() && !rule.edges) bad('starts or ends with a space');
       if (RE.bad.test(v)) bad('has a character that is not allowed');
       if (WEB_ADDRESS.test(v)) bad('has a web address in its text');
+      if (RE.long.test(v)) bad('has a word that is too long');
+      if (RE.strange.test(v)) bad('has a letter or a space of another kind');
+      for (const [name] of v.matchAll(RE.site)) if (!mayBeNamed(name)) bad('names a website that is not on the list');
       return;
     case 'enum': if (!rule.v.includes(v)) bad(`is not one of ${rule.v.join(', ')}`); return;
     case 'number': if (typeof v !== 'number' || !isIn(v)) bad(`is not a number from ${range}`); return;
@@ -154,7 +169,8 @@ function walk(rule, v, at, out) {
       if (Object.keys(v).length > rule.max) bad('has too many names');
       Object.entries(v).forEach(([name, x], i) => {
         if (!RE.id.test(name)) bad('has a bad name');
-        walk(rule.of, x, `${at}[${i}]`, out);
+        /* the check there goes by the place, and takes a channel named `title[0]` for a line of the big title */
+        walk({ ...rule.of, edges: /(?:^|\.)title\[\d\]$/.test(name) }, x, `${at}[${i}]`, out);
       });
       return;
     case 'list':
@@ -173,6 +189,15 @@ function walk(rule, v, at, out) {
 }
 
 const count = (d) => Object.values(d).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+/** A name as it is compared with another: capitals and wide or raised letters make no new one. */
+const plain = (name) => name.normalize('NFKC').toLowerCase();
+
+/* The lists that may not lose more than half of their records at once. Not among them is what goes by
+   itself: `messages`, `meetings`, `targets`, `funding` and the events of `repos`. */
+const LASTING = ['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases'];
+const IN_A_PROTOCOL = ['figures', 'parts', 'tiers'];
+/* The protocols whose `when` is the date of the fork, before one is set. */
+const WITH_THE_FORK = ['fcmp', 'seraphis', 'jamtis', 'carrot'];
 
 /**
  * The problems of `d`, the file as it was parsed. None means that it is good.
@@ -197,21 +222,47 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   /* a key that a file may do without stays once it is there */
   for (const key of Object.keys(SHAPE.f)) bad(previous && Object.hasOwn(previous, key) && !Object.hasOwn(d, key), `has lost ${key}`);
 
+  /* a list may get shorter, but not by more than half at once */
+  const { phases = [], protocols = [] } = d;
+  const few = (name, before, after) => bad(before && after && after.length < 0.5 * before.length, `${name} has less than half of the records of the last good file`);
+  const byId = (records, id) => records.find((x) => x.id === id);
+  if (previous) {
+    for (const name of LASTING) few(name, previous[name], d[name]);
+    few('fork.points', previous.fork.points, d.fork.points);
+    for (const old of previous.changes) few(`the points of ${old.id}`, old.points, byId(d.changes, old.id)?.points ?? []);
+    for (const old of previous.protocols ?? []) for (const name of IN_A_PROTOCOL) few(`${name} of ${old.id}`, old[name], byId(protocols, old.id)?.[name]);
+    bad(previous.phases?.some((x) => x.next) && d.phases && !phases.some((x) => x.next), 'phases has lost its next fork');
+  }
+
   /* a fork date needs a primary source, and never stands beside "not set" */
   const { set, date, height, href } = d.fork;
   bad(!set && (date !== null || height !== null), 'fork has a date or a height while set is false');
   bad(set && date === null, 'fork is set without a date');
   bad(set && ![href, new URL(href).href].every((to) => PRIMARY.test(to)), 'fork is set without a primary source');
 
+  /* and it is told in more than one place. While none is set, all of them begin with "no date set". Once
+     one is, the label, the next fork and `fcmp` no longer say so. That is one problem, in however many */
+  const told = { 'fork.label': d.fork.label };
+  const next = phases.findIndex((x) => x.next);
+  if (next >= 0) told[`phases[${next}].state`] = phases[next].state;
+  protocols.forEach((x, i) => { if (set ? x.id === 'fcmp' : WITH_THE_FORK.includes(x.id)) told[`protocols[${i}].when`] = x.when; });
+  const wrong = Object.keys(told).filter((place) => (set ? /no date/i.test(told[place]) : !/^no date set/i.test(told[place]))).join(', ');
+  bad(wrong, set ? `${wrong} has "no date" while set is true` : `${wrong} does not begin with "no date set" while set is false`);
+
   const twice = (name, keys) => { for (let n = new Set(keys).size; n < keys.length; n++) out.push(`${name} has the same record twice`); };
   for (const name of ['stages', 'decisions', 'changes', 'strength', 'releases']) twice(name, d[name].map((x) => x.id));
-  for (const name of ['people', 'repos', 'ready']) twice(name, d[name].map((x) => x.name));
+  for (const name of ['people', 'repos', 'ready', 'compare', 'curves']) twice(name, d[name].map((x) => plain(x.name)));
   twice('prs', d.prs.map((x) => `${x.repo}#${x.number}`));
-  const { phases = [], protocols = [] } = d;
-  twice('phases', phases.map((x) => x.fork));
+  twice('phases', phases.map((x) => plain(x.fork)));
   bad(phases.filter((x) => x.next).length > 1, 'phases has more than one next fork');
+  bad(!phases.every((x) => RE.fork.test(x.fork)), 'phases has a fork that is not named like v17 or Later');
   twice('protocols', protocols.map((x) => x.id));
-  protocols.forEach((p, i) => twice(`protocols[${i}].figures`, p.figures.map((x) => x.id)));
+  protocols.forEach((p, i) => {
+    twice(`protocols[${i}].figures`, p.figures.map((x) => x.id));
+    for (const name of IN_A_PROTOCOL) twice(`protocols[${i}].${name} by name`, p[name].map((x) => plain(x.name)));
+  });
+  for (const [name, words] of Object.entries(d.drawings ?? {})) twice(`drawings.${name}`, words.map((x) => plain(x.text)));
+  twice('curveText.names', (d.curveText?.names ?? []).map(plain));
 
   const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
   for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));

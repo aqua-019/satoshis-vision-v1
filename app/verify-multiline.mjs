@@ -134,10 +134,10 @@ function evenT(n, spanDays) {
   ok(!!dom && dom.t0 === 5 && dom.t1 === 9, `timeDomain ignores empty series and reads real ones (${JSON.stringify(dom)})`);
 }
 
-/* ── 6) dedupeLabelYs: 9 crowded labels → all pairwise gaps ≥ 11px ──────── */
+/* ── 6) dedupeLabelYs: 9 crowded labels → all pairwise gaps ≥ 13px ──────── */
 {
   const ys = Array.from({ length: 9 }, (_, i) => 100 + i * 0.4); // all within 4px
-  const out = g.dedupeLabelYs(ys, 11);
+  const out = g.dedupeLabelYs(ys);
   ok(out.length === ys.length, 'dedupeLabelYs preserves array length');
 
   const orderIn = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
@@ -150,7 +150,7 @@ function evenT(n, spanDays) {
       minGap = Math.min(minGap, Math.abs(out[i] - out[j]));
     }
   }
-  ok(minGap >= 11 - 1e-9, `all pairwise gaps ≥ 11px (min observed: ${minGap.toFixed(2)})`);
+  ok(minGap >= 13 - 1e-9, `all pairwise gaps ≥ 13px, for names of 12px (min observed: ${minGap.toFixed(2)})`);
 }
 
 /* ── 7) medianStep sanity (used internally by splitSegments) ────────────── */

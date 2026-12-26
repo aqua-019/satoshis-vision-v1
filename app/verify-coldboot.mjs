@@ -62,123 +62,39 @@ const R = makeReporter('verify-coldboot');
 
 const { browser } = await launchChromium();
 
-/* ══ §L · MAIN HOME LEGIBILITY — computed style, reported not resolved ═══
+/* ══ §L · MAIN HOME LEGIBILITY ═══════════════════════════════════════════
  *
  * Runs BEFORE §1 and independent of it: Main Home exists whether or not the
  * splash does, so gating this behind the splash would lose the measurement
  * on exactly the trees where Home is all there is.
  *
- * ── THE RULING THIS ENCODES ──────────────────────────────────────────────
- * §5 asks for "no text under 12px, or the --fs-label token resolved at
- * runtime — standing conflict REPORTED, not resolved". The token resolves to
- * 11px here (`clamp(11px, .74vw, 12px)`), measured, not read off the
- * declaration.
- *
- * Four families on Home compute below that and are EXEMPT as inherited shared
- * chrome — each is a shared primitive's own class governing many surfaces, so
- * changing it is a site-wide type decision and its own task. Forcing a local
- * override for Home alone would fragment the scale (some Stats at 10.5, one
- * at 11–12), which is worse than the honest conflict.
- *
- * Three of the four are LITERALLY in the standing conflict CLAUDE.md already
- * records — "19 sub-12px font-size declarations in styles-legibility.css
- * (L63-66, 71, 73-75, 77-78, 81, 84, 93-95, 98-100, 102)": L75 `.stat .lbl`,
- * L78 `.pill`, L95 `button.proto-btn`. They are not new findings and this PR
- * is not where verify-legibility.mjs:124-127's deliberate 11px floor gets
- * relitigated.
- *
- * ── THE VACUITY GUARD, and it is the whole risk here ─────────────────────
- * If every sub-12px leaf on Home is exempt, the assertion runs over an EMPTY
- * SET and passes for free — an exemption list can silently swallow its own
- * subject. So the gate counts what it actually examined and fails if that
- * number is implausible. Numbers are printed, never just a verdict. */
+ * Five families of shared chrome were excused here while `--fs-label` came to
+ * 11px at a desk. Since XMRIRISH-20261225-51 it is 12px and more, so nothing is
+ * excused. The number of texts is asserted too: an empty page has none that is
+ * too small. */
 {
   const ctx = await holdOff(await browser.newContext({ viewport: { width: 1440, height: 900 } }));
   await coldBootOff(ctx);
   const page = await ctx.newPage();
   await page.goto(BASE + '/', { waitUntil: 'load' });
-  await page.waitForTimeout(2500);
+  // the app has taken over what was built ahead, and has its fonts
+  await page.waitForFunction(() => document.documentElement.dataset.boot === 'ok' && document.fonts.status === 'loaded');
 
-  const EXEMPT = [
-    ['.stat .lbl',        'styles-legibility.css:75 · <Stat> primitive · 23 files'],
-    ['.pill',             'styles-legibility.css:78 · shared pill · 16 files'],
-    // `button.proto-btn, a.proto-btn` — BOTH variants. An earlier draft of this
-    // exemption said `button.proto-btn` only and therefore did not match Home's
-    // two anchor CTAs: the IDENTICAL selector-reach gap this section had just
-    // found in styles-legibility.css:95, reproduced in the gate that found it.
-    // A selector is a claim about which elements it reaches, and that claim is
-    // only checkable by measuring rendered elements — never by reading it.
-    ['button.proto-btn, a.proto-btn', 'styles-legibility.css:95 · shared button · 18 files (17 button, 2 anchor)'],
-    ['.prov-tag, .prov-fresh', 'design/provenance.tsx · the NODE/COINGECKO/... vocabulary'],
-    ['.crumbs, .crumbs *',     'styles-legibility.css:63 · breadcrumb chrome · AppShell-wide'],
-  ];
-
-  /* `.crumbs *` and not just `.crumbs`: the leaf that computes 11.5px is the
-   * <b> root label INSIDE nav.crumbs (chain b > li > ol > nav.crumbs), which
-   * INHERITS the size rather than declaring it. Exempting only the container
-   * would leave the leaf asserted and the family half-covered — the same
-   * selector-reach gap as `button.proto-btn` missing `a.proto-btn`, which is
-   * the bug this section just found. Verified by ancestor measurement
-   * (closest('.crumbs') === true), not inferred from the class name. */
-
-  const m = await page.evaluate((exemptSels) => {
-    const probeEl = document.createElement('span');
-    probeEl.style.fontSize = 'var(--fs-label)';
-    document.body.appendChild(probeEl);
-    const tokenPx = parseFloat(getComputedStyle(probeEl).fontSize);
-    probeEl.remove();
-
-    const exemptNodes = new Set();
-    for (const sel of exemptSels) {
-      for (const el of document.querySelectorAll(sel)) exemptNodes.add(el);
-    }
-
-    const exempt = {}, offenders = [];
+  const m = await page.evaluate(() => {
+    const offenders = [];
     let examined = 0;
     for (const el of document.querySelectorAll('main *')) {
       if (el.children.length || !(el.textContent || '').trim()) continue;
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (exemptNodes.has(el)) {
-        const k = fs.toFixed(2);
-        (exempt[k] ||= { n: 0, eg: new Set() });
-        exempt[k].n++; exempt[k].eg.add(el.className || el.tagName);
-        continue;
-      }
       examined++;
-      if (fs < 12 && Math.abs(fs - tokenPx) > 0.01) {
-        offenders.push({ fs: fs.toFixed(2), cls: el.className || el.tagName,
-                         txt: (el.textContent || '').trim().slice(0, 30) });
-      }
+      if (fs < 12) offenders.push(`${fs.toFixed(2)}px · ${el.className || el.tagName} · "${el.textContent.trim().slice(0, 30)}"`);
     }
-    return {
-      tokenPx, examined, offenders,
-      exempt: Object.fromEntries(Object.entries(exempt)
-        .map(([k, v]) => [k, { n: v.n, eg: [...v.eg].slice(0, 3) }])),
-    };
-  }, EXEMPT.map(([sel]) => sel));
+    return { examined, offenders };
+  });
 
-  R.group('── L · Main Home legibility (standing conflict: reported, not resolved) ──');
-  R.info(`--fs-label resolves to ${m.tokenPx}px at 1440 (declared clamp(11px,.74vw,12px))`);
-
-  for (const [sel, why] of EXEMPT) R.info(`EXEMPT ${sel} — ${why}`);
-  for (const [px, v] of Object.entries(m.exempt).sort((a, b) => a[0] - b[0])) {
-    R.info(`EXEMPT measured ${px}px × ${v.n} — ${JSON.stringify(v.eg)}  ← STANDING CONFLICT, not resolved here`);
-  }
-
-  /* VACUITY GUARD — the exemption list must not have eaten the subject. */
-  R.ok(m.examined >= 20,
-    `panel-own leaves actually examined: ${m.examined} (need ≥20, else the exemption list swallowed the subject)`,
-    m.examined < 20
-      ? `Only ${m.examined} non-exempt text leaves. The assertion below would pass over a near-empty ` +
-        `set — an exemption list silently consuming what it was meant to carve out of.`
-      : '');
-
-  R.ok(m.offenders.length === 0,
-    `every panel-own leaf is ≥12px or exactly the --fs-label token (${m.tokenPx}px) — ` +
-    `${m.examined} examined, ${m.offenders.length} below`,
-    m.offenders.length
-      ? m.offenders.map((o) => `${o.fs}px · ${o.cls} · "${o.txt}"`).join('\n     ')
-      : '');
+  R.group('── L · Main Home legibility ──────────────────────────────────');
+  R.ok(m.examined >= 40, `Home has texts to measure: ${m.examined} (need ≥40)`);
+  R.ok(m.offenders.length === 0, `none of them is under 12px (${m.offenders.length} below)`, m.offenders.join('\n     '));
 
   await ctx.close();
 }
@@ -885,18 +801,17 @@ R.group('── 9 · the phone band: panes do not overprint (360/390/430) ──
         const ov = Math.min(panes[i].bottom, panes[j].bottom) - Math.max(panes[i].top, panes[j].top);
         if (ov > 1) { overlap += ov; pairs.push(`${panes[i].name}~${panes[j].name} ${ov.toFixed(0)}px`); }
       }
-    /* sub-12px HTML text (the house floor). SVG <text> presentation is measured
-       separately — verify-legibility and verify-mobile §6 both hold SVG apart,
-       and the ring's "INDISTINGUISHABLE" label is a known 11px SVG node. */
-    let htmlSub12 = 0, svgSub12 = 0; const htmlOffenders = [];
+    /* text under 12px, and in a drawing as large as it stands on the screen */
+    let sub12 = 0; const offenders = [];
     const cb = document.querySelector('[data-coldboot]');
     if (cb) for (const el of cb.querySelectorAll('*')) {
       const t = (el.textContent || '').trim();
       if (!t || el.children.length) continue;
-      const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (!(fs < 12)) continue;
-      if (el instanceof SVGElement) svgSub12++;
-      else { htmlSub12++; if (htmlOffenders.length < 4) htmlOffenders.push(`${fs}px "${t.slice(0, 24)}"`); }
+      const m = el instanceof SVGGraphicsElement ? el.getScreenCTM() : null;
+      const fs = parseFloat(getComputedStyle(el).fontSize) * (m ? Math.hypot(m.a, m.b) : 1);
+      if (!(fs < 11.99)) continue;
+      sub12++;
+      if (offenders.length < 4) offenders.push(`${fs.toFixed(2)}px "${t.slice(0, 24)}"`);
     }
     return {
       paneCount: panes.length,
@@ -904,7 +819,7 @@ R.group('── 9 · the phone band: panes do not overprint (360/390/430) ──
       hOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       consoleH: root ? +root.getBoundingClientRect().height.toFixed(0) : 0,
       gridScrollH: grid ? grid.scrollHeight : 0,
-      htmlSub12, svgSub12, htmlOffenders,
+      sub12, offenders,
     };
   });
 
@@ -943,9 +858,9 @@ R.group('── 9 · the phone band: panes do not overprint (360/390/430) ──
       `${label}: no horizontal overflow (scrollWidth − clientWidth = ${m.hOverflow})`,
       m.hOverflow > 0 ? `${m.hOverflow}px past the right edge` : '');
 
-    R.ok(m.htmlSub12 === 0,
-      `${label}: no HTML text under 12px in the splash (SVG <text> reported apart: ${m.svgSub12})`,
-      m.htmlSub12 > 0 ? `${m.htmlSub12} HTML node(s) below 12px: ${m.htmlOffenders.join(', ')}` : '');
+    R.ok(m.sub12 === 0,
+      `${label}: no text under 12px in the splash, its drawings included`,
+      m.sub12 > 0 ? `${m.sub12} below 12px: ${m.offenders.join(', ')}` : '');
 
     await ctx.close();
   }

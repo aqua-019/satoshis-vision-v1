@@ -233,7 +233,7 @@ export function Sparkline({
         <circle cx={cx} cy={cy} r="2.4" fill={color} />
         {detail ? (
           <text x={cx} y={Math.max(10, cy - 8)} textAnchor="middle"
-                fontFamily="var(--f-mono)" fontSize="9.5" fill="var(--ink-40)">
+                fontFamily="var(--f-mono)" fontSize="12" fill="var(--ink-40)">
             {fmt(data[0])}
           </text>
         ) : null}
@@ -302,14 +302,14 @@ export function Sparkline({
 
       {detail ? (
         <>
-          <text x={2} y={10} fontFamily="var(--f-mono)" fontSize="9.5" fill="var(--ink-40)">
+          <text x={2} y={10} fontFamily="var(--f-mono)" fontSize="12" fill="var(--ink-40)">
             max {fmt(max)}
           </text>
-          <text x={2} y={height - 3} fontFamily="var(--f-mono)" fontSize="9.5" fill="var(--ink-40)">
+          <text x={2} y={height - 3} fontFamily="var(--f-mono)" fontSize="12" fill="var(--ink-40)">
             min {fmt(min)}
           </text>
           <circle cx={points[points.length - 1][0]} cy={points[points.length - 1][1]} r="2.2" fill={color} />
-          <text x={width - 2} y={10} textAnchor="end" fontFamily="var(--f-mono)" fontSize="9.5" fill={color}>
+          <text x={width - 2} y={10} textAnchor="end" fontFamily="var(--f-mono)" fontSize="12" fill={color}>
             {fmt(data[data.length - 1])}
           </text>
         </>

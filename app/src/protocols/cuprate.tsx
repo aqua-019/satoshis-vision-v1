@@ -8,7 +8,7 @@
 
 import * as React from "react";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
-import { ProtoCanvas } from "@/protocols/use-proto-canvas";
+import { FONT, INK_40, INK_60, MONO, ProtoCanvas } from "@/protocols/use-proto-canvas";
 import type { ProtoDrawFn } from "@/protocols/use-proto-canvas";
 import { Stat, Provenance } from "@/design/primitives";
 import { randHex } from "@/protocols/sim-random";
@@ -20,7 +20,6 @@ interface ViewProps {
   bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
 }
 
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
 const BASE_HEIGHT = 3305233; // illustrative anchor height, not live chain data
 const BLOCK_SEC = 1.6; // seconds per simulated block, at normal playback speed
 const START_OFFSET = 7; // blocks of "history" already synced when the stage mounts
@@ -62,10 +61,9 @@ function drawBlock(ctx: CanvasRenderingContext2D, x: number, y: number, colW: nu
   ctx.strokeRect(x - bw / 2, y - boxH / 2, bw, boxH);
   ctx.textAlign = "center";
   ctx.fillStyle = "#a8a094";
-  ctx.font = `11px ${MONO}`;
+  ctx.font = FONT;
   ctx.fillText(String(height), x, y - boxH / 2 - 9);
   ctx.fillStyle = color;
-  ctx.font = `12px ${MONO}`;
   ctx.fillText(hash.slice(0, 8), x, y + 4);
 }
 
@@ -132,15 +130,17 @@ export function CuprateView({ bg }: ViewProps) {
 
     ctx.textAlign = "left"; ctx.font = `700 12px ${MONO}`;
     ctx.fillStyle = accentData; ctx.fillText("MONEROD · reference, C++", padX, 16);
-    ctx.fillStyle = "#ffd400"; ctx.fillText("CUPRATE · alpha, Rust", padX, h - 26);
-    ctx.textAlign = "right"; ctx.font = `11px ${MONO}`;
-    ctx.fillStyle = "rgba(168,160,148,0.6)";
-    ctx.fillText(`tip · block ${BASE_HEIGHT + dispTick}`, w - padX, 16);
+    // on a phone the tip has a line of its own, and so has each half of the key at the foot
+    const narrow = w < 600;
+    ctx.fillStyle = "#ffd400"; ctx.fillText("CUPRATE · alpha, Rust", padX, h - (narrow ? 42 : 26));
+    ctx.textAlign = "right"; ctx.font = FONT;
+    ctx.fillStyle = INK_60;
+    ctx.fillText(`tip · block ${BASE_HEIGHT + dispTick}`, w - padX, narrow ? 33 : 16);
 
     if (dispTick - (visible - 1) > 0) {
-      ctx.textAlign = "left"; ctx.font = `11px ${MONO}`;
-      ctx.fillStyle = "rgba(168,160,148,0.35)";
-      ctx.fillText("⋯ earlier blocks", padX, h / 2 + 4);
+      ctx.textAlign = "left"; ctx.font = FONT;
+      ctx.fillStyle = INK_40;
+      ctx.fillText("⋯ earlier blocks", padX, yTop - boxH / 2 - 30);
     }
 
     for (let k = 0; k < visible; k++) {
@@ -168,12 +168,16 @@ export function CuprateView({ bg }: ViewProps) {
       ctx.lineWidth = agree ? 1 : 2;
       ctx.strokeStyle = agree ? "rgba(74,222,128,0.5)" : "#ff4d6d";
       ctx.setLineDash(agree ? [] : [3, 3]);
-      ctx.beginPath(); ctx.moveTo(x, yTop + boxH / 2); ctx.lineTo(x, yBot - boxH / 2); ctx.stroke();
+      const midY = (yTop + yBot) / 2;
+      // the link stops at the sign's circle, so that nothing runs behind the sign
+      ctx.beginPath();
+      ctx.moveTo(x, yTop + boxH / 2); ctx.lineTo(x, midY - 10);
+      ctx.moveTo(x, midY + 10); ctx.lineTo(x, yBot - boxH / 2);
+      ctx.stroke();
       ctx.setLineDash([]);
 
-      const midY = (yTop + boxH / 2 + yBot - boxH / 2) / 2;
       ctx.beginPath(); ctx.arc(x, midY, 10, 0, Math.PI * 2);
-      ctx.fillStyle = agree ? "rgba(74,222,128,0.15)" : "rgba(255,77,109,0.22)"; ctx.fill();
+      ctx.fillStyle = agree ? "rgba(74,222,128,0.15)" : "rgba(255,77,109,0.1)"; ctx.fill();
       ctx.strokeStyle = agree ? "#4ade80" : "#ff4d6d"; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.fillStyle = agree ? "#4ade80" : "#ff4d6d";
       ctx.font = `700 13px ${MONO}`; ctx.textAlign = "center";
@@ -181,16 +185,18 @@ export function CuprateView({ bg }: ViewProps) {
 
       if (!agree) {
         ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
-        ctx.strokeRect(x - colW / 2 + 4, yTop - boxH / 2 - 6, colW - 8, yBot - yTop + boxH + 12);
+        ctx.strokeRect(x - colW / 2 + 4, yTop - boxH / 2 - 25, colW - 8, yBot - yTop + boxH + 31);
         ctx.setLineDash([]);
-        ctx.fillStyle = "#ff4d6d"; ctx.font = `700 11px ${MONO}`; ctx.textAlign = "center";
-        ctx.fillText("DIVERGES", x, yTop - boxH / 2 - 16);
+        ctx.fillStyle = "#ff4d6d"; ctx.font = `700 12px ${MONO}`; ctx.textAlign = "center";
+        ctx.fillText("DIVERGES", x, yTop - boxH / 2 - 30);
       }
     }
 
-    ctx.textAlign = "left"; ctx.font = `11px ${MONO}`;
-    ctx.fillStyle = "rgba(168,160,148,0.55)";
-    ctx.fillText("✓ same verdict, both engines     ✗ verdict diverges — flagged, not accepted", padX, h - 8);
+    ctx.textAlign = "left"; ctx.font = FONT;
+    ctx.fillStyle = INK_60;
+    const same = "✓ same verdict, both engines", other = "✗ verdict diverges — flagged, not accepted";
+    if (narrow) { ctx.fillText(same, padX, h - 24); ctx.fillText(other, padX, h - 8); }
+    else ctx.fillText(`${same}     ${other}`, padX, h - 8);
   };
 
   const canvasLabel = diverged
@@ -212,7 +218,7 @@ export function CuprateView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. C1 · TWIN ENGINES · BLOCK-BY-BLOCK CROSS-CHECK
           </div>
 

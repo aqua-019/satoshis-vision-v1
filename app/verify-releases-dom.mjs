@@ -22,7 +22,7 @@
 //   §3 failed feed      — "unreachable" is a DIFFERENT state from "answered empty"
 //   §4 the era seam     — position, and its ABSENCE when only one era is present
 //   §5 the topbar label — the other half of the two-stale-versions defect
-//   §6 390px            — no h-scroll, no HTML text under the repo's 11px floor
+//   §6 390px            — no h-scroll, no HTML text under 12px
 //   §7 reduced motion   — the section renders, zero running animations
 //   §8 cross-served     — p4·03: the endpoint answered as a DIFFERENT source
 //   §9 the two tiers    — the PR spine and the commit log, divided not merged
@@ -152,7 +152,7 @@ async function readSection(page) {
     for (const el of sec.querySelectorAll('*')) {
       if (!el.children.length && el.textContent.trim()) {
         const fs = parseFloat(getComputedStyle(el).fontSize);
-        if (fs > 0 && fs < 11) small.push(`${el.tagName}.${el.className}@${fs}px`);
+        if (fs > 0 && fs < 12) small.push(`${el.tagName}.${el.className}@${fs}px`);
       }
     }
     return {
@@ -177,7 +177,7 @@ async function readSection(page) {
       } : null,
       seamText: seam ? seam.textContent.replace(/\s+/g, ' ').trim() : null,
       seamIndex: seam ? kids.indexOf(seam) : -1,
-      sub11: small,
+      small,
       hScroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
@@ -322,9 +322,7 @@ R.info(`engine: ${engine}`);
   R.ok(s.hScroll <= 0, `§6 · no horizontal overflow at 390px (${s.hScroll}px)`);
   R.ok(s.rowCount === PULLS.length + 5, `§6 · every row still renders at 390px (got ${s.rowCount})`);
   R.ok(s.seamText !== null, '§6 · the seam survives the phone reflow');
-  // 11, not 12: verify-legibility.mjs:124 records "floor raised 10.5 -> 11.
-  // Nothing below 11 ships". A 12px floor reds four pre-existing routes.
-  R.ok(s.sub11.length === 0, `§6 · no HTML text below the repo's 11px floor (${s.sub11.join(', ') || 'none'})`);
+  R.ok(s.small.length === 0, `§6 · no HTML text below 12px (${s.small.join(', ') || 'none'})`);
   await ctx.close();
 }
 {

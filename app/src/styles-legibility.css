@@ -18,22 +18,22 @@
   --fs-hero:  clamp(36px, 3.3vw, 60px);
   --fs-h1:    clamp(28px, 2.4vw, 44px);
   --fs-h2:    clamp(21px, 1.7vw, 30px);
-  --fs-body:  clamp(14px, 1vw, 16.5px);
-  --fs-mono:  clamp(12.5px, 0.9vw, 14px);
-  --fs-label: clamp(11px, 0.74vw, 12px);
+  --fs-body:  clamp(15px, 1.1vw, 17px);
+  --fs-mono:  clamp(13px, 0.95vw, 14.5px);
+  --fs-label: clamp(12px, 0.86vw, 13px);
 }
 
 /* ── in-chart type · v6.0.10 ─────────────────────────────────────────
    PLAIN px, deliberately NOT clamp(). design/useChartMetrics.ts reads
    these back with getComputedStyle to derive chart geometry, and an
    unregistered custom property computes to its own token stream — so a
-   clamp() would hand JS the literal string "clamp(11px, …)" and
-   parseFloat would return 11 by accident rather than by design. The
+   clamp() would hand JS the literal string "clamp(12px, …)" and
+   parseFloat would return 12 by accident rather than by design. The
    mobile step is an override in the @media block at the foot of this
    file, which is also why the SCALE check in verify-legibility.mjs
    (exactly-once) cannot own these two. */
 :root {
-  --fs-chart-tick:  11px;   /* axis ticks, in-chart annotations */
+  --fs-chart-tick:  12px;   /* axis ticks, in-chart annotations */
   --fs-chart-label: 12px;   /* series labels, value pills, tooltips */
 }
 
@@ -58,53 +58,10 @@ h1, h2, h3, h4 { text-wrap: balance; }
    for BOTH themes, so this never dangles. */
 :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 
-/* ── type raise · chrome ─────────────────────────────────────────── */
+/* The sizes of the site's atoms (rail, panels, stats, pills, artboards) are in styles.css, each once.
+   Nothing on the site is under 12 px, at any width; verify-contrast.mjs reads it off every page. */
 .topnav { font-size: clamp(12px, 0.85vw, 13.5px); }
-.crumbs { font-size: 11.5px; }
-.footer-tele { font-size: 11.5px; }
-.ticker-strip { font-size: 11.5px; }
-.ticker-strip .tk em { font-size: 10.5px; }
-.kicker { font-size: var(--fs-label); letter-spacing: 0.16em; }
-
-/* ── type raise · rail + data atoms ──────────────────────────────── */
-.rail { font-size: 12px; }
-.rail h6 { font-size: 10.5px; }
-.kv { font-size: 12.5px; }
-.kv .k { font-size: 11px; }
-.panel-h { font-size: 11px; }
-.stat .lbl { font-size: 10.5px; }
-.stat .val { font-size: 20px; }
-.stat .sub { font-size: 11px; }
-.pill { font-size: 10.5px; padding: 4px 9px; }
-
-/* ── type raise · protocol artboards ─────────────────────────────── */
-.proto-head .kicker { font-size: 11px; }
-.proto-head .sub { font-size: 13.5px; line-height: 1.55; max-width: 68ch; }
-.proto-panel { font-size: 12.5px; line-height: 1.6; }
-.proto-panel h6 { font-size: 10.5px; }
-/* 19px against a 9px chart tick was a 2.1:1 inversion — the caption
-   out-sizing the thing it captions. With ticks now at a real 11px the
-   lede comes down to 16px, so the ratio is 1.45:1 and the CHART is the
-   focal point. v6.0.10 §2.3. */
 .proto-panel .lede { font-size: 16px; line-height: 1.5; }
-.proto-panel .body { font-size: 13px; line-height: 1.7; }
-.proto-step h5 { font-size: 13px; }
-.proto-step p { font-size: 12px; line-height: 1.6; }
-.proto-ctrl-row .k { font-size: 11px; }
-.proto-badge { font-size: 10.5px; }
-/* v6.1.8: `a.proto-btn` added. styles.css:1590 styles `button.proto-btn,
-   a.proto-btn` together — both variants exist by design — but this L1 raise
-   named only the button, so every anchor CTA in the app silently kept the
-   9px base and never received the floor this rule exists to apply. That is a
-   BUG, not the 11-vs-12 standing conflict: the conflict is a deliberate
-   decision, this was a rule missing half its own subject. Found by the
-   computed-style probe on Home, whose two CTAs are the only anchor variants
-   in the tree today (17 of the 19 call sites are real buttons). */
-button.proto-btn, a.proto-btn { font-size: 11.5px; }
-
-/* ── type raise · v6 future/peers ──────────────────────────────────── */
-.v6-res { font-size: 11.5px; }
-.v6-status { font-size: 10.5px; }
 
 /* ── BUGFIX · .art-canvas sizing ─────────────────────────────────────
    <canvas> is a replaced element: `inset: 0` alone does NOT stretch it.
@@ -188,129 +145,19 @@ button.proto-btn, a.proto-btn { font-size: 11.5px; }
   .main header h1 { font-size: 25px !important; line-height: 1.15; }
 }
 
-/* ══ THE TOUCH TYPE FLOOR — p4·02 ═══════════════════════════════════════
-   BELOW 720px, NOTHING RENDERS UNDER 12px. No class exemptions, no
-   per-page carve-outs. `verify-mobile.mjs` walks all fourteen canonical
-   routes and fails the build on one.
+/* ══ THE PHONE'S SIZES — p4·02, XMRIRISH-20261225-51 ═══════════════════
+   12 px is the smallest text of the site at every width. It came here
+   first, for the phone alone, while a wide screen kept a floor of 11.
 
-   ── THIS ADJUDICATES A STANDING CONFLICT, AND BOTH SIDES WERE RIGHT ──
-   CLAUDE.md has said "no text under 12px anywhere" since the v6 prompt
-   series. This sheet has run a deliberate 11px floor since v6.0.10
-   ("floor raised 10.5 -> 11. Nothing below 11 ships"), and
-   `--fs-label: clamp(11px, 0.74vw, 12px)` encodes it. Both authorities
-   were quoted at each other for ~25 releases and neither moved, because
-   the disagreement was never really about the number: NEITHER ONE NAMED A
-   VIEWPORT. 11px at arm's length on a 27" desktop display and 11px at
-   30cm on a 390px phone are not the same claim, and the gates that
-   "checked" it (verify-peers §7, verify-superstress §8) resolved the
-   tension by EXEMPTING the classes that failed — which is how a page
-   carrying 51 sub-12px elements passed a sub-12px check.
-
-   Resolved by SPLITTING ON VIEWPORT rather than by picking a winner:
-     · ≤720px  — 12px hard minimum, gated, no exemptions. This block.
-     · >720px  — the recorded 11px floor stands, untouched. Raising it is
-                 an aesthetic decision about the desktop composition and
-                 it is not this change's to take.
-
-   ── WHY 720, WHICH IS NOT THIS SHEET'S OTHER BREAKPOINT ──────────────
    720px is D1207's threshold: the width at which the dropdown nav gives
-   way to BottomTabBar. Tying the floor to it makes one checkable rule —
-   THE TAB BAR IS VISIBLE IF AND ONLY IF THE 12px FLOOR APPLIES — so
-   "is this device in touch mode?" has a single answer that the layout,
-   the nav and the type all read. The block above is 768 because it
-   inherited styles.css's phone band; that number is not a claim about
-   touch and was not reused here.
+   way to BottomTabBar. It is a plain @media and not `@container navshell`,
+   because almost nothing here descends from a navshell.
 
-   It is a PLAIN @media and not `@container navshell (max-width: 720px)`,
-   which is how D1207 expresses that threshold everywhere else. A
-   container query only styles descendants of the container, and almost
-   nothing here descends from either navshell instance. styles.css's
-   D0212 block already carves out exactly one plain @media at 720 for the
-   same structural reason; this is the second, and the reason is the same.
-
-   ── WHY THE FIRST DECLARATION IS A TOKEN, AND WHY THAT IS THE WHOLE FIX
-   Measured at 390×844 across the fourteen routes before any of this was
-   written: 1,031 visible HTML elements rendered under 12px, from 57
-   distinct origins. 344 of them get their size from an INLINE
-   `style={{ fontSize }}` in TSX — and an author rule cannot beat an
-   inline declaration without `!important`.
-
-   It does not need to. Of those 344, **318 specify
-   `var(--fs-label)`** — not a hard literal — because verify-legibility
-   has banned sub-14px inline literals since v6.0.2, so every small inline
-   size in this app is already routed through the token. Redefining the
-   token inside this media query therefore reaches all 318 through the
-   inline declarations themselves, plus the ~29 stylesheet rules that also
-   read it. ZERO `!important` is used in this block, and none is needed.
-
-   ── WHY EVERYTHING COLLAPSES TO ONE VALUE ────────────────────────────
-   The overrides below do not preserve the 9 / 9.5 / 10 / 10.5 / 11 /
-   11.5 ladder proportionally, because that ladder is not legible
-   hierarchy on a phone — it is six values inside a 2.5px band, at a size
-   where the differences read as inconsistency rather than rank. The
-   hierarchy these classes actually carry is CASE, LETTER-SPACING, WEIGHT
-   and COLOUR, and this block changes none of them.
-
-   ── SELECTOR LIST: DERIVED, NOT GUESSED ──────────────────────────────
-   Every rule below answers a rule that a browser-side probe found
-   resolving under 12px at a 390px viewport — 81 of them, of which **20
-   declare their size through the `font:` SHORTHAND**. That matters: a
-   probe reading `style.getPropertyValue('font-size')` returns EMPTY for a
-   shorthand and silently under-reports by a quarter (the first run of
-   this measurement said 61). The plain `font-size` longhands below beat
-   those shorthands by source order at equal specificity, which is the
-   property this sheet's own header already relies on.
+   What is a little larger on a wide screen is 12 px on a phone.
    ════════════════════════════════════════════════════════════════════ */
 @media (max-width: 720px) {
-  /* THE TOKEN. Covers every `var(--fs-label)` consumer — ~29 stylesheet
-     rules and 318 inline TSX sites — in one declaration. */
   :root { --fs-label: 12px; }
-
-  /* chrome — topbar, crumbs, footer telemetry */
-  .crumbs,
-  .footer-tele,
-  .ticker-strip,
-  .ticker-strip .tk em,
-  .nav-kbd { font-size: 12px; }
-
-  /* panels, rails, stat blocks */
-  .rail,
-  .rail h6,
-  .kv,
-  .kv .k,
-  .panel-h,
-  .panel-updated,
-  .stat .lbl,
-  .stat .sub,
-  .pill,
-  .peerlist .row,
-  .peerlist .row span:nth-child(3),
-  .degraded-banner { font-size: 12px; }
-
-  /* protocol / simulator surfaces */
-  .proto-head .kicker,
-  .proto-panel,
-  .proto-panel h6,
-  .proto-panel .body,
-  .proto-badge,
-  .proto-ctrl-row .k,
-  .proto-step p,
-  .proto-step::before,
-  button.proto-btn,
-  a.proto-btn { font-size: 12px; }
-
-  /* provenance and data legends — the honesty channel, and the smallest
-     text on the site before this block (9.5px). If any text on a phone
-     has to be readable it is the label saying where a number came from. */
-  .prov,
-  .data-legend,
-  .data-legend__gloss,
-  .soon-badge,
-  .v6-status,
-  .v6-res { font-size: 12px; }
-
-  /* markets chrome */
-  .mk-lbl { font-size: 12px; }
+  .kv, .proto-panel, .proto-panel .body { font-size: 12px; }
 
   /* ── THE MID-WORD WRAP, FIXED AT ITS MECHANISM ────────────────────
      styles.css:2897 sets `.main, .main * { overflow-wrap: anywhere }`
