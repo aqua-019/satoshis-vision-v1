@@ -90,7 +90,7 @@ import { R as RT } from './scripts/routes.mjs';
 // The mempool page's own world of answers, and what of it this file sets.
 import { QROWS, T0, firstOf, handler, id, world } from './verify-mm-page.mjs';
 // And Home's: the answers of the site's own server, in its own form.
-import { serve, world as homeWorld } from './verify-home-page.mjs';
+import { answered, patient, serve, world as homeWorld } from './verify-home-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -403,20 +403,30 @@ function watchShifts() {
   } catch { /* feature-detected above; belt-and-braces */ }
 }
 
-/** In the page: Home's console, box by box. Where each stands in it, and how high it is. The rows of the tail are
- *  not among them: they are what comes, and the list that they stand in is. */
+/** In the page: Home's console, box by box. Where each stands in it, and how high it is, and where the console itself
+ *  stands on the page. The rows of the tail are not among them: they are what comes, and the list that they stand in is. */
 function homeBoxes() {
   const all = document.querySelector('.h-console');
   if (!all) return null;
   const from = all.getBoundingClientRect().top;
   const figure = (what) => all.querySelector(`[data-hm="${what}"]`)?.textContent.trim() ?? '';
   return {
+    at: from + scrollY + document.querySelector('main').scrollTop,
     says: ['height', 'pool', 'fee', 'hashrate'].map(figure).join(' | '),
     boxes: [all, ...all.querySelectorAll(':scope > *, :scope > * > *, .h-mod > *, .h-stats > *')].map((e) => {
       const r = e.getBoundingClientRect();
       return { name: `${e.parentElement.className.split(' ').pop()} > ${e.nodeName.toLowerCase()}.${e.getAttribute('class') ?? ''}`, y: r.top - from, h: r.height };
     }),
   };
+}
+
+/** What of the console stands elsewhere in the second reading, or is of another height. */
+function movedBoxes(was, now) {
+  const lost = was.length === now.length ? [] : [`there were ${was.length} boxes, and then ${now.length}`];
+  return [...lost, ...was.flatMap((a, i) => {
+    const b = now[i];
+    return b?.name === a.name && Math.abs(b.y - a.y) <= 0.5 && Math.abs(b.h - a.h) <= 0.5 ? [] : [`${a.name}: at ${Math.round(a.y)} and ${Math.round(a.h)}px high, then at ${b && Math.round(b.y)} and ${b && Math.round(b.h)}`];
+  })];
 }
 
 /** One load of `route`, returning its CLS. `mocked` selects the pass. */
@@ -575,11 +585,8 @@ if (!MEASURE_ONLY) {
   const [cold, live] = ['degraded', 'healthy'].map((k) => recorded[k]?.routes?.[RT.HOME]?.boxes ?? null);
   if (R.ok(!!cold && !!live && cold.boxes.length > 20 && !/\d/.test(cold.says) && /\d.*\|.*\d.*\|.*\d.*\|.*\d/.test(live.says),
     `precondition: one pass shows Home without an answer and the other with all of them (${cold?.says} · ${live?.says})`)) {
-    const moved = cold.boxes.flatMap((a, i) => {
-      const b = live.boxes[i];
-      return b?.name === a.name && Math.abs(b.y - a.y) <= 0.5 && Math.abs(b.h - a.h) <= 0.5 ? [] : [`${a.name}: at ${Math.round(a.y)} and ${Math.round(a.h)}px high, then at ${b && Math.round(b.y)} and ${b && Math.round(b.h)}`];
-    });
-    R.ok(cold.boxes.length === live.boxes.length && moved.length === 0,
+    const moved = movedBoxes(cold.boxes, live.boxes);
+    R.ok(moved.length === 0,
       `each of the ${cold.boxes.length} boxes of Home's console stands where it did and is as high as it was, with an answer and without`,
       moved.slice(0, 6).join('\n     '));
   }
@@ -590,6 +597,11 @@ if (!MEASURE_ONLY) {
  * shift like any other. Watched from the first paint until the boot has run to
  * its end by itself, with the answers coming meanwhile. The limit is the one that
  * Home has without its boot.
+ *
+ * WHY THE BOXES AS WELL. In the frame in which the boot ends the page gets other
+ * layers, and what the browser scores there differs from run to run: a console
+ * that jumps by 32px in it scored 0.0176 three times and 0.0008 twice. So the boxes
+ * are read under the boot, with the figures, and once more when it is over.
  *
  * On a desk the figures in the site's bar and in its foot move by up to 163px when
  * they come, on every page: 0.0022 on /about/terms at 1,440px, and 0.0041 on the
@@ -607,19 +619,26 @@ if (!MEASURE_ONLY) {
       document.adoptedStyleSheets = [away];
     });
     await serve(ctx, homeWorld(), MOCK_LATENCY_MS);
+    await patient(ctx);
     const page = await ctx.newPage();
     await throttle(ctx, page);
     await page.goto(base + RT.HOME, { waitUntil: 'load' });
     const ran = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.05, null, { timeout: 40_000 }).then(() => true).catch(() => false);
+    const under = ran && (await answered(page).then(() => page.evaluate(homeBoxes)).catch(() => null));
+    const stillRuns = under && (await page.evaluate(() => window.__XMR_STAGE__.phase === 'boot'));
     const over = ran && (await page.waitForFunction(() => window.__XMR_STAGE__.phase === 'rest', null, { timeout: 40_000 }).then(() => true).catch(() => false));
     // and until the orb was drawn in its place twenty times after that
     if (over) await page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, (await page.evaluate(() => window.__XMR_STAGE__.frames)) + 20, { timeout: 20_000 });
     const got = await page.evaluate(() => ({ cls: window.__CLS__, entries: window.__CLS_ENTRIES__ }));
+    const after = await page.evaluate(homeBoxes);
     await ctx.close();
-    return { width, ended: ran && over, ...got };
+    return { width, ended: ran && over, under: stillRuns ? under : null, after, ...got };
   }));
-  for (const { width, ended, cls, entries } of boots) {
-    R.ok(ended, `precondition: at ${width}px the boot ran, and ended by itself`);
+  for (const { width, ended, cls, entries, under, after } of boots) {
+    R.ok(ended && !!under && under.boxes.length > 20 && /\d.*\|.*\d.*\|.*\d.*\|.*\d/.test(under.says), `precondition: at ${width}px the boot ran, with the figures under it, and ended by itself (${under?.says})`);
+    const moved = under ? movedBoxes(under.boxes, after.boxes) : ['nothing was read under the boot'];
+    if (under && Math.abs(after.at - under.at) > 0.5) moved.unshift(`the console itself: at ${Math.round(under.at)}, then at ${Math.round(after.at)}`);
+    R.ok(moved.length === 0, `${RT.HOME} with its boot at ${width}px · each box of the console stands where it stood under it (${under?.boxes.length ?? 0})`, moved.slice(0, 6).join('\n     '));
     R.ok(cls + INFLATE <= MEASURED[RT.HOME], `${RT.HOME} with its boot at ${width}px · CLS ${(cls + INFLATE).toFixed(4)} ≤ ${MEASURED[RT.HOME]}`,
       [...entries].sort((a, b) => b.value - a.value).slice(0, 4).map((e) => `${e.value.toFixed(4)} @${e.at}ms  ${topSource(e)}`).join('\n     '));
   }

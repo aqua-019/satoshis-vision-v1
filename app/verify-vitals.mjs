@@ -44,7 +44,7 @@ import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_
  * uses, and for the same reason: keys that are string literals drift away
  * from the route table silently — see the note above ROUTES below. */
 import { R as RT } from './scripts/routes.mjs';
-import { serve, world as homeWorld } from './verify-home-page.mjs';
+import { patient, serve, world as homeWorld } from './verify-home-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -809,17 +809,21 @@ async function measureBoot(width, height, deviceScaleFactor) {
     look();
   });
   await serve(ctx, homeWorld(), MOCK_LATENCY_MS);
+  await patient(ctx);
   const page = await ctx.newPage();
   await throttle(ctx, page);
   await page.goto(base + RT.HOME, { waitUntil: 'load' });
   const ended = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'rest', null, { timeout: 60_000 }).then(() => true).catch(() => false);
-  const got = await page.evaluate(() => ({ ...window.__V__, at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__XMR_STAGE__?.sharp }));
+  // what the landing brings into sight counts too, so it is drawn a few times more
+  if (ended) await page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, (await page.evaluate(() => window.__XMR_STAGE__.frames)) + 10, { timeout: 20_000 }).catch(() => {});
+  const got = await page.evaluate(() => ({ ...window.__V__, now: performance.now(), at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__XMR_STAGE__?.sharp }));
   const cpuMs = await page.evaluate(CPU_PROBE);
   await ctx.close();
   if (!ended || !got.made || got.at.length < 2) return null;
   const [from, to] = got.made;
   return {
-    lcp: got.lcp, lcpEl: got.lcpEl, cpuMs, made: to - from, grains: got.grains, sharp: got.sharp,
+    // a page of which nothing was painted yet has its largest paint still to come
+    lcp: got.lcp || got.now, lcpEl: got.lcpEl || 'none yet', cpuMs, made: to - from, grains: got.grains, sharp: got.sharp,
     blockingMs: got.lt.filter(([start]) => start >= got.fcp).reduce((n, [, dur]) => n + Math.max(0, dur - 50), 0),
     longest: Math.max(0, ...got.lt.filter(([start, dur]) => start < to && start + dur > from).map(([, dur]) => dur)),
     fps: ((got.at.length - 1) * 1000) / (got.at.at(-1) - got.at[0]),

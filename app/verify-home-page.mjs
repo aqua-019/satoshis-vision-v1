@@ -130,6 +130,14 @@ export async function open(browser, w, { width = 1440, height = 900, boot = fals
   await page.goto(BASE + path, { waitUntil: wait });
   return page;
 }
+/**
+ * The page waits five seconds for its boot to begin and then stands without one. A machine that is slower than the device it plays, or
+ * has two pages to draw at once, uses them up, and the boot that is to be measured does not come. So the page counts from later on.
+ */
+export const patient = (ctx, more = 10_000) => ctx.addInitScript((more) => {
+  let from;
+  Object.defineProperty(window, '__xmriCbT0', { get: () => from, set: (at) => { from = at === undefined ? at : at + more; } });
+}, more);
 /** The figures have come. */
 export const answered = (page) => page.waitForFunction(() => /\d/.test(document.querySelector('[data-hm="height"]')?.textContent ?? '') && /\d/.test(document.querySelector('[data-hm="pool"]')?.textContent ?? ''), null, { timeout: 15_000 });
 
