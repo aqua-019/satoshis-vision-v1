@@ -125,13 +125,13 @@ export function SmallMultiples({
           const last = s.ys.length ? s.ys[s.ys.length - 1] : null;
           const zone = s.band && last != null && Number.isFinite(last) ? classify(last, s.band) : null;
           return (
-            <div key={s.id} data-tile={s.id} style={{ minHeight: TILE_H + TILE_CHROME_H }}>
-              {/* two lines for every title, so the charts of a row stay level whichever titles need both */}
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
-                <span className="kicker" style={{ letterSpacing: "0.04em", lineHeight: 1.2, minHeight: "2.4em" }}>{s.title}</span>
+            <div key={s.id} data-tile={s.id} style={{ minHeight: TILE_H + TILE_CHROME_H, display: "flex", flexDirection: "column" }}>
+              {/* the room below a short title is up here, so the charts of a row stay level */}
+              <div style={{ flex: 1, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
+                <span className="kicker" style={{ letterSpacing: "0.04em", lineHeight: 1.2 }}>{s.title}</span>
                 {zone
                   ? <HealthChip zone={zone} />
-                  : <span className="mono dim" title={s.noBandReason} style={{ fontSize: "var(--fs-mono)", color: "var(--ink-40)", cursor: s.noBandReason ? "help" : undefined }}>no band</span>}
+                  : <span className="mono dim" title={s.noBandReason} style={{ fontSize: "var(--fs-mono)", color: "var(--ink-40)", whiteSpace: "nowrap", cursor: s.noBandReason ? "help" : undefined }}>no band</span>}
               </div>
               <SeriesTile
                 xs={s.xs} ys={s.ys}

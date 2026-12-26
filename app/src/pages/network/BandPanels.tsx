@@ -216,18 +216,18 @@ export function CadenceStrip({
 
           It is its OWN svg rather than a node in the strip's, because the
           strip's `preserveAspectRatio="none"` would stretch the word. This one
-          takes the default aspect handling, so the glyphs are undistorted; the
-          gate's selector is panel-scoped, so a second svg satisfies it. Same
-          marker and letter-spacing as AreaSeries/BarSeries. */}
+          has no viewBox, so the word keeps its size however narrow the strip;
+          the gate's selector is panel-scoped, so a second svg satisfies it.
+          Same marker and letter-spacing as AreaSeries/BarSeries. */}
       {stale ? (
         <svg
-          width="100%" height={H} viewBox={`0 0 ${W} ${H}`}
+          width="100%" height={H}
           style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
           aria-hidden="true"
         >
           <text
             data-decorative
-            x={W / 2} y={mid + 5} textAnchor="middle"
+            x="50%" y={mid + 5} textAnchor="middle"
             fontFamily="var(--f-mono)" fontSize="26" fill="var(--ink-20)"
             opacity={0.25} letterSpacing="0.3em"
           >STALE</text>

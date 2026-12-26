@@ -117,13 +117,13 @@ const nodes = await (async () => {
   return { ...body, at: iso(NOW), sampledAt: iso(NOW - HOUR) };
 })();
 
-/** Every feed of the site. `failed`: none of them answers. */
-export function feeds({ failed = false } = {}) {
+/** Every feed of the site. As long as `failed()` says so, none of them answers. */
+export function feeds(failed = () => false) {
   const mempool = handler(world({ long: 100, answer: { receive_time_source: 'first_seen' } }));
   return (route) => {
     const u = new URL(route.request().url()), p = u.pathname, q = u.searchParams;
     const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }).catch(() => {});
-    if (failed) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"no"}' }).catch(() => {});
+    if (failed()) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"no"}' }).catch(() => {});
     if (p === '/api/markets') return json(markets(Number(q.get('days')) || 30));
     if (p === '/api/nodes') return json(nodes);
     if (p === '/api/status') return json(STATUS_FIXTURE);
@@ -200,18 +200,21 @@ export const IN_PAGE = () => {
     return [el.parentElement, el].filter(Boolean).map(one).join(' > ');
   };
 
-  // the glyphs away, and the page at its full length, with what is folded in it laid open: one picture then holds
-  // all of it, and every other box, line and drawing stays as it is. An svg text goes by a filter, because its fill is still to be read
+  // the glyphs away: every other box, line and drawing stays as it is. An svg text goes by a filter, because its fill is still to be read
   const away = new CSSStyleSheet();
   away.replaceSync(`*, *::before, *::after, *::placeholder, *::marker {
       -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important;
       text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important; }
-    svg text { filter: opacity(0) !important; }
-    * { content-visibility: visible !important; }
+    svg text { filter: opacity(0) !important; }`);
+  // the page at its full length, with what is folded in it laid open: one picture then holds all of it
+  const long = new CSSStyleSheet();
+  long.replaceSync(`* { content-visibility: visible !important; }
     details::details-content { content-visibility: visible !important; block-size: auto !important; }
-    .art { height: auto !important; min-height: 100vh; overflow: visible !important; }
-    .art-stage { height: auto !important; min-height: 100vh; }
-    .main { height: auto !important; overflow: visible !important; }`);
+    @media (min-width: 769px) {
+      .art { height: auto !important; min-height: 100vh; overflow: visible !important; }
+      .art-stage { height: auto !important; min-height: 100vh; }
+      .main { height: auto !important; overflow: visible !important; }
+    }`);
 
   /** What an element does to all that stands in it: its opacity, its scale, and how it cuts. */
   let known = new Map();
@@ -233,6 +236,15 @@ export const IN_PAGE = () => {
     return out;
   };
 
+  /** Is this box itself out of sight, in one that cannot be scrolled? */
+  const lost = (el) => {
+    const q = el.getBoundingClientRect(), stays = (o) => /hidden|clip/.test(o);
+    return about(el.parentElement).clips.some((c) => {
+      const o = c.el.getBoundingClientRect();
+      return c.gone || (stays(c.x) && Math.min(q.right, o.right) - Math.max(q.left, o.left) < 2) || (stays(c.y) && Math.min(q.bottom, o.bottom) - Math.max(q.top, o.top) < 2);
+    });
+  };
+
   /** Where the parts of a text stand on the page, less what is cut away. `by`: the box that has to be scrolled to show the rest. */
   const shown = (rects, a) => {
     const boxes = [], de = document.documentElement, wide = Math.max(de.scrollWidth, innerWidth) - scrollX, high = Math.max(de.scrollHeight, innerHeight) - scrollY;
@@ -246,11 +258,11 @@ export const IN_PAGE = () => {
         const q = c.el.getBoundingClientRect(), cut = [l, t, ri, b];
         if (c.x !== 'visible') { l = Math.max(l, q.left + c.el.clientLeft); ri = Math.min(ri, q.right); }
         if (c.y !== 'visible') { t = Math.max(t, q.top + c.el.clientTop); b = Math.min(b, q.bottom); }
-        if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by ??= { el: c.el, r };
+        if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by ??= { el: c.el, left: r.left - q.left - 12, top: r.top - q.top - 12 };
       }
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
-    return { boxes, by };
+    return { boxes, by: by && !lost(by.el) ? by : null };
   };
 
   const range = document.createRange();
@@ -314,27 +326,41 @@ export const IN_PAGE = () => {
     return { fs: parseFloat(cs.fontSize) * Math.min(a.sx, a.sy), bold, ink: [ink[0], ink[1], ink[2], ink[3] * a.op * own], off: a.off || t.el.matches(':disabled') };
   };
 
-  let left = [], bars = [], opened = [];
+  let left = [], bars = [], opened = [], folded = [], part = false;
 
-  /** Lay the page out for its picture. It stays so until `shut`, through a change of the theme too. */
-  w.lay = () => {
-    if (document.adoptedStyleSheets.includes(away)) return;
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, away];
+  /** Lay the page out for its picture: true when that has moved it. It stays so until `shut`, through a change of the
+      theme too. `part`: what has been opened on it is looked at, so everything stays where it is. */
+  w.lay = (part) => {
+    if (document.adoptedStyleSheets.includes(away)) return false;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, away, ...(part ? [] : [long])];
+    if (part) return false;
+    // a panel that a button shows and hides
+    folded = [...document.querySelectorAll('main [aria-expanded="false"][aria-controls]')].map((b) => document.getElementById(b.getAttribute('aria-controls'))).filter((e) => e?.hidden);
+    for (const e of folded) e.hidden = false;
     const all = [...document.body.querySelectorAll('*')], stays = all.filter((e) => /fixed|sticky/.test(getComputedStyle(e).position));
     // a box that scrolls up and down is opened to its full length, unless it stays in its place itself
     opened = all.filter((e) => e.clientHeight && e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY) && !stays.some((b) => b.contains(e))).map((e) => [e, e.getAttribute('style')]);
     for (const [e] of opened) for (const [k, v] of [['max-height', 'none'], ['height', 'auto']]) e.style.setProperty(k, v, 'important');
+    return true;
   };
   w.shut = () => {
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== away);
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== away && s !== long);
     for (const [e, was] of opened) if (was === null) e.removeAttribute('style'); else e.setAttribute('style', was);
-    opened = [];
+    for (const e of folded) e.hidden = true;
+    opened = []; folded = [];
+  };
+
+  /** Of two that share a place on the screen: is `bar` the upper one? One that no pointer finds there is a veil, and
+      covers nothing. */
+  const above = (bar, el, x, y) => {
+    const all = document.elementsFromPoint(x, y), at = all.findIndex((e) => e === el || el.contains(e)), on = all.findIndex((e) => bar.contains(e));
+    return on >= 0 && (at < 0 || on < at);
   };
 
   /** The texts that can be seen now, taken off the list: all of the page but what has to be scrolled inside it, or lies under a bar. */
-  const take = (last) => {
+  const take = () => {
     known = new Map();
-    const over = bars.map((el) => ({ el, r: el.getBoundingClientRect(), cs: getComputedStyle(el) })).filter(({ r, cs }) => r.width > 0 && r.height > 0 && cs.visibility === 'visible' && cs.pointerEvents !== 'none');
+    const over = bars.map((el) => ({ el, r: el.getBoundingClientRect(), cs: getComputedStyle(el) })).filter(({ r, cs }) => r.width > 0 && r.height > 0 && cs.visibility === 'visible');
     const out = [], rest = [], unseen = [];
     for (const t of left) {
       const pass = (why) => unseen.push({ why, text: t.text.slice(0, 60), at: nameOf(t.el) });
@@ -342,43 +368,59 @@ export const IN_PAGE = () => {
       const a = about(t.el), rects = getComputedStyle(t.el).visibility === 'visible' && a.op >= 0.01 ? t.rects() : [];
       if (!rects.some((r) => r.width >= 1 && r.height >= 1)) { pass('not shown'); continue; }
       const { boxes, by } = shown(rects, a);
-      const under = over.some(({ el, r: q }) => !el.contains(t.el) && !t.el.contains(el) && boxes.some(([l, tp, r, b]) => l < q.right - 1 && r > q.left + 1 && tp < q.bottom - 1 && b > q.top + 1));
-      if ((by && !t.tried) || (under && !last)) { t.by = by; rest.push(t); continue; }
-      if (!boxes.length || under) { pass(under ? 'covered' : 'cut away'); continue; }
+      const clear = boxes.filter(([l, tp, r, b]) => !over.some(({ el, r: q }) => !el.contains(t.el) && !t.el.contains(el) && l < q.right - 1 && r > q.left + 1 && tp < q.bottom - 1 && b > q.top + 1
+        && above(el, t.el, (Math.max(l, q.left) + Math.min(r, q.right)) / 2, (Math.max(tp, q.top) + Math.min(b, q.bottom)) / 2)));
+      if (clear.length < boxes.length && t.from !== scrollY) { t.from = scrollY; t.under = (t.under ?? 0) + 1; }
+      // once a bar has covered a line of it, only the lines count that the window shows: on a longer picture the bars stand elsewhere
+      const seen = t.under ? clear.filter(([, tp, , b]) => tp >= 0 && b <= innerHeight) : boxes;
+      if (!seen.length || (by && !t.done)) {
+        // it had its turn, a bar covers it wherever the page stands, or nothing can bring it into sight
+        if (t.done || t.under > 1 || (!by && (part || !t.under))) pass(boxes.length ? 'covered' : 'cut away');
+        else { t.by = by; rest.push(t); }
+        continue;
+      }
       const l = look(t);
       if (l.ink[3] < 0.01) { pass('no ink'); continue; }
-      out.push({ kind: t.kind, text: t.text.slice(0, 80), at: nameOf(t.el), ...l, boxes: boxes.slice(0, 60).map(([x, y, r, b]) => [x + scrollX, y + scrollY, r + scrollX, b + scrollY]), whole: t.kind.startsWith('::') || t.kind === 'value' || t.kind === 'placeholder' });
+      out.push({ kind: t.kind, text: t.text.slice(0, 80), at: nameOf(t.el), ...l, boxes: seen.slice(0, 60).map(([x, y, r, b]) => [x + scrollX, y + scrollY, r + scrollX, b + scrollY]), whole: t.kind.startsWith('::') || t.kind === 'value' || t.kind === 'placeholder', near: Boolean(t.under) });
     }
     left = rest;
     return { out, unseen };
   };
 
-  /** The n-th look at the page: from its top, from its end, where a bar covers something else, and then with each
-      box that scrolls inside the page moved on to the first text that it still hides. Nothing when all is seen. */
-  w.look = (n, sel) => {
-    const de = document.documentElement, to = (top) => scrollTo({ top, behavior: 'instant' });
+  /** The n-th look at the page: from its top, then with what a bar covered in the middle of the window, and then with
+      each box that scrolls inside the page moved on to the first text that it still hides. Nothing when all is seen. */
+  w.look = async (n, sel) => {
+    const to = (top) => { const was = scrollY; scrollTo({ top, behavior: 'instant' }); return scrollY !== was; };
+    const into = ({ el, left, top }) => el.scrollBy({ left, top, behavior: 'instant' });
+    let moved = false;
     if (n === 0) {
-      const root = sel ? document.querySelector(sel) : document.body;
-      if (!root) return { out: [], unseen: [], none: true };
-      w.lay();
-      to(0);
+      part = Boolean(sel);
+      const roots = part ? [...document.querySelectorAll(sel)] : [document.body];
+      if (!roots.length) return { out: [], unseen: [], none: true };
+      moved = w.lay(part);
+      if (!part) moved = to(0) || moved;
       bars = [...document.body.querySelectorAll('*')].filter((e) => /fixed|sticky/.test(getComputedStyle(e).position));
-      left = texts(root);
-    } else if (!left.length) return null;
-    else if (n === 1) to(de.scrollHeight);
-    else {
-      const moved = new Set();
-      for (const t of left) {
-        const { el, r } = t.by ?? {};
-        if (!el || moved.has(el)) continue;
-        moved.add(el);
-        t.tried = true;
-        const q = el.getBoundingClientRect();
-        el.scrollBy({ left: r.left - q.left - 12, top: r.top - q.top - 12, behavior: 'instant' });
+      left = roots.flatMap(texts);
+    } else {
+      if (!left.length) return null;
+      const t = part ? null : left.find((t) => t.under);
+      if (t) {
+        const end = document.documentElement.scrollHeight - innerHeight, goal = (t) => Math.max(0, Math.min(end, t.el.getBoundingClientRect().top + scrollY - innerHeight / 2));
+        const y = goal(t);
+        // all that comes to stand near the middle with it has its turn too
+        for (const x of left) if (x.under && !x.by && Math.abs(goal(x) - y) < innerHeight / 4) x.done = true;
+        moved = t.done = true;
+        to(y);
+        if (t.by) into(t.by);
+      } else {
+        const seen = new Set();
+        if (!part) to(0);
+        for (const t of left) if (!seen.has(t.by.el)) { seen.add(t.by.el); moved = t.done = true; into(t.by); }
       }
-      to(n % 2 ? de.scrollHeight : 0);
     }
-    return take(n > 0 && !left.some((t) => t.by && !t.tried));
+    // a drawing follows the size of its box a frame later, and one that has come into view may only begin now
+    if (moved) await w.still();
+    return { ...take(), at: [scrollX, scrollY, scrollX + innerWidth, scrollY + innerHeight] };
   };
 
   /** The page has begun, nothing of it is loading, and it has said the same for three frames with nothing left to do. */
@@ -403,19 +445,20 @@ export const IN_PAGE = () => {
     look();
   });
   w.until = until;
-  /** Another theme on the open page, by the control that a reader has for it. */
-  w.theme = async (name) => {
+  /** Another theme on the open page, by the control that a reader has for it. `stay`: that panel is left open. */
+  w.theme = async (name, stay) => {
     const de = document.documentElement;
-    if (de.dataset.theme === name) return name;
     const button = document.querySelector('[data-testid="design-panel-trigger"]');
+    if ((de.dataset.theme ?? 'classic') === name) return name;
     if (button.getAttribute('aria-expanded') !== 'true') button.click();
     const at = ['classic', 'phosphor', 'indigo'].indexOf(name);
     const radio = await until(() => document.querySelectorAll('[data-testid="theme-toggle"] input')[at], 'the design panel');
     radio.click();
     await until(() => de.dataset.theme === name && !de.hasAttribute('data-vt'), `the theme ${name}`);
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    if (stay) return name;
+    // by its button: the Escape key would close whatever else is open
+    button.click();
     await until(() => button.getAttribute('aria-expanded') === 'false', 'the design panel to close');
-    button.blur();
     return name;
   };
 };
@@ -494,17 +537,19 @@ export function contrast(pic, { boxes, ink, fs, whole }, dx = 0, dy = 0) {
 export const THEMES = ['classic', 'indigo', 'phosphor'];
 export const WIDTHS = [1440, 390];
 
-/** A page to measure on: the feeds answered, the clock pinned, no motion, no cold boot. */
-export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, coldBoot = false, motion = false } = {}) {
+/** A page to measure on: the feeds answered, the clock pinned, no motion, no cold boot. `held`: its clock goes on, and
+    can be put forward. */
+export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, coldBoot = false, motion = false, held = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 700, isMobile: width < 700, reducedMotion: motion ? 'no-preference' : 'reduce' });
   if (!coldBoot) await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
   await ctx.addInitScript(BEFORE);
-  await ctx.route('**/api/**', feeds({ failed }));
+  const p = { ctx, failed, width, height };
+  await ctx.route('**/api/**', feeds(() => p.failed));
   const page = await ctx.newPage(), open = new Set(), asked = { n: 0 };
   page.on('request', (r) => { asked.n++; open.add(r); });
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => open.delete(r));
-  await page.clock.setFixedTime(NOW);
-  return { ctx, page, cdp: await ctx.newCDPSession(page), open, asked, width, height };
+  await (held ? page.clock.install({ time: NOW }) : page.clock.setFixedTime(NOW));
+  return Object.assign(p, { page, cdp: await ctx.newCDPSession(page), open, asked });
 }
 
 /** The page is at rest: all that it asked for has come, one answer after the other, and it shows it. */
@@ -523,25 +568,36 @@ export async function visit(p, base, address) {
   await rest(p);
 }
 
+/** No feed answers any more, and every part of the page has noticed. Its clock has to be `held`. */
+export async function fail(p) {
+  p.failed = true;
+  // a step is longer than any wait between two questions, and each tier asks three times
+  for (let i = 0; i < 4; i++) { await p.page.clock.fastForward(200_000); await rest(p); }
+  await p.page.waitForSelector('.degraded-banner[data-kind="degraded"]');
+}
+
 /** As much of a page as goes into one picture. */
 const TILE = 16_000;
 
-/** Every text under `sel`, or on the whole page, measured in the theme that it has. */
+/** Every text on the page, or in what has been opened on it (`sel`), measured in the theme that it has. */
 export async function measure({ page, cdp }, sel = null) {
   const texts = [], unseen = [];
   let shots = 0;
-  for (let n = 0; n < 60; n++) {
+  for (let n = 0; ; n++) {
     const s = await page.evaluate(([i, q]) => window.__text.look(i, q), [n, sel]);
     if (!s) break;
     if (s.none) throw new Error(`nothing here is ${sel}`);
     unseen.push(...s.unseen);
-    s.out.sort((a, b) => a.boxes[0][1] - b.boxes[0][1]);
+    s.out.sort((a, b) => a.near - b.near || a.boxes[0][1] - b.boxes[0][1]);
     while (s.out.length) {
       const from = s.out[0].boxes[0][1], here = [], rest = [];
-      for (const t of s.out) (!here.length || Math.max(...t.boxes.map((b) => b[3])) < from + TILE ? here : rest).push(t);
+      for (const t of s.out) (!here.length || (t.near === here[0].near && Math.max(...t.boxes.map((b) => b[3])) < from + TILE) ? here : rest).push(t);
       s.out = rest;
       const of = (i, f) => f(...here.map((t) => f(...t.boxes.map((b) => b[i])))), x = Math.floor(of(0, Math.min) / 2) * 2, y = Math.floor(of(1, Math.min) / 2) * 2;
-      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip: { x, y, width: Math.ceil(of(2, Math.max)) - x + 1, height: Math.ceil(of(3, Math.max)) - y + 1, scale: K } });
+      const right = Math.ceil(of(2, Math.max)) + 1, end = Math.ceil(of(3, Math.max)) + 1;
+      // a picture that ends where the window does leaves the page alone: what is open under the pointer stays open
+      const beyond = x < s.at[0] || y < s.at[1] || right > s.at[2] + 1 || end > s.at[3] + 1;
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: beyond, clip: { x, y, width: right - x, height: end - y, scale: K } });
       const pic = await png(Buffer.from(data, 'base64'));
       shots++;
       for (const { boxes, whole, ...t } of here) texts.push({ ...t, x: Math.round(boxes[0][0]), y: Math.round(boxes[0][1]), ...contrast(pic, { boxes, whole, ...t }, x, y) });

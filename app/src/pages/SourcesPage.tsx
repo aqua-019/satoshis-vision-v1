@@ -59,10 +59,10 @@ function P({ children }: { children: React.ReactNode }) {
 /** One row of the five-source legend: the real badge + a one-line gloss + detail. */
 function SourceRow({ source, gloss, children }: { source: ProvSource; gloss: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 16, padding: "14px 0", borderTop: "1px solid var(--rule)", alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "164px 1fr", gap: 16, padding: "14px 0", borderTop: "1px solid var(--rule)", alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <Provenance source={source} />
-        <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>{gloss}</span>
+        <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)" }}>{gloss}</span>
       </div>
       <div>{children}</div>
     </div>

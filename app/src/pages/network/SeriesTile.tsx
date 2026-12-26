@@ -219,13 +219,13 @@ export function SeriesTile({
       {/* Required, not decorative — see this file's header. */}
       {stale && watermark ? (
         <svg
-          width="100%" height={H} viewBox={`0 0 ${VB_W} ${H}`}
+          width="100%" height={H}
           style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
           aria-hidden="true"
         >
           <text
             data-decorative
-            x={VB_W / 2} y={H / 2 + 5} textAnchor="middle"
+            x="50%" y={H / 2 + 5} textAnchor="middle"
             fontFamily="var(--f-mono)" fontSize="26" fill="var(--ink-20)"
             opacity={0.25} letterSpacing="0.3em"
           >STALE</text>

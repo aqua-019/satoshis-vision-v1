@@ -28,6 +28,14 @@ const TAB_BASE: React.CSSProperties = {
   marginBottom: -1,
 };
 
+/** Below 1,280 px the strip scrolls: the tab that is open comes to stand in its middle. */
+const inView = (a: HTMLAnchorElement | null) => {
+  const strip = a?.parentElement;
+  if (!strip) return;
+  const at = a.getBoundingClientRect(), box = strip.getBoundingClientRect();
+  strip.scrollLeft += at.left + at.width / 2 - (box.left + box.width / 2);
+};
+
 export function MoneroTabs({ active }: MoneroTabsProps) {
   return (
     <div className="tabstrip" role="navigation" aria-label="Monero sections">
@@ -36,6 +44,7 @@ export function MoneroTabs({ active }: MoneroTabsProps) {
         return (
           <Link
             key={t.id}
+            ref={on ? inView : undefined}
             to={t.id === "overview" ? "/monero" : `/monero/${t.id}`}
             aria-current={on ? "page" : undefined}
             style={{

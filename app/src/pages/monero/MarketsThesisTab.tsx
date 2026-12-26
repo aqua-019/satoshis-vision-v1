@@ -159,7 +159,7 @@ function CycleHighsChart() {
   // It keeps its shape, and where there is less than MIN_W it pans in its box.
   // (Its own observer: useChartMetrics would be a chunk more on this route.)
   const [W, setW] = React.useState<number>(VB_W);
-  const [ref, vx, handlers] = useSvgCursor(W);
+  const [ref, vx, handlers, view] = useSvgCursor(W);
   React.useLayoutEffect(() => {
     const svg = ref.current!;
     const read = () => setW(Math.round(svg.getBoundingClientRect().width) || VB_W);
@@ -260,7 +260,7 @@ function CycleHighsChart() {
       {hover && hoverI != null ? (
         <>
           <ChartCrosshair x={xs[hoverI]} y1={padT} y2={padT + innerH} />
-          <ChartTip x={xs[hoverI]} bounds={{ left: padL, right: padL + innerW }} rows={tipRows} />
+          <ChartTip x={xs[hoverI]} bounds={{ left: Math.max(padL, view.left), right: Math.min(padL + innerW, view.right) }} rows={tipRows} />
         </>
       ) : null}
     </svg>

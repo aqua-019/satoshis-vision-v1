@@ -103,7 +103,7 @@ function EmissionCurve() {
   // is inflated by u() to survive the viewBox downscale rather than the whole
   // thing being re-derived. Past the k cap it pans instead; see useChartMetrics.
   const boxRef = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth, w: measured } = useChartMetrics(boxRef, { vbWidth: W });
+  const { u, k, fs, minWidth, w: measured } = useChartMetrics(boxRef, { vbWidth: W });
   // This tab sits under `.main`, which pins every descendant's min-width to 0
   // (!important) for its own unrelated reason — stronger than the un-important
   // `.main .chart-box > svg` rule the pan floor relies on elsewhere, so
@@ -112,7 +112,7 @@ function EmissionCurve() {
   // so the curve overflows into a pan instead of being squeezed under the
   // 12px type floor.
   const svgW = Math.max(minWidth, measured || minWidth);
-  const [ref, vx, handlers] = useSvgCursor(W);
+  const [ref, vx, handlers, view] = useSvgCursor(W);
   const hoverI = nearestIndex(vx, { padL, innerW, n: years });
   const hp = hoverI != null ? pts[hoverI] : null;
   const isTail = hp ? hp.y >= 8 : false;
@@ -166,7 +166,7 @@ function EmissionCurve() {
             <circle cx={xOf(hoverI)} cy={yOfS(hp.supply)} r={3} fill="var(--tk-accent)" />
             <circle cx={xOf(hoverI)} cy={yOfE(hp.emit)} r={3} fill="var(--p-50)" />
           </g>
-          <ChartTip x={xOf(hoverI)} bounds={{ left: padL, right: padL + innerW }} rows={tipRows} />
+          <ChartTip x={xOf(hoverI)} bounds={{ left: Math.max(padL, view.left), right: Math.min(padL + innerW, view.right) }} k={k} rows={tipRows} />
         </>
       ) : null}
     </svg>
