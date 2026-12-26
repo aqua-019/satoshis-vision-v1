@@ -77,14 +77,14 @@ function BetanetBanner() {
         background: "var(--bg-0)",
         border: `1px solid ${BETANET_ACCENT}`,
         borderLeft: `4px solid ${BETANET_ACCENT}`,
-        fontFamily: MONO, fontSize: "var(--fs-label)", letterSpacing: "0.1em",
+        fontFamily: MONO, fontSize: "var(--fs-label)", letterSpacing: "0.02em",
       }}
     >
       <span style={{ color: BETANET_ACCENT, fontWeight: 700 }}>
         BETANET · NOT MAINNET · TEST FUNDS ONLY
       </span>
       <span style={{ color: BETANET_ACCENT, fontWeight: 700 }}>· SIMULATED ·</span>
-      <span className="dim" style={{ letterSpacing: "0.04em" }}>
+      <span className="dim" style={{ letterSpacing: 0 }}>
         every number in this explorer is produced by a model on this site. Nothing here was measured
         from any chain.
       </span>

@@ -84,7 +84,7 @@ export function ProtocolDetail({ p }: { p: FutureProtocol }) {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 8 }}>
             {p.metrics.map(([k, v]) => (
               <div key={k} className="stat">
-                <div className="lbl">{k}</div>
+                <div className="lbl" style={{ letterSpacing: "0.06em" }}>{k}</div>
                 <div className="val" style={{ fontSize: 15, color: p.c }}>{v}</div>
               </div>
             ))}

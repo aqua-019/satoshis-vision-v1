@@ -11,9 +11,9 @@ import { useMoneroLive } from "@/data/DataContext";
 import { fmtN, fmtFee, fmtBytes, poolCount, shortHash as ShortHash } from "@/data/types";
 import { hasData } from "@/data/feed-status";
 import { randHex } from "@/protocols/sim-random";
-import { ParticleStream, SvgDefs } from "@/protocols/sim-fx";
+import { ParticleStream, PlateDef, SvgDefs } from "@/protocols/sim-fx";
 import { POOLS, type Pool } from "@/protocols/pool-data";
-import { useChartMetrics } from "@/design/useChartMetrics";
+import { useChartMetrics, estTextW } from "@/design/useChartMetrics";
 import type { MoneroLive, Tx } from "@/data/types";
 
 interface ViewProps {
@@ -47,7 +47,7 @@ function HearthStage() {
   const baseFlameH = 130 * subsidyShare + 28;
 
   return (
-    <div ref={ref} style={{ position: "relative", width: "100%", maxWidth: W, margin: "0 auto" }}>
+    <div ref={ref} className="chart-box" style={{ position: "relative", width: "100%", maxWidth: W, margin: "0 auto", ["--chart-min" as string]: `${minWidth}px` } as React.CSSProperties}>
       {/* Particle layer · embers floating up from hearth */}
       {!reduce && <ParticleStream
         width={W} height={H}
@@ -119,20 +119,20 @@ function HearthStage() {
         <rect x="160" y="280" width="420" height="38" fill="none" stroke="rgba(255,122,26,0.25)" strokeWidth="0.5" />
 
         {/* tail emission stream label (particles handle the visual) */}
-        <g transform="translate(660, 200)">
-          <text fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" letterSpacing="0.12em" filter="url(#fx-glow)">TAIL · 0.6 XMR</text>
-          <text y="14" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.06em">forever · every block</text>
+        <g transform={`translate(660, ${184 + u(16)})`}>
+          <text fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" letterSpacing="0.12em" style={{ filter: "drop-shadow(0 0 4px var(--p-50))" }}>TAIL · 0.6 XMR</text>
+          <text y={u(15)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.06em">forever · every block</text>
           {/* arrow into hearth */}
           <path d="M 0 30 Q -40 50 -90 30" fill="none" stroke="rgba(184,122,255,0.5)" strokeWidth="1" strokeDasharray="2 3" />
         </g>
 
         {/* year marker with depth */}
-        <g transform="translate(870, 70)">
+        <g transform={`translate(${Math.min(870, W - 4 - Math.ceil(17 * 0.6 * u(fs.label)))}, 70)`}>
           <text fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">YEAR</text>
-          <text y="44" fontFamily="var(--f-mono)" fontSize={u(fs.label * 3.5)} fill="var(--tk-accent)" filter="url(#fx-bloom)">
+          <text y={u(44)} fontFamily="var(--f-mono)" fontSize={u(fs.label * 3.5)} fill="var(--tk-accent)" filter="url(#fx-bloom)">
             {Math.floor(year)}
           </text>
-          <text y="66" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)">since fork (2014)</text>
+          <text y={u(66)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)">since fork (2014)</text>
         </g>
 
         {/* share bars with glow */}
@@ -140,10 +140,10 @@ function HearthStage() {
           <text fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">REWARD COMPOSITION</text>
           <rect y="14" width="180" height="10" fill="rgba(255,122,26,0.12)" />
           <rect y="14" width={180 * subsidyShare} height="10" fill="var(--tk-accent)" filter="url(#fx-glow)" />
-          <text x="0" y="38" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)">SUBSIDY {(subsidyShare * 100).toFixed(0)}%</text>
-          <rect y="50" width="180" height="10" fill="rgba(184,122,255,0.12)" />
-          <rect y="50" width={180 * tailShare} height="10" fill="var(--p-50)" filter="url(#fx-glow)" />
-          <text x="0" y="74" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)">TAIL {(tailShare * 100).toFixed(0)}%</text>
+          <text x="0" y={24 + u(14)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)">SUBSIDY {(subsidyShare * 100).toFixed(0)}%</text>
+          <rect y={14 + u(36)} width="180" height="10" fill="rgba(184,122,255,0.12)" />
+          <rect y={14 + u(36)} width={180 * tailShare} height="10" fill="var(--p-50)" filter="url(#fx-glow)" />
+          <text x="0" y={24 + u(50)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)">TAIL {(tailShare * 100).toFixed(0)}%</text>
         </g>
       </svg>
     </div>
@@ -200,7 +200,8 @@ function MetronomeStage() {
   const angle = swing * 22;
   const W = 900, H = 460;
   const ref = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  const { u, k, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  const under = k > 1.1; // beside names this large the bars would run into the metronome
 
   // count ticks (blocks) generated
   const blocksGenerated = Math.floor(tick / 50);
@@ -214,6 +215,7 @@ function MetronomeStage() {
           <stop offset="0%" stopColor="#3a2410" />
           <stop offset="100%" stopColor="#1a0f06" />
         </linearGradient>
+        <PlateDef id="metroPlate" />
         <radialGradient id="metroBlock">
           <stop offset="0%" stopColor="rgba(255,200,120,0.95)" />
           <stop offset="100%" stopColor="rgba(255,122,26,0.5)" />
@@ -223,12 +225,6 @@ function MetronomeStage() {
       {/* pedestal — wood metronome body */}
       <polygon points="350,360 540,360 510,150 380,150" fill="url(#metroPedestal)"
         stroke="rgba(255,122,26,0.35)" strokeWidth="1" />
-      <rect x="365" y="170" width="160" height="20" fill="rgba(0,0,0,0.5)" />
-      <text x="445" y="184" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
-        fill="var(--tk-accent)" letterSpacing="0.14em">2:00</text>
-      <text x="445" y="200" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-        fill="var(--ink-40)" letterSpacing="0.18em">BLOCK TARGET</text>
-
       {/* swinging arm + bob */}
       <g transform={`translate(445, 360) rotate(${angle})`}>
         <line x1="0" y1="0" x2="0" y2="-220" stroke="rgba(255,122,26,0.7)" strokeWidth="2" />
@@ -237,22 +233,30 @@ function MetronomeStage() {
         <line x1="-8" y1="-150" x2="8" y2="-150" stroke="rgba(255,200,120,0.8)" strokeWidth="3" />
       </g>
 
+      {/* the arm swings past behind its two words */}
+      <g filter="url(#metroPlate)">
+        <text x="445" y="184" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
+          fill="var(--tk-accent)" letterSpacing="0.14em">2:00</text>
+        <text x="445" y={184 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+          fill="var(--ink-60)" letterSpacing="0.18em">BLOCK TARGET</text>
+      </g>
+
       {/* pivot */}
       <circle cx="445" cy="360" r="4" fill="#1a0f06" stroke="rgba(255,122,26,0.5)" />
 
       {/* block crystal — appears each tick */}
       <g transform="translate(700, 220)">
         <text fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">BLOCKS GENERATED</text>
-        <text y="40" fontFamily="var(--f-mono)" fontSize={u(fs.label * 3)} fill="var(--tk-accent)"
+        <text y={u(40)} fontFamily="var(--f-mono)" fontSize={u(fs.label * 3)} fill="var(--tk-accent)"
           style={{ filter: "drop-shadow(0 0 5px var(--tk-accent))" }}>{blocksGenerated}</text>
-        <rect y="60" width="50" height="60" fill="url(#metroBlock)"
+        <rect y={u(40) + 20} width="50" height="60" fill="url(#metroBlock)"
           stroke="var(--tk-accent)" strokeWidth="1" rx="3" />
-        <text x="25" y="98" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
+        <text x="25" y={u(40) + 58} fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
           fill="#0e0805">#{blocksGenerated.toString().slice(-4)}</text>
       </g>
 
       {/* comparison — three metronomes' relative cadence */}
-      <g transform="translate(80, 80)">
+      <g transform="translate(66, 50)">
         <text fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">CADENCE COMPARISON</text>
         {([
           { label: "MONERO · 2 min", w: 120, color: "var(--tk-accent)" },
@@ -260,9 +264,9 @@ function MetronomeStage() {
           { label: "ETHEREUM · 12 sec", w: 200 * 6, max: 200, color: "var(--c-50)" }, /* Ethereum dense — cap visually */
           { label: "SOLANA · 0.4 sec",  w: 200, color: "var(--p-50)" },
         ] as { label: string; w: number; max?: number; color: string }[]).map((m, i) => (
-          <g key={i} transform={`translate(0, ${20 + i * 20})`}>
+          <g key={i} transform={`translate(0, ${u(20 + i * 20)})`}>
             <text x="0" y="9" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill={m.color}>{m.label}</text>
-            <rect x="124" y="0" width={Math.min(m.w, m.max || 200)} height="10" fill={m.color} opacity="0.4" />
+            <rect x={under ? 0 : u(132)} y={under ? 15 : 0} width={Math.min(m.w, m.max || 200)} height={under ? 6 : 10} fill={m.color} opacity="0.4" />
           </g>
         ))}
       </g>
@@ -354,9 +358,9 @@ function SiloStage() {
         fill={color} opacity="0.35" />
       <line x1="24" y1={380 - (supply / max) * 218} x2="136" y2={380 - (supply / max) * 218}
         stroke={color} strokeWidth="1.5" />
-      <text x="80" y="396" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
+      <text x="80" y={380 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
         fill={color}>{supply.toFixed(2)}M</text>
-      <text x="80" y="410" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+      <text x="80" y={380 + u(31)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
         fill="var(--ink-40)">/ {max}M cap</text>
     </g>
   );
@@ -370,14 +374,14 @@ function SiloStage() {
       {/* year marker */}
       <g transform="translate(740, 80)">
         <text fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.18em">YEAR</text>
-        <text y="40" fontFamily="var(--f-mono)" fontSize={u(fs.label * 3.5)} fill="var(--tk-accent)"
+        <text y={u(40)} fontFamily="var(--f-mono)" fontSize={u(fs.label * 3.5)} fill="var(--tk-accent)"
           style={{ filter: "drop-shadow(0 0 4px var(--tk-accent))" }}>{Math.floor(year)}</text>
-        <text y="62" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)">since launch</text>
-        <text y="100" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">BTC INFL</text>
-        <text y="118" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="#f7931a">{(btcFaucetRate * 100).toFixed(2)}%</text>
-        <text y="146" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">XMR INFL</text>
-        <text y="164" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)">{(xmrFaucetRate * 100 / 100).toFixed(2)}%</text>
-        <text y="200" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.06em">
+        <text y={u(62)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)">since launch</text>
+        <text y={u(100)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">BTC INFL</text>
+        <text y={u(118)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="#f7931a">{(btcFaucetRate * 100).toFixed(2)}%</text>
+        <text y={u(146)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">XMR INFL</text>
+        <text y={u(164)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)">{(xmrFaucetRate * 100 / 100).toFixed(2)}%</text>
+        <text y={u(200)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.06em">
           {year > 130 ? "BTC faucet closed forever" : year > 8 ? "XMR tail = constant" : "both faucets pouring"}
         </text>
       </g>
@@ -431,7 +435,7 @@ function ThermostatStage() {
   const difficulty = hashrate * 119.5;     // tracks closely, lag ~1 block
   const W = 900, H = 460;
   const ref = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  const { u, k, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
 
   const dial = (cx: number, cy: number, label: string, val: number, units: string, color: string, range: [number, number], animLag?: boolean) => {
     const min = range[0], max = range[1];
@@ -449,7 +453,7 @@ function ThermostatStage() {
           fill="none" stroke="rgba(255,122,26,0.12)" strokeWidth="4" />
         {/* progress */}
         <path d={`M ${Math.cos((-135 * Math.PI) / 180) * r} ${Math.sin((-135 * Math.PI) / 180) * r}
-                  A ${r} ${r} 0 ${pct > 0.5 ? 1 : 0} 1 ${Math.cos(rad) * r} ${Math.sin(rad) * r}`}
+                  A ${r} ${r} 0 ${pct * 270 > 180 ? 1 : 0} 1 ${Math.cos(rad) * r} ${Math.sin(rad) * r}`}
           fill="none" stroke={color} strokeWidth="4" style={{ filter: `drop-shadow(0 0 6px ${color})` }} />
         {/* needle */}
         <line x1="0" y1="0" x2={Math.cos(rad) * (r - 6)} y2={Math.sin(rad) * (r - 6)}
@@ -457,10 +461,12 @@ function ThermostatStage() {
         <circle r="4" fill={color} />
         {/* labels */}
         <text y="-100" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-          fill="var(--ink-40)" letterSpacing="0.16em">{label}</text>
-        <text y="106" fontFamily="var(--f-mono)" fontSize={u(fs.label * 1.8)} textAnchor="middle"
+          fill="var(--ink-40)" letterSpacing="0.16em">
+          {k < 1.3 ? label : label.split(/(?<=·) /).map((line, i) => <tspan key={i} x="0" y={-100 - u(16) * (1 - i)}>{line}</tspan>)}
+        </text>
+        <text y={82 + u(24)} fontFamily="var(--f-mono)" fontSize={u(fs.label * 1.8)} textAnchor="middle"
           fill={color}>{val.toFixed(2)}{units}</text>
-        <text y="124" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+        <text y={82 + u(42)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
           fill="var(--ink-40)">
           {animLag ? "tracking · " : ""}
           {min}…{max}
@@ -476,15 +482,25 @@ function ThermostatStage() {
       {dial(450, 220, "THERMOSTAT · DIFFICULTY", difficulty, "G", "var(--tk-accent)", [650, 900], true)}
       {dial(680, 220, "ROOM TEMP · BLOCK TIME", 120 + Math.sin(tick * 0.04 + 0.1) * 2, "s", "var(--g-50)", [110, 130])}
 
-      {/* arrow chain */}
-      <text x="335" y="225" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label * 1.5)} fill="var(--ink-40)">→</text>
-      <text x="335" y="244" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">adjusts</text>
-      <text x="565" y="225" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label * 1.5)} fill="var(--ink-40)">→</text>
-      <text x="565" y="244" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.14em">keeps stable</text>
+      {/* arrow chain: each word begins where the arc on its left ends, so that the arc does not run through it */}
+      {[{ x: 220, word: ["adjusts"] }, { x: 450, word: ["keeps ", "stable"] }].map(({ x, word }) => {
+        const from = x + 88, mid = from + u(fs.tick) * 0.74 * 3.25;
+        return (
+          <g key={x} fontFamily="var(--f-mono)" fill="var(--ink-40)">
+            <text x={mid} y="225" textAnchor="middle" fontSize={u(fs.label * 1.5)}>→</text>
+            <text fontSize={u(fs.tick)} letterSpacing="0.14em">
+              {word.map((line, i) => <tspan key={i} x={from} y={244 + i * u(15)}>{line}</tspan>)}
+            </text>
+          </g>
+        );
+      })}
 
       {/* explanation */}
       <text x="450" y="400" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)" letterSpacing="0.06em">
-        Hashrate drifts. Difficulty chases it every block. Block time stays at 2:00.
+        {k < 1.3 ? "Hashrate drifts. Difficulty chases it every block. Block time stays at 2:00." : <>
+          <tspan x="450">Hashrate drifts. Difficulty chases it every block.</tspan>
+          <tspan x="450" dy="1.4em"> Block time stays at 2:00.</tspan>
+        </>}
       </text>
     </svg>
     </div>
@@ -540,7 +556,9 @@ function AuctionStage({ mempool, height }: { mempool: Tx[]; height: number }) {
 
   const W = 1000, H = 460;
   const ref = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  // 1.3, not the usual 1.7: twelve paddles stand side by side, each as wide as its number
+  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W, maxK: 1.3 });
+  const headW = Math.max(44, Math.ceil(estTextW(5, u(fs.label))) + 6), headH = u(52);
   return (
     <div ref={ref} className="chart-box" style={{ width: "100%", maxWidth: W, margin: "0 auto", ["--chart-min" as string]: `${minWidth}px` } as React.CSSProperties}>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: "block" }} data-diagram>
@@ -563,19 +581,19 @@ function AuctionStage({ mempool, height }: { mempool: Tx[]; height: number }) {
         return (
           <g key={i} transform={`translate(${x}, ${y + (isSeated ? 0 : wave)})`}>
             {/* paddle stick */}
-            <rect x="20" y="46" width="3" height="40" fill={isSeated ? "var(--tk-accent)" : "var(--ink-20)"} />
+            <rect x="20" y={headH} width="3" height="34" fill={isSeated ? "var(--tk-accent)" : "var(--ink-20)"} />
             {/* paddle head */}
-            <rect x="0" y="0" width="44" height="52"
+            <rect x={22 - headW / 2} y="0" width={headW} height={headH}
               fill={isSeated ? "rgba(255,122,26,0.32)" : "rgba(255,255,255,0.04)"}
               stroke={isSeated ? "var(--tk-accent)" : "var(--ink-20)"}
               strokeWidth="1"
               style={isSeated ? { filter: "drop-shadow(0 0 5px rgba(255,122,26,0.5))" } : undefined} />
-            <text x="22" y="22" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-              fill={isSeated ? "var(--tk-accent)" : "var(--ink-40)"}>FEE</text>
-            <text x="22" y="38" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
+            <text x="22" y={u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+              fill={isSeated ? "var(--accent-data-hi)" : "var(--ink-40)"}>FEE</text>
+            <text x="22" y={u(32)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
               fill={isSeated ? "#fff1e0" : "var(--ink-60)"}>{(t.perB / 1000).toFixed(1)}</text>
-            <text x="22" y="48" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-              fill={isSeated ? "var(--ink-80)" : "var(--ink-40)"}>k/B</text>
+            <text x="22" y={u(48)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+              fill={isSeated ? "var(--accent-data-hi)" : "var(--ink-40)"}>k/B</text>
           </g>
         );
       })}
@@ -584,8 +602,8 @@ function AuctionStage({ mempool, height }: { mempool: Tx[]; height: number }) {
       <g transform="translate(40, 410)">
         <rect x="0" y="0" width="14" height="14" fill="rgba(255,122,26,0.32)" stroke="var(--tk-accent)" />
         <text x="20" y="11" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--tk-accent)">SEATED · paid the price</text>
-        <rect x="220" y="0" width="14" height="14" fill="rgba(255,255,255,0.04)" stroke="var(--ink-20)" />
-        <text x="240" y="11" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-60)">RETURNED TO ROOM · waits for next block</text>
+        <rect x={u(200) + 20} y="0" width="14" height="14" fill="rgba(255,255,255,0.04)" stroke="var(--ink-20)" />
+        <text x={u(200) + 40} y="11" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-60)">RETURNED TO ROOM · waits for next block</text>
       </g>
     </svg>
     </div>
@@ -728,11 +746,11 @@ function SkylineStage({ poolDist }: { poolDist: Pool[] }) {
               {/* label — 4 chars (not 8) so neighbouring buildings' names,
                   now rendered at legible tick size, don't run into each
                   other across the 8-unit gap between 56-unit-wide towers */}
-              <text x={x + buildingW / 2} y={baseY + 16} fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
+              <text x={x + buildingW / 2} y={baseY + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
                 textAnchor="middle" fill={dec ? "var(--g-50)" : "var(--r-50)"}>
                 {p.name.slice(0, 4)}
               </text>
-              <text x={x + buildingW / 2} y={baseY + 34} fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
+              <text x={x + buildingW / 2} y={baseY + u(33)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
                 textAnchor="middle" fill="var(--ink-60)">
                 {(p.share * 100).toFixed(0)}%
               </text>
@@ -759,7 +777,7 @@ function SkylineStage({ poolDist }: { poolDist: Pool[] }) {
               labels once they were legible size; one label is enough context. */}
           <line x1={(1500 / 5000) * 220} y1="14" x2={(1500 / 5000) * 220} y2="24" stroke="rgba(255,255,255,0.3)" />
           <line x1={(2500 / 5000) * 220} y1="14" x2={(2500 / 5000) * 220} y2="24" stroke="rgba(255,255,255,0.3)" />
-          <text x={(2500 / 5000) * 220} y="36" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+          <text x={(2500 / 5000) * 220} y={24 + u(12)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
             fill="var(--ink-40)">2.5K</text>
           <text x="0" y="92" fontFamily="var(--f-mono)" fontSize={u(fs.label * 2)} fill={hhiColor} filter="url(#fx-bloom)">{Math.round(hhi).toLocaleString()}</text>
           <text x="0" y="124" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill={hhiColor} letterSpacing="0.16em">{hhiLabel}</text>
@@ -821,7 +839,7 @@ function BloodhoundStage() {
   ];
   const houndX = 80 + Math.min(stage + 1, stations.length) * 130 + Math.sin(tick * 0.1) * 4;
   const ref = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  const { u, k, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
 
   return (
     <div ref={ref} className="chart-box" style={{ position: "relative", width: "100%", maxWidth: W, margin: "0 auto", ["--chart-min" as string]: `${minWidth}px` } as React.CSSProperties}>
@@ -865,7 +883,10 @@ function BloodhoundStage() {
         {/* ground with subtle gradient */}
         <line x1="0" y1="320" x2={W} y2="320" stroke="rgba(255,122,26,0.18)" strokeDasharray="3 4" />
         <rect x="0" y="320" width={W} height={H - 320} fill="rgba(184,122,255,0.04)" />
-        <text x="20" y="312" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.16em">TRAIL ↓</text>
+        {/* sparks and trees stand behind all of the texts */}
+        <g filter="url(#fx-plate)">
+          <text x="20" y="312" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.16em">TRAIL ↓</text>
+        </g>
 
         {/* stations — gates */}
         {stations.map((s, i) => {
@@ -879,33 +900,19 @@ function BloodhoundStage() {
               <line x1="-14" y1="0" x2="14" y2="0" stroke={passed ? "var(--p-50)" : "var(--ink-20)"} strokeWidth="2"
                 filter={passed ? "url(#fx-glow)" : undefined} />
               {passed ? <circle cx="0" cy="60" r="32" fill="url(#fx-orb-purple)" opacity="0.18" /> : null}
-              <text x="0" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-                fill={passed ? "var(--p-50)" : "var(--ink-60)"} letterSpacing="0.06em">{s.label}</text>
+              <g filter="url(#fx-plate)">
+                <text x="0" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+                  fill={passed ? "var(--p-50)" : "var(--ink-60)"} letterSpacing="0.06em">{s.label}</text>
+              </g>
               {passed ? (
-                <text x="0" y="142" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-                  fill="var(--p-50)" letterSpacing="0.02em">{s.defeat}</text>
+                <g filter="url(#fx-plate)">
+                  <text x="0" y={k > 1.05 && i % 2 ? 142 + u(16) : 142} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+                    fill="var(--p-50)" letterSpacing="0.02em">{s.defeat}</text>
+                </g>
               ) : null}
             </g>
           );
         })}
-
-        {/* bloodhound — slightly more detailed */}
-        <g transform={`translate(${houndX}, 286)`}>
-          {/* halo */}
-          <ellipse cx="0" cy="0" rx="40" ry="22" fill="url(#fx-orb-purple)" opacity="0.2" />
-          <ellipse cx="0" cy="0" rx="22" ry="10" fill="rgba(184,122,255,0.18)" />
-          <ellipse cx="0" cy="0" rx="22" ry="10" fill="none" stroke="var(--p-50)" strokeWidth="1" />
-          <circle cx="22" cy="-6" r="6" fill="rgba(184,122,255,0.3)" stroke="var(--p-50)" strokeWidth="1" />
-          <circle cx="24" cy="-8" r="1.5" fill="var(--p-50)" filter="url(#fx-glow)" />
-          <line x1="-22" y1="0" x2="-30" y2="-6" stroke="var(--p-50)" strokeWidth="1.5" />
-          <line x1="-10" y1="10" x2="-10" y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
-          <line x1="0"   y1="10" x2="0"   y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
-          <line x1="10"  y1="10" x2="10"  y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
-          <text x="36" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" filter="url(#fx-glow)">?</text>
-          <text x="32" y="-22" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)" opacity="0.6" data-decorative>?</text>
-          <text x="0" y="40" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
-            fill="var(--p-50)" letterSpacing="0.1em">CHAINALYSIS</text>
-        </g>
 
         {/* fading trail */}
         <g>
@@ -920,13 +927,37 @@ function BloodhoundStage() {
           })}
         </g>
 
+        {/* bloodhound — slightly more detailed */}
+        <g transform={`translate(${houndX}, 286)`}>
+          {/* halo */}
+          <ellipse cx="0" cy="0" rx="40" ry="22" fill="url(#fx-orb-purple)" opacity="0.2" />
+          <ellipse cx="0" cy="0" rx="22" ry="10" fill="rgba(184,122,255,0.18)" />
+          <ellipse cx="0" cy="0" rx="22" ry="10" fill="none" stroke="var(--p-50)" strokeWidth="1" />
+          <circle cx="22" cy="-6" r="6" fill="rgba(184,122,255,0.3)" stroke="var(--p-50)" strokeWidth="1" />
+          <circle cx="24" cy="-8" r="1.5" fill="var(--p-50)" filter="url(#fx-glow)" />
+          <line x1="-22" y1="0" x2="-30" y2="-6" stroke="var(--p-50)" strokeWidth="1.5" />
+          <line x1="-10" y1="10" x2="-10" y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
+          <line x1="0"   y1="10" x2="0"   y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
+          <line x1="10"  y1="10" x2="10"  y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
+          <g filter="url(#fx-plate)">
+            <text x="36" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" style={{ filter: "drop-shadow(0 0 4px var(--p-50))" }}>?</text>
+            <text x={36 + u(10)} y={-12 - u(9)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)">?</text>
+          </g>
+          <g filter="url(#fx-plate)">
+            <text x="0" y="40" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
+              fill="var(--p-50)" letterSpacing="0.1em">CHAINALYSIS</text>
+          </g>
+        </g>
+
         {/* wrapped onto two lines — the single-sentence caption at legible
             mobile size was wider than the artboard itself */}
-        <text x={W / 2} y={392} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-          fill="var(--ink-60)" letterSpacing="0.06em">
-          <tspan x={W / 2} dy="0">Each station erases one dimension of the trail.</tspan>
-          <tspan x={W / 2} dy="1.3em">By station 6 there's nothing left to chase.</tspan>
-        </text>
+        <g filter="url(#fx-plate)">
+          <text x={W / 2} y={392} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+            fill="var(--ink-60)" letterSpacing="0.06em">
+            <tspan x={W / 2} dy="0">Each station erases one dimension of the trail.</tspan>
+            <tspan x={W / 2} dy="1.3em">By station 6 there's nothing left to chase.</tspan>
+          </text>
+        </g>
       </svg>
     </div>
   );
@@ -974,7 +1005,7 @@ function BalanceStage() {
   const lean = Math.sin(tick * 0.08) * 6;
   const W = 900, H = 460;
   const ref = React.useRef<HTMLDivElement>(null);
-  const { u, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
+  const { u, k, fs, minWidth } = useChartMetrics(ref, { vbWidth: W });
 
   return (
     <div ref={ref} className="chart-box" style={{ position: "relative", width: "100%", maxWidth: W, margin: "0 auto", ["--chart-min" as string]: `${minWidth}px` } as React.CSSProperties}>
@@ -1023,8 +1054,9 @@ function BalanceStage() {
                 <line x1="0" y1="0" x2="20" y2="14" stroke="var(--tk-accent)" strokeWidth="0.5" />
                 <line x1="40" y1="0" x2="20" y2="14" stroke="var(--tk-accent)" strokeWidth="0.5" />
                 {/* wax seal */}
-                <circle cx="20" cy="14" r="4" fill="rgba(255,77,109,0.5)" stroke="var(--r-50)" strokeWidth="0.4" />
-                <text x="20" y="22" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--surface-ground)" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--r-50)" fillOpacity="0.14" stroke="var(--r-50)" strokeWidth="0.8" />
+                <text x="20" y={14 + u(4.3)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
               </g>
             ))}
           </g>
@@ -1039,8 +1071,9 @@ function BalanceStage() {
                 <rect x="0" y="0" width="40" height="28" fill="url(#purpleEnv)" stroke="var(--p-50)" strokeWidth="0.5" filter="url(#fx-glow)" />
                 <line x1="0" y1="0" x2="20" y2="14" stroke="var(--p-50)" strokeWidth="0.5" />
                 <line x1="40" y1="0" x2="20" y2="14" stroke="var(--p-50)" strokeWidth="0.5" />
-                <circle cx="20" cy="14" r="4" fill="rgba(94,211,244,0.5)" stroke="var(--c-50)" strokeWidth="0.4" />
-                <text x="20" y="22" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--surface-ground)" />
+                <circle cx="20" cy="14" r={u(7.5)} fill="var(--c-50)" fillOpacity="0.14" stroke="var(--c-50)" strokeWidth="0.8" />
+                <text x="20" y={14 + u(4.3)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--y-50)">?</text>
               </g>
             ))}
           </g>
@@ -1049,7 +1082,7 @@ function BalanceStage() {
 
         {/* sum-equation with bloom */}
         <text x={W / 2} y="80" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label * 1.2)}
-          fill="var(--ink-100)" letterSpacing="0.06em" filter="url(#fx-glow)">
+          fill="var(--ink-100)" letterSpacing="0.06em" style={{ filter: "drop-shadow(0 0 4px var(--ink-60))" }}>
           Σ <tspan fill="var(--tk-accent)">inputs</tspan> = Σ <tspan fill="var(--p-50)">outputs</tspan> + <tspan fill="var(--y-50)">fee</tspan>
         </text>
         <text x={W / 2} y="106" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label)}
@@ -1059,7 +1092,7 @@ function BalanceStage() {
 
         {/* annotation */}
         <text x={W / 2} y="436" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label)}
-          fill="var(--g-50)" letterSpacing="0.06em" filter="url(#fx-glow)">
+          fill="var(--g-50)" letterSpacing={k > 1.5 ? "0" : "0.06em"} style={{ filter: "drop-shadow(0 0 4px var(--g-50))" }}>
           <tspan>✓</tspan> commitment balance verified <tspan fill="var(--ink-40)">·</tspan> bulletproofs+ range proof valid
         </text>
       </svg>

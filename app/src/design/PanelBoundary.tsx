@@ -75,8 +75,8 @@ const BTN: React.CSSProperties = {
   cursor: "pointer",
 };
 const ATTEMPTS: React.CSSProperties = {
-  font: "11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace",
-  color: "#6f675e",
+  font: "12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace",
+  color: "rgba(168,160,148,0.76)",
   margin: 0,
 };
 

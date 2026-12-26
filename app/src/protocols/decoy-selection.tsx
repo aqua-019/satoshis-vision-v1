@@ -177,9 +177,9 @@ export function TimeTide({ ringSize = 16, trueAge = 7, total = 380 }: any) {
               style={{ filter: r.real ? "drop-shadow(0 0 4px var(--accent-data))" : "drop-shadow(0 0 4px rgba(255,122,26,0.8))" }} />
             {/* label — skipped where too close to the previous one to avoid collision */}
             {showBuoyLabel[i] ? (
-              <text x={x} y={q(y - 12)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)}
-                fill={r.real ? "#ffce8a" : "rgba(255,200,140,0.7)"}
-                opacity={r.real ? 1 : 0.6}>
+              /* beside its buoy, on the side where the wave is not (its crest is at 2.7 days) */
+              <text x={q(x + (r.age < 2.7 ? -8 : r.real ? 16 : 8))} y={q(y - (r.age < 2.7 ? 0 : 6))} textAnchor={r.age < 2.7 ? "end" : "start"} fontFamily="var(--f-mono)" fontSize={uPx(fs.tick)}
+                fill={r.real ? "#ffce8a" : "rgba(255,200,140,0.7)"}>
                 #{i.toString().padStart(2, "0")}
               </text>
             ) : null}
@@ -220,7 +220,7 @@ export function IndistinguishabilityProbe({ ring }: any) {
             background: r.real ? "linear-gradient(135deg, rgba(255,180,80,0.4), rgba(255,122,26,0.25))" : "rgba(255,122,26,0.18)",
             display: "grid", placeItems: "center",
             fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)",
-            color: r.real ? "var(--ink-100)" : "var(--ink-60)",
+            color: r.real ? "#ffce8a" : "var(--ink-60)",
           }}>
             #{i.toString().padStart(2, "0")}
           </div>
@@ -269,7 +269,7 @@ export function DecoySelectionView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 01 · TIME TIDE · DENSITY CURVE = SAMPLING WEIGHT
           </div>
           <TimeTide ringSize={ringSize} trueAge={trueAge} />

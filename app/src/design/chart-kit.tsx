@@ -34,15 +34,17 @@ export interface SvgCursorHandlers {
 
 /**
  * Hover-inspection primitive for viewBox-scaled SVG charts.
- * Returns [ref, viewX | null, handlers]; viewX is in viewBox units.
+ * Returns [ref, viewX | null, handlers, view]; viewX is in viewBox units, and so
+ * is `view`: from where to where the drawing is in sight, as a phone pans the wide ones.
  *
  * Pointer events, not mouse events, so a tap on a touch device produces a
  * readout too — `onPointerDown` sets the cursor for that reason. Callers
  * must also set `style={{ touchAction: "pan-y" }}` on the `<svg>` so a
  * horizontal drag across the chart doesn't fight the page's vertical scroll.
  */
-export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, number | null, SvgCursorHandlers] {
+export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, number | null, SvgCursorHandlers, { left: number; right: number }] {
   const ref = React.useRef<SVGSVGElement>(null);
+  const view = React.useRef({ left: 0, right: viewW });
   const [vx, setVx] = React.useState<number | null>(null);
 
   const measure = React.useCallback((e: React.PointerEvent<SVGSVGElement>) => {
@@ -53,7 +55,9 @@ export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, nu
     if (!el) return;
     const rect = el.getBoundingClientRect();
     if (!rect.width) return;
-    setVx((e.clientX - rect.left) * (viewW / rect.width));
+    const box = el.parentElement!.getBoundingClientRect(), by = viewW / rect.width;
+    view.current = { left: (box.left - rect.left) * by, right: (box.right - rect.left) * by };
+    setVx((e.clientX - rect.left) * by);
   }, [viewW]);
 
   const handlers: SvgCursorHandlers = {
@@ -62,7 +66,7 @@ export function useSvgCursor(viewW: number): [React.RefObject<SVGSVGElement>, nu
     onPointerLeave: () => setVx(null),
   };
 
-  return [ref, vx, handlers];
+  return [ref, vx, handlers, view.current];
 }
 
 /**
@@ -152,6 +156,8 @@ export interface ChartTipProps {
   y?: number;
   /** clamp range, usually { left: padL, right: padL + innerW } */
   bounds: { left: number; right: number };
+  /** how much larger it is drawn, for an artboard that is scaled down: `k` of useChartMetrics */
+  k?: number;
   width?: number;
   height?: number;
   rows?: ChartTipRow[];
@@ -159,8 +165,8 @@ export interface ChartTipProps {
   children?: React.ReactNode;
 }
 
-const TIP_CHAR_W = 6.3; // ~monospace glyph width in viewBox units at fontSize 10.5
-const TIP_ROW_H = 14;
+const TIP_CHAR_W = 7.2; // ~monospace glyph width in viewBox units at fontSize 12
+const TIP_ROW_H = 16;
 const TIP_PAD = 10;
 
 function deriveTipSize(rows: ChartTipRow[]): { w: number; h: number } {
@@ -171,20 +177,28 @@ function deriveTipSize(rows: ChartTipRow[]): { w: number; h: number } {
   return { w: Math.max(60, Math.round(longest * TIP_CHAR_W + 16)), h: rows.length * TIP_ROW_H + TIP_PAD };
 }
 
-export function ChartTip({ x, y = 18, bounds, width, height, rows, children }: ChartTipProps): JSX.Element | null {
+/** A row of more than `n` characters goes on in the next line, at a space. */
+const wrapRow = (n: number) => (r: ChartTipRow): ChartTipRow[] => {
+  const room = n - (r.label ? r.label.length + 2 : 0);
+  const at = r.value.length > room ? r.value.lastIndexOf(" ", room) : -1;
+  return at > 0 ? [{ ...r, value: r.value.slice(0, at) }, ...wrapRow(n)({ value: r.value.slice(at + 1), color: r.color })] : [r];
+};
+
+export function ChartTip({ x, y = 18, bounds, k = 1, width, height, rows: all, children }: ChartTipProps): JSX.Element | null {
+  const rows = all?.flatMap(wrapRow(((bounds.right - bounds.left) / k - 16) / TIP_CHAR_W));
   const derived = rows?.length ? deriveTipSize(rows) : null;
   const w = width ?? derived?.w;
   const h = height ?? derived?.h;
   if (w == null || h == null) return null;
   if (!rows?.length && !children) return null;
 
-  const tx = Math.max(bounds.left, Math.min(x + 8, bounds.right - w));
+  const tx = Math.max(bounds.left, Math.min(x + 8, bounds.right - w * k));
 
   return (
     // data-charttip is the contract verify-charttip.mjs scrapes: one selector
     // finds the readout on every chart on the site, so the gate keeps working
     // when new charts (or new mempool views) are added.
-    <g pointerEvents="none" data-charttip="" transform={`translate(${tx}, ${y})`}>
+    <g pointerEvents="none" data-charttip="" transform={`translate(${tx}, ${y}) scale(${k})`}>
       {/* EXCEPTION — do not tokenise: verify-chartkit.mjs:88-93 asserts this
           exact literal appears in exactly one file across the tree (the
           chart tooltip fill). Binding it to a surface role would take that
@@ -197,7 +211,7 @@ export function ChartTip({ x, y = 18, bounds, width, height, rows, children }: C
               x={8}
               y={TIP_ROW_H + i * TIP_ROW_H}
               fontFamily="var(--f-mono)"
-              fontSize={10.5}
+              fontSize={12}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {r.label ? <tspan fill="var(--ink-60)">{r.label + "  "}</tspan> : null}

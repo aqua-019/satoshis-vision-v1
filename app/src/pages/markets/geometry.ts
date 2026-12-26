@@ -177,7 +177,7 @@ export function yDomain(list: NormSeries[]): { min: number; max: number } {
  * an array the same length/order as the input — only the values move, so a
  * caller can zip it back against its original series list by index.
  */
-export function dedupeLabelYs(ys: number[], minGap = 11): number[] {
+export function dedupeLabelYs(ys: number[], minGap = 13): number[] {
   const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
   const out = ys.slice();
   for (let k = 1; k < order.length; k++) {

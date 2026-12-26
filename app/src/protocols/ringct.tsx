@@ -64,7 +64,7 @@ export function AssemblyStation({ n, title, kind, on, done, tick, w = 200, h = 2
                   fill={isReal ? "#ffce8a" : "rgba(255,180,80,0.85)"}
                   opacity={flicker}
                   style={{ filter: isReal ? "drop-shadow(0 0 4px var(--tk-accent))" : "drop-shadow(0 0 3px rgba(255,122,26,0.6))" }} />
-                <text x={cx} y={cy + 14} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-40)">{i}</text>
+                <text x={cx} y={cy + 14} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill={isReal ? "var(--ink-60)" : "var(--ink-40)"}>{i}</text>
               </g>
             );
           })}
@@ -141,10 +141,11 @@ export function AssemblyStation({ n, title, kind, on, done, tick, w = 200, h = 2
           <circle cx={w / 2} cy={h / 2 - 16} r="46" fill="none"
             stroke="var(--tk-accent)" strokeWidth="0.6" strokeDasharray="2 4"
             style={{ transformOrigin: `${w / 2}px ${h / 2 - 16}px`, animation: reduced ? undefined : "spin 14s linear infinite" }} />
-          <circle cx={w / 2} cy={h / 2 - 16} r="34" fill="rgba(255,122,26,0.25)" stroke="var(--tk-accent)" strokeWidth="2"
+          <circle cx={w / 2} cy={h / 2 - 16} r="34" fill="rgba(255,122,26,0.14)" />
+          <circle cx={w / 2} cy={h / 2 - 16} r="34" fill="none" stroke="var(--tk-accent)" strokeWidth="2"
             style={{ filter: "drop-shadow(0 0 6px var(--tk-accent))" }} />
-          <text x={w / 2} y={h / 2 - 18} textAnchor="middle" fontFamily="var(--f-mono)" className="c-label" fill="var(--ink-80)" letterSpacing="0.1em" style={{ textShadow: "var(--glow-1)" }}>CLSAG</text>
-          <text x={w / 2} y={h / 2 - 4} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-60)">σ · 16-ring</text>
+          <text x={w / 2} y={h / 2 - 18} textAnchor="middle" fontFamily="var(--f-mono)" className="c-label" fill="var(--ink-100)" letterSpacing="0.1em" style={{ textShadow: "var(--glow-1)" }}>CLSAG</text>
+          <text x={w / 2} y={h / 2 - 4} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-80)">σ · 16-ring</text>
           {/* seal rays */}
           {Array.from({ length: 12 }).map((_, i) => {
             const a = (i / 12) * Math.PI * 2;
@@ -164,7 +165,7 @@ export function AssemblyStation({ n, title, kind, on, done, tick, w = 200, h = 2
       background: "rgba(10,9,7,0.7)",
       border: "1px solid " + (on ? "var(--tk-accent)" : "var(--rule)"),
       boxShadow: on ? "0 0 20px rgba(255,122,26,0.18)" : "none",
-      width: w, minHeight: h,
+      width: w + 2, minHeight: h, // the drawing and its border: 1 unit stays 1 px
       transition: "box-shadow var(--d-3) var(--e-standard), border-color var(--d-3) var(--e-standard)", // D0651: 0.3s exact → --d-3
     }}>
       <span className="tick tl" />
@@ -222,7 +223,7 @@ export function RingctView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 04 · ASSEMBLY LINE · L → R · LIVE
           </div>
 
@@ -239,7 +240,7 @@ export function RingctView({ data, bg }: ViewProps) {
                   {i < stations.length - 1 ? (
                     <div style={{
                       width: 30, marginTop: 100, display: "flex", alignItems: "center", justifyContent: "center",
-                      color: isDone(i) ? "var(--g-50)" : "var(--ink-20)",
+                      color: isDone(i) ? "var(--g-50)" : "var(--ink-40)",
                       fontFamily: "var(--f-mono)", fontSize: 18,
                     }}>→</div>
                   ) : null}

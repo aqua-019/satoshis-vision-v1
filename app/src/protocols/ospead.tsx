@@ -16,7 +16,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
-import { ProtoCanvas } from "@/protocols/use-proto-canvas";
+import { FONT, INK_60, INK_80, ProtoCanvas } from "@/protocols/use-proto-canvas";
 import type { ProtoDrawFn } from "@/protocols/use-proto-canvas";
 import { Stat } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
@@ -28,7 +28,6 @@ interface ViewProps {
   bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
 }
 
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
 const AGE_MIN = 0.02; // days — ~30 minutes, the earliest spendable age
 const AGE_MAX = 365;
 
@@ -76,7 +75,8 @@ export function OspeadView({ bg }: ViewProps) {
     const on = refitRef.current;
     const accentData = resolveAccentData(); // resolved once per draw pass — canvas can't read var()
     ctx.clearRect(0, 0, w, h);
-    const padL = 44, padR = 14, padT = 26, padB = 40;
+    const narrow = w < 470; // on a phone the second name of the key has a line of its own
+    const saysY = narrow ? 48 : 32, padL = 44, padR = 14, padT = saysY + 10, padB = 68;
     const iw = w - padL - padR, ih = h - padT - padB;
     const decoy = on ? refitPdf : decoyPdf;
     const X = (u: number) => padL + u * iw;
@@ -86,7 +86,7 @@ export function OspeadView({ bg }: ViewProps) {
     // axis + age gridlines (labelled in text, so the plot doesn't rely on hue)
     ctx.strokeStyle = "rgba(255,255,255,0.10)"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, padT + ih); ctx.lineTo(padL + iw, padT + ih); ctx.stroke();
-    ctx.font = `11px ${MONO}`; ctx.fillStyle = "rgba(168,160,148,0.7)"; ctx.textAlign = "center";
+    ctx.font = FONT; ctx.fillStyle = INK_60; ctx.textAlign = "center";
     for (const [age, lab] of [[0.08, "2h"], [1, "1d"], [7, "1w"], [30, "1mo"], [365, "1y"]] as Array<[number, string]>) {
       const x = X(lx(age));
       ctx.strokeStyle = "rgba(255,255,255,0.06)";
@@ -94,7 +94,7 @@ export function OspeadView({ bg }: ViewProps) {
       ctx.fillText(lab, x, padT + ih + 15);
     }
     ctx.textAlign = "left";
-    ctx.fillText("OUTPUT AGE  ⟶ (log scale)", padL, h - 8);
+    ctx.fillText("OUTPUT AGE  ⟶ (log scale)", padL, padT + ih + 31);
 
     // the mismatch — shaded between the two curves. This is the finding.
     ctx.beginPath();
@@ -123,26 +123,24 @@ export function OspeadView({ bg }: ViewProps) {
     ctx.setLineDash([]);
     ctx.fillStyle = Math.abs(gap) < 0.06 ? "#4ade80" : "#ff4d6d";
     ctx.beginPath(); ctx.arc(X(u), Y(realPdf(u)), 4, 0, Math.PI * 2); ctx.fill();
-    ctx.font = `11px ${MONO}`; ctx.textAlign = X(u) > w * 0.6 ? "right" : "left";
-    ctx.fillText(
-      `${Math.abs(gap) < 0.06 ? "matched" : gap > 0 ? "too few decoys here" : "too many decoys here"} · Δ ${(gap * 100).toFixed(0)}`,
-      X(u) + (X(u) > w * 0.6 ? -8 : 8), padT + 12,
-    );
+    const says = `${Math.abs(gap) < 0.06 ? "matched" : gap > 0 ? "too few decoys here" : "too many decoys here"} · Δ ${(gap * 100).toFixed(0)}`;
+    const saysW = ctx.measureText(says).width;
+    ctx.textAlign = "left";
+    ctx.fillText(says, Math.max(4, Math.min(X(u) > w * 0.6 ? X(u) - 8 - saysW : X(u) + 8, w - 4 - saysW)), saysY);
 
     // legend
-    ctx.textAlign = "left"; ctx.font = `11px ${MONO}`;
-    ctx.fillStyle = "#ffd400"; ctx.fillText("╌╌ estimated REAL spends", padL, padT - 10);
+    ctx.fillStyle = "#ffd400"; ctx.fillText("╌╌ estimated REAL spends", padL, 16);
     ctx.fillStyle = on ? "#4ade80" : accentData;
-    ctx.fillText(on ? "── OSPEAD refit decoys" : "── current gamma decoys", padL + 190, padT - 10);
+    ctx.fillText(on ? "── OSPEAD refit decoys" : "── current gamma decoys", narrow ? padL : padL + 190, narrow ? 32 : 16);
 
     // effective-ring bar — what the mismatch actually costs, in ring members.
     const eff = on ? REFIT.ring : TODAY.ring;
-    const barY = padT + ih + 24, barH = 9;
+    const barY = padT + ih + 56, barH = 9;
     ctx.fillStyle = "rgba(255,255,255,0.07)";
     ctx.fillRect(padL, barY, iw, barH);
     ctx.fillStyle = on ? "rgba(74,222,128,0.85)" : "rgba(255,77,109,0.85)";
     ctx.fillRect(padL, barY, (eff / BASELINE.ring) * iw, barH);
-    ctx.fillStyle = "rgba(168,160,148,0.85)"; ctx.font = `11px ${MONO}`; ctx.textAlign = "left";
+    ctx.fillStyle = INK_80;
     ctx.fillText(`EFFECTIVE RING ${eff} of ${BASELINE.ring} nominal`, padL, barY - 5);
   };
 
@@ -168,11 +166,11 @@ export function OspeadView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. O1 · DECOY vs REAL-SPEND DENSITY · ILLUSTRATIVE
           </div>
 
-          <ProtoCanvas draw={draw} height={340} label={label} />
+          <ProtoCanvas draw={draw} height={368} label={label} />
 
           <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
             <button type="button" className="proto-btn" onClick={() => setRefit(false)} disabled={!refit}>

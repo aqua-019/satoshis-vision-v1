@@ -23,7 +23,7 @@ function Cmd({ id, cmd, copied, setCopied }: { id: string; cmd: string; copied: 
       <code className="mono" style={{ color: "var(--c-50)", fontSize: "var(--fs-mono)" }}>
         $ <span style={{ color: "var(--ink-100)" }}>{cmd}</span>
       </code>
-      <button type="button" className="proto-btn" style={{ padding: "5px 10px", fontSize: "var(--fs-label)" }} onClick={copy}>
+      <button type="button" className="proto-btn" style={{ padding: "5px 10px", fontSize: "var(--fs-label)", flexShrink: 0 }} onClick={copy}>
         {copied === id ? "✓ COPIED" : "COPY"}
       </button>
     </div>

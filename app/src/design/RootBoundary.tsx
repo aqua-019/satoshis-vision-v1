@@ -39,7 +39,7 @@ const WRAP: React.CSSProperties = {
 
 const INNER: React.CSSProperties = { maxWidth: 640, margin: "0 auto" };
 const MARK: React.CSSProperties = { fontSize: 22, letterSpacing: "0.04em", color: "#a8a094" };
-const DESC: React.CSSProperties = { margin: "6px 0 28px", fontSize: 14, color: "#6f6a61" };
+const DESC: React.CSSProperties = { margin: "6px 0 28px", fontSize: 14, color: "rgba(168,160,148,0.76)" };
 const NOTE: React.CSSProperties = {
   border: "1px solid rgba(255,122,26,.28)",
   borderRadius: 6,

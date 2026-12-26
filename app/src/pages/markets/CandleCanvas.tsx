@@ -155,7 +155,7 @@ const dpr = (): number => Math.min(2, typeof window === "undefined" ? 1 : window
 
 interface Geom {
   W: number; H: number;
-  padL: number; innerW: number; priceH: number; volTop: number; volH: number;
+  padL: number; padT: number; innerW: number; priceH: number; volTop: number; volH: number;
   yMin: number; yMax: number;
   x: (t: number) => number;
   y: (v: number) => number;
@@ -179,16 +179,18 @@ function geometry(s: DrawnSeries, win: TimeWindow, W: number, H: number, tickFs:
   // plot, which reclaims ~50px of a 358px canvas.
   const yInside = W < 420;
   const padL = yInside ? 8 : Math.ceil(estTextW(widest, tickFs)) + 10;
+  // there the change has a line of its own above the plot: in it, it would lie on the candles and the values
+  const padT = yInside ? 30 : PAD.t;
   const innerW = Math.max(10, W - padL - PAD.r);
   const volH = Math.max(24, Math.round(H * VOL_FRAC));
-  const priceH = Math.max(40, H - PAD.t - volH - PAD.b - 8);
-  const volTop = PAD.t + priceH + 8;
+  const priceH = Math.max(40, H - padT - volH - PAD.b - 8);
+  const volTop = padT + priceH + 8;
 
   const span = Math.max(1, win.to - win.from);
   return {
-    W, H, padL, innerW, priceH, volTop, volH, yMin, yMax,
+    W, H, padL, padT, innerW, priceH, volTop, volH, yMin, yMax,
     x: (t) => padL + ((t - win.from) / span) * innerW,
-    y: (v) => PAD.t + priceH - ((v - yMin) / yRng) * priceH,
+    y: (v) => padT + priceH - ((v - yMin) / yRng) * priceH,
     slotPx: (bucketMs / span) * innerW,
   };
 }
@@ -226,7 +228,7 @@ function paint(
   // window 420 style resolutions.
   const C = {
     grid: cssColor("--line-d"),
-    axis: cssColor("--ink-40"),
+    axis: cssColor("--mark"),
     up: cssColor("--status-up"),
     down: cssColor("--status-down"),
     accent: cssColor("--tk-accent"),
@@ -245,7 +247,7 @@ function paint(
   ctx.beginPath();
   for (const t of xTicks.slice(1, -1)) {
     const x = Math.round(g.x(t)) + 0.5;
-    ctx.moveTo(x, PAD.t); ctx.lineTo(x, PAD.t + g.priceH);
+    ctx.moveTo(x, g.padT); ctx.lineTo(x, g.padT + g.priceH);
   }
   ctx.stroke();
   ctx.setLineDash([]);
@@ -334,7 +336,7 @@ function paint(
     const x = Math.round(g.x(cursorT)) + 0.5;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
-    ctx.moveTo(x, PAD.t); ctx.lineTo(x, g.volTop + g.volH);
+    ctx.moveTo(x, g.padT); ctx.lineTo(x, g.volTop + g.volH);
     ctx.strokeStyle = C.accent; ctx.globalAlpha = 0.6; ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.setLineDash([]);
@@ -584,6 +586,8 @@ export function CandleCanvasImpl({
     [geom, win.from, win.to, fs.tick],
   );
   const dateStep = axisStepMs(dateTicks);
+  // The outer two stand at the ends of the plot and not over their ticks: half a label closer to the next.
+  const hourBelow = geom != null && geom.innerW / (dateTicks.length - 1) < estTextW(12, fs.tick) * 1.5 + 6;
 
   /* D0833 placement, in the PLOT's own pixel space — `geom.x` is the same
      projection the crosshair and the candles use, so a flag and the bar it
@@ -705,7 +709,7 @@ export function CandleCanvasImpl({
               onPointerLeave={clearTimeCursor}
             />
             {/* ── the language layer. Nothing below is painted. ── */}
-            <div className="cc-labels" aria-hidden="true">
+            <div className={yInside ? "cc-labels cc-labels--in" : "cc-labels"} aria-hidden="true">
               {priceTicks.map((t) => (
                 <span
                   key={"y" + t}
@@ -724,11 +728,13 @@ export function CandleCanvasImpl({
                   key={"x" + i}
                   className="cc-xtick"
                   style={{
-                    left: geom.x(t),
+                    // on a phone the first and the last stand at the edges of the box: the others need the room
+                    left: yInside && i === 0 ? 0 : yInside && i === dateTicks.length - 1 ? "100%" : geom.x(t),
                     top: geom.volTop + geom.volH + 4,
                     transform: i === 0 ? "none" : i === dateTicks.length - 1 ? "translateX(-100%)" : "translateX(-50%)",
+                    textAlign: i === 0 ? "left" : i === dateTicks.length - 1 ? "right" : "center",
                   }}
-                >{fmtAxisDate(t, dateStep, win.to - win.from)}</span>
+                >{fmtAxisDate(t, dateStep, win.to - win.from).replace(/ (?=\d+:)/, hourBelow ? "\n" : " ")}</span>
               ))}
               <span className="cc-vol-label" style={{ top: geom.volTop, left: yInside ? geom.padL + 3 : 0, width: yInside ? undefined : geom.padL - 8, textAlign: yInside ? "left" : "right" }}>VOL</span>
               {last ? (
@@ -743,7 +749,7 @@ export function CandleCanvasImpl({
               ) : null}
               <span
                 className="cc-change"
-                style={{ left: geom.padL + 4, top: PAD.t + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
+                style={{ left: geom.padL + 4, top: yInside ? 0 : geom.padT + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
               >{(changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1)}%</span>
               {status === "stale" ? <span className="cc-stale" data-decorative>STALE</span> : null}
               {/* Mounted unconditionally and filled imperatively — the whole
@@ -754,7 +760,7 @@ export function CandleCanvasImpl({
                 className="cc-tip"
                 data-candle-tip=""
                 hidden
-                style={{ top: PAD.t + 6 }}
+                style={{ top: geom.padT + 6 }}
               >
                 <b ref={(el) => { tipRows.current[0] = el; }} />
                 <span ref={(el) => { tipRows.current[1] = el; }} />
@@ -770,8 +776,8 @@ export function CandleCanvasImpl({
             {annLayers ? (
               <TimeAnnotations
                 placement={plotFlags}
-                top={PAD.t}
-                bottom={height - (PAD.t + geom.priceH)}
+                top={geom.padT}
+                bottom={height - (geom.padT + geom.priceH)}
                 onZoom={(from, to) => onWindow(padWindow(from, to))}
               />
             ) : null}
