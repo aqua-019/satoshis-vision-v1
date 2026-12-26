@@ -88,7 +88,7 @@ export default function Network() {
         <div className="crumb" />
         <h1 id="page-title" className="t">One day of Monero, <em>block by block.</em></h1>
         <p className="lede">
-          {many(f && day.length, "block")} and {many(f && f.tx, "payment")}, standing where the clock put them. One grain is {per > 1 ? many(per, "payment") : "one payment"}.
+          {many(f && day.length, "block")} and {many(f && f.tx, "payment")},<br />standing where the clock put them.<br />One grain is {per > 1 ? many(per, "payment") : "one payment"}.
           {f && f.hours < 20 ? " The rest of the day is not on our record right now." : null}
         </p>
         <Dial box={tags} last={f && f.last} />

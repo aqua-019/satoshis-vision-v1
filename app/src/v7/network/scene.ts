@@ -30,13 +30,13 @@ const glsl = `
 const float TAU=6.2832;
 float ease2(float t){return t*t*(3.-2.*t);}
 void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inout float size,inout float dof){
-  float grow=clamp(seed<1.?(u_a[58]-.2)*1.6-(aux+6.283)*.9:seed<2.?u_a[59]*1.6-(aux-u_a[55])*.9:1.-u_a[59]*1.6,0.,1.); bool is=seed>=1.; seed=fract(seed);
+  float grow=clamp(seed<1.?(u_a[58]-.2)*1.6-(aux+6.283)*.9:seed<2.?u_a[59]*1.6-(aux-u_a[55])*.9:1.-u_a[59]*1.6,0.,1.); seed=fract(seed);
   bool grain=kind<1.5; if(grain||(kind<2.5&&q.x>.5)){ float on=aux*u_a[56]+(grain||q.x<1.5?u_a[57]:0.), s=sin(on), k=cos(on); p.xz=vec2(p.x*k-p.z*s,p.z*k+p.x*s); aux+=on; }
   float tw=.78+.42*sin(u_t*(.6+1.7*fract(seed*7.3))+seed*60.)*u_mo;
   float sw=mod(-u_t*.42,TAU); float da=abs(mod(aux-sw+3.14159+TAU*4.,TAU)-3.14159); float beam=gs(da,.10);
   float trail=exp(-mod(aux-sw+TAU*4.,TAU)*1.7);
   if(grain){ float y=q.x*u_a[60]+q.y*u_a[61]+q.z*u_a[62]; float up=kind<.5?1.:-1.; y*=ease2(grow); c*=smoothstep(0.,.25,grow); p.y=up*(y+2.)+(up<0.?-3.:0.); c*=(kind<.5?1.:.20*exp(-y*.012))*(.50+.55*tw)*(1.+2.6*beam+.75*trail); size*=1.+.45*beam; }
-  else if(kind<2.5){ c*=.8+1.7*beam+.6*trail; if(is)c*=grow; }
+  else if(kind<2.5){ c*=.8+1.7*beam+.6*trail; if(q.x>.5&&q.x<1.5)c*=grow; }
   else if(kind<3.5){ float a=sw, R=q.x; vec3 d=vec3(sin(a+q.y*.012),0.,-cos(a+q.y*.012)); p=d*R+vec3(0.,q.z,0.); c*=exp(-abs(q.y)*1.2)*(.35+.65*R/420.); }
   else if(kind<4.5){ p+=vec3(sin(u_t*.07+seed*50.),cos(u_t*.05+seed*31.),0.)*7.; c*=.35+1.1*pow(tw,3.); }
   else if(kind<5.5){ float f=fract(u_t*.11*(.7+.6*fract(seed*5.1))+seed*7.7); p=mix(p,q,ease2(f)); p.y+=sin(f*3.1416)*70.; c*=sin(f*3.1416); }
@@ -110,7 +110,7 @@ export default (): Scene<Picture> => {
     ({ come, left, lights } = next);
     at = d; shown = data;
     const one = (h: number | null) => data.day.find((b) => b[0] === h), b = one(data.busiest), w = one(data.longest);
-    if (b) { busiest = d.angle(b[1]); high = d.rise(b, d.grains(b) - 1, d.grains(b)); }
+    if (b) { busiest = d.angle(b[1]); high = d.mark(b); }
     if (w) longest = d.angle(w[1] - w[4]! / 2);
     u[55] = Math.min(0, ...data.day.filter((x) => come.has(x[0])).map((x) => d.angle(x[1])));
   }
@@ -160,9 +160,11 @@ export default (): Scene<Picture> => {
         near = nearest(lights, v.w, v.h, drawn ? v.project : (p) => L.proj(...p));
         if (drawn) size = v.w + "x" + v.h;
       }
+      // in the light of the mockup a dial without a day is almost black. It gets more, and that goes as the blocks stand up
+      const waits = data.day.length ? 1 - ease(Math.min(1, u[58] / 2.2)) : 1, lit = (day: number, none: number) => day + (none - day) * waits;
       return {
-        exp: 1.06, ap: 5, focus: 1240, fog: [2600, 5200], bloom: 1.05, cam, bg: [0.0085, 0.01, 0.0175],
-        glow: [[0.62, 0.56, 1.5, 1.5, [0.012, 0.026, 0.052]], [0.62, 0.6, 5, 3, [0.02, 0.034, 0.06]], [0.1, 0.2, 2, 2, [0.01, 0.008, 0.022]]],
+        exp: lit(1.06, 4.8), ap: 5, focus: 1240, fog: [2600, 5200], bloom: lit(1.05, 2.2), cam, bg: [0.0085, 0.01, 0.0175],
+        glow: [[0.62, 0.56, 1.5, 1.5, [0.012, 0.026, 0.052]], [0.62, 0.6, 5, 3, [lit(0.02, 0.03), lit(0.034, 0.055), lit(0.06, 0.1)]], [0.1, 0.2, 2, 2, [0.01, 0.008, 0.022]]],
       };
     },
     places: {

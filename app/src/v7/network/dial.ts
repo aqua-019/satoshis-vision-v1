@@ -42,12 +42,14 @@ export function dialOf({ day }: Pick<Picture, "day">) {
   /** How many payments one grain stands for. */
   const per = perGrain(tx), most = (i: 2 | 3 | 4, k: number) => Math.min(1, HIGH / Math.max(1, k * Math.max(0, ...day.map((b) => b[i] ?? 0))));
   const k = [ROW * most(3, ROW / 2 / per), (KB / 1000) * most(2, KB / 1000), SECOND * most(4, SECOND)] as const;
+  const grains = (b: Cell) => Math.round(b[3] / per) + 1;
+  /** How high the grain `j` of `n` stands when the height is the payments, the size and the wait. */
+  const rise = (b: Cell, j: number, n: number): V3 => { const f = (j + 0.5) / n; return [(j >> 1) * k[0], f * b[2] * k[1], f * Math.max(0, b[4] ?? 0) * k[2]]; };
   return {
-    last, turn, per, k,
+    last, turn, per, k, grains, rise,
     angle: (t: number) => (-(last - t) / turn) * TAU,
-    grains: (b: Cell) => Math.round(b[3] / per) + 1,
-    /** How high the grain `j` of `n` stands when the height is the payments, the size and the wait. */
-    rise: (b: Cell, j: number, n: number): V3 => { const f = (j + 0.5) / n; return [(j >> 1) * k[0], f * b[2] * k[1], f * Math.max(0, b[4] ?? 0) * k[2]]; },
+    /** Where the mark of a block stands. The mockup has it at 2 a payment, a little under the last grain. */
+    mark: (b: Cell) => rise(b, grains(b) - 1, grains(b)).map((y) => (y * 2) / (ROW / 2)) as V3,
   };
 }
 /** 1, and on a day with very many payments 2, 5, 10 … The text beside the picture says it. */

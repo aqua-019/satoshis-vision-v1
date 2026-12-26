@@ -35,7 +35,7 @@ function drawDay(cv: HTMLCanvasElement, v: View, p: Picture, mode: number): Plac
 
   const one = (h: number | null) => p.day.find((b) => b[0] === h), busiest = one(p.busiest), longest = one(p.longest);
   const at: Record<string, V3 | null> = {
-    busiest: busiest ? ringP(d.angle(busiest[1]), RD + 12, d.rise(busiest, d.grains(busiest) - 1, d.grains(busiest))[mode]) : null,
+    busiest: busiest ? ringP(d.angle(busiest[1]), RD + 12, d.mark(busiest)[mode]) : null,
     wait: longest ? ringP(d.angle(longest[1] - longest[4]! / 2), RD + 12, 4) : null,
     nodes: nearest(all, v.w, v.h, v.project), core: CORE,
   };

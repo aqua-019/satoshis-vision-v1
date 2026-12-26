@@ -6,14 +6,14 @@
 
 /* ── on the picture ── */
 .p-network h1.t { margin-top: 24px; max-width: 5.13em; }
-.p-network .lede { margin-top: 18px; max-width: 27ch; min-height: 6em; }
+.p-network .lede { margin-top: 18px; max-width: 18em; min-height: 6em; }
 .p-network .pin.full { right: 28px; top: 40px; }
 .p-network .pin.around { right: 28px; bottom: 104px; --pin: #B99BFF; }
 .p-network .pin.wait { left: 28px; bottom: 104px; --pin: #B7C6D8; }
 /* a card says its figure even when there is no place to point at */
 .p-network .pin[data-off] { opacity: 1; }
 .p-network .flat { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: var(--stage); opacity: 0; transition: opacity .25s; pointer-events: none; }
-.p-network .flat.up { opacity: 1; }
+.p-network .flat.up { opacity: 1; background: rgba(5, 5, 6, .6); }
 .p-network .dock .say { text-transform: none; letter-spacing: .02em; }
 .p-network .tags, .p-network .tags * { pointer-events: none; }
 /* The labels stand where the still has their places. It covers its stage, so that is so many of its own
@@ -21,6 +21,8 @@
 .p-network .stage { container-type: size; }
 .p-network .ytag, .p-network .core { position: absolute; left: calc(50% + var(--x) * max(100cqw / 1600, 100cqh / 900)); top: calc(50% + var(--y) * max(100cqw / 1600, 100cqh / 900)); }
 .p-network .tags.held > * { left: 0; top: 0; }
+/* blocks pass behind these letters, and some of them are as bright */
+.p-network .ytag, .p-network .core > div { text-shadow: 0 0 3px #050506, 0 0 5px #050506, 0 0 5px #050506, 0 0 8px #050506, 0 0 12px #050506, 0 0 18px #050506; }
 .p-network .ytag { margin-top: -6px; white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); }
 .p-network .ytag b { font-weight: 500; color: #FFB070; }
 .p-network .ytag.t0 { --x: 55.5; --y: -91.9; margin-left: -14px; }
