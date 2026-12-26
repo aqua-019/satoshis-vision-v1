@@ -4,7 +4,7 @@
 .p-attacks { --hue: #FFD06A; --hue2: #FFF0CC; --open: #FF6B5C; }
 
 /* the stage */
-.p-attacks h1.t { margin-top: 24px; max-width: 8ch; }
+.p-attacks h1.t { margin-top: 24px; max-width: 4.56em; }
 .p-attacks .lede { margin-top: 18px; max-width: 25ch; }
 .p-attacks .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 

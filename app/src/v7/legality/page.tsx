@@ -7,12 +7,32 @@ import "./page.css";
 import * as React from "react";
 import { prefersReducedMotion } from "@/design/deviceTier";
 import { Stage, useStage, type Place, type V3, type View } from "@/stage";
+import { stillOf } from "@/stage/stills";
 import { ACTS, ANSWERS, AT_FIRST, CHECKED, DOORS, PLACES, STATUS, answer, count, day, sphere, type Answer, type Row } from "./facts";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
-/** Where a place stands in the picture: the foot of its mast, the top, and whether it is in front. */
+/** Where a place stands in the picture: the foot of its mast, the top, and how far in front it is, from 0 to 1. */
 interface Spot { id: number; foot: [number, number]; top: [number, number]; front: number }
+
+/** The mast of a place, for one thing to do, on a globe whose own ways point along X, Y and Z. */
+const mast = (p: Row, act: number, [X, Y, Z]: readonly V3[], project: (v: V3) => [number, number] | null): Spot => {
+  const s = sphere(p.lon, p.lat), n = [0, 1, 2].map((k) => s[0] * X[k] + s[1] * Y[k] + s[2] * Z[k]);
+  const at = (r: number) => project([n[0] * r, n[1] * r, n[2] * r] as V3) ?? [0, 0];
+  return { id: p.id, foot: at(300), top: at(300 + STATUS[answer(p, act)].high), front: Math.min(1, Math.max(0, (n[2] - 0.3) * 4)) };
+};
+
+/** The names on the still, so that they are there without a script, too: how far from the middle of the picture, in
+    its own width and height. Those that the card and the buttons leave clear on a stage of 1,440 by 810 px. */
+const AT_REST = PLACES.map((p) => {
+  const { M, places } = stillOf("legality")?.wide ?? {}, { x, y, z } = places ?? {};
+  if (!M || !x || !y || !z || p.quiet) return undefined;
+  const { top: [a, b], front } = mast(p, AT_FIRST.act, [x, y, z], (v) => {
+    const [across, up, , deep] = [0, 1, 2, 3].map((k) => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2] + M[k + 12]);
+    return [across / deep / 2, -up / deep / 2];
+  });
+  return front && a * 1440 < 304 && b * 810 < 334 ? { "--x": a.toFixed(4), "--y": b.toFixed(4), "--c": STATUS[answer(p, AT_FIRST.act)].color, opacity: front * (p.id === AT_FIRST.sel ? 1 : 0.82) } as React.CSSProperties : undefined;
+});
 
 /** How far from a mast a finger may be and still mean it, in px, and how much a name under it counts. */
 const REACH = 34, NAME = 12;
@@ -57,19 +77,18 @@ export default function Legality() {
     if (!now || !el || !lid) return;
     const [v, place] = now, X = place("x"), Y = place("y"), Z = place("z"), drawn = v.moving ? act : AT_FIRST.act;
     if (!X || !Y || !Z) return;
+    el.toggleAttribute("data-hung", true);
     const from = lid.offsetLeft - 112, above = lid.offsetTop - 14, below = above + lid.offsetHeight + 28;
     const stage = lid.closest(".stage")!, o = stage.getBoundingClientRect(), seg = stage.querySelector(".seg")!.getBoundingClientRect();
     spots.current = PLACES.map((p, i) => {
-      const s = sphere(p.lon, p.lat), n = [0, 1, 2].map((k) => s[0] * X[k] + s[1] * Y[k] + s[2] * Z[k]);
-      const at = (r: number) => v.project([n[0] * r, n[1] * r, n[2] * r] as V3) ?? [0, 0];
-      const how = STATUS[answer(p, drawn)], tip = at(300 + how.high), front = Math.min(1, Math.max(0, (n[2] - 0.3) * 4));
+      const spot = mast(p, drawn, [X, Y, Z], v.project), { top: tip, front } = spot;
       const name = el.children[i] as HTMLElement, on = p.id === sel || p.id === hot, under = tip[1] > seg.top - o.top + (tip[0] > seg.right - o.left ? 2 : -10) || (tip[0] > from && tip[1] > above && tip[1] < below);
       const seen = under || (p.quiet && !on) ? 0 : front * (on ? 1 : 0.82);
       name.style.opacity = String(seen);
       name.hidden = !seen;
       name.style.transform = `translate(${(tip[0] + 7).toFixed(1)}px,${tip[1].toFixed(1)}px)`;
-      name.style.setProperty("--c", how.color);
-      return { id: p.id, foot: at(300), top: tip, front };
+      name.style.setProperty("--c", STATUS[answer(p, drawn)].color);
+      return spot;
     });
   };
   React.useEffect(hang, [act, sel, hot]);
@@ -111,8 +130,8 @@ export default function Legality() {
           <h1 id="page-title" className="t">Where the light <em>is on.</em></h1>
           <p className="lede">Hardly anyone forbids you to own it. What they close is the shop.</p>
           <div className="lsum">{sums(act).map(([k, n]) => <span key={k}><Mark of={k} />{n} {STATUS[k].many}</span>)}</div>
-          <div ref={names} aria-hidden="true">
-            {PLACES.map((p) => <span key={p.id} className="gtag" data-place={p.id} hidden>{p.name}</span>)}
+          <div ref={names} className="names" aria-hidden="true">
+            {PLACES.map((p, i) => <span key={p.id} className="gtag" data-place={p.id} hidden={!AT_REST[i]} style={AT_REST[i]}>{p.name}</span>)}
           </div>
           <div ref={card} className="pin lcard" data-row={sel}>
             <label className="m">
@@ -141,7 +160,7 @@ export default function Legality() {
             <h2 className="t" id="l-places">Thirty-one places, <em>five things to do</em></h2>
             <p>Pick a row and the globe turns to it. This is no legal advice, and rules change. Every row was checked {CHECKED}.</p>
           </div></div>
-          <div className="tw">
+          <div className="tw" data-wide="">
             <table className="ltab">
               <thead><tr><th scope="col">Place</th>{ACTS.map((a) => <th key={a} scope="col">{a}</th>)}<th scope="col">In short</th></tr></thead>
               <tbody>

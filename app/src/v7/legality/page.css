@@ -4,7 +4,7 @@
 .p-legality { --hue: #7FE8A8; --hue2: #D3FFE0; }
 
 /* the stage */
-.p-legality h1.t { margin-top: 24px; max-width: 9ch; }
+.p-legality h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-legality .lede { margin-top: 18px; max-width: 26ch; }
 .p-legality .lsum { margin-top: 26px; display: grid; gap: 9px; width: max-content; font: 500 16px/1.2 var(--sans); }
 .p-legality .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
@@ -18,8 +18,10 @@
 .p-legality .st.sX::after { transform: rotate(-45deg); }
 .p-legality .st.sU { background: none; box-shadow: inset 0 0 0 1.6px var(--c); }
 
-/* the names on the globe: page.tsx puts each at its place, and until then none is seen */
-.p-legality .gtag { position: absolute; left: 0; top: 0; margin-top: -9px; white-space: nowrap; font: 500 13px/1.3 var(--sans); color: var(--tx); text-shadow: 0 0 8px #000, 0 1px 12px #000, 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; cursor: pointer; }
+/* the names on the globe: page.tsx puts each at its place. Before that, and without a script, those of the still stand where the
+   still has them: its picture is 16 by 9 and covers the stage */
+.p-legality .names { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+.p-legality .gtag { position: absolute; left: 0; top: 0; margin-top: -9px; transform: translate(calc(50cqw + var(--x) * max(100cqw, 100cqh * 16 / 9) + 7px), calc(50cqh + var(--y) * max(100cqh, 100cqw * 9 / 16))); pointer-events: auto; white-space: nowrap; font: 500 13px/1.3 var(--sans); color: var(--tx); text-shadow: 0 0 8px #000, 0 1px 12px #000, 0 0 3px #000, 0 0 3px #000, 0 0 2px #000; cursor: pointer; }
 .p-legality .gtag::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 
 /* the card */
@@ -62,6 +64,10 @@
 .p-legality .ltl p { margin-top: 5px; font-size: 14.5px; line-height: 1.42; color: var(--mut); }
 .p-legality .ltl .src { font: 500 12px/1.4 var(--mono); color: var(--low); }
 
+/* there the card lies nearer to the globe, or the picture is the other still */
+@media (max-width: 1250px), (max-aspect-ratio: 1/1) {
+  .p-legality .names:not([data-hung]) { display: none; }
+}
 @media (max-width: 900px) {
   .p-legality .gtag { display: none; }
   /* the dock keeps the room of the picture free above its buttons, and a finger there means the globe */
