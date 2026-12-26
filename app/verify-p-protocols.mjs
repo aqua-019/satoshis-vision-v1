@@ -46,6 +46,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const of = (f, id) => f.protocols?.find((p) => p.id === id);
 const fig = (f, id, name) => of(f, id)?.figures.find((x) => x.id === name) ?? { name: '', value: '', note: '', links: [] };
+// what a quarter more does not try: one level of access more, and a view tag so short that its picture has to be another one
+for (const p of OTHER.protocols) if (p.tiers.length) p.tiers.push({ name: 'Now a guard', can: 'now see incoming payments', cannot: 'now see the balance' });
+fig(OTHER, 'jamtis', 'view-tag').value = 'Now 1 byte';
 const number = (text) => +(text.match(/\d[\d,]*(?:\.\d+)?/)?.[0] ?? 'NaN').replace(/,/g, '');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -55,6 +58,11 @@ const minute = (iso) => `${day(iso)}, ${iso.slice(11, 16)} UTC`;
 const all = (x) => [x.name, x.value, x.note];
 const change = (f, id) => f.changes?.find((c) => c.id === id);
 const steps = (f) => (f.stages ?? []).flatMap((s) => [s.name, s.state, s.text]);
+const decided = (f, ids) => ids.map((id) => f.decisions.find((d) => d.id === id));
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const thousands = (n) => n.toLocaleString('en-US');
+/** A level of access in the pages' words. */
+const levels = (tiers) => tiers.flatMap((t) => [t.name, `Can ${t.can}.`, t.cannot && `Can’t ${t.cannot}.`]);
 const cards = (f, but) => ['fcmp', 'seraphis', 'jamtis', 'carrot', 'cuprate'].filter((id) => id !== but).flatMap((id) => [of(f, id)?.state, of(f, id)?.line]);
 
 /* ── the pages: what each has to say with facts `f`, and what it says whatever they are ────────────────────────────────── */
@@ -79,6 +87,77 @@ const PAGES = {
     scene: { data: (f) => ({ ring: number(fig(f, 'fcmp', 'ring').value), dots: 150_000 }), kind: 3, count: (f) => number(fig(f, 'fcmp', 'ring').value) * 1501 + 1500 },
   },
 };
+const ABOUT_JAMTIS = ['jamtis-instead-of-carrot', 'key-images-get-their-own-tag', 'address-tags-use-aes-192', 'self-payment-check', 'accounts-and-uuid-address-indices'];
+/** How the example address is divided: where its checksum stands, how many characters are compared, and how many there are. */
+const lock = (f) => { const [head, check, rest] = of(f, 'jamtis').parts.map((p) => p.length); return { from: head, to: head + check, shown: number(fig(f, 'jamtis', 'prefix').value), all: head + check + rest }; };
+PAGES.jamtis = {
+  shows: (f) => {
+    const g = (name) => fig(f, 'jamtis', name), p = of(f, 'jamtis'), l = lock(f), [head, check, rest] = p.parts, keys = number(g('keys').value), tag = 256 ** number(g('view-tag').value), dot = tag / Math.min(tag, 65_536), n = p.tiers.length;
+    return [
+      `${g('length').value}, and you compare the first ${l.shown}.`, p.state, p.when, `The other ${l.all - l.shown}`, `${cap(WORDS[keys])} keys and a tag`, `${head.length} characters`, head.text, `${check.length} characters`, cap(check.text), `${l.shown - l.to} characters`,
+      `All ${l.all}, part by part`, ...[head, check].flatMap((x) => [x.name, x.text]),
+      // three keys and a tag of these sizes fill the last part. Where they don't, it stands as a whole
+      ...(keys === 3 ? ['Spend key', 'Exchange key', 'Address tag', `${(number(g('keys').note) * 11) / 8} characters`, `${(number(g('tag').value) * 11) / 8} characters`, `${g('tag').value}, ${g('tag').note}`] : [rest.name, rest.text, `${rest.length} characters`]),
+      `${cap(WORDS[n])} levels, ${WORDS[n]} views`, ...levels(p.tiers), `One in ${thousands(tag)} looks like yours`, `${g('view-tag').value} long.`, `Of ${thousands(tag)} outputs that belong to others`, `One dot is ${dot === 1 ? 'one output' : `${thousands(dot)} outputs`}`, cap(g('view-tag').note),
+      p.now, ...decided(f, ABOUT_JAMTIS).flatMap((d) => [d.title, d.text, d.by]), ...cards(f, 'jamtis'), minute(f.checkedAt),
+    ];
+  },
+  links: (f) => [...of(f, 'jamtis').links, ...['tiers', 'view-tag'].flatMap((x) => fig(f, 'jamtis', x).links), ...decided(f, ABOUT_JAMTIS).flatMap((d) => d.links)],
+  keys: ['decisions'], near: (f) => decided(f, ABOUT_JAMTIS)[0].text,
+  always: ['An address you can check at a glance.', 'Nobody has to read them. The checksum is worked out from them.', 'Model', 'Not a real address.', 'Each output carries a short view tag', 'A wallet checks it first and skips everything that doesn’t match.', 'A second Monero node, written in Rust.'],
+  presses: () => [['Change one character', 'characters of the checksum changed with it.']],
+  photos: { jtag: (f) => { const tag = 256 ** number(fig(f, 'jamtis', 'view-tag').value), dots = Math.min(tag, 65_536); return [`${thousands(dots)} dots`, tag === dots ? 'one output' : `${thousands(tag / dots)} outputs`]; } },
+  // of kind 1 are the edges, the body and the notches of a ring: 520, 1,500 and 220 dots for each character that is compared
+  scene: { data: lock, kind: 1, count: (f) => lock(f).shown * 2240 },
+  also: letters,
+};
+/** The example address: any character behind the checksum can be changed, and what is read out is what happened. */
+async function letters() {
+  const l = lock(FACTS), look = (page) => page.evaluate(() => ({
+    all: [...document.querySelectorAll('.v7 .chs [data-c]')].map((e) => e.textContent), big: [...document.querySelectorAll('.v7 .jbig [data-c]')].map((e) => e.textContent), at: +(document.activeElement.dataset.c ?? -1), hot: +(document.querySelector('.v7 .chs .hot')?.dataset.c ?? -1),
+    stops: document.querySelectorAll('.v7 .chs [tabindex="0"]').length, buttons: document.querySelectorAll('.v7 .chs button').length, says: document.querySelector('.v7 .stage [role="status"]').textContent, label: document.activeElement.getAttribute('aria-label'),
+  }));
+  /** What is wrong with a change at `i`, given the address before it and after it. */
+  const wrong = (was, is, i) => {
+    const moved = is.all.flatMap((ch, k) => (ch === was.all[k] ? [] : [k])), check = moved.filter((k) => k >= l.from && k < l.to), n = l.to - l.from, ch = is.all[i];
+    return [
+      !moved.includes(i) && 'the character is the same', moved.some((k) => k !== i && (k < l.from || k >= l.to)) && 'another one changed too', !check.length && 'the checksum is the same', is.hot !== i && 'it is not marked',
+      !same(is.big, is.all.slice(0, l.shown)) && 'the big line says something else', is.says !== `Character ${i + 1} is ${/[A-Z]/.test(ch) ? `capital ${ch}` : ch} now. ${check.length === n ? `All ${n}` : `${check.length} of the ${n}`} characters of the checksum changed with it.` && `it says: ${is.says}`,
+    ].filter(Boolean);
+  };
+  for (const how of ['key', 'touch']) {
+    const { page, wrong: errors, close } = await open('jamtis', { touch: how === 'touch', width: how === 'touch' ? 390 : 1440 }), was = await look(page);
+    let i = 150, bad = [];
+    if (was.all.length !== l.all || was.buttons !== l.all - l.to || was.stops !== 1) bad.push(`${was.all.length} characters, ${was.buttons} to change, ${was.stops} tab stops`);
+    if (how === 'key') {
+      await page.locator('.v7 .chs [tabindex="0"]').focus();
+      for (const [key, right] of [['ArrowRight', (a, b) => b === a + 1], ['End', (a, b) => b === l.all - 1], ['ArrowLeft', (a, b) => b === a - 1], ['ArrowUp', (a, b) => b < a - 1], ['ArrowDown', (a, b) => b > a + 1], ['Home', (a, b) => b === l.to], ['ArrowDown', (a, b) => b > a + 1]]) {
+        const a = (await look(page)).at;
+        await page.keyboard.press(key);
+        i = (await look(page)).at;
+        if (!right(a, i)) bad.push(`${key} went from ${a + 1} to ${i + 1}`);
+      }
+      await page.keyboard.press('Enter');
+    } else await page.locator(`.v7 .chs [data-c="${i}"]`).tap();
+    await page.waitForFunction(() => document.querySelector('.v7 .stage [role="status"]').textContent, null, { timeout: 3000 }).catch(() => {});
+    const is = await look(page);
+    bad = [...bad, ...wrong(was, is, i), ...errors];
+    if (!is.label?.startsWith(`Character ${i + 1}, `)) bad.push(`the focus stands on ${is.label}`);
+    // the picture stands still for these readers, so the card at the checksum has to show it
+    const card = await page.evaluate(() => { const e = document.querySelector('.v7 [data-pin="check"] .reads'); return e && getComputedStyle(e).display !== 'none' ? e.textContent.replace(/\s/g, '') : ''; });
+    if (card !== `Now${is.all.slice(l.from, l.to).join('')}`) bad.push(`the card shows "${card}"`);
+    R.ok(!bad.length, `jamtis: by ${how}, a character changes where the reader picks it, the checksum with it and nothing else, and that is read out${few(bad)}`);
+    await close();
+  }
+  // in motion it goes on by itself, the letters run and end where the address stands, and nobody is told
+  const { page, wrong: errors, close } = await open('jamtis', { calm: false }), was = await look(page);
+  await page.locator('.v7 .jbox').scrollIntoViewIfNeeded();
+  const ran = await page.waitForSelector('.v7 .chs .runs', { timeout: 12_000 }).then(() => true, () => false);
+  await page.waitForFunction(() => !document.querySelector('.v7 .runs'), null, { timeout: 6000 }).catch(() => {});
+  const is = await look(page), moved = is.all.flatMap((ch, k) => (ch === was.all[k] ? [] : [k]));
+  R.ok(ran && moved.includes(is.hot) && moved.every((k) => k === is.hot || (k >= l.from && k < l.to)) && moved.length > 2 && same(is.big, is.all.slice(0, l.shown)) && !is.says && !errors.length, `jamtis: in motion a character changes by itself, the letters run to the new checksum, and nothing is read out${few([...errors, is.says].filter(Boolean))}`);
+  await close();
+}
 const IDS = Object.keys(PAGES).filter((id) => !only.length || only.includes(id));
 const address = (id) => (id === 'protocols' ? '/future/protocol' : `/future/protocol?p=${id}`);
 
@@ -115,7 +194,7 @@ const read = (page) => page.evaluate(() => {
     text: words(v), h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')),
     out: [...v.querySelectorAll('a[href^="http"]')].filter((a) => a.target !== '_blank' || a.rel !== 'noopener noreferrer').length,
     photos: Object.fromEntries([...v.querySelectorAll('[data-photo]')].map((i) => [i.dataset.photo, { src: i.src, alt: i.alt }])),
-    empty: [...v.querySelectorAll('.card, .pin, li, td, th, h2, b, .chip')].filter((e) => !words(e) && !e.querySelector('img')).map((e) => e.outerHTML.slice(0, 80)),
+    empty: [...v.querySelectorAll('.card, .pin, li, td, th, h2, b, .chip')].filter((e) => !words(e) && !e.querySelector('img') && !e.closest('[aria-hidden="true"]')).map((e) => e.outerHTML.slice(0, 80)),
     pulse: [...v.querySelectorAll('.pulse dd')].map(words),
   };
 });
@@ -191,7 +270,8 @@ for (const id of IDS) {
   R.ok(!old.length, `${id}: nothing of the copy is left${few(old)}`);
   const links = p.links(OTHER).filter((l) => !it.links.includes(l)), stay = p.links(FACTS).filter((l) => it.links.includes(l) && !Object.values(FIXED[id]).some((f) => f.href === l));
   R.ok(!links.length && !stay.length, `${id}: and so are their sources${few([...links, ...stay])}`);
-  if (it.pulse.length) R.ok(same(it.pulse.slice(1, 4), ['200d ago, quiet', '1,717', '4,242']), `${id}: the pulse of its code is the repository's${few(it.pulse)}`);
+  const beats = same(it.pulse.slice(1, 4), ['200d ago, quiet', '1,717', '4,242']);
+  if (it.pulse.length) R.ok(beats, `${id}: the pulse of its code is the repository's${few(beats ? [] : it.pulse)}`);
   for (const [photo, figures] of Object.entries(p.photos ?? {})) {
     await page.locator(`[data-photo="${photo}"]`).scrollIntoViewIfNeeded().catch(() => {});
     const drawn = await page.waitForFunction((k) => document.querySelector(`[data-photo="${k}"]`)?.src.startsWith('data:'), photo, { timeout: 45_000 }).then(() => true, () => false);
@@ -268,9 +348,10 @@ for (const id of IDS.filter((i) => PAGES[i].presses)) {
       const pressed = await button.getAttribute('aria-pressed');
       if (!said || pressed === 'false') bad.push(`${name}${said ? ' is not pressed' : ' is not read out'}`);
     }
-    R.ok(!bad.length && !wrong.length, `${id}: ${presses.length} buttons work by ${how}, and what they change is read out${few([...bad, ...wrong])}`);
+    R.ok(!bad.length && !wrong.length, `${id}: ${presses.length} button${presses.length === 1 ? ' works' : 's work'} by ${how}, and what changes is read out${few([...bad, ...wrong])}`);
     await close();
   }
+  await PAGES[id].also?.();
 }
 
 /* ── §7 the scenes ─────────────────────────────────────────────────────────────────────────────────────────────────────── */

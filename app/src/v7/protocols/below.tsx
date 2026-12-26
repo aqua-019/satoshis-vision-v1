@@ -8,7 +8,8 @@ import { Photo } from "@/stage";
 import { quiet } from "@/stage/host";
 import { markOf, stillOf } from "@/stage/stills";
 import { HUE, IDS, NAME, css, pageOf } from "./kit";
-import { dayAndTime, dayOf, type Figure, type Five, type Id } from "./today";
+import { dayAndTime, dayOf, type Figure, type Five, type Id, type Tone } from "./today";
+import type { Decision } from "./whole";
 import carrot from "./cards/carrot.webp";
 import cuprate from "./cards/cuprate.webp";
 import fcmp from "./cards/fcmp.webp";
@@ -39,6 +40,12 @@ export function Head({ title, em, text, side }: { title: React.ReactNode; em: Re
 export function Figures({ of: list }: { of: readonly Figure[] }) {
   if (!list.length) return null;
   return <ul className="figs">{list.map((f) => <li key={f.id}><span className="mut">{f.name}</span><b>{f.value}</b>{f.note ? <p>{f.note}</p> : null}<span className="src"><Links of={f.links} /></span></li>)}</ul>;
+}
+
+const TONE: Record<Tone, string> = { done: "Decided", lean: "Leaning", open: "Open" };
+/** Decisions of the developers, each with who said it and where. */
+export function Decided({ of: list }: { of: readonly Decision[] }) {
+  return <ul className="aud">{list.map((d) => <li key={d.id} className={d.state}><i /><p><span className="sr-only">{TONE[d.state]}: </span><b>{d.title}</b> {d.text}</p><span className="src">{d.by ? `${d.by} · ` : ""}<Links of={d.links} /></span></li>)}</ul>;
 }
 
 export interface Cell { readonly b: React.ReactNode; readonly small?: React.ReactNode }

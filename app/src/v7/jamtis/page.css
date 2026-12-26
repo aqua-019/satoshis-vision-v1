@@ -1,0 +1,46 @@
+@layer frame, page;
+
+@layer page {
+.p-jamtis { --hue: #7CF0B4; --hue2: #C9FFE2; }
+.p-jamtis h1.t { margin-top: 24px; max-width: 13ch; }
+.p-jamtis .lede { margin-top: 18px; max-width: 40ch; }
+.p-jamtis [data-pin="rest"] { right: 28px; top: 40px; }
+.p-jamtis [data-pin="head"] { left: 28px; bottom: 96px; width: 226px; --pin: #F5DFBE; }
+.p-jamtis [data-pin="check"] { left: 44%; bottom: 96px; }
+.p-jamtis [data-pin="first"] { right: 28px; bottom: 96px; width: 226px; --pin: #9DB8FF; }
+/* where the picture stands still, the card shows what the button changed */
+.p-jamtis .pin .reads { display: none; color: var(--hue); font: 500 13px/1.45 var(--mono); }
+.p-jamtis .stage:not(:has(canvas.on)) .reads { display: block; }
+.p-jamtis [data-said] .stage:not(:has(canvas.on)) [data-pin="check"] { box-shadow: inset 0 0 0 1px var(--hue); }
+
+.p-jamtis .jbox { padding: 30px 30px 14px; background: radial-gradient(90% 70% at 50% 0, rgba(43, 214, 115, .13), transparent 70%), var(--sf); }
+.p-jamtis .c0 { --jc: #F5DFBE; --js: rgba(245, 223, 190, .35); }
+.p-jamtis .c1 { --jc: var(--hue); --js: rgba(43, 214, 115, .55); }
+.p-jamtis .c2 { --jc: #A9C0FF; --js: rgba(120, 150, 255, .5); }
+.p-jamtis .c3 { --jc: #E9D3FF; }
+.p-jamtis .c4 { --jc: #BFD9D0; }
+.p-jamtis .c5 { --jc: #CFC9BE; }
+.p-jamtis .jbig { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: 6px 0 30px; }
+.p-jamtis .jbig span { display: flex; gap: 2px; }
+.p-jamtis .jbig b { width: .72em; text-align: center; font: 500 clamp(26px, 3.1vw, 45px)/1 var(--mono); color: var(--jc); text-shadow: 0 0 26px var(--js); }
+.p-jamtis .jm { display: grid; grid-template-columns: 150px minmax(0, 1fr) 230px; gap: 26px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+.p-jamtis .jm > div > b { display: block; font: 500 16px/1.3 var(--sans); }
+.p-jamtis .jm small { display: block; font-size: 14px; color: var(--low); }
+.p-jamtis .jm p { font-size: 14.5px; line-height: 1.45; color: var(--mut); }
+.p-jamtis .chs { display: flex; flex-wrap: wrap; gap: 3px 0; }
+.p-jamtis .chs .ch { width: 20px; height: 30px; padding: 0; font: 500 17px/30px var(--mono); color: var(--jc); text-align: center; border-radius: 5px; transition: background .3s; }
+.p-jamtis .chs .gap { margin-left: 11px; }
+.p-jamtis .chs button:hover { background: rgba(var(--ink), .13); }
+.p-jamtis .chs button:focus-visible { outline: 2px solid var(--hue); outline-offset: -1px; }
+.p-jamtis .chs .hot { background: var(--ac); color: #0B0A09; box-shadow: 0 0 22px rgba(255, 140, 59, .8); }
+.p-jamtis .runs { opacity: .55; }
+
+.p-jamtis .tagc .photo { aspect-ratio: 1328/520; }
+
+@media (max-width: 900px) {
+  .p-jamtis .jbox { padding: 20px 16px 8px; }
+  .p-jamtis .jm { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .p-jamtis .jbig { justify-content: flex-start; }
+  .p-jamtis .jbig b { font-size: 27px; }
+}
+}

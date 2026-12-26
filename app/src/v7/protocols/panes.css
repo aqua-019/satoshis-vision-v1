@@ -1,0 +1,25 @@
+/* The screens of an example wallet, for Jamtis and Carrot. Ported from docs/v7-mockups/pages/src/protocols/page.css. */
+@layer frame, page;
+
+@layer page { @layer kit {
+.p-protocols-kit .panes { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin: 0; padding: 0; perspective: 1600px; }
+.p-protocols-kit .scr { position: relative; border-radius: 18px; padding: 18px 16px 16px; margin-bottom: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--hue) calc(4% + var(--k) * 20%), #0C0C0E), #0A0A0C); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) calc(18% + var(--k) * 52%), transparent), 0 26px 70px color-mix(in srgb, var(--hue) calc(var(--k) * 24%), transparent); transform: rotateY(calc(9deg - var(--k) * 9deg)); }
+.p-protocols-kit .bal .m { color: var(--low); }
+.p-protocols-kit .bal b { display: block; font: 500 24px/1.2 var(--sans); margin-top: 3px; min-height: 29px; }
+.p-protocols-kit .scr ul { list-style: none; margin: 16px 0 0; padding: 0; }
+.p-protocols-kit .scr li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 39px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--mut); }
+.p-protocols-kit .scr li b { font: 500 14px/1 var(--mono); color: var(--tx); white-space: nowrap; }
+.p-protocols-kit .scr .in b { color: var(--g2); }
+.p-protocols-kit .hid { display: inline-block; height: 12px; width: 64px; border-radius: 4px; background: repeating-linear-gradient(115deg, rgba(var(--ink), .17) 0 3px, rgba(var(--ink), .05) 3px 7px); }
+.p-protocols-kit .bal .hid { height: 20px; width: 120px; margin-top: 4px; }
+.p-protocols-kit .send { display: block; margin-top: 14px; padding: 10px; text-align: center; border-radius: 9px; font: 500 13px/1 var(--mono); color: var(--low); box-shadow: inset 0 0 0 1px var(--line); }
+.p-protocols-kit .send.on { background: var(--hue); color: #0B0A09; box-shadow: 0 0 34px color-mix(in srgb, var(--hue) 50%, transparent); }
+.p-protocols-kit .pane h3 { font: 500 20px/1.25 var(--sans); margin: 4px 0 5px; }
+.p-protocols-kit .pane p { font-size: 14.5px; line-height: 1.45; color: var(--mut); }
+.p-protocols-kit .pane p.no { color: var(--low); margin-top: 3px; }
+
+@media (max-width: 900px) {
+  .p-protocols-kit .panes { grid-template-columns: repeat(var(--n), 230px); padding-bottom: 14px; }
+  .p-protocols-kit .scr { transform: none; }
+}
+} }
