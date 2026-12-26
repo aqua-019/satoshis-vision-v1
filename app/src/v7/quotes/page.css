@@ -19,7 +19,7 @@
 .p-quotes .months > div { height: 330px; }
 .p-quotes .months > p { --talk: min(27 * 27px, 62cqw); position: absolute; left: calc(var(--talk) + 10 * (100cqw - var(--talk)) / (var(--months) - 27)); right: 0; bottom: 62px; font: italic 500 23px/1 var(--voice); color: var(--mut); text-wrap: balance; }
 /* without a script nothing is drawn, and the words of the drawing stand there */
-@media (scripting: none) { .p-quotes .months > div { display: none; } .p-quotes .months > p { position: static; margin-top: 14px; } }
+@media (scripting: none) { .p-quotes .months > div { display: none; } .p-quotes .months > p { position: static; } }
 
 .p-quotes .drawers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 56px; }
 .p-quotes .drawers h3 { font: italic 500 30px/1 var(--voice); color: var(--c); display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 14px; }
