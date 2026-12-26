@@ -13,19 +13,15 @@ import { R } from "../../scripts/routes.mjs";
 import type { Named } from "@/moneromempool/address";
 
 export type ShellIntensity = "calm" | "busy" | "chaotic";
-export type PhoneBarKind = "site" | "page";
 
 export interface RouteShell {
   readonly rail: boolean;
   readonly fluid: boolean;
   readonly bg: { readonly intensity: ShellIntensity };
   readonly scan: boolean;
-  /** Which bottom bar owns <=720px on this route. Defaults to `"site"`
-   *  (BottomTabBar). Contract: a `"page"` route hides the site bottom bar
-   *  and must render its own bottom bar with a visible Home control. */
-  readonly phoneBar: PhoneBarKind;
-  /** The page has the chain's figures at its own top, so the bottom bar (`Footer`) leaves out HEIGHT, HASH and MEMPOOL. */
-  readonly figures: "bar" | "page";
+  /** The page has a strip of its own that stays in view. Under it the header's row rolls up while the page is read
+   *  downwards, and comes back on the way up (layout/NavTop.tsx). */
+  readonly rolls: boolean;
 }
 
 export const DEFAULT_SHELL: RouteShell = {
@@ -33,21 +29,21 @@ export const DEFAULT_SHELL: RouteShell = {
   fluid: false,
   bg: { intensity: "calm" },
   scan: false,
-  phoneBar: "site",
-  figures: "bar",
+  rolls: false,
 };
 
 const BUSY_SHELL: RouteShell = { ...DEFAULT_SHELL, bg: { intensity: "busy" } };
+const UPDATES_SHELL: RouteShell = { ...BUSY_SHELL, rolls: true };
 const RAIL_SHELL: RouteShell = { ...DEFAULT_SHELL, rail: true };
 const FLUID_SHELL: RouteShell = { ...DEFAULT_SHELL, fluid: true };
-const MEMPOOL_SHELL: RouteShell = { ...FLUID_SHELL, figures: "page" };
+const MEMPOOL_SHELL: RouteShell = { ...FLUID_SHELL, rolls: true };
 
 /** Both paths of the mempool page (`src/moneromempool/`): its own, and that of a link which names a transaction. */
 const MEMPOOL_PATHS = [R.LIVE_MEMPOOL, `${R.LIVE_MEMPOOL}/tx/:txid`];
 
 const SHELL_ROUTES: readonly { readonly path: string; readonly shell: RouteShell }[] = [
   { path: R.HOME, shell: BUSY_SHELL },
-  { path: R.FUTURE, shell: BUSY_SHELL },
+  { path: R.FUTURE, shell: UPDATES_SHELL },
   ...MEMPOOL_PATHS.map((path) => ({ path, shell: MEMPOOL_SHELL })),
   { path: R.LIVE_MARKETS, shell: RAIL_SHELL },
   { path: R.LIVE_NETWORK, shell: RAIL_SHELL },

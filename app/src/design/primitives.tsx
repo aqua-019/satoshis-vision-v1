@@ -50,7 +50,7 @@ export interface PillProps {
   tone?: "live" | "warn" | "acc";
   dot?: boolean;
   /** Tooltip. A degraded pill names the endpoint here rather than in its label,
-   *  which has to stay short enough not to reflow the 390px ticker strip. */
+   *  which has to stay short. */
   title?: string;
   children: React.ReactNode;
 }

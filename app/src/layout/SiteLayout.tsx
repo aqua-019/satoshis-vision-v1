@@ -19,9 +19,9 @@
  * `<React.Suspense>` boundary so React commits scroll restoration and
  * post-navigation focus in the same commit as the resolved page — never
  * prematurely while a slow lazy chunk is still in flight. `.route-loading`
- * reserves `100vh`/`100dvh` at `<=768px` so `<Footer>` stays below the fold
- * during client-side navigations and `createRoot` fallback loads (D1911
- * hydrates prerendered pages directly in place).
+ * reserves `100vh`/`100dvh` at `<=768px`, so that the foot does not come into
+ * the window and go again (D1911 hydrates prerendered pages directly in place).
+ * The door and the foot stand in there too: they are the end of the page.
  */
 
 import * as React from "react";
@@ -43,7 +43,7 @@ function RouteChrome(): null {
 
 export function SiteLayout() {
   const { pathname } = useLocation();
-  const { rail, fluid, bg, scan, phoneBar, figures } = shellFor(pathname);
+  const { rail, fluid, bg, scan } = shellFor(pathname);
 
   return (
     <div
@@ -56,25 +56,22 @@ export function SiteLayout() {
         {/* First focusable element on the page, ahead of NavTop's links. */}
         <a className="skip-link" href="#main">Skip to content</a>
         <NavTop />
-        {phoneBar !== "page" ? <BottomTabBar /> : null}
+        <BottomTabBar />
         <div className="shell" style={rail ? undefined : { gridTemplateColumns: "1fr" }}>
-          {/* D0888/D0870: absolutely positioned against `.shell`, whose top edge
-              IS the topbar's bottom edge by construction — so no offset constant
-              and nothing to keep in sync with the topbar's three heights. First
-              child so it reads before the rail and the content for a screen
-              reader. Out of flow, so zero CLS. */}
+          {/* D0888/D0870: absolutely positioned against `.shell`. First child so
+              it reads before the rail and the content for a screen reader. Out of
+              flow, so zero CLS. */}
           <ChromeStatus />
           {rail ? <NetRail /> : null}
           <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (fluid ? " main--fluid" : "")}>
             <React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}>
               <Outlet />
-              {/* the Mempool scrolls by itself, and has the door in there */}
-              {isMempool(pathname) ? null : <Door />}
+              {/* the Mempool scrolls by itself, and has these two in there */}
+              {isMempool(pathname) ? null : <><Door /><Footer /></>}
               <RouteChrome />
             </React.Suspense>
           </main>
         </div>
-        <Footer figures={figures === "bar"} />
       </div>
     </div>
   );

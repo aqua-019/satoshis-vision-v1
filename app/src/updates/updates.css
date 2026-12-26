@@ -7,13 +7,10 @@
 
 .upd {
   --bg: oklch(11.6% 0.003 285.9); /* ground */
-  /* what the site's page box keeps free at its edges, and this page does not */
-  --in-y: 18px;
-  --in-x: var(--pad-main);
   gap: 0;
   width: auto;
   max-width: none;
-  margin: calc(-1 * var(--in-y)) calc(-1 * var(--in-x));
+  margin: calc(-1 * var(--in-y)) calc(-1 * var(--in-x)) 0; /* up to the edges of the site's page box (.main) */
   padding: 0;
   background: var(--bg);
 }
@@ -84,20 +81,30 @@
   white-space: nowrap;
 }
 
-/* the strip */
+/* the strip. It stands under the site's header, and goes with that when its row rolls up */
 .upd .u-strip {
   position: sticky;
   top: calc(-1 * var(--in-y));
   z-index: 10;
+  translate: 0 calc(var(--roll, 0px) + var(--bar, 0px));
+  transition: translate var(--d-2) var(--n-ease);
   background: color-mix(in oklab, var(--bg) 92%, transparent);
   box-shadow: 0 1px 0 var(--line);
   backdrop-filter: blur(10px);
+}
+:root[data-up] .upd .u-strip {
+  --roll: calc(-1 * var(--row));
+}
+/* So much of the window is kept free for the row, and for the browser what stands up there is out of view while the row is not.
+   Then the page would move with each step of the Tab key through the strip. */
+.upd .u-strip * {
+  scroll-margin-block: calc(-1 * var(--row)) var(--row);
 }
 /* When the site has no data, it says so in a bar of its own that lies where the strip is. The strip then stands under it, but not at
  * the very top, where it would cover the headline, unless the keyboard is in it. On a phone that bar goes away with the page. */
 @media (min-width: 769px) {
   .upd:is(.degraded-banner ~ * *) .u-strip:is([data-away], :has(:focus-visible)) {
-    translate: 0 var(--degraded-h, 44px);
+    --bar: var(--degraded-h, 44px);
   }
 }
 .upd .u-strip .u-wrap {
@@ -1618,14 +1625,8 @@
   .upd .u-page .u-wire {
     position: sticky;
     top: calc(66px - var(--in-y) + var(--bar, 0px));
-    height: max(420px, 100dvh - 171px - var(--bar, 0px));
+    height: max(420px, 100dvh - var(--head) - 82px - var(--bar, 0px));
     margin-top: 34px;
-  }
-}
-/* without a script the site shows the list of its pages above */
-@media (min-width: 1180px) and (scripting: none) {
-  .upd .u-page .u-wire {
-    height: max(420px, 100dvh - 268px);
   }
 }
 /* two cards of a change stand side by side, and not three */
@@ -2549,12 +2550,6 @@
   text-transform: uppercase;
 }
 
-@media (max-width: 1279px) {
-  .upd {
-    --in-y: 16px;
-    --in-x: 18px;
-  }
-}
 @media (max-width: 1179px) {
   .upd .u-ahead {
     grid-template-columns: minmax(0, 1fr);
@@ -2616,13 +2611,12 @@
   }
 }
 @media (max-width: 768px) {
-  .upd {
-    --in-y: 12px;
-    --in-x: 14px;
-  }
   /* here the page itself scrolls, and not the site's box around it */
   .upd .u-strip {
-    top: 0;
+    top: var(--stick);
+  }
+  .upd .u-under {
+    padding-bottom: 40px;
   }
   .upd .u-rail {
     grid-template-columns: minmax(0, 1fr);
@@ -2760,12 +2754,6 @@
   }
   .upd #outlook {
     --tall: 2470px;
-  }
-}
-@media (max-width: 479px) {
-  .upd {
-    --in-y: 10px;
-    --in-x: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

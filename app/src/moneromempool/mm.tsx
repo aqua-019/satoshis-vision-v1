@@ -41,6 +41,7 @@
 import * as React from "react";
 import { Crumbs } from "@/design/primitives";
 import { PageShell } from "@/layout/PageShell";
+import { Footer } from "@/layout/Footer";
 import { Door } from "@/nav/Door";
 import { useMoneroLive } from "@/data/DataContext";
 import { readReducedMotion } from "@/design/useReducedMotion";
@@ -865,6 +866,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
     </div>
     <Inspector inspected={inspected} f={facts} />
     <Door />
+    <Footer />
     </div>
     </PageShell>
   );

@@ -48,9 +48,8 @@
    v5 main" regression test unpassable by construction.
 
    So the whole L3 field is suppressed here rather than retinted. This is
-   the ONLY honest way to answer that test. Deliberately not a third
-   ⌘ DESIGN knob: design/VisualContext.tsx documents the two-knob limit and
-   the Ambient knob still governs intensity under indigo.
+   the ONLY honest way to answer that test. Deliberately not a setting: the
+   colours are the only one there is (design/VisualContext.tsx).
 
    L3 stays theme-agnostic (verify-legibility.mjs forbids [data-theme= in
    styles-ambient.css) — the suppression lives here, in L2, where the
@@ -340,9 +339,9 @@
    LAYER NOTE — these are COMPONENT overrides, not tokens, so they live in
    `components`, not `theme`. Layer order beats specificity, and `theme` is
    declared BEFORE `components`: a rule left in `theme` loses to styles.css's
-   base `.topbar` / `.panel` / `.mblock` rules however specific it is, so all
-   49 indigo chrome overrides would silently do nothing. Nothing catches that
-   — the gates assert selector SHAPE, not which declaration won.
+   base `.panel` / `.mblock` rules however specific it is, so all these
+   overrides would silently do nothing. Nothing catches that — the gates
+   assert selector SHAPE, not which declaration won.
    The token blocks above stay in `theme`, where they belong: nothing ever
    competes with a token, it is only ever consumed. */
 @layer components {
@@ -350,17 +349,8 @@
 :root[data-theme="indigo"] a { color: var(--ui-accent-text); }
 :root[data-theme="indigo"] a:hover { color: var(--ink-100); }
 
-:root[data-theme="indigo"] .topbar { background: linear-gradient(to bottom, rgba(110,94,240,0.05), rgba(0,0,0,0)); }
-:root[data-theme="indigo"] .topbar::after { background: linear-gradient(to right, transparent, var(--ui-accent), transparent); opacity: 0.4; }
-:root[data-theme="indigo"] .brand-mark { border-color: var(--ui-accent); box-shadow: var(--glow-v-soft); }
-:root[data-theme="indigo"] .brand-mark::before { color: var(--ui-accent-text); filter: drop-shadow(0 0 4px var(--ui-accent)); }
-:root[data-theme="indigo"] .brand b { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-:root[data-theme="indigo"] .topnav a { color: var(--ink-60); }
-:root[data-theme="indigo"] .topnav a:hover { color: var(--ink-100); }
-:root[data-theme="indigo"] .topnav a.on { color: var(--ui-accent-text); border-bottom-color: var(--ui-accent); text-shadow: none; }
 :root[data-theme="indigo"] .crumbs { color: var(--ink-60); }
 :root[data-theme="indigo"] .crumbs b { color: var(--ui-accent-text); text-shadow: none; }
-:root[data-theme="indigo"] .footer-tele { color: var(--ink-60); background: linear-gradient(to top, rgba(110,94,240,0.04), transparent); }
 :root[data-theme="indigo"] .art-grid { background-image: linear-gradient(to right, rgba(110,94,240,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(110,94,240,0.02) 1px, transparent 1px); }
 :root[data-theme="indigo"] .tick { border-color: var(--ui-primary); opacity: 0.7; }
 :root[data-theme="indigo"] .proto-head { background: linear-gradient(to bottom, rgba(110,94,240,0.05), transparent) var(--surface-ground); }
@@ -389,17 +379,8 @@
 :root[data-theme="phosphor"] a { color: var(--ui-accent-text); }
 :root[data-theme="phosphor"] a:hover { color: var(--ink-100); }
 
-:root[data-theme="phosphor"] .topbar { background: linear-gradient(to bottom, rgba(51,255,51,0.05), rgba(0,0,0,0)); }
-:root[data-theme="phosphor"] .topbar::after { background: linear-gradient(to right, transparent, var(--ui-accent), transparent); opacity: 0.4; }
-:root[data-theme="phosphor"] .brand-mark { border-color: var(--ui-accent); box-shadow: var(--glow-v-soft); }
-:root[data-theme="phosphor"] .brand-mark::before { color: var(--ui-accent-text); filter: drop-shadow(0 0 4px var(--ui-accent)); }
-:root[data-theme="phosphor"] .brand b { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-:root[data-theme="phosphor"] .topnav a { color: var(--ink-60); }
-:root[data-theme="phosphor"] .topnav a:hover { color: var(--ink-100); }
-:root[data-theme="phosphor"] .topnav a.on { color: var(--ui-accent-text); border-bottom-color: var(--ui-accent); text-shadow: none; }
 :root[data-theme="phosphor"] .crumbs { color: var(--ink-60); }
 :root[data-theme="phosphor"] .crumbs b { color: var(--ui-accent-text); text-shadow: none; }
-:root[data-theme="phosphor"] .footer-tele { color: var(--ink-60); background: linear-gradient(to top, rgba(51,255,51,0.04), transparent); }
 :root[data-theme="phosphor"] .art-grid { background-image: linear-gradient(to right, rgba(51,255,51,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(51,255,51,0.02) 1px, transparent 1px); }
 :root[data-theme="phosphor"] .tick { border-color: var(--ui-primary); opacity: 0.7; }
 :root[data-theme="phosphor"] .proto-head { background: linear-gradient(to bottom, rgba(51,255,51,0.05), transparent) var(--surface-ground); }

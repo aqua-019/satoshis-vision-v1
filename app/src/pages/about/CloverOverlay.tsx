@@ -41,8 +41,8 @@
  * of everything" value. What must stay ABOVE it is `.skip-link` at 9999
  * (styles.css:2571), and that is deliberate: a keyboard user pressing Tab must
  * reach the skip link, not a decorative canvas. (They also dismiss this
- * overlay by doing so — every keydown ends it.) Nav dropdowns sit at 55 and
- * are the only other thing that can coexist here.
+ * overlay by doing so — every keydown ends it.) The header sits at 310
+ * (styles-nav.css) and is the only other thing that can coexist here.
  *
  * ── REDUCED MOTION: NO LOOP, NO CANVAS, NO OVERLAY ──────────────────────
  * The CALLER owns the preference — the house rule this repo records against

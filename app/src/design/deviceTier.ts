@@ -10,10 +10,9 @@
  * reasonable desktop budget and an unreasonable phone one. `tier` is the knob
  * that decides which budget applies.
  *
- * This is NOT a third ⌘ DESIGN knob. VisualContext.tsx's header rules that
- * out deliberately and that call stands: `tier` is *derived* state, never
- * persisted and never surfaced as a radio group. It is exposed on VisualState
- * read-only so components can size themselves without each re-deriving it.
+ * This is NOT a setting: `tier` is *derived* state, never persisted and never
+ * offered as a choice. It is exposed on VisualState read-only so components can
+ * size themselves without each re-deriving it.
  *
  * The `?tier=` override exists for two real users:
  *   - verify-perf.mjs, which must be able to assert each tier's layer census

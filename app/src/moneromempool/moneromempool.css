@@ -52,8 +52,11 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   height: 100%;
+  --under: max(0px, var(--over, 0px) - var(--in-y)); /* it scrolls under the row of the site's header */
+  padding-top: var(--under);
   overflow-x: hidden;
   overflow-y: auto;
+  scroll-padding-top: var(--under);
   overflow-anchor: none; /* the page holds what is read itself: useSteady in bits.tsx */
   background: var(--bg);
   color: var(--tx);
@@ -2239,10 +2242,11 @@
 }
 
 /* ── the inspector ─────────────────────────────────────────────────────────
-   Over the page's right edge, as high as the page shows: `Inspector.tsx` says how far the window's
-   top and bottom are from the page's (--y0, --y1), how far the site's notice about a feed that is
-   down reaches into it (--y2), and where on the window that notice ends (--y3). From 1700px a
-   column; under 700px a sheet above the tab bar, and under the notice. */
+   Over the page's right edge, as high as the page shows, and longer when the row of the site's header
+   rolls up: `Inspector.tsx` says where in the window the page begins and how far above its end the page
+   ends (--y0, --y1), how far the site's notice about a feed that is down reaches into it (--y2), and
+   where in the window that notice ends (--y3). From 1700px a column; under 700px a sheet above the tab
+   bar, and under the header and the notice. */
 .mm .mm-insp {
   position: sticky;
   z-index: 10;
@@ -2253,11 +2257,16 @@
   display: flex;
   flex-direction: column;
   width: 460px;
-  height: calc(100dvh - var(--y0, 0px) - var(--y2, 0px) - max(var(--y1, 0px), var(--bar, 0px)));
+  height: calc(100dvh - max(var(--y0, 0px) + var(--y2, 0px), var(--head)) - var(--roll, 0px) - max(var(--y1, 0px), var(--bar, 0px)));
   margin-top: var(--y2, 0px);
+  transition: translate var(--d-2) var(--n-ease);
   border-radius: 10px 0 0 10px;
   background: var(--sf);
   box-shadow: 0 0 0 1px var(--ln2);
+}
+:root[data-up] .mm .mm-insp {
+  --roll: calc(-1 * var(--row));
+  translate: 0 var(--roll);
 }
 .mm .mm-ih {
   display: flex;
@@ -2271,6 +2280,10 @@
   font: 12px var(--fm);
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+/* the browser counts it as out of view while the row, for which so much is kept free, is rolled up */
+.mm .mm-ih * {
+  scroll-margin-block: calc(-1 * var(--row)) var(--row);
 }
 .mm .mm-ik {
   white-space: nowrap;
@@ -3059,6 +3072,11 @@
     --bar: 60px;
   }
 }
+@media (max-width: 768px) {
+  .mm .mm-insp {
+    top: max(var(--head), var(--y3, 0px));
+  }
+}
 @media (max-width: 699.98px) {
   .mm .mm-insp {
     position: fixed;
@@ -3066,8 +3084,9 @@
     place-self: auto;
     width: auto;
     height: auto;
-    max-height: min(76dvh, calc(100dvh - 60px - var(--y3, 0px)));
+    max-height: min(76dvh, calc(100dvh - 60px - max(var(--head), var(--y3, 0px))));
     margin: 0;
+    translate: none;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -1px 0 var(--ln2), 0 -16px 40px rgba(0, 0, 0, 0.65);
   }

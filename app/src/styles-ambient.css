@@ -1,9 +1,8 @@
 @layer components {
 /* ═══ L3 · AMBIENT BACKGROUND — v6.0.2, tier-gated v6.0.8 ═══════════════
-   ALWAYS ON, with an intensity knob (⌘ DESIGN → Ambient). Geometry and
-   timing are unconditional; every COLOUR routes through an --amb-* token
-   that styles-theme.css re-binds, so classic gets a warm-neutral field
-   and indigo gets Indigofera aurora.
+   ALWAYS ON. Geometry and timing are unconditional; every COLOUR routes
+   through an --amb-* token that styles-theme.css re-binds, so classic gets
+   a warm-neutral field and indigo gets Indigofera aurora.
 
    Everything animates on transform and opacity only — that is what keeps
    this compositor-cheap at 60fps with ~40 moving layers ON `high`.
@@ -232,7 +231,7 @@ body::after { content: none; }
 @layer components {
 /* ── rising orb field ────────────────────────────────────────────────
    Seeded in React (design/AmbientField.tsx) — count comes from the
-   Ambient knob: calm 10 · busy 30 · chaotic 60. Each orb carries its own
+   device tier. Each orb carries its own
    geometry as custom properties so one keyframe serves all of them. */
 #bg-fx .orb {
   position: absolute;
@@ -325,6 +324,6 @@ body::after { content: none; }
 
   /* pre-existing offenders in styles.css that were never covered */
   .panel, .shell .main .panel, .tilt-card.tilt-pulse,
-  .led.pulse, .footer-tele .blink, .spin-slow, .spin-med { animation: none !important; }
+  .led.pulse, .spin-slow, .spin-med { animation: none !important; }
 }
 }

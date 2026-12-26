@@ -12,8 +12,8 @@
  *
  * ── THE OVERVIEW IS DERIVED, NOT WRITTEN ─────────────────────────────────
  * The "what is on this site" section walks `nav/ia.ts`'s `IA` — the same
- * runtime source NavTop's dropdowns, the ⌘K palette, the mobile tab bar and
- * the breadcrumbs read. A hand-written list of the site's own contents is a
+ * runtime source the header, the map of all pages and the doors read. A
+ * hand-written list of the site's own contents is a
  * list that rots on the next route, and this repo has the receipts: p3·16
  * shipped a route that appeared in NO nav surface because one list was
  * hand-copied.
@@ -368,8 +368,8 @@ export function SitePage() {
         <P>
           Version stamps stopped after v6.1.9. That is measured rather than remembered — the
           repository carries no tags and no recent commit subject parses as a version — so
-          releases are identified by their pull request number now, and the label in the top bar
-          is checked against the project's own log on every build. Beyond the v4 era the records
+          releases are identified by their pull request number now, and the label at the foot of
+          every page is checked against the project's own log on every build. Beyond the v4 era the records
           in this repository run out, and this page will not invent what they do not hold.
         </P>
         <div style={{ marginTop: 2 }}>
@@ -471,8 +471,8 @@ export function SitePage() {
       {/* ── What is on it — DERIVED from nav/ia.ts ──────────────────────── */}
       <Section id="overview" kicker="the whole site" title="Six sections, and everything under them.">
         <P>
-          This list is not written down anywhere. It is read at render time from the same
-          information architecture the navigation, the ⌘K palette and the breadcrumbs use, so it
+          This list is not written down here. It is read at render time from the one list that
+          the header, the map of all pages and the door at the end of each page use, so it
           cannot fall behind the site it describes.
         </P>
         <div

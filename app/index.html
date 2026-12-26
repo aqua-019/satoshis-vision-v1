@@ -35,7 +35,7 @@
          block), but a swap-ed font is still discovered late: the browser has to
          parse the CSS bundle, match a rule, and only then fetch. Preloading the
          two faces that every page paints immediately — Geist 400 for body copy,
-         JetBrains Mono 400 for the ticker and every numeral — removes that
+         JetBrains Mono 400 for every numeral — removes that
          round-trip from LCP. Newsreader is display-only (headings below the
          fold on most routes) and is deliberately NOT preloaded; preloading
          everything is the same as preloading nothing.

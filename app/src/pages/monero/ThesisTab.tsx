@@ -192,7 +192,7 @@ function Brief({ p, titleId, onClose }: { p: ThesisPressure; titleId: string; on
 export function ThesisTab(_props: MoneroTabProps) {
   const [openId, setOpenId] = React.useState<string | null>(null);
   /* useId, not a hardcoded string — the idiom the other V6Modal consumers use
-     (EcoPopup, CommandPalette). A literal id is one duplicated mount away from
+     (EcoPopup, AllPages). A literal id is one duplicated mount away from
      two dialogs sharing an aria-labelledby target.
      SANITISED, and that is a real fix rather than a way past verify-chartkit's
      file-level check. React emits ":r0:", and a raw ":" is legal in

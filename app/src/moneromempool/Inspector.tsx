@@ -27,7 +27,7 @@ import { useLocation } from "react-router-dom";
 import { isMempool, wanted } from "@/routes/shell";
 import type { Following } from "./Lane";
 import { addressOf, isNamed, namedIn, stepsTo, type Named } from "./address";
-import { reach, type OnOpen, type Open } from "./bits";
+import { reach, topOf, type OnOpen, type Open } from "./bits";
 import { InspBlock } from "./InspBlock";
 import { InspNext } from "./InspNext";
 import { InspTx } from "./InspTx";
@@ -255,13 +255,14 @@ const useWide = (): boolean =>
 function place(el: HTMLElement | null) {
   const page = el?.closest<HTMLElement>("[data-mm-root]");
   if (!el || !page) return;
-  const r = page.getBoundingClientRect();
-  const top = Math.max(0, r.top);
+  const top = topOf(page);
   const put = (name: string, px: number) => el.style.setProperty(name, `${Math.max(0, Math.round(px))}px`);
   put("--y0", top);
-  put("--y1", window.innerHeight - r.bottom);
-  // the site's notice about a feed that is down lies over the first lines of the page, and over a sheet that is as high
-  const notice = document.querySelector(".degraded-banner")?.getBoundingClientRect().bottom ?? 0;
+  put("--y1", window.innerHeight - page.getBoundingClientRect().bottom);
+  // The site's notice about a feed that is down lies over the first lines of the page, and over a sheet that is as high. Where it
+  // ends while the header's row is there: the stylesheet moves both with the row.
+  const bar = document.querySelector<HTMLElement>(".degraded-banner");
+  const notice = bar ? bar.parentElement!.getBoundingClientRect().top + bar.offsetTop + bar.offsetHeight : 0;
   put("--y2", notice - top);
   put("--y3", notice);
 }
@@ -273,8 +274,7 @@ function hides(panel: HTMLElement, el: Element): boolean {
   const p = panel.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   if (r.right <= p.left || r.left >= p.right || r.bottom <= p.top || r.top >= p.bottom) return false;
-  const top = Math.max(0, r.top, panel.closest("[data-mm-root]")?.getBoundingClientRect().top ?? 0);
-  return p.left - r.left < SEEN && p.top - top < SEEN;
+  return p.left - r.left < SEEN && p.top - Math.max(r.top, topOf(panel.closest("[data-mm-root]")!)) < SEEN;
 }
 
 const AT_REST: Open = { kind: "next", n: 1 };

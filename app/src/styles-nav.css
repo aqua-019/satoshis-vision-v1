@@ -18,6 +18,12 @@
     --n-line2: rgb(var(--n-ink) / 0.24);
     --n-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
     --n-voice: "Newsreader Voice", Charter, Georgia, serif;
+
+    /* How high the header is: the words, and under them the row. Above 768 px what scrolls begins at its lower edge. Below that
+       the whole page scrolls and passes under it, and `--stick` is where what stays at the top of a page has to stand. */
+    --row: 44px;
+    --head: calc(54px + env(safe-area-inset-top, 0px) + var(--row));
+    --stick: 0px;
   }
   :root[data-theme="indigo"] {
     --n-ink: 236 234 246;
@@ -61,17 +67,259 @@
     }
   }
 
+  .n-head {
+    position: relative;
+    z-index: 310; /* over the page, and over what the site says of a feed that is down */
+    flex: none;
+    height: var(--head);
+    pointer-events: none; /* where the row was, the page is */
+  }
+  .n-head > * {
+    pointer-events: auto;
+  }
+  .n-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-sizing: border-box;
+    height: calc(100% - var(--row));
+    padding: env(safe-area-inset-top, 0px) 28px 0;
+    border-bottom: 1px solid var(--n-line);
+    background: rgb(5 5 6 / 0.82);
+    backdrop-filter: blur(14px);
+  }
+  .n-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--n-tx);
+    font: 600 14px/1 var(--f-mono);
+    letter-spacing: 0.18em;
+    text-decoration: none;
+  }
+  .n-mark svg {
+    width: 20px;
+    height: 20px;
+  }
+  .n-mark path {
+    fill: none;
+    stroke: #35c477;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .n-mark circle {
+    fill: #ff6600;
+  }
+  .n-words {
+    display: flex;
+    gap: 4px;
+    margin: 0 auto 0 16px;
+  }
+  .n-words a {
+    position: relative;
+    padding: 11px 13px;
+    color: var(--n-mut);
+    font: 500 15px/1 var(--f-sans);
+    text-decoration: none;
+  }
+  .n-words a:is(:hover, .is-shown, [aria-current]) {
+    color: var(--n-tx);
+  }
+  .n-words a[aria-current]::after {
+    position: absolute;
+    inset: auto 13px 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--c);
+    content: "";
+  }
+  .n-all {
+    gap: 8px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    background: none;
+    font: 500 14px/1 var(--f-sans);
+  }
+  .n-all kbd {
+    color: var(--n-low);
+    font: 500 12px/1 var(--f-mono);
+  }
+  .n-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    box-sizing: border-box;
+    height: var(--row);
+    padding: 0 18px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--n-line);
+    background: rgb(5 5 6 / 0.86);
+    backdrop-filter: blur(14px);
+    scrollbar-width: none;
+    transition:
+      translate var(--d-2) var(--n-ease),
+      background-color var(--d-2);
+  }
+  /* it hangs under its word, as far as there is room */
+  .n-row::before {
+    flex: 0 1 var(--under);
+    margin-right: -2px;
+    content: "";
+  }
+  .n-row a {
+    flex: none;
+    padding: 9px 11px;
+    border-radius: 9px;
+    color: rgb(var(--n-ink) / 0.8);
+    font: 500 14.5px/1 var(--f-sans);
+    text-decoration: none;
+  }
+  .n-row a:hover {
+    background: rgb(var(--n-ink) / 0.09);
+    color: var(--n-tx);
+  }
+  .n-row a[aria-current] {
+    color: var(--c);
+  }
+  .n-row span {
+    flex: none;
+    color: var(--n-tx);
+    font: 500 14.5px/1 var(--f-sans);
+  }
+  .n-row span::before {
+    margin: 0 9px 0 2px;
+    color: var(--n-low);
+    content: "›";
+    content: "›" / "";
+  }
+  /* at the top of a page nothing lies under it yet. The script says so, and without one it is never seen through. */
+  [data-top] > .n-row {
+    border-color: transparent;
+    background-color: transparent;
+    backdrop-filter: none;
+    text-shadow:
+      0 0 9px #050506,
+      0 0 4px #050506,
+      0 1px 12px #050506;
+  }
+  :root[data-up] .n-row {
+    visibility: hidden;
+    translate: 0 -100%;
+    transition:
+      translate var(--d-2) var(--n-ease),
+      visibility 0s var(--d-2);
+  }
+  @media (min-width: 769px) {
+    /* these pages scroll under the row, which rolls up there */
+    .n-head.is-rolling {
+      margin-bottom: calc(-1 * var(--row));
+    }
+    .is-rolling ~ .shell {
+      --over: var(--row);
+    }
+    :root[data-up] .degraded-banner {
+      translate: 0 calc(-1 * var(--row));
+    }
+  }
+  @media (max-width: 768px) {
+    :root {
+      --stick: var(--head);
+      scroll-padding-top: var(--head);
+    }
+    .n-head {
+      position: sticky;
+      top: 0;
+    }
+  }
+  @media (max-width: 720px) {
+    :root {
+      --row: 46px;
+    }
+    :root:has(.n-head.is-bare) {
+      --row: 0px;
+    }
+    .n-top {
+      padding: env(safe-area-inset-top, 0px) 8px 0 16px;
+    }
+    .n-words {
+      display: none;
+    }
+    .n-all {
+      height: 44px;
+      margin-left: auto;
+      padding: 0 10px;
+      box-shadow: none;
+    }
+    .n-all kbd {
+      display: none;
+    }
+    .n-row {
+      padding: 0 8px;
+    }
+    .n-row::before {
+      display: none;
+    }
+    .n-row a {
+      padding: 13px 11px;
+      font-size: 15px;
+    }
+  }
+
+  /* The foot. It is the last thing in what scrolls, and its line goes from edge to edge. */
+  .n-foot {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 22px;
+    margin: auto calc(-1 * var(--in-x)) calc(-1 * var(--in-y));
+    padding: 12px 28px;
+    border-top: 1px solid var(--n-line);
+    color: var(--n-low);
+    font: 500 12px/1.35 var(--f-mono);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .n-foot > * {
+    padding: 8px 0;
+  }
+  .n-foot a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .n-foot a:hover {
+    color: var(--n-tx);
+  }
+  .n-foot > :nth-child(4) {
+    margin-left: auto;
+  }
+
   /* The door. Until it comes near nothing in it is drawn, so neither its picture nor the face of its name is asked for. It is
      as high as is said here either way: nothing moves when it is. */
   .n-door {
+    --above: 40px; /* and what a page keeps free at its own end */
     flex: none;
     box-sizing: border-box;
     width: 100%;
     max-width: 1338px;
-    margin: 35px auto 0;
+    margin: calc(var(--above) - 5px) auto 35px;
     padding: 5px; /* for the ring of the focus, which would be cut off */
     content-visibility: auto;
     contain-intrinsic-height: 322px;
+  }
+  .main--fluid > .n-door {
+    --above: 104px;
+  }
+  [data-mm-root] > .n-door {
+    --above: 120px;
+    margin-bottom: 51px;
+  }
+  [data-mm-root] > :is(.n-door, .n-foot) {
+    grid-column: 1 / -1; /* under the inspector's column too */
   }
   .n-next {
     position: relative;
@@ -189,7 +437,14 @@
   }
   @media (max-width: 900px) {
     .n-door {
+      --above: 24px;
       contain-intrinsic-height: 330px;
+    }
+    .main--fluid > .n-door {
+      --above: 64px;
+    }
+    [data-mm-root] > .n-door {
+      --above: 80px;
     }
     .n-next {
       height: 236px;

@@ -24,18 +24,15 @@
  * panel keyed on `mempool` alone has to go stale when `mempool` alone fails.
  * That per-endpoint claim is what PR C shipped and this banner must not blur.
  *
- * ── LAYOUT: ANCHORED TO `.shell`, NOT TO THE TOPBAR ────────────────────────
+ * ── LAYOUT: ANCHORED TO `.shell`, UNDER THE HEADER ────────────────────────
  * The banner is `position: absolute` inside `.shell`, which is given
  * `position: relative` (one line in styles.css).
  *
- * `.shell`'s top edge IS the topbar's bottom edge, by construction — `.topbar`
- * is in normal flow and `.shell` is the next flex child of `.art-stage`. So the
- * offset needs no constant, and it stays correct across all three of the
- * topbar's current heights (desktop grid; <=768px flex plus
- * env(safe-area-inset-top); the narrow two-row wrap), through the notch inset,
- * and through prompt 07's nav rewrite. A `top: <number>` would be wrong in at
- * least one of those today — the mempool view switcher's hardcoded `top: 60px`
- * already was, until both the offset and the switcher were removed.
+ * `.shell`'s top edge is the header's lower edge, because both are in normal
+ * flow. On the pages that scroll under the header's row (`rolls` in
+ * routes/shell.ts) it is the lower edge of the words, and there `--over` says
+ * how far the banner is moved down for the row. When the row rolls up, the
+ * banner goes with it (styles-nav.css).
  *
  * Out of flow means ZERO CLS by construction, which matters more than usual
  * here: `verify-cls` loads with no route mocking, and `serve-dist` answers
@@ -49,9 +46,9 @@
  * so scoping it to the content column would understate it.
  *
  * ── REDUCED MOTION: IT APPEARS, IT DOES NOT SLIDE ──────────────────────────
- * No transform, no slide, ever — for anyone. A banner that animates in moves
- * content perceptually even when it does not move it in layout. The only
- * transition is opacity via var(--d-2), which reduce zeroes to a hard cut.
+ * It comes without a slide, for everyone. A banner that animates in moves
+ * content perceptually even when it does not move it in layout. The transitions
+ * run for var(--d-2), which reduce zeroes to a hard cut.
  */
 
 import * as React from "react";
@@ -94,7 +91,7 @@ export function ChromeStatus() {
       scroller.style.removeProperty("scroll-padding-top");
       return;
     }
-    scroller.style.scrollPaddingTop = "var(--degraded-h, 44px)";
+    scroller.style.scrollPaddingTop = "calc(var(--over, 0px) + var(--degraded-h, 44px))";
     return () => {
       scroller.style.removeProperty("scroll-padding-top");
     };

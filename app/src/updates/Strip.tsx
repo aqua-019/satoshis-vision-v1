@@ -26,8 +26,9 @@ function useCurrent(): string | null {
         }
         setCurrent(PARTS.find((id) => seen.has(id)) ?? null);
       },
-      // From the top: so far down a link brings a section while the site's own bar stands above. From the right: what is at the side.
-      { rootMargin: "-176px -50% -10% 0px" },
+      // From the top: so far down a link brings a section while the header's row and that bar stand above. From the right: what is at
+      // the side.
+      { rootMargin: "-216px -50% -10% 0px" },
     );
     for (const id of PARTS) {
       const el = document.getElementById(id);
@@ -38,7 +39,8 @@ function useCurrent(): string | null {
   return current;
 }
 
-/** Whether the reader has begun to scroll. Then the strip makes way for the site's own bar, which is as high as this many pixels. */
+/** Whether the reader has begun to scroll. Then the strip makes way for the bar in which the site says that it has no data, which is
+ *  as high as this many pixels. */
 function useAway(at: React.RefObject<HTMLElement>): boolean {
   const [away, setAway] = React.useState(false);
   React.useEffect(() => {

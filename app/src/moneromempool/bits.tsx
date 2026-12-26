@@ -101,15 +101,19 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
   }, [main]);
 }
 
+/** Where in the window the page begins to show: at its own top, or under the site's header when it has scrolled past that. */
+export const topOf = (page: Element): number =>
+  Math.max(page.getBoundingClientRect().top, document.querySelector(".n-head")!.getBoundingClientRect().bottom);
+
 /** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the site's tab bar covers the last 60 px. */
 export function bring(el: HTMLElement, middle = false) {
   const page = el.closest<HTMLElement>("[data-mm-root]");
   if (!page) return;
   const p = page.getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  const above = r.top - Math.max(p.top, 0);
+  const above = r.top - topOf(page);
   const below = r.bottom - Math.min(p.bottom, window.innerHeight);
-  scrollPage(page, middle ? (above + below) / 2 : Math.min(above - 64, 0) || Math.max(below + 64, 0));
+  scrollPage(page, middle ? (above + below) / 2 : Math.min(above - 20, 0) || Math.max(below + 64, 0));
 }
 
 /** The same for what may stand in the ribbon, which scrolls sideways. */

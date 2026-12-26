@@ -60,7 +60,6 @@ h1, h2, h3, h4 { text-wrap: balance; }
 
 /* The sizes of the site's atoms (rail, panels, stats, pills, artboards) are in styles.css, each once.
    Nothing on the site is under 12 px, at any width; verify-contrast.mjs reads it off every page. */
-.topnav { font-size: clamp(12px, 0.85vw, 13.5px); }
 .proto-panel .lede { font-size: 16px; line-height: 1.5; }
 
 /* ── BUGFIX · .art-canvas sizing ─────────────────────────────────────
@@ -80,44 +79,6 @@ h1, h2, h3, h4 { text-wrap: balance; }
 .art .art .art-canvas,
 .art .art .art-grid,
 .art .art .art-noise { display: none; }
-
-/* ── BUGFIX · topbar overflow guard ──────────────────────────────────
-   .topnav is an 11-link nowrap flex row inside a `1fr` grid track, so
-   its automatic minimum was ~830px and the bar's min-content ~1430px.
-   .art has overflow:hidden, so between 769px and ~1430px the ticker was
-   silently CLIPPED rather than scrolled — most laptops.
-
-   The ticker now compresses in a defined order and ⌘ DESIGN, which is
-   the last child of .ticker-strip, is protected from shrinking.
-   nth-child order: [1] LIVE/STALE pill · [2] XMR · [3] BTC.
-
-   EVERY rule below is floored at min-width:769px. That is not cosmetic:
-   this sheet loads after styles.css, so an unfloored rule would beat the
-   mobile layer at styles.css:843 (media queries add no specificity) —
-   `.ticker-strip{gap:12px}` would override mobile's 10px, `.topnav
-   {flex-wrap:wrap}` would break the mobile dropdown, and worst of all a
-   bare `max-width:1560px` also matches at 390px, so all three steps would
-   fire at once and leave the mobile ticker completely EMPTY.
-
-   These three desktop steps are a deliberate departure from the
-   768/769-only invariant declared at styles.css:843. The guard needs
-   width steps; there is no way to express it with one breakpoint. The
-   floors keep the ≤768 layer's ownership intact. */
-@media (min-width: 769px) {
-  .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .topnav { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
-  .ticker-strip { gap: 12px; flex-wrap: nowrap; min-width: 0; justify-content: flex-end; }
-  .ticker-strip .tk { flex-shrink: 1; overflow: hidden; white-space: nowrap; }
-  .ticker-strip > :last-child { flex-shrink: 0; }
-}
-@media (min-width: 769px) and (max-width: 1560px) { .ticker-strip .tk:nth-child(3) { display: none; } }
-@media (min-width: 769px) and (max-width: 1360px) { .ticker-strip .tk:nth-child(2) { display: none; } }
-/* `> .pill:first-child`, NOT `.pill` — the ⌘ DESIGN trigger reuses the
-   .pill class for its chrome, so a bare `.ticker-strip .pill` hid the
-   trigger too, which is the exact failure this guard exists to prevent.
-   The status pill is always the strip's first child; the trigger is
-   always its last. Verified at 1600/1500/1300/1100/900/390. */
-@media (min-width: 769px) and (max-width: 1180px) { .ticker-strip > .pill:first-child { display: none; } }
 
 /* ── mobile ──────────────────────────────────────────────────────────
    This sheet loads after styles.css's mobile layer, so it carries its
