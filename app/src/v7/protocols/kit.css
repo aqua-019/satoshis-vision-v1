@@ -91,6 +91,8 @@
 .p-protocols-kit .sdays li p { font-size: 14px; line-height: 1.4; color: var(--mut); margin-top: 3px; }
 
 @media (max-width: 900px) {
+  .p-protocols-kit .seg { flex-wrap: wrap; }
+  .p-protocols-kit .seg button { flex: 1 0 auto; }
   .p-protocols-kit .swipe { overflow-x: auto; overscroll-behavior-x: contain; }
   .p-protocols-kit .swipe:focus-visible { outline: 2px solid var(--hue); outline-offset: 2px; }
   .p-protocols-kit .sh > .chip { justify-self: start; align-self: start; }

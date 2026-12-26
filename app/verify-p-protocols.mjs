@@ -49,6 +49,8 @@ const fig = (f, id, name) => of(f, id)?.figures.find((x) => x.id === name) ?? { 
 // what a quarter more does not try: one level of access more, and a view tag so short that its picture has to be another one
 for (const p of OTHER.protocols) if (p.tiers.length) p.tiers.push({ name: 'Now a guard', can: 'now see incoming payments', cannot: 'now see the balance' });
 fig(OTHER, 'jamtis', 'view-tag').value = 'Now 1 byte';
+// and the pull request of Carrot, whose lines are counted, is the same one a day later, but merged
+fig(OTHER, 'carrot', 'pull-request').value = 'Now #9559, merged';
 const number = (text) => +(text.match(/\d[\d,]*(?:\.\d+)?/)?.[0] ?? 'NaN').replace(/,/g, '');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -211,6 +213,90 @@ async function days() {
   R.ok(then.h1 === 'One plan. Two parts came out of it.' && !then.alt && then.events === 5 && !then.over, `seraphis: with facts in which Jamtis does not go on, the title says so, the picture of its days steps back and their words stay${few(then.h1 === 'One plan. Two parts came out of it.' ? [] : [then.h1])}`);
   await two.close();
 }
+/** What Carrot's door does at a level of access, by the words of the facts: 0 the slot, 1 the keyhole, 2 the glass, 3 it opens. */
+const looks = (f) => of(f, 'carrot').tiers.map((t) => (/spending/.test(t.can) ? 3 : /everything/.test(t.can) ? 2 : /incoming/.test(t.can) ? 1 : 0));
+const WHICH = ['jamtis-instead-of-carrot'];
+PAGES.carrot = {
+  shows: (f) => {
+    const g = (name) => fig(f, 'carrot', name), p = of(f, 'carrot'), j = of(f, 'jamtis'), n = p.tiers.length, length = fig(f, 'jamtis', 'length'), [lean] = decided(f, WHICH), [core, tests] = LINES();
+    return [
+      `Carrot opens a wallet in ${WORDS[n]} steps.`, p.state, `${cap(WORDS[n])} levels, ${WORDS[n]} views`, ...p.tiers.map((t) => t.name), ...levels(p.tiers),
+      `${thousands(core + tests)} lines, ${g('pull-request').value.split(', ')[1]}`, `${g('review').name}: ${g('review').value}, ${g('review').note}.`,
+      `${lean.title}. ${lean.text}`, lean.by, ...['tiers', 'addresses', 'review'].flatMap((x) => all(g(x))), fig(f, 'jamtis', 'tiers').value, `new ones, ${length.value}`, length.note, j.state,
+      p.now, ...all(g('pull-request')), ...cards(f, 'carrot'), minute(f.checkedAt),
+    ];
+  },
+  links: (f) => [...of(f, 'carrot').links, ...of(f, 'carrot').figures.flatMap((x) => x.links), ...decided(f, WHICH).flatMap((d) => d.links)],
+  keys: ['decisions'], near: (f) => decided(f, WHICH)[0].text,
+  always: ['See some of it, not all of it.', 'Each key shows a little more of what is inside.', 'Model', 'One grain is one line.', 'Counted in pull request #9559 ↗ as of 4 Dec 2026', 'A second Monero node, written in Rust.'],
+  presses: (f) => [...of(f, 'carrot').tiers.map((t) => [t.name, `${t.name}: can ${t.can}.${t.cannot ? ` Can’t ${t.cannot}.` : ''}`]), ['All in turn', 'All of them in turn.']],
+  // of kind 0 is a line of the core, and of kind 1 a line of the tests
+  scene: { file: 'code', data: () => { const [core, tests] = LINES(); return { core, tests }; }, kind: 0, count: () => LINES()[0], and: { kind: 1, count: () => LINES()[1] } },
+  also: keys,
+};
+const LINES = () => [FIXED.carrot.code.core, FIXED.carrot.code.tests];
+/** The keys of Carrot: the card, the button and the door are at the same one, by itself and when a reader picks one. */
+async function keys() {
+  const card = (page) => page.evaluate(() => { const pin = document.querySelector('.v7 .pin'), alt = document.querySelector('.v7 [data-photo="ccode"]'); return { pin: pin?.textContent ?? '', line: getComputedStyle(document.querySelector('.v7 .leads')).visibility, says: document.querySelector('.v7 .stage [role="status"]').textContent, alt: alt?.alt ?? '', on: document.querySelector('.v7 .seg [aria-pressed="true"]')?.textContent }; });
+  const at = (f, i) => { const { tiers } = of(f, 'carrot'), t = tiers[i]; return `Key ${i + 1} of ${tiers.length}${t.name}Can ${t.can}.${t.cannot ? `Can’t ${t.cannot}.` : ''}`; };
+  // where the picture stands still, the card follows the reader, and the line to the picture goes when it would be wrong
+  {
+    const { page, close } = await open('carrot'), bad = [], n = of(FACTS, 'carrot').tiers.length;
+    for (let i = 0; i < n; i++) {
+      await page.locator('.v7 .seg button').nth(i + 1).click();
+      const it = await card(page);
+      if (it.pin !== at(FACTS, i) || it.line !== (looks(FACTS)[i] === 1 ? 'visible' : 'hidden')) bad.push(`${it.pin}, its line is ${it.line}`);
+    }
+    await page.locator('.v7 .seg button').first().click();
+    const back = await card(page), [core, tests] = LINES().map(thousands);
+    if (back.pin !== at(FACTS, 1) || back.line !== 'visible') bad.push(back.pin);
+    R.ok(!bad.length, `carrot: where the picture stands still, the card shows each of the ${n} keys that is picked, and then the one of the picture again${few(bad)}`);
+    R.ok([core, tests, thousands(LINES()[0] + LINES()[1])].every((x) => back.alt.includes(x)), `carrot: the picture of its code says how many lines it shows: ${core} and ${tests}`);
+    await close();
+  }
+  // in motion they take turns, also one that the facts have more, and nothing is read out
+  {
+    const { page, wrong, close } = await open('carrot', { facts: OTHER, calm: false }), n = of(OTHER, 'carrot').tiers.length, seen = [];
+    await page.waitForFunction((s) => document.querySelector('.v7').textContent.includes(s), minute(OTHER.checkedAt));
+    await page.waitForSelector('.v7 .live canvas.on', { timeout: 30_000 }).catch(() => {});
+    for (let i = 1; i < 3; i++) if (await page.waitForFunction((s) => document.querySelector('.v7 .pin').textContent === s, at(OTHER, i), { timeout: 12_000 }).then(() => true, () => false)) seen.push(i + 1);
+    const quiet = !(await card(page)).says;
+    await page.locator('.v7 .seg button').nth(n).click();
+    await page.waitForTimeout(400);
+    const last = await card(page);
+    R.ok(seen.length === 2 && quiet && last.pin === at(OTHER, n - 1) && last.on === of(OTHER, 'carrot').tiers[n - 1].name && !wrong.length, `carrot: in motion one key follows the other and nobody is told, and the one that the facts have more can be picked (${last.pin.slice(0, 10)})${few(wrong)}`);
+    await close();
+  }
+  // what the door does, at each second and for each key
+  {
+    const { page, close } = await open('carrot'), [file] = readdirSync(join(APP, 'dist/assets')).filter((f) => /^carrot-scene-[\w-]+\.js$/.test(f)), bad = [];
+    for (const f of [FACTS, OTHER]) {
+      const want = looks(f), n = want.length, got = await page.evaluate(`(async () => {
+        const s = (await import(${JSON.stringify(`/assets/${file}`)})).default(), a = new Float32Array(64), data = ${JSON.stringify({ looks: want })}, lit = () => [...a.slice(56, 60)].map((x) => +x.toFixed(3));
+        const at = (t, set) => { s.state({ t, w: 1440, h: 811, scroll: 0, moving: true, project: () => null }, a, set, data); return lit(); };
+        return { turn: data.looks.map((_, i) => at(6 * i + 3, {})), mine: data.looks.map((_, i) => at(1, { level: i })), still: s.still, half: at(6 * 2 + .55, {}) };
+      })()`);
+      const only = (k) => JSON.stringify([0, 1, 2, 3].map((x) => +(x === k)));
+      want.forEach((k, i) => { if (JSON.stringify(got.turn[i]) !== only(k)) bad.push(`key ${i + 1} in turn: ${got.turn[i]}`); if (JSON.stringify(got.mine[i]) !== only(k)) bad.push(`key ${i + 1} picked: ${got.mine[i]}`); });
+      if (Math.abs(got.half.reduce((x, y) => x + y, 0) - 1) > .01) bad.push(`between two keys: ${got.half}`);
+      if (Math.floor((got.still % (6 * n)) / 6) !== want.indexOf(1)) bad.push(`the still is of key ${Math.floor((got.still % (6 * n)) / 6) + 1}`);
+    }
+    R.ok(!bad.length, `carrot: the door does at each key what the facts say of it, in turn and when one is picked, with ${looks(FACTS).length} keys and with ${looks(OTHER).length}${few(bad)}`);
+    await close();
+  }
+  // the lines were counted in one pull request. Of another one the heading says nothing, and what the sentences don't say has no row
+  {
+    const f = structuredClone(OTHER);
+    fig(f, 'carrot', 'pull-request').value = 'Now #9560, merged';
+    of(f, 'carrot').now = 'Now its subaddresses work there too.';
+    of(f, 'jamtis').now = 'Now an audit has begun.';
+    const { page, close } = await open('carrot', { facts: f });
+    await page.waitForFunction((s) => document.querySelector('.v7').textContent.includes(s), minute(f.checkedAt));
+    const it = await read(page), sum = thousands(LINES()[0] + LINES()[1]);
+    R.ok(it.text.includes(`${sum} lines of code`) && !it.text.includes(`${sum} lines, `) && !/subaddresses don’t work|no audit is booked|made for them/.test(it.text) && it.text.includes('Now #9560, merged'), 'carrot: with another pull request the count says nothing of it, and a row that no fact holds any more is gone');
+    await close();
+  }
+}
 const IDS = Object.keys(PAGES).filter((id) => !only.length || only.includes(id));
 const address = (id) => (id === 'protocols' ? '/future/protocol' : `/future/protocol?p=${id}`);
 
@@ -245,7 +331,7 @@ const read = (page) => page.evaluate(() => {
   const v = document.querySelector('.v7'), words = (e) => e.textContent.replace(/\s+/g, ' ').trim(), free = v.cloneNode(true);
   free.querySelectorAll('[data-fact]').forEach((e) => e.remove());
   return {
-    text: words(v), free: words(free), h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')),
+    text: words(v), free: words(free), h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => a.getAttribute('href')), told: [...v.querySelectorAll('a[href^="http"]')].filter((a) => !a.closest('.pulse')).map((a) => a.getAttribute('href')),
     out: [...v.querySelectorAll('a[href^="http"]')].filter((a) => a.target !== '_blank' || a.rel !== 'noopener noreferrer').length,
     photos: Object.fromEntries([...v.querySelectorAll('[data-photo]')].map((i) => [i.dataset.photo, { src: i.src, alt: i.alt }])),
     empty: [...v.querySelectorAll('.card, .pin, li, td, th, h2, b, .chip')].filter((e) => !words(e) && !e.querySelector('img') && !e.closest('[aria-hidden="true"]')).map((e) => e.outerHTML.slice(0, 80)),
@@ -323,7 +409,7 @@ for (const id of IDS) {
   // And a year of the copy may stand in the date of a fixed fact
   const now = p.shows(OTHER).map(norm), old = [...new Set(p.shows(FACTS).map(norm))].filter((s) => s.length > 3 && !now.some((n) => n.includes(s)) && it.free.includes(s));
   R.ok(!old.length, `${id}: nothing of the copy is left${few(old)}`);
-  const links = p.links(OTHER).filter((l) => !it.links.includes(l)), stay = p.links(FACTS).filter((l) => it.links.includes(l) && !Object.values(FIXED[id]).some((f) => f.href === l));
+  const links = p.links(OTHER).filter((l) => !it.links.includes(l)), stay = p.links(FACTS).filter((l) => it.told.includes(l) && !Object.values(FIXED[id]).some((f) => f.href === l));
   R.ok(!links.length && !stay.length, `${id}: and so are their sources${few([...links, ...stay])}`);
   const beats = same(it.pulse.slice(1, 4), ['200d ago, quiet', '1,717', '4,242']);
   if (it.pulse.length) R.ok(beats, `${id}: the pulse of its code is the repository's${few(beats ? [] : it.pulse)}`);
@@ -422,13 +508,15 @@ for (const id of IDS) {
   const [own] = p.scene ? built.filter((f) => new RegExp(`^${id}-${p.scene.file ?? 'scene'}-[\\w-]+\\.js$`).test(f)) : [];
   if (own) {
     // the scene as it was built, laid out twice into a list of points; the text is for the page, whose own import() it uses
-    const count = (data) => page.evaluate(`(async () => {
+    const count = (data, kind = p.scene.kind) => page.evaluate(`(async () => {
       const s = (await import(${JSON.stringify(`/assets/${own}`)})).default(), kinds = [], G = { n: 0, P: [], Q: [], C: [], K: [], L: [], T: [], pt(x, y, z, c, size, k = 0) { if (![x, y, z].every(Number.isFinite)) kinds.push('bad'); kinds.push(k); return this.n++; }, ln() {}, tri() {} };
       const run = s.build(G, ${JSON.stringify(data)}); if (run) for (const _ of run);
-      return { n: kinds.filter((k) => k === ${p.scene.kind}).length, bad: kinds.includes('bad'), all: G.n, cap: s.cap };
+      return { n: kinds.filter((k) => k === ${kind}).length, bad: kinds.includes('bad'), all: G.n, cap: s.cap };
     })()`);
     const [a, b] = [await count(p.scene.data(FACTS)), await count(p.scene.data(OTHER))];
-    R.ok(a.n === p.scene.count(FACTS) && b.n === p.scene.count(OTHER) && a.n !== b.n && !a.bad && !b.bad && Math.max(a.all, b.all) <= a.cap, `${id}: its picture follows the figures (${a.n} dots, then ${b.n}, of ${b.all}; room for ${a.cap})`);
+    const fixed = p.scene.count(FACTS) === p.scene.count(OTHER), two = p.scene.and && await count(p.scene.data(FACTS), p.scene.and.kind);
+    if (two) R.ok(two.n === p.scene.and.count(FACTS), `${id}: and so do its other dots (${two.n})`);
+    R.ok(a.n === p.scene.count(FACTS) && b.n === p.scene.count(OTHER) && (fixed || a.n !== b.n) && !a.bad && !b.bad && Math.max(a.all, b.all) <= a.cap, `${id}: its picture follows the figures (${a.n} dots, then ${b.n}, of ${b.all}; room for ${a.cap})`);
   }
   await close();
 }

@@ -1,0 +1,21 @@
+@layer frame, page;
+
+@layer page {
+.p-carrot { --hue: #6FD8FF; --hue2: #C4F0FF; }
+.p-carrot h1.t { margin-top: 24px; max-width: 9ch; }
+.p-carrot .lede { margin-top: 18px; max-width: 32ch; }
+.p-carrot [data-pin="key"] { left: 28px; bottom: 104px; width: 268px; }
+.p-carrot .pin .no { color: var(--low); }
+/* where the picture stands still it shows one key, and the line does not lead from another one to it */
+.p-carrot [data-away] .stage:not(:has(canvas.on)) .leads { visibility: hidden; }
+
+.p-carrot .code { min-height: 600px; }
+.p-carrot .code .photo { aspect-ratio: 1328/600; object-position: 50% 50%; }
+.p-carrot .code h2 em { color: #FFA05A; }
+@media (min-width: 901px) {
+  .p-carrot .code > div { max-width: 560px; background: linear-gradient(90deg, rgba(12, 12, 14, .94) 40%, transparent); }
+}
+
+.p-carrot .ba { --a: #8FE1FF; --a2: #BFEBFF; --b: #7CF0B4; --b2: #A9F5CD; }
+.p-carrot .sh p b { font-weight: 500; color: var(--tx); }
+}

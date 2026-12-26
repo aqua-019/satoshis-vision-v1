@@ -1,19 +1,10 @@
 /** One example wallet, opened with each level of access that the facts name: what can be seen of it, and what stays hidden. */
 import "./panes.css";
-import { Swipe } from "./below";
+import * as React from "react";
+import { Head, Links, Swipe } from "./below";
 import { css } from "./kit";
-import type { Tier } from "./today";
-
-type Sees = "makes" | "finds" | "receives" | "sees" | "spends";
-/** What a level shows of the wallet, by what it can do. One that no picture fits stands with its words alone. */
-function sees(t: Tier): Sees | null {
-  const can = t.can.toLowerCase();
-  if (/\bspend(ing)?\b/.test(can)) return "spends";
-  if (/everything|balance/.test(can)) return "sees";
-  if (/likely|pick out/.test(can)) return "finds";
-  if (/incoming|amounts?/.test(can)) return "receives";
-  return /address/.test(can) ? "makes" : null;
-}
+import { sees, type Sees } from "./sees";
+import { capital, figure, inWords, type Protocol } from "./today";
 
 const Hid = () => <i className="hid" />;
 const Row = ({ what, how, kind = "" }: { what: React.ReactNode; how: React.ReactNode; kind?: string }) => <li className={kind}><span>{what}</span><b>{how}</b></li>;
@@ -35,19 +26,24 @@ function Screen({ as, makes }: { as: Sees; makes: readonly string[] }) {
   );
 }
 
-/** `makes`: how three addresses of such a wallet begin. */
-export function Panes({ of, makes }: { of: readonly Tier[]; makes: readonly string[] }) {
+/** The section of them. `makes`: how three addresses of such a wallet begin. `spec`: what its source is called. */
+export function Levels({ of: p, text, makes, spec }: { of?: Protocol; text: string; makes: readonly string[]; spec?: (url: string) => string | undefined }) {
+  const tiers = p?.tiers ?? [], n = tiers.length, s = n === 1 ? "" : "s", from = figure(p, "tiers")?.links ?? p?.links ?? [];
+  if (!n) return null;
   return (
-    <Swipe label="What each level of access sees" className="levels"><ol className="panes" style={css({ "--n": of.length })}>
-      {of.map((t, i) => {
-        const as = sees(t);
-        return (
-          <li key={t.name} className="pane" style={css({ "--k": of.length > 1 ? i / (of.length - 1) : 1 })}>
-            {as ? <Screen as={as} makes={makes} /> : null}
-            <span className="m hue">Level {i + 1}</span><h3>{t.name}</h3><p>Can {t.can}.</p>{t.cannot ? <p className="no">Can’t {t.cannot}.</p> : null}
-          </li>
-        );
-      })}
-    </ol></Swipe>
+    <section className="b">
+      <Head title={<>{capital(inWords(n))} level{s},</>} em={`${inWords(n)} view${s}`} text={text} side={<span className="src"><Links of={from} name={from.length ? spec?.(from[0]) : undefined} /></span>} />
+      <Swipe label="What each level of access sees" className="levels"><ol className="panes" style={css({ "--n": n })}>
+        {tiers.map((t, i) => {
+          const as = sees(t);
+          return (
+            <li key={t.name} className="pane" style={css({ "--k": n > 1 ? i / (n - 1) : 1 })}>
+              {as ? <Screen as={as} makes={makes} /> : null}
+              <span className="m hue">Level {i + 1}</span><h3>{t.name}</h3><p>Can {t.can}.</p>{t.cannot ? <p className="no">Can’t {t.cannot}.</p> : null}
+            </li>
+          );
+        })}
+      </ol></Swipe>
+    </section>
   );
 }
