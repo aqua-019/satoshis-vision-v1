@@ -2,8 +2,9 @@
  * updates/Top.tsx — the first screen: what is going on in one line, that no date is set, and the upgrade in four stages beside a
  * moving model that plays through them.
  *
- * The four captions are of the facts, and so are the strengths the bar shows. The sentences about the model are its own, and the
- * figures in them are read out of the captions: where a caption has none, the model names none.
+ * The four captions are of the facts, and so are the strengths the bar shows and what is said of the last stage. The other
+ * sentences about the model are its own, and the figures in them are read out of the captions: where a caption has none, the model
+ * names none.
  */
 
 import * as React from "react";
@@ -11,21 +12,17 @@ import { readReducedMotion, useReducedMotion } from "@/design/useReducedMotion";
 import { Chips } from "./bits";
 import { LastCheck } from "./Fresh";
 import { FIELDS, LABELS, Model, type Label, type Stage } from "./field";
+import { Named } from "./Named";
 import { SameRoom } from "./SameRoom";
+import { LINE, against, share, sizes } from "./strength";
 import { useFacts } from "./useFacts";
 
-/** The strength that is asked for, in bits. The bar is 200 bits long. */
-const LINE = 128;
-const share = (bits: number) => ({ width: `${bits / 2}%` });
-
-const figure = (caption: { text: string } | undefined, at: RegExp) => Number(at.exec(caption?.text ?? "")?.[1]) || null;
-const BITS = /(\d+)-bit curves/;
 /** Two to the power of `n`. */
 const power = (n: number) => `2${String(n).replace(/\d/g, (digit) => "⁰¹²³⁴⁵⁶⁷⁸⁹".charAt(+digit))}`;
 
 export function Top() {
   const facts = useFacts();
-  const { head, fork, brief, strength } = facts;
+  const { head, fork, brief, strength, changes } = facts;
   const reduced = useReducedMotion();
   const [stage, setStage] = React.useState<Stage>(1);
   /** What the reader asked for. Until then the model moves, unless less motion is asked for on the whole. */
@@ -55,16 +52,13 @@ export function Top() {
     model.current?.play(asked ?? !less, less);
   }, [asked, reduced]);
 
-  const ring = figure(brief[0], /ring of (\d+)/);
-  const today = figure(brief[0], BITS);
-  const next = figure(brief[2], BITS);
+  const { ring, today, next } = sizes(facts);
 
   const larger = stage >= 3;
   const of = (id: string) => strength.find((s) => s.id === id);
   const known = of("known");
   const rumoured = of("rumoured");
   const bits = (s: { today: number; next: number }) => (larger ? s.next : s.today);
-  const against = (n: number) => (n < LINE ? "under" : n > LINE ? "over" : "at");
   const holds = !!rumoured && bits(rumoured) >= LINE;
 
   const captions: Record<Stage, string> = {
@@ -77,7 +71,7 @@ export function Top() {
       .filter(Boolean)
       .join(" "),
     3: `${rumoured ? `On the ${next ? `${next}-bit` : "larger"} field the same attack would still leave about ${rumoured.next}. ` : ""}Rings stay until the fork.`,
-    4: "With FCMP++ the ring goes away. A spend hides among every output on the chain.",
+    4: changes.find((c) => c.id === "ring")?.text ?? brief[3].text,
   };
   const words: Record<Label, string> = {
     start: "start",
@@ -102,7 +96,7 @@ export function Top() {
         <p className="u-verdict">
           <span className="u-mono">Fork date</span> <b>{fork.label}</b>{" "}
           <span key={fork.text}>
-            {fork.text}
+            <Named>{fork.text}</Named>
             <Chips at="fork" links={[fork.href]} />
           </span>
         </p>
@@ -250,7 +244,7 @@ const MovingDot = React.memo(function MovingDot({ today, next }: { today: number
           what the rumoured attack would make easier.
         </p>
         <p>
-          Here the dot visits every point and loops back to the start after 232 hops on the small field and 387 on the larger one.{" "}
+          Here the dot visits every point and loops back to the start after 232 hops on the small field and 408 on the larger one.{" "}
           {today && next
             ? `On Monero's real curves the count runs to about ${power(today)} today and about ${power(next)} in the proposal.`
             : "On Monero's real curves the count runs far higher."}

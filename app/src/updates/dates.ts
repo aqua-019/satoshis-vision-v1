@@ -15,10 +15,8 @@ const two = (n: number) => String(n).padStart(2, "0");
 export const month = (ms: number) => MONTHS[new Date(ms).getUTCMonth()];
 export const day = (ms: number) => `${new Date(ms).getUTCDate()} ${month(ms)}`;
 export const dayAndYear = (ms: number) => `${day(ms)} ${new Date(ms).getUTCFullYear()}`;
-export function dayAndTime(ms: number): string {
-  const d = new Date(ms);
-  return `${dayAndYear(ms)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
-}
+export const time = (ms: number) => `${two(new Date(ms).getUTCHours())}:${two(new Date(ms).getUTCMinutes())}`;
+export const dayAndTime = (ms: number) => `${dayAndYear(ms)}, ${time(ms)} UTC`;
 
 /** A place in time in months, so that every month is as long as the next: whole ones since the year 0, and the part that has gone by. */
 export function inMonths(ms: number): number {
@@ -36,6 +34,15 @@ export function ago(ms: number, now: number): string {
   if (past < HOUR) return `${Math.round(past / 60_000)} min ago`;
   if (past < 2 * DAY) return `${Math.round(past / HOUR)} h ago`;
   return `${Math.round(past / DAY)} d ago`;
+}
+
+/** How long it is until something begins. For 90 minutes it is "now", and after that it is over: null. */
+export function until(ms: number, now: number): string | null {
+  const left = ms - now;
+  if (left <= 0) return left > -90 * 60_000 ? "now" : null;
+  if (left < HOUR) return `in ${Math.max(1, Math.floor(left / 60_000))} min`;
+  if (left < DAY) return `in ${Math.floor(left / HOUR)} h ${two(Math.floor((left % HOUR) / 60_000))} min`;
+  return `in ${Math.floor(left / DAY)} d ${Math.floor((left % DAY) / HOUR)} h`;
 }
 
 export const isLate = (checked: number, now: number) => now - checked > LATE;

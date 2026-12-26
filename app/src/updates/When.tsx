@@ -7,6 +7,7 @@ import { Chips, Out, Said, Section, useLater } from "./bits";
 import { useNow } from "./clock";
 import { DAY, day } from "./dates";
 import { GUESSES_FROM, type Fact, type Target } from "./facts";
+import { Named } from "./Named";
 import { TargetLine } from "./TargetLine";
 import { useFacts } from "./useFacts";
 
@@ -17,17 +18,19 @@ const KINDS: Record<Target["kind"], string> = { meeting: "Meeting", due: "Due", 
 const isPast = (t: Target, now: number | null) => now !== null && (!t.approx || /^\d{1,2} /.test(t.label)) && Date.parse(t.at) + DAY <= now;
 
 export function When() {
-  const { fork, targets } = useFacts();
+  const { fork, targets, activation } = useFacts();
   const now = useNow();
   return (
-    <Section id="when" title="Targets voiced, not dates set" inParts>
-      <ul className="u-points">
-        {fork.points.map((p, i) => (
-          <li key={i}>
-            <Said at={`plan-${i}`} fact={p} />
-          </li>
-        ))}
-      </ul>
+    <Section id="when" title={fork.set ? "Targets voiced" : "Targets voiced, not dates set"} inParts>
+      {fork.points.length > 0 && (
+        <ul className="u-points">
+          {fork.points.map((p, i) => (
+            <li key={i}>
+              <Said at={`plan-${i}`} fact={p} />
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="u-sub">Green circles are targets someone named. Cream squares are meetings and due dates. Orange diamonds are dates from outside.</p>
       <div ref={useLater("line")} className="u-card u-pad u-later">
         <div className="u-scroll">
@@ -41,7 +44,7 @@ export function When() {
                 <span className="u-sr">{KINDS[t.kind]}: </span>
                 <Out to={t.links[0]}>{t.label}</Out>{" "}
                 <span>
-                  · {t.text}
+                  · <Named>{t.text}</Named>
                   <Chips at={`target-${i}`} links={t.links} />
                   {past && <small> · {t.kind === "target" ? "passed" : "date passed"}</small>}
                 </span>
@@ -52,7 +55,7 @@ export function When() {
       </div>
       <div className="u-two">
         <Poll />
-        <Guesses now={now} />
+        {activation.length > 0 && <Guesses now={now} />}
       </div>
     </Section>
   );
@@ -69,12 +72,12 @@ function Poll() {
     <div ref={useLater("poll")} className="u-card u-pad u-later">
       <h3>The {day(Date.parse(poll.on))} straw poll</h3>
       <p>
-        {told(story, poll.on, poll.href)} <Out to={poll.href}>Meeting log</Out>
+        <Named>{told(story, poll.on, poll.href) ?? ""}</Named> <Out to={poll.href}>Meeting log</Out>
         <Chips at="poll" links={[poll.href]} />
       </p>
       <ol className="u-poll">
-        {poll.rows.map((r) => (
-          <li key={r.id}>
+        {poll.rows.map((r, k) => (
+          <li key={k}>
             <p>
               <b>{r.id}</b> {r.text}
             </p>
@@ -112,7 +115,9 @@ function Guesses({ now }: { now: number | null }) {
           <ol>
             {activation.map((g, i) => (
               <li key={i}>
-                <b>{g.who}</b>{" "}
+                <b>
+                  <Named>{g.who}</Named>
+                </b>{" "}
                 <span>
                   <span data-words={g.month < 6 ? "after" : "before"} style={{ width: along(g.month) }}>
                     <span>{g.text}</span>

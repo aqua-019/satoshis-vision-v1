@@ -195,7 +195,7 @@ await coldBootOffBrowser(b);
      /operate/mine 13 · /operate/peers 10 (9 hosts) · /future 9 ·
      /operate/superstress 7 · /about/site 3 · every other route 2.
      /about/site ranks FIFTH. Since then the Updates page took /future's place:
-     216 of them, each a source or a way to one, and it leads by far.
+     hundreds of them, each a source or a way to one, and it leads by far.
      The p4·06 comment below is stale the same way:
      /future/protocol's prerendered document carries 2, not "five off-origin
      resource anchors" — the rest exist only in its ?p= detail state, which is

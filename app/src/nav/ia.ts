@@ -183,22 +183,22 @@ const simCol = (sub: string, list: readonly { id: string; label: string }[]): Ia
 const learnPrimitivesCol = simCol("privacy primitives", PROTOCOL_PRIMITIVES_META);
 const learnFutureCol = simCol("future protocols", PROTOCOL_FUTURE_META);
 const learnMetaphorsCol = simCol("metaphors", PROTOCOL_METAPHORS_META);
-const learnProtocolsCol: IaCol = {
+
+// ── Updates ────────────────────────────────────────────────────────────
+const updatesCol: IaCol = {
+  h: "Updates",
+  items: [
+    { l: "The next upgrade", p: R.FUTURE, note: "what is known, with its sources" },
+    { l: "Outlook", p: `${R.FUTURE}#outlook`, note: "2026–2030 forward outlook" },
+  ],
+};
+const protocolsCol: IaCol = {
   h: "Protocols",
   items: [
     { l: "Protocols", p: R.FUTURE_PROTOCOL, note: "all five, one page each" },
     // p4·06 — REAL DESTINATIONS, kept in their own column (separate from
     // /learn/sim?p=*) so verify-ia §7c isolates /future/protocol?p= ids cleanly.
     ...FUTURE_PROTOCOL_META.map((m) => ({ l: m.label, p: `${R.FUTURE_PROTOCOL}?p=${m.id}` })),
-  ],
-};
-
-// ── Updates ────────────────────────────────────────────────────────────
-const updatesCol: IaCol = {
-  h: "Updates",
-  items: [
-    { l: "Roadmap rail", p: R.FUTURE },
-    { l: "Outlook", p: `${R.FUTURE}#outlook`, note: "2026–2030 forward outlook" },
   ],
 };
 
@@ -280,15 +280,15 @@ export const IA: readonly IaSection[] = [
     key: "learn",
     label: "Learn",
     path: R.LEARN,
-    blurb: "Eight chapters, interactive simulators, and upcoming protocols.",
-    cols: [moneroCol, learnEducationCol, learnPrimitivesCol, learnFutureCol, learnMetaphorsCol, learnProtocolsCol],
+    blurb: "Eight chapters and interactive simulators.",
+    cols: [moneroCol, learnEducationCol, learnPrimitivesCol, learnFutureCol, learnMetaphorsCol],
   },
   {
     key: "updates",
     label: "Updates",
     path: R.FUTURE,
-    blurb: "What lands next on Monero — FCMP++ readiness, roadmap and outlook.",
-    cols: [updatesCol],
+    blurb: "What lands next on Monero: the next upgrade, its protocols and the outlook.",
+    cols: [updatesCol, protocolsCol],
   },
   {
     key: "operate",

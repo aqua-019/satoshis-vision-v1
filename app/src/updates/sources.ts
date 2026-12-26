@@ -86,6 +86,20 @@ function places(f: Facts): Record<string, Place[]> {
       ...c.points.map((p, i): Place => [`change-${c.id}-${i}`, p.links]),
       [`change-${c.id}`, [c.href]],
     ]),
+    curves: [
+      ["curves", f.curveText.links],
+      ...f.strength.map((s): Place => [`strength-of-${s.id}`, s.links]),
+      ...f.compare.map((c, i): Place => [`cost-${i}`, c.links]),
+      ["curves-pair", f.curveText.links],
+      ...f.curves.map((c, i): Place => [`curve-${i}`, c.links]),
+      ["curves-note", f.curveText.links],
+    ],
+    work: [
+      ...f.releases.map((r): Place => [`release-${r.id}`, r.links]),
+      ...[true, false].flatMap((lead) => f.people.filter((p) => p.lead === lead)).map((p): Place => [`person-${p.name}`, p.links]),
+      ...f.ready.map((r, i): Place => [`ready-${i}`, r.links]),
+      ...f.funding.map((x, i): Place => [`fund-${i}`, x.links]),
+    ],
   };
 }
 

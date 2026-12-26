@@ -6,6 +6,7 @@
 import { Chips, Out, Rest, Said, Section } from "./bits";
 import { Drawing } from "./Drawing";
 import type { Change } from "./facts";
+import { Named } from "./Named";
 import { useFacts } from "./useFacts";
 
 const SHOWN = 3;
@@ -27,7 +28,9 @@ export function Changes() {
               <span className="u-state u-mono" data-tone={c.tone}>
                 {c.state}
               </span>
-              <p>{c.text}</p>
+              <p>
+                <Named>{c.text}</Named>
+              </p>
             </div>
             <Points of={c} from={0} to={SHOWN} />
             {c.points.length > SHOWN && (
@@ -36,7 +39,7 @@ export function Changes() {
               </Rest>
             )}
             <small>
-              {c.who.join(", ")}
+              <Named>{c.who.join(", ")}</Named>
               <Chips at={`change-${c.id}`} links={[c.href]} />
             </small>
           </li>

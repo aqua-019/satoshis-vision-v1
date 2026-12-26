@@ -1,9 +1,12 @@
 /**
  * updates/Drawing.tsx — the small drawing on the card of each change, by its id. It shows the idea and nothing the card does not
- * say, so a screen reader is not told of it. It carries words and no figures, but for the strengths, which are of the facts.
+ * say, so a screen reader is not told of it. It carries words and no figures. Where these can change, in the strengths, the
+ * addresses and the audits, they are of the facts.
  */
 
 import * as React from "react";
+import { apart } from "./apart";
+import type { Tone } from "./facts";
 import { useFacts } from "./useFacts";
 
 const MARK = "var(--tx)";
@@ -65,22 +68,7 @@ const DRAWINGS = new Map<string, React.ReactNode>([
       </text>
     </>,
   ],
-  [
-    "addresses",
-    <>
-      <path stroke={DONE} strokeWidth={2} d="M30 54h70" />
-      <path stroke={REST} d="M100 54c30 0 28-26 60-26m0-6v12" />
-      <path stroke={REAL} strokeWidth={2} strokeDasharray="5 4" strokeLinecap="butt" d="M100 54c30 0 28 26 60 26" />
-      <g textAnchor="start">
-        <text x={170} y={32}>
-          Carrot
-        </text>
-        <text x={170} y={84} style={{ fill: REAL }}>
-          Jamtis
-        </text>
-      </g>
-    </>,
-  ],
+  ["addresses", <Addresses />],
   [
     "seeds",
     <>
@@ -158,27 +146,7 @@ const DRAWINGS = new Map<string, React.ReactNode>([
       </text>
     </>,
   ],
-  [
-    "audits",
-    <>
-      <path stroke={REST} d="M57 46h22m34 0h22m34 0h22m34 0h22" />
-      <path stroke={DONE} strokeWidth={36} d="M40 46h0M96 46h0M152 46h0" />
-      {[208, 264].map((x) => (
-        <circle key={x} cx={x} cy={46} r={17} stroke={RISK} strokeWidth={2} strokeDasharray="4 4" strokeLinecap="butt" />
-      ))}
-      {["1", "2", "3", "curves", "Jamtis"].map((name, i) => (
-        <text key={name} x={40 + i * 56} y={84}>
-          {name}
-        </text>
-      ))}
-      <text x={96} y={104}>
-        done
-      </text>
-      <text x={236} y={104}>
-        needed
-      </text>
-    </>,
-  ],
+  ["audits", <Audits />],
   [
     "postquantum",
     <>
@@ -238,6 +206,80 @@ function Strengths() {
       <text x={223} y={104}>
         next
       </text>
+    </>
+  );
+}
+
+/** One way that parts for each address scheme: taken, leaned to, or ending where it stands. */
+function Addresses() {
+  const { addresses } = useFacts().drawings;
+  return (
+    <>
+      <path stroke={DONE} strokeWidth={2} d="M30 54h70" />
+      {addresses.map(({ text, tone }, i) => {
+        const down = -26 + (52 * i) / (addresses.length - 1);
+        const way = `M100 54c30 0 28 ${down} 60 ${down}`;
+        return (
+          <g key={i} textAnchor="start">
+            {tone === "open" ? (
+              <path stroke={REST} d={`${way}m0-6v12`} />
+            ) : (
+              <path stroke={REAL} strokeWidth={2} strokeLinecap="butt" strokeDasharray={tone === "lean" ? "5 4" : undefined} d={way} />
+            )}
+            <text x={170} y={58 + down} style={tone === "open" ? undefined : { fill: REAL }}>
+              {text}
+            </text>
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+const AUDITS: Record<Tone, string> = { done: "done", lean: "begun", open: "needed" };
+/** What a letter of the drawings takes, and how wide they are. */
+const LETTER = 7.8;
+const WIDTH = 300;
+
+/** The audits in their order, and under each run of one kind what that is. Words that would touch stand by turns over and under their marks. */
+function Audits() {
+  const { audits } = useFacts().drawings;
+  const step = audits.length < 5 ? 72 : Math.min(56, 240 / (audits.length - 1));
+  const marks = audits.map(({ text, tone }, i) => ({ text, tone, x: 152 + (i - (audits.length - 1) / 2) * step }));
+  const touch = marks.some(({ text }, i) => i > 0 && ((text.length + marks[i - 1].text.length) / 2 + 0.5) * LETTER > step);
+  const under = marks.filter((_, i) => !touch || i % 2 === 0);
+  const over = marks.filter((_, i) => touch && i % 2 === 1);
+  const starts = marks.flatMap(({ tone }, i) => (i > 0 && marks[i - 1].tone === tone ? [] : [i]));
+  const runs = starts.map((from, n) => ({ text: AUDITS[marks[from].tone], x: (marks[from].x + marks[(starts[n + 1] ?? marks.length) - 1].x) / 2 }));
+  return (
+    <>
+      <path stroke={REST} d={marks.slice(1).map(({ x }) => `M${x - step + 17} 46H${x - 17}`).join("")} />
+      {marks.map(({ tone, x }) => (
+        <Audit key={x} tone={tone} x={x} />
+      ))}
+      {[over, under, runs].map((row, i) => (
+        <Row key={i} of={row} y={[20, 84, 104][i]} />
+      ))}
+    </>
+  );
+}
+
+function Audit({ tone, x }: { tone: Tone; x: number }) {
+  if (tone === "done") return <circle cx={x} cy={46} r={18} fill={DONE} />;
+  return <circle cx={x} cy={46} r={17} stroke={tone === "lean" ? REAL : RISK} strokeWidth={2} strokeDasharray="4 4" strokeLinecap="butt" />;
+}
+
+/** Words of one height, each as near to its place as the others and the edges allow. */
+function Row({ of, y }: { of: readonly { readonly text: string; readonly x: number }[]; y: number }) {
+  const edge = (x: number) => ({ x, room: 4, weight: 1e6 });
+  const places = apart([edge(0), ...of.map(({ text, x }) => ({ x, room: text.length * LETTER + 4, weight: 1 })), edge(WIDTH)]);
+  return (
+    <>
+      {of.map(({ text }, i) => (
+        <text key={i} x={places[i + 1]} y={y}>
+          {text}
+        </text>
+      ))}
     </>
   );
 }
