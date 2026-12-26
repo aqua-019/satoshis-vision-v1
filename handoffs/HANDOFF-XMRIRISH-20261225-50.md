@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261225-50
 branch: claude/sharp-dijkstra-4wuakh
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "The site's server takes a facts file that also holds the forks, the sentences on the curves, the words of two drawings and the five protocols, so that no page has to have them typed in."
@@ -86,15 +86,15 @@ Aqua ruled on 25 Dec that every figure and detail about the upgrade comes from t
 
 ## 5 · DONE-CRITERIA
 
-- [ ] Today's file and the one of the commit above both pass. Fails when: the four keys are asked for, or unknown.
-- [ ] After a good file with the four keys, one without `phases`, `curveText`, `drawings` or `protocols` is refused, and the job keeps the last good one. After one without them, one with them is taken. Fails when: a key gets lost and the file passes.
-- [ ] Each of these is refused: two `next` forks, a fork twice, a protocol twice, one of the five missing, a figure twice in one protocol, a tone that is none of the three, a part of an address with a length of 0, `<b>` in a `now`, a figure without a link, and an unknown key inside a protocol.
-- [ ] A link to `https://cuprate.org/…` and one to `https://github.com/Cuprate/…` pass. One to `https://user.cuprate.org/…` and one to `https://github.com/cuprate/…` do not.
-- [ ] On the same inputs the check here and the one at `ec2f698` find the same number of problems with no exception, compared once by the session and not in CI. Fails when: a limit, a host or an account differs.
-- [ ] Each new assertion was seen to fail once on a broken copy, and each edited one is listed with its old and new text. The section 6 commands exit 0.
-- [ ] Re-judged in a fresh context by `director-quality`: a way in which a file that passes loses something or carries something it should not. No finding of Medium or higher is left.
-- [ ] On the preview `src=upgrade` answers with a 200 and `live`.
-- [ ] The three lines of C stand at the end of the ledger, word for word, and no other line of it changed.
+- [x] Today's file and the one of the commit above both pass. Fails when: the four keys are asked for, or unknown.
+- [x] After a good file with the four keys, one without `phases`, `curveText`, `drawings` or `protocols` is refused, and the job keeps the last good one. After one without them, one with them is taken. Fails when: a key gets lost and the file passes.
+- [x] Each of these is refused: two `next` forks, a fork twice, a protocol twice, one of the five missing, a figure twice in one protocol, a tone that is none of the three, a part of an address with a length of 0, `<b>` in a `now`, a figure without a link, and an unknown key inside a protocol.
+- [x] A link to `https://cuprate.org/…` and one to `https://github.com/Cuprate/…` pass. One to `https://user.cuprate.org/…` and one to `https://github.com/cuprate/…` do not.
+- [x] On the same inputs the check here and the one at `ec2f698` find the same number of problems with no exception, compared once by the session and not in CI. Fails when: a limit, a host or an account differs.
+- [x] Each new assertion was seen to fail once on a broken copy, and each edited one is listed with its old and new text. The section 6 commands exit 0.
+- [x] Re-judged in a fresh context by `director-quality`: a way in which a file that passes loses something or carries something it should not. No finding of Medium or higher is left.
+- [x] On the preview `src=upgrade` answers with a 200 and `live`.
+- [x] The three lines of C stand at the end of the ledger, word for word, and no other line of it changed.
 - [ ] Section 7 is filled, the LOG line is in and CI is green on the last commit of the pull request into `main`, opened as a draft before the stamp commit, with Known limits in its text.
 
 ## 6 · VERIFY COMMANDS
@@ -113,22 +113,62 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: DONE, but for the last box: it asks for a green CI on the commit that holds this report. The pull request carries that result.
+MODEL: the lead for the code, `security-auditor`, `backend-api` and `test-engineer` as readers, `director-quality` as the judge, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback.
+EFFORT: the four seats as pinned, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: evaluated 10 boxes, 1 open, the last one.
+REVIEW: `director-quality` · fresh context yes · 1 round, PASS for what this repository can change alone, with nothing of Medium or higher there · not reproduced 0. For the rules that both repositories share see DECISIONS
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-NOTES:
+LOOP LOG: round 1 · Low · `api/_tests/verify-upgrade.mjs` · the code was right, but 17 of the reviewers' 64 planted faults turned nothing red. FIXED in the second commit. The judge's seat then looked at those lines alone and found two Low, FIXED with the lines that it had run itself. The other Low ones are in NOTES.
 
-Also give: the base commit · each new assertion with the probe that failed it · each edited one with its old and new text.
+*Base: `2f25a45f9a76e890489c16927844bd354818eef8`, `origin/main` with #278.*
+
+*The 28 new assertions,* all in `verify-upgrade.mjs`, 116 now and 88 before, and what was planted to turn each red, 51 faults in all:
+
+| New | Planted |
+|---|---|
+| the file with the four keys passes | the keys are unknown |
+| refused: a host under one on the list · `www.` before one · `cuprate` at `github.com` | each is let in |
+| links to `cuprate.org` and to `Cuprate` pass | each is off its list |
+| refused: two `next` · a fork twice · a protocol twice · a figure twice · the same in the last protocol | each rule gone, and each one looking at some records only |
+| refused: four protocols · another tone · a length of 0 · `<b>` · a figure with no link · one without `links` | each limit widened |
+| refused: an unknown key in a protocol · one in the drawings · `curveText` without `links` · an audit with another tone | any key allowed, a missing one too, and the two records not looked into |
+| these 15 again, with only that one of the four keys in the file | forks and protocols count only together |
+| after a good file with the four, refused: any of them lost, all lost, `null` in its place | the rule gone, one key left out, a stop after the first, `null` taken for missing |
+| a last good file with only one of the four asks for that one | only one with all four asks |
+| a last good file without one, or without all four, does not, and they may come | a key that was never there counts as lost, a new one is a problem |
+| a lost key, a fork twice and a figure twice are three problems, with no name in them | a stop at the first, a fork named, a key counted that is none of ours |
+| 186 of 265 records are enough, 185 are not | the new lists do not count |
+| the job refuses a file that has lost one, and the last good one stays in the store and in the answer, up to 30 days on | the job forgets the last good one at once, after a day or after 20, the address after 7 |
+| the job takes the new file after one without the four, and the address gives it as it is | the answer leaves out `protocols` |
+
+*The two edited ones,* each red once too: the hash of the tables, `dd45b973…82455a` before and `7d303bf8…6b8531` now, and the name `today's file passes`, now `the first file passes, which has none of the four keys`.
+
+*Measured once by the session:*
+- **Both checks on the same inputs:** 119,476 cases, 25,577 of them good files, the same number of problems each time and no exception. Each of 641 changes to one limit, host, account or rule on one side showed.
+- **Against the base:** the address and the job give the same status, headers and bytes with a full, an empty and a failing store. Only a file with the four keys differs.
+- **The `verify` skill,** through a real HTTP server with a made-up store: the new file is `live` and given as it is, one that has lost a key is refused and the good one stays, and a bad query is a 400.
+- **Section 6** exits 0, on the code and again with the stamp. No page's size limit had to go up.
+- **The preview,** 26 Dec, 03:53 UTC: `src=upgrade` is a 200 and `live`, with today's file as its facts.
+
+DECISIONS:
+- **Ruled by Aqua on 26 Dec, for this pull request.** It goes up with the rules of `ec2f698` as they are, so box 7 counts what this repository can change alone. What the review says about the shared rules is fixed in both repositories with a handoff of its own, before `v7` goes live.
+LEDGER-LINE: none beyond the three of C, which are in.
+INFERRED: a key that is there as `null` is refused for its form and not as lost, as over there.
+SCOPE SWEEP: `api/_updates-core.js` is used by `api/cron/upgrade.js` and `api/feeds.js`, and the gates `verify-upgrade` and `verify-addresses` name it. Of these only `verify-upgrade` changed. Under `app/src` only the version stamp did.
+DISCLOSED:
+- **The rules see that the four keys are there, not how much is in them.** A file whose lists inside a protocol got shorter still passes, here and over there.
+- **One input counts differently.** A reader found it outside the cases above: a channel whose name ends in `.title[0]` is two problems here and one there. It is older than this change, and both refuse the file.
+- **Today's file is two files.** The fixture is the first one, of `b01f35e`. The one at `main` over there, `50191c8`, has one pull request less and passes too.
+- **The other repository was cloned to read it,** and reading a preview makes a share link that ends after 23 hours. No link or token was printed.
+- **The browser gates did not run here.** CI runs them.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/280, a draft into `main`
+NOTES, for L2:
+- **The new file must not be older than the last good one.** Its `checkedAt` is 25 Dec, 14:20. If a daily check goes to `main` over there first, the job refuses it with `checkedAt is older than the last good file`, until a later check has written it anew.
+- **`v7` needs these rules before the new file is at `main` over there.** Its previews read the same store, and with the old rules `src=upgrade` is `unavailable` as soon as the new file is in it.
+- Low, by design · when a rule gets stricter, try it on the stored file first. If that one no longer passes, the next is compared with nothing, and a lost key goes unseen once.
+- Low, older, out of scope · `api/cron/upgrade.js` asks for the last push of the file's first seven repositories only, and keeps the pull requests of a fourth repository at their first state.
+- What the review says about the shared rules goes to Aqua directly.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
