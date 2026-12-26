@@ -31,6 +31,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { oldPage } from './scripts/folders.mjs';
 
 const base = 'http://localhost:4173';
+/** The polling belongs to the site, so A to D ask it of a page that no folder will take the place of. */
+const PAGE = '/future';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -147,7 +149,7 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
 {
   tipHeight = H - 1;
   const { p, hits } = await setup();
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForTimeout(3000); // ~10 fast ticks, ~2 chain ticks at compressed rates
 
   const fast = (hits.mempool || 0);
@@ -170,7 +172,7 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
 {
   tipHeight = H - 1;
   const { p, hits } = await setup();
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForTimeout(2500);
 
   const tipsBefore = hits.tip || 0;
@@ -192,7 +194,7 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
 {
   tipHeight = H - 1;
   const { p, hits } = await setup();
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForTimeout(1200);
   const beforeHide = hits.mempool || 0;
   ok(beforeHide > 0, `C: polling is running while visible (${beforeHide} mempool hits)`);
@@ -222,7 +224,7 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
 {
   tipHeight = H - 1;
   const { p, kill } = await setup({ count: false });
-  await p.goto(base + '/live/network', { waitUntil: 'load' });
+  await p.goto(base + PAGE, { waitUntil: 'load' });
   await p.waitForFunction((h) => document.body.innerText.includes(h), H.toLocaleString('en-US'), { timeout: 8000 })
     .catch(() => {});
   let body = await p.evaluate(() => document.body.innerText);

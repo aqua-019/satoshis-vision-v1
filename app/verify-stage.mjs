@@ -34,10 +34,10 @@ const APP = fileURLToPath(new URL('.', import.meta.url)), DIST = join(APP, 'dist
 const R = makeReporter('verify-stage');
 const read = (f) => readFileSync(f, 'utf8');
 const url = (f) => BASE + (f.at === '*' ? '/no/such/page' : f.at);
-/** The files that hold the stage, the engine or a scene, as this build named them. */
+/** The files that hold the stage, the engine or a scene, as this build named them. A scene is known by its shader: pages may share other files, too. */
 const { chunks } = JSON.parse(read(join(APP, '.perf/bundle-graph.json')));
-const holding = (re) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m))).map((c) => `/${c.fileName}`);
-const ENGINE = holding(/^src\/stage\/engine\.ts$/), PAGES = holding(/^src\/v7\/\w+\/page\.tsx$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\/\w+\/\w+\.ts$/).filter((f) => !PAGES.includes(f));
+const holding = (re, text = /^/) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m)) && text.test(read(join(DIST, c.fileName)))).map((c) => `/${c.fileName}`);
+const ENGINE = holding(/^src\/stage\/engine\.ts$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\//, /\bvoid\s+scene\s*\(/);
 
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -53,8 +53,9 @@ const watch = (ours) => {
   const mine = () => { const s = new Error().stack; return ours.some((f) => s.includes(f)); };
   for (const k of ['drawArrays', 'drawElements']) { const was = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.__drawn++; window.__size ??= [this.canvas.width, this.canvas.height]; return was.apply(this, a); }; }
   for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) { const was = window[k]; window[k] = function (...a) { if (mine()) window.__asked.push(k); return was.apply(this, a); }; }
-  const on = EventTarget.prototype.addEventListener;
-  EventTarget.prototype.addEventListener = function (type, ...a) { if (/scroll|wheel|touchmove/.test(type) && mine()) window.__asked.push(`listener on ${type}`); return on.call(this, type, ...a); };
+  const T = EventTarget.prototype, [on, off] = [T.addEventListener, T.removeEventListener], ears = (window.__ears = new Set());
+  T.addEventListener = function (type, f, ...a) { if (/scroll|wheel|touchmove/.test(type) && mine()) { window.__asked.push(`listener on ${type}`); ears.add(f); } return on.call(this, type, f, ...a); };
+  T.removeEventListener = function (type, f, ...a) { ears.delete(f); return off.call(this, type, f, ...a); };
   // what of the page changes its place. The header is the site's own: it finds other words when the feeds stay away.
   // hadRecentInput says nothing here: nobody has touched the page, and on an emulated phone it is true for half a second
   const ofPage = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('[data-v7-page]');
@@ -124,13 +125,13 @@ const stage = () => {
 const near = (a, b, by) => a.length === b.length && a.every((p, i) => (!p && !b[i]) || (p && b[i] && Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) <= by));
 const show = (ends) => ends.map((p) => (p ? p.map((v) => v.toFixed(1)).join(', ') : 'nowhere')).join(' · ');
 
-/** Nothing is drawn in two seconds, and nothing is asked for to draw it. */
+/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. */
 const rests = async (p) => {
   await p.waitForFunction(() => { const [n, t] = [window.__drawn, performance.now()]; if (window.__was?.n !== n) window.__was = { n, t }; return t - window.__was.t > 300; }, null, { timeout: 20_000 }).catch(() => null);
   const from = await p.evaluate(() => [window.__drawn, window.__asked.length]);
   await p.waitForTimeout(2000);
-  const now = await p.evaluate(() => [window.__drawn, window.__asked.length, window.__asked.slice(-3)]);
-  return { ok: now[0] === from[0] && now[1] === from[1], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2] };
+  const now = await p.evaluate(() => [window.__drawn, window.__asked.length, window.__asked.slice(-3), window.__ears.size]);
+  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3] };
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -281,7 +282,8 @@ for (const f of asked) {
     const [bare, run] = [await visit(to, { width, javaScriptEnabled: false }), width === 1440 ? calm : await visit(to, { width, reducedMotion: 'reduce', still: true })];
     const [s, a, b] = [await bare.evaluate(stage), await bare.evaluate(words), await run.evaluate(words)], lost = b.filter((t) => t.length > 24 && !/\d/.test(t) && !a.includes(t));
     R.ok(s.still && s.canvas === 0 && s.src.includes(width === 390 ? '-tall' : '-wide'), `§2 ${width} px, scripts blocked: the still stands (${s.src}), and no canvas`);
-    R.ok(a.length > 3 && a.length === b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has its ${a.length} lines, and every sentence that it has with a script`, JSON.stringify(lost.slice(0, 3)) + ` ${a.length} against ${b.length}`);
+    // tabs stand open one below the other without a script, so there may be more lines than with one, and never fewer
+    R.ok(a.length > 3 && a.length >= b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has ${a.length} lines, no fewer than the ${b.length} that it has with a script, and every sentence of those`, JSON.stringify(lost.slice(0, 3)));
     await close(bare, ...(run === calm ? [] : [run]));
   }
   await one.waitForFunction((id) => window.__stills?.[id], f.id, { timeout: 60_000 }).catch(() => null);
@@ -318,7 +320,7 @@ for (const f of asked) {
     const page = await visit(to, { ...how, routes: LATE });
     const on = await live(page).then(() => true, () => false), go = on && await moves(page);
     await page.waitForFunction(() => document.fonts.status === 'loaded');
-    R.ok(go && page.said.length === 0, `§4 ${name}: the picture moves, and the console has no error`, page.said.slice(0, 3).join(' | '));
+    R.ok(go && page.said.length === 0 && fetched(page, SCENES).length > 0, `§4 ${name}: the picture moves, a scene was fetched for it, and the console has no error`, page.said.slice(0, 3).join(' | '));
     const first = await page.evaluate(([engine]) => {
       const text = performance.getEntriesByName('first-contentful-paint')[0]?.startTime, files = performance.getEntriesByType('resource');
       return { text, engine: files.find((e) => e.name.endsWith(engine))?.startTime, late: files.filter((e) => e.name.includes('/fonts/') && e.responseEnd > text).length, shift: window.__shift };
@@ -334,6 +336,13 @@ for (const f of asked) {
     }
     const foreign = page.asked.filter((u) => u.origin !== new URL(BASE).origin && u.protocol !== 'data:');
     R.ok(!foreign.length, `§4 ${name}: the browser speaks to the site alone (${page.asked.length} requests)`, foreign.slice(0, 3).join(' | '));
+    await close(page);
+  }
+  for (const at of f.also) {
+    const page = await visit(BASE + at, { before: [[() => { const all = (window.__stood = []); (function note() { const now = document.querySelector('[data-v7-page]')?.dataset.v7Page ?? 'none of them'; if (document.querySelector('main') && all.at(-1) !== now) all.push(now); requestAnimationFrame(note); })(); }]] });
+    await live(page).catch(() => null);
+    const stood = await page.evaluate(() => window.__stood);
+    R.ok(stood.join() === f.id, `§4 at ${at} this page stands, too, and nothing else does while it comes`, stood.join(', then '));
     await close(page);
   }
 }
@@ -473,10 +482,11 @@ async function probe() {
     await close(page);
   }
 
-  // a long stage
-  for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE]]) {
+  // a long stage: its picture follows what is scrolled, and what stands beside its still does so, too
+  const CALM = { reducedMotion: 'reduce' };
+  for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE], ['1440 px, reduced motion', CALM], ['a phone of 390 px, reduced motion', { ...PHONE, ...CALM }]]) {
     const page = await open(LONG, how);
-    await live(page);
+    if (!how.reducedMotion) await live(page);
     const got = [], shares = [0, 0.25, 1, 0.25, 0];
     for (const share of shares) {
       const place = await page.evaluate((share) => {
@@ -489,6 +499,11 @@ async function probe() {
       got.push({ ...place, scroll: Number(await page.evaluate(() => document.querySelector('[data-scroll]').dataset.scroll)) });
     }
     R.ok(got.every((g, i) => Math.abs(g.scroll - shares[i]) < 0.002 && Math.abs(g.off) <= 1 && Math.abs(g.screens - 11) < 0.01), `${name}: the stage stays for ${got[0].screens.toFixed(1)} screens, and \`scroll\` is ${got.map((g) => +g.scroll.toFixed(3)).join(', ')} there and back`, JSON.stringify(got));
+    if (how.reducedMotion) {
+      await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'flex:none;height:3000px'; document.querySelector('main.main').append(d); d.scrollIntoView({ block: 'end', behavior: 'instant' }); });
+      const past = await rests(page);
+      R.ok(past.ok && await page.evaluate(() => !document.querySelector('canvas')), `${name}: out of view it listens to the scrolling no more`, JSON.stringify(past));
+    }
     await close(page);
   }
 
@@ -525,17 +540,35 @@ async function probe() {
     await close(page);
   }
 
-  // a scene that fails
+  /** The scene `balls` with something else in it. */
+  const balls = (from, to) => ['**/balls-*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(from, to) }); }];
+  const says = async (page, start) => { for (const end = Date.now() + 20_000; Date.now() < end && !page.said.some((t) => t.startsWith(start));) await page.waitForTimeout(50); };
+
+  // a scene that fails once its page has been left, while its grains fly apart in the next one
   {
-    const page = await open(PHOTO, { before: [], routes: [['**/balls-*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace('void scene(', 'void scene(oops ') }); }]] });
-    const bad = () => page.said.filter((t) => !/^(stage balls|photo small): shader: /.test(t));
-    const says = async (start) => { for (const end = Date.now() + 20_000; Date.now() < end && !page.said.some((t) => t.startsWith(start));) await page.waitForTimeout(50); };
-    await says('stage balls: ');
+    const page = await open(PHOTO, { routes: [balls(/\bstate\(([^)]*)\)\s*\{/, `state($1){if(!document.querySelector('[data-stage="balls"]'))throw new Error("my page is gone");`)] });
+    await live(page);
+    await go(page, LONG);
+    await says(page, 'stage ');
+    const on = await live(page).then(() => moves(page), () => false);
+    R.ok(on && page.said.join() === 'stage balls: my page is gone', 'a scene that fails after its page was left has one line in the console, and the next page has its picture', JSON.stringify({ on, said: page.said }));
+    await close(page);
+  }
+
+  // a scene that fails: in its shader, and when its points are made
+  for (const [where, why, from, to] of [
+    ['its shader', 'shader: ', 'void scene(', 'void scene(oops '],
+    ['its build', 'no points', /\bbuild\((\w+),\s*(\w+)\)\s*\{/, 'build($1,$2){throw new Error("no points");'],
+  ]) {
+    const page = await open(PHOTO, { routes: [balls(from, to)] });
+    const bad = () => page.said.filter((t) => !['stage balls: ', 'photo small: '].some((start) => t.startsWith(start + why)));
+    await says(page, 'stage balls: ');
     await page.locator('[data-photo]').scrollIntoViewIfNeeded();
     await press(page, 'more');
-    await says('photo small: ');
-    const s = await page.evaluate(stage), own = await page.evaluate(() => document.querySelector('[data-photo]').src.startsWith('data:')), idle = await rests(page);
-    R.ok(s.still && s.canvas === 0 && s.ends[0] && !own && idle.ok && page.said.length === 2 && !bad().length, `a scene with an error leaves the stills, with one line for each in the console (${page.said[0]})`, JSON.stringify({ s, own, said: page.said }));
+    await says(page, 'photo small: ');
+    const s = await page.evaluate(stage), own = await page.evaluate(() => document.querySelector('[data-photo]').src.startsWith('data:')), idle = await rests(page), left = await held(page);
+    R.ok(s.still && s.canvas === 0 && s.ends[0] && !own && idle.ok && page.said.length === 2 && !bad().length && /^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(left),
+      `a scene with an error in ${where} leaves the stills and nothing on the graphics card, with one line for each in the console (${page.said[0]})`, JSON.stringify({ s, own, left, said: page.said }));
     await go(page, LONG);
     R.ok(await live(page).then(() => true, () => false) && page.said.length === 2, 'and the next page has its picture', page.said.slice(2).join(' | '));
     await close(page);

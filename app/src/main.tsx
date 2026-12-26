@@ -123,9 +123,10 @@ if (!root) {
       });
     } else {
       const show = () => createRoot(root).render(tree);
-      // The static 404 page stands until its script has come. React takes it away
-      // in the same step in which it puts its own there, so nothing flashes.
-      if (page && root.querySelector('[data-v7-page="gap"]')) void page.then(show);
+      // The static page of a folder stands until the script of the address has come:
+      // the 404 page, and a page at its other address or with a query. React takes it
+      // away in the same step in which it puts its own there, so nothing flashes.
+      if (page && root.querySelector("[data-v7-page]")) void page.then(show);
       else {
         root.textContent = "";
         show();
