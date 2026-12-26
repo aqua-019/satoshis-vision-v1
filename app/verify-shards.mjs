@@ -19,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
 import { CI_SHARDS, PAGE_SHARDS, SHARD_LIMIT_S, SHARDS, STATIC_SHARD, VITALS_SHARD, pack, pageGates } from './scripts/ci-shards.mjs';
+import { FOLDERS } from './scripts/folders.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, '..');
@@ -253,6 +254,8 @@ R.group('§5 · app/verify-p-<name>.mjs runs in CI by its name alone');
   const runs = (shards, f) => shards.flatMap((b) => b.cmds).filter((c) => c.split(' ')[1] === f).length;
   const notOnce = (shards) => files.filter((f) => runs(shards, f) !== 1);
   R.ok(notOnce(PAGE_SHARDS).length === 0, `each of the ${files.length} gates of that name runs in one shard, once`, notOnce(PAGE_SHARDS).join(', '));
+  const looks = PAGE_SHARDS.flatMap((b) => b.cmds).filter((c) => c.startsWith('node verify-stage.mjs')).map((c) => c.split(' ')[2]).sort().join(), due = ['engine', ...FOLDERS.map((f) => f.id)].sort().join();
+  R.ok(looks === due, `verify-stage runs once for the engine and once for each folder (${FOLDERS.map((f) => f.id).join(', ')})`, `${looks} | ${due}`);
   R.ok(PAGE_SHARDS.every((b) => b.cmds.length > 0 && (b.s <= SHARD_LIMIT_S || b.cmds.length === 1)),
     `none of the ${PAGE_SHARDS.length} shards after the five takes more than ${SHARD_LIMIT_S} s, by what its gates say`, PAGE_SHARDS.map((b) => `${b.s} s`).join(', '));
 
