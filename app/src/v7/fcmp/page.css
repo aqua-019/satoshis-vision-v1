@@ -1,0 +1,55 @@
+@layer frame, page;
+
+@layer page {
+.p-fcmp { --hue: #B99BFF; --hue2: #DCCBFF; }
+.p-fcmp h1.t { margin-top: 24px; max-width: 9.5ch; }
+.p-fcmp .lede { margin-top: 18px; max-width: 33ch; }
+.p-fcmp [data-pin="ring"] { left: 28px; top: 560px; width: 216px; --pin: #FFB066; }
+.p-fcmp [data-pin="root"] { right: 28px; top: 84px; }
+.p-fcmp [data-pin="sea"] { right: 28px; top: 520px; }
+/* where the picture stands still, the cards say what the buttons chose */
+.p-fcmp [data-shows="today"] .stage:not(:has(canvas.on)) [data-pin="ring"],
+.p-fcmp [data-shows="after"] .stage:not(:has(canvas.on)) .pin:not([data-pin="ring"]) { box-shadow: inset 0 0 0 1px var(--pin, var(--hue)); }
+
+.p-fcmp .how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.p-fcmp .how li { background: var(--sf); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; padding-bottom: 20px; }
+.p-fcmp .how img { display: block; width: 100%; height: auto; aspect-ratio: 8/5; object-fit: cover; }
+.p-fcmp .how b { display: flex; gap: 10px; align-items: baseline; font: 500 19px/1.25 var(--sans); padding: 18px 18px 0; }
+.p-fcmp .how b i { font: 500 13px/1 var(--mono); color: var(--hue); }
+.p-fcmp .how p { padding: 7px 18px 0 38px; color: var(--mut); font-size: 15px; line-height: 1.5; }
+
+.p-fcmp .weigh { overflow-y: hidden; }
+.p-fcmp .weigh .photo { aspect-ratio: 1328/430; }
+.p-fcmp .wrow { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); text-align: center; padding: 4px 0 30px; }
+.p-fcmp .wrow:first-child { padding-top: 30px; }
+.p-fcmp .wrow > div { padding: 0 26px; }
+.p-fcmp .wrow .m { color: var(--c, var(--hue)); }
+.p-fcmp .wrow b { display: block; font: 500 40px/1.1 var(--sans); letter-spacing: -.025em; margin-top: 7px; }
+.p-fcmp .wrow p { color: var(--mut); font-size: 15px; margin-top: 7px; }
+
+.p-fcmp .ba { --a: #FFB066; }
+.p-fcmp .sh p .src { display: block; margin-top: 12px; }
+/* what the code of it does stands below the steps, in as many columns */
+.p-fcmp .pulse { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; margin-top: 44px; border-top: 1px solid var(--line); }
+.p-fcmp .pulse div { display: block; border: 0; padding: 14px 22px 0 0; }
+.p-fcmp .pulse dd { white-space: normal; margin-top: 4px; }
+
+.p-fcmp .each { margin: 14px 0 24px; max-width: 46ch; }
+.p-fcmp .review p { margin-top: 10px; }
+.p-fcmp .review .src { margin-top: 14px; }
+.p-fcmp .two .m.done, .p-fcmp .two .m.lean { color: var(--g); }
+.p-fcmp .two .m.open { color: var(--ac); }
+.p-fcmp .aud p { color: var(--tx); }
+.p-fcmp .aud i { box-shadow: inset 0 0 0 2px var(--low); }
+
+@media (max-width: 900px) {
+  .p-fcmp .how { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-fcmp .how p { padding-left: 18px; }
+  .p-fcmp .pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* a ball to a screen, and the edge of the next one */
+  .p-fcmp .weigh .photo, .p-fcmp .wrow { width: 240%; max-width: none; }
+}
+@media (max-width: 520px) {
+  .p-fcmp .how { grid-template-columns: minmax(0, 1fr); }
+}
+}
