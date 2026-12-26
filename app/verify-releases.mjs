@@ -6,13 +6,6 @@
 // Run: node verify-releases.mjs   (Node >=22.18 strips the type annotations)
 
 import { readFileSync, readdirSync } from 'fs';
-// p4·M12 — imported for ONE message string, deliberately. The count below
-// used to be the literal 18 and was stale the moment a route was added: it
-// lives in an assertion MESSAGE, so it cannot red, which is exactly why
-// CLAUDE.md records this line as the registration surface the settled
-// twelve-surface list does not name (found by `git show --stat` on p4·04's
-// own commit rather than by reading the list). Derived, it cannot rot again.
-import { ROUTES } from './scripts/routes.mjs';
 
 let fail = false;
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
@@ -377,7 +370,7 @@ ok(CURATED.length === 5, `CURATED.length === 5 (got ${CURATED.length})`);
 ok(CURATED.every((c) => typeof c.v === 'string' && c.v.length > 0 && typeof c.note === 'string' && c.note.length > 0),
   'every CURATED entry has a non-empty v and note');
 
-// 8) THE SHELL CARRIES NO VERSION CLAIM (p4·01).
+// 8) NO TITLE AND NO DESCRIPTION CARRIES A VERSION CLAIM (p4·01).
 //
 // `app/index.html` shipped `<title>xmr.irish · v5.0</title>` and a matching
 // meta description for ~25 PRs after the era became v6, so the browser tab
@@ -385,18 +378,21 @@ ok(CURATED.every((c) => typeof c.v === 'string' && c.v.length > 0 && typeof c.no
 // gate at all — which is why it rotted for twenty-five releases while five
 // other version surfaces were being pinned.
 //
+// Since XMRIRISH-20261226-78 each page has words of its own: prerender.mjs
+// writes those of scripts/heads.json over the shell's, which are Home's. So
+// both files are read here. That a page gets the right ones is verify-p-heads.
+//
 // WHY THIS READS THE SOURCE AND NOT `dist/index.html`. `ci.yml` records the
 // reason in its own comment at :86-88: in the `verify` job, `npm run
 // verify:static` — where this gate runs — executes BEFORE that job's Build
 // step, "so a dist-reading gate placed there would fail on every single run".
 // A dist assertion here would also pass LOCALLY off a stale build and fail only
 // in CI, which is the stale-`dist` trap this repo has recorded three times.
-// The source is the authority in any case: measured at `81fafca`, all fourteen
-// prerendered `dist/**/index.html` carried the shell's title BYTE-IDENTICALLY.
 {
   const shell = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const title = shell.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? null;
   const desc = shell.match(/<meta\s+name="description"\s+content="([^"]*)"/)?.[1] ?? null;
+  const heads = Object.entries(JSON.parse(readFileSync(new URL('./scripts/heads.json', import.meta.url), 'utf8')));
 
   // POSITIVE CONTROLS FIRST. Without these, "carries no version" is satisfied
   // by a DELETED title, an empty one, or a changed tag shape the regex stops
@@ -406,8 +402,9 @@ ok(CURATED.every((c) => typeof c.v === 'string' && c.v.length > 0 && typeof c.no
     `app/index.html declares a non-empty <title> — ${JSON.stringify(title)}`);
   ok(desc !== null && desc.trim().length > 0,
     'app/index.html declares a non-empty meta description');
-  ok(!!title && title.includes('xmr.irish'), 'the <title> still names the site');
-  ok(!!desc && desc.includes('xmr.irish'), 'the meta description still names the site');
+  ok(/xmr\.irish/i.test(title ?? ''), 'the <title> still names the site');
+  ok(heads.length > 0 && heads.every(([, h]) => h.title && h.line),
+    `scripts/heads.json has a title and a line for each of ${heads.length} addresses`);
 
   // THE ASSERTION. Both spellings are checked because this repo's own identity
   // uses both: `SITE_ERA` is "v6" and `SITE_VERSION` is "v6 · #188".
@@ -418,16 +415,9 @@ ok(CURATED.every((c) => typeof c.v === 'string' && c.v.length > 0 && typeof c.no
       + (hit ? ` — found ${JSON.stringify(hit)} in ${JSON.stringify(s)}` : ''));
   }
 
-  // The source is authoritative ONLY because prerender copies the shell's
-  // <head> through untouched — it replaces the <html> tag and the root element
-  // and nothing else. Pin that premise structurally rather than in prose: if a
-  // future change starts emitting a per-route title, this reds and says so,
-  // instead of the assertions above silently becoming insufficient.
-  // BLIND SPOT, stated: this catches a title EMITTED by prerender. It could not
-  // see one injected by a Vite plugin from vite.config.ts.
-  const pre = readFileSync(new URL('./scripts/prerender.mjs', import.meta.url), 'utf8');
-  ok(!/<title/i.test(pre),
-    `scripts/prerender.mjs emits no <title> — the shell is the single authority for all ${ROUTES.length} routes`);
+  const versioned = heads.filter(([, h]) => VERSION_RX.test(`${h.title}\n${h.line}`)).map(([at]) => at);
+  ok(versioned.length === 0, 'and neither does a title or a line of scripts/heads.json'
+    + (versioned.length ? ` — found at ${versioned.join(' ')}` : ''));
 }
 
 console.log(fail ? '\n❌ verify-releases FAILED' : '\n✅ verify-releases: all assertions passed');

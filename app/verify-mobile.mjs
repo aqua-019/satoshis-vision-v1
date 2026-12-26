@@ -30,7 +30,7 @@
  *   §2  horizontal overflow, by a metric that can actually move
  *   §3  BottomTabBar — present, six targets, each ≥40×40
  *   §4  the fixed bar does not occlude the end of the page
- *   §5  every route serves the same, version-free document title
+ *   §5  no route serves a document title with a version in it
  *   §6  SVG text in RENDERED space
  *   §7  the mempool page reflows and does not pan
  *   §8  320×568 — the narrowest phone still in service
@@ -346,20 +346,17 @@ R.group('§4 · bottom clearance');
 // ═══ §5 · document title ═══════════════════════════════════════════════════
 R.group('§5 · served document title');
 {
-  const distinct = [...new Set(titles.map(([, t]) => t))];
   R.ok(titles.length === ROUTES.length, `collected a title from all ${ROUTES.length} routes (${titles.length})`);
-  R.ok(distinct.length === 1,
-    `every route serves the SAME title — ${JSON.stringify(distinct[0])}`,
-    distinct.length > 1 ? distinct.map((t) => JSON.stringify(t)).join('\n     ') : '');
   /* p4·01 de-versioned the shell title after it shipped "v5.0" for ~25 PRs on
    * all fourteen prerendered files. verify-releases pins that in SOURCE; this
    * is the same claim about what is actually SERVED, which is a different fact
-   * and the one a reader meets. */
-  const bad = distinct.filter((t) => /\bv\d+(?:\.\d+)*\b|#\d+/i.test(t || ''));
-  R.ok(bad.length === 0, 'the served title carries no version claim',
-    bad.map((t) => JSON.stringify(t)).join(', '));
-  R.ok((distinct[0] || '').includes('xmr.irish'),
-    'the served title still names the site (positive control for the check above)');
+   * and the one a reader meets. That each page has a title of its own is
+   * verify-p-heads. */
+  const list = (some) => some.map(([route, t]) => `${route}: ${JSON.stringify(t)}`).join('\n     ');
+  const bad = titles.filter(([, t]) => /\bv\d+(?:\.\d+)*\b|#\d+/i.test(t));
+  R.ok(bad.length === 0, 'no served title carries a version claim', list(bad));
+  const nameless = titles.filter(([, t]) => !/xmr\.irish/i.test(t));
+  R.ok(nameless.length === 0, 'and each names the site (positive control for the check above)', list(nameless));
 }
 
 // ═══ §6 · SVG text, in RENDERED space ══════════════════════════════════════
