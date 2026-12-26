@@ -1,0 +1,6 @@
+@layer frame, page;
+
+@layer page {
+.p-photo .pin { left: 40px; top: 60%; }
+.p-photo .photo { aspect-ratio: 12 / 5; max-width: 720px; }
+}

@@ -1,0 +1,7 @@
+@layer frame, page;
+
+@layer page {
+.p-flat .bars { height: 120px; margin: 24px 0; }
+.p-flat .wide { overflow-x: auto; }
+.p-flat .wide table { min-width: 700px; }
+}
