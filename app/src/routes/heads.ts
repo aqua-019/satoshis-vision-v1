@@ -61,9 +61,12 @@ export function follow(path: string, p: string | null): void {
       ? "*"
       : [own, path, path.slice(0, path.lastIndexOf("/"))].find((a) => a in titles) ?? path;
     if (titles[at]?.startsWith("/")) at = titles[at];
-    document.title = titles[at] ?? `${heading.textContent} · XMR.IRISH`;
     const url = at === "*" ? "" : SITE_ORIGIN + at;
-    if (named() === url) return;
+    const there = named() === url;
+    // Until the titles are there, a head that is still as its file has it says the right one, and any other the heading.
+    if (at in titles) document.title = titles[at];
+    else if (!there || !document.querySelector("[property='og:title']")) document.title = `${heading.textContent} · XMR.IRISH`;
+    if (there) return;
     put(url);
     if (at === own) void read(own.slice(1).replace("?p=", "/")).then((tags) => { if (named() === url) put(url, tags); }, () => {});
   };

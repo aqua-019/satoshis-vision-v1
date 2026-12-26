@@ -253,11 +253,11 @@ R.group('§8 · a walk');
 
 R.group('§9 · late');
 {
-  /** A page at 1440 that stands, with what matches `holds` held back until `come()`. */
-  const opened = async (holds) => {
+  /** The page `at` stands, at 1440, with what matches `holds` held back until `come()`. */
+  const opened = async (holds, at = AT.ABOUT_TERMS) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    await page.goto(BASE + AT.ABOUT_TERMS, { waitUntil: 'networkidle' });
+    await page.goto(BASE + at, { waitUntil: 'networkidle' });
     await page.waitForFunction(stands);
     let come;
     const held = new Promise((r) => { come = r; });
@@ -288,6 +288,17 @@ R.group('§9 · late');
     const during = await page.title();
     come();
     R.ok(during === HEADS[AT.ABOUT_TERMS].title && (await titleIs(page, HEADS[AT.OPERATE_MINE].title)), 'a page late: the tab says the page before until it stands, though the titles are there', `"${during}", then "${await page.title()}"`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, come } = await opened(/\/heads\/titles\.json$/, AT.OPERATE_PEERS);
+    await page.evaluate(watch);
+    await page.locator('main [data-peer-brief]').first().click();
+    const open = await came(page, () => new URLSearchParams(location.search).has('p'));
+    const titles = page.waitForResponse(/\/heads\/titles\.json$/, { timeout: 8_000 }).then((r) => r.finished(), () => 'never');
+    come();
+    const said = [open, await titles, ...new Set((await page.evaluate(() => window.__seen)).map((s) => s.title)), await page.title()];
+    R.ok(said.join() === [true, null, HEADS[AT.OPERATE_PEERS].title, HEADS[AT.OPERATE_PEERS].title].join(), 'a brief that opens on the page is no move: the tab keeps its title, before the titles are there and after', said.join(' · '));
     await ctx.close();
   }
   {

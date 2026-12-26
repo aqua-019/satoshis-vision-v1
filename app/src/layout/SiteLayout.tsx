@@ -36,7 +36,7 @@ import { ChromeStatus } from "@/design/ChromeStatus";
 import { DEFAULT_SHELL, pageOf, shellFor } from "@/routes/shell";
 import { Folder, useFolder } from "@/v7/pages";
 
-/** The page that the visit began with. Its own file says its title. Empty once the reader has left it. */
+/** The page that the visit began with, as long as the tab has the title of its file. */
 let first = typeof window === "undefined" ? "" : pageOf(window.location).pathname;
 /** What says the title from then on. It comes with the first move, or at once where `?p=` stands. */
 let heads: typeof import("@/routes/heads") | undefined;
@@ -51,15 +51,15 @@ function RouteChrome(): null {
     const load = () => import("@/routes/heads").then((m) => void (heads = m), () => {});
     if (heads) say();
     else if (p || first !== pathname) {
-      // Until the title has come, the page's own heading, so that the tab never says the page before.
       const heading = document.getElementById("page-title");
-      if (heading) document.title = `${heading.textContent} · XMR.IRISH`;
+      if (first !== pathname && heading) {
+        // Until the title has come, the page's own heading, so that the tab never says the page before.
+        document.title = `${heading.textContent} · XMR.IRISH`;
+        first = "";
+      }
       void load().then(say);
     }
-    return () => {
-      first = "";
-      void load();
-    };
+    return () => void load();
   }, [pathname, p]);
   return null;
 }
