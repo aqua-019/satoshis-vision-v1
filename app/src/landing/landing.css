@@ -166,6 +166,10 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
 .hm .prov-dot {
   display: none;
 }
+/* the heading of the network keeps its one line: how old the census is comes in the place of its name */
+.hm .h-right .prov-fresh + .prov-detail {
+  display: none;
+}
 .hm .h-eyebrow {
   color: var(--tx3);
   font: 500 12px/1.3 var(--f-mono);

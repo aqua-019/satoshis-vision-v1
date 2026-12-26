@@ -742,12 +742,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    These replace per-page inline grid-template-columns so a class rule
    (not an inline-attribute selector) governs the mobile collapse. */
 .kpi-grid { display: grid; grid-template-columns: repeat(var(--kpi-cols, 6), 1fr); gap: 10px; }
-/* Home's cards: the name and its note on one line, or the note under it, in all six alike, where a card is too narrow for both */
-.hm-card { container: hmcard / inline-size; }
-.hm-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
-@media (min-width: 769px) {
-  @container hmcard (max-width: 360px) { .hm-card-head { flex-direction: column; } }
-}
 .col-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .col-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -1639,8 +1633,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   color: var(--ink-60); white-space: nowrap;
 }
 .prov-fresh, .prov-detail, .prov-sep { vertical-align: middle; }
-/* below the globe on Home a source's note is a sentence: up to about 1,250 px it needs a second line */
-[data-orb] .prov { white-space: normal; line-height: 1.5; letter-spacing: 0; }
 
 .prov-tag {
   display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;

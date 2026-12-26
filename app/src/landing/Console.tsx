@@ -179,7 +179,7 @@ export function Console({ data, f, census, orb, glow }: ConsoleProps) {
         </div>
         <div className="h-pane h-right">
           <h2>
-            Network <Tag>monero.fail census</Tag>
+            Network <NodeProvenance source="network" phase={census.phase} detail="monero.fail census" />
           </h2>
           <div className="h-orb" ref={orb} data-hm-orb />
           <p className="h-census" data-hm-census>

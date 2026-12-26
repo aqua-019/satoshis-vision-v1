@@ -49,8 +49,10 @@ export function LandingPage() {
   // An answer waits for a free moment and redraws only what shows it. Otherwise it would hold up the page while the boot is made.
   const data = React.useDeferredValue(useMoneroLive());
   const f = React.useMemo(() => figuresOf(data), [data]);
-  const answer = React.useDeferredValue(useNodePopulation().data);
-  const census = React.useMemo(() => censusOf(answer), [answer]);
+  const nodes = useNodePopulation();
+  const answer = React.useDeferredValue(nodes.data);
+  const phase = React.useDeferredValue(nodes.status);
+  const census = React.useMemo(() => censusOf(answer, phase), [answer, phase]);
   const orb = React.useRef<HTMLDivElement>(null);
   const glow = React.useRef<HTMLSpanElement>(null);
   const canvases = React.useRef<Canvases>({ mempool: null, updates: null, tree: null });
