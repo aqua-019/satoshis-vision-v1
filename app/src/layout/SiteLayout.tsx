@@ -38,34 +38,36 @@ import { Folder, useFolder } from "@/v7/pages";
 
 /** Has the head follow the page that stands. It comes with the first move, or at once where the address has a search. */
 let follow: typeof import("@/routes/heads").default | undefined;
-/** The heading of the page that the tab names. */
-let named: string | undefined;
-/** Has the tab name the page that stands. */
-let say: () => void;
-const load = () => import("@/routes/heads").then((m) => { follow = m.default; say(); }, () => {});
+/** The page that stood last. */
+let stood: ReturnType<typeof pageOf> | undefined;
+/** The heading of the page that the tab names: at first that of the file, whose title the tab has. */
+let named = typeof document === "undefined" ? "" : document.getElementById("page-title")?.textContent;
+
+const load = () => void import("@/routes/heads").then((m) => (follow = m.default)(stood), () => {});
 
 function RouteChrome(): null {
   useRouteChrome();
   const at = pageOf(useLocation());
   // This runs in the step in which a page stands, and its end in the one in which the reader leaves.
   React.useLayoutEffect(() => {
-    const watch = new MutationObserver(say = () => {
+    const say = () => {
       const heading = document.getElementById("page-title")?.textContent;
       // A page that loads a part of itself has its heading later, and the tab waits for that.
       if (!heading) return;
       watch.disconnect();
-      // Until its title has come, a page is named by its heading. The one that a visit begins with has a title from its file.
-      if (!(follow?.(at) || heading === (named ??= heading))) document.title = heading;
+      stood = at;
+      if (!follow?.(at)) {
+        // Until its title has come, a page is named by its heading. A first page can be left before it is alive, and then
+        // nothing ran at its end, so the script is asked for here, too.
+        if (heading !== named) { document.title = heading; load(); }
+        if (at.search) load();
+      }
       named = heading;
-    });
+    };
+    const watch = new MutationObserver(say);
     watch.observe(document, { childList: true, subtree: true });
     say();
-    if (at.search) void load();
-    return () => {
-      watch.disconnect();
-      named ??= "";
-      void load();
-    };
+    return () => { watch.disconnect(); load(); };
   }, [at.pathname, at.search]);
   return null;
 }

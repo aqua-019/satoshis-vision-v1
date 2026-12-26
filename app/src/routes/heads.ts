@@ -48,9 +48,11 @@ function put(url: string, tags: Words = {}): void {
   }
 }
 
-/** The page at this address stands. Returns whether the tab has its title now. */
-export default function follow({ pathname: path, search }: { pathname: string; search: string }): boolean {
-  const p = new URLSearchParams(search).get("p");
+/** The page at this address stands, or stood last. Returns whether the tab has its title now. */
+export default function follow(page?: { pathname: string; search: string }): boolean {
+  // A first page that was left before it had a heading.
+  if (!page) { ask(); return false; }
+  const { pathname: path, search } = page, p = new URLSearchParams(search).get("p");
   const own = `${path}?p=${p}`;
   const lost = document.querySelector("[data-route-404]");
   say = () => {
@@ -66,7 +68,8 @@ export default function follow({ pathname: path, search }: { pathname: string; s
     }
     return at in all;
   };
-  // The head of the file is right as long as its page stands, without a `p`, and the reader is not on the way to another one.
-  if (p || canonical() !== SITE_ORIGIN + path || location.pathname !== path) ask();
+  // All is right as it is as long as the page of the file stands, without a `p`, and the tab still has the title of the file.
+  const file = document.querySelector<HTMLMetaElement>("[property='og:title']")?.content;
+  if (p || location.pathname !== path || canonical() !== SITE_ORIGIN + path || document.title !== file) ask();
   return !!titles && say();
 }
