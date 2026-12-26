@@ -4,11 +4,14 @@
 /* what is placed for screen readers alone is held here: main holds nothing, and a link would scroll the site's shell along with it */
 .p-peers { position: relative; --hue: #FFB070; --hue2: #FFE0C2; --dark: 0 0 2px #050506, 0 0 4px #050506, 0 0 7px #050506; }
 .p-peers h1.t { margin-top: 24px; max-width: 5.13em; }
-.p-peers .lede { margin-top: 18px; max-width: 27ch; text-shadow: var(--dark), var(--dark); }
+.p-peers .lede { position: relative; isolation: isolate; margin-top: 18px; max-width: 27ch; text-shadow: var(--dark), var(--dark); }
+/* beams pass behind the words over the harbour, and the moon stands there on a phone: a soft cloud keeps them readable */
+.p-peers .lede::before, .p-peers .htag b::before { content: ""; position: absolute; z-index: -1; inset-block: 2px -2px; inset-inline: 5px -6px; background: #050506; opacity: .62; filter: blur(6px); pointer-events: none; }
+.p-peers .lede::before { inset: -6px -12px; border-radius: 24px; filter: blur(9px); }
 .p-peers .dock .low { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 .p-peers time { white-space: nowrap; }
 
-/* A name stands over its light, with the dark of the night behind its letters, because beams pass there. The still covers the stage as a picture does that is cut at the edges, and --x and --y
+/* A name stands over its light. The still covers the stage as a picture does that is cut at the edges, and --x and --y
    count from its middle. As soon as the page runs, it says itself where each one stands. */
 .p-peers .tags { position: absolute; inset: 0; container-type: size; pointer-events: none; }
 .p-peers .htag { --up: 0px; position: absolute; left: 0; top: 0; margin-top: calc(-44px - var(--up)); padding-block: 1px 2px; padding-inline-start: 11px; border-inline-start: 2px solid var(--c); text-align: start; white-space: nowrap; text-decoration: none; text-shadow: var(--dark), var(--dark); pointer-events: auto;
@@ -18,7 +21,6 @@
 .p-peers .htag::before { content: ""; position: absolute; inset-inline-start: -2px; top: 100%; width: 2px; height: var(--up); background: var(--c); }
 .p-peers .htag::after { content: ""; position: absolute; inset-inline-start: -23px; top: calc(100% + var(--up)); width: 44px; height: 44px; }
 .p-peers .htag b { display: block; font: italic 500 23px/1.05 var(--voice); }
-.p-peers .htag b::before { content: ""; position: absolute; z-index: -1; inset-block: 2px -2px; inset-inline: 5px -6px; background: #050506; opacity: .62; filter: blur(6px); pointer-events: none; }
 .p-peers .htag span { font: 500 12px/1.4 var(--mono); color: var(--c); }
 .p-peers .htag:is(:hover, [aria-current]) b { color: var(--c); }
 
