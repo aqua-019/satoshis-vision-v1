@@ -240,7 +240,7 @@ const dated = (over) => (d) => {
 await is('the first file passes, which has none of the four keys', () => [problems(facts(), { bytes: Buffer.byteLength(FILE) }), []]);
 await is('the one that has the four keys passes', () => [problems(full(), { bytes: Buffer.byteLength(FULL) }), []]);
 
-/** Leaves `n` of the 257 records, and half of every list that has to keep half. */
+/** Leaves `n` of the 257 records, and at least half of each list that has to keep half. */
 const records = (n) => (d) => { for (const [name, left] of [['messages', 10], ['targets', 3], ['people', 14], ['prs', 14], ['decisions', n - 154]]) d[name].length = left; };
 const HREF = 'file.sources[0].href';
 const REFUSED = {
@@ -333,14 +333,16 @@ const ALSO_REFUSED = [
   [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
   [dated({ href: 'https://github.com/monero-project/monero-site/releases/tag/x' }), 'fork is set without a primary source'],
   [dated({ href: 'https://github.com/tevador/y?https://www.getmonero.org/2027/' }), 'fork is set without a primary source'],
+  [dated({ date: null, height: 3_900_000 }), 'fork is set without a date'],
   [(d) => { d.channels['title[0]'] = ' x'; }, 'file.channels has a bad name'],
+  [(d) => { d.channels.title = 'x '; }, 'file.channels[8] starts or ends with a space'],
   [() => {}, 'checkedAt is not later than the time given', { newerThan: '2026-12-25T14:20:00Z' }],
 ];
 await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rule`, () => [
   ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
   ALSO_REFUSED.map(([, problem]) => [problem]),
 ]);
-await is('the shape, its limits and patterns, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
+await is('the shape with its limits, the patterns in `RE`, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
   /* the hash of the same tables in scripts/check-core.mjs of aqua-019/irishupdates at commit
      0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c. That the lines of the big title may end in a space is said
      here by the shape, and there by the check */
@@ -388,7 +390,7 @@ await is('a problem says where, and never what the file has there', () => {
 const REFUSED_IN_FULL = {
   'two next forks, the first and the last': [(d) => { d.phases[1].next = false; d.phases[0].next = d.phases[3].next = true; d.phases[0].state = 'no date set'; }, 'phases has more than one next fork'],
   'a fork twice': [(d) => { d.phases[3].fork = d.phases[0].fork; }, 'phases has the same record twice'],
-  'a protocol twice': [(d) => { d.protocols[4] = d.protocols[0]; }, 'protocols has the same record twice'],
+  'a protocol twice': [(d) => { for (const key of ['id', 'when']) d.protocols[4][key] = d.protocols[0][key]; }, 'protocols has the same record twice'],
   'one of the five protocols missing': [(d) => { d.protocols.splice(1, 1); }, 'file.protocols has 4 records, allowed 5 to 5'],
   'a figure twice in one protocol, the first and the last of seven': [(d) => { d.protocols[2].figures[6].id = d.protocols[2].figures[0].id; }, 'protocols[2].figures has the same record twice'],
   'a figure twice in the last protocol': [(d) => { d.protocols[4].figures[1].id = d.protocols[4].figures[0].id; }, 'protocols[4].figures has the same record twice'],
@@ -433,19 +435,21 @@ await is('the forks and the protocols count as records: 186 of 265 are enough, 1
 
 const inText = (text) => problems(facts(put('fork.text', text)));
 await is('a text may have a version, `e.g.`, µ, ℓ and accents in it, a host on the list without its `www.` and in any capitals, the name of a source file, a word of 59 characters, 26 letters, or 25 letters and digits', () => {
-  const texts = ['Version 0.19.0.0-beta.3.1', 'e.g.', '37 µs', 'ℓ', 'Müller', 'getmonero.org', 'GitHub.com', 'hardforks.cpp', 'Cargo.TOML', 'x'.repeat(59), 'x'.repeat(26), `${'x'.repeat(24)}1`];
+  const texts = ['Version 0.19.0.0-beta.3.1', 'e.g.', '37 µs', 'ℓ', 'Müller', 'getmonero.org', 'Getmonero.org', 'GitHub.com', 'hardforks.cpp', 'Cargo.TOML', 'x'.repeat(59), 'x'.repeat(26), `${'x'.repeat(24)}1`];
   return [texts.map(inText), texts.map(() => [])];
 });
-await is('refused in a text: a website that is not on the list, a word of 60 characters, 26 letters and digits, a letter that is not Latin, a loose accent, a wide form, a space that is not the plain one, and more signs that nobody sees', () => {
+await is('refused in a text: a website that is not on the list, also one that ends like a host there or stands beside one, a word of 60 characters, 26 letters and digits, a letter that is not Latin, a loose accent, a wide form, a space that is not the plain one, and more signs that nobody sees. Five rules broken are five problems', () => {
   const website = 'names a website that is not on the list';
   const long = 'has a word that is too long';
   const strange = 'has a letter or a space of another kind';
   const sign = 'has a character that is not allowed';
   const texts = [
-    ['example.org', website], ['hardforks.cpp.org', website], ['github.com.example.org', website], ['example.org or example.net', website, website],
+    ...['example.org', 'hardforks.cpp.org', 'github.com.example.org', 'evil-github.com', 'login.github.com', 'monero.org', 'gov.uk', 'github.com and example.org'].map((text) => [text, website]),
+    ['example.org or example.net', website, website], ['example.org and example.org', website, website],
     ['x'.repeat(60), long], [`${'x'.repeat(25)}1`, long],
     ['p\u0430per', strange], ['e\u0301', strange], ['\uff36\uff11', strange], ['a\u00a0b', strange], ['a\u2009b', strange], ['a\u3000b', strange],
     ['a\u2800b', sign], ['a\ufffdb', sign], ['a\ud83db', sign], ['a\u115fb', sign, strange],
+    [`www.<\u0430 ${'x'.repeat(60)} example.org`, sign, 'has a web address in its text', long, strange, website],
   ];
   return [texts.map(([text]) => inText(text)), texts.map(([, ...found]) => found.map((what) => `file.fork.text ${what}`))];
 });
@@ -477,30 +481,41 @@ await is('a fork is named like `v17` or `Later`, and in other capitals it is the
 
 const TOLD = ['fork.label', 'phases[1].state', ...range(4).map((i) => `protocols[${i}].when`)];
 const toldAs = (text, places) => (d) => { for (const place of places) put(place, text)(d); };
-await is('while no date is set, the label, the next fork and the `when` of fcmp, seraphis, jamtis and carrot begin with "no date set", in any capitals. Each of them is looked at, and several are one problem', () => {
-  const wrong = (places) => [`${places.join(', ')} does not begin with "no date set" while set is false`];
+/** Makes fork `i` of the rail the next one, or none of them. */
+const nextIs = (i, state) => (d) => { d.phases.forEach((x, n) => { x.next = n === i; if (x.next) x.state = state; }); };
+const reversed = (name) => (d) => { d[name].reverse(); };
+await is('while no date is set, the label, the next fork, wherever it stands, and the `when` of fcmp, seraphis, jamtis and carrot begin with "no date set", in any capitals. Each of them is looked at, and several are one problem', () => {
+  const wrong = (...places) => [`${places.join(', ')} does not begin with "no date set" while set is false`];
+  const changes = [
+    ...TOLD.map((place) => toldAs('March 2027', [place])), ...['March 2027', 'Still no date set', 'No date yet', 'NO DATE SET yet'].map((text) => toldAs(text, TOLD)),
+    nextIs(0, 'soon'), nextIs(2, 'soon'), nextIs(2, 'no date set'),
+  ];
   return [
-    [...TOLD.map((place) => ['March 2027', [place]]), ['March 2027', TOLD], ['Still no date set', TOLD], ['NO DATE SET yet', TOLD]].map(([text, places]) => problems(full(toldAs(text, places)))),
-    [...TOLD.map((place) => wrong([place])), wrong(TOLD), wrong(TOLD), []],
+    changes.map((change) => problems(full(change))),
+    [...TOLD.map((place) => wrong(place)), wrong(...TOLD), wrong(...TOLD), wrong(...TOLD), [], wrong('phases[0].state'), wrong('phases[2].state'), []],
   ];
 });
-await is('once one is set, the label, the next fork and the `when` of fcmp say "no date" nowhere, and the other three may', () => {
+await is('once one is set, the label, the next fork and the `when` of fcmp, wherever it stands, say "no date" nowhere, and the other three may', () => {
   const [three, others] = [TOLD.slice(0, 3), TOLD.slice(3)];
+  const wrong = (places) => [`${places} has "no date" while set is true`];
+  const fcmpLast = full((d) => { dated()(d); toldAs('no date set', ['protocols[0].when'])(d); reversed('protocols')(d); });
   return [
-    [[], ...three.map((place) => [place]), three, others].map((places) => problems(full((d) => { dated()(d); toldAs('still No date', places)(d); }))),
-    [[], ...[...three, three.join(', ')].map((places) => [`${places} has "no date" while set is true`]), []],
+    [...[[], ...three.map((place) => [place]), three, others].map((places) => problems(full((d) => { dated()(d); toldAs('still No date', places)(d); }))), problems(fcmpLast)],
+    [[], ...three.map(wrong), wrong(three.join(', ')), [], wrong('protocols[4].when')],
   ];
 });
 await is('the date is from a release of Monero or a dated page of getmonero.org, by the link as it is written and as a browser reads it', () => {
   const others = [
-    'https://github.com/monero-project/monero/pull/1', 'https://github.com/monero-project/monero/releases', 'https://www.getmonero.org/downloads/', 'https://www.getmonero.org/2027',
-    'https://www.getmonero.org/2027/../downloads/', 'https://www.getmonero.org/downloads/../2027/01/01/fork.html',
+    ...['pull/1', 'releases', 'releases/latest', 'releases/tag'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
+    ...['2027', '202/x', '20270/x', 'blog/x', 'downloads/', '2027/../downloads/', 'downloads/../2027/01/01/fork.html'].map((path) => `https://www.getmonero.org/${path}`),
   ];
   return [[RELEASE, PAGE, ...others].map((href) => problems(full(dated({ href })))), [[], [], ...others.map(() => ['fork is set without a primary source'])]];
 });
 
 /* ── beside the last good file ── */
 
+/** The problems of a file whose last good one, `before`, is a month older. `make` says which of the two files both are. */
+const afterAMonth = (make, change, before = () => {}) => problems(make(change), { previous: make((d) => { d.checkedAt = '2026-11-25T14:20:00Z'; before(d); }) });
 const few = (name) => `${name} has less than half of the records of the last good file`;
 /** Every list of `d` that has to keep half of its records, by its name in a problem. */
 const lasting = (d) => Object.entries({
@@ -515,19 +530,31 @@ await is(`each of ${LISTS.length} lists has to keep half of its records, and exa
   const after = (i, ...more) => problems(full(), { previous: full((d) => { const [, list] = lasting(d)[i]; list.push(...list, ...more); }) });
   return [LISTS.map((_, i) => [after(i), after(i, {})]), LISTS.map((name) => [[], [few(name)]])];
 });
-await is('refused after a good file: 12 of its 31 decisions, 10 of its 28 people, 4 of its 13 entries of `activation`, one point of a change, a protocol without its figures, its parts or its tiers, and a rail without a next fork', () => {
+await is('refused after a good file, with the four keys and without them: 12 of its 31 decisions, 10 of its 28 people, 4 of its 13 entries of `activation` or none, no point on the fork, one point of a change, and a change that is gone', () => {
   const cases = [
-    [cut('decisions', 12), few('decisions')], [cut('people', 10), few('people')], [cut('activation', 4), few('activation')], [cut('changes[1].points', 1), few('the points of curves')],
-    [cut('protocols[0].figures', 0), few('figures of fcmp')], [cut('protocols[2].parts', 0), few('parts of jamtis')], [cut('protocols[2].tiers', 0), few('tiers of jamtis')],
-    [put('phases[1].next', false), 'phases has lost its next fork'],
+    [cut('decisions', 12), few('decisions')], [cut('people', 10), few('people')], [cut('activation', 4), few('activation')], [cut('activation', 0), few('activation')],
+    [cut('fork.points', 0), few('fork.points')], [cut('changes[1].points', 1), few('the points of curves')], [put('changes[4].id', 'ring'), few('the points of seeds'), 'changes has the same record twice'],
   ];
-  return [cases.map(([change]) => problems(full(change), { previous: full() })), cases.map(([, problem]) => [problem])];
+  return [cases.map(([change]) => [facts, full].map((make) => afterAMonth(make, change))), cases.map(([, ...found]) => [found, found])];
 });
-await is('taken after a good file: a decision fewer, two points of a change fewer, no meetings, a third of the targets, one entry of `funding`, 10 messages, a repository without events, and a rail without a next fork when there was none', () => {
-  const cases = [cut('decisions', 30), cut('changes[1].points', 5), cut('meetings', 0), cut('targets', 6), cut('funding', 1), cut('messages', 10), cut('repos[0].events', 0)];
-  const none = full(put('phases[1].next', false));
-  return [[...cases.map((change) => problems(full(change), { previous: full() })), problems(none, { previous: none })], [...cases.map(() => []), []]];
+await is('refused after a good file: a protocol without its figures, its parts or its tiers, and a rail without a next fork, wherever that one stood', () => {
+  const cases = [
+    [cut('protocols[0].figures', 0), few('figures of fcmp')], [cut('protocols[2].parts', 0), few('parts of jamtis')], [cut('protocols[2].tiers', 0), few('tiers of jamtis')],
+    [nextIs(), 'phases has lost its next fork'], [nextIs(), 'phases has lost its next fork', nextIs(2, 'no date set')],
+  ];
+  return [cases.map(([change, , before]) => afterAMonth(full, change, before)), cases.map(([, problem]) => [problem])];
 });
+await is('taken after a good file, with the four keys and without them: a decision fewer, two points of a change fewer, no meetings, a third of the targets, one entry of `funding`, 10 messages, a repository without events, one line of the big title, one row of the poll, and the changes in another order', () => {
+  const cases = [
+    cut('decisions', 30), cut('changes[1].points', 5), cut('meetings', 0), cut('targets', 6), cut('funding', 1), cut('messages', 10), cut('repos[0].events', 0), cut('head.title', 1), cut('poll.rows', 1),
+    reversed('changes'),
+  ];
+  return [cases.map((change) => [facts, full].map((make) => afterAMonth(make, change))), cases.map(() => [[], []])];
+});
+await is('taken after a good file: the protocols in another order, another next fork, and none where there was none', () => [
+  [afterAMonth(full, reversed('protocols')), afterAMonth(full, nextIs(2, 'no date set')), afterAMonth(full, nextIs(), nextIs())],
+  [[], [], []],
+]);
 
 /* ═════════════════════════════════════════════════════════════════════════ */
 R.group('B · the job');
