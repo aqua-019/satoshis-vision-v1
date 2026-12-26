@@ -160,7 +160,8 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
   border-color: #6b4a1f;
   color: var(--em);
 }
-.hm .prov-fresh--loading {
+.hm .prov-fresh--loading,
+.hm .prov-detail {
   color: var(--tx3);
 }
 .hm .prov-dot {
@@ -169,6 +170,16 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
 /* the heading of the network keeps its one line: how old the census is comes in the place of its name */
 .hm .h-right .prov-fresh + .prov-detail {
   display: none;
+}
+/* and while the census is awaited its name keeps the room, so that nothing moves when it comes */
+.hm .h-right .prov-fresh--loading {
+  display: inline-block;
+  width: 0;
+  white-space: pre;
+}
+.hm .h-right .prov-fresh--loading + .prov-detail {
+  display: inline;
+  visibility: hidden;
 }
 .hm .h-eyebrow {
   color: var(--tx3);

@@ -114,6 +114,8 @@ const WIDE = 760; // from here on a screen gets the whole storm
 const DESK_GRAINS = 1_600_000;
 const PHONE_GRAINS = 400_000;
 const LEAST_GRAINS = 24_000;
+/** Nor is the storm drawn any coarser than this, against what the screen could show. */
+const COARSE = 0.3;
 /** So many of them make the ring of 16, as a share of the whole. */
 const RING_SHARE = 0.02;
 /** So much of the orb's points a narrow screen gets. */
@@ -243,6 +245,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
   const ripple = { from: -99, last: -1, v: [0, 0, 1] as Vector };
 
   function drawHero(dt: number, n: number): void {
+    if (over) return;
     const { W, H, high } = at;
     const sharp = fitCanvas();
     const m = Math.min(W, high);
@@ -596,7 +599,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     if (smooth > SLOW) {
       most = grains * 0.8;
       if (grains > full * 0.12) grains = Math.max(LEAST_GRAINS, grains * clamp(SLOW / smooth, 0.4, 0.9));
-      else if (scale > 0.4) scale = Math.max(0.4, scale * 0.82);
+      else if (scale > COARSE) scale = Math.max(COARSE, scale * 0.82);
       else grains = Math.max(LEAST_GRAINS, grains * 0.8);
       paced = now;
       smooth = SLOW * 0.9;
@@ -736,7 +739,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     scale = [1, 0.8, 0.65, 0.5].find((s) => fits(s) >= grains * 0.35) ?? (fits(0.5) >= full * 0.04 ? 0.5 : 0.4);
     grains = clamp(fits(scale), LEAST_GRAINS, grains);
   }
-  /** Without a boot the picture of the landing itself is weighed. A slow machine draws it coarser. */
+  /** The picture of the landing takes less than the storm did, so it is weighed by itself. A slow machine draws it coarser. */
   async function weighRest(): Promise<void> {
     if (still) return;
     drawHero(0, 0);
@@ -783,7 +786,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     }
     if (over) return;
     report.phase = "rest";
-    if (!storm) await weighRest();
+    await weighRest();
     wake();
   }
 
