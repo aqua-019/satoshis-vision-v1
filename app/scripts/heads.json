@@ -1,0 +1,320 @@
+{
+ "/": {
+  "title": "XMR.IRISH · Monero, in public, in private",
+  "line": "The Monero network as it is this minute, short chapters on how it keeps payments private, simulators to touch, and what comes next.",
+  "card": "home",
+  "alt": "Sixteen lights in a glowing ring"
+ },
+ "/live/mempool": {
+  "title": "Monero mempool, live · XMR.IRISH",
+  "line": "The payments that wait right now, the next block as a model, and the newest blocks. Look up a block or a transaction.",
+  "card": "mempool",
+  "alt": "Payments fall like sparks into the next block of a chain"
+ },
+ "/live/network": {
+  "title": "Monero network: blocks, hashrate, fees · XMR.IRISH",
+  "line": "One day of Monero, block by block: how fast blocks come, how much work stands behind them, who found them, and what a payment costs.",
+  "card": "network",
+  "alt": "A day of blocks as a ring of blue columns"
+ },
+ "/live/markets": {
+  "title": "Monero price, and where it still trades · XMR.IRISH",
+  "line": "The price of XMR from this week back to its first year, in dollars and in bitcoin. Where it still trades, and how to go without an exchange.",
+  "card": "markets",
+  "alt": "Five mountain ridges, each one a stretch of the price"
+ },
+ "/live/markets/thesis": {
+  "title": "The price of Monero, told as a story · XMR.IRISH",
+  "line": "Four times the price of Monero nearly went out, and each time it stopped higher than the time before. With what speaks against it.",
+  "card": "thesis",
+  "alt": "The price as a line above a wall of fire"
+ },
+ "/monero": {
+  "title": "What is Monero? · XMR.IRISH",
+  "line": "A coin that does not know who you are. What the chain writes down about a payment, what it leaves out, and why one coin is like any other.",
+  "card": "overview",
+  "alt": "A glowing coin between two streams, one of light and one of numbers"
+ },
+ "/monero/origin": {
+  "title": "Where Monero came from · XMR.IRISH",
+  "line": "In 2014 a coin appeared with 82 of every 100 coins already gone. How Monero was forked from it, who took over, and what changed since.",
+  "card": "origin",
+  "alt": "An iceberg, most of it under water, and a small boat with lanterns"
+ },
+ "/monero/tech": {
+  "title": "How a Monero payment works, byte by byte · XMR.IRISH",
+  "line": "A Monero payment, taken apart: what hides the sender, the receiver and the amount, what each part weighs, and what it proves.",
+  "card": "tech",
+  "alt": "A payment in four layers of small towers, one for each byte"
+ },
+ "/monero/legality": {
+  "title": "Where is Monero legal? · XMR.IRISH",
+  "line": "Hardly anyone forbids you to own it. What they close is the shop. Place by place, with the law and its date.",
+  "card": "legality",
+  "alt": "A globe with countries lit in green, amber and red"
+ },
+ "/monero/comparison": {
+  "title": "Monero and Bitcoin, side by side · XMR.IRISH",
+  "line": "How can strangers agree on money without a bank? One shows everything, the other proves everything and shows nothing. Where each is stronger.",
+  "card": "bitcoin",
+  "alt": "A glass house and a house with drawn curtains, at night"
+ },
+ "/monero/attacks": {
+  "title": "Attacks on Monero, and what mended them · XMR.IRISH",
+  "line": "The cracks that were found in Monero, how long they stood open, what mended them, and what is still open.",
+  "card": "attacks",
+  "alt": "A vase, mended with gold"
+ },
+ "/monero/thesis": {
+  "title": "Why people want Monero · XMR.IRISH",
+  "line": "Six forces press on money from outside, a seventh pushes back from within. Each with its figures and where they come from.",
+  "card": "thesis7",
+  "alt": "A bright diamond with seven beams of colour"
+ },
+ "/monero/bottomline": {
+  "title": "Can Monero be traced? · XMR.IRISH",
+  "line": "Not by reading the chain. What each of the three locks hides, and the places outside the chain where the answer is yes.",
+  "card": "bottom",
+  "alt": "One light splits into sixteen, and again, and again"
+ },
+ "/learn": {
+  "title": "A walk through Monero in ten stones · XMR.IRISH",
+  "line": "From a paper that nobody noticed to a coin that refuses to know who you are. It takes about five minutes on foot.",
+  "card": "journey",
+  "alt": "A stone gate at sunrise, and someone with a lantern on the way to it"
+ },
+ "/learn/timeline": {
+  "title": "Monero and Bitcoin: a timeline · XMR.IRISH",
+  "line": "Two currents in one river: what happened in Bitcoin and in Monero since 2008, event by event, and how the rules changed on the way.",
+  "card": "timeline",
+  "alt": "A river of two currents, orange and violet, through the dark"
+ },
+ "/learn/quotes": {
+  "title": "What Satoshi wrote · XMR.IRISH",
+  "line": "Twenty-eight passages from what Satoshi Nakamoto left behind, sorted into four drawers, each with its date and its source.",
+  "card": "quotes",
+  "alt": "An empty chair at a desk, and letters that float around it"
+ },
+ "/learn/simulators": {
+  "title": "Monero simulators · XMR.IRISH",
+  "line": "Machines you can touch, one for each part of Monero: decoys, view tags, fees, difficulty, mining, and the designs that come next.",
+  "card": "simulators",
+  "alt": "A wall of screens, and someone in front of it"
+ },
+ "/future": {
+  "title": "The next Monero upgrade · XMR.IRISH",
+  "line": "What is known about the next fork of Monero, checked every day against its sources: what is decided, what is open, and what changed.",
+  "card": "updates",
+  "alt": "Four gates on one road that leads into the distance"
+ },
+ "/future/tree": {
+  "title": "The Monero tree · XMR.IRISH",
+  "line": "Monero grown from its own history of code. Height is time, every repository is a limb, and every merge leaves a knot.",
+  "card": "tree",
+  "alt": "A tree of light with glowing roots"
+ },
+ "/future/protocol": {
+  "title": "The protocols of Monero, and how they fit · XMR.IRISH",
+  "line": "FCMP++, Carrot, Jamtis, Seraphis and Cuprate: what each one is for, how they fit together, and where each one stands.",
+  "card": "protocols",
+  "alt": "Five shapes, one for each protocol, joined by lines of light"
+ },
+ "/future/protocol?p=fcmp": {
+  "title": "FCMP++: from a ring to the whole chain · XMR.IRISH",
+  "line": "Today a Monero spend hides in a ring. With FCMP++ it hides among every output on the chain. How it works, and where it stands.",
+  "card": "fcmp",
+  "alt": "A small ring, and above it a tree that spans the whole ground"
+ },
+ "/future/protocol?p=jamtis": {
+  "title": "Jamtis: an address to check at a glance · XMR.IRISH",
+  "line": "A new kind of Monero address, with five levels of what a helper may see. How it is made, part by part, and where it stands.",
+  "card": "jamtis",
+  "alt": "An address wound around a green cylinder"
+ },
+ "/future/protocol?p=seraphis": {
+  "title": "Seraphis, and the two parts that live on · XMR.IRISH",
+  "line": "Seraphis was to be the next kind of Monero transaction. What it set out to do, and how FCMP++ and Jamtis both came out of it.",
+  "card": "seraphis",
+  "alt": "A large shell breaks open, and two smaller lights leave it"
+ },
+ "/future/protocol?p=carrot": {
+  "title": "Carrot: who can see what in a wallet · XMR.IRISH",
+  "line": "Carrot gives a Monero wallet keys that each show a little more of what is inside. What they are for, and where the work stands.",
+  "card": "carrot",
+  "alt": "A round safe door of light, with coins that fly to it"
+ },
+ "/future/protocol?p=cuprate": {
+  "title": "Cuprate: a second Monero node, in Rust · XMR.IRISH",
+  "line": "A second program that checks the same blocks by the same rules, written from the ground up. What it can do today, and how the two compare.",
+  "card": "cuprate",
+  "alt": "Two engines whose beams meet in one green tick"
+ },
+ "/operate/node": {
+  "title": "Run a Monero node · XMR.IRISH",
+  "line": "Five ways to run your own, with every command to copy: Docker, the app, a home server, a Raspberry Pi, or from source. Also behind Tor.",
+  "card": "node",
+  "alt": "The chain as a tower, one floor for each year"
+ },
+ "/operate/mine": {
+  "title": "Mine Monero on your own computer · XMR.IRISH",
+  "line": "What your processor would find, three ways to point it, and every command to copy. With P2Pool nobody holds your coins.",
+  "card": "mine",
+  "alt": "A processor as a city at night, with a beam of light"
+ },
+ "/operate/superstress": {
+  "title": "Superstress: help to test the upgrade · XMR.IRISH",
+  "line": "Five Monero apps on your own hardware, all fed by your own node, and a test chain that is broken on purpose before the fork.",
+  "card": "superstress",
+  "alt": "A rack of five apps, with blocks that fly away from it"
+ },
+ "/operate/peers": {
+  "title": "Monero projects we vouch for · XMR.IRISH",
+  "line": "The projects around Monero that we stand beside: what each one does, and where to find it.",
+  "card": "peers",
+  "alt": "Nine lighthouses round one harbour, under the moon"
+ },
+ "/about/sources": {
+  "title": "Where every number comes from · XMR.IRISH",
+  "line": "Every figure on this site hangs on a thread that you can follow: which source, how often it is asked, and what you see when it is silent.",
+  "card": "sources",
+  "alt": "Threads of light from a ring to its sources"
+ },
+ "/about/site": {
+  "title": "Why this site is here, and who pays · XMR.IRISH",
+  "line": "No ads, no accounts, no cookies, and no request to anyone else. Six promises that you can check yourself, and how to keep it open.",
+  "card": "mission",
+  "alt": "A field of clover under the moon"
+ },
+ "/about/terms": {
+  "title": "Terms, and what we know about you · XMR.IRISH",
+  "line": "We hold no money, no names and no logs, so there is nothing to freeze, to leak or to hand over. Every clause, in plain words.",
+  "card": "terms",
+  "alt": "A round safe, open and empty"
+ },
+ "/learn/sim?p=decoy": {
+  "title": "Time tide: how decoys are picked · XMR.IRISH",
+  "line": "A wallet fishes fifteen others out of the past to hide your coin. Cast the net, and guess which of the sixteen is real.",
+  "card": "sim-decoy",
+  "alt": "A boat with lines to sixteen buoys on a dark sea"
+ },
+ "/learn/sim?p=dandelion": {
+  "title": "Botanical bloom: Dandelion++ · XMR.IRISH",
+  "line": "A payment grows a stem before it blooms, so that nobody can tell where it began. Send one, and look for its start.",
+  "card": "sim-dandelion",
+  "alt": "A dandelion whose seeds fly off into the night"
+ },
+ "/learn/sim?p=viewtags": {
+  "title": "Lighthouse in fog: view tags · XMR.IRISH",
+  "line": "One byte tells a wallet what to skip. Watch it let 255 of 256 payments go by without opening them.",
+  "card": "sim-viewtags",
+  "alt": "A lighthouse, and a field of buoys in the fog"
+ },
+ "/learn/sim?p=ringct": {
+  "title": "Assembly line: RingCT · XMR.IRISH",
+  "line": "An open amount goes in, a sealed one comes out. Follow a payment through its five gates, and see what each of them adds.",
+  "card": "sim-ringct",
+  "alt": "A box on its way through five gates of light"
+ },
+ "/learn/sim?p=stealth": {
+  "title": "Two-key chamber: one-time addresses · XMR.IRISH",
+  "line": "Two keys meet and make a third. Pay the same person again and again: from outside, each payment goes to somebody new.",
+  "card": "sim-stealth",
+  "alt": "Two spheres send out waves, and a crystal stands where they meet"
+ },
+ "/learn/sim?p=fcmp": {
+  "title": "Murmuration: FCMP++ · XMR.IRISH",
+  "line": "From a ring of 16 to the whole flock. Guess which bird paid, today and with FCMP++, and see how good a guess can be.",
+  "card": "sim-fcmp",
+  "alt": "A few birds in a line before a flock of thousands"
+ },
+ "/learn/sim?p=bloodhound": {
+  "title": "Bloodhound: following a payment · XMR.IRISH",
+  "line": "A hound that loses the scent. Let it follow a coin through three payments, on an open ledger and through rings of sixteen.",
+  "card": "sim-bloodhound",
+  "alt": "A hound at the place where one trail splits into many"
+ },
+ "/learn/sim?p=balance": {
+  "title": "Balance: hidden amounts that add up · XMR.IRISH",
+  "line": "A sealed envelope on a scale. Everybody can check that nothing was made from nothing, and nobody sees how much it was.",
+  "card": "sim-balance",
+  "alt": "A golden scale with sealed letters in both pans"
+ },
+ "/learn/sim?p=seraphis": {
+  "title": "The new engine: Seraphis · XMR.IRISH",
+  "line": "The design that FCMP++ grew out of. One engine with three parts, and what happens when one of them is changed for a better one.",
+  "card": "sim-seraphis",
+  "alt": "Three gear wheels on one shaft"
+ },
+ "/learn/sim?p=jamtis": {
+  "title": "Address loom: Jamtis · XMR.IRISH",
+  "line": "Five keys weave one cloth. Choose a key, and see which threads whoever holds it can read.",
+  "card": "sim-jamtis",
+  "alt": "A loom that weaves green cloth"
+ },
+ "/learn/sim?p=carrot": {
+  "title": "The keyhole: Carrot · XMR.IRISH",
+  "line": "What each key can see: four keys to one wallet. Try them one after another, and watch which coins light up.",
+  "card": "sim-carrot",
+  "alt": "A key in front of a glowing keyhole"
+ },
+ "/learn/sim?p=cuprate": {
+  "title": "Twin engines: Cuprate · XMR.IRISH",
+  "line": "Two programs, one set of rules. Give both of them a good block or a bad one, and see why it helps that two of them check.",
+  "card": "sim-cuprate",
+  "alt": "Two turbines side by side"
+ },
+ "/learn/sim?p=stressnet": {
+  "title": "Wind tunnel: the stress network · XMR.IRISH",
+  "line": "Blocks under a storm of payments. Turn up the wind, and see how large a block grows and how long a payment waits.",
+  "card": "sim-stressnet",
+  "alt": "A block in a wind tunnel, red with strain"
+ },
+ "/learn/sim?p=metronome": {
+  "title": "Metronome: block time · XMR.IRISH",
+  "line": "A beat of two minutes, on average. Let a day go by, and see how short and how long the gaps between blocks really are.",
+  "card": "sim-metronome",
+  "alt": "A metronome, and blocks on the lines of its music"
+ },
+ "/learn/sim?p=thermostat": {
+  "title": "Thermostat: difficulty · XMR.IRISH",
+  "line": "Two needles look for one target. Send miners away or bring them in, and watch the time between blocks find its way back.",
+  "card": "sim-thermostat",
+  "alt": "A dial with two needles"
+ },
+ "/learn/sim?p=lighthouse": {
+  "title": "Lighthouse: hashrate · XMR.IRISH",
+  "line": "The faster it turns, the more work there is. Set your own computer beside all miners, and see when you would find a block.",
+  "card": "sim-lighthouse",
+  "alt": "A tall lighthouse, and a small one beside it"
+ },
+ "/learn/sim?p=skyline": {
+  "title": "Skyline: mining pools · XMR.IRISH",
+  "line": "Who builds the tallest tower. The last 240 blocks as houses, one for each pool, and what happens when the two largest join.",
+  "card": "sim-skyline",
+  "alt": "A city at night, each house a mining pool"
+ },
+ "/learn/sim?p=ospead": {
+  "title": "Camouflage tailor: OSPEAD · XMR.IRISH",
+  "line": "Decoys cut to look like real spending. Try the coat of today and a new cut, and see how often a guess would be right.",
+  "card": "sim-ospead",
+  "alt": "A tailor’s dummy in a coat of gold thread"
+ },
+ "/learn/sim?p=hearth": {
+  "title": "Eternal hearth: tail emission · XMR.IRISH",
+  "line": "A fire that is fed for ever: 0.6 XMR in every block, for good. Move the years, and see what the fire is for.",
+  "card": "sim-hearth",
+  "alt": "A fireplace, and a long row of logs that wait"
+ },
+ "/learn/sim?p=silo": {
+  "title": "Grain silo: new coins · XMR.IRISH",
+  "line": "A full silo, and one that keeps filling. Lose a share of the coins every year, and see what is left of Bitcoin and of Monero.",
+  "card": "sim-silo",
+  "alt": "Two silos in a field, one blue and one orange"
+ },
+ "/learn/sim?p=auction": {
+  "title": "Auction: fees · XMR.IRISH",
+  "line": "Paddles go up when the room is full. Choose your fee, let more payments come, and see how long you wait for the next block.",
+  "card": "sim-auction",
+  "alt": "An auction room, and a person with a hammer"
+ }
+}
