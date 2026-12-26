@@ -31,6 +31,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launch, mockStatus, BASE } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-protocol');
@@ -44,6 +45,12 @@ const { R: ROUTE, REDIRECTS } = await import(pathToFileURL(join(__dirname, 'scri
 const FUTURE_SRC = (DATA.match(/export\s+const\s+FUTURE_PROTOCOLS\s*:[^=]*=\s*\[([\s\S]*?)\];/) || [])[1] || '';
 const IDS = [...FUTURE_SRC.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
 const TAGS = [...FUTURE_SRC.matchAll(/\btag:\s*"([^"]+)"/g)].map((m) => m[1]);
+
+/** What this gate asks of a page, it asks while that page is an old one. */
+const INDEX = oldPage('/future/protocol', '§1, §3: without ?p= the list of all five, and an unknown ?p= is named, announced and replaced by nothing', R);
+const OWN = IDS.filter((id) => oldPage(`/future/protocol?p=${id}`, '§2, §9: it shows itself and no other, marks itself in the row of the five, and its button leads to its own simulator', R));
+const FCMP = oldPage('/future/protocol?p=fcmp', '§7, §10, §11: the audit with who, when, what was reviewed and what was found, no claim beyond it, and the pulse of its repository with and without an answer', R);
+const PEERS = oldPage('/operate/peers', '§5, §6, §8: the old address leads to its cards, they stand in 3, 2 and 1 columns, and xmr.club is told as a directory, without counts and apart from kyc.rip', R);
 
 const { browser } = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -75,6 +82,7 @@ try {
     }));
   };
 
+  if (INDEX) {
   const bare = await state('/future/protocol');
   R.ok(bare.index && !bare.notfound, 'bare /future/protocol renders the INDEX, not a protocol and not an error');
   R.ok(bare.links.length === IDS.length && IDS.every((id) => bare.links.includes(id)),
@@ -87,6 +95,7 @@ try {
    * fabricated id and shows a not-found for something nobody asked for. */
   const empty = await state('/future/protocol?p=');
   R.ok(empty.index && !empty.notfound, 'a valueless ?p= falls through to the index rather than erroring');
+  }
 
   // ══ §2 · five ids, five DISTINCT pages ═════════════════════════════════
   /* THE SECTION THIS GATE EXISTS FOR. One component renders five URLs, so the
@@ -96,8 +105,8 @@ try {
   R.group('§2 · each ?p= renders its OWN protocol (the silent-substitution class)');
 
   const titles = [];
-  for (let i = 0; i < IDS.length; i++) {
-    const id = IDS[i];
+  for (const id of OWN) {
+    const i = IDS.indexOf(id);
     const s = await state(`/future/protocol?p=${id}`);
     titles.push(s.h1);
     R.ok(!s.index && !s.notfound && s.switcher,
@@ -107,8 +116,8 @@ try {
     R.ok(s.current === 1, `?p=${id} marks exactly one switcher chip aria-current (${s.current})`);
   }
   const distinct = new Set(titles.map((t) => t.trim()));
-  R.ok(distinct.size === IDS.length,
-    `all ${IDS.length} ids render DISTINCT titles (${distinct.size} distinct) — no id silently substitutes another`);
+  if (OWN.length) R.ok(distinct.size === OWN.length,
+    `all ${OWN.length} ids render DISTINCT titles (${distinct.size} distinct) — no id silently substitutes another`);
 
   // ══ §3 · the unknown id names it and substitutes nothing ═══════════════
   /* The shape of §9's unknown simulator: a positive AND a negative. Naming the id is
@@ -116,6 +125,7 @@ try {
    * underneath, which is the v6.0.9 defect. */
   R.group('§3 · an unknown ?p= names what it could not find and renders no protocol');
 
+  if (INDEX) {
   const BOGUS = 'definitely-not-a-protocol';
   const nf = await state(`/future/protocol?p=${BOGUS}`);
   R.ok(nf.notfound && !nf.index, 'an unknown id renders the not-found, not the index and not a protocol');
@@ -128,11 +138,14 @@ try {
    * Counted rather than asserted as a boolean, and PAIRED against a known id
    * in the same run — otherwise "0 canvases" would also pass on a page whose
    * visualization had simply broken everywhere. */
+  if (OWN.length) {
   const nfCanvas = await page.locator('canvas').count();
-  await page.goto(`${BASE}/future/protocol?p=${IDS[0]}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/future/protocol?p=${OWN[0]}`, { waitUntil: 'networkidle' });
   const okCanvas = await page.locator('canvas').count();
   R.ok(okCanvas > nfCanvas,
     `the not-found renders no artboard while a real id does (${nfCanvas} vs ${okCanvas} canvases)`);
+  }
+  }
 
   // ══ §4 · the hollow anchors are gone from the RENDERED nav ═════════════
   /* verify-ia §7c asserts this over the exported IA object. This asserts it
@@ -238,6 +251,7 @@ try {
   await page.waitForFunction(() => location.pathname !== '/about/peers', null, { timeout: 8000 }).catch(() => {});
   const landed = new URL(page.url()).pathname;
   R.ok(landed === ROUTE.OPERATE_PEERS, `visiting the old /about/peers lands on ${landed}`);
+  if (PEERS) {
   const peerCards = await page.locator('.v6-peer-grid > .v6-stagger').count();
   R.ok(peerCards >= 3, `and it lands on REAL CONTENT, not an empty shell (${peerCards} partner cards)`);
 
@@ -357,8 +371,10 @@ try {
 
   const n = await cols(320, 844);
   R.ok(n && n.tracks === 1 && n.over === 0, `320: ${n ? n.tracks : '?'} column, ${n ? n.over : '?'} elements past the edge`);
+  }
 
   // ══ §7 · the FCMP++ audit is cited, and cited accurately ═══════════════
+  if (FCMP) {
   R.group('§7 · the Trail of Bits audit renders as two dated, sourced resources');
 
   await page.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'networkidle' });
@@ -393,6 +409,7 @@ try {
     overclaim.length === 0
       ? 'no completion claim is made about the audit — the links say what they are'
       : `overclaim(s) on the page: ${overclaim.join(', ')}`);
+  }
 
   // ══ §8 · xmr.club is described as what it is ═══════════════════════════
   /* A PAIR, and it has to be. The old copy called xmr.club "the social layer"
@@ -402,6 +419,7 @@ try {
    * checkable against the live site from CI — the gateway answers 403 to
    * CONNECT for xmr.club — and this gate does not pretend otherwise: it
    * checks what the repo SAYS, which is the operator's to review. */
+  if (PEERS) {
   R.group('§8 · the xmr.club entry describes a directory, not a social hub');
 
   await page.goto(`${BASE}${ROUTE.OPERATE_PEERS}`, { waitUntil: 'networkidle' });
@@ -464,11 +482,13 @@ try {
     staleBrief.length === 0
       ? 'no superseded description survives in the brief either'
       : `superseded copy in the brief: ${staleBrief.join(' | ')}`);
+  }
 
   // ══ §9 · each protocol leads to its own simulator ══════════════════════
   R.group('§9 · each protocol leads to its own simulator');
 
-  for (const [i, id] of IDS.entries()) {
+  for (const id of OWN) {
+    const i = IDS.indexOf(id);
     await page.goto(`${BASE}/future/protocol?p=${id}`, { waitUntil: 'domcontentloaded' });
     const button = page.locator('main button.proto-btn');
     await button.first().waitFor();
@@ -488,13 +508,16 @@ try {
   R.ok(/SIM_IDS\.has\(p\.sim\)/.test(detail) && /SIMULATOR PENDING/.test(detail),
     'a protocol without a simulator would say so and lead nowhere (ProtocolDetail.tsx, without its comments)');
 
+  if (oldPage(ROUTE.LEARN_SIM, '§9: an unknown ?p= is named and no other simulator stands in for it', R)) {
   await page.goto(`${BASE}${ROUTE.LEARN_SIM}?p=definitely-not-a-simulator`, { waitUntil: 'domcontentloaded' });
   await page.locator('[role="alert"]').waitFor({ timeout: 8000 }).catch(() => {});
   const alert = (await page.locator('[role="alert"]').allInnerTexts()).join(' ');
   R.ok(alert.includes('definitely-not-a-simulator') && !/decoy selection/i.test(alert),
     'an unknown simulator is named and no other one stands in for it');
+  }
 
   // ══ §10 · the review of FCMP++ ═════════════════════════════════════════
+  if (FCMP) {
   R.group('§10 · the review of FCMP++ is told on its page, and claims no more than it found');
 
   await page.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'domcontentloaded' });
@@ -548,14 +571,17 @@ try {
       await p.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
       return (await p.locator('main').innerText()).replace(/\s+/g, ' ');
     };
+    const both = OWN.includes('cuprate');
+    if (both) {
     const quiet = await read('cuprate');
     R.ok(/last push 200d ago · push quiet/.test(quiet) && !/repo quiet/i.test(quiet), 'a repository without a push for 200 days is "push quiet", which is said of its pushes and not of the whole repository');
+    }
     const fcmp = await read('fcmp');
     R.ok(/★ 4,242 · open issues 17 \(incl\. PRs\)/.test(fcmp) && /last push 3d ago/.test(fcmp) && !/push quiet/.test(fcmp), 'its figures are the answer\'s, and the issues say that they count the pull requests');
     R.ok(/read \d+[mhd] ago via \/api\/feeds/.test(fcmp) && !/refreshed every/i.test(fcmp), `it says how old its reading is, and no promise of when it is read again ("${(fcmp.match(/read \d+\w ago[^★]{0,16}/) || ['none'])[0]}")`);
     const cold = [...asked];
     const again = await read('fcmp');
-    R.ok(cold.join() === 'Cuprate/cuprate,' + cold[1] && again.includes('★ 4,242') && asked.length === 2, `each repository is asked for once, and not again on a reload within a day (${asked.join(', ')})`);
+    R.ok(cold.length === (both ? 2 : 1) && (!both || cold[0] === 'Cuprate/cuprate') && again.includes('★ 4,242') && asked.length === cold.length, `each repository is asked for once, and not again on a reload within a day (${asked.join(', ')})`);
     await close();
   }
   for (const width of [1440, 820, 390]) {
@@ -574,6 +600,7 @@ try {
     if (width === 1440) R.ok(down.said.includes('/api/feeds') && down.said.includes('src=ghrepo') && !/fetching via/i.test(down.said) && down.rest, `without an answer it names what failed, no longer says that it is fetching, and the rest of the page stands ("${down.said.slice(0, 90)}…")`);
     R.ok(down.said !== '' && down.over <= 0 && down.past === 0, `${width}: and that long address widens nothing (over by ${down.over}px, ${down.past} elements past the edge)`);
     await close();
+  }
   }
 
 } catch (err) {

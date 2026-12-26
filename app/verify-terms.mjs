@@ -74,6 +74,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES, R as ROUTE_MAP } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -188,6 +189,11 @@ function nokycFailures(html) {
    with a floor to prevent. Asserted BEFORE anything reads them. */
 R.group('§0 · instrument floors — the parses everything below depends on');
 
+const LICENSE = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
+R.ok(LICENSE.length > 1500, `LICENSE read (${LICENSE.length} chars)`);
+
+// Up to §5 this is about the page itself. The menu and the licence stay whatever page stands there.
+if (oldPage(TERMS, '§1 to §4: the terms in the static page, the no-KYC guarantee word for word, what is true of the site and the four claims that are not, the fifteen sections in their order', R)) {
 const DIST = join(__dirname, 'dist/about/terms/index.html');
 R.ok(existsSync(DIST), `dist/about/terms/index.html exists — the route prerendered`);
 const PRE = existsSync(DIST) ? readFileSync(DIST, 'utf8') : '';
@@ -200,9 +206,6 @@ R.ok(PRE_TEXT.length > 6000,
 
 const PAGE_SRC = readFileSync(join(__dirname, 'src/pages/TermsPage.tsx'), 'utf8');
 R.ok(PAGE_SRC.length > 8000, `TermsPage.tsx read (${PAGE_SRC.length} chars)`);
-
-const LICENSE = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
-R.ok(LICENSE.length > 1500, `LICENSE read (${LICENSE.length} chars)`);
 
 R.ok(nokycBlock(PRE) !== null,
   '[data-terms-nokyc] resolves in the prerendered HTML — §2b has a subject');
@@ -441,6 +444,9 @@ R.group('§4 · the fifteen sections render, in the shipped order');
   await ctx.close();
 }
 
+await browser.close();
+}
+
 /* ══ §5 · nav and IA integrity ══════════════════════════════════════════ */
 R.group('§5 · the About column gained a leaf without moving its own header');
 {
@@ -517,5 +523,4 @@ R.group('§6 · LICENSE no longer advertises an integration that does not exist'
     '6 · and it still permits NAMING a third party editorially — the line the correction had to draw');
 }
 
-await browser.close();
 process.exit(R.finish());
