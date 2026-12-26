@@ -226,7 +226,7 @@ function paint(
   // window 420 style resolutions.
   const C = {
     grid: cssColor("--line-d"),
-    axis: cssColor("--ink-40"),
+    axis: cssColor("--mark"),
     up: cssColor("--status-up"),
     down: cssColor("--status-down"),
     accent: cssColor("--tk-accent"),

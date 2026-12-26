@@ -421,7 +421,7 @@ const HIST_POINT_IDLE: readonly React.CSSProperties[] = HIST_POINTS.map((p) => (
   height: p.real ? 7 : 5,
   borderRadius: "50%",
   transform: "translate(-50%, 50%)",
-  background: p.real ? "var(--tk-accent)" : "var(--ink-40)",
+  background: p.real ? "var(--tk-accent)" : "var(--mark)",
   boxShadow: p.real ? "var(--glow-1)" : "none",
   cursor: "pointer",
 }));
@@ -476,7 +476,7 @@ const MATRIX_HD_STYLE: React.CSSProperties = {
   gridTemplateColumns: MATRIX_COLS,
   gap: 6,
   fontSize: "var(--fs-label)",
-  color: "var(--ink-20)",
+  color: "var(--ink-40)",
   letterSpacing: "0.1em",
   textTransform: "uppercase",
   padding: "0 4px 4px",
@@ -790,7 +790,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
           </p>
 
           <div style={SUB_STYLE}>
-            Ring <span style={{ color: "var(--ink-20)", textTransform: "none", letterSpacing: 0 }}>{RING_COUNT} members · 1 signer</span>
+            Ring <span style={{ color: "var(--ink-40)", textTransform: "none", letterSpacing: 0 }}>{RING_COUNT} members · 1 signer</span>
           </div>
           <svg
             viewBox={`0 0 ${RING_VB} ${RING_VB}`}
@@ -876,11 +876,11 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
                 onFocus={() => setHoverI(m.i)}
                 onBlur={() => setHoverI(-1)}
               >
-                <span style={{ color: "var(--ink-20)" }}>{MATRIX_TEXT[m.i].n}</span>
+                <span style={{ color: "var(--ink-40)" }}>{MATRIX_TEXT[m.i].n}</span>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{MATRIX_TEXT[m.i].output}</span>
                 <span>{MATRIX_TEXT[m.i].age}</span>
                 <span>{MATRIX_TEXT[m.i].wt}</span>
-                <span style={{ color: "var(--ink-20)", letterSpacing: "0.06em" }}>▮▮▮▮</span>
+                <span style={{ color: "var(--ink-40)", letterSpacing: "0.06em" }}>▮▮▮▮</span>
               </div>
             ))}
           </div>
@@ -910,7 +910,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
 
           <div style={SUB_NOCAPS_STYLE}>
             Decoy age distribution{" "}
-            <span style={{ color: "var(--ink-20)", textTransform: "none", letterSpacing: 0 }}>
+            <span style={{ color: "var(--ink-40)", textTransform: "none", letterSpacing: 0 }}>
               log-normal µ {RING_MU.toFixed(2)} σ {RING_SIGMA.toFixed(2)}
             </span>
           </div>
@@ -934,7 +934,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
               />
             ))}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-20)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)" }}>
             {HIST_AXIS_LABELS.map((l) => (
               <span key={l}>{l}</span>
             ))}
@@ -1016,7 +1016,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
             <span><i style={SWATCH_CLEAR} />clear</span>
             <span><i style={SWATCH_TOR} />tor</span>
             <span><i style={SWATCH_I2P} />i2p</span>
-            <span style={{ color: "var(--ink-20)" }}>tor/i2p orbit — no location to place them at</span>
+            <span style={{ color: "var(--ink-40)" }}>tor/i2p orbit — no location to place them at</span>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

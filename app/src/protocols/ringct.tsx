@@ -239,7 +239,7 @@ export function RingctView({ data, bg }: ViewProps) {
                   {i < stations.length - 1 ? (
                     <div style={{
                       width: 30, marginTop: 100, display: "flex", alignItems: "center", justifyContent: "center",
-                      color: isDone(i) ? "var(--g-50)" : "var(--ink-20)",
+                      color: isDone(i) ? "var(--g-50)" : "var(--ink-40)",
                       fontFamily: "var(--f-mono)", fontSize: 18,
                     }}>→</div>
                   ) : null}

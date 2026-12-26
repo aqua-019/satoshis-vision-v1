@@ -83,7 +83,7 @@ export interface ChartMetricsOptions {
  * measure and in any environment where the tokens don't resolve. Keep in sync —
  * verify-legibility.mjs asserts the CSS side, and this is the fallback for it.
  */
-export const FS_FALLBACK: ChartFontScale = { tick: 11, label: 12 };
+export const FS_FALLBACK: ChartFontScale = { tick: 12, label: 12 };
 
 /**
  * Default cap for FIXED mode, and it is a legibility/geometry trade, not a

@@ -677,8 +677,8 @@ export function MarketsPage() {
                     <span>{e.name}<span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·DELISTED</span></span>
                   </span>
                   <span className="mk-cell dim"><span className="mk-lbl">Pair</span><span>{e.note}</span></span>
-                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-20)" }}><span className="mk-lbl">24h $</span><span>—</span></span>
-                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-20)" }}><span className="mk-lbl">Spread</span><span>—</span></span>
+                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-40)" }}><span className="mk-lbl">24h $</span><span>—</span></span>
+                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-40)" }}><span className="mk-lbl">Spread</span><span>—</span></span>
                 </div>
               ))}
             </div>

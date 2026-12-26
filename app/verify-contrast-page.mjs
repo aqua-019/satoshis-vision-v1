@@ -166,7 +166,7 @@ const BEFORE = () => {
 };
 
 /** The measure, as `window.__text.*`. */
-const MEASURE = () => {
+export const IN_PAGE = () => {
   const w = window.__text;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -513,7 +513,7 @@ export async function rest({ page, open, asked }) {
 
 export async function visit(p, base, address) {
   await p.page.goto(base + address, { waitUntil: 'domcontentloaded' });
-  await p.page.evaluate(MEASURE);
+  await p.page.evaluate(IN_PAGE);
   await rest(p);
 }
 

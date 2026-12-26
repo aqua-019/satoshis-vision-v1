@@ -907,7 +907,7 @@ function AreaSeriesImpl({
       {/* x date ticks */}
       {xLabels ? data.map((_, i) => (i % xStep === 0 ? (
         <g key={"x" + i}>
-          <line x1={xOf(i)} y1={padT + innerH} x2={xOf(i)} y2={padT + innerH + 4} stroke={AXIS} />
+          <line x1={xOf(i)} y1={padT + innerH} x2={xOf(i)} y2={padT + innerH + 4} stroke="var(--mark)" />
           <text x={xOf(i)} y={height - 6} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{fmtDate(tAt(i), days)}</text>
         </g>
       ) : null)) : null}
@@ -1082,8 +1082,8 @@ function AreaSeriesImpl({
           skeleton below instead, so the two never draw at once. */}
       {!synced && cv != null ? (
         <g pointerEvents="none">
-          <line x1={xOf(cross!)} y1={padT} x2={xOf(cross!)} y2={padT + innerH} stroke="var(--ink-40)" strokeDasharray="2 3" />
-          <line x1={padL} y1={py(cv)} x2={padL + innerW} y2={py(cv)} stroke="var(--ink-40)" strokeDasharray="2 3" />
+          <line x1={xOf(cross!)} y1={padT} x2={xOf(cross!)} y2={padT + innerH} stroke="var(--mark)" strokeDasharray="2 3" />
+          <line x1={padL} y1={py(cv)} x2={padL + innerW} y2={py(cv)} stroke="var(--mark)" strokeDasharray="2 3" />
           <circle cx={xOf(cross!)} cy={py(cv)} r="2.5" fill={color} />
           <ChartTip
             x={xOf(cross!)}

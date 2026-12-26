@@ -93,7 +93,7 @@ const LEARN_CTA_STYLE: React.CSSProperties = { textDecoration: "none", borderCol
 
 const STRIP_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 5, gap: 8, marginTop: 20 };
 const PROV_ROW_STYLE: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 };
-const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", color: "var(--ink-20)", marginLeft: 4 };
+const PROV_NOTE_STYLE: React.CSSProperties = { fontSize: "var(--fs-label)", color: "var(--ink-40)", marginLeft: 4 };
 
 const CARDS_GRID_STYLE: React.CSSProperties = { ["--kpi-cols" as unknown as string]: 3, gap: 12 };
 const CARD_HEAD_STYLE: React.CSSProperties = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };

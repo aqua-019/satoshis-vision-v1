@@ -767,7 +767,7 @@ export function NetworkPage() {
                   {/* single full-width bar, matching the block-weight idiom below */}
                   <div style={{ height: 14, background: "var(--ink-10)", position: "relative", borderRadius: 1 }}>
                     {recentBlocks.length ? (
-                      <div style={{ position: "absolute", inset: "0 auto 0 0", width: unattributedPct + "%", background: "var(--ink-40)", opacity: 0.5, boxShadow: "0 0 8px var(--ink-40)" }} />
+                      <div style={{ position: "absolute", inset: "0 auto 0 0", width: unattributedPct + "%", background: "var(--mark)", opacity: 0.5, boxShadow: "0 0 8px var(--mark)" }} />
                     ) : null}
                   </div>
                 </div>
@@ -782,7 +782,7 @@ export function NetworkPage() {
             Coinbase outputs are one-time stealth addresses — pools can't be matched on-chain{" "}
             <span
               title="Real explorers show pool names from a maintained dataset of coinbase tx_extra signatures, or a third-party pool API. Both are off-limits here: a bundled list goes stale and is partial, and an API would break the zero-third-party privacy invariant. So 'Unknown' from the node alone is the honest representation."
-              style={{ cursor: "help", color: "var(--ink-60)", borderBottom: "1px dotted var(--ink-40)" }}
+              style={{ cursor: "help", color: "var(--ink-60)", borderBottom: "1px dotted var(--mark)" }}
             >why ⓘ</span>. HHI concentration is explored in the{" "}
             <Link to={`${R.LEARN_SIM}?p=skyline`} className="acc">Skyline simulator</Link>.
           </p>

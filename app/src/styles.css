@@ -53,8 +53,8 @@
 @property --accent-data         { syntax: '<color>'; inherits: true; initial-value: #ff7a1a; }
 @property --accent-data-hi      { syntax: '<color>'; inherits: true; initial-value: #ffce8a; }
 @property --text-primary        { syntax: '<color>'; inherits: true; initial-value: #a8a094; }
-@property --text-secondary      { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.55); }
-@property --text-muted          { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.32); }
+@property --text-secondary      { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.86); }
+@property --text-muted          { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.76); }
 @property --text-faint          { syntax: '<color>'; inherits: true; initial-value: rgba(168, 160, 148, 0.16); }
 @property --status-up           { syntax: '<color>'; inherits: true; initial-value: #4ade80; }
 @property --status-down         { syntax: '<color>'; inherits: true; initial-value: #ff4d6d; }
@@ -152,9 +152,12 @@
      a cream wash on dark. Old ink-100 was #d8d0c0 (bone-cream); now
      a darker quartz-grey that pairs with #050505 base. */
   --ink-100: #a8a094;
-  --ink-80:  rgba(168, 160, 148, 0.85);
-  --ink-60:  rgba(168, 160, 148, 0.55);
-  --ink-40:  rgba(168, 160, 148, 0.32);
+  --ink-80:  rgba(168, 160, 148, 0.93);
+  --ink-60:  rgba(168, 160, 148, 0.86);
+  --ink-40:  rgba(168, 160, 148, 0.76);
+  /* never a text: --ink-20 and --ink-10 are for lines, --mark is for what stands beside a text
+     without being one: a lamp that is off, an arrow, an icon, a crosshair */
+  --mark:    rgba(168, 160, 148, 0.32);
   --ink-20:  rgba(168, 160, 148, 0.16);
   --ink-10:  rgba(168, 160, 148, 0.08);
 
@@ -396,7 +399,7 @@ body::after {
 .dim { color: var(--ink-60); }
 .dim2 { color: var(--ink-40); }
 .kicker { font-family: var(--f-mono); font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-40); }
-.muted { color: var(--ink-20); }
+.muted { color: var(--ink-40); }
 .acc { color: var(--tk-accent); }
 .glow { text-shadow: var(--glow-2); }
 .glow-soft { text-shadow: var(--glow-1); }
@@ -541,7 +544,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 }
 .navitem:hover, .navitem[aria-expanded="true"] { color: var(--ui-accent-text); border-color: var(--line); }
 .navitem[aria-current] { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-.navitem .cnt { color: var(--ink-20); margin-left: 6px; letter-spacing: 0; }
+.navitem .cnt { color: var(--ink-40); margin-left: 6px; letter-spacing: 0; }
 /* D0235 morphing pill — the active marker slides instead of jumping. Width
    goes to 0 (see NavTop.tsx recomputePill) when its button is missing or
    `display: none`, so it never strands at a stale offset under a container
@@ -578,10 +581,10 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   transition: background var(--d-1) var(--e-standard), color var(--d-1) var(--e-standard);
 }
 .dd a:hover, .dd a:focus-visible, .dd a[aria-current="page"] { background: color-mix(in srgb, var(--ui-accent) 10%, transparent); color: var(--ui-accent-text); }
-.dd a small { margin-left: auto; font: 12px var(--f-mono); color: var(--ink-20); }
+.dd a small { margin-left: auto; font: 12px var(--f-mono); color: var(--ink-40); }
 .dd-foot {
   margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--ink-10);
-  font: 12px/1.5 var(--f-mono); color: var(--ink-20);
+  font: 12px/1.5 var(--f-mono); color: var(--ink-40);
   /* display:flex is new (was a single plain-text child) — added so the
      restored "⌘K to type instead" hint can sit at the end of the row via
      margin-left:auto on .dd-foot-kbd below. A flex row with one child (every
@@ -731,7 +734,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 
 .crumbs { display: flex; gap: 8px; align-items: center; font: 10.5px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-40); }
 .crumbs b { color: var(--tk-accent); text-shadow: var(--glow-1); font-weight: 500; }
-.crumbs s { text-decoration: none; color: var(--ink-20); }
+.crumbs s { text-decoration: none; color: var(--ink-40); }
 
 /* ── responsive layout utilities (v5.0.3) ─────────────────────────
    Desktop defaults; the @media(max-width:768px) block reshapes them.
@@ -1453,8 +1456,9 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
   transition: color var(--d-2) var(--e-standard);
 }
-.tabbar-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+.tabbar-item svg { width: 17px; height: 17px; color: var(--mark); stroke: currentColor; fill: none; stroke-width: 1.6; transition: inherit; }
 .tabbar-item[aria-current], .tabbar-item:active { color: var(--ui-accent-text); }
+.tabbar-item[aria-current] svg, .tabbar-item:active svg { color: inherit; }
 
 /* D1207 — container queries, not viewport media queries, drive the nav's
    own responsive story (both `navshell` instances share these rules). */
@@ -1893,14 +1897,14 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .cmdk-pal { display: flex; flex-direction: column; height: 100%; max-height: 70vh; }
 
 .cmdk-in { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--rule); flex: none; }
-.cmdk-search-ic { width: 15px; height: 15px; color: var(--ink-40); flex: none; }
+.cmdk-search-ic { width: 15px; height: 15px; color: var(--mark); flex: none; }
 .cmdk-in input {
   flex: 1; min-width: 0;
   background: none; border: 0; outline: 0;
   color: var(--ink-100);
   font-family: var(--f-mono); font-size: var(--fs-mono);
 }
-.cmdk-in input::placeholder { color: var(--ink-20); }
+.cmdk-in input::placeholder { color: var(--ink-40); }
 .cmdk-in kbd {
   flex: none;
   font-family: var(--f-mono); font-size: var(--fs-label);
@@ -1913,7 +1917,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .cmdk-grp {
   font-family: var(--f-mono); font-size: var(--fs-label);
   letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--ink-20);
+  color: var(--ink-40);
   padding: 9px 10px 5px;
 }
 .cmdk-row {
@@ -1932,7 +1936,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .cmdk-row .cmdk-pt {
   flex: none; margin-left: auto; max-width: 34%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--fs-label); color: var(--ink-20);
+  font-size: var(--fs-label); color: var(--ink-40);
 }
 .cmdk-row.is-sel .cmdk-pt { color: var(--ink-40); }
 /* on a phone the words of a looked-up block or id have the row to themselves */
@@ -1945,14 +1949,14 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .cmdk-foot {
   display: flex; gap: 14px; flex-wrap: wrap; flex: none;
   padding: 9px 14px; border-top: 1px solid var(--rule);
-  font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-20);
+  font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40);
 }
 .cmdk-foot b { color: var(--ink-40); font-weight: 400; }
 .cmdk-foot-count { margin-left: auto; }
 
 /* ── resource chip + status readout ───────────────────────────── */
 .v6-res { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 9px; border: 1px solid var(--ink-10); font: 11px/1.4 var(--f-mono); color: var(--ink-80); text-decoration: none; }
-.v6-res:hover { border-color: var(--ink-40); color: var(--ink-100); }
+.v6-res:hover { border-color: var(--mark); color: var(--ink-100); }
 .v6-status { display: inline-flex; align-items: center; gap: 6px; font: 10px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; }
 
 /* ── D0661 · stagger cascade on the two card grids ─────────────────────
@@ -2765,12 +2769,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .th-ours { margin: 11px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--rule); font-size: var(--fs-mono); color: var(--ink-60); }
 .th-ours b { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.14em; text-transform: uppercase; color: var(--hue); display: block; margin-bottom: 4px; font-weight: 700; }
 .th-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 13px 0 0; flex-wrap: wrap; }
-/* --ink-40, not the mockup's faintest step. `--ink-20` is 0.16 alpha over a
-   near-black ground and measures 1.24:1 here — effectively invisible, which on
-   a page whose whole claim is "every figure names its source" would undercut
-   the argument in the one line that carries it. --ink-40 matches .th-kicker
-   and the repo's own .dim2 role. The site-wide contrast of the ink ramp is a
-   PRE-EXISTING condition and is NOT changed here — see the release note. */
+/* the line that names each figure's source: --ink-40, as .th-kicker and .dim2 */
 .th-src { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-40); }
 .th-more { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--hue); white-space: nowrap; }
 
@@ -2816,7 +2815,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .th-ans-a b { color: var(--ac); font-weight: 500; }
 .th-answer-kicker { font-family: var(--f-serif); font-size: clamp(17px, 2vw, 23px); line-height: 1.35; color: var(--ink-100); margin: 26px 0 0; max-width: 60ch; text-wrap: balance; }
 .th-answer-kicker b { color: var(--th-xmr); font-weight: 400; font-style: italic; }
-.th-answer-note { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--ink-20); margin: 18px 0 0; text-transform: uppercase; }
+.th-answer-note { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--ink-40); margin: 18px 0 0; text-transform: uppercase; }
 
 /* The brief. V6Modal supplies the veil, the box, the portal, the focus trap,
    the scroll lock and the exit frame; `variant="thesis"` resizes the shared
@@ -2839,10 +2838,10 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .th-dd { background: var(--bg-1); padding: 9px 12px; margin: 0; font-size: var(--fs-mono); color: var(--ink-60); }
 .th-srcs { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
 .th-srcs li { display: flex; gap: 10px; align-items: baseline; font-size: var(--fs-mono); }
-.th-srcs-n { font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-20); min-width: 18px; flex: 0 0 auto; }
+.th-srcs-n { font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40); min-width: 18px; flex: 0 0 auto; }
 .th-srcs a { color: var(--hue); text-decoration: none; border-bottom: 1px solid color-mix(in oklab, var(--hue) 40%, transparent); }
 .th-srcs a:hover { border-bottom-color: var(--hue); }
-.th-srcs-d { font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-20); white-space: nowrap; margin-left: auto; }
+.th-srcs-d { font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40); white-space: nowrap; margin-left: auto; }
 .th-corr { margin: 24px 0 0; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg-2); padding: 14px 16px; }
 .th-corr-h { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-40); margin: 0 0 11px; }
 .th-corr-themes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 13px; padding: 0; list-style: none; }
@@ -2851,7 +2850,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.4; cursor: defaul
 .th-corr-list li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; font-size: var(--fs-mono); color: var(--ink-60); }
 .th-corr-n { font-family: var(--f-mono); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.1em; color: var(--cn); border: 1px solid var(--cn); border-radius: 2px; padding: 2px 6px; white-space: nowrap; background: color-mix(in oklab, var(--cn) 10%, transparent); }
 .th-corr-list b { color: var(--ink-100); font-weight: 500; }
-.th-corr-shared { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-20); }
+.th-corr-shared { font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-40); }
 .th-brief code { font-family: var(--f-mono); font-size: 0.94em; color: var(--ink-100); background: var(--bg-2); border: 1px solid var(--rule); border-radius: 2px; padding: 1px 5px; }
 .th-tag { display: inline-block; font-family: var(--f-mono); font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase; padding: 3px 7px; border-radius: 2px; border: 1px solid var(--hue); color: var(--hue); margin: 0 0 2px; }
 }

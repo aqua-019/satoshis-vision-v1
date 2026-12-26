@@ -110,13 +110,14 @@
      --surface-ground (rgb 26,25,34) by verify-contrast.mjs, not asserted by
      hand — v6.0.2's numbers were computed against the pre-lift oklch(0.13)
      ground and §6a moved it, so they had to be re-derived.
-       100 → 14.7:1 · 80 → 10.4:1 · 60 → 7.1:1 (body floor) · 40 decorative
+       100 → 14.7:1 · 80 → 10.4:1 · 60 → 7.2:1 (body floor) · 40 → 5.0:1 (labels)
      --ink-60 was #9C98B0, which measured 6.24:1 on the lifted ground — under
      the ≥7:1 body-text bar. Raised until it cleared it. */
   --ink-100: #ECEAF6;
   --ink-80:  #C9C6D8;
   --ink-60:  #A9A4BC;
-  --ink-40:  #716D86;
+  --ink-40:  #8B86A2;
+  --mark:    #716D86;
   --ink-20:  rgba(201, 198, 216, 0.16);
   --ink-10:  rgba(201, 198, 216, 0.08);
 
@@ -251,23 +252,16 @@
   --glow-v:      0 0 10px rgba(51, 255, 51, 0.45);
   --glow-v-soft: 0 0 8px rgba(51, 255, 51, 0.3);
 
-  /* ink ramp: pale phosphor green on near-black. Alpha steps mirror
-     classic's (0.85/0.55/0.32/0.16/0.08) rather than indigo's — indigo
-     had to RAISE its alphas to clear a 7:1 body-text floor on its much
-     lighter #201E29 ground; phosphor's ground is #0A130A, darker than
-     even classic's #0a0907, so classic's alphas clear the same bar with
-     margin to spare on this ramp. Not independently re-measured by this
-     pass — flagged for verify-contrast.mjs, which is outside this
-     brief's verify commands. */
+  /* ink ramp: pale phosphor green on near-black, 15.1 · 11.0 · 7.7 · 5.0 to 1 on this ground.
+     verify-contrast.mjs measures them, and every text of the site in them. */
   --ink-100: #C8F0C8;
   --ink-80:  rgba(200, 240, 200, 0.85);
-  /* --ink-60 is the BODY-TEXT FLOOR and carries the ≥7:1 bar, so it does not
-     get to inherit classic's 0.55 by symmetry — measured, it lands at 5.18:1
-     on this ground and fails. 0.661 is the exact minimum for 7:1; 0.70 (7.74:1)
-     is used instead so a later nudge to --surface-ground doesn't silently drop
-     it back under. verify-contrast.mjs measures this rather than trusting it. */
+  /* --ink-60 is the BODY-TEXT FLOOR and carries the ≥7:1 bar. 0.661 is the exact
+     minimum for it; 0.70 (7.74:1) is used so that a later nudge to --surface-ground
+     doesn't silently drop it back under. */
   --ink-60:  rgba(200, 240, 200, 0.70);
-  --ink-40:  rgba(200, 240, 200, 0.32);
+  --ink-40:  rgba(200, 240, 200, 0.54);
+  --mark:    rgba(200, 240, 200, 0.32);
   --ink-20:  rgba(200, 240, 200, 0.16);
   --ink-10:  rgba(200, 240, 200, 0.08);
 

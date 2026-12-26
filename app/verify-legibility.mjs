@@ -118,12 +118,10 @@ const SCALE = [
   ["--fs-hero", "clamp(36px, 3.3vw, 60px)"],
   ["--fs-h1", "clamp(28px, 2.4vw, 44px)"],
   ["--fs-h2", "clamp(21px, 1.7vw, 30px)"],
-  ["--fs-body", "clamp(14px, 1vw, 16.5px)"],
-  ["--fs-mono", "clamp(12.5px, 0.9vw, 14px)"],
-  // v6.0.10: floor raised 10.5 → 11. "Nothing below 11 ships" is now a
-  // site-wide rule, not just a chart rule, and --fs-label is the only
-  // token that was still under it.
-  ["--fs-label", "clamp(11px, 0.74vw, 12px)"],
+  ["--fs-body", "clamp(15px, 1.1vw, 17px)"],
+  ["--fs-mono", "clamp(13px, 0.95vw, 14.5px)"],
+  // 12 px is the smallest text of the site at every width (XMRIRISH-20261225-51); it was 11 on a wide screen
+  ["--fs-label", "clamp(12px, 0.86vw, 13px)"],
 ];
 
 /* THE SUBJECT OF "EXACTLY ONCE" IS THE BASE SCALE, NOT THE FILE — p4·02.
@@ -452,11 +450,11 @@ for (const [label, src, path] of [
 // Deliberately NOT appended to the SCALE array above: that loop asserts each
 // token is declared EXACTLY ONCE, and these two are declared twice on purpose —
 // once in :root and once in the ≤768px block, because §2.4 requires chart text
-// to scale UP on phones while prose scales down.
+// on a phone to be no smaller than on a wide screen, while prose scales down.
 {
   const CHART_TOKENS = [
     // [token, desktop, mobile]
-    ["--fs-chart-tick", "11px", "12px"],
+    ["--fs-chart-tick", "12px", "12px"],
     ["--fs-chart-label", "12px", "13px"],
   ];
   if (!legSrc) {
@@ -497,7 +495,7 @@ for (const [label, src, path] of [
       );
       const inMobile = mobile ? mobile.body.match(re) : null;
       assert(
-        `${name} steps UP to ${mobileVal} inside @media (max-width: 768px)`,
+        `${name} is ${mobileVal} inside @media (max-width: 768px)`,
         !!inMobile && inMobile[1].trim() === mobileVal,
         !mobile ? "no ≤768px block found"
           : !inMobile ? "not overridden on mobile — chart text would shrink with prose"

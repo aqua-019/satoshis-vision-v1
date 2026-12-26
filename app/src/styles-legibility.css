@@ -18,9 +18,9 @@
   --fs-hero:  clamp(36px, 3.3vw, 60px);
   --fs-h1:    clamp(28px, 2.4vw, 44px);
   --fs-h2:    clamp(21px, 1.7vw, 30px);
-  --fs-body:  clamp(14px, 1vw, 16.5px);
-  --fs-mono:  clamp(12.5px, 0.9vw, 14px);
-  --fs-label: clamp(11px, 0.74vw, 12px);
+  --fs-body:  clamp(15px, 1.1vw, 17px);
+  --fs-mono:  clamp(13px, 0.95vw, 14.5px);
+  --fs-label: clamp(12px, 0.86vw, 13px);
 }
 
 /* ── in-chart type · v6.0.10 ─────────────────────────────────────────
@@ -33,7 +33,7 @@
    file, which is also why the SCALE check in verify-legibility.mjs
    (exactly-once) cannot own these two. */
 :root {
-  --fs-chart-tick:  11px;   /* axis ticks, in-chart annotations */
+  --fs-chart-tick:  12px;   /* axis ticks, in-chart annotations */
   --fs-chart-label: 12px;   /* series labels, value pills, tooltips */
 }
 
