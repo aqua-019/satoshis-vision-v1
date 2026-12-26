@@ -20,10 +20,13 @@ const hue = (c: string) => ({ "--c": c }) as React.CSSProperties;
 /** So many outputs are one grain of the crowd. */
 const GRAIN = 10_000;
 
-/** What moves on this page: how large a ring is today, what comes after it, and when. All of it is from the daily check. */
+/**
+ * What moves on this page: how large a ring is today, what comes after it, and when. All of it is from the daily
+ * check, whose figures are short texts. Without a count at its beginning the ring has no number, and the page none of it.
+ */
 function useRing() {
   const fork = useStanding("fork"), figures = useStanding("protocols")?.find((p) => p.id === "fcmp")?.figures;
-  const [, ring] = /^(\d+) outputs$/.exec(figures?.find((f) => f.id === "ring")?.value ?? "") ?? [];
+  const [, ring] = /^(\d+)(?: outputs?\b.*)?$/.exec(figures?.find((f) => f.id === "ring")?.value ?? "") ?? [];
   return {
     ring: ring ? Number(ring) : null,
     all: figures?.find((f) => f.id === "set")?.note || null,
@@ -31,8 +34,7 @@ function useRing() {
     start: (fork && (fork.set ? fork.label : fork.label.charAt(0).toLowerCase() + fork.label.slice(1))) || "—",
   };
 }
-const inWords = (ring: number | null) => (ring === 16 ? "sixteen" : ring ?? "—");
-const first = (s: string | number) => (typeof s === "string" ? s[0].toUpperCase() + s.slice(1) : s);
+const inWords = (ring: number | null) => (ring === 16 ? "sixteen" : ring ? String(ring) : "many");
 
 /** How far back the trail is followed. The list says it in numbers, also where only the still stands. */
 function Steps({ ring }: { ring: number | null }) {
@@ -51,7 +53,7 @@ function Steps({ ring }: { ring: number | null }) {
         </div>
         <span className="chip model">Model</span>
         <p className="says" aria-live="polite" aria-atomic="true">
-          Every grain is a payment that could be the one before<span className="sr-only">: {lights(step)}, {back(step)}</span>
+          Every grain is a payment that could be the one before<span className="sr-only">: {ring ? `${lights(step)}, ` : null}{back(step)}</span>
         </p>
       </div>
     </>
@@ -64,14 +66,14 @@ function Src({ of }: { of: FactId }) {
 }
 const day = (of: FactId) => dmy(Date.parse(FACTS[of].day), true);
 
-/** The ring of one payment, and all outputs of the chain beside it. */
+/** The ring of one payment, and all outputs of the chain beside it. What has no figure is not drawn. */
 function Crowd({ ring, all }: { ring: number | null; all: string | null }) {
   const [, n, of] = /([\d.,]+) (million|billion)/.exec(all ?? "") ?? [];
   const grains = n ? Math.round((parseFloat(n.replace(/,/g, "")) * (of === "billion" ? 1e9 : 1e6)) / GRAIN) : 0;
   const few = useDrawing(ring, (c, w) => {
     c.scale(w / 250, w / 250);
     c.shadowColor = "#BFE9FF"; c.shadowBlur = 18;
-    for (let i = 0; i < (ring ?? 0); i++) { const a = (i / ring!) * 6.283; dotg(c, 125 + Math.cos(a) * 92, 125 + Math.sin(a) * 92, 8.5, "#EAF8FF"); }
+    for (let i = 0; i < ring!; i++) { const a = (i / ring!) * 6.283; dotg(c, 125 + Math.cos(a) * 92, 125 + Math.sin(a) * 92, 8.5, "#EAF8FF"); }
   });
   const many = useDrawing(grains, (c, w, h) => {
     const r = rng(16), k = Math.max(0.45, Math.min(1, w / 960));
@@ -84,19 +86,26 @@ function Crowd({ ring, all }: { ring: number | null; all: string | null }) {
     <section className="b">
       <div className="sh">
         <div>
-          <h2 className="t">{first(inWords(ring))} today, <em>all of them next</em></h2>
-          <p>Left, the ring of one payment as it is now. Right, the crowd that FCMP++ gives it.{grains ? ` Each grain on the right stands for ${nf(GRAIN)} outputs.` : null}</p>
+          <h2 className="t">{ring ? inWords(ring).replace(/^s/, "S") : "A ring"} today, <em>all of them next</em></h2>
+          <p>
+            {ring && grains ? "Left, the ring of one payment as it is now. Right, the crowd that FCMP++ gives it. " : null}
+            {grains ? `Each grain ${ring ? "on the right " : ""}stands for ${nf(GRAIN)} outputs.` : null}
+          </p>
         </div>
       </div>
       <div className="crowd">
-        <figure>
-          <div className="few"><div ref={few} role="img" aria-label={`${ring ?? "—"} lights in a ring`} /><b>{ring ?? "—"}</b></div>
-          <figcaption>today</figcaption>
-        </figure>
-        <figure>
-          <div ref={many} className="many" role="img" aria-label={`A crowd of ${grains ? nf(grains) : "—"} grains`} />
-          <figcaption>{all ? `${all} outputs` : "—"}</figcaption>
-        </figure>
+        {ring ? (
+          <figure>
+            <div className="few"><div ref={few} role="img" aria-label={`${ring} lights in a ring`} /><b>{ring}</b></div>
+            <figcaption>today</figcaption>
+          </figure>
+        ) : null}
+        {grains ? (
+          <figure>
+            <div ref={many} className="many" role="img" aria-label={`A crowd of ${nf(grains)} grains`} />
+            <figcaption>{/output/.test(all!) ? all : `${all} outputs`}</figcaption>
+          </figure>
+        ) : null}
       </div>
       <p className="src">From the daily check: <a href={R.FUTURE}>Updates</a></p>
     </section>
