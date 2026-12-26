@@ -274,23 +274,44 @@ jobs:
         if: always()
         run: node verify-feedcache.mjs
 
+  plan:
+    # How many shards there are: the five of ci-shards.mjs, and those that the
+    # gates of the pages in folders need (app/verify-p-<name>.mjs, by name).
+    name: shards
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Count the shards
+        id: shards
+        run: node scripts/ci-shards.mjs >> "$GITHUB_OUTPUT"
+
   verify_shard:
     # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 48
     # (46 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
-    # balanced from the measured time of each.
+    # balanced from the measured time of each, and the gates of the pages in
+    # folders in the shards after them.
     # Single source of truth: app/scripts/ci-shards.mjs, pinned by verify-shards.mjs
     # in verify:static so no gate or flag can be dropped silently.
     name: hardening shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    needs: build
-    # `needs: build` is SEQUENCING ONLY — each shard runs its own `npm ci`,
+    needs: [build, plan]
+    # `build` is SEQUENCING ONLY — each shard runs its own `npm ci`,
     # Playwright install, and `npm run build`, consuming no artifact from `build`.
     # `!cancelled()` lets correctness gates report even if a byte budget reds.
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

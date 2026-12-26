@@ -62,11 +62,13 @@ import { fileURLToPath } from 'node:url';
 import { launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const R = makeReporter('verify-site');
+if (!oldPage('/about/site', 'the whole gate: the clovers and that they can be dismissed, each promise with the mechanism that keeps it, the support without a number, the overview as the menu has it, 390 px, reduced motion', R)) process.exit(R.finish());
 
 const SITE = '/about/site';
 
