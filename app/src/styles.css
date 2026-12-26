@@ -2372,10 +2372,12 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
      so the real responsive system wins. */
   /* The blanket grid collapse excludes the responsive utility classes and any grid
      explicitly marked .keep-cols (wide tables that scroll horizontally instead). */
-  .main [style*="grid-template-columns"]:not(.kpi-grid):not(.col-2):not(.col-3):not(.ob-row):not(.keep-cols),
+  /* A page in a folder of src/v7 brings its own layout. Its sheet cannot undo an !important
+     from here, because for those the earlier layer wins, so the blanket rules leave it out. */
+  .main [style*="grid-template-columns"]:not(.kpi-grid):not(.col-2):not(.col-3):not(.ob-row):not(.keep-cols):where(:not(.v7 *)),
   .proto-body [style*="grid-template-columns"],
   .proto-panel [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
-  .main *, .proto-body * { min-width: 0 !important; }          /* let grid/flex children shrink */
+  .main :where(:not(.v7 *)), .proto-body * { min-width: 0 !important; }          /* let grid/flex children shrink */
   main.main { min-width: 0; }   /* complete the v5.0.2 `.main *{min-width:0}` — let the grid item itself shrink to the 1fr track (Monero page: 998 → 390) */
   /* re-assert min-width exemptions AFTER the blanket (equal specificity → later wins) */
   .table-scroll > *, .keep-cols { min-width: max-content !important; }   /* wide tables keep columns; user swipes */
@@ -2437,7 +2439,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .edu-cols { columns: 1; }                                                  /* quote cards single column */
   /* tighten boxes to reduce page height */
   .main { padding: 12px 14px; }
-  .card, [class*="panel"] { padding: 14px !important; }
+  .card:where(:not(.v7 *)), [class*="panel"]:where(:not(.v7 *)) { padding: 14px !important; }
   .panel-b { padding: 12px !important; }
 
   /* Panel headers are `justify-content: space-between` with a nowrap title on
@@ -2462,7 +2464,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .edu-head h2 { font-size: 24px !important; line-height: 1.18 !important; }
 
   /* belt-and-suspenders: never let one long word force the page wider than viewport */
-  .main, .main * { overflow-wrap: anywhere; }
+  .main, .main :where(:not(.v7 *)) { overflow-wrap: anywhere; }
 
   /* P3 — Home: drop the wide hero padding; the 1.4fr/1fr grid already stacks via
      the blanket collapse, this just lets the body copy wrap edge-to-edge. */

@@ -398,7 +398,7 @@ export function SitePage() {
             browser counting the requests that actually leave, this page among them.
           </Claim>
 
-          <Claim head="Even the fonts are local" mech="app/public/fonts — 12 files, no CDN">
+          <Claim head="Even the fonts are local" mech="app/public/fonts — 14 files, no CDN">
             Typefaces are served from this origin. No font network sees a request for a page you
             opened, because there is no font network in the loop.
           </Claim>

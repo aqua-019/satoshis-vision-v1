@@ -323,7 +323,7 @@ export function TermsPage() {
             is not coming.
           </li>
           <li>
-            <B>The fonts are local.</B> Twelve font files are served from this origin. No font
+            <B>The fonts are local.</B> Fourteen font files are served from this origin. No font
             network is told which page you opened.
           </li>
           <li>

@@ -68,7 +68,7 @@
 // Run against serve-dist (NOT vite preview — see verify-future.mjs header):
 //   npm run build && npm run wait-preview && node verify-terms.mjs
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChromium } from './verify-lib.mjs';
@@ -327,6 +327,11 @@ R.group('§3 · the true claims are present, and the four untrue ones cannot dri
   ]) {
     R.ok(PRE_TEXT.includes(needle), `3 · claims "${attr}" in language matching its published definition`);
   }
+
+  // Clause 4 says how many fonts there are. /about/site says so too, and verify-site counts them there.
+  const NUMBER = 'ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+  const fonts = readdirSync(join(__dirname, 'public/fonts')).filter((f) => f.endsWith('.woff2')).length, says = PRE_TEXT.match(/(\w+) font files are served from this origin/)?.[1] ?? 'nothing';
+  R.ok(NUMBER.indexOf(says.toLowerCase()) + 10 === fonts, `3 · the clause on fonts says ${says}, and there are ${fonts}`);
 
   /* THE ABSENCE HALF, and it is CLAIM-SHAPED rather than word-shaped.
      Four attributes worth +13 combined are not true of this site today. A
