@@ -4,13 +4,15 @@ import { camMat } from "@/stage/camera";
 import { phases as copy } from "@/updates/snapshot/updates.json?phases";
 import { Cards, Head, Links, Picture, Swipe } from "./below";
 import { Checked, css } from "./kit";
-import { CAM, road, type Kind } from "./road";
-import { capital, inWords, useFive, useForkAfter } from "./today";
+import { CAM, road, type Kind } from "./lib/road";
+import { capital, inWords, useFive, useForkAfter } from "./lib/today";
 import { Way, useStages } from "./way";
-import { phasesOf, useWhole, type Phase } from "./whole";
+import { phasesOf, useWhole, type Phase } from "./lib/whole";
 
-/** The words of the five pages, for a reader without a script. Only the server has them, and React leaves them alone in the browser. */
+/** The words of the five pages, for a reader without a script. Only the server has them. */
 const Whole = import.meta.env.SSR ? React.lazy(() => import("./nojs")) : () => null;
+/** Where a script runs they are one long text that nobody sees, and React leaves it alone. So it goes. */
+const drop = (e: HTMLElement | null) => { if (e) e.textContent = ""; };
 
 const COLOR = ["#7CF0B4", "#FFB070", "#C9B2FF", "rgba(245, 239, 230, .62)"], ORDER = ["first", "second", "third", "fourth", "fifth", "sixth"];
 
@@ -68,5 +70,5 @@ function Steps() {
 
 export default function Sections() {
   const five = useFive();
-  return <><section className="b"><Head title="One at" em="a time" /><Cards five={five} /><noscript><Whole five={five} /></noscript></section><Road /><Steps /></>;
+  return <><section className="b"><Head title="One at" em="a time" /><Cards five={five} /><noscript ref={drop}><Whole five={five} /></noscript></section><Road /><Steps /></>;
 }

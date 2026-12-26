@@ -7,7 +7,7 @@ import "./page.css";
 import * as React from "react";
 import { Pin, Stage } from "@/stage";
 import { Below, Dock, Kit, Said, States, simOf } from "../protocols/kit";
-import { lockOf, useFive } from "../protocols/today";
+import { lockOf, useFive } from "../protocols/lib/today";
 import { usePlay } from "./play";
 import { words } from "./words";
 

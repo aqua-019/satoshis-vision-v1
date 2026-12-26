@@ -3,7 +3,7 @@
  * what lacks its form is left out, and a page then stands with the words that do not change.
  */
 import * as React from "react";
-import type { Lock } from "../jamtis/lock";
+import type { Lock } from "../../jamtis/lock";
 import { useCheckedAt, useStanding } from "./standing";
 
 export type Id = "fcmp" | "seraphis" | "jamtis" | "carrot" | "cuprate";

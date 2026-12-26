@@ -1,6 +1,6 @@
 /** The levels of access as the door shows them. The picture and the card beside it both count from here. */
-import { sees, type Sees } from "../protocols/sees";
-import type { Tier } from "../protocols/today";
+import { sees, type Sees } from "../protocols/lib/sees";
+import type { Tier } from "../protocols/lib/today";
 
 /** Seconds for each level while all of them take turns, and the second of the still. */
 export const TURN = 6, STILL = 8;

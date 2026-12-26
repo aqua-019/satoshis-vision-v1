@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useElementActive } from "@/design/usePageActive";
 import { useReducedMotion } from "@/design/useReducedMotion";
-import { capital, type Part } from "../protocols/today";
+import { capital, type Part } from "../protocols/lib/today";
 import { LETTERS, spoken, start, turning, type At, type Lock } from "./lock";
 import type { Play } from "./play";
 import { characters } from "./words";

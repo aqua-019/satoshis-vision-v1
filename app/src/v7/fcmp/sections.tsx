@@ -5,8 +5,8 @@ import { Day, Head, Links, Others, Picture, Source, Swipe, Versus, type Cell } f
 import { Checked, css, pageOf } from "../protocols/kit";
 import { Pulse } from "../protocols/now";
 import { Way, useStages } from "../protocols/way";
-import { changeOf, useWhole } from "../protocols/whole";
-import { bytesIn, bytesOf, capital, dayOf, figure, inWords, manyIn, numberIn, withCommas, type Figure, type Five } from "../protocols/today";
+import { changeOf, useWhole } from "../protocols/lib/whole";
+import { bytesIn, bytesOf, capital, dayOf, figure, inWords, manyIn, numberIn, withCommas, type Figure, type Five } from "../protocols/lib/today";
 import { FACTS } from "./facts";
 import { ringOf } from "./words";
 import type { Bytes } from "./weigh";

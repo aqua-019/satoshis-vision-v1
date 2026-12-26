@@ -22,7 +22,7 @@ import seraphisSheet from "../seraphis/page.css?inline";
 import sheet from "./nojs.css?inline";
 import panes from "./panes.css?inline";
 import { IDS, NAME, States, type Words } from "./kit";
-import type { Five, Id } from "./today";
+import type { Five, Id } from "./lib/today";
 
 // a picture of figures stands only beside its still, and here nothing is drawn
 import.meta.glob("../{fcmp,jamtis,seraphis,carrot,cuprate}/stills/index.ts", { eager: true });

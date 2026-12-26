@@ -1,7 +1,7 @@
 /** What the page of all five says over its picture, and what ties each of them to the next fork. */
 import type { V3 } from "@/stage/types";
 import type { Words } from "./kit";
-import { capital, inWords, type Five, type Protocol } from "./today";
+import { capital, inWords, type Five, type Protocol } from "./lib/today";
 
 /** Those that a fork can bring. Seraphis was a plan, and Cuprate is a node. */
 const BRINGS = ["fcmp", "jamtis", "carrot"] as const;

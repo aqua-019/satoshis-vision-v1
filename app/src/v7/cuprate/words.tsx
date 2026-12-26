@@ -1,5 +1,5 @@
 /** What stands over the picture. The release is the fact of the day. */
-import { capital, figure, type Five } from "../protocols/today";
+import { capital, figure, type Five } from "../protocols/lib/today";
 import type { Words } from "../protocols/kit";
 import { FACTS } from "./facts";
 

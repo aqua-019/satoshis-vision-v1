@@ -1,5 +1,5 @@
 /** What stands over the picture: the plan, and what the facts say of its parts. */
-import { figure, type Five } from "../protocols/today";
+import { figure, type Five } from "../protocols/lib/today";
 import type { Words } from "../protocols/kit";
 
 /** The facts name what goes on from the plan. Whether Jamtis does is theirs to say, not the page's. */

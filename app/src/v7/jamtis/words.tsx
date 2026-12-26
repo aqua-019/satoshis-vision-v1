@@ -1,5 +1,5 @@
 /** What stands over the picture, and how the facts divide an address. */
-import { bytesIn, capital, figure, inWords, lockOf, numberIn, type Five, type Part, type Protocol } from "../protocols/today";
+import { bytesIn, capital, figure, inWords, lockOf, numberIn, type Five, type Part, type Protocol } from "../protocols/lib/today";
 import { daily, type Words } from "../protocols/kit";
 
 /** A sentence begins with a capital, but not with the letters that an address begins with. */

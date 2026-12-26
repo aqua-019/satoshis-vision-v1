@@ -6,8 +6,8 @@ import * as React from "react";
 import { Photo } from "@/stage";
 import { markOf, stillOf } from "@/stage/stills";
 import { HUE, IDS, NAME, css, pageOf, useDraws } from "./kit";
-import { dayOf, type Figure, type Five, type Id, type Tone } from "./today";
-import type { Decision } from "./whole";
+import { dayOf, type Figure, type Five, type Id, type Tone } from "./lib/today";
+import type { Decision } from "./lib/whole";
 import carrot from "./cards/carrot.webp";
 import cuprate from "./cards/cuprate.webp";
 import fcmp from "./cards/fcmp.webp";
@@ -68,7 +68,7 @@ export function Picture<D>({ data, ...of }: Omit<Parameters<typeof Photo<D>>[0],
   return data !== null && (draws || stillOf(of.id)?.data === mark) ? <Photo {...of} data={data} /> : null;
 }
 
-/** What is wider than a phone moves sideways there: by touch, and with the arrow keys once it can move at all. */
+/** What is wider than a phone moves sideways there: by touch, and with the arrow keys once it can move at all. `data-wide` tells verify-stage that its content may reach past the edge. */
 export function Swipe({ label, className, children }: { label: string; className: string; children: React.ReactNode }) {
   const ref = React.useRef<HTMLDivElement>(null), [moves, setMoves] = React.useState(false);
   React.useEffect(() => {
@@ -76,7 +76,7 @@ export function Swipe({ label, className, children }: { label: string; className
     eye.observe(el);
     return () => eye.disconnect();
   }, []);
-  return <div ref={ref} className={`swipe ${className}`} {...(moves ? { tabIndex: 0, role: "region", "aria-label": label } : null)}>{children}</div>;
+  return <div ref={ref} data-wide="" className={`swipe ${className}`} {...(moves ? { tabIndex: 0, role: "region", "aria-label": label } : null)}>{children}</div>;
 }
 
 const CARD: Record<Id, string> = { fcmp, seraphis, jamtis, carrot, cuprate };

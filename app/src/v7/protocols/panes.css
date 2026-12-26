@@ -4,7 +4,8 @@
 @layer page { @layer kit {
 .p-protocols-kit .panes { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; margin: 0; padding: 0; perspective: 1600px; }
 .p-protocols-kit .scr { position: relative; border-radius: 18px; padding: 18px 16px 16px; margin-bottom: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--hue) calc(4% + var(--k) * 20%), #0C0C0E), #0A0A0C); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) calc(18% + var(--k) * 52%), transparent), 0 26px 70px color-mix(in srgb, var(--hue) calc(var(--k) * 24%), transparent); transform: rotateY(calc(9deg - var(--k) * 9deg)); }
-.p-protocols-kit .bal .m { color: var(--low); }
+/* half a pixel more, because the screens stand aslant and that takes from the letters */
+.p-protocols-kit .bal .m { font-size: 12.5px; color: var(--mut); }
 .p-protocols-kit .bal b { display: block; font: 500 24px/1.2 var(--sans); margin-top: 3px; min-height: 29px; }
 .p-protocols-kit .scr ul { list-style: none; margin: 16px 0 0; padding: 0; }
 .p-protocols-kit .scr li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 39px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--mut); }

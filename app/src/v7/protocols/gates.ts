@@ -4,7 +4,7 @@
  */
 import { mix3, mul, noise3, rng } from "@/stage/geo";
 import type { Geo, Scene, V3 } from "@/stage/types";
-import { CAM, big, road, type Kind } from "./road";
+import { CAM, big, road, type Kind } from "./lib/road";
 
 export interface Gates { readonly gates: readonly Kind[] }
 

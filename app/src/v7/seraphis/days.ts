@@ -4,7 +4,7 @@
  */
 import { mul, rng } from "@/stage/geo";
 import type { Geo, Scene, V3 } from "@/stage/types";
-import { CAM, STEMS, ribbon, type Days } from "./ribbon";
+import { CAM, STEMS, ribbon, type Days } from "./lib/ribbon";
 
 const glsl = `void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inout float size,inout float dof){ if(kind<.5)c*=.55+.75*fract(seed*91.7); else if(kind<1.5)c*=.9; else {p.y+=sin(p.x*.01+seed*40.)*6.;c*=.5+.6*fract(seed*7.7);} }`;
 

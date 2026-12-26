@@ -8,7 +8,7 @@ import { useNavigationType } from "react-router-dom";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { quiet } from "@/stage/host";
 import { R } from "../../../scripts/routes.mjs";
-import { dayAndTime, type Id, type Protocol } from "./today";
+import { dayAndTime, type Id, type Protocol } from "./lib/today";
 
 export const NAME: Record<Id, string> = { fcmp: "FCMP++", seraphis: "Seraphis", jamtis: "Jamtis", carrot: "Carrot", cuprate: "Cuprate" };
 export const HUE: Record<Id, string> = { fcmp: "#B99BFF", seraphis: "#FF9A5A", jamtis: "#7CF0B4", carrot: "#6FD8FF", cuprate: "#F0B27A" };

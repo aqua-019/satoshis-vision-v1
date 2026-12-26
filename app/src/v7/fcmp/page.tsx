@@ -7,12 +7,14 @@ import "./page.css";
 import * as React from "react";
 import { Pin, Stage, useStage } from "@/stage";
 import { Below, Dock, Kit, Said, Seg, States, simOf } from "../protocols/kit";
-import { figure, useFive } from "../protocols/today";
+import { figure, useFive } from "../protocols/lib/today";
 import { DOTS, ringOf, words } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
 const Sections = React.lazy(() => import("./sections"));
+/** Part of the page and not of the sections: a plain module that comes after its page is taken for a scene. */
+export { FACTS } from "./facts";
 const SHOWS = ["both", "today", "after"];
 
 export default function Fcmp() {

@@ -5,9 +5,9 @@ import { markOf, stillOf } from "@/stage/stills";
 import { Day, Figures, Head, Others, Picture, Source, Swipe } from "../protocols/below";
 import { HUE, NAME, css, pageOf, useDraws } from "../protocols/kit";
 import { Now } from "../protocols/now";
-import { dayOf, figure, numberIn, withCommas, type Five } from "../protocols/today";
+import { dayOf, figure, numberIn, withCommas, type Five } from "../protocols/lib/today";
 import { FACTS } from "./facts";
-import { CAM, MOST, STEMS, ribbon, type Days } from "./ribbon";
+import { CAM, MOST, STEMS, ribbon, type Days } from "./lib/ribbon";
 import { goesOn } from "./words";
 
 function Parts({ five }: { five: Five }) {

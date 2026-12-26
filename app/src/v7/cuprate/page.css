@@ -2,8 +2,8 @@
 
 @layer page {
 .p-cuprate { --hue: #F0B27A; --hue2: #FFE0C2; }
-.p-cuprate h1.t { margin-top: 24px; max-width: 11ch; }
-.p-cuprate .lede { margin-top: 18px; max-width: 30ch; }
+.p-cuprate h1.t { margin-top: 24px; max-width: 6.27em; }
+.p-cuprate .lede { margin-top: 18px; max-width: 19.9em; }
 .p-cuprate [data-pin="steel"] { right: 28px; top: 56px; --pin: #EDE3D2; }
 .p-cuprate [data-pin="copper"] { left: 28px; bottom: 104px; width: 226px; }
 .p-cuprate [data-pin="verdict"] { right: 28px; bottom: 104px; --pin: #7CF0B4; }

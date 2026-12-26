@@ -2,8 +2,10 @@
 
 @layer page {
 .p-carrot { --hue: #6FD8FF; --hue2: #C4F0FF; }
-.p-carrot h1.t { margin-top: 24px; max-width: 9ch; }
-.p-carrot .lede { margin-top: 18px; max-width: 32ch; }
+.p-carrot h1.t { margin-top: 24px; max-width: 5.7em; }
+/* the same two lines in every font, so that they stay where they are when the italic comes */
+.p-carrot h1.t em { display: block; }
+.p-carrot .lede { margin-top: 18px; max-width: 21.2em; }
 .p-carrot [data-pin="key"] { left: 28px; bottom: 104px; width: 268px; }
 .p-carrot .pin .no { color: var(--low); }
 /* where the picture stands still it shows one key, and the line does not lead from another one to it */

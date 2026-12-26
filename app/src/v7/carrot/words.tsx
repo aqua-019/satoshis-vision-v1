@@ -1,5 +1,5 @@
 /** What stands over the picture: how many keys there are, and what the one can do that is shown. */
-import { inWords, type Five } from "../protocols/today";
+import { inWords, type Five } from "../protocols/lib/today";
 import type { Words } from "../protocols/kit";
 import { STILL, levelAt } from "./level";
 

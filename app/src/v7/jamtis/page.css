@@ -2,8 +2,8 @@
 
 @layer page {
 .p-jamtis { --hue: #7CF0B4; --hue2: #C9FFE2; }
-.p-jamtis h1.t { margin-top: 24px; max-width: 13ch; }
-.p-jamtis .lede { margin-top: 18px; max-width: 40ch; }
+.p-jamtis h1.t { margin-top: 24px; max-width: 7.41em; }
+.p-jamtis .lede { margin-top: 18px; max-width: 26.5em; }
 .p-jamtis [data-pin="rest"] { right: 28px; top: 40px; }
 .p-jamtis [data-pin="head"] { left: 28px; bottom: 96px; width: 226px; --pin: #F5DFBE; }
 .p-jamtis [data-pin="check"] { left: 44%; bottom: 96px; }

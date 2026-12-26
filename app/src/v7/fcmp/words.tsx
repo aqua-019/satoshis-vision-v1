@@ -1,5 +1,5 @@
 /** What stands over the picture, with the figures of the day. */
-import { figure, capital, manyIn, numberIn, withCommas, type Five } from "../protocols/today";
+import { figure, capital, manyIn, numberIn, withCommas, type Five } from "../protocols/lib/today";
 import { daily, type Words } from "../protocols/kit";
 
 /** How many outputs a spend hides among today. */

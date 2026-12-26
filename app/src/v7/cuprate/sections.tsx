@@ -5,7 +5,7 @@ import { hasData } from "@/data/feed-status";
 import { Day, Figures, Head, Links, Others, Picture, Source, Versus, type Cell } from "../protocols/below";
 import { useDraws } from "../protocols/kit";
 import { Now } from "../protocols/now";
-import { figure, withCommas, type Five } from "../protocols/today";
+import { figure, withCommas, type Five } from "../protocols/lib/today";
 import { useStages } from "../protocols/way";
 import type { Dial } from "./dial";
 import { FACTS } from "./facts";

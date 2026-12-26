@@ -11,9 +11,12 @@
 //   §6 the controls      by key, by touch, read out, and with reduced motion
 //   §7 the scenes        six chunks, no page loads another one's scene, and a scene follows its figures
 //   §8 type and width    12 px, one title, nothing wider than a phone
+//   §9 the way           one page after the other, back and forward again, and a pulse that comes late moves nothing
 //
 // Every answer comes from here, so the gate needs no network. Run against serve-dist, not `vite preview`:
 //   npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-p-protocols.mjs [id …]
+//
+// ci-seconds: 140
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -94,8 +97,30 @@ const PAGES = {
     photos: { fweigh: (f) => [fig(f, 'fcmp', 'size'), fig(f, 'fcmp', 'proof'), fig(f, 'fcmp', 'size-next')].map((x) => Math.round(number(x.value) * 1000).toLocaleString('en-US')) },
     // of kind 3 is the ring: a light of 1,501 dots for each output that a spend hides among today, and a line of 1,500 through them
     scene: { data: (f) => ({ ring: number(fig(f, 'fcmp', 'ring').value), dots: 150_000 }), kind: 3, count: (f) => number(fig(f, 'fcmp', 'ring').value) * 1501 + 1500 },
+    also: reviewed,
   },
 };
+/** The review of FCMP++: who, when, what it looked at and what it found, and no word that makes more of it. */
+async function reviewed() {
+  const { review: r } = FIXED.fcmp, live = structuredClone(OTHER);
+  of(live, 'fcmp').tone = 'done';
+  for (const [what, facts] of [['is not on mainnet', null], ['is live', live]]) {
+    const { page, close } = await open('fcmp', { facts });
+    if (facts) await page.waitForFunction((s) => __words().includes(s), minute(facts.checkedAt));
+    await down(page);
+    const it = await page.evaluate(() => { const card = document.querySelector('.v7 [data-fact="review"]'), flat = (e) => e?.textContent.replace(/\s+/g, ' ') ?? ''; return { card: flat(card), around: flat(card?.closest('section')), all: __words() }; });
+    const miss = lacking(it.card, [`Trail of Bits, ${day(r.day)}`, `${cap(WORDS[r.findings])} findings, all of them informational.`, `${cap(WORDS[r.resolved])} were resolved, the last one in part.`, 'covered the cryptography code, the first phase of the integration.']);
+    const much = it.all.split(/(?<=[.!?])\s+/).filter((s) => /findings (?:are|were) fixed|all (?:issues|findings) (?:are|were )?resolved|passed the (?:audit|review)|no findings|(?:audited|reviewed) (?:network|protocol)|\b(?:is|are|proven) (?:safe|secure)\b/i.test(s));
+    const not = 'Each review covers one part, at one moment. None of them is a review of a running network', said = it.around.includes(`${not}${facts ? '' : ': FCMP++ is not on mainnet'}.`);
+    R.ok(!miss.length && !much.length && said, `fcmp: while it ${what}, the review has who, when, what and how many findings, the page says what no review covers, and claims nothing beyond${few([...miss, ...much, ...(said ? [] : [it.around.slice(0, 160)])])}`);
+    // a card of what the picture has just left is fainter, but its words can still be read
+    if (!facts) {
+      const faint = await page.evaluate(() => { const e = document.querySelector('.v7 .pin'); e.setAttribute('data-off', ''); return +getComputedStyle(e).opacity; });
+      R.ok(faint >= 0.5 && faint < 1, `fcmp: the card of what the picture has left keeps half its strength (${faint})`);
+    }
+    await close();
+  }
+}
 const ABOUT_JAMTIS = ['jamtis-instead-of-carrot', 'key-images-get-their-own-tag', 'address-tags-use-aes-192', 'self-payment-check', 'accounts-and-uuid-address-indices'];
 /** How the example address is divided: where its checksum stands, how many characters are compared, and how many there are. */
 const lock = (f) => { const [head, check, rest] = of(f, 'jamtis').parts.map((p) => p.length); return { from: head, to: head + check, shown: number(fig(f, 'jamtis', 'prefix').value), all: head + check + rest }; };
@@ -405,21 +430,24 @@ async function overview() {
     R.ok(same(got, keys) && earlier === old, `protocols: ${calm ? 'where nothing is drawn' : 'in motion'}, with ${facts ? 'other facts' : 'those of the build'}, the key has ${keys.length ? keys.join(' and ') : 'no line'}${old ? ', and the picture is said to be of an earlier day' : ''}${few(same(got, keys) ? [] : got)}`);
     await close();
   }
-  // each name stands at what it names: in the static page, on the still, and in the moving picture, which has the still's cut at 1,440 px
+  // each name stands at what it names, in the static page, on the still and in the moving picture, and never over the title or the dock
   for (const width of [390, 1440, 1760]) {
-    const where = (page) => page.evaluate(() => [...document.querySelectorAll('.v7 .names > *')].map((e) => { const r = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [e.dataset.name, Math.round(r.left - s.left), Math.round(r.top - s.top), r.right <= s.right + 1 && r.bottom <= s.bottom + 1]; }));
-    const bare = await open('protocols', { width, script: false }), still = await open('protocols', { width }), a = await where(bare.page);
-    await still.page.waitForFunction(() => innerWidth < 901 || document.querySelector('.v7 .names > *').style.transform, null, { timeout: 8000 }).catch(() => {});
-    const b = await where(still.page), off = a.filter(([, x, y, is], i) => !is || !b[i][3] || Math.hypot(x - b[i][1], y - b[i][2]) > 3);
-    if (width === 1440) {
-      const live = await open('protocols', { calm: false });
-      await live.page.waitForSelector('.v7 .live canvas.on', { timeout: 30_000 }).catch(() => {});
-      const c = await where(live.page);
-      off.push(...a.filter(([, x, y], i) => !c[i][3] || Math.hypot(x - c[i][1], y - c[i][2]) > 40));
-      await live.close();
+    const where = (page) => page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), words = [...document.querySelectorAll('.v7 .stage h1, .v7 .stage .lede, .v7 .dock > *')].map(box);
+      return [...document.querySelectorAll('.v7 .names > *')].map((e) => {
+        const r = box(e), s = box(e.closest('.stage')), clear = words.every((w) => w.left >= r.right || w.right <= r.left || w.top >= r.bottom || w.bottom <= r.top);
+        return [e.dataset.name, Math.round(r.left - s.left), Math.round(r.top - s.top), clear && r.right <= s.right + 1 && r.bottom <= s.bottom + 1];
+      });
+    });
+    const at = [];
+    for (const how of [{ script: false }, {}, ...(width > 900 ? [{ calm: false }] : [])]) {
+      const { page, close } = await open('protocols', { width, ...how });
+      if (how.calm === false) await page.waitForSelector('.v7 .live canvas.on', { timeout: 30_000 }).catch(() => {});
+      at.push(await where(page));
+      await close();
     }
-    R.ok(a.length === 6 && !off.length, `protocols at ${width}: the six names stand in the picture where the script puts them, also without one${few(off)}`);
-    await bare.close(); await still.close();
+    const off = at.flatMap((names, k) => names.filter(([, x, y, clear], i) => !clear || Math.hypot(x - at[0][i][1], y - at[0][i][2]) > [0, 3, 40][k]).map((n) => `${['static', 'still', 'moving'][k]} ${n}`));
+    R.ok(at[0].length === 6 && !off.length, `protocols at ${width}: the six names stand in the picture where the script puts them, also without one, and over no other words${few(off)}`);
   }
   // the longest words that the facts may have, and the most gates
   {
@@ -484,8 +512,8 @@ async function overview() {
       await row.locator('summary').focus();
       await bare.keyboard.press('Enter');
       const there = new Set(lines(await row.evaluate((e) => e.innerText))), own = await open(id, { width });
-      // what a press does needs a script, and the other four stand on this page anyway
-      const want = lines(await own.page.evaluate(() => { for (const e of document.querySelectorAll('.v7 button, .v7 .btn, .v7 section:last-of-type:has(.oth)')) e.remove(); return document.querySelector('.v7').innerText; }));
+      // what a press does needs a script, and the other four stand on this page anyway. A headline is one line, however it breaks
+      const want = lines(await own.page.evaluate(() => { for (const e of document.querySelectorAll('.v7 button, .v7 .btn, .v7 section:last-of-type:has(.oth)')) e.remove(); for (const e of document.querySelectorAll('.v7 h1 em')) e.style.display = 'inline'; return document.querySelector('.v7').innerText; }));
       n += want.length;
       lost.push(...want.filter((l) => !there.has(l) && !l.startsWith('Tap any character')).map((l) => `${id}: ${l}`));
       if (await row.locator('summary').getAttribute('aria-label') !== NAMES[id] || want.length < 40) lost.push(`${id} has ${want.length} lines`);
@@ -517,11 +545,11 @@ async function open(id, { facts = null, whole = facts, pulse = null, chain = () 
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) wrong.push(m.text()); });
   page.on('request', (r) => { if (r.url().includes('/assets/')) files.push(r.url().split('/').pop()); });
-  await ctx.route('**/api/**', (route) => {
+  await ctx.route('**/api/**', async (route) => {
     const u = new URL(route.request().url()), src = u.pathname === '/api/feeds' ? u.searchParams.get('src') : '', part = u.searchParams.get('part');
     asked.push(u.pathname + u.search);
-    const body = src === 'ghrepo' && pulse ? pulse(u.searchParams.get('repo')) : chain(u.pathname, u.searchParams) ?? (src !== 'upgrade' ? null : part ? facts && answer(facts, part) : whole && answer(whole));
-    return route.fulfill(body ? { json: body } : { status: 503, json: { error: 'silent' } });
+    const body = src === 'ghrepo' && pulse ? await pulse(u.searchParams.get('repo')) : chain(u.pathname, u.searchParams) ?? (src !== 'upgrade' ? null : part ? facts && answer(facts, part) : whole && answer(whole));
+    await route.fulfill(body ? { json: body } : { status: 503, json: { error: 'silent' } }).catch(() => {}); // the page may be gone by then
   });
   await page.goto(BASE + path, { waitUntil: 'load' });
   await page.waitForSelector(`.p-${script ? id : 'protocols'} section.b`);
@@ -747,6 +775,58 @@ for (const id of IDS) for (const width of [390, 1440, 1760]) {
     return { small, wide };
   });
   R.ok(!it.small.length && !it.wide.length, `${id} at ${width}: no text under 12 px, none wider than the window or cut off${few([...it.small, ...it.wide])}`);
+  await close();
+}
+
+/* ── §9 the way ────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+if (!only.length) {
+  R.group('§9 the way through all six');
+  for (const width of [390, 1440]) {
+    let come = () => {};
+    const held = new Promise((r) => { come = r; }), bad = [], left = [], way = ['protocols', ...Object.keys(NAMES)];
+    const { page, wrong, close } = await open(way[0], { width, pulse: async (repo) => { await held; return PULSE(repo); } });
+    // the site hears where a page stands that nobody has scrolled yet
+    await page.evaluate(() => document.addEventListener('scroll', (e) => { if (!e.isTrusted) window.__heard = document.querySelector('h1').textContent; }, true));
+    const at = () => page.evaluate(() => ({ y: Math.round(document.querySelector('#main').scrollTop || scrollY), title: document.querySelector('h1').textContent, focus: document.activeElement.id }));
+    const here = (id, y) => page.waitForFunction(([c, n]) => document.querySelector(`${c} section.b`) && Math.abs((document.querySelector('#main').scrollTop || scrollY) - n) < 3, [`.p-${id}`, y], { timeout: 6000 }).then(() => true, () => false);
+    // on by the cards, from far down on each page to the top of the next one
+    for (const id of way.slice(1)) {
+      const card = page.locator(`.v7 section.b a[href$="?p=${id}"]`).last();
+      await card.scrollIntoViewIfNeeded();
+      left.push((await at()).y);
+      await card.click();
+      const came = await here(id, 0), is = await at();
+      if (!came || is.focus !== 'main' || left.at(-1) < 200) bad.push(`${id} begins at ${is.y}, with the focus on ${is.focus || 'nothing'}, after ${left.at(-1)}`);
+    }
+    left.push(0);
+    await page.waitForFunction(() => window.__heard === document.querySelector('h1').textContent, null, { timeout: 6000 }).catch(() => bad.push('the last page is not heard of'));
+    // back to where each was left. On the first of them the answers of GitHub come only then
+    for (let i = way.length - 2; i >= 0; i--) {
+      await page.goBack();
+      if (!await here(way[i], left[i])) bad.push(`back to ${way[i]}: ${(await at()).y}, left at ${left[i]}`);
+      if (i === way.length - 2) {
+        const none = await page.locator('.v7 .pulse dd').allTextContents();
+        come();
+        const came = await page.waitForFunction(() => document.querySelector('.v7 .pulse')?.textContent.includes('4,242'), null, { timeout: 6000 }).then(() => true, () => false);
+        if (none[1] !== '—' || !came || !await here(way[i], left[i])) bad.push(`with the pulse, ${way[i]} is at ${(await at()).y}, left at ${left[i]}`);
+      }
+    }
+    for (let i = 1; i < way.length; i++) {
+      await page.goForward();
+      if (!await here(way[i], left[i])) bad.push(`forward to ${way[i]}: ${(await at()).y}, left at ${left[i]}`);
+    }
+    R.ok(!bad.length && !wrong.length, `at ${width}: each of the five begins at its top, and back and forward lead to where it was left (${left.join(', ')}), also when the pulse comes late${few([...bad, ...wrong])}`);
+    await close();
+  }
+  const { page, asked, close } = await open('fcmp', { pulse: PULSE });
+  let came = 0;
+  for (const id of [...Object.keys(NAMES), ...Object.keys(NAMES)]) {
+    await page.goto(BASE + address(id), { waitUntil: 'load' });
+    came += await page.waitForFunction(() => document.querySelector('.v7 .pulse')?.textContent.includes('4,242'), null, { timeout: 6000 }).then(() => 1, () => 0);
+  }
+  const repos = asked.filter((a) => a.includes('src=ghrepo'));
+  R.ok(came === 10 && repos.length === 5 && new Set(repos).size === 5, `each of the five repositories is asked for once, and a second visit within a day finds its answer (${came} answers, ${repos.length} asked)`);
   await close();
 }
 

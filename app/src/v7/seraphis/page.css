@@ -2,8 +2,8 @@
 
 @layer page {
 .p-seraphis { --hue: #FF9A5A; --hue2: #FFD6B8; }
-.p-seraphis h1.t { margin-top: 24px; max-width: 8ch; }
-.p-seraphis .lede { margin-top: 18px; max-width: 31ch; }
+.p-seraphis h1.t { margin-top: 24px; max-width: 4.56em; }
+.p-seraphis .lede { margin-top: 18px; max-width: 20.55em; }
 .p-seraphis [data-pin="fcmp"] { right: 28px; top: 372px; --pin: #B99BFF; }
 .p-seraphis [data-pin="rest"] { right: 28px; bottom: 104px; }
 .p-seraphis [data-pin="jamtis"] { left: 28px; bottom: 104px; width: 236px; --pin: #7CF0B4; }

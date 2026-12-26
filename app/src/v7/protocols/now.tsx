@@ -2,7 +2,7 @@
 import { agoStr, isStale, useRepoPulse } from "@/data/useCachedFeed";
 import { Links } from "./below";
 import { Checked } from "./kit";
-import { withCommas, type Five, type Id } from "./today";
+import { withCommas, type Five, type Id } from "./lib/today";
 
 /** Where each of them is worked on. */
 const REPO: Record<Id, string> = {

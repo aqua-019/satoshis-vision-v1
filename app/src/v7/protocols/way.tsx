@@ -3,8 +3,8 @@ import * as React from "react";
 import { stages } from "@/updates/snapshot/updates.json?stages";
 import { Links } from "./below";
 import { css } from "./kit";
-import { useForkAfter } from "./today";
-import { stagesOf, useWhole, type Step } from "./whole";
+import { useForkAfter } from "./lib/today";
+import { stagesOf, useWhole, type Step } from "./lib/whole";
 
 /** The ref goes on the section that shows them. */
 export const useStages = () => useWhole("stages", stages, stagesOf);

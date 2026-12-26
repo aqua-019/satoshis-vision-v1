@@ -3,8 +3,8 @@ import "./panes.css";
 import * as React from "react";
 import { Head, Links, Swipe } from "./below";
 import { css } from "./kit";
-import { sees, type Sees } from "./sees";
-import { capital, figure, inWords, type Protocol } from "./today";
+import { sees, type Sees } from "./lib/sees";
+import { capital, figure, inWords, type Protocol } from "./lib/today";
 
 const Hid = () => <i className="hid" />;
 const Row = ({ what, how, kind = "" }: { what: React.ReactNode; how: React.ReactNode; kind?: string }) => <li className={kind}><span>{what}</span><b>{how}</b></li>;

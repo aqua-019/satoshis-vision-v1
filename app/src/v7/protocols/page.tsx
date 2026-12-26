@@ -11,7 +11,7 @@ import { stillOf } from "@/stage/stills";
 import type { Place, View } from "@/stage/types";
 import { R } from "../../../scripts/routes.mjs";
 import { Below, Checked, HUE, IDS, Kit, NAME, css, pageOf, useDraws } from "./kit";
-import { lockOf, useFive, useFork, type Id } from "./today";
+import { lockOf, useFive, useFork, type Id } from "./lib/today";
 import { tiesOf, words } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -38,11 +38,12 @@ export default function Protocols() {
   // where nothing is drawn the still stays, and its lines are those of the day on which it was taken
   const older = !draws && String(stillOf("protocols")?.wide.places?.ties ?? ties) !== String(ties);
 
-  /** Each name goes with what it names, and stays in the picture. */
+  /** Each name goes with what it names, stays in the picture, and over the dock. On the still they stand by the stylesheet. */
   const follow = (v: View, place: Place) => {
-    for (const el of names.current!.children as HTMLCollectionOf<HTMLElement>) {
-      const p = place(el.dataset.name!), at = p && v.project(p), x = at && Math.min(at[0], v.w - el.offsetWidth - 16);
-      el.style.transform = at ? `translate(${(x! - el.offsetLeft).toFixed(1)}px, ${(at[1] - el.offsetTop).toFixed(1)}px)` : "";
+    const all = names.current!, foot = (all.nextElementSibling as HTMLElement).offsetTop - 8;
+    for (const el of all.children as HTMLCollectionOf<HTMLElement>) {
+      const p = v.moving ? place(el.dataset.name!) : null, at = p && v.project(p);
+      el.style.transform = at ? `translate(${(Math.min(at[0], v.w - el.offsetWidth - 16) - el.offsetLeft).toFixed(1)}px, ${(Math.min(at[1], foot - el.offsetHeight) - el.offsetTop).toFixed(1)}px)` : "";
     }
   };
   return (

@@ -4,8 +4,8 @@ import { decisions } from "@/updates/snapshot/updates.json?decisions";
 import { Day, Figures, Head, Links, Others, Picture, Source, Versus, type Cell } from "../protocols/below";
 import { Now } from "../protocols/now";
 import { Levels } from "../protocols/panes";
-import { decisionsOf, useWhole } from "../protocols/whole";
-import { figure, withCommas, type Five } from "../protocols/today";
+import { decisionsOf, useWhole } from "../protocols/lib/whole";
+import { figure, withCommas, type Five } from "../protocols/lib/today";
 import { FACTS } from "./facts";
 
 const WHICH = decisionsOf(["jamtis-instead-of-carrot"]);
