@@ -94,7 +94,7 @@
 .p-network .mk i { width: 14px; height: 14px; }
 
 .p-network .levels { list-style: none; margin: 0; padding: 4px 0 0 .93%; display: grid; grid-template-columns: repeat(4, 24.651%); }
-.p-network .levels li { display: grid; gap: 7px; padding-top: 8px; align-content: start; font: 500 12px/1.2 var(--mono); white-space: nowrap; }
+.p-network .levels li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 8px 2px 0 0; align-content: start; font: 500 12px/1.2 var(--mono); }
 .p-network .levels b { font: 500 17px/1 var(--sans); }
 .p-network .levels span { color: var(--mut); }
 .p-network .levels .low { color: var(--low); }

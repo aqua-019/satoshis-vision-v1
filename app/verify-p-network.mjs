@@ -202,7 +202,7 @@ function say(w) {
     room: `Up to ${net ? limit(net.block_weight_median) : D} a miner ${Math.round(hours) === 1 ? '' : `${last ? Math.round(hours) : D} hours,`} ${w.old ? `${w.old} UTC` : ''}`,
     lines: [`the most a block could be today, ${net ? limit(net.block_weight_limit) : D}`, `free up to here, ${net ? limit(net.block_weight_median) : D}`],
     'who found': `${named.length > 1 ? named.length : ''} ${w.old ? `${w.old} UTC` : ''}`,
-    pools: shares.map((p) => [p.pool?.name ?? 'Not known', p.n, ['proven', 'claimed'].filter((m) => p[m]).map((m) => `${p[m]} ${m}`).join(', ')].join(' ').trim()),
+    pools: shares.map((p) => [p.pool?.name ?? 'Not known', p.n, ['proven', 'claimed'].filter((m) => p[m]).map((m) => (p[m] < p.n ? `${p[m]} ${m}` : m)).join(', ')].join(' ').trim()),
     work: `It was ${years ? `${words(years[0][1])} on ${date(years[0][0], true)} and` : `${D} and`} stands at ${last ? words(last.d) : years ? words(years.at(-1)[1]) : D} ${last || years ? '' : 'today'}`,
     cost: [xmr !== null && usd !== null ? cents(xmr * usd) : D],
     'what it costs': `A payment of ${each ? N(each) : D} bytes, ${fees.length ? some(fees.length, 'block') : ''}, ${ntx && grainOf(paid) > 10 ? `${grainOf(paid)} payments` : ''}. ${xmr === null ? D : xmr >= 0.001 ? xmr.toFixed(4) : xmr.toFixed(7)} XMR, at ${usd === null ? D : `$${dollars(usd)}`} for one ${usd === null ? '' : `${w.old ?? hhmm(w.clock)} UTC`} ${w.old ? `${w.old} UTC` : ''}`,

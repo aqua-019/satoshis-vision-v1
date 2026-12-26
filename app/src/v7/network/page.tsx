@@ -238,7 +238,7 @@ const Finders = React.memo(function Finders({ day, names }: { day: readonly Blk[
               <li key={pool?.id ?? ""} data-pool={pool?.id ?? "none"} style={{ "--c": hueOf(pool) } as React.CSSProperties}>
                 <span className="who">{pool ? pool.page ? <a href={pool.page} target="_blank" rel="noopener noreferrer">{pool.name}</a> : pool.name : "Not known"}</span>
                 <span className="n">{nf(marks.length)}</span>
-                <span className="sr-only">{(["proven", "claimed"] as const).flatMap((m) => { const c = marks.filter((x) => x === m).length; return c ? [`${c} ${m}`] : []; }).join(", ")}</span>
+                <span className="sr-only">{(["proven", "claimed"] as const).flatMap((m) => { const c = marks.filter((x) => x === m).length; return c ? [c < marks.length ? `${c} ${m}` : m] : []; }).join(", ")}</span>
                 <span className="marks" aria-hidden="true">{marks.map((m, i) => <i key={i} className={m} />)}</span>
               </li>
             ))}
