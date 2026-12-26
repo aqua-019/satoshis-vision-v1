@@ -1696,10 +1696,12 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .proto-ctrl-row .k { color: var(--ink-40); font-size: 12px; letter-spacing: 0.02em; text-transform: uppercase; }
 .proto-ctrl-row .v { color: var(--ink-100); font-variant-numeric: tabular-nums; }
 .proto-ctrl-row .v.acc { color: var(--tk-accent); text-shadow: var(--glow-1); }
-/* beside the drawing the panels are narrow, and beside the title the badges: letter spacing gives way first */
+/* beside the drawing the panels are narrow, and beside the title the badges: letter spacing gives way first,
+   and where the title would get less than 460px the badges take a second row */
 @media (min-width: 769px) {
   .proto-panel h6 { letter-spacing: 0.1em; }
   .proto-badge { letter-spacing: 0.06em; white-space: nowrap; }
+  .proto-head .r { flex: none; flex-wrap: wrap; justify-content: flex-end; max-width: max(40%, 100% - 484px); }
 }
 
 .proto-step {

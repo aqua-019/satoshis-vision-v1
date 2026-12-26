@@ -102,15 +102,15 @@ export function SimulatePage() {
                             appearance: "none", cursor: "pointer", background: "transparent",
                             border: "1px solid " + (on ? "var(--tk-accent)" : "var(--ink-10)"),
                             color: on ? "var(--tk-accent)" : "var(--ink-60)",
-                            padding: "6px 8px",
+                            padding: "6px",
                             fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)",
-                            letterSpacing: "0.1em", textTransform: "uppercase",
+                            letterSpacing: "0.06em", textTransform: "uppercase",
                             boxShadow: on ? "var(--glow-1)" : "none",
                             display: "flex", flexDirection: "column", gap: 1, textAlign: "left",
                           }}
                         >
                           <span>{p.label}</span>
-                          <span style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em", textTransform: "none" }}>{p.kicker}</span>
+                          <span style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: 0, textTransform: "none" }}>{p.kicker}</span>
                         </button>
                       );
                     })}
