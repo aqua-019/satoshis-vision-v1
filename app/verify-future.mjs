@@ -611,6 +611,7 @@ const extreme = (size) => {
   Object.assign(file.fork, most ? { set: true, date: '2027-10-14', height: 3_600_000, href: 'https://www.getmonero.org/2027/10/01/the-fork.html' } : { label: unset });
   if (!most) for (const p of file.protocols) p.when = unset;
   file.phases.forEach((p, i) => { p.fork = `v${100 + i}`; });
+  file.versions = file.versions.slice(0, 9).map((v) => ({ ...v, value: most ? '1234.5678.901.23' : '0.1' })); // nine programs are all that there are
   return { ...file, checkedAt: NEWER.checkedAt, funding: file.funding.map((x) => ({ ...x, goal: x.goal || 1 })) };
 };
 
