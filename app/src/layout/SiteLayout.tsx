@@ -16,9 +16,9 @@
  *
  * ─── ROUTE CHROME INSIDE SUSPENSE ───────────────────────────────────────────
  * `<RouteChrome />` is a sibling of `<Outlet />` INSIDE the single
- * `<React.Suspense>` boundary so React commits scroll restoration and
- * post-navigation focus in the same commit as the resolved page — never
- * prematurely while a slow lazy chunk is still in flight. `.route-loading`
+ * `<React.Suspense>` boundary so React commits scroll restoration,
+ * post-navigation focus and the tab's title in the same commit as the resolved
+ * page — never prematurely while a slow lazy chunk is still in flight. `.route-loading`
  * reserves `100vh`/`100dvh` at `<=768px` so `<Footer>` stays below the fold
  * during client-side navigations and `createRoot` fallback loads (D1911
  * hydrates prerendered pages directly in place).
@@ -33,11 +33,34 @@ import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
 import { ChromeStatus } from "@/design/ChromeStatus";
-import { DEFAULT_SHELL, shellFor } from "@/routes/shell";
+import { DEFAULT_SHELL, pageOf, shellFor } from "@/routes/shell";
 import { Folder, useFolder } from "@/v7/pages";
+
+/** The page that the visit began with. Its own file says its title. Empty once the reader has left it. */
+let first = typeof window === "undefined" ? "" : pageOf(window.location).pathname;
+/** What says the title from then on. It comes with the first move, or at once where `?p=` stands. */
+let heads: typeof import("@/routes/heads") | undefined;
 
 function RouteChrome(): null {
   useRouteChrome();
+  const { pathname, search } = pageOf(useLocation());
+  const p = new URLSearchParams(search).get("p");
+  // This runs in the step in which a page stands, and its end in the one in which the reader leaves.
+  React.useLayoutEffect(() => {
+    const say = () => heads?.follow(pathname, p);
+    const load = () => import("@/routes/heads").then((m) => void (heads = m), () => {});
+    if (heads) say();
+    else if (p || first !== pathname) {
+      // Until the title has come, the page's own heading, so that the tab never says the page before.
+      const heading = document.getElementById("page-title");
+      if (heading) document.title = `${heading.textContent} · XMR.IRISH`;
+      void load().then(say);
+    }
+    return () => {
+      first = "";
+      void load();
+    };
+  }, [pathname, p]);
   return null;
 }
 

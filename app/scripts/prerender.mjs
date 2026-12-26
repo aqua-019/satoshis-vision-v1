@@ -120,33 +120,37 @@ if (!WORDS_RE.test(shell) || shell.match(/<title|name="description"/g).length !=
 }
 /** `/learn/sim` without a `p` takes the words of the page of all simulators, and names its address. */
 const WORDS_OF = { [R.LEARN_SIM]: `${R.LEARN}/simulators` };
+const NO_PAGE = "No page here · XMR.IRISH";
+
+/** What the head of an address says beside its title. It throws where heads.json or cards/ has nothing for it. */
+function tagsOf(at) {
+  if (!HEADS[at]) throw new Error("heads.json has no words for it");
+  const { title, line, card, alt } = HEADS[at];
+  const hash = createHash("sha256").update(readFileSync(join(dist, `cards/${card}.jpg`))).digest("hex").slice(0, 8);
+  return {
+    description: line,
+    "og:title": title,
+    "og:description": line,
+    "og:type": "website",
+    "og:url": absoluteUrl(at),
+    "og:site_name": "XMR.IRISH",
+    "og:image": `${SITE_ORIGIN}/cards/${card}.jpg?v=${hash}`,
+    "og:image:width": "1200",
+    "og:image:height": "630",
+    "og:image:alt": alt,
+    "twitter:card": "summary_large_image",
+  };
+}
 
 const ENTITY = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 const text = (words) => words.replace(/[&<>"]/g, (c) => ENTITY[c]);
-const meta = (key, value) => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${text(value)}" />`;
 
-/** The head of an address. It throws where heads.json or cards/ has nothing for it. */
-function headOf(at) {
-  if (!HEADS[at]) throw new Error("heads.json has no words for it");
-  const { title, line, card, alt } = HEADS[at];
-  const url = absoluteUrl(at);
-  const hash = createHash("sha256").update(readFileSync(join(dist, `cards/${card}.jpg`))).digest("hex").slice(0, 8);
-  return [
-    `<title>${text(title)}</title>`,
-    meta("description", line),
-    `<link rel="canonical" href="${text(url)}" />`,
-    meta("og:title", title),
-    meta("og:description", line),
-    meta("og:type", "website"),
-    meta("og:url", url),
-    meta("og:site_name", "XMR.IRISH"),
-    meta("og:image", `${SITE_ORIGIN}/cards/${card}.jpg?v=${hash}`),
-    meta("og:image:width", "1200"),
-    meta("og:image:height", "630"),
-    meta("og:image:alt", alt),
-    meta("twitter:card", "summary_large_image"),
-  ].join("\n    ");
-}
+/** The words as they stand in a file, in the place of Home's. */
+const headOf = (title, tags) => [
+  `<title>${text(title)}</title>`,
+  ...(tags["og:url"] ? [`<link rel="canonical" href="${text(tags["og:url"])}" />`] : []),
+  ...Object.entries(tags).map(([key, words]) => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${text(words)}" />`),
+].join("\n    ");
 
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
@@ -167,7 +171,8 @@ let failed = 0;
 for (const route of PRERENDER_TARGETS) {
   let html, head;
   try {
-    head = headOf(WORDS_OF[route] ?? route);
+    const at = WORDS_OF[route] ?? route, tags = tagsOf(at);
+    head = headOf(HEADS[at].title, tags);
     html = await render(route);
   } catch (e) {
     console.error(`❌ ${route}: ${e.message}`);
@@ -213,11 +218,28 @@ if (html404 !== undefined) {
     failed++;
   } else {
     const page404 = linked(own["*"])
-      .replace(WORDS_RE, () => ["<title>No page here · XMR.IRISH</title>", meta("robots", "noindex")].join("\n    "))
+      .replace(WORDS_RE, () => headOf(NO_PAGE, { robots: "noindex" }))
       .replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
     writeFileSync(join(dist, "404.html"), page404, "utf8");
     console.log(`  ${"404.html".padEnd(12)} ${(html404.length / 1024).toFixed(1).padStart(6)} KB`);
   }
+}
+
+// What routes/heads.ts reads after a move: all the titles, and the tags of each address with `?p=`, which has no
+// file of its own.
+const words = { titles: { ...Object.fromEntries(Object.entries(HEADS).map(([at, { title }]) => [at, title])), ...WORDS_OF, "*": NO_PAGE } };
+for (const at of Object.keys(HEADS).filter((at) => at.includes("?p="))) {
+  try {
+    words[at.slice(1).replace("?p=", "/")] = tagsOf(at);
+  } catch (e) {
+    console.error(`❌ ${at}: ${e.message}`);
+    failed++;
+  }
+}
+for (const [name, says] of Object.entries(words)) {
+  const file = join(dist, "heads", `${name}.json`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(says), "utf8");
 }
 
 if (failed) {
