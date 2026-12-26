@@ -281,7 +281,8 @@ for (const f of asked) {
     const [bare, run] = [await visit(to, { width, javaScriptEnabled: false }), width === 1440 ? calm : await visit(to, { width, reducedMotion: 'reduce', still: true })];
     const [s, a, b] = [await bare.evaluate(stage), await bare.evaluate(words), await run.evaluate(words)], lost = b.filter((t) => t.length > 24 && !/\d/.test(t) && !a.includes(t));
     R.ok(s.still && s.canvas === 0 && s.src.includes(width === 390 ? '-tall' : '-wide'), `§2 ${width} px, scripts blocked: the still stands (${s.src}), and no canvas`);
-    R.ok(a.length > 3 && a.length === b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has its ${a.length} lines, and every sentence that it has with a script`, JSON.stringify(lost.slice(0, 3)) + ` ${a.length} against ${b.length}`);
+    // tabs stand open one below the other without a script, so there may be more lines than with one, and never fewer
+    R.ok(a.length > 3 && a.length >= b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has ${a.length} lines, no fewer than the ${b.length} that it has with a script, and every sentence of those`, JSON.stringify(lost.slice(0, 3)));
     await close(bare, ...(run === calm ? [] : [run]));
   }
   await one.waitForFunction((id) => window.__stills?.[id], f.id, { timeout: 60_000 }).catch(() => null);
