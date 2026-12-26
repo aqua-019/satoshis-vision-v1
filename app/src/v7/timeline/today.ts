@@ -1,0 +1,20 @@
+import * as React from "react";
+
+const DAY = 864e5;
+const today = (): number => Math.floor(Date.now() / DAY) * DAY;
+function listen(changed: () => void): () => void {
+  let timer = 0;
+  const wait = () => { timer = window.setTimeout(() => { changed(); wait(); }, today() + DAY - Date.now() + 50); };
+  wait();
+  document.addEventListener("visibilitychange", changed);
+  return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", changed); };
+}
+
+/** The day that it is in UTC, as its first millisecond. The static page does not know it: there it is `null`. */
+export const useToday = (): number | null => React.useSyncExternalStore(listen, today, () => null);
+
+/** How many years a day lies back, in full years. */
+export function yearsSince(day: string, today: number): number {
+  const now = new Date(today).toISOString();
+  return +now.slice(0, 4) - +day.slice(0, 4) - (now.slice(5, 10) < day.slice(5, 10) ? 1 : 0);
+}
