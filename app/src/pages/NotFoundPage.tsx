@@ -13,10 +13,9 @@ export function NotFoundPage() {
       {/* .page-shell is align-items:stretch, so the 404's centring lives on an
           inner wrapper rather than as a one-off prop on the shared container. */}
       {/* data-route-404 is the MACHINE-READABLE "this is the fallback" marker.
-          verify-palette.mjs's "all 70 destinations resolve" sweep used to
-          discriminate a 404 by matching the h1's copy — so rewording this
-          page's headline would have made every destination "resolve"
-          unconditionally, turning the sweep's central claim into a tautology.
+          A gate that asks whether an address leads anywhere reads it. One
+          that matched the h1's copy instead would have found that every
+          address "resolves" as soon as this page's headline was reworded.
           Copy is not an interface; this attribute is. */}
       <div data-route-404="" style={{ display: "flex", flexDirection: "column", gap: 18, alignItems: "center", textAlign: "center" }}>
         <div className="mono acc glow" style={{ fontSize: 96, letterSpacing: "0.05em" }}>404</div>

@@ -7,7 +7,7 @@
  * `isolation:isolate` and `.main` is its own scroll container — a fixed
  * veil rendered inside that subtree is one `transform` away from breaking),
  * a real dialog role with focus capture/restore and a focus trap, Escape-
- * to-close registered on `document` (mirrors layout/NavTop.tsx), and a
+ * to-close registered on `document`, and a
  * two-target scroll lock (`document.body` always scrolls-locked; `main.main`
  * is the desktop scroll container but goes `overflow: visible` under the
  * site's mobile breakpoint, so both are locked and restored independently).
@@ -101,7 +101,7 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
   const [present, setPresent] = React.useState(open);
   if (open && !present) setPresent(true);
 
-  // Escape → close. Registered on document, matching NavTop.tsx's pattern.
+  // Escape → close. Registered on document.
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

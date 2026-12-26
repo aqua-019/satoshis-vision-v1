@@ -103,7 +103,7 @@ export interface ProvenanceProps {
   also?: ProvSource;
   /** Label only, no border/box — for kicker / Stat sub / <h6> slots. */
   bare?: boolean;
-  /** Dot + tight label — for the dense NavTop strip. */
+  /** Dot + tight label. */
   compact?: boolean;
   style?: React.CSSProperties;
   title?: string;

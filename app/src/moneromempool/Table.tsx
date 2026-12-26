@@ -262,6 +262,27 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
 
   const rowOf = (t: EventTarget | null): string | null => (t instanceof Element ? (t.closest<HTMLElement>("[data-mm-row]")?.dataset.mmRow ?? null) : null);
   const light = () => link.point(box.current?.contains(document.activeElement) ? rowOf(document.activeElement) : null);
+  const leave = (mouse: boolean) => {
+    const el = document.activeElement;
+    over.current = false;
+    if (mouse) {
+      if (byMouse.current && el instanceof HTMLElement && box.current?.contains(el)) el.blur();
+      byMouse.current = false;
+    }
+    light();
+    if (!box.current?.contains(document.activeElement)) letGo();
+  };
+  const left = React.useRef(leave);
+  left.current = leave;
+  // What is taken from under the pointer, like the button that has folded a group, takes the pointer's leaving with it.
+  // If the table is not there any more, the next thing that the pointer is over says so.
+  React.useEffect(() => {
+    const onOver = (e: PointerEvent) => {
+      if (over.current && !box.current?.contains(e.target as Node)) left.current(e.pointerType === "mouse");
+    };
+    document.addEventListener("pointerover", onOver);
+    return () => document.removeEventListener("pointerover", onOver);
+  }, []);
   const toggle = (id: string, only = false) => {
     if (!numbers.has(id)) {
       track(id, "row", lastOf(a, a.rows.findIndex((r) => r.txid === id), drawn.newest));
@@ -307,16 +328,7 @@ const Grid = React.memo(function Grid({ list, newest, refS, tracks, goal, met, l
         hold();
       }}
       onPointerDown={() => (byMouse.current = true)}
-      onPointerLeave={(e) => {
-        over.current = false;
-        const el = document.activeElement;
-        if (e.pointerType === "mouse") {
-          if (byMouse.current && el instanceof HTMLElement && e.currentTarget.contains(el)) el.blur();
-          byMouse.current = false;
-        }
-        light();
-        if (!e.currentTarget.contains(document.activeElement)) letGo();
-      }}
+      onPointerLeave={(e) => leave(e.pointerType === "mouse")}
       onPointerOver={(e) => link.point(rowOf(e.target))}
       onFocus={(e) => {
         hold();

@@ -381,6 +381,9 @@
     .n-foot > :is(a, span) {
       padding: 14px 0;
     }
+    .n-foot > a {
+      padding-right: 6px; /* the shortest name is 39 px long, and a finger wants 44 */
+    }
     .n-pages a {
       padding: 15px 0;
     }
@@ -423,6 +426,13 @@
   }
   [data-mm-root] > :is(.n-door, .n-foot) {
     grid-column: 1 / -1; /* under the inspector's column too */
+  }
+  /* there the page scrolls in a box of its own: what reached out of it could be pushed sideways */
+  @media (min-width: 769px) {
+    [data-mm-root] > .n-foot {
+      margin-inline: 0;
+      padding-inline: calc(28px - var(--in-x));
+    }
   }
   .n-next {
     position: relative;
@@ -554,7 +564,9 @@
       padding: 24px 22px;
     }
     .n-next::before {
-      background: linear-gradient(0deg, rgb(5 5 6 / 0.95), rgb(5 5 6 / 0.8) 46%, rgb(5 5 6 / 0.1) 88%);
+      background:
+        radial-gradient(160px 70px at 30px 30px, rgb(5 5 6 / 0.7), transparent),
+        linear-gradient(0deg, rgb(5 5 6 / 0.95), rgb(5 5 6 / 0.8) 46%, rgb(5 5 6 / 0.1) 88%);
     }
     .n-next::after {
       top: 20px;

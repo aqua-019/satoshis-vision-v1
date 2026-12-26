@@ -225,9 +225,9 @@ export function feedDegraded(m: FeedStatusMap): boolean {
  * copy (verify-allreal-dom.mjs scenario A asserts CONNECTING on a cold total
  * outage — i.e. it asserts today's behaviour, error case included).
  */
-/** Chrome that shows chain numbers only (Footer, /network). */
+/** Chrome that shows chain numbers only (/network). */
 export const CHAIN_CHROME_KEYS = ["network"] as const;
-/** Chrome that shows chain AND price together (NavTop's strip, the home hero),
+/** Chrome that shows chain AND price together (the home hero), or speaks for all feeds (the foot),
  *  so either one landing is enough to stop saying CONNECTING. */
 export const CHAIN_MARKET_CHROME_KEYS = ["network", "market"] as const;
 

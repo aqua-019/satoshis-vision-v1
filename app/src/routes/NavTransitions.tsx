@@ -58,8 +58,8 @@ export function NavTransitions(): null {
       // opaque string "null", which never equals a real page origin.
       if (a.origin !== window.location.origin) return;
 
-      // Pure hash change on the SAME page (the skip link, or NavTop.tsx's
-      // "/sources#release-notes" link when already on /sources) — let the
+      // Pure hash change on the SAME page (the skip link, or the foot's link to
+      // the release notes when already on /about/sources) — let the
       // browser do its native, JS-free scroll-to-anchor. Comparing pathname
       // AND search (not just pathname) means a link that changes the query
       // string but keeps the same path still gets a transition.

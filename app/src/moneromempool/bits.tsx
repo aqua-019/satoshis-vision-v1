@@ -63,10 +63,14 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
     let was = tops();
     let high = el.offsetHeight;
     let y = scrolled();
+    /** What the last correction was off by, because the page scrolls by whole pixels: the next one makes up for it. */
+    let off = 0;
     let clicked = -OWN_MS;
     const onScroll = () => {
       // not once the page has another height that is not dealt with yet: by then it can have gone back by itself
-      if (el.offsetHeight === high) y = scrolled();
+      if (el.offsetHeight !== high || scrolled() === y) return;
+      y = scrolled();
+      off = 0;
     };
     const onClick = () => {
       // from when it is drawn: that alone can take longer
@@ -84,10 +88,17 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
       const back = Math.min(0, scrolled() - y);
       const middle = window.innerHeight / 2 - top(el) - back;
       const i = was.filter((t) => t <= middle).length - 1;
-      const by = i < 0 ? 0 : now[i] - was[i];
+      const moved = i < 0 ? 0 : now[i] - was[i];
       was = now;
       high = el.offsetHeight;
-      if (by && y > 0 && !held() && performance.now() - clicked > OWN_MS) scrollPage(page, by < 0 ? Math.min(0, by - back) : by);
+      if (moved && y > 0 && !held() && performance.now() - clicked > OWN_MS) {
+        const by = moved < 0 ? Math.min(0, moved + off - back) : moved + off;
+        const from = scrolled();
+        scrollPage(page, by);
+        off = by - (scrolled() - from);
+        // more than that is the end of the page
+        if (Math.abs(off) >= 1) off = 0;
+      }
       y = scrolled();
     });
     for (const row of [el, ...el.children]) ro.observe(row);

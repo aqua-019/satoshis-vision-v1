@@ -5,7 +5,7 @@
  * (design/provenance.tsx). It explains, in order: what the site is, where every
  * number comes from (NODE / NETWORK / COINGECKO / SESSION / MODEL — the exact
  * badge vocabulary, FIVE of them), why the peer panel is paused, and a
- * reverse-chronological release log. The NavTop version label links to the
+ * reverse-chronological release log. The version in the foot links to the
  * #release-notes section below.
  *
  * NETWORK was missing from this list until p4·01. `b78dfe2` (2026-08-03) added

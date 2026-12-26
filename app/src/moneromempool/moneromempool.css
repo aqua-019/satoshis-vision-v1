@@ -2253,9 +2253,11 @@
   background: var(--sf);
   box-shadow: 0 0 0 1px var(--ln2);
 }
-:root[data-up] .mm .mm-insp {
-  --roll: calc(-1 * var(--row));
-  translate: 0 var(--roll);
+@media (min-width: 700px) {
+  .mm:is([data-up] *) .mm-insp {
+    --roll: calc(-1 * var(--row));
+    translate: 0 var(--roll);
+  }
 }
 .mm .mm-ih {
   display: flex;
@@ -3070,7 +3072,6 @@
     height: auto;
     max-height: min(76dvh, calc(100dvh - var(--bar) - max(var(--head), var(--y3, 0px))));
     margin: 0;
-    translate: none;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -1px 0 var(--ln2), 0 -16px 40px rgba(0, 0, 0, 0.65);
   }
