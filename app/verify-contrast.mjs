@@ -1,202 +1,536 @@
-// verify-contrast.mjs — v6.0.10 §6a/§7.9 · re-verify contrast on the lifted ground.
-//
-// §6a raises the indigo floor from oklch(0.13) to oklch(0.18). Every contrast
-// number the v6.0.2 ink ramp was tuned against ("100 → 15.9:1 · 80 → 11:1 ·
-// 60 → 6.5:1 (body floor)") was computed against the OLD, darker surface, so
-// raising the ground silently erodes all of them. This gate recomputes them
-// against whatever the surface actually is now, so the claim in the stylesheet
-// comment can never drift from the stylesheet.
-//
-// Colours are read from the live page (getComputedStyle resolves oklch() to the
-// engine's actual sRGB output) rather than parsed out of CSS, so the numbers are
-// the ones a user's eye receives.
+/* verify-contrast.mjs — every text of the site can be read: none is under 12 px, and none is fainter
+   than 4.5 to 1, or 3 to 1 where it is large (24 px, or 18.7 px and bold) or stands on a control that
+   cannot be used right now.
 
-import { launch, newThemedPage, makeReporter, BASE } from './verify-lib.mjs';
+   v6.0.10 asked that of the inks on their ground. An ink that is bright enough still says nothing of the
+   text: it may be faded, scaled down, drawn on a canvas, or stand on another ground. Since
+   XMRIRISH-20261225-51 the texts themselves are measured, as they stand on the screen; how, is written
+   in verify-contrast-page.mjs.
+
+     §1 the list     every page that the router knows is opened, and so is all that can be opened
+     §2 the pages    each address at 1,440 and at 390 px, in the three themes
+     §3 what opens   menus, the palette, panels, dialogs, sheets, notes, one after the other
+     §4 no data      feeds that never answered, that stopped, that are still asked; a part that fails
+     §5 in motion    the simulators, at moments that a held clock goes to
+     §6 cold boot    its console
+     §7 the measure  texts of a known size and contrast, good and bad, have to come out as they are
+     §8 the inks     on their ground, and the steps between them
+     §9 the flip     another theme on a phone, without a frame that is not dressed
+
+   A new address is in §2 by itself. A new page in the router that no list names, and a new file that opens
+   something without being named in §3, turn §1 red.
+
+   WHAT IT DOES NOT SEE: a text that lies over another one, runs out of its box, or has a bar over it
+   wherever the page stands; a veil that a text shows through; letters that are part of a picture (the
+   cold boot's falling ones are copied from one); a simulator between its moments; what only comes when a
+   control inside a page is used; the widths between the two. Of all these verify-legibility holds the
+   sizes, rule by rule, and nothing holds the contrast. */
+
+import { readFileSync, readdirSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { BASE, COLDBOOT_SEL, launchChromium, makeReporter, newThemedPage } from './verify-lib.mjs';
+import * as P from './verify-contrast-page.mjs';
+import { R as PATH } from './scripts/routes.mjs';
 
 const R = makeReporter('verify-contrast');
-const { browser, engine } = await launch();
-console.log('engine:', engine);
+const T0 = Date.now(), ALL = P.addresses(), rows = [], broken = [], kept = {};
+const add = (part, width, theme, at, m) => rows.push({ part, width, theme, at, ...m });
 
-/** WCAG 2.1 relative luminance + contrast ratio, computed in-page so we can
- *  hand it resolved `rgb()` strings straight from getComputedStyle. */
-const MEASURE = () => {
-  // Resolve ANY css colour to real sRGB bytes by painting it on a 1×1 canvas.
-  //
-  // Do NOT regex getComputedStyle().color: Chromium serialises `color:
-  // oklch(0.22 0.016 290)` back as the literal `oklch(...)` string, so a naive
-  // /[\d.]+/ parse reads it as rgb(0, 0, 290) and every ratio computed from it
-  // is fiction. (Ask me how I know.) Canvas does the colour-space conversion.
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 1;
-  const cx = cv.getContext('2d', { willReadFrequently: true });
-  const parse = (c) => {
-    cx.globalCompositeOperation = 'copy';  // replace, so alpha survives
-    cx.fillStyle = '#000';
-    cx.fillStyle = c;                      // invalid values leave the previous
-    cx.fillRect(0, 0, 1, 1);
-    const d = cx.getImageData(0, 0, 1, 1).data;
-    return [d[0], d[1], d[2], d[3] / 255];
-  };
-  const lum = ([r, g, b]) => {
-    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
-  const over = (fg, bg) => {
-    // flatten a translucent ink onto its ground before measuring — several
-    // --ink-* steps are rgba(), and measuring them un-composited overstates them
-    const a = fg[3];
-    return [0, 1, 2].map((i) => fg[i] * a + bg[i] * (1 - a));
-  };
-  const ratio = (fg, bg) => {
-    const l1 = lum(over(fg, bg)), l2 = lum(bg);
-    const [hi, lo] = l1 > l2 ? [l1, l2] : [l2, l1];
-    return (hi + 0.05) / (lo + 0.05);
-  };
+/* ── the exceptions ────────────────────────────────────────────────────── */
 
-  // Resolve tokens by painting them on a probe element — reading the custom
-  // property directly returns the unresolved token stream (e.g. "oklch(...)").
-  const probe = document.createElement('span');
-  probe.style.position = 'absolute';
-  probe.style.opacity = '0';
-  document.body.appendChild(probe);
-  const resolve = (token) => {
-    probe.style.color = '';
-    probe.style.color = `var(${token})`;
-    return parse(getComputedStyle(probe).color);
-  };
+/** What may be fainter, and why. Nothing may be smaller. The measure knows a third one: a control that cannot be
+    used right now has to reach 3 to 1. */
+const EXCUSED = [
+  { name: 'the Updates page fades the dates that have passed', why: 'its sheet belongs to XMRIRISH-20261225-48, which is told of it',
+    is: (r, t) => r.at === PATH.FUTURE && t.past && t.ratio >= 2.7 },
+  { name: 'STALE, written large across a chart', why: 'a watermark: the head of the same panel says it in an ink that can be read',
+    is: (r, t) => t.decor && t.again && t.text === 'STALE' && t.fs >= 24 },
+];
+const used = new Map(EXCUSED.map((e) => [e, []]));
 
-  const ground = resolve('--surface-ground');
-  const out = { ground: `rgb(${ground.slice(0, 3).map(Math.round).join(', ')})`, pairs: [] };
+/* ── what opens ────────────────────────────────────────────────────────── */
 
-  for (const [name, min] of [
-    ['--ink-100', 7], ['--ink-80', 7], ['--ink-60', 7],
-    ['--g-50', 4.5], ['--y-50', 4.5], ['--r-50', 4.5], ['--p-50', 4.5],
-    ['--tk-accent', 4.5], ['--ui-accent-text', 4.5],
-  ]) {
-    const fg = resolve(name);
-    out.pairs.push({
-      name, min,
-      rgb: fg ? `rgb(${fg.slice(0, 3).map(Math.round).join(',')})${fg[3] < 1 ? ` a${fg[3].toFixed(2)}` : ''}` : '?',
-      ratio: fg && ground ? +ratio(fg, ground).toFixed(2) : null,
-    });
+const WIDE = (w) => w > 720, PHONE = (w) => w <= 720;
+const DIALOG = '.v6-modal-veil.is-open .v6-modal', DRAWING = 'main svg[style*="pan-y"]', DOT = '.mk-anns:not(.mk-anns-compact) .mk-ann-dot';
+/** The place on the i-th of these that is so far from its left and its upper edge, in the middle of the window. */
+const spot = ({ page }, sel, i = 0, fx = 0.5, fy = 0.5) => page.locator(sel).nth(i).evaluate((e, [fx, fy]) => {
+  e.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const b = e.getBoundingClientRect();
+  return [b.x + b.width * fx, b.y + b.height * fy];
+}, [fx, fy]);
+const off = (p) => P.point(p, 2, 2);
+const leave = ({ page }) => page.evaluate(() => document.activeElement.blur());
+const escape = async ({ page }) => { await page.keyboard.press('Escape'); await page.waitForSelector(DIALOG, { state: 'detached' }); };
+const press = (sel) => async (p, i) => P.press(p, ...await spot(p, sel, i));
+const over = (sel, fx, fy) => async (p, i) => P.point(p, ...await spot(p, sel, i, fx, fy));
+const ASKED = [['', '.cmdk-in input'], ['pro', '.cmdk-hit'], ['zzqx', '.cmdk-empty'], ['3700123', '.cmdk-lb[data-lookup]'], ['ab'.repeat(32), '.cmdk-lb[data-lookup]']];
+
+/** The feeds as they were in April 2011: only there do events stand so close that one mark holds several. */
+const aged = async (p) => {
+  const answer = P.feeds(), now = await p.page.evaluate(() => Date.now()), ago = Date.UTC(2011, 3, 30) - now;
+  const back = (s) => s.replace(/\b1\d{12}\b/g, (x) => String(+x + ago));
+  await p.ctx.route('**/api/**', (route) => answer({
+    request: () => route.request(), abort: (x) => route.abort(x), fallback: () => route.fallback(),
+    fulfill: (r) => route.fulfill(r.json ? { ...r, json: JSON.parse(back(JSON.stringify(r.json))) } : { ...r, body: typeof r.body === 'string' ? back(r.body) : r.body }),
+  }));
+};
+
+/** All that opens, by the address it is opened on. `n`: how many of it there are, or what they are: each is opened, and
+    of those that only differ in what they say and where they stand, one is measured. `from`: the files that open it. */
+const OPENS = [
+  { at: PATH.MARKETS_THESIS, list: [
+    { name: 'menu', from: ['layout/NavTop.tsx'], w: WIDE, n: 'button.navitem', box: '#nav-dd-panel.on',
+      open: async (p, i) => {
+        const label = (await p.page.locator('button.navitem').nth(i).textContent()).replace(/\d+$/, '');
+        await over('button.navitem')(p, i);
+        await p.page.waitForFunction((l) => document.querySelector('#nav-dd-panel.on')?.getAttribute('aria-label') === `${l} menu`, label);
+        await over('#nav-dd-panel a')(p, -1);
+      },
+      close: async (p) => { await P.point(p, 700, 880); await p.page.waitForSelector('#nav-dd-panel.on', { state: 'hidden' }); } },
+    { name: 'note on the cycles', from: ['pages/monero/MarketsThesisTab.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
+  ] },
+  { at: PATH.LIVE_MARKETS, list: [
+    { name: 'palette', from: ['nav/CommandPalette.tsx'], n: ASKED.length, box: DIALOG, close: escape,
+      open: async (p, i) => { await press('button.nav-kbd')(p); await p.page.locator('.cmdk-in input').fill(ASKED[i][0]); await p.page.waitForSelector(ASKED[i][1]); } },
+    { name: 'design panel', from: ['design/DesignPanel.tsx'], open: press('[data-testid="design-panel-trigger"]'), box: '#design-panel-popover', close: press('[data-testid="design-panel-trigger"]') },
+    { name: 'skip link', open: ({ page }) => page.locator('.skip-link').focus(), box: '.skip-link:focus', close: leave },
+    { name: 'note on a candle', from: ['pages/markets/CandleCanvas.tsx'], open: over('.cc-stage', 0.45, 0.45), box: '.cc-tip:not([hidden])', close: off },
+    { name: 'note on a line', from: ['pages/markets/charts.tsx'], n: '.mk-syncbox svg', open: over('.mk-syncbox svg', 0.62, 0.4), box: '.mk-syncbox:has(svg:hover) .mk-tip:not([hidden])', close: off },
+  ] },
+  { at: `${PATH.LIVE_MARKETS}?range=1Y`, before: aged, list: [
+    { name: 'note on an event', from: ['pages/markets/annotations.tsx'], w: WIDE, n: DOT, open: over(DOT), box: '.mk-ann-tip', also: '.mk-anns:not(.mk-anns-compact) .mk-ann-badge', close: off },
+  ] },
+  { at: PATH.LIVE_NETWORK, list: [
+    { name: 'sheet of the tab bar', from: ['layout/BottomTabBar.tsx', 'layout/SectionSheet.tsx'], w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
+    { name: 'note on a chart', from: ['design/primitives.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
+  ] },
+  { at: PATH.LIVE_NETWORK, list: [{ name: 'offline', open: ({ ctx }) => ctx.setOffline(true), box: '.degraded-banner' }] },
+  { at: PATH.LIVE_MEMPOOL, list: [
+    { name: 'note on the field', from: ['moneromempool/Field.tsx'], open: async ({ page }) => { await page.locator('[data-mm-field-open]').focus(); await page.keyboard.press('ArrowRight'); }, box: '.mm-tip:not([hidden])', close: leave },
+    { name: 'block, with what is folded in it', box: '[data-mm-insp="block"]', close: press('[data-mm-insp] [data-mm-close]'),
+      open: async (p) => { await press('.mm-it[data-kind="mined"] button')(p); await p.page.waitForSelector('[data-mm-insp="block"] details'); await p.page.locator('[data-mm-insp="block"] details').evaluateAll((all) => all.forEach((d) => { d.open = true; })); } },
+    { name: 'next block', open: press('[data-mm-fc="1"] button'), box: '[data-mm-insp="next"]', close: press('[data-mm-insp] [data-mm-close]') },
+  ] },
+  { at: `${PATH.MONERO}/tech`, list: [{ name: 'note on the emission', from: ['pages/monero/TechTab.tsx'], n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off }] },
+  { at: `${PATH.MONERO}/thesis`, list: [{ name: 'brief', from: ['pages/monero/ThesisTab.tsx'], n: '.th-panel', open: press('.th-panel'), box: DIALOG, close: escape }] },
+  { at: `${PATH.MONERO}/legality`, list: [
+    { name: 'note on a country', from: ['pages/monero/legality/JurisdictionRow.tsx'], w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
+    { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },
+  ] },
+  { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: ['pages/future/EcoPopup.tsx'], n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
+];
+/** Laid open where they stand, so §2 has them. */
+const UNFOLDED = ['design/Disclosure.tsx'];
+const OPENER = /<V6Modal\b|<ChartTip\b|<dialog\b|\spopover[\s=>]|role="(?:tooltip|menu|listbox)"|aria-haspopup=|aria-expanded=|className="[\w-]+-(?:tip|pop)"/;
+const src = fileURLToPath(new URL('./src/', import.meta.url));
+const openers = () => readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && OPENER.test(readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')));
+
+/* ── the work ──────────────────────────────────────────────────────────── */
+
+const jobs = [], waiting = [];
+let running = 0;
+const job = (cost, what, run) => jobs.push({ cost, what, run });
+
+/** Look at the open page in each theme, the one that it has first. */
+const inEach = async (p, look, rest = P.rest) => {
+  const now = await p.page.evaluate(() => document.documentElement.dataset.theme ?? 'classic');
+  for (const theme of [now, ...P.THEMES.filter((t) => t !== now)]) {
+    await p.page.evaluate((t) => window.__text.theme(t), theme);
+    await rest(p);
+    await look(theme);
   }
-  probe.remove();
-  return out;
 };
-
-// Classic is v5's ink ramp, unchanged, and §6b requires it to stay that way —
-// "classic should be pixel-comparable to v5 main". Its --ink-80/-60 are 5.8:1
-// and 3.0:1 and always have been; raising them would be exactly the kind of
-// leaked v6 rule the pixel-diff exists to catch. So classic is asserted against
-// its OWN v5 baseline (no regression) and reported, while the ≥7:1 body-text bar
-// from §6a is enforced on indigo, which is the theme §6a actually moves.
-const CLASSIC_BASELINE = {
-  '--ink-100': 7.7, '--ink-80': 5.79, '--ink-60': 3.0,
-  '--g-50': 11.42, '--y-50': 13.9, '--r-50': 6.19, '--p-50': 6.89,
-  '--tk-accent': 7.63, '--ui-accent-text': 7.63,
+/** A page of its own for `f`, and gone afterwards. */
+const alone = async (browser, width, how, f) => {
+  const p = await P.openContext(browser, width, how);
+  try { return await f(p); } finally { await p.ctx.close(); }
 };
+const isSim = (a) => a.startsWith(`${PATH.LEARN_SIM}?`), pathOf = (a) => a.split('?')[0];
+/** What the page itself says, each text with the class it has. */
+const said = (p) => p.page.evaluate(() => {
+  const out = new Set(), walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\S/.test(n.data) && n.parentElement.getClientRects().length) out.add(`${n.parentElement.getAttribute('class')} ${n.data.trim()}`);
+  return [...out];
+});
 
-// v6.1.2: phosphor joins, and is held to the same absolute AA floors as indigo.
-// Only classic gets the no-regression baseline treatment, because only classic
-// makes the "unchanged since v5" claim.
-//
-// Navigation waits below are `domcontentloaded` + an explicit selector, not
-// `networkidle` (prompt 02 did the same to verify-future.mjs). The app's FAST
-// polling tier fires every 3s, so the network is never idle for long: idle
-// either races or waits out the full timeout. Wait for what is being measured.
-for (const theme of ['indigo', 'classic', 'phosphor']) {
-  R.group(`── ${theme} · ink and status colours on --surface-ground ────`);
-  const page = await newThemedPage(browser, { width: 1440, height: 900 }, theme);
-  await page.goto(BASE + '/live/markets', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
-  const m = await page.evaluate(MEASURE);
-  R.info(`ground = ${m.ground}`);
-
-  for (const p of m.pairs) {
-    if (p.ratio == null) { R.ok(false, `${p.name} resolves`); continue; }
-    if (theme === 'classic') {
-      const base = CLASSIC_BASELINE[p.name];
-      R.ok(p.ratio >= base - 0.05,
-        `${p.name.padEnd(18)} ${String(p.ratio).padStart(6)}:1  (v5 baseline ${base}:1, must not regress)  ${p.rgb}`);
-      continue;
+// §2, and from what it finds the rest: a page that names the node, the market or the network as its source is also
+// looked at when they stop, a page that says something else without them also so, and a simulator also in motion
+const live = new Map(), left = new Map();
+for (const a of ALL) if (!isSim(a)) left.set(pathOf(a), [...(left.get(pathOf(a)) ?? []), a]);
+const kinds = new Map(), kindOf = (t) => `${t.at} ${t.fs.toFixed(1)} ${t.ink.map((v) => v.toFixed(2))}`;
+for (const width of P.WIDTHS) for (const at of ALL) job(3, `${width} ${at}`, async (browser, pages) => {
+  const p = (pages[width] ??= await P.openContext(browser, width));
+  try {
+    await P.visit(p, BASE, at);
+    const words = await said(p), fed = await p.page.evaluate(() => [...document.querySelectorAll('main [class*="prov"], main .mm-pv')].some((e) => /node|coingecko|network/i.test(e.textContent)));
+    await inEach(p, async (theme) => add('pages', width, theme, at, await P.measure(p)));
+    if (fed) job(4, `${width} ${at}, the feeds stop`, stopped(width, at));
+    if (isSim(at)) { kinds.set(`${width} ${at}`, new Set(rows.filter((r) => r.width === width && r.at === at).flatMap((r) => r.texts.map((t) => `${r.theme} ${kindOf(t)}`)))); job(3, `${width} ${at}, in motion`, moving(width, at)); }
+    else if (width === P.WIDTHS[0]) {
+      live.set(at, new Set(words));
+      const path = left.get(pathOf(at));
+      if (path.every((a) => live.has(a))) job(4, `${pathOf(at)}, no feed answers`, never(path));
     }
-    // --ink-60 is the documented BODY FLOOR and carries the stricter bar; the
-    // status colours are large/bold data accents, so 4.5:1 is the right target.
-    R.ok(p.ratio >= p.min, `${p.name.padEnd(18)} ${String(p.ratio).padStart(6)}:1  (≥ ${p.min}:1)  ${p.rgb}`);
-  }
-  await page.context().close();
+  } catch (e) { delete pages[width]; await p.ctx.close(); throw e; }
+});
+
+// §3
+for (const width of P.WIDTHS) for (const { at, before, list } of OPENS) {
+  const here = list.filter((o) => !o.w || o.w(width));
+  if (here.length) job(9 + here.length, `${width} ${at}, what opens`, (browser) => alone(browser, width, {}, async (p) => {
+    await before?.(p);
+    await P.visit(p, BASE, at);
+    // without the glyphs, and without a transition to wait for
+    await p.page.evaluate(() => window.__text.lay(true));
+    const pass = new Set();
+    await inEach(p, async (theme) => {
+      for (const o of here) {
+        if (typeof o.n === 'string') await p.page.waitForSelector(o.n, { state: 'attached' });
+        const n = typeof o.n === 'string' ? await p.page.locator(o.n).count() : o.n ?? 1, seen = new Set();
+        for (let i = 0; i < n; i++) {
+          const name = `${at} · ${o.name}${o.n ? ` ${i + 1}` : ''}`;
+          if (pass.has(name)) continue;
+          await o.open(p, i);
+          await p.page.waitForSelector(o.box, { state: 'visible' });
+          await P.rest(p);
+          const looks = await p.page.$eval(o.box, (box) => [box, ...box.querySelectorAll('*')].map((e) => `${e.tagName} ${e.getAttribute('class')} ${(e.getAttribute('style') ?? '').replace(/(^|;)\s*(left|top|right|bottom|transform|translate)\s*:[^;]*/g, '')} ${Object.keys(e.dataset)}`));
+          if (i && looks.every((l) => seen.has(l))) pass.add(name);
+          else { for (const l of looks) seen.add(l); add('opened', width, theme, name, await P.measure(p, o.also ? `${o.box}, ${o.also}` : o.box, true)); }
+          await o.close?.(p, i);
+        }
+      }
+    });
+  }));
 }
 
-// ── §7.11 · flipping the theme on a phone must not show an unstyled frame ────
-// index.html's pre-paint script covers a RELOAD. This covers the in-session
-// flip, where the risk is different: `data-theme` changes on <html> and every
-// palette token re-resolves at once. If any token dangled — or a surface fell
-// back to transparent for a frame — the aurora would flash through the page.
-{
-  R.group('── 390px · ⌘ DESIGN theme flip ─────────────────────────────');
-  // Seed the app's DEFAULT theme and flip AWAY from it. Seeding the target of
-  // the click would make the click a no-op: an already-selected radio fires no
-  // change, --surface-ground never moves, and the assertion below would be
-  // measuring nothing while still going green.
-  const page = await newThemedPage(browser, { width: 390, height: 844 }, 'classic');
-  await page.goto(BASE + '/live/markets', { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.panel', { timeout: 15000 });
+// §4
+/** The feeds have answered, and then they do so no more. */
+const stopped = (width, at) => (browser) => alone(browser, width, { held: true }, async (p) => {
+  await P.visit(p, BASE, at);
+  await P.fail(p);
+  await inEach(p, async (theme) => add('no data', width, theme, `${at}, the feeds stopped`, await P.measure(p)));
+});
+/** Of the addresses of one page the first that says something else when no feed has ever answered. */
+const never = (path, width = P.WIDTHS[0]) => async (browser) => {
+  const first = width === P.WIDTHS[0];
+  for (const at of path) if (await alone(browser, width, { failed: true, held: true }, async (p) => {
+    await P.visit(p, BASE, at);
+    if (first && (await said(p)).every((s) => live.get(at).has(s))) return false;
+    await P.fail(p);
+    await inEach(p, async (theme) => add('no data', width, theme, `${at}, no feed answered`, await P.measure(p)));
+    return true;
+  })) {
+    if (first) for (const w of P.WIDTHS.slice(1)) job(4, `${w} ${at}, no feed answered`, never([at], w));
+    return;
+  }
+};
+for (const width of P.WIDTHS) {
+  job(3, `${width} feeds still asked`, (browser) => alone(browser, width, {}, async (p) => {
+    await p.ctx.route('**/api/**', () => {});
+    const still = () => p.page.evaluate(() => window.__text.still());
+    await p.page.goto(BASE + PATH.LIVE_NETWORK, { waitUntil: 'domcontentloaded' });
+    await p.page.evaluate(P.IN_PAGE);
+    await still();
+    await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, the feeds are still asked`, await P.measure(p)), still);
+  }));
+  job(3, `${width} panels that fail`, (browser) => alone(browser, width, {}, async (p) => {
+    await p.ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = Object.assign([], { includes: () => true }); });
+    await P.visit(p, BASE, PATH.LIVE_NETWORK);
+    await p.page.waitForSelector('main [role="alert"]');
+    await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, its panels failed`, await P.measure(p)));
+  }));
+  // the page's own part never comes. What is said then has one look, whatever the theme
+  job(1, `${width} a page that fails`, (browser) => alone(browser, width, {}, async (p) => {
+    await p.ctx.route('**/assets/NetworkPage*.js', (route) => route.abort());
+    await p.page.goto(BASE + PATH.LIVE_NETWORK, { waitUntil: 'domcontentloaded' });
+    await p.page.waitForSelector('#root > [role="alert"]');
+    await p.page.evaluate(P.IN_PAGE);
+    add('no data', width, 'classic', `${PATH.LIVE_NETWORK}, it did not load`, await P.measure(p, '#root > [role="alert"]', true));
+  }));
+}
 
-  const sample = () => page.evaluate(() => {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = 1;
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    const alphaOf = (c) => {
-      cx.globalCompositeOperation = 'copy';
-      cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
-      return cx.getImageData(0, 0, 1, 1).data[3] / 255;
-    };
-    const rs = getComputedStyle(document.documentElement);
-    const panel = document.querySelector('.panel');
-    return {
-      theme: document.documentElement.getAttribute('data-theme'),
-      ground: rs.getPropertyValue('--surface-ground').trim(),
-      inkFloor: rs.getPropertyValue('--ink-60').trim(),
-      panelAlpha: panel ? alphaOf(getComputedStyle(panel).backgroundColor) : null,
-    };
+// §5
+const MOMENTS = 4, APART = 2_500;
+/** The moments of one simulator in one theme, by turns, and one that shows a text as none has been seen yet in all three. */
+const moving = (width, at) => (browser) => alone(browser, width, { motion: true }, async (p) => {
+  const have = kinds.get(`${width} ${at}`), turn = ALL.indexOf(at) + P.WIDTHS.indexOf(width);
+  await P.visit(p, BASE, at);
+  await p.page.evaluate(() => (document.querySelector('.sim-frame canvas') ?? document.querySelector('.sim-frame')).scrollIntoView({ block: 'center' }));
+  await P.rest(p);
+  for (let k = 0; k < MOMENTS; k++) {
+    await p.page.clock.runFor(APART);
+    for (let i = 0, fresh = true; i < 3 && fresh; i++) {
+      const theme = P.THEMES[(turn + i) % 3];
+      await p.page.evaluate((t) => window.__text.theme(t), theme);
+      await P.rest(p);
+      const m = await P.measure(p, '.sim-frame'), looks = m.texts.map((t) => `${theme} ${kindOf(t)}`);
+      add('in motion', width, theme, `${at}, moment ${k + 1}`, m);
+      fresh = i > 0 || looks.some((l) => !have.has(l));
+      for (const l of looks) have.add(l);
+    }
+  }
+});
+
+// §6
+for (const width of P.WIDTHS) for (const theme of P.THEMES) job(5, `${width} ${theme}, the cold boot`, (browser) => alone(browser, width, { coldBoot: true }, async (p) => {
+  await p.ctx.addInitScript((t) => localStorage.setItem('xmri.theme', t), theme);
+  await p.page.goto(BASE + PATH.HOME, { waitUntil: 'domcontentloaded' });
+  await p.page.evaluate(P.IN_PAGE);
+  // until then the page is there, and nothing of it is shown
+  await p.page.waitForFunction(() => !document.documentElement.classList.contains('cb-pending') && document.querySelector('[data-coldboot="console"]'));
+  await P.rest(p);
+  add('cold boot', width, theme, 'the console', await P.measure(p, `${COLDBOOT_SEL}, [data-orb]`, true));
+  if (!WIDE(width)) return;
+  await over(`${COLDBOOT_SEL} [aria-label="Matrix row 3"]`)(p);
+  await P.rest(p);
+  add('cold boot', width, theme, 'the console, a row under the pointer', await P.measure(p, COLDBOOT_SEL, true));
+}));
+
+// §7 · a text, what is done to it, and what has to come out: its size, its contrast, and what is wrong with it. `true`: a
+// reader has opened it, and it is measured as such
+const ON = 'position: relative; width: 640px; padding: 8px; background: #fff; color: #000; font: 12px/1.5 sans-serif';
+const PLANTED = [
+  ['as faint as may be', '<p style="color: #767676">', 12, 4.54],
+  ['too faint', '<p style="color: #777">', 12, 4.48, 'faint'],
+  ['too small', '<p style="font-size: 11.9px">', 11.9, 21, 'small'],
+  ['scaled down', '<p style="font-size: 13px; transform: scale(.9)">', 11.7, 21, 'small'],
+  ['in something scaled down', '<div style="transform: scale(.5)"><p style="font-size: 22px">', 11, 21, 'small'],
+  ['in a drawing', '<svg viewBox="0 0 400 60" width="200" height="30"><text y="40" font-size="23">', 11.5, 21, 'small'],
+  ['on a canvas', { font: '22px sans-serif', half: true }, 11, 21, 'small'],
+  ['on a canvas, faded', { font: '24px sans-serif', half: true, alpha: 0.5 }, 12, 3.95, 'faint'],
+  ['faded', '<p style="opacity: .5">', 12, 3.95, 'faint'],
+  ['faded twice', '<div style="opacity: .8"><p style="opacity: .8">', 12, 6.7],
+  ['in another colour space', '<p style="color: oklch(.5 0 0)">', 12, 6],
+  ['where its ground turns dark', '<p style="color: #666; background: linear-gradient(90deg, #fff 20px, #888 20px)">', 12, 1.62, 'faint'],
+  ['crossed by a thin line', '<p style="background: linear-gradient(#000, #000) 0 50% / 100% 1px no-repeat">', 12, 21],
+  ['on a picture', '<p style="background: url(&quot;data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'%3E%3Crect width=\'999\' height=\'99\' fill=\'%23767676\'/%3E%3C/svg%3E&quot;); color: #fff">', 12, 4.54],
+  ['with a shadow', '<p style="color: #777; text-shadow: 0 0 6px #000">', 12, 4.48, 'faint'],
+  ['put there by a sheet', '<p class="planted-mark">', 11, 21, 'small'],
+  ['a hint in a field', '<input style="all: revert; font: 12px sans-serif; background: #fff" class="planted-hint" placeholder="TEXT">', 12, 2.85, 'faint'],
+  ['at the end of a box that scrolls', '<div style="width: 200px; overflow: auto; white-space: nowrap"><span style="margin-left: 900px; color: #777">', 12, 4.48, 'faint'],
+  ['under a bar', '<div style="position: fixed; inset: 0 0 auto; height: 9999px; z-index: 9; background: #000"></div><p style="color: #777">', 12, 4.48, 'faint'],
+  ['under a bar, in what a reader has opened', '<div style="position: fixed; inset: 0; z-index: 9; background: #000"></div><p style="color: #777">', 12, 4.48, 'faint', true],
+  ['before a layer that is fixed behind it', '<div style="contain: paint"><div style="position: fixed; inset: 0; z-index: -1; background: #000"></div><p style="color: #777">', 12, 4.69],
+  ['folded away, on a ground of its own', '<details><p style="color: #777; background: #000">', 12, 4.69],
+  ['in a panel that a button opens', '<button aria-expanded="false" aria-controls="planted-panel"></button><div id="planted-panel" hidden><p style="color: #777">', 12, 4.48, 'faint'],
+  ['made smaller by `scale`', '<p style="font-size: 13px; scale: .9">', 11.7, 21, 'small'],
+  ['zoomed out', '<p style="font-size: 13px; zoom: .9">', 11.7, 21, 'small'],
+  ['blurred', '<p style="filter: blur(1px)">', 12, 21, 'filtered'],
+  ['faded by a filter', '<div style="filter: opacity(.5)"><p>', 12, 21, 'filtered'],
+  ['under a mask', '<p style="mask-image: linear-gradient(90deg, #000, transparent)">', 12, 21, 'masked'],
+  ['blended with its ground', '<p style="mix-blend-mode: overlay">', 12, 21, 'blended'],
+  ['large', '<p style="font-size: 24px; color: #949494">', 24, 3.03],
+  ['large, and too faint', '<p style="font-size: 24px; color: #999">', 24, 2.85, 'faint'],
+  ['bold', '<p style="font: 700 18.7px sans-serif; color: #949494">', 18.7, 3.03],
+  ['not bold enough to be large', '<p style="font: 600 18.7px sans-serif; color: #949494">', 18.7, 3.03, 'faint'],
+  ['not to be used now', '<button disabled style="all: unset; color: #949494">', 12, 3.03],
+  ['not to be used now, and too faint', '<button disabled style="all: unset; color: #999">', 12, 2.85, 'faint'],
+];
+const wrong = (t) => [P.small(t) && 'small', P.faint(t) && 'faint', t.odd, t.ratio === null && 'not measured'].filter(Boolean).join(' and ');
+
+// §8
+const INKS = [['--ink-100', 7], ['--ink-80', 7], ['--ink-60', 7], ['--ink-40', 4.5], ['--g-50', 4.5], ['--y-50', 4.5], ['--r-50', 4.5], ['--p-50', 4.5], ['--tk-accent', 4.5], ['--ui-accent-text', 4.5]];
+job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (p) => {
+  await P.visit(p, BASE, P.NOWHERE);
+  kept.inks = {};
+  await inEach(p, async (theme) => {
+    // painted on a probe: a custom property itself comes back as it was written
+    kept.inks[theme] = await p.page.evaluate((names) => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      const of = (name) => { probe.style.color = `var(${name})`; return window.__text.rgba(getComputedStyle(probe).color); };
+      const got = Object.fromEntries(names.map((n) => [n, of(n)]));
+      probe.remove();
+      const chosen = getComputedStyle(document.querySelector('main h1'), '::selection');
+      return { ...got, chosen: [chosen.color, chosen.backgroundColor].map(window.__text.rgba) };
+    }, ['--surface-ground', ...INKS.map(([n]) => n)]);
   });
-
-  const before = await sample();
-  // v6.1.2: classic, not indigo, is now the app's default theme
-  // (VisualContext.tsx) — this expectation changed because the default moved,
-  // not because the test was wrong. Resist "fixing" it back to 'indigo'.
-  R.ok(before.theme === 'classic', `starts on classic (got ${before.theme})`);
-
-  // Both selectors below are testid-based, not positional. HomePage.tsx used
-  // to mount a second <ThemeToggle/> beside its hero CTA row, so a page could
-  // carry two theme controls with identical "Classic"/"Phosphor"/"Indigo"
-  // labels at once and an unscoped text match could bind to the wrong one.
-  // That mount was removed in p4·M2 and the dropdown's is now the only one —
-  // but the testid stays, because the scoping is what makes this gate immune
-  // to a second instance coming back, and this gate runs on /live/markets,
-  // where the Home instance was never in scope anyway.
-  const trigger = await page.$('[data-testid="design-panel-trigger"]');
-  if (!trigger) {
-    R.ok(false, 'the ⌘ DESIGN trigger is reachable at 390px');
-  } else {
-    await trigger.click();
-    // Scoped to THIS control (the popover's <ThemeToggle/>), not a page-wide
-    // .first() — see the comment above.
-    const target = page.getByTestId('theme-toggle').getByText(/indigo/i);
-    await target.click({ timeout: 5000 }).catch(() => {});
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const after = await sample();
-
-    R.ok(after.theme === 'indigo', `flips to indigo (got ${after.theme})`);
-    R.ok(!!after.ground && after.ground !== before.ground,
-      `--surface-ground re-resolves and actually changes ("${before.ground}" → "${after.ground}")`);
-    R.ok(!!after.inkFloor, 'the ink ramp still resolves after the flip — no dangling token');
-    R.ok(after.panelAlpha === 1 && before.panelAlpha === 1,
-      `panels stay fully opaque across the flip (before ${before.panelAlpha}, after ${after.panelAlpha})`,
-      'a transparent frame here is the aurora flashing through the page');
+  await p.page.evaluate(([list, on]) => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = '.planted-mark::before { content: "TEXT"; font-size: 11px } .planted-hint::placeholder { color: #999; opacity: 1 }';
+    const all = document.querySelector('main').appendChild(document.createElement('div'));
+    all.id = 'planted';
+    for (const [name, html] of list) {
+      const own = all.appendChild(document.createElement('div'));
+      own.style.cssText = on;
+      own.dataset.name = name;
+      if (typeof html === 'string') {
+        own.innerHTML = html;
+        // the text goes to the innermost of it
+        let at = own.lastElementChild;
+        while (at.lastElementChild) at = at.lastElementChild;
+        if (!at.matches('input, .planted-mark')) at.textContent = 'TEXT';
+      } else {
+        const c = own.appendChild(document.createElement('canvas')), k = html.half ? 2 : 1;
+        c.width = 200 * k; c.height = 40 * k; c.style.width = '200px';
+        const x = c.getContext('2d');
+        x.font = html.font; x.globalAlpha = html.alpha ?? 1; x.fillStyle = '#000';
+        x.fillText('TEXT', 20, 60);
+      }
+    }
+    // what nobody sees must not be found
+    all.insertAdjacentHTML('beforeend', '<p style="display: none">HIDDEN</p><p style="visibility: hidden">HIDDEN</p><p style="opacity: 0">HIDDEN</p><p class="sr-only">HIDDEN</p>');
+  }, [PLANTED, ON]);
+  kept.planted = [];
+  for (const [name, , , , , open] of PLANTED) {
+    const own = `[data-name="${name}"] > :last-child`;
+    if (open) await p.page.locator(own).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    kept.planted.push((await P.measure(p, own, open)).texts);
   }
+  kept.hidden = (await P.measure(p, '#planted')).texts;
+}));
+
+// §9 · index.html dresses a page before its first frame when it is loaded. On the open page `data-theme` changes and every
+// token is read anew at once: a dangling one, or a panel that is see-through for a frame, would let the ground flash up.
+// It begins with the theme that the site has by itself: a click on the one that is on changes nothing, and proves nothing
+job(3, 'the flip on a phone', async (browser) => {
+  const page = await newThemedPage(browser, { width: 390, height: 844 }, 'classic');
+  await page.goto(BASE + PATH.LIVE_MARKETS, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('.panel');
+  const sample = () => page.evaluate(() => {
+    const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    const de = document.documentElement, token = (n) => getComputedStyle(de).getPropertyValue(n).trim();
+    cx.fillStyle = getComputedStyle(document.querySelector('.panel')).backgroundColor;
+    cx.fillRect(0, 0, 1, 1);
+    return { theme: de.dataset.theme, ground: token('--surface-ground'), ink: token('--ink-60'), solid: cx.getImageData(0, 0, 1, 1).data[3] === 255 };
+  });
+  const before = await sample();
+  await page.click('[data-testid="design-panel-trigger"]');
+  await page.getByTestId('theme-toggle').getByText(/indigo/i).click();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  kept.flip = { before, after: await sample() };
   await page.context().close();
+});
+
+let engine;
+await Promise.all(Array.from({ length: Math.min(4, Math.max(2, availableParallelism())) }, async () => {
+  const { browser, ...of } = await launchChromium(), pages = {};
+  engine ??= of.engine;
+  for (;;) {
+    // the longest first, so that all of them end together
+    const next = jobs.sort((a, b) => b.cost - a.cost).shift();
+    if (!next && !running) break;
+    if (!next) { await new Promise((go) => waiting.push(go)); continue; }
+    running++;
+    try { await next.run(browser, pages); } catch (e) { broken.push(`${next.what}: ${String(e?.message ?? e).split('\n').slice(0, 2).join(' ')}`); }
+    running--;
+    for (const go of waiting.splice(0)) go();
+  }
+  await browser.close();
+}));
+
+/* ── what came of it ───────────────────────────────────────────────────── */
+
+const some = (list, n = 25) => list.slice(0, n).join('\n     ') + (list.length > n ? `\n     … and ${list.length - n} more` : '');
+/** One line for each kind of text, with how often it is there. */
+const lines = (list) => {
+  const by = new Map();
+  for (const [r, t] of list) {
+    const k = `${r.at} · ${t.at} · ${t.fs.toFixed(2)} px · ${t.ratio === null ? 'not measured' : `${t.ratio.toFixed(2)} to 1, needs ${P.needs(t)}`}${t.odd && `, ${t.odd}`}`;
+    by.set(k, [...(by.get(k) ?? []), t.text]);
+  }
+  return some([...by].map(([k, texts]) => `${k} · “${texts[0].slice(0, 50)}”${texts.length > 1 ? ` and ${texts.length - 1} more` : ''}`));
+};
+const share = (n, all) => `${n} (${((100 * n) / all).toFixed(1)}%)`;
+/** Of one part, for each width and theme: its texts, and which of them cannot be read. */
+const judge = (part, least) => {
+  for (const width of P.WIDTHS) for (const theme of P.THEMES) {
+    const here = rows.filter((r) => r.part === part && r.width === width && r.theme === theme), all = here.flatMap((r) => r.texts.map((t) => [r, t]));
+    const tiny = all.filter(([, t]) => P.small(t)), dim = all.filter(([, t]) => P.faint(t) || t.ratio === null || t.odd);
+    const open = dim.filter(([r, t]) => { const e = t.ratio !== null && !t.odd && EXCUSED.find((x) => x.is(r, t)); if (e) used.get(e).push(t.ratio); return !e; });
+    const name = `${String(width).padStart(4)} px ${theme.padEnd(8)}`;
+    R.ok(all.length >= least && !tiny.length, `${name} · ${here.length} looks, ${all.length} texts · none is under 12 px`, all.length < least ? `there should be ${least} texts` : lines(tiny));
+    R.ok(!open.length, `${name} · none is too faint, and of none the ink is unknown${dim.length > open.length ? ` (${dim.length - open.length} excused)` : ''}`, lines(open));
+  }
+};
+
+console.log('engine:', engine);
+R.group('── §1 · nothing is left out ──────────────────────────────────');
+const none = P.unopened(), files = openers(), named = new Set([...OPENS.flatMap((o) => o.list.flatMap((x) => x.from ?? [])), ...UNFOLDED]);
+R.ok(!none.length, `every page that App.tsx knows is opened, by ${ALL.length} addresses`, some(none));
+R.ok(P.unopened(ALL.filter((a) => a !== PATH.ABOUT_TERMS)).join() === PATH.ABOUT_TERMS, 'and one that is on no list would be named here');
+R.ok(files.length >= 10 && files.every((x) => named.has(x)), `each of the ${files.length} files that open something is named in §3`, some(files.filter((x) => !named.has(x))));
+R.ok([...named].every((x) => files.includes(x)), 'and each that is named there still opens something', some([...named].filter((x) => !files.includes(x))));
+R.ok(!broken.length, 'all of it could be looked at', some(broken));
+
+R.group('── §2 · the pages, at rest ───────────────────────────────────');
+for (const width of P.WIDTHS) for (const theme of P.THEMES) {
+  const t = rows.filter((r) => r.part === 'pages' && r.width === width && r.theme === theme).flatMap((r) => r.texts);
+  R.info(`${String(width).padStart(4)} px ${theme.padEnd(8)} · ${t.length} texts · under 12 px ${share(t.filter(P.small).length, t.length)} · too faint ${share(t.filter(P.faint).length, t.length)}`);
+}
+judge('pages', 9_000);
+// a page that has gone empty still has the menu and the foot, as the one that is not there
+const pages = rows.filter((r) => r.part === 'pages'), bare = (r) => pages.find((b) => b.at === P.NOWHERE && b.width === r.width && b.theme === r.theme)?.texts.length ?? Infinity;
+const thin = pages.filter((r) => r.at !== P.NOWHERE && r.texts.length < bare(r) + 10).map((r) => `${r.width} ${r.theme} ${r.at}: ${r.texts.length} texts, and there ${bare(r)}`);
+const less = ALL.map((at) => [at, pages.filter((r) => r.at === at).length]).filter(([, n]) => n !== 6).map(([at, n]) => `${at}: ${n} looks`);
+R.ok(!less.length && !thin.length, `each of the ${ALL.length} addresses was looked at six times, and has more to show than the one that leads nowhere`, some([...less, ...thin]));
+
+R.group('── §3 · what opens ───────────────────────────────────────────');
+judge('opened', 300);
+for (const width of P.WIDTHS) {
+  const due = OPENS.flatMap(({ at, list }) => list.filter((o) => !o.w || o.w(width)).map((o) => `${at} · ${o.name}`)), got = P.THEMES.map((th) => rows.filter((r) => r.part === 'opened' && r.width === width && r.theme === th && r.texts.length).map((r) => r.at));
+  const missing = due.filter((d) => !got.every((g) => g.some((x) => x.startsWith(d))));
+  R.ok(due.length > 9 && !missing.length, `${width} px · each of the ${due.length} was open in all three themes, with something to read`, some(missing));
 }
 
-await browser.close();
+R.group('── §4 · no data ──────────────────────────────────────────────');
+judge('no data', 1_000);
+const dead = (say) => new Set(rows.filter((r) => r.at.endsWith(say)).map((r) => r.at));
+R.ok(dead('the feeds stopped').size >= 7 && dead('no feed answered').size >= 8, `${dead('the feeds stopped').size} addresses whose feeds stopped, ${dead('no feed answered').size} that never had an answer`, some([...dead('the feeds stopped'), ...dead('no feed answered')]));
+
+R.group('── §5 · the simulators in motion ─────────────────────────────');
+judge('in motion', 500);
+const sims = ALL.filter(isSim), moved = rows.filter((r) => r.part === 'in motion' && r.texts.length);
+const mute = P.WIDTHS.flatMap((w) => sims.filter((a) => new Set(moved.filter((r) => r.width === w && r.at.startsWith(`${a},`)).map((r) => r.at)).size < MOMENTS).map((a) => `${w} ${a}`));
+R.ok(sims.length >= 20 && !mute.length, `each of the ${sims.length} was seen at ${MOMENTS} moments`, some(mute));
+const drawn = rows.flatMap((r) => r.texts.filter((t) => t.kind === 'canvas'));
+R.ok(drawn.length >= 500 && !drawn.some(P.small), `${drawn.length} times a text on a canvas, the smallest ${Math.min(...drawn.map((t) => t.fs)).toFixed(2)} px as it stands on the screen`);
+
+R.group('── §6 · the cold boot ────────────────────────────────────────');
+judge('cold boot', 150);
+
+R.group('── what is left out, and what is excused ─────────────────────');
+// the first lines of the console's log have rolled out of it on a phone
+const cut = rows.filter((r) => r.part !== 'cold boot').flatMap((r) => r.unseen.filter((u) => u.why !== 'not shown' && !/\.(sr-only|u-sr|skip-link)\b/.test(u.at)).map((u) => `${r.at} · ${u.at} · “${u.text}” · ${u.why}`));
+R.ok(new Set(cut).size <= 1, 'what is there and cannot be seen is for screen readers, or a number beyond the edge of its chart', some([...new Set(cut)]));
+R.ok(EXCUSED.length + 1 <= 10, `${EXCUSED.length + 1} kinds of exception, each with its reason`);
+for (const [e, list] of used) R.info(list.length ? `${list.length} times: ${e.name} (at least ${Math.min(...list).toFixed(2)} to 1). ${e.why}` : `no longer needed: ${e.name}`);
+R.info(`${rows.flatMap((r) => r.texts).filter((t) => t.off).length} times: a control that cannot be used right now needs 3 to 1`);
+
+R.group('── §7 · the measure itself ───────────────────────────────────');
+PLANTED.forEach(([name, , fs, ratio, bad = ''], i) => {
+  const t = kept.planted?.[i]?.find((x) => x.text === 'TEXT');
+  R.ok(t && Math.abs(t.fs - fs) < 0.05 && Math.abs(t.ratio - ratio) < 0.04 && wrong(t) === bad, `${name}: ${fs} px, ${ratio} to 1${bad ? `, ${bad}` : ', good'}`, t ? `it says ${t.fs.toFixed(2)} px, ${t.ratio?.toFixed(2)} to 1, ${wrong(t) || 'good'}` : 'it is not found');
+});
+R.ok(kept.hidden?.length >= PLANTED.length && !kept.hidden.some((t) => /HIDDEN/.test(t.text)), 'and what nobody can see is not counted');
+
+R.group('── §8 · the inks on --surface-ground ─────────────────────────');
+// classic is held to what it is: --ink-80 was 5.79, --ink-60 3.00 and --ink-40 1.74 until XMRIRISH-20261225-51
+const CLASSIC = { '--ink-100': 7.7, '--ink-80': 6.75, '--ink-60': 5.89, '--ink-40': 4.8, '--g-50': 11.42, '--y-50': 13.9, '--r-50': 6.19, '--p-50': 6.89, '--tk-accent': 7.63, '--ui-accent-text': 7.63 };
+const mix = ([r, g, b, a], under) => [r, g, b].map((v, i) => v * a + under[i] * (1 - a)), against = (ink, under) => P.ratio(P.lum(...mix(ink, under)), P.lum(...under.slice(0, 3)));
+for (const theme of P.THEMES) {
+  const inks = kept.inks?.[theme], ground = inks?.['--surface-ground'];
+  const on = (name) => against(inks[name], ground);
+  if (!R.ok(inks, `${theme} · the inks were read`)) continue;
+  for (const [name, aa] of INKS) {
+    const least = theme === 'classic' ? CLASSIC[name] - 0.05 : aa;
+    R.ok(on(name) >= least, `${theme.padEnd(8)} ${name.padEnd(17)} ${on(name).toFixed(2).padStart(5)} to 1 (at least ${least.toFixed(2)})`);
+  }
+  const steps = INKS.slice(0, 4).map(([name]) => on(name)), apart = steps.slice(1).map((v, i) => steps[i] / v);
+  R.ok(Math.min(...apart) >= 1.12, `${theme.padEnd(8)} the four steps can be told apart: ${apart.map((v) => v.toFixed(2)).join(', ')} (at least 1.12)`);
+  // classic leaves it to the browser
+  const [text, mark] = inks.chosen;
+  const chosen = against(text, mix(mark, ground));
+  if (mark[3]) R.ok(chosen >= 4.5, `${theme.padEnd(8)} a text that has been selected: ${chosen.toFixed(2)} to 1 (at least 4.5)`);
+}
+
+R.group('── §9 · 390 px, another theme on the open page ────────────────');
+const { before, after } = kept.flip ?? {};
+R.ok(before?.theme === 'classic' && after?.theme === 'indigo', `from ${before?.theme} to ${after?.theme}`);
+R.ok(after?.ground && after.ground !== before.ground, `--surface-ground is another one (“${before?.ground}” → “${after?.ground}”)`);
+R.ok(after?.ink, 'the inks are there: no token dangles');
+R.ok(before?.solid && after?.solid, 'the panels let nothing through, before and after');
+
+const took = Math.round((Date.now() - T0) / 1000);
+if (process.env.CI) R.ok(took <= 240, `it took ${took} s, of 240 at most`); else R.info(`it took ${took} s`);
 process.exit(R.finish());

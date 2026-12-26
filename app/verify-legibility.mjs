@@ -546,6 +546,31 @@ for (const [label, src, path] of [
   );
 }
 
+// ── 7b) no size under 12px in a style sheet, nor in a string of the code ────
+// verify-contrast measures the texts that stand on a page. The rule of a state
+// that it never opens is read here. Every number in px counts, those of a
+// clamp() too; what an `em` comes to is verify-contrast's to measure.
+{
+  const violations = [];
+  let sizes = 0;
+  const look = (file, src, re) => {
+    for (const m of src.matchAll(re)) {
+      const px = [...m[1].matchAll(/(?<![\w.])([\d.]+)px/g)].map((x) => Number(x[1]));
+      if (px.length) sizes++;
+      if (px.some((v) => v < 12)) violations.push(`${relative(appDir, file)}:${lineOf(src, m.index)}  ${m[0].replace(/\s+/g, " ")}`);
+    }
+  };
+  for (const f of walk(join(appDir, "src"), ".css"))
+    look(f, stripCssComments(readFileSync(f, "utf8")), /(?<![\w-])(?:font|font-size|--fs-[\w-]+)\s*:\s*([^;}]+)/g);
+  for (const f of [...walk(join(appDir, "src"), ".tsx"), ...walk(join(appDir, "src"), ".ts")])
+    look(f, readFileSync(f, "utf8"), /\b(?:font|fontSize)\s*[:=]\s*\{?\s*["'`]([^"'`]*)["'`]/g);
+  assert(
+    "no font size under 12px in app/src/**/*.css, nor in a string of a .ts or .tsx file",
+    sizes >= 150 && violations.length === 0,
+    violations.length ? `${violations.length} violation(s):\n    ` + violations.slice(0, 20).join("\n    ") : `${sizes} sizes read`,
+  );
+}
+
 // ── 8) cascade layers · v6.0.11 retrofit ────────────────────────────────────
 // 8a) the layer order is declared exactly once, verbatim, across the
 // stylesheets. THE governing hazard: an unlayered rule beats every layered

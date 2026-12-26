@@ -490,8 +490,8 @@ console.log('\nverify-markets-dom — canvas hero');
 
   /* NO TEXT ON THE CANVAS. There is no way to ask a canvas what glyphs it
      painted, so this asserts the positive form instead: the labels exist as DOM
-     nodes, they carry real text, and they sit at or above the repo's 11px
-     floor. A canvas-text regression takes this to zero. */
+     nodes, they carry real text, and none is under 12px. A canvas-text
+     regression takes this to zero. */
   const labels = await h.evaluate(() => {
     const out = [];
     for (const el of document.querySelectorAll('.cc-labels > span, .cc-table th, .cc-table td, .cc-table caption')) {
@@ -501,9 +501,9 @@ console.log('\nverify-markets-dom — canvas hero');
     }
     return out;
   });
-  const tiny = labels.filter((l) => l.fs < 11);
+  const tiny = labels.filter((l) => l.fs < 12);
   is(labels.length >= 8, `hero labels are DOM nodes, not canvas glyphs (${labels.length} found)`);
-  is(tiny.length === 0, `every hero label is ≥11px, the repo's declared floor (${tiny.length} under)`);
+  is(tiny.length === 0, `every hero label is ≥12px (${tiny.length} under)`);
   if (tiny.length) console.log('   under floor:', JSON.stringify(tiny.slice(0, 6)));
 
   /* Density + parity per range. The counts are the point of §2: at 90D the
@@ -1238,9 +1238,9 @@ console.log('\nverify-markets-dom — annotations');
     return out;
   });
   is(tiny.length > 0, `the annotation DOM carries real text nodes to measure (${tiny.length})`);
-  is(tiny.every((t) => t.fs >= 11),
-    `every annotation glyph is >=11px, the repo's declared floor (${tiny.filter((t) => t.fs < 11).length} under)`);
-  if (tiny.some((t) => t.fs < 11)) console.log('   under floor:', JSON.stringify(tiny.filter((t) => t.fs < 11).slice(0, 5)));
+  const under = tiny.filter((t) => t.fs < 12);
+  is(!under.length, `every annotation glyph is >=12px (${under.length} under)`);
+  if (under.length) console.log('   under floor:', JSON.stringify(under.slice(0, 5)));
 
   await a.close();
 }
