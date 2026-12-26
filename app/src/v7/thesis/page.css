@@ -1,0 +1,101 @@
+@layer frame, page;
+
+@layer page {
+.p-thesis { --hue: #FF8A47; --hue2: #FFD9B8; }
+.p-thesis .walk { position: relative; }
+/* the title has its two lines in every face, and the words under it a fixed room: late letters move nothing */
+.p-thesis h1.t { margin-top: 24px; white-space: nowrap; }
+.p-thesis h1.t em { display: block; }
+.p-thesis .lede { margin-top: 18px; max-width: 36ch; height: 6em; }
+
+/* what is written on the picture stands where the still has it, until the page puts it */
+.p-thesis .tags { position: sticky; top: 0; flex: none; height: var(--stage); margin-bottom: auto; container-type: size; }
+.p-thesis [data-at] { position: absolute; left: calc(50cqw + var(--x) * max(100cqw, 177.78cqh)); top: calc(50cqh + var(--y) * max(100cqh, 56.25cqw)); white-space: nowrap; }
+/* a soft dark ground under what stands on the glow */
+.p-thesis .ytag { margin: -2px 0 0 -14px; font: 500 12px/1 var(--mono); background: rgba(8, 7, 8, .3); box-shadow: 0 0 5px 4px rgba(8, 7, 8, .3); }
+.p-thesis .mtag { margin: -30px 0 0 -18px; font: 500 15px/1 var(--sans); color: var(--tx); text-shadow: 0 0 10px #000, 0 0 3px #000; }
+/* the price of a low stands under it */
+.p-thesis .mtag:is([data-at="m2"], [data-at="m4"], [data-at="m6"], [data-at="m7"]) { margin: 18px 0 0 -16px; }
+.p-thesis .mtag[data-at="m0"] { margin: 36px 0 0 -16px; }
+/* the day after Binance's word is only there while its step is on */
+.p-thesis .mtag[data-at="m7"]:not([data-on]) { display: none; }
+.p-thesis .mtag[data-on] { color: var(--hue2); font-size: 22px; }
+.p-thesis .thead { margin: -34px 0 0 26px; border-radius: 4px; background: rgba(8, 7, 8, .62); box-shadow: 0 0 14px 9px rgba(8, 7, 8, .62); }
+.p-thesis .thead b { display: block; font: 500 34px/1 var(--sans); letter-spacing: -.02em; }
+.p-thesis .thead span { font: 500 13px/1.6 var(--mono); color: var(--hue2); }
+
+/* the scale is on the left, and on the right stand the steps */
+.p-thesis .dock { right: 492px; }
+.p-thesis .dock .low { text-transform: none; letter-spacing: .02em; color: var(--mut); }
+
+/* over the stage and the way it stays: the cards go by in it, and the steps keep at the foot of the window */
+.p-thesis .path { position: absolute; z-index: 3; inset: 0 0 auto; height: calc(8 * var(--stage)); display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
+.p-thesis .path > :not(.tags) { pointer-events: auto; }
+.p-thesis .seg { position: sticky; z-index: 1; bottom: 22px; align-self: flex-end; margin: 0 28px 22px; }
+.p-thesis .seg a { display: grid; place-content: center; height: 34px; padding: 0 12px; border-radius: 8px; font: 500 13px/1 var(--mono); color: var(--mut); text-decoration: none; }
+.p-thesis .seg a:hover { color: var(--tx); }
+.p-thesis .seg a[aria-current] { background: #2b180d; color: var(--hue2); box-shadow: inset 0 0 0 1px var(--hue); }
+
+/* a card goes by at each step, --card of the way down, and at its --stop the picture has come to its day */
+.p-thesis .chp { position: absolute; left: 28px; top: calc(var(--card) * 8 * var(--stage) + 20px); width: 392px; padding: 24px 26px 26px; border-radius: 16px; background: rgba(8, 7, 8, .76); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, .55); }
+.p-thesis .stop { position: absolute; top: calc((var(--stop) * 7 - var(--card) * 8) * var(--stage) - 20px); }
+.p-thesis .chp .m { color: var(--hue); }
+.p-thesis .chp h2 { font-size: 40px; margin-top: 8px; }
+.p-thesis .chp p { color: var(--mut); margin-top: 12px; font-size: 17px; }
+.p-thesis .chp .src { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; }
+
+.p-thesis .jars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 286px)); gap: 40px 24px; justify-content: space-between; }
+.p-thesis .jars .num { display: block; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: var(--mut); }
+.p-thesis .jar { aspect-ratio: 286 / 262; margin: 16px 0; overflow: hidden; }
+.p-thesis .jars b { display: block; font: 500 24px/1.2 var(--sans); }
+.p-thesis .jars .left { margin-top: 8px; font-size: 14px; color: #FFB070; }
+
+.p-thesis .why { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.p-thesis .why li { padding: 24px 26px 26px; border-radius: 16px; background: radial-gradient(90% 70% at 100% 0, rgba(255, 110, 40, .13), transparent 65%), var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-thesis .grains { aspect-ratio: 370 / 112; overflow: hidden; }
+.p-thesis .why b { display: block; font: 500 40px/1 var(--sans); letter-spacing: -.03em; margin-top: 18px; }
+.p-thesis .why p { color: var(--mut); margin-top: 9px; font-size: 16px; }
+.p-thesis .why .src { display: block; margin-top: 14px; }
+
+.p-thesis .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-thesis .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-thesis .agst { list-style: none; margin: 0; padding: 0; }
+.p-thesis .agst li { padding: 18px 0 19px; border-top: 1px solid var(--line); }
+.p-thesis .agst li:last-child { border-bottom: 1px solid var(--line); }
+.p-thesis .agst b { font: italic 500 27px/1.1 var(--voice); }
+.p-thesis .agst p { color: var(--mut); margin-top: 5px; max-width: 62ch; }
+.p-thesis .agst p a { text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.p-thesis .agst .src { display: block; margin-top: 8px; }
+
+.p-thesis .endc { padding: 44px 40px; text-align: center; background: radial-gradient(60% 120% at 50% 120%, rgba(255, 110, 30, .30), transparent 70%), var(--sf); }
+.p-thesis .endc p { font: italic 500 clamp(26px, 2.8vw, 40px)/1.15 var(--voice); text-wrap: balance; margin-bottom: 14px; }
+
+@media (max-width: 900px) {
+  .p-thesis .lede { max-width: none; }
+  .p-thesis .stage .dock { order: 0; right: auto; margin-top: 14px; padding-top: 0; }
+  .p-thesis .dock .low { background: rgba(8, 7, 8, .3); box-shadow: 0 0 6px 5px rgba(8, 7, 8, .3); }
+  .p-thesis .ytag, .p-thesis .mtag:not([data-on]) { display: none; }
+  .p-thesis .seg { align-self: stretch; bottom: 88px; margin: 0 16px 12px; background: #0a090b; }
+  .p-thesis .seg a { flex: 1; padding: 0; font-size: 12px; }
+  /* a card comes up from under the steps, stands right above them, and goes when the next one is on */
+  .p-thesis .chp { left: 16px; right: 16px; top: auto; bottom: calc((1 - var(--stop)) * 7 * var(--stage) + 62px); width: auto; background: rgba(8, 7, 8, .88); transition: opacity .2s; }
+  .p-thesis .stop { top: auto; bottom: calc(var(--stage) - 62px); }
+  .p-thesis .chp:has(~ .chp[data-on]):not(:focus-within) { opacity: 0; pointer-events: none; }
+  .p-thesis .jars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-thesis .why { grid-template-columns: minmax(0, 1fr); }
+  .p-thesis .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+}
+/* a tall window has the tall still, and there only the page knows the places */
+@media (max-aspect-ratio: 1/1) { .p-thesis [data-at]:not([style*="left"]) { display: none; } }
+/* without scripts the picture stays as it is, so nothing has to be walked: the cards stand under it */
+@media (scripting: none) {
+  .p-thesis .run { height: auto; }
+  .p-thesis .run > .stage { position: relative; }
+  .p-thesis .path { position: static; height: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 16px 16px 0; }
+  .p-thesis .tags { position: absolute; inset: 0 0 auto; }
+  .p-thesis .seg { position: static; grid-column: 1 / -1; margin: 0; justify-self: center; }
+  .p-thesis .chp { position: relative; inset: auto; width: auto; }
+  .p-thesis .stop { inset: 0 auto auto; }
+  .p-thesis :is(.jar, .grains) { display: none; }
+}
+}
