@@ -19,3 +19,10 @@ declare module "*?decisions" {
 declare module "*?changes" {
   export const changes: unknown;
 }
+/** A sheet as text, for the part of the page that only the server builds. */
+declare module "*.css?inline" {
+  const sheet: string;
+  export default sheet;
+}
+/** Whether this is the build for the server. */
+interface ImportMetaEnv { readonly SSR: boolean }

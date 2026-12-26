@@ -1,8 +1,8 @@
 /** Below the picture: how a spend is proven, what it weighs, today against tomorrow, the state of things, and who has checked it. */
 import * as React from "react";
 import { changes } from "@/updates/snapshot/updates.json?changes";
-import { Checked, Day, Head, Links, Others, Picture, Source, Swipe, Versus, type Cell } from "../protocols/below";
-import { css, pageOf } from "../protocols/kit";
+import { Day, Head, Links, Others, Picture, Source, Swipe, Versus, type Cell } from "../protocols/below";
+import { Checked, css, pageOf } from "../protocols/kit";
 import { Pulse } from "../protocols/now";
 import { Way, useStages } from "../protocols/way";
 import { changeOf, useWhole } from "../protocols/whole";
@@ -77,7 +77,7 @@ function Stands({ five }: { five: Five }) {
     <section className="b" ref={ref}>
       <Head title="Where it" em="stands" side={<Checked at={at} />}
         text={<>{p?.now || "The daily facts have nothing on it today."}{p?.links.length ? <span className="src">From <Links of={p.links} /></span> : null}</>} />
-      <Way of={stages.value} />
+      <Way of={stages.value} at={stages.checkedAt} />
       <Pulse id="fcmp" />
     </section>
   );

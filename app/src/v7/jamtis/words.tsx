@@ -1,19 +1,11 @@
 /** What stands over the picture, and how the facts divide an address. */
-import { bytesIn, capital, figure, inWords, numberIn, type Five, type Part, type Protocol } from "../protocols/today";
-import type { Words } from "../protocols/kit";
-import type { Lock } from "./lock";
+import { bytesIn, capital, figure, inWords, lockOf, numberIn, type Five, type Part, type Protocol } from "../protocols/today";
+import { daily, type Words } from "../protocols/kit";
 
 /** A sentence begins with a capital, but not with the letters that an address begins with. */
 const opens = (text: string) => (/^xmr\b/.test(text) ? text : capital(text));
 
 export const characters = (n: number): string => `${n} character${n === 1 ? "" : "s"}`;
-
-/** How the address of the facts is divided. All of it is 0 where they do not say it, contradict each other, or no picture can show it. */
-export function lockOf(p: Protocol | undefined): Lock {
-  const parts = p?.parts ?? [], i = parts.findIndex((q) => /checksum/i.test(q.name)), sum = (k: number) => parts.slice(0, k).reduce((n, q) => n + q.length, 0);
-  const from = sum(i), to = sum(i + 1), all = sum(parts.length), shown = numberIn(figure(p, "prefix")?.value) ?? 0;
-  return i > 0 && to <= shown && shown <= 40 && shown < all && all <= 400 && all === numberIn(figure(p, "length")?.value) ? { from, to, shown, all } : { from: 0, to: 0, shown: 0, all: 0 };
-}
 
 /**
  * The parts of the address in their order. The facts give the last one as a whole: three keys and the tag, in this order by
@@ -32,6 +24,7 @@ export function words(five: Five): Words {
   return {
     title: <>An address you can <em>check at a glance.</em></>,
     lede: length && n ? <>{length}, and you compare the first {n}. Change one anywhere in the address and they change with it.</> : <>You compare how it begins. Change one character anywhere in the address, and its beginning changes too.</>,
+    says: daily("Not a real address.", five.checkedAt),
     pins: [
       ["rest", <><span className="m">The other{l.shown ? ` ${l.all - l.shown}` : " characters"}</span><b>{keys ? `${capital(inWords(keys))} key${keys === 1 ? "" : "s"} and a tag` : "Keys and a tag"}</b><p>Nobody has to read them. The checksum is worked out from them.</p></>],
       ...(l.shown && head ? [["head", <><span className="m">{head.name}</span><b>{characters(head.length)}</b><p>{head.text ? `${opens(head.text)}. ` : ""}They never change.</p></>] as const] : []),

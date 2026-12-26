@@ -4,7 +4,7 @@
  */
 import { glyph, mul } from "@/stage/geo";
 import type { Geo, V3 } from "@/stage/types";
-import { ROUND, onRing, type Lock } from "./lock";
+import type { Lock } from "./lock";
 
 export const M: V3 = [0.3, 1, 0.62], D: V3 = [0.1, 0.42, 0.3];
 const T: V3 = [0.62, 1.25, 0.92], PART: V3[] = [[1.55, 1.3, 0.98], [0.34, 1.12, 0.68], [0.62, 0.86, 1.3]];
@@ -16,14 +16,18 @@ export function lay(n: number): { k: number; R: number; x: (i: number) => number
   return { k, R: 118 * k, x: (i) => k * ((i - (n - 1) / 2) * 41 + (Math.floor(i / 5) - (Math.ceil(n / 5) - 1) / 2) * 30) };
 }
 
-/* kind 0: the letters · 1: the edges and bodies of the rings, both turn with ring `aux` · 9: the frame */
-export function* body(G: Geo, r: () => number, { from, to, shown }: Lock): Generator<undefined, void> {
+/**
+ * kind 0: the letters · 1: the edges and bodies of the rings, both turn with ring `aux` · 9: the frame.
+ * `round` letters stand on a ring, and `letter` says which. The page has them from lock.ts, where a reader can change them;
+ * the small lock on the page of all five has any, and does not load that file.
+ */
+export function* body(G: Geo, r: () => number, { from, to, shown }: Lock, round: number, letter: (ring: number, k: number) => string): Generator<undefined, void> {
   const { k: z, R, x } = lay(shown || 30), turn = 6.283;
   for (let i = 0; i < shown; i++) {
     const x0 = x(i), col = PART[i < from ? 0 : i < to ? 1 : 2], S = 33 * z;
-    for (let k = 0; k < ROUND; k++) {
-      const a0 = (-k / ROUND) * turn;
-      for (const [gx, gy, al] of glyph(onRing(i, k), 26)) for (let d = 0; d < 2; d++) {
+    for (let k = 0; k < round; k++) {
+      const a0 = (-k / round) * turn;
+      for (const [gx, gy, al] of glyph(letter(i, k), 26)) for (let d = 0; d < 2; d++) {
         const y = gy * S + (r() - 0.5) * 0.6, q = R + (d ? -1.6 : 0), a = a0 + y / R;
         G.pt(x0 + gx * S * 1.02, q * Math.sin(a), q * Math.cos(a), mul(col, al * (d ? 0.35 : 0.9)), 1.12, 0, r(), i);
       }
@@ -36,8 +40,8 @@ export function* body(G: Geo, r: () => number, { from, to, shown }: Lock): Gener
       const a = r() * turn, f = r() * 2 - 1;
       G.pt(x0 + f * 17.6 * z, Math.sin(a) * R * 0.985, Math.cos(a) * R * 0.985, mul(col, 0.1 + 0.16 * Math.pow(r(), 3)), 1.35, 1, r(), i);
     }
-    for (let k = 0; k < ROUND; k++) for (const s of [-1, 1]) for (let j = 0; j < 5; j++) {
-      const a = ((k + 0.5) / ROUND) * turn;
+    for (let k = 0; k < round; k++) for (const s of [-1, 1]) for (let j = 0; j < 5; j++) {
+      const a = ((k + 0.5) / round) * turn;
       G.pt(x0 + s * (18.2 - j * 1.1) * z, Math.sin(a) * R * 1.02, Math.cos(a) * R * 1.02, mul(col, 0.5), 0.9, 1, r(), i);
     }
     yield;

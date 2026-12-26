@@ -25,7 +25,7 @@ export default function Cuprate() {
         <p className="lede">{w.lede}</p>
         <States of={five.of.cuprate} when />
         {w.pins.map(([at, card]) => <Pin key={at} at={at}>{card}</Pin>)}
-        <Dock says="The blocks here are a picture, not live ones.">
+        <Dock says={w.says}>
           <a className="btn pri" href={simOf("cuprate")}>Run the simulator →</a>
           <a className="btn" href={SITE} target="_blank" rel="noopener noreferrer">{new URL(SITE).host} ↗</a>
         </Dock>

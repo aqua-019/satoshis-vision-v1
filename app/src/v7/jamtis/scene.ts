@@ -5,7 +5,7 @@
 import { ease, glyph, mix3, mul, rng, sm, strand } from "@/stage/geo";
 import type { Geo, Scene, V3 } from "@/stage/types";
 import { D, M, body, lay } from "./body";
-import { ROUND, any, first, turned, turning, type Lock } from "./lock";
+import { ROUND, any, first, onRing, turned, turning, type Lock } from "./lock";
 
 const glsl = `
 void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inout float size,inout float dof){
@@ -22,7 +22,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
 
 function* build(G: Geo, lock: Lock) {
   const r = rng(11), { from, to, shown, all } = lock, { R, x: at } = lay(shown || 30);
-  yield* body(G, r, lock);
+  yield* body(G, r, lock, ROUND, onRing);
   // the characters that nobody has to read, in three rows behind
   for (let row = 0, k = shown; row < 3; row++) {
     const rest = all - shown, n = Math.floor(rest / 3) + (row > 2 - (rest % 3) ? 1 : 0), w = n * 62;

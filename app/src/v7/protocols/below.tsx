@@ -3,12 +3,10 @@
  * its figures, a table of two, and the cards of the others.
  */
 import * as React from "react";
-import { useReducedMotion } from "@/design/useReducedMotion";
 import { Photo } from "@/stage";
-import { quiet } from "@/stage/host";
 import { markOf, stillOf } from "@/stage/stills";
-import { HUE, IDS, NAME, css, pageOf } from "./kit";
-import { dayAndTime, dayOf, type Figure, type Five, type Id, type Tone } from "./today";
+import { HUE, IDS, NAME, css, pageOf, useDraws } from "./kit";
+import { dayOf, type Figure, type Five, type Id, type Tone } from "./today";
 import type { Decision } from "./whole";
 import carrot from "./cards/carrot.webp";
 import cuprate from "./cards/cuprate.webp";
@@ -31,8 +29,6 @@ export interface Fixed { readonly day: string; readonly href: string; readonly n
 export const Day = ({ of: { day } }: { of: Fixed }) => <time dateTime={day}>{day.length < 5 ? day : day.length < 8 ? dayOf(day).slice(2) : dayOf(day)}</time>;
 /** Its source. One of the site's own pages opens here. */
 export const Source = ({ of: f }: { of: Fixed }) => (f.href.startsWith("/") ? <a href={f.href}>{f.name}</a> : <Links of={[f.href]} name={f.name} />);
-
-export const Checked = ({ at }: { at: string }) => <span className="chip on">Checked <time dateTime={at}>{dayAndTime(at)}</time></span>;
 
 export function Head({ title, em, text, side }: { title: React.ReactNode; em: React.ReactNode; text?: React.ReactNode; side?: React.ReactNode }) {
   return <div className="sh"><div><h2 className="t">{title} <em>{em}</em></h2>{text ? <p>{text}</p> : null}</div>{side}</div>;
@@ -63,12 +59,6 @@ export function Versus({ label, left, right, rows }: { label: string; left: Reac
   );
 }
 
-/** Whether the engine draws here. It does not before the page stands, so that the static page and its first view agree. */
-export function useDraws(mark?: string): boolean {
-  const calm = useReducedMotion(), [draws, setDraws] = React.useState(false);
-  React.useEffect(() => setDraws(!quiet() && typeof WebGL2RenderingContext !== "undefined"), [calm, mark]);
-  return draws;
-}
 /**
  * A picture of figures. It stands only while it can show them: `data` is null when one of them has no number, or a number
  * beyond what it can draw. With other figures than its still it is drawn anew, and where nothing is drawn it steps back.

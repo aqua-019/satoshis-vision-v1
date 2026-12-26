@@ -1,6 +1,6 @@
 /** What stands over the picture, with the figures of the day. */
 import { figure, capital, manyIn, numberIn, withCommas, type Five } from "../protocols/today";
-import type { Words } from "../protocols/kit";
+import { daily, type Words } from "../protocols/kit";
 
 /** How many outputs a spend hides among today. */
 export const ringOf = (five: Five): number | null => numberIn(figure(five.of.fcmp, "ring")?.value);
@@ -16,6 +16,7 @@ export function words(five: Five): Words {
   return {
     title: <>From a {n ? `ring of ${n}` : "small ring"} <em>to the whole chain.</em></>,
     lede: <>Today a spend hides in a ring of {ring?.value ?? "a few outputs"}. With FCMP++ it hides among {among}.</>,
+    says: daily("The picture is a model.", five.checkedAt),
     pins: [
       ...(ring ? [["ring", <><span className="m">Today</span><b>{ring.value}</b>{ring.note ? <p>{capital(ring.note)}.</p> : null}</>] as const] : []),
       ["root", <><span className="m">The root</span><b>One point for all of them</b><p>A spend proves that its output is under this root. Which one it is stays hidden.</p></>],

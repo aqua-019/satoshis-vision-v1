@@ -10,6 +10,7 @@ export function words(five: Five): Words {
   return {
     title: <>Two engines, <em>one verdict.</em></>,
     lede: <>Cuprate is a second Monero node, written from the ground up in Rust. Both check the same blocks.</>,
+    says: "The blocks here are a picture, not live ones.",
     pins: [
       ["steel", <><span className="m">monerod · C++</span><b>The node of today</b><p>Monero has run on it since {SINCE}.</p></>],
       ["copper", <><span className="m">Cuprate · Rust</span><b>{release?.value ?? "The second node"}</b><p>{release ? (release.note ? `${capital(release.note)}.` : release.name) : "Its code was written apart."}</p></>],

@@ -10,6 +10,7 @@ export function words(five: Five): Words {
   return {
     title: <>One plan. <em>{on ? "Two parts live on." : "Two parts came out of it."}</em></>,
     lede: <>Seraphis was to be Monero’s next kind of transaction. FCMP++ and Jamtis both came out of it.</>,
+    says: "A picture of the plan, not of data.",
     pins: [
       ["fcmp", <><span className="m">FCMP++</span><b>{split ? `Split off in ${split}` : "Split off"}</b><p>It was planned as a part of Seraphis first. On its own it can come sooner.</p></>],
       ["rest", <><span className="m">The rest</span><b>{p?.state ?? "What stayed behind"}</b><p>New key images and proofs that could be swapped one by one.</p></>],

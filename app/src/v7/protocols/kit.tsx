@@ -5,8 +5,10 @@
 import "./kit.css";
 import * as React from "react";
 import { useNavigationType } from "react-router-dom";
+import { useReducedMotion } from "@/design/useReducedMotion";
+import { quiet } from "@/stage/host";
 import { R } from "../../../scripts/routes.mjs";
-import type { Id, Protocol } from "./today";
+import { dayAndTime, type Id, type Protocol } from "./today";
 
 export const NAME: Record<Id, string> = { fcmp: "FCMP++", seraphis: "Seraphis", jamtis: "Jamtis", carrot: "Carrot", cuprate: "Cuprate" };
 export const HUE: Record<Id, string> = { fcmp: "#B99BFF", seraphis: "#FF9A5A", jamtis: "#7CF0B4", carrot: "#6FD8FF", cuprate: "#F0B27A" };
@@ -15,8 +17,8 @@ export const pageOf = (id: Id): string => `${R.FUTURE_PROTOCOL}?p=${id}`;
 export const simOf = (id: Id): string => `${R.LEARN_SIM}?p=${id}`;
 export const css = (vars: Record<string, string | number>) => vars as React.CSSProperties;
 
-/** What stands over the picture of a page: the title, the sentence under it, and the cards that hang in the picture. */
-export interface Words { readonly title: React.ReactNode; readonly lede: React.ReactNode; readonly pins: readonly (readonly [at: string, card: React.ReactNode])[] }
+/** What stands over the picture of a page: the title, the sentence under it, the cards that hang in the picture, and what the picture is. */
+export interface Words { readonly title: React.ReactNode; readonly lede: React.ReactNode; readonly pins: readonly (readonly [at: string, card: React.ReactNode])[]; readonly says?: React.ReactNode }
 
 /** The row at the foot of the stage: what can be done here, and what the picture is. */
 export function Dock({ children, says }: { children?: React.ReactNode; says?: React.ReactNode }) {
@@ -29,6 +31,18 @@ export function Seg({ label, of, at, pick }: { label: string; of: readonly strin
 /** What a button changed, for a reader who hears the page. Empty until something changes. */
 export const Said = ({ children }: { children?: React.ReactNode }) => <p className="sr-only" role="status">{children}</p>;
 
+export const Checked = ({ at }: { at: string }) => <span className="chip on">Checked <time dateTime={at}>{dayAndTime(at)}</time></span>;
+
+/** What a picture is that has the figures of the day in it. */
+export const daily = (what: string, at: string) => <>{what} The figures are from the daily check of <time dateTime={at}>{dayAndTime(at)}</time>.</>;
+
+/** Whether the engine draws here. It does not before the page stands, so that the static page and its first view agree. */
+export function useDraws(mark?: string): boolean {
+  const calm = useReducedMotion(), [draws, setDraws] = React.useState(false);
+  React.useEffect(() => setDraws(!quiet() && typeof WebGL2RenderingContext !== "undefined"), [calm, mark]);
+  return draws;
+}
+
 /** The state of a protocol, and when it is due. */
 export function States({ of: p, when }: { of?: Protocol; when?: boolean }) {
   if (!p) return null;
@@ -38,10 +52,10 @@ export function States({ of: p, when }: { of?: Protocol; when?: boolean }) {
 /**
  * The sections below the picture. On the five pages that no static file holds they are a chunk of their own, asked for at
  * once, so that the picture and the words over it do not wait for them. scripts/take-stills.mjs looks for the pictures in
- * them as soon as the title stands, so there the whole page waits.
+ * them as soon as the title stands, so there the whole page waits, unless its static file has them already.
  */
 export function Below({ children }: { children: React.ReactNode }) {
-  const whole = typeof window !== "undefined" && window.__still;
+  const whole = typeof window !== "undefined" && window.__still && window.location.search;
   return <div className="wrap">{whole ? children : <React.Suspense fallback={<p className="low coming">loading…</p>}>{children}</React.Suspense>}</div>;
 }
 

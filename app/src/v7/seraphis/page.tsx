@@ -24,7 +24,7 @@ export default function Seraphis() {
         <p className="lede">{w.lede}</p>
         <States of={five.of.seraphis} />
         {w.pins.map(([at, card]) => <Pin key={at} at={at}>{card}</Pin>)}
-        <Dock says="A picture of the plan, not of data.">
+        <Dock says={w.says}>
           <a className="btn pri" href={pageOf("fcmp")}>Go to FCMP++</a>
           <a className="btn" href={pageOf("jamtis")}>Go to Jamtis</a>
           <a className="btn" href={simOf("seraphis")}>Run the simulator →</a>

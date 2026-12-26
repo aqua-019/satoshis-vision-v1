@@ -7,9 +7,9 @@ import "./page.css";
 import * as React from "react";
 import { Pin, Stage } from "@/stage";
 import { Below, Dock, Kit, Said, States, simOf } from "../protocols/kit";
-import { dayAndTime, useFive } from "../protocols/today";
+import { lockOf, useFive } from "../protocols/today";
 import { usePlay } from "./play";
-import { lockOf, words } from "./words";
+import { words } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -28,7 +28,7 @@ export default function Jamtis() {
         <p className="lede">{w.lede}</p>
         <States of={five.of.jamtis} when />
         {w.pins.map(([to, card]) => <Pin key={to} at={to}>{card}{to === "check" && says ? <p className="reads" aria-hidden="true">Now {check}</p> : null}</Pin>)}
-        <Dock says={<>Not a real address. The figures are from the daily check of <time dateTime={five.checkedAt}>{dayAndTime(five.checkedAt)}</time>.</>}>
+        <Dock says={w.says}>
           {shown ? <button type="button" className="btn pri" onClick={() => turn()}>Change one character</button> : null}
           <a className="btn" href={simOf("jamtis")}>Run the simulator →</a>
           <Said>{says}</Said>

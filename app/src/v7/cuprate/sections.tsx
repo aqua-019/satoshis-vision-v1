@@ -2,7 +2,8 @@
 import * as React from "react";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
-import { Day, Figures, Head, Links, Others, Picture, Source, Versus, useDraws, type Cell } from "../protocols/below";
+import { Day, Figures, Head, Links, Others, Picture, Source, Versus, type Cell } from "../protocols/below";
+import { useDraws } from "../protocols/kit";
 import { Now } from "../protocols/now";
 import { figure, withCommas, type Five } from "../protocols/today";
 import { useStages } from "../protocols/way";

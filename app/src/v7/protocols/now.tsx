@@ -1,6 +1,7 @@
 /** Where one of the five stands: the sentences of the day, and the pulse of its code. */
 import { agoStr, isStale, useRepoPulse } from "@/data/useCachedFeed";
-import { Checked, Links } from "./below";
+import { Links } from "./below";
+import { Checked } from "./kit";
 import { withCommas, type Five, type Id } from "./today";
 
 /** Where each of them is worked on. */

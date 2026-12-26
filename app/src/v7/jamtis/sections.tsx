@@ -5,11 +5,11 @@ import { Decided, Head, Links, Others, Picture } from "../protocols/below";
 import { Now } from "../protocols/now";
 import { Levels } from "../protocols/panes";
 import { decisionsOf, useWhole } from "../protocols/whole";
-import { bytesIn, capital, figure, withCommas, type Five } from "../protocols/today";
+import { bytesIn, capital, figure, lockOf, withCommas, type Five } from "../protocols/today";
 import type { Lock } from "./lock";
 import { AddressMap } from "./map";
 import type { Play } from "./play";
-import { lockOf, partsOf } from "./words";
+import { partsOf } from "./words";
 
 const ABOUT = decisionsOf(["jamtis-instead-of-carrot", "key-images-get-their-own-tag", "address-tags-use-aes-192", "self-payment-check", "accounts-and-uuid-address-indices"]);
 

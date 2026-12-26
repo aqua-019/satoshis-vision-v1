@@ -7,7 +7,7 @@ import "./page.css";
 import * as React from "react";
 import { Pin, Stage, useStage } from "@/stage";
 import { Below, Dock, Kit, Said, Seg, States, simOf } from "../protocols/kit";
-import { dayAndTime, figure, useFive } from "../protocols/today";
+import { figure, useFive } from "../protocols/today";
 import { DOTS, ringOf, words } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -31,7 +31,7 @@ export default function Fcmp() {
         <p className="lede">{w.lede}</p>
         <States of={five.of.fcmp} when />
         {w.pins.map(([at, card]) => <Pin key={at} at={at}>{card}</Pin>)}
-        <Dock says={<>The picture is a model. The figures are from the daily check of <time dateTime={five.checkedAt}>{dayAndTime(five.checkedAt)}</time>.</>}>
+        <Dock says={w.says}>
           <Seg label="What the picture shows" of={["Play both", "Today", "With FCMP++"]} at={Math.max(0, mode)} pick={pick} />
           <a className="btn" href={simOf("fcmp")}>Run the simulator →</a>
           <Said>{said[mode]}</Said>
