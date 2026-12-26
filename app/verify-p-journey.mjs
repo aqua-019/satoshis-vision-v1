@@ -17,6 +17,7 @@
 // ci-seconds: 45
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
+import { folderAt } from './scripts/folders.mjs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 // the page's own modules, as Node reads them
@@ -27,27 +28,33 @@ const { default: scene, JZ, zAt } = await import('./src/v7/journey/scene.ts');
 const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
 
 const UPGRADES = 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades';
-/** Day, title and words of each stone, and the days and links of what is said there. */
+/** Day, title and words of each stone, then the day, the name and the link of what is said there, and the page of this site that has it as of today. */
 const STONE = [
   ['31 October 2008', 'A paper nobody noticed', 'While banks are falling, somebody called Satoshi Nakamoto posts nine pages to a mailing list. They describe cash that needs no bank.',
-    ['2008-10-31 https://satoshi.nakamotoinstitute.org/emails/cryptography/1/', '2008-10-31 https://bitcoin.org/bitcoin.pdf']],
+    ['2008-10-31 The letter https://satoshi.nakamotoinstitute.org/emails/cryptography/1/', '2008-10-31 The nine pages https://bitcoin.org/bitcoin.pdf']],
   ['3 January 2009', 'The first block', 'Satoshi puts a headline of that day into it, about the second rescue of the banks. Nine days later Hal Finney receives the first ten bitcoins.',
-    ['2009-01-03 https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp', '2009-01-12 https://guinnessworldrecords.com/world-records/696243-first-bitcoin-transaction']],
+    ['2009-01-03 The headline https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp', '2009-01-12 The first payment https://guinnessworldrecords.com/world-records/696243-first-bitcoin-transaction']],
   ['August 2010', 'The part that was missing', 'On the forum Satoshi thinks aloud: how could a payment be signed without showing by whom? No way is found to build it into Bitcoin.',
-    ['2010-08-13 https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/']],
+    ['2010-08-13 The forum, 13 August https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/']],
   ['12 December 2010', 'Silence', 'One last public post, a few emails, and then nothing. Of the coins that Satoshi is thought to have mined, almost none has ever moved.',
-    ['2010-12-12 https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/', '2011-04-23 https://plan99.net/~mike/satoshi-emails/thread5.html', '2026-12-26 https://bitquery.io/investigations/satoshi-nakamoto-net-worth']],
+    ['2010-12-12 The post https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/', '2011-04-23 An email of April 2011 https://plan99.net/~mike/satoshi-emails/thread5.html', '2026-12-26 The coins https://bitquery.io/investigations/satoshi-nakamoto-net-worth']],
   ['17 October 2013', 'A second stranger', 'Someone who signs as Nicolas van Saberhagen publishes the missing part: rings of signers, and addresses that are used once.',
-    ['2013-10-17 https://www.getmonero.org/resources/research-lab/pubs/whitepaper_annotated.pdf']],
+    ['2013-10-17 The paper, with notes https://www.getmonero.org/resources/research-lab/pubs/whitepaper_annotated.pdf']],
   ['18 April 2014', 'Monero', 'The first block of a coin that is private for everyone and that nobody mined in secret. Within days its users take it over from its founder.',
-    ['2014-04-18 https://bitcointalk.org/index.php?topic=563821.0', '2014-04-23 https://bitcointalk.org/index.php?topic=563821.msg6362485#msg6362485']],
+    ['2014-04-18 The start https://bitcointalk.org/index.php?topic=563821.0', '2014-04-23 The users take over https://bitcointalk.org/index.php?topic=563821.msg6362485#msg6362485']],
   ['2017', 'The amounts disappear', 'RingCT hides how much is paid. From September on it is the rule for every payment.',
-    ['2017-01-05 https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html', `2017-09 ${UPGRADES}`]],
+    ['2017-01-05 RingCT https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html', `2017-09 The rule since September ${UPGRADES}`]],
   ['2018 to 2022', 'Smaller, and closer to home', 'Bulletproofs shrink a payment by about 80%. RandomX brings the mining back to ordinary computers.',
-    ['2018-10-18 https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html', `2019-11 ${UPGRADES}`]],
+    ['2018-10-18 The 80% https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html', `2019-11 The upgrades, one by one ${UPGRADES}`]],
   ['Since 2018', 'The doors close', 'One exchange after another stops trading it. People go on using it.',
-    ['2018-06-18 https://www.businessinsider.jp/article/167666/', '2024-02-20 https://www.binance.com/en/support/articles/f73b083ba6834771b07dbe5319917ae5']],
-  ['Next', 'The whole chain as a crowd', 'With FCMP++ a payment hides among all outputs there are.', []],
+    ['2018-06-18 Japan, 2018 https://www.businessinsider.jp/article/167666/', '2024-02-20 Binance, 2024 https://www.binance.com/en/support/articles/f73b083ba6834771b07dbe5319917ae5'], 'The payments of today /live/mempool'],
+  ['Next', 'The whole chain as a crowd', 'With FCMP++ a payment hides among all outputs there are.', [], 'Where it stands /future'],
+];
+/** And every other link, in their order. */
+const ONWARD = [
+  'The four wallets ↗ https://www.getmonero.org/downloads/', 'Markets /live/markets', 'Run a node /operate/node',
+  'The river Every event since 2008 /learn/timeline', 'The letters What Satoshi wrote /learn/quotes',
+  `The machines Try it with your own hands ${folderAt('/learn/simulators') ? '/learn/simulators' : '/learn/sim'}`,
 ];
 const REST = [
   'Take the lantern. Ten stones.',
@@ -112,18 +119,20 @@ const hiddenWords = (sel) => {
 
 R.group('§1 · what is said, and where it leads');
 {
-  const flat = (facts) => facts.map((f) => `${f.day} ${f.href}`), all = [...STONES.flatMap((s) => s.facts), WALLETS];
-  const want = [...STONE.flatMap((s) => s[3]), '2026-12-26 https://www.getmonero.org/downloads/'];
-  R.ok(want.length === 18 && flat(all).join() === want.join(), `${want.length} fixed facts, each with the day and the link that it was approved with`, differ(flat(all), want));
-  R.ok(all.every((f) => /^\d{4}(-\d\d){0,2}$/.test(f.day) && !Number.isNaN(Date.parse(f.day)) && f.href.startsWith('https://') && f.name), 'each has a day, or as much of it as its source names, and a name to press');
+  const flat = (facts) => facts.map((f) => `${f.day} ${f.name} ${f.href}`), all = [...STONES.flatMap((s) => s.facts), WALLETS];
+  const want = [...STONE.flatMap((s) => s[3]), '2026-12-26 The four wallets https://www.getmonero.org/downloads/'];
+  R.ok(want.length === 18 && flat(all).join() === want.join(), `${want.length} fixed facts, each with its day, the name of its source and the link to it`, differ(flat(all), want));
+  R.ok(all.every((f) => /^\d{4}(-\d\d){0,2}$/.test(f.day) && !Number.isNaN(Date.parse(f.day)) && f.href.startsWith('https://')), 'each day is one, or as much of it as its source names');
 
   const page = await open({ js: false });
-  const got = await page.$$eval('[data-v7-page="journey"] article', (e) => e.map((a) => [a.querySelector('.m').textContent, a.querySelector('h2').textContent, a.querySelector('p').textContent, [...a.querySelectorAll('.src a')].map((l) => l.getAttribute('href'))]));
+  const got = await page.$$eval('[data-v7-page="journey"] article', (e) => e.map((a) => [a.querySelector('.m').textContent, a.querySelector('h2').textContent, a.querySelector('p').textContent, [...a.querySelectorAll('.src a')].map((l) => `${l.textContent} ${l.getAttribute('href')}`)]));
   const last = ` Its start: ${startOf(COPY.fork)}.`;
   const say = (s) => [s[0], s[1], s[2]].join(' | '), wanted = STONE.map((s, i) => say(i === 9 ? [s[0], s[1], s[2] + last] : s));
   R.ok(got.length === 10 && got.every((s, i) => say(s) === wanted[i]), 'the static page has the ten stones in their order, word for word', differ(got.map(say), wanted));
-  const links = got.map((s) => s[3].filter((h) => h.startsWith('https:')).join()), to = STONE.map((s) => s[3].map((f) => f.slice(f.indexOf(' ') + 1)).join());
-  R.ok(links.join('|') === to.join('|'), 'and beside the words of each stone the links to its sources', differ(links, to));
+  const links = got.map((s) => s[3].join(' · ')), to = STONE.map(([, , , facts, ...today]) => [...facts.map((f) => f.replace(/^\S+ (.+) (\S+)$/, '$1 ↗ $2')), ...today].join(' · '));
+  R.ok(links.join('|') === to.join('|'), 'and under the words of each stone the links to its sources, by name', differ(links, to));
+  const onward = await page.$$eval('.turn a, .next a', (a) => a.map((l) => [...[...l.querySelectorAll('b, b + span')].map((x) => x.textContent), ...(l.querySelector('b') ? [] : [l.textContent]), l.getAttribute('href')].join(' ')));
+  R.ok(onward.join('|') === ONWARD.join('|'), 'behind the gate each step and each picture leads where it says', differ(onward, ONWARD));
   const text = plain(await page.$eval('[data-v7-page="journey"]', (e) => { const c = e.cloneNode(true); c.querySelectorAll('*').forEach((x) => x.append(' ')); return c.textContent; })), lost = REST.filter((w) => !text.includes(plain(w)) && !text.replace(/ /g, '').includes(w.replace(/ /g, '')));
   R.ok(!lost.length, 'and every other word of the page', lost.join(' · '));
   R.ok((await page.$$eval('h1', (e) => e.map((h) => h.id))).join() === 'page-title', 'one h1, and it is #page-title');

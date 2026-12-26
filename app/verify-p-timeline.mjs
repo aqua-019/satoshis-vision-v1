@@ -33,57 +33,57 @@ const OLD = [...readFileSync(new URL('./src/data/timeline.ts', import.meta.url),
 
 /** Day, kind, title and words of each event, and its sources. */
 const EVENT = [
-  ['2008-10-31', 'Bitcoin', 'The paper', 'Satoshi Nakamoto posts nine pages: electronic cash without a bank.', 'https://satoshi.nakamotoinstitute.org/emails/cryptography/1/'],
-  ['2009-01-03', 'Bitcoin', 'The first block', 'It holds a newspaper headline about the second rescue of the banks.', 'https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp'],
-  ['2009-01-12', 'Bitcoin', 'The first payment', 'Hal Finney receives ten bitcoins in block 170.', 'https://guinnessworldrecords.com/world-records/696243-first-bitcoin-transaction'],
-  ['2009-10-05', 'Bitcoin', 'The first price', 'One dollar buys 1,309 bitcoins, worked out from the cost of the electricity.', 'https://web.archive.org/web/20091229132610/http://newlibertystandard.wetpaint.com/page/Exchange+Rate'],
-  ['2009-11-25', 'Bitcoin', 'How anonymous is it?', 'Satoshi answers on the forum: only as long as nobody knows which addresses are yours.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/11/'],
-  ['2010-05-22', 'Bitcoin', 'Two pizzas', 'Laszlo Hanyecz pays 10,000 bitcoins for them.', 'https://bitcointalk.org/index.php?topic=137.0'],
-  ['2010-08-13', 'Bitcoin', '“Not a suggestion”', 'In this thread Satoshi thinks aloud about hiding who signs and who receives.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/'],
-  ['2010-08-15', 'Bitcoin', '184 billion too many', 'A fault makes coins out of nothing. It is repaired within hours.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/376/'],
-  ['2010-12-11', 'Bitcoin', 'The hornet’s nest', 'WikiLeaks looks at Bitcoin, and Satoshi is worried about the attention.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/542/'],
-  ['2010-12-12', 'Bitcoin', 'The last public post', 'It is about protection against floods of data.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/'],
-  ['2011-04-23', 'Bitcoin', '“Other things”', 'Satoshi writes to a developer that it is in good hands, and is gone.', 'https://plan99.net/~mike/satoshi-emails/thread5.html'],
-  ['2011-06-14', 'Both', 'WikiLeaks takes bitcoin', 'The banks have shut it out. Every donation can be seen by anyone.', 'https://nonprofitquarterly.org/wikileaks-on-a-bitcoin-raising-campaign/'],
-  ['2012-12-12', 'Monero', 'CryptoNote, first paper', 'Nicolas van Saberhagen describes payments that can’t be traced.', 'https://web.archive.org/web/20170709190317/https://cryptonote.org/whitepaper_v1.pdf'],
-  ['2013-10-02', 'Bitcoin', 'Silk Road is closed', 'The man who ran it is arrested, and the bitcoins of its buyers and sellers are found.', 'https://ice.gov/news/releases/hsi-seizes-biggest-anonymous-drug-black-market-website-and-assists-arrest-operator'],
-  ['2013-10-17', 'Monero', 'CryptoNote 2.0', 'Rings of signers and addresses used once: Monero is built on this one.', 'https://www.getmonero.org/resources/research-lab/pubs/whitepaper_annotated.pdf'],
-  ['2013-11-28', 'Bitcoin', 'A thousand dollars', 'Bitcoin reaches it for the first time, on the average of the exchanges.', 'https://www.coingecko.com/en/coins/bitcoin/historical_data'],
-  ['2014-02-28', 'Bitcoin', 'Mt. Gox falls', 'About 850,000 bitcoins are missing.', 'https://techcrunch.com/2014/02/28/mt-gox-files-for-bankruptcy'],
-  ['2014-03-12', 'Monero', 'Bytecoin appears', 'It says that it is two years old. 82 of 100 coins are already mined.', 'https://bitcointalk.org/index.php?topic=512747.0'],
-  ['2014-04-18', 'Monero', 'Monero’s first block', 'The same idea, started again in the open.', 'https://bitcointalk.org/index.php?topic=563821.0'],
-  ['2014-04-23', 'Monero', 'The users take over', 'The founder is outvoted, and the coin gets the name it has today.', 'https://bitcointalk.org/index.php?topic=563821.msg6362485#msg6362485'],
-  ['2014-09-04', 'Monero', 'A forged block', 'The first attack splits the chain. It is repaired within days.', 'https://www.getmonero.org/resources/research-lab/pubs/MRL-0002.pdf'],
-  ['2014', 'Both', 'Tracing becomes a business', 'Chainalysis starts. It reads open ledgers for whoever pays.', 'https://en.wikipedia.org/wiki/Chainalysis'],
-  ['2016-03-22', 'Monero', 'No payment without cover', 'Every payment has to carry decoys, and a block comes every two minutes.', 'https://www.getmonero.org/2016/03/22/monero-0.9.3-released.html', 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
-  ['2017-01-05', 'Monero', 'RingCT', 'Amounts can be hidden. In September it becomes the rule.', 'https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html', 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
-  ['2017-05-12', 'Both', 'WannaCry', 'The blackmailers later change their bitcoins into Monero.', 'https://cyberscoop.com/wannacry-monero-bitcoin/'],
-  ['2018-06-18', 'Rules', 'Japan', 'The exchange Coincheck drops four coins that hide their users, Monero among them.', 'https://www.businessinsider.jp/article/167666/'],
-  ['2018-10-18', 'Monero', 'Bulletproofs', 'A payment shrinks by about 80%, and so does its fee.', 'https://www.getmonero.org/2018/10/11/monero-0.13.0-released.html', 'https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html'],
-  ['2019-11-30', 'Monero', 'RandomX', 'Mining comes back to ordinary processors.', 'https://www.getmonero.org/2019/11/12/monero-0.15-released.html'],
-  ['2020-08-31', 'Both', '“We can trace it”', 'CipherTrace says so. No proof is shown in public.', 'https://www.bankinfosecurity.com/irs-seeks-fresh-ways-to-trace-cryptocurrency-transactions-a-14992'],
-  ['2020-09-30', 'Rules', '$625,000 for a trace', 'The American tax office hires two companies.', 'https://sam.gov/opp/5ab94eae1a8d422e88945b64181c6018/view'],
-  ['2020-10-17', 'Monero', 'CLSAG', 'Signatures become smaller and faster to check.', 'https://www.getmonero.org/2020/08/18/network-upgrade-october-2020.html'],
-  ['2021-03-25', 'Rules', 'South Korea', 'Exchanges may no longer handle it.', 'https://fsc.go.kr/eng/pr010101/75563'],
-  ['2021-11-14', 'Bitcoin', 'Taproot', 'Bitcoin’s complicated payments look more like simple ones. Sender, receiver and amount stay open.', 'https://www.theblock.co/linked/124276/bitcoin-taproot-activated'],
-  ['2022-06-09', 'Monero', '0.6 for good', 'From now on every block makes 0.6 new coins, without an end.', 'https://www.getmonero.org/get-started/faq/#max-supply'],
-  ['2022-08-13', 'Monero', 'A ring of 16', 'And view tags, which let a wallet skip 255 of 256 outputs.', 'https://www.getmonero.org/2022/04/20/network-upgrade-july-2022.html'],
-  ['2023-06-29', 'Rules', 'MiCA is in force', 'The European Union has a law for the market in crypto.', 'https://oeil.europarl.europa.eu/oeil/en/document-summary?id=1747059'],
-  ['2023-09-01', 'Monero', 'The donations are stolen', '2,675.73 XMR vanish. The general fund pays.', 'https://www.getmonero.org/2023/11/04/ccs-wallet-incident.html'],
-  ['2024-02-20', 'Rules', 'Binance', 'The largest exchange stops trading it. The price recovers within a year.', 'https://www.binance.com/en/support/articles/f73b083ba6834771b07dbe5319917ae5', 'https://www.coingecko.com/en/coins/monero'],
-  ['2024-04-27', 'Monero', 'FCMP++ is explained', 'A payment could hide in the whole chain instead of a ring.', 'https://www.getmonero.org/2024/04/27/fcmps.html'],
-  ['2024-10-31', 'Rules', 'Kraken in Europe', 'It drops Monero in the European Economic Area.', 'https://support.kraken.com/articles/support-for-monero-xmr-in-europe'],
-  ['2024-11-07', 'Both', 'LocalMonero closes', 'The best known market from person to person is gone. Its team points to Haveno.', 'https://decrypt.co/229844/monero-exchange-localmonero-is-winding-down-its-operations'],
-  ['2025-09-14', 'Monero', 'Eighteen blocks rewritten', 'One pool has enough computers to replace them.', 'https://www.theblock.co/news/ecosystems/2025-09-15-monero-shaken-by-block-reorg-reviving-tensions-with-qubic-370628'],
-  ['2025-10-03', 'Monero', 'The first test network', 'FCMP++ runs outside a laboratory for the first time.', 'https://github.com/seraphis-migration/monero/releases'],
-  ['2026-01-01', 'Rules', 'DAC8', 'Companies in the EU collect their customers’ trades for the tax office.', 'https://taxation-customs.ec.europa.eu/taxation/tax-transparency-cooperation/administrative-co-operation-and-mutual-assistance/directive-administrative-cooperation-dac/dac8_en'],
-  ['2026-01-12', 'Rules', 'Dubai’s financial centre', 'The ban on coins that hide their users stays, and now covers funds, too.', 'https://www.simmons-simmons.com/en/publications/cmkpciqym00h8u7k8g0i8q6ao/changes-to-the-difc-crypto-token-regulation-from-12-january-2026'],
-  ['2026-01-14', 'Monero', '$797.73', 'The highest price so far.', 'https://www.coingecko.com/en/coins/monero'],
-  ['2026-05-06', 'Monero', 'The second test network', 'The beta of FCMP++ starts.', 'https://github.com/seraphis-migration/monero/releases'],
-  ['2026-09-15', 'Rules', 'CLARITY fails', 'The American Senate does not take up the law on the crypto market.', 'https://www.theblock.co/news/regulation/2026-09-15-this-one-stings-clarity-act-fails-senate-is-cryptos-biggest-regulatory-push-dead-415135'],
+  ['2008-10-31', 'Bitcoin', 'The paper', 'Satoshi Nakamoto posts nine pages: electronic cash without a bank.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/emails/cryptography/1/'],
+  ['2009-01-03', 'Bitcoin', 'The first block', 'It holds a newspaper headline about the second rescue of the banks.', 'Bitcoin’s source code https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp'],
+  ['2009-01-12', 'Bitcoin', 'The first payment', 'Hal Finney receives ten bitcoins in block 170.', 'Guinness World Records https://guinnessworldrecords.com/world-records/696243-first-bitcoin-transaction'],
+  ['2009-10-05', 'Bitcoin', 'The first price', 'One dollar buys 1,309 bitcoins, worked out from the cost of the electricity.', 'New Liberty Standard, archived https://web.archive.org/web/20091229132610/http://newlibertystandard.wetpaint.com/page/Exchange+Rate'],
+  ['2009-11-25', 'Bitcoin', 'How anonymous is it?', 'Satoshi answers on the forum: only as long as nobody knows which addresses are yours.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/11/'],
+  ['2010-05-22', 'Bitcoin', 'Two pizzas', 'Laszlo Hanyecz pays 10,000 bitcoins for them.', 'Bitcoin Forum https://bitcointalk.org/index.php?topic=137.0'],
+  ['2010-08-13', 'Bitcoin', '“Not a suggestion”', 'In this thread Satoshi thinks aloud about hiding who signs and who receives.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/'],
+  ['2010-08-15', 'Bitcoin', '184 billion too many', 'A fault makes coins out of nothing. It is repaired within hours.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/376/'],
+  ['2010-12-11', 'Bitcoin', 'The hornet’s nest', 'WikiLeaks looks at Bitcoin, and Satoshi is worried about the attention.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/542/'],
+  ['2010-12-12', 'Bitcoin', 'The last public post', 'It is about protection against floods of data.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/'],
+  ['2011-04-23', 'Bitcoin', '“Other things”', 'Satoshi writes to a developer that it is in good hands, and is gone.', 'The emails to Mike Hearn https://plan99.net/~mike/satoshi-emails/thread5.html'],
+  ['2011-06-14', 'Both', 'WikiLeaks takes bitcoin', 'The banks have shut it out. Every donation can be seen by anyone.', 'Nonprofit Quarterly https://nonprofitquarterly.org/wikileaks-on-a-bitcoin-raising-campaign/'],
+  ['2012-12-12', 'Monero', 'CryptoNote, first paper', 'Nicolas van Saberhagen describes payments that can’t be traced.', 'The paper, archived https://web.archive.org/web/20170709190317/https://cryptonote.org/whitepaper_v1.pdf'],
+  ['2013-10-02', 'Bitcoin', 'Silk Road is closed', 'The man who ran it is arrested, and the bitcoins of its buyers and sellers are found.', 'ICE, press release https://ice.gov/news/releases/hsi-seizes-biggest-anonymous-drug-black-market-website-and-assists-arrest-operator'],
+  ['2013-10-17', 'Monero', 'CryptoNote 2.0', 'Rings of signers and addresses used once: Monero is built on this one.', 'The paper, with notes https://www.getmonero.org/resources/research-lab/pubs/whitepaper_annotated.pdf'],
+  ['2013-11-28', 'Bitcoin', 'A thousand dollars', 'Bitcoin reaches it for the first time, on the average of the exchanges.', 'CoinGecko https://www.coingecko.com/en/coins/bitcoin/historical_data'],
+  ['2014-02-28', 'Bitcoin', 'Mt. Gox falls', 'About 850,000 bitcoins are missing.', 'TechCrunch https://techcrunch.com/2014/02/28/mt-gox-files-for-bankruptcy'],
+  ['2014-03-12', 'Monero', 'Bytecoin appears', 'It says that it is two years old. 82 of 100 coins are already mined.', 'Bitcoin Forum https://bitcointalk.org/index.php?topic=512747.0'],
+  ['2014-04-18', 'Monero', 'Monero’s first block', 'The same idea, started again in the open.', 'Bitcoin Forum https://bitcointalk.org/index.php?topic=563821.0'],
+  ['2014-04-23', 'Monero', 'The users take over', 'The founder is outvoted, and the coin gets the name it has today.', 'Bitcoin Forum https://bitcointalk.org/index.php?topic=563821.msg6362485#msg6362485'],
+  ['2014-09-04', 'Monero', 'A forged block', 'The first attack splits the chain. It is repaired within days.', 'Monero Research Lab https://www.getmonero.org/resources/research-lab/pubs/MRL-0002.pdf'],
+  ['2014', 'Both', 'Tracing becomes a business', 'Chainalysis starts. It reads open ledgers for whoever pays.', 'Wikipedia https://en.wikipedia.org/wiki/Chainalysis'],
+  ['2016-03-22', 'Monero', 'No payment without cover', 'Every payment has to carry decoys, and a block comes every two minutes.', 'getmonero.org https://www.getmonero.org/2016/03/22/monero-0.9.3-released.html', 'Monero’s upgrades https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
+  ['2017-01-05', 'Monero', 'RingCT', 'Amounts can be hidden. In September it becomes the rule.', 'getmonero.org https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html', 'Monero’s upgrades https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
+  ['2017-05-12', 'Both', 'WannaCry', 'The blackmailers later change their bitcoins into Monero.', 'CyberScoop https://cyberscoop.com/wannacry-monero-bitcoin/'],
+  ['2018-06-18', 'Rules', 'Japan', 'The exchange Coincheck drops four coins that hide their users, Monero among them.', 'Business Insider Japan https://www.businessinsider.jp/article/167666/'],
+  ['2018-10-18', 'Monero', 'Bulletproofs', 'A payment shrinks by about 80%, and so does its fee.', 'getmonero.org https://www.getmonero.org/2018/10/11/monero-0.13.0-released.html', 'The 80% https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html'],
+  ['2019-11-30', 'Monero', 'RandomX', 'Mining comes back to ordinary processors.', 'getmonero.org https://www.getmonero.org/2019/11/12/monero-0.15-released.html'],
+  ['2020-08-31', 'Both', '“We can trace it”', 'CipherTrace says so. No proof is shown in public.', 'BankInfoSecurity https://www.bankinfosecurity.com/irs-seeks-fresh-ways-to-trace-cryptocurrency-transactions-a-14992'],
+  ['2020-09-30', 'Rules', '$625,000 for a trace', 'The American tax office hires two companies.', 'SAM.gov https://sam.gov/opp/5ab94eae1a8d422e88945b64181c6018/view'],
+  ['2020-10-17', 'Monero', 'CLSAG', 'Signatures become smaller and faster to check.', 'getmonero.org https://www.getmonero.org/2020/08/18/network-upgrade-october-2020.html'],
+  ['2021-03-25', 'Rules', 'South Korea', 'Exchanges may no longer handle it.', 'Financial Services Commission https://fsc.go.kr/eng/pr010101/75563'],
+  ['2021-11-14', 'Bitcoin', 'Taproot', 'Bitcoin’s complicated payments look more like simple ones. Sender, receiver and amount stay open.', 'The Block https://www.theblock.co/linked/124276/bitcoin-taproot-activated'],
+  ['2022-06-09', 'Monero', '0.6 for good', 'From now on every block makes 0.6 new coins, without an end.', 'getmonero.org https://www.getmonero.org/get-started/faq/#max-supply'],
+  ['2022-08-13', 'Monero', 'A ring of 16', 'And view tags, which let a wallet skip 255 of 256 outputs.', 'getmonero.org https://www.getmonero.org/2022/04/20/network-upgrade-july-2022.html'],
+  ['2023-06-29', 'Rules', 'MiCA is in force', 'The European Union has a law for the market in crypto.', 'European Parliament https://oeil.europarl.europa.eu/oeil/en/document-summary?id=1747059'],
+  ['2023-09-01', 'Monero', 'The donations are stolen', '2,675.73 XMR vanish. The general fund pays.', 'getmonero.org https://www.getmonero.org/2023/11/04/ccs-wallet-incident.html'],
+  ['2024-02-20', 'Rules', 'Binance', 'The largest exchange stops trading it. The price recovers within a year.', 'Binance https://www.binance.com/en/support/articles/f73b083ba6834771b07dbe5319917ae5', 'CoinGecko https://www.coingecko.com/en/coins/monero'],
+  ['2024-04-27', 'Monero', 'FCMP++ is explained', 'A payment could hide in the whole chain instead of a ring.', 'getmonero.org https://www.getmonero.org/2024/04/27/fcmps.html'],
+  ['2024-10-31', 'Rules', 'Kraken in Europe', 'It drops Monero in the European Economic Area.', 'Kraken https://support.kraken.com/articles/support-for-monero-xmr-in-europe'],
+  ['2024-11-07', 'Both', 'LocalMonero closes', 'The best known market from person to person is gone. Its team points to Haveno.', 'Decrypt https://decrypt.co/229844/monero-exchange-localmonero-is-winding-down-its-operations'],
+  ['2025-09-14', 'Monero', 'Eighteen blocks rewritten', 'One pool has enough computers to replace them.', 'The Block https://www.theblock.co/news/ecosystems/2025-09-15-monero-shaken-by-block-reorg-reviving-tensions-with-qubic-370628'],
+  ['2025-10-03', 'Monero', 'The first test network', 'FCMP++ runs outside a laboratory for the first time.', 'GitHub https://github.com/seraphis-migration/monero/releases'],
+  ['2026-01-01', 'Rules', 'DAC8', 'Companies in the EU collect their customers’ trades for the tax office.', 'European Commission https://taxation-customs.ec.europa.eu/taxation/tax-transparency-cooperation/administrative-co-operation-and-mutual-assistance/directive-administrative-cooperation-dac/dac8_en'],
+  ['2026-01-12', 'Rules', 'Dubai’s financial centre', 'The ban on coins that hide their users stays, and now covers funds, too.', 'Simmons & Simmons https://www.simmons-simmons.com/en/publications/cmkpciqym00h8u7k8g0i8q6ao/changes-to-the-difc-crypto-token-regulation-from-12-january-2026'],
+  ['2026-01-14', 'Monero', '$797.73', 'The highest price so far.', 'CoinGecko https://www.coingecko.com/en/coins/monero'],
+  ['2026-05-06', 'Monero', 'The second test network', 'The beta of FCMP++ starts.', 'GitHub https://github.com/seraphis-migration/monero/releases'],
+  ['2026-09-15', 'Rules', 'CLARITY fails', 'The American Senate does not take up the law on the crypto market.', 'The Block https://www.theblock.co/news/regulation/2026-09-15-this-one-stings-clarity-act-fails-senate-is-cryptos-biggest-regulatory-push-dead-415135'],
 ];
-const HERE = ['Both', 'You are here', 'More than 66 million payments so far, and a block every two minutes.', '/live/mempool'];
-const NEXT = (start) => ['Monero', 'FCMP++', `Rings end. A payment hides among every output there is. Its start: ${start}.`, '/future'];
+const HERE = ['Both', 'You are here', 'More than 66 million payments so far, and a block every two minutes.', 'The payments of today /live/mempool'];
+const NEXT = (start) => ['Monero', 'FCMP++', `Rings end. A payment hides among every output there is. Its start: ${start}.`, 'Where it stands /future'];
 /** No source names the day, and its lantern hangs here. */
 const HANGS = { 2014: '2014-10-15' };
 const REST = [
@@ -173,13 +173,13 @@ const faint = async (png) => {
   return { n: lines.length, bad: lines.filter((l) => !l.ok).map((l) => l.say) };
 };
 
-/** The list as the page has it: day, title, words and links of each event. Runs in the page. */
-const listed = () => [...document.querySelectorAll('.eras li')].map((l) => [l.querySelector('.num').textContent, l.querySelector('b').textContent, l.querySelector('.say').textContent, ...[...l.querySelectorAll('.src a')].map((a) => a.getAttribute('href'))].join(' | '));
+/** The list as the page has it: day, title and words of each event, and the name and address of each link. Runs in the page. */
+const listed = () => [...document.querySelectorAll('.eras li')].map((l) => [l.querySelector('.num').textContent, l.querySelector('b').textContent, l.querySelector('.say').textContent, ...[...l.querySelectorAll('.src a')].map((a) => `${a.textContent.replace(/ ↗$/, '')} ${a.getAttribute('href')}`)].join(' | '));
 const row = (when, [, ...rest]) => [when, ...rest].join(' | ');
 /** What the card says, and the slider. With `want`, only once they say it. Runs in the page. */
 const card = (want) => {
   const c = document.querySelector('.pin'), s = document.querySelector('.scrub input');
-  const now = [c.querySelector('.m').textContent, c.querySelector('b').textContent, c.querySelector('p').textContent, ...[...c.querySelectorAll('.src a')].map((a) => a.getAttribute('href')), s.getAttribute('aria-valuetext')].join(' | ');
+  const now = [c.querySelector('.m').textContent, c.querySelector('b').textContent, c.querySelector('p').textContent, ...[...c.querySelectorAll('.src a')].map((a) => `${a.textContent.replace(/ ↗$/, '')} ${a.getAttribute('href')}`), s.getAttribute('aria-valuetext')].join(' | ');
   return (!want || (now === want && +s.value + 1 === parseInt(want.split(' | ').pop()))) && now;
 };
 const NOW = '2026-12-26T12:00:00Z';
@@ -190,9 +190,9 @@ const says = (page, i, all = FIFTY) => page.waitForFunction(card, all[i], { time
 
 R.group('§1 · what is said, and where it leads');
 {
-  const flat = EVENTS.map((e) => [e.day, ...e.links.map((l) => l[1])].join(' ')), want = EVENT.map(([day, , , , ...to]) => [day, ...to].join(' '));
-  R.ok(want.length === 48 && EVENT.flatMap((e) => e.slice(4)).length === 52 && flat.join() === want.join(), '48 fixed facts with 52 links, each with its day and with the link that says it', differ(flat, want));
-  R.ok(EVENTS.every((e) => /^\d{4}(-\d\d-\d\d)?$/.test(e.day) && !Number.isNaN(Date.parse(e.day)) && e.links.every(([name, href]) => name && href.startsWith('https://'))), 'each has a day, or as much of it as its source names, and a name to press');
+  const flat = EVENTS.map((e) => [e.day, ...e.links.map((l) => l.join(' '))].join(' ')), want = EVENT.map(([day, , , , ...to]) => [day, ...to].join(' '));
+  R.ok(want.length === 48 && EVENT.flatMap((e) => e.slice(4)).length === 52 && flat.join() === want.join(), '48 fixed facts with 52 links, each with its day, the name of its source and the link to it', differ(flat, want));
+  R.ok(EVENTS.every((e) => /^\d{4}(-\d\d-\d\d)?$/.test(e.day) && !Number.isNaN(Date.parse(e.day)) && e.links.every(([, href]) => href.startsWith('https://'))), 'each day is one, or as much of it as its source names');
   const same = STONES.flatMap((s) => s.facts).filter((f) => EVENTS.some((e) => e.day === f.day)), days = [...new Set(same.map((f) => f.day))];
   const other = days.filter((d) => !same.some((f) => f.day === d && EVENTS.some((e) => e.day === d && e.links.some((l) => l[1] === f.href))));
   R.ok(days.length === 13 && !other.length, `${days.length} days stand in the Journey, too, with the same link`, `${days.length} · ${other.join()}`);
@@ -298,7 +298,7 @@ R.group('§5 · what can be pressed');
 
   const top = () => page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.getAttribute('aria-label'), stage: at('.stage') - at('main'), header: at('.topbar') }; });
   for (const i of [30, 49]) {
-    await press(`.eras li:nth-child(1 of :has([href="${i === 49 ? '/future' : EVENT[i][4]}"])) button`, 'Enter', i);
+    await press(`.eras li:nth-child(1 of :has([href="${i === 49 ? '/future' : EVENT[i][4].split(' ').pop()}"])) button`, 'Enter', i);
     const now = await top();
     if (now.focus !== 'Event' || now.stage || now.header) bad.push(JSON.stringify(now));
   }
@@ -373,7 +373,7 @@ await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) =>
   const box = await page.locator('.scrub input').boundingBox();
   await tap('.scrub input', 0, { position: { x: 3, y: box.height / 2 } });
   ok(!bad.length, 'and the slider and its arrows can be used by touch', bad.splice(0).slice(0, 2).join('\n     '));
-  await tap(`.eras li:has([href="${EVENT[30][4]}"]) button`, 30);
+  await tap(`.eras li:has([href="${EVENT[30][4].split(' ').pop()}"]) button`, 30);
   // it passes the card on its way up, so only where it comes to rest counts
   await page.evaluate(() => new Promise((rest) => { let y = -1, n = 0; const look = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n > 12) rest(); else requestAnimationFrame(look); }; look(); }));
   const whole = await page.evaluate(hiddenWords, '.pin');
