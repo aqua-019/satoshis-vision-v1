@@ -28,6 +28,10 @@
 //   §4  section presence and ORDER, from the rendered DOM
 //   §5  nav and IA integrity — the About column's own header destination
 //   §6  LICENSE tells the truth about third-party integrations
+//   §7  the fourteen clauses, word for word: each one's fingerprint, number,
+//       anchor and plain sentence, and the day that goes with the wording
+//   §8  with scripts off: an anchor leads to its clause, and a clause unfolds
+//   §9  from another page: the same, and the site's navigation stays in place
 //
 // ── WHAT §2 PROVES, AND WHAT IT CANNOT ───────────────────────────────────
 // It proves the SENTENCE is present, byte-for-byte, in the document a parser
@@ -68,6 +72,7 @@
 // Run against serve-dist (NOT vite preview — see verify-future.mjs header):
 //   npm run build && npm run wait-preview && node verify-terms.mjs
 
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -122,7 +127,7 @@ function textOf(html) {
     .replace(/&mdash;/g, '—').replace(/&rsquo;/g, '’')
     .replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”')
     .replace(/&middot;/g, '·').replace(/&amp;/g, '&')
-    .replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;|&#x27;/g, "'").replace(/&quot;/g, '"')
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ');
 }
@@ -182,6 +187,46 @@ function nokycFailures(html) {
   return out;
 }
 
+/**
+ * The clauses in their order, and a fingerprint of the wording that each had on DAY. It takes in the
+ * number, the title and the text, and no markup. Clause 13 promises that the day at the top changes with
+ * the terms: whoever changes a clause changes DAY on the page and here, and puts in the new fingerprint.
+ */
+const DAY = '25 December 2026';
+const CLAUSES = [
+  ['what', '18e947755156'], ['identity', 'f24a74f40483'], ['custody', '42506fbb1491'], ['data', 'f7eb1c09167f'], ['access', '1ffd463041bd'],
+  ['accuracy', 'bc9d317be160'], ['content', '17338c512b14'], ['funding', '4c001046e008'], ['legal', 'b068f2bd4cfa'], ['use', 'b026bf0861cc'],
+  ['source', '94d0ac6d0a93'], ['warranty', 'ba36a05fb5f4'], ['changes', '3c6a306c879a'], ['contact', 'eec960ed3ee4'],
+];
+
+/** textOf, with a space where a block ends: the last word of a paragraph and the first of the next stay two. */
+const wordsOf = (html) => textOf(html.replace(/<\/?(?:p|li|ul|div|h2|h3|summary|details|span)\b[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+/** The part of the static file that holds the clauses. */
+const clausesOf = (html) => { const at = html.indexOf('<ol id="clauses"'); return at < 0 ? '' : html.slice(at, html.indexOf('</ol>', at)); };
+
+/** §7 as a function of the file, so that the planted faults below run through the checks that ship. */
+function clauseFailures(html) {
+  const out = [], all = clausesOf(html), at = [...all.matchAll(/<li id="([^"]*)" data-terms-section="([^"]*)"/g)];
+  if (at.length !== CLAUSES.length) return [`7a: ${at.length} clauses with an anchor, not ${CLAUSES.length}`];
+  at.forEach((m, i) => {
+    const li = all.slice(m.index, at[i + 1]?.index), [id, print] = CLAUSES[i], n = li.match(/<span class="no">(\d+)<\/span>/)?.[1];
+    if (m[1] !== id || m[2] !== id || n !== String(i + 1)) out.push(`7a: number ${i + 1} should be #${id}, and is number ${n}, #${m[1]}`);
+    const title = wordsOf(li.match(/full clause: ([\s\S]*?)<\/(?:summary|p)>/)?.[1] ?? ''), plain = li.match(/<p class="pl">([\s\S]*?)<\/p>/), folded = li.indexOf('<details');
+    const full = folded < 0 ? plain?.[1] ?? '' : li.slice(li.indexOf('<div class="full">'), li.lastIndexOf('</details>'));
+    const got = createHash('sha256').update(`${n} ${title} ${wordsOf(full)}`).digest('hex').slice(0, 12);
+    if (got !== print) out.push(`7b: clause ${i + 1} (${id}) does not read as it did on ${DAY}: ${got}`);
+    if (!wordsOf(plain?.[1] ?? '') || (folded >= 0 && folded < plain.index)) out.push(`7c: no plain sentence before clause ${i + 1} (${id})`);
+    if (/<details open/.test(li) !== (id === 'identity')) out.push(`7d: clause ${i + 1} (${id}) stands ${id === 'identity' ? 'folded' : 'open'}`);
+  });
+  const text = wordsOf(html);
+  if (!text.includes('The full clause is the one that counts.')) out.push('7e: the page does not say that the full clause counts');
+  if (!text.includes(`Effective ${DAY} · last updated ${DAY}`) || /In force from/i.test(text)) out.push(`7f: the page does not say ${DAY}`);
+  const asked = html.match(/<ul class="none18">([\s\S]*?)<\/ul>/)?.[1].match(/<li>/g)?.length ?? 0;
+  if (!asked || !text.includes(`0 of ${asked}`) || !text.includes('We know none of these things about you:')) out.push(`7g: ${asked} things in the list of what is not known`);
+  return out;
+}
+
 /* ══ §0 · instrument floors ═════════════════════════════════════════════
    Every check below is vacuously true if its parse returns nothing — the
    defect verify-ia §7b, verify-superstress §0 and verify-site §0 each open
@@ -198,8 +243,8 @@ R.ok(PRE_TEXT.length > 6000,
   `the prerendered document carries ${PRE_TEXT.length} chars of TEXT with every tag and script stripped`,
   'a JS-off reader — and kycnot\'s parser — sees this and nothing else');
 
-const PAGE_SRC = readFileSync(join(__dirname, 'src/pages/TermsPage.tsx'), 'utf8');
-R.ok(PAGE_SRC.length > 8000, `TermsPage.tsx read (${PAGE_SRC.length} chars)`);
+const PAGE_SRC = readFileSync(join(__dirname, 'src/v7/terms/clauses.tsx'), 'utf8');
+R.ok(PAGE_SRC.length > 8000, `v7/terms/clauses.tsx read (${PAGE_SRC.length} chars)`);
 
 const LICENSE = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
 R.ok(LICENSE.length > 1500, `LICENSE read (${LICENSE.length} chars)`);
@@ -239,8 +284,9 @@ R.group('§1 · the route resolves, and a reader with no JavaScript gets the ter
   // interstitials and non-text formats; the first and third are absent from
   // this repo by decision and the second is what the assertions above rule
   // out. This one rules out the fourth.
-  R.ok(!/<canvas|<img[^>]+terms/i.test(PRE),
-    '1 · the terms are TEXT — not an image, not a canvas, not an embedded document');
+  // The stage above them has a picture. The clauses have none.
+  R.ok(!/<canvas/i.test(PRE) && clausesOf(PRE).length > 15000 && !/<(?:img|picture|svg|object|embed|iframe|video)\b/i.test(clausesOf(PRE)),
+    `1 · the terms are TEXT: no image, no canvas, no embedded document in the ${clausesOf(PRE).length} chars of the clauses`);
 }
 
 /* ══ §2 · the guarantee ═════════════════════════════════════════════════ */
@@ -515,6 +561,66 @@ R.group('§6 · LICENSE no longer advertises an integration that does not exist'
   // integration.
   R.ok(/editorial description only/.test(LICENSE),
     '6 · and it still permits NAMING a third party editorially — the line the correction had to draw');
+}
+
+/* ══ §7 · the wording ═══════════════════════════════════════════════════ */
+R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
+{
+  const fails = clauseFailures(PRE);
+  R.ok(fails.length === 0, `7 · fourteen clauses in order, word for word, each with its number, its anchor and a plain sentence before it, and only the second one open`, fails.join('\n     '));
+
+  // One planted fault for each of the checks, through the same function.
+  const FAULTS = [
+    ['7a', 'an anchor is gone', (h) => h.replace('<li id="custody"', '<li')],
+    ['7a', 'two clauses change places', (h) => { const a = h.indexOf('<li id="use"'), b = h.indexOf('<li id="source"'), c = h.indexOf('<li id="warranty"'); return h.slice(0, a) + h.slice(b, c) + h.slice(a, b) + h.slice(c); }],
+    ['7b', 'one word of clause 9 is another', (h) => h.replace('We evaluate any takedown request', 'We follow any takedown request')],
+    ['7b', 'a title is another', (h) => h.replace('Custody and funds', 'Custody')],
+    ['7c', 'a plain sentence is gone', (h) => h.replace(/<p class="pl">Break it[^<]*/, '<p class="pl">')],
+    ['7d', 'the guarantee is folded', (h) => h.replace('<details open=""', '<details')],
+    ['7d', 'a second clause is open', (h) => h.replace('<details><summary>The full clause: <!-- -->Source code', '<details open=""><summary>The full clause: <!-- -->Source code')],
+    ['7e', 'the clause no longer counts', (h) => h.replace('The full clause is the one that counts.', '')],
+    ['7f', 'the day is another', (h) => h.replaceAll(DAY, '1 January 2027')],
+    ['7g', 'a thing is taken out of the list', (h) => h.replace('<li><i></i>Email</li>', '')],
+  ];
+  for (const [check, what, plant] of FAULTS) {
+    const bad = plant(PRE), found = clauseFailures(bad);
+    R.ok(bad !== PRE && found.some((f) => f.startsWith(check)), `7 · CONTROL: ${what}, and ${check} says so`, bad === PRE ? 'the fault did not take' : found.join(' | ') || 'nothing was found');
+  }
+}
+
+/** Where a clause stands, below what scrolls, and whether the site's header is still in the window. */
+const standing = (p, id) => p.evaluate((id) => {
+  const main = document.querySelector('main'), li = document.getElementById(id), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
+  return { below: Math.round(li.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0)), header: !inside || document.querySelector('.nav-shell').getBoundingClientRect().top >= 0 };
+}, id);
+
+/* ══ §8 · without scripts ═══════════════════════════════════════════════ */
+R.group('§8 · with scripts off an anchor leads to its clause, and a clause unfolds');
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: false });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}${TERMS}#custody`, { waitUntil: 'load' });
+  const at = await standing(p, 'custody'), full = p.locator('#custody .full');
+  R.ok(Math.abs(at.below) <= 2 && at.header, `8 · ${width}: #custody opens with clause 3 at the top, and the navigation is where it was`, JSON.stringify(at));
+  const before = await full.isVisible();
+  await p.click('#custody summary');
+  const after = await full.isVisible(), left = await p.locator('#clauses .full').evaluateAll((l) => l.filter((e) => e.checkVisibility()).length);
+  R.ok(!before && after && left === 2, `8 · ${width}: it is folded, a click unfolds it, and the second one is still open (${left} open)`);
+  await ctx.close();
+}
+
+/* ══ §9 · from another page ═════════════════════════════════════════════ */
+R.group('§9 · a link from another page leads to a clause too');
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/about/sources`, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => document.documentElement.dataset.boot === 'ok');
+  await p.evaluate((to) => { window.__same = true; history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, `${TERMS}#custody`);
+  const there = await p.waitForFunction(() => { const li = document.getElementById('custody'), main = document.querySelector('main'); return li && Math.abs(li.getBoundingClientRect().top - main.getBoundingClientRect().top) <= 2; }, null, { timeout: 8000 }).then(() => true, () => false);
+  const at = await standing(p, 'custody').catch(() => null), same = await p.evaluate(() => window.__same === true && document.querySelectorAll('#clauses > li').length === 14);
+  R.ok(there && at?.header && same, '9 · the page opens in place with clause 3 at the top, all fourteen are there, and the navigation is where it was', JSON.stringify(at));
+  await ctx.close();
 }
 
 await browser.close();

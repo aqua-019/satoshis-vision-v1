@@ -164,15 +164,63 @@ REVIEW:
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 DECISIONS:
+- Ruled by L2, 26 December 2026, as a correction to section 2, for the Sources page and for nothing else:
+  - `/api/status` knows the configuration only and asks nobody. The page takes the number of nodes from it, and no state.
+  - The state of a thread comes from its feed's own answer in this visit. Monero nodes and CoinGecko: the site's hooks. monero.fail: `/api/nodes` (`status`, `sampledAt`). The pools: `/api/feeds?src=blockattr` (`status`, `updatedAt`, `claims`). Our daily checks: the facts (`checkedAt`). GitHub: `/api/feeds?src=codebase` (`status`, `polledAt`).
+  - "Since when" is the time of the last good answer. Without one the page says: since you opened this page.
+  - The newest Monero comes from `src=codebase`, `releases.mainnet[0]`, not from `versions`, and hangs on GitHub's thread as in the mockup.
+  - "Each of the eight feeds" in section 5 means the six ends outside. The fee in cents breaks with the price and with the fee. The lucky guess is a model and never breaks.
 LEDGER-LINE:
 INFERRED:
 SCOPE SWEEP:
 DISCLOSED:
+- One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
 PR:
 LOG-LINE:
 NOTES:
+- For Aqua and L2: clause 7 of the terms says of the source code "see section 10". The source code is section 11. It stands so on today's page and was carried over word for word.
+- The shell's "DEGRADED" bar lies over the top of `main`. On a phone it covers the first line of the title of every page in a folder. It belongs to `src/layout`, so nothing was done here.
+- `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
 
 Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
+
+### List D · what the old pages say and the new ones do not
+
+**Terms.** The fourteen clauses are the same, word for word, with number, title and text (`verify-terms` §7 holds a fingerprint of each). Outside the clauses the old page had four more things, and the mockup has none of them:
+
+| Old page | Why it is not on the new one |
+|---|---|
+| "non-profit · educational · non-custodial" over the title | said elsewhere: clauses 8, 1 and 3 |
+| "What this site does, what it will never do, and what it does not promise." | left out by the mockup; it announces the clauses and says nothing itself |
+| The two paragraphs before clause 1: what the site is, that the terms are short, and that "everything asserted here is enforced by something in the site's public source code" | what the site is stands in clauses 1 and 8. The rest was left out by the mockup, and the last sentence says more than code can hold: no code proves that nobody was ever asked for a name |
+| The card at the end: the site "collects nothing, holds nothing, and asks for nothing", and if a claim and the code disagree, the claim is the bug | the first half is the lede ("We hold no money, no names and no logs"). The second was left out by the mockup |
+
+### Live figures and their feeds
+
+**Terms.** None.
+
+### First load, scenes and stills
+
+| Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
+|---|---|---|---|---|---|---|
+| `/about/terms` | 98,279 | 96,332 | 97,600 | 2,608 | 228,493 | 87,660 / 43,426 |
+
+### Where it differs from the mockup, and why
+
+**Terms**
+- The door stands open from the first picture and only sways. In the mockup it opens over seven seconds. Here a page begins on its still, in which it stands open, and it would have had to jump shut first.
+- Clause 2 stands open, as section 3 asks, and is as tall as five others. So 3 to 6 stand on its left, and from 7 on the pairs are the mockup's. Folded, everything stands as in the mockup.
+- Under clause 14 there is one more line, "That is the full clause: Contact", because its title would be missing otherwise.
+- Where the mockup says "In force from the day V7 opens", today's day stands.
+- For a reader who hears the page or reads it as bare text, "We know none of these things about you:" stands before the list of eighteen. Without it, that list under "What we know about you" says the opposite.
+
+### Verify skill
+
+- `/about/terms`, 1,760, 1,440, 768 and 390, classic: the safe stands open, the moth flies, text and picture as in the mockup, nothing in the console. Indigo and phosphor at 1,440: inks change, the picture stays.
+- `/about/terms#custody` and `#legal`, loaded and from another page, 1,440 and 390, with scripts and without: the clause stands at the top and the navigation stays. The first try found that the jump pushed the navigation out of the window at 1,440. Fixed, and in the gate.
+- From the command palette: the page opens at its top with all fourteen clauses, back and forward work.
+- Reduced motion: the still, no canvas, no engine and no scene fetched.
+- Broken on purpose: without the scene's script the still stays. Without the clauses' script on the way from another page, the page loads anew by itself and has all fourteen.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
