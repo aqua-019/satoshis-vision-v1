@@ -202,8 +202,9 @@ function gridStyle(stacked: boolean): React.CSSProperties {
        orb was unreachable. The mockup solves it the same way — `.con-grid`
        gains `overflow-y:auto` inside its own 1100px block. */
     overflowY: stacked ? "auto" : "visible",
-    /* what stands in a pane moves closer together where the window is low */
-    ["--cb-gap" as string]: stacked ? "10px" : "clamp(5px, 2.8vh - 15.2px, 10px)",
+    /* what stands in a pane moves closer together where the window is low, so that
+       the globe keeps the 400 px of its slot down to 800 px */
+    ["--cb-gap" as string]: stacked ? "10px" : "clamp(5px, 4.5vh - 30.5px, 10px)",
   };
 }
 
