@@ -42,7 +42,7 @@ export function ChamberPanel({ side, tick, phase }: any) {
     }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 18 }}>
         <div className="kicker" style={{ color, textShadow: glow }}>{isAlice ? "ALICE · sender" : "BOB · receiver"}</div>
-        <div className="kicker">{isAlice ? "ephemeral" : "long-term"}</div>
+        <div className="kicker" style={{ color: "var(--ink-60)" }}>{isAlice ? "ephemeral" : "long-term"}</div>
       </div>
 
       {/* portrait silhouette */}

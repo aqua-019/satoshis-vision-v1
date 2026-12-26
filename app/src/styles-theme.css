@@ -385,7 +385,7 @@
 :root[data-theme="indigo"] .shell .main .panel { animation-name: panel-breathe-v; }
 
 /* ── phosphor · same rule set, green structural chrome ────────────── */
-:root[data-theme="phosphor"] ::selection { background: rgba(51, 255, 51, 0.35); color: #001a00; }
+:root[data-theme="phosphor"] ::selection { background: rgba(51, 255, 51, 0.35); color: var(--ink-100); }
 :root[data-theme="phosphor"] a { color: var(--ui-accent-text); }
 :root[data-theme="phosphor"] a:hover { color: var(--ink-100); }
 

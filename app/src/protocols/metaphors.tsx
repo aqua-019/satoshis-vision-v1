@@ -11,7 +11,7 @@ import { useMoneroLive } from "@/data/DataContext";
 import { fmtN, fmtFee, fmtBytes, poolCount, shortHash as ShortHash } from "@/data/types";
 import { hasData } from "@/data/feed-status";
 import { randHex } from "@/protocols/sim-random";
-import { ParticleStream, SvgDefs } from "@/protocols/sim-fx";
+import { ParticleStream, PlateDef, SvgDefs } from "@/protocols/sim-fx";
 import { POOLS, type Pool } from "@/protocols/pool-data";
 import { useChartMetrics, estTextW } from "@/design/useChartMetrics";
 import type { MoneroLive, Tx } from "@/data/types";
@@ -215,6 +215,7 @@ function MetronomeStage() {
           <stop offset="0%" stopColor="#3a2410" />
           <stop offset="100%" stopColor="#1a0f06" />
         </linearGradient>
+        <PlateDef id="metroPlate" />
         <radialGradient id="metroBlock">
           <stop offset="0%" stopColor="rgba(255,200,120,0.95)" />
           <stop offset="100%" stopColor="rgba(255,122,26,0.5)" />
@@ -225,17 +226,22 @@ function MetronomeStage() {
       <polygon points="350,360 540,360 510,150 380,150" fill="url(#metroPedestal)"
         stroke="rgba(255,122,26,0.35)" strokeWidth="1" />
       <rect x="365" y="170" width="160" height="20" fill="rgba(0,0,0,0.5)" />
-      <text x="445" y="184" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
-        fill="var(--tk-accent)" letterSpacing="0.14em">2:00</text>
-      <text x="445" y={184 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-        fill="var(--ink-60)" letterSpacing="0.18em">BLOCK TARGET</text>
-
       {/* swinging arm + bob */}
       <g transform={`translate(445, 360) rotate(${angle})`}>
         <line x1="0" y1="0" x2="0" y2="-220" stroke="rgba(255,122,26,0.7)" strokeWidth="2" />
         <circle cx="0" cy="-200" r="9" fill="var(--tk-accent)"
           style={{ filter: "drop-shadow(0 0 6px var(--tk-accent))" }} />
         <line x1="-8" y1="-150" x2="8" y2="-150" stroke="rgba(255,200,120,0.8)" strokeWidth="3" />
+      </g>
+
+      {/* the arm swings past behind its two words */}
+      <g filter="url(#metroPlate)">
+        <text x="445" y="184" fontFamily="var(--f-mono)" fontSize={u(fs.label)} textAnchor="middle"
+          fill="var(--tk-accent)" letterSpacing="0.14em">2:00</text>
+      </g>
+      <g filter="url(#metroPlate)">
+        <text x="445" y={184 + u(16)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+          fill="var(--ink-60)" letterSpacing="0.18em">BLOCK TARGET</text>
       </g>
 
       {/* pivot */}
@@ -880,7 +886,10 @@ function BloodhoundStage() {
         {/* ground with subtle gradient */}
         <line x1="0" y1="320" x2={W} y2="320" stroke="rgba(255,122,26,0.18)" strokeDasharray="3 4" />
         <rect x="0" y="320" width={W} height={H - 320} fill="rgba(184,122,255,0.04)" />
-        <text x="20" y="312" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.16em">TRAIL ↓</text>
+        {/* sparks and trees stand behind all of the texts */}
+        <g filter="url(#fx-plate)">
+          <text x="20" y="312" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.16em">TRAIL ↓</text>
+        </g>
 
         {/* stations — gates */}
         {stations.map((s, i) => {
@@ -894,15 +903,32 @@ function BloodhoundStage() {
               <line x1="-14" y1="0" x2="14" y2="0" stroke={passed ? "var(--p-50)" : "var(--ink-20)"} strokeWidth="2"
                 filter={passed ? "url(#fx-glow)" : undefined} />
               {passed ? <circle cx="0" cy="60" r="32" fill="url(#fx-orb-purple)" opacity="0.18" /> : null}
-              <text x="0" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-                fill={passed ? "var(--p-50)" : "var(--ink-60)"} letterSpacing="0.06em">{s.label}</text>
+              <g filter="url(#fx-plate)">
+                <text x="0" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+                  fill={passed ? "var(--p-50)" : "var(--ink-60)"} letterSpacing="0.06em">{s.label}</text>
+              </g>
               {passed ? (
-                <text x="0" y={k > 1.05 && i % 2 ? 142 + u(16) : 142} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-                  fill="var(--p-50)" letterSpacing="0.02em">{s.defeat}</text>
+                <g filter="url(#fx-plate)">
+                  <text x="0" y={k > 1.05 && i % 2 ? 142 + u(16) : 142} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+                    fill="var(--p-50)" letterSpacing="0.02em">{s.defeat}</text>
+                </g>
               ) : null}
             </g>
           );
         })}
+
+        {/* fading trail */}
+        <g>
+          {Array.from({ length: 14 }).map((_, i) => {
+            const x = 60 + i * 60;
+            const stageAlpha = Math.max(0, 1 - Math.abs(stage * 2 - i) / 3);
+            return (
+              <circle key={i} cx={x} cy="324" r="2.4"
+                fill="var(--p-50)" opacity={stageAlpha * 0.7}
+                filter={stageAlpha > 0.5 ? "url(#fx-glow)" : undefined} />
+            );
+          })}
+        </g>
 
         {/* bloodhound — slightly more detailed */}
         <g transform={`translate(${houndX}, 286)`}>
@@ -918,30 +944,21 @@ function BloodhoundStage() {
           <line x1="10"  y1="10" x2="10"  y2="18" stroke="var(--p-50)" strokeWidth="1.2" />
           <text x="36" y="-12" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--p-50)" style={{ filter: "drop-shadow(0 0 4px var(--p-50))" }}>?</text>
           <text x="32" y={-12 - u(11)} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--p-50)">?</text>
-          <text x="0" y="40" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
-            fill="var(--p-50)" letterSpacing="0.1em">CHAINALYSIS</text>
-        </g>
-
-        {/* fading trail */}
-        <g>
-          {Array.from({ length: 14 }).map((_, i) => {
-            const x = 60 + i * 60;
-            const stageAlpha = Math.max(0, 1 - Math.abs(stage * 2 - i) / 3);
-            return (
-              <circle key={i} cx={x} cy="324" r="2.4"
-                fill="var(--p-50)" opacity={stageAlpha * 0.7}
-                filter={stageAlpha > 0.5 ? "url(#fx-glow)" : undefined} />
-            );
-          })}
+          <g filter="url(#fx-plate)">
+            <text x="0" y="40" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.tick)}
+              fill="var(--p-50)" letterSpacing="0.1em">CHAINALYSIS</text>
+          </g>
         </g>
 
         {/* wrapped onto two lines — the single-sentence caption at legible
             mobile size was wider than the artboard itself */}
-        <text x={W / 2} y={392} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
-          fill="var(--ink-60)" letterSpacing="0.06em">
-          <tspan x={W / 2} dy="0">Each station erases one dimension of the trail.</tspan>
-          <tspan x={W / 2} dy="1.3em">By station 6 there's nothing left to chase.</tspan>
-        </text>
+        <g filter="url(#fx-plate)">
+          <text x={W / 2} y={392} fontFamily="var(--f-mono)" fontSize={u(fs.tick)} textAnchor="middle"
+            fill="var(--ink-60)" letterSpacing="0.06em">
+            <tspan x={W / 2} dy="0">Each station erases one dimension of the trail.</tspan>
+            <tspan x={W / 2} dy="1.3em">By station 6 there's nothing left to chase.</tspan>
+          </text>
+        </g>
       </svg>
     </div>
   );

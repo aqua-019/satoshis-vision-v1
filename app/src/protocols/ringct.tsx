@@ -64,7 +64,7 @@ export function AssemblyStation({ n, title, kind, on, done, tick, w = 200, h = 2
                   fill={isReal ? "#ffce8a" : "rgba(255,180,80,0.85)"}
                   opacity={flicker}
                   style={{ filter: isReal ? "drop-shadow(0 0 4px var(--tk-accent))" : "drop-shadow(0 0 3px rgba(255,122,26,0.6))" }} />
-                <text x={cx} y={cy + 14} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill="var(--ink-40)">{i}</text>
+                <text x={cx} y={cy + 14} textAnchor="middle" fontFamily="var(--f-mono)" className="c-tick" fill={isReal ? "var(--ink-60)" : "var(--ink-40)"}>{i}</text>
               </g>
             );
           })}

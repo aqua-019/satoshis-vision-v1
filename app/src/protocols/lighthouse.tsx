@@ -14,6 +14,7 @@ import { useTick } from "@/design/ArtBackground";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { Stat } from "@/design/primitives";
 import { ProtoArtboard } from "@/design/ProtoArtboard";
+import { PlateDef } from "@/protocols/sim-fx";
 import { useChartMetrics } from "@/design/useChartMetrics";
 import type { MoneroLive } from "@/data/types";
 
@@ -63,11 +64,8 @@ function LighthouseStage({ hashrate, difficulty }: { hashrate: number; difficult
           <stop offset="55%" stopColor="rgba(255,170,70,0.9)" />
           <stop offset="100%" stopColor="rgba(255,122,26,0)" />
         </radialGradient>
-        {/* a plate of the stage's own ground behind a text: the beam sweeps past all of them */}
-        <filter id="lhPlate" x="-1%" y="-15%" width="102%" height="130%" colorInterpolationFilters="sRGB">
-          <feFlood style={{ floodColor: "var(--surface-ground)" }} floodOpacity="0.94" result="plate" />
-          <feMerge><feMergeNode in="plate" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
+        {/* the beam sweeps past all of the texts */}
+        <PlateDef id="lhPlate" />
         <linearGradient id="lhTower" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#2b1a0c" />
           <stop offset="100%" stopColor="#160d05" />
