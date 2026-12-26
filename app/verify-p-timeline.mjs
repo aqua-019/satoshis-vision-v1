@@ -1,0 +1,371 @@
+#!/usr/bin/env node
+/**
+ * verify-p-timeline.mjs: Timeline, /learn/timeline. A river from 2008 to now, and fifty lanterns on it.
+ *
+ *   §1  what the page says and where it leads, against the table below
+ *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
+ *   §3  each lantern hangs at its day, or as close behind the one before as lanterns may hang
+ *   §4  the days since the paper and since Monero's first block, the years in the title, and the grains
+ *   §5  slider, arrows, names, list and kinds: by keys, by touch, and in a still
+ *   §6  the links of the old page
+ *   §7  the start of FCMP++ is what the daily check says, whatever that is
+ *
+ * The table is written out here once more, so that a change on the page alone turns this red.
+ * WHAT IT CANNOT SEE: how the picture looks, and that it runs. That is verify-stage's.
+ *
+ * Run from app/, with the built site served by scripts/serve-dist.mjs: node verify-p-timeline.mjs
+ */
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
+
+// the page's own modules, as Node reads them
+registerHooks({ resolve: (s, c, next) => next(s.startsWith('@/') ? new URL(`./src/${s.slice(2)}.ts`, import.meta.url).href : /^\..*\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
+const { EVENTS } = await import('./src/v7/timeline/facts.ts');
+const { riverOf, pictureOf } = await import('./src/v7/timeline/river.ts');
+const { default: scene } = await import('./src/v7/timeline/scene.ts');
+const { startOf } = await import('./src/v7/journey/start.ts');
+const { STONES } = await import('./src/v7/journey/facts.ts');
+const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
+const OLD = [...readFileSync(new URL('./src/data/timeline.ts', import.meta.url), 'utf8').matchAll(/\bslug: ?"([^"]+)"/g)].map((m) => m[1]);
+
+/** Day, kind, title and words of each event, and its sources. */
+const EVENT = [
+  ['2008-10-31', 'Bitcoin', 'The paper', 'Satoshi Nakamoto posts nine pages: electronic cash without a bank.', 'https://satoshi.nakamotoinstitute.org/emails/cryptography/1/'],
+  ['2009-01-03', 'Bitcoin', 'The first block', 'It holds a newspaper headline about the second rescue of the banks.', 'https://github.com/bitcoin/bitcoin/blob/master/src/kernel/chainparams.cpp'],
+  ['2009-01-12', 'Bitcoin', 'The first payment', 'Hal Finney receives ten bitcoins in block 170.', 'https://guinnessworldrecords.com/world-records/696243-first-bitcoin-transaction'],
+  ['2009-10-05', 'Bitcoin', 'The first price', 'One dollar buys 1,309 bitcoins, worked out from the cost of the electricity.', 'https://web.archive.org/web/20091229132610/http://newlibertystandard.wetpaint.com/page/Exchange+Rate'],
+  ['2009-11-25', 'Bitcoin', 'How anonymous is it?', 'Satoshi answers on the forum: only as long as nobody knows which addresses are yours.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/10/'],
+  ['2010-05-22', 'Bitcoin', 'Two pizzas', 'Laszlo Hanyecz pays 10,000 bitcoins for them.', 'https://bitcointalk.org/index.php?topic=137.0'],
+  ['2010-08-13', 'Bitcoin', '“Not a suggestion”', 'In this thread Satoshi thinks aloud about hiding who signs and who receives.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/'],
+  ['2010-08-15', 'Bitcoin', '184 billion too many', 'A fault makes coins out of nothing. It is repaired within hours.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/362/'],
+  ['2010-12-11', 'Bitcoin', 'The hornet’s nest', 'WikiLeaks looks at Bitcoin, and Satoshi is worried about the attention.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/542/'],
+  ['2010-12-12', 'Bitcoin', 'The last public post', 'It is about protection against floods of data.', 'https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/'],
+  ['2011-04-23', 'Bitcoin', '“Other things”', 'Satoshi writes to a developer that it is in good hands, and is gone.', 'https://plan99.net/~mike/satoshi-emails/thread5.html'],
+  ['2011-06-14', 'Both', 'WikiLeaks takes bitcoin', 'The banks have shut it out. Every donation can be seen by anyone.', 'https://nonprofitquarterly.org/wikileaks-on-a-bitcoin-raising-campaign/'],
+  ['2012-12-12', 'Monero', 'CryptoNote, first paper', 'Nicolas van Saberhagen describes payments that can’t be traced.', 'https://web.archive.org/web/20170709190317/https://cryptonote.org/whitepaper_v1.pdf'],
+  ['2013-10-02', 'Bitcoin', 'Silk Road is closed', 'The open ledger helps to find those behind it.', 'https://ice.gov/news/releases/hsi-seizes-biggest-anonymous-drug-black-market-website-and-assists-arrest-operator'],
+  ['2013-10-17', 'Monero', 'CryptoNote 2.0', 'Rings of signers and addresses used once: Monero is built on this one.', 'https://www.getmonero.org/resources/research-lab/pubs/whitepaper_annotated.pdf'],
+  ['2013-11-28', 'Bitcoin', 'A thousand dollars', 'Bitcoin reaches it for the first time.', 'https://www.coingecko.com/en/coins/bitcoin/historical_data'],
+  ['2014-02-28', 'Bitcoin', 'Mt. Gox falls', 'About 850,000 bitcoins are missing.', 'https://techcrunch.com/2014/02/28/mt-gox-files-for-bankruptcy'],
+  ['2014-03-12', 'Monero', 'Bytecoin appears', 'It says that it is two years old. 82 of 100 coins are already mined.', 'https://bitcointalk.org/index.php?topic=512747.0'],
+  ['2014-04-18', 'Monero', 'Monero’s first block', 'The same idea, started again in the open.', 'https://bitcointalk.org/index.php?topic=563821.0'],
+  ['2014-04-23', 'Monero', 'The users take over', 'The founder is outvoted, and the coin gets the name it has today.', 'https://bitcointalk.org/index.php?topic=563821.msg6362485#msg6362485'],
+  ['2014-09-04', 'Monero', 'A forged block', 'The first attack splits the chain. It is repaired within days.', 'https://www.getmonero.org/resources/research-lab/pubs/MRL-0002.pdf'],
+  ['2014', 'Both', 'Tracing becomes a business', 'Chainalysis starts. It reads open ledgers for whoever pays.', 'https://en.wikipedia.org/wiki/Chainalysis'],
+  ['2016-03-22', 'Monero', 'No payment without cover', 'Every payment has to carry decoys, and a block comes every two minutes.', 'https://www.getmonero.org/2016/03/22/monero-0.9.3-released.html'],
+  ['2017-01-05', 'Monero', 'RingCT', 'Amounts can be hidden. In September it becomes the rule.', 'https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html'],
+  ['2017-05-12', 'Both', 'WannaCry', 'The blackmailers later change their bitcoins into Monero.', 'https://cyberscoop.com/wannacry-monero-bitcoin/'],
+  ['2018-06-18', 'Rules', 'Japan', 'Licensed exchanges have to drop coins that hide their users.', 'https://www.businessinsider.jp/article/167666/'],
+  ['2018-10-18', 'Monero', 'Bulletproofs', 'A payment shrinks by about 80%, and so does its fee.', 'https://www.getmonero.org/2018/10/11/monero-0.13.0-released.html', 'https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html'],
+  ['2019-11-30', 'Monero', 'RandomX', 'Mining comes back to ordinary processors.', 'https://www.getmonero.org/2019/11/12/monero-0.15-released.html'],
+  ['2020-08-31', 'Both', '“We can trace it”', 'CipherTrace says so. No proof is shown in public.', 'https://www.bankinfosecurity.com/irs-seeks-fresh-ways-to-trace-cryptocurrency-transactions-a-14992'],
+  ['2020-09-30', 'Rules', '$625,000 for a trace', 'The American tax office hires two companies.', 'https://sam.gov/opp/5ab94eae1a8d422e88945b64181c6018/view'],
+  ['2020-10-17', 'Monero', 'CLSAG', 'Signatures become smaller and faster to check.', 'https://www.getmonero.org/2020/08/18/network-upgrade-october-2020.html'],
+  ['2021-03-25', 'Rules', 'South Korea', 'Exchanges may no longer handle it.', 'https://fsc.go.kr/eng/pr010101/75563'],
+  ['2021-11-14', 'Bitcoin', 'Taproot', 'Bitcoin’s complicated payments look more like simple ones. Sender, receiver and amount stay open.', 'https://www.theblock.co/linked/124276/bitcoin-taproot-activated'],
+  ['2022-06-09', 'Monero', '0.6 for good', 'From now on every block makes 0.6 new coins, without an end.', 'https://www.getmonero.org/resources/moneropedia/tail-emission.html'],
+  ['2022-08-13', 'Monero', 'A ring of 16', 'And view tags, which let a wallet skip 255 of 256 outputs.', 'https://www.getmonero.org/2022/04/20/network-upgrade-july-2022.html'],
+  ['2023-06-29', 'Rules', 'MiCA is in force', 'The European Union has a law for the market in crypto.', 'https://oeil.europarl.europa.eu/oeil/en/document-summary?id=1747059'],
+  ['2023-09-01', 'Monero', 'The donations are stolen', '2,675.73 XMR vanish. The general fund pays.', 'https://www.getmonero.org/2023/11/04/ccs-wallet-incident.html'],
+  ['2024-02-20', 'Rules', 'Binance', 'The largest exchange stops trading it. The price recovers within a year.', 'https://www.binance.com/en/support/articles/f73b083ba6834771b07dbe5319917ae5'],
+  ['2024-04-27', 'Monero', 'FCMP++ is explained', 'A payment could hide in the whole chain instead of a ring.', 'https://www.getmonero.org/2024/04/27/fcmps.html'],
+  ['2024-10-31', 'Rules', 'Kraken in Europe', 'It drops Monero in the European Economic Area.', 'https://support.kraken.com/articles/support-for-monero-xmr-in-europe'],
+  ['2024-11-07', 'Both', 'LocalMonero closes', 'The best known market from person to person is gone. Haveno goes on.', 'https://decrypt.co/229844/monero-exchange-localmonero-is-winding-down-its-operations'],
+  ['2025-09-14', 'Monero', 'Eighteen blocks rewritten', 'One pool has enough computers to replace them.', 'https://www.theblock.co/news/ecosystems/2025-09-15-monero-shaken-by-block-reorg-reviving-tensions-with-qubic-370628'],
+  ['2025-10-03', 'Monero', 'The first test network', 'FCMP++ runs outside a laboratory for the first time.', 'https://github.com/seraphis-migration/monero/releases'],
+  ['2026-01-01', 'Rules', 'DAC8', 'Companies in the EU collect their customers’ trades for the tax office.', 'https://taxation-customs.ec.europa.eu/taxation/tax-transparency-cooperation/administrative-co-operation-and-mutual-assistance/directive-administrative-cooperation-dac/dac8_en'],
+  ['2026-01-12', 'Rules', 'Dubai’s financial centre', 'Coins that hide their users are forbidden there.', 'https://www.simmons-simmons.com/en/publications/cmkpciqym00h8u7k8g0i8q6ao/changes-to-the-difc-crypto-token-regulation-from-12-january-2026'],
+  ['2026-01-14', 'Monero', '$797.73', 'The highest price so far.', 'https://www.coingecko.com/en/coins/monero'],
+  ['2026-05-06', 'Monero', 'The second test network', 'The beta of FCMP++ starts.', 'https://github.com/seraphis-migration/monero/releases'],
+  ['2026-09-15', 'Rules', 'CLARITY fails', 'The American Senate does not take up the law on the crypto market.', 'https://www.theblock.co/news/regulation/2026-09-15-this-one-stings-clarity-act-fails-senate-is-cryptos-biggest-regulatory-push-dead-415135'],
+];
+const HERE = ['Both', 'You are here', 'More than 66 million payments so far, and a block every two minutes.', '/live/mempool'];
+const NEXT = (start) => ['Monero', 'FCMP++', `Rings end. A payment hides among every output there is. Its start: ${start}.`, '/future'];
+/** No source names the day, and its lantern hangs here. */
+const HANGS = { 2014: '2014-10-15' };
+const REST = [
+  'Eighteen years, one river.',
+  'Bitcoin is the first current. Monero joins it from the side in 2014. Every lantern on the water is an event, every rock a rule.',
+  'One grain is one day', '— days since the paper. Monero has been there for — of them, the violet ones. A bright grain is the day of an event. Each year reads from top to bottom.',
+  'All fifty, on the bank', 'Pick one and the river takes you there.',
+  'Bitcoin 15', 'Monero 20', 'Rules 9', 'Both 6',
+  '2008 to 2011 Bitcoin', '2012 to 2014 A second source', '2015 to 2021 Everything gets covered', '2022 to 2025 The doors close', '2026 and on Now',
+];
+/** What the old page said and this one does not: section 7 of XMRIRISH-20261226-67 says why. Their links open the page where it opens. */
+const GONE = ['sub-address-system', 'coinbase-refuses-to-list-xmr', 'exchange-delisting-wave', 'eu-bans-anonymous-crypto-1000', 'zcash-governance-crisis', '73-exchanges-delist-xmr', 'cuprate-rust-node', 'seraphis-and-jamtis-in-beta'];
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const written = (day) => { const [y, m, d] = day.split('-'); return d ? `${+d} ${MON[m - 1]} ${y}` : y; };
+const NONE = { set: false, date: null, label: 'No date set' }, SET = (date) => ({ set: true, date, label: 'Block 3,900,000', href: 'https://example.org/', text: '', points: [], height: null });
+
+const R = makeReporter('verify-p-timeline');
+const { browser } = await launchChromium(), said = [];
+await coldBootOffBrowser(browser);
+/** The same for each of a list, all at the same time. What each one finds is told in the order of the list. */
+const atOnce = async (list, look) => {
+  const told = await Promise.all(list.map(async (x) => { const t = []; await look(x, (...a) => t.push(a)); return t; }));
+  for (const a of told.flat()) R.ok(...a);
+};
+const plain = (s) => s.replace(/\s+/g, ' ').trim();
+const differ = (got, want) => want.map((w, i) => (got[i] === w ? '' : `${i + 1}: ${JSON.stringify(got[i])} for ${JSON.stringify(w)}`)).filter(Boolean).slice(0, 3).join('\n     ');
+
+/** The page at a width. `fork` is what the daily check answers; without it no feed does. `now`: what the clock says. */
+async function open({ width = 1440, js = true, reduce = false, fork, now, zone = 'UTC', at = '', before } = {}) {
+  const phone = width < 700;
+  const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, javaScriptEnabled: js, reducedMotion: reduce ? 'reduce' : 'no-preference', timezoneId: zone });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => said.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) said.push(m.text()); });
+  if (now) await page.clock.setFixedTime(now);
+  if (before) await page.addInitScript(before);
+  // the rest is still on its way: where a feed has failed, the site lays a notice over the top of every page
+  await page.route('**/api/**', (r) => (!r.request().url().includes('src=upgrade') ? undefined
+    : fork === undefined ? r.fulfill({ status: 503, json: {} })
+    : r.fulfill({ json: { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: '2099-01-01T00:00:00Z', fork } } })));
+  await page.goto(`${BASE}/learn/timeline${at}`, { waitUntil: 'load' });
+  // the names come with the day, which the static page does not know
+  if (js) await page.waitForSelector('[data-v7-page="timeline"] .tags', { state: 'attached' });
+  return page;
+}
+
+/** Text nodes under `sel` that a reader cannot see in full: outside the view, under something, or faded. Runs in the page. */
+const hiddenWords = (sel) => {
+  const out = [];
+  for (const root of document.querySelectorAll(sel)) {
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!n.data.trim() || el.closest('.sr-only, [aria-hidden="true"]')) continue;
+      let seen = 1;
+      for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); seen *= s.visibility === 'hidden' ? 0 : +s.opacity; }
+      const range = document.createRange(); range.selectNodeContents(n);
+      const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
+        const x = r.x + r.width / 2, y = r.y + r.height / 2;
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) return true;
+        const hit = document.elementsFromPoint(x, y)[0];
+        return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
+      });
+      if (bad) out.push(n.data.trim());
+    }
+  }
+  return out;
+};
+
+/** The list as the page has it: day, title, words and links of each event. Runs in the page. */
+const listed = () => [...document.querySelectorAll('.eras li')].map((l) => [l.querySelector('.num').textContent, l.querySelector('b').textContent, l.querySelector('.say').textContent, ...[...l.querySelectorAll('.src a')].map((a) => a.getAttribute('href'))].join(' | '));
+const row = (when, [, ...rest]) => [when, ...rest].join(' | ');
+/** What the card says, and the slider. With `want`, only once they say it. Runs in the page. */
+const card = (want) => {
+  const c = document.querySelector('.pin'), s = document.querySelector('.scrub input');
+  const now = [c.querySelector('.m').textContent, c.querySelector('b').textContent, c.querySelector('p').textContent, ...[...c.querySelectorAll('.src a')].map((a) => a.getAttribute('href')), s.getAttribute('aria-valuetext')].join(' | ');
+  return (!want || (now === want && +s.value + 1 === parseInt(want.split(' | ').pop()))) && now;
+};
+const NOW = '2026-12-26T12:00:00Z';
+/** What the card has to say of each of the fifty on that day, as long as no day is set for the upgrade. */
+const FIFTY = [...EVENT.map((e) => [written(e[0]), ...e.slice(1)]), ['26 Dec 2026', ...HERE], ['Next', ...NEXT(startOf(COPY.fork))]].map(([when, kind, ...rest], i) => [`${when} · ${kind}`, ...rest, `${i + 1} of 50`].join(' | '));
+/** Nothing if the card comes to say it, and what it says if not. */
+const says = (page, i, all = FIFTY) => page.waitForFunction(card, all[i], { timeout: 8000 }).then(() => '', () => page.evaluate(card));
+
+R.group('§1 · what is said, and where it leads');
+{
+  const flat = EVENTS.map((e) => [e.day, ...e.links.map((l) => l[1])].join(' ')), want = EVENT.map(([day, , , , ...to]) => [day, ...to].join(' '));
+  R.ok(want.length === 48 && EVENT.flatMap((e) => e.slice(4)).length === 49 && flat.join() === want.join(), '48 fixed facts with 49 links, each with the day and the link that it was approved with', differ(flat, want));
+  R.ok(EVENTS.every((e) => /^\d{4}(-\d\d-\d\d)?$/.test(e.day) && !Number.isNaN(Date.parse(e.day)) && e.links.every(([name, href]) => name && href.startsWith('https://'))), 'each has a day, or as much of it as its source names, and a name to press');
+  const same = STONES.flatMap((s) => s.facts).filter((f) => EVENTS.some((e) => e.day === f.day)), days = [...new Set(same.map((f) => f.day))];
+  const other = days.filter((d) => !same.some((f) => f.day === d && EVENTS.some((e) => e.day === d && e.links.some((l) => l[1] === f.href))));
+  R.ok(days.length === 13 && !other.length, `${days.length} days stand in the Journey, too, with the same link`, `${days.length} · ${other.join()}`);
+
+  const page = await open({ js: false }), got = await page.evaluate(listed);
+  const wanted = [...EVENT.map((e) => row(written(e[0]), e.slice(1))), row('Today', HERE), row('Next', NEXT(startOf(COPY.fork)))];
+  R.ok(got.length === 50 && got.join('\n') === wanted.join('\n'), 'the static page lists the fifty in their order, word for word and each with its link', differ(got, wanted));
+  const text = plain(await page.$eval('[data-v7-page="timeline"]', (e) => { const c = e.cloneNode(true); c.querySelectorAll('*').forEach((x) => x.append(' ')); return c.textContent; })), lost = REST.filter((w) => !text.replace(/ /g, '').includes(w.replace(/ /g, '')));
+  R.ok(!lost.length, 'and every other word of the page', lost.join(' · '));
+  R.ok((await page.$$eval('h1', (e) => e.map((h) => h.id))).join() === 'page-title', 'one h1, and it is #page-title');
+  await page.context().close();
+}
+
+R.group('§2 · every word can be seen with scripts blocked');
+await atOnce([390, 1440], async (width, ok) => {
+  const page = await open({ width, js: false });
+  const parts = await page.$$eval('[data-v7-page="timeline"] :is(h1, .lede, .pin, .sh > *, .eras h3, .eras li)', (e) => e.map((x, i) => { x.dataset.part = i; return i; }));
+  const hidden = [];
+  for (const i of parts) {
+    const part = `[data-part="${i}"]`;
+    await page.$eval(part, (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    hidden.push(...await page.evaluate(hiddenWords, part));
+  }
+  ok(parts.length === 61 && !hidden.length, `${width} px: ${parts.length} parts, and each can be scrolled to and read whole`, hidden.slice(0, 5).join(' · '));
+  await page.context().close();
+});
+
+R.group('§3 · each lantern at its day');
+{
+  const at = (day) => { const [y, m, d] = day.split('-').map(Number), a = Date.UTC(y, 0, 1); return -330 * (y - 2008.6 + (Date.UTC(y, m - 1, d) - a) / (Date.UTC(y + 1, 0, 1) - a)); };
+  const WEEK = 330 / 52, off = [];
+  for (const [today, fork] of [['2026-12-26', NONE], ['2027-03-01', NONE], ['2028-02-29', SET('2028-06-01')], ['2029-07-04', SET('2028-06-01')], [null, null]]) {
+    const over = fork?.set && fork.date < today, river = riverOf(today && Date.parse(today), fork), days = [...EVENT.map((e) => HANGS[e[0]] ?? e[0]), ...(over ? [fork.date, today] : [today, fork?.date])];
+    river.forEach(({ z, title }, i) => {
+      const before = i ? river[i - 1].z : Infinity, want = Math.min(days[i] ? at(days[i]) : Infinity, before - 104);
+      if (!(z < before) || Math.abs(z - want) > WEEK) off.push(`${today}: ${title} at ${z.toFixed(0)} for ${want.toFixed(0)}`);
+    });
+    // the picture hangs them there
+    const s = scene(), work = s.build({ pt() {} }, pictureOf(river));
+    while (work && !work.next().done);
+    river.forEach(({ z, title }, i) => { if (s.places[`e${i}`]?.(7)?.[2] !== z) off.push(`${today}: ${title} is drawn at ${s.places[`e${i}`]?.(7)?.[2]} for ${z}`); });
+    if (river.length !== 50) off.push(`${today}: ${river.length} lanterns`);
+  }
+  R.ok(!off.length, 'on five days, with and without a day for the upgrade: in order, within a week of its day, or one lantern behind the one before', off.slice(0, 3).join(' · '));
+}
+
+R.group('§4 · the days that are counted');
+/** Keeps what the grains are drawn with. Runs in the page before anything else. */
+const record = () => {
+  const P = CanvasRenderingContext2D.prototype, { arc, fillText, clearRect } = P, mine = (c) => c.canvas.closest?.('.grains');
+  P.clearRect = function (...a) { if (mine(this)) window.__grains = { years: [], all: [] }; return clearRect.apply(this, a); };
+  P.fillText = function (s, ...a) { if (mine(this)) window.__grains.years.push(s); return fillText.call(this, s, ...a); };
+  P.arc = function (x, y, ...a) { if (mine(this)) window.__grains.all.push([this.fillStyle, `${x.toFixed(1)} ${y.toFixed(1)}`]); return arc.call(this, x, y, ...a); };
+};
+await atOnce([
+  ['2026-12-26T12:00:00Z', 'UTC', 'Eighteen', '6,630', '4,635', 1440],
+  ['2027-01-01T00:00:10Z', 'Pacific/Honolulu', 'Eighteen', '6,636', '4,641', 390],
+  ['2027-01-02T23:59:50Z', 'Pacific/Kiritimati', 'Eighteen', '6,637', '4,642', 1440],
+  ['2027-10-30T23:59:50Z', 'Pacific/Kiritimati', 'Eighteen', '6,938', '4,943', 1440],
+  ['2027-10-31T00:00:10Z', 'Pacific/Honolulu', 'Nineteen', '6,939', '4,944', 1440],
+  ['2028-02-29T23:59:50Z', 'Pacific/Kiritimati', 'Nineteen', '7,060', '5,065', 1440],
+  ['2028-03-01T00:00:10Z', 'Pacific/Honolulu', 'Nineteen', '7,061', '5,066', 390],
+], async ([now, zone, age, paper, monero, width], ok) => {
+  const page = await open({ width, now, zone, before: record, reduce: true });
+  await page.$eval('.grains', (e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const drawn = await page.waitForFunction(() => document.fonts.status === 'loaded' && window.__grains?.all.length && window.__grains, null, { timeout: 8000 }).then((h) => h.jsonValue(), () => ({ years: [], all: [] }));
+  const title = await page.$eval('h1', (e) => e.textContent), text = await page.$eval('.grains', (e) => e.parentElement.querySelector('p').textContent);
+  ok(title === `${age} years, one river.` && text.startsWith(`${paper} days since the paper. Monero has been there for ${monero} of them, the violet ones.`), `${now.slice(0, 19)} UTC, read at ${width} px in ${zone}: ${age} years, ${paper} days and ${monero}`, `${title} ${text}`);
+  // today has a grain of its own, and so has the first day
+  const n = (s) => +s.replace(',', '') + 1, count = (...of) => drawn.all.filter(([c]) => of.includes(c)).length, violet = count('#dccbff', '#9c7df0'), days = violet + count('#ffc38e', '#d9803b'), year = +now.slice(0, 4);
+  const places = new Set(drawn.all.filter(([c]) => c !== '#ffffff').map((g) => g[1]));
+  ok(days === n(paper) && violet === n(monero) && places.size === days && count('#ffffff') === 48 && drawn.years.join() === Array.from({ length: year - 2007 }, (_, i) => 2008 + i).join(), 'and as many grains, one for each day, 48 of them bright, under the names of all the years', `${days} grains at ${places.size} places, ${violet} violet, ${count('#ffffff')} bright, ${drawn.years.length} years`);
+  await page.context().close();
+});
+{
+  const page = await browser.newPage();
+  await page.route('**/api/**', () => {});
+  await page.clock.install({ time: '2027-12-31T23:59:30Z' });
+  await page.goto(`${BASE}/learn/timeline`, { waitUntil: 'load' });
+  const count = (n) => page.waitForFunction((n) => document.querySelector('.sh p').textContent.startsWith(`${n} days`), n, { timeout: 8000, polling: 100 }).then(() => true, () => page.$eval('.sh p', (e) => e.textContent));
+  const before = await count('7,000');
+  await page.clock.fastForward(60_000);
+  const after = await count('7,001');
+  R.ok(before === true && after === true, 'a page that is open at midnight counts on', `${before} · ${after}`);
+  await page.context().close();
+}
+
+R.group('§5 · what can be pressed');
+{
+  const page = await open({ now: NOW, reduce: true }), bad = [];
+  const press = async (sel, key, i) => { await page.focus(sel); await page.keyboard.press(key); const now = await says(page, i); if (now) bad.push(`${sel} ${key}: ${now}`); };
+  await press('.scrub input', 'Home', 0);
+  for (let i = 1; i < 50 && !bad.length; i++) await press('.scrub input', 'ArrowRight', i);
+  R.ok(!bad.length, 'the slider goes through all fifty by the arrow keys, and the card tells each with its link', bad.splice(0).slice(0, 2).join('\n     '));
+  const [earlier, later] = ['Earlier', 'Later'].map((n) => `.scrub [aria-label="${n}"]`);
+  await press(later, 'Enter', 49);
+  await press(earlier, 'Enter', 48);
+  await press(later, 'Space', 49);
+  await press('.scrub input', 'Home', 0);
+  await press(earlier, 'Space', 0);
+  R.ok(!bad.length, 'the two arrows go one back and one on, and not past the ends', bad.splice(0).slice(0, 2).join('\n     '));
+
+  const top = () => page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.getAttribute('aria-label'), stage: at('.stage') - at('main'), header: at('.topbar') }; });
+  for (const i of [30, 49]) {
+    await press(`.eras li:nth-child(1 of :has([href="${i === 49 ? '/future' : EVENT[i][4]}"])) button`, 'Enter', i);
+    const now = await top();
+    if (now.focus !== 'Event' || now.stage || now.header) bad.push(JSON.stringify(now));
+  }
+  R.ok(!bad.length, 'an event picked in the list is on the card, the stage is there at once under the header, and the slider has the focus', bad.splice(0).join('\n     '));
+  R.ok(await page.evaluate(() => { const c = document.querySelector('.pin'); return c.getAttribute('aria-live') === 'polite' && c.getAttribute('aria-atomic') === 'true' && !!document.querySelector('.fil [role="status"]'); }), 'what the card says is read out, and so is how much of the list is left');
+
+  // the names on the water
+  const start = async () => { await press('.scrub input', 'Home', 0); for (let i = 1; i <= 18 && !bad.length; i++) await press('.scrub input', 'ArrowRight', i); };
+  await start();
+  // the names follow the card in the picture after it
+  const names = () => page.waitForFunction(() => document.querySelectorAll('.rtag')[18].style.opacity === '0', null, { timeout: 8000 }).catch(() => {}).then(() => page.evaluate(() => [...document.querySelectorAll('.rtag')].flatMap((e, i) => { const r = e.getBoundingClientRect(), [x, y] = (e.style.transform.match(/-?[\d.]+/g) ?? []).map(Number); return +e.style.opacity > 0 ? [{ i, x, y, box: [r.left, r.top, r.right, r.bottom] }] : []; })));
+  const shown = await names(), over = shown.flatMap((a) => shown.filter((b) => b.i > a.i && a.box[0] < b.box[2] && b.box[0] < a.box[2] && a.box[1] < b.box[3] && b.box[1] < a.box[3]).map((b) => `${a.i} and ${b.i}`));
+  R.ok(shown.length > 5 && !shown.some((n) => n.i === 18) && !over.length, `${shown.length} names stand on the water, none over another, and not that of the card`, over.join(' · '));
+  for (const n of [shown[0], shown.at(-1)]) {
+    await page.mouse.click((n.box[0] + n.box[2]) / 2, (n.box[1] + n.box[3]) / 2);
+    const now = await says(page, n.i), at = await page.waitForFunction((n) => { const c = document.querySelector('.leads circle'), x = +c?.getAttribute('cx'), y = +c?.getAttribute('cy'); return Math.abs(x + 14 - n.x) < 1 && Math.abs(y - 9 - n.y) < 1; }, n, { timeout: 8000 }).then(() => true, () => false);
+    if (now || !at) bad.push(`${n.i}: ${now || 'not at its lantern'}`);
+    await start();
+  }
+  R.ok(!bad.length, 'a name stands beside its own lantern, and a click on it takes you there', bad.splice(0).join('\n     '));
+  await page.context().close();
+}
+/** What is switched off, and what is left of it: in the list and on the water. Runs in the page. */
+const left = () => ({
+  off: [...document.querySelectorAll('.fil button[aria-pressed="false"]')].map((b) => b.textContent.split(' ')[0]).join(),
+  list: [...document.querySelectorAll('.eras li')].flatMap((l, i) => (l.checkVisibility() ? [i] : [])),
+  names: [...document.querySelectorAll('.rtag')].flatMap((e, i) => (+e.style.opacity > 0 ? [i] : [])),
+  read: document.querySelector('.fil [role="status"]').textContent,
+});
+const KIND = [...EVENT.map((e) => e[1]), 'Both', 'Monero'];
+await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) => {
+  const page = await open({ now: NOW, width }), bad = [], want = (...off) => KIND.flatMap((k, i) => (off.includes(k) ? [] : [i]));
+  for (const kinds of [['Bitcoin'], ['Monero'], ['Rules'], ['Both'], ['Bitcoin', 'Monero', 'Rules', 'Both']]) {
+    for (const on of [false, true]) {
+      for (const k of kinds) { const chip = page.locator('.fil button', { hasText: k }); if (width > 700) { await chip.focus(); await page.keyboard.press('Space'); } else await chip.tap(); }
+      const now = await page.evaluate(left), rest = want(...(on ? [] : kinds));
+      if (now.off !== (on ? '' : kinds.join()) || now.list.join() !== rest.join() || now.read !== `${rest.length} of 50 events in the list` || now.names.some((i) => !rest.includes(i))) bad.push(`${kinds} ${on ? 'on' : 'off'}: ${JSON.stringify(now)}`);
+    }
+  }
+  ok(!bad.length, `${width} px: each kind goes and comes back ${how}, and all four together, and it is said how many are left`, bad.slice(0, 2).join('\n     '));
+  if (width > 700) return page.context().close();
+  const tap = async (sel, i, o) => { const lost = await page.locator(sel).tap({ timeout: 8000, ...o }).then(() => '', () => 'cannot be touched'), now = lost || await says(page, i); if (now) bad.push(`${sel}: ${now}`); };
+  await tap('.scrub [aria-label="Later"]', 19);
+  await tap('.scrub [aria-label="Earlier"]', 18);
+  const box = await page.locator('.scrub input').boundingBox();
+  await tap('.scrub input', 0, { position: { x: 3, y: box.height / 2 } });
+  ok(!bad.length, 'and the slider and its arrows can be used by touch', bad.splice(0).slice(0, 2).join('\n     '));
+  await tap(`.eras li:has([href="${EVENT[30][4]}"]) button`, 30);
+  // it passes the card on its way up, so only where it comes to rest counts
+  await page.evaluate(() => new Promise((rest) => { let y = -1, n = 0; const look = () => { n = scrollY === y ? n + 1 : 0; y = scrollY; if (n > 12) rest(); else requestAnimationFrame(look); }; look(); }));
+  const whole = await page.evaluate(hiddenWords, '.pin');
+  ok(!bad.length && !whole.length, 'an event tapped in the list brings the river back, with the card whole on the screen', [...bad, ...whole].join(' · '));
+  await page.context().close();
+});
+
+R.group('§6 · the links of the old page');
+{
+  const was = EVENTS.flatMap((e) => e.was ?? []).concat('fcmp-mainnet-hard-fork'), known = [...was, ...GONE];
+  R.ok(OLD.length === 49 && [...known].sort().join() === [...OLD].sort().join(), `${was.length} of the 49 events of the old page are here, and the other ${GONE.length} are known`, [...OLD.filter((s) => !known.includes(s)), ...known.filter((s, i) => !OLD.includes(s) || known.indexOf(s) !== i)].join());
+  await atOnce([['randomx-activated', 27], ['fcmp-mainnet-hard-fork', 49], [GONE[0], 18]], async ([e, i], ok) => {
+    const page = await open({ now: NOW, at: `?e=${e}` }), now = await says(page, i);
+    await page.evaluate(() => { history.pushState(null, '', '?e=bitcoin-pizza-day'); dispatchEvent(new PopStateEvent('popstate', { state: null })); });
+    const next = await says(page, 5);
+    ok(!now && !next, `${e} opens at the ${i + 1}th, and the next such link goes on to its own`, `${now} ${next}`);
+    await page.context().close();
+  });
+}
+
+R.group('§7 · the start of FCMP++');
+await atOnce([
+  ['a silent feed leaves what the build knew', undefined, 'Next', startOf(COPY.fork), 49],
+  ['other words come through', { ...NONE, label: 'No date set, talks go on' }, 'Next', 'no date set, talks go on', 49],
+  ['so does a day', SET('2031-06-05'), '5 Jun 2031', '5 June 2031', 49],
+  ['and once it is past, it stands before today', SET('2026-12-01'), '1 Dec 2026', '1 December 2026', 48],
+], async ([what, fork, when, start, i], ok) => {
+  const page = await open({ fork, now: NOW }), rows = [row('26 Dec 2026', HERE), row(when, NEXT(start))];
+  if (i === 48) rows.reverse();
+  await page.waitForFunction(([i, r]) => [...document.querySelectorAll('.eras li .say')][i]?.textContent === r, [i, NEXT(start)[2]], { timeout: 8000 }).catch(() => {});
+  const got = (await page.evaluate(listed)).slice(-2);
+  await page.focus('.scrub input'); await page.keyboard.press('End');
+  if (i === 48) await page.keyboard.press('ArrowLeft');
+  const all = [...FIFTY]; all[i] = [`${when} · Monero`, ...NEXT(start).slice(1), `${i + 1} of 50`].join(' | ');
+  const now = await says(page, i, all);
+  ok(got.join('\n') === rows.join('\n') && !now, what, [differ(got, rows), now].join(' · '));
+  await page.context().close();
+});
+
+R.group('§8 · in all of this');
+R.ok(!said.length, 'nothing went wrong on any of these pages', said.slice(0, 3).join(' · '));
+
+await browser.close();
+process.exit(R.finish());

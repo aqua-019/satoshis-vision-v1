@@ -1,0 +1,61 @@
+@layer frame, page;
+
+@layer page {
+.p-timeline { --hue: #7FD9FF; --hue2: #DDF4FF; }
+
+.p-timeline h1.t { margin-top: 24px; max-width: 8ch; }
+.p-timeline .lede { margin-top: 18px; max-width: 25ch; }
+.p-timeline .pin { left: 28px; bottom: 112px; width: 306px; }
+.p-timeline .pin .src { margin-top: 8px; font-size: 12px; }
+.p-timeline .src { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+
+/* a name beside its lantern: page.tsx says where, in each picture */
+.p-timeline .rtag { position: absolute; left: 0; top: 0; transform-origin: 0 50%; text-align: left; white-space: nowrap; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 14px #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.p-timeline .rtag b { display: block; font: italic 500 21px/1.05 var(--voice); }
+.p-timeline .rtag span { font: 500 12.5px/1.4 var(--mono); color: var(--c); }
+.p-timeline .rtag:hover b { color: var(--c); }
+
+.p-timeline .scrub { flex: 1; display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-radius: 13px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
+.p-timeline .scrub button { width: 38px; height: 34px; border-radius: 8px; font: 500 17px/1 var(--sans); box-shadow: inset 0 0 0 1px var(--line); }
+.p-timeline .scrub button:hover { background: var(--sf3); }
+.p-timeline .scrub input { flex: 1; min-width: 0; margin: 0; appearance: none; height: 28px; background: none; cursor: pointer; }
+.p-timeline .scrub input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #FF9A4A, #FFC38E 30%, #DCCBFF 46%, #B99BFF); }
+.p-timeline .scrub input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; border-radius: 50%; margin-top: -9.5px; background: #F5EFE6; box-shadow: 0 0 0 6px rgba(127, 217, 255, .25); }
+.p-timeline .scrub input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #FF9A4A, #FFC38E 30%, #DCCBFF 46%, #B99BFF); }
+.p-timeline .scrub input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #F5EFE6; box-shadow: 0 0 0 6px rgba(127, 217, 255, .25); }
+.p-timeline .scrub .num { min-width: 74px; text-align: right; color: var(--mut); font-size: 14px; }
+
+/* a year is eight grains wide and 46 high; days.ts draws with the same numbers */
+.p-timeline .grains { container-type: inline-size; }
+.p-timeline .grains > div { height: calc(var(--rows) * (46 * ((100cqw + 10px) / 7 - 8px) / 8 + 30px)); }
+@container (min-width: 700px) { .p-timeline .grains > div { height: calc(46 * ((100cqw + 10px) / var(--wide) - 13px) / 8 + 30px); } }
+
+/* relative: its line for screen readers would otherwise hang on a box outside `main` and make that one scroll */
+.p-timeline .fil { position: relative; display: flex; gap: 8px; flex-wrap: wrap; }
+.p-timeline .fil button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 13px; border-radius: 10px; font: 500 14px/1 var(--sans); box-shadow: inset 0 0 0 1px var(--line2); color: var(--mut); }
+.p-timeline .fil i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--c); }
+.p-timeline .fil [aria-pressed="true"] { color: var(--tx); }
+.p-timeline .fil [aria-pressed="true"] i { background: var(--c); }
+.p-timeline .fil button span { color: var(--low); font: 500 12.5px/1 var(--mono); }
+
+.p-timeline .eras section { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 30px; padding: 34px 0; border-top: 1px solid var(--line); }
+.p-timeline .eras h3 { font: 500 17px/1.3 var(--sans); color: var(--mut); position: sticky; top: 30px; align-self: start; }
+.p-timeline .eras h3 em { display: block; font: italic 500 32px/1.1 var(--voice); color: var(--tx); margin-bottom: 4px; }
+.p-timeline .eras ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 30px; }
+.p-timeline .eras li { padding-left: 15px; border-left: 2px solid var(--c); }
+.p-timeline .eras button { text-align: left; display: block; }
+.p-timeline .eras .num { font-size: 12.5px; color: var(--c); }
+.p-timeline .eras b { display: block; font: italic 500 23px/1.12 var(--voice); margin-top: 3px; }
+.p-timeline .eras .say { display: block; font-size: 15px; color: var(--mut); margin-top: 4px; line-height: 1.45; text-wrap: pretty; }
+.p-timeline .eras button:hover b { color: var(--c); }
+.p-timeline .eras .src { margin-top: 7px; }
+
+@media (max-width: 900px) {
+  .p-timeline .rtag { display: none; }
+  /* the bar at the foot of a phone */
+  .p-timeline .stage { scroll-margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .p-timeline .eras section { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .p-timeline .eras h3 { position: static; }
+  .p-timeline .eras ol { grid-template-columns: minmax(0, 1fr); }
+}
+}
