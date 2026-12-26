@@ -223,7 +223,8 @@ export default function Bitcoin() {
       <Stage id="bitcoin" scene={() => import("./scene")}>
         <div className="crumb" />
         <h1 id="page-title" className="t">Two answers to <em>the same question.</em></h1>
-        <p className="lede">How can strangers agree on money without a bank? One shows everything. The other proves everything and shows nothing.</p>
+        {/* the lines end where they end in Geist: with any other font, which stands there first, nothing below would keep its place */}
+        <p className="lede">How can strangers agree on money <br />without a bank? One shows <br />everything. The other proves <br />everything and shows nothing.</p>
         <Pin at="btc"><span className="m">Bitcoin</span><b>A house of glass</b><p>Every coin on the table and every coin before it, for anyone who walks by, for good.</p></Pin>
         <Pin at="xmr"><span className="m">Monero</span><b>The same house, with curtains</b><p>You can tell that somebody is at home. That is all you can tell.</p></Pin>
         <Dock />
