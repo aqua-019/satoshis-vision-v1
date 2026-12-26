@@ -21,10 +21,8 @@ import { useMoneroLive } from "@/data/DataContext";
 import { PROTOCOL_VIEWS } from "@/views/protocols";
 import { PROTOCOL_GROUP_ORDER } from "@/views/protocol-meta";
 import { PageShell } from "@/layout/PageShell";
-import { Crumbs } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
 import { useUrlState } from "@/routes/useUrlState";
-import { R } from "../../scripts/routes.mjs";
 
 const DEFAULT_ID = "decoy";
 
@@ -70,17 +68,11 @@ export function SimulatePage() {
           {notFound ? `Simulate · no such simulator “${requested}”` : `Simulate · ${meta.label}`}
         </h1>
         <div style={{ padding: "12px 20px", display: "flex", gap: 18, alignItems: "flex-start", borderBottom: "1px solid var(--rule)", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220 }}>
-            <Crumbs
-              path={notFound ? R.LEARN_SIM : `${R.LEARN_SIM}?p=${activeSim}`}
-              tail={notFound ? "not found" : undefined}
-            />
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <Provenance source="model" />
-              <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>
-                educational models of protocol behaviour — not live chain data
-              </span>
-            </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 220 }}>
+            <Provenance source="model" />
+            <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>
+              educational models of protocol behaviour — not live chain data
+            </span>
           </div>
           <div style={{ flex: 1, minWidth: 20 }} />
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>

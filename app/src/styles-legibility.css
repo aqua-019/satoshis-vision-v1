@@ -110,9 +110,8 @@ h1, h2, h3, h4 { text-wrap: balance; }
    12 px is the smallest text of the site at every width. It came here
    first, for the phone alone, while a wide screen kept a floor of 11.
 
-   720px is D1207's threshold: the width at which the dropdown nav gives
-   way to BottomTabBar. It is a plain @media and not `@container navshell`,
-   because almost nothing here descends from a navshell.
+   Up to 720 px a page has a phone's sizes. (The header has its phone form
+   up to 900 px, and the page itself scrolls up to 768.)
 
    What is a little larger on a wide screen is 12 px on a phone.
    ════════════════════════════════════════════════════════════════════ */

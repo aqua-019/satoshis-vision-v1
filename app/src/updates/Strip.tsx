@@ -26,9 +26,9 @@ function useCurrent(): string | null {
         }
         setCurrent(PARTS.find((id) => seen.has(id)) ?? null);
       },
-      // From the top: so far down a link brings a section while the header's row and that bar stand above. From the right: what is at
-      // the side.
-      { rootMargin: "-216px -50% -10% 0px" },
+      // From the top: a little lower than a link brings a section while the header's row and that bar stand above. From the right:
+      // what is at the side.
+      { rootMargin: "-232px -50% -10% 0px" },
     );
     for (const id of PARTS) {
       const el = document.getElementById(id);

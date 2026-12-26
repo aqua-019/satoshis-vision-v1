@@ -86,13 +86,13 @@
   position: sticky;
   top: calc(-1 * var(--in-y));
   z-index: 10;
-  translate: 0 calc(var(--roll, 0px) + var(--bar, 0px));
+  translate: 0 calc(var(--roll, 0px) + var(--note, 0px));
   transition: translate var(--d-2) var(--n-ease);
   background: color-mix(in oklab, var(--bg) 92%, transparent);
   box-shadow: 0 1px 0 var(--line);
   backdrop-filter: blur(10px);
 }
-:root[data-up] .upd .u-strip {
+.upd:is([data-up] *) .u-strip {
   --roll: calc(-1 * var(--row));
 }
 /* So much of the window is kept free for the row, and for the browser what stands up there is out of view while the row is not.
@@ -104,7 +104,7 @@
  * the very top, where it would cover the headline, unless the keyboard is in it. On a phone that bar goes away with the page. */
 @media (min-width: 769px) {
   .upd:is(.degraded-banner ~ * *) .u-strip:is([data-away], :has(:focus-visible)) {
-    --bar: var(--degraded-h, 44px);
+    --note: var(--degraded-h, 44px);
   }
 }
 .upd .u-strip .u-wrap {
@@ -837,7 +837,7 @@
 .upd .u-table td:first-child {
   overflow-wrap: break-word;
 }
-/* where a link or the Tab key leads is not to lie under the strip, nor under the site's bar at the foot of a phone */
+/* where a link or the Tab key leads is not to lie under the strip */
 .upd .u-page :is([id], [tabindex], a, button, summary, input):not(.u-strip *) {
   scroll-margin-top: 70px;
 }
@@ -1620,12 +1620,12 @@
     visibility: visible;
   }
   .upd:is(.degraded-banner ~ * *) .u-wire {
-    --bar: var(--degraded-h, 44px);
+    --note: var(--degraded-h, 44px);
   }
   .upd .u-page .u-wire {
     position: sticky;
-    top: calc(66px - var(--in-y) + var(--bar, 0px));
-    height: max(420px, 100dvh - var(--head) - 82px - var(--bar, 0px));
+    top: calc(66px - var(--in-y) + var(--note, 0px));
+    height: max(420px, 100dvh - var(--head) - 82px - var(--note, 0px));
     margin-top: 34px;
   }
 }
@@ -2634,9 +2634,6 @@
   }
   .upd #sources {
     --tall: 7340px;
-  }
-  .upd :is([tabindex], a, button, summary, input) {
-    scroll-margin-bottom: 76px;
   }
 }
 @media (max-width: 640px) {

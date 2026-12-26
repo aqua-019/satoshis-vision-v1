@@ -130,7 +130,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill, Stat, NodeProvenance } from "@/design/primitives";
+import { Card, Pill, Stat, NodeProvenance } from "@/design/primitives";
 import { Disclosure } from "@/design/Disclosure";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
@@ -407,7 +407,6 @@ export function MinePage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.OPERATE_MINE} />
       <PageHeader
         kicker="randomx · cpu-first · four platforms"
         title='<em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">Mine</em> Monero. On the computer you already own.'

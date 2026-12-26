@@ -68,9 +68,8 @@
  * places it appears, so the two cannot drift apart.
  */
 import * as React from "react";
-import { R } from "../../scripts/routes.mjs";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs } from "@/design/primitives";
+import { Card } from "@/design/primitives";
 
 /** Written once, rendered twice. See the header: no runtime date, ever. */
 const EFFECTIVE_DATE = "25 December 2026";
@@ -159,7 +158,6 @@ function B({ children }: { children: React.ReactNode }) {
 export function TermsPage() {
   return (
     <PageShell width="standard">
-      <Crumbs path={R.ABOUT_TERMS} />
       <PageHeader
         kicker="non-profit · educational · non-custodial"
         title="Terms of Service"

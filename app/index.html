@@ -265,18 +265,17 @@
          genuinely missing without JS — the live figures, which render as "—"
          because the app never invents a number it did not receive. -->
     <noscript>
-      <!-- Scripting off: reveal the full route list. It ships display:none so
-           a scripted visitor never pays a layout shift for it; this is the
-           only path that shows it without waiting for the boot watchdog. -->
-      <style>.nav-noscript { display: flex !important; }</style>
+      <!-- Scripting off: the button that opens the map of all pages makes way
+           for a link to the list of them in the foot. Both stand in the page
+           in a <noscript> of their own (layout/NavTop.tsx, layout/Footer.tsx). -->
+      <style>button.n-all { display: none; }</style>
       <!-- p3·16 · Scripting off: open every collapsed disclosure panel.
            design/Disclosure.tsx renders its panel ALWAYS and hides it with
            the `hidden` attribute, so the text is in the prerendered document
            either way — but with no JS there is nothing to click, and a
            permanently-shut panel would make the hub's per-app detail
            unreachable for exactly the Tor-at-Safest reader prerendering
-           exists to serve. Same mechanism, same block, same reasoning as the
-           route list above; the class is applied by the component, so this
+           exists to serve. The class is applied by the component, so this
            rule needs no per-page maintenance. -->
       <style>.nojs-reveal[hidden] { display: block !important; }</style>
       <style>

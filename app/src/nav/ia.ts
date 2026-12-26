@@ -166,10 +166,3 @@ export const WORDS: Readonly<Record<string, string>> = {
   mission: "donate support who operator kuno ethos privacy",
   terms: "kyc legal log cookies contact email",
 };
-
-// Until the new header stands, the old one reads these two.
-export const sectionLandingPath = (s: IaSection): string => s.path;
-export const sectionForPath = (pathname: string, includeFooter = false): IaSection | undefined => {
-  const s = wordOf(pageAt(pathname));
-  return includeFooter || s?.nav !== "footer" ? s : undefined;
-};

@@ -112,7 +112,7 @@ import * as React from "react";
 import { R } from "../../scripts/routes.mjs";
 import { Link } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill } from "@/design/primitives";
+import { Card, Pill } from "@/design/primitives";
 import { IA } from "@/nav/ia";
 import { CloverOverlay } from "./about/CloverOverlay";
 
@@ -249,7 +249,6 @@ export function SitePage() {
           returns null before a canvas or a rAF exists. */}
       <CloverOverlay />
 
-      <Crumbs path={R.ABOUT_SITE} />
       <PageHeader
         kicker="non-profit · educational · no trackers"
         title='<em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">xmr.irish</em>: a non-profit educational system &amp; blockchain explorer'

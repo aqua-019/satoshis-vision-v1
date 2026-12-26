@@ -128,13 +128,11 @@ if (!root) {
     }
 
     // Proof that the MODULE bundle executed, which is a different claim from
-    // "scripting is enabled". styles.css hides `.nav-noscript` on this flag:
-    // NavTop's six section triggers are <button>s and the dropdown holding the
-    // real links is absent while closed, so without that always-rendered list
-    // 6 of the 13 prerendered routes have no anchor at all when the bundle is
-    // blocked (Shields, a 404'd chunk over Tor) or scripting is off.
-    // index.html's inline pre-paint script cannot serve as this signal — it
-    // runs even when the module is blocked, which is exactly the case covered.
+    // "scripting is enabled". Where it does not come (Shields, a 404'd chunk
+    // over Tor), index.html's watchdog writes "dead", and styles-nav.css then
+    // takes the button away that opens the map. The words and their row are
+    // links and lead to every page. That inline script cannot serve as this
+    // signal itself: it runs even when the module is blocked.
     document.documentElement.dataset.boot = "ok";
 
     // D1911 — React 18 concurrent roots (`hydrateRoot` and `createRoot`)

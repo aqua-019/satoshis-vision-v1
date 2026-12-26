@@ -39,14 +39,12 @@
  */
 
 import * as React from "react";
-import { Crumbs } from "@/design/primitives";
 import { PageShell } from "@/layout/PageShell";
 import { Footer } from "@/layout/Footer";
 import { Door } from "@/nav/Door";
 import { useMoneroLive } from "@/data/DataContext";
 import { readReducedMotion } from "@/design/useReducedMotion";
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
-import { R } from "../../scripts/routes.mjs";
 import { useLookups, useMmReads, type Kept } from "./reads";
 import { Cadence } from "./Cadence";
 import { ProjectedCell, fieldLink } from "./Field";
@@ -709,7 +707,6 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
       <Strip cells={page.strip} />
 
       <div className="mm-chr">
-        <Crumbs path={R.LIVE_MEMPOOL} tail="MoneroMempool" />
         <span className="mm-chip">
           <span className="mm-dim" id={`${assumptionsId}-agg`}>
             aggregates

@@ -25,7 +25,7 @@
 import * as React from "react";
 import { PageShell, PageHeader } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
-import { Stat, PanelFrame, Crumbs, Provenance, NodeProvenance, DataLegend } from "@/design/primitives";
+import { Stat, PanelFrame, Provenance, NodeProvenance, DataLegend } from "@/design/primitives";
 import { ProvNote, type ProvFreshness } from "@/design/provenance";
 import {
   useMarketHistory,
@@ -47,7 +47,6 @@ import { useUrlState } from "@/routes/useUrlState";
 import { Swap, SkeletonBox, SkeletonRows } from "@/design/Skeleton";
 import { PanelBoundary } from "@/design/PanelBoundary";
 import { usePendingDelay } from "@/design/usePendingDelay";
-import { R } from "../../scripts/routes.mjs";
 
 /** Hoisted so useUrlState's setter identity is stable across renders. The
  *  order here is RANGE_DAYS' own key order, which is also the button order. */
@@ -484,10 +483,9 @@ export function MarketsPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.LIVE_MARKETS} status={<NodeProvenance source="coingecko" keys={["market"]} status={data.status} />} />
       <DataLegend sources={["coingecko"]} />
       <PageHeader
-        kicker="Markets · price, volume, liquidity"
+        kicker={<>Markets · price, volume, liquidity <NodeProvenance source="coingecko" keys={["market"]} status={data.status} bare /></>}
         title='Markets — <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">where XMR trades</em>.'
         sub="Spot price, peer-group performance, real per-exchange volume and spreads. Delistings tracked separately."
         right={

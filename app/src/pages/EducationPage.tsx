@@ -17,15 +17,11 @@ import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
-import { Crumbs } from "@/design/primitives";
-import { pageAt } from "@/nav/ia";
 import { resolveTab } from "./_education/tabs";
-import { EduTabs } from "./_education/EduTabs";
 import { EduJourney } from "./_education/Journey";
 import { EduTimeline } from "./_education/Timeline";
 import { EduQuotes } from "./_education/Quotes";
 import { EduSimulators } from "./_education/EduSimulators";
-import { R } from "../../scripts/routes.mjs";
 
 export function EducationPage() {
   const data = useMoneroLive();
@@ -41,8 +37,6 @@ export function EducationPage() {
   // AppShell, which does see the right element — now resets all three
   // scrollers, on desktop and phone alike.
 
-  const onChange = (id: string) => navigate(id === "journey" ? R.LEARN : `${R.LEARN}/${id}`);
-
   let content: React.ReactNode;
   switch (active) {
     case "timeline":   content = <EduTimeline data={data} />; break;
@@ -53,12 +47,6 @@ export function EducationPage() {
 
   return (
     <PageShell width="reading">
-      <Crumbs
-        path={active === "journey" ? R.LEARN : `${R.LEARN}/${active}`}
-        tail={pageAt(`${R.LEARN}/${active}`)?.l}
-        status="PRIVACY IS NOT OPTIONAL"
-      />
-      <EduTabs active={active} onChange={onChange} />
       {content}
     </PageShell>
   );

@@ -1,14 +1,16 @@
 /**
  * layout/NavTop.tsx: the header. The mark leads Home, five words lead to the
  * first page of each list, and under them stands a row with the pages of one
- * word. "All pages" opens the map (nav/AllPages.tsx).
+ * word. "All pages" opens the map (nav/AllPages.tsx). Up to 900 px the words
+ * stand in a bar at the foot of the window, and the row is there to be swiped.
  *
  * The row is that of the open page. A word that is pointed at for a moment, or
  * that the keyboard comes to, shows its own pages there instead, until a moment
  * after the header is left. Nothing opens over the page.
  *
  * Words and row are links, and they stand in the static page as they do here.
- * `--head` on the root says how high the header is (styles-nav.css).
+ * There "All pages" leads to the list in the foot. `--head` and `--bar` on the
+ * root say how high the header and the bar are (styles-nav.css).
  */
 
 import * as React from "react";
@@ -27,6 +29,15 @@ const LEAVE_MS = 260;
 /** For each word how far its row is moved to the right, in pixels, so that it hangs under it. verify-nav holds them to that. */
 const UNDER: Record<string, number> = { live: 174, learn: 233, explore: 302, updates: 385, part: 474 };
 
+/** The sign of each word in the bar. */
+const SIGNS: Record<string, string> = {
+  live: "M3 12h4l3-8 4 16 3-8h4",
+  learn: "M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14",
+  explore: "M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.5 8.5l-2 5-5 2 2-5z",
+  updates: "M12 21V8M12 12c-5 0-7-3-7-7 5 0 7 3 7 7zM12 9c0-3 2-5 6-5 0 4-2 6-6 6",
+  part: "M7 11V7a2 2 0 014 0v5m0-6a2 2 0 014 0v6m0-4a2 2 0 014 0v6a6 6 0 01-6 6h-2c-3 0-4-1-6-4l-3-4a2 2 0 013-2l2 2",
+};
+
 /** `useLayoutEffect` warns on the server, which runs this for the static pages. */
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
@@ -35,10 +46,11 @@ const colour = (c: string) => ({ "--c": c }) as React.CSSProperties;
 const loadMap = () => import("@/nav/AllPages").then((m) => m.AllPages);
 
 export function NavTop() {
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const here = pageAt(pathname, search);
   const own = wordOf(here);
   const { rolls } = shellFor(pathname);
+  const hue = colour((here ?? HOME).hue);
   const head = React.useRef<HTMLElement>(null);
 
   // The word that was asked for by pointing or by keyboard, as long as the page is the same.
@@ -55,7 +67,7 @@ export function NavTop() {
     }, ms);
   };
 
-  const settle = useRoll(head, pathname, rolls, asked !== undefined);
+  const settle = useRoll(head, pathname + hash, rolls, asked !== undefined);
 
   // Where the row is wider than the window, the open page is brought to its middle.
   useIsoLayoutEffect(() => {
@@ -108,7 +120,7 @@ export function NavTop() {
       <header
         ref={head}
         className={`n-head${rolls ? " is-rolling" : ""}${own ? "" : " is-bare"}`}
-        style={colour((here ?? HOME).hue)}
+        style={hue}
         onPointerEnter={() => clearTimeout(timer.current)}
         onPointerLeave={() => later(null, LEAVE_MS)}
         onFocus={settle}
@@ -144,6 +156,9 @@ export function NavTop() {
           <button type="button" className="n-btn n-all" aria-haspopup="dialog" onFocus={() => ask(null)} onClick={() => setMapOpen(true)}>
             All pages <kbd aria-hidden="true">⌘K</kbd>
           </button>
+          <noscript>
+            <a className="n-btn n-all" href="#pages">All pages</a>
+          </noscript>
         </div>
         {shown ? (
           <nav className="n-row" aria-label={shown.label} style={{ "--under": `${UNDER[shown.key] ?? 0}px` } as React.CSSProperties}>
@@ -154,6 +169,14 @@ export function NavTop() {
           </nav>
         ) : null}
       </header>
+      <nav className="n-bar" aria-label="Site" style={hue}>
+        {NAV_IA.map((s) => (
+          <Link key={s.key} to={s.path} aria-current={s === own ? "true" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={SIGNS[s.key]} /></svg>
+            {s.label}
+          </Link>
+        ))}
+      </nav>
       {AllPages ? <AllPages open={mapOpen} onClose={() => setMapOpen(false)} /> : null}
     </>
   );
@@ -168,7 +191,7 @@ const boxOf = (t: EventTarget | null): Element | null =>
  * Both are written by hand, so nothing renders while the page scrolls. The static page has neither. Handed back is what
  * looks again whether the row has to be there, because it is while a word is pointed at or the keyboard is in the header.
  */
-function useRoll(head: React.RefObject<HTMLElement>, pathname: string, rolls: boolean, asked: boolean) {
+function useRoll(head: React.RefObject<HTMLElement>, place: string, rolls: boolean, asked: boolean) {
   const now = React.useRef({ last: 0, long: 0, down: false, asked }).current;
   const put = React.useCallback(() => {
     const held = now.asked || head.current!.querySelector(":focus-visible");
@@ -200,11 +223,11 @@ function useRoll(head: React.RefObject<HTMLElement>, pathname: string, rolls: bo
     now.last = now.long = 0;
     const boxes = [document.scrollingElement, document.querySelector("#main"), document.querySelector("[data-mm-root]")];
     look(boxes.find((box) => box?.scrollTop) ?? boxes[0]);
-    now.long = 0; // where the page is put next, by its address or by going back, is where the reading begins
+    now.long = 0; // where the page is put next, by its address, by a link to a place on it or by going back, the reading begins
     const onScroll = (e: Event) => look(boxOf(e.target));
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     return () => document.removeEventListener("scroll", onScroll, true);
-  }, [head, now, pathname, rolls, put]);
+  }, [head, now, place, rolls, put]);
 
   return put;
 }

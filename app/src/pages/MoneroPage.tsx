@@ -1,10 +1,9 @@
 /**
- * pages/MoneroPage.tsx — the Monero surface: a tabbed section.
+ * pages/MoneroPage.tsx — the Monero surface: eight pages under one route.
  *
  * Routed via /monero (overview) and /monero/:tab. The active tab is read from
  * the :tab route param, so every tab is bookmarkable and refresh-safe. The
- * breadcrumb's last segment reflects the active tab; the tab bar sits beneath
- * it with an orange active underline. Mirrors five01's /monero/<id> model.
+ * header's row leads from one to the other.
  *
  * v6.1.6: two former tabs — "Markets · thesis" and "2027+ Outlook" — moved to
  * their own top-level pages (/live/markets/thesis, /future/outlook; see
@@ -26,10 +25,8 @@ import * as React from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
-import { Crumbs } from "@/design/primitives";
-import { HASH_REDIRECTS, R } from "../../scripts/routes.mjs";
+import { HASH_REDIRECTS } from "../../scripts/routes.mjs";
 import { resolveTab } from "./monero/tabs";
-import { MoneroTabs } from "./monero/MoneroTabs";
 import { OverviewTab } from "./monero/OverviewTab";
 import { OriginTab } from "./monero/OriginTab";
 import { TechTab } from "./monero/TechTab";
@@ -72,8 +69,6 @@ export function MoneroPage() {
   // switch left you mid-page. routes/useRouteChrome.ts owns it now and resets
   // every scroller a route can have.
 
-  const onChange = (id: string) => navigate(id === "overview" ? "/monero" : "/monero/" + id);
-
   const tabProps = { data, navigate };
   let content: React.ReactNode;
   switch (active) {
@@ -105,8 +100,6 @@ export function MoneroPage() {
   // which is the first version of this claim that is actually TRUE on desktop.
   return (
     <PageShell width={active === "bottomline" || active === "thesis" ? "reading" : "standard"}>
-      <Crumbs path={active === "overview" ? R.MONERO : `${R.MONERO}/${active}`} />
-      <MoneroTabs active={active} onChange={onChange} />
       {content}
     </PageShell>
   );

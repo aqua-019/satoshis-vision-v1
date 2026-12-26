@@ -26,7 +26,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Provenance, NodeProvenance } from "@/design/primitives";
+import { Card, Provenance, NodeProvenance } from "@/design/primitives";
 import type { ProvSource } from "@/design/primitives";
 import { Swap, SkeletonRows } from "@/design/Skeleton";
 import { useReleaseLedger, agoStr, LEDGER_ENDPOINT } from "@/data/useCachedFeed";
@@ -35,7 +35,6 @@ import { Disclosure } from "@/design/Disclosure";
 import { useApiStatus } from "@/data/useApiStatus";
 import { useMoneroLive } from "@/data/DataContext";
 import { FEED_KEYS, FEED_ENDPOINT } from "@/data/feed-status";
-import { R } from "../../scripts/routes.mjs";
 
 // ── small in-page atoms ─────────────────────────────────────────
 
@@ -147,8 +146,6 @@ export function SourcesPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.ABOUT_SOURCES} />
-
       <PageHeader
         kicker="provenance · where every number comes from"
         title='Data &amp; <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">sources</em>'

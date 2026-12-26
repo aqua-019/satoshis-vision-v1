@@ -105,7 +105,7 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
 export const topOf = (page: Element): number =>
   Math.max(page.getBoundingClientRect().top, document.querySelector(".n-head")!.getBoundingClientRect().bottom);
 
-/** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the site's tab bar covers the last 60 px. */
+/** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the bar covers the last 60 px. */
 export function bring(el: HTMLElement, middle = false) {
   const page = el.closest<HTMLElement>("[data-mm-root]");
   if (!page) return;

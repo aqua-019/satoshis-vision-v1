@@ -4,7 +4,7 @@
  *
  * From 1,700 px it is a column of its own, which shows the next block while nothing else
  * is open. From 700 px it lies over the page's right edge, and below that it is a sheet
- * above the site's tab bar. It covers nothing but its own place and does not hold the
+ * above the phone's bar. It covers nothing but its own place and does not hold the
  * focus: the page behind it goes on, and can be used. When the focus goes on to something
  * that the panel hides, the panel makes way for it and closes.
  *

@@ -14,6 +14,20 @@ import { R } from "../../scripts/routes.mjs";
 
 const ABOUT = IA.filter((s) => s.nav === "footer").flatMap((s) => s.cols.flatMap((c) => c.items));
 
+/** All pages by word, for who has no script: "All pages" in the header leads here. It is in the static page alone. */
+const LIST = (
+  <noscript>
+    <nav id="pages" className="n-pages" aria-label="All pages">
+      {IA.map((s) => (
+        <div key={s.key}>
+          <b>{s.label}</b>
+          {s.cols.flatMap((c) => c.items).map((x) => <a key={x.id} href={x.p}>{x.l}</a>)}
+        </div>
+      ))}
+    </nav>
+  </noscript>
+);
+
 /** The minute it is in UTC. The static page has a dash there: it does not know when it is read. */
 function useMinute(): string {
   const [minute, setMinute] = React.useState("—");
@@ -34,6 +48,7 @@ export function Footer() {
   const state = useChromeState(status, CHAIN_MARKET_CHROME_KEYS);
   return (
     <footer className="n-foot">
+      {LIST}
       <span>UTC {useMinute()}</span>
       <span title={chromeDetail(state, status, CHAIN_MARKET_CHROME_KEYS) ?? undefined}>{state === "live" ? "Feeds live" : CHROME_LABEL[state]}</span>
       <Link to={`${R.ABOUT_SOURCES}#release-notes`} title="Release notes">{SITE_VERSION}</Link>

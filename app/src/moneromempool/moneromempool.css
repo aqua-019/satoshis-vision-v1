@@ -235,17 +235,6 @@
   text-transform: uppercase;
   color: var(--i35);
 }
-.mm .mm-chr .crumbs {
-  font-size: 12px;
-  color: var(--i35);
-}
-.mm .mm-chr .crumbs a:hover {
-  color: var(--tx);
-}
-.mm .mm-chr .crumbs b {
-  color: var(--d);
-  font-weight: 400;
-}
 .mm .mm-chip {
   display: inline-flex;
   align-items: center;
@@ -2245,8 +2234,8 @@
    Over the page's right edge, as high as the page shows, and longer when the row of the site's header
    rolls up: `Inspector.tsx` says where in the window the page begins and how far above its end the page
    ends (--y0, --y1), how far the site's notice about a feed that is down reaches into it (--y2), and
-   where in the window that notice ends (--y3). From 1700px a column; under 700px a sheet above the tab
-   bar, and under the header and the notice. */
+   where in the window that notice ends (--y3). From 1700px a column; under 700px a sheet above the
+   phone's bar, and under the header and the notice. */
 .mm .mm-insp {
   position: sticky;
   z-index: 10;
@@ -2257,7 +2246,7 @@
   display: flex;
   flex-direction: column;
   width: 460px;
-  height: calc(100dvh - max(var(--y0, 0px) + var(--y2, 0px), var(--head)) - var(--roll, 0px) - max(var(--y1, 0px), var(--bar, 0px)));
+  height: calc(100dvh - max(var(--y0, 0px) + var(--y2, 0px), var(--head)) - var(--roll, 0px) - max(var(--y1, 0px), var(--bar)));
   margin-top: var(--y2, 0px);
   transition: translate var(--d-2) var(--n-ease);
   border-radius: 10px 0 0 10px;
@@ -3067,11 +3056,6 @@
     display: none;
   }
 }
-@media (max-width: 720px) {
-  .mm {
-    --bar: 60px;
-  }
-}
 @media (max-width: 768px) {
   .mm .mm-insp {
     top: max(var(--head), var(--y3, 0px));
@@ -3080,11 +3064,11 @@
 @media (max-width: 699.98px) {
   .mm .mm-insp {
     position: fixed;
-    inset: auto 0 60px;
+    inset: auto 0 var(--bar);
     place-self: auto;
     width: auto;
     height: auto;
-    max-height: min(76dvh, calc(100dvh - 60px - max(var(--head), var(--y3, 0px))));
+    max-height: min(76dvh, calc(100dvh - var(--bar) - max(var(--head), var(--y3, 0px))));
     margin: 0;
     translate: none;
     border-radius: 16px 16px 0 0;
@@ -3119,15 +3103,6 @@
 }
 
 /* ── breakpoints ───────────────────────────────────────────────────────── */
-/* on a narrow window the site's tab bar covers the last 60 px: what the Tab key reaches stops above it */
-@container mm (max-width: 699.98px) {
-  .mm button,
-  .mm select,
-  .mm summary,
-  .mm [tabindex] {
-    scroll-margin-bottom: 64px;
-  }
-}
 /* the unit and the dollars go under all four figures, not only under those they have no room beside */
 @container mc (max-width: 448px) {
   .mm .mm-four .mm-big small,

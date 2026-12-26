@@ -27,7 +27,6 @@
 import * as React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { NavTop } from "./NavTop";
-import { BottomTabBar } from "./BottomTabBar";
 import { NetRail } from "./NetRail";
 import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
@@ -56,7 +55,6 @@ export function SiteLayout() {
         {/* First focusable element on the page, ahead of NavTop's links. */}
         <a className="skip-link" href="#main">Skip to content</a>
         <NavTop />
-        <BottomTabBar />
         <div className="shell" style={rail ? undefined : { gridTemplateColumns: "1fr" }}>
           {/* D0888/D0870: absolutely positioned against `.shell`. First child so
               it reads before the rail and the content for a screen reader. Out of

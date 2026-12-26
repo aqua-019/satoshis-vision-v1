@@ -1,6 +1,6 @@
 /**
  * pages/future/V6Modal.tsx — the app's dialog shell: the partner briefs, the
- * thesis briefs, the map behind "All pages" and the phone's section sheet.
+ * thesis briefs and the map behind "All pages".
  *
  * Ported from the v6 future.jsx prototype's V6Modal, hardened for
  * accessibility: portal to document.body (`.art` is `overflow:hidden` +
@@ -75,8 +75,8 @@ export interface V6ModalProps {
   onClose: () => void;
   labelledBy: string; // id of the <h2> that titles the dialog
   children: React.ReactNode;
-  /** p4·M9b — an OPTIONAL geometry variant, added so the mobile section sheet
-   *  could reuse every behaviour in this file (portal, trap, capture/restore,
+  /** p4·M9b — an OPTIONAL geometry variant, so that another dialog
+   *  can reuse every behaviour in this file (portal, trap, capture/restore,
    *  Escape, two-target scroll lock, the D0666 exit frame) without a second
    *  copy of any of it. When present it APPENDS `v6-modal--<variant>` to the
    *  box and `v6-modal-veil--<variant>` to the veil; both base classes stay,
