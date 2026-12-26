@@ -23,6 +23,7 @@ import { Top } from "@/updates/Top";
 import { Pages, Rail } from "@/updates/Under";
 import { StandingFacts } from "@/updates/useFacts";
 import { When } from "@/updates/When";
+import { Work } from "@/updates/Work";
 import "@/updates/updates.css";
 
 export function FuturePage() {
@@ -54,6 +55,7 @@ export function FuturePage() {
               <Decisions />
               <Changes />
               <Curves />
+              <Work />
               <Sources />
             </div>
           </div>

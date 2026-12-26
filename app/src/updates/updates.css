@@ -641,6 +641,35 @@
   color: var(--bg);
   background: var(--tx);
 }
+/* with the site's `text-wrap: pretty` Chromium does not count the padding of what ends a text, and the number would reach out of it */
+.upd p:has(> .u-chip:last-child)::after {
+  content: "\200b";
+}
+
+/* a link in a text; where a whole card is a link, it lies above that */
+.upd :is(.u-in, .u-pad > p > a:not(.u-chip), .u-milestone a) {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  text-decoration: underline rgba(245, 239, 230, 0.3);
+  text-underline-offset: 3px;
+}
+.upd :is(.u-in, .u-pad > p > a:not(.u-chip), .u-milestone a):hover {
+  color: var(--tx);
+  text-decoration-color: currentColor;
+}
+.upd .u-pad > p > a:not(.u-chip) {
+  white-space: nowrap;
+}
+/* one that stands by itself */
+.upd :is(.u-repos, .u-people, .u-table) :is(h3, small, td) > a:not(.u-in, .u-chip) {
+  color: inherit;
+  text-decoration: none;
+}
+.upd :is(.u-repos, .u-people, .u-table) :is(h3, small, td) > a:not(.u-in, .u-chip):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 /* sections */
 .upd .u-page section {
@@ -676,6 +705,9 @@
 }
 .upd #curves {
   --tall: 990px;
+}
+.upd #work {
+  --tall: 3300px;
 }
 .upd #sources {
   --tall: 2770px;
@@ -796,16 +828,6 @@
   color: var(--mut);
   font-size: 13px;
   line-height: 1.45;
-}
-.upd .u-pad > p > a:not(.u-chip) {
-  color: inherit;
-  text-decoration: underline rgba(245, 239, 230, 0.3);
-  text-underline-offset: 3px;
-  white-space: nowrap;
-}
-.upd .u-pad > p > a:not(.u-chip):hover {
-  color: var(--tx);
-  text-decoration-color: currentColor;
 }
 .upd .u-scroll {
   overflow-x: auto;
@@ -1060,6 +1082,9 @@
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.upd .u-guesses a:focus-visible {
+  outline-offset: -2px; /* what stands out of the line is cut off */
 }
 .upd .u-guesses li > span {
   position: relative;
@@ -1375,6 +1400,10 @@
   color: var(--trk);
   box-shadow: inset 0 0 0 1px rgba(255, 102, 0, 0.6);
 }
+.upd .u-state[data-tone="none"] {
+  color: var(--mut);
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.3);
+}
 .upd .u-changes ul {
   display: grid;
   gap: 7px;
@@ -1617,6 +1646,7 @@
 }
 .upd .u-table th {
   color: var(--low);
+  white-space: nowrap;
 }
 .upd .u-table td {
   box-shadow: 0 -1px 0 var(--line);
@@ -1634,6 +1664,292 @@
   color: var(--low);
   font-size: 13px;
   line-height: 1.45;
+}
+
+/* the work */
+.upd .u-page #work > h3 {
+  margin: 26px 0 10px;
+  font: 500 16px/1.3 var(--f-sans);
+}
+.upd .u-releases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
+  gap: 8px;
+}
+.upd .u-releases li {
+  padding: 9px 12px 10px;
+}
+.upd .u-releases .u-mono {
+  margin-right: 4px;
+  color: var(--low);
+}
+.upd .u-releases b {
+  display: inline-block;
+  font-weight: 500;
+  font-size: 14px;
+}
+.upd :is(.u-releases, .u-repos, .u-people) p {
+  margin-top: 3px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 1.42;
+}
+.upd .u-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 14px 0 12px;
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 16px;
+}
+.upd .u-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* the shape of what happened, in the legend and on the lanes */
+.upd .u-legend li::before,
+.upd .u-lane input::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--tx);
+}
+.upd .u-page [data-what="merged"]::before {
+  background: var(--g);
+  box-shadow: none;
+}
+.upd .u-page [data-what="tagged"]::before {
+  border-radius: 2px;
+}
+.upd .u-page [data-what="closed"]::before {
+  border-radius: 2px;
+  background: var(--dim);
+  box-shadow: none;
+}
+.upd .u-page [data-what="comment"]::before {
+  width: 6px;
+  height: 6px;
+  background: var(--tx);
+  box-shadow: none;
+}
+.upd .u-repos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.upd .u-repos > li {
+  padding: 14px 16px 12px;
+}
+.upd .u-repos h3 {
+  display: inline;
+  margin-right: 6px;
+  font: 500 15px/1.3 var(--f-mono);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.upd :is(.u-repos, .u-people) :is(h3, b) + span {
+  display: inline-block; /* it goes to a line of its own as a whole */
+  color: var(--low);
+  font-size: 13px;
+}
+.upd .u-lane {
+  position: relative;
+  margin: 10px 6px 0;
+  padding-top: 38px;
+}
+.upd .u-lane::before {
+  content: "";
+  position: absolute;
+  inset: 10px -6px auto;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, rgba(245, 239, 230, 0.08), rgba(245, 239, 230, 0.4));
+}
+.upd .u-lane > span {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  color: var(--low);
+  font: 12px/1 var(--f-mono);
+  white-space: nowrap;
+  translate: -50%;
+}
+.upd .u-lane > span:first-child {
+  left: -6px;
+  translate: none;
+}
+.upd .u-lane > span:nth-child(3) {
+  left: calc(100% + 6px);
+  translate: -100%;
+}
+.upd .u-lane input {
+  position: absolute;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: min(20px, var(--gap) * 1%);
+  height: 20px;
+  margin: 0;
+  border-radius: 50%;
+  appearance: none;
+  cursor: pointer;
+  translate: -50%;
+}
+.upd .u-lane input::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 10px);
+  border-radius: 50%;
+  pointer-events: none; /* it can lie over the mark beside it */
+}
+/* the one that is read out: the picked one, or else the last */
+.upd .u-lane input:is(:checked, :last-of-type)::after {
+  box-shadow: inset 0 0 0 1.5px var(--tx);
+}
+.upd .u-lane :checked ~ input:last-of-type::after {
+  box-shadow: none;
+}
+.upd .u-lane input:focus-visible {
+  outline: none;
+}
+.upd .u-lane input:focus-visible::after {
+  outline: 2px solid var(--ac);
+  outline-offset: 2px;
+}
+.upd .u-lane p {
+  min-height: 37px;
+  margin: 0 -6px;
+  color: var(--tx);
+}
+.upd .u-lane p:not(:last-child, :checked + p),
+.upd .u-lane :checked ~ p:last-child:not(:checked + p) {
+  display: none;
+}
+.upd .u-lane p b {
+  margin-right: 3px;
+  color: var(--low);
+}
+.upd :is(.u-repos, .u-people) small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  color: var(--mut);
+  font: 12px/1.4 var(--f-mono);
+  letter-spacing: 0.03em;
+}
+.upd .u-repos .u-push {
+  margin-top: 8px;
+  padding-top: 8px;
+  box-shadow: 0 -1px 0 var(--line);
+}
+.upd .u-push b {
+  color: var(--tx);
+  font-weight: 400;
+}
+.upd .u-page .u-milestone {
+  margin: -6px 0 10px;
+  color: var(--mut);
+  font-size: 13px;
+}
+.upd .u-pulls td:nth-child(1) {
+  color: var(--mut);
+}
+.upd .u-pulls td:nth-child(1) a {
+  display: block;
+  max-width: 176px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upd .u-pulls td:nth-child(2) {
+  font: 13px/1.5 var(--f-mono);
+  white-space: nowrap;
+}
+.upd .u-pulls .u-state {
+  display: inline-block;
+  white-space: nowrap;
+}
+.upd .u-pulls small {
+  display: block;
+  margin-top: 4px;
+  color: var(--low);
+  font: 12px/1.35 var(--f-mono);
+}
+.upd .u-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(262px, 100%), 1fr));
+  gap: 10px;
+}
+.upd .u-people li {
+  padding: 12px 14px;
+}
+.upd .u-people li:target {
+  box-shadow:
+    0 0 0 1px var(--g),
+    0 0 0 5px rgba(43, 214, 115, 0.14);
+}
+.upd .u-people b {
+  margin-right: 4px;
+  font: 500 15px/1.3 var(--f-mono);
+}
+.upd :is(.u-ready, .u-funds) li {
+  display: grid;
+  gap: 4px 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.upd :is(.u-ready, .u-funds) li + li {
+  box-shadow: 0 -1px 0 var(--line);
+}
+.upd :is(.u-ready, .u-funds) b {
+  font-weight: 500;
+}
+.upd :is(.u-people, .u-ready, .u-funds) b {
+  overflow-wrap: anywhere;
+}
+.upd .u-ready li {
+  grid-template-columns: 220px 150px minmax(0, 1fr);
+}
+.upd .u-ready .u-state {
+  justify-self: start;
+}
+.upd .u-ready p,
+.upd .u-funds div {
+  color: var(--mut);
+}
+.upd .u-funds li {
+  grid-template-columns: 140px minmax(0, 1fr) 150px;
+}
+.upd .u-funds div > i {
+  display: block;
+  height: 8px;
+  margin-top: 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(245, 239, 230, 0.09);
+}
+.upd .u-funds i i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--tx);
+}
+.upd .u-funds [data-full] i i {
+  background: var(--g);
+}
+.upd .u-funds small {
+  display: block;
+  color: var(--low);
+  font: 12px/1.35 var(--f-mono);
+}
+.upd .u-funds span {
+  color: var(--g2);
+  white-space: nowrap;
 }
 
 /* the sources */
@@ -1817,6 +2133,9 @@
   }
 }
 @media (max-width: 720px) {
+  .upd .u-repos {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .upd :is(a, button, summary) {
     scroll-margin-bottom: 76px;
   }
@@ -1847,7 +2166,8 @@
     position: absolute;
     clip-path: inset(50%);
   }
-  .upd .u-table :is(tbody, tr, td) {
+  .upd .u-table,
+  .upd .u-table :is(tbody, tr, th, td) {
     display: block;
   }
   .upd .u-table tr {
@@ -1860,6 +2180,32 @@
   }
   .upd .u-table td + td {
     margin-top: 4px;
+  }
+  .upd .u-pulls td:not(:nth-child(3)) {
+    display: inline;
+  }
+  .upd .u-pulls td:is(:nth-child(1), :nth-child(4)) {
+    margin-right: 8px;
+  }
+  .upd .u-pulls td:nth-child(1) a {
+    display: inline;
+    white-space: normal;
+  }
+  .upd .u-pulls td:nth-child(3) {
+    margin-bottom: 7px;
+  }
+  .upd .u-pulls small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .upd .u-funds li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .upd .u-ready li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .upd .u-ready p {
+    grid-column: 1 / -1;
   }
   /* room for what the browser adds to the line: how long ago that was, and that it is late */
   .upd .u-asof {

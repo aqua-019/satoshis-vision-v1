@@ -94,6 +94,12 @@ function places(f: Facts): Record<string, Place[]> {
       ...f.curves.map((c, i): Place => [`curve-${i}`, c.links]),
       ["curves-note", f.curveText.links],
     ],
+    work: [
+      ...f.releases.map((r): Place => [`release-${r.id}`, r.links]),
+      ...[true, false].flatMap((lead) => f.people.filter((p) => p.lead === lead)).map((p): Place => [`person-${p.name}`, p.links]),
+      ...f.ready.map((r, i): Place => [`ready-${i}`, r.links]),
+      ...f.funding.map((x, i): Place => [`fund-${i}`, x.links]),
+    ],
   };
 }
 

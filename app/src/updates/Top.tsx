@@ -12,6 +12,7 @@ import { readReducedMotion, useReducedMotion } from "@/design/useReducedMotion";
 import { Chips } from "./bits";
 import { LastCheck } from "./Fresh";
 import { FIELDS, LABELS, Model, type Label, type Stage } from "./field";
+import { Named } from "./Named";
 import { SameRoom } from "./SameRoom";
 import { LINE, against, share, sizes } from "./strength";
 import { useFacts } from "./useFacts";
@@ -95,7 +96,7 @@ export function Top() {
         <p className="u-verdict">
           <span className="u-mono">Fork date</span> <b>{fork.label}</b>{" "}
           <span key={fork.text}>
-            {fork.text}
+            <Named>{fork.text}</Named>
             <Chips at="fork" links={[fork.href]} />
           </span>
         </p>

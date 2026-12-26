@@ -13,6 +13,7 @@
 //   §7  what the facts say does no harm            §16 type, ink, width, and whom the page asks
 //   §8  how still the page stands                  §17 what stands under the sections
 //   §9  the strip and the stages                   §18 no month for the fork, on any page
+//                                                  §19 the lanes of the work
 //
 // §15 walks the whole repo, `.md` and `.html` included. Its number is cited elsewhere, so it stays.
 //
@@ -50,9 +51,9 @@ const OUTSIDE = ['agency', 'lab', 'paper', 'letter', 'browser'];
 /** What the page itself says of a tone of the decisions, of a kind of target, and over each of its sections. */
 const COLUMNS = { done: ['Chosen so far', 'chosen'], lean: ['Leaning', 'leaning'], open: ['Still to choose', 'open'] };
 const KINDS = { meeting: 'Meeting', due: 'Due', target: 'Target', outside: 'From outside' };
-const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', sources: 'Sources' };
+const SECTIONS = { stands: 'Where it stands', when: 'Targets voiced, not dates set', story: 'How it got here', decisions: 'Decided, leaning, open', changes: 'What changes', curves: 'The curve change', work: 'The work', sources: 'Sources' };
 /** What the strip leads to, in its order. */
-const STRIP = ['Status', 'When', 'Story', 'Decisions', 'Changes', 'Curves', 'Sources'];
+const STRIP = ['Status', 'When', 'Story', 'Decisions', 'Changes', 'Curves', 'The work', 'Sources'];
 
 /**
  * A newer state in which nothing that the page shows is what it was: each text is another one, and so is each figure in it, each
@@ -71,6 +72,7 @@ const NEWER = changed((f) => {
     if (key === 'kind' || key === 'channel' || (key === 'state' && (of === 'decisions' || of === 'prs'))) return next(WORDS[of], v);
     if (key === 'to') return next(['decisions', 'work', 'changes', 'when'], v);
     if (key === 'on' || key === 'at') return iso(Date.parse(v) + 40 * 24 * HOUR).slice(0, of === 'messages' || of === 'meetings' ? 20 : 10);
+    if (key === 'href' && of === 'repos') return v.replace('https://github.com/', 'https://github.com/new-');
     if (key === 'href' || key === 'links') return v.replace('https://', 'https://new.');
     if (key === 'repo' || key === 'github') return `new-${v}`;
     if (typeof v === 'number') return v + 1;
@@ -105,6 +107,12 @@ const sizes = (f) => [f.brief[0], f.brief[2]].map((b) => b.text.match(/(\d+)-bit
 const against = (bits) => (bits < 128 ? 'under' : bits > 128 ? 'over' : 'at');
 const dayOf = (on) => new Date(on).toUTCString().slice(5, 11).replace(/^0/, '');
 const fold = (n, shown) => (n > shown ? `Show all ${n}` : '');
+/** The repository that an address is of, and the pull requests and issues there that a text names: not the number of a meeting. */
+const repoAt = (href) => href.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)$/)?.[1];
+const numbers = (words, repo) => (repo ? [...words.matchAll(/(meeting |Tech )?#(\d+)/g)].filter((m) => !m[1]).map((m) => `https://github.com/${repo}/issues/${m[2]}`) : []);
+/** The pull requests in the order of the file, first the ones ahead and then the others. */
+const pulls = (f) => [['open', 'draft'], ['merged', 'closed']].map((states) => f.prs.filter((p) => states.includes(p.state)));
+const leading = (f) => [true, false].map((lead) => f.people.filter((p) => p.lead === lead));
 
 /** What the page has to say of a state of the facts, in the shape `said` reads it in. */
 const told = (f) => ({
@@ -131,11 +139,20 @@ const told = (f) => ({
       all: f.strength.map((s) => ({ id: s.id, text: `${s[when]} · ${s.name}${s.id === 'known' ? '' : `, ${against(s[when])} the line`}`, note: i ? '' : s.note, at: i ? [] : s.links })) })),
     costs: f.compare.map((c) => ({ name: c.name, words: [`Today: ${c.today}`, `Proposed: ${c.next}`], at: c.links })),
     names: f.curveText.names, table: f.curves.map((c) => ({ words: [c.name, c.value, c.text], at: c.links })) },
+  releases: f.releases.map((r) => ({ name: r.name, value: r.value, text: r.text, at: r.links })),
+  repos: f.repos.map((r) => { const repo = repoAt(r.href); return { name: r.name, href: r.href, role: r.role, state: r.state, lane: r.events.map((e) => ({ kind: e.kind, read: `${dayOf(e.on)}: ${e.text}`, text: `${dayOf(e.on)} ${e.text}` })),
+    numbers: [r.state, ...r.events.map((e) => e.text)].flatMap((words) => numbers(words, repo)), ways: repo ? ['pulls', 'issues', 'commits'].map((way) => `${r.href}/${way}`) : [r.href] }; }),
+  prs: pulls(f).map((all) => all.map((p) => ({ cells: [p.repo, `#${p.number} ↗`, p.title, p.state, p.last], to: [`https://github.com/${p.repo}`, `https://github.com/${p.repo}/pull/${p.number}`, ...numbers(p.last, p.repo)] }))),
+  milestone: [`${f.milestone.closed} closed, ${f.milestone.open} open ↗`, f.milestone.href],
+  people: leading(f).map((all) => all.map((p) => ({ name: p.name, role: p.role, text: p.text, github: p.github && `https://github.com/${p.github}`, at: p.links }))),
+  ready: f.ready.map((r) => ({ name: r.name, state: r.state, tone: r.tone, text: r.text, at: r.links })),
+  funding: f.funding.map((x) => ({ who: x.who, what: `${x.what}${x.raised >= x.goal ? ' · complete' : ''}`, raised: `${x.raised} of ${x.goal} XMR`, on: `read ${dayOf(x.on)}`, at: x.links })),
   /** The addresses of all of that, each once, in the order the page comes to them. */
   sources: [...new Set([f.fork.href, ...f.strength.filter((s) => BARS.includes(s.id)).flatMap((s) => s.links), ...f.stages.flatMap((s) => s.links),
     ...f.fork.points.flatMap((p) => p.links), ...f.targets.flatMap((t) => t.links), f.poll.href, ...f.story.flatMap((s) => s.links),
     ...TONES.flatMap((tone) => by(f, tone).flatMap((d) => d.links)), ...f.changes.flatMap((c) => [...c.points.flatMap((p) => p.links), c.href]),
-    ...f.curveText.links, ...f.strength.flatMap((s) => s.links), ...f.compare.flatMap((c) => c.links), ...f.curves.flatMap((c) => c.links)])],
+    ...f.curveText.links, ...f.strength.flatMap((s) => s.links), ...f.compare.flatMap((c) => c.links), ...f.curves.flatMap((c) => c.links),
+    ...[...f.releases, ...leading(f).flat(), ...f.ready, ...f.funding].flatMap((x) => x.links)])],
 });
 
 /** What the page says of the facts. Without the numbers of the sources, whose addresses are `at`, and what is only read out. */
@@ -175,9 +192,24 @@ const said = (page) => page.evaluate(() => {
       strengths: all('.u-strengths > div', (group) => ({ of: text(one('h4', group)), all: all('li', (li) => { const note = one('small', li)?.textContent ?? '', p = text(one('p', li)); return { id: li.dataset.of, text: note ? p.slice(0, -note.length).trim() : p, note, at: at(li) }; }, group) })),
       costs: all('.u-costs li', (li) => ({ name: li.firstChild.textContent, words: all('p', (p) => p.textContent, li), at: at(li) })),
       names: all('.u-three .u-name', (t) => t.firstChild.textContent), table: all('.u-parameters tbody tr', (tr) => ({ words: all('td', text, tr), at: at(tr) })) },
+    releases: all('.u-releases li', (li) => ({ name: text(one('.u-mono', li)), value: text(one('b', li)), text: text(one('p', li)), at: at(li) })),
+    repos: all('.u-repos > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), role: text(one(':scope > span', li)), state: text(one(':scope > p', li)),
+      lane: all('.u-lane input', (i) => ({ kind: i.dataset.what, read: i.getAttribute('aria-label'), text: text(i.nextElementSibling) }), li), numbers: all('.u-in[href^="https"]', (a) => a.getAttribute('href'), li), ways: all('small a', (a) => a.getAttribute('href'), li) })),
+    prs: all('.u-pulls', (table) => all('tbody tr', (tr) => ({ cells: all('td', text, tr), to: all('a:not([href^="#"])', (a) => a.getAttribute('href'), tr) }), table)),
+    milestone: [text(one('.u-milestone a')), href('.u-milestone a')],
+    people: all('.u-people', (ul) => all('li', (li) => ({ name: text(one('b', li)), role: text(one('span', li)), text: text(one('p', li)), github: one('small a', li)?.getAttribute('href') ?? '', at: at(li) }), ul)),
+    ready: all('.u-ready li', (li) => ({ name: text(one('b', li)), state: text(one('.u-state', li)), tone: one('.u-state', li).dataset.tone, text: text(one('p', li)), at: at(li) })),
+    funding: all('.u-funds li', (li) => ({ who: text(one('b', li)), what: text(one('div', li)), raised: text(one('p', li)).replace(` ${text(one('small', li))}`, ''), on: text(one('small', li)), at: at(li) })),
     sources: all('.u-sources li', (li) => href('span a', li)),
   };
 });
+/** The names of the people that stand in a text of the page without leading to the card of that name. */
+const lost = (page, f) => page.evaluate((names) => {
+  const name = new RegExp(`(?<![\\w/@.-])(${names.map((n) => n.replace(/\W/g, '\\$&')).join('|')})(?![\\w-]|[./]\\w)`), out = [], walk = document.createTreeWalker(document.querySelector('.upd'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode()); ) if (name.test(n.data) && !n.parentElement.closest('a, button, .u-people li > b')) out.push(n.data);
+  const leads = [...document.querySelectorAll('.upd a[href^="#p-"]')];
+  return { leads: leads.length, out: [...out, ...leads.filter((a) => document.querySelector(a.getAttribute('href'))?.querySelector('b').textContent !== a.textContent).map((a) => `${a.textContent} leads to ${a.hash}`)] };
+}, f.people.map((p) => p.name));
 /** The parts in which what is said is not what is told. */
 const differs = (a, b) => Object.keys(b).filter((key) => !same(a[key], b[key]));
 
@@ -194,6 +226,15 @@ const line = (page) => page.evaluate(() => {
 });
 /** Gives each part of the page its layout, for one that waits to be seen has none yet or still the one it had, and lets no colour be on its way to another. */
 const laidOut = (page) => page.evaluateHandle((rules) => { const style = document.createElement('style'); style.textContent = rules; document.head.append(style); return style; }, '.upd .u-later { content-visibility: visible !important; } .upd * { transition: none !important; }'); // Playwright's own way waits for a script
+/** The marks of the lanes that are not at their day, or as near to it as the ones beside them let them, and the days that a lane names. */
+const lanes = (f, { lanes, days }) => {
+  const all = f.repos.flatMap((r) => r.events.map((e) => Date.parse(e.on))), to = Math.max(Date.parse(f.checkedAt.slice(0, 10)), ...all), from = Math.min(to - 14 * 24 * HOUR, ...all), named = [from, (from + to) / 2, to].map(dayOf);
+  return [...(same(days, f.repos.flatMap(() => named)) ? [] : [`the days under the lanes (${days.slice(0, 3)})`]), ...f.repos.flatMap(({ name, events }, r) => {
+    const due = events.map((e) => ((Date.parse(e.on) - from) / (to - from)) * 100), gap = Math.min(5, 100 / (events.length - 1)), at = lanes[r];
+    const near = (i) => { const beside = due.filter((d, k) => k !== i && Math.abs(d - due[i]) < gap * 2).length; return Math.abs(at[i] - due[i]) <= (beside ? gap * events.length : 0.1); };
+    return at.length === due.length && at.every((x, i) => x > -0.1 && x < 100.1 && near(i) && (!i || x - at[i - 1] > gap - 0.1)) ? [] : [`the lane of ${name}`];
+  })];
+};
 /** What is drawn at another place or in another size than the facts give it: the marks of the line, the guesses, and every bar. */
 const misplaced = async (page, f) => {
   await laidOut(page);
@@ -208,7 +249,8 @@ const misplaced = async (page, f) => {
     const scale = document.querySelector('.u-strengths'), [zero, , , , last, asked] = [...scale.querySelectorAll('ol li')].map((li) => { const r = li.getBoundingClientRect(); return li.nextSibling ? (r.left + r.right) / 2 : r.left; }), on = (x) => ((x - zero) / (last - zero)) * 200;
     return { scale: { line: on(asked), bars: sizes('ul i', 'right', scale).map(on) }, costs: [...document.querySelectorAll('.u-costs li')].map((li) => sizes('i', 'width', li)),
       guesses: sizes('.u-guesses li > span > span', 'right').map((x) => ((x - year.left) / year.width) * 12), votes: [...document.querySelectorAll('.u-poll [role="img"]')].map((row) => sizes('[data-vote]', 'width', row)),
-      decisions: sizes('.u-meter span', 'width'), strengths: sizes('.u-drawing g:has(> rect + text) rect', 'height') };
+      funds: [...document.querySelectorAll('.u-funds li')].map((li) => sizes('i', 'width', li)), lanes: [...document.querySelectorAll('.u-lane')].map((lane) => { const r = lane.getBoundingClientRect(); return [...lane.querySelectorAll('input')].map((i) => { const m = i.getBoundingClientRect(); return (((m.left + m.right) / 2 - r.left) / r.width) * 100; }); }),
+      days: [...document.querySelectorAll('.u-lane > span')].map((t) => t.textContent), decisions: sizes('.u-meter span', 'width'), strengths: sizes('.u-drawing g:has(> rect + text) rect', 'height') };
   });
   /** Whether sizes stand to one another as the numbers do. */
   const like = (sizes = [], numbers) => { const part = (list, i) => list[i] / list.reduce((a, b) => a + b, 0); return sizes.length === numbers.length && numbers.every((_, i) => Math.abs(part(sizes, i) - part(numbers, i)) < 0.01); };
@@ -221,6 +263,8 @@ const misplaced = async (page, f) => {
     ...(Math.abs(got.scale.line - 128) < 0.5 ? [] : [`the line at 128 bits, which is at ${got.scale.line.toFixed(1)}`]),
     ...f.strength.flatMap((s, i) => [s.today, s.next].filter((bits, k) => !(Math.abs(got.scale.bars[i + k * f.strength.length] - bits) < 0.5)).map((bits) => `the bar of ${bits} bits in "${s.name}"`)),
     ...f.compare.filter((c, i) => !like(got.costs[i], c.values)).map((c) => `what "${c.name}" costs`),
+    ...f.funding.filter((x, i) => !(Math.abs(got.funds[i][1] / got.funds[i][0] - x.raised / x.goal) < 0.01)).map((x) => `what is raised for ${x.who}`),
+    ...lanes(f, got),
   ];
 };
 
@@ -331,6 +375,12 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(same(got.drawings, want.drawings), `the words of the two drawings whose state changes, each drawn as what it is (${[...got.drawings.addresses, ...got.drawings.audits].map((w) => `${w.text} ${w.drawn}`).join(', ')})`);
   ok(same(got.rail, want.rail) && same(got.outlook, want.outlook), `the rail (${got.rail.map(([fork]) => fork).join(', ')}), and in the Outlook ${got.outlook.map((o) => `${o.title}: ${o.when}`).join(', ')}`);
   ok(same(got.curves, want.curves), `the curves: ${got.curves.strengths.map((g) => `${g.of} ${g.all.map((s) => s.text.split(' ')[0]).join('/')}`).join(', ')} bits, ${got.curves.costs.length} costs and ${got.curves.table.length} parameters, and the sentences and names of the facts`);
+  ok(same(got.releases, want.releases) && same(got.repos, want.repos), `${got.releases.map((r) => `${r.name} ${r.value}`).join(', ')}; ${got.repos.length} repositories with ${got.repos.flatMap((r) => r.lane).length} marks, the words of each beside it, and the links under them (${got.repos.map((r) => r.ways.length).join(' ')})`);
+  ok(same(got.prs, want.prs) && same(got.milestone, want.milestone), `${got.prs[0].length} pull requests that are open or a draft, and ${got.prs[1].length} that are merged or closed, and of the milestone ${got.milestone[0]}`);
+  ok(same(got.people, want.people), `${got.people[0].length} people who lead and ${got.people[1].length} others, each with what they do and where they sign`);
+  ok(same(got.ready, want.ready) && same(got.funding, want.funding), `who is ready (${got.ready.map((r) => `${r.name}: ${r.state}`).join(', ')}) and what is funded (${got.funding.map((x) => `${x.who} ${x.raised}`).join(', ')})`);
+  const { leads, out } = await lost(page, SNAPSHOT);
+  ok(leads > 100 && !out.length, `each name of one of the people, in any text of the page, leads to their card (${leads}; not: ${out.join(' | ').slice(0, 200) || 'none'})`);
   ok(same(got.sources, want.sources), `${want.sources.length} sources in the order of the page, and each number leads to one of what it stands at`);
 
   const titles = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.u-page section[id]')].map((s) => [s.id, s.querySelector('h2').textContent])));
@@ -345,7 +395,7 @@ for (const width of [390, 1440]) part(`§1 · the static page at ${width} px, wi
   ok(folds.cards.every((c) => c.shown === Math.min(3, c.all) && c.fold === (c.all > 3 ? `Show all ${c.all}` : '')), `each card shows up to three and folds the rest (${folds.cards.map((c) => c.fold.slice(9) || '–').join(' ')})`);
   ok(same([...new Set(folds.bars)], ['44,0,12,true']), `the bar of such a fold is 44 px high, 12 px mono and as wide as the card (${[...new Set(folds.bars)].join(' | ')})`);
   await layout.evaluate((style) => style.remove());
-  const LISTS = '.u-board li, .u-changes ul li, .u-what li', shut = await count(page, LISTS);
+  const LISTS = '.u-board li, .u-changes ul li, .u-what li, .u-more :is(li, tbody tr)', shut = await count(page, LISTS);
   for (const s of await page.locator('.u-page summary').all()) await press(s);
   const all = await page.locator(LISTS).count(), open = await count(page, LISTS);
   ok(shut < open && open === all && !(await page.locator('.u-page details:not([open])').count()), `every fold opens (${shut} → ${open} of ${all})`);
@@ -385,7 +435,7 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
     await page.locator('.u-board [data-tone="open"] summary').click();
     await page.locator('.u-changes > li:nth-child(5) summary').click();
     await page.evaluate(() => {
-      const places = ['#page-title', '.u-verdict > b', '.u-stages li', '.u-targets li', '.u-story li', '.u-board [data-tone="open"] li', '.u-changes h3', '.u-changes ul li'];
+      const places = ['#page-title', '.u-verdict > b', '.u-stages li', '.u-targets li', '.u-story li', '.u-board [data-tone="open"] li', '.u-changes h3', '.u-changes ul li', '.u-releases li', '.u-repos h3', '.u-pulls td:nth-child(3)', '.u-people b', '.u-ready b', '.u-funds b'];
       window.__mixed = [];
       new MutationObserver(() => {
         const now = [...places.map((s) => document.querySelector(s).textContent.includes('New ')), document.querySelector('.u-asof b').textContent.includes('19:20')];
@@ -396,6 +446,7 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
     await newer(page);
     const got = await said(page), check = await page.locator('.u-asof b').textContent(), old = differs(got, told(NEWER)), kept = Object.keys(want).filter((key) => same(got[key], want[key])), wrong = await misplaced(page, NEWER);
     ok(!old.length && !kept.length, `all that the page says is the newer one, with its figures, links, kinds and numbers (not: ${old.join(', ') || 'none'}; as before: ${kept.join(', ') || 'none'})`);
+    ok(!(await lost(page, NEWER)).out.length, 'and so are the people that its names lead to');
     ok(!wrong.length, `and so is all that it draws (not: ${wrong.join(', ') || 'none'})`);
     ok(check === '25 Dec 2026, 19:20 UTC', `and so is the time of the check (${check})`);
     ok(!(await page.evaluate(() => window.__mixed.length)), 'never two versions at once');
@@ -405,8 +456,24 @@ part('§3 · a newer answer takes the place of all of it at once', (ok) => {
   });
 });
 
+/** The facts that stand, and what the server has read by itself since: when that was, the states, the pushes and the news. */
+const hourly = (at, states, pushes) => ({ ...live(SNAPSHOT), github: { states: Object.fromEntries(Object.entries(states).map(([n, state]) => [`monero-project/monero#${n}`, { state, updatedAt: iso(at - HOUR) }])), statesReadAt: iso(at), pushes: Object.fromEntries(Object.entries(pushes).map(([repo, ms]) => [repo, iso(ms)])), pushesReadAt: iso(at) }, news: { official: [], officialReadAt: null, observer: [], observerReadAt: null } });
+part('§3 · what the server reads every hour, with the same facts', async (ok) => {
+  const [open, merged] = pulls(SNAPSHOT).map((all) => all[0].number), NOW = CHECKED + 6 * HOUR, states = { [open]: 'merged', [merged]: 'draft' }, pushes = { 'monero-project/monero': CHECKED + 3 * HOUR, 'jeffro256/carrot': Date.UTC(2026, 11, 2) };
+  const got = await Promise.all([['after the last check', CHECKED + 5 * HOUR], ['before it', CHECKED - HOUR]].map(([, at]) => visit({ answer: json(hourly(at, states, pushes)), time: NOW }, async (page, seen) => {
+    await until(page, () => /ago/.test(document.querySelector('.u-push').textContent));
+    const is = await said(page), row = (n) => is.prs.flatMap((all, i) => all.filter((p) => p.cells[1] === `#${n} ↗`).map((p) => `${i ? 'folded' : 'shown'}: ${p.cells[3]}`)).join();
+    return { not: differs(is, want), rows: [row(open), row(merged)], sizes: is.prs.map((all) => all.length), pushes: await page.locator('.u-push').allTextContents(), errors: seen.errors };
+  })));
+  const [after, before] = got, moved = want.prs.map((all) => all.length);
+  ok(same(after.not, ['prs']) && same(after.rows, ['folded: merged after the last check', 'shown: draft after the last check']) && same(after.sizes, moved) && !after.errors.length, `a pull request that was merged since is among the merged ones, one that was opened again among the open ones, both say so, and nothing else is another (${after.rows.join(', ')}; ${after.not})`);
+  ok(!before.not.length && !before.errors.length, `what was read before the last check changes none (${before.rows.join(', ')})`);
+  ok(same(after.pushes, ['Last push 3 h ago · after the last check', ...Array(3).fill('Last push —'), 'Last push 2 Dec 2026', ...Array(2).fill('Last push —')]), `each repository says when somebody pushed to it, and whether that was after the last check (${after.pushes.join(' | ')})`);
+});
+
 /** What the page asks of an answer, as it is in its own code, without a page around it. */
-const CHECKS = await import(`data:text/javascript,${encodeURIComponent(ts.transpileModule(read(join(APP, 'src/updates/facts.ts')).replace(/^import file .*$/m, 'const file = {};'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText)}`);
+const CHECKS = {};
+new Function('exports', ts.transpileModule(read(join(APP, 'src/updates/facts.ts')).replace(/^import file .*$/m, 'const file = {};'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(CHECKS);
 
 part('§4 · which keys an answer has to have, each of its kind', async (ok) => {
   const LATER = changed((f) => { f.checkedAt = NEWER.checkedAt; });
@@ -553,7 +620,7 @@ const TALLER = changed((f) => {
   for (const { text, ...rest } of f.decisions.slice(0, 2)) f.decisions.push({ ...rest, title: `${rest.title} again`, text: text + more });
   f.changes[0].points[0].text += more;
 });
-const onCall = () => { let call; const called = new Promise((go) => { call = go; }); return { call, answer: async (r) => { await called; await json(live(TALLER))(r); } }; };
+const onCall = (facts = TALLER) => { let call; const called = new Promise((go) => { call = go; }); return { call, answer: async (r) => { await called; await json(live(facts))(r); } }; };
 // A browser that keeps what is read in its place does so by the first thing in the window, which can lie under the strip. Others,
 // Safari among them, do nothing, and in those no part of the page waits for its layout. So the page sees to it itself, and it has
 // to be right with their help and without.
@@ -869,6 +936,10 @@ for (const [width, script] of [[1440, true], [390, true], [1440, false]]) part(`
 part('§14 · words that may not come back', async (ok) => {
   const banned = SRC.filter((f) => /friend's|paid-tier|x_bearer/i.test(f.text)).map((f) => f.path);
   ok(SRC.length > 100 && !banned.length, `no "friend's", "paid-tier" or "X_BEARER" in ${SRC.length} files of app/src (${banned})`);
+  /* What the page and the Outlook say of the upgrade is of the facts, so none of its names stands in their code but in a comment. An id is not written like a name. */
+  const own = SRC.filter((f) => /^src\/updates\/|\/OutlookTab\.tsx$/.test(f.path)), bare = (f) => (f.path.endsWith('.css') ? f.text.replace(/\/\*[^]*?\*\//g, '') : ts.transpileModule(f.text, { compilerOptions: { removeComments: true, jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext } }).outputText);
+  const typed = own.flatMap((f) => [...bare(f).matchAll(/.*(?:carrot|jamtis|seraphis|v17|v18|383).*/gi)].map(([row]) => [f.path, row.trim()])).filter(([, row]) => !/["'](?:carrot|jamtis|seraphis)["']/.test(row) || /Carrot|CARROT|Jamtis|JAMTIS|Seraphis|SERAPHIS|v17|v18|383/.test(row));
+  ok(own.length > 20 && !typed.length, `no Carrot, Jamtis, Seraphis, v17, v18 or 383 is typed in the ${own.length} files of the page and the Outlook, but as an id (${typed.map(([path, row]) => `${path}: ${row.slice(0, 60)}`).join(' · ')})`);
 });
 
 part('§15 · MoneroSpace is named and its repo is linked, and no lineage is claimed', async (ok) => {
@@ -898,7 +969,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
       const drawn = el instanceof SVGElement ? el.getScreenCTM().a : 1; // a drawing's type is as large as the drawing is shown
       sizes.push([Math.round(parseFloat(getComputedStyle(el).fontSize) * drawn * 100) / 100, `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}"`]);
     }
-    /* Whether a text can be seen, and how it stands against its ground. What is only read out, what the model puts up and takes away, and the other word of a fold are not there to be seen at any one time. */
+    /* Whether a text can be seen, and how it stands against its ground. What is only read out, what the model puts up and takes away, the other word of a fold and the marks of a lane that are not picked are not there to be seen at any one time. */
     const dot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
     const ink = (c) => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = c; dot.fillRect(0, 0, 1, 1); const [r, g, b, a] = dot.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
     const over = (top, under) => under.map((v, i) => (i < 3 ? top[i] * top[3] + v * (1 - top[3]) : 1));
@@ -906,7 +977,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
     const unseen = [], faint = [];
     let lowest = 99;
     for (const el of main.querySelectorAll('.u-page *')) {
-      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (innerWidth <= 768 && el.matches('.u-meter b'))) continue;
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('svg title, .u-sr, .u-sr *, .u-labels *, .u-still, .u-rest summary span') || (el.closest('.u-lane p') && !el.checkVisibility()) || (innerWidth <= 768 && el.matches('.u-meter b'))) continue;
       const box = el.getBoundingClientRect(), s = getComputedStyle(el), name = `${el.className?.baseVal ?? (el.className || el.tagName.toLowerCase())} "${el.textContent.trim().slice(0, 24)}"`;
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || box.width < 2 || box.height < 2) { unseen.push(name); continue; }
       const grounds = [];
@@ -931,7 +1002,7 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§16 · the page at ${wi
 
   await page.keyboard.press('Tab'); // from here on a focus is one of the keyboard
   const rings = await page.evaluate(() => {
-    const all = [...document.querySelectorAll('.u-page :is(a[href], button, summary)')];
+    const all = [...document.querySelectorAll('.u-page :is(a[href], button, summary)')].filter((el) => !el.closest('.u-lane p') || el.checkVisibility()); // a lane shows the text of one mark
     return { n: all.length, cut: all.filter((el) => {
       el.focus();
       const s = getComputedStyle(el), wide = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth), rects = [...el.getClientRects()];
@@ -1125,6 +1196,47 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   ok(!untold.length && index.includes('no date set · leaning for the next fork'), `their pages say what the facts say of the addresses, of Carrot and of Jamtis (${untold})`);
   const back = [...SRC, ...DIST.filter((f) => /\.(js|html)$/.test(f)).map((f) => ({ path: `dist/${f}`, text: read(join(APP, 'dist', f)) }))].filter((f) => GONE.test(f.text)).map((f) => `${f.path}: ${f.text.match(GONE)[0]}`);
   ok(!back.length, `and what they contradict is gone (${back.slice(0, 3).join(' · ')})`);
+});
+
+/* ── the work ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/** What each lane reads out. */
+const heard = (page) => page.evaluate(() => [...document.querySelectorAll('.u-lane')].map((lane) => [...lane.querySelectorAll('p')].filter((p) => p.checkVisibility()).map((p) => p.textContent).join(' + ')));
+for (const [width, script] of [[390, false], [1440, true]]) part(`§19 · the lanes of the work, at ${width} px${script ? '' : ' without a script'}`, (ok) => visit({ width, script, ...(script && { date: AT }) }, async (page) => {
+  await page.waitForLoadState('load');
+  await laidOut(page);
+  const words = SNAPSHOT.repos.map((r) => r.events.map((e) => `${dayOf(e.on)} ${e.text}`)), first = await heard(page), most = words.reduce((k, all, i) => (all.length > words[k].length ? i : k), 0);
+  ok(first.every((said, i) => (words[i].length ? said === words[i].at(-1) : /^Nothing noted since \d+ \w+\.$/.test(said))), `each reads out the newest of what happened, until another is picked (${first.map((said) => said.slice(0, 16)).join(' | ')})`);
+  const hidden = await page.evaluate(() => [...document.querySelectorAll('.u-lane input')].filter((mark) => {
+    mark.scrollIntoView({ block: 'center' });
+    const r = mark.getBoundingClientRect(), [x, y] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    return [[0, 0], [-5, 0], [5, 0], [0, -5], [0, 5]].some(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) !== mark);
+  }).map((mark) => mark.getAttribute('aria-label')));
+  ok(!hidden.length, `no mark hides another (${hidden.slice(0, 3).join(' · ') || 'none'})`);
+  const lane = page.locator('.u-lane').nth(most), marks = lane.locator('input'), said = [], rings = [];
+  await page.keyboard.press('Tab');
+  await marks.first().focus();
+  await page.keyboard.press('Space');
+  for (let i = 0; i < words[most].length; i++) {
+    said.push((await heard(page))[most]);
+    rings.push(await marks.nth(i).evaluate((el) => { const s = getComputedStyle(el, '::after'); return `${s.outlineStyle} ${s.outlineWidth} ${s.boxShadow === 'none' ? 'plain' : 'ringed'}`; }));
+    await page.keyboard.press('ArrowRight');
+  }
+  ok(same(said, words[most]) && same([...new Set(rings)], ['solid 2px ringed']), `with the arrow keys each of the ${said.length} marks of ${SNAPSHOT.repos[most].name} is picked and read out, and it shows where the keyboard is (${[...new Set(rings)].join(' | ')})`);
+  await press(marks.nth(2));
+  ok((await heard(page))[most] === words[most][2] && (await lane.locator('input:checked').count()) === 1, `and with the pointer (${(await heard(page))[most]})`);
+}));
+part('§19 · a mark that was picked, when newer facts come', (ok) => {
+  const { answer, call } = onCall(changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; for (const r of f.repos) if (r.events.length) r.events.push({ on: '2026-12-25', text: 'One thing more', kind: 'merged' }); }));
+  return visit({ date: AT, answer }, async (page) => {
+    await laidOut(page);
+    const [first, ...others] = SNAPSHOT.repos.filter((r) => r.events.length), lane = page.locator('.u-lane').nth(SNAPSHOT.repos.indexOf(first));
+    await press(lane.locator('input').nth(1));
+    call();
+    await newer(page);
+    const got = (await heard(page)).filter((said) => !said.startsWith('Nothing'));
+    ok(got[0] === `${dayOf(first.events[1].on)} ${first.events[1].text}` && got.length === others.length + 1 && got.slice(1).every((said) => said === '25 Dec One thing more'), `it stays, and where none was, the newest is read out (${got.slice(0, 2).join(' | ')})`);
+  });
 });
 
 for (const { title, lines, done } of parts) {

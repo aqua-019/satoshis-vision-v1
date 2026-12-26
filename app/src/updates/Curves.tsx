@@ -5,6 +5,7 @@
 
 import { Chips, More, Section, Table } from "./bits";
 import type { Facts } from "./facts";
+import { Named } from "./Named";
 import { LINE, against, sizes } from "./strength";
 import { useFacts } from "./useFacts";
 
@@ -17,7 +18,7 @@ export function Curves() {
       title="The curve change"
       sub={
         <>
-          {curveText.lede}
+          <Named>{curveText.lede}</Named>
           <Chips at="curves" links={curveText.links} />
         </>
       }
@@ -30,7 +31,9 @@ export function Curves() {
       <div className="u-two">
         <div className="u-card u-pad">
           <h3>What it costs</h3>
-          <p>Grey is today, cream is proposed. {curveText.cost}</p>
+          <p>
+            Grey is today, cream is proposed. <Named>{curveText.cost}</Named>
+          </p>
           <ul className="u-costs">
             {compare.map(({ name, today, next, values, links }, i) => (
               <li key={name}>
@@ -50,7 +53,7 @@ export function Curves() {
         <div className="u-card u-pad">
           <h3>The three curves</h3>
           <p>
-            {curveText.pair}
+            <Named>{curveText.pair}</Named>
             <Chips at="curves-pair" links={curveText.links} />
           </p>
           <Three of={facts} />
@@ -62,15 +65,18 @@ export function Curves() {
           head={["What", "Value", "Used for, or why"]}
           rows={curves.map(({ name, value, text, links }, i) => [
             name,
-            value,
-            <>
-              {text}
-              <Chips at={`curve-${i}`} links={links} />
-            </>,
+            [
+              name,
+              value,
+              <>
+                <Named>{text}</Named>
+                <Chips at={`curve-${i}`} links={links} />
+              </>,
+            ],
           ])}
         />
         <p className="u-note">
-          {curveText.note}
+          <Named>{curveText.note}</Named>
           <Chips at="curves-note" links={curveText.links} />
         </p>
       </More>
@@ -107,7 +113,11 @@ function Strengths({ of: facts }: { of: Facts }) {
                   {when === "today" && (
                     <>
                       <Chips at={`strength-of-${id}`} links={links} />
-                      {note && <small>{note}</small>}
+                      {note && (
+                        <small>
+                          <Named>{note}</Named>
+                        </small>
+                      )}
                     </>
                   )}
                 </p>

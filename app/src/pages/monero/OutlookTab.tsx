@@ -7,6 +7,7 @@
 
 import { Card } from "@/design/primitives";
 import { EduChapter, EduMilestone } from "@/pages/_education/EduAtoms";
+import { Named } from "@/updates/Named";
 import { nameOf } from "@/updates/Under";
 import { useFacts } from "@/updates/useFacts";
 
@@ -18,7 +19,7 @@ export function OutlookTab() {
       .filter((p) => p.id === id)
       .map((p) => (
         <EduMilestone key={id} date={<span className="u-when">{p.when}</span>} title={nameOf(id)} tone={tone}>
-          {p.line} {p.now}
+          <Named>{`${p.line} ${p.now}`}</Named>
         </EduMilestone>
       ));
   return (

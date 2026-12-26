@@ -5,6 +5,7 @@
 
 import * as React from "react";
 import type { Fact } from "./facts";
+import { Named } from "./Named";
 import { address } from "./sources";
 import { useSources } from "./useFacts";
 
@@ -64,8 +65,12 @@ export function Said({ at, fact: { text, links } }: { at: string; fact: Fact }) 
   const end = text.indexOf(": ") + 1;
   return (
     <>
-      {end > 0 && <b>{text.slice(0, end)}</b>}
-      {text.slice(end)}
+      {end > 0 && (
+        <b>
+          <Named>{text.slice(0, end)}</Named>
+        </b>
+      )}
+      <Named>{text.slice(end)}</Named>
       <Chips at={at} links={links} />
     </>
   );
@@ -107,7 +112,7 @@ export function More({ label, children }: { label: string; children: React.React
 }
 
 /** A table. On a narrow screen each row is a small block, and the roles keep it a table for a screen reader then. */
-export function Table({ name, head, rows }: { name: string; head: readonly string[]; rows: readonly (readonly React.ReactNode[])[] }) {
+export function Table({ name, head, rows }: { name: string; head: readonly string[]; rows: readonly (readonly [id: string, cells: readonly React.ReactNode[]])[] }) {
   return (
     <table className={`u-card u-table ${name}`} role="table">
       <thead role="rowgroup">
@@ -120,8 +125,8 @@ export function Table({ name, head, rows }: { name: string; head: readonly strin
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {rows.map((cells, i) => (
-          <tr key={i} role="row">
+        {rows.map(([id, cells]) => (
+          <tr key={id} role="row">
             {cells.map((cell, k) => (
               <td key={k} role="cell">
                 {cell}

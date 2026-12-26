@@ -10,6 +10,7 @@ export const SECTIONS: readonly (readonly [id: string, name: string])[] = [
   ["decisions", "Decisions"],
   ["changes", "Changes"],
   ["curves", "Curves"],
+  ["work", "The work"],
   ["sources", "Sources"],
 ];
 
