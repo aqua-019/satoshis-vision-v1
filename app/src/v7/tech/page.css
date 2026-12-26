@@ -1,0 +1,110 @@
+@layer frame, page;
+
+@layer page {
+.p-tech { --hue: #FFC46B; --hue2: #FFE9C8; }
+.p-tech h1.t { margin-top: 24px; max-width: 5.13em; }
+/* or "is" stands on the line above, or not, by which font is showing */
+.p-tech h1.t em { white-space: nowrap; }
+.p-tech .lede { margin-top: 18px; max-width: 17.9em; }
+.p-tech .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
+.p-tech .chip { height: 20px; padding: 0 7px; vertical-align: 2px; }
+.p-tech .say { flex: 1 1 0; min-width: 0; text-transform: none; letter-spacing: .02em; line-height: 1.7; }
+
+.p-tech .pin { width: 236px; }
+.p-tech .open { left: 43%; top: 24px; width: 214px; }
+.p-tech .whom { right: 28px; top: 88px; }
+.p-tech .much { right: 28px; top: 352px; }
+.p-tech .who { left: 28px; bottom: 104px; }
+/* the whole card is the button that lights its part */
+.p-tech .pin button { display: block; width: 100%; text-align: left; }
+.p-tech .pin button::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+.p-tech .pin button:focus-visible { outline: 0; }
+.p-tech .pin button:focus-visible::after { outline: 2px solid var(--pin); outline-offset: 3px; }
+.p-tech .pin[data-lit] { box-shadow: inset 0 0 0 1px var(--pin), 0 18px 50px rgba(0, 0, 0, .45); }
+/* while the payment lies in one block they step back, and can still be read */
+.p-tech .pin[data-off] { opacity: 1; border-color: color-mix(in srgb, var(--pin) 30%, transparent); background: rgba(8, 8, 10, .3); box-shadow: inset 0 0 0 1px rgba(var(--ink), .05); }
+.p-tech .pin[data-off] :is(.m, b, p) { color: var(--low); }
+.p-tech .veil { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p-tech .veil path { fill: rgba(5, 5, 6, .68); filter: blur(9px); }
+
+/* the page's end, until the shell has the card for the next page there */
+.p-tech .wrap { padding-bottom: 72px; }
+.p-tech .which { text-align: right; }
+.p-tech .which .src { margin: 0 0 12px; }
+
+.p-tech .read { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 24px; margin-bottom: 16px; font: 500 14px/1.4 var(--mono); color: var(--mut); }
+.p-tech .read b { font-weight: 500; color: var(--tx); }
+.p-tech .read i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 10px; }
+.p-tech .read em { font-style: normal; color: var(--low); }
+.p-tech .bytes { position: relative; aspect-ratio: 88 / 25.6; cursor: crosshair; touch-action: pan-y; }
+.p-tech .bytes canvas { position: absolute; inset: 0; }
+.p-tech .bytes svg { display: block; width: 100%; height: 100%; }
+.p-tech .leg { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; }
+.p-tech .leg li { border-top: 1px solid var(--line); }
+.p-tech .leg button { display: grid; grid-template-columns: 12px 44px minmax(0, 1fr); gap: 10px; align-items: baseline; width: 100%; padding: 10px 0; text-align: left; }
+.p-tech .leg i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.p-tech .leg b { font: 500 15px/1 var(--mono); text-align: right; }
+.p-tech .leg button > span { font-size: 15px; color: var(--mut); }
+.p-tech .leg button:is(:hover, [aria-pressed="true"]) > span { color: var(--tx); }
+.p-tech .leg button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--c); }
+
+.p-tech .five { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.p-tech .five li { display: flex; flex-direction: column; padding: 18px 24px 26px; border-radius: 16px; background: radial-gradient(80% 60% at 50% 0, color-mix(in srgb, var(--c) 12%, transparent), transparent 72%), var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-tech .draw { position: relative; aspect-ratio: 392 / 214; }
+.p-tech .draw > div { position: absolute; inset: 0; }
+.p-tech .draw canvas { position: absolute; inset: 0; }
+/* until its canvas is there, and without scripts, a card has only a light of its colour */
+.p-tech .draw > div:empty { opacity: .3; background: radial-gradient(36% 50% at 50% 50%, var(--c), transparent); }
+.p-tech .draw span { position: absolute; transform: translate(-50%, -80%); white-space: nowrap; font: 500 12.5px/1 var(--mono); color: rgba(var(--ink), .62); }
+.p-tech .five .m { margin: 0; font-size: 12px; color: var(--c); }
+.p-tech .five h3 { font: italic 500 30px/1.1 var(--voice); margin-top: 4px; }
+.p-tech .five p { color: var(--mut); margin-top: 8px; font-size: 16px; }
+/* the sources stand at the foot of the cards, all in one line */
+.p-tech .five .src { color: var(--low); margin-top: auto; padding-top: 12px; font-size: 12px; }
+.p-tech .then { margin: 12px 0 0; }
+.p-tech .then div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.p-tech .then dt { font-size: 14px; line-height: 1.4; color: var(--mut); }
+.p-tech .then small { display: block; font-size: 12.5px; color: var(--low); }
+.p-tech .then dd { margin: 0; font: 500 13px/1.4 var(--mono); }
+.p-tech .then a { text-decoration-color: var(--line2); text-underline-offset: 3px; }
+
+.p-tech .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-tech .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-tech .lead ~ .src { margin-top: 18px; }
+.p-tech .src b { font-weight: 500; color: var(--mut); }
+
+.p-tech .tail { margin: 0; }
+.p-tech .plot { position: relative; aspect-ratio: 860 / 400; border-bottom: 0; }
+.p-tech .plot::after { content: ""; position: absolute; left: 5.81%; right: 0; bottom: 12.75%; height: 1px; background: rgba(var(--ink), .25); }
+.p-tech .y { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid transparent; border-image: linear-gradient(90deg, transparent 5.81%, rgba(var(--ink), .1) 5.81%) 1; }
+.p-tech .y i { position: absolute; right: calc(100% - 4.9%); top: 0; transform: translateY(-50%); font: 500 12.5px/1 var(--mono); color: rgba(var(--ink), .6); }
+.p-tech .x { position: absolute; bottom: 5.4%; transform: translateX(-50%); font: 500 12.5px/1 var(--mono); color: rgba(var(--ink), .62); }
+.p-tech .x.end { right: 0; transform: none; }
+.p-tech .grains, .p-tech .grains canvas { position: absolute; inset: 0; }
+.p-tech .plot ol { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; pointer-events: none; }
+.p-tech .plot li { position: absolute; bottom: 13.5%; width: 1.63%; height: calc(1.85% * var(--n)); transform: translateX(-50%); }
+/* until the canvas is there, and without scripts, the columns stand there plain */
+.p-tech .grains:empty + ol li { background: radial-gradient(circle closest-side, var(--hue) 74%, transparent 84%) 0 100% / 50% calc(100% / var(--n)); opacity: .74; }
+.p-tech .grains:empty + ol .late { opacity: .36; }
+.p-tech .mark { position: absolute; transform: translateX(-50%); text-align: center; font: 500 12.5px/1.2 var(--mono); }
+.p-tech .mark.end { right: 0; transform: none; }
+.p-tech .mark b { display: block; font: 500 17px/1.15 var(--sans); color: var(--hue); }
+.p-tech .tail .src { margin-top: 14px; }
+
+@media (max-width: 900px) {
+  /* so wide that it takes as many lines in the font that stands in for its own */
+  .p-tech .lede { max-width: 20.6em; }
+  .p-tech .pin { position: relative; inset: auto; }
+  .p-tech .say { flex-basis: 100%; }
+  .p-tech .which { text-align: left; }
+  .p-tech .leg, .p-tech .five { grid-template-columns: minmax(0, 1fr); }
+  .p-tech .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-tech .plot { margin-left: 16px; }
+  .p-tech .y i { right: auto; left: -16px; }
+}
+@media (max-width: 720px) {
+  .p-tech .bytes { aspect-ratio: 40 / 55.8; }
+  /* room for the longest answer, so that the map stays where it is */
+  .p-tech .read { min-height: 68px; align-content: start; }
+}
+}
