@@ -46,13 +46,10 @@ export interface Items {
 }
 
 function wireOf({ checkedAt, messages, channels, repos, outside }: Facts, read: Hourly): Items {
-  const items: Item[] = [];
-  const seen = new Map<string, number>();
+  const items: (Item & { key: string })[] = [];
   const add = (kind: Kind, on: string, item: Pick<Item, "who" | "where" | "text" | "links" | "repo">) => {
-    const from = [kind, on, item.who, item.links[0]].join(" "); // and not its words, which can be put right later
-    const again = seen.get(from) ?? 0;
-    seen.set(from, again + 1);
-    items.push({ ...item, kind, key: again ? `${from} ${again}` : from, at: Date.parse(on), timed: on.length > 10 });
+    const key = [kind, on, item.who, item.links[0]].join(" "); // and not its words, which can be put right later
+    items.push({ ...item, kind, key, at: Date.parse(on), timed: on.length > 10 });
   };
   // The facts have the oldest first and the news the newest. On one day an item with a time stands above one without.
   for (const m of [...messages].reverse()) {
@@ -68,6 +65,13 @@ function wireOf({ checkedAt, messages, channels, repos, outside }: Facts, read: 
   for (const n of read.observer?.of ?? []) add("news", n.day, { who: "Monero Observer", text: n.title, links: [n.link] });
   for (const n of read.official?.of ?? []) add("official", n.day, { who: "getmonero.org", text: n.title, links: [n.link] });
   for (const o of [...outside].reverse()) add("outside", o.on, { who: o.who, text: o.text, links: o.links });
+  // Where some have the same key they are counted from the oldest, so that each keeps its own when a newer one comes.
+  const seen = new Map<string, number>();
+  for (const item of [...items].reverse()) {
+    const again = seen.get(item.key) ?? 0;
+    seen.set(item.key, again + 1);
+    if (again) item.key += ` ${again}`;
+  }
   const unread: Kind[] = [];
   if (!read.observer) unread.push("news");
   if (!read.official) unread.push("official");

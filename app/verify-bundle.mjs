@@ -1631,10 +1631,10 @@ const ROUTE_BUDGET_GZ = {
                                      //           only the default sim's chunk.
   '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
-  '/future':                140_846, // U-2: RAISED 131,022 -> 140,846, with the second half of the page. Measured plus
-                                     //  2,000, as its handoff sets it (XMRIRISH-20261225-48). Built 138,846: 90,218
-                                     //  that every page loads, 25,541 for the page's script, 22,185 for the facts of
-                                     //  the day of the build, 902 for what the Outlook shares with other pages. The
+  '/future':                140_857, // U-2: RAISED 131,022 -> 140,857, with the second half of the page. Measured plus
+                                     //  2,000, as its handoff sets it (XMRIRISH-20261225-48). Built 138,857: 90,213
+                                     //  that every page loads, 25,556 for the page's script, 22,185 for the facts of
+                                     //  the day of the build, 903 for what the Outlook shares with other pages. The
                                      //  first half (U-1): 129,022. The old page: 114,366.
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
@@ -2245,12 +2245,12 @@ const MM_CSS = new Set(mmCssOk ? mmCssFiles : []);
  * them. A file that fails it goes back into the rows above, where there is no room for it.
  * Each limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib
  * level 9):
- *   assets/FuturePage-*.js     raw 69,474 · gzip 25,541
+ *   assets/FuturePage-*.js     raw 69,545 · gzip 25,556
  *   assets/updates-facts-*.js  raw 83,662 · gzip 22,185
  *   assets/FuturePage-*.css    gzip 9,268 */
 const UPD_ROUTE = '/future';
 const UPD_BUDGET = {
-  jsRaw: 71_474,
+  jsRaw: 71_545,
   factsRaw: 85_662,
   cssGz: 9_768,
 };

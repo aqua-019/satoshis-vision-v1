@@ -2716,6 +2716,7 @@
   .upd .u-page h2 {
     font-size: 26px;
   }
+  /* the day is enough where the words have so little room */
   .upd .u-latest :is(.u-mono:not(b, b + *), i) {
     display: none;
   }

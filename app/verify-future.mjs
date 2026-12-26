@@ -127,6 +127,11 @@ const wired = (f, { observer = null, official = null } = {}) => [
   ...f.outside.map((o) => ({ kind: 'outside', at: o.on, who: o.who, text: o.text, to: o.links })),
   ...[['news', 'Monero Observer', observer], ['official', 'getmonero.org', official]].flatMap(([kind, who, all]) => (all ?? []).map((n) => ({ kind, at: n.day, who, text: n.title, to: [n.link] }))),
 ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map(({ at, ...e }) => ({ ...e, as: TABS[e.kind][1], day: new Date(at).toUTCString().slice(5, 16).replace(/^0/, ''), time: at.slice(11, 16) || '·' }));
+/** What the drawing of the three curves says: the equation of the first, the field and the order of the two that form a pair, and the field of the third. */
+const three = (f) => {
+  const [one, other, third] = f.curveText.names.map((name) => { const { value } = f.curves.find((c) => c.name === name); return { name, value, over: value.match(/over F_\w+/)[0], has: `has ${value.match(/order (\w+)/)?.[1]} points` }; });
+  return [one.value.split(' over ')[0], one.name, one.over, other.name, other.over, one.has, other.has, `${third.name} ${third.over}`];
+};
 /** When an entry of the wire was, and whether that is one of the ten days that a replay has. */
 const when = (e) => Date.parse(`${e.day} ${e.time === '·' ? '00:00' : e.time} UTC`), recent = (e, _, all) => when(e) >= when(all[0]) - 10 * 24 * HOUR;
 /** The wire as the page has to show it. Which of two entries of the same time stands above the other is not said, so both are put into one order. */
@@ -164,7 +169,7 @@ const told = (f) => ({
     strengths: ['today', 'next'].map((when, i) => ({ of: `${sizes(f)[i]}-bit ${i ? 'proposed' : 'today'}`,
       all: f.strength.map((s) => ({ id: s.id, text: `${s[when]} · ${s.name}${s.id === 'known' ? '' : `, ${against(s[when])} the line`}`, note: i ? '' : s.note, at: i ? [] : s.links })) })),
     costs: f.compare.map((c) => ({ name: c.name, words: [`Today: ${c.today}`, `Proposed: ${c.next}`], at: c.links })),
-    names: f.curveText.names, table: f.curves.map((c) => ({ words: [c.name, c.value, c.text], at: c.links })) },
+    three: three(f), table: f.curves.map((c) => ({ words: [c.name, c.value, c.text], at: c.links })) },
   releases: f.releases.map((r) => ({ name: r.name, value: r.value, text: r.text, at: r.links })),
   repos: f.repos.map((r) => { const repo = repoAt(r.href); return { name: r.name, href: r.href, role: r.role, state: r.state, lane: r.events.map((e) => ({ kind: e.kind, read: `${dayOf(e.on)}: ${e.text}`, text: `${dayOf(e.on)} ${e.text}` })),
     numbers: [r.state, ...r.events.map((e) => e.text)].flatMap((words) => numbers(words, repo)), ways: repo ? ['pulls', 'issues', 'commits'].map((way) => `${r.href}/${way}`) : [r.href] }; }),
@@ -223,7 +228,7 @@ const said = (page) => page.evaluate(() => {
       at: ['#curves > .u-sub', '.u-pad:has(.u-three) > p', '#curves .u-note'].map((sel) => at(one(sel))),
       strengths: all('.u-strengths > div', (group) => ({ of: text(one('h4', group)), all: all('li', (li) => { const note = one('small', li)?.textContent ?? '', p = text(one('p', li)); return { id: li.dataset.of, text: note ? p.slice(0, -note.length).trim() : p, note, at: at(li) }; }, group) })),
       costs: all('.u-costs li', (li) => ({ name: li.firstChild.textContent, words: all('p', (p) => p.textContent, li), at: at(li) })),
-      names: all('.u-three .u-name', (t) => t.firstChild.textContent), table: all('.u-parameters tbody tr', (tr) => ({ words: all('td', text, tr), at: at(tr) })) },
+      three: all('.u-three text', text), table: all('.u-parameters tbody tr', (tr) => ({ words: all('td', text, tr), at: at(tr) })) },
     releases: all('.u-releases li', (li) => ({ name: text(one('.u-mono', li)), value: text(one('b', li)), text: text(one('p', li)), at: at(li) })),
     repos: all('.u-repos > li', (li) => ({ name: text(one('h3', li)), href: href('h3 a', li), role: text(one(':scope > span', li)), state: text(one(':scope > p', li)),
       lane: all('.u-lane input', (i) => ({ kind: i.dataset.what, read: i.getAttribute('aria-label'), text: text(i.nextElementSibling) }), li), numbers: all('.u-in[href^="https"]', (a) => a.getAttribute('href'), li), ways: all('small a', (a) => a.getAttribute('href'), li) })),
@@ -359,6 +364,13 @@ const settle = async (page) => { await page.clock.runFor(50); await page.evaluat
 const see = (page, state) => page.evaluate((s) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s }); document.dispatchEvent(new Event('visibilitychange')); }, state);
 /** Once the browser has told whoever watches it whether the model is on the screen, which it does with a frame of its own. */
 const watched = (page) => page.evaluate(() => new Promise((go) => { const io = new IntersectionObserver(() => { io.disconnect(); go(); }); io.observe(document.querySelector('.u-canvas')); }));
+/** Brings the wire into the window, and waits until the page has been told that it is seen, and has drawn what follows from it. */
+const readWire = (page) => page.locator('#wire').evaluate((el) => new Promise((go) => {
+  el.scrollIntoView({ block: 'center' });
+  const { port1, port2 } = new MessageChannel(), io = new IntersectionObserver((all) => { if (all.at(-1).isIntersecting) { io.disconnect(); port2.postMessage(0); } });
+  port1.onmessage = () => { port1.close(); go(); };
+  io.observe(el);
+}));
 /**
  * Clicks something once it lies free and still in the window, and brings it back to the middle when what stands above it grows. It does so with the mouse
  * itself: in a page without a script neither a timer nor a frame of the page runs, and Playwright's own click hangs on them when its first try fails.
@@ -849,6 +861,27 @@ part('§9 · the line under the strip', (ok) => { const { answer, call } = onCal
   const is = await read();
   ok(was[0] === is[0] && was[1] === '1 / 8' && is[1] === '2 / 8', `the one the reader has gone to stays when a newer one comes (${was[1]} → ${is[1]})`);
 }); });
+part('§9 · an entry of the same name that comes while the line under the strip is read', (ok) => {
+  // The second newest is read, and one comes that is of the same time, by the same and with the same link.
+  const { who, text } = wired(SNAPSHOT)[1], { answer, call } = onCall(changed((f) => {
+    f.checkedAt = NEWER.checkedAt;
+    f.head.title[0] = `New ${f.head.title[0]}`;
+    for (const list of [f.messages, f.outside, ...f.repos.map((r) => r.events)]) { const at = list.findIndex((e) => e.text === text); if (at >= 0) list.splice(at + 1, 0, { ...list[at], text: `And more. ${text}` }); }
+  }));
+  return visit({ date: AT, answer }, async (page) => {
+    const read = () => page.locator('.u-latest').evaluate((el) => [el.querySelector('span:not(.u-mono)').textContent.trim(), [...el.querySelectorAll('.u-mono')].at(-1).textContent]);
+    await page.getByRole('button', { name: 'Earlier item' }).click();
+    const was = await read();
+    call();
+    await newer(page);
+    const is = await read(), said = `${who.split(' · ')[0]}: ${text}`;
+    ok(same([was, is], [[said, '2 / 8'], [said, '3 / 8']]), `it does not take the place of the one that is read (${was.join(', ')} → ${is.join(', ')})`);
+  });
+});
+for (const width of [390, 1440]) part(`§9 · when the newest entry was, in the line under the strip, at ${width} px`, (ok) => visit({ width, date: AT }, async (page) => {
+  const { day, time } = wired(SNAPSHOT)[0], says = await page.locator('.u-latest b + span').evaluate((el) => el.innerText.trim());
+  ok(says === `${day.slice(0, -5)}${time === '·' || width < 560 ? '' : ` ${time} UTC`}`.toUpperCase(), `no time stands there without its zone, and on a phone only the day (${says})`);
+}));
 part('§9 · the next meeting in the strip', (ok) => visit({ time: AT }, async (page) => {
   const [first, second] = SNAPSHOT.meetings, from = Date.parse(first.at), got = [];
   for (const [at, want] of [[AT, `${first.name} · in 3 d 2 h`], [from - 125 * 60_000, `${first.name} · in 2 h 0`], [from - 12 * 60_000, `${first.name} · in 1`], [from + HOUR, `${first.name} · now`], [from + 1.9 * HOUR, `${second.name} · in 22 h 0`], [Date.parse(SNAPSHOT.meetings.at(-1).at) + 2 * HOUR, '']]) {
@@ -1443,10 +1476,12 @@ part('§19 · what the looks of the curves and the work say', (ok) => visit({ ti
     const tint = (css) => { pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = css; pixel.fillRect(0, 0, 1, 1); const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data; return !a ? 'none' : g > r ? 'green' : r - b > 90 ? 'orange' : 'cream'; };
     /** The colour of a bar, and whether it is full, striped at 45 degrees or only an outline. */
     const bar = (el) => { const s = getComputedStyle(el), of = (css) => tint(css.match(/(?:oklch|rgba?)\([^)]*\)/)[0]); return s.backgroundImage.startsWith('repeating-linear-gradient(135deg') ? `striped ${of(s.backgroundImage)}` : tint(s.backgroundColor) === 'none' ? `outlined ${of(s.boxShadow)}` : tint(s.backgroundColor); };
+    const light = (css) => { pixel.fillStyle = css; pixel.fillRect(0, 0, 1, 1); return Math.max(...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3)); };
     const all = (sel, of) => [...document.querySelectorAll(sel)].map(of), columns = (el) => getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat), state = document.querySelector('.u-ready .u-state');
     return {
       strengths: all('.u-strengths ul', (ul) => [...ul.querySelectorAll('i')].map(bar)), funds: all('.u-funds li', (li) => [bar(li.querySelector('i i')), li.querySelector('i').offsetHeight, li.textContent.includes('· complete')]),
       ready: [columns(document.querySelector('.u-ready li')).slice(0, 2), state.offsetHeight, getComputedStyle(state).fontSize], fund: columns(document.querySelector('.u-funds li')),
+      costs: all('.u-costs li', (li) => [...li.querySelectorAll('i')].map((i) => light(getComputedStyle(i).backgroundColor))), pulls: [...new Set(all('.u-pulls .u-state', (el) => `${el.textContent} ${bar(el)}`))].sort(),
       feeds: [...new Set(all('.u-feeds li', (li) => tint(getComputedStyle(li, '::before').backgroundColor)))],
     };
   });
@@ -1455,6 +1490,8 @@ part('§19 · what the looks of the curves and the work say', (ok) => visit({ ti
   const full = SNAPSHOT.funding.map((x) => x.raised >= x.goal);
   ok(full.includes(true) && full.includes(false) && same(got.funds, full.map((is) => [is ? 'green' : 'cream', 8, is])), `what is paid for is green and says so, and the bars are 8 px high (${got.funds.map(([tint, high, says]) => `${tint} ${high}${says ? ' complete' : ''}`).join(', ')})`);
   ok(same(got.ready, [[220, 150], 22, '12px']) && got.fund[0] === 140 && got.fund[2] === 150, `the columns are as wide as they were drawn, and a state is 22 px high in 12 px (${got.ready.flat().join(', ')} | ${got.fund.map(Math.round).join(', ')})`);
+  ok(got.costs.length === SNAPSHOT.compare.length && got.costs.every(([today, next]) => today < 180 && next > 220), `the bars of the costs are what the sentence over them says, grey for today and cream for what is proposed (${[...new Set(got.costs.map((two) => two.join(' and ')))].join(', ')})`);
+  ok(same(got.pulls, ['closed outlined cream', 'draft outlined cream', 'merged green', 'open outlined orange'].filter((s) => SNAPSHOT.prs.some((p) => s.startsWith(p.state)))), `a pull request that is merged is green and an open one orange, the others neither (${got.pulls.join(', ')})`);
   ok(same(got.feeds, ['cream']), `and the dot of a feed says nothing of how it is, for nobody knows that (${got.feeds})`);
 }));
 
@@ -1566,7 +1603,7 @@ part('§20 · a replay that is stopped, and none for a reader who asks for less 
 part('§20 · an entry that is put right or taken back while the wire is read', (ok) => {
   const FEWER = changed((f) => { f.checkedAt = NEWER.checkedAt; f.head.title[0] = `New ${f.head.title[0]}`; f.messages.at(-1).text += ' And that is all.'; f.messages.shift(); }), { answer, call } = onCall(FEWER);
   return visit({ date: AT, answer }, async (page) => {
-    await page.locator('#wire').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await readWire(page);
     const was = await listed(page), more = page.locator('.u-wire button.u-mono');
     call();
     await newer(page);
@@ -1591,24 +1628,27 @@ for (const width of [390, 1440]) part(`§20 · an entry that comes while the wir
 }); });
 
 part('§21 · what happens next, by the clock of who reads', async (ok) => {
-  const got = [];
-  // The clock of a page can go on by some days only, so the end of the list is seen on another one.
-  for (const [from, steps] of [[AT, [[AT, '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 28, 23, 59), '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 29), '29 Dec, 30 Dec, 31 Dec']]], [Date.UTC(2027, 10, 15, 23), [[Date.UTC(2027, 10, 15, 23), 'Q4 2027'], [Date.UTC(2027, 10, 16), '']]]]) await visit({ time: from }, async (page) => {
+  const got = [], kinds = [];
+  // The clock of a page can go on by some days only, so what is further on is seen on others.
+  for (const [from, steps] of [[AT, [[AT, '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 28, 23, 59), '28 Dec, 29 Dec, 30 Dec'], [Date.UTC(2026, 11, 29), '29 Dec, 30 Dec, 31 Dec']]], [Date.UTC(2027, 0, 14), [[Date.UTC(2027, 0, 14), '15 Jan, 15 Jan, January']]], [Date.UTC(2027, 10, 15, 23), [[Date.UTC(2027, 10, 15, 23), 'Q4 2027'], [Date.UTC(2027, 10, 16), '']]]]) await visit({ time: from }, async (page) => {
     for (const [at, want] of steps) {
       await page.clock.fastForward(at + 21_000 - (await page.evaluate(() => Date.now()))); // it looks at the clock every 20 s
       await until(page, (w) => [...document.querySelectorAll('.u-ahead b')].map((b) => b.textContent).join(', ') === w, want);
-      got.push([(await page.locator('.u-ahead b').allTextContents()).join(', '), want]);
+      const is = (await said(page)).ahead;
+      got.push([is.map((t) => t.label).join(', '), want]);
+      kinds.push([[...new Set(is.map((t) => t.kind))], same(is, ahead(SNAPSHOT, at))]);
     }
     if (from === AT) {
       await page.evaluate(() => document.querySelector('#ahead').scrollIntoView());
       await until(page, () => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]'));
       ok(await page.evaluate(() => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]')), 'while this is read, the strip, which does not name it, marks no other section');
-    } else {
+    } else if (!steps.at(-1)[1]) {
       const says = (await page.locator('#ahead > p').allTextContents()).at(-1);
       ok(says === 'No date on the list is still ahead.', `when nothing is left it says so (${says})`);
     }
   });
   ok(got.every(([is, want]) => is === want), `the next three, each until its day is over, and in the end the last one (${got.map(([is]) => is || '–').join(' | ')})`);
+  ok(kinds.every(([, fine]) => fine) && new Set(kinds.flatMap(([all]) => all)).size === 3, `each as what it is, with its source (${[...new Set(kinds.flatMap(([all]) => all))].join(', ')})`);
 });
 
 for (const { title, lines, done } of parts) {
