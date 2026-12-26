@@ -9,6 +9,7 @@ import { prefersReducedMotion } from "@/design/deviceTier";
 import { Stage, useStage, type Place, type V3, type View } from "@/stage";
 import { stillOf } from "@/stage/stills";
 import { ACTS, ANSWERS, AT_FIRST, CHECKED, DOORS, PLACES, STATUS, answer, count, day, sphere, type Answer, type Row } from "./facts";
+import type { whose } from "./scene";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -22,20 +23,42 @@ const mast = (p: Row, act: number, [X, Y, Z]: readonly V3[], project: (v: V3) =>
   return { id: p.id, foot: at(300), top: at(300 + STATUS[answer(p, act)].high), front: Math.min(1, Math.max(0, (n[2] - 0.3) * 4)) };
 };
 
-/** The names on the still, so that they are there without a script, too: how far from the middle of the picture, in
-    its own width and height. Those that the card and the buttons leave clear on a stage of 1,440 by 810 px. */
-const AT_REST = PLACES.map((p) => {
-  const { M, places } = stillOf("legality")?.wide ?? {}, { x, y, z } = places ?? {};
-  if (!M || !x || !y || !z || p.quiet) return undefined;
-  const { top: [a, b], front } = mast(p, AT_FIRST.act, [x, y, z], (v) => {
-    const [across, up, , deep] = [0, 1, 2, 3].map((k) => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2] + M[k + 12]);
-    return [across / deep / 2, -up / deep / 2];
-  });
-  return front && a * 1440 < 304 && b * 810 < 334 ? { "--x": a.toFixed(4), "--y": b.toFixed(4), "--c": STATUS[answer(p, AT_FIRST.act)].color, opacity: front * (p.id === AT_FIRST.sel ? 1 : 0.82) } as React.CSSProperties : undefined;
-});
+/** Which names can stand there without lying over one another. The one that counts more keeps its place, and then the
+    one that comes first in the list. A letter is about 7 px wide, and a line 17 high. */
+const apart = (names: { p: Row; rank: number; x: number; y: number }[]): Set<Row> => {
+  const put: typeof names = [], end = (n: typeof names[number]) => n.x + 16 + 7 * n.p.name.length;
+  for (const a of names.sort((a, b) => b.rank - a.rank)) if (!put.some((b) => Math.abs(a.y - b.y) < 17 && a.x < end(b) && b.x < end(a))) put.push(a);
+  return new Set(put.map((n) => n.p));
+};
 
-/** How far from a mast a finger may be and still mean it, in px, and how much a name under it counts. */
-const REACH = 34, NAME = 12;
+/** The names on the still, so that they are there without a script, too: how far from the middle of the picture, in
+    its own width and height. Those that the card and the buttons leave clear on a stage of 1,440 by 810 px, and that
+    lie clear of one another on one of 1,280 by 720. */
+const AT_REST = new Map<Row, React.CSSProperties>();
+{
+  const { M, places } = stillOf("legality")?.wide ?? {}, { x, y, z } = places ?? {};
+  const names = !M || !x || !y || !z ? [] : PLACES.map((p) => {
+    const { top, front } = mast(p, AT_FIRST.act, [x, y, z], (v) => {
+      const [across, up, , deep] = [0, 1, 2, 3].map((k) => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2] + M[k + 12]);
+      return [across / deep / 2, -up / deep / 2];
+    });
+    return { p, front, top };
+  }).filter(({ p, front, top }) => front && !p.quiet && top[0] * 1440 < 304 && top[1] * 810 < 334);
+  const free = apart(names.map(({ p, front, top }) => ({ p, rank: p.id === AT_FIRST.sel ? 2 : front, x: top[0] * 1280, y: top[1] * 720 })));
+  for (const { p, front, top } of names) if (free.has(p)) AT_REST.set(p, { "--x": top[0].toFixed(4), "--y": top[1].toFixed(4), "--c": STATUS[answer(p, AT_FIRST.act)].color, opacity: front * (p.id === AT_FIRST.sel ? 1 : 0.82) } as React.CSSProperties);
+}
+
+/** How near to a mast a pointer has to be, in px: on land, and at sea or beside the globe. */
+const CLOSE = 7, SEA = 20;
+
+/** The point of the globe under a pointer, on a globe of size 1 and by its own ways; null beside it. The camera looks
+    straight along Z, so at one depth the picture is flat, and two depths give the line on which the pointer is. */
+const under = (x: number, y: number, v: View, place: Place): V3 | null => {
+  const at = (z: number) => { const [a, b] = v.project([0, 0, z])!, [c, d] = v.project([100, 100, z])!; return [(100 * (x - a)) / (c - a), (100 * (y - b)) / (d - b)]; };
+  const [u, w] = at(0), [p, q] = at(300), across = p - u, up = q - w;
+  const A = across * across + up * up + 9e4, B = u * across + w * up, D = B * B - A * (u * u + w * w - 9e4), k = (Math.sqrt(D) - B) / A;
+  return D < 0 ? null : (["x", "y", "z"].map((n) => { const e = place(n)!; return ((u + k * across) * e[0] + (w + k * up) * e[1] + k * 300 * e[2]) / 300; }) as V3);
+};
 
 const Mark = ({ of }: { of: Answer }) => <i className={"st s" + of} style={{ "--c": STATUS[of].color } as React.CSSProperties} aria-hidden="true" />;
 
@@ -55,9 +78,11 @@ const sums = (act: number) => ANSWERS.map((k) => [k, count(act, k)] as const).fi
 
 export default function Legality() {
   const [act, setAct] = React.useState<number>(AT_FIRST.act), [sel, setSel] = React.useState<number>(AT_FIRST.sel);
-  const [hot, setHot] = React.useState<number | null>(null), [still, setStill] = React.useState(false), [said, say] = React.useState("");
+  const [hot, setHot] = React.useState<number | null>(null), [said, say] = React.useState("");
+  // the static page has no script, and its picture stands still: it says so, and offers nothing that would not work
+  const [ready, setReady] = React.useState(false), [still, setStill] = React.useState(true);
   const top = React.useRef<HTMLDivElement>(null), card = React.useRef<HTMLDivElement>(null), names = React.useRef<HTMLDivElement>(null);
-  const shown = React.useRef<[View, Place] | null>(null), spots = React.useRef<Spot[]>([]);
+  const shown = React.useRef<[View, Place] | null>(null), spots = React.useRef<Spot[]>([]), owner = React.useRef<typeof whose | null>(null);
   const dial = useStage(), row = PLACES.find((p) => p.id === sel)!;
 
   const ask = (a: number) => {
@@ -70,8 +95,8 @@ export default function Legality() {
     say(`${p.name}. ${ACTS.map((a, i) => `${a}: ${STATUS[answer(p, i)].word}`).join(". ")}. ${p.words}`);
   };
 
-  /** Each name at its place on the globe. One that is at the back is not there, and none runs under the card or into the buttons.
-      A picture that stands still shows one thing to do, whatever is asked, and its names belong to it. */
+  /** Each name at its place on the globe. One that is at the back is not there, and none runs under the card, into the buttons
+      or over another. A picture that stands still shows one thing to do, whatever is asked, and its names belong to it. */
   const hang = () => {
     const now = shown.current, el = names.current, lid = card.current;
     if (!now || !el || !lid) return;
@@ -80,38 +105,45 @@ export default function Legality() {
     el.toggleAttribute("data-hung", true);
     const from = lid.offsetLeft - 112, above = lid.offsetTop - 14, below = above + lid.offsetHeight + 28;
     const stage = lid.closest(".stage")!, o = stage.getBoundingClientRect(), seg = stage.querySelector(".seg")!.getBoundingClientRect();
-    spots.current = PLACES.map((p, i) => {
-      const spot = mast(p, drawn, [X, Y, Z], v.project), { top: tip, front } = spot;
-      const name = el.children[i] as HTMLElement, on = p.id === sel || p.id === hot, under = tip[1] > seg.top - o.top + (tip[0] > seg.right - o.left ? 2 : -10) || (tip[0] > from && tip[1] > above && tip[1] < below);
-      const seen = under || (p.quiet && !on) ? 0 : front * (on ? 1 : 0.82);
+    const on = (p: Row) => p.id === sel || p.id === hot;
+    spots.current = PLACES.map((p) => mast(p, drawn, [X, Y, Z], v.project));
+    const free = apart(PLACES.map((p, i) => { const { top: [x, y], front } = spots.current[i]; return { p, rank: p.id === hot ? 3 : p.id === sel ? 2 : front, front, x, y }; }).filter(({ p, front, x, y }) =>
+      front && (!p.quiet || on(p)) && y <= seg.top - o.top + (x > seg.right - o.left ? 2 : -10) && !(x > from && y > above && y < below)));
+    PLACES.forEach((p, i) => {
+      const name = el.children[i] as HTMLElement, { top: [x, y], front } = spots.current[i], seen = free.has(p) ? front * (on(p) ? 1 : 0.82) : 0;
       name.style.opacity = String(seen);
       name.hidden = !seen;
-      name.style.transform = `translate(${(tip[0] + 7).toFixed(1)}px,${tip[1].toFixed(1)}px)`;
+      name.style.transform = `translate(${(x + 7).toFixed(1)}px,${y.toFixed(1)}px)`;
       name.style.setProperty("--c", STATUS[answer(p, drawn)].color);
-      return spot;
     });
   };
   React.useEffect(hang, [act, sel, hot]);
   // the static page marks what is chosen at first with an attribute, which React leaves out when it makes the page by itself
-  React.useEffect(() => card.current!.querySelector(`option[value="${AT_FIRST.sel}"]`)!.setAttribute("selected", ""), []);
+  React.useEffect(() => { card.current!.querySelector(`option[value="${AT_FIRST.sel}"]`)!.setAttribute("selected", ""); setReady(true); }, []);
   const onFrame = (v: View, place: Place) => {
     shown.current = [v, place];
     if (v.moving === still) setStill(!v.moving);
     hang();
   };
 
-  /** Which place somebody points at: the nearest mast, or the name that is under the pointer. */
+  /** Which place somebody points at: the name under the pointer, or else whose land it is. Land without a row is nobody's,
+      and never its neighbour's. At sea it is the nearest mast. On land a mast counts only where it stands on land that is not
+      its own, as that of New York State does, because there is no other way to it. */
   const near = (e: React.MouseEvent): number | null => {
-    const at = e.target as Element, live = top.current!.querySelector(".live")!;
-    if (!at.closest(".live, .gtag")) return null;
-    const o = live.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top, name = at.closest<HTMLElement>(".gtag")?.dataset.place;
-    let id = name ? Number(name) : null, best = name ? NAME : REACH;
-    for (const s of spots.current) {
+    const at = e.target as Element, name = at.closest<HTMLElement>(".gtag"), now = shown.current, whose = owner.current;
+    if (name && Number(name.style.opacity) > 0.25) return Number(name.dataset.place);
+    if (!now || !whose || !(name || at.closest(".live"))) return null;
+    const o = top.current!.querySelector(".live")!.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
+    const spot = under(x, y, ...now), land = spot && whose(spot);
+    let id = land || null, best = land === null ? SEA : CLOSE;
+    spots.current.forEach((s, i) => {
       const dx = s.top[0] - s.foot[0], dy = s.top[1] - s.foot[1];
       const f = Math.min(1, Math.max(0, ((x - s.foot[0]) * dx + (y - s.foot[1]) * dy) / (dx * dx + dy * dy || 1)));
       const far = Math.hypot(x - s.foot[0] - f * dx, y - s.foot[1] - f * dy);
-      if (s.front && far < best) { best = far; id = s.id; }
-    }
+      if (!s.front || far >= best) return;
+      const ground = land === null ? null : whose(sphere(PLACES[i].lon, PLACES[i].lat));
+      if (land === null || (ground !== null && ground !== s.id)) { best = far; id = s.id; }
+    });
     return id;
   };
   const point = (e: React.PointerEvent) => { if (e.pointerType === "mouse") setHot(near(e)); };
@@ -125,18 +157,18 @@ export default function Legality() {
   return (
     <>
       <div ref={top} onPointerMove={point} onPointerLeave={() => setHot(null)} onClick={press} data-hot={hot ?? undefined}>
-        <Stage id="legality" scene={() => import("./scene")} onFrame={onFrame}>
+        <Stage id="legality" scene={() => import("./scene").then((m) => { owner.current = m.whose; return m; })} onFrame={onFrame}>
           <div className="crumb" />
           <h1 id="page-title" className="t">Where the light <em>is on.</em></h1>
           <p className="lede">Hardly anyone forbids you to own it. What they close is the shop.</p>
           <div className="lsum">{sums(act).map(([k, n]) => <span key={k}><Mark of={k} />{n} {STATUS[k].many}</span>)}</div>
           <div ref={names} className="names" aria-hidden="true">
-            {PLACES.map((p, i) => <span key={p.id} className="gtag" data-place={p.id} hidden={!AT_REST[i]} style={AT_REST[i]}>{p.name}</span>)}
+            {PLACES.map((p) => <span key={p.id} className="gtag" data-place={p.id} hidden={!AT_REST.has(p)} style={AT_REST.get(p)}>{p.name}</span>)}
           </div>
           <div ref={card} className="pin lcard" data-row={sel}>
             <label className="m">
               <span className="sr-only">Place</span>
-              <select value={sel} onChange={(e) => pick(Number(e.currentTarget.value))}>
+              <select value={sel} disabled={!ready} onChange={(e) => pick(Number(e.currentTarget.value))}>
                 {PLACES.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
@@ -149,7 +181,7 @@ export default function Legality() {
             <div className="seg" role="group" aria-label="What you want to do">
               {ACTS.map((a, i) => <button key={a} type="button" aria-pressed={i === act} onClick={() => ask(i)}>{a}</button>)}
             </div>
-            <span className="mut note">{still && act !== AT_FIRST.act ? `The picture stands still and shows “${ACTS[AT_FIRST.act]}”` : "The moving lights are payments. They know no border"}</span>
+            <span className="mut note">{!still ? "The moving lights are payments. They know no border" : act === AT_FIRST.act && sel === AT_FIRST.sel ? "The arcs of light are payments. They know no border" : `The picture stands still. It shows Europe and “${ACTS[AT_FIRST.act]}”`}</span>
           </div>
         </Stage>
       </div>
@@ -158,7 +190,7 @@ export default function Legality() {
         <section className="b" aria-labelledby="l-places">
           <div className="sh"><div>
             <h2 className="t" id="l-places">Thirty-one places, <em>five things to do</em></h2>
-            <p>Pick a row and the globe turns to it. This is no legal advice, and rules change. Every row was checked {CHECKED}.</p>
+            <p>This is no legal advice, and rules change. Every row was checked {CHECKED}.{ready ? ` Pick a row and the ${still ? "card shows it" : "globe turns to it"}.` : null}</p>
           </div></div>
           <div className="tw" data-wide="">
             <table className="ltab">

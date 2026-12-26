@@ -16,7 +16,7 @@ export const ANSWERS: readonly Answer[] = ["L", "R", "U", "X"];
 
 /** Its word, how it is said of many places, its colour, its number in the shader, how high its name stands over the globe, and what it means. */
 export const STATUS: Record<Answer, { word: string; many: string; color: string; n: number; high: number; means: string }> = {
-  L: { word: "Allowed", many: "allowed", color: "#5BE39A", n: 0, high: 70, means: "We found no rule against it. It is treated like any other digital money." },
+  L: { word: "Allowed", many: "allowed", color: "#5BE39A", n: 0, high: 70, means: "We found no rule against it. That is not the same as a rule that allows it." },
   R: { word: "Allowed, but hard", many: "allowed, but hard", color: "#FFC46B", n: 1, high: 40, means: "Not forbidden, but a licence, a report or a bank stands in the way, so few offer it." },
   U: { word: "No clear rule", many: "with no clear rule", color: "#B9B3C9", n: 3, high: 16, means: "The law does not say it clearly, or nobody applies what it says." },
   X: { word: "Forbidden", many: "forbidden", color: "#FF6B7F", n: 2, high: 16, means: "The law or the regulator says no." },
@@ -101,17 +101,20 @@ export const PLACES: readonly Row[] = [
       { what: "CoinCodex on CoinSpot dropping it", day: "2020-08-31", url: "https://coincodex.com/article/9325/australian-exchanges-are-delisting-privacy-coins-as-they-succumb-to-regulatory-pressure/" },
     ] },
   { id: 10, name: "Russia", lon: 95, lat: 61, answers: "LRLRX", checked: "2026-12-26",
-    words: "Paying with crypto inside the country is forbidden since 2021. Companies that mine have to register since November 2024.",
+    words: "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 every trade has to go through such a dealer.",
     rules: [
+      { what: "Bank of Russia, what may be sold", day: "2026-11-17", url: "https://www.cbr.ru/eng/press/event/?id=32966" },
+      { what: "Bank of Russia, trades between two people", day: "2027-07-01", url: "https://www.cbr.ru/Reception/TopicalMessage/Page/11929" },
       { what: "Law 259-FZ, paying", day: "2021-01-01", url: "https://cryptoslate.com/crypto-laws/russia-federal-law-259-fz-digital-financial-assets-currency/" },
       { what: "Mining", day: "2024-11-01", url: "https://interfax.com/newsroom/top-stories/104968/" },
     ] },
   { id: 11, name: "China", lon: 104, lat: 35, answers: "UXXXX", checked: "2026-12-26",
-    words: "All business with crypto is forbidden since September 2021, and so is mining.",
+    words: "All business with crypto is forbidden since September 2021, and so is mining. A notice of February 2026 says so again.",
     rules: [
-      { what: "Ten authorities together", day: "2021-09-24", url: "https://english.www.gov.cn/statecouncil/ministries/202109/24/content_WS614dc30bc6d0df57f98e0c84.html" },
+      { what: "Eight authorities, the notice in force", day: "2026-02-06", url: "https://www.pbc.gov.cn/tiaofasi/144941/3581332/2026020619591971323/index.html" },
+      { what: "Ten authorities, the one before it", day: "2021-09-24", url: "https://english.www.gov.cn/statecouncil/ministries/202109/24/content_WS614dc30bc6d0df57f98e0c84.html" },
     ] },
-  { id: 12, name: "Dubai", lon: 55, lat: 25, answers: "LXXLX", checked: "2026-12-26",
+  { id: 12, name: "Dubai", lon: 55, lat: 25, answers: "LXXUX", checked: "2026-12-26",
     words: "Forbidden to licensed companies since 2023. Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved.",
     rules: [
       { what: "Cointelegraph on licensed companies", day: "2023-02-07", url: "https://cointelegraph.com/news/dubai-difc-dfsa-crypto-token-suitability-rule-change" },
@@ -162,7 +165,7 @@ export const PLACES: readonly Row[] = [
       { what: "CMS on licences", day: "2022-10-19", url: "https://cms.law/en/int/expert-guides/cms-expert-guide-to-crypto-regulation/south-africa" },
       { what: "Reserve Bank, draft manual", day: "2026-08-03", url: "https://www.resbank.co.za/content/dam/sarb/publications/media-releases/2026/draft-crypto-manual.pdf" },
     ] },
-  { id: 31, name: "Abu Dhabi", lon: 53, lat: 23, answers: "LXXLX", checked: "2026-12-26", quiet: true,
+  { id: 31, name: "Abu Dhabi", lon: 53, lat: 23, answers: "LXXUX", checked: "2026-12-26", quiet: true,
     words: "Companies in the financial centre may not use coins that hide their users. Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved.",
     rules: [
       { what: "ADGM, the regulator’s rules", day: "2025-06-10", url: "https://www.adgm.com/media/announcements/adgm-fsra-implements-amendments-to-its-digital-asset-regulatory-framework" },

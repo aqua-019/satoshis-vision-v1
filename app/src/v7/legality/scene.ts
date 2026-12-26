@@ -31,6 +31,22 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
 /** The number of a place in its slot of `a`, after the two of the turning globe. */
 const slot = (id: number) => 16 + id;
 
+/** The point with the number i of n that lie at even distances on a globe of size 1. */
+const at = (i: number, n: number): V3 => { const y = 1 - ((i + 0.5) / n) * 2, q = Math.sqrt(1 - y * y), a = i * GA; return [Math.sin(a) * q, y, Math.cos(a) * q]; };
+
+/** How far from its last light a coast goes on, on a globe of size 1. The lights lie 0.0127 apart. */
+const SHORE = 0.016;
+/** Whose land lies at a point of the globe: the number of a place, 0 where the land has no row of its own, null at sea. */
+export const whose = ([x, y, z]: V3): number | null => {
+  const land = regions(), n = land.length, from = ((1 - y - SHORE) / 2) * n;
+  let id: number | null = null, best = SHORE;
+  for (let i = Math.max(0, from | 0); i < Math.min(n, from + SHORE * n); i++) if (land[i]) {
+    const p = at(i, n), far = Math.hypot(p[0] - x, p[1] - y, p[2] - z);
+    if (far < best) { best = far; id = land[i] - 1; }
+  }
+  return id;
+};
+
 export default (): Scene => {
   /** The turn of the globe: to the east, and up. */
   let lon = 0, lat = 0, last = -1;
@@ -47,7 +63,6 @@ export default (): Scene => {
     glsl,
     *build(G: Geo) {
       const r = rng(21), land = regions();
-      const at = (i: number, n: number): V3 => { const y = 1 - ((i + 0.5) / n) * 2, q = Math.sqrt(1 - y * y), a = i * GA; return [Math.sin(a) * q, y, Math.cos(a) * q]; };
       yield;
       land.forEach((k, i) => { if (k) G.pt(0, 0, 0, [1, 1, 1], 2.35, 0, r(), k - 1, ...at(i, land.length)); });
       yield;
@@ -87,12 +102,16 @@ export default (): Scene => {
   };
 };
 
+/** Whose land each light is. It is read once, and the picture and `whose` both use it. */
+let read: Uint8Array | undefined;
+const regions = (): Uint8Array => (read ??= unfold());
+
 /**
  * Whose land each point of the globe is, in the order of the points: 0 is water, 1 is land without a row
  * of its own, and from 2 on it is the number of a place and one more. globe.make.mjs says how it is written.
  */
-function regions(): Uint8Array {
-  const n = CUT.points, land = new Uint8Array(n), order = new Float64Array(n), [whose, ...lists] = GLOBE.split("~");
+function unfold(): Uint8Array {
+  const n = CUT.points, land = new Uint8Array(n), order = new Float64Array(n), [owners, ...lists] = GLOBE.split("~");
   // band, then from west to east, then the number of the point, all in one number
   for (let i = 0; i < n; i++) {
     const y = 1 - ((i + 0.5) / n) * 2, h = 1 - Math.abs(y), b = Math.floor((((Math.sqrt(h) * (12 + h)) / 13) * CUT.bands) / 2);
@@ -104,11 +123,11 @@ function regions(): Uint8Array {
     const next = () => s.charCodeAt(i++) - 35;
     return () => { const c = next(); return c < 85 ? c : next() * 85 + next(); };
   });
-  let at = 0, band = 0;
-  for (const c of whose) {
-    if (c === " ") { band++; while (order[at] < band * 2 ** 45) at++; continue; }
-    at += water();
-    for (let k = long(); k; k--) land[order[at++] % 2 ** 17] = c.charCodeAt(0) - 47;
+  let here = 0, band = 0;
+  for (const c of owners) {
+    if (c === " ") { band++; while (order[here] < band * 2 ** 45) here++; continue; }
+    here += water();
+    for (let k = long(); k; k--) land[order[here++] % 2 ** 17] = c.charCodeAt(0) - 47;
   }
   return land;
 }

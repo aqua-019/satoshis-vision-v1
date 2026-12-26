@@ -4,9 +4,9 @@
 // what facts.ts says, what the page shows, and what the picture shows when somebody points at it. Every row and
 // every door has to name who says so and since when, and the page has to say on which day somebody looked.
 //
-//   §1  the facts themselves, and the globe that is drawn from them
+//   §1  the facts themselves, the globe that is drawn from them, and whose land lies under a city
 //   §2  the page without a script, at 390 and at 1,440 px
-//   §3  a place picked in the picture and in the list: both show the same row
+//   §3  a place picked in the picture and in the list: both show the same row, and a city never its neighbour's
 //   §4  the five things to do: the sums are those of the list, and what changes is read out
 //   §5  the keyboard alone · §6 reduced motion · §7 touch alone, on a phone · §8 no feed has a say
 //
@@ -43,7 +43,9 @@ const day = (iso) => [iso.length > 7 && Number(iso.slice(8)), iso.length > 4 && 
 const wrong = (list, name, ok) => list.filter((x, i) => !ok(x, i)).map(name).join(' · ');
 /** What the page has to show of a rule and of a row. */
 const rule = (r) => [r.what, r.url, r.day, day(r.day)];
-const row = (p) => ({ id: String(p.id), name: p.name, answers: ACTS.map((_, i) => STATUS[answer(p, i)].word), words: p.words, rules: p.rules.map(rule), checked: [p.checked, day(p.checked)] });
+/** An answer as somebody sees it: its word, its shape and its colour. */
+const mark = (k) => [STATUS[k].word, `st s${k}`, STATUS[k].color];
+const row = (p) => ({ id: String(p.id), name: p.name, answers: ACTS.map((_, i) => mark(answer(p, i))), words: p.words, rules: p.rules.map(rule), checked: [p.checked, day(p.checked)] });
 
 /* ── §1 ────────────────────────────────────────────────────────────────── */
 R.group('§1 · the facts, and the globe that is drawn from them');
@@ -61,7 +63,7 @@ R.ok(!unseen, 'each row says on which day somebody read its sources, and no such
 const later = (await load('facts.ts', (s) => s.replace(/checked: "2026-12-26"/, 'checked: "2027-02-03"'))).CHECKED;
 R.ok(later === `between ${day(PLACES.map((p) => p.checked).sort()[0])} and 3 February 2027`, `a row that was read again on another day changes the sentence over the list, which says “${later}” then`);
 
-const { default: scene } = await load('scene.ts'), globe = scene();
+const { default: scene, whose } = await load('scene.ts'), globe = scene();
 {
   const raw = JSON.parse(readFileSync(file('../docs/v7-mockups/pages/src/monero/globe.json'), 'utf8'));
   const approved = Buffer.from(typeof raw === 'string' ? raw : Object.values(raw)[0], 'base64'), drawn = Buffer.alloc(approved.length);
@@ -79,43 +81,75 @@ const { default: scene } = await load('scene.ts'), globe = scene();
   R.ok(!dark.length, 'the globe gives each place the light of its answer, for all 155, and lights up the one that is picked', [...new Set(dark)].slice(0, 6).join(' · '));
 }
 
+/** Cities, how far east and north they lie, and in whose row somebody looks for them. '' is land without a row of its own, '~' the sea. */
+const CITIES = [
+  ['New York', -74, 40.7, 'United States'], ['Los Angeles', -118.2, 34.1, 'United States'], ['Vancouver', -123.1, 49.3, 'Canada'], ['Berlin', 13.4, 52.5, 'Germany'], ['London', -0.1, 51.5, 'United Kingdom'],
+  ['Zurich', 8.5, 47.4, 'Switzerland'], ['Paris', 2.35, 48.9, 'European Union'], ['Dublin', -6.3, 53.3, 'European Union'], ['Madrid', -3.7, 40.4, 'European Union'], ['Amsterdam', 4.9, 52.4, 'European Union'],
+  ['Brussels', 4.35, 50.85, 'European Union'], ['Rome', 12.5, 41.9, 'European Union'], ['Athens', 23.7, 38, 'European Union'], ['Warsaw', 21, 52.2, 'European Union'], ['Stockholm', 18.1, 59.3, 'European Union'],
+  ['Tokyo', 139.7, 35.7, 'Japan'], ['Seoul', 127, 37.6, 'South Korea'], ['Sydney', 151.2, -33.9, 'Australia'], ['Moscow', 37.6, 55.8, 'Russia'], ['Beijing', 116.4, 39.9, 'China'],
+  ['Dubai', 55.3, 25.2, 'Dubai'], ['Abu Dhabi', 54.4, 24.45, 'Abu Dhabi'], ['Delhi', 77.2, 28.6, 'India'], ['Singapore', 103.8, 1.35, 'Singapore'], ['Jakarta', 106.8, -6.2, 'Indonesia'],
+  ['Ankara', 32.9, 39.9, 'Turkey'], ['Brasília', -47.9, -15.8, 'Brazil'], ['Mexico City', -99.1, 19.4, 'Mexico'], ['Buenos Aires', -58.4, -34.6, 'Argentina'], ['Pretoria', 28.2, -25.75, 'South Africa'],
+  ['Manila', 121, 14.6, 'Philippines'], ['Bangkok', 100.5, 13.8, 'Thailand'], ['Astana', 71.4, 51.1, 'Kazakhstan'], ['Hong Kong', 114.2, 22.3, 'Hong Kong'], ['Taipei', 121.6, 25, 'Taiwan'],
+  ['Hanoi', 105.8, 21, 'Vietnam'], ['Abuja', 7.5, 9.1, 'Nigeria'], ['Kyiv', 30.5, 50.45, 'Ukraine'], ['Algiers', 3.1, 36.75, 'Algeria'],
+  ['Oslo', 10.75, 59.9, ''], ['Cairo', 31.2, 30, ''], ['Minsk', 27.6, 53.9, ''], ['Belgrade', 20.5, 44.8, ''], ['Riyadh', 46.7, 24.7, ''], ['Tunis', 10.2, 36.8, ''], ['Accra', -0.2, 5.6, ''], ['Nairobi', 36.8, -1.3, ''],
+  ['Tehran', 51.4, 35.7, ''], ['Lima', -77, -12, ''], ['Auckland', 174.8, -36.9, ''], ['the middle of the Atlantic', -30, 30, '~'], ['the middle of the Pacific', -150, 0, '~'],
+];
+{
+  const says = ([, lon, lat]) => { const id = whose(sphere(lon, lat)); return id === null ? '~' : id ? PLACES.find((p) => p.id === id).name : ''; };
+  const astray = wrong(CITIES, (c) => `${c[0]}: ${says(c) || 'nobody'}`, (c) => says(c) === c[3]);
+  // New York State is the one that the approved globe has no light for
+  R.ok(!astray && new Set(CITIES.map((c) => c[3])).size === 32, `of ${CITIES.length} cities each lies on the land of its own row, those of 9 other countries on nobody's, and the open sea is nobody's either`, astray);
+}
+
 /* ── the page ──────────────────────────────────────────────────────────── */
 
 /** All that the page says, as somebody reads it. */
 const READ = () => {
   const text = (e) => e?.textContent.trim() ?? '', time = (e) => [e?.getAttribute('datetime'), text(e)];
+  const mark = (e) => { const i = e.querySelector('i.st'); return [text(e), i?.className, i?.style.getPropertyValue('--c')]; };
   const rules = (e) => [...e.querySelectorAll('.src a')].map((a) => [text(a).replace(/\s↗$/, ''), a.getAttribute('href'), ...time(a.parentElement.querySelector('time'))]);
   const card = document.querySelector('.lcard'), pick = card.querySelector('select');
   return {
-    card: { id: card.dataset.row, name: text(pick.selectedOptions[0]), answers: [...card.querySelectorAll('li span:last-child')].map(text), words: text(card.querySelector('p:not(.src)')), rules: rules(card), checked: time(card.querySelector('[data-checked] time')) },
+    card: { id: card.dataset.row, name: text(pick.selectedOptions[0]), answers: [...card.querySelectorAll('li span:last-child')].map(mark), words: text(card.querySelector('p:not(.src)')), rules: rules(card), checked: time(card.querySelector('[data-checked] time')) },
     marked: [...card.querySelectorAll('li')].findIndex((e) => e.matches('.on')),
     pressed: [...document.querySelectorAll('.seg button')].map((e) => e.getAttribute('aria-pressed') === 'true'),
+    heads: ['.lcard li span:first-child', '.seg button', '.ltab thead th:not(:first-child, :last-child)'].map((all) => [...document.querySelectorAll(all)].map(text)),
     sums: [...document.querySelectorAll('.lsum span')].map(text),
     said: text(document.querySelector('[data-v7-page] [role="status"]')),
     rows: [...document.querySelectorAll('.ltab tbody tr')].map((tr) => ({
-      id: tr.dataset.row, name: text(tr.querySelector('th')), answers: [...tr.querySelectorAll('td .sr-only')].map(text), words: tr.lastElementChild.firstChild.data, rules: rules(tr), checked: time(tr.querySelector('[data-checked] time')),
+      id: tr.dataset.row, name: text(tr.querySelector('th')), answers: [...tr.querySelectorAll('td:not(:last-child)')].map(mark), words: tr.lastElementChild.firstChild.data, rules: rules(tr), checked: time(tr.querySelector('[data-checked] time')),
     })),
     on: [...document.querySelectorAll('.ltab tr.on')].map((tr) => tr.dataset.row + tr.querySelector('button').getAttribute('aria-pressed')),
-    doors: [...document.querySelectorAll('.ltl li')].map((li) => [...time(li.querySelector('time')), text(li.querySelector('b')), text(li.querySelector('p')), text(li.querySelector('a')).replace(/\s↗$/, ''), li.querySelector('a')?.getAttribute('href')]),
+    key: [...document.querySelectorAll('.lkey li')].map((li) => [text(li.querySelector('b')), ...mark(li).slice(1), text(li.querySelector('p'))]),
+    doors: [...document.querySelectorAll('.ltl li')].map((li) => [...time(li.querySelector('time')), text(li.querySelector('b')), text(li.querySelector('p')), text(li.querySelector('a')).replace(/\s↗$/, ''), li.querySelector('a')?.getAttribute('href'), li.matches('.nx')]),
     note: text(document.querySelector('.dock .note')),
     names: [...document.querySelectorAll('.gtag')].map((e) => e.style.getPropertyValue('--c')),
     over: text(document.querySelector('#l-places')?.parentElement),
     all: document.querySelector('[data-v7-page]').innerText,
   };
 };
+/** The names that lie over one another on the globe. */
+const CROWD = () => {
+  const names = [...document.querySelectorAll('.gtag:not([hidden])')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  return names.flatMap(([a, r], i) => names.slice(i + 1).filter(([, q]) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1).map(([b]) => `${a} and ${b}`));
+};
 const read = (page) => page.evaluate(READ);
 const { browser } = await launchChromium({ gl: true });
-const open = async (width, how = {}, answers = { status: 503, body: '' }) => {
+/** The page, and with `one` its scene draws a single picture and stands still, so that a point of it stays where it is. */
+const open = async (width, { one, ...how } = {}, answers = { status: 503, body: '' }) => {
   const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, hasTouch: width < 700, isMobile: width < 700, ...how });
   await ctx.route('**/api/**', (r) => r.fulfill(answers));
+  if (one) await ctx.addInitScript(() => { window.__still = { pr: 1 }; });
   const page = await ctx.newPage();
   page.asked = [];
   page.on('request', (r) => { if (r.url().includes('/api/')) page.asked.push(r); });
   await page.goto(AT, { waitUntil: 'load' });
   return page;
 };
-/** The page is on its feet: it answers, and the picture moves. */
+/** The page is on its feet: it answers, and the scene is on the canvas. */
 const awake = (page) => page.waitForSelector('.live canvas.on', { timeout: 60000 });
+/** The same for a page whose picture stands still: its list can be used, and its still has come. */
+const up = (page) => page.waitForFunction(() => !document.querySelector('.lcard select').disabled && document.querySelector('.stage img')?.naturalWidth > 0);
 const place = (page, p) => page.locator('.lcard select').selectOption(String(p.id));
 /** The colours of the names on the globe, for one thing to do. */
 const tints = (act) => PLACES.map((p) => STATUS[answer(p, act)].color);
@@ -129,14 +163,21 @@ for (const width of [390, 1440]) {
   const page = await open(width, { javaScriptEnabled: false }), now = await read(page);
   const off = wrong(PLACES, (p) => p.name, (p, i) => same(now.rows[i], row(p)));
   R.ok(now.rows.length === 31 && !off, `at ${width} px the list has all 31 rows word for word, each with who says so, since when, and when somebody looked`, off || `${now.rows.length} rows`);
-  const shut = wrong(DOORS, (d) => `${d.who} ${d.day}`, (d, i) => same(now.doors[i], [d.day, day(d.day), d.who, d.what, d.by, d.url]));
-  R.ok(now.doors.length === 11 && !shut, `at ${width} px all eleven doors stand there with their day, what happened and who says so`, shut || `${now.doors.length} doors`);
+  const shut = wrong(DOORS, (d) => `${d.who} ${d.day}`, (d, i) => same(now.doors[i], [d.day, day(d.day), d.who, d.what, d.by, d.url, d.day > PLACES[0].checked]));
+  R.ok(now.doors.length === 11 && !shut, `at ${width} px all eleven doors stand there with their day, what happened and who says so, and the one that is still open looks different`, shut || `${now.doors.length} doors`);
   const advice = await page.evaluate(() => [...document.querySelectorAll('[data-v7-page] p')].filter((e) => /This is no legal advice/.test(e.textContent) && e.checkVisibility() && e.getBoundingClientRect().height > 10).length);
   R.ok(advice === 2, `at ${width} px “This is no legal advice” can be seen in the card and over the list`, `${advice} times`);
   if (width === 1440) {
-    // a source that says nothing is not one that allows, so the word stands nowhere in what the page claims
-    const claims = [...PLACES.map((p) => [p.name, p.words]), ...Object.values(STATUS).map((x) => [x.word, `${x.word} ${x.many} ${x.means}`]), ...DOORS.map((d) => [d.who, d.what])].filter(([, said]) => /legal|lawful/i.test(said)).map(([who]) => who);
-    R.ok(!claims.length, 'no row, no door and no word of the key calls anything “legal”', claims.join(' · '));
+    // a source that says nothing is not one that allows, so the word stands nowhere in what the page says
+    const claims = [...now.all.replaceAll('This is no legal advice', '').matchAll(/.{0,50}(\b(il)?legal|lawful).{0,50}/gi)].map((m) => m[0]);
+    R.ok(!claims.length && now.all.length > 5000, 'beside “This is no legal advice” the word “legal” stands nowhere on the page', claims.join(' · '));
+    R.ok(now.heads.every((h) => same(h, ACTS)), 'the five things to do stand in one order: in the card, on the buttons and over the columns of the list', JSON.stringify(now.heads));
+    R.ok(same(now.key, ['L', 'R', 'X', 'U'].map((k) => [...mark(k), STATUS[k].means])), 'the key shows the mark of each of the four answers, with its word and what it means', JSON.stringify(now.key));
+    // the picture stands still here and nothing answers, so nobody may be told otherwise, or left with one country's answers under another's name
+    const idle = { list: await page.locator('.lcard select').isDisabled(), note: now.note, over: now.over };
+    R.ok(idle.list && now.note && !/\bmov|\bturn|\bpick/i.test(now.note + now.over), 'the list in the card can’t be changed, and no sentence speaks of something that moves or answers', JSON.stringify(idle));
+    const crowd = await page.evaluate(CROWD), named = await page.locator('.gtag:not([hidden])').count();
+    R.ok(named > 3 && !crowd.length, `the ${named} names on the still lie clear of one another`, crowd.join(' · '));
     const leaks = await page.evaluate(() => [...document.querySelectorAll('[data-v7-page] a')].filter((a) => a.target !== '_blank' || !/noopener/.test(a.rel) || !/noreferrer/.test(a.rel)).map((a) => a.href));
     R.ok(!leaks.length, 'no link tells the other side where its visitor came from', leaks.join(' · '));
     // told apart without colour: a word of its own, and a shape of its own
@@ -154,34 +195,82 @@ R.group('§3 · in the picture and in the list');
 
 const far = (a, b) => { const A = sphere(a.lon, a.lat), B = sphere(b.lon, b.lat); return 1 - A[0] * B[0] - A[1] * B[1] - A[2] * B[2]; };
 const nearest = (p, of) => of.filter((q) => q !== p).reduce((a, b) => (far(p, a) <= far(p, b) ? a : b));
-/** Where a place is in the picture as soon as the globe has brought it to the front and nothing lies over it. A name
-    that is kept off the globe does not say that, so its neighbour's is asked. */
-const SPOT = ([id, sign]) => {
-  const tag = (n) => document.querySelector(`.gtag[data-place="${n}"]`), m = new DOMMatrix(tag(id).style.transform), o = document.querySelector('.live').getBoundingClientRect();
+/** Where the top of a place's mast is, as soon as its name stands there and nothing lies over it. */
+const SPOT = (id) => {
+  const tag = document.querySelector(`.gtag[data-place="${id}"]`), m = new DOMMatrix(tag.style.transform), o = document.querySelector('.live').getBoundingClientRect();
   const x = m.e - 7 + o.left, y = m.f + o.top;
-  return tag(sign).style.opacity > 0.8 && document.elementFromPoint(x, y)?.closest('.live, .gtag') ? [x, y] : null;
+  return tag.style.opacity > 0.8 && document.elementFromPoint(x, y)?.closest('.live, .gtag') ? [x, y] : null;
 };
-const asks = (p) => [p.id, (p.quiet ? nearest(p, PLACES.filter((q) => !q.quiet)) : p).id];
-const spot = (page, p) => page.waitForFunction(SPOT, asks(p), { timeout: 20000 }).then((h) => h.jsonValue());
-/** Each place in turn: the globe is sent to its nearest neighbour, and then the place itself is pointed at, in the
-    very picture in which it is found, because the globe turns on meanwhile. */
-const TOUR = async (way, READ, SPOT) => {
-  const frame = () => new Promise(requestAnimationFrame), out = [];
-  for (const [id, sign, next] of way) {
-    document.querySelector(`.ltab tr[data-row="${next}"] button`).click();
-    let at = null;
-    for (const end = performance.now() + 15000; !at && performance.now() < end; at = SPOT([id, sign])) await frame();
-    if (at) document.elementFromPoint(...at).dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: at[0], clientY: at[1] }));
-    await frame();
+const spot = (page, p) => page.waitForFunction(SPOT, p.id, { timeout: 20000 }).then((h) => h.jsonValue());
+/** Each place in turn, as somebody finds it with a mouse. The globe is sent to one close by. When it has come to rest, the
+    mouse goes to the top of its mast, to where its name stands, and from there outwards until the page says that this is
+    it. There it presses, and once more if the globe has moved on meanwhile. On the way no two names may lie over one another,
+    in any picture that is drawn. */
+const TOUR = async (way, READ, CROWD) => {
+  const frame = () => new Promise(requestAnimationFrame), soon = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }), out = [];
+  const round = [[0, 0], [20, 0]];
+  for (let r = 8; r <= 80; r += 8) for (let k = 0; k < (r * 3) / 4; k++) round.push([r * Math.cos((k * 8 * Math.PI) / (3 * r)), r * Math.sin((k * 8 * Math.PI) / (3 * r))]);
+  const mouse = (type, [x, y]) => document.elementFromPoint(x, y)?.closest('.live, .gtag')?.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }));
+  const hot = () => document.querySelector('[data-hot]')?.dataset.hot, on = () => document.querySelector('.lcard').dataset.row;
+  const tag = (n) => document.querySelector(`.gtag[data-place="${n}"]`), top = (n) => { const m = new DOMMatrix(tag(n).style.transform), o = document.querySelector('.live').getBoundingClientRect(); return [m.e - 7 + o.left, m.f + o.top]; };
+  for (const [id, from] of way) {
+    const crowd = new Set();
+    let was = [0, 0], found = false, off = null;
+    for (const end = performance.now() + 15000; !found && performance.now() < end;) {
+      if (on() !== String(from)) document.querySelector(`.ltab tr[data-row="${from}"] button`).click();
+      await frame();
+      CROWD().forEach((c) => crowd.add(c));
+      const now = top(from), rests = tag(from).style.opacity > 0.95 && Math.hypot(now[0] - was[0], now[1] - was[1]) < 3;
+      was = now;
+      if (!rests) continue;
+      const [x, y] = top(id);
+      for (const [dx, dy] of round) {
+        const p = [x + dx, y + dy];
+        if (!mouse('pointermove', p)) continue;
+        await soon();
+        if (hot() !== String(id)) continue;
+        mouse('click', p);
+        await soon();
+        found = on() === String(id);
+        off = Math.hypot(dx, dy);
+        break;
+      }
+    }
     const now = READ();
-    out.push({ card: now.card, on: now.on, said: now.said, rows: now.rows.filter((r) => r.id === String(id)) });
+    out.push({ card: now.card, on: now.on, said: now.said, rows: now.rows.filter((r) => r.id === String(id)), crowd: [...crowd], off });
   }
   return out;
+};
+/** Where the cities are in the one picture that is drawn for a test, those of them that are well in front. */
+const inFront = (page) => page.evaluate((all) => {
+  const { M, places: { x, y, z } } = window.__stills.legality, o = document.querySelector('.live').getBoundingClientRect();
+  return all.map(([s]) => [0, 1, 2].map((k) => 300 * (s[0] * x[k] + s[1] * y[k] + s[2] * z[k]))).map((v, i) => {
+    const [X, Y, , W] = [0, 1, 2, 3].map((k) => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2] + M[k + 12]);
+    return { city: all[i][1], whose: all[i][2], front: v[2] > 120, x: o.left + (X / W / 2 + 0.5) * o.width, y: o.top + (0.5 - Y / W / 2) * o.height };
+  }).filter((c) => c.front);
+}, CITIES.map(([name, lon, lat, of]) => [sphere(lon, lat), name, of]));
+/** Each of these cities is pressed, after a place at the back of the globe, and either its own row shows, or still the one before.
+    A name that lies over a city is what is pressed there. */
+const presses = async (page, press) => {
+  const back = PLACES.find((p) => p.name === 'Argentina'), off = [], met = [];
+  for (const c of await inFront(page)) {
+    await place(page, back);
+    await page.evaluate(() => scrollTo(0, 0));
+    const over = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('.gtag')?.textContent ?? (e?.closest('.live') ? '' : null); }, [c.x, c.y]);
+    if (over === null) continue;
+    await press(c.x, c.y);
+    const now = await read(page), want = PLACES.find((p) => p.name === (over || c.whose)) ?? back;
+    met.push(c.city);
+    if (!shows(now, want)) off.push(`${c.city}: ${now.card.name}`);
+  }
+  return { met, off };
 };
 const EU = PLACES.find((p) => p.id === AT_FIRST.sel), named = (n) => PLACES.find((p) => p.name === n), TURKEY = named('Turkey');
 /** From one to the next that is nearest, so that the globe never has to turn far. */
 const tour = [EU];
 while (tour.length < 31) tour.push(nearest(tour[tour.length - 1], PLACES.filter((p) => !tour.includes(p))));
+/** From where each is looked for: from the one before it, or if that is too far away, from its nearest neighbour. */
+const way = tour.map((p, i) => [p.id, (i && far(p, tour[i - 1]) < 0.3 ? tour[i - 1] : nearest(p, PLACES)).id]);
 {
   const page = await open(1440);
   await awake(page);
@@ -191,18 +280,39 @@ while (tour.length < 31) tour.push(nearest(tour[tour.length - 1], PLACES.filter(
   const [x, y] = await spot(page, TURKEY);
   await page.mouse.click(x + 32, y);
   R.ok(shows(await read(page), TURKEY), 'a click on a name picks its place');
-  const seen = await page.evaluate(`(${TOUR})(${JSON.stringify(tour.map((p) => [...asks(p), nearest(p, PLACES).id]))}, ${READ}, ${SPOT})`);
+  const seen = await page.evaluate(`(${TOUR})(${JSON.stringify(way)}, ${READ}, ${CROWD})`);
   const lost = wrong(tour, (p) => p.name, (p, i) => shows(seen[i], p));
-  R.ok(seen.length === 31 && !lost, 'each of the 31 places can be picked in the picture, and the card and the list show the same row', lost);
+  R.ok(seen.length === 31 && !lost, 'each of the 31 places can be found and picked in the picture, and the card and the list show the same row', lost);
+  // the light of its mast is all that shows such a place, so a click on it may not fall through to the land below
+  const guests = PLACES.filter((p) => ![p.id, null].includes(whose(sphere(p.lon, p.lat)))), through = wrong(guests, (p) => p.name, (p) => seen[tour.indexOf(p)].off === 0);
+  R.ok(guests.length === 2 && !through, `${guests.map((p) => p.name).join(' and ')}, whose masts stand on land that is not their own, are picked at the mast itself`, through);
   const mute = wrong(tour, (p) => p.name, (p, i) => [p.name, p.words, ...ACTS.map((a, k) => `${a}: ${STATUS[answer(p, k)].word}`)].every((s) => seen[i].said.includes(s)));
   R.ok(!mute, 'and each time the place, its five answers and its words are read out', mute);
+  const crowd = [...new Set(seen.flatMap((s) => s.crowd))];
+  R.ok(!crowd.length, 'on the whole way no name lay over another', crowd.slice(0, 6).join(' · '));
+  const after = await read(page);
+  R.ok(/\bmoving\b/.test(after.note) && /the globe turns to it/.test(after.over), 'and the page says that its lights move and its globe turns', `${after.note} · ${after.over}`);
+  await page.context().close();
+}
+{
+  const page = await open(1440, { one: true });
+  await awake(page);
+  const { met, off } = await presses(page, (x, y) => page.mouse.click(x, y));
+  R.ok(met.length > 24 && !off.length, `a click on each of ${met.length} cities picks the row of its own country, and nothing where that has none`, off.join(' · ') || met.join(' · '));
+  const names = await page.evaluate(() => [...document.querySelectorAll('.gtag:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.right - 3, r.top + r.height / 2]; })), past = [];
+  for (const [name, x, y] of names) {
+    await place(page, named('Argentina'));
+    await page.mouse.click(x, y);
+    if (!shows(await read(page), named(name))) past.push(name);
+  }
+  R.ok(names.length > 3 && !past.length, `a click on the last letter of each of the ${names.length} names picks its place`, past.join(' · '));
   await page.context().close();
 }
 
 /* What follows needs no moving picture, so it is asked of the page that stands still, which is also the one for
    everybody who has asked for less motion. */
 const page = await open(1440, { reducedMotion: 'reduce' });
-await page.waitForFunction(() => document.querySelector('.stage img')?.naturalWidth > 0);
+await up(page);
 {
   const lost = [];
   for (const p of [...PLACES].reverse()) {
@@ -224,7 +334,7 @@ R.group('§4 · five things to do');
   const off = [], mute = [];
   for (const act of [0, 2, 3, 4, 1]) {
     await page.locator('.seg button').nth(act).click();
-    const now = await read(page), column = now.rows.map((r) => r.answers[act]);
+    const now = await read(page), column = now.rows.map((r) => r.answers[act][0]);
     const sums = ANSWERS.map((k) => [column.filter((w) => w === STATUS[k].word).length, STATUS[k].many]).filter(([n]) => n).map(([n, many]) => `${n} ${many}`);
     if (!same(now.sums, sums) || now.marked !== act || !same(now.pressed, range(5).map((i) => i === act))) off.push(`${ACTS[act]}: ${now.sums} and not ${sums}`);
     if (![ACTS[act], ...sums, `${TURKEY.name}: ${STATUS[answer(TURKEY, act)].word}`].every((s) => now.said.includes(s))) mute.push(`${ACTS[act]}: “${now.said}”`);
@@ -267,10 +377,10 @@ R.group('§6 · reduced motion');
     await place(page, p);
     const now = await read(page);
     if (!shows(now, p) || now.marked !== i % 5) lost.push(p.name);
-    if (/stands still/.test(now.note) !== (i % 5 !== AT_FIRST.act)) lost.push(`“${now.note}” under “${ACTS[i % 5]}”`);
+    if (!now.note.includes(`stands still. It shows Europe and “${ACTS[AT_FIRST.act]}”`) || /\bmoving|\bturn/.test(now.note + now.over)) lost.push(`“${now.note}” under “${ACTS[i % 5]}”`);
     if (!same(now.names, tints(AT_FIRST.act))) lost.push(`names in the colours of “${ACTS[i % 5]}” on a picture of “${ACTS[AT_FIRST.act]}”`);
   }
-  R.ok(!lost.length && !(await page.locator('.live canvas').count()), 'the picture stands still, all 31 places and all five things to do can still be reached, and the page says so where the picture shows another one', [...new Set(lost)].slice(0, 5).join(' · '));
+  R.ok(!lost.length && !(await page.locator('.live canvas').count()), 'the picture stands still, all 31 places and all five things to do can still be reached, and the page says what the picture shows meanwhile', [...new Set(lost)].slice(0, 5).join(' · '));
 }
 
 /* ── §7 ────────────────────────────────────────────────────────────────── */
@@ -292,6 +402,13 @@ R.group('§7 · touch alone, at 390 px');
   R.ok(!wide.out.length && wide.end <= wide.box + 1, 'nothing runs past the edge of the screen, and the list can be pushed until its last column is there', JSON.stringify(wide));
   await phone.context().close();
 }
+{
+  const phone = await open(390, { one: true });
+  await awake(phone);
+  const { met, off } = await presses(phone, (x, y) => phone.touchscreen.tap(x, y));
+  R.ok(met.length > 24 && !off.length, `a finger on each of ${met.length} cities picks the row of its own country, and nothing where that has none`, off.join(' · ') || met.join(' · '));
+  await phone.context().close();
+}
 
 /* ── §8 ────────────────────────────────────────────────────────────────── */
 R.group('§8 · no feed has a say');
@@ -299,8 +416,8 @@ R.group('§8 · no feed has a say');
   const texts = [], answered = [];
   for (const answers of [{ status: 503, body: '' }, { json: { height: 1, price: 1, checked: '2020-01-01', status: 'ok', data: [1, 2, 3] } }]) {
     const p = await open(1440, { reducedMotion: 'reduce' }, answers);
-    // the names on the globe have come, each feed that was asked has answered, and what came of it is on the page
-    await p.waitForFunction(() => document.querySelector('.stage img')?.naturalWidth > 0 && document.querySelector('.gtag:not([hidden])'));
+    // the page answers, each feed that was asked has answered, and what came of it is on the page
+    await up(p);
     answered.push((await Promise.all(p.asked.map((r) => r.response()))).filter(Boolean).length);
     await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     texts.push((await read(p)).all);
