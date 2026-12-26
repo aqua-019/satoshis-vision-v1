@@ -1,0 +1,65 @@
+@layer frame, page;
+
+@layer page {
+.p-mission { --hue: #7CF2A6; --hue2: #D9FFE6; }
+/* two lines in every face, so that nothing jumps when the site's own letters arrive */
+.p-mission h1.t { margin-top: 22px; width: fit-content; white-space: nowrap; }
+.p-mission h1.t em { display: block; }
+.p-mission .lede { margin-top: 18px; max-width: 25ch; }
+
+.p-mission .dcard { position: absolute; left: 28px; bottom: 26px; width: 270px; padding: 18px 20px; border-radius: 15px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
+.p-mission .dcard b { display: block; font: italic 500 25px/1.12 var(--voice); }
+.p-mission .dcard p { margin-top: 7px; font-size: 15.5px; line-height: 1.45; color: var(--mut); }
+.p-mission .btn { margin-top: 12px; }
+.p-mission .lucky { display: none; position: absolute; left: 0; top: 0; width: calc(2 * var(--r)); aspect-ratio: 1; margin: calc(-1 * var(--r)); border-radius: 50%; pointer-events: none; background: radial-gradient(rgba(255, 210, 94, .34), transparent 70%); box-shadow: 0 0 0 1.5px #FFD25E, 0 0 44px rgba(255, 210, 94, .5); }
+.p-mission .lucky[data-still] { display: block; }
+
+/* the boxes know their height before anything is drawn: so many rows of 39, or of 26 where it is narrow */
+.p-mission .reqs { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 56px; }
+.p-mission .reqs > div { display: flex; flex-direction: column; container-type: inline-size; }
+.p-mission .reqs .m { margin-bottom: 12px; }
+.p-mission .reqs b { margin-left: 8px; font-size: 15px; font-weight: 500; color: var(--tx); }
+.p-mission .dots { position: relative; aspect-ratio: 39 / var(--wide); }
+.p-mission .dots canvas { position: absolute; left: 0; top: 0; }
+@container (max-width: 559px) { .p-mission .dots { aspect-ratio: 26 / var(--narrow); } }
+@media (min-width: 901px) { .p-mission .reqs > div + div .dots { flex: 1; aspect-ratio: auto; } }
+.p-mission .kd { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 15px; color: var(--mut); }
+.p-mission .kd i { display: inline-block; width: 10px; height: 10px; margin-right: 9px; border-radius: 50%; }
+.p-mission .kd .num { margin-left: 4px; font-size: 14px; color: var(--tx); }
+
+.p-mission .say { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr); gap: 24px 64px; align-items: end; margin-bottom: 84px; }
+.p-mission .say p { font: italic 500 clamp(24px, 2.3vw, 34px)/1.22 var(--voice); text-wrap: balance; }
+.p-mission .say p + p { font: 16px/1.55 var(--sans); color: var(--mut); text-wrap: pretty; }
+.p-mission .prom { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 44px; }
+.p-mission .prom b { display: block; font: italic 500 27px/1.1 var(--voice); }
+.p-mission .prom p { margin-top: 8px; font-size: 16px; line-height: 1.48; color: var(--mut); }
+.p-mission .prom .num { display: inline-block; margin-top: 12px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; color: var(--hue); box-shadow: inset 0 0 0 1px var(--line2); }
+
+.p-mission .gens { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.p-mission .gens li { position: relative; padding-right: 26px; }
+.p-mission .gens li::before { content: ""; display: block; height: 1px; margin-bottom: 22px; background: var(--line2); }
+.p-mission .gens li::after { content: ""; position: absolute; left: 0; top: -5px; width: 11px; height: 11px; border-radius: 50%; background: #2C6E46; }
+.p-mission .gens .now7::after { background: var(--hue); box-shadow: 0 0 22px var(--hue); }
+.p-mission .gens b { font: italic 500 74px/.9 var(--voice); color: #4C8F66; }
+.p-mission .gens .now7 b { color: var(--hue); }
+.p-mission .gens p { margin-top: 12px; max-width: 24ch; color: var(--mut); }
+.p-mission .gens .src { display: block; margin-top: 10px; }
+
+.p-mission .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; padding-bottom: 72px; }
+.p-mission .lead { margin-top: 14px; max-width: 46ch; }
+.p-mission .agst { list-style: none; margin: 0; padding: 0; }
+.p-mission .agst li { padding: 18px 0 19px; border-top: 1px solid var(--line); }
+.p-mission .agst li:last-child { border-bottom: 1px solid var(--line); }
+.p-mission .agst b { font: italic 500 27px/1.1 var(--voice); }
+.p-mission .agst p { margin-top: 5px; max-width: 62ch; color: var(--mut); }
+.p-mission .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 22px; margin-top: 20px; font: 500 13px/1.4 var(--mono); color: var(--mut); }
+.p-mission .who [data-operator-link="pending"] { padding-bottom: 2px; border-bottom: 1px dashed var(--line2); }
+
+@media (max-width: 900px) {
+  .p-mission .dcard { position: static; order: 6; width: auto; margin-top: 18px; }
+  .p-mission :is(.reqs, .prom) { grid-template-columns: minmax(0, 1fr); }
+  .p-mission :is(.say, .two2) { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-mission .say { margin-bottom: 64px; }
+  .p-mission .gens { grid-template-columns: 1fr 1fr; gap: 30px 0; }
+}
+}

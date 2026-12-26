@@ -172,12 +172,16 @@ DECISIONS:
   - "Each of the eight feeds" in section 5 means the six ends outside. The fee in cents breaks with the price and with the fee. The lucky guess is a model and never breaks.
 LEDGER-LINE:
 INFERRED:
+- "Off by more than a tenth" (Mission): a kind may also be off by five, because a tenth of two pictures is nothing. The sum has to be within a tenth.
+- "The ways to support are today's, character for character": their labels and addresses. The words round them are the mockup's.
 SCOPE SWEEP:
 DISCLOSED:
 - One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
+- One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields.
 PR:
 LOG-LINE:
 NOTES:
+- **For L2: every page that lands in `v7` changes the count on Mission.** About four more pages in folders, and `verify-origins` is red until somebody counts again: `npm run build`, `node verify-origins.mjs --count`, `npm run build`, and `app/src/v7/mission/requests.json` goes into the commit. The sessions of the other pages may not touch that folder. Either they are allowed to touch this one file, or L2 counts after each merge, and in any case before the launch.
 - For Aqua and L2: clause 7 of the terms says of the source code "see section 10". The source code is section 11. It stands so on today's page and was carried over word for word.
 - The shell's "DEGRADED" bar lies over the top of `main`. On a phone it covers the first line of the title of every page in a folder. It belongs to `src/layout`, so nothing was done here.
 - `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
@@ -195,15 +199,51 @@ Also give: the base commit · the list of D · every live figure with its feed �
 | The two paragraphs before clause 1: what the site is, that the terms are short, and that "everything asserted here is enforced by something in the site's public source code" | what the site is stands in clauses 1 and 8. The rest was left out by the mockup, and the last sentence says more than code can hold: no code proves that nobody was ever asked for a name |
 | The card at the end: the site "collects nothing, holds nothing, and asks for nothing", and if a claim and the code disagree, the claim is the bug | the first half is the lede ("We hold no money, no names and no logs"). The second was left out by the mockup |
 
+**Mission**
+
+| Old page | Why it is not on the new one |
+|---|---|
+| "xmr.irish: a non-profit educational system & blockchain explorer", "non-profit · educational · no trackers" | said elsewhere: clauses 1 and 8 of the terms, and here in the second of the two sentences that stayed |
+| "Everything this site says about itself, and where to check it." "An argument you can check, built out of live data." "Nothing here reports on you." | left out by the mockup; they announce what follows |
+| "There is nothing to buy here, no account to make, no wallet to connect, and nothing that takes custody of anything. It holds no funds and cannot move money." | said elsewhere: clauses 1, 2 and 3 |
+| The name "XMR IRISH Fund" | left out by the mockup. Where the money goes is said ("the hosting, the nodes and the work") |
+| Why no total is shown: a live one would be a request to somebody else's server, a typed one is wrong the day after | left out by the mockup. That none is shown is said here ("How much has come in is written there") and in clause 3 |
+| "The site is on its sixth generation." | wrong from now on: this is the seventh |
+| Of the fourth: no build step, how the 22 were counted, polling, lazy loading, an embedded exchange widget, "None of it survives" | left out by the mockup. The 22 pages can be opened through their link |
+| Of the fifth: one vocabulary for sources, the fallback for hardened browsers, the page that says where each number comes from | left out by the mockup. That page is Sources |
+| The simulators are "the one place invented values are allowed and labelled as such" | said elsewhere: clause 6 |
+| Version stamps stopped after v6.1.9, a release goes by the number of its pull request, the label at the top is checked on every build, before v4 the records run out | left out by the mockup |
+| "If you use Monero, you already know why this matters … an ethos you cannot check is a slogan." | left out by the mockup; its point is the heading, "Six promises you can check. Each one names what holds it in place." |
+| Beacons, tracking pixels, interstitials; that a policy forbids requests elsewhere and a gate checks it from both ends; that repository activity is fetched by the server, too | said elsewhere: clause 4 |
+| "Every route is real HTML, generated at build time … never the price of admission." | said elsewhere: clause 5 |
+| `scripts/prerender.mjs`, `api/ proxies` and `verify-origins` as what holds a promise | left out by the mockup, which names one thing for each. The count leads to `verify-origins` |
+| Caching joins readers into one request; what the browser stores on the reader's own machine | said elsewhere: clause 4 |
+| "there is nobody to sell an exception to" | said elsewhere: clause 8 |
+| The links to the release notes and to the sources | left out by the mockup; both are in the menu |
+| The list of all pages | left out by the mockup; the menu, `⌘K` and `sitemap.xml` have them |
+| The clovers that flew over the page as it opened, and the small one that stood in it | left out by the mockup; the meadow has taken their place |
+
 ### Live figures and their feeds
 
 **Terms.** None.
+
+**Mission.** The requests, by kind and in all: `app/src/v7/mission/requests.json`, written by `node verify-origins.mjs --count` with the day. On 26 December 2026: 614 on 27 pages, 236 code and styles, 180 live figures, 169 letters, 27 pages, 2 pictures, none elsewhere.
+
+### Fixed facts and their sources
+
+**Mission**, in `facts.ts`:
+- the fourth generation, 2 May 2026: the last state of the repository before the application came, 22 pages at its root, counted
+- the fifth, 16 June 2026: pull request 111, whose text says that every invented figure went
+- the sixth, 31 July 2026: pull request 146, whose text says that the 22 pages went and every route became a static page
+
+**Terms.** None but its own day.
 
 ### First load, scenes and stills
 
 | Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
 |---|---|---|---|---|---|---|
 | `/about/terms` | 98,279 | 96,332 | 97,600 | 2,608 | 228,493 | 87,660 / 43,426 |
+| `/about/site` | 99,128 | 96,788 | 98,400 | 2,577 | 256,452 | 88,518 / 43,078 |
 
 ### Where it differs from the mockup, and why
 
@@ -214,6 +254,13 @@ Also give: the base commit · the list of D · every live figure with its feed �
 - Where the mockup says "In force from the day V7 opens", today's day stands.
 - For a reader who hears the page or reads it as bare text, "We know none of these things about you:" stands before the list of eighteen. Without it, that list under "What we know about you" says the opposite.
 
+**Mission**
+- The clover of four leaves answers as far as its leaves reach, and its place goes with the wind. The mockup had a circle of 44 px round a point on its stem, up to 60 px beside its head.
+- On the still, where nothing can light up, a golden ring shows the find.
+- After a find with the pointer the button also says "Hide it again". In the mockup it went on offering "Show me".
+- 614 requests, not 624, and fourteen font files. The count and the generations 4 to 6 have their day and their link.
+- The two sentences over the promises and the operator's slot are back, as section 3 asks. The buttons of the ways to support have today's labels.
+
 ### Verify skill
 
 - `/about/terms`, 1,760, 1,440, 768 and 390, classic: the safe stands open, the moth flies, text and picture as in the mockup, nothing in the console. Indigo and phosphor at 1,440: inks change, the picture stays.
@@ -221,6 +268,11 @@ Also give: the base commit · the list of D · every live figure with its feed �
 - From the command palette: the page opens at its top with all fourteen clauses, back and forward work.
 - Reduced motion: the still, no canvas, no engine and no scene fetched.
 - Broken on purpose: without the scene's script the still stays. Without the clauses' script on the way from another page, the page loads anew by itself and has all fourteen.
+- `/about/site`, 1,760, 1,440 and 768 with the mouse, 390 by touch, classic: the first press on the clover finds it, it lights up golden, the card says so. No side scrolling, nothing in the console. Indigo and phosphor at 1,440, every section: inks and lines change, the picture stays.
+- With Tab alone: button, the count's link, the three days, the three ways to support, each with its outline. Then the page begins again.
+- From the command palette: the page opens at its top with all five sections. Back and forward work.
+- Reduced motion: the still, a ring round the clover once it is found, no engine and no scene fetched.
+- Broken on purpose: without the scene's script the still stays and the button shows the ring. Without the script of the lower part the page used to end in the site's error screen. Fixed, and in the gate: every word of the static page stays. Made narrow while it loads: nothing stands out.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
