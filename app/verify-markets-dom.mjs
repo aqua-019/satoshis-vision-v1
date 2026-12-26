@@ -595,7 +595,8 @@ console.log('\nverify-markets-dom — canvas hero');
      carries its day whenever the window spans more than one, so every tick here
      must be locatable, not merely distinct. */
   const t7d = await axisAt('7D');
-  is(t7d.length > 2 && t7d.every((t) => /^\d{1,2} [A-Z][a-z]{2} \d{2}:00$/.test(t)),
+  // on one line, or the hour below its day where the chart has no room for one
+  is(t7d.length > 2 && t7d.every((t) => /^\d{1,2} [A-Z][a-z]{2}[ \n]\d{2}:00$/.test(t)),
     `7D axis carries the day with the hour (${JSON.stringify(t7d.slice(0, 3))})`);
   is(new Set(t7d).size === t7d.length,
     `7D axis labels are all distinct (${t7d.length} ticks, ${new Set(t7d).size} distinct)`);

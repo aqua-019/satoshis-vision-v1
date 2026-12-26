@@ -196,7 +196,6 @@ export function CadenceStrip({
         const lab: React.CSSProperties = {
           position: "absolute", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)",
           color: "var(--ink-40)", pointerEvents: "none", lineHeight: 1,
-          opacity: stale ? 0.45 : 1,
         };
         return (
           <>

@@ -506,7 +506,7 @@ for (const [label, src, path] of [
     // Plain px, never clamp(): design/useChartMetrics.ts reads these back with
     // getComputedStyle to derive chart geometry, and an unregistered custom
     // property computes to its own token stream — a clamp() would hand JS the
-    // literal string "clamp(11px, …)" and parseFloat would return 11 by
+    // literal string "clamp(12px, …)" and parseFloat would return 12 by
     // accident rather than by design.
     for (const [name] of CHART_TOKENS) {
       const re = new RegExp(escapeRegExp(name) + "\\s*:\\s*([^;]+);", "g");
@@ -520,40 +520,28 @@ for (const [label, src, path] of [
   }
 }
 
-// ── 7) no sub-11 SVG fontSize ATTRIBUTE in the migrated file set ───────────
+// ── 7) no sub-12 SVG fontSize ATTRIBUTE in app/src/**/*.tsx ─────────────────
 // Assertion 2 above scans the `fontSize:` object form and deliberately excludes
 // the `fontSize="9"` presentation attribute. That exclusion is what let 3.2px
-// chart labels ship. This closes it — scoped to files that have actually been
-// migrated, so a file owned by another stream reports as ⚠ rather than ❌.
+// chart labels ship. This closes it: 11 in nine files until XMRIRISH-20261225-51,
+// 12 in all of them since. What a drawing's own scale makes of the number is
+// verify-contrast's to measure.
 {
-  const MIGRATED = [
-    "src/pages/markets/charts.tsx",
-    "src/protocols/metaphors.tsx",
-    "src/protocols/ringct.tsx",
-    "src/protocols/fcmp.tsx",
-    "src/protocols/dandelion.tsx",
-    "src/protocols/decoy-selection.tsx",
-    "src/protocols/stealth.tsx",
-    "src/protocols/lighthouse.tsx",
-    "src/pages/monero/TechTab.tsx",
-    // src/moneromempool/** is NOT listed: it draws no SVG text, and verify-mm
-    // and verify-mm-insp measure its type as it renders.
-  ];
   // `=` form only: fontSize="9" / fontSize={9}. The `:` form is assertion 2's.
   const re = /fontSize=(?:"([\d.]+)"|\{\s*([\d.]+)\s*\})/g;
   const violations = [];
-  for (const rel of MIGRATED) {
-    let src;
-    try { src = readFileSync(new URL("./" + rel, import.meta.url), "utf8"); }
-    catch { violations.push(`${rel}  (unreadable)`); continue; }
+  let sizes = 0;
+  for (const f of walk(join(appDir, "src"), ".tsx")) {
+    const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(re)) {
       const v = Number(m[1] ?? m[2]);
-      if (v < 11) violations.push(`${rel}:${lineOf(src, m.index)}  fontSize=${m[1] ?? m[2]}`);
+      sizes++;
+      if (v < 12) violations.push(`${relative(appDir, f)}:${lineOf(src, m.index)}  fontSize=${m[1] ?? m[2]}`);
     }
   }
   assert(
-    "no sub-11 SVG fontSize attribute remains in the migrated chart/diagram files",
-    violations.length === 0,
+    "no sub-12 SVG fontSize attribute in app/src/**/*.tsx",
+    sizes > 0 && violations.length === 0,
     violations.slice(0, 20).join("\n    ") + (violations.length > 20 ? `\n    …and ${violations.length - 20} more` : ""),
   );
 }
@@ -642,20 +630,17 @@ for (const [label, src, path] of [
 }
 
 /* ── the fallback IS the floor, so scaling it down breaches it by construction ──
-   `useChartMetrics.ts:86` declares `FS_FALLBACK = { tick: 11, label: 12 }`, and 11
-   is the deliberate v6.0.10 floor itself. So `FS_FALLBACK.tick * 0.82` is not a
+   `useChartMetrics.ts` declares `FS_FALLBACK = { tick: 12, label: 12 }`, and 12
+   is the floor itself. So `FS_FALLBACK.tick * 0.82` is not a
    value that happens to be too small — it is a floor breach for EVERY factor below
    1, with no fraction that makes it legal. v2.1 introduced three of them in
-   sediment.tsx (9.02px, 7.92px, 9.02px), each below both sides of the live 11-vs-12
-   dispute and therefore endorsed by neither reading.
+   sediment.tsx (9.02px, 7.92px, 9.02px).
 
    Fixing those three fixes three instances of a PATTERN that regenerates the moment
    somebody wants slightly smaller tick text. This asserts the rule instead.
 
    Measured before adding: 0 sites on 6039d64, 0 sites after the v2.1 fix — so this
-   starts green and stays green, with no migration and no baseline to re-measure.
-   It says nothing about `--fs-label`'s sanctioned 11px, which is a different
-   question and stays open. */
+   starts green and stays green, with no migration and no baseline to re-measure. */
 {
   const scaled = [];
   for (const f of [...walk(join(appDir, "src"), ".tsx"), ...walk(join(appDir, "src"), ".ts")]) {

@@ -599,7 +599,7 @@ export function MarketsPage() {
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {chartedPeerSymbols ? (
-              <span className="mono dim" style={{ fontSize: "var(--fs-label)", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={chartedPeerSymbols}>
+              <span className="mono dim" style={{ fontSize: "var(--fs-label)", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={chartedPeerSymbols}>
                 {chartedPeerSymbols}
               </span>
             ) : null}
@@ -658,7 +658,7 @@ export function MarketsPage() {
                   <div className="mk-row" key={t.venue + t.pair + i}>
                     <span className="mk-cell" style={{ color: "var(--ink-100)" }}>
                       <span className="mk-lbl">Venue</span>
-                      <span>{t.venue}{t.anomalous ? <span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·FLAGGED</span> : ""}</span>
+                      <span>{t.venue}{t.anomalous ? <><wbr /><span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·FLAGGED</span></> : ""}</span>
                     </span>
                     <span className="mk-cell dim"><span className="mk-lbl">Pair</span><span>{t.pair}</span></span>
                     <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-80)" }}>
@@ -674,7 +674,7 @@ export function MarketsPage() {
                 <div className="mk-row" key={e.name}>
                   <span className="mk-cell" style={{ color: "var(--r-50)" }}>
                     <span className="mk-lbl">Venue</span>
-                    <span>{e.name}<span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·DELISTED</span></span>
+                    <span>{e.name}<wbr /><span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·DELISTED</span></span>
                   </span>
                   <span className="mk-cell dim"><span className="mk-lbl">Pair</span><span>{e.note}</span></span>
                   <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-40)" }}><span className="mk-lbl">24h $</span><span>—</span></span>

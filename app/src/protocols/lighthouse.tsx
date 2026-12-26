@@ -63,6 +63,11 @@ function LighthouseStage({ hashrate, difficulty }: { hashrate: number; difficult
           <stop offset="55%" stopColor="rgba(255,170,70,0.9)" />
           <stop offset="100%" stopColor="rgba(255,122,26,0)" />
         </radialGradient>
+        {/* a plate of the stage's own ground behind a text: the beam sweeps past all of them */}
+        <filter id="lhPlate" x="-1%" y="-15%" width="102%" height="130%" colorInterpolationFilters="sRGB">
+          <feFlood style={{ floodColor: "var(--surface-ground)" }} floodOpacity="0.94" result="plate" />
+          <feMerge><feMergeNode in="plate" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
         <linearGradient id="lhTower" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#2b1a0c" />
           <stop offset="100%" stopColor="#160d05" />
@@ -97,15 +102,21 @@ function LighthouseStage({ hashrate, difficulty }: { hashrate: number; difficult
       <circle cx={cx} cy={cy} r={lampR} fill="rgba(255,240,200,0.95)" style={{ filter: "drop-shadow(0 0 12px rgba(255,180,90,0.9))" }} />
 
       {/* labels */}
-      <text x="40" y="44" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)" letterSpacing="0.16em">
-        SWEEP = HASHRATE · {hashG.toFixed(2)} GH/s
-      </text>
-      <text x="40" y="64" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.12em">
-        LAMP WEIGHT = DIFFICULTY · {diffG.toFixed(0)}G
-      </text>
-      <text x={cx} y="430" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)" letterSpacing="0.06em">
-        Hashrate rises, the lamp grows heavier — but the beam still sweeps once every 2:00.
-      </text>
+      <g filter="url(#lhPlate)">
+        <text x="40" y={64 - u(20)} fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--tk-accent)" letterSpacing="0.16em">
+          SWEEP = HASHRATE · {hashG.toFixed(2)} GH/s
+        </text>
+      </g>
+      <g filter="url(#lhPlate)">
+        <text x="40" y="64" fontFamily="var(--f-mono)" fontSize={u(fs.tick)} fill="var(--ink-40)" letterSpacing="0.12em">
+          LAMP WEIGHT = DIFFICULTY · {diffG.toFixed(0)}G
+        </text>
+      </g>
+      <g filter="url(#lhPlate)">
+        <text x={cx} y="430" textAnchor="middle" fontFamily="var(--f-mono)" fontSize={u(fs.label)} fill="var(--ink-60)" letterSpacing="0.06em">
+          Hashrate rises, the lamp grows heavier — but the beam still sweeps once every 2:00.
+        </text>
+      </g>
     </svg>
     </div>
   );

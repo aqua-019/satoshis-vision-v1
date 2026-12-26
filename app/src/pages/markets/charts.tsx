@@ -28,7 +28,7 @@
 import * as React from "react";
 import type { Candle, LineSeries, SeriesStatus } from "@/data/useMarketHistory";
 import { useReducedMotion } from "@/design/useReducedMotion";
-import { useChartMetrics, estTextW, labelStep, tickCount } from "@/design/useChartMetrics";
+import { useChartMetrics, estTextW, labelStep, tickCount, LABEL_GAP } from "@/design/useChartMetrics";
 import { Provenance } from "@/design/primitives";
 import {
   VB_W,
@@ -371,6 +371,40 @@ function applySync(
   }
 }
 
+const pctTick = (t: number) => (t > 0 ? "+" : "") + t.toFixed(0) + "%";
+
+/** How far a figure reaches above its baseline, in em. */
+const CAP = 0.75;
+
+/** The baseline of a value of the y axis: `base`, or up to 4 px further in, where it stands whole in the drawing and
+    clear of the dates below it. NaN when that is too far. `niceTicks` rounds outwards, so its outermost values can lie
+    beyond the plot: the edge of the drawing cut them in two, or they lay on the first date. The candle chart leaves
+    out all of them. */
+function yLabelAt(base: number, size: number, bottom: number): number {
+  const at = Math.min(Math.max(base, Math.ceil(size * CAP)), bottom);
+  return Math.abs(at - base) <= 4 ? at : NaN;
+}
+
+/** Where the date of the tick at `x` stands: under it, or moved in from an edge of the drawing that would cut it,
+    as far as its neighbour, `step` away, leaves the room. */
+function dateX(x: number, text: string, size: number, W: number, step: number): number {
+  const half = (text.length * size * 0.6) / 2, room = Math.max(0, step - 2 * half - 4);
+  return x + Math.min(room, Math.max(0, half + 1 - x)) - Math.min(room, Math.max(0, x + half + 1 - W));
+}
+
+/** A text that stands inside the plot: a value of the y axis where there is no margin for it (a phone), or
+    the name of a marker. It is drawn over the bars and curves, on a plate of the panel's own ground.
+    `mid`: x is its middle and not where it begins. */
+function OnPlate({ x, y, size, fill = AXIS, mid = false, children }: { x: number; y: number; size: number; fill?: string; mid?: boolean; children: string }) {
+  const w = estTextW(children.length, size);
+  return (
+    <>
+      <rect x={x - 3 - (mid ? w / 2 : 0)} y={y - size + 1} width={w + 6} height={size + 2} rx="2" fill="var(--surface-ground)" opacity="0.92" />
+      <text x={x} y={y} textAnchor={mid ? "middle" : undefined} fontFamily="var(--f-mono)" fontSize={size} fill={fill}>{children}</text>
+    </>
+  );
+}
+
 /* ════════════════════════════════════════════════════════════════════
    MultiLine — normalized %-gain lines + axes + area + smoothing
    ════════════════════════════════════════════════════════════════════ */
@@ -431,7 +465,7 @@ function MultiLineImpl({ series, days, height = 280, labels = true, emptyNote, e
   const sync = useSyncNodes();
 
   const W = vbW;
-  const padT = 16, padB = 26;
+  const padT = 16;
   // padR was a flat 100 units — a guess that "ETH +23.0%" fits, which it does
   // not at a real 12px. Derive it, and if the inline legend would eat more than
   // ~28% of the plot, drop it (callers pair `labels={false}` with their own
@@ -443,7 +477,10 @@ function MultiLineImpl({ series, days, height = 280, labels = true, emptyNote, e
   const padL = yInside ? 8 : Math.ceil(estTextW(6, fs.tick)) + 8;
   const padR = inlineLegend ? needPadR : 14;
   const innerW = Math.max(10, W - padL - padR);
-  const innerH = height - padT - padB;
+  // seven dates stand in two rows by turns where one row has no room for them (a phone)
+  const dateStep = innerW / (ML_X_TICKS - 1);
+  const rowH = dateStep < estTextW(6, fs.tick) + 8 ? fs.tick + 3 : 0;
+  const innerH = height - padT - 26 - rowH;
 
   const norm: NormSeries[] = React.useMemo(
     () => (series ?? []).map((s) => normalizeSeries(s, days)),
@@ -509,7 +546,8 @@ function MultiLineImpl({ series, days, height = 280, labels = true, emptyNote, e
   const y = (v: number) => padT + innerH - ((v - min) / rng) * innerH;
   const X = (t: number) => geomXOf(t, domain, padL, innerW);
 
-  const yTicks = niceTicks(min, max, tickCount(innerH, fs.tick));
+  const yLabel = (v: number) => yLabelAt(yInside ? y(v) - 4 : y(v) + 3, fs.tick, height - 8 - rowH - fs.tick * CAP);
+  const yTicks = niceTicks(min, max, tickCount(innerH, fs.tick)).filter((v) => !Number.isNaN(yLabel(v)));
   const xTicks = Array.from({ length: ML_X_TICKS }, (_, i) =>
     domain.t0 + (i / (ML_X_TICKS - 1)) * (domain.t1 - domain.t0),
   );
@@ -558,14 +596,14 @@ function MultiLineImpl({ series, days, height = 280, labels = true, emptyNote, e
       {yTicks.map((t) => (
         <g key={"y" + t}>
           <line x1={padL} y1={y(t)} x2={padL + innerW} y2={y(t)} stroke={t === 0 ? "var(--line)" : GRID} strokeDasharray={t === 0 ? undefined : "2 4"} />
-          <text x={yInside ? padL + 3 : padL - 6} y={yInside ? y(t) - 4 : y(t) + 3} textAnchor={yInside ? "start" : "end"} fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{(t > 0 ? "+" : "") + t.toFixed(0)}%</text>
+          {yInside ? null : <text x={padL - 6} y={yLabel(t)} textAnchor="end" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{pctTick(t)}</text>}
         </g>
       ))}
 
       {/* x date ticks — 7 evenly spaced by TIME across the common domain,
           not by index of whichever series happens to be longest. */}
       {xTicks.map((t, i) => (
-        <text key={"x" + i} x={X(t)} y={height - 6} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{fmtDate(t, days)}</text>
+        <text key={"x" + i} x={dateX(X(t), fmtDate(t, days), fs.tick, W, rowH ? 2 * dateStep : dateStep)} y={height - 6 - (i % 2 ? 0 : rowH)} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{fmtDate(t, days)}</text>
       ))}
 
       {/* area + line per series, one path pair per honest segment — a
@@ -606,6 +644,8 @@ function MultiLineImpl({ series, days, height = 280, labels = true, emptyNote, e
           </g>
         );
       })}
+
+      {yInside ? yTicks.map((t) => <OnPlate key={"y" + t} x={padL + 3} y={yLabel(t)} size={fs.tick}>{pctTick(t)}</OnPlate>) : null}
 
       {/* crosshair + per-series focus dots — the SKELETON. The rule sits at the
           cursor's own time rather than snapping to a sample: with mixed
@@ -826,9 +866,10 @@ function AreaSeriesImpl({
 
   // Derived, as in CandleChart. `yInside` matters most here: sediment renders
   // AreaSeries at height 84, where a 54px left gutter is most of the chart.
-  const yTicks = niceTicks(yMin, yMax, tickCount(innerH, fs.tick));
   const yInside = W < 420;
-  const padL = yInside ? 8 : Math.ceil(estTextW(Math.max(...yTicks.map((tk) => format(tk).length)), fs.tick)) + 10;
+  const yLabel = (v: number) => yLabelAt(yInside ? py(v) - 4 : py(v) + 3, fs.tick, xLabels ? height - 8 - fs.tick * CAP : height - 2);
+  const yTicks = niceTicks(yMin, yMax, tickCount(innerH, fs.tick)).filter((v) => !Number.isNaN(yLabel(v)));
+  const padL = yInside ? 8 : Math.ceil(estTextW(Math.max(0, ...yTicks.map((tk) => format(tk).length)), fs.tick)) + 10;
   const padR = Math.ceil(estTextW(format(data[n - 1]).length, fs.label)) + 14;
   const innerW = Math.max(10, W - padL - padR);
   const xStep = labelStep(n, innerW, fs.tick, 6);
@@ -838,6 +879,10 @@ function AreaSeriesImpl({
   const first = data[0], last = data[n - 1];
   const up = last >= first;
   const changePct = ((last - first) / (Math.abs(first) || 1)) * 100;
+  const tickRects = yTicks.map((tk) => textRect(yInside ? padL + 3 : padL - 8, yLabel(tk), format(tk), fs.tick, yInside ? "start" : "end"));
+  const change = (changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1) + "%", changeFs = Math.round(fs.label * 1.15);
+  // the change badge: in its corner, or beside a value of the axis that stands there
+  const badgeX = tickRects.some((r) => rectsOverlap(r, textRect(padL + 4, padT + 4, change, changeFs, "start"))) ? Math.max(...tickRects.map((r) => r.right)) + 6 : padL + 4;
 
   const pts = data.map((v, i) => [xOf(i), py(v)] as [number, number]);
   const line = smoothPath(pts);
@@ -900,7 +945,7 @@ function AreaSeriesImpl({
       {yTicks.map((tk) => (
         <g key={"y" + tk}>
           <line x1={padL} y1={py(tk)} x2={padL + innerW} y2={py(tk)} stroke={GRID} strokeDasharray="2 4" />
-          <text x={yInside ? padL + 3 : padL - 8} y={yInside ? py(tk) - 4 : py(tk) + 3} textAnchor={yInside ? "start" : "end"} fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{format(tk)}</text>
+          {yInside ? null : <text x={padL - 8} y={yLabel(tk)} textAnchor="end" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{format(tk)}</text>}
         </g>
       ))}
 
@@ -908,7 +953,7 @@ function AreaSeriesImpl({
       {xLabels ? data.map((_, i) => (i % xStep === 0 ? (
         <g key={"x" + i}>
           <line x1={xOf(i)} y1={padT + innerH} x2={xOf(i)} y2={padT + innerH + 4} stroke="var(--mark)" />
-          <text x={xOf(i)} y={height - 6} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{fmtDate(tAt(i), days)}</text>
+          <text x={dateX(xOf(i), fmtDate(tAt(i), days), fs.tick, W, (innerW * xStep) / (n - 1 || 1))} y={height - 6} textAnchor="middle" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{fmtDate(tAt(i), days)}</text>
         </g>
       ) : null)) : null}
 
@@ -917,6 +962,8 @@ function AreaSeriesImpl({
         <path d={area} fill={`url(#${gradId})`} stroke="none" />
         <path d={line} fill="none" stroke={color} strokeWidth="1.6" style={{ filter: `drop-shadow(0 0 3px ${color})` }} />
       </g>
+
+      {yInside ? yTicks.map((tk) => <OnPlate key={"y" + tk} x={padL + 3} y={yLabel(tk)} size={fs.tick}>{format(tk)}</OnPlate>) : null}
 
       {/* high / low markers — the dot is unconditional (there IS a high/low
           point there); the text label is a nicety that yields when it can't
@@ -1001,16 +1048,8 @@ function AreaSeriesImpl({
         // width padR-6, height 16) rather than re-deriving a text rect for
         // it — it's a solid rect with light text, so the collision that
         // matters is the box, not just the glyphs inside it.
-        const fixedRects = yTicks.map((tk) => textRect(
-          yInside ? padL + 3 : padL - 8,
-          yInside ? py(tk) - 4 : py(tk) + 3,
-          format(tk), fs.tick, yInside ? "start" : "end",
-        ));
-        fixedRects.push(textRect(
-          padL + 4, padT + 4,
-          (changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1) + "%",
-          Math.round(fs.label * 1.15), "start",
-        ));
+        // Beside a tick it keeps a distance too: "420 sat 424 sat" reads as one text.
+        const fixedRects = [...tickRects.map((r) => ({ ...r, left: r.left - 8, right: r.right + 8 })), textRect(badgeX, padT + 4, change, changeFs, "start")];
         fixedRects.push({
           left: padL + innerW + 3,
           right: padL + innerW + 3 + (padR - 6),
@@ -1049,9 +1088,12 @@ function AreaSeriesImpl({
         return (
           <g fontFamily="var(--f-mono)" fontSize={fs.label}>
             <circle cx={xOf(hiIdx)} cy={py(data[hiIdx])} r="2" fill={color} />
-            {showHi ? <text x={hiPos!.x} y={hiPos!.y} textAnchor="middle" fill={AXIS}>{hiText}</text> : null}
+            {/* on the side of its dot that the curve is on, a label needs a plate */}
+            {!showHi ? null : hiPos!.y === hiY ? <text x={hiPos!.x} y={hiPos!.y} textAnchor="middle" fill={AXIS}>{hiText}</text>
+              : <OnPlate mid x={hiPos!.x} y={hiPos!.y} size={fs.label}>{hiText}</OnPlate>}
             <circle cx={xOf(loIdx)} cy={py(data[loIdx])} r="2" fill={color} opacity={0.65} />
-            {showLo ? <text x={loPos!.x} y={loPos!.y} textAnchor="middle" fill={AXIS}>{loText}</text> : null}
+            {!showLo ? null : loPos!.y === loY ? <text x={loPos!.x} y={loPos!.y} textAnchor="middle" fill={AXIS}>{loText}</text>
+              : <OnPlate mid x={loPos!.x} y={loPos!.y} size={fs.label}>{loText}</OnPlate>}
           </g>
         );
       })() : null}
@@ -1065,9 +1107,9 @@ function AreaSeriesImpl({
 
       {/* period-change badge */}
       {n > 1 ? (
-        <g transform={`translate(${padL + 4}, ${padT + 4})`}>
-          <text fontFamily="var(--f-mono)" fontSize={Math.round(fs.label * 1.15)} fill={up ? UP_STROKE : DN_STROKE} fontWeight={600}>
-            {(changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1)}%
+        <g transform={`translate(${badgeX}, ${padT + 4})`}>
+          <text fontFamily="var(--f-mono)" fontSize={changeFs} fill={up ? UP_STROKE : DN_STROKE} fontWeight={600}>
+            {change}
           </text>
         </g>
       ) : null}
@@ -1187,9 +1229,10 @@ function BarSeriesImpl({
   const yRng = yMax - yMin || 1;
   const py = (v: number) => padT + innerH - ((v - yMin) / yRng) * innerH;
 
-  const yTicks = niceTicks(yMin, yMax, tickCount(innerH, fs.tick));
   const yInside = W < 420;
-  const padL = yInside ? 8 : Math.ceil(estTextW(Math.max(...yTicks.map((tk) => format(tk).length)), fs.tick)) + 10;
+  const yLabel = (v: number) => yLabelAt(yInside ? py(v) - 4 : py(v) + 3, fs.tick, labels || endLabels || t ? height - 8 - fs.tick * CAP : height - 2);
+  const yTicks = niceTicks(yMin, yMax, tickCount(innerH, fs.tick)).filter((v) => !Number.isNaN(yLabel(v)));
+  const padL = yInside ? 8 : Math.ceil(estTextW(Math.max(0, ...yTicks.map((tk) => format(tk).length)), fs.tick)) + 10;
   const padR = 16;
   const innerW = Math.max(10, W - padL - padR);
 
@@ -1215,7 +1258,7 @@ function BarSeriesImpl({
   // collapses to 1, so every index is "strided" and the clause is a no-op —
   // this is a narrow-width defect only). Rather than eyeball a pixel gap,
   // compare the two labels' estTextW widths against their actual
-  // center-to-center distance, with the same one-em breathing room
+  // center-to-center distance, with the same breathing room
   // labelStep already budgets between strided neighbours, and only add the
   // final label when it clears the last strided one — otherwise the
   // strided sequence is left to stand alone, same trade as the AreaSeries
@@ -1237,7 +1280,7 @@ function BarSeriesImpl({
     (() => {
       const wPrev = estTextW(labels[lastStrideIdx].length, fs.tick);
       const wLast = estTextW(labels[n - 1].length, fs.tick);
-      const gapNeeded = (wPrev + wLast) / 2 + fs.tick; // one em of breathing room, per labelStep
+      const gapNeeded = (wPrev + wLast) / 2 + fs.tick * LABEL_GAP; // the breathing room of labelStep
       const gapActual = (bx(n - 1) + bw / 2) - (bx(lastStrideIdx) + bw / 2);
       return gapActual < gapNeeded;
     })()
@@ -1270,7 +1313,7 @@ function BarSeriesImpl({
       {yTicks.map((tk) => (
         <g key={"y" + tk}>
           <line x1={padL} y1={py(tk)} x2={padL + innerW} y2={py(tk)} stroke={GRID} strokeDasharray="2 4" />
-          <text x={yInside ? padL + 3 : padL - 8} y={yInside ? py(tk) - 4 : py(tk) + 3} textAnchor={yInside ? "start" : "end"} fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{format(tk)}</text>
+          {yInside ? null : <text x={padL - 8} y={yLabel(tk)} textAnchor="end" fontFamily="var(--f-mono)" fontSize={fs.tick} fill={AXIS}>{format(tk)}</text>}
         </g>
       ))}
 
@@ -1301,18 +1344,22 @@ function BarSeriesImpl({
         })}
       </g>
 
+      {yInside ? yTicks.map((tk) => <OnPlate key={"y" + tk} x={padL + 3} y={yLabel(tk)} size={fs.tick}>{format(tk)}</OnPlate>) : null}
+
       {/* optional median (or other) marker, anchored to a bucket center */}
       {marker && marker.index >= 0 && marker.index <= n ? (() => {
-        const mx = padL + (marker.index + 0.5) * slot;
-        const nearRight = mx > padL + innerW - 64;
+        const mx = padL + (marker.index + 0.5) * slot, label = marker.label ?? "", w = estTextW(label.length, fs.tick);
+        // right of its line, or left of it, or over it where neither side has the room; and below an axis value that stands there
+        const lx = mx + 4 + w <= W - 3 ? mx + 4 : mx - 4 - w >= 3 ? mx - 4 - w : Math.max(3, W - 3 - w);
+        const values = yTicks.map((tk) => textRect(yInside ? padL + 3 : padL - 8, yLabel(tk), format(tk), fs.tick, yInside ? "start" : "end"));
+        let ly = padT + 10;
+        while (ly < padT + innerH && values.some((r) => rectsOverlap(r, textRect(lx - 3, ly - 1, label, fs.tick, "start")))) ly += 1;
         return (
           <g pointerEvents="none">
             <line x1={mx} y1={padT} x2={mx} y2={padT + innerH}
               stroke="var(--tk-accent)" strokeWidth="1" strokeDasharray="4 3" opacity={0.85} />
             {marker.label ? (
-              <text x={nearRight ? mx - 4 : mx + 4} y={padT + 10}
-                textAnchor={nearRight ? "end" : "start"}
-                fontFamily="var(--f-mono)" fontSize={fs.tick} fill="var(--tk-accent)">{marker.label}</text>
+              <OnPlate x={lx} y={ly} size={fs.tick} fill="var(--tk-accent)">{label}</OnPlate>
             ) : null}
           </g>
         );

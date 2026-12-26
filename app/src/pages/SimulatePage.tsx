@@ -132,7 +132,7 @@ export function SimulatePage() {
             mechanism: prerender re-renders until nothing matches, so a matching
             fallback is what forces the real simulator into dist/simulate/
             index.html instead of baking a loading state into the static HTML. */}
-        <div style={{ position: "relative", overflow: "hidden" }}>
+        <div className="sim-frame">
           {notFound ? <SimNotFound requested={requested!} /> : (
             <React.Suspense fallback={<div className="mono dim" style={{ padding: 40 }}>loading simulator…</div>}>
               <View data={data} />

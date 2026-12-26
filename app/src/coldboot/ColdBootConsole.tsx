@@ -818,7 +818,7 @@ export function ColdBootConsole({ onEnter, orbSlot, onOrbRectChange }: ColdBootC
             <text x={RING_CX} y={RING_CY - 3} textAnchor="middle" fill="rgba(255,206,138,0.95)" fontSize={13} fontFamily="var(--f-mono)">
               {hoverI >= 0 ? `#${String(hoverI).padStart(2, "0")}` : `${RING_COUNT} / ${RING_COUNT}`}
             </text>
-            <text x={RING_CX} y={RING_CY + 13} textAnchor="middle" fill="rgba(168,160,148,0.5)" fontSize={11} fontFamily="var(--f-mono)">
+            <text x={RING_CX} y={RING_CY + 13} textAnchor="middle" fill="var(--ink-40)" fontSize={12} fontFamily="var(--f-mono)">
               {hoverI >= 0 ? "MEMBER" : "INDISTINGUISHABLE"}
             </text>
           </svg>

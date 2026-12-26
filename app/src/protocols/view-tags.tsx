@@ -116,7 +116,7 @@ export function ScannerWall({ t, viewTag, onCounter, frozen = false }: { t: numb
               {viewTag && candidate && !matched ? (
                 <div style={{
                   position: "absolute", inset: 1, display: "grid", placeItems: "center",
-                  fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-60)",
+                  fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "#ffd9a0",
                 }}>?</div>
               ) : null}
             </div>
@@ -179,7 +179,7 @@ export function ViewTagsView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 03 · LIGHTHOUSE-IN-FOG · SCAN RACE
           </div>
 

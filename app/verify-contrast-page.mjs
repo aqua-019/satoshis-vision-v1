@@ -141,6 +141,10 @@ export function feeds({ failed = false } = {}) {
 /** Before the page's own script: the texts that are put on a canvas. */
 const BEFORE = () => {
   const w = (window.__text = { drawn: new Map() });
+  // the browser's own clock, for what waits in here: the page's may be held
+  w.now = performance.now.bind(performance);
+  w.frame = requestAnimationFrame.bind(window);
+  w.idle = requestIdleCallback.bind(window);
   const { fillText, strokeText, clearRect } = CanvasRenderingContext2D.prototype;
   const note = (own, inkOf) => function (text, x, y, ...rest) {
     const c = this.canvas;
@@ -196,14 +200,15 @@ export const IN_PAGE = () => {
     return [el.parentElement, el].filter(Boolean).map(one).join(' > ');
   };
 
-  // the glyphs away, and the page at its full length: one picture then holds all of it, and every other
-  // box, line and drawing stays as it is. An svg text goes by a filter, because its fill is still to be read
+  // the glyphs away, and the page at its full length, with what is folded in it laid open: one picture then holds
+  // all of it, and every other box, line and drawing stays as it is. An svg text goes by a filter, because its fill is still to be read
   const away = new CSSStyleSheet();
   away.replaceSync(`*, *::before, *::after, *::placeholder, *::marker {
       -webkit-text-fill-color: transparent !important; -webkit-text-stroke-color: transparent !important;
       text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important; }
     svg text { filter: opacity(0) !important; }
     * { content-visibility: visible !important; }
+    details::details-content { content-visibility: visible !important; block-size: auto !important; }
     .art { height: auto !important; min-height: 100vh; overflow: visible !important; }
     .art-stage { height: auto !important; min-height: 100vh; }
     .main { height: auto !important; overflow: visible !important; }`);
@@ -378,7 +383,7 @@ export const IN_PAGE = () => {
 
   /** The page has begun, nothing of it is loading, and it has said the same for three frames with nothing left to do. */
   w.still = () => new Promise((done, fail) => {
-    const end = performance.now() + 15_000, de = document.documentElement;
+    const end = w.now() + 15_000, de = document.documentElement;
     let last = '', same = 0;
     const look = () => {
       const now = `${document.body.textContent.length} ${document.getElementsByTagName('*').length} ${document.querySelector('.main')?.scrollHeight ?? 0}`;
@@ -386,15 +391,15 @@ export const IN_PAGE = () => {
       same = begun && now === last ? same + 1 : 0;
       last = now;
       if (same >= 3) done();
-      else if (performance.now() > end) fail(new Error(`the page does not come to rest: boot ${de.dataset.boot}, loading ${Boolean(document.querySelector('main .route-loading'))}, fonts ${document.fonts.status}`));
-      else requestAnimationFrame(() => requestIdleCallback(look, { timeout: 200 }));
+      else if (w.now() > end) fail(new Error(`the page does not come to rest: boot ${de.dataset.boot}, loading ${Boolean(document.querySelector('main .route-loading'))}, fonts ${document.fonts.status}`));
+      else w.frame(() => w.idle(look, { timeout: 200 }));
     };
     look();
   });
 
   const until = (f, what) => new Promise((done, fail) => {
-    const end = performance.now() + 5_000;
-    const look = () => { const v = f(); if (v) done(v); else if (performance.now() > end) fail(new Error(`waited in vain for ${what}`)); else requestAnimationFrame(look); };
+    const end = w.now() + 5_000;
+    const look = () => { const v = f(); if (v) done(v); else if (w.now() > end) fail(new Error(`waited in vain for ${what}`)); else w.frame(look); };
     look();
   });
   w.until = until;
@@ -450,7 +455,8 @@ export async function png(buf) {
   return { w, h, n, px };
 }
 
-/** The pictures are taken at half the size: what is behind a text is seen as well, for a quarter of the time. */
+/** The pictures are taken at half the size: what is behind a text is seen as well, for a quarter of the time. Each
+    begins on an even pixel, so a thin line comes out the same in all of them. */
 const K = 0.5;
 
 const LIN = Float64Array.from({ length: 256 }, (_, v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
@@ -534,7 +540,7 @@ export async function measure({ page, cdp }, sel = null) {
       const from = s.out[0].boxes[0][1], here = [], rest = [];
       for (const t of s.out) (!here.length || Math.max(...t.boxes.map((b) => b[3])) < from + TILE ? here : rest).push(t);
       s.out = rest;
-      const of = (i, f) => f(...here.map((t) => f(...t.boxes.map((b) => b[i])))), x = Math.floor(of(0, Math.min)), y = Math.floor(of(1, Math.min));
+      const of = (i, f) => f(...here.map((t) => f(...t.boxes.map((b) => b[i])))), x = Math.floor(of(0, Math.min) / 2) * 2, y = Math.floor(of(1, Math.min) / 2) * 2;
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: true, clip: { x, y, width: Math.ceil(of(2, Math.max)) - x + 1, height: Math.ceil(of(3, Math.max)) - y + 1, scale: K } });
       const pic = await png(Buffer.from(data, 'base64'));
       shots++;

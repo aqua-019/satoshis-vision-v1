@@ -172,7 +172,7 @@ export function ChamberMath({ phase, tick }: any) {
           ))}
 
           {/* secret materializes */}
-          <circle cx="110" cy="120" r={matched ? 36 : 8} fill="url(#chamberCore)"
+          <circle cx="110" cy="120" r={matched ? 36 : 15} fill="url(#chamberCore)"
             // D0651: 0.4s (bare) sits exactly equidistant between --d-3 (300ms) and
             // --d-4 (500ms); resolved round-half-up to --d-4, per styles.css:.panel.
             style={{ filter: matched ? "drop-shadow(0 0 22px rgba(255,200,120,0.8))" : undefined, transition: "r var(--d-4) var(--e-standard), filter var(--d-4) var(--e-standard)" }} />
@@ -184,7 +184,7 @@ export function ChamberMath({ phase, tick }: any) {
             </circle>
           ) : null}
           <text x="110" y="123" textAnchor="middle" fontFamily="var(--f-mono)" className="c-label" fontWeight="500"
-            fill={matched ? "#1a0a02" : "var(--ink-40)"}>s</text>
+            fill="#1a0a02">s</text>
 
           {/* equation */}
           <text x="110" y="180" textAnchor="middle" fontFamily="var(--f-mono)" className="c-label" fill="var(--ink-100)">
@@ -257,7 +257,7 @@ export function StealthView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 05 · TWO-KEY CHAMBER · DH ≡
           </div>
 

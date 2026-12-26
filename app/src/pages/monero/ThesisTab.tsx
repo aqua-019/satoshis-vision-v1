@@ -260,7 +260,8 @@ export function ThesisTab(_props: MoneroTabProps) {
                 (p.id === "p2" ? " th-panel--hinge" : "") +
                 (lit ? (p.themes.includes(lit) ? " is-on" : "") : "")
               }
-              style={{ ["--ga" as string]: p.id, ["--hue" as string]: `var(${p.hue})` }}
+              // a panel without the traced theme loses its colour here: set inline, no rule could take it away
+              style={{ ["--ga" as string]: p.id, ["--hue" as string]: `var(${lit && !p.themes.includes(lit) ? "--ink-40" : p.hue})` }}
               data-thesis-panel={p.id}
               onClick={() => setOpenId(p.id)}
               aria-label={`${p.numeral} — ${p.title}. Open the full brief.`}

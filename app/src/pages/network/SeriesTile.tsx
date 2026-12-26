@@ -211,7 +211,7 @@ export function SeriesTile({
           style={{
             position: "absolute", left: 2, bottom: 2, pointerEvents: "none",
             fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)",
-            color: "var(--ink-40)", lineHeight: 1, opacity: stale ? 0.45 : 1,
+            color: "var(--ink-40)", lineHeight: 1,
           }}
         >{caption}</span>
       ) : null}

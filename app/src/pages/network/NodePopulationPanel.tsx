@@ -121,7 +121,8 @@ function Row({ label, value, valueColor }: { label: React.ReactNode; value: Reac
     <div
       className="mono"
       style={{
-        display: "grid", gridTemplateColumns: "1fr auto", alignItems: "baseline", gap: 10,
+        // not a grid: the phone's collapse rule would put the value on the next row's label
+        display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10,
         fontSize: "var(--fs-mono)", fontVariantNumeric: "tabular-nums",
         height: ROW_H, lineHeight: ROW_H + "px",
       }}

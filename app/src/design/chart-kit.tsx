@@ -159,8 +159,8 @@ export interface ChartTipProps {
   children?: React.ReactNode;
 }
 
-const TIP_CHAR_W = 6.3; // ~monospace glyph width in viewBox units at fontSize 10.5
-const TIP_ROW_H = 14;
+const TIP_CHAR_W = 7.2; // ~monospace glyph width in viewBox units at fontSize 12
+const TIP_ROW_H = 16;
 const TIP_PAD = 10;
 
 function deriveTipSize(rows: ChartTipRow[]): { w: number; h: number } {
@@ -197,7 +197,7 @@ export function ChartTip({ x, y = 18, bounds, width, height, rows, children }: C
               x={8}
               y={TIP_ROW_H + i * TIP_ROW_H}
               fontFamily="var(--f-mono)"
-              fontSize={10.5}
+              fontSize={12}
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {r.label ? <tspan fill="var(--ink-60)">{r.label + "  "}</tspan> : null}

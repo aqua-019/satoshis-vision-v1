@@ -41,8 +41,9 @@ const HERO_GRID_STYLE: React.CSSProperties = {
   alignItems: "start",
 };
 const HERO_LEFT_STYLE: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 16, paddingTop: 18, minWidth: 0 };
-/** Empty, reserved — see the file header. Rendered by this file; filled by another. */
-const ORB_BOX_STYLE: React.CSSProperties = { position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "52vh" };
+/** Empty, reserved — see the file header. Rendered by this file; filled by another.
+ *  A little higher than a square of 52vh: the globe's captions stand in it as well, and take their part first. */
+const ORB_BOX_STYLE: React.CSSProperties = { position: "relative", width: "100%", aspectRatio: "1 / 1.08", maxHeight: "calc(52vh + 40px)" };
 
 /* The kicker is the ONE element above the reserved rotator, so anything that
  * changes its height moves the entire hero — and its text changes when the feed

@@ -584,6 +584,8 @@ export function CandleCanvasImpl({
     [geom, win.from, win.to, fs.tick],
   );
   const dateStep = axisStepMs(dateTicks);
+  // The outer two stand at the ends of the plot and not over their ticks: half a label closer to the next.
+  const hourBelow = geom != null && geom.innerW / (dateTicks.length - 1) < estTextW(12, fs.tick) * 1.5 + 6;
 
   /* D0833 placement, in the PLOT's own pixel space — `geom.x` is the same
      projection the crosshair and the candles use, so a flag and the bar it
@@ -705,7 +707,7 @@ export function CandleCanvasImpl({
               onPointerLeave={clearTimeCursor}
             />
             {/* ── the language layer. Nothing below is painted. ── */}
-            <div className="cc-labels" aria-hidden="true">
+            <div className={yInside ? "cc-labels cc-labels--in" : "cc-labels"} aria-hidden="true">
               {priceTicks.map((t) => (
                 <span
                   key={"y" + t}
@@ -724,11 +726,13 @@ export function CandleCanvasImpl({
                   key={"x" + i}
                   className="cc-xtick"
                   style={{
-                    left: geom.x(t),
+                    // on a phone the first and the last stand at the edges of the box: the others need the room
+                    left: yInside && i === 0 ? 0 : yInside && i === dateTicks.length - 1 ? "100%" : geom.x(t),
                     top: geom.volTop + geom.volH + 4,
                     transform: i === 0 ? "none" : i === dateTicks.length - 1 ? "translateX(-100%)" : "translateX(-50%)",
+                    textAlign: i === 0 ? "left" : i === dateTicks.length - 1 ? "right" : "center",
                   }}
-                >{fmtAxisDate(t, dateStep, win.to - win.from)}</span>
+                >{fmtAxisDate(t, dateStep, win.to - win.from).replace(/ (?=\d+:)/, hourBelow ? "\n" : " ")}</span>
               ))}
               <span className="cc-vol-label" style={{ top: geom.volTop, left: yInside ? geom.padL + 3 : 0, width: yInside ? undefined : geom.padL - 8, textAlign: yInside ? "left" : "right" }}>VOL</span>
               {last ? (
@@ -743,7 +747,8 @@ export function CandleCanvasImpl({
               ) : null}
               <span
                 className="cc-change"
-                style={{ left: geom.padL + 4, top: PAD.t + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
+                // where the values of the axis stand in the plot: below the one in its corner, and clear of the event flags
+                style={{ left: geom.padL + 4, top: yInside ? Math.max(PAD.t + 9, ...priceTicks.map((t) => geom.y(t)).filter((y) => y < PAD.t + 38).map((y) => y + 4)) : PAD.t + 2, color: changePct >= 0 ? "var(--status-up)" : "var(--status-down)" }}
               >{(changePct >= 0 ? "▲ +" : "▼ ") + changePct.toFixed(1)}%</span>
               {status === "stale" ? <span className="cc-stale" data-decorative>STALE</span> : null}
               {/* Mounted unconditionally and filled imperatively — the whole

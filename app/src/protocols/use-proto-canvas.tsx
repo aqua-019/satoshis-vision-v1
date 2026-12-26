@@ -22,6 +22,15 @@
 import * as React from "react";
 import { useReducedMotion } from "@/design/useReducedMotion";
 
+/* What a drawing writes with. A canvas cannot read var(), so these are the inks of
+   `classic` in every theme. No text is drawn under 12 px, and INK_40 is the faintest
+   ink that can be read (4.5 to 1 on each theme's ground). */
+export const MONO = '"JetBrains Mono", ui-monospace, monospace';
+export const FONT = `12px ${MONO}`;
+export const INK_80 = "rgba(168,160,148,0.94)";
+export const INK_60 = "rgba(168,160,148,0.87)";
+export const INK_40 = "rgba(168,160,148,0.78)";
+
 /** `t` is elapsed animation seconds (frozen while hidden/offscreen); `dt` is
  *  seconds since the previous frame, 0 on the first/static frame. */
 export type ProtoDrawFn = (
