@@ -129,6 +129,9 @@ const nodes = await (async () => {
 /** How hard the blocks of the last hour were. */
 const difficulty = { ok: true, range: '1h', window_seconds: 3_600, target_seconds: 120, tip: H, points: walk(30, 120_000, 5.9e11).map(([t, difficulty], i) => ({ height: H - 29 + i, timestamp: Math.round(t / 1000), difficulty: Math.round(difficulty) })) };
 
+/** All coins so far, as /api/xmr/emission works them out for the newest block. */
+const emission = createRequire(import.meta.url)('../api/xmr.js').handleEmission(H + 1);
+
 /** What a page asked for and no answer here was made for: it was told nothing, so what it says of it was not seen. */
 export const UNANSWERED = new Set();
 const FEEDS = /^\/api\/(?:xmr\/(?:tip|network|blocks|fees|mempool|mempool\/queue|(?:tx|decoys)\/\w+|block\/\w+(?:\/weights)?)(?:\?|$)|coingecko\?(?:.*&)?path=simple(?:%2F|\/)price(?:&|$)|feeds\?(?:.*&)?src=(?:blockrecord|blockfees|blockattr|poolrecord|chainrecord)(?:&|$))/;
@@ -145,6 +148,7 @@ export function feeds(failed = () => false) {
     if (p === '/api/status') return json(STATUS_FIXTURE);
     if (p === '/api/releases') return json(ledger);
     if (p === '/api/xmr/network/difficulty') return json(difficulty);
+    if (p === '/api/xmr/emission') return json(emission);
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
     if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
