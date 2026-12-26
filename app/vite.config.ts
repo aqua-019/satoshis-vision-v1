@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { doorFacts } from "./scripts/door-facts";
 
 /**
  * bundleGraph — emits the chunk import graph for verify-bundle.mjs. v6.1.5.
@@ -92,6 +93,8 @@ function bundleGraph(): Plugin {
 export default defineConfig({
   plugins: [react(), bundleGraph()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // What Home says of the upgrade before the site's server has answered. The Updates page loads the file itself.
+  define: doorFacts,
   base: process.env.VITE_BASE ?? "/",
   build: {
     target: "es2022",

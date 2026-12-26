@@ -73,14 +73,15 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
-// Two pages have a stylesheet of their own, the mempool page and the Updates page.
-// It comes with the page's script, which is too late for the first paint of its
+// Three pages have a stylesheet of their own: Home, the mempool page and the Updates
+// page. It comes with the page's script, which is too late for the first paint of its
 // static file: that one file links it, after the site's own, and no other file does.
 // The address is written as Vite's loader writes it, which looks for exactly that
 // before it fetches a script's stylesheet.
 const LINK_RE = /<link rel="stylesheet"[^>]*>/g;
 const assets = readdirSync(join(dist, "assets"));
 const own = {
+  [R.HOME]: assets.filter((f) => /^LandingPage-.*\.css$/.test(f)),
   [R.LIVE_MEMPOOL]: assets.filter((f) => /^mm-.*\.css$/.test(f)),
   [R.FUTURE]: assets.filter((f) => /^FuturePage-.*\.css$/.test(f)),
 };
