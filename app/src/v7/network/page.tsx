@@ -12,15 +12,20 @@ import { hasData, type FeedKey } from "@/data/feed-status";
 import { poolBytes, poolCount, type MoneroLive } from "@/data/types";
 import { useMoneroLive } from "@/data/DataContext";
 import { useNodePopulation } from "@/data/useNodePopulation";
+import { Pin, Stage } from "@/stage";
 import { dmy, hm } from "@/stage/draw";
 import { R } from "../../../scripts/routes.mjs";
 import { DAY_BLOCKS, dayOf, read, sameDay, type Blk, type Facts, type FeeRow, type Point } from "./day";
+import { perGrain, type Cell, type Picture } from "./dial";
 import { Disc, Fees, LEVELS, Room, Waits, Work, grainOf } from "./drawings";
 import { FACTS, GROWS, LIST, type Fact } from "./facts";
+import { useDial } from "./flat";
 import { foundBy, hueOf, shares, type Found, type Mark, type Names } from "./names";
 import { useReads, type Held } from "./reads";
 import { useStanding } from "./standing";
 import { DASH, cents, coin, cut, limit, long, many, nano, nf, rate, si, size, spoken } from "./words";
+
+import.meta.glob("./stills/index.ts", { eager: true });
 
 const NAMED = 240, LATEST = 10;
 
@@ -61,17 +66,27 @@ export default function Network() {
   const has = (k: FeedKey) => hasData(status[k]);
 
   const [view, setView] = React.useState(0);
-  const none = why(reads.record, day.length > 0);
+  const who = reads.names.value, open = nodes?.split.clear ?? 0, hidden = nodes ? nodes.split.tor + nodes.split.i2p : 0;
+  const picture = React.useMemo((): Picture => ({
+    day: day.map((b): Cell => [b.h, b.t, b.size, b.tx, b.wait]),
+    who: day.map((b) => (who?.rows.has(b.h) ? hueOf(foundBy(who, b.h, b.hash).pool) : "")),
+    busiest: f?.busiest?.h ?? null, longest: f?.longest?.h ?? null,
+    nodes: [open, hidden],
+  }), [day, f, who, open, hidden]);
+  const { flat, tags, onFrame } = useDial(picture, view);
+
+  const none = why(reads.record, day.length > 0), per = f ? perGrain(f.tx) : 1;
   return (
     <>
-      <div className="stage"><div className="over">
+      <Stage id="network" scene={() => import("./scene")} data={picture} onFrame={onFrame}>
+        <canvas ref={flat} className="flat" aria-hidden="true" />
         <div className="crumb" />
         <h1 id="page-title" className="t">One day of Monero, <em>block by block.</em></h1>
         <p className="lede">
-          {many(f && day.length, "block")} and {many(f && f.tx, "payment")}, standing where the clock put them. One grain is one payment.
+          {many(f && day.length, "block")} and {many(f && f.tx, "payment")}, standing where the clock put them. One grain is {per > 1 ? many(per, "payment") : "one payment"}.
           {f && f.hours < 20 ? " The rest of the day is not on our record right now." : null}
         </p>
-        <Dial last={f && f.last} />
+        <Dial box={tags} last={f && f.last} />
         <Marks f={f} nodes={nodes && nodes.split} />
         <div className="dock">
           <div className="seg" role="group" aria-label="What the height of a block shows">
@@ -79,7 +94,7 @@ export default function Network() {
           </div>
           <span className="m low say" aria-live="polite">{SAY[view]}</span>
         </div>
-      </div></div>
+      </Stage>
       <div className="wrap">
         <Now live={live} />
         <section className="b two2">
@@ -110,13 +125,16 @@ const NOTHING: readonly number[] = [];
 
 /* ── on the picture ───────────────────────────────────────────────────── */
 
-function Dial({ last }: { last: Blk | null }) {
+/** What stands on the dial. `data-at`: its place in the scene. */
+function Dial({ box, last }: { box: React.RefObject<HTMLDivElement>; last: Blk | null }) {
   return (
-    <div className="tags">
-      <span className="ytag t0"><b>Now</b></span>
-      <span className="ytag t6">6 h ago</span><span className="ytag t12">12 h ago</span><span className="ytag t18">18 h ago</span>
-      <span className="ytag tw0">Who found them</span>
-      <div className="core"><div>
+    <div className="tags" ref={box}>
+      <span className="ytag t0" data-at="now" aria-hidden="true"><b>Now</b></span>
+      <span className="ytag t6" data-at="h6" aria-hidden="true">6 h ago</span>
+      <span className="ytag t12" data-at="h12" aria-hidden="true">12 h ago</span>
+      <span className="ytag t18" data-at="h18" aria-hidden="true">18 h ago</span>
+      <span className="ytag tw0" data-at="who" aria-hidden="true">Who found them</span>
+      <div className="core" data-at="core"><div>
         <span className="m">Newest block</span>
         <b>{last ? `#${nf(last.h)}` : DASH}</b>
         <i>{last ? `${many(last.tx, "payment")}, ${at(last.t * 1e3)}` : `${DASH} payments`}</i>
@@ -129,21 +147,21 @@ function Marks({ f, nodes }: { f: Facts | null; nodes: { clear: number; tor: num
   const busiest = f && f.busiest, longest = f && f.longest;
   return (
     <>
-      <div className="pin full" data-pin="busiest">
+      <Pin at="busiest" className="full">
         <span className="m">The busiest one</span>
         <b>{many(busiest && busiest.tx, "payment")}</b>
         <p>{busiest ? `Block #${nf(busiest.h)}, at ${at(busiest.t * 1e3)}.` : `Block ${DASH}`}</p>
-      </div>
-      <div className="pin around" data-pin="nodes">
+      </Pin>
+      <Pin at="nodes" className="around">
         <span className="m">Around it</span>
         <b>{many(nodes && nodes.total, "public node")}</b>
         <p>One light each{nodes && !nodes.tor && !nodes.i2p ? "" : `, violet for the ${nodes ? nf(nodes.tor + nodes.i2p) : DASH} ${nodes?.i2p ? "behind Tor or in I2P" : "behind Tor"}`}.</p>
-      </div>
-      <div className="pin wait" data-pin="wait">
+      </Pin>
+      <Pin at="wait" className="wait">
         <span className="m">The longest wait</span>
         <b>{longest ? long(longest.wait!) : DASH}</b>
         <p>A gap in the ring is time in which nobody found a block{f?.missing ? `, or one that our record has missed: ${nf(f.missing)}` : ""}.</p>
-      </div>
+      </Pin>
     </>
   );
 }

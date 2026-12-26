@@ -10,12 +10,17 @@
 .p-network .pin.full { right: 28px; top: 40px; }
 .p-network .pin.around { right: 28px; bottom: 104px; --pin: #B99BFF; }
 .p-network .pin.wait { left: 28px; bottom: 104px; --pin: #B7C6D8; }
+/* a card says its figure even when there is no place to point at */
+.p-network .pin[data-off] { opacity: 1; }
+.p-network .flat { position: absolute; z-index: -1; top: 0; left: 0; width: 100%; height: var(--stage); opacity: 0; transition: opacity .25s; pointer-events: none; }
+.p-network .flat.up { opacity: 1; }
 .p-network .dock .say { text-transform: none; letter-spacing: .02em; }
 .p-network .tags, .p-network .tags * { pointer-events: none; }
 /* The labels stand where the still has their places. It covers its stage, so that is so many of its own
-   pixels from the middle: --x and --y. The first moving picture takes them over. */
+   pixels from the middle: --x and --y. Once there is a script, they go with the picture (flat.ts). */
 .p-network .stage { container-type: size; }
 .p-network .ytag, .p-network .core { position: absolute; left: calc(50% + var(--x) * max(100cqw / 1600, 100cqh / 900)); top: calc(50% + var(--y) * max(100cqw / 1600, 100cqh / 900)); }
+.p-network .tags.held > * { left: 0; top: 0; }
 .p-network .ytag { margin-top: -6px; white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); }
 .p-network .ytag b { font-weight: 500; color: #FFB070; }
 .p-network .ytag.t0 { --x: 55.5; --y: -91.9; margin-left: -14px; }
@@ -57,7 +62,7 @@
 .p-network .cv-room { aspect-ratio: 1328 / 430; }
 .p-network .cv-work { aspect-ratio: 1328 / 440; }
 .p-network .cv-fees { aspect-ratio: 860 / 362; }
-.p-network .on { position: absolute; z-index: 1; font: 500 12.5px/1 var(--mono); white-space: nowrap; color: #FFB070; }
+.p-network .cv .on { position: absolute; z-index: 1; font: 500 12.5px/1 var(--mono); white-space: nowrap; color: #FFB070; }
 .p-network .cv-room .on { right: 4px; margin-top: -20px; }
 .p-network .cv-room .hi { color: #FF9AAA; }
 .p-network .cv-room .lo { color: #FFD25E; }
@@ -118,6 +123,7 @@
 @media (max-width: 900px) {
   .p-network .stage { container-type: normal; }
   .p-network .tags { display: none; }
+  .p-network .flat { mask-image: linear-gradient(#000 82%, transparent); }
   .p-network .two2, .p-network .two2.rev { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .p-network .rev > :first-child { order: 2; }
   .p-network .now { grid-template-columns: 1fr 1fr; }
