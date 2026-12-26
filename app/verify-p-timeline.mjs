@@ -24,6 +24,7 @@ import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify
 registerHooks({ resolve: (s, c, next) => next(s.startsWith('@/') ? new URL(`./src/${s.slice(2)}.ts`, import.meta.url).href : /^\..*\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
 const { EVENTS } = await import('./src/v7/timeline/facts.ts');
 const { riverOf, pictureOf } = await import('./src/v7/timeline/river.ts');
+const { OLD: MEANS } = await import('./src/v7/timeline/old.ts');
 const { default: scene } = await import('./src/v7/timeline/scene.ts');
 const { startOf } = await import('./src/v7/journey/start.ts');
 const { STONES } = await import('./src/v7/journey/facts.ts');
@@ -335,8 +336,8 @@ await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) =>
 
 R.group('§6 · the links of the old page');
 {
-  const was = EVENTS.flatMap((e) => e.was ?? []).concat('fcmp-mainnet-hard-fork'), known = [...was, ...GONE];
-  R.ok(OLD.length === 49 && [...known].sort().join() === [...OLD].sort().join(), `${was.length} of the 49 events of the old page are here, and the other ${GONE.length} are known`, [...OLD.filter((s) => !known.includes(s)), ...known.filter((s, i) => !OLD.includes(s) || known.indexOf(s) !== i)].join());
+  const was = Object.keys(MEANS), known = [...was, ...GONE], days = [...EVENT.map((e) => e[0]), 'Next'], nowhere = was.filter((s) => !days.includes(MEANS[s]));
+  R.ok(OLD.length === 49 && [...known].sort().join() === [...OLD].sort().join() && !nowhere.length, `${was.length} of the 49 events of the old page are here, each at a day of the fifty, and the other ${GONE.length} are known`, [...OLD.filter((s) => !known.includes(s)), ...known.filter((s, i) => !OLD.includes(s) || known.indexOf(s) !== i), ...nowhere].join());
   await atOnce([['randomx-activated', 27], ['fcmp-mainnet-hard-fork', 49], [GONE[0], 18]], async ([e, i], ok) => {
     const page = await open({ now: NOW, at: `?e=${e}` }), now = await says(page, i);
     await page.evaluate(() => { history.pushState(null, '', '?e=bitcoin-pizza-day'); dispatchEvent(new PopStateEvent('popstate', { state: null })); });

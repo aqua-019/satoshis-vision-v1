@@ -13,6 +13,13 @@ function listen(changed: () => void): () => void {
 /** The day that it is in UTC, as its first millisecond. The static page does not know it: there it is `null`. */
 export const useToday = (): number | null => React.useSyncExternalStore(listen, today, () => null);
 
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** 31 Oct 2008, or 2014 where only the year is known. */
+export function written(day: string): string {
+  const [y, m, d] = day.split("-");
+  return d ? `${+d} ${MON[+m - 1]} ${y}` : y;
+}
+
 /** How many years a day lies back, in full years. */
 export function yearsSince(day: string, today: number): number {
   const now = new Date(today).toISOString();

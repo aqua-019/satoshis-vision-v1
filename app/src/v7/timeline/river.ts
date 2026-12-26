@@ -43,7 +43,7 @@ export function riverOf(today: number | null, fork: Fork | null): Stop[] {
     text: "More than 66 million payments so far, and a block every two minutes.", links: [["The payments of today", R.LIVE_MEMPOOL]],
   } as const;
   const next = {
-    day: start, word: "Next", kind: "monero", title: "FCMP++", was: ["fcmp-mainnet-hard-fork"],
+    day: start, word: "Next", kind: "monero", title: "FCMP++",
     text: `Rings end. A payment hides among every output there is. Its start: ${startOf(fork)}.`, links: [["Where it stands", R.FUTURE]],
   } as const;
   let z = APART;
@@ -53,6 +53,13 @@ export function riverOf(today: number | null, fork: Fork | null): Stop[] {
     return { word: "", ...e, z, era: ERAS.filter(([from]) => !year || from <= year).pop()![0] };
   });
 }
+
+/** Where the two counts of days begin. */
+export const [PAPER, MONERO] = [0, START].map((i) => Date.parse(EVENTS[i].day));
+/** How many days it has been since the paper, and since Monero's first block. */
+export const daysOf = (today: number): [number, number] => [(today - PAPER) / 864e5, (today - MONERO) / 864e5];
+/** How many years the days stand under: all since the paper, side by side where there is room. */
+export const yearsOf = (today: number | null): number => Math.max(19, new Date(today ?? 0).getUTCFullYear() - new Date(PAPER).getUTCFullYear() + 1);
 
 /** What the picture is built from. Monero's current comes in from the side between two of the lanterns. */
 export const pictureOf = (river: readonly Stop[]): River => ({

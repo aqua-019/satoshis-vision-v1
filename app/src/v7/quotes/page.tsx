@@ -7,8 +7,8 @@ import "../frame.css";
 import "./page.css";
 import * as React from "react";
 import { Stage, useStage } from "@/stage";
-import { dmy, useDrawing } from "@/stage/draw";
-import { useToday, yearsSince } from "../timeline/today";
+import { useDrawing } from "@/stage/draw";
+import { useToday, written, yearsSince } from "../timeline/today";
 import { DRAWERS, LAST, MESSAGES, QUOTES, START, type Drawer, type Quote } from "./facts";
 import { drawMonths, monthsOf } from "./months";
 
@@ -17,7 +17,7 @@ import.meta.glob("./stills/index.ts", { eager: true });
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 const LETTERS = { hues: QUOTES.map((q) => DRAWERS[q.drawer][1]), start: START };
 const hueOf = (drawer: Drawer) => ({ "--c": DRAWERS[drawer][1] }) as React.CSSProperties;
-const whenOf = (q: Quote) => dmy(Date.parse(q.day), true);
+const whenOf = (q: Quote) => written(q.day);
 
 const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 

@@ -1,17 +1,12 @@
 /** One grain for every day since the paper. Ported from drawDays in docs/v7-mockups/pages/src/learn/22-timeline-page.js. */
-import { dotg, txt, type Draw } from "@/stage/draw";
-import { EVENTS, KINDS } from "./facts";
-import { START, type Stop } from "./river";
+import * as React from "react";
+import { dotg, txt, useDrawing, type Draw } from "@/stage/draw";
+import { KINDS } from "./facts";
+import { MONERO, PAPER, yearsOf, type Stop } from "./river";
 
 const DAY = 864e5, year = (t: number) => new Date(t).getUTCFullYear();
-const [PAPER, MONERO] = [0, START].map((i) => Date.parse(EVENTS[i].day));
 
-/** How many days it has been since the paper, and since Monero's first block. */
-export const daysOf = (today: number): [number, number] => [(today - PAPER) / DAY, (today - MONERO) / DAY];
-/** How many years stand side by side: all of them, or seven where it is narrow. page.css has the same numbers. */
-export const yearsOf = (today: number | null): number => Math.max(19, year(today ?? 0) - year(PAPER) + 1);
-
-export const drawDays = (today: number | null, river: readonly Stop[]): Draw => (c, W, _h, css) => {
+const drawDays = (today: number | null, river: readonly Stop[]): Draw => (c, W, _h, css) => {
   if (today === null) return;
   const small = W < 700, per = small ? 7 : yearsOf(today), bw = (W + 10) / per, g = (bw - (small ? 8 : 13)) / 8, bh = 46 * g + 30, first = year(PAPER);
   const at = (t: number): [number, number] => { const y = year(t), i = y - first, n = (t - Date.UTC(y, 0, 1)) / DAY; return [(i % per) * bw + ((n % 8) + 0.5) * g, Math.floor(i / per) * bh + 26 + (Math.floor(n / 8) + 0.5) * g]; };
@@ -31,3 +26,7 @@ export const drawDays = (today: number | null, river: readonly Stop[]): Draw => 
   }
   c.globalCompositeOperation = "source-over";
 };
+
+export default function Days({ today, river }: { today: number | null; river: readonly Stop[] }) {
+  return <div ref={useDrawing([today, river.map((s) => s.day)], drawDays(today, river))} />;
+}
