@@ -158,10 +158,10 @@
 //                   pushes: { "<owner>/<name>": <time of the last push> }, pushesReadAt },
 //         news: { official: [{ day, title, link }], officialReadAt, observer: [{ day, title, link }], observerReadAt } }
 //     → store-only (Upstash KV key `xmri:upgrade:v1` via api/_updates-core.js, written ONLY by
-//       api/cron/upgrade.js), one store read, nobody else is asked. `src` is the only key. `facts` is
-//       the last good file of aqua-019/irishupdates as it is, and the README there says what its keys
-//       hold. `file.readAt` is when that file was read last, good or not. When the newest one was
-//       refused, `refusedSince` says since when files are, and `problems` how many the newest has;
+//       api/cron/upgrade.js), one store read, nobody else is asked. `part`, below, is the only other
+//       key. `facts` is the last good file of aqua-019/irishupdates as it is, and the README there says
+//       what its keys hold. `file.readAt` is when that file was read last, good or not. When the newest
+//       one was refused, `refusedSince` says since when files are, and `problems` how many it has;
 //       nothing else of it is here. `state` is open, draft, merged or closed, and a pull request without a
 //       known one is not in `states`. `statesReadAt` moves only when GitHub answered for every
 //       repository that they are in, `pushesReadAt` when it did for every one it was asked about. Each
@@ -169,6 +169,12 @@
 //       Cache-Control: s-maxage=900, stale-while-revalidate=3600. Returns 200 + the same keys, null or
 //       empty, with status: "unavailable" and s-maxage=30 when the store is empty, unconfigured,
 //       unreachable or of another form, or when its facts do not pass the check at the time of the request.
+//   GET /api/feeds?src=upgrade&part=fork|protocols|versions|sizes
+//     → { source: "upgrade", status: "live", facts: { schema, checkedAt, <part> }, file }
+//     → one key of those facts, for a page that shows no more of them (XMRIRISH-20261226-56). It is cut
+//       out of the answer above, so all the facts have passed the check, and its caching is the same.
+//       `<part>` is null when the stored file lacks it. Unavailable is facts: null. Each address is held
+//       for itself, so two parts can come from two files: a page that shows both compares `checkedAt`.
 //   GET /api/feeds?src=commits&n=12
 //     → { source, polledAt?, fetchedAt, repo, items: [{ v, note, date, sha, url }] }
 //     → p5·00 §5: reads the release ledger from KV via api/_releases-core.js
@@ -192,8 +198,9 @@
 //
 // One answer has one address (XMRIRISH-20261223-38, api/_query.js): /api/feeds, then the
 // parameters in the order they have above, each once and in small letters, a number as it is
-// printed and inside its range, `repo` as GH_ALLOWED spells it. `src` left out is getmonero. Any
-// other way to write it is 400 { error: "unknown address" }, no-store, and asks nobody.
+// printed and inside its range, `repo` as GH_ALLOWED spells it. `src` left out is getmonero. A
+// percent-encoded letter or an empty pair (`&&`) in the query makes no other address. Any other way
+// to write it is 400 { error: "unknown address" }, no-store, and asks nobody.
 // Every answer is held for as long as its own s-maxage says (api/_held.js), a degraded one too:
 // asked for again, it is the same bytes with what is left of its s-maxage, and nobody is asked.
 
@@ -213,7 +220,7 @@ const {
   comparePostIdsDesc,
 } = require("./_x-core.js");
 const { CODEBASE_KEY } = require("./_codebase-core.js");
-const { UPGRADE_KEY, upgradeEnvelope, upgradeDegraded } = require("./_updates-core.js");
+const { UPGRADE_KEY, FACT_PARTS, upgradeEnvelope, upgradeDegraded, upgradePart } = require("./_updates-core.js");
 const { POOL_KEYS, POOL_KEYS_VERSION } = require("./_pool-keys.js");
 const {
   POOL_1M_KEY,
@@ -322,7 +329,7 @@ const SRC_PARAMS = {
   blockrecord: {},
   blockfees: {},
   blockattr: {},
-  upgrade: {},
+  upgrade: { part: oneOf(FACT_PARTS, null) },
 };
 const VALID_SRCS = Object.keys(SRC_PARAMS);
 const DEFAULT_SRC = "getmonero";
@@ -736,7 +743,7 @@ module.exports = async (req, res) => {
 };
 
 /* What a plain address is answered with. Every value has been checked, and is there. */
-async function answer({ src, n, repo, handle, res: resolution }, res) {
+async function answer({ src, n, repo, handle, res: resolution, part }, res) {
   try {
     if (src === "ghrepo") {
       // Single-object response — no items[].
@@ -1037,12 +1044,12 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
 
     if (src === "upgrade") {
       /* Store-only, one key, one read. The facts pass the check once more, by the clock of this
-         request. When they do not, the whole answer is the unavailable one. */
+         request. When they do not, the whole answer is the unavailable one, and so is any part. */
       const hit = await storeRead(UPGRADE_KEY);
       const env = hit.state === "live" ? upgradeEnvelope(hit.value, Date.now()) : null;
       res.setHeader("Cache-Control", env === null ? "s-maxage=30" : "s-maxage=900, stale-while-revalidate=3600");
       res.statusCode = 200;
-      return res.end(JSON.stringify(env ?? upgradeDegraded()));
+      return res.end(JSON.stringify(upgradePart(env ?? upgradeDegraded(), part)));
     }
 
     if (src === "commits") {
@@ -1163,7 +1170,7 @@ async function answer({ src, n, repo, handle, res: resolution }, res) {
       return res.end(JSON.stringify({ ...attrDegraded(ATTR_REGISTRY), claims: claimsDegraded() }));
     }
     if (src === "upgrade") {
-      return res.end(JSON.stringify(upgradeDegraded()));
+      return res.end(JSON.stringify(upgradePart(upgradeDegraded(), part)));
     }
     return res.end(JSON.stringify({
       source: src,
