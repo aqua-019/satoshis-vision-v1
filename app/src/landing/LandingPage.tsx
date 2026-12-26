@@ -4,11 +4,12 @@
  * of its own, which its static file links (scripts/prerender.mjs).
  */
 import * as React from "react";
+import { useLocation } from "react-router-dom";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
 import { useNodePopulation } from "@/data/useNodePopulation";
 import { PageShell } from "@/layout/PageShell";
-import { useNear } from "./bits";
+import { useIsoLayoutEffect, useNear } from "./bits";
 import type { Live } from "./boot/engine";
 import { Stage } from "./boot/Stage";
 import { useStage } from "./boot/state";
@@ -45,7 +46,17 @@ function Stills({ canvases, near, f, door }: { canvases: React.MutableRefObject<
   return null;
 }
 
+/** The address may name a place on Home. The router does not go there by itself, and the browser only where it found the static page. */
+function useNamedPlace(): void {
+  const { hash, key } = useLocation();
+  useIsoLayoutEffect(() => {
+    const at = hash && hash === window.location.hash ? document.getElementById(hash.slice(1)) : null;
+    if (at?.closest(".hm") && !at.matches(":target")) at.scrollIntoView();
+  }, [hash, key]);
+}
+
 export function LandingPage() {
+  useNamedPlace();
   // An answer waits for a free moment and redraws only what shows it. Otherwise it would hold up the page while the boot is made.
   const data = React.useDeferredValue(useMoneroLive());
   const f = React.useMemo(() => figuresOf(data), [data]);

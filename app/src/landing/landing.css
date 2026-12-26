@@ -1216,7 +1216,6 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   }
   .hm .h-sec {
     padding-block: 40px 4px;
-    scroll-margin-top: 64px; /* the site's bar stays at the top of the screen here */
   }
   .hm .h-card {
     min-height: 0;
