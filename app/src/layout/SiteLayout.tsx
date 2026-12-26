@@ -19,8 +19,8 @@
  * `<React.Suspense>` boundary so React commits scroll restoration and
  * post-navigation focus in the same commit as the resolved page — never
  * prematurely while a slow lazy chunk is still in flight. `.route-loading`
- * reserves `100vh`/`100dvh` at `<=768px`, so that the foot does not come into
- * the window and go again (D1911 hydrates prerendered pages directly in place).
+ * is as high as the window, so that the foot does not come into it and go
+ * again (D1911 hydrates prerendered pages directly in place).
  * The door and the foot stand in there too: they are the end of the page.
  */
 

@@ -1,65 +1,19 @@
 /**
- * nav/usePrefetch.ts — D0724 hover prefetch: warms the browser's HTTP cache
- * for a nav section's first destination the moment its dropdown ACTUALLY
- * OPENS.
+ * nav/usePrefetch.ts: the loaders of the route table, and what fetches a page's
+ * script before the page is asked for.
  *
- * ── WHY THIS EXISTS ALONGSIDE index.html's <script type="speculationrules"> ──
- * Speculation Rules is Chromium-only. Tor Browser is Firefox ESR, and Firefox
- * has never shipped the API — so the site's primary audience gets zero
- * benefit from the inline block, the same asymmetry CLAUDE.md already records
- * for View Transitions ("the fallback is the MAIN path"). This hook is that
- * fallback: a same-origin fetch() reaches every engine, including the one
- * speculation rules cannot.
+ * At boot that is the page at the address (`preloadCurrentRoute`, from
+ * main.tsx). Later it is a page whose link is pointed at
+ * (routes/NavTransitions.tsx), and the next page when the door at the end of a
+ * page comes near (nav/Door.tsx). The map comes ahead when its button is
+ * pointed at (layout/NavTop.tsx).
  *
- * ── WHY fetch() OVER `<link rel="prefetch">` ──────────────────────────────
- *   - WebKit/Safari has never implemented rel=prefetch, and Firefox's support
- *     is inconsistent across versions — fetch() works everywhere connect-src
- *     'self' already reaches, which is exactly the audience this hook exists
- *     to cover.
- *   - No DOM node to insert, track and clean up — nothing for
- *     verify-degraded.mjs's <head>/<body> ordering assertions to trip over,
- *     and nothing left behind if a hover cascade opens six sections in a row.
- *   - A rejected fetch (offline, a dropped Tor circuit, a node cascade
- *     hiccup) is silently swallowed; the eventual real request from an actual
- *     click just retries normally. One failure mode, not an engine-dependent
- *     one.
- *
- * ── WHAT IT FETCHES, AND WHEN ──────────────────────────────────────────────
- * `prefetchSection(key)` resolves `IA` section `key`'s `cols[0].items[0].p` —
- * the exact URL `NavTop.tsx`'s `onItemClick` already navigates to on a plain
- * section click — so hovering a section warms precisely the document its own
- * first link (or the section click itself) will need. Every one of those six
- * URLs is one of the 13 canonical routes in scripts/routes.mjs, so it is
- * always a real prerendered document, never a `?v=`/`?p=`/`?range=` variant
- * only the SPA shell can answer.
- *
- * The call site is NavTop.tsx's `openKey` transition, not a new timer: D1542
- * hover-intent already gates "is this a real hover or a fast crossing" behind
- * HOVER_OPEN_MS, and `openKey` only becomes non-null once that timer (or an
- * ArrowDown open) has actually fired. Piggy-backing on that state change is
- * what "reuse that mechanism, don't add a second timing system" means in
- * practice — this file owns no setTimeout of its own.
- *
- * ── DEDUPE ──────────────────────────────────────────────────────────────
- * A module-level Set, the same pattern
- * design/useViewTransitionNavigate.ts's `resolved` uses — one fetch per URL
- * per session, not per hover.
- *
- * ── GUARDS ──────────────────────────────────────────────────────────────
- *   - `navigator.connection?.saveData` — the visitor asked for less data; a
- *     speculative fetch is exactly the request that should not happen.
- *   - `getDeviceTier() === "low" && !prefersReducedMotion()` — NOT a bare
- *     tier check. deviceTier.ts folds `prefers-reduced-motion` into `"low"`,
- *     so a bare `tier === "low"` veto would also silently cancel prefetching
- *     for every reduced-motion visitor — the exact `vtSupported()` bug
- *     CLAUDE.md records as having shipped once already. Reduced motion is a
- *     statement about animation, not about data budget, so it must not gate
- *     a network fetch on its own.
+ * Where the reader saves data only the first of these happens. A fetch that
+ * fails is forgotten, and the press asks again.
  */
 
 import * as React from "react";
 
-import { getDeviceTier, prefersReducedMotion } from "@/design/deviceTier";
 import { chunkKeyFor, markChunkResolved } from "@/design/useViewTransitionNavigate";
 
 interface PerfNavigator extends Navigator {
@@ -154,9 +108,9 @@ export function registerLoader(key: string, fn: () => Promise<unknown>): void {
 }
 
 /** D1911: start fetching the current route's lazy page (+ nested tab) chunks on
- *  boot, skipping saveData and low-tier guards because the visitor is already
- *  on this route. Each call attaches its own .catch() so lazyWithRetry keeps
- *  the real retry/reload path. */
+ *  boot, on saved data too, because the visitor is already on this route. Each
+ *  call attaches its own .catch() so lazyWithRetry keeps the real retry/reload
+ *  path. */
 export function preloadCurrentRoute(pathname: string): void {
   if ((window as { __XMR_NO_PRELOAD__?: boolean }).__XMR_NO_PRELOAD__) return;
   const clean = (pathname.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
@@ -164,10 +118,12 @@ export function preloadCurrentRoute(pathname: string): void {
   kick(clean);
 }
 
+/** So long a pointer rests on something before it counts as pointed at. One that only crosses changes and fetches nothing. */
+export const POINT_MS = 130;
+
+/** Everywhere but where the reader saves data. */
+export const mayFetchAhead = (): boolean => !(navigator as PerfNavigator).connection?.saveData;
+
 export function preloadRoutePath(targetPath: string): void {
-  try {
-    if ((navigator as PerfNavigator).connection?.saveData === true) return;
-  } catch { /* ignore */ }
-  if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
-  kick(chunkKeyFor(targetPath.split(/[?#]/)[0] || ""));
+  if (mayFetchAhead()) preloadCurrentRoute(targetPath);
 }

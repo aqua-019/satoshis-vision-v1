@@ -540,8 +540,9 @@ header > div > h1.serif {
 /* full-bleed main (`fluid` in routes/shell.ts), classed so a media query can win on mobile. The page in it is as high as it is.
    A simulator has the door under it, and the Mempool scrolls by itself. */
 .main--fluid { --in-y: 0px; --in-x: 0px; padding: var(--in-y) var(--in-x); }
-/* Until a page's script has come. On a phone it is as high as the window (below), so that the foot does not come into it and go again. */
-.route-loading { padding: 40px; }
+/* Until a page's script has come, or a part of it that comes by itself. It is as high as the window, so that the door and the foot do not
+   come into it and go again. */
+.route-loading { flex: none; min-height: 100vh; min-height: 100dvh; padding: 40px; }
 
 /* ── page container · layout/PageShell.tsx ─────────────────────────
    v6.0.4 — ONE container for every routed page, replacing eight hand-rolled
@@ -1905,7 +1906,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
     height: auto;
     overflow: visible;                  /* let the page scroll */
   }
-  .route-loading { min-height: 100vh; min-height: 100dvh; }
 
   /* ── collapse shell, hide telemetry rail ──────────────────────── */
   .shell { grid-template-columns: 1fr; }

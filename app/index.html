@@ -354,8 +354,8 @@
          site's primary audience gets zero benefit from this block — the exact
          asymmetry design/viewTransition.ts already documents for View
          Transitions ("the fallback is the MAIN path"). src/nav/usePrefetch.ts
-         is that fallback: a JS same-origin fetch() triggered on D1542 hover
-         intent, reaching every engine this block cannot.
+         is that fallback: it fetches the script of a page ahead when its link
+         is pointed at, in every engine.
 
          ROUTE-AGNOSTIC BY CONSTRUCTION, and it has to be: scripts/prerender.mjs
          clones this exact built shell — byte for byte, this block included —
@@ -376,11 +376,9 @@
          Eagerness "conservative" — the more cautious of the two eagerness
          levels the brief allows, deliberately chosen over "moderate": it
          fires only on pointerdown/touchstart, i.e. the moment a click is
-         already underway, rather than on a bare ~200ms hover. That keeps this
-         native hint from doing the same job twice as usePrefetch.ts's D1542
-         hover-timer fetch() (which already covers the earlier, speculative
-         part of a hover on every engine) — this block only has to catch the
-         last few dozen milliseconds before a real navigation, on the one
+         already underway, rather than on a bare ~200ms hover. The hover is
+         usePrefetch.ts's part, on every engine — this block only has to catch
+         the last few dozen milliseconds before a real navigation, on the one
          engine that can act on it that fast.
 
          href_matches "/*" is same-origin by construction — URLPattern resolves

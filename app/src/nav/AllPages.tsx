@@ -2,7 +2,7 @@
  * nav/AllPages.tsx: the map of the site, behind "All pages", ⌘K and Ctrl K.
  *
  * Its script, the search words, its styles and its pictures come with the
- * first press (layout/NavTop.tsx).
+ * first press, or when the button is pointed at (layout/NavTop.tsx).
  *
  * A block's height or an id opens in the Mempool. An id stands in no address,
  * no history entry, no store and no attribute. React would copy what is typed
@@ -97,6 +97,9 @@ function extras(q: string): Extra[] {
   }
   return out;
 }
+
+/** Fetches the pictures before the map is there to show them. */
+export const warm = () => PAGES.forEach(({ id }) => void (new Image().src = `/nav/th-${id}.webp`));
 
 interface Props {
   open: boolean;

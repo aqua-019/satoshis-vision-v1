@@ -78,12 +78,8 @@ export function MoneroPage() {
     case "comparison": content = <VsBitcoinTab {...tabProps} />; break;
     case "attacks":    content = <AttacksTab {...tabProps} />; break;
     case "thesis":
-      // The fallback reserves height: a short placeholder swapped for a tall
-      // tab is a layout shift.
       content = (
-        <React.Suspense
-          fallback={<div className="mono dim" style={{ padding: 40, minHeight: "70vh" }}>loading the thesis…</div>}
-        >
+        <React.Suspense fallback={<div className="mono dim route-loading">loading the thesis…</div>}>
           <ThesisTab {...tabProps} />
         </React.Suspense>
       );

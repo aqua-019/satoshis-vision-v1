@@ -20,10 +20,10 @@ import { Link, useLocation } from "react-router-dom";
 import { HOME, NAV_IA, pageAt, wordOf, type IaSection } from "@/nav/ia";
 import { SIMULATORS } from "@/nav/simulators";
 import { useMapKey } from "@/nav/useMapKey";
+import { mayFetchAhead, POINT_MS } from "@/nav/usePrefetch";
 import { shellFor } from "@/routes/shell";
 import { R } from "../../scripts/routes.mjs";
 
-const POINT_MS = 130;
 const LEAVE_MS = 260;
 
 /** For each word how far its row is moved to the right, in pixels, so that it hangs under it. verify-nav holds them to that. */
@@ -43,7 +43,8 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect
 
 const colour = (c: string) => ({ "--c": c }) as React.CSSProperties;
 
-const loadMap = () => import("@/nav/AllPages").then((m) => m.AllPages);
+const loadMap = () => import("@/nav/AllPages");
+const mapAhead = () => void (mayFetchAhead() && loadMap().then((m) => m.warm(), () => {}));
 
 export function NavTop() {
   const { pathname, search, hash } = useLocation();
@@ -99,14 +100,15 @@ export function NavTop() {
     to.focus();
   };
 
-  // The map's script comes with the first press. If it cannot be had the page stays, and the next press asks again.
+  // The map's script comes with the first press, or when its button is pointed at. If it cannot be had the page stays, and the
+  // next press asks again.
   const [mapOpen, setMapOpen] = useMapKey();
-  const [AllPages, setAllPages] = React.useState<Awaited<ReturnType<typeof loadMap>> | null>(null);
+  const [AllPages, setAllPages] = React.useState<Awaited<ReturnType<typeof loadMap>>["AllPages"] | null>(null);
   React.useEffect(() => {
     if (!mapOpen || AllPages) return;
     let wanted = true;
     loadMap().then(
-      (it) => wanted && setAllPages(() => it),
+      (m) => wanted && setAllPages(() => m.AllPages),
       () => wanted && setMapOpen(false),
     );
     return () => void (wanted = false);
@@ -153,7 +155,15 @@ export function NavTop() {
               </Link>
             ))}
           </nav>
-          <button type="button" className="n-btn n-all" aria-haspopup="dialog" onFocus={() => ask(null)} onClick={() => setMapOpen(true)}>
+          <button
+            type="button"
+            className="n-btn n-all"
+            aria-haspopup="dialog"
+            onPointerEnter={() => void (timer.current = window.setTimeout(mapAhead, POINT_MS))}
+            onPointerLeave={() => clearTimeout(timer.current)}
+            onFocus={() => ask(null)}
+            onClick={() => setMapOpen(true)}
+          >
             All pages <kbd aria-hidden="true">⌘K</kbd>
           </button>
           <noscript>
