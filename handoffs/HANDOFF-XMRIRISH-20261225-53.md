@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261225-53
 branch: claude/eager-hamilton-dxrri4
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "The site's server checks the facts file by the same rules again as the repository that writes it: plain text only, no list that shrinks away, and one word on the fork's date in every place."
@@ -83,16 +83,16 @@ One writing worker is enough. Server code only, no page changes. Two other sessi
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The files of `0eac173` and `1a90aaf` pass, each by itself and each after the other fixture's file. The file that production has in its store when the draft is opened passes too, read through `src=upgrade`.
-- [ ] After a good file each of these is refused: `decisions`, `people` or `activation` with a third of its records, one change with one point left, one protocol without its `figures`, `parts` or `tiers`, a rail without a next fork. Fails when: one of the lists is not looked at.
-- [ ] After a good file each of these passes: a decision fewer, two points of a change fewer, no meetings, a third of the targets, one entry of `funding`.
-- [ ] While no date is set, a file is refused when the label, the next fork or the `when` of one of the four names a month. With a date set, one that still says `no date set` in the label, the rail or `fcmp` is refused, and so is one whose source is neither a release nor a dated page. One that has the date everywhere, from either, passes.
-- [ ] `Version 0.19.0.0-beta.3.1`, `getmonero.org`, `hardforks.cpp`, `37 µs`, `Müller` and `e.g.` pass in a text. A website that is not on the list, a word of 60 characters, a letter that is not Latin and a no-break space do not.
-- [ ] One name twice is refused in `compare`, `curves`, `drawings`, `curveText.names`, `people` and in each list of a protocol, also when only capitals differ.
-- [ ] On the same inputs the check here and the one at `0eac173` find the same number of problems with no exception, compared once by the session and not in CI, with files that went through `JSON.parse`. Fails when: a pattern, a list of names or a limit differs.
-- [ ] Each new assertion was seen to fail once on a broken copy, and each edited one is listed with its old and new text. The section 6 commands exit 0.
-- [ ] Re-judged in a fresh context by `director-quality`: a good file that would be refused, and a difference between the two checks. No finding of Medium or higher is left.
-- [ ] On the preview `src=upgrade` answers with a 200 and `live`.
+- [x] The files of `0eac173` and `1a90aaf` pass, each by itself and each after the other fixture's file. The file that production has in its store when the draft is opened passes too, read through `src=upgrade`.
+- [x] After a good file each of these is refused: `decisions`, `people` or `activation` with a third of its records, one change with one point left, one protocol without its `figures`, `parts` or `tiers`, a rail without a next fork. Fails when: one of the lists is not looked at.
+- [x] After a good file each of these passes: a decision fewer, two points of a change fewer, no meetings, a third of the targets, one entry of `funding`.
+- [x] While no date is set, a file is refused when the label, the next fork or the `when` of one of the four names a month. With a date set, one that still says `no date set` in the label, the rail or `fcmp` is refused, and so is one whose source is neither a release nor a dated page. One that has the date everywhere, from either, passes.
+- [x] `Version 0.19.0.0-beta.3.1`, `getmonero.org`, `hardforks.cpp`, `37 µs`, `Müller` and `e.g.` pass in a text. A website that is not on the list, a word of 60 characters, a letter that is not Latin and a no-break space do not.
+- [x] One name twice is refused in `compare`, `curves`, `drawings`, `curveText.names`, `people` and in each list of a protocol, also when only capitals differ.
+- [x] On the same inputs the check here and the one at `0eac173` find the same number of problems with no exception, compared once by the session and not in CI, with files that went through `JSON.parse`. Fails when: a pattern, a list of names or a limit differs.
+- [x] Each new assertion was seen to fail once on a broken copy, and each edited one is listed with its old and new text. The section 6 commands exit 0.
+- [x] Re-judged in a fresh context by `director-quality`: a good file that would be refused, and a difference between the two checks. No finding of Medium or higher is left.
+- [x] On the preview `src=upgrade` answers with a 200 and `live`.
 - [ ] Section 7 is filled, the LOG line is in and CI is green on the last commit of the pull request into `main`, opened as a draft before the stamp commit, with Known limits in its text.
 
 ## 6 · VERIFY COMMANDS
@@ -111,22 +111,73 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: DONE, but for the last box: it asks for a green CI on the commit that holds this report. The pull request carries that result.
+MODEL: the lead for the code and the tests, `backend-api`, `chain-integrator` and `test-engineer` as readers, `director-quality` as the judge, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback.
+EFFORT: the four seats as pinned, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: evaluated 11 boxes, 1 open, the last one.
+REVIEW: `director-quality` · fresh context yes · 1 round, FAIL on 7 Medium in the gate, PASS on a second look at the fixed lines · no difference between the two checks, and nothing of Medium or higher in the rules, the job or the address · not reproduced 0, dismissed 1
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-NOTES:
+LOOP LOG: round 1 · Medium · `api/_tests/verify-upgrade.mjs` · the rules were right, but 117 of the reviewers' planted faults turned nothing red. FIXED in the second commit. The second look found two Low, FIXED in the third with the lines that the judge had run itself.
 
-Also give: the base commit · each new assertion with the probe that failed it · each edited one with its old and new text.
+*Base: `0bf9508099ae1f23f0d9c083608af41dda757828`, `origin/main` with #280.*
+
+*The 12 new assertions,* all in `verify-upgrade.mjs`, 128 now and 116 before:
+
+| New | Red when |
+|---|---|
+| a text may have what box 5 names, and words just inside the limits | names of files are not let through · `Getmonero.org` is not known |
+| refused in a text: other websites, long words, other letters and spaces, signs that nobody sees | long words pass · `evil-github.com` or `login.getmonero.org` passes · a listed name ends the look |
+| one name twice, in 23 lists, also in other capitals | `compare` is left out |
+| a fork is named like `v17` or `Later`, and `V16` is `v16` | forks are compared as written |
+| no date set: six places begin with that | `carrot` is left out · the next fork is always the second · "no date" is enough |
+| a date set: three places say "no date" nowhere | only "no date set" is looked for · the first protocol is taken for `fcmp` |
+| the date is from a release or a dated page | any page of the two will do · any account's release will do |
+| 40 lists keep half, and exactly half is enough | `outside` is left out · files of the same time are not compared |
+| after a good file refused: too few decisions, people, points or entries of `activation` | only files with the four keys, or of the same time, are compared · an empty list passes |
+| after a good file refused: a protocol without its lists, a rail without a next fork | the rail may lose it · only the second fork counts |
+| after a good file taken: what box 3 names, and the changes in another order | `meetings` has to keep half · changes are matched by place |
+| after a good file taken: protocols in another order, another next fork, none where there was none | protocols are matched by place · there has to be a next fork |
+
+*The 13 edited ones,* each red once too. `dated` is a fork that is set, with its date in every place and a release as its source:
+
+| Edited | Before | Now |
+|---|---|---|
+| a fork set without a date | `set`, from `monero/pull/1` | `dated`, date `null` |
+| … without a primary source | `set`, a date, from `monero.observer/x` | `dated`, from there |
+| … whose source only begins like one | `monero/../../tevador/y` | `monero/releases/tag/../../../../tevador/y` |
+| each of 90 other files | from `monero-site/x` · from `tevador/y?https://www.getmonero.org/` | each of 93: from `monero-site/releases/tag/x` · from `tevador/y?https://www.getmonero.org/2027/` · new: a height and no date, two names of channels |
+| just inside a limit | a height, and a page of 2027, the date in no other place | both `dated` |
+| under 70 % of the records · 186 of 265 are enough · the job refuses a smaller file | 10 messages, 10 people, 10 pull requests and `n − 162` decisions stay | 10 messages, 3 targets, 14 people, 14 pull requests and `n − 154` decisions |
+| the hash of the tables | `7d303bf8…6b8531`, "its limits and patterns" | `1072286d…5ce221`, "the patterns in `RE`" |
+| two next forks | the first and the last | the first also says `no date set` |
+| a protocol twice · the same with only one of the four keys | the `id` of the first | that `id`, and `no date set` |
+| a lost key, a fork twice and a figure twice | three problems | four: that fork is not named like one either |
+
+*Measured once by the session:*
+- **Both checks on the same inputs:** 56,000 altered files, 13,849 of them good, the same number of problems each time and no exception. Each of 26 changes on one side showed. The judge ran 21,559 of its own, with the same result.
+- **Against the base:** with a full, an empty, a broken and a failing store, the address and the job give the same status, headers and bytes. Only a file that breaks a new rule differs.
+- **The `verify` skill,** through a real HTTP server with a made-up store: the good file is `live` and given as it is, seven bad ones are refused and it stays, and a bad query is a 400.
+- **Production's store,** 26 Dec, 06:17 UTC: the file of `0eac173`, no problem. **The preview,** a minute later: `src=upgrade` is a 200 and `live`, byte for byte what production gives.
+- **Section 6** exits 0, on the code and again with the stamp. No page's size limit had to go up.
+
+DECISIONS: none by Aqua in this session.
+LEDGER-LINE: none.
+INFERRED:
+- **Box 1, one pair of four.** The file of `0eac173` has none of the four keys, so after the fixture that has them it is refused, four times `has lost`, here and over there. #280 asks for that, and box 7 for the rules there. The other three pass.
+- **Box 2.** A third of `decisions` or `people` is already under the smallest size, so the test takes 12 of 31 and 10 of 28, which only the new rule refuses. Two changes have two points: there one is exactly half and passes.
+- **Box 9 counts what this repository can change alone,** as in #280. What the review says about the shared rules, Medium ones too, goes to Aqua directly, as section 4 asks.
+SCOPE SWEEP: `api/_updates-core.js` is used by `api/cron/upgrade.js` and `api/feeds.js`, and the gates `verify-upgrade` and `verify-addresses` name it. Of these only `verify-upgrade` changed. Under `app/src` only the version stamp did.
+DISCLOSED:
+- **The first comparison was too weak:** 4 of the 26 changes did not show in it. The files were then altered in more ways, and all of it ran again.
+- **The count that #280 named is closed.** A channel that ends in `.title[0]` counts here as it does there.
+- **37 of the 476 planted faults still turn nothing red.** Some change nothing, the others are no slip that somebody would make.
+- **The other repository was cloned to read it,** and reading a deployment makes a share link that ends after 23 hours. No link or token was printed.
+- **The browser gates did not run here.** CI runs them.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/281, a draft into `main`
+NOTES, for L2:
+- Low · the site compares with the last file that it took, the check there with the last commit. If two commits between two reads halve a list together, the site refuses the file until records are put back there or the stored one is cleared. `refusedSince` shows it.
+- Low, older · when the stored file breaks a rule of today, the next one is compared with nothing (`api/cron/upgrade.js:117`) and the address is `unavailable`. So a stricter rule is tried on the stored file first.
+- **`v7` still has the rules of `e6f4da8`,** at `84a0df1`. It needs these before the file with the four keys is at `main` over there.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
