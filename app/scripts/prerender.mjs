@@ -30,13 +30,14 @@
 //
 // Run from app/: `node scripts/prerender.mjs` (wired into `npm run build`).
 
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 // v6.1.0: the route list moved to scripts/routes.mjs so the sitemap generator
 // builds from the same source. Adding a route is one edit, not two.
 import { FOLDERS } from "./folders.mjs";
-import { R, ROUTES } from "./routes.mjs";
+import { R, ROUTES, SITE_ORIGIN, absoluteUrl } from "./routes.mjs";
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const dist = join(appDir, "dist");
@@ -49,7 +50,7 @@ if (!existsSync(shellPath)) {
 let shell = readFileSync(shellPath, "utf8");
 
 // The built shell carries the hashed asset links, so every prerendered page
-// still boots the same bundle. Only #root's contents differ.
+// still boots the same bundle. Only the words in its head and #root's contents differ.
 const ROOT_RE = /(<div id="root">)(<\/div>)/;
 if (!ROOT_RE.test(shell)) {
   console.error('prerender: could not find an empty <div id="root"></div> in dist/index.html');
@@ -106,6 +107,47 @@ function sheetsOfFolders() {
     .map(({ id, at }) => [at, cssOf(all(chunks.find((c) => c.modules.includes(`src/v7/${id}/page.tsx`))?.fileName)).filter((f) => !site.has(f))]));
 }
 
+// ── The words and the picture of a page ─────────────────────────────────────
+// heads.json has them by address: the title, one line for a search result, and the
+// picture of a shared link. The shell says Home's words, and each file its own in that
+// place. A picture stays in every cache for a year, so its address has a part that
+// changes with it.
+const HEADS = JSON.parse(readFileSync(join(appDir, "scripts/heads.json"), "utf8"));
+const WORDS_RE = /<title>[^<]*<\/title>\s*<meta name="description" content="[^"]*"[^>]*>/;
+if (!WORDS_RE.test(shell) || shell.match(/<title|name="description"/g).length !== 2) {
+  console.error("prerender: expected one title and, right after it, one description in dist/index.html");
+  process.exit(1);
+}
+/** `/learn/sim` without a `p` takes the words of the page of all simulators, and names its address. */
+const WORDS_OF = { [R.LEARN_SIM]: `${R.LEARN}/simulators` };
+
+const ENTITY = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const text = (words) => words.replace(/[&<>"]/g, (c) => ENTITY[c]);
+const meta = (key, value) => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${text(value)}" />`;
+
+/** The head of an address. It throws where heads.json or cards/ has nothing for it. */
+function headOf(at) {
+  if (!HEADS[at]) throw new Error("heads.json has no words for it");
+  const { title, line, card, alt } = HEADS[at];
+  const url = absoluteUrl(at);
+  const hash = createHash("sha256").update(readFileSync(join(dist, `cards/${card}.jpg`))).digest("hex").slice(0, 8);
+  return [
+    `<title>${text(title)}</title>`,
+    meta("description", line),
+    `<link rel="canonical" href="${text(url)}" />`,
+    meta("og:title", title),
+    meta("og:description", line),
+    meta("og:type", "website"),
+    meta("og:url", url),
+    meta("og:site_name", "XMR.IRISH"),
+    meta("og:image", `${SITE_ORIGIN}/cards/${card}.jpg?v=${hash}`),
+    meta("og:image:width", "1200"),
+    meta("og:image:height", "630"),
+    meta("og:image:alt", alt),
+    meta("twitter:card", "summary_large_image"),
+  ].join("\n    ");
+}
+
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
 // lines the log shows what else is said.
@@ -123,8 +165,9 @@ const PRERENDER_TARGETS = [...ROUTES, ...SUB_TAB_ROUTES];
 
 let failed = 0;
 for (const route of PRERENDER_TARGETS) {
-  let html;
+  let html, head;
   try {
+    head = headOf(WORDS_OF[route] ?? route);
     html = await render(route);
   } catch (e) {
     console.error(`❌ ${route}: ${e.message}`);
@@ -141,7 +184,9 @@ for (const route of PRERENDER_TARGETS) {
     continue;
   }
 
-  const page = linked(own[route]).replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
+  const page = linked(own[route])
+    .replace(WORDS_RE, () => head)
+    .replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
   const outDir = route === "/" ? dist : join(dist, route.slice(1));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "index.html"), page, "utf8");
@@ -167,7 +212,9 @@ if (html404 !== undefined) {
     console.error("❌ 404.html: rendered markup is missing data-route-404");
     failed++;
   } else {
-    const page404 = linked(own["*"]).replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
+    const page404 = linked(own["*"])
+      .replace(WORDS_RE, () => ["<title>No page here · XMR.IRISH</title>", meta("robots", "noindex")].join("\n    "))
+      .replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
     writeFileSync(join(dist, "404.html"), page404, "utf8");
     console.log(`  ${"404.html".padEnd(12)} ${(html404.length / 1024).toFixed(1).padStart(6)} KB`);
   }
