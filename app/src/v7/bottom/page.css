@@ -1,0 +1,55 @@
+@layer frame, page;
+
+@layer page {
+.p-bottom { --hue: #BFE9FF; --hue2: #EAF8FF; }
+.p-bottom h1.t { margin-top: 24px; max-width: 4.56em; }
+.p-bottom .lede { margin-top: 18px; width: fit-content; }
+
+.p-bottom .steps { list-style: none; margin: 30px 0 0; padding: 0; display: grid; gap: 7px; font: 500 15px/1.2 var(--mono); color: var(--mut); }
+.p-bottom .steps li { display: grid; grid-template-columns: minmax(96px, max-content) auto; gap: 12px; align-items: baseline; }
+.p-bottom .steps b { font: 500 24px/1 var(--sans); letter-spacing: -.02em; color: var(--hue); }
+/* what is not followed yet stays readable: it only loses its colour and its weight */
+.p-bottom .steps .off, .p-bottom .steps .off b { color: var(--low); font-weight: 400; }
+.p-bottom .says { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; color: var(--low); }
+
+/* three questions, three locks */
+.p-bottom .locks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.p-bottom .locks li { padding: 26px 26px 30px; border-radius: 16px; background: radial-gradient(80% 80% at 0 0, color-mix(in srgb, var(--c) 14%, transparent), transparent 70%), var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-bottom .locks h3 { font: italic 500 31px/1.1 var(--voice); }
+.p-bottom .locks .m { display: block; margin-bottom: 6px; font-style: normal; color: var(--c); }
+.p-bottom .locks p { margin-top: 10px; color: var(--mut); }
+.p-bottom .locks .src { display: block; margin-top: 10px; }
+
+/* where the answer is yes */
+.p-bottom .yes { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-bottom .yes h2 + p { margin-top: 14px; max-width: 46ch; color: var(--mut); }
+.p-bottom .yes ul { list-style: none; margin: 0; padding: 0; }
+.p-bottom .yes li { padding: 18px 0 19px; border-top: 1px solid var(--line); }
+.p-bottom .yes li:last-child { border-bottom: 1px solid var(--line); }
+.p-bottom .yes h3 { font: italic 500 27px/1.1 var(--voice); }
+.p-bottom .yes li p { margin-top: 5px; max-width: 62ch; color: var(--mut); }
+.p-bottom .yes .src { display: block; margin-top: 7px; }
+
+/* the ring of one payment, and the crowd: left and right on every screen, because the words say so */
+.p-bottom .crowd { display: grid; grid-template-columns: minmax(0, 340fr) minmax(0, 960fr); gap: 0 2.1%; align-items: center; }
+.p-bottom .crowd figure { margin: 0; text-align: center; font: 500 14px/1.4 var(--mono); color: var(--low); }
+.p-bottom .crowd figcaption { margin-top: 6px; }
+.p-bottom .few { position: relative; max-width: 250px; margin: 0 auto; aspect-ratio: 1; }
+.p-bottom .few div { position: absolute; inset: 0; }
+.p-bottom .few b { position: absolute; inset: 0; display: grid; place-content: center; font: 500 34px/1 var(--sans); color: var(--tx); }
+.p-bottom .many { height: 410px; }
+.p-bottom .crowd + .src { margin-top: 22px; }
+
+.p-bottom .endc { padding: 44px 40px; text-align: center; background: radial-gradient(60% 120% at 50% 120%, rgba(196, 240, 255, .20), transparent 70%), var(--sf); }
+.p-bottom .endc p { margin-bottom: 20px; font: italic 500 clamp(26px, 2.8vw, 40px)/1.15 var(--voice); text-wrap: balance; }
+
+@media (max-width: 900px) {
+  /* under its buttons, so that the picture has no words on it */
+  .p-bottom .steps { order: 6; margin-top: 20px; }
+  .p-bottom .locks { grid-template-columns: minmax(0, 1fr); }
+  .p-bottom .yes { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-bottom .crowd figure { font-size: 12.5px; }
+  .p-bottom .many { height: 34vw; }
+  .p-bottom .few b { font-size: 20px; }
+}
+}

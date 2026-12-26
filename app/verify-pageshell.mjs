@@ -362,7 +362,7 @@ console.log('\n──────── copy spot-check ────────
 await p.setViewportSize({ width: 1920, height: 1000 });
 await visit('/monero/bottomline');
 const body = await p.evaluate(() => document.body.innerText);
-for (const needle of ['$625,000', '$22,000,000']) {
+for (const needle of ['4,096', '65,536']) {
   ok(body.includes(needle), `/monero/bottomline: body text still contains "${needle}"`);
 }
 
