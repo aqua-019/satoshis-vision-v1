@@ -237,9 +237,12 @@ try {
     const p = await open(null, { width }), dry = await (await browser.newContext({ viewport: { width, height: 900 }, javaScriptEnabled: false })).newPage();
     await dry.goto(BASE + HUB, { waitUntil: 'load' });
     const on = await each(p), without = await each(dry), lost = on.filter((w) => !without.includes(w));
-    R.ok(on.length > 120 && lost.join() === 'Copy', `${width} px: all ${on.length} pieces of text but the button that copies`, lost.join(' | '));
+    R.ok(on.length > 120 && !lost.length, `${width} px: all ${on.length} pieces of text`, lost.join(' | '));
     const idle = await dry.$$eval(`${PAGE} button, ${PAGE} input`, (els) => els.filter((e) => e.checkVisibility()).map((e) => e.textContent || e.id));
-    R.ok(idle.join() === 'Superbrain,SuperPay,MoneroSpace,Superstress,SuperAtomic', `${width} px: the slider, which would do nothing, is not there`, idle.join());
+    R.ok(idle.join() === 'Superbrain,SuperPay,MoneroSpace,Superstress,SuperAtomic,Copy', `${width} px: the slider, which would do nothing, is not there`, idle.join());
+    await dry.locator(`${PAGE} .ln:has(.cp) code`).click();
+    const [look, picked] = await dry.$eval(`${PAGE} .cp`, (e) => [getComputedStyle(e).boxShadow, getSelection().toString().trim()]);
+    R.ok(look === 'none' && picked === COMMAND, `${width} px: “Copy” does not look like a button, and one click picks the command beside it, whole and without the prompt`, `${look} “${picked}”`);
     await p.context().close(); await dry.context().close();
   }
 

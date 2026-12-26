@@ -147,7 +147,7 @@ try {
   }
   R.ok(!wide.length, `nothing is wider than the screen, with no panel open and with each of the nine (${wide.length})`, wide.slice(0, 5).join('\n'));
   R.ok(read > 80 && !small.length, `no text is under 12 px, the panels included (${read} read)`, small.slice(0, 5).join('\n'));
-  const cut = await phone.$$eval(`${PAGE} :is([data-light], li[data-peer] > button)`, (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { is: e.textContent, ok: r.width >= 44 && r.height >= 44 && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }; }));
+  const cut = await phone.$$eval(`${PAGE} :is([data-light], li[data-peer] > a)`, (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { is: e.textContent, ok: r.width >= 44 && r.height >= 44 && e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 }; }));
   R.ok(cut.length === 18 && cut.every((e) => e.ok), `each name and each card has one control of 44 px or more each way, and none cuts off what it says (${cut.length})`, cut.filter((e) => !e.ok).map((e) => e.is).join(' | '));
   const columns = () => phone.$eval(`${PAGE} .peers9`, (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length), one = await columns();
   await phone.setViewportSize({ width: 1440, height: 900 });

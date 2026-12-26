@@ -5,7 +5,7 @@
 //   §3  each light has an address, and the way back works
 //   §4  each name stands over its light, with and without a script
 //   §5  the picked light shines in the moving picture
-//   §6  every word is there without a script
+//   §6  every word is there without a script, and the names and the cards lead to each other
 //
 // What the page says, its links and its pictures are in verify-peers, the moving picture is in verify-stage.
 // All but §5 look at the page with reduced motion, where the still stands for the moving picture.
@@ -41,7 +41,7 @@ const shown = (page) => page.evaluate((s) => {
   const root = document.querySelector(s), panel = root.querySelector('[data-panel]'), at = document.activeElement, r = panel?.getBoundingClientRect();
   const on = (q, of) => [...root.querySelectorAll(q)].map((e) => e.closest(`[data-${of}]`).dataset[of]).join(), by = (a) => document.getElementById(panel?.getAttribute(a))?.textContent ?? '';
   return {
-    panel: panel?.dataset.panel ?? '', picture: on('[data-light][aria-pressed="true"]', 'light'), list: on('li > [aria-pressed="true"]', 'peer'), card: on('li.on', 'peer'), address: new URLSearchParams(location.search).get('p') ?? '',
+    panel: panel?.dataset.panel ?? '', picture: on('[data-light][aria-current="true"]', 'light'), list: on('li > [aria-current="true"]', 'peer'), card: on('li.on', 'peer'), address: new URLSearchParams(location.search).get('p') ?? '',
     name: by('aria-labelledby'), text: by('aria-describedby'), link: panel?.querySelector('a')?.getAttribute('href') ?? '', seen: !!r && r.top >= 0 && r.bottom <= innerHeight + 1,
     focus: at === panel ? 'panel' : at.dataset.light ? `light ${at.dataset.light}` : at.closest('[data-peer]') ? `card ${at.closest('[data-peer]').dataset.peer}` : at.tagName,
   };
@@ -67,7 +67,7 @@ try {
   await page.context().close();
 
   R.group('§2 · each of the nine lights can be picked in the picture and in the list, by pointer, touch and keyboard');
-  const light = (p, id) => p.locator(`${PAGE} [data-light="${id}"]`), card = (p, id) => p.locator(`${PAGE} li[data-peer="${id}"] > button`), shut = (p) => p.locator(`${PAGE} [data-panel] button`);
+  const light = (p, id) => p.locator(`${PAGE} [data-light="${id}"]`), card = (p, id) => p.locator(`${PAGE} li[data-peer="${id}"] > a`), shut = (p) => p.locator(`${PAGE} [data-panel] button`);
   const tablet = { width: 1180, height: 820, hasTouch: true }, hand = { width: 390, height: 844, hasTouch: true, isMobile: true };
   const ways = [
     ['pointer, on the lamp in the picture', {}, 'light', async (p, id) => { const [x, y] = await light(p, id).evaluate(place); await p.mouse.click(x, y + 16); }, (p) => shut(p).click()],
@@ -77,7 +77,7 @@ try {
     ['touch, in the list on a phone', hand, 'card', (p, id) => card(p, id).tap(), (p) => shut(p).tap()],
     ['keyboard, in the picture', {}, 'light', async (p, id) => { await light(p, id).focus(); await p.keyboard.press('Enter'); }, (p) => p.keyboard.press('Escape')],
     // from the panel, which has the focus, Tab goes to the link, if there is one, and then to Close
-    ['keyboard, in the list', {}, 'card', async (p, id) => { await card(p, id).focus(); await p.keyboard.press('Space'); }, async (p, id) => { for (let k = cards[id].link ? 2 : 1; k > 0; k--) await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); }],
+    ['keyboard, in the list', {}, 'card', async (p, id) => { await card(p, id).focus(); await p.keyboard.press('Enter'); }, async (p, id) => { for (let k = cards[id].link ? 2 : 1; k > 0; k--) await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); }],
   ];
   const done = (action) => action.then(() => '', (e) => e.message.split('\n')[0]);
   const tried = await Promise.all(ways.map(async ([by, options, from, pick, close]) => {
@@ -197,12 +197,19 @@ try {
     await lit.browser.close();
   }
 
-  R.group('§6 · every word is there without a script');
+  R.group('§6 · without a script every word is there, and the names and the cards lead to each other');
   const each = (p) => p.$eval(PAGE, (root) => [...root.querySelectorAll('*')].filter((e) => !(e instanceof SVGElement) && e.checkVisibility()).flatMap((e) => [...e.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data.replace(/\s+/g, ' ').trim())));
   for (const width of [1440, 390]) {
     const p = await open({ width }), dry = await open({ width, javaScriptEnabled: false });
     const on = await each(p), without = await each(dry), lost = [...new Set(on.filter((w) => !without.includes(w)))];
-    R.ok(on.length > 120 && lost.join('|') === 'Pick a light to read about it.|Show this light|↑|:' && !await dry.$(`${PAGE} [data-panel]`), `${width} px: all ${on.length} pieces of text but the controls of the cards and the word on what a light does, and no panel is open`, lost.join(' | '));
+    R.ok(on.length > 120 && !lost.length && !await dry.$(`${PAGE} [data-panel]`), `${width} px: all ${on.length} pieces of text, and no panel is open`, lost.join(' | '));
+    const strayed = [];
+    for (const id of IDS) for (const [from, to] of [[light(dry, id), `li[data-peer="${id}"]`], [card(dry, id), `[data-light="${id}"]`]]) {
+      await from.click();
+      const at = await dry.$eval(`${PAGE} ${to}`, (e) => { const r = e.getBoundingClientRect(), b = e.querySelector('b'); return { target: e.matches(':target'), top: Math.round(r.top), seen: r.top >= 0 && r.top < innerHeight / 2 + 100, marked: getComputedStyle(e).outlineStyle !== 'none' || getComputedStyle(b).color === getComputedStyle(b.nextElementSibling).color }; });
+      if (!at.target || !at.seen || !at.marked) strayed.push(`to ${to}: ${JSON.stringify(at)}`);
+    }
+    R.ok(!strayed.length, `${width} px: each of the nine names leads to its card and the card back to the name, and each of them shows that it was picked`, strayed.join('\n'));
     await p.context().close(); await dry.context().close();
   }
 } catch (error) {

@@ -47,7 +47,7 @@ export default function Peers() {
   // the pick is part of the address, so that it can be shared and the way back closes it
   const [picked, setPicked] = useUrlState<PeerId | "">({ key: "p", values: IDS, fallback: "", clearAtFallback: true });
   const k = IDS.findIndex((id) => id === picked), project = picked && PROJECTS[picked], set = useStage();
-  const tags = React.useRef<(HTMLButtonElement | null)[]>([]), panel = React.useRef<HTMLElement>(null), opener = React.useRef<HTMLElement | null>(null);
+  const tags = React.useRef<(HTMLAnchorElement | null)[]>([]), panel = React.useRef<HTMLElement>(null), opener = React.useRef<HTMLElement | null>(null);
 
   // a pick leads to the panel, and closing it leads back to where the light was picked
   React.useEffect(() => {
@@ -66,9 +66,12 @@ export default function Peers() {
     return () => document.removeEventListener("keydown", key);
   }, [k, set, setPicked]);
 
+  // without a script a name leads to its card, and a card to its name
   const pick = (id: PeerId) => ({
-    "aria-pressed": id === picked,
-    onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+    "aria-current": id === picked || undefined,
+    onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
       opener.current = e.currentTarget;
       if (id === picked) panel.current!.focus(); else setPicked(id);
     },
@@ -90,7 +93,7 @@ export default function Peers() {
         <h1 id="page-title" className="t">The projects <em>we stand beside.</em></h1>
         <p className="lede">Nine lights round one harbour. Each is its own project, and we vouch for all of them.</p>
         <div className="tags" role="group" aria-label="The nine lights">
-          {IDS.map((id, i) => <button type="button" key={id} ref={(el) => { tags.current[i] = el; }} className="htag" data-light={id} style={TAGS[i]} {...pick(id)}><b>{PROJECTS[id].name}</b> <span>{PROJECTS[id].kind}</span></button>)}
+          {IDS.map((id, i) => <a key={id} id={`at-${id}`} href={`#${id}`} ref={(el) => { tags.current[i] = el; }} className="htag" data-light={id} style={TAGS[i]} {...pick(id)}><b>{PROJECTS[id].name}</b> <span>{PROJECTS[id].kind}</span></a>)}
         </div>
         {project && (
           <section ref={panel} className="hpanel" data-panel={picked} tabIndex={-1} aria-labelledby="light" aria-describedby="light-is" style={{ "--c": LIGHTS[k][4] } as React.CSSProperties}>
@@ -116,7 +119,7 @@ export default function Peers() {
             {LIGHTS.map(([id, , , , hue]) => {
               const { name, kind, head, text, links, picture } = PROJECTS[id];
               return (
-                <li key={id} data-peer={id} className={id === picked ? "on" : undefined} style={{ "--c": hue } as React.CSSProperties}>
+                <li key={id} id={id} data-peer={id} className={id === picked ? "on" : undefined} style={{ "--c": hue } as React.CSSProperties}>
                   {picture ? <Picture id={id} lazy /> : <div className="cap" />}
                   <span className="m">{kind}</span><h3>{name}</h3><b>{head}</b><p>{text}</p>
                   <p className="src">
@@ -127,7 +130,7 @@ export default function Peers() {
                       </React.Fragment>
                     )) : "no site yet"}
                   </p>
-                  <button type="button" className="btn" {...pick(id)}>Show this light<span className="sr-only">: {name}</span> ↑</button>
+                  <a className="btn" href={`#at-${id}`} {...pick(id)}>Show this light<span className="sr-only">: {name}</span> ↑</a>
                 </li>
               );
             })}

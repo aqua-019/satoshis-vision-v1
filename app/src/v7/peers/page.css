@@ -2,24 +2,25 @@
 
 @layer page {
 /* what is placed for screen readers alone is held here: main holds nothing, and a link would scroll the site's shell along with it */
-.p-peers { position: relative; --hue: #FFB070; --hue2: #FFE0C2; }
-.p-peers h1.t { margin-top: 24px; max-width: 9ch; }
-.p-peers .lede { margin-top: 18px; max-width: 27ch; }
+.p-peers { position: relative; --hue: #FFB070; --hue2: #FFE0C2; --dark: 0 0 2px #050506, 0 0 4px #050506, 0 0 7px #050506; }
+.p-peers h1.t { margin-top: 24px; max-width: 5.13em; }
+.p-peers .lede { margin-top: 18px; max-width: 27ch; text-shadow: var(--dark), var(--dark); }
 .p-peers .dock .low { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 .p-peers time { white-space: nowrap; }
 
-/* A name stands over its light. The still covers the stage as a picture does that is cut at the edges, and --x and --y
+/* A name stands over its light, with the dark of the night behind its letters, because beams pass there. The still covers the stage as a picture does that is cut at the edges, and --x and --y
    count from its middle. As soon as the page runs, it says itself where each one stands. */
 .p-peers .tags { position: absolute; inset: 0; container-type: size; pointer-events: none; }
-.p-peers .htag { --up: 0px; position: absolute; left: 0; top: 0; margin-top: calc(-44px - var(--up)); padding-block: 1px 2px; padding-inline-start: 11px; border-inline-start: 2px solid var(--c); text-align: start; white-space: nowrap; text-shadow: 0 1px 12px #000, 0 0 2px #000; pointer-events: auto;
+.p-peers .htag { --up: 0px; position: absolute; left: 0; top: 0; margin-top: calc(-44px - var(--up)); padding-block: 1px 2px; padding-inline-start: 11px; border-inline-start: 2px solid var(--c); text-align: start; white-space: nowrap; text-decoration: none; text-shadow: var(--dark), var(--dark); pointer-events: auto;
   transform: translate(calc(50cqw + var(--x) * max(100cqw, 100cqh * 16 / 9)), calc(50cqh + var(--y) * max(100cqh, 100cqw * 9 / 16))); }
 @media (max-aspect-ratio: 1/1) { .p-peers .htag { transform: translate(calc(50cqw + var(--u) * max(100cqw, 100cqh * 4 / 5)), calc(50cqh + var(--v) * max(100cqh, 100cqw * 5 / 4))); } }
 /* a name that stands higher keeps its line, and the light itself can be picked, too */
 .p-peers .htag::before { content: ""; position: absolute; inset-inline-start: -2px; top: 100%; width: 2px; height: var(--up); background: var(--c); }
 .p-peers .htag::after { content: ""; position: absolute; inset-inline-start: -23px; top: calc(100% + var(--up)); width: 44px; height: 44px; }
 .p-peers .htag b { display: block; font: italic 500 23px/1.05 var(--voice); }
+.p-peers .htag b::before { content: ""; position: absolute; z-index: -1; inset-block: 2px -2px; inset-inline: 5px -6px; background: #050506; opacity: .62; filter: blur(6px); pointer-events: none; }
 .p-peers .htag span { font: 500 12px/1.4 var(--mono); color: var(--c); }
-.p-peers .htag:is(:hover, [aria-pressed="true"]) b { color: var(--c); }
+.p-peers .htag:is(:hover, [aria-current]) b { color: var(--c); }
 
 .p-peers .hpanel { position: absolute; right: 28px; top: 34px; z-index: 3; width: 376px; border-radius: 16px; overflow: hidden; scroll-margin: 34px 0; background: rgba(9, 9, 12, .86); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent), 0 30px 80px rgba(0, 0, 0, .6); }
 .p-peers .hpanel .cap { height: 206px; }
@@ -46,7 +47,7 @@
 .p-peers .peers9 p { margin-top: 6px; font-size: 15.5px; color: var(--mut); }
 .p-peers .peers9 .src { margin: 12px 22px 16px; font-size: 12px; line-height: 1.6; color: var(--low); }
 .p-peers .peers9 .btn { height: 44px; margin-top: auto; }
-.p-peers .peers9 .btn[aria-pressed="true"] { background: var(--c); color: #0B0A09; box-shadow: none; }
+.p-peers .peers9 .btn[aria-current] { background: var(--c); color: #0B0A09; box-shadow: none; }
 
 /* between a phone and a wide screen nine names have no room side by side: every second one of the back row stands higher,
    and the outer ones to the left of their lines, which `direction` does as long as no name begins or ends with a sign */
@@ -58,15 +59,17 @@
   .p-peers .htag[data-light="privacygateway"] { --up: 140px; }
   .p-peers .htag[data-light="xmrhub"] { direction: rtl; translate: -100% 0; }
 }
-/* without scripts nothing can be picked, and the names are there to be read */
+/* without scripts a name leads to its card and a card to its name, and what was picked shows itself */
 @media (scripting: none) {
-  .p-peers .peers9 .btn, .p-peers .dock .low { display: none; }
-  .p-peers .htag { pointer-events: none; }
+  .p-peers .htag { scroll-margin-top: 55vh; }
+  .p-peers .htag:target b { color: var(--c); }
+  .p-peers .peers9 li { scroll-margin: 16px; }
+  .p-peers .peers9 li:target { outline: 2px solid var(--c); outline-offset: 2px; }
 }
 @media (max-width: 900px) {
   .p-peers .tags { position: static; container-type: normal; order: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
   .p-peers .htag { position: static; min-height: 44px; margin: 0; transform: none !important; white-space: normal; }
-  .p-peers .htag::after { content: none; }
+  .p-peers .htag::after, .p-peers .htag b::before { content: none; }
   .p-peers .hpanel { position: static; order: 7; width: auto; margin-top: 14px; scroll-margin: 14px 0 90px; }
   .p-peers .peers9 { grid-template-columns: minmax(0, 1fr); }
 }

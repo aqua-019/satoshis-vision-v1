@@ -3,7 +3,7 @@
 @layer page {
 /* what is placed for screen readers alone is held here: main holds nothing, and a link would scroll the site's shell along with it */
 .p-superstress { position: relative; --hue: #D98BFF; --hue2: #F0D2FF; }
-.p-superstress h1.t { margin-top: 24px; max-width: 9ch; }
+.p-superstress h1.t { margin-top: 24px; max-width: 5.13em; }
 .p-superstress .lede { margin-top: 18px; max-width: 29ch; }
 .p-superstress .pin.app { left: 28px; bottom: 104px; width: 270px; }
 .p-superstress .pin.storm { right: 28px; top: 52px; --pin: #E29BFF; }
@@ -72,9 +72,13 @@
 .p-superstress .tst b { display: block; margin-top: 6px; font: 500 27px/1.15 var(--sans); letter-spacing: -.02em; }
 .p-superstress .tst p { font-size: 14px; color: var(--low); }
 
-/* without scripts the slider and the drawing do nothing, and the figures stand for the storm that is written beside them */
+/* without scripts the slider and the drawing do nothing, and the figures stand for the storm that is written beside them;
+   “Copy” is a word and no button, and a click on the command beside it picks the whole of it */
 @media (scripting: none) {
-  .p-superstress .dial input, .p-superstress .blocks, .p-superstress .cp { display: none; }
+  .p-superstress .dial input, .p-superstress .blocks { display: none; }
+  .p-superstress .cp { box-shadow: none; pointer-events: none; }
+  .p-superstress .ln:has(.cp) code { user-select: all; }
+  .p-superstress .ln u { user-select: none; }
 }
 @media (max-width: 900px) {
   .p-superstress .seg { flex-wrap: wrap; }
