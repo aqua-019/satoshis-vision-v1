@@ -114,7 +114,7 @@ export function SectionSheet({ section, open, onClose }: SectionSheetProps) {
                   onClick={onClose}
                 >
                   <span className="sheet-item__l">{it.l}</span>
-                  {it.note ? <small className="sheet-item__n">{it.note}</small> : null}
+                  {it.line ? <small className="sheet-item__n">{it.line}</small> : null}
                 </Link>
               );
             })}

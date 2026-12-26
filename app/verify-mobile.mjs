@@ -652,7 +652,8 @@ R.group(`§9 · /operate/peers — the "our brief" control is a real ${TAP_MIN}�
 R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
 {
   const iaMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const regMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
+  const { MONERO_TABS } = await import('./src/pages/monero/tabs.ts');
+  const { EDU_TABS } = await import('./src/pages/_education/tabs.ts');
   const IA = iaMod.IA;
   const NAV_IA = iaMod.NAV_IA;
   R.ok(Array.isArray(NAV_IA) && NAV_IA.length === 5 && Array.isArray(IA) && IA.length === 6,
@@ -667,8 +668,8 @@ R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
 
   const allPrerendered = [
     ...ROUTES,
-    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+    ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
   ];
 
   // Known multi-column menu tab for sheet tap-floor + reduced-motion checks (Learn, index 2)

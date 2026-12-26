@@ -49,7 +49,8 @@
 
 import { BASE, launch, makeReporter, ROUTES, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { R as Routes, ROUTES as PRIMARY_ROUTES } from './scripts/routes.mjs';
-import { MONERO_TABS, EDU_TABS } from './src/nav/registries.mjs';
+import { MONERO_TABS } from './src/pages/monero/tabs.ts';
+import { EDU_TABS } from './src/pages/_education/tabs.ts';
 
 const R = makeReporter('verify-nav');
 const SETTLE = 500;

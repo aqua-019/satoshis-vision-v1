@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-55
 branch: claude/focused-pasteur-3wi7u4
 base: v7
-status: open
+status: in_progress
 archived: false
 mode: normal
 outcome: "Five words, one row, one map and one door lead through V7, and every page is two presses away from every other."

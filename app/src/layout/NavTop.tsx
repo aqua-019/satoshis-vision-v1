@@ -527,7 +527,7 @@ export function NavTop() {
                           tabIndex={openKey ? 0 : -1}
                         >
                           {it.l}
-                          {it.note ? <small>{it.note}</small> : null}
+                          {it.line ? <small>{it.line}</small> : null}
                         </Link>
                       );
                     })}

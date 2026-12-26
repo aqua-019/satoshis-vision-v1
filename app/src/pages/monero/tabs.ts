@@ -1,5 +1,5 @@
 /**
- * pages/monero/tabs.ts — tab metadata + shared tab props contract.
+ * pages/monero/tabs.ts — the tabs' ids + shared tab props contract. Their names stand in nav/ia.ts.
  *
  * The Monero surface is a tabbed section routed via /monero and /monero/:tab.
  * Every tab component takes the same props (data + navigate); tabs that don't
@@ -25,24 +25,23 @@ export interface MoneroTabProps {
 
 export interface MoneroTabMeta {
   id: string;
-  label: string;
 }
 
 export const MONERO_TABS: readonly MoneroTabMeta[] = [
-  { id: "overview", label: "Overview" },
-  { id: "origin", label: "Origin" },
-  { id: "tech", label: "Tech" },
-  { id: "legality", label: "Legality" },
-  { id: "comparison", label: "vs Bitcoin" },
-  { id: "attacks", label: "Attacks survived" },
-  // p4·M11 — the demand thesis. Sits between "Attacks survived" and "Bottom
-  // Line" because it is the argument the bottom line concludes from. The tab
+  { id: "overview" },
+  { id: "origin" },
+  { id: "tech" },
+  { id: "legality" },
+  { id: "comparison" },
+  { id: "attacks" },
+  // p4·M11 — the demand thesis. Sits between the attacks and the bottom line
+  // because it is the argument the bottom line concludes from. The tab
   // component is the only LAZY one on this page; see ThesisTab.tsx's header
   // for the measurement that forced it.
-  { id: "thesis", label: "Thesis" },
+  { id: "thesis" },
   // "future" retired in v6.0.1 — the roadmap now has its own top-level page at
   // /future (live repo pulses + feeds). /monero/future redirects there; see App.tsx.
-  { id: "bottomline", label: "Bottom Line" },
+  { id: "bottomline" },
 ];
 
 /** Resolve a (possibly undefined) :tab param to a valid tab id, defaulting to overview. */

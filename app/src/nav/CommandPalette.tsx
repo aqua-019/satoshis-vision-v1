@@ -129,7 +129,7 @@ function buildNavDestinations(): NavDestination[] {
     for (const col of section.cols) {
       for (const item of col.items) {
         if (item.p === R.HOME) continue;
-        rows.push({ l: item.l, p: item.p, sec: `${section.label} · ${col.h}`, kind: "leaf", note: item.note });
+        rows.push({ l: item.l, p: item.p, sec: `${section.label} · ${col.h}`, kind: "leaf", note: item.line });
       }
     }
   }

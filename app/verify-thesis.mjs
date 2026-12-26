@@ -79,7 +79,7 @@ ok(themeBlocks.length === 7, `§0e seven themes arrays parse (${themeBlocks.map(
 // ── §1 · registration ─────────────────────────────────────────────────────
 R.group('§1 · the tab is registered, and in the right place');
 
-const tabIds = [...tabsSrc.matchAll(/\{ id: "([a-z]+)", label: "([^"]+)" \}/g)].map((m) => m[1]);
+const tabIds = [...tabsSrc.matchAll(/\{ id: "([a-z]+)" \}/g)].map((m) => m[1]);
 ok(tabIds.length === 8, `§1a MONERO_TABS has 8 entries: ${tabIds.join(' · ')}`);
 const iT = tabIds.indexOf('thesis');
 ok(iT > 0 && tabIds[iT - 1] === 'attacks' && tabIds[iT + 1] === 'bottomline',

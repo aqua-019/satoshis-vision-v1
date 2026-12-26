@@ -1,354 +1,173 @@
 /**
- * nav/ia.ts — the single runtime source for the site's information
- * architecture: six sections (Live · Monero · Learn · Future · Operate ·
- * About), each a handful of columns of real destinations.
+ * nav/ia.ts: the one list of the site's pages.
  *
- * Consumers (NavTop's dropdowns, the mobile tab bar, breadcrumbs, the ⌘K
- * palette registry) are future work — this file only declares the DATA.
+ * Six words, each with its pages in reading order. The row under the header,
+ * the map behind "All pages", the door at the end of a page, the foot, the
+ * error screen, index.html's fallback and the list on /about/site all read it.
+ * A page's name is typed here and nowhere else, and verify-ia holds that.
  *
- * ── NO `@/` ALIASES ──────────────────────────────────────────────────────
- * verify-ia.mjs imports this file under bare Node (`node verify-ia.mjs`),
- * where `@/` does not resolve — it is a Vite/tsconfig alias, not something
- * bare Node's module loader knows about. Every import below is relative.
- *
- * ── PATHS COME FROM `R`, NEVER A LITERAL ────────────────────────────────
- * `R` (scripts/routes.mjs) is the single authority for the 13 real route
- * paths; every leaf below is built from it (`${R.LEARN_SIM}?p=${id}`,
- * `${R.MONERO}/${tab.id}`, …) rather than retyping a path string. The three
- * SECTION-level `path` fields for Live/Operate/About are the one deliberate
- * exception: those three were never real routes (see IA below and
- * verify-ia.mjs's own premise), so `R` has no constant for them to read
- * through — there is nothing to alias.
- *
- * ── REAL INVENTORY ONLY ──────────────────────────────────────────────────
- * Every leaf here corresponds to something that actually exists in this
- * repo. Most registries are IMPORTED (via ./registries.mjs, a small re-export
- * shim — see its header for why a direct import doesn't work under bare
- * Node) rather than retyped: MONERO_TABS, EDU_TABS and the three
- * protocol-meta arrays (21 simulators).
- *
- * ── V7-02: THE MEMPOOL HAS ONE VIEW, SO IT HAS NO VIEW LEAVES ─────────────
- * Mempool is one direct entry everywhere — top nav, phone menus, ⌘K, the
- * no-JS list — and has no column of its own.
- *
- * ── THE LIST OF ITS VIEWS WAS ONCE HAND-COPIED, AND IT DRIFTED ───────────
- * Kept because the defect class is still live for every list this file DOES
- * derive. Node's native TS type-stripping does not support the .tsx extension
- * AT ALL, whether or not the file contains JSX (confirmed empirically), so this
- * file could not import the registry of the views, a .tsx, and carried a copy
- * of it. It drifted on the very first view added after that: `orbital` shipped
- * in #174 and appeared in NO nav surface, because all of them read this file.
- *
- * The fix was to remove the wall rather than to add a seventh entry: p2·7b put
- * the component-free half of the registry into a file that imports nothing and
- * so loads fine under bare Node. views/protocol-meta.ts is that file for the
- * simulators; the mempool's went with its views.
- *
- * ── ONE HAND-COPY REMAINS, DELIBERATELY ─────────────────────────────────
- *   - the 5 future-protocol + 5 ecosystem ids/labels (pages/future/data.ts
- *     itself imports `@/views/protocol-meta` — a `@/` alias INSIDE that
- *     file — so importing it, even transitively, drags an unresolvable
- *     specifier into bare Node regardless of what this file does)
- * That list is checked against its source file's current contents as of this
- * writing; it is not derived automatically and can drift if the source
- * changes without this file being updated too. It has NOT drifted — but it is
- * the same defect class the mempool list just demonstrated, and curing it
- * means giving pages/future/data.ts the same pure-data split. That is its own
- * change, not this one's.
- *
- * ── SECTION MATCHING (for a future nav consumer) ─────────────────────────
- * `sectionForPath` below uses LONGEST PREFIX WITH A SEGMENT BOUNDARY
- * (`p === path || p.startsWith(path + "/")`), not a bare `startsWith` — the
- * nav mockup gets this wrong, and a bare `startsWith("/future")` would match
- * a hypothetical "/futures-x" too.
- *
- * ── `/`, `/live`, `/operate`, `/about` ───────────────────────────────────
- * `/live`, `/operate` and `/about` are section GROUPINGS, never routes —
- * nothing renders at those bare paths, and clicking a section goes to
- * `cols[0].items[0].p`. `/` (Home) is owned by the brand mark, not a
- * section child — but it still needs to be findable as a leaf: see the
- * Home entry in the Live section's Mempool column below.
+ * - An address comes from `R` (scripts/routes.mjs), never as a literal.
+ * - Gates load this file under bare Node, so it has no `@/` alias.
+ * - A simulator is no page of the list. Its names stand in
+ *   views/protocol-meta.ts, beside what its own page shows.
  */
 
-import { R, ROUTES } from "../../scripts/routes.mjs";
-import {
-  MONERO_TABS,
-  EDU_TABS,
-  PROTOCOL_PRIMITIVES_META,
-  PROTOCOL_FUTURE_META,
-  PROTOCOL_METAPHORS_META,
-} from "./registries.mjs";
+import { R } from "../../scripts/routes.mjs";
 
 export interface IaItem {
+  /** Names the page's two pictures (public/nav/th-*.webp and nx-*.webp) and its entry in WORDS. */
+  id: string;
   l: string;
   p: string;
-  note?: string;
+  /** The page's own colour. No theme changes it. */
+  hue: string;
+  line: string;
 }
 export interface IaCol {
   h: string;
-  items: IaItem[];
+  items: readonly IaItem[];
 }
-export type IaNavPlacement = "tab" | "direct" | "footer";
 export interface IaSection {
   key: string;
   label: string;
+  /** The address of the first page: a word leads there. */
   path: string;
   blurb: string;
-  cols: IaCol[];
-  /** Top-nav / phone-bar placement: `"tab"` (default, opens menu), `"direct"`
-   *  (direct link to `path`, no menu), or `"footer"` (omitted from top nav &
-   *  phone bar; stays in `IA` for Footer, ⌘K, SitePage, breadcrumbs & no-JS). */
-  nav?: IaNavPlacement;
+  cols: readonly IaCol[];
+  /** `"footer"`: not one of the five words in the header. Its pages stand in the foot. */
+  nav?: "footer";
 }
 
-const liveMarketsCol: IaCol = {
-  h: "Markets",
-  items: [
-    { l: "Price & candles", p: R.LIVE_MARKETS },
-  ],
-};
+const page = (id: string, l: string, p: string, hue: string, line: string): IaItem => ({ id, l, p, hue, line });
 
-/**
- * Future protocol ids/labels, hand-copied from pages/future/data.ts's
- * FUTURE_PROTOCOLS — see this file's header for why that module can't be
- * imported directly. The fifth protocol is `cuprate`, NOT tail emission —
- * tail emission is the `hearth` Learn simulator (PROTOCOL_METAPHORS_META),
- * a distinct destination.
- *
- * ── ECOSYSTEM_META IS GONE (p4·06), AND THAT IS THE FIX ──────────────────
- * A sibling `ECOSYSTEM_META` array sat here and was spread into futureCol as
- * five more `/future#<id>` rows. All five were hollow, and the list was the
- * SECOND hand-copy of data.ts in this file — so it could drift, and
- * verify-ia §7c existed to catch it drifting.
- *
- * It was not repointed, it was DELETED. The four PARTNER entries are now
- * reached through the "Trusted peers" leaf in the Operate column, which is
- * ONE working destination in place of four broken ones, and `stressnet` /
- * `superbrain` are covered by the Superstress hub beside it. Nothing became
- * unreachable: /future still renders the ecosystem band and its popups.
- *
- * The drift class did not get a better gate — it stopped existing. A list
- * this file does not hold cannot disagree with data.ts. §7c keeps the
- * protocol half (now keyed on `?p=`) and adds one assertion in its place:
- * that no IA leaf names an ECOSYSTEM id, so a half-restored copy reds.
- */
-const FUTURE_PROTOCOL_META: readonly { id: string; label: string }[] = [
-  { id: "fcmp", label: "FCMP++" },
-  { id: "seraphis", label: "Seraphis" },
-  { id: "jamtis", label: "Jamtis" },
-  { id: "carrot", label: "Carrot" },
-  { id: "cuprate", label: "Cuprate" },
-];
-
-// ── Live ───────────────────────────────────────────────────────────────
-const liveNetworkCol: IaCol = {
-  h: "Network",
-  items: [{ l: "Chain telemetry", p: R.LIVE_NETWORK }],
-};
-
-// ── Monero ─────────────────────────────────────────────────────────────
-const moneroCol: IaCol = {
-  h: "Chapters",
-  items: MONERO_TABS.flatMap((t): IaItem[] => {
-    const base: IaItem = {
-      l: t.label,
-      p: t.id === "overview" ? R.MONERO : `${R.MONERO}/${t.id}`,
-      ...(t.id === "thesis" ? { note: "seven demand pressures" } : {}),
-    };
-    if (t.id === "thesis") {
-      return [
-        base,
-        { l: "Market thesis", p: R.MARKETS_THESIS, note: "market structure & liquidity" },
-      ];
-    }
-    return [base];
-  }),
-};
-
-// ── Learn ──────────────────────────────────────────────────────────────
-const learnEducationCol: IaCol = {
-  h: "Education",
-  items: [
-    { l: "Hub", p: R.LEARN },
-    ...EDU_TABS.map((t) => ({ l: t.label, p: `${R.LEARN}/${t.id}` })),
-    // "/learn/sim?p=<id>" does not satisfy the bare "/learn/sim" route
-    // ("?" is not "/") — same reasoning as the mempool bare path above.
-    { l: "Run a simulator", p: R.LEARN_SIM },
-  ],
-};
-const simCol = (sub: string, list: readonly { id: string; label: string }[]): IaCol => ({
-  h: `Simulators · ${sub}`,
-  items: list.map((m) => ({ l: m.label, p: `${R.LEARN_SIM}?p=${m.id}` })),
-});
-const learnPrimitivesCol = simCol("privacy primitives", PROTOCOL_PRIMITIVES_META);
-const learnFutureCol = simCol("future protocols", PROTOCOL_FUTURE_META);
-const learnMetaphorsCol = simCol("metaphors", PROTOCOL_METAPHORS_META);
-
-// ── Updates ────────────────────────────────────────────────────────────
-const updatesCol: IaCol = {
-  h: "Updates",
-  items: [
-    { l: "The next upgrade", p: R.FUTURE, note: "what is known, with its sources" },
-    { l: "Outlook", p: `${R.FUTURE}#outlook`, note: "2026–2030 forward outlook" },
-  ],
-};
-const protocolsCol: IaCol = {
-  h: "Protocols",
-  items: [
-    { l: "Protocols", p: R.FUTURE_PROTOCOL, note: "all five, one page each" },
-    // p4·06 — REAL DESTINATIONS, kept in their own column (separate from
-    // /learn/sim?p=*) so verify-ia §7c isolates /future/protocol?p= ids cleanly.
-    ...FUTURE_PROTOCOL_META.map((m) => ({ l: m.label, p: `${R.FUTURE_PROTOCOL}?p=${m.id}` })),
-  ],
-};
-
-// ── Operate ────────────────────────────────────────────────────────────
-const operateCol: IaCol = {
-  h: "Operate",
-  // p3·16 — the Operate column's SECOND item, and the first thing added to
-  // this section since the restructure. Order matters here beyond reading
-  // order: a section header navigates to `cols[0].items[0].p`, so "Run a
-  // node" staying first is what keeps clicking "Operate" going where it
-  // always has.
-  //
-  // A REAL ROUTE, not a `/future#superstress` fragment. The five ecosystem
-  // rows in futureCol above are `${R.FUTURE}#${m.id}` and #184 measured that
-  // /future renders no panel any of them can scroll to — every one of those
-  // anchors is hollow. This entry is a leaf with its own page, so it is the
-  // one ecosystem destination in this file that resolves to content.
-  // p4·04 — the THIRD item, inserted between the other two rather than
-  // appended. "Run a node" still leads, so the section header keeps
-  // navigating where it always has; and mining sits directly under its own
-  // prerequisite, which is the order the two pages describe each other in.
-  items: [
-    { l: "Run a node", p: R.OPERATE_NODE },
-    { l: "Mine Monero", p: R.OPERATE_MINE, note: "RandomX · CPU · four platforms" },
-    { l: "Superstress hub", p: R.OPERATE_SUPERSTRESS, note: "Umbrel community app store" },
-    // p4·07 — the explorer, directly under the hub it belongs to, which is
-    // both the reading order and the URL nesting. Its note carries the word
-    // SIMULATED because a nav leaf is the one place a reader decides whether
-    // to expect a chain reading, and by the time the banner tells them it is
-    // simulated they have already clicked.
-    { l: "Beta-chain explorer", p: `${R.OPERATE_SUPERSTRESS}#explorer`, note: "simulated · the wind tunnel as an explorer" },
-    // p4·06 — MOVED here from the About column, and appended rather than
-    // inserted for the reason the two comments above already give twice: the
-    // section header navigates to `cols[0].items[0].p`, so only a leaf placed
-    // FIRST can move where clicking "Operate" goes.
-    //
-    // It also inherits the four ecosystem rows that used to sit in the Future
-    // column as `/future#<id>` fragments. This one leaf is where all four
-    // PARTNERs are actually rendered, so it replaces four hollow anchors with
-    // one destination rather than relocating them.
-    { l: "Trusted peers", p: R.OPERATE_PEERS, note: "the collaborators we vouch for" },
-  ],
-};
-
-// ── About ──────────────────────────────────────────────────────────────
-const aboutCol: IaCol = {
-  h: "About",
-  items: [
-    { l: "Sources & provenance", p: R.ABOUT_SOURCES },
-    { l: "Release notes", p: `${R.ABOUT_SOURCES}#release-notes` },
-    // p4·06 — "Trusted peers" left this column for Operate. A directory of
-    // projects you RUN is not a statement about this site, which is what the
-    // other three leaves here are.
-    { l: "Mission & ethos", p: R.ABOUT_SITE, note: "what this is · how it is funded" },
-    // p4·M12 — appended LAST, deliberately. This column's section header
-    // navigates to `cols[0].items[0].p`, so a leaf placed first would move
-    // where clicking "About" in the nav goes; verify-terms §5 pins both.
-    { l: "Terms of service", p: R.ABOUT_TERMS, note: "what this site will never ask you for" },
-  ],
-};
+function section(key: string, label: string, blurb: string, h: string, pages: IaItem[], nav?: "footer"): IaSection {
+  const items = pages
+    .filter(({ id }) => id !== "tree") // /future/tree has no route yet. Whoever lands second, -55 or -58, takes this line away.
+  return { key, label, path: items[0].p, blurb, cols: [{ h, items }], nav };
+}
 
 export const IA: readonly IaSection[] = [
-  {
-    key: "mempool",
-    label: "Mempool",
-    path: R.LIVE_MEMPOOL,
-    blurb: "Live unconfirmed pool and recent blocks, read from public nodes.",
-    nav: "direct",
-    cols: [],
-  },
-  {
-    key: "live",
-    label: "Live",
-    path: "/live",
-    blurb: "Chain telemetry and market structure, read from public nodes and feeds.",
-    cols: [liveNetworkCol, liveMarketsCol],
-  },
-  {
-    key: "learn",
-    label: "Learn",
-    path: R.LEARN,
-    blurb: "Eight chapters and interactive simulators.",
-    cols: [moneroCol, learnEducationCol, learnPrimitivesCol, learnFutureCol, learnMetaphorsCol],
-  },
-  {
-    key: "updates",
-    label: "Updates",
-    path: R.FUTURE,
-    blurb: "What lands next on Monero: the next upgrade, its protocols and the outlook.",
-    cols: [updatesCol, protocolsCol],
-  },
-  {
-    key: "operate",
-    label: "Operate",
-    path: "/operate",
-    blurb: "The only version of this that needs no trust at all.",
-    cols: [operateCol],
-  },
-  {
-    key: "about",
-    label: "About",
-    path: "/about",
-    blurb: "Where every number comes from.",
-    nav: "footer",
-    cols: [aboutCol],
-  },
+  section("live", "Live", "What is happening now", "Live", [
+    page("mempool", "Mempool", R.LIVE_MEMPOOL, "#8CFFB8", "Payments that wait, and the blocks they go into"),
+    page("network", "Network", R.LIVE_NETWORK, "#7FC4FF", "Blocks, hashrate, fees and nodes"),
+    page("markets", "Markets", R.LIVE_MARKETS, "#FFC46B", "The price, and where to get some"),
+  ]),
+  section("learn", "Learn", "What Monero is, in nine short chapters", "Chapters", [
+    page("overview", "Overview", R.MONERO, "#B99BFF", "Monero in one breath"),
+    page("origin", "Origin", `${R.MONERO}/origin`, "#6FD8FF", "An iceberg and seven lanterns"),
+    page("tech", "Tech", `${R.MONERO}/tech`, "#8CFFB8", "1,533 bytes, one by one"),
+    page("legality", "Legality", `${R.MONERO}/legality`, "#FFD25E", "Where it is allowed"),
+    page("bitcoin", "Bitcoin", `${R.MONERO}/comparison`, "#FF9A4A", "Two houses at night"),
+    page("attacks", "Attacks", `${R.MONERO}/attacks`, "#FFC46B", "A vessel mended with gold"),
+    page("thesis7", "Demand", `${R.MONERO}/thesis`, "#C4F0FF", "Seven forces on one core"),
+    page("thesis", "Market", R.MARKETS_THESIS, "#FF8A47", "A price that refuses to die"),
+    page("bottom", "Bottom line", `${R.MONERO}/bottomline`, "#DCCBFF", "Where the trail ends"),
+  ]),
+  section("explore", "Explore", "Try it with your own hands", "Explore", [
+    page("journey", "Journey", R.LEARN, "#FFC98A", "Ten stones by lantern light"),
+    page("timeline", "Timeline", `${R.LEARN}/timeline`, "#7FD9FF", "Eighteen years, one river"),
+    page("quotes", "Quotes", `${R.LEARN}/quotes`, "#FFD59A", "Satoshi’s letters"),
+    page("simulators", "Simulators", `${R.LEARN}/simulators`, "#B7D7FF", "21 machines you can touch"),
+  ]),
+  section("updates", "Updates", "What comes next for Monero", "Updates", [
+    page("updates", "The upgrade", R.FUTURE, "#B99BFF", "What is known about it, checked every day"),
+    page("tree", "The tree", `${R.FUTURE}/tree`, "#8CFFB8", "The whole idea in one picture"),
+    page("protocols", "Protocols", R.FUTURE_PROTOCOL, "#C9B6FF", "All five at a glance"),
+    page("fcmp", "FCMP++", `${R.FUTURE_PROTOCOL}?p=fcmp`, "#B99BFF", "From a ring to the whole chain"),
+    page("jamtis", "Jamtis", `${R.FUTURE_PROTOCOL}?p=jamtis`, "#7CF0B4", "Addresses with separate powers"),
+    page("seraphis", "Seraphis", `${R.FUTURE_PROTOCOL}?p=seraphis`, "#FF9A5A", "The design they grew out of"),
+    page("carrot", "Carrot", `${R.FUTURE_PROTOCOL}?p=carrot`, "#6FD8FF", "Who can see what"),
+    page("cuprate", "Cuprate", `${R.FUTURE_PROTOCOL}?p=cuprate`, "#F0B27A", "A second program for the same rules"),
+  ]),
+  section("part", "Take part", "Help to carry it", "Take part", [
+    page("node", "Node", R.OPERATE_NODE, "#8CFFB8", "Run your own"),
+    page("mine", "Mine", R.OPERATE_MINE, "#FFB070", "With the computer you have"),
+    page("superstress", "Superstress", R.OPERATE_SUPERSTRESS, "#FF8FA0", "Help to test the upgrade"),
+    page("peers", "Peers", R.OPERATE_PEERS, "#FFD9A8", "Projects we vouch for"),
+  ]),
+  section("about", "About", "This site", "About", [
+    page("sources", "Sources", R.ABOUT_SOURCES, "#9FE8FF", "Where every number comes from"),
+    page("mission", "Mission", R.ABOUT_SITE, "#7CF2A6", "Nothing here is for sale"),
+    page("terms", "Terms", R.ABOUT_TERMS, "#FFCF8F", "The safe is empty"),
+  ], "footer"),
 ];
 
-/** The five top-level tabs rendered by NavTop and BottomTabBar (model C). */
+/** The five words of the header and of the phone's bar. */
 export const NAV_IA: readonly IaSection[] = IA.filter((s) => s.nav !== "footer");
 
-/** Canonical landing route when activating a section root (desktop button,
- *  JS-off phone tab, or ⌘K section row). Real section routes win over cols[0]. */
-export function sectionLandingPath(section: IaSection): string {
-  if (ROUTES.includes(section.path)) return section.path;
-  return section.cols[0]?.items[0]?.p ?? section.path;
-}
+/** Every page in reading order: the door leads along it. */
+export const PAGES: readonly IaItem[] = IA.flatMap((s) => s.cols.flatMap((c) => c.items));
 
-function stripQueryHash(p: string): string {
-  const i = p.search(/[?#]/);
-  return i === -1 ? p : p.slice(0, i);
-}
+/** Home is no page of the line. The mark leads to it, and so does the last door. */
+export const HOME = { l: "Home", p: R.HOME, hue: "#FF8C3B", line: "Back to where the line begins" };
 
-function matchPrefixLen(pathname: string, candidate: string): number {
-  if (!candidate || candidate === "/") return -1;
-  return pathname === candidate || pathname.startsWith(candidate + "/") ? candidate.length : -1;
-}
+const at = (p: string) => PAGES.find((x) => x.p === p);
 
 /**
- * Which section (if any) a pathname belongs to — LONGEST PREFIX WITH A
- * SEGMENT BOUNDARY across section paths and leaf paths. By default searches
- * only top-level nav tabs (`NAV_IA`), so `/` and `/about/*` highlight no tab.
- * Pass `includeFooter = true` (e.g. breadcrumbs) to also match footer sections.
+ * The page at an address. Home and an address that nobody serves have none.
+ * A simulator belongs to Simulators and a payment to the Mempool. A tab or a
+ * protocol that does not exist shows the first one, as its page does.
  */
-export function sectionForPath(pathname: string, includeFooter = false): IaSection | undefined {
-  const clean = stripQueryHash(pathname);
-  let best: IaSection | undefined;
-  let bestLen = -1;
-  for (const s of includeFooter ? IA : NAV_IA) {
-    let len = matchPrefixLen(clean, s.path);
-    for (const c of s.cols) {
-      for (const it of c.items) {
-        const l = matchPrefixLen(clean, stripQueryHash(it.p));
-        if (l > len) len = l;
-      }
-    }
-    if (len > bestLen) {
-      bestLen = len;
-      best = s;
-    }
-  }
-  return best;
+export function pageAt(pathname: string, search = ""): IaItem | undefined {
+  const path = pathname.replace(/\/+$/, "");
+  const parent = path.slice(0, path.lastIndexOf("/"));
+  return (
+    at(`${path}?p=${new URLSearchParams(search).get("p")}`) ??
+    at(path) ??
+    at(
+      path === R.LEARN_SIM ? `${R.LEARN}/simulators`
+      : parent === `${R.LIVE_MEMPOOL}/tx` ? R.LIVE_MEMPOOL
+      : parent === R.MONERO || parent === R.LEARN ? parent
+      : "",
+    )
+  );
 }
+
+/** The word a page stands under. */
+export const wordOf = (x: IaItem | undefined) => IA.find((s) => s.cols.some((c) => c.items.includes(x as IaItem)));
+
+/**
+ * What a search finds a page by, beside its name and its line. Only the map
+ * reads this, as `ia.ts?words`, a module of its own that comes with the map:
+ * the first load of a page must not carry it.
+ */
+export const WORDS: Readonly<Record<string, string>> = {
+  mempool: "explorer pending unconfirmed transaction tx block payment lookup search",
+  network: "hashrate difficulty fee pool pools node nodes chain size",
+  markets: "price buy sell swap exchange chart volume haveno cost usd",
+  overview: "what is monero start beginner xmr coin privacy private supply tail emission",
+  origin: "history bytecoin cryptonote founder who made",
+  tech: "ring signature stealth address ringct amount how it works private",
+  legality: "law legal ban country tax delisted exchange eu mica",
+  bitcoin: "btc compare versus difference",
+  attacks: "hack bug qubic reorg 51 trace broken safe",
+  thesis7: "why thesis reasons pressure cbdc surveillance",
+  thesis: "market thesis history all time high cycle",
+  bottom: "can it be traced answer summary",
+  journey: "story walk tour start",
+  timeline: "dates events years when",
+  quotes: "satoshi nakamoto said words",
+  simulators: "simulator play model decoy dandelion view tag hashrate",
+  updates: "fork date when fcmp release news next",
+  tree: "curve tree full chain membership",
+  protocols: "all protocols overview compare",
+  fcmp: "full chain membership proof ring",
+  jamtis: "address wallet light",
+  seraphis: "transaction protocol old",
+  carrot: "address keys quantum outgoing view",
+  cuprate: "rust node client",
+  node: "run node install monerod pi umbrel sync",
+  mine: "mining xmrig p2pool randomx cpu earn",
+  superstress: "beta stressnet test network umbrel app",
+  peers: "friends links partners projects",
+  sources: "data api provenance coingecko release notes changelog",
+  mission: "donate support who operator kuno ethos privacy",
+  terms: "kyc legal log cookies contact email",
+};
+
+// Until the new header stands, the old one reads these two.
+export const sectionLandingPath = (s: IaSection): string => s.path;
+export const sectionForPath = (pathname: string, includeFooter = false): IaSection | undefined => {
+  const s = wordOf(pageAt(pathname));
+  return includeFooter || s?.nav !== "footer" ? s : undefined;
+};

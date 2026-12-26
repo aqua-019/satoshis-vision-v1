@@ -7,6 +7,7 @@
 
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { pageAt } from "@/nav/ia";
 import { MONERO_TABS } from "./tabs";
 
 export interface MoneroTabsProps {
@@ -33,10 +34,11 @@ export function MoneroTabs({ active }: MoneroTabsProps) {
     <div className="tabstrip" role="navigation" aria-label="Monero sections">
       {MONERO_TABS.map((t) => {
         const on = t.id === active;
+        const to = t.id === "overview" ? "/monero" : `/monero/${t.id}`;
         return (
           <Link
             key={t.id}
-            to={t.id === "overview" ? "/monero" : `/monero/${t.id}`}
+            to={to}
             aria-current={on ? "page" : undefined}
             style={{
               ...TAB_BASE,
@@ -45,7 +47,7 @@ export function MoneroTabs({ active }: MoneroTabsProps) {
               textShadow: on ? "var(--glow-1)" : "none",
             }}
           >
-            {t.label}
+            {pageAt(to)?.l}
           </Link>
         );
       })}

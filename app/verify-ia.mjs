@@ -3,7 +3,7 @@
  *
  * Offline assertion that four source artifacts agree on navigation restructure.
  * Verifies: routes.mjs (canonical), vercel.json (13 server 301s), App.tsx (13 client mirrors, derived),
- * nav/ia.ts (6-section IA), and MoneroPage.tsx (hash-based nav for 2 client-only transitions).
+ * nav/ia.ts (the one list of pages), and MoneroPage.tsx (hash-based nav for 2 client-only transitions).
  *
  * Cannot verify: HTTP 301 status codes (marked R.fixture), runtime routing, URL fragment delivery.
  * Hash rows and identity rows are never served by vercel.json — they are documented and skipped.
@@ -369,420 +369,114 @@ if (vecelRedirects.length === 0 || routes.length === 0) {
 }
 
 // ============================================================================
-// §7 · ia.ts information architecture
+// §7 · nav/ia.ts, the one list of pages
 // ============================================================================
-R.group('§7 · app/src/nav/ia.ts leaf paths agree with ROUTES');
+/* The row under the header, the map, the door, the foot and the error screen
+ * all read this list, so whatever is wrong in it is wrong everywhere at once.
+ * An import that fails is a FAIL and never a skip: the list is what is tested. */
+R.group('§7 · nav/ia.ts is one list: each page once, and each address opens a page');
 
-let iaLeafPaths = [];
+const TX = '/live/mempool/tx/' + '0123456789abcdef'.repeat(4);
+const src = (...p) => stripComments(readFileSync(join(__dirname, 'src', ...p), 'utf8'));
+const load = (...p) => import(pathToFileURL(join(__dirname, 'src', ...p)).href);
+
+let ia = null;
+let tabPaths = [];
+let protocolIds = [];
 try {
-  const iaPath = join(__dirname, 'src', 'nav', 'ia.ts');
-  const iaModule = await import(pathToFileURL(iaPath).href);
-
-  if (!Array.isArray(iaModule.IA)) {
-    /* A FAIL, for the same reason as the catch below — and this is F2's
-     * SIBLING, three lines away, found while verifying F2 was actually gone
-     * from the committed tree. `ia.ts` importing but not exporting an array
-     * `IA` is the artifact under test being malformed, not this environment
-     * being unable to check it, and `skip` does not set `failed`. Every §7
-     * assertion sits in the `else`, so this branch decided whether the whole
-     * section reports or silently evaporates. */
-    R.ok(false, `§7 could not run — ia.ts exports IA as ${typeof iaModule.IA}, expected an array`);
-  } else {
-    // Extract all leaf paths from section → col → item.p, plus direct-link
-    // section.path when a top-level section intentionally has no menu columns
-    // (Model C: Mempool is a direct link to /live/mempool with cols: []).
-    for (const section of iaModule.IA) {
-      if (Array.isArray(section.cols) && section.cols.length === 0 && section.path) {
-        iaLeafPaths.push(section.path);
-      } else if (section.cols && Array.isArray(section.cols)) {
-        for (const col of section.cols) {
-          if (col.items && Array.isArray(col.items)) {
-            for (const item of col.items) {
-              if (item.p) {
-                iaLeafPaths.push(item.p);
-              }
-            }
-          }
-        }
-      }
-    }
-
-    // Model C five-tab shell shape & sectionForPath coverage across all 29
-    // prerendered routes plus /live/mempool/tx/:txid.
-    const navIa = Array.isArray(iaModule.NAV_IA) ? iaModule.NAV_IA : [];
-    const expectedTabs = [
-      ['mempool', 'Mempool'],
-      ['live', 'Live'],
-      ['learn', 'Learn'],
-      ['updates', 'Updates'],
-      ['operate', 'Operate'],
-    ];
-    R.ok(
-      navIa.length === expectedTabs.length &&
-      expectedTabs.every(([k, l], i) => navIa[i]?.key === k && navIa[i]?.label === l),
-      `NAV_IA declares exact 5 Model C tabs in order (${navIa.map((s) => `${s.key}:${s.label}`).join(', ')})`,
-    );
-    const mempoolSec = navIa.find((s) => s.key === 'mempool');
-    R.ok(
-      !!mempoolSec && mempoolSec.nav === 'direct' && mempoolSec.path === '/live/mempool' &&
-      Array.isArray(mempoolSec.cols) && mempoolSec.cols.length === 0,
-      'Mempool is a direct-link section (nav="direct", path="/live/mempool", cols=[])',
-    );
-    const aboutSec = iaModule.IA.find((s) => s.key === 'about');
-    R.ok(
-      !!aboutSec && aboutSec.nav === 'footer' && !navIa.some((s) => s.key === 'about'),
-      'About stays declared in IA with nav="footer" and is excluded from NAV_IA',
-    );
-
-    const regModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
-    const all27PlusTx = [
-      ...routes,
-      ...regModule.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-      ...regModule.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
-      '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-    ];
-    const wantTabFor = (p) => {
-      if (p === '/' || p.startsWith('/about/')) return null;
-      if (p === '/live/mempool' || p.startsWith('/live/mempool/')) return 'mempool';
-      if (p === '/live/markets/thesis') return 'learn';
-      if (p.startsWith('/live/')) return 'live';
-      if (p === '/monero' || p.startsWith('/monero/') || p === '/learn' || p.startsWith('/learn/')) return 'learn';
-      if (p === '/future' || p === '/future/protocol') return 'updates';
-      if (p.startsWith('/operate/')) return 'operate';
-      return '__unknown__';
-    };
-    const badTab = [];
-    for (const p of all27PlusTx) {
-      const got = iaModule.sectionForPath(p)?.key ?? null;
-      const want = wantTabFor(p);
-      if (got !== want) badTab.push(`${p}: got=${got} want=${want}`);
-    }
-    R.ok(badTab.length === 0 && all27PlusTx.length === 28,
-      `sectionForPath maps all 27 prerendered routes + tx route to exact Model C tabs (Market thesis -> learn, About/Home -> null)`,
-      badTab.join('; '));
-
-    /* Every ROUTES entry appears as an IA leaf, or is the parent of one.
-     *
-     * `/` is EXEMPT, and the exemption is load-bearing rather than cosmetic.
-     * Home is owned by the brand mark; it is not a child of any of the six
-     * sections. This rule previously had the exemption in its prose and not in
-     * its code, so `/` reported as "not in IA" and the only way to go green was
-     * to put a Home leaf inside a section. That is exactly what happened — Home
-     * was added as the FIRST leaf of Live's Mempool column — and because a
-     * section's click target is `cols[0].items[0].p`, clicking **Live in the
-     * real nav navigated to Home**. Confirmed against the running build, not
-     * inferred.
-     *
-     * So a gate whose prose and code disagreed did not merely fail to catch a
-     * bug: it manufactured one, by making the wrong shape the only passing
-     * shape. Note `hasChild` cannot rescue `/` either — nothing starts with
-     * `//` — so without this exemption the rule is unsatisfiable by any correct
-     * IA. The palette carries Home as its own canonical row instead.
-     */
-    if (routes.length > 0) {
-      /* DIRECT leaves only. This used to also pass a route whose DESCENDANT
-       * was a leaf (`hasChild`), which let `/learn` disappear from the IA
-       * entirely and stay green on the strength of `/learn/sim` — the opposite
-       * of what the section claims to prove, since a route with no leaf of its
-       * own is unreachable by navigating. Measured before removing it: no
-       * route in ROUTES relied on the clause, so dropping it changes no
-       * verdict today and closes the hole for tomorrow. */
-      const checked = routes.filter(route => route !== '/');   // see above
-      const routesNotInIa = checked.filter(route => !iaLeafPaths.includes(route));
-
-      R.ok(routesNotInIa.length === 0,
-        routesNotInIa.length === 0
-          ? `all ${checked.length} of ${routes.length} ROUTES are direct IA leaves (/ exempt, see above)`
-          : `${routesNotInIa.length} not in IA: ${routesNotInIa.join(', ')}`);
-    }
-
-    // Every IA leaf should map to ROUTES (stripped of query/hash)
-    if (routes.length > 0 && iaLeafPaths.length > 0) {
-      const iaNotInRoutes = iaLeafPaths.filter(leaf => {
-        const stripped = leaf.split('?')[0].split('#')[0];
-        const inRoutes = routes.includes(stripped);
-        if (inRoutes) return false;
-
-        // Check if parent is in ROUTES
-        const hasParent = routes.some(route => stripped.startsWith(route + '/'));
-        return !hasParent;
-      });
-
-      R.ok(iaNotInRoutes.length === 0,
-        iaNotInRoutes.length === 0
-          ? `All ${iaLeafPaths.length} IA leaves resolve`
-          : `${iaNotInRoutes.length} unresolved: ${iaNotInRoutes.join(', ')}`);
-    }
-  }
+  ia = await load('nav', 'ia.ts');
+  /* Overview is /monero itself and Journey is /learn itself. */
+  const { MONERO_TABS } = await load('pages', 'monero', 'tabs.ts');
+  const { EDU_TABS } = await load('pages', '_education', 'tabs.ts');
+  tabPaths = [
+    ...MONERO_TABS.map(({ id }) => (id === 'overview' ? '/monero' : `/monero/${id}`)),
+    ...EDU_TABS.map(({ id }) => (id === 'journey' ? '/learn' : `/learn/${id}`)),
+  ];
+  /* Read as text: data.ts has a `@/` alias, which bare Node cannot follow. */
+  const body = src('pages', 'future', 'data.ts').match(/export\s+const\s+FUTURE_PROTOCOLS\s*:[^=]*=\s*\[([\s\S]*?)\];/);
+  protocolIds = [...(body?.[1] ?? '').matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
 } catch (e) {
-  /* A FAIL, never a skip. `skip` means "this environment cannot check it" —
-   * an absent browser, an unreachable upstream. An ia.ts that will not import
-   * is not an environment limitation, it is the artifact under test being
-   * broken, and downgrading it to a skip left `failed` unset: a stray `@/`
-   * alias in ia.ts would have sailed through verify:static green with §7
-   * measuring nothing at all. The whole section's assertions live inside this
-   * try, so this catch is the only thing standing between a syntax error and a
-   * silent pass. Break-tested by pointing ia.ts's import at a `@/` alias:
-   * before this change that produced `21 passed · 0 failed`, exit 0, GREEN. */
-  R.ok(false, `§7 could not run — ia.ts import failed: ${e.message}`);
+  R.ok(false, `§7 could not run: ${e.message}`);
+}
+
+if (ia && R.ok(routes.length > 0 && tabPaths.length === 12 && protocolIds.length === 5,
+  `the list is checked against ${routes.length} routes, ${tabPaths.length} tabs and ${protocolIds.length} protocols (${protocolIds.join(', ')})`)) {
+  const { IA, NAV_IA, PAGES, WORDS, pageAt, wordOf } = ia;
+  const said = (list) => (list.length ? list.join(' · ') : 'none');
+  const twice = (list) => list.filter((x, i) => list.indexOf(x) !== i);
+
+  const words = NAV_IA.map((s) => s.label);
+  R.ok(words.join(' · ') === 'Live · Learn · Explore · Updates · Take part', `the five words, in their order (${words.join(' · ')})`);
+  R.ok(IA.length === 6 && IA[5].key === 'about' && IA[5].nav === 'footer' && !NAV_IA.includes(IA[5]),
+    'About is the sixth, in the foot and not among the words');
+  R.ok(IA.every((s) => s.path === s.cols[0].items[0].p), 'a word leads to the first page of its list');
+
+  /* The tree has no route yet. When it has one and its line in ia.ts still
+   * stands, this and the next two are red. */
+  const tree = routes.includes('/future/tree');
+  R.ok(PAGES.length === (tree ? 31 : 30) && PAGES.some((p) => p.id === 'tree') === tree,
+    `${PAGES.length} pages, ${tree ? 'with' : 'without'} the tree`);
+  const missing = [...routes.filter((r) => r !== '/' && r !== '/learn/sim'), ...tabPaths, ...protocolIds.map((id) => `/future/protocol?p=${id}`)]
+    .filter((p) => !PAGES.some((x) => x.p === p));
+  R.ok(missing.length === 0, `every route but Home and the simulators, every tab and every protocol is in the list (missing: ${said(missing)})`);
+  const lost = PAGES.map((x) => x.p)
+    .filter((p) => !routes.includes(p) && !tabPaths.includes(p) && !protocolIds.some((id) => p === `/future/protocol?p=${id}`));
+  R.ok(lost.length === 0, `every address in the list opens a page (dead: ${said(lost)})`);
+
+  const names = [...PAGES.map((x) => x.l), ...IA.map((s) => s.label), ia.HOME.l].map((l) => l.toLowerCase());
+  R.ok(twice(names).length === 0, `no name stands for two pages, or for a page and a word (${said(twice(names))})`);
+  R.ok(twice(PAGES.map((x) => x.p)).length === 0 && twice(PAGES.map((x) => x.id)).length === 0,
+    `no address and no id stands twice (${said([...twice(PAGES.map((x) => x.p)), ...twice(PAGES.map((x) => x.id))])})`);
+  const bare = PAGES.filter((x) => !x.l.trim() || !x.line.trim() || !/^#[0-9A-F]{6}$/.test(x.hue) || !WORDS[x.id]).map((x) => x.id);
+  R.ok(bare.length === 0, `each page has a name, a line, a colour and words to find it by (bare: ${said(bare)})`);
+  const stray = Object.keys(WORDS).filter((id) => id !== 'tree' && !PAGES.some((x) => x.id === id));
+  R.ok(stray.length === 0, `and no words stand for a page that is not there (${said(stray)})`);
+
+  /* Lines that count something. */
+  const line = (id) => PAGES.find((x) => x.id === id)?.line ?? '';
+  const meta = await load('views', 'protocol-meta.ts');
+  const sims = [meta.PROTOCOL_PRIMITIVES_META, meta.PROTOCOL_FUTURE_META, meta.PROTOCOL_METAPHORS_META].flat().length;
+  R.ok(line('simulators').startsWith(`${sims} `), `"${line('simulators')}": ${sims} are registered`);
+  R.ok(/nine/.test(IA[1].blurb) && IA[1].cols[0].items.length === 9, `"${IA[1].blurb}": Learn has ${IA[1].cols[0].items.length}`);
+  R.ok(/five/.test(line('protocols')) && protocolIds.length === 5, `"${line('protocols')}": ${protocolIds.length} are written about`);
+
+  /* Which page stands at an address. */
+  const at = (url) => { const u = new URL(url, 'https://x'); return pageAt(u.pathname, u.search)?.id ?? '-'; };
+  const own = PAGES.filter((x) => at(x.p) !== x.id || at(x.p.replace(/(?=\?|$)/, '/')) !== x.id).map((x) => `${x.p} is ${at(x.p)}`);
+  R.ok(own.length === 0, `each address leads back to its own page, with a slash at its end too (${said(own)})`);
+  const ELSE = {
+    '/live/mempool?block=3836454': 'mempool', [TX]: 'mempool', '/learn/journey': 'journey', '/monero/overview': 'overview',
+    '/learn/sim': 'simulators', '/learn/sim?p=decoy': 'simulators', '/learn/sim?p=fcmp': 'simulators', '/learn/sim?p=nothing': 'simulators',
+    '/future/protocol?p=nothing': 'protocols', '/future?p=fcmp': 'updates',
+    '/': '-', '/nothing': '-', '/about': '-', '/live': '-', '/learn/sim/x': '-', '/live/mempool/tx': '-', '/operate/node/x': '-', '/futures': '-',
+  };
+  const off = Object.entries(ELSE).filter(([url, id]) => at(url) !== id).map(([url, id]) => `${url}: ${at(url)}, not ${id}`);
+  R.ok(off.length === 0, `a simulator, a payment, an older address and one that nobody serves: ${Object.keys(ELSE).length} of them (${said(off)})`);
+  R.ok(PAGES.every((x) => wordOf(x)?.cols[0].items.includes(x)) && wordOf(undefined) === undefined, 'each page stands under its word, and no page under none');
 }
 
 // ============================================================================
-// §7b · ia.ts's mempool view list agrees with the view registry
+// §7b · what may not come back into the list
 // ============================================================================
-/* WHY THIS SECTION EXISTS, AND WHY §7 COULD NOT HAVE CAUGHT THE BUG.
- *
- * §7 compares IA leaves to ROUTES after stripping query and hash. Every
- * mempool view leaf is `/live/mempool?v=<id>`, so ALL of them strip to the
- * single route `/live/mempool`. Six views and seven views are the same
- * assertion to §7, and so are seven CORRECT ids and seven wrong ones. It is
- * structurally blind to view membership — not weakly, but exactly.
- *
- * That blindness shipped: ia.ts hand-copied six view ids and a literal
- * "Mempool · 6 views" header, `orbital` landed as the seventh in #174, and
- * the view was invisible in the mega-menu, ⌘K, the tab bar, prefetch and
- * breadcrumbs while every gate stayed green. verify-ia checked ia against
- * routes; verify-nav §6 checked the on-page switcher, which derives from the
- * registry and was therefore right. Nothing compared ia to the registry.
- *
- * ── WHAT IS COMPARED AGAINST WHAT ────────────────────────────────────────
- * ia.ts is read as a RUNTIME MODULE (its actual exported IA), while the
- * registry is read as SOURCE TEXT. That asymmetry is deliberate. ia.ts now
- * DERIVES its list from the same module the registry uses, so comparing two
- * runtime values would be comparing a thing to itself — green by
- * construction, and green forever after someone re-hardcodes the list. The
- * text side is an independent witness: it keeps biting if the derivation is
- * ever bypassed.
- *
- */
-R.group('§7b · the mempool has one page, and no nav leaf names a view of it (V7-02)');
+R.group('§7b · no page of the list is a view, a part of a page or a partner');
 
-try {
-  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
-
-  /* Under Model C, Mempool is a direct link with no dropdown columns. */
-  const menuViewCols = IA.flatMap((s) => s.cols || [])
-    .filter((c) => (c.items || []).some((i) => i.p && i.p.includes('?v=')));
-  R.ok(menuViewCols.length === 0,
-    menuViewCols.length === 0
-      ? 'zero top-nav/sheet dropdown columns carry ?v= mempool leaves (Mempool is direct)'
-      : `expected 0 dropdown columns with ?v= links, found ${menuViewCols.length}`);
-
-  /* V7-02 — THE COLUMN THIS SECTION USED TO CHECK IS GONE, WITH ITS SUBJECT.
-   * Five assertions compared MEMPOOL_VIEW_COL (the ⌘K column of `?v=` leaves)
-   * against the registry: exported, every view present, no unknown link, each
-   * exactly once, header count = registry count. The mempool now has one view
-   * and nothing to choose between, so the column was deleted and those five
-   * were retired with it. What stays true, and is asserted instead, is the
-   * absence: no IA leaf anywhere — the source NavTop's menus, the mobile
-   * sheet and the ⌘K palette all read — links a `?v=` or carries the label of
-   * a removed view. (verify-palette asserts the same absence in the running
-   * palette; verify-nojs in the no-JS document.) The nine views' labels are a
-   * literal here on purpose: nothing in src/ knows them any more. Bridge's shipped
-   * label was 'Ops Bridge', so both spellings are listed — the match is exact,
-   * and a leftover "Ops Bridge" leaf must not pass. */
+if (ia) {
+  const { PAGES } = ia;
+  /* V7-02: the mempool has one page. The nine names are typed here on purpose,
+   * because nothing in src/ knows them any more. */
   const REMOVED_VIEW_LABELS = ['Reactor', 'Bridge', 'Ops Bridge', 'Sediment', 'Constellation', 'Orbital', 'Abyss', 'Pulse', 'Circuit', 'Terminal'];
-  const allLeaves = IA.flatMap((s) => (s.cols || []).flatMap((c) => (c.items || []).map((i) => ({ ...i, h: c.h, sec: s.key }))));
-  const viewLeaves = allLeaves.filter((i) =>
-    (i.p && /^\/live\/mempool(\/)?\?(.*&)?v=/.test(i.p)) || REMOVED_VIEW_LABELS.includes(String(i.l).trim()));
-  R.ok(allLeaves.length > 0 && viewLeaves.length === 0,
-    viewLeaves.length === 0
-      ? `V7-02 · none of the ${allLeaves.length} IA leaves links /live/mempool?v= or is labelled with a removed view`
-      : `V7-02 · ${viewLeaves.length} per-view IA leaf/leaves remain: ${viewLeaves.map((i) => `${i.sec}/${i.h}: "${i.l}" → ${i.p}`).join('; ')}`);
-  R.ok(!('MEMPOOL_VIEW_COL' in iaModule),
-    'MEMPOOL_VIEW_COL' in iaModule
-      ? 'V7-02 · nav/ia.ts still exports MEMPOOL_VIEW_COL — the per-view ⌘K column is back'
-      : 'V7-02 · nav/ia.ts exports no MEMPOOL_VIEW_COL — ⌘K has no per-view column to read');
-} catch (e) {
-  /* A FAIL, never a skip — same reasoning as §7's catch, three sections up. */
-  R.ok(false, `§7b could not run — ${e.message}`);
-}
+  const views = PAGES.filter((x) => /[?&]v=/.test(x.p) || REMOVED_VIEW_LABELS.includes(x.l));
+  R.ok(PAGES.length > 0 && views.length === 0, `V7-02 · none of the ${PAGES.length} pages is a removed view of the mempool (${views.map((x) => x.l).join(', ') || 'none'})`);
+  R.ok(!('MEMPOOL_VIEW_COL' in ia), 'V7-02 · nav/ia.ts exports no MEMPOOL_VIEW_COL');
 
-// ============================================================================
-// §7c · ia.ts future protocol ids ↔ data.ts, and the ecosystem ids are ABSENT
-// ============================================================================
-/* WHY THIS SECTION CHANGED SHAPE IN p4·06, AND WHY THE OLD ONE COULD NOT SURVIVE.
- *
- * This section used to locate its subject column by `i.p.includes('/future#')`
- * and parse ids out with `/#([a-z]+)$/`. Both halves were built ON the hollow
- * anchors — so the release that REMOVED them turned this gate red at
- * "expected exactly 1 IA column with /future# links, found 0", and the four
- * assertions inside its guard silently DECLINED rather than failing. A gate
- * keyed on a URL shape dies with that URL shape.
- *
- * The defect class it was built for is #174 — an IA leaf naming an id that
- * does not exist in data.ts, which is invisible to §7 because §7 strips query
- * and hash and every future leaf then collapses to one route. That class is
- * still real for the five PROTOCOL leaves, which are now `?p=<id>`, so the
- * both-directions membership check is kept and simply re-keyed.
- *
- * THE ECOSYSTEM HALF IS NOT RE-KEYED, BECAUSE ITS SUBJECT NO LONGER EXISTS.
- * p4·06 deleted `ECOSYSTEM_META` from ia.ts outright rather than repointing
- * it: its five rows were hollow, and the four PARTNERs are now reached через
- * one working "Trusted peers" leaf. A hand-copied list ia.ts does not hold
- * cannot drift from data.ts — the class stopped existing rather than getting
- * a better gate. What replaces it is the ABSENCE assertion below, so a
- * half-restored copy reds instead of arriving unchecked.
- *
- * TWO WIDENINGS while the file was open, both measured to change nothing today:
- *   · the id regex is `[a-z0-9-]+` on BOTH sides, not `[a-z]+`. The old one
- *     was silently blind to any id carrying a digit or a hyphen (`fcmp2`,
- *     `full-chain`) — it would have parsed nothing and the set checks would
- *     have agreed on nothing. Both sides move together so they cannot disagree.
- *   · the counts are asserted, so a widening that changed what is found would
- *     itself red.
- */
-R.group('§7c · ia.ts protocol ids ↔ pages/future/data.ts (both directions) + no hollow anchors');
-
-try {
-  const dataSrc = stripComments(
-    readFileSync(join(__dirname, 'src', 'pages', 'future', 'data.ts'), 'utf8'),
-  );
-
-  function extractArrayBody(src, constName) {
-    const pattern = new RegExp(
-      `export\\s+const\\s+${constName}\\s*:[^=]*=\\s*\\[([\\s\\S]*?)\\];`,
-      'i'
-    );
-    const match = src.match(pattern);
-    return match ? match[1] : '';
-  }
-
-  const ID_RX = /\{\s*id:\s*"([a-z0-9-]+)"/g;
-  const futureSrc = extractArrayBody(dataSrc, 'FUTURE_PROTOCOLS');
-  const ecosysSrc = extractArrayBody(dataSrc, 'ECOSYSTEM');
-  const futureIds = [...futureSrc.matchAll(ID_RX)].map((m) => m[1]);
-  const ecosysIds = [...ecosysSrc.matchAll(ID_RX)].map((m) => m[1]);
-
-  /* NON-VACUITY FLOOR — first, load-bearing. Every comparison below depends on
-   * having non-empty arrays. At length 0, set-difference checks are vacuously
-   * true and the section would report success for an empty source file. */
-  R.ok(futureSrc.length > 0,
-    futureSrc.length > 0
-      ? 'located FUTURE_PROTOCOLS array in source'
-      : 'could not locate "export const FUTURE_PROTOCOLS" — file structure changed or moved');
-  R.ok(futureIds.length > 0,
-    futureIds.length > 0
-      ? `FUTURE_PROTOCOLS parses ${futureIds.length} ids: ${futureIds.join(', ')}`
-      : 'parsed NO ids from FUTURE_PROTOCOLS — instrument is pointed at the wrong file or the literals changed shape');
-
-  R.ok(ecosysSrc.length > 0,
-    ecosysSrc.length > 0
-      ? 'located ECOSYSTEM array in source'
-      : 'could not locate "export const ECOSYSTEM" — file structure changed or moved');
-  R.ok(ecosysIds.length > 0,
-    ecosysIds.length > 0
-      ? `ECOSYSTEM parses ${ecosysIds.length} ids: ${ecosysIds.join(', ')}`
-      : 'parsed NO ids from ECOSYSTEM — instrument is pointed at the wrong file or the literals changed shape');
-
-  const intersection = futureIds.filter((id) => ecosysIds.includes(id));
-  R.ok(intersection.length === 0,
-    intersection.length === 0
-      ? 'FUTURE_PROTOCOLS and ECOSYSTEM are disjoint (no id in both)'
-      : `${intersection.length} id(s) appear in BOTH arrays (each should appear in exactly one): ${intersection.join(', ')}`);
-
-  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
-  const allLeaves = IA.flatMap((s) => s.cols || []).flatMap((c) => c.items || []);
-
-  /* NON-VACUITY FLOOR for the two ABSENCE assertions below. Both are satisfied
-   * by an empty IA, which is exactly the state a broken import produces. */
-  R.ok(allLeaves.length > 0,
-    allLeaves.length > 0
-      ? `IA exposes ${allLeaves.length} leaves to search`
-      : 'IA exposes NO leaves — the absence assertions below would pass vacuously');
-
-  /* THE HOLLOW-ANCHOR ABSENCE. #184 measured that /future renders no panel any
-   * protocol/ecosystem `/future#<id>` can scroll to; p4·06 removed all ten.
-   * -11 folded Outlook into /future as a REAL `<section id="outlook">`, so
-   * `/future#outlook` is the sole permitted /future# fragment — and we assert
-   * `id="outlook"` exists in FuturePage.tsx so it can never become hollow. */
-  const futurePageSrc = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'FuturePage.tsx'), 'utf8'));
-  const hasOutlookAnchor = /\bid="outlook"/.test(futurePageSrc);
-  R.ok(hasOutlookAnchor, 'FuturePage.tsx defines id="outlook" (so /future#outlook is a real anchor, not hollow)');
-  const hollow = allLeaves.filter((i) => typeof i.p === 'string' && i.p.includes('/future#') && i.p !== '/future#outlook');
-  R.ok(hollow.length === 0,
-    hollow.length === 0
-      ? 'no IA leaf is a hollow /future# fragment (/future#outlook verified real)'
-      : `${hollow.length} hollow /future# leaf/leaves are back: ${hollow.map((i) => i.p).join(', ')}`);
-
-  /* THE ECOSYSTEM ABSENCE — what replaces the deleted hand-copy. If anyone
-   * re-adds an ECOSYSTEM_META-shaped list, this reds naming the ids.
-   *
-   * SCOPED TO THE FUTURE SECTION, and the first run of this assertion is why.
-   * Written unscoped it matched `/learn/sim?p=stressnet` and went red against
-   * a correct tree: `stressnet` was BOTH an ECOSYSTEM id and a registered
-   * simulator id then, and `?p=` is two different namespaces (`/learn/sim?p=` for
-   * simulators, `/future/protocol?p=` for protocols). The claim being made
-   * here is "no FUTURE destination points at an ecosystem panel", so the
-   * filter says that rather than something wider that happens to include it.
-   * A simulator that shares a name with a partner project is not a defect. */
-  const ecoInIa = allLeaves.filter((i) =>
-    typeof i.p === 'string' && i.p.startsWith('/future')
-    && ecosysIds.some((id) => i.p.endsWith(`#${id}`) || i.p.endsWith(`?p=${id}`)));
-  R.ok(ecoInIa.length === 0,
-    ecoInIa.length === 0
-      ? `no IA leaf names any of the ${ecosysIds.length} ECOSYSTEM ids (they are reached via the peers leaf)`
-      : `${ecoInIa.length} IA leaf/leaves name an ECOSYSTEM id: ${ecoInIa.map((i) => i.p).join(', ')}`);
-
-  // Find the column carrying the protocol links by SHAPE, not by index.
-  const protoCols = IA.flatMap((s) => s.cols || [])
-    .filter((c) => (c.items || []).some((i) => i.p && i.p.includes('/future/protocol?p=')));
-
-  R.ok(protoCols.length === 1,
-    protoCols.length === 1
-      ? `exactly one IA column carries /future/protocol?p= links (header: "${protoCols[0].h}")`
-      : `expected exactly 1 IA column with /future/protocol?p= links, found ${protoCols.length}`);
-
-  /* The next upgrade is made of these protocols, so their column stands under Updates, after the page that tells of it, and Learn has
-   * no way to /future. Updates itself goes on leading to that page first. */
-  const [learn, updates] = ['learn', 'updates'].map((key) => IA.find((s) => s.key === key)?.cols ?? []);
-  R.ok(updates.length === 2 && updates[0].h === 'Updates' && updates[1] === protoCols[0],
-    `Updates has the page's own column and then that of the protocols (${updates.map((c) => c.h).join(', ')})`);
-  const learnToFuture = learn.flatMap((c) => c.items).filter((i) => i.p.startsWith('/future'));
-  R.ok(learn.length > 0 && learnToFuture.length === 0,
-    `none of Learn's ${learn.length} columns leads to /future (${learnToFuture.map((i) => i.p).join(', ') || 'none'})`);
-  const [first] = updates[0]?.items ?? [];
-  R.ok(first?.p === '/future' && first.l === 'The next upgrade' && first.note === 'what is known, with its sources',
-    `Updates leads to /future first: "${first?.l}", ${first?.note}`);
-
-  if (protoCols.length === 1 && futureIds.length > 0) {
-    const col = protoCols[0];
-    const iaIds = (col.items || [])
-      .map((i) => (i.p.match(/\?p=([a-z0-9-]+)$/) || [])[1])
-      .filter(Boolean);
-
-    const missingFromIa = futureIds.filter((id) => !iaIds.includes(id));
-    R.ok(missingFromIa.length === 0,
-      missingFromIa.length === 0
-        ? `all ${futureIds.length} FUTURE_PROTOCOLS ids appear in the IA column`
-        : `${missingFromIa.length} id(s) missing from IA column: ${missingFromIa.join(', ')}`);
-
-    const unknownInIa = iaIds.filter((id) => !futureIds.includes(id));
-    R.ok(unknownInIa.length === 0,
-      unknownInIa.length === 0
-        ? `all ${iaIds.length} IA protocol links name an id in data.ts`
-        : `${unknownInIa.length} IA id(s) not in data.ts: ${unknownInIa.join(', ')} — this is the #174 defect`);
-
-    const dupes = iaIds.filter((id) => iaIds.filter((x) => x === id).length !== 1);
-    R.ok(dupes.length === 0,
-      dupes.length === 0
-        ? 'each protocol id appears exactly once in the IA column (no duplicate links)'
-        : `not-exactly-once in IA: ${dupes.join(', ')}`);
-
-    const futureColItems = col.items || [];
-    const emptyLabels = futureColItems
-      .filter((item) => !item.l || typeof item.l !== 'string' || item.l.trim() === '')
-      .map((item) => `"${item.l}" (path: ${item.p})`);
-
-    R.ok(emptyLabels.length === 0,
-      emptyLabels.length === 0
-        ? `all ${futureColItems.length} IA column items have non-empty labels`
-        : `${emptyLabels.length} item(s) with empty/missing labels: ${emptyLabels.join(', ')}`);
-  }
-} catch (e) {
-  R.ok(false, `§7c could not run — ${e.message}`);
+  /* p4·06: `/future#<id>` led to no panel, and the partners stand on /operate/peers. */
+  const parts = PAGES.filter((x) => x.p.includes('#'));
+  R.ok(parts.length === 0, `no page is only a part of another one (${parts.map((x) => x.p).join(', ') || 'none'})`);
+  const eco = src('pages', 'future', 'data.ts').match(/export\s+const\s+ECOSYSTEM\s*:[^=]*=\s*\[([\s\S]*?)\];/);
+  const ecoIds = [...(eco?.[1] ?? '').matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
+  const partners = PAGES.filter((x) => ecoIds.some((id) => x.p.endsWith(`?p=${id}`)));
+  R.ok(ecoIds.length > 0 && partners.length === 0, `none of the ${ecoIds.length} partners in data.ts has a page in the list (${partners.map((x) => x.p).join(', ') || 'none'})`);
+  R.ok(/\bid="outlook"/.test(src('pages', 'FuturePage.tsx')), 'FuturePage.tsx has the id="outlook" that /future/outlook is sent to');
 }
 
 // ============================================================================

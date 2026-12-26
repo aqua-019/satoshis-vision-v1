@@ -18,7 +18,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
 import { Crumbs } from "@/design/primitives";
-import { EDU_TABS, resolveTab } from "./_education/tabs";
+import { pageAt } from "@/nav/ia";
+import { resolveTab } from "./_education/tabs";
 import { EduTabs } from "./_education/EduTabs";
 import { EduJourney } from "./_education/Journey";
 import { EduTimeline } from "./_education/Timeline";
@@ -54,7 +55,7 @@ export function EducationPage() {
     <PageShell width="reading">
       <Crumbs
         path={active === "journey" ? R.LEARN : `${R.LEARN}/${active}`}
-        tail={EDU_TABS.find((t) => t.id === active)?.label ?? active}
+        tail={pageAt(`${R.LEARN}/${active}`)?.l}
         status="PRIVACY IS NOT OPTIONAL"
       />
       <EduTabs active={active} onChange={onChange} />

@@ -437,37 +437,19 @@ R.group('§4 · the fifteen sections render, in the shipped order');
 }
 
 /* ══ §5 · nav and IA integrity ══════════════════════════════════════════ */
-R.group('§5 · the About column gained a leaf without moving its own header');
+R.group('§5 · the terms stand in the list of pages, and where no script has run');
 {
-  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const about = Array.isArray(iaModule.IA) ? iaModule.IA.find((s) => s.key === 'about') : null;
-  R.ok(about != null, '5 · the About section resolves in nav/ia.ts');
+  const { IA } = await import('./src/nav/ia.ts');
+  const about = IA.find((s) => s.key === 'about');
+  const items = about?.cols.flatMap((c) => c.items) ?? [];
+  R.ok(items.map((i) => i.p).join(' ') === `/about/sources /about/site ${TERMS}`,
+    `5 · About has Sources, Mission and the terms, in this order (${items.map((i) => i.l).join(', ')})`);
 
-  if (about) {
-    const items = about.cols[0].items;
-    R.ok(items.length === 4, `5 · the About column has 4 items (${items.length})`);
-    R.ok(items[items.length - 1].p === TERMS,
-      `5 · ${TERMS} is LAST in the column (got "${items[items.length - 1].p}")`);
-
-    /* THE ORDERING TRAP, caught mechanically. `nav/ia.ts`'s section header
-       navigates to cols[0].items[0].p, so a leaf placed FIRST would silently
-       move where clicking "About" in the nav goes — a regression with no
-       visible symptom until someone notices the wrong page opening. This is
-       the assertion that makes "declared LAST" a mechanism rather than a
-       comment in three files. */
-    R.ok(items[0].p === '/about/sources',
-      `5 · and the About header still resolves to /about/sources (got "${items[0].p}")`);
-    R.ok(items.filter((i) => i.p === TERMS).length === 1,
-      '5 · the terms leaf appears exactly once');
-  }
-
-  // The JS-off shell nav is a separate hand-copied list and nothing derives
-  // it — the surface CLAUDE.md records the registration sweep repeatedly
-  // missing. For THIS page it matters more than usual: a reader with no
-  // JavaScript who cannot reach the terms cannot read them.
-  const INDEX = readFileSync(join(__dirname, 'index.html'), 'utf8');
-  R.ok(INDEX.includes('href="/about/terms"'),
-    '5 · index.html\'s #boot-fallback nav offers the terms with no JS and no bundle');
+  /* The build writes the links of the fallback screen from the same list, so
+     the built page is read: a reader without the bundle has to reach them too. */
+  const fallback = readFileSync(join(__dirname, 'dist', 'about', 'terms', 'index.html'), 'utf8')
+    .match(/<ul class="shell__nav">([\s\S]*?)<\/ul>/)?.[1] ?? '';
+  R.ok(fallback.includes(`href="${TERMS}"`), '5 · the fallback screen for a bundle that did not load leads to the terms');
 }
 
 /* ══ §6 · the licence tells the truth ═══════════════════════════════════ */

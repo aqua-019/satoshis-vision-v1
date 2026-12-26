@@ -255,11 +255,12 @@ if (!serverUp) {
   }
 
   // 7b · All 27 prerendered routes -> HTTP 200 with exact data-prerender
-  const regMod = await import(pathToFileURL(join(APP, 'src', 'nav', 'registries.mjs')).href);
+  const { MONERO_TABS } = await import('./src/pages/monero/tabs.ts');
+  const { EDU_TABS } = await import('./src/pages/_education/tabs.ts');
   const all27 = [
     ...ROUTES,
-    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+    ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
   ];
   const bad200 = [];
   for (const r of all27) {

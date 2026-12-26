@@ -17,13 +17,8 @@
 
 import * as React from "react";
 
-// R is scripts/routes.mjs's single authority for the 13 real route paths —
-// see that file's header. Safe to import here (plain data, no CSS/JS
-// dependency): the literal-hex-only rule below governs colours only, so a
-// boundary that reaches for var(--ui-accent) stays useless in exactly the
-// case where the stylesheet failed, but the route PATHS themselves are not
-// styling and carry no such risk.
-import { R } from "../../scripts/routes.mjs";
+// Plain data without a stylesheet, so the rule above does not touch it.
+import { HOME, PAGES } from "@/nav/ia";
 
 const WRAP: React.CSSProperties = {
   position: "fixed",
@@ -63,43 +58,6 @@ const NAV: React.CSSProperties = {
   flexWrap: "wrap",
   gap: "8px 18px",
 };
-
-/** Same route list as index.html's shell fallback and App.tsx's <Routes>,
- *  in nav/ia.ts's section order (Live → Monero → Learn → Future → Operate →
- *  About). Built from R rather than retyped path literals.
- *
- *  ── DERIVED PATHS, HAND-COPIED MEMBERSHIP — AND IT HAD DRIFTED (p4·04) ──
- *  Read that sentence above carefully, because it is the half-truth that let
- *  this rot: every PATH here comes from `R`, so a renamed route follows
- *  automatically — but WHICH routes appear is hand-kept, and nothing derives
- *  or gates it. p3·16 minted `/operate/superstress` and never reached this
- *  file, so this list shipped 13 entries against 14 routes for a full release
- *  series, and the crash screen quietly omitted the newest page. CLAUDE.md's
- *  own "four route lists, one truth — RESOLVED in v6.1.6" entry names this
- *  file among the resolved; that claim covers the paths and not the set.
- *
- *  p4·04 adds `/operate/mine` AND backfills the missing hub. If you add a
- *  route, add it here: a `git grep` for the SIBLING route's constant is the
- *  reliable way to find every list like this one. */
-const ROUTES: ReadonlyArray<readonly [string, string]> = [
-  [R.HOME, "Home"],
-  [R.LIVE_MEMPOOL, "Mempool"],
-  [R.LIVE_MARKETS, "Markets"],
-  [R.MARKETS_THESIS, "Market thesis"],
-  [R.LIVE_NETWORK, "Network"],
-  [R.MONERO, "Monero"],
-  [R.LEARN, "Learn"],
-  [R.LEARN_SIM, "Simulators"],
-  [R.FUTURE, "Future"],
-  [R.FUTURE_PROTOCOL, "Protocols"],
-  [R.OPERATE_NODE, "Run a node"],
-  [R.OPERATE_MINE, "Mine"],
-  [R.OPERATE_SUPERSTRESS, "Superstress hub"],
-  [R.OPERATE_PEERS, "Peers"],
-  [R.ABOUT_SOURCES, "Sources"],
-  [R.ABOUT_SITE, "Mission"],
-  [R.ABOUT_TERMS, "Terms"],
-];
 
 export interface RootBoundaryProps {
   children: React.ReactNode;
@@ -146,10 +104,10 @@ export class RootBoundary extends React.Component<RootBoundaryProps, RootBoundar
             still work.
           </div>
           <ul style={NAV}>
-            {ROUTES.map(([href, label]) => (
-              <li key={href}>
-                <a style={LINK} href={href}>
-                  {label}
+            {[HOME, ...PAGES].map(({ l, p }) => (
+              <li key={p}>
+                <a style={LINK} href={p}>
+                  {l}
                 </a>
               </li>
             ))}

@@ -7,6 +7,7 @@
 
 import * as React from "react";
 import { Link } from "react-router-dom";
+import { pageAt } from "@/nav/ia";
 import { EDU_TABS } from "./tabs";
 
 export interface EduTabsProps {
@@ -33,10 +34,11 @@ export function EduTabs({ active }: EduTabsProps) {
     <div className="tabstrip" role="navigation" aria-label="Learn sections">
       {EDU_TABS.map((t) => {
         const on = t.id === active;
+        const to = t.id === "journey" ? "/learn" : `/learn/${t.id}`;
         return (
           <Link
             key={t.id}
-            to={t.id === "journey" ? "/learn" : `/learn/${t.id}`}
+            to={to}
             aria-current={on ? "page" : undefined}
             style={{
               ...TAB_BASE,
@@ -45,7 +47,7 @@ export function EduTabs({ active }: EduTabsProps) {
               textShadow: on ? "var(--glow-1)" : "none",
             }}
           >
-            {t.label}
+            {pageAt(to)?.l}
           </Link>
         );
       })}
