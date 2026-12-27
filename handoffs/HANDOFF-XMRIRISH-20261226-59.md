@@ -123,20 +123,20 @@ The old Mission page has an overlay with a clover, a list of all pages and the s
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `mission`, `sources`, `terms`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] The numbers on Mission are those that the gate counts, and nothing goes to another address. Fails when: one image is loaded from elsewhere.
-- [ ] The clover of four leaves is found by pointer, by touch and by keyboard. No other clover answers.
-- [ ] One job more in a copy of `vercel.json` changes the trips of a day on Sources after a build.
-- [ ] Each of the eight feeds, made silent one after the other, breaks its own thread and no other.
+- [x] `verify-stage` is green for `mission`, `sources`, `terms`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] The numbers on Mission are those that the gate counts, and nothing goes to another address. Fails when: one image is loaded from elsewhere.
+- [x] The clover of four leaves is found by pointer, by touch and by keyboard. No other clover answers.
+- [x] One job more in a copy of `vercel.json` changes the trips of a day on Sources after a build.
+- [x] Each of the eight feeds, made silent one after the other, breaks its own thread and no other.
 - [ ] Every clause of the terms is in the static page, byte for byte as it is on `origin/v7` today, its anchor leads to it, and it unfolds without a script. Clause 2 can be read without a click. Fails when: one word differs.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/about/site`, `/about/sources`, `/about/sources` with one feed silent, `/about/terms` and `/about/terms#identity`, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/about/site`, `/about/sources`, `/about/sources` with one feed silent, `/about/terms` and `/about/terms#identity`, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -156,7 +156,11 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: waits for -54 (#288, a green draft into `v7`). Everything in section 3 is built, tested and reviewed twice. What is left comes after that merge: `origin/v7` into this branch, the count on Mission and the limits once more, section 6, the last walk, the draft.
+STATUS: waits for -54 (#288, a green draft into `v7`). Everything in section 3 is built, tested and reviewed twice. What is left comes after that merge: `origin/v7` into this branch, the count on Mission and the limits once more, section 6, the draft. Eleven boxes are closed, with their evidence under BOXES. Five wait for #288:
+- **The clauses, byte for byte as on `origin/v7`.** They differ there in one word: "Twelve font files" became "Fourteen" with -54.
+- **`git diff` against `origin/v7`, after the last merge.** Before it, the list has all of -54 in it.
+- **The section 6 commands.** Each has been green on this code. The run that counts comes after the last merge.
+- **Section 7 whole, and `status: done`.** · **The draft, and CI on it.**
 MODEL: the lead on the session's configured model, which wrote the code and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. In both rounds the MODEL line of each return agreed with its pin. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
 GATE-TALLY: comes with section 6.
@@ -171,6 +175,18 @@ REVIEW:
 - **After round 2, seen by no reviewer,** each with its check:
   - That fourth point was a fault of this page, and graver than Low, because an ordinary press could cause it. React begins a drawing over when something more urgent comes in, and each time the site's feed gives the same answer a new time. The page counted while it drew, so one answer that was drawn three times passed for two answers without a fee. Now it counts only what has reached the screen. With a press at the moment of drawing the build of `341b84d` was wrong in 16 of 16 loads, this one in none of 16.
   - What `stale` of `/api/nodes` means (INFERRED), the titles of the changes without the marks that only their makers need, and `verify-releases-dom` finds the version label by its address.
+  - `verify-terms` sat on chance in two places, and nothing on the page was wrong. Without scripts at 390 px it could look before the letters had come, and in 8 of 60 loads the text above got a line shorter after the jump. And it wrote the address of a clause into the history by hand, which the site takes for "back": then the place it keeps for that entry wins over the clause, in up to half of the tries. No reader goes that way. Now the gate waits for the letters, presses a real link, and looks twice. 40 of 40 runs with four at once are green, and a real link led to the clause in 240 of 240 presses.
+  - The same gate finds the header by the link home in it, and `verify-p-sources` asks for a picture of 870 px instead of a window of 960. Both leaned on the header that #289 replaces.
+BOXES:
+- `verify-stage`: 148 passed, on all four pages in folders. Without scripts it finds the still, no canvas and every line that the page has with them, at 1,440 and 390 px. Read once more by hand there: no word hidden that the running page shows, and the table whole.
+- A test answer with other values, a silent feed: `verify-p-sources`, §2 and §3.
+- Fixed facts: `verify-p-mission` §2 counts three, `verify-p-sources` §1 one, each with day and link. Terms has none.
+- The numbers on Mission: `verify-origins` part 3, 630 requests on 27 pages, none elsewhere.
+- The clover: `verify-p-mission` §4 and the walks.
+- One job more: a real build of a copy says 2,064 trips and has a row more. `verify-p-sources` §5.
+- Each feed its own thread: `verify-p-sources` §3, the six ends outside, as L2 ruled.
+- Every control by keyboard and touch, read out, reduced motion: the page gates, and the walks with Tab alone, by touch and with reduced motion.
+- The list of D, the `verify` skill and both reviews: below.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Quality round 1 of 2 · FAIL · Medium 8, Low 5 · `parts.tsx`: an-empty-answer-counts-as-good · `thread-data.ts`: census-silent-though-not-asked, census-of-nothing, listed-is-not-existing, every-entry-has-a-link · `verify-terms.mjs`: plain-sentences-not-read · `clauses.tsx`: plain-4-9-10-against-their-clause, clause-4-counts-fourteen-under-an-old-day · Low: `thread-data.ts`: claims-never-change-the-count, newest-can-be-a-prerelease, daily-checks-judged-once · `verify-releases-dom.mjs`: cannot-fail · `below.tsx`: counted-once-as-a-first-visit
@@ -428,7 +444,7 @@ Each fault was planted in a copy of the built site. Each check that is new or wa
 | the button goes through all twelve | it leaves out every second one |
 | no number and no name lies under anything else, at four widths | one lies under something |
 | no line lies on another and none is cut, in nine windows, with each of the twelve pulled, with a third line under eleven of them, and in the static page | no label gives way beside the still · the names of the ends lie over the title · a label may hang below the picture · one that gives way may go below it · none goes up where there is no room below |
-| nor while the picture moves, and nothing jumps | no label gives way there · each goes the whole way at once |
+| nor while the picture moves, and nothing jumps | no label gives way there · each goes the whole way at once · the picture has another height, so that nothing is in the way |
 | by keyboard, by touch | the numbers have no place for the Tab key · they are too low for a finger |
 | the picture follows, and a broken thread goes dark | the picture hears nothing |
 | trips, names, rhythms and grains, in the file and on the running page | the count is typed, a job has no name, grains are missing |
@@ -480,8 +496,9 @@ Gone with its subject: §2 to §4, the overlay with its clover (the meadow is ju
 | §7, wording, order, numbers, anchors, plain sentences, the day | one word of clause 9 is another · the plain sentence of clause 2 or 4 says something else |
 | §2, no way out in the guarantee, now also in the plain sentence before it | "at this time" stands in it |
 | the eleven controls of §7 and the new one of §2 | the check of the wording, of the plain sentences or of the way out is blind |
-| §8, without scripts: the anchor, folding | the anchor leads elsewhere, clause 3 stands open, the navigation is pushed out |
-| §9, from another page | the anchor leads nowhere |
+| §4, the links of the page itself | it has none · one leads to another address |
+| §8, without scripts: the anchor, folding | the anchor leads elsewhere · the title is cut by 7 px or stands 20 px too low · clause 3 stands open · the navigation is pushed up by 2 px, or has no height |
+| §9, a link pressed on another page | the anchor leads nowhere · the same four as in §8 · the page goes back to its top a tenth of a second later · it is loaded anew |
 
 One check has another subject: "no picture on the page" is "no picture in the clauses", because the stage has one.
 
@@ -522,6 +539,9 @@ It answers `/api/feeds?src=codebase`, which no page asked before. Without the li
 - From the command palette: the page opens at its top with all twelve numbers. Back and forward work. `/about/sources#release-notes` at 390: the list stands at the top.
 - Reduced motion: the still, no engine and no scene fetched, every number can be pulled.
 - Broken on purpose: without the scene's script the still stays. Without the script for the numbers, typed address or from another page: every word of the static file stays, and the button goes. Made narrow while it loads: nothing stands out.
+
+- **Once more, on the finished ground of -54** (27 December, 03:37 UTC), all five addresses at 1,760, 1,440 and 390, still as described: no error in the console, no side scrolling. `/about/terms#identity`: clause 2 stands open at the top. `/about/sources` with CoinGecko silent: three dashes and "No good answer since you opened this page. A dash until one comes.", after a good answer the last numbers with STALE and since when. The six jobs have their names and rhythms in words at 1,440 and 390.
+- The version label pressed on `/about/terms`, `/about/site` and `/operate/node`, 1,440 and 390, 120 times: it leads to `/about/sources#release-notes`, and after a visit elsewhere Back leads there again. A link to `/about/terms#custody`, pressed on three pages, 240 times: clause 3 stands at the top each time.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
