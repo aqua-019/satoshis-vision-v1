@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-65
 branch: claude/wizardly-fermat-q5m63u
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Legality and Attacks stand as approved: a globe that shows where the light is on, and a vessel that was mended with gold."
@@ -216,7 +216,7 @@ Attacks, those who are paid to look:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `legality`, `attacks`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] `verify-stage` is green for `legality`, `attacks`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
 - [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Each of the 31 places can be picked in the picture and in the list, and both show the same row.
@@ -225,11 +225,11 @@ Attacks, those who are paid to look:
 - [x] No row says `legal` where the source only says nothing.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/monero/legality` with three places and all five things to do, `/monero/attacks` with all ten, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -248,15 +248,15 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch. Both rounds of review are over, and everything of Medium or higher that they found is repaired. Open are one question to Aqua (DECISION 1) and the merge of -54 into `v7`.
-OPEN BOXES: four of section 5, besides the draft, and none of them can close before -54 is in `v7`. On 27 Dec 2026, 01:31 UTC, `origin/v7` stands at `559c6a8`, has no handoff -54, and -54's own branch says `in_progress`.
-- `verify-stage` is not on this branch, it comes with -54. In the trial merge with `7fd4a3a` it is green for both pages. With scripts blocked every word and every table is there: `verify-legality` and `verify-p-attacks` look at that at 390 and 1,440 px.
-- The files against `v7` can be counted only after the last merge. Against the commit that this branch began on, `2903663f`, there are 28, and none is outside YOURS.
-- The planted faults are done and listed below. The section 6 commands all exited 0 in the trial merge, but they have to on this branch, and `verify-stage` is one of them.
-- This section still lacks what the merge and the draft bring: the tally, the pull request and the LOG line.
+STATUS: DONE. Both pages stand as approved on the ground of -54, with their stills, their limits and their gates. L2 may want to look first at DECISIONS 1 and 3, at the first three points of DISCLOSED, and at NOTES 12, 13 and 30.
 MODEL: the lead on the session's configured model, which wrote both pages and both gates. Seven `researcher` seats in one workflow read the links. In each round of review one `design-reviewer` and one `director-quality` for each page, on the models pinned for their seats. No override and no fallback, no writing worker.
 EFFORT: the lead at `max`; `printenv CLAUDE_EFFORT` printed `max`. All other seats xhigh, as pinned.
-GATE-TALLY: still to come, after the merge. In the trial merge with `7fd4a3a`: `verify-stage` 121, `verify-legality` 50, `verify-p-attacks` 27, `verify-contrast` 163, all green.
+GATE-TALLY: evaluated 15 boxes, 1 open: the last one asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Five boxes need a word:
+- **Box 1, `verify-stage`.** 121 passed, with 29 for each of the two pages. With scripts blocked every word and every table is there: that gate and the two gates of the pages look at it at 390 and 1,440 px.
+- **Box 2, a test answer with other values.** Neither page has a live figure. Both gates answer the feeds with other values and with silence, and the pages stay word for word the same.
+- **Box 10, the files.** See SCOPE SWEEP: five of them are #286 and came with the merge of `main`.
+- **Box 11, the commands of section 6.** All exit 0 on `eb928f1`, in Chromium 148.0.7778.96 with the fonts that CI has: typecheck · build · `verify:static` · `verify:bundle` 62 · the 19 gates of `api/_tests` · `verify-stage` 121 · `verify-legality` 50 · `verify-p-attacks` 27 · `verify-nojs` · `verify-hydrate` 44 · `verify-origins` · `verify-cls` 35 · `verify-contrast` 163 · `verify-mobile` 80. Two commits earlier, on `6f7eab7`, all of them were green in the container's own Chromium 159 too. Two lines are skipped: the old note on a country in `verify-contrast`, which Legality's `opens.mjs` covers, and one in `verify-mobile` by its own design. `verify-coldboot-live`, which reads every gate file, is green as well (21).
+- **Box 13, the reviews.** The last repairs were made after the second round, and section 4 allows no third. What shows them stands under REVIEW.
 REVIEW: fresh context yes, four seats. Round 1: 45 findings, 5 High, 16 Medium, 24 Low. Every High and Medium was reproduced and repaired. Round 2, the last: 19 of those 21 settled, 2 in part, and 15 new findings: no High, 5 Medium, 10 Low. The 5 Medium were reproduced and are repaired. Section 4 allows no third round, so nobody in a fresh context has looked at these last repairs. What shows them: the reviewer's own two scripts, run again on the repaired page, and new assertions, each seen red once. What is Low stands in the notes.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
@@ -265,17 +265,23 @@ LOOP LOG:
 - Round 2 of 2 · Legality · FAIL and REQUEST CHANGES · 0 High, 3 Medium, 4 Low. Medium: a click on the light of a mast could pick the neighbour whose land lies below it, on the still nothing but the names could be picked in the picture, and `every trade` said more than Russia's law. Repaired in `a67d755`.
 - Round 2 of 2 · Attacks · FAIL and APPROVE · 0 High, 2 Medium, 6 Low. Medium: the gate looked at the light in single pictures only, and this report gave a wrong reason for the words on exchanges. Repaired in `ab7ab48` and below.
 DECISIONS:
-1. **WAITING for Aqua: eight of the 155 answers.** The approved file says `Allowed` where the text of a law or of a regulator says no: Turkey and Indonesia for `Trade on an exchange`, Dubai and Abu Dhabi for `Trade in person` and for `Pay with it`. There the branch says `Forbidden`. For `Mine it` in Dubai and Abu Dhabi it says `No clear rule`, because the same law punishes dealing in such coins and no source says whether mining is meant. The sources stand below the table of the 155 answers.
-   - Against it speaks: the law of the Emirates names no coin, and no case against a private person was found. For Indonesia one article by a trader says that there is no direct ban yet, and its Article 8 was read as it stood before a change of 10 November 2025. Turkey's rule on listing may have applied only from 30 June 2025. The rule on what shops may take leaves out Abu Dhabi's financial centre.
-   - Keep them, as recommended: nobody is told that he may do what a law forbids.
-   - Or take them back: four rows in `facts.ts` with their sentences, and new stills, because the picture shows `Trade on an exchange`. It can be undone. A no means that the page says `Allowed` there.
+1. **Ruled by Aqua on 27 Dec 2026 (UTC), and closed by L2 on the same day: the eight answers stay as this branch has them,** with their sentences and links, because accuracy counts more than the wording that was approved. The approved file said `Allowed` where the text of a law says no: Turkey and Indonesia for `Trade on an exchange`, Dubai and Abu Dhabi for `Trade in person` and for `Pay with it`. There the page says `Forbidden`. For `Mine it` in Dubai and Abu Dhabi it says `No clear rule`, because the same law punishes dealing in such coins and no source says whether mining is meant. The limit: these eight answers and the words of their four rows. What the laws say:
+   - **Turkey.** The whole text of Communiqué III-35/B.2 was fetched from the Official Gazette. The articles on listing, on the start and on the transition were read, and the rest was searched for exceptions. The only one is for one-of-a-kind tokens and items in games (Article 21(3)). A coin that a platform lists may not be of a kind that makes transfers possible by hiding wallet addresses (Article 21(1)(d)). That is in force since 30 June 2025 (Article 55).
+   - **Indonesia.** Regulation 27 of 2024 and its change, Regulation 23 of 2025, were fetched from the regulator and read in the same way. There is no exception. A coin has to be traceable, or have no feature that hides who owns and who pays (Article 8(1)(d)). The change of 10 November 2025 left that article as it was. Nothing may be traded that is not on the exchange's list (Article 9(3)). All 1,514 rows of [the list of the exchange CFX](https://www.cfx.co.id/id/products-and-services/crypto-asset-list) were read on 27 Dec 2026: Monero and Zcash are not on it, Dash is. The list of the second exchange, ICEx, was not read. A Monero user there writes that the exchanges [dropped it by the end of December 2024](https://insights.ditatompel.com/tutorials/swap-xmr-btc-monero-com/).
+   - **The Emirates.** Both official sites, the central bank's rulebook and the government's law portal, refuse automated readers, so this law was read as an extract only. Article 30(2) speaks of `any person who promotes, offers for sale, provides services, or deals in` coins that are wholly anonymous or that keep the authorities from tracing a payment: at least three months in prison, a fine of at least AED 50,000, or both. It names no coin, and no case against a private person was found. L2 read two law firms on it: DLA Piper names promoting, selling and using products that hide who pays, and Clyde & Co names Article 30 as a ban on such coins. The rule on what shops may take leaves out Abu Dhabi's financial centre.
+   - It can be undone: four rows in `facts.ts` with their sentences, and new stills, because the picture shows `Trade on an exchange`.
 2. **Ruled by L2 on 26 Dec 2026:** two links of section 2 had died since they were checked, and two others take their place: CoinCodex for Australia, Watson Farley & Williams for Vietnam. It holds for these two links alone, and the words on the page stay. Done.
 3. **When something approved was changed.** An answer only where the text of a law or of a regulator says something else, and two searches made apart from each other agree. A sentence only where its source says something else, or nothing, or where a review showed that it promises too much. That makes eight answers and thirteen sentences of Legality, two sentences of its key, and the places of Attacks that the table of differences lists, each with its reason. One word was changed to be clearer: `Fixed before it was announced`. Everything else stayed as approved.
-4. **Links that are not in section 2: twenty-seven.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
+4. **Links that are not in section 2: twenty-eight.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
 5. **All ten attacks stand in the open,** as a list under the drawing. The mockup shows them one at a time on the card. Section 5 wants every word there without a script, and E wants two days and a link for each.
 6. **Five names stand on the still of the globe too,** without a script, on stages wider than 1,250 px. `verify-stage` counts the lines of text with and without a script. Below that width the card lies over some of them, and on the tall still there is no room.
-7. **The branch was pushed as a backup without a pull request,** as section 4 allows. The draft waits for DECISION 1 and for -54.
-8. **Russia keeps `Allowed, but hard` for `Trade on an exchange`, as approved. L2 may want `Forbidden`.** For it: an ordinary buyer gets Bitcoin, Ether and USDT from a licensed dealer and no Monero. Against it: by the Bank of Russia's release on the law, qualified investors may buy any coin, and until 1 July 2027 two people may still trade. Its proposal of 23 December 2025 did keep `anonymous ones` from qualified investors too, but that was not yet the law. The row's words say what an ordinary buyer gets. To change it: one letter in `facts.ts`, and new stills.
+7. **The branch was pushed as a backup without a pull request,** as section 4 allows, until DECISION 1 was ruled and -54 stood in `v7`.
+8. **Ruled by L2 on 27 Dec 2026: Russia keeps `Allowed, but hard` for `Trade on an exchange`,** as approved. It was asked because `Forbidden` could be said too. For that: an ordinary buyer gets Bitcoin, Ether and USDT from a licensed dealer and no Monero. Against it: by the Bank of Russia's release on the law, qualified investors may buy any coin, and until 1 July 2027 two people may still trade. Its proposal of 23 December 2025 did keep `anonymous ones` from qualified investors too, but that was not yet the law. The row's words say what an ordinary buyer gets.
+9. **Allowed by Aqua on 27 Dec 2026 (UTC), on two approval cards:** this repository's cloud environment may reach four sites more, `www.resmigazete.gov.tr`, `ojk.go.id`, `uaelegislation.gov.ae` and `www.cfx.co.id`. A fifth, `rulebook.centralbank.ae`, was opened with the first card and closed again with the second, because it refuses automated readers. The limit: they were for reading the laws of DECISION 1, once. All four can be taken out again.
+10. **The two merges.** `v7` at `430d9ee` (#288) and then `main` at `a451c2d` (#286), each with `--no-ff`. Two files collided with `v7`: `verify-contrast` stands as `v7` has it, because it finds the folders by itself now, so this branch's one line in it is gone. `verify-legality` stands as this branch has it, because `v7` only skips the old gate once a folder is there. With `main` nothing collided, and `SITE_PR` and the LOG are as `main` has them.
+11. **Ruled by L2 on 27 Dec 2026: South Korea leads to [the release in Korean](https://www.fsc.go.kr/no010101/75591),** in the row and among the doors, named `Financial Services Commission, in Korean`. L2 opened it: the release of 22 March 2021 forbids registered companies to handle coins whose trades are hard to follow, in force from 25 March. The English page of section 2 does not show the ban. The words and the day stay. Done in `6f7eab7`. By L2's word this needs no new round of review, only the gates and one look of the lead at 390 and 1,440 px.
+12. **Ruled by Aqua and L2 on 27 Dec 2026: `v7` stands still for this branch.** Its base is `430d9ee` (#288). No further merge of `v7` or `main`, and no new run of section 6 because one of them moved. This takes the place of the line in section 4 that asks for it. L2 tests the merged tree.
+13. **Ruled by L2 on 27 Dec 2026: two reds in CI are not this branch's.** Lines of `verify-bundle` that begin with `sim/`, which `v7` itself has since #293 and #294, and the step `390 panels that fail` of `verify-contrast`, which is the old Network page and comes and goes. #302 brings the repair of the first for everybody. Nothing is looked for, no limit is changed and nothing is merged for them here.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
 - `The day it was over` is the day of the release with the repair. Where Monero names only a month, it is the month. For `Payments without cover` it is February 2017, when nearly every payment used RingCT, and `the day it was found` is the paper of September 2014 that described the hole. The list on the stage keeps the mockup's `April 2017`, when the study came. For the one that is open it is the day on which somebody last looked.
@@ -284,32 +290,37 @@ INFERRED: the brief leaves these open.
 - `No row says legal where the source only says nothing`: the word stands in no row. `Allowed` is explained under the list as `We found no rule against it. That is not the same as a rule that allows it.`
 - `Its primary source`: where the text of a law cannot be linked, the source of section 2 stands, for Japan, the United Kingdom, India and the Philippines among others.
 - `A day or at least a year`: a month counts.
-SCOPE SWEEP: 28 files, none outside YOURS: the two folders with their stills, `verify-legality`, the new `verify-p-attacks`, the lines of `verify-contrast` that name Legality, the four mockup files of section 2, and this file. Nothing was added to the dependencies.
+- `Names nothing outside YOURS` is read as what this branch itself changed, without what the merge of `main` brought.
+SCOPE SWEEP: 27 files against `v7` at `430d9ee`, none outside YOURS: the two folders with their stills, `verify-legality`, the new `verify-p-attacks`, the four mockup files of section 2, and this file. `git diff --name-only 430d9ee HEAD` names five more: `api/nodes.js`, `api/_tests/verify-nodes.mjs`, `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and the handoff of -80. They are #286 and came with the merge of `main` that section 4 orders, and `v7` has them too by now, word for word. GitHub lists the same 32 for the pull request. On a local copy the three dots of section 5 name hundreds of files by now: `main` has come into both branches by different ways, so git has two common ancestors to choose from and takes the older one. Nothing was added to the dependencies.
 DISCLOSED:
-- **Most sources were read as extracts of a search.** This session's network lets through only a few hosts. The reports on `www.getmonero.org` and the pages on `monero.observer` were opened and read. All the others were read as extracts only, those behind a changed answer in two searches made apart from each other. L2 has read what section 2 links.
+- **Most sources were read as extracts of a search.** This session's network lets through only a few hosts. The reports on `www.getmonero.org`, the pages on `monero.observer`, and the articles named in DECISION 1 on Turkey and Indonesia were opened and read. All the others were read as extracts only, those behind a changed answer in two searches made apart from each other. L2 has read what section 2 links.
+- **What Aqua was told of the laws was a little too much.** The question for DECISION 1 said that both laws had been read in full. They had been fetched in full. Read were the articles on listing, what they exempt, the start and the transition, and the rest was searched. Aqua was told so afterwards.
 - **Both new gates let faults through at first.** The reviewers planted thirteen, and none of them turned a gate red. Ten of them do now. The other three are changed facts: a letter in Algeria's row, the sum of the stolen purse, the day of `Coins from nothing`. No gate holds a second copy of the facts, so only somebody who reads the source can see those. In the second round they planted seven more, and all seven stayed green. The one that was Medium, a light that stays where it is while the picture moves, is red now. The other six stand in note 13.
 - **This report was wrong in four places,** which the second round found: a reason that Moneropedia does not give, one link too few in a count, Russia's reason, and three points against DECISION 1 that stood in a note only. All four are corrected.
 - **A fault of mine that no gate saw,** found by using the page: after a pick in the list the whole site, its head too, was pushed up by 61 px, because the texts for screen readers hung on the frame. Repaired in `648c94b`, and a new assertion holds it.
 - **Two more, found by -54's `verify-stage`** in a trial merge: without a script the names on the globe were missing, and on a phone the wide list counted as past the edge. Repaired in `be3fe58`.
 - **One assertion of `verify-p-attacks` failed now and then,** because it waited in a way that the site's own security rule forbids. It waits for a state of the page now, and has been green in every run since.
-- **The section 6 commands were rehearsed in a trial merge** with -54's branch, and all passed. `verify-contrast` was red once, on `/live/network` with its panels made to fail: that state took longer than 30 seconds while I measured something else on the same machine. Alone it was green.
+- **The section 6 commands were rehearsed in a trial merge** with -54's branch before it stood in `v7`, and all passed. `verify-contrast` was red once, on `/live/network` with its panels made to fail: that state took longer than 30 seconds while I measured something else on the same machine. Alone it was green.
+- **On this branch they were started four times.** The first run, on `533f4e8`, was stopped after `verify-nojs`, green so far, because L2's new link for South Korea came in. The second, whole, on `6f7eab7` in the container's own browser, was green. The third, whole, on `df41cf4` in Chromium 148 with the fonts that CI has, had one red gate, `verify-contrast`. The one that counts is the fourth, whole, on `eb928f1`, in CI's browser and fonts again.
+- **Two more faults of mine that only CI's browser and fonts show,** both on Legality. On a phone everything under the first sentence moved up by 25 px once the web fonts were there (0.0156, allowed are 0.005), because its width was given in `ch`, and 1ch is that of whichever font is showing. It stands in `em` now on both pages, as the ground does it for the headline, and reads 0.0004. With Geist every box stands on the same pixel as before (`df41cf4`). And the name `European Union` on the globe had 4.06 to 1 at its worst, where 4.5 are needed, because its letters take a little more room there and reach over brighter land. All names have a soft dark ground now, and the faintest has 8.01 (`eb928f1`).
 - **The trial merges were made in copies outside the repo** and were never pushed. Every fault was planted in a copy too.
 - **Chromium 148 was downloaded into the scratch folder,** because the container's own browser is another one than CI's. Nothing was installed in the repo.
-PR: not open yet
-LOG-LINE: still to come
+PR: #307, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/307, opened on `eb928f1`. After it nothing changed but this section, the ticks of section 5 and `status:`.
+LOG-LINE:
+- XMRIRISH-20261226-65 · done · v7 — Legality and Attacks as approved: at `/monero/legality` a globe with 31 places and five things to do, 155 answers that each lead to a source with its day, and eleven doors, ten that closed and one that will; at `/monero/attacks` a vessel with ten cracks, nine closed with gold and one still open, each with its days and who said so; eight answers for Turkey, Indonesia, Dubai and Abu Dhabi follow the text of the law and not the approved file; `verify-legality` follows the new page, `verify-p-attacks` is new
 
 ### Base, figures, sizes
 
-**Base commit:** `2903663f`, on the branch of -54.
+**Base commit:** `2903663f`, on the branch of -54. Since 27 Dec 2026 the branch stands on `v7` at `430d9ee` (#288) and on `main` at `a451c2d` (#286), and there it stays (DECISION 12).
 
 **Live figures:** none, on both pages. The one thing that moves is the day until which the rows were checked. No feed has it: it is worked out from the day of each row. When one row is read again on another day, the sentence says `between … and …`. Both gates answer the feeds with other values and with silence, and the pages stay word for word the same.
 
-**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load. The new ones were measured by `verify-bundle` in a trial merge with -54's newest ground, `7fd4a3a`.
+**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load. The new ones were measured by `verify-bundle` on `eb928f1`. `/monero` itself has 77 bytes left under its limit, so no limit had to move.
 
 | | Before | Legality | Attacks | Allowed |
 |---|---|---|---|---|
-| First load | 116,294 | 105,889 | 102,584 | 110,000 |
-| Scene, after it | none | 5,390 | 3,108 | 5,500 |
+| First load | 116,294 | 105,891 | 102,582 | 110,000 |
+| Scene, after it | none | 5,388 | 3,107 | 5,500 |
 | Still, wide (WebP) | none | 77,682 | 82,946 | 90,000 |
 | Still, tall (WebP) | none | 39,818 | 43,698 | 45,000 |
 
@@ -359,11 +370,11 @@ LOG-LINE: still to come
 | Dubai | Exchange | R, X | Licensed companies may not, since February 2023. | [Cointelegraph on the regulator VARA](https://cointelegraph.com/news/dubai-difc-dfsa-crypto-token-suitability-rule-change) |
 | India | Exchange | U, X | On 8 January 2026 the financial intelligence unit told exchanges to stop. | [AZB & Partners](https://www.azbpartners.com/wp-content/uploads/2026/01/Client-Update-FIU-Guidelines-2026-AZB-January-14-2026.pdf) |
 | Brazil | Exchange | L, R | Since 2 February 2026 exchanges need a licence and must justify each coin. | [Resolution 520](https://www.normasbrasil.com.br/norma/resolucao-520-2025_486181.html) |
-| Turkey | Exchange | L, X | Platforms may not list coins that hide the addresses of their users. Article 21(1)(d), published 13 March 2025. | [Communiqué III-35/B.2](https://www.resmigazete.gov.tr/eskiler/2025/03/20250313-6.htm) |
-| Indonesia | Exchange | L, X | Only coins that can be traced may be listed. Article 8(1)(d), in force since 10 January 2025. | [Regulation 27 of 2024](https://ojk.go.id/id/regulasi/Pages/POJK-27-2024-AKD-AK.aspx), [its Article 8](https://pasal.id/peraturan/pojk/peraturan-ojk-no-27-tahun-2024/pasal-8) |
-| Dubai, Abu Dhabi | In person | L, X | A federal law punishes whoever trades coins that cannot be traced. Article 30(2), in force since 14 October 2025. | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) |
+| Turkey | Exchange | L, X | Platforms may not list coins that hide the addresses of their users. Article 21(1)(d), published 13 March 2025, in force since 30 June 2025. | [Communiqué III-35/B.2](https://www.resmigazete.gov.tr/eskiler/2025/03/20250313-6.htm) |
+| Indonesia | Exchange | L, X | Only coins that can be traced may be listed, and nothing else may be traded. Articles 8(1)(d) and 9, in force since 10 January 2025, the second as changed on 10 November 2025. | [Regulation 27 of 2024](https://ojk.go.id/id/regulasi/Pages/POJK-27-2024-AKD-AK.aspx), [its change](https://ojk.go.id/id/regulasi/Pages/POJK-23-2025-Perubahan-POJK-27-Tahun-2024-tentang-Penyelenggaraan-Perdagangan-Aset-Keuangan-Digital-Termasuk-Aset-Kripto.aspx), [the list of coins](https://www.cfx.co.id/id/products-and-services/crypto-asset-list) |
+| Dubai, Abu Dhabi | In person | L, X | A federal law punishes whoever trades coins that cannot be traced. Article 30(2), in force since 14 October 2025. | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing), also [on the government’s portal](https://uaelegislation.gov.ae/en/legislations/3314/download) |
 | Dubai, Abu Dhabi | Mine it | L, U | The same article punishes whoever deals in such coins. No source says whether mining is meant. | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) |
-| Dubai, Abu Dhabi | Pay with it | L, X | Shops may only take tokens that the central bank has approved. Article 2, August 2024, without exception since June 2025. | [Payment token rules](https://rulebook.centralbank.ae/en/rulebook/article-2-prohibitions-activities-and-promotions) |
+| Dubai, Abu Dhabi | Pay with it | L, X | Shops may only take tokens that the central bank has approved. Article 2, August 2024. The year in which it did not apply yet is over. | [Payment token rules](https://rulebook.centralbank.ae/en/rulebook/article-2-prohibitions-activities-and-promotions) |
 
 The first five are the approved file's own changes against the old page. The last eight are ours (DECISION 1).
 
@@ -399,6 +410,7 @@ The first five are the approved file's own changes against the old page. The las
 | Turkey | [Communiqué III-35/B.2](https://www.resmigazete.gov.tr/eskiler/2025/03/20250313-6.htm) | the changed answer |
 | Russia | [Bank of Russia, what may be sold](https://www.cbr.ru/eng/press/event/?id=32966), [trades between two people](https://www.cbr.ru/Reception/TopicalMessage/Page/11929) | the law of 2026 |
 | China | [the notice in force](https://www.pbc.gov.cn/tiaofasi/144941/3581332/2026020619591971323/index.html) | it replaces the one of 2021 |
+| South Korea | [Financial Services Commission, in Korean](https://www.fsc.go.kr/no010101/75591) | L2's ruling (DECISION 11) |
 | United Kingdom | [FCA](https://www.fca.org.uk/news/news-stories/fca-becomes-aml-and-ctf-supervisor-uk-cryptoasset-activities) | who has to register, and since when |
 | Japan | [JVCEA](https://jvcea.or.jp/cms/wp-content/themes/jvcea/images/pdf/public/public_20230517-01.pdf) | the rule that bars it for all |
 | Australia | [CoinCodex](https://coincodex.com/article/9325/australian-exchanges-are-delisting-privacy-coins-as-they-succumb-to-regulatory-pressure/) | L2's ruling |
@@ -414,7 +426,7 @@ The first five are the approved file's own changes against the old page. The las
 | How long until it held | [Monero’s own reports](https://www.getmonero.org/blog/) | the mockup’s own link |
 | The tax office | [Decrypt](https://decrypt.co/43451/irs-1-million-contracts-data-firms-crack-monero) | who the two companies are |
 
-One link of section 2 is not shown: Simmons & Simmons on Dubai's financial centre, because the row does not speak of that centre any more. The two that had died are replaced (DECISION 2).
+Four links of section 2 are not shown. Three are replaced by L2's rulings: the two that had died (DECISION 2) and South Korea's (DECISION 11). The fourth is Simmons & Simmons on Dubai's financial centre, because the row does not speak of that centre any more.
 
 **Facts of the mockup that did not ship, because no source has them:** `What they built was never shown.` (tax office) · `comparing times, fees and slips of the users` (Chainalysis; the reports speak of matching payments with internet addresses) · `The protocol was not touched` (stolen purse; Monero's report says that it cannot tell how it happened) · `A few exchanges list it` (United States) · `Jan 2026 · Dubai and India` as one door.
 
@@ -561,7 +573,7 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | Each answer and sentence listed above | the sources |
 | Sources, days and `This is no legal advice.` stand on the card and in every row | section 3, C and E |
 | The name on the card is a list from which one can pick | each place has to be picked by keyboard and by touch |
-| The names on the globe can be clicked. They hide under the card, over the buttons, at the back of the globe and where another one stands already. They have a stronger shadow, and take the colours of the picture that is shown | so that they can be read |
+| The names on the globe can be clicked. They hide under the card, over the buttons, at the back of the globe and where another one stands already. They have a stronger shadow and a soft dark ground, and take the colours of the picture that is shown | so that they can be read |
 | A click or a tap on the globe picks a place: the name that is pressed, or the light of a mast, or else the country whose land it is, and nothing where that country has no row. At sea and beside the globe it is the nearest mast. The still answers in the same way. The first press there fetches the scene’s file, because only that knows whose land is whose | section 5: each place can be picked in the picture, and with reduced motion too. In the mockup a click on the globe does nothing |
 | Seven names (New York, Germany, Switzerland, Abu Dhabi, Hong Kong, Taiwan, Vietnam) show only while they are picked or pointed at | a neighbour's name lies there |
 | New York State has a light of its own on the globe | it is one of the 31, and could not be picked in the picture before |
@@ -706,10 +718,10 @@ With July and August swapped on the page, eight of the 23 of the first version w
 
 One word and one shape for each status, 5 answers in each row, a link that leads out, and a day for each stay, in the new form.
 
-**`verify-contrast`:** on this branch only the lines that open the Legality page changed. At the merge v7's version is taken whole, and each folder has the `opens.mjs` that it asks for.
-### The walk (`verify` skill), both pages as they are in `ab7ab48`
+**`verify-contrast`** is as `v7` has it. It finds the two folders by itself and opens the states that their `opens.mjs` names.
+### The walk (`verify` skill)
 
-Rows with ° were walked on 27 Dec 2026 in the trial merge with -54's `7fd4a3a`, the others on this branch. After the real merge the rows with ° are walked once more.
+Rows with ° were walked on 27 Dec 2026 after both merges, in `533f4e8`, the others before them, in `ab7ab48`. Since then four things have changed on the pages: one rule of a stylesheet went, because the ground has it itself now, South Korea has another link, the width of the first sentence stands in `em`, and the names on the globe have a soft dark ground. After the third the boxes of that sentence were measured at the three widths, the same as before, and both pages were looked at once more at 390 and 1,440 px. After the fourth the globe was looked at with its names at 1,440 px, before and after: no edge shows. On a phone there are no names on it.
 
 The built site, served as Vercel would. The feeds answer 501 here, so the header and the foot show an em-dash, and the site's own yellow line says that they are silent. Nothing on the two pages needs them.
 
@@ -721,6 +733,7 @@ The built site, served as Vercel would. The feeds answer 501 here, so the header
 | Legality | 1,440 | a click in the middle and at the top of each of the 13 lights that can be seen, for `Keep it` and for `Trade on an exchange`, with the reviewer's own script | 46 of 48 pick that place. The other two hit the name `European Union`, which lies over Ukraine's short light, and pick what the name says |
 | Legality | 1,440 | the row of Japan in the list | the picture comes back into sight with Japan on the card. Head and foot of the site stay |
 | Legality | 1,440 | Russia, China, Dubai and Abu Dhabi picked in the list | the changed rows: hard on exchanges in Russia, four times forbidden in China, `No clear rule` for mining in Dubai and Abu Dhabi |
+| Legality | 1,440 and 390 | mouse and finger: South Korea in the list, on `6f7eab7` | the new link in the card, in the row and at the door, in two lines at most, nothing past the edge, no word in the console |
 | Legality ° | 1,760 | the address typed, keyboard alone: Turkey and Dubai typed into the card, Indonesia with the enter key in the list, each with all five | the same 15 looks, all right |
 | Legality ° | 390 | finger: Turkey by a tap on Ankara on the globe, Dubai in the card, Indonesia in the list, each with all five | the same 15 looks, all right. A phone has no names on the globe, as in the mockup |
 | Legality | 390 | a finger on 130 cities that lie in front | 116 give the right row and 4 lie under the card. 10 give another one or nothing: towns near a border and two small islands |
@@ -747,7 +760,7 @@ NOTES:
 6. 25 October 2027: the United Kingdom's new rules for crypto companies.
 7. No day yet: Nigeria's draft, South Africa's two drafts, the first licence in Vietnam (none by 17 December 2026).
 
-*For L2 to decide*
+*For L2 to decide.* By L2's word of 27 Dec 2026 both, and the days above, are on its list for the launch.
 
 8. **More doors have closed since June 2026.** By several reports KuCoin ended its trade in Monero on 30 November and closes withdrawals on 31 December 2026 at 08:00 UTC. MEXC stopped in the middle of November, Kraken for India on 10 April and for the Emirates on 16 June. The eleven on the page are the approved ones.
 9. **The false downloads of 18 November 2019** could be an eleventh crack: Monero's own site served a malicious wallet for fourteen hours ([Monero's warning](https://www.getmonero.org/2019/11/19/warning-compromised-binaries.html)).
@@ -755,8 +768,8 @@ NOTES:
 *Rows whose source could be stronger*
 
 10. Canada: Kraken ended Monero for its Canadian customers on [2 September 2025](https://support.kraken.com/articles/notice-of-delisting-xmr-canada). The row could say so. The day of the warning signs, 2 December 2020, comes from a second source.
-11. South Korea: the English page of section 2 does not show the ban in what could be read of it. [The Korean one](https://www.fsc.go.kr/no010101/75591) does.
-12. Indonesia: Regulation 23 of 2025 changed the criteria for coins on 10 November 2025. Whether the words of Article 8 stayed could not be read. Turkey: the rule on listing may have applied only from 30 June 2025. Abu Dhabi: the rule on what shops may take leaves out the financial centres.
+11. South Korea: settled, see DECISION 11.
+12. Indonesia: the row could name [the list of coins](https://www.cfx.co.id/id/products-and-services/crypto-asset-list) as a source of its own. It says more than the rule does, because Dash, Beam, Secret and Verge are on it and Monero is not. Turkey: the row gives the day on which the rule was published, 13 March 2025, and it applies since 30 June 2025. Abu Dhabi: the rule on what shops may take leaves out the financial centres.
 13. No gate holds a second copy of the facts. A letter, a sum or a day that is changed in `facts.ts` alone goes unseen where the row's words do not speak against it. The same goes for sentences that stand on the page itself: what gold and grey mean, the colours of the grains, the figures of the estimate of 2025. Of a mark the gate of Legality reads the class and the colour it is given, and not what the stylesheet makes of it. It does not read the little label of a cell in the list, nor the note while the scene is blocked.
 14. Brazil: `Monero is not named` could not be proved from extracts. Hong Kong: neither could paragraph 12.1.8. Kazakhstan: since 1 May 2026 a law (259-VIII, Article 12-1) lets coins be traded only through licensed or registered operators and not be paid with. The row cites the law as it stood in 2023.
 15. Australia: another extract gives 1 October 2024, not 30 September, for the warning signs. Philippines: the memorandum was signed on 5 June 2026. Ukraine: signed on 23 December 2026.
@@ -775,7 +788,7 @@ NOTES:
 22. Legality: Taiwan's name is away for part of the swing. `Russia` stands above the stage after Singapore and Indonesia. After a pick by keyboard in the list the focus stays in the list. On a window of 1,440 by 700 px the edge of Russia's card goes 5 px under the foot bar, and its text stays clear. Over bright land some names fall under 4.5 to 1 in parts.
 23. Attacks: on a phone a tap on a lower row changes nothing in sight but the row, as in the mockup. After a pick by keyboard the links of the card lie ten steps back. The list of ten has no heading of its own. Without a script the three drawings are empty room. In the list on the stage colour alone tells the open one, and the card and the rows below say it in words. At 390 px one link under `Those who are paid to look` breaks inside its name. On a window of 1,440 by 700 px the days and links of the card lie below the edge. The one gold grain of the third drawing could be taken for a repair one day after a report. The words on exchanges speak of one shop alone, and two that share their records see as much.
 
-*For other pages*
+*For other pages.* Settled by L2 on 27 Dec 2026: the new Timeline has Coincheck, and the old pages go.
 
 24. The approved Timeline says of 18 June 2018 that Japan's licensed exchanges have to drop such coins. The source shows Coincheck. The rule for all is of 30 July 2018. Its line on Dubai's financial centre (12 January 2026) is right for that day, and the ban ends on 1 January 2027.
 25. `/monero/thesis` and `/live/markets/thesis` state 73 delistings flatly. That TRM Labs only cites reports for them is said in the brief of the first alone.
@@ -786,6 +799,7 @@ NOTES:
 27. The still knows one state only, so a pick without the scene cannot be seen in the picture. The note under it says so.
 28. Without a script the site's own notice and menu stand above the stage and push it down by 196 px at 1,440. All that is the site's, and nothing is lost.
 29. `verify-origins` asks port 4173 and does not listen to `VERIFY_BASE`, unlike the gates beside it.
+30. **Other pages may be red in CI for the same two reasons as Legality was here.** The ground's `.lede` has `46ch`, that of the 404 page `26ch`, and the mockup gives the width of all its 25 first sentences in `ch`. In `em` nothing moves when the fonts come: 1ch of Geist is .6667em, so 26ch is `17.334em`. And a name that lies over a scene needs a dark ground of its own, because `verify-contrast` does not count a glow.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
