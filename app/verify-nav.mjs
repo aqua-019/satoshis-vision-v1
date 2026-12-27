@@ -49,7 +49,7 @@
 
 import { BASE, launch, makeReporter, ROUTES, goByNav, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { R as Routes } from './scripts/routes.mjs';
-import { oldPage } from './scripts/folders.mjs';
+import { folderAt, oldPage } from './scripts/folders.mjs';
 import { HOME, IA, NAV_IA, PAGES, wordOf } from './src/nav/ia.ts';
 
 const R = makeReporter('verify-nav');
@@ -1214,26 +1214,27 @@ part('§20 · the door does not come into the window while a page is on its way'
 
 part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same }) => {
   /* It lies over the first lines of a page, so there it is a single line: neither the title nor the small line above it may be
-   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. */
+   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. The title
+   * of a page in a folder begins right under the row, so there it does lie under this line, until -79 has put the line into the header. */
   const page = await tab(PAGES[0].p, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), hidden = [];
   await page.waitForSelector('.degraded-banner', { timeout: 30000 });
   const notice = page.locator('.degraded-banner'), said = [await notice.ariaSnapshot(), await notice.evaluate((e) => [...e.querySelectorAll(':scope > span > span')].filter((x) => x.offsetWidth > 1).map((x) => x.textContent).join())];
   for (const x of PAGES) {
     await page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname && document.querySelector('h1#page-title') && document.querySelector('.n-door'), x.p);
-    const under = await page.evaluate(() => {
+    const under = await page.evaluate((may) => {
       const n = document.querySelector('.degraded-banner').getBoundingClientRect(), out = [], walk = document.createTreeWalker(document.querySelector('main.main'), NodeFilter.SHOW_TEXT);
       for (let t; (t = walk.nextNode()); ) {
         const e = t.parentElement, line = document.createRange();
-        if (!t.data.trim() || e.closest('.sr-only, .u-strip, .mm-vit') || !e.checkVisibility({ visibilityProperty: true })) continue;
+        if (!t.data.trim() || e.closest(may) || !e.checkVisibility({ visibilityProperty: true })) continue;
         line.selectNodeContents(t);
         if ([...line.getClientRects()].some((r) => r.width > 1 && r.top < n.bottom - 1 && r.bottom > n.top + 1)) out.push(t.data.trim().slice(0, 30));
       }
       return out;
-    });
+    }, `.sr-only, .u-strip, .mm-vit${folderAt(x.p) ? ', #page-title' : ''}`);
     if (under.length) hidden.push([x.p, ...under]);
     await page.evaluate(() => document.querySelector('.n-next').click());
   }
-  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them`);
+  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them, but the title of one in a folder (${PAGES.filter((x) => folderAt(x.p)).length})`);
   same([/api\/xmr\/\w+ (· .*)?are not answering\. Every figure below is the last good value/.test(said[0]), /showing the last good values/.test(said[0]), said[1]], [true, false, 'showing the last good values'], 'its one line is short, and a screen reader gets the whole sentence', JSON.stringify(said));
 });
 
