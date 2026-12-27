@@ -9,6 +9,7 @@
 import { getDeviceTier, prefersReducedMotion, prefersSaveData } from "@/design/deviceTier";
 import { governorScale, resetFrameBudgetBaseline, sampleFrameBudget } from "@/design/useAnimationClock";
 import { observeDrawable } from "@/design/usePageActive";
+import type { Lens } from "./camera";
 import type { Act, Engine, Make } from "./engine";
 import { TALL, stepBack, stillOf, type Pose } from "./stills";
 import type { Place, V3, View } from "./types";
@@ -30,6 +31,8 @@ export interface Open {
   onFrame?: (v: View, place: Place) => void;
   make?: Make;
   busy?: boolean;
+  /** Its scene, built with these data and waiting until the old grains are gone. */
+  next?: { a: Act; data: unknown };
   /** Its scene failed: the still stays, and nothing is tried again. */
   spent?: boolean;
   dials?: Record<string, number>;
@@ -100,15 +103,19 @@ export async function photo(load: Open["load"], data: unknown, w: number, h: num
 /** The text is on the screen, the still has come, and the browser has a moment. */
 const settled = (el: HTMLElement) => new Promise<void>((done) => {
   const idle = () => { if (typeof requestIdleCallback === "function") requestIdleCallback(() => done(), { timeout: 800 }); else setTimeout(done, 60); };
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  let n = 0;
+  const look = () => {
+    // the frame after the next one may be asked for before the first one is on the screen; the browser says when it is
+    if (++n < 2 || (n < 90 && !performance.getEntriesByName("first-contentful-paint").length)) return void requestAnimationFrame(look);
     const img = el.querySelector("img");
     if (!img || img.complete) return idle();
     img.addEventListener("load", idle, { once: true });
     img.addEventListener("error", idle, { once: true });
-  }));
+  };
+  requestAnimationFrame(look);
 });
 
-/** Engine and scene come once the stage is seen, and the new picture once the old one is gone. */
+/** Engine and scene come once the stage is seen. The picture is built while the old one falls apart, and stands once that is gone. */
 async function begin(r: Open): Promise<void> {
   if (r.busy || r.spent || dead) return;
   r.busy = true;
@@ -119,13 +126,18 @@ async function begin(r: Open): Promise<void> {
       r.make = (await fetchBoth(r.load))?.[1];
       if (!r.make) return;
     }
-    if (cur === r && own !== r && phase !== "apart") await enter(r);
+    if (cur === r && own !== r && !r.next) {
+      const data = window.__still?.data?.[r.id] ?? r.data, a = await engine!.act(r.make, data);
+      if (cur !== r || dead) return a.free();
+      r.next = { a, data };
+    }
+    if (r.next && phase !== "apart") enter(r);
   } catch (e) { fail(r, e); } finally { r.busy = false; }
 }
 
-async function enter(r: Open): Promise<void> {
-  const data = window.__still?.data?.[r.id] ?? r.data, a = await engine!.act(r.make!, data);
-  if (cur !== r || dead) return a.free();
+function enter(r: Open): void {
+  const { a, data } = r.next!;
+  r.next = undefined;
   act = a; own = r; turned = dials; t = a.scene.still; k = 0; last = -1;
   // out of the dark the grains build the picture; out of its still it goes on where the still is
   phase = window.__still ? "" : bare ? "build" : "settle"; bare = false;
@@ -134,7 +146,7 @@ async function enter(r: Open): Promise<void> {
   frame(0);
   cv!.classList.add("on");
   go();
-  if (r.data !== data && !window.__still) await a.again(r.data);
+  if (r.data !== data && !window.__still) a.again(r.data).catch((e) => fail(r, e));
 }
 
 const poseOf = (r: Open): Pose | undefined => { const s = stillOf(r.id); return s && (matchMedia(TALL).matches && s.tall ? s.tall : s.wide); };
@@ -145,10 +157,11 @@ function larger(r: Open): number {
   return p && w && h ? ((Math.max(w / p.w, h / p.h) * p.h) / h) * (stepBack(w, h) / (p.back ?? 1)) : 1;
 }
 
+const say = (r: Open, e: unknown) => console.error(`stage ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
+
 /** One line in the console, and the still. The next page tries again. */
 function fail(r: Open, e: unknown): void {
-  r.spent = true;
-  console.error(`stage ${r.id}: ${e instanceof Error ? e.message : String(e)}`);
+  r.spent = true; say(r, e);
   if (cur !== r) return;
   drop(); pose();
 }
@@ -188,7 +201,13 @@ function frame(dt: number): void {
   const f = clamp(k / (apart ? APART : phase === "build" ? BUILD : SETTLE));
   if (apart) inn = 1 - ease(f);
   else { inn = phase === "build" ? ease(f) : 1; zoom = phase === "settle" ? over + (1 - over) * ease(f) : 1; scroll = scrolled(r); }
-  const m = { t, w, h, scroll, moving: !one, pr, inn, zoom, back: one?.back }, lens = a.draw(m, turned);
+  const m = { t, w, h, scroll, moving: !one, pr, inn, zoom, back: one?.back };
+  let lens: Lens;
+  try { lens = a.draw(m, turned); } catch (e) {
+    if (!apart) throw e;
+    // the scene of the page that was left cannot do without it: its grains are gone sooner, and that is all
+    say(own!, e); return landed(r);
+  }
   if (f === 1) { if (apart) return landed(r); phase = ""; }
   if (apart) return;
   const place: Place = (n) => a.scene.places?.[n]?.(t) ?? null;
@@ -200,6 +219,7 @@ function frame(dt: number): void {
 /** The old grains are gone. If the new scene is not there within two frames, its still stands meanwhile. */
 function landed(r: Open): void {
   halt(); act!.free(); act = own = null; phase = ""; bare = true;
+  if (r.next) return enter(r);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!bare || cur !== r) return;
     bare = false; cv!.classList.remove("on"); pose();
@@ -226,6 +246,15 @@ function pose(): void {
   };
   r.leads.style.opacity = "";
   hang(r, { t: stillOf(r.id)?.t ?? 0, w, h, scroll: scrolled(r), moving: false, project }, (n) => p?.places?.[n] ?? null);
+}
+
+let due = 0;
+const follow = () => { due ||= requestAnimationFrame(() => { due = 0; pose(); }); };
+/** While the picture moves, each frame asks how far a long stage is scrolled. While its still stands, the scrolling itself has to say so. */
+function heed(on: boolean): void {
+  const how = { capture: true, passive: true };
+  document.removeEventListener("scroll", follow, how); cancelAnimationFrame(due); due = 0;
+  if (on) { document.addEventListener("scroll", follow, how); follow(); }
 }
 
 const NS = "http://www.w3.org/2000/svg";
@@ -273,9 +302,11 @@ export function open(r: Open): () => void {
   clearTimeout(gone);
   cur = r; seen = false; q = steps(); slow = 0;
   dials = { ...r.dials, ...dials };
+  const still = quiet();
   let off = () => {};
+  // calls pose() before the next paint, and not sooner: only then has React given the page its refs for onFrame
   watch().observe(r.box);
-  if (quiet()) drop();
+  if (still) drop();
   else {
     if (own === r) turned = dials;
     else if (act && flies) {
@@ -286,11 +317,16 @@ export function open(r: Open): () => void {
       // nobody sees it, because the page opened further down: then it is not kept for later
       gone = window.setTimeout(() => { if (phase === "apart" && !raf) { drop(); pose(); if (seen) void begin(r); } }, KEEP_MS);
     } else drop();
-    off = observeDrawable(r.live, (on) => { seen = on; if (!on) return halt(); void begin(r); go(); });
   }
-  pose();
+  if (!still || r.run) off = observeDrawable(r.live, (on) => {
+    seen = on;
+    if (r.run) heed(on);
+    if (!on) return halt();
+    if (!still) { void begin(r); go(); }
+  });
   return () => {
-    off(); watch().unobserve(r.box);
+    off(); heed(false); watch().unobserve(r.box);
+    r.next?.a.free(); r.next = undefined;
     if (cur !== r) return;
     flies = raf > 0 && cv!.getBoundingClientRect().bottom > 80;
     halt(); cur = null; r.dials = dials; dials = {};
