@@ -102,6 +102,10 @@
   .p-superstress .ln u { user-select: none; }
 }
 @media (max-width: 900px) {
+  /* the lede has three lines in Geist and four in a wider font. The fourth is kept free and taken from the space above the
+     names, so that nothing below it moves when Geist comes */
+  .p-superstress .lede { min-height: 6em; }
+  .p-superstress .stage .dock { padding-top: calc(46svh - 1.5 * 16.5px); }
   .p-superstress .seg { flex-wrap: wrap; }
   .p-superstress .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .p-superstress .apps li { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0 0 18px; }
