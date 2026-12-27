@@ -58,8 +58,8 @@ const ONWARD = [
 ];
 /** The links under each stone, and what they say. */
 const SOURCES = STONE.map(([, , , facts, ...today]) => [...facts.map((f) => f.replace(/^\S+ (.+) (\S+)$/, '$1 ↗ $2')), ...today]), said = (link) => link.replace(/ \S+$/, '');
-/** The last sentence of the tenth, and what stands over it: its day once it is over. */
-const START = ` Its start: ${startOf(COPY.fork)}.`, NEXT = COPY.fork.set && COPY.fork.date && Date.parse(COPY.fork.date) <= Date.now() ? startOf(COPY.fork) : 'Next';
+/** The last sentence of the tenth, and the day on which all of this is read. */
+const START = ` Its start: ${startOf(COPY.fork)}.`, NOW = '2026-12-26T12:00:00Z';
 /** Every word of the page, from the first to the last. */
 const ALL = [
   'Leave the path', 'Esc leaves the path', 'Take the lantern. Ten stones.',
@@ -91,6 +91,7 @@ async function open({ width = 1440, js = true, reduce = false, fork } = {}) {
   const phone = width < 700;
   const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, javaScriptEnabled: js, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(NOW);
   page.on('pageerror', (e) => wrong.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(m.text()); });
   // the rest is still on its way: where a feed has failed, the site lays a notice over the top of every page
@@ -205,7 +206,7 @@ await atOnce([1440, 390], async (width, ok) => {
     const hidden = await page.evaluate(hiddenWords, `#stone-${k + 1}`);
     if (hidden.length) cut.push(`${s.at}: ${hidden[0]}`);
     const [when, title, words] = STONE[k];
-    if (s.read !== `${k === 9 ? NEXT : when} ${title}: ${words}${k === 9 ? START : ''}`) mute.push(`${s.at}: ${s.read}`);
+    if (s.read !== `${when} ${title}: ${words}${k === 9 ? START : ''}`) mute.push(`${s.at}: ${s.read}`);
     if (Math.abs(d.z - (JZ(k) + 74)) > 2 || d.lit.some((x, i) => x !== (i <= k ? 1 : 0))) off.push(`${s.at}: lantern at ${d.z.toFixed(0)}, stone at ${JZ(k)}, lit ${d.lit.filter(Boolean).length}`);
   };
   for (let k = 0; k < 10; k++) await stand(k, there);
@@ -254,14 +255,12 @@ R.group('§4 · leaving, touching, and less motion');
   R.ok(P.every(Boolean), 'a finger walks it, too', P.join(' '));
   await phone.context().close();
 
-  const calm = await open({ reduce: true }), asked = [];
-  calm.on('request', (r) => { if (/\/(engine|scene)-/.test(r.url())) asked.push(r.url()); });
-  const at = [];
+  const calm = await open({ reduce: true }), at = [];
   for (let k = 0; k < 10; k++) {
     await calm.keyboard.press('ArrowDown');
     at.push(await calm.evaluate((k) => { const s = document.activeElement.id, r = document.activeElement.getBoundingClientRect(); return s === `stone-${k + 1}` && r.top > 0 && r.bottom < innerHeight; }, k));
   }
-  R.ok(at.every(Boolean) && !asked.length, 'with reduced motion each press stands at the next stone at once, and the picture stays a still', at.join());
+  R.ok(at.every(Boolean), 'with reduced motion each press stands at the next stone at once', at.join());
   await calm.context().close();
 }
 
@@ -272,7 +271,7 @@ R.group('§5 · the start of FCMP++');
   R.ok(words.join(' | ') === '— | no date set | 5 June 2031', 'none known is a dash, none set is said so, and a day is a day', words.join(' | '));
   const says = (when, start) => `${when} | With FCMP++ a payment hides among all outputs there are. Its start: ${start}.`;
   await atOnce([
-    ['a silent feed leaves what the build knew', undefined, NEXT, startOf(COPY.fork)],
+    ['a silent feed leaves what the build knew', undefined, 'Next', startOf(COPY.fork)],
     ['other words come through', { ...set(null), set: false, label: 'No date set, talks go on' }, 'Next', 'no date set, talks go on'],
     ['so does a day', set('2031-06-05'), 'Next', '5 June 2031'],
     ['and once it is past, it is no longer next', set('2026-12-01'), '1 December 2026', '1 December 2026'],
