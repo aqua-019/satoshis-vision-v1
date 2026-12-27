@@ -17,6 +17,8 @@ export const STORE_ADDRESS = STORE;
 export const FIXED = {
   /** What each app is for and what it requires, in one table. The front page of the store says that every app needs Monero Node, which Superstress does not. */
   apps: { on: READ, href: PAPERS + "#the-suite-at-a-glance" },
+  /** Whom Superbrain mines for before its owner sets a wallet, and what its makers take after that. */
+  fee: { on: "2026-12-27", href: STORE + "/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/brainchainz-monero-superbrain/umbrel-app.yml#L62-L63" },
   /** Who makes the node app that four of them read. */
   node: { on: READ, href: "https://github.com/deverickapollo/umbrel-monero" },
   /** The licence of SuperAtomic's swap engine. */

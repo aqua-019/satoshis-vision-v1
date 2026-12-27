@@ -123,6 +123,7 @@ export default function Superstress() {
               <div className="tb"><i /><i /><i /><span className="m">Another machine on your network</span></div>
               <div className="ln"><code><u>$</u> {MINER}</code><Copy text={MINER} /></div>
               <div className="ln out"><code>Points a miner at Superbrain</code></div>
+              <p className="own"><b>Set your own wallet first.</b> Until then it mines for its makers, and after that 1% goes to them unless you switch it off. <span className="src">From <Fixed id="fee">the store’s own notes</Fixed></span></p>
             </div>
             <ul className="routes">
               <li><b>At home</b><p>Over your own network.</p></li>

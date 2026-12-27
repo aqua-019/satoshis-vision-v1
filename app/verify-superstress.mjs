@@ -119,6 +119,11 @@ try {
   R.ok(steps.length === order.length && order.every((rx, k) => rx.test(steps[k])), `there are ${order.length} of them, in the order in which they work, and Monero Node comes first`, steps.join('\n'));
   const command = await page.$eval(`${PAGE} .term .ln code`, (e) => e.textContent.trim());
   R.ok(command === '$ xmrig -o umbrel.local:8888 -u "Rig Name" -p x', `the command for a miner stands there whole (${command})`);
+  // a miner that follows the command alone works for somebody else, and 1% is a figure: so it has its source beside it
+  const WHOSE = 'Set your own wallet first. Until then it mines for its makers, and after that 1% goes to them unless you switch it off.';
+  const NOTES = `${STORE}/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/brainchainz-monero-superbrain/umbrel-app.yml#L62-L63`;
+  const box = await page.$eval(`${PAGE} .term`, (e) => ({ says: e.innerText.replace(/\s+/g, ' '), leads: [...e.querySelectorAll('a')].map((a) => a.href) }));
+  R.ok(box.says.includes(` Points a miner at Superbrain ${WHOSE} `) && box.leads.join() === NOTES, 'right under it stands whom a fresh Superbrain mines for and what its makers take after that, with the link to where the store says so', `“${box.says}” ${box.leads}`);
 
   R.group('§5 · MoneroSpace by what it does, and by nothing else');
   /* This is the whole of what the page may say of it. Where its design comes from is a question that its maintainer has not

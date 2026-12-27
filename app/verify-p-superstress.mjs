@@ -161,7 +161,7 @@ try {
   const listed = [...readFileSync(join(dir, 'facts.ts'), 'utf8').matchAll(/^ {2}(\w+): \{ on: /gm)].map((m) => m[1]);
   // the file that says it, and not the front page of its repository
   const GITHUB = 'https://github.com/', PAPERS = `${GITHUB}brainchainz/Monero-Superbrain/blob/b1701aa4da37114cd58102bcc6f9568e169b2ae5/superbrainapps.md`;
-  const LEADS = { apps: `${PAPERS}#the-suite-at-a-glance`, node: `${GITHUB}deverickapollo/umbrel-monero`, swap: `${GITHUB}brainchainz/eigenwallet-core`, alone: `${PAPERS}#5-monero-superstress-fcmp-stressnet` };
+  const LEADS = { apps: `${PAPERS}#the-suite-at-a-glance`, fee: `${PAPERS.replace('superbrainapps.md', 'brainchainz-monero-superbrain/umbrel-app.yml')}#L62-L63`, node: `${GITHUB}deverickapollo/umbrel-monero`, swap: `${GITHUB}brainchainz/eigenwallet-core`, alone: `${PAPERS}#5-monero-superstress-fcmp-stressnet` };
   const shown = await page.$$eval(`${PAGE} [data-fact]`, (els) => els.map((a) => {
     const t = a.nextElementSibling;
     return { id: a.dataset.fact, words: a.textContent.trim(), href: a.href, seen: !a.closest('[hidden]') && a.checkVisibility(), at: t?.tagName === 'TIME' && t.checkVisibility() ? t.dateTime : '', day: t?.textContent ?? '' };
