@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-72
 branch: claude/loving-feynman-cvusj8
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Assembly line, Two-key chamber and Balance stand as approved: a payment on a belt with five gates, two lights whose waves make a crystal, and sealed letters on a scale."
@@ -139,11 +139,11 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/sim?p=ringct`, `/learn/sim?p=stealth` and `/learn/sim?p=balance`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -162,13 +162,14 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: DONE. Everything in section 3 is built, tested and reviewed. The branch has `v7` at `430d9ee` (#288), `main` at `a451c2d` (#286) and the branch of -68 at `445b544` (#292) in it. **It goes into `v7` after -68.** L2 may want to look first at the last line of REVIEW, for what was repaired after round 2 has been seen by no second pair of eyes, and at DISCLOSED.
 MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY:
-- **Before the merge with `v7`, on `6f1ffb7`:** `verify-p-sim` for the three, 67 passed · 0 failed, in Chromium 159 and in 148. `verify-bundle`, 75 passed · 0 failed. On these and on the notes below the boxes of section 5 were closed that are closed so far.
-- **Evaluated 15 boxes, 4 open:** the four that STATUS names.
-- **Section 6, rehearsed** on a copy with -68's newest code merged into this branch (`bb536cb`, only reports have changed there since) and steps 2 and 3 of STATUS done. All exit 0, in Chromium 159: typecheck, build, `verify:static`, `verify:bundle` (75 passed), the 19 files of `api/_tests` · `verify-p-sim` with the questions to the frame, 122 passed, and 95 in Chromium 148 · `verify-sims` · `verify-stage`, 121 · `verify-hydrate`, 42, 1 skipped · `verify-origins` · `verify-contrast`, 150, 1 skipped · `verify-mobile`, 80, 1 skipped. The six stills came out byte for byte as they are here. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 15 boxes, 1 open, the one of the draft and CI.
+- **Section 6 on `283674e`,** the last commit that changed code. Every command exits 0: typecheck, build, `verify:static`, `verify:bundle` (75 passed), the 19 files of `api/_tests`, and then, one after the other, in CI's Chromium 148 with CI's fonts, `verify-p-sim ringct stealth balance` (67 passed), `verify-sims`, `verify-stage` (121), `verify-hydrate` (42, 1 skipped), `verify-origins`, `verify-contrast` (150, 1 skipped), `verify-mobile` (80, 1 skipped). Nothing failed. After that commit came only the last merge of -68's branch, which brought its report and no code, and this section.
+- **In Chromium 159:** `verify-p-sim` for the three on the same commit, 67 passed. The other six passed there in a rehearsal, on the same code but for the five files of `main`.
+- **Of the gates that are left to CI** I ran the eleven that look at a simulator, at the wall, at the node count or at the other gates, in 148 as well: `verify-p-simulators`, `verify-chart-legibility`, `verify-reduce`, `verify-ground`, `verify-nojs`, `verify-degraded`, `verify-nav`, `verify-perf`, `verify-vitals`, `verify-peers`, `verify-coldboot-live`. All exit 0.
+- **The box about files outside YOURS,** measured as L2 ruled: `git diff --name-only origin/claude/nifty-lovelace-nf76y2...HEAD` names the three folders and this file, and nothing else.
 REVIEW: two rounds, each in a fresh context.
 - **Round 1, on `576762e`:** `design-reviewer` three times, once for each simulator, and `director-quality` twice, for the rules with the numbers and for the list of D. 19 findings, 17 different ones: 1 High, 5 Medium, 11 Low. The Two-key chamber had none.
   - **High:** the page said that only the receiver can read the number in the two boxes. The sender knows it as well. The sentence is right now.
@@ -181,7 +182,7 @@ REVIEW: two rounds, each in a fresh context.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One rule came twice, the amounts that run together: in round 1 over the right pan of the Balance, in round 2 over the left one, on a phone. Its check looks at both pans and at both widths now.
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch when this session began. The merge with `v7` is still to come.*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch when this session began. Merged into this branch since, each with `--no-ff` and none with a clash: `v7` at `430d9ee` (#288), the branch of -68 at `3fec511`, `main` at `a451c2d` (#286), and the branch of -68 once more at `445b544` (#292).*
 
 **Live figures:** none. The payment of the Assembly line is a real one and named as one.
 
@@ -189,9 +190,9 @@ LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One ru
 
 | | Its script | First load with it, gzip | Its stylesheet, gzip | Its scene, gzip | Points in the picture | Stills |
 |---|---|---|---|---|---|---|
-| Assembly line | 7,340 | 106,489 | 143 | 3,021 | 149,830 | 85,772 and 37,402 |
-| Two-key chamber | 6,546 | 105,930 | 121 | 2,616 | 191,738 | 85,700 and 43,730 |
-| Balance | 8,430 | 106,857 | 196 | 3,389 | 169,956 | 84,698 and 38,842 |
+| Assembly line | 7,340 | 106,605 | 0 | 3,021 | 149,830 | 85,772 and 37,402 |
+| Two-key chamber | 6,546 | 106,047 | 121 | 2,616 | 191,738 | 85,700 and 43,730 |
+| Balance | 8,430 | 106,973 | 116 | 3,389 | 169,956 | 84,698 and 38,842 |
 
 **Every number that the gate compares with the mockup**
 
@@ -200,6 +201,8 @@ LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One ru
 - **Two-key chamber:** 40 throws of the dice, eight numbers each. The first: dice 57,412, sent along 897,840, public number 364,280, private number 48,271, and 478,901 on both sides. The ten of the thousand boxes: 44, 107, 167, 267, 315, 596, 734, 823, 972, 998. The card for one payment up to twelve, for the world and for the wallet.
 - **Balance:** 120 payments, forty from each sender: every amount, five locks and two products each, and whether they agree. The first: 16.87 and 6.92 go in, 11.24, 12.54 and 0.01 come out, and both sides give 339,035,991. With five coins too many the right one gives 2,139,374,953.
 - **Once, by hand, and not in the gate:** the 511,524 points of the three pictures are the mockup's, but for the four amounts in the open letters of the Balance. The numbers that a scene hands over were compared in 720, 1,680 and 960 moments. Two of them differ when the page opens: the fourth crystal, and the wave over the lamps of the Balance. All three stand below.
+
+**The stills** were taken again after the merges, because the frame had changed. All six came out byte for byte as they were.
 
 **The list of D: what the old three say and the new ones do not.** `M` = left out by the mockup. "Nowhere else" = on no other page of V7: neither in a mockup in `docs/v7-mockups`, nor in `app/src/v7`, nor on the mempool page and Updates, which stand already. "The tab Tech", "Origin" and "Learn" mean the new pages of the mockup. "Today's Timeline" is the one that stands now.
 
@@ -355,21 +358,24 @@ LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One ru
 - **Broken on purpose:** the script of the engine blocked, and the window made smaller while it loads. The still stands, its chip is there, and every control goes on working.
 - `?p=ringct`: the six places, the slider with a finger. `?p=stealth`: four crystals to twelve and one, both ways to look, the dice. `?p=balance`: three senders, the letters open and closed, the next payment.
 - The console was quiet, but for the one line in NOTES about the palette.
+- **Once more on the merged build,** before its commit: every control, every width and every sentence were the same.
 
 DECISIONS:
 1. **Ruled by L2 on 27 Dec 2026 (UTC):** this branch does not wait until -68 is in `v7`. `origin/v7` comes into it, then the branch of -68, each with `--no-ff`, and section 6 runs on that tree. The box about files outside YOURS is measured against the branch of -68, not against `v7`. The draft says in its first line that it has the commits of -68 in it and goes in after it. The limit: the files of -68 stay as they are. If one of them had to change, it stands in NOTES.
 LEDGER-LINE: none.
 INFERRED:
+- **`main` came in as well,** as the third merge, because section 4 asks for it when it has moved. L2's ruling names `v7` and the branch of -68. -68 has taken it in, too. `SITE_PR` and the LOG are as `main` has them.
 - **The payment stands in `payment.ts`, not in `facts.ts`,** because there is no page to link it to: the site links no block explorer. Its source is the chain. So the page has its day, its block and its whole id, and anybody can look it up. The id stands there as text and in no address of the site, which is L2's rule in -64.
 - **"A commit for each: the sums, the page, the picture"** is read as one commit for each simulator with all three in it.
 - **The haze behind the first gate stays the same for every amount,** because section 3 says "nothing after it".
 - **The amounts in the open letters were moved apart,** because section 3 says that `Open the letters` shows them. It is the one place where a picture is not the mockup's.
-SCOPE SWEEP: the three folders and this file. Nothing else.
+SCOPE SWEEP: the three folders and this file. Beside them only what the merges brought.
 DISCLOSED:
 - **What was not tested:** any browser but Chromium, and any real phone. How many frames a second the pictures reach was not measured on a real device.
 - **What I could not look up from here.** The payment: no block explorer can be reached. The session of -64 read it from the chain, and I compared with what stands on its branch: the same id, block and day, 1,533 bytes, one coin in, two boxes out, a ring of 16. Its list of the bytes, kind by kind, has the lengths of my six parts. RFC 8032: `rfc-editor.org` is refused here. L2 read it. I counted the digits: the order of the base point has 76.
-PR: none yet, see STATUS.
-LOG-LINE: to follow, with the number of the draft.
+PR: #296, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/296. It was opened on `365a4ed`, and after it came this section alone. What CI says of it stands there.
+LOG-LINE:
+- XMRIRISH-20261226-72 · done — v7 · #296 three simulators stand as approved, each a folder in the frame of -68: Assembly line (`/learn/sim?p=ringct`), a real payment of 1,533 bytes on a belt with five gates; Two-key chamber (`?p=stealth`), two lights whose waves make a crystal for each payment; Balance (`?p=balance`), sealed letters on a scale that tips for coins made up and is fooled by less than nothing. What they show is worked out by the rule that they explain, and they say MODEL
 NOTES:
 - **Left as they are, from the review (Low):**
   - At the first gate the digits have two layers, and from the side they can read "112.5" for 12.5. The mockup has the same.
@@ -381,8 +387,7 @@ NOTES:
 - **`take-stills.mjs` can drop a still without a word.** In a rehearsal `sim/balance` came back without its tall one. It lists the stages as soon as a title is there, and the title of the static file can be there before the simulator is. No gate asks for the tall still of a simulator: `verify-p-sim` compares the wide one, `verify-stage` counts those of all of `sim` together. Whoever takes stills counts them, two for each stage.
 - **`verify-sims` §10** asks nothing of six simulators any more, see "What went". Until -76 and -77 are in, nobody measures how fluent those six are.
 - **`verify-p-sim` could ask two things more** of every simulator, one line each: no `<animate>` in the page, and no transition or keyframe on a place or a size. See "What went".
-- **The frame, five things, the first four solved in the folder here:**
-  - A `Choice` with more entries than a phone is wide runs out to the side. It could wrap.
+- **The frame, four things, the first three solved in the folder here.** No file of -68 had to change. A long `Choice` wraps by itself in it now, so the two rules that did it here went in `283674e`, and every button of the two docks stands where it stood.
   - Its ground under a label (.3) is not enough over a bright picture that moves, in Indigo and Phosphor. Here it was 3.96 to 4.44 to 1.
   - Its columns for `.lck` have no room for a number of ten digits on a phone.
   - Labels of two lines sit half a line too low, where the mockup centres them.
