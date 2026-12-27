@@ -326,10 +326,12 @@ const ask = async ({ p, at, dir }, ok) => {
       ok(is.chips === m.chips && is.chips.length > 0, `its chip says “${m.chips}”`, is.chips);
       const mockup = join(dir, 'mockup.json'), drawn = async (page) => (await until(page.waitForFunction((id) => window.__stills?.[id], stageOf(p), { timeout: 60_000 }))
         ? page.evaluate(() => { const c = document.querySelector('[data-stage] canvas'); return [__fields(c), __fields(document.querySelector('[data-stage] img'), c.width, c.height)]; }) : null);
-      const own = await drawn(page), two = existsSync(mockup) ? await open(at, { still: 2, data: JSON.parse(readFileSync(mockup, 'utf8')), size: [m.w, m.h], feeds }) : page, [pic] = (two === page ? own : await drawn(two)) ?? [];
+      // the still was taken while no feed answered, and a picture of live data is held against the mockup's with the mockup's
+      const mute = feeds ? await open(at, { still: 2, size: [m.w, m.h] }) : page, two = existsSync(mockup) ? await open(at, { still: 2, data: JSON.parse(readFileSync(mockup, 'utf8')), size: [m.w, m.h], feeds }) : mute;
+      const own = await drawn(mute), [pic] = (two === mute ? own : await drawn(two)) ?? [];
       ok(pic?.lit >= 2 && pic.lit <= 60 && alike(m.pic, pic) >= SAME, `its picture is the mockup's: ${pic ? alike(m.pic, pic).toFixed(1) : 0} of 100 of the light is at the same place, at least ${SAME}, and ${pic?.lit.toFixed(1)} of 100 points are lit`);
-      ok(own && alike(...own) >= SAME, `its still is this picture: ${own ? alike(...own).toFixed(1) : 0} of 100. If not, take the stills again`);
-      if (two !== page) await two.context().close();
+      ok(own && alike(...own) >= SAME, `its still is this picture${feeds ? ', as it is while no feed answers' : ''}: ${own ? alike(...own).toFixed(1) : 0} of 100. If not, take the stills again`);
+      for (const extra of new Set([mute, two])) if (extra !== page) await extra.context().close();
 
       const other = Object.keys(check.has ?? {}), due = { ...m.has, ...check.has }, here = { controls: (await controls(page)).map((c) => c.says), ...await page.evaluate(() => {
         const all = (q) => [...document.querySelectorAll(q)];
