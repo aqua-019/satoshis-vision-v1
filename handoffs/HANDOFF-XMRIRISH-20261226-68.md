@@ -345,7 +345,7 @@ DISCLOSED:
 - **`verify-sims` measures a simulator that is too slow a second time.** It was red once in some sixty measurements, at 42 pictures a second where 54 to 60 are usual.
 - **Seven files of the mockup were overwritten** by those of the archive, as ordered. The three trials ran in copies outside the repo.
 - **The message of commit `98977e7` counts wrong.** Ten of the twenty mockups colour a label and two make one larger, not eleven and three. What the commit does is right.
-PR: to follow
+PR: #292, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/292. It was opened on `e1e5457`, and after it came this line alone. What CI said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-68 · done · v7 — the simulators of V7: a wall of 21 screens at `/learn/simulators`, each of which opens its simulator; one frame at `/learn/sim?p=<id>` with the picture, a card that says what just happened, the controls and the list of all 21; a simulator is a folder in `app/src/v7/sim/`, which the page, its gate, the limits and the script of the stills find by themselves; Time tide, sixteen buoys of which one is real, is the first, and the other twenty run in the frame as they were
 NOTES, for L2:
