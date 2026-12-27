@@ -823,15 +823,16 @@ const SHORT = 'public, s-maxage=45, stale-while-revalidate=45';
  * that answer and 6 that do not. Two lines of it cannot be read. */
 const CHAIN = 3_836_850;
 /** One line for each height; `up` is whether the node answers, `checks` its last checks. */
-const lines = (name, heights, up, checks) => heights.map((last_height, i) =>
-  [`http://${name}-${i}.example:18089`, { available: up, checks, datetime_checked: CHECKED, last_height }]);
+const lines = (name, heights, up, checks, datetime_checked = CHECKED) => heights.map((last_height, i) =>
+  [`http://${name}-${i}.example:18089`, { available: up, checks, datetime_checked, last_height }]);
 const own = [
   ...lines('own', Array.from({ length: 379 }, (_, i) => CHAIN - (i % 109)), true, [true, true]),
   ...lines('own-down', Array.from({ length: 59 }, (_, i) => (i % 2 ? 0 : CHAIN - 5_000 - i)), false, [false, false]),
 ];
-/* Half of the checks of each of the others passed, so any of them would stand in the third bar alone. */
+/* Half of the checks of each of the others passed, so any of them would stand in the third bar alone.
+   The newest check of the whole list is one of theirs. */
 const others = (eleven) => [
-  ...lines('stage', eleven, true, [true, false]),
+  ...lines('stage', eleven, true, [true, false], 'Sat, 26 Dec 2026 11:55:00 GMT'),
   ...lines('test', Array.from({ length: 7 }, (_, i) => 3_160_000 + 17 * i), true, [true, false]),
   ...lines('others-down', [2_280_100, 2_279_000, 3_159_000, 3_158_000, 1_100_000, 5_200_000], false, [true, false]),
 ];
@@ -846,6 +847,7 @@ const counted = ({ body }) => {
     counts: body.counts, split: body.split, bars: body.availability.map(({ count }) => count),
     heights: { nodes: body.height.clusters.reduce((sum, { count }) => sum + count, 0), top: Math.max(...heights), low: Math.min(...heights), mode: body.height.mode },
     lagging: { nodes: body.height.lagging.count, low: Math.min(...body.height.lagging.clusters.map(({ height }) => height)) },
+    sampledAt: body.sampledAt,
   };
 };
 const OWN = {
@@ -854,6 +856,7 @@ const OWN = {
   bars: [59, 0, 0, 379],
   heights: { nodes: 379, top: CHAIN, low: CHAIN - 108, mode: CHAIN },
   lagging: { nodes: 367, low: CHAIN - 108 },
+  sampledAt: CHECKED,
 };
 {
   const near = Array.from({ length: 11 }, (_, i) => 2_280_900 - 13 * i);
@@ -885,6 +888,13 @@ const OWN = {
   }
   is(got, [['live', 4, 0, null], ['live', 6, 2, null], ['live', 1, 1, CHAIN], ['live', 1, 1, CHAIN]],
     'without a reachable height nobody is left out, and of two reachable ones far apart the higher one stays');
+
+  const i2p = Object.fromEntries(lines('i2p', [CHAIN, 2_280_900], true, [true]));
+  const clear = Object.fromEntries(lines('own', [CHAIN, CHAIN], true, [true]));
+  const splits = [];
+  for (const monero of [{ clear, onion: {}, i2p }, { clear: {}, onion: {}, i2p }]) splits.push((await warmServer()(0, answers({ monero }))).body.split);
+  is(splits, [{ clear: 2, tor: 0, i2p: 1, total: 3 }, { clear: 0, tor: 0, i2p: 1, total: 1 }],
+    'the same holds at I2P, and a list with nodes only there is an answer');
 }
 
 /* ── 11h) An answer without a single node is no answer (XMRIRISH-20261227-82) ── */

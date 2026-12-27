@@ -192,8 +192,8 @@ function isShortened(list, out, max) {
     && out.every((pt, i) => at.has(pt) && (i === 0 || at.get(pt) > at.get(out[i - 1])));
 }
 
-{
-  const n = 2160;
+/* The shortest list that is shortened, 30 days and 90 days: one price is the lowest and one the highest, at every place. */
+for (const n of [401, 721, 2160]) {
   const prices = Array.from({ length: n }, (_, i) => 300 + Math.sin(i / 40) * 20);
   const wrong = [];
   for (let low = 0; low < n; low++) {
@@ -206,7 +206,7 @@ function isShortened(list, out, max) {
       if (!isShortened(list, out, 400) || !out.includes(list[low]) || !out.includes(list[high])) wrong.push([low, high]);
     }
   }
-  ok(wrong.length === 0, `downsample: of 2,160 prices the lowest and the highest are among the 400, at every place, with the first and the last, in order, each a real one (${wrong.length} wrong, first at ${JSON.stringify(wrong[0] ?? null)})`);
+  ok(wrong.length === 0, `downsample: of ${n} prices the lowest and the highest are among the 400, at every place, with the first and the last, in order, each a real one (${wrong.length} wrong, first at ${JSON.stringify(wrong[0] ?? null)})`);
 }
 {
   /* Groups of 11 or 12 hours. Each whole group between the ends gives its own lowest and highest, not only the list's. */
@@ -234,12 +234,9 @@ function isShortened(list, out, max) {
     'downsample: a list with gaps -> 400 points with its lowest and its highest price, and a missing one is neither');
 
   const walk = (n) => hourly(Array.from({ length: n }, (_, i) => 300 + ((i * 37) % 101)));
-  const [exact, one] = [walk(400), walk(401)];
+  const exact = walk(400);
   const same = downsample(exact, 400);
   ok(same.length === 400 && same.every((pt, i) => pt === exact[i]), 'downsample: exactly 400 points come back as they are');
-  const shorter = downsample(one, 400);
-  ok(isShortened(one, shorter, 400) && [300, 400].every((price) => shorter.some((pt) => pt[1] === price)),
-    'downsample: of 401 points 400 come back, the lowest and the highest price among them');
 
   const wrong = [];
   for (let max = 2; max <= 60; max++) {
@@ -519,10 +516,11 @@ console.log('\n-- coingecko X3 named queries, cache TTLs, failure logging & degr
     const { series } = chartMkt.state.body;
     const lines = [...series.peers, ...series.majors];
     const known = lines.map(({ p }) => p.filter((price) => price !== null));
+    const priceAt = new Map(prices);
     ok(chartMkt.headers['X-Markets-Quality'] === 'full' && series.peers.length === 6 && series.majors.length === 9
-      && lines.every(({ t, p }, i) => t.length === 400 && p.length === 400 && known[i].length < 400
+      && lines.every(({ t, p }, i) => t.length === 400 && p.length === 400 && known[i].length < 400 && p.every((price, k) => price === priceAt.get(t[k]))
         && Math.min(...known[i]) === 100 && Math.max(...known[i]) === 900),
-      'markets: each of the 15 lines of a 90-day answer has 400 prices with the lowest and the highest, and a missing one is null, not 0');
+      'markets: each of the 15 lines of a 90-day answer has 400 prices, each with its own time, with the lowest and the highest, and a missing one is null, not 0');
     ok(lines.every((line) => Object.keys(line).join() === 'id,symbol,status,at,t,p' && line.status === 'live' && line.t.every((t) => typeof t === 'number') && known[lines.indexOf(line)].every((price) => typeof price === 'number'))
       && Object.keys(chartMkt.state.body).join() === 'v,days,fetchedAt,partial,meta,rankings,series',
       'markets: the answer and each of its lines have the keys and types that they had');
