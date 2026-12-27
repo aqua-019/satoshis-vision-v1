@@ -3,9 +3,9 @@
 @layer page {
 .p-legality { --hue: #7FE8A8; --hue2: #D3FFE0; }
 
-/* the stage */
+/* the stage. Widths in em: 1ch changes with the font, and the page would move once the fonts are there */
 .p-legality h1.t { margin-top: 24px; max-width: 5.13em; }
-.p-legality .lede { margin-top: 18px; max-width: 26ch; }
+.p-legality .lede { margin-top: 18px; max-width: 17.334em; }
 .p-legality .lsum { margin-top: 26px; display: grid; gap: 9px; width: max-content; font: 500 16px/1.2 var(--sans); }
 .p-legality .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 .p-legality [data-hot] .live { cursor: pointer; }

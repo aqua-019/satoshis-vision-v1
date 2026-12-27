@@ -3,9 +3,9 @@
 @layer page {
 .p-attacks { --hue: #FFD06A; --hue2: #FFF0CC; --open: #FF6B5C; }
 
-/* the stage */
+/* the stage. Widths in em: 1ch changes with the font, and the page would move once the fonts are there */
 .p-attacks h1.t { margin-top: 24px; max-width: 4.56em; }
-.p-attacks .lede { margin-top: 18px; max-width: 25ch; }
+.p-attacks .lede { margin-top: 18px; max-width: 16.667em; }
 .p-attacks .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 
 /* the card of the crack that is in front */
