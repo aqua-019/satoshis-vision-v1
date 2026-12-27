@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-76
 branch: claude/busy-dirac-i8zz26
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Metronome, Thermostat and Lighthouse stand as approved: a beat that the blocks do not keep, two needles that find each other again, and one light for all miners with yours beside it."
@@ -131,7 +131,7 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-p-sim` is green for `metronome`, `thermostat` and `lighthouse`, at 390 and 1,440 px, with motion and without.
+- [x] `verify-p-sim` is green for `metronome`, `thermostat` and `lighthouse`, at 390 and 1,440 px, with motion and without.
 - [x] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
 - [x] The Thermostat's difficulty agrees with Monero's `next_difficulty` for twenty rows of times and work, some of them out of order, to the last digit.
 - [x] Over 60 runs the three waits of section 2 come out, within a tenth.
@@ -140,11 +140,11 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/sim?p=metronome`, `/learn/sim?p=thermostat` and `/learn/sim?p=lighthouse`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] The `verify` skill was run on `/learn/sim?p=metronome`, `/learn/sim?p=thermostat` and `/learn/sim?p=lighthouse`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -163,29 +163,32 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. Built, tested and reviewed. It waits for -68 in `v7`; the merge, section 6 on the merged tree and the draft follow.
+STATUS: done
 MODEL: the lead for the sums, the pages, the pictures and the checks; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned, `xhigh`. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow after the merge.
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Two boxes need a word:
+- **Box 10, nothing outside YOURS,** is measured against the branch of -68, see DECISIONS. The result stands under SCOPE SWEEP.
+- **Box 11, the commands of section 6.** Each ran once, from the first to the last, on `7e9880a`, the tree with `v7`, -68 and `main` in it, and each exits 0. The browser gates ran in CI's Chromium 148 with CI's fonts, one after the other: `verify-p-sim` 78 lines, `verify-stage` 121, `verify-hydrate` 42, `verify-origins` 19, `verify-contrast` 150, `verify-mobile` 80, and `verify-sims`. Three lines were skipped: two because `src/v7/sim` stands at this address now and `verify-p-sim` asks in their place, and one of `verify-mobile` as always. What came after that commit is two handoffs, that of -68 and this one. On the same `app/` and `api/`, only without #286, the seven shards of CI had been green as well.
 REVIEW: two rounds, both by seats in a fresh context that did not build it. One re-judgment home for the rules, the numbers and the list of D: `director-quality`. For the look and the use: `design-reviewer`.
 - **Round 1, `design-reviewer`: APPROVE.** Every section and state beside the mockup, still and moving, in Classic, and a look each at Indigo and Phosphor. 3 Low, 5 smaller.
 - **Round 1, `director-quality`: FAIL, 4 Medium, 10 Low.** What it worked out anew held: it compiled Monero's `next_difficulty` and gave it my twenty rows and 600 of its own, counted 400 days of the Metronome and asked 30,199 pairs of hashrate and slider. Three of the four Medium were claims that no line of a check held: the speeds of the two processors, "read out once" in the Thermostat, and that an answer of the feed is today's for a day only. The fourth was a row in the list of D that said something wrong of Monero over Tor.
 - All four are reproduced and repaired. So is one of the smaller ones, because a box of section 5 says "read out once": in the Metronome a press was read out twice where a block came in the same moment.
-- **Round 2, `design-reviewer`: APPROVE,** nothing new. It let a block come in the very moment of a press: with the old code 12 of 13 presses were read out twice, now none of 13. It saw the Thermostat's dock on a phone and the three pages in the newest frame of -68.
+- **Round 2, `design-reviewer`: APPROVE,** nothing new. It let a block come in the very moment of a press: with the old code 12 of 13 presses were read out twice, now none of 13. It saw the Thermostat's dock on a phone and the three pages in the frame of -68 as it stood then.
 - **Round 2, `director-quality`: APPROVE,** nothing of Medium or higher, 5 Low. The four Medium are closed, each check seen to fail on faults of its own with other values than mine. The noise in the Lighthouse's own folder is the same in 1,002,084 points and in all 3,744,444 numbers of the scene. It also said why the gate of that day could turn red by chance on my branch alone: it read the headline in the moment between the static page and React's. -68 has repaired that.
+- **After round 2 two things changed, and no reviewer has seen them.** The two words over the grains in the Thermostat stand on a dark ground and have no dark edge any more: `verify-contrast` looks at the ground without the words, an edge counts as a word there, and so it was red with 1.00 to 1. And three own checks wait up to a minute for a drawing and not five seconds, because one of them was red once by chance. Each of the three turned red again on its planted fault.
 - None was dismissed. One could not be reproduced: a tap at 390 px that ran out of time once, while two browsers worked beside it.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 22 (0 High, 4 Medium, 13 Low, 5 smaller) · round 2: 5 (0, 0, 5) · no fingerprint twice
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch then. The merge of `v7` with -68 in it is to follow.*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch then. Merged in on 27 Dec 2026, each with `--no-ff` and without a clash: `v7` at `430d9ee` (with -54, #288), `main` at `a451c2d` (#286) and the branch of -68 up to its last state, `445b544` (#292). The stills were taken again on that tree and are the same to the byte.*
 
-**Size of each script, scene and still, in bytes,** measured on a trial merge with -68 at `18074d3`. They are taken again after the real one.
+**Size of each script, scene and still, in bytes**
 
 | | First load, gzip | Its scripts | Its style sheet, gzip | Scene, gzip | Stills, wide and tall |
 |---|---|---|---|---|---|
-| Metronome | 106,633 of 110,000 | 7,098 of 7,850 | 0 | 2,359 of 5,500 | 83,286 and 39,832 |
-| Thermostat | 107,171 | 8,839 of 9,780 | 137 of 151 | 2,664 | 89,926 and 42,988 |
-| Lighthouse | 106,950 | 7,890 of 8,680 | 0 | 2,727 | 85,928 and 39,804 |
+| Metronome | 106,629 of 110,000 | 7,098 of 7,850 | 0 | 2,366 of 5,500 | 83,286 and 39,832 |
+| Thermostat | 107,180 | 8,844 of 9,780 | 137 of 151 | 2,666 | 89,926 and 42,988 |
+| Lighthouse | 106,945 | 7,890 of 8,680 | 0 | 2,732 | 85,928 and 39,804 |
 
 The gate adds 100 bytes to the first limit for each folder in `sim/` and each page in `src/v7`, so it prints 110,700.
 
@@ -194,7 +197,7 @@ The gate adds 100 bytes to the first limit for each folder in `sim/` and each pa
 | | What is compared | The numbers |
 |---|---|---|
 | All three | the picture: how much of its light is at the same place | 100.0 of 100 each. 9.1, 18.4 and 7.9 of 100 points are lit |
-| | the still, against the picture | 92.2, 91.9 and 92.7 of 100 |
+| | the still, against the picture | 92.8, 92.3 and 93.6 of 100 |
 | | the title, the chip, the parts and controls by name, and how many labels, drawings and sources | 3 parts each · 3, 5 and 1 controls · 2 labels each · 2, 1 and 2 drawings · 1, 1 and 0 sources |
 | Metronome | four days of 720 gaps, each gap | the longest 15:57, 18:17, 13:50, 14:06 |
 | | the card and the three figures of each day | 249, 283, 290 and 273 under a minute (35, 39, 40, 38 of 100) · 16, 14, 12 and 15 of 100 over four · 6, 9, 5 and 13 over ten |
@@ -300,10 +303,10 @@ The numbers of section 2 that no mockup has are asked of the rule: over a hundre
 - The words at the needles make way for one another. In the mockup they lie on one another when the needles meet.
 - "…so his coming and going hardly moves it", for "so he hardly moves it": he does the work, and it is his coming and going that the rule hardly sees.
 - The drawing has every block. The mockup leaves out every second one above 1,500.
-- "15 minutes or more" at the top of the grains, because longer ones stand there, too. The words over the grains have a dark edge.
+- "15 minutes or more" at the top of the grains, because longer ones stand there, too. The words over the grains have a dark ground.
 - A second source, the rule itself.
 - On a phone the four choices stand two by two. In the mockup their words run out of the buttons there. The frame would let them go on in a second line, but at 360 px each would have a line of its own, and the fourth would lie behind the bar at the foot.
-- Where the picture stands still, the card has "work 50%, asked 74% of the day before" beside the hour. The two needles say it otherwise.
+- Where the picture stands still, the card has "work 50%, asked 80% of the day before" beside hour 16. The two needles say it otherwise.
 
 *Lighthouse*
 - With a silent feed the chip names the day, as the handoff asks. Until the feed answers, three seconds at most, there is an em-dash.
@@ -360,28 +363,40 @@ The numbers of section 2 that no mockup has are asked of the rule: over a hundre
 - `verify-chart-legibility` never named one of them.
 - No line of a shared gate turned red, and none was changed.
 
-**The `verify` skill,** on the built site, at 1,760, 1,440 and 390 px (there by touch), with the feed answering 6.77 GH/s
+**The `verify` skill,** on the tree with everything merged in
 
-To follow after the merge.
+The built site, served with `serve-dist`, in Chromium 148 with CI's fonts, 27 Dec 2026, at 390 px by touch. The feed answers 6.77 GH/s. Each page was reached once through the palette and otherwise by its address, and none ran out to the side.
 
-DECISIONS: none by Aqua in this session.
+- `?p=metronome`, 1,760, 1,440 and 390 px, Classic: the card counts on with each block. `Let a day go by`: "720 blocks, and the longest wait was 18:17. 283 of them came within a minute." It stays while the next blocks come. `Fast` changes the pace and says so to a screen reader. `Slow` was on already.
+- `?p=thermostat`, the same widths: each of the four choices begins a run of its own from the start, with its own card: 4 minutes, 1 minute, 12 seconds, and the large miner who comes and goes. `From the start` begins the same run anew.
+- `?p=lighthouse`, the same widths: at 10 kH/s every 2.6 years and 1 guess in 677,000. The slider at its end: every 23 hours, 1 in 677, "it can take three times as long". At its beginning: every 257 years, 1 in 67,700,000.
+- Indigo and Phosphor, 1,440 px, each page once: the ground of the page changes, the picture and the card stay readable.
+- Broken on purpose, 1,440 px: with the script of the picture blocked, the still stands there with the chip "Still picture", and every control goes on working in words. The Metronome has `Next block` then, the Thermostat the slider `Hour`. A window that shrinks to 390 px while the page loads and grows again: the picture fills its place again.
+- With the real answer of the branch's preview, 27 Dec 2026, 03:44 UTC, 6.64 GH/s: at 10 kH/s every 2.5 years and 1 guess in 664,000, at the two ends every 22 hours and every 252 years, and the chip says "with today's hashrate".
+- Console: nothing but the one error of the blocked script.
+- UNVERIFIED: the page on the preview itself with a script running, because this session's network does not reach it. Its answer was read through the Vercel connector and given to the built page here.
+
+DECISIONS:
+- **27 Dec 2026, from L2: the draft does not wait for -68 to be in `v7`.** The branch takes `v7` with -54 in it and then the branch of -68, section 6 runs on that tree, and the draft goes into `v7`. Limits: its text begins by saying that it contains the commits of -68 and is merged after it · the box about files outside YOURS is measured against the branch of -68 and not against `v7` · the files of -68 stay as they are, and what would have to change in them stands in NOTES. Nothing had to.
 LEDGER-LINE: none.
 INFERRED:
 - **What the reader does where the picture stands still.** The handoff asks that every state can be reached, and the mockup has no picture that stands. The Metronome has "Next block" in the place of "Slow" and "Fast", the Thermostat a slider "Hour" for each run, and the card of the Lighthouse says which light the picture shows.
 - **"Back at two (within a twentieth)"** is read as: what is asked for is within a twentieth of what the miners do, on the mean of sixty runs. Then a block takes two minutes, within a twentieth.
 - **How long the Lighthouse waits for the feed:** three seconds with an em-dash, then the reading of 26 Dec 2026 with its day. When an answer comes after all, today's hashrate takes its place. An answer older than a day counts as none.
 - **"About" stands before each of the five words beside the slider,** also where the mockup has none.
-SCOPE SWEEP: the three folders and this handoff. Nothing in the frame, in `src/stage`, in a stylesheet of the site, in a shared gate, in `api/` or in the old simulators.
+SCOPE SWEEP: the three folders and this handoff. Nothing in the frame, in `src/stage`, in a stylesheet of the site, in a shared gate, in `api/` or in the old simulators. Measured with `git diff --name-only origin/claude/nifty-lovelace-nf76y2...HEAD`, with that branch at `445b544`: 29 files, the 28 of the three folders and this handoff. Against `v7` the files of -68 stand there too, and the five of #286, which came with `main`: `api/nodes.js` with its test, the handoff of -80, `LOG.md`, and `siteVersion.ts` with `SITE_PR` as `main` has it.
 DISCLOSED:
 - **Two environment values too many were printed.** Early in the session I ran `printenv` for two more names, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`. The handoff allows `CLAUDE_EFFORT` alone. What came out were two paths of the installed browser. No token was among them, and they went nowhere.
 - **One of my checks could not fail at first:** the line about the large miner looked at his twelve hours and not at the hours of the run. It was repaired and then turned red. The table above says so.
-- **`noise3` of `src/stage/geo.ts` stands a second time, in the scene of the Lighthouse.** Number for number the same: all 268,404 points are. From the shared file every simulator would load it before its words, and Time tide would be 45 bytes over its limit, which belongs to -68. See NOTES.
-- **The branch was pushed as a backup, without a pull request,** before -68 was in `v7`.
-PR: to follow
+- **`noise3` of `src/stage/geo.ts` stands a second time, in the scene of the Lighthouse.** Number for number the same: all 268,404 points are. From the shared file every simulator would load it before its words, and Time tide would be some 45 bytes over its limit, which belongs to -68. See NOTES.
+- **The branch was pushed as a backup, without a pull request,** several times before the draft.
+- **`main` was merged as well,** because section 4 asks for it where it has moved. The branch of -68 holds it now as well.
+PR: the draft follows this commit
 LOG-LINE:
-- XMRIRISH-20261226-76 · done · v7 — Metronome, Thermostat and Lighthouse stand in the frame of -68 at `/learn/sim?p=`, their pictures the mockup's: the gaps between blocks come by luck, 720 for each day, and every figure is counted from them; what is asked of the miners is worked out as Monero's `next_difficulty` does it, to the last digit, and four things that miners do run on it; the time in which a computer finds a block comes from the hashrate that the site has, and where no answer comes from the reading of 26 Dec 2026, which is named; every state can be reached where the picture stands still; 32 checks of their own in three folders, no new gate, no new dependency, nothing changed outside them · PR to follow
+- XMRIRISH-20261226-76 · done · v7 — Metronome, Thermostat and Lighthouse stand in the frame of -68 at `/learn/sim?p=`, their pictures the mockup's: the gaps between blocks come by luck, 720 for each day, and every figure is counted from them; what is asked of the miners is worked out as Monero's `next_difficulty` does it, to the last digit, and four things that miners do run on it; the time in which a computer finds a block comes from the hashrate that the site has, and where no answer comes from the reading of 26 Dec 2026, which is named; every state can be reached where the picture stands still; 32 checks of their own in three folders, no new gate, no new dependency, nothing changed outside them · PR follows
 NOTES, for L2:
-- **Time tide's first load is nearly used up:** 106,996 of 107,200 bytes with these three beside it. `noise3` alone would bring 250 more. Four of the simulators to come use it in the mockup: `viewtags`, `bloodhound`, `carrot`, `hearth`. The first of them that takes it from `src/stage/geo.ts` turns the line of `sim/decoy` red. A small file of its own beside `gx.ts` would spare all of them a copy, and then mine can go.
+- **The frame here is that of -68 at `445b544`.** Should its review change the frame or `verify-p-sim` once more, these three have to be asked again. No file of -68 had to change for them.
+- **Time tide's first load is nearly used up:** 106,989 of 107,200 bytes with these three beside it. `noise3` in `src/stage/geo.ts` would bring 250 more, and four of the simulators to come use it in the mockup: `viewtags`, `bloodhound`, `carrot`, `hearth`. With the four folders of today that is some 45 bytes too many. With a fifth it stands at 107,266 of 107,300, tried in a copy. A small file of its own beside `gx.ts` would keep it out of every first load and spare each of them a copy, and then mine can go.
 - **`/live/network` says "adj every 720" below the difficulty** (`app/src/pages/NetworkPage.tsx:543`). It is worked out anew for each block. 720 is how far the rule looks back. Not mine, not touched.
 - **No page says in words that the difficulty is worked out for each block.** The old Metronome said so. The Thermostat shows it.
 - **On a phone the frame shows no words on the picture,** so the network's hashrate stands nowhere in the Lighthouse there, only on `/live/network`. It is a matter for 7.1.
@@ -403,7 +418,7 @@ NOTES, for L2:
   13. Thermostat, 1,024 px wide, where the picture stands still: the dock lies over the lower edge of the card. No word is hidden.
   14. `metronome/check.mjs`, the line about a press in the moment of a block: where two blocks beside each other show the same time, it could take one for the other. That is so at blocks 150 and 200, which it does not reach.
   15. No line of a check holds: the rocks of the Lighthouse (another seed for their rough edges stays green), the marks and names of the axes in the drawings, more than 735 rows in the comparison with `next_difficulty`, the 50 ms, and that a source's link leads to the right page.
-- **The 50 ms,** measured by hand on a processor six times slower: to follow.
+- **The 50 ms,** measured by hand on a processor six times slower, at 1,440 and 390 px, while the page opens, at the drawings and with each control: the longest unbroken piece of work is 47 ms in the Metronome (the first step of its picture), 46 in the Thermostat (its first card, with the run worked out) and 24 in the Lighthouse. After a press it is 19 at most. The browser itself needs 60 to 110 ms for each picture at that pace, because there is no graphics card here. In Time tide it is the same.
 - **Without JavaScript every `?p=` shows Time tide,** as the notes of -68 say. So nobody can see these three without a script, and neither could the reviews.
 - **Seen in the frame, not mine:** on a phone `axis()` leaves out the last word of an axis ("longer") where it has no room, so the last column has no name · the links of the sources are 16 px high · the bar of a silent feed covers a part of "all miners" at 1,440 by 900.
 
