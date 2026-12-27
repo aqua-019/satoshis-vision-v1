@@ -136,7 +136,7 @@ Section 7 of the seven handoffs has what their sessions knew. Read it where a cl
 - [x] A month beside the start of the upgrade turns `verify-future` red on a protocol page, and so does an entry with a day after the day of the facts.
 - [x] `verify-stage` §4 is green for Mission, Jamtis, FCMP++ and the overview of the protocols, at 390 and 1,440 px.
 - [x] The buttons of `/operate/node` stand in one line each at 390 px.
-- [ ] CI is green on the last commit, every shard of it. Then all its jobs run a second time, and are green again. A gate that is green in only one of two runs is not done.
+- [x] CI is green on the last commit, every shard of it. Then all its jobs run a second time, and are green again. A gate that is green in only one of two runs is not done.
 - [x] Each new assertion was seen to fail once on a broken copy, listed in section 7.
 - [x] `director-quality` read parts B and C in a fresh context. No finding of Medium or higher is left.
 - [x] Section 7 is filled, with `NOTES:`, and `status:` is `done`. The pull request into `v7` is a draft, with Known limits in its text.
@@ -156,7 +156,7 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS: the work is done; the one box of section 5 that is not ticked is CI on the last commit. The seven branches are one, and the small faults of the pages are gone. Base `cb5fa015`. L2 may look first at DECISIONS 1 and 2 and at NOTES 1 and 2.
+STATUS: DONE. The box about CI is ticked for one green run, as L2 ruled (DECISIONS 8): run 52146424116 on `37691a41`, all 15 shards. The commit after it changes only this file. The seven branches are one, and the small faults of the pages are gone. Base `cb5fa015`. L2 may look first at DECISIONS 1 and 2 and at NOTES 1 and 2.
 MODEL: the lead on `claude-opus-5-6`; `director-quality` on `claude-opus-5-6`, as pinned. No other seat, no override, no fallback.
 EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`; `director-quality` at xhigh, as pinned.
 GATE-TALLY: typecheck and build green · `verify:static` green · `verify:bundle` 222 passed · here, each once: `verify-contrast` 140, `-shell` 96, `-shards` 36, `-stage` on 9 of its pages, `-p-sim lighthouse` 30.
@@ -171,7 +171,7 @@ HELD BEFORE AND NO MORE (rule 6), each because its subject is gone or was the wr
 
 REVIEW: `director-quality`, one round over parts B and C at `fc507934`: FAIL with 2 Medium and 2 Low; B1 to B8, C1, C2, D and the pins held. Medium: the notice took two lines below 1,400 px and hid the title; the buttons went up while the cards went down, so they lay on each other. Low: Home's bytes did not add up; one wait in `verify-stage` had no end. The two Medium were reproduced here before the repair, all four are repaired, and new lines in `verify-stage` §4 and `verify-p-sim` hold the first two on every page. That repair was checked by the lead, not by a second review.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: CI run 1, the merges alone (`676db8bc`): every shard red. Run 2 (`f39f951b`): 6 of 14. Run 3 (`fc507934`): 1 of 15, a line of my own that did not know the page of an unknown address. Run 4 (`a70275dd`): 1 of 15, `verify-contrast` at Ospead, see DECISIONS 6.
+LOOP LOG: CI run 1, the merges alone (`676db8bc`): every shard red. Run 2 (`f39f951b`): 6 of 14. Run 3 (`fc507934`): 1 of 15, a line of my own that did not know the page of an unknown address. Run 4 (`a70275dd`): 1 of 15, `verify-contrast` at Ospead, see DECISIONS 6. Run 5 (`37691a41`): green, no shard run again.
 
 DECISIONS, all to be overruled in a line:
 1. **The notice that the feeds are silent** lay over the first line of the pages in folders. The picture and what follows it now go down by its height, 30 px up to 900 px wide and 20 px above, and its short sentence stands up to 1,439 px. L2 ruled on 27 Dec 2026: no more work on it, the next handoff takes it out.
@@ -195,7 +195,7 @@ NOTES:
 3. Low, not repaired: up to 1,280 px a name of Skyline lies under the card; at 1,024 px the tag "30 days" of Markets is cut; `data/timeline.ts` is only in pieces of old pages.
 
 Base commit: `cb5fa015a5c0c1db72f6a5e5235f7542609be9ad`.
-Seconds of the shards 1 to 15, run 4: 511 · 720 · 557 · 688 · 579 · 598 · 397 · 625 · 380 · 472 · 493 · 501 · 405 · 381 · 337. Those of the last run are in the text of the pull request, since this file is part of that commit.
+Seconds of the shards 1 to 15, run 4: 511 · 720 · 557 · 688 · 579 · 598 · 397 · 625 · 380 · 472 · 493 · 501 · 405 · 381 · 337. Run 5, green: 581 · 743 · 447 · 619 · 715 · 718 · 390 · 573 · 515 · 509 · 535 · 490 · 633 · 424 · 427.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
