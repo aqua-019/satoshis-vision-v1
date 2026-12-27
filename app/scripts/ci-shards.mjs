@@ -15,10 +15,9 @@
  *   - Five of the longest gates, one for each shard, are never together: `mm`,
  *     `mm-insp`, `cls`, `hydrate`, `vitals`.
  *
- * The seconds below are of the gates alone, without the ~60 s of setup. They are
- * those of run 52127765948, the first with all pages of V7 in it, and for verify-nav and
- * verify-allreal-dom, which have waited for less since then, about what they took before.
- * There are five of these shards, and each takes about nine minutes. One of the pages may take 460 s.
+ * The seconds below are of the gates alone, without the ~60 s of setup, in run
+ * 52136137619, with all pages of V7. One gate takes up to half as long again on one
+ * runner as on another. A shard of the pages may take 460 s, by what its gates say.
  *
  * The gates of the pages in folders (app/src/v7/<id>), and the Tree's, are in no list: any file app/verify-p-<name>.mjs
  * runs in one more shard after these five, and in two or more when it takes longer than a shard may.
@@ -35,7 +34,7 @@ export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
 
 export const CI_SHARDS = Object.freeze([
-  // Shard 1 · ~495 s, and ~10 s of verify:static · verify-mm 164, verify-mobile 163
+  // Shard 1 · ~460 s, and ~10 s of verify:static · verify-mm 159, verify-mobile 149
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
@@ -50,7 +49,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~506 s · verify-contrast 147, verify-tor 91, verify-boot-picture 85, verify-mm-insp 84, verify-mm-list 82
+  // Shard 2 · ~495 s · verify-contrast 146, verify-tor 90, verify-mm-insp 88, verify-mm-list 83, verify-boot-picture 73
   Object.freeze([
     'node verify-tor.mjs',
     'node verify-mm-list.mjs',
@@ -60,7 +59,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-boot-picture.mjs',
   ]),
 
-  // Shard 3 · ~520 s · verify-cls 154, verify-nav ~150
+  // Shard 3 · ~405 s · verify-cls 150, verify-nav 109
   Object.freeze([
     'node verify-nav.mjs',
     'node verify-shell.mjs',
@@ -77,7 +76,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-cls.mjs',
   ]),
 
-  // Shard 4 · ~533 s · verify-hydrate 171, verify-mm-cells 111
+  // Shard 4 · ~490 s · verify-hydrate 170, verify-mm-cells 114
   Object.freeze([
     'node verify-hydrate.mjs',
     'node verify-origins.mjs',
@@ -91,7 +90,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-thesis.mjs',
   ]),
 
-  // Shard 5 · ~519 s · verify-vitals 197, verify-legality 107; uploads .perf/
+  // Shard 5 · ~510 s · verify-vitals 196, verify-legality 108; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-landing.mjs',

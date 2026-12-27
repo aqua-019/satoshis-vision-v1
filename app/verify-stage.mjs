@@ -151,9 +151,10 @@ const rests = async (p, of = null) => {
   return { ok: now[0] === from[0] && now[1] === from[1] && !now[3] && !now[4].length, drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3], left: now[4] };
 };
 
-/** In the page, without the notice: the cards of the stage that begin under the header's second row, even where its words leave them free. */
+/** In the page, without the notice: the cards of the stage that begin under the header's second row, even where its words leave them free. The page of an unknown address belongs to no section, so it has no such row. */
 const tucked = () => {
-  const notice = document.querySelector('.degraded-banner'), was = notice?.className, row = document.querySelector('.n-row').getBoundingClientRect();
+  const notice = document.querySelector('.degraded-banner'), was = notice?.className, row = document.querySelector('.n-row')?.getBoundingClientRect();
+  if (!row) return document.querySelector('[data-v7-page="gap"]') ? [] : ['there is no second row'];
   if (notice) { notice.className = ''; notice.style.display = 'none'; }
   const out = [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
   if (notice) { notice.className = was; notice.style.display = ''; }

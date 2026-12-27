@@ -722,8 +722,9 @@ section('§5 · the lane — from the pool to ten confirmations',
     await answers(page, w, 2);
     same([out, w.asked], [[1, 2, 3, 4, 5].map((n) => `${n} ${LAST}`), []], 'no pool list for 150 s, and then a block: the five tracked ones are last seen pending, and nobody is asked about them');
     Object.assign(w, { queue: 'ok', rows: QROWS.filter((r) => r.n !== 1), known: { [`tx/${id(1)}`]: txIn(id(1), H + 1) } });
+    // after so many bad answers the page asks again only after up to 12.5 s
     const words = `in ${fI(H + 1)} · 1 of 10 · ~18 min to go`;
-    await laneSays(page, 1, words);
+    await told(page, '[data-mm-tracked="1"] [data-mm-k="state"]', words, 20_000);
     await answers(page, w, 1);
     same([(await lane(page)).slice(0, 2), w.asked], [[`1 ${words}`, '2 pending · seat 1 · block +1'], [`tx/${id(1)}`]], 'the list is back without one of them: that one is asked about, once, and no other');
     same([no, await page.$(row(102)) !== null, await text(page, '[data-mm-refused]')], [full, true, null], 'what a row was told goes with the list, and is not there when it comes back');

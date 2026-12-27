@@ -15,7 +15,7 @@
 // `What changed lately` is in verify-releases-dom.mjs.
 //
 // Run: npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-p-sources.mjs
-// ci-seconds: 86
+// ci-seconds: 105
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';

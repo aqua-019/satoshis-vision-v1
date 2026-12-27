@@ -19,7 +19,7 @@
 // tags as they are written. A picture is looked at by its size, not by what is on it.
 //
 // Run against serve-dist: npm run build && npm run wait-preview && node verify-p-heads.mjs
-// ci-seconds: 57
+// ci-seconds: 65
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
