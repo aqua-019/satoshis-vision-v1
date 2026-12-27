@@ -131,7 +131,7 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
       root.classList.remove(RUNNING_CLASS);
       delete el.dataset.coldboot;
       for (const part of [...underBoot(el), el]) part.style.opacity = "";
-      setStage({ boots: false });
+      setStage({ boots: false, made: true });
     };
     const over = (byItself: boolean) => {
       if (!boot.current) return;
@@ -168,7 +168,7 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
       canvas?.remove();
       dropCanvas();
       delete page.dataset.stage;
-      setStage({ drawn: false });
+      setStage({ made: true, drawn: false });
     };
     const lost = (why: unknown) => {
       if (left) return;
@@ -188,6 +188,7 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
         newest.current,
         { boots: boot.current !== null, still: readReducedMotion() },
         {
+          makes: (on) => setStage({ made: !on }),
           begins: () => {
             boot.current?.began();
             return boot.current !== null && show();

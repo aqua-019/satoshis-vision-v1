@@ -108,6 +108,20 @@ const API_FIXTURES = {
     })),
     count: 12,
     bytes: 21_300,
+    // The same twelve as the site's own server sends them. Without its list an answer counts as a miss.
+    pool_list: 'ok',
+    tx_count: 12,
+    bytes_total: 21_300,
+    recent_txs: Array.from({ length: 12 }, (_, i) => ({
+      txid: HEX((i % 10).toString(16)),
+      blob_size: 1_500 + i * 50,
+      fee: 30_000_000 + i,
+      fee_rate: 20_000 + i * 100,
+      receive_time: 1_796_990_300 - i * 10,
+      ring_size: 16,
+      input_count: 2,
+      output_count: 2,
+    })),
   },
   fees: { fees: [20_000, 80_000, 320_000, 4_000_000] },
   nodes: {

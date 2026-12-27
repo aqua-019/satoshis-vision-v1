@@ -26,10 +26,11 @@ const watch = (held) => {
     addEventListener('keydown', () => delete window.__XMR_STAGE_HOLD__, true);
   }
   if (held === 'making') {
+    // a card that is not done with its programs, and says so, whatever the browser itself can tell of that
     window.__held = true;
-    const ask = WebGL2RenderingContext.prototype.getProgramParameter;
-    const COMPLETION_STATUS_KHR = 0x91b1;
-    WebGL2RenderingContext.prototype.getProgramParameter = function (of, what) { return what === COMPLETION_STATUS_KHR && window.__held ? false : ask.call(this, of, what); };
+    const COMPLETION_STATUS_KHR = 0x91b1, card = WebGL2RenderingContext.prototype, { getExtension, getProgramParameter } = card;
+    card.getExtension = function (name) { return name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR } : getExtension.call(this, name); };
+    card.getProgramParameter = function (of, what) { return what === COMPLETION_STATUS_KHR ? !window.__held : getProgramParameter.call(this, of, what); };
   }
   const seen = (window.__seen = { dimmed: false, least: 1, input: null, stood: null, canvases: new Set() });
   const shows = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o; };
@@ -207,8 +208,10 @@ const ways = part('ways', '2 · each way out, within 100 ms, and nothing moves a
   ])
     await judge(name, when, async () => {
       const page = await visit({ init: { fn: watch, arg: held } });
-      await page.waitForFunction((held) => (held === 'making' ? window.__XMR_STAGE__?.phase === held : window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.95), held, { timeout: 20_000 });
-      await answered(page);
+      const there = (held) => (held === 'making' ? window.__XMR_STAGE__?.phase === held : window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.95);
+      await page.waitForFunction(there, held, { timeout: 20_000 });
+      await (held === 'making' ? loaded(page) : answered(page)); // while the storm is made the figures do not show yet
+      if (!(await page.evaluate(there, held))) ok(false, `the boot is held ${when}`, JSON.stringify((await seen(page)).stage));
       return [page, () => page.evaluate(() => { window.__held = false; })];
     });
 });
@@ -311,8 +314,29 @@ const leave = part('leave', '6 · one context, and it is given back', async (ok)
   await page.close();
 });
 
+const held = part('held', '7 · the page holds still while the storm is made', async (ok) => {
+  const w = world(), page = await open(browser, w, { path: '/about/terms', init: { fn: watch, arg: 'making' }, boot: true });
+  let go = null;
+  const making = new Promise((yes) => (go = yes));
+  await page.route('**/api/**', async (route) => { await making; await route.fallback(); });
+  await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
+  await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'making', null, { timeout: 20_000 });
+  w.asked.length = 0;
+  go();
+  await loaded(page);
+  await frames(page, 10);
+  const during = await page.evaluate(() => ({ height: document.querySelector('[data-hm="height"]').textContent, phase: window.__XMR_STAGE__.phase }));
+  ok(w.asked.includes('/api/xmr/network') && during.phase === 'making' && !/\d/.test(during.height), 'what the feeds bring meanwhile does not show yet', JSON.stringify({ ...during, answered: w.asked }));
+  await page.evaluate(() => { window.__held = false; });
+  await answered(page).catch(() => {});
+  const then = await page.evaluate(() => ({ height: document.querySelector('[data-hm="height"]').textContent, phase: window.__XMR_STAGE__.phase }));
+  ok(then.phase === 'boot' && /\d/.test(then.height), 'it shows once the storm is made, while the boot runs', JSON.stringify(then));
+  ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
+  await page.close();
+});
+
 // The boot lasts seven and a half seconds whatever else goes on, and the others can be looked at meanwhile. The ways out are timed, so they are alone.
-await inParts(R, [quiet, session, rest, late, leave]);
+await inParts(R, [quiet, session, rest, late, leave, held]);
 await inParts(R, [ways]);
 await browser.close();
 process.exit(R.finish());

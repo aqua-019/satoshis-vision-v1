@@ -12,7 +12,7 @@ import { PageShell } from "@/layout/PageShell";
 import { useIsoLayoutEffect, useNear } from "./bits";
 import type { Live } from "./boot/engine";
 import { Stage } from "./boot/Stage";
-import { useStage } from "./boot/state";
+import { useCalm, useStage } from "./boot/state";
 import { censusOf, nodesOf } from "./census";
 import { Console } from "./Console";
 import type { DoorFacts } from "./door-facts";
@@ -57,12 +57,11 @@ function useNamedPlace(): void {
 
 export function LandingPage() {
   useNamedPlace();
-  // An answer waits for a free moment and redraws only what shows it. Otherwise it would hold up the page while the boot is made.
-  const data = React.useDeferredValue(useMoneroLive());
+  const data = useCalm(useMoneroLive());
   const f = React.useMemo(() => figuresOf(data), [data]);
   const nodes = useNodePopulation();
-  const answer = React.useDeferredValue(nodes.data);
-  const phase = React.useDeferredValue(nodes.status);
+  const answer = useCalm(nodes.data);
+  const phase = useCalm(nodes.status);
   const census = React.useMemo(() => censusOf(answer, phase), [answer, phase]);
   const orb = React.useRef<HTMLDivElement>(null);
   const glow = React.useRef<HTMLSpanElement>(null);

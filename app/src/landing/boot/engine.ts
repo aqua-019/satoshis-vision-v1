@@ -47,6 +47,8 @@ export interface Stage {
   readonly glow: HTMLElement;
 }
 export interface Told {
+  /** The storm is being made, or no longer. */
+  readonly makes: (on: boolean) => void;
   /** The boot could begin. True if it shall, and then the canvas is on the screen; false if it was ended before, or has kept the page waiting. */
   readonly begins: () => boolean;
   /** The boot has come to its end by itself. */
@@ -713,6 +715,9 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     while (!over && !is()) await new Promise((again) => setTimeout(again, 4));
   };
   const task = () => new Promise<void>((next) => setTimeout(next));
+  /** Lets the page show what it has, if somebody sees it. */
+  const shown = () =>
+    Promise.race([new Promise<void>((next) => requestAnimationFrame(() => setTimeout(next))), new Promise<void>((next) => setTimeout(next, 200))]);
   /** Waits until the page is in front of somebody. */
   const looked = () =>
     new Promise<void>((yes) => {
@@ -766,6 +771,10 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     report.gap = gap = clamp(cost * 1.8, 1 / 62, 0.15);
   }
   async function begin(): Promise<void> {
+    if (storm) {
+      told.makes(true);
+      await shown();
+    }
     const from = performance.now();
     // one thing at a time, so that the page answers in between
     for (const program of [...card.own, storm ?? orbProgram]) {
@@ -781,6 +790,8 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
       await task();
       if (card.isReady(orbProgram)) card.use(orbProgram); // a card that does not take it is to find that out before the boot begins
       report.made = [from, performance.now()];
+      await task();
+      told.makes(false);
       await looked();
       if (over) return;
       ready = true;
