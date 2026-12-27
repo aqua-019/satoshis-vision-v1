@@ -80,4 +80,8 @@
   .p-overview .grains:empty { --k: calc(100% * (mod(var(--n) - 1, 40) + 1) / 40); background-position: 0 0; background-size: 2.5% var(--s); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), var(--k) calc(100% - var(--s)), var(--k) 100%, 0 100%); }
   .p-overview .from { position: static; grid-column: 2 / 4; }
 }
+@media (max-width: 720px) {
+  /* the bar at the foot covers the last 60 px: what the Tab key reaches stops above it */
+  .p-overview :is(a, button, [tabindex]) { scroll-margin-bottom: 68px; }
+}
 }

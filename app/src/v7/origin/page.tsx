@@ -25,7 +25,7 @@ const tell = (m: number) => `${SHOWN[m]}. ${SAY[m]}`;
 const SEVEN: readonly (readonly [handle: string, name?: string])[] = [["tacotime"], ["eizh"], ["smooth"], ["fluffypony", "Riccardo Spagni"], ["othe"], ["davidlatapie", "David Latapie"], ["NoodleDoodle"]];
 
 /** Six days of 1,440 blocks, one a minute, and what happened on two of them. */
-const DAYS: readonly string[] = ["The first block, and one a minute from then on, as thankful_for_today planned it.", "", "", "", "", "BitMonero becomes Monero. The community rejects the founder’s changes, and by the end of the month seven others have taken over."];
+const DAYS: readonly string[] = ["The first block, and one a minute from then on, as thankful_for_today planned it.", "", "", "", "", "BitMonero becomes Monero. By the end of the month the community has rejected the founder’s changes, and seven others have taken over."];
 /** So far into the six days the coin gets its new name. */
 const TURN = 0.86;
 

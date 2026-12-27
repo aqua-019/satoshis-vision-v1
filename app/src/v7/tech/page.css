@@ -108,6 +108,8 @@
   .p-tech .y i { right: auto; left: -16px; }
 }
 @media (max-width: 720px) {
+  /* the bar at the foot covers the last 60 px: what the Tab key reaches stops above it */
+  .p-tech :is(a, button, [tabindex]) { scroll-margin-bottom: 68px; }
   /* the map and its list fit on one screen */
   .p-tech .bytes { aspect-ratio: 64 / 34.2; }
   /* room for the longest answer, so that the map stays where it is */

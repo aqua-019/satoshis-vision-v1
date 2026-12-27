@@ -98,6 +98,18 @@ async function open(w = {}, { width = 1440, height = width < 700 ? 844 : 900, js
 const lines = (page) => page.evaluate(() => [...document.querySelectorAll('.p-tech *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('.read, .mark:has([data-live]), .tail ~ *, .prov, [data-live="height"], [data-live="reward"], [data-live="more"]') && (e.closest('.plot li') || !e.closest('.sr-only')) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
   .map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(' ').replace(/\s+/g, ' ').trim()).filter(Boolean));
 const seg = (page, m) => page.locator('.p-tech .seg button').nth(m);
+/**
+ * How many of these boxes hold a drawing on which something is painted; with a number, whether there are that many.
+ * A canvas that is there and blank is no drawing.
+ */
+const painted = ([boxes, all]) => {
+  const n = [...document.querySelectorAll(boxes)].filter((e) => {
+    const c = e.querySelector('canvas'), d = c?.width && c.height ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : [];
+    for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+    return false;
+  }).length;
+  return all ? n === all : n;
+};
 /** What is told in the place of the buttons without a script. */
 const told = (page) => page.evaluate(() => [...document.querySelectorAll('.p-tech .dock .told')].filter((e) => e.checkVisibility()).map((e) => e.textContent).join());
 /** The pins as they stand in the file: in the open, to whom, how much, who paid. */
@@ -123,6 +135,23 @@ const drawings = (page) => page.evaluate(async () => {
 });
 const APART = { on: 'false,true', off: 0, hang: 4 }, SENT = { on: 'true,false', off: 4, hang: 0, lit: '', veil: 0 };
 const stands = (n) => `${PIN[n]}: these ${bytesIn(PIN[n])} bytes stand out in the picture.`;
+
+/** Walks through the page with the Tab key: how many controls there are, and those that were not reached or whose foot cannot be seen. */
+async function walk(page) {
+  const all = await page.evaluate(() => { window.__all = [...document.querySelectorAll('.p-tech :is(a[href], button, [tabindex="0"])')].filter((e) => e.checkVisibility()); window.__all[0].focus(); return window.__all.length; }), lost = [];
+  for (let i = 0; i < all; i++) {
+    if (i) await page.keyboard.press('Tab');
+    const how = await page.evaluate(async (i) => {
+      const e = window.__all[i], name = (e.textContent.trim() || e.getAttribute('aria-label') || e.tagName).slice(0, 24);
+      if (document.activeElement !== e) return `${name}: not reached`;
+      const seen = () => { const r = [...e.getClientRects()].pop(); return e.contains(document.elementFromPoint((r.left + r.right) / 2, r.bottom - 3)); };
+      for (let n = 0; n < 30 && !seen(); n++) await new Promise(requestAnimationFrame);
+      return seen() ? '' : `${name}: covered`;
+    }, i);
+    if (how) lost.push(how);
+  }
+  return { all, lost };
+}
 
 /** The reader goes on to another page, by a link as any page may have one. What was thrown until then stands in page.errors. */
 async function leave(page) {
@@ -546,14 +575,17 @@ try {
         all.forEach((a, i) => all.slice(i + 1).forEach((b) => { const p = box(a), q = box(b); if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) hit.push(`${a.className || a.tagName} ${a.textContent.slice(0, 12)} on ${b.className || b.tagName} ${b.textContent.slice(0, 12)}`); }));
       }
       const out = [...document.querySelectorAll('.p-tech *')].filter((e) => !e.closest('.live, .leads, .sr-only') && e.checkVisibility() && (box(e).right > wide + 0.5 || box(e).left < -0.5)).map((e) => e.className || e.tagName);
-      // a canvas is as large as its box, however sharp the screen, or its box cuts it off
-      for (const c of document.querySelectorAll('.p-tech canvas')) if (!c.closest('.live') && getComputedStyle(c.parentElement).overflow !== 'hidden' && (Math.abs(box(c).width - box(c.parentElement).width) > 1 || Math.abs(box(c).height - box(c.parentElement).height) > 1)) out.push(`a drawing of ${box(c).width.toFixed()} by ${box(c).height.toFixed()} px in ${c.parentElement.className || 'a box'} of ${box(c.parentElement).width.toFixed()} by ${box(c.parentElement).height.toFixed()}`);
+      // a canvas lies on its box, on all four sides and however sharp the screen
+      for (const c of document.querySelectorAll('.p-tech canvas')) if (!c.closest('.live')) {
+        const p = box(c), q = box(c.parentElement), off = ['left', 'top', 'right', 'bottom'].filter((s) => Math.abs(p[s] - q[s]) > 1);
+        if (off.length) out.push(`the drawing in ${c.parentElement.className || c.parentElement.parentElement.className} is ${off.map((s) => `${(p[s] - q[s]).toFixed()} px off at the ${s}`).join(', ')}`);
+      }
       return { hit, out, high: main.scrollHeight };
     });
     // the drawings are made when they are seen, and none of them may make its box higher
     await page.evaluate(async () => { for (const e of document.querySelectorAll('.p-tech section, .p-tech .five > li')) { e.scrollIntoView(); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); } });
-    await page.waitForFunction(() => document.querySelectorAll('.p-tech :is(.draw, .bytes, .grains) canvas').length === 8, null, { timeout: 8_000 }).catch(() => {});
-    const drawn = await page.locator('.p-tech :is(.draw, .bytes, .grains) canvas').count(), a = await look();
+    await page.waitForFunction(painted, ['.p-tech :is(.draw, .bytes, .grains)', 8], { polling: 100, timeout: 8_000 }).catch(() => {});
+    const drawn = await page.evaluate(painted, ['.p-tech :is(.draw, .bytes, .grains)']), a = await look();
     // whatever a byte says, the map stays where it is
     const jumps = await page.evaluate(async (runs) => {
       const m = document.querySelector('.p-tech .bytes'), y = () => Math.round(m.getBoundingClientRect().top - document.querySelector('.p-tech').getBoundingClientRect().top), was = y(), out = [];
@@ -572,6 +604,7 @@ try {
     R.ok(!a.hit.length && !b.hit.length, `${width} px: in both states nothing lies on anything else, on the stage, round the map and along the axes`, [...new Set([...a.hit, ...b.hit])].join(' · '));
     R.ok(!a.out.length && !b.out.length, `${width} px: nothing goes past the edge of the window, and no drawing past its box on a sharp screen`, [...new Set([...a.out, ...b.out])].slice(0, 5).join(' · '));
     R.ok(drawn === 8 && a.high === b.high && !jumps.length, `${width} px: the map, the 6 tools and the years are drawn, the map stays where it is whatever a byte says, and 30 pictures later the page is as high as before (${a.high} px)`, `${drawn} drawn, ${b.high} px · ${jumps.slice(0, 2).join(' · ')}`);
+    if (width === 390) { const { all, lost } = await walk(page); R.ok(all > 25 && !lost.length, `on a phone the Tab key reaches all ${all} controls of the page, and none of them hides behind the bar at the foot`, lost.join(' · ')); }
     await leave(page);
     R.ok(!page.errors.length, `${width} px: nothing was thrown, also not when the reader went on to another page`, [...new Set(page.errors)].join(' · '));
     await ctx.close();
