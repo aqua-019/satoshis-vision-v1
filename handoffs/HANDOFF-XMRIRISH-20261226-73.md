@@ -156,12 +156,12 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: done. Both simulators are built, tested and reviewed. `v7` at `430d9ee1` (#288), the finished branch of -68 at `445b544b` (#292) and `main` at `a451c2d7` (#286) are in the branch, and the pull request is to be merged after that of -68. L2 may want to look first at NOTES 1, which is a question, at the last point of REVIEW, and at the changed line of `verify-future`.
+STATUS: done. Both simulators are built, tested and reviewed. `v7` at `257b3750` is in the branch, with -54 (#288) and -68 (#292) in it, and so is `main` at `a451c2d7` (#286). L2 may want to look first at NOTES 1, which is a question, at the last point of REVIEW, and at the changed line of `verify-future`.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Three boxes need a word:
 - The one about files outside YOURS is measured against the branch of -68, as L2 ruled (DECISIONS). `git diff --name-only origin/claude/nifty-lovelace-nf76y2...HEAD` names the two folders, this file and `app/verify-future.mjs`, one line of which had turned red because of Murmuration, and nothing else. None of them is a file that -68 has changed. No merge had a clash.
-- The one on the commands of section 6: they ran on the tree with `v7`, -68 and `main` in it, and each exits 0. After them came only the last five commits of -68, which change nothing here but its handoff. `verify-p-sim` is green in CI's browser as well. And the 45 other gates of CI's browser shards were green on the rehearsal of this merge, whose `app/src` is the same but for the number in `siteVersion.ts`.
+- The one on the commands of section 6: they ran on the tree with `v7`, -68 and `main` in it, and each exits 0. After them came only the last five commits of -68, which change nothing here but its handoff. `verify-p-sim` is green in CI's browser as well. The 45 other gates of CI's browser shards were green here, too: 19 on the merged tree, and 26 on the rehearsal of this merge, whose `app/src` is the same but for the number in `siteVersion.ts`.
 - The one on the review is closed with a reservation: the last two repairs came after the last round, and no fresh pair of eyes has seen them (REVIEW).
 REVIEW: two rounds, the two judges in a fresh context each time, and neither wrote any of it. `director-quality` for the rules, the numbers, the checks and the list of D, `design-reviewer` for the look and the use. Nothing was dismissed, and nothing came back.
 - `design-reviewer`, round 1, on `09b6187`: REQUEST CHANGES, no High, 3 Medium (it called one of them a blocker), 5 Low. The three: "The orange one was right" over a picture with nothing orange in it but the hound · on the still "where the coin went" hung over no way · there "and it is marked" with nothing marked. Repaired in `b32df65`.
@@ -177,7 +177,7 @@ LOOP LOG:
 - Design round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 2 · `bloodhound/scene.ts`: one-of-them-with-the-orange-way-in-view · Low: NOTES 2 and 3
 - After it, found on a rehearsed merge by a gate that section 6 leaves to CI: `verify-future.mjs`: camera's-number-taken-for-a-year, repaired in `5f9c4cb`
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. Merged into it at the end, each with a merge commit: `origin/v7` at `430d9ee1`, the branch of -68 at `3fec5114`, `origin/main` at `a451c2d7`, and then the finished branch of -68 at `445b544b`. The frame had changed since the stills were taken. Taken again they are the same, byte for byte.*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. Merged into it at the end, each with a merge commit: `origin/v7` at `430d9ee1`, the branch of -68 at `3fec5114`, `origin/main` at `a451c2d7`, and then the finished branch of -68 at `445b544b`. The frame had changed since the stills were taken. Taken again they are the same, byte for byte. After the draft Aqua brought `v7` at `257b3750` in, where -68 is merged. That changed no file.*
 
 **The list of D: what the old two say and the new ones do not.** `M` = left out by the mockup. "Elsewhere" is the site as it stands on `v7` today: other sessions are writing `/monero`, `/future` and the other simulators anew.
 
@@ -324,8 +324,9 @@ DISCLOSED:
 - **The last two repairs were seen by no fresh pair of eyes** (REVIEW). Neither was the line of `verify-future`, which was changed after the second round. It was seen to pass and to fail.
 - **`bloodhound/check.mjs` takes the comparison with the mockup from `fcmp/check.mjs`.** Whoever takes the one folder away has to move it.
 - **One planted fault stayed in a throwaway copy** after its run, and the next one was judged on top of it. It was seen because two lines were red and not one. The copy was put right, and that fault planted again.
+- **At the rehearsal of the merge 13 gates had measured the wrong build,** the one without it, and were green. They look at port 4173, whatever address they are given (NOTES 18). It was seen when this report was checked, and they ran again on the merged tree.
 - **One browser beside the container's own** was loaded into the scratch folder: 148.0.7778.96, which CI has.
-PR: #297, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/297. It was opened on `73c4d507`, and after it came section 7 alone. Its first line says that it is merged after -68.
+PR: #297, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/297. It was opened on `73c4d507`. After that came section 7 alone, and Aqua's update of the branch. Its first line says that it is merged after -68, which is in `v7` since 27 Dec 2026, 04:40 UTC.
 LOG-LINE:
 - XMRIRISH-20261226-73 · done · v7 — Murmuration (`/learn/sim?p=fcmp`) and Bloodhound (`/learn/sim?p=bloodhound`) in the new frame of the simulators: sixteen birds of which one paid, and with FCMP++ the whole flock, with every figure of the upgrade out of the daily facts; and a hound that has to choose one of sixteen ways at three payments, which by luck is right once in 4,096; nothing on the page gives the real one away before it is shown; sums, scenes and runs are held against the approved mockup, point by point and picture by picture; with reduced motion, saved data or no graphics card a still stands there and every state can be reached; first loads 110,297 and 107,322 bytes · PR #297
 NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way.
@@ -347,6 +348,7 @@ NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobod
 15. At 390 px the band "DEGRADED" covers the first line of the title. That is the frame's, on every page with a stage. And the front edge of the snowfield can be seen there, as in the mockup. Both are for 7.1.
 16. `verify-p-sim` reads where the things in the picture are right after a press on a phone. In a scene that moves fast it could tap beside one. It did not here.
 17. **`verify-future` could turn red on a still of Carrot, Jamtis or Seraphis, too, with nothing wrong,** as it did on Murmuration's: when a number of the camera in `stills/index.ts` has four digits that look like a year from 2027 on. Those that -74 has pushed have none today, but each new still can bring one. Section 6 does not have that gate, so it shows only in CI. The line that is changed here stops it for all of them.
+18. **18 browser gates look at port 4173, whatever `VERIFY_BASE` says:** `allreal-dom`, `charts`, `degraded`, `desktop`, `explorer`, `gradients`, `markets-dom`, `mine`, `origins`, `pageshell`, `perf`, `releases-dom`, `site`, `superstress`, `terms`, `tiers-dom`, `tor` and `v508`. Who has two builds on two ports gets a green result for the wrong one, and no word of it. `BASE` from `verify-lib.mjs` in their place would do.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
