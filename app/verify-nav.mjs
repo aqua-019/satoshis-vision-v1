@@ -857,6 +857,14 @@ part('§13 · five words in one line, and under each its pages', async ({ tab, s
     }
     same(rows, [rowOf(ABOUT, 'Terms'), ...NAV_IA.map((s) => rowOf(s))], `${width}: Terms has the row of About, and each word that is pointed at shows its own pages, with the list's names and addresses`);
     ok(off.length === 0, `${width}: each row hangs under its word`, off.join(', '));
+    // if only the stylesheet asked for it, they would stand in a face of the system at first, and move when their own comes
+    const faces = await page.evaluate(() => [...document.querySelectorAll('.n-words a, .n-row a')].map((a) => {
+      const s = getComputedStyle(a), plain = (x) => x.split(',')[0].replaceAll('"', '');
+      const face = [...document.styleSheets].flatMap((x) => [...x.cssRules]).find((r) => r instanceof CSSFontFaceRule && plain(r.style.fontFamily) === plain(s.fontFamily) && r.style.fontWeight === s.fontWeight);
+      const file = /url\("?([^")]+)/.exec(face.style.src)[1];
+      return `${file} by ${performance.getEntriesByName(new URL(file, location.href).href)[0]?.initiatorType}`;
+    }));
+    same([...new Set(faces)], ['/fonts/geist-500.woff2 by link'], `${width}: the page itself asks for the face of the words and of the names under them`);
   }
   const foot = await (await tab('/')).evaluate(() => [...document.querySelectorAll('.n-foot > a')].map((a) => [a.textContent, a.getAttribute('href')]));
   same([foot[0][1], foot.slice(1)], [`${Routes.ABOUT_SOURCES}#release-notes`, pagesOf(ABOUT).map((x) => [x.l, x.p])], 'the foot leads to the release notes and to the pages about the site');

@@ -34,14 +34,17 @@
          unicode-range and `font-display: swap` (see src/styles.css's @font-face
          block), but a swap-ed font is still discovered late: the browser has to
          parse the CSS bundle, match a rule, and only then fetch. Preloading the
-         two faces that every page paints immediately — Geist 400 for body copy,
-         JetBrains Mono 400 for every numeral — removes that
-         round-trip from LCP. Newsreader is display-only (headings below the
-         fold on most routes) and is deliberately NOT preloaded; preloading
-         everything is the same as preloading nothing.
+         faces that every page paints immediately — Geist 400 for body copy,
+         Geist 500 for the names in the header, JetBrains Mono 400 for every
+         numeral — removes that round-trip from LCP, and the header's words do
+         not stand in another face first and then move. Newsreader is
+         display-only (headings below the fold on most routes) and is
+         deliberately NOT preloaded; preloading everything is the same as
+         preloading nothing.
          `crossorigin` is required even same-origin: fonts are fetched in CORS
          mode, and without it the preload is discarded and re-fetched. -->
     <link rel="preload" href="/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/geist-500.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="xmr.irish — Monero, in public, in private." />
