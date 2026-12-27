@@ -130,19 +130,19 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-p-sim` is green for `ringct`, `stealth` and `balance`, at 390 and 1,440 px, with motion and without.
-- [ ] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
-- [ ] The six parts add up to 1,533 bytes and agree with the four of `/monero/tech`: 74 and 608 are its 682, 80 and 640 its 720.
-- [ ] For a thousand throws of the dice both sides find the same secret, and for none of them does what is sent along equal it.
-- [ ] For a thousand payments the two products agree when the amounts do and differ when they do not. The payment with minus three agrees and is refused all the same.
-- [ ] Letters that are closed give no amount away: not in the page, not in an attribute, not in what is read out.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old three.
+- [x] `verify-p-sim` is green for `ringct`, `stealth` and `balance`, at 390 and 1,440 px, with motion and without.
+- [x] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
+- [x] The six parts add up to 1,533 bytes and agree with the four of `/monero/tech`: 74 and 608 are its 682, 80 and 640 its 720.
+- [x] For a thousand throws of the dice both sides find the same secret, and for none of them does what is sent along equal it.
+- [x] For a thousand payments the two products agree when the amounts do and differ when they do not. The payment with minus three agrees and is refused all the same.
+- [x] Letters that are closed give no amount away: not in the page, not in an attribute, not in what is read out.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/sim?p=ringct`, `/learn/sim?p=stealth` and `/learn/sim?p=balance`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/sim?p=ringct`, `/learn/sim?p=stealth` and `/learn/sim?p=balance`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -165,7 +165,9 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow
+GATE-TALLY:
+- **Before the merge with `v7`, on `6f1ffb7`:** `verify-p-sim` for the three, 67 passed · 0 failed, in Chromium 159 and in 148. `verify-bundle`, 75 passed · 0 failed. On these and on the notes below the boxes of section 5 were closed that are closed so far.
+- **The commands of section 6, on the merged tree:** to follow
 REVIEW: two rounds, each in a fresh context.
 - **Round 1, on `576762e`:** `design-reviewer` three times, once for each simulator, and `director-quality` twice, for the rules with the numbers and for the list of D. 19 findings, 17 different ones: 1 High, 5 Medium, 11 Low. The Two-key chamber had none.
   - **High:** the page said that only the receiver can read the number in the two boxes. The sender knows it as well. The sentence is right now.
