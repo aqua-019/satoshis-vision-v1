@@ -316,7 +316,7 @@ LOOP LOG: to follow
 - When the page opens, three crystals are there and the fourth is growing, as after "Pay again". In the mockup all four are there at once.
 
 *Balance*
-- **The open letters:** the two amounts over a pan hang further apart, by 8 units each on the left and by 12 on the right, and all at one depth. In the mockup those on the right run together, and the minus of "−3.00" lies in the 8 beside it. On a phone those on the left read as one number, too. Now the room between two amounts is at least twice the widest gap inside of one, by a sum over 3,000 payments, at 390, 1,440 and 1,760 px and over the whole sway of the camera.
+- **The open letters:** the two amounts over a pan hang further apart, by 8 units each on the left and by 12 on the right, and all at one depth. In the mockup those on the right run together, and the minus of "−3.00" lies in the 8 beside it. On a phone those on the left read as one number, too. Now the room between two amounts is at least twice the widest gap inside of one, by a sum over 3,000 payments, at 390, 1,440 and 1,760 px, at both ends of the camera's sway and in its middle.
 - **The second sender:** "has put more in the right pan than lies in the left one. Nobody has to read the letters: everybody sees the scale tip." In the mockup nobody can read them, and the receiver can.
 - "Only the fee is open to everybody" is said on the card, because the receiver reads his amount as well.
 - The wave over the lamps does not run when the page opens. The frame lets a picture begin at the second of its still, and there the mockup's first wave is over. It runs for each payment and each sender after that.
@@ -385,7 +385,7 @@ NOTES:
 - **The link to `/monero/tech`** reads "The tools behind the gates, one by one". Until -64 is in, the page behind it has none for the range proof. After that it can say "The same payment, taken apart byte by byte". It is one line in `ringct/form.tsx`, and no check looks at its words.
 - **The palette finds a simulator only by the word in `protocol-meta.ts`:** "RingCT", "One-time address", "Balance". "Assembly line" and "Two-key chamber" find nothing.
 - **React says "This Suspense boundary received an update before it finished hydrating" (#421)** now and then, when the palette is used while the wall is still waking up. Seen twice in 32 tries, for `decoy` and for `stealth`, both while the address was still `/learn/simulators`. The page came all the same.
-- **Three dates of today's `timeline.ts` are not those of the table in Monero's README:** RingCT on 10 Jan 2017 (5 Jan 2017 there), Bulletproofs in March 2018 (18 Oct 2018), subaddresses in Sept 2018 (they came with 0.12.0, in March 2018).
+- **Three dates of today's `timeline.ts` do not fit what Monero says itself:** RingCT on 10 Jan 2017 and Bulletproofs in March 2018, where the table in its README has 5 Jan 2017 and 18 Oct 2018. And subaddresses in Sept 2018: the wallet of 0.12.0 has them, and that version was needed from 6 Apr 2018 on.
 - **Words that stand on no page of V7:** Pedersen, Diffie-Hellman, zero-knowledge for what Monero has today, "spend key" and "view key" for the two of an address. The three say what each of them does. Whoever searches V7 for the word finds nothing.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
