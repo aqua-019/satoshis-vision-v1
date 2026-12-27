@@ -189,10 +189,10 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: IN PROGRESS. Both pages are built, tested and reviewed, on the ground of -54 as its draft #288 has it (`e80761f`). What is missing waits for -54 in `v7`: the last merge, the stills and the limits on the finished engine, section 6 and the draft. L2 may want to look first at DECISIONS 3, 4 and 6 and at NOTES 3, 7, 11 and 12.
+STATUS: IN PROGRESS. Both pages are built, tested and reviewed, on the ground of -54 as its draft #288 has it (`e80761f`). The stills and the limits are those of its engine. What is missing waits for -54 in `v7`: the last merge, section 6 and the draft. L2 may want to look first at DECISIONS 3, 4 and 6 and at NOTES 3, 7, 11 and 12.
 MODEL: the lead on the session's configured model, which wrote the code and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. The MODEL line of each return agreed with its pin. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: evaluated 15 boxes, 4 open, each because -54 is not in `v7` yet: 10 (the files after the last merge), 11 (section 6 runs once, after it), 14 (this report is finished after it) and 15 (the draft). The other eleven were closed on `4e39b94`, and the gates of both pages ran again on the last commit. They are looked at once more after the merge. Box 13 needs a word: nobody but me has judged the repairs of the second review.
+GATE-TALLY: evaluated 15 boxes, 4 open, each because -54 is not in `v7` yet: 10 (the files after the last merge), 11 (section 6 runs once, after it), 14 (this report is finished after it) and 15 (the draft). The other eleven were closed on `4e39b94`. All of section 6 was green once on `a6cc332`, with -54 at `7fd4a3a`, and it runs again after the merge. Box 13 needs a word: nobody but me has judged the repairs of the second review.
 REVIEW: both seats in a fresh context, neither wrote any of it. The home of the re-judgment is `director-quality`.
 
 | Round | Commit | Seat | Verdict | Findings |
@@ -244,7 +244,7 @@ INFERRED: 0 of 5 corrected by L2 so far; the brief leaves these open.
 SCOPE SWEEP: the two folders `app/src/v7/markets` and `app/src/v7/thesis` with their stills; `verify-markets-dom` (written anew) and `verify-p-thesis` (new); one place each in `verify-vitals`, `verify-charts` and `verify-chart-legibility` that named one of these pages and turned red; and this file. Not touched: `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's style sheets, `api/`, the old pages.
 DISCLOSED:
 - **The branch holds merges that are not my work:** `main` at `e6a3999` (#285), as L2 allowed, and the branch of -54 while it was not finished (`a414522`, `9fe8a4e`, `39a44c4`, `7fd4a3a`, `e80761f`), as section 3 orders. None had a conflict.
-- **The branch was pushed six times before all gates were through,** as a backup (DECISION 2).
+- **The branch was pushed seven times before all gates were through,** as a backup (DECISION 2).
 - **The preview's own answers were read once,** on 26 Dec 2026, to see the pages with real data. The preview is behind a login. The Vercel connector made a link for it that ends after 23 hours. No token was read or printed.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **Chromium 148.0.7778.96, CI's version,** was downloaded into the scratch folder, because the container has another one (159). Nothing was installed in the repo beside its own packages.
@@ -294,6 +294,8 @@ NOTES: for L2 and the next handoffs
 | Scene, gzip, 5,500 allowed | 4,047 | 2,846 |
 | Still, wide, 90,000 allowed | 89,672 | 87,944 |
 | Still, tall, 45,000 allowed | 42,456 | 38,926 |
+
+The stills were taken again on 27 December with the engine of -54's draft: the same four files, byte for byte.
 
 **Every live figure with its feed.**
 
@@ -368,6 +370,7 @@ Market
 | `verify-vitals` | nothing. The button that it presses on `/live/markets` has the new name | | |
 | `verify-nav` 2, 3d and 4b (skipped since -54) | a change of `?range=` keeps the focus and the place on the page, makes no entry in the history, and the range that the page begins with is not written | the ranges of the old page | `verify-markets-dom` 5, on the new ranges |
 | `verify-allreal-dom` C and D (skipped since -54) | with no feed the candles and coins of the last visit are shown and called stale, one without a price has a dash, nothing says $0.00 | a silent feed on the old page | `verify-markets-dom` 2 |
+| `verify-contrast` 3 (skipped since -54) | the contrast of the notes on a candle, a line, an event and the cycles | notes that opened at the pointer in the old charts | nothing opens on the new pages. What a candle says stands in the page, and is measured there like all other text |
 | `verify-ground` and `verify-mm` at `/live/markets` (skipped since -54) | no aurora shines through a panel, and `?mm=1` leaves the rail alone | the background and the rail of the old frame | gone with it: a page of V7 has neither. The last group of `verify-markets-dom` holds that nothing stands beside the picture |
 
 `verify-roles`, `verify-motion` and `verify-cls` are green for both pages without a change.

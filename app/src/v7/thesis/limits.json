@@ -1,1 +1,6 @@
-{ "firstLoadGz": 97300, "scriptsRaw": 40000, "cssGz": 5000, "sceneGz": 5500 }
+{
+  "firstLoadGz": 98466,
+  "scriptsRaw": 30924,
+  "cssGz": 5233,
+  "sceneGz": 3346
+}
