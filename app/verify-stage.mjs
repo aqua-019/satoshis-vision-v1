@@ -34,10 +34,10 @@ const APP = fileURLToPath(new URL('.', import.meta.url)), DIST = join(APP, 'dist
 const R = makeReporter('verify-stage');
 const read = (f) => readFileSync(f, 'utf8');
 const url = (f) => BASE + (f.at === '*' ? '/no/such/page' : f.at);
-/** The files that hold the stage, the engine or a scene, as this build named them. */
+/** The files that hold the stage, the engine or a scene, as this build named them. A scene is known by its shader: pages may share other files, too. */
 const { chunks } = JSON.parse(read(join(APP, '.perf/bundle-graph.json')));
-const holding = (re) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m))).map((c) => `/${c.fileName}`);
-const ENGINE = holding(/^src\/stage\/engine\.ts$/), PAGES = holding(/^src\/v7\/\w+\/page\.tsx$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\/\w+\/\w+\.ts$/).filter((f) => !PAGES.includes(f));
+const holding = (re, text = /^/) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m)) && text.test(read(join(DIST, c.fileName)))).map((c) => `/${c.fileName}`);
+const ENGINE = holding(/^src\/stage\/engine\.ts$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\//, /\bvoid\s+scene\s*\(/);
 
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -53,12 +53,15 @@ const watch = (ours) => {
   const mine = () => { const s = new Error().stack; return ours.some((f) => s.includes(f)); };
   for (const k of ['drawArrays', 'drawElements']) { const was = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.__drawn++; window.__size ??= [this.canvas.width, this.canvas.height]; return was.apply(this, a); }; }
   for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) { const was = window[k]; window[k] = function (...a) { if (mine()) window.__asked.push(k); return was.apply(this, a); }; }
-  const on = EventTarget.prototype.addEventListener;
-  EventTarget.prototype.addEventListener = function (type, ...a) { if (/scroll|wheel|touchmove/.test(type) && mine()) window.__asked.push(`listener on ${type}`); return on.call(this, type, ...a); };
+  const T = EventTarget.prototype, [on, off] = [T.addEventListener, T.removeEventListener], ears = (window.__ears = new Set());
+  T.addEventListener = function (type, f, ...a) { if (/scroll|wheel|touchmove/.test(type) && mine()) { window.__asked.push(`listener on ${type}`); ears.add(f); } return on.call(this, type, f, ...a); };
+  T.removeEventListener = function (type, f, ...a) { ears.delete(f); return off.call(this, type, f, ...a); };
   // what of the page changes its place. The header is the site's own: it finds other words when the feeds stay away.
   // hadRecentInput says nothing here: nobody has touched the page, and on an emulated phone it is true for half a second
   const ofPage = (n) => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('[data-v7-page]');
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.sources.some((s) => ofPage(s.node))) window.__shift += e.value; }).observe({ type: 'layout-shift', buffered: true });
+  // the reader goes to another tab, and comes back
+  window.__hide = (yes) => { for (const [k, v] of [['visibilityState', yes ? 'hidden' : 'visible'], ['hidden', yes]]) Object.defineProperty(document, k, { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
   // what the engine holds on the graphics card, the pictures that it gave to a Photo, and the flat drawings
   const G = WebGL2RenderingContext.prototype, held = (window.__held = {});
   for (const k of ['Buffer', 'VertexArray', 'Program', 'Shader', 'Texture', 'Framebuffer']) {
@@ -124,13 +127,13 @@ const stage = () => {
 const near = (a, b, by) => a.length === b.length && a.every((p, i) => (!p && !b[i]) || (p && b[i] && Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) <= by));
 const show = (ends) => ends.map((p) => (p ? p.map((v) => v.toFixed(1)).join(', ') : 'nowhere')).join(' · ');
 
-/** Nothing is drawn in two seconds, and nothing is asked for to draw it. */
+/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. */
 const rests = async (p) => {
   await p.waitForFunction(() => { const [n, t] = [window.__drawn, performance.now()]; if (window.__was?.n !== n) window.__was = { n, t }; return t - window.__was.t > 300; }, null, { timeout: 20_000 }).catch(() => null);
   const from = await p.evaluate(() => [window.__drawn, window.__asked.length]);
   await p.waitForTimeout(2000);
-  const now = await p.evaluate(() => [window.__drawn, window.__asked.length, window.__asked.slice(-3)]);
-  return { ok: now[0] === from[0] && now[1] === from[1], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2] };
+  const now = await p.evaluate(() => [window.__drawn, window.__asked.length, window.__asked.slice(-3), window.__ears.size]);
+  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3] };
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -166,22 +169,58 @@ function same(a, b) {
 
 /**
  * Every line of text that stands over a picture, and what is drawn behind it, read from the screen: the page
- * scrolls by, each time with its letters taken away. The ground is the mean light of a field as high and as
- * wide as the letters are. All other text is verify-contrast's, which sees the stills and not what moves.
+ * scrolls by once, its letters taken away, and the picture stands while each step is looked at in every theme.
+ * The ground is the mean light of a field as high and as wide as the letters are. A line that comes and goes is
+ * measured where it stands strongest. All other text is verify-contrast's, which sees the stills and not what
+ * moves.
  */
-async function legible(page) {
-  const seen = new Set(), low = [], small = [], phone = page.viewportSize().width < 769;
-  let title = false;
+async function legible(page, themes) {
+  const found = themes.map(() => new Map()), wide = page.viewportSize().width;
   const css = await page.addStyleTag({ content: '[data-v7-page] * { -webkit-text-fill-color: transparent !important; transition: none !important; } [data-v7-page] svg text { fill: transparent !important; }' }).catch(() => null);
   if (!css) throw new Error('the page let no style in');
-  let worst = { ratio: 99 };
-  for (let y = 0; ; ) {
-    const [lines, next] = await page.evaluate(([y, phone]) => {
-      const box = phone ? document.scrollingElement : document.querySelector('main.main'), top = phone ? 0 : box.getBoundingClientRect().top;
+  await page.evaluate(reader, wide < 769);
+  for (let y = 0; y !== null;) {
+    y = await page.evaluate((to) => window.__text.go(to), y);
+    for (const [i, theme] of themes.entries()) {
+      const lines = (await page.evaluate((t) => window.__text.lines(t), theme)).filter((l) => l.shown > (found[i].get(l.key)?.shown ?? 0) + 0.01);
+      if (!lines.length) break;
+      const png = (await page.screenshot({ type: 'png' })).toString('base64');
+      (await tools.evaluate(ratios, [png, wide, lines])).forEach((ratio, j) => found[i].set(lines[j].key, { ...lines[j], ratio }));
+    }
+  }
+  await css.evaluate((e) => { e.remove(); window.__hide(false); });
+  return found.map((all, i) => {
+    const lines = [...all.values()];
+    return {
+      theme: themes[i], lines: lines.length, title: lines.some((l) => l.h1), worst: lines.reduce((a, b) => (b.ratio < a.ratio ? b : a), { ratio: 99, t: 'nothing' }),
+      bad: lines.flatMap((l) => [...(l.ratio < 4.5 ? [`${l.t} (${l.ratio.toFixed(2)})`] : []), ...(l.size < 11.99 ? [`${l.t} (${l.size.toFixed(1)} px)`] : [])]),
+    };
+  });
+}
+/** In the page: `go` scrolls there, lets the picture stand and says where to go on; `lines` has the lines that are over a picture now. */
+const reader = (phone) => {
+  const box = phone ? document.scrollingElement : document.querySelector('main.main'), high = phone ? innerHeight - 80 : box.clientHeight, page = document.querySelector('[data-v7-page]');
+  const frames = async (n) => { while (n--) await new Promise((r) => requestAnimationFrame(r)); };
+  const strength = () => [...page.querySelectorAll('*')].map((e) => { const s = getComputedStyle(e); return (+s.opacity).toFixed(2) + s.visibility; }).join();
+  // until nothing gets stronger or fainter within ten frames, 120 at most: some of it never stands still
+  const calm = async () => { for (let n = 0, was = ''; n < 12; n++) { const now = strength(); if (now === was) return; was = now; await frames(10); } };
+  window.__text = {
+    async go(y) {
+      window.__hide(false);
       box.scrollTo({ top: y, behavior: 'instant' });
-      const from = Math.max(top, 0), to = phone ? innerHeight - 80 : top + box.clientHeight, out = [];
+      await frames(2);
+      const max = box.scrollHeight - box.clientHeight, last = box.scrollTop >= max - 1;
+      // on a long stage a line may follow the scroll late, a tenth of the way in each frame
+      if (last && page.querySelector('.run')) await frames(40);
+      if (!y || last) await calm();
+      window.__hide(true);
+      return last ? null : Math.min(max, y + high * 0.6);
+    },
+    lines(theme) {
+      document.documentElement.dataset.theme = theme;
+      const top = phone ? 0 : box.getBoundingClientRect().top, from = Math.max(top, 0), to = phone ? high : top + high, out = [];
       const pictures = [...document.querySelectorAll('[data-stage] .live, [data-photo]')].map((e) => e.getBoundingClientRect()), over = (r) => pictures.some((p) => r.right > p.left && r.left < p.right && r.bottom > p.top && r.top < p.bottom);
-      const walk = document.createTreeWalker(document.querySelector('[data-v7-page]'), NodeFilter.SHOW_TEXT);
+      const walk = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
       for (let n, i = 0; (n = walk.nextNode()); i++) {
         const el = n.parentElement;
         if (!n.nodeValue.trim() || el.closest('.sr-only, [aria-hidden="true"], :disabled, script, style, noscript') || !el.checkVisibility({ visibilityProperty: true })) continue;
@@ -193,38 +232,27 @@ async function legible(page) {
           if (r.width > 1 && r.top >= from - 1 && r.bottom <= to + 1 && over(r)) out.push({ key: `${i}/${j}`, h1: !!el.closest('h1'), t: n.nodeValue.trim().slice(0, 32), x: r.x, y: r.y + (r.height - size) / 2, w: r.width, size, ink: svg ? cs.fill : cs.color, shown });
         });
       }
-      const max = box.scrollHeight - box.clientHeight;
-      return [out, box.scrollTop >= max - 1 ? null : Math.min(max, y + (to - from) * 0.6)];
-    }, [y, phone]);
-    const fresh = lines.filter((l) => !seen.has(l.key));
-    fresh.forEach((l) => { seen.add(l.key); title ||= l.h1; });
-    small.push(...fresh.filter((l) => l.size < 11.99).map((l) => `${l.t} (${l.size.toFixed(1)} px)`));
-    if (fresh.length) {
-      const png = (await page.screenshot({ type: 'png' })).toString('base64');
-      for (const l of await tools.evaluate(ratios, [png, page.viewportSize().width, fresh])) { if (l.ratio < 4.5) low.push(`${l.t} (${l.ratio.toFixed(2)})`); if (l.ratio < worst.ratio) worst = l; }
-    }
-    if (next === null) break;
-    y = next;
-  }
-  await css.evaluate((e) => e.remove());
-  return { lines: seen.size, title, low, small, worst };
-}
+      return out;
+    },
+  };
+};
+/** For each line the lowest contrast of its letters, against the ground behind them. */
 const ratios = async ([png, wide, lines]) => {
   const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob()), c = document.createElement('canvas'), z = img.width / wide;
   c.width = img.width; c.height = img.height;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
   const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), light = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   return lines.map((l) => {
-    const [r, g, b, a = 1] = l.ink.match(/[\d.]+/g).map(Number), n = Math.max(1, Math.round(l.w / l.size)), w = l.w / n;
+    const [r, g, b, a = 1] = l.ink.match(/[\d.]+/g).map(Number), al = a * l.shown, n = Math.max(1, Math.round(l.w / l.size)), w = l.w / n;
     let ratio = 99;
     for (let i = 0; i < n; i++) {
-      const px = x.getImageData(Math.floor((l.x + i * w) * z), Math.floor(l.y * z), Math.max(1, Math.round(w * z)), Math.max(1, Math.round(l.size * z))).data, m = [0, 0, 0];
-      for (let k = 0; k < px.length; k += 4) for (const j of [0, 1, 2]) m[j] += lin(px[k + j]);
-      const ground = m.map((v) => v / (px.length / 4)), al = a * l.shown;
-      const ink = [r, g, b].map((v, j) => lin(v) * al + ground[j] * (1 - al)), [A, B] = [light(...ink), light(...ground)];
+      const px = x.getImageData(Math.floor((l.x + i * w) * z), Math.floor(l.y * z), Math.max(1, Math.round(w * z)), Math.max(1, Math.round(l.size * z))).data, ground = [0, 0, 0], ink = [0, 0, 0];
+      // a faint ink is mixed with what is behind it as the browser does it: the values, and not their light
+      for (let k = 0; k < px.length; k += 4) [r, g, b].forEach((v, j) => { ground[j] += lin(px[k + j]); ink[j] += lin(v * al + px[k + j] * (1 - al)); });
+      const [A, B] = [ink, ground].map((m) => light(...m.map((v) => v / (px.length / 4))));
       ratio = Math.min(ratio, (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05));
     }
-    return { t: l.t, ratio };
+    return ratio;
   });
 };
 
@@ -281,7 +309,8 @@ for (const f of asked) {
     const [bare, run] = [await visit(to, { width, javaScriptEnabled: false }), width === 1440 ? calm : await visit(to, { width, reducedMotion: 'reduce', still: true })];
     const [s, a, b] = [await bare.evaluate(stage), await bare.evaluate(words), await run.evaluate(words)], lost = b.filter((t) => t.length > 24 && !/\d/.test(t) && !a.includes(t));
     R.ok(s.still && s.canvas === 0 && s.src.includes(width === 390 ? '-tall' : '-wide'), `§2 ${width} px, scripts blocked: the still stands (${s.src}), and no canvas`);
-    R.ok(a.length > 3 && a.length === b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has its ${a.length} lines, and every sentence that it has with a script`, JSON.stringify(lost.slice(0, 3)) + ` ${a.length} against ${b.length}`);
+    // tabs stand open one below the other without a script, so there may be more lines than with one, and never fewer
+    R.ok(a.length > 3 && a.length >= b.length && !lost.length, `§2 ${width} px, scripts blocked: the page has ${a.length} lines, no fewer than the ${b.length} that it has with a script, and every sentence of those`, JSON.stringify(lost.slice(0, 3)));
     await close(bare, ...(run === calm ? [] : [run]));
   }
   await one.waitForFunction((id) => window.__stills?.[id], f.id, { timeout: 60_000 }).catch(() => null);
@@ -318,7 +347,7 @@ for (const f of asked) {
     const page = await visit(to, { ...how, routes: LATE });
     const on = await live(page).then(() => true, () => false), go = on && await moves(page);
     await page.waitForFunction(() => document.fonts.status === 'loaded');
-    R.ok(go && page.said.length === 0, `§4 ${name}: the picture moves, and the console has no error`, page.said.slice(0, 3).join(' | '));
+    R.ok(go && page.said.length === 0 && fetched(page, SCENES).length > 0, `§4 ${name}: the picture moves, a scene was fetched for it, and the console has no error`, page.said.slice(0, 3).join(' | '));
     const first = await page.evaluate(([engine]) => {
       const text = performance.getEntriesByName('first-contentful-paint')[0]?.startTime, files = performance.getEntriesByType('resource');
       return { text, engine: files.find((e) => e.name.endsWith(engine))?.startTime, late: files.filter((e) => e.name.includes('/fonts/') && e.responseEnd > text).length, shift: window.__shift };
@@ -327,13 +356,18 @@ for (const f of asked) {
     R.ok(first.late > 1 && first.shift <= 0.005, `§4 ${name}: nothing moves its place while the page comes, though ${first.late} fonts come after the first text (${first.shift.toFixed(4)})`);
     const edges = await page.evaluate(() => ({ h1: document.querySelectorAll('h1#page-title').length, wide: Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('main.main').scrollWidth - document.querySelector('main.main').clientWidth), over: [...document.querySelectorAll('[data-v7-page] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.live, [data-wide]'); }).map((e) => `${e.tagName.toLowerCase()}.${e.className}`).slice(0, 4) }));
     R.ok(edges.h1 === 1 && edges.wide <= 1 && !edges.over.length, `§4 ${name}: one heading, and nothing reaches past the edge`, JSON.stringify(edges));
-    for (const theme of name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic']) {
-      await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
-      const l = await legible(page);
-      R.ok(l.title && !l.low.length && !l.small.length, `§4 ${name}, ${theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, [...l.low, ...l.small].slice(0, 5).join(' | '));
+    for (const l of await legible(page, name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic'])) {
+      R.ok(l.title && !l.bad.length, `§4 ${name}, ${l.theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, l.bad.slice(0, 5).join(' | '));
     }
     const foreign = page.asked.filter((u) => u.origin !== new URL(BASE).origin && u.protocol !== 'data:');
     R.ok(!foreign.length, `§4 ${name}: the browser speaks to the site alone (${page.asked.length} requests)`, foreign.slice(0, 3).join(' | '));
+    await close(page);
+  }
+  for (const at of f.also) {
+    const page = await visit(BASE + at, { before: [[() => { const all = (window.__stood = []); (function note() { const now = document.querySelector('[data-v7-page]')?.dataset.v7Page ?? 'none of them'; if (document.querySelector('main') && all.at(-1) !== now) all.push(now); requestAnimationFrame(note); })(); }]] });
+    await live(page).catch(() => null);
+    const stood = await page.evaluate(() => window.__stood);
+    R.ok(stood.join() === f.id, `§4 at ${at} this page stands, too, and nothing else does while it comes`, stood.join(', then '));
     await close(page);
   }
 }
@@ -367,10 +401,9 @@ async function engine() {
   const page = await visit(gap);
   await live(page);
   {
-    const hide = (yes) => { for (const [k, v] of [['visibilityState', yes ? 'hidden' : 'visible'], ['hidden', yes]]) Object.defineProperty(document, k, { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
-    await page.evaluate(hide, true);
+    await page.evaluate(() => window.__hide(true));
     const hidden = await rests(page);
-    await page.evaluate(hide, false);
+    await page.evaluate(() => window.__hide(false));
     R.ok(hidden.ok && await moves(page), 'with the tab hidden nothing is drawn in two seconds, no timer is set and no frame asked for; afterwards it goes on', JSON.stringify(hidden));
     await page.evaluate(() => { const d = document.createElement('div'); d.id = 'below'; d.style.cssText = 'flex:none;height:3000px'; const m = document.querySelector('main.main'); m.append(d); m.scrollTo({ top: 2000, behavior: 'instant' }); });
     const past = await rests(page);
@@ -473,10 +506,11 @@ async function probe() {
     await close(page);
   }
 
-  // a long stage
-  for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE]]) {
+  // a long stage: its picture follows what is scrolled, and what stands beside its still does so, too
+  const CALM = { reducedMotion: 'reduce' };
+  for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE], ['1440 px, reduced motion', CALM], ['a phone of 390 px, reduced motion', { ...PHONE, ...CALM }]]) {
     const page = await open(LONG, how);
-    await live(page);
+    if (!how.reducedMotion) await live(page);
     const got = [], shares = [0, 0.25, 1, 0.25, 0];
     for (const share of shares) {
       const place = await page.evaluate((share) => {
@@ -489,6 +523,11 @@ async function probe() {
       got.push({ ...place, scroll: Number(await page.evaluate(() => document.querySelector('[data-scroll]').dataset.scroll)) });
     }
     R.ok(got.every((g, i) => Math.abs(g.scroll - shares[i]) < 0.002 && Math.abs(g.off) <= 1 && Math.abs(g.screens - 11) < 0.01), `${name}: the stage stays for ${got[0].screens.toFixed(1)} screens, and \`scroll\` is ${got.map((g) => +g.scroll.toFixed(3)).join(', ')} there and back`, JSON.stringify(got));
+    if (how.reducedMotion) {
+      await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'flex:none;height:3000px'; document.querySelector('main.main').append(d); d.scrollIntoView({ block: 'end', behavior: 'instant' }); });
+      const past = await rests(page);
+      R.ok(past.ok && await page.evaluate(() => !document.querySelector('canvas')), `${name}: out of view it listens to the scrolling no more`, JSON.stringify(past));
+    }
     await close(page);
   }
 
@@ -525,17 +564,35 @@ async function probe() {
     await close(page);
   }
 
-  // a scene that fails
+  /** The scene `balls` with something else in it. */
+  const balls = (from, to) => ['**/balls-*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(from, to) }); }];
+  const says = async (page, start) => { for (const end = Date.now() + 20_000; Date.now() < end && !page.said.some((t) => t.startsWith(start));) await page.waitForTimeout(50); };
+
+  // a scene that fails once its page has been left, while its grains fly apart in the next one
   {
-    const page = await open(PHOTO, { before: [], routes: [['**/balls-*.js', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace('void scene(', 'void scene(oops ') }); }]] });
-    const bad = () => page.said.filter((t) => !/^(stage balls|photo small): shader: /.test(t));
-    const says = async (start) => { for (const end = Date.now() + 20_000; Date.now() < end && !page.said.some((t) => t.startsWith(start));) await page.waitForTimeout(50); };
-    await says('stage balls: ');
+    const page = await open(PHOTO, { routes: [balls(/\bstate\(([^)]*)\)\s*\{/, `state($1){if(!document.querySelector('[data-stage="balls"]'))throw new Error("my page is gone");`)] });
+    await live(page);
+    await go(page, LONG);
+    await says(page, 'stage ');
+    const on = await live(page).then(() => moves(page), () => false);
+    R.ok(on && page.said.join() === 'stage balls: my page is gone', 'a scene that fails after its page was left has one line in the console, and the next page has its picture', JSON.stringify({ on, said: page.said }));
+    await close(page);
+  }
+
+  // a scene that fails: in its shader, and when its points are made
+  for (const [where, why, from, to] of [
+    ['its shader', 'shader: ', 'void scene(', 'void scene(oops '],
+    ['its build', 'no points', /\bbuild\((\w+),\s*(\w+)\)\s*\{/, 'build($1,$2){throw new Error("no points");'],
+  ]) {
+    const page = await open(PHOTO, { routes: [balls(from, to)] });
+    const bad = () => page.said.filter((t) => !['stage balls: ', 'photo small: '].some((start) => t.startsWith(start + why)));
+    await says(page, 'stage balls: ');
     await page.locator('[data-photo]').scrollIntoViewIfNeeded();
     await press(page, 'more');
-    await says('photo small: ');
-    const s = await page.evaluate(stage), own = await page.evaluate(() => document.querySelector('[data-photo]').src.startsWith('data:')), idle = await rests(page);
-    R.ok(s.still && s.canvas === 0 && s.ends[0] && !own && idle.ok && page.said.length === 2 && !bad().length, `a scene with an error leaves the stills, with one line for each in the console (${page.said[0]})`, JSON.stringify({ s, own, said: page.said }));
+    await says(page, 'photo small: ');
+    const s = await page.evaluate(stage), own = await page.evaluate(() => document.querySelector('[data-photo]').src.startsWith('data:')), idle = await rests(page), left = await held(page);
+    R.ok(s.still && s.canvas === 0 && s.ends[0] && !own && idle.ok && page.said.length === 2 && !bad().length && /^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(left),
+      `a scene with an error in ${where} leaves the stills and nothing on the graphics card, with one line for each in the console (${page.said[0]})`, JSON.stringify({ s, own, left, said: page.said }));
     await go(page, LONG);
     R.ok(await live(page).then(() => true, () => false) && page.said.length === 2, 'and the next page has its picture', page.said.slice(2).join(' | '));
     await close(page);
