@@ -140,8 +140,8 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/sim?p=dandelion`, `/learn/sim?p=viewtags` and `/learn/sim?p=ospead`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
@@ -166,19 +166,21 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the sums, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: evaluated 15 boxes, 4 open. All four wait for -68 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed on the tree with the whole of -68 in it, from its first line to its last, in CI's browser, Chromium 148, and with the fonts that CI has: all exit 0. `verify-sims` had one red line while a second run took the processor, the speed of `carrot`, one of the old ones, and none alone. The 16 gates outside section 6 whose source names the address or the folder of the simulators exit 0 as well. The tree of that rehearsal is, file for file, the one that `v7` at `430d9ee`, the branch of -68 at `3fec511` and this one give together. The merge had no clash and changed nothing outside the three folders and this file, the stills taken once more on it are the same byte for byte, and Time tide's first load is 107,120 bytes there, of 107,200 allowed. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Section 6 ran once on `c1a73bec`, with `v7`, the branch of -68 and `main` in it, from its first line to its last, in CI's browser, Chromium 148, and with the fonts that CI has: all exit 0, in 17 minutes. After it nothing but the handoff of -68 came in (`a93d3d55`), and the commands without a browser ran once more on that: all exit 0. Besides these, 16 gates were run one by one on the same tree before `main` came in, and exit 0: the 15 whose source names the address or the folder of the simulators, and `verify-coldboot-live`. In a rehearsal `verify-sims` had one red line while a second run took the processor, the speed of `carrot`, one of the old ones, and none alone. One box needs a word:
+- "names nothing outside YOURS": against `v7` at `257b3750`, which has -68 in it, the command names the 27 files of the three folders and this file. Against the branch of -68, as L2 had ruled, it names the same.
 REVIEW: both in fresh contexts that did not build it. The rules, the numbers, the checks and the list of D: `director-quality`. The look and the use: `design-reviewer`.
 - Round 1, five passes: 28 findings, 1 High, 10 Medium, 17 Low, one of them found twice. All were reproduced.
 - The High one: on the way to the new cut the tailor's figure rises again, and neither the check nor this report said so. Both do now. The curve stays the mockup's (see INFERRED).
 - Of the Medium ones seven are repaired on the pages and in the checks, and one in the list of D. Two are differences of Botanical bloom from the mockup that this report had not named: the first stem on arrival, which is named below with its reason, and "25" on the axis, which was repaired after round 2.
 - Of the Low ones three are repaired, because each made something false or unsure: a line of a check that was red once in eight runs, a comment in it, and the slider's word one step away from its ends. What they found wrong in this report is corrected, and the rest stands under the differences or under NOTES.
 - Round 2, three passes, only on what had changed since: 11 findings, no High, 3 Medium, 8 Low, one of them found twice. All were reproduced. Of round 1 nothing was left open.
-- The three Medium ones are repaired. "25" stands on the axis again where there is room for it. The line "is read out once" had taken the switch of an attribute for something that is read out. And five lines of the checks named more than they looked at. Each repair was tried in the way in which the judge had found the fault. No third round has looked at them, nor at the five lines of the checks that the rehearsal of section 6 changed after it (see DISCLOSED).
+- The three Medium ones are repaired. "25" stands on the axis again where there is room for it. The line "is read out once" had taken the switch of an attribute for something that is read out. And five lines of the checks named more than they looked at. Each repair was tried in the way in which the judge had found the fault. No third round has looked at them, nor at the six lines of the checks that the rehearsal of section 6 changed after it (see DISCLOSED).
 - Of the Low ones the sentence on the blue curve is repaired, because by the word it was false, and a comma, because a check reads that sentence now. Four were mistakes in this report and are corrected. One stands under NOTES.
+- After the merges two readers held the three folders against the newer frame, and this report against git and the records. The pages and the rules were not judged a third time. 11 findings, one of them found twice: ten in the words of this report and of the pull request, corrected, and one in `verify-p-sim`, which stands under NOTES. One of the ten was a planted fault whose red nobody had written down. It was planted once more, and it is red.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 28 (1 High, 10 Medium, 17 Low) · round 2: 11 (0 High, 3 Medium, 8 Low)
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this began, because -68 was not in `v7` yet. to follow*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this began, because -68 was not in `v7` yet. At the end came in, as L2 ruled, `v7` at `430d9ee1`, with -54 in it, and the branch of -68, at `3fec5114` and once more at its last commit, `445b544b`; and `main` at `a451c2d7`, because it had moved (section 4). Four merges with `--no-ff`, no clash. The tree of `445b544b` is byte for byte that of `v7` at `257b3750`, where -68 came in with #292. So that is the `v7` this one stands on.*
 
 **The fixed facts,** each read again at its source on 27 Dec 2026
 
@@ -201,16 +203,16 @@ LOOP LOG: round 1: 28 (1 High, 10 Medium, 17 Low) · round 2: 11 (0 High, 3 Medi
 
 The picture of each is held against the mockup's at second 8: 100.0 of 100 of the light lies at the same place.
 
-**Sizes, in bytes**
+**Sizes, in bytes,** as section 6 measured them after the merges
 
 | | First load, gzip | Its own scripts, raw | Its scene, gzip | Stills |
 |---|---|---|---|---|
-| Botanical bloom | 106,604 | 7,204 | 2,893 | 85,386 and 44,116 |
-| Lighthouse in fog | 106,037 | 5,867 | 3,025 | 85,356 and 42,168 |
-| Camouflage tailor | 109,232 | 12,968 | 3,188 | 79,446 and 36,558 |
-| For comparison: Time tide | 107,001 | 8,000 | 2,812 | not touched |
+| Botanical bloom | 106,724 | 7,204 | 2,895 | 85,386 and 44,116 |
+| Lighthouse in fog | 106,160 | 5,867 | 3,028 | 85,356 and 42,168 |
+| Camouflage tailor | 109,349 | 12,968 | 3,187 | 79,446 and 36,558 |
+| For comparison: Time tide | 107,120 | 8,000 | 2,814 | not touched |
 
-None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500, as section 4 names them, and for the scripts what was measured and a tenth more. Botanical bloom has 211 bytes more since then, inside its limit.
+None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500, as section 4 names them, and for the scripts what was measured and a tenth more. Since then Botanical bloom has 323 bytes more, the tailor 113 and the lighthouse 13, all inside their limits.
 
 **The list of D: what the old three say or let the reader do, and what became of it.** `M` = left out by the mockup.
 
@@ -259,7 +261,7 @@ None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500,
 | "ACTIVE RESEARCH · not shipped", "STATUS RESEARCH, not deployed", "Deployment: not before the next fork" | "The wallets still cut the old way, as of 26 Dec 2026", and "it would have to come with an upgrade of the network". |
 | "Not peer-reviewed", "Peer review: not yet", "preliminary" | **Still true, and M.** The source says that the work "has not yet been formally peer-reviewed"; "preliminary" is not its word. The page says "estimated". It stands nowhere else on the site. |
 | "they rest on assumptions about ring-member independence and on how many users run patched wallets" | **Still true, and M.** It stands nowhere else. |
-| "sampled from a fixed gamma distribution over output age" | "The wallets still cut the old way, and Time tide shows how." |
+| "sampled from a fixed gamma distribution over output age" | "The wallets still cut the old way, as of 26 Dec 2026, and Time tide shows how." |
 | "OSPEAD — Optimal Static Parametric Estimation of Arbitrary Distributions, by Rucknium at the Monero Research Lab, CCS-funded" | "Rucknium, who researches for Monero". The long name, and who paid for it: M, nowhere else. |
 | "The pattern was cut decades ago from a photograph of the forest. The forest has since changed." | The picture shows that the coat doesn't fit. **Why it doesn't is true, and M, nowhere else:** the wallets' rule was taken from how people spent in Monero's first three years. "Decades" was wrong: Monero began in 2014. |
 | "You cannot observe real spends directly. Every ring member looks alike on-chain. The real-spend distribution has to be recovered statistically, not read off." | "Nobody can see the real ages: blue is an estimate". |
@@ -309,7 +311,7 @@ None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500,
 - More than four coins of one age stand closer to each other, so that none leaves the drawing. On a phone "a year" stands at its edge.
 - The two drawings keep their canvas while the cut moves. With the frame's `useDrawing` and `Thousand` they flicker (see NOTES).
 
-**The faults that were planted,** in copies, in one browser. Each line of the three `check.mjs` was red once:
+**The faults that were planted,** in copies, each in one browser. Each line of the three `check.mjs` was red once:
 
 | `check.mjs` | Fault → what turned red |
 |---|---|
@@ -337,11 +339,13 @@ None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500,
 - Broken: the script of the scene blocked → the still, its chip, and every control as with reduced motion. The window made smaller while it loads and larger again → the canvas follows, nothing stands out to the side.
 - After the repairs of the first review once more, all three at the three widths, by the same three ways, and with reduced motion: every control, the same words but for the new ones, nothing else to see. "time saved" is grey in all three themes.
 - After the repairs of the second review: Botanical bloom and the tailor at the three widths, by the same three ways, and with reduced motion. Every control, the same words but for the two new sentences. "25" stands on the axis at 1,440 and 1,760 px and not at 390. The window made narrower and wider again beside the histogram: the names on the axis follow, and the drawing is back in the next picture.
+- After the merges, in the newer frame of -68: all three at the three widths, by the same three ways, and with reduced motion. Every control answered in the same words. The parts below the stage are the same picture as before, point for point, but for the topmost row, where the moving stage ends. The stills, taken once more in that frame, are the same byte for byte.
 - The console had the 501 of the local server and a hint of the browser about the screenshots, and nothing else.
 - UNVERIFIED: a real phone, a computer with a graphics card, any browser but Chromium, and a real screen reader. What is read out was judged by the attributes of the page and by the text that changes. Some readers may stay silent when `aria-live` turns to `polite` together with the new text, as it does for the tailor's answer and in the frame.
 
 DECISIONS:
 1. **Ruled by L2 on 27 Dec 2026, after three hours of looking for -68 in `v7`: this one goes on without waiting for it.** `origin/v7` comes in first, then the branch of -68, each with `--no-ff`, and section 6 runs on that tree. Limits: the box on files outside YOURS is measured against the branch of -68 and not against `v7`. The draft says in its first line that it contains the commits of -68 and is merged after it. The files of -68 stay as they are, and what would have to change in one of them stands under NOTES.
+2. **Ruled by L2 on 27 Dec 2026: from now on `v7` stands still for this one.** No further merge of `v7` or `main`, and no new run of section 6 because one of them has moved. It takes the place of the line in section 4 that asks for both before the draft. Limits: the run that was under way is finished, the draft goes into `v7`, its CI is awaited, and there it ends. L2 tests the merged tree and speaks up if something clashes.
 LEDGER-LINE: none.
 INFERRED:
 - **On the way to the new cut the figure rises again, a little.** It falls to 7.36 at 89 and ends at 7.58, in the approved mockup as here, cut by cut. Section 5 says that on the way it never rises by more than a tenth of a point. From one cut to the next it never does: 0.04 at most, and what the card shows goes 7.4, 7.5, 7.6. Read as "never more than a tenth above its lowest", the sentence and the mockup can't both hold. The check asks for both, the step (0.1) and how far the new cut stands above the lowest (0.25). Another curve for the real ages would be a matter for Aqua.
@@ -349,14 +353,14 @@ INFERRED:
 - **"The first hop is certain" stands on the page,** with the link of section 2 that had no place in the mockup.
 - **The numbers of the stem are rolled for each payment.** The source rolls once for each computer and ten minutes, and a payment meets the same chance at each hop. So the average is the same.
 - **The words for the ear.** The tailor's card changes with every step of the slider. It is read out in one sentence when it has come to rest, because section 5 asks for "read out once".
-SCOPE SWEEP: to follow
+SCOPE SWEEP: 27 files in the three folders, and this file, against `v7` at `257b3750`. No line of a shared gate had to change, and no file of -68.
 DISCLOSED:
 - With three more folders Time tide's first load was 46 bytes over its limit for a while, because the lighthouse took `noise3` from the stage. It is worked out in the lighthouse's own scene now, and Time tide's files are as they were.
 - **One of the new lines let its own fault pass, twice.** It asks whether the picture grows another stem, too. First names 40 px apart were too near for a light that may lie 30 px beside each. Then the sender's orange light, while it fades, drew the middle of all that is reddish past the right place for a moment. It counts the violet seeds and the rose rings alone now, and the same fault was red three times out of three.
 - One line of Botanical bloom's check was red once in eight runs of the reviewer on an unchanged tree. The page's clock ran on beside the steps of the check. It stands still now: 19.2 seconds, idle and with the processor busy.
 - **Eight more faults, planted by a judge in round 2, left my checks green.** Seven of them are red now. The eighth keeps the other 1,023 boats where they were and moves yours alone. No line holds that, and the name of the line says now what it does hold: "your boat lies elsewhere".
 - **One line of the tailor's check held by luck.** Before it looks whether the red is gone it went back to the picture by `scrollTo`, and here `main` scrolls and not the window. A picture that nobody sees stands still, so the line was green only when a strip of the stage happened to stay in sight. It was red in one run beside other gates. It goes to the stage itself now. After that the line on the narrower window let its own fault pass, because the two drawings were painted only when the window had changed already. It looks at them in the wide one first now, and the fault is red again.
-- Four more lines were red in CI's browser while other gates ran beside it, all of them because of the check and not of the page: `Send another` compared the picture with the second payment when the third had come by itself, `Back to today's` was read one step too early, the second drawing in the narrow window was asked for its width while nobody saw it, and 50 ms were 52 on a busy computer. Each waits for the state itself now, or takes the quickest of several.
+- Four more lines were red in CI's browser while other gates ran beside it, all of them because of the check and not of the page: `Send another` compared the picture with the second payment when the third had come by itself, `Back to today's` was read one step too early, the second drawing in the narrow window was asked for its width while nobody saw it, and 50 ms were 52 on a busy computer. Each waits for the state itself now, or takes the quickest of several. Botanical bloom's 50 ms were never red, and take the quickest of up to four pages now as well.
 - The reviewer who planted faults of its own in round 1 was stopped by auto mode at `git checkout HEAD -- …` in its own copy, and did not go round it. So three of the four faults that I had asked for were planted, in one build.
 - The public repositories `monero-project/monero` and `Rucknium/OSPEAD` were read to check the rules. Nothing was copied from them.
 - My first look at Indigo and Phosphor was void: it had set the theme by a name that the site doesn't know. The one above was taken with the design panel.
@@ -367,7 +371,8 @@ NOTES:
 - **The palette finds the three by "Dandelion++", "View tags" and "OSPEAD"** and not by their new names, as it is with Time tide. `src/nav` belongs to -69 or later.
 - **Other pages say what these three no longer do.** View tags came on 13 August 2022: `data/timeline.ts` says "Jul 2023", `pages/monero/OriginTab.tsx` "2023-04" and "2024-01". `pages/monero/TechTab.tsx` has "skip 255/256 of work on outputs that aren't theirs" (the first step stays) and a stem of "hand-picked peers" (they are picked at random). `pages/monero/AttacksTab.tsx` has the "Dandelion++ rollout in 2018": it came with release 0.16.0.0, on 23 May 2020, says getmonero.org. It also has "Patched in v0.18 with new gamma distribution", and the wallets have 19.28 and 1.61 to this day. `pages/monero/BottomLineTab.tsx` and `pages/_education/Journey.tsx` say that Dandelion++ is "defeating" network-level deanonymization and surveillance, and with a stem 97 of 1,000 are still guessed.
 - **What the list of D finds on other old pages may go with them:** "fluff", "Since 2022" and "No privacy loss" stand in the tab Tech of `/monero`, and r·A and a·R in `?p=stealth`. The approved mockups of those two have none of it. Whoever builds them keeps it or names it.
-- **Time tide's limit is nearly full.** What two simulators take from a shared file stands in the first load of every one. `random.ts` takes `rng` from `stage/geo`, so all of that file is in it. Whoever merges a folder with `Slider`, `Bar` or `noise3` meets the same.
+- **Time tide's limit is nearly full:** 107,120 of 107,200 bytes, with these three folders in the tree. What one simulator takes from a file that all share (`parts.tsx`, `stage/geo`) stands in the first load of every one. `Slider` is in it since the tailor and costs the next ones nothing. Whoever takes `noise3` from the stage adds it to all, and does better to work it out in the scene, as the lighthouse does.
+- **`verify-p-sim` lets a dead button below the stage pass** when the control before it is still at work. With a dead `Another sixteen`, planted in a copy, its three lines on the controls stay green: with motion the cut that is still on its way answers for the button, and with reduced motion the words for the ear do, which come 400 ms after `Cut it anew`. Two lines of the tailor's own check are red. `changes()` in that gate would have to wait until nothing has changed and nothing was read out for longer than that, 600 ms for example. The file belongs to -68 and stays as it is.
 - The frame, solved in my folders: `useDrawing` and `Thousand` throw their canvas away for every change, which flickers when something moves (`useKept` in the tailor's form keeps it). `ox` of a camera counts by the width of the stage and the still by its height, so picture and still lie apart at other widths (`SIDE` in the three scenes). `verify-p-sim` goes on for 15 seconds when no page came.
 - **On some nights your boat is not to be seen.** At 1,440 px it lies outside the picture on nights 3, 30, 38, 44 and 52 of the first 61, and under the card on 12, 14 and 22. Night 3 is two presses away. On a phone no name stands in the picture, the boat is outside it on 6 of the first 20 nights, and on arrival its light stands at the very edge, at 388 of 390 px. Boats and camera are the mockup's. For phones that is 7.1.
 - With reduced motion the tailor's card changes its height twice within half a second after `Cut it anew` and `Back to today's`, because the sentence on the still picture comes with the words for the ear, and those wait until the cut has come to rest.
