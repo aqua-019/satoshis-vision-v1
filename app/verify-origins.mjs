@@ -12,7 +12,11 @@
 // Phase 2 loads the built app and asserts zero off-origin requests.
 // Phase 3 opens every static address and counts what it asks for, by kind. Those
 // are the numbers on /about/site, which reads them from
-// src/v7/mission/requests.json, and they may not be off by more than a tenth.
+// src/v7/mission/requests.json with the day of the count. Always: nothing goes to
+// another address, every request is of a known kind, and that file adds up. Whether
+// it still says what is counted now, a tenth more or less, is judged where a change
+// goes live, on the way into `main` or with --release. Elsewhere the difference is
+// printed: nearly every new page moves these numbers, and the day keeps them true.
 //
 // v6.1.0 removed a third phase. It served the 20 repo-root v4 pages from disk
 // under the CSP parsed out of netlify.toml and asserted zero violations — the
@@ -28,6 +32,7 @@
 //      node verify-origins.mjs --static     (phase 1 only; no browser needed)
 //      node verify-origins.mjs --count      (phase 3 only, and it writes the
 //      numbers and the day into requests.json. Then build again: the page has them)
+//      node verify-origins.mjs --release    (judges the numbers, as on the way into main)
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +44,7 @@ const repoRoot = join(__dirname, '..');
 const base = 'http://localhost:4173';
 const staticOnly = process.argv.includes('--static');
 const countOnly = process.argv.includes('--count');
+const release = countOnly || process.argv.includes('--release') || process.env.GITHUB_BASE_REF === 'main';
 
 let fail = false;
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
@@ -462,12 +468,20 @@ await b.close();
     writeFileSync(file, JSON.stringify({ day: new Date().toISOString().slice(0, 10), pages: pages.length, elsewhere: elsewhere.length, kinds: now }, null, 2) + '\n');
     console.log(`written: ${sum(now)} requests on ${pages.length} pages ${JSON.stringify(now)}`);
   }
-  const said = JSON.parse(readFileSync(file, 'utf8')), again = 'Count again: npm run build, node verify-origins.mjs --count, npm run build';
-  ok(said.pages === pages.length && said.elsewhere === 0, `3 · /about/site says ${said.pages} pages and ${said.elsewhere} requests to anybody else. ${said.pages === pages.length ? '' : again}`);
+  const said = JSON.parse(readFileSync(file, 'utf8')), whole = [said.pages, said.elsewhere, ...Object.values(said.kinds)].every((n) => Number.isInteger(n) && n >= 0);
+  const dated = /^\d{4}-\d\d-\d\d$/.test(said.day) && Date.parse(said.day) <= Date.now();
+  ok(whole && dated && Object.keys(said.kinds).join() === Object.keys(now).join() && said.kinds.pages === said.pages && said.elsewhere === 0,
+    `3 · what /about/site says adds up: ${sum(said.kinds)} requests of the five kinds on ${said.pages} pages, one for each page itself, ${said.elsewhere} to anybody else, counted ${said.day}`);
   // a tenth of the few pictures is less than one picture, so five are always allowed
-  for (const [what, a, z] of [...Object.keys(now).map((k) => [k, said.kinds[k], now[k]]), ['all', sum(said.kinds), sum(now)]]) {
-    const near = Math.abs(a - z) <= Math.max(z / 10, what === 'all' ? 0 : 5);
-    ok(near, `3 · ${what}: /about/site says ${a}, counted ${z}${near ? '' : ', more than a tenth off. ' + again}`);
+  const rows = [['pages opened', said.pages, pages.length, 0], ...Object.keys(now).map((k) => [k, said.kinds[k], now[k], Math.max(now[k] / 10, 5)]), ['all', sum(said.kinds), sum(now), sum(now) / 10]];
+  if (release) {
+    for (const [what, a, z, room] of rows) {
+      const near = Math.abs(a - z) <= room;
+      ok(near, `3 · ${what}: /about/site says ${a}, counted ${z}${near ? '' : ', too far off. Count again: npm run build, node verify-origins.mjs --count, npm run build'}`);
+    }
+  } else {
+    const moved = rows.filter(([, a, z]) => a !== z).map(([what, a, z]) => `${what} ${a} → ${z}`);
+    console.log(`   3 · since ${said.day}, not judged here: ${moved.join(', ') || 'nothing has moved'}`);
   }
 }
 
