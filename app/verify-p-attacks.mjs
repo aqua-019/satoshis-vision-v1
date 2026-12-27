@@ -88,6 +88,15 @@ R.group('§1 · the facts, and the vessel that is drawn from them');
     return round > 60 && z > 100 && Math.abs(x) < 40 && same([...a.slice(4, 14)], range(10).map((k) => Number(k === i)));
   });
   R.ok(!lost, 'whichever is picked, the shader is told to light up that seam alone, the vessel turns it to the front, and the line leads to the middle of it', lost);
+  // a single picture is there at once. The moving one goes a part of the way with each picture, so it is asked for all of them, sixty a second
+  const moving = scene(), a = new Float32Array(64), slow = [];
+  let n = 0;
+  for (const i of [AT_FIRST.sel, ...range(10).reverse()]) {
+    for (const end = n + 240; n < end; n += 1) moving.state({ t: n / 60, moving: true }, a, { sel: i });
+    const light = [...a.slice(4, 14)].map((v) => Math.round(v * 100)), z = moving.places[`crack${i}`]()[2];
+    if (!same(light, range(10).map((k) => (k === i ? 100 : 0))) || z < 100) slow.push(`${ATTACKS[i].name}: ${light.join(' ')}`);
+  }
+  R.ok(!slow.length, 'and in the moving picture the light has left the one before and shines on this one four seconds after it was picked, and the vessel has turned to it', slow.slice(0, 3).join(' · '));
 }
 
 /* ── the page ──────────────────────────────────────────────────────────── */
