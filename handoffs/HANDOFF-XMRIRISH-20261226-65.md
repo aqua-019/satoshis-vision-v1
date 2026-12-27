@@ -248,39 +248,42 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch. Open are the two reviews, one question to Aqua (DECISION 1), and the merge of -54 into `v7`.
-MODEL: the lead on the session's configured model, which wrote both pages and both gates. Seven `researcher` seats in one workflow read the links. `design-reviewer` and `director-quality` on the models pinned for their seats. No override and no fallback, no writing worker.
+STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch, and what the first round of review found is repaired. Open are the second round, one question to Aqua (DECISION 1), and the merge of -54 into `v7`.
+MODEL: the lead on the session's configured model, which wrote both pages and both gates. Seven `researcher` seats in one workflow read the links. In each round of review one `design-reviewer` and one `director-quality` for each page, on the models pinned for their seats. No override and no fallback, no writing worker.
 EFFORT: the lead at `max`; `printenv CLAUDE_EFFORT` printed `max`. All other seats xhigh, as pinned.
 GATE-TALLY: still to come
-REVIEW: still to come
+REVIEW: fresh context yes, four seats. Round 1: 45 findings, 5 High, 16 Medium, 24 Low. Every High and Medium was reproduced and is repaired. Round 2: still to come.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
+- Round 1 of 2 · Legality · FAIL and REQUEST CHANGES · 3 High, 8 Medium, 9 Low. High: the list in the card worked half without a script, a click on a country picked its neighbour, Russia's law of 2026 was missing. Medium: a click on a name could pick its neighbour too, names lay over one another, the page spoke of moving lights under a still, China's notice was out of date, `Allowed` said more than its sources, mining in the Emirates, and two gaps in the gate. Repaired in `6e6915f`.
+- Round 1 of 2 · Attacks · FAIL and REQUEST CHANGES · 2 High, 8 Medium, 15 Low. High: two rows said `closed` and `fixed` where their own sources say less. Medium: three sentences that promised too much, what a grey grain is, a card that showed only its first link, two gaps in the gate, and a wrong line in this report. Repaired in `7a73a93`.
 DECISIONS:
-1. **WAITING for Aqua: six of the 155 answers.** The approved file says `Allowed` where a law or a regulator in force says no: Turkey and Indonesia for `Trade on an exchange`, Dubai and Abu Dhabi for `Trade in person` and for `Pay with it`. The branch says `Forbidden`; the sources stand below the table of the 155 answers.
+1. **WAITING for Aqua: eight of the 155 answers.** The approved file says `Allowed` where the text of a law or of a regulator says no: Turkey and Indonesia for `Trade on an exchange`, Dubai and Abu Dhabi for `Trade in person` and for `Pay with it`. There the branch says `Forbidden`. For `Mine it` in Dubai and Abu Dhabi it says `No clear rule`, because the same law punishes dealing in such coins and no source says whether mining is meant. The sources stand below the table of the 155 answers.
    - Against it speaks: the law of the Emirates names no coin, and no case against a private person was found. For Indonesia one article by a trader says that there is no direct ban yet.
    - Keep them, as recommended: nobody is told that he may do what a law forbids.
-   - Or take them back: four rows in `facts.ts` with their sentences, and new stills, because the picture shows `Trade on an exchange`. Half an hour, and it can be undone. A no means that the page says `Allowed` there.
+   - Or take them back: four rows in `facts.ts` with their sentences, and new stills, because the picture shows `Trade on an exchange`. It can be undone. A no means that the page says `Allowed` there.
 2. **Ruled by L2 on 26 Dec 2026:** two links of section 2 had died since they were checked, and two others take their place: CoinCodex for Australia, Watson Farley & Williams for Vietnam. It holds for these two links alone, and the words on the page stay. Done.
-3. **When something approved was changed.** An answer only where the text of a law or of a regulator says something else, and two searches made apart from each other agree. A sentence only where its source says something else, or nothing. That makes six answers and twelve sentences of Legality, and twelve places of Attacks, each with its reason below. One of them was changed to be clearer: `Fixed before it was announced`. Everything else stayed as approved.
-4. **Links that are not in section 2: nineteen.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
+3. **When something approved was changed.** An answer only where the text of a law or of a regulator says something else, and two searches made apart from each other agree. A sentence only where its source says something else, or nothing, or where a review showed that it promises too much. That makes eight answers and thirteen sentences of Legality, two sentences of its key, and the places of Attacks that the table of differences lists, each with its reason. One word was changed to be clearer: `Fixed before it was announced`. Everything else stayed as approved.
+4. **Links that are not in section 2: twenty-six.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
 5. **All ten attacks stand in the open,** as a list under the drawing. The mockup shows them one at a time on the card. Section 5 wants every word there without a script, and E wants two days and a link for each.
-6. **The names on the globe stand on the still too,** without a script, on stages wider than 1,250 px. `verify-stage` counts the lines of text with and without a script. Below that width the card lies over some of them, and on the tall still there is no room.
+6. **Five names stand on the still of the globe too,** without a script, on stages wider than 1,250 px. `verify-stage` counts the lines of text with and without a script. Below that width the card lies over some of them, and on the tall still there is no room.
 7. **The branch was pushed as a backup without a pull request,** as section 4 allows. The draft waits for DECISION 1 and for -54.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
-- `The day it was over` is the day of the release with the repair. Where Monero names only a month, it is the month. For `Payments without cover` it is the month since when the rule holds, a year before the study. For the one that is open it is the day on which somebody last looked.
-- `The day it was found`: for `Shared wallets` and for `A wallet that told too much` no source gives it. The page says `Told` and `Possible since` there.
+- `The day it was over` is the day of the release with the repair. Where Monero names only a month, it is the month. For `Payments without cover` it is February 2017, when nearly every payment used RingCT, and `the day it was found` is the paper of September 2014 that described the hole. The list on the stage keeps the mockup's `April 2017`, when the study came. For the one that is open it is the day on which somebody last looked.
+- For `Shared wallets` and for `A wallet that told too much` no source gives the day on which it was found. The page says `Told` and `Possible since` there.
 - `The seams of gold are ten`: nine are gold and the tenth is red, because it is open. The lede says `Nine are closed.`
-- `No row says legal where the source only says nothing`: the word stands in no row. `Allowed` is explained beside the list as `We found no rule against it. It is treated like any other digital money.`
+- `No row says legal where the source only says nothing`: the word stands in no row. `Allowed` is explained under the list as `We found no rule against it. That is not the same as a rule that allows it.`
 - `Its primary source`: where the text of a law cannot be linked, the source of section 2 stands, for Japan, the United Kingdom, India and the Philippines among others.
 - `A day or at least a year`: a month counts.
 SCOPE SWEEP: 28 files, none outside YOURS: the two folders with their stills, `verify-legality`, the new `verify-p-attacks`, the lines of `verify-contrast` that name Legality, the four mockup files of section 2, and this file. Nothing was added to the dependencies.
 DISCLOSED:
-- **Most sources were read as extracts of a search.** This session's network lets through only a few hosts. The reports on `www.getmonero.org` and the agenda on `monero.observer` were opened and read. All the others were read as extracts only, those behind a changed answer in two searches made apart from each other. L2 has read what section 2 links.
+- **Most sources were read as extracts of a search.** This session's network lets through only a few hosts. The reports on `www.getmonero.org` and the pages on `monero.observer` were opened and read. All the others were read as extracts only, those behind a changed answer in two searches made apart from each other. L2 has read what section 2 links.
+- **Both new gates let faults through at first.** The reviewers planted thirteen, and none of them turned a gate red. Ten of them do now. The other three are changed facts: a letter in Algeria's row, the sum of the stolen purse, the day of `Coins from nothing`. No gate holds a second copy of the facts, so only somebody who reads the source can see those (note 13).
 - **A fault of mine that no gate saw,** found by using the page: after a pick in the list the whole site, its head too, was pushed up by 61 px, because the texts for screen readers hung on the frame. Repaired in `648c94b`, and a new assertion holds it.
 - **Two more, found by -54's `verify-stage`** in a trial merge: without a script the names on the globe were missing, and on a phone the wide list counted as past the edge. Repaired in `be3fe58`.
 - **One assertion of `verify-p-attacks` failed now and then,** because it waited in a way that the site's own security rule forbids. It waits for a state of the page now, and has been green in every run since.
-- **The trial merge was made in a copy outside the repo** and was never pushed. Every fault was planted in a copy too.
+- **The trial merges were made in copies outside the repo** and were never pushed. Every fault was planted in a copy too.
 - **Chromium 148 was downloaded into the scratch folder,** because the container's own browser is another one than CI's. Nothing was installed in the repo.
 PR: not open yet
 LOG-LINE: still to come
@@ -291,18 +294,18 @@ LOG-LINE: still to come
 
 **Live figures:** none, on both pages. The one thing that moves is the day until which the rows were checked. No feed has it: it is worked out from the day of each row. When one row is read again on another day, the sentence says `between … and …`. Both gates answer the feeds with other values and with silence, and the pages stay word for word the same.
 
-**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load.
+**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load. The new ones were measured by `verify-bundle` in a trial merge with -54's newest ground, `39a44c4`.
 
 | | Before | Legality | Attacks | Allowed |
 |---|---|---|---|---|
-| First load | 116,294 | 104,813 | 102,084 | 110,000 |
-| Scene, after it | none | 5,227 | 3,106 | 5,500 |
+| First load | 116,294 | 105,842 | 102,562 | 110,000 |
+| Scene, after it | none | 5,389 | 3,104 | 5,500 |
 | Still, wide (WebP) | none | 77,682 | 82,946 | 90,000 |
 | Still, tall (WebP) | none | 39,818 | 43,698 | 45,000 |
 
 ### The 155 answers, one by one
 
-`L` allowed · `R` allowed, but hard · `U` no clear rule · `X` forbidden. One letter: the old page, the approved file and this page say the same (for the ten new places: the approved file and this page). Three letters in bold: old page · approved file · this page. Of the 155, 144 are the same and 11 are not.
+`L` allowed · `R` allowed, but hard · `U` no clear rule · `X` forbidden. One letter: the old page, the approved file and this page say the same (for the ten new places: the approved file and this page). Three letters in bold: old page · approved file · this page. Of the 155, 142 are the same and 13 are not.
 | Place | Keep it | Exchange | In person | Mine it | Pay with it |
 |---|---|---|---|---|---|
 | United States | L | R | L | L | L |
@@ -317,7 +320,7 @@ LOG-LINE: still to come
 | Australia | L | R | L | L | L |
 | Russia | L | R | L | R | **R · X · X** |
 | China | **X · U · U** | X | X | X | X |
-| Dubai | L | **R · X · X** | **L · L · X** | L | **L · L · X** |
+| Dubai | L | **R · X · X** | **L · L · X** | **L · L · U** | **L · L · X** |
 | India | L | **U · X · X** | L | L | U |
 | Singapore | L | R | L | L | L |
 | Indonesia | L | **L · L · X** | L | L | X |
@@ -326,7 +329,7 @@ LOG-LINE: still to come
 | Mexico | L | L | L | L | L |
 | Argentina | L | L | L | L | L |
 | South Africa | L | L | L | L | L |
-| Abu Dhabi (new) | L | X | **new · L · X** | L | **new · L · X** |
+| Abu Dhabi (new) | L | X | **new · L · X** | **new · L · U** | **new · L · X** |
 | Philippines (new) | L | X | L | L | L |
 | Thailand (new) | L | X | L | L | R |
 | Kazakhstan (new) | L | X | U | R | X |
@@ -337,23 +340,26 @@ LOG-LINE: still to come
 | Ukraine (new) | L | U | L | L | U |
 | Algeria (new) | X | X | X | X | X |
 
-**The eleven that changed, with their source:**
+**The thirteen that changed, with their source:**
 
 | Place | What | From, to | Why | Source |
 |---|---|---|---|---|
 | Russia | Pay with it | R, X | Paying with crypto inside the country is forbidden since 1 January 2021. | [Law 259-FZ](https://cryptoslate.com/crypto-laws/russia-federal-law-259-fz-digital-financial-assets-currency/) |
-| China | Keep it | X, U | The notice of 24 September 2021 forbids business with crypto. It does not speak of keeping it. | [State council](https://english.www.gov.cn/statecouncil/ministries/202109/24/content_WS614dc30bc6d0df57f98e0c84.html) |
+| China | Keep it | X, U | The notice of 6 February 2026, like the one of 24 September 2021 that it replaces, forbids business with crypto. Neither speaks of keeping it. | [Notice of 2026](https://www.pbc.gov.cn/tiaofasi/144941/3581332/2026020619591971323/index.html), [of 2021](https://english.www.gov.cn/statecouncil/ministries/202109/24/content_WS614dc30bc6d0df57f98e0c84.html) |
 | Dubai | Exchange | R, X | Licensed companies may not, since February 2023. | [Cointelegraph on the regulator VARA](https://cointelegraph.com/news/dubai-difc-dfsa-crypto-token-suitability-rule-change) |
 | India | Exchange | U, X | On 8 January 2026 the financial intelligence unit told exchanges to stop. | [AZB & Partners](https://www.azbpartners.com/wp-content/uploads/2026/01/Client-Update-FIU-Guidelines-2026-AZB-January-14-2026.pdf) |
 | Brazil | Exchange | L, R | Since 2 February 2026 exchanges need a licence and must justify each coin. | [Resolution 520](https://www.normasbrasil.com.br/norma/resolucao-520-2025_486181.html) |
 | Turkey | Exchange | L, X | Platforms may not list coins that hide the addresses of their users. Article 21(1)(d), published 13 March 2025. | [Communiqué III-35/B.2](https://www.resmigazete.gov.tr/eskiler/2025/03/20250313-6.htm) |
 | Indonesia | Exchange | L, X | Only coins that can be traced may be listed. Article 8(1)(d), in force since 10 January 2025. | [Regulation 27 of 2024](https://ojk.go.id/id/regulasi/Pages/POJK-27-2024-AKD-AK.aspx), [its Article 8](https://pasal.id/peraturan/pojk/peraturan-ojk-no-27-tahun-2024/pasal-8) |
 | Dubai, Abu Dhabi | In person | L, X | A federal law punishes whoever trades coins that cannot be traced. Article 30(2), in force since 14 October 2025. | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) |
+| Dubai, Abu Dhabi | Mine it | L, U | The same article punishes whoever deals in such coins. No source says whether mining is meant. | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) |
 | Dubai, Abu Dhabi | Pay with it | L, X | Shops may only take tokens that the central bank has approved. Article 2, August 2024, without exception since June 2025. | [Payment token rules](https://rulebook.centralbank.ae/en/rulebook/article-2-prohibitions-activities-and-promotions) |
 
-The first five are the approved file's own changes against the old page. The last six are ours (DECISION 1).
+The first five are the approved file's own changes against the old page. The last eight are ours (DECISION 1).
 
-**The words that changed against the approved file, twelve rows:**
+**Russia was looked at again, and its answers stay.** Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. By the Bank of Russia, qualified investors may buy any coin. Only the press says that anonymous ones are barred for them too, and no official text for that was found. So `Trade on an exchange` stays `Allowed, but hard`, and the row's words say what ordinary buyers get.
+
+**The words that changed against the approved file, thirteen rows:**
 
 | Place | Approved | Now | Why |
 |---|---|---|---|
@@ -361,7 +367,8 @@ The first five are the approved file's own changes against the old page. The las
 | European Union | "Keeping and sending it yourself stays legal." | "The ban does not reach a wallet that you keep yourself." | Section 5: nothing is called legal where the source only says nothing. |
 | United Kingdom | "Exchanges have to register, and those that did dropped it." | "Exchanges have to register. Kraken dropped it in November 2021, and we found no registered one that sells it." | The source speaks of Kraken alone. |
 | Japan | "Licensed exchanges dropped it in 2018, under pressure from the regulator." | "Coincheck dropped it in June 2018, under pressure from the regulator. The exchanges’ own association bars coins that can’t be traced." | The same. The bar for all stands in the association's rule of 30 July 2018. |
-| Russia | "Mining has to be registered since November 2024." | "Companies that mine have to register since November 2024." | By the source, people who use little power need not. |
+| Russia | "Paying with crypto inside the country is forbidden since 2021. Mining has to be registered since November 2024." | "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 every trade has to go through such a dealer." | People who use little power need not register. The rest is the law of 4 August 2026 and what the Bank of Russia made of it. |
+| China | "All business with crypto is forbidden since September 2021, and so is mining." | The same, and "A notice of February 2026 says so again." | The notice of 2021 was replaced by a new one. |
 | Dubai | "Forbidden to licensed companies since 2023, and in the financial centre since 12 January 2026." | "Forbidden to licensed companies since 2023. Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved." | The two new answers. The ban of the financial centre by name ends on 1 January 2027 ([its regulator, 15 December 2026](https://www.dfsa.ae/news/dfsa-publishes-amendments-crypto-and-investment-token-definitions)). |
 | Abu Dhabi | "The rule stands in writing since June 2025." | "Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved." | The two new answers. |
 | Indonesia | "Trading is allowed for the coins on an exchange’s list. Paying with crypto is not." | "Exchanges may only list coins that can be traced. Paying with crypto is not allowed." | The new answer. |
@@ -370,30 +377,33 @@ The first five are the approved file's own changes against the old page. The las
 | Ukraine | "A first law on crypto was passed on 25 November 2026." | "A law on crypto was passed on 25 November 2026." | One of 17 February 2022 was passed before it and never took effect. |
 | Algeria | "Everything is forbidden since July 2025, owning it too." | "Everything is forbidden by a law of July 2025, owning it too." | Owning and trading were forbidden before that law. |
 
-**Among the doors:** `Japan · Licensed exchanges drop it` says `Coincheck drops it, under pressure from the regulator`, with its day. LocalMonero is in, as section 2 has it, and `Jan 2026 · Dubai and India` is out, because section 2 has no link for it. **In the key** two sentences are new: `We found no rule against it. It is treated like any other digital money.` for `Nothing special applies. …`, and `The law does not say it clearly, or nobody applies what it says.` for `No clear rule, or none that anyone applies.`
+**Among the doors:** `Japan · Licensed exchanges drop it` says `Coincheck drops it, under pressure from the regulator`, with its day. LocalMonero is in, as section 2 has it, and `Jan 2026 · Dubai and India` is out, because section 2 has no link for it. **In the key** two sentences are new: `We found no rule against it. That is not the same as a rule that allows it.` for `Nothing special applies. It is treated like any other digital money.`, and `The law does not say it clearly, or nobody applies what it says.` for `No clear rule, or none that anyone applies.`
 
 ### Links that are not in section 2
 
 | For | Link | Why it is there |
 |---|---|---|
-| Emirates, in person | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) | the changed answer |
+| Emirates, in person and mining | [Decree-Law 10 of 2025](https://rulebook.centralbank.ae/en/rulebook/federal-decree-law-no-10-2025-regarding-anti-money-laundering-and-combating-financing) | the changed answers |
 | Emirates, paying | [Article 2 of the payment token rules](https://rulebook.centralbank.ae/en/rulebook/article-2-prohibitions-activities-and-promotions) | the changed answer |
 | Indonesia | [OJK, Regulation 27 of 2024](https://ojk.go.id/id/regulasi/Pages/POJK-27-2024-AKD-AK.aspx) | the changed answer |
 | Turkey | [Communiqué III-35/B.2](https://www.resmigazete.gov.tr/eskiler/2025/03/20250313-6.htm) | the changed answer |
+| Russia | [Bank of Russia, what may be sold](https://www.cbr.ru/eng/press/event/?id=32966), [trades between two people](https://www.cbr.ru/Reception/TopicalMessage/Page/11929) | the law of 2026 |
+| China | [the notice in force](https://www.pbc.gov.cn/tiaofasi/144941/3581332/2026020619591971323/index.html) | it replaces the one of 2021 |
 | United Kingdom | [FCA](https://www.fca.org.uk/news/news-stories/fca-becomes-aml-and-ctf-supervisor-uk-cryptoasset-activities) | who has to register, and since when |
 | Japan | [JVCEA](https://jvcea.or.jp/cms/wp-content/themes/jvcea/images/pdf/public/public_20230517-01.pdf) | the rule that bars it for all |
 | Australia | [CoinCodex](https://coincodex.com/article/9325/australian-exchanges-are-delisting-privacy-coins-as-they-succumb-to-regulatory-pressure/) | L2's ruling |
 | Vietnam | [Watson Farley & Williams](https://www.wfw.com/articles/landmark-legislation-regulates-digital-assets-in-vietnam/) | L2's ruling |
-| Payments without cover | [Monero's first answer](https://www.getmonero.org/2017/04/19/an-unofficial-response-to-an-empirical-analysis-of-linkability.html) | that the study came in April 2017 |
+| Payments without cover | [Monero's first answer](https://www.getmonero.org/2017/04/19/an-unofficial-response-to-an-empirical-analysis-of-linkability.html), [Monero Research Lab](https://www.getmonero.org/resources/research-lab/pubs/MRL-0001.pdf) | that the study came in April 2017, and that the hole was described in September 2014 |
 | One deposit, counted twice | [the first repair](https://github.com/monero-project/monero/pull/3985), [Monero's roadmap](https://www.getmonero.org/resources/roadmap/) | found in June, repaired in July 2018 |
 | Coins that burn | [Cointelegraph](https://cointelegraph.com/news/open-source-club-monero-dodges-yet-another-attack-with-communitys-help) | that it was known in September before the report |
-| Decoys badly chosen | [CoinDesk](https://www.coindesk.com/markets/2021/07/27/bug-found-in-decoy-algorithm-for-privacy-coin-monero), [release 0.17.2.3](https://www.getmonero.org/2021/08/31/monero-0.17.2.3-released.html) | both days |
-| Shared wallets | [release 0.18.0.0](https://www.getmonero.org/2022/07/19/monero-0.18.0.0-released.html) | the day it was over |
+| Decoys badly chosen | [CoinDesk](https://www.coindesk.com/markets/2021/07/27/bug-found-in-decoy-algorithm-for-privacy-coin-monero), [release 0.17.2.3](https://www.getmonero.org/2021/08/31/monero-0.17.2.3-released.html), [the report of 2023](https://www.getmonero.org/2023/06/08/10block-old-decoy-selection-bug.html) | both days, and the second fault of its kind |
+| Shared wallets | [release 0.18.0.0](https://www.getmonero.org/2022/07/19/monero-0.18.0.0-released.html), [Monero's manual](https://docs.getmonero.org/multisignature/) | the day it was over, and that such wallets are still an experiment |
 | A wallet that told too much | [release 0.12.0.0](https://www.getmonero.org/2018/03/29/monero-0.12.0.0-released.html), [release 0.18.4.2](https://www.getmonero.org/2025/08/26/monero-0.18.4.2-released.html) | both days |
 | Eighteen blocks rewritten | [Research Lab, 23 December 2026](https://monero.observer/monero-research-lab-meeting-23-december-2026/) | that it is still open |
+| How well a payment can be guessed | [Monero Observer](https://monero.observer/rucknium-publicly-releases-ospead-documents-code/) | the first estimate of 2025 |
 | The tax office | [Decrypt](https://decrypt.co/43451/irs-1-million-contracts-data-firms-crack-monero) | who the two companies are |
 
-One link of section 2 is not shown: Simmons & Simmons on Dubai's financial centre, because the row does not speak of that centre any more.
+One link of section 2 is not shown: Simmons & Simmons on Dubai's financial centre, because the row does not speak of that centre any more. The two that had died are replaced (DECISION 2).
 
 **Facts of the mockup that did not ship, because no source has them:** `What they built was never shown.` (tax office) · `comparing times, fees and slips of the users` (Chainalysis; the reports speak of matching payments with internet addresses) · `The protocol was not touched` (stolen purse; Monero's report says that it cannot tell how it happened) · `A few exchanges list it` (United States) · `Jan 2026 · Dubai and India` as one door.
 
@@ -416,11 +426,11 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | "2024 · Europol": "Internal R&D", "Offered: EUR 700,000". "Disclosed limitations report citing FCMP++ as making future approaches infeasible." | No source (section 3, E). |
 | "2024 · FBI": "Internal + private vendor", "Offered: Unknown". "Leaked court filings suggest reliance on operational-security failures, not protocol breaks." | No source (section 3, E). |
 | "2025 · UK NCA": "Open contract", "Offered: GBP 350,000". "No public completion. Vendor unwilling to provide tracing guarantees." | No source (section 3, E). |
-| "Academic deanonymisation attempts · 2017–2024" | Out as a section. Of its five papers the first and the third stand among the ten cracks. |
-| "An Empirical Analysis of Linkability in Monero (Möser et al., 2017)", "Mitigated". "Identified the 0-decoy issue — when most users picked decoys of 0, real spenders were obvious." | Kept: "Payments without cover", with two links. |
-| "Patched immediately." | Wrong: the rule was there a year before the paper. Every payment has had to carry decoys since March 2016. The row says "Closed since March 2016". |
+| "Academic deanonymisation attempts · 2017–2024" | Out as a section. Of its five papers the subjects of the first and the third stand among the ten cracks. |
+| "An Empirical Analysis of Linkability in Monero (Möser et al., 2017)", "Mitigated". "Identified the 0-decoy issue — when most users picked decoys of 0, real spenders were obvious." | Kept: "Payments without cover", with three links. |
+| "Patched immediately." | Wrong: the hole was described in September 2014. Every payment has had to carry decoys since March 2016, and with RingCT it was closed in February 2017, before the paper came. The row says "Closed since February 2017". |
 | "Mandatory minimum ring-3, then ring-7, then ring-11, then ring-16." | Out, and one step was missing: 3 in March 2016, 5 in September 2017, 7 in April 2018, 11 in October 2018 ([Monero's roadmap](https://www.getmonero.org/resources/roadmap/)), 16 in August 2022. Today's 16 stand elsewhere: `/monero/tech`. |
-| "Traceable Monero (Yu et al., 2019)", "Mitigated". "Studied legacy chain pre-RingCT. Conclusions don't extend to post-2017 transactions." | Wrong: [the paper of that name](https://ieeexplore.ieee.org/abstract/document/8685178) (Li, Yang, Susilo, Yu and others) attacks nothing. It proposes a coin whose anonymity an authority can lift. |
+| "Traceable Monero (Yu et al., 2019)", "Mitigated". "Studied legacy chain pre-RingCT. Conclusions don't extend to post-2017 transactions." | Wrong: [the paper of that name](https://ieeexplore.ieee.org/abstract/document/8685178) (Li, Yang, Susilo, Yu and others) attacks nothing. It proposes a coin whose anonymity an authority can lift. Another study of 2019 was probably meant, ["New Empirical Traceability Analysis of CryptoNote-Style Blockchains"](https://research.monash.edu/en/publications/new-empirical-traceability-analysis-of-cryptonote-style-blockchai/) (Yu, Au and others). It found Monero as it was then safe against such counting, so it is no crack of its own. |
 | "Decoy Selection Heuristics Revisited (Ronge et al., 2021)", "Improved". "Showed decoy-selection algorithm had subtle bias. Patched in v0.18 with new gamma distribution." | Wrong: their paper of 2021 is called ["Foundations of Ring Sampling"](https://petsymposium.org/popets/2021/popets-2021-0047.php). The faults in Monero's own choice were reported on 27 July 2021 and fixed in 0.17.2.3: "Decoys badly chosen". |
 | "Eve, Alice and the Onion (anonymous, 2023)", "Inconclusive". "Attempted Tor-layer correlation against onion-routed nodes. Findings did not generalise to a population of nodes." | No source: no paper of that name could be found. |
 | "FCMP Analysis (kayabaNerve + Diamond, 2024)", "Pre-deployment". "Formal-method analysis. Confirms anonymity-set expands to full UTXO set with no privacy regressions vs current ring system." | Out, no source, and no attack. What FCMP++ is stands elsewhere: `/future/protocol?p=fcmp`. |
@@ -432,10 +442,10 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | "Material on liquidity; immaterial on the protocol. Atomic swaps absorbing displaced volume." | No source. Where one trades without an exchange stands elsewhere: `/live/markets`. |
 | "Infrastructure DDoS · 2019". "Coordinated DDoS targeting community nodes during a hardfork window. Network reorganised onto private/cloud-hosted nodes; no chain halt." | No source (section 3, E). |
 | "Malware mining campaigns". "RandomX is CPU-friendly, which attracts misuse. Counterargument: same property gives Monero its mining decentralisation; few coins can claim a 7%-network-share permissionless pool." | Out, and the 7% have neither a day nor a source. That RandomX keeps ordinary processors in the game stands elsewhere: `/operate/mine`. |
-| "Supply-chain attempts · 2022". "Malicious commits attempted on monero-project repo. Detected by maintainers in review; no shipped binary affected. Reproducible builds harden this." | No source (section 3, E). |
-| "The take-away". "After eleven years, six government bounties, and a dozen serious academic papers, no party has publicly demonstrated a method to deanonymise a current-protocol Monero transaction at scale." | Kept: "No one has shown in public how to read a payment of today from the chain alone." The two counts are out: one of the six bounties has a source, and the page itself had five papers. |
+| "Supply-chain attempts · 2022". "Malicious commits attempted on monero-project repo. Detected by maintainers in review; no shipped binary affected. Reproducible builds harden this." | No source (section 3, E). A real case with a source is another one: [false downloads of the wallet on 18 November 2019](https://www.getmonero.org/2019/11/19/warning-compromised-binaries.html). It is not among the ten that were approved (note 9). |
+| "The take-away". "After eleven years, six government bounties, and a dozen serious academic papers, no party has publicly demonstrated a method to deanonymise a current-protocol Monero transaction at scale." | Kept, and more exact: "No one has shown in public a sure way to read a payment of today from the chain alone. But a guess does better than it should", with the estimate of 2025 and its link. The two counts are out: one of the six bounties has a source, and the page itself had five papers. |
 | "Operational attacks — phishing, timing correlation, KYC at the on-ramp — remain effective against careless users." | Kept as the section "What breaks first is the person": the shop knows your name, a node that isn't yours, words given away. |
-| "The protocol itself has held." | Wrong as it stands: the faults of 2014 and 2017 were in the protocol, and the blocks of September 2025 are still open. The page says "Nine are closed." |
+| "The protocol itself has held." | Wrong as it stands: the faults of 2014 and 2017 were in the protocol, and the blocks of September 2025 are still open. The page says "These are ten of Monero’s cracks. Nine are closed." |
 | "FCMP++ will close most remaining theoretical attack surface when it activates — no date set." | Elsewhere: `/future` and `/future/protocol?p=fcmp`, with "no date set". |
 
 **Legality, the page** (old: `pages/monero/LegalityTab.tsx` and `legality/`)
@@ -445,14 +455,14 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | "Legal status · jurisdictions · per-activity" | Out. |
 | "Where Monero is, and isn’t, legal." | Kept as "Where the light is on." |
 | "Monero itself has never been outlawed in most countries. What's restricted, jurisdiction by jurisdiction, is specific activities — centralized exchange access, mining, or merchant acceptance." | Kept: "Hardly anyone forbids you to own it. What they close is the shop." |
-| "Search, filter, or open any jurisdiction for the detail.", with "Search jurisdictions", "21 of 21 jurisdictions shown", "No jurisdiction matches …" and "Clear" | The search field and the four filters are out, and their words with them. A place is picked in the picture, on the card or in the list, where all rows stand open. |
-| "Legal status at a glance". "5 fully legal · 1 unclear · 8 restricted · 7 with an activity banned — of 21 jurisdictions" | Kept in another form: the sums stand beside the globe for each of the five things to do. A sum over the worst answer of each row is out. |
+| "Search, filter, or open any jurisdiction for the detail.", with "Search jurisdictions", "Search country, activity, note", "21 of 21 jurisdictions shown", "No jurisdiction matches …" and "Clear" | The search field and the four filters are out, and their words with them. A place is picked in the picture, on the card or in the list, where all rows stand open. |
+| "Legal status at a glance". "5 fully legal · 1 unclear · 8 restricted · 7 with an activity banned — of 21 jurisdictions" | Kept in another form: the sums stand beside the globe for each of the five things to do. A sum over the worst answer of each row is out, and with it the headline of each row ("Legal for all five", "Illegal" and so on). |
 | "Holding is legal in 20 of 21. What's actually restricted is mostly exchange listing (14 of 21)." | Kept: the sums say 29 of 31 for "Keep it", and 4 of 31 for "Trade on an exchange". |
-| "Country × activity matrix". "21 jurisdictions · open any row for the detail" | Kept: "Thirty-one places, five things to do". |
-| "Notes last updated 2026-06-05 – 2026-07-31. That is when each claim was last written — not a re-verification against current law. Open a row for its sources." | No longer true: every row was read again on 26 December 2026, and says so with its links. |
+| "Country × activity matrix". "21 jurisdictions · open any row for the detail". The heads "Country", "Hold", "CEX", "P2P", "Mine", "Pay" | Kept: "Thirty-one places, five things to do", with the five in plain words as heads. |
+| "Notes last updated 2026-06-05 – 2026-07-31. That is when each claim was last written — not a re-verification against current law. Open a row for its sources." In each open row "Note last updated" with its day | No longer true: every row was read again on 26 December 2026, and says so with its links. |
 | "Sources". "Dashed entries are named in the note above but carry no link — no primary source URL we can vouch for without guessing a path." For screen readers: "— named in this note, not linked" | No longer needed: every row has a link, with its name and its day. |
 | "⚠ This is design preview content. Verify current legal status before relying on it for any jurisdiction or activity. Laws change quickly in crypto." | Kept: "This is no legal advice" on the card and above the list, there with "and rules change". |
-| "Quick reference · 5 activities × 4 statuses". "Legal": "No specific restriction. Treated like any digital asset." | Kept: "Allowed", "We found no rule against it. It is treated like any other digital money." |
+| "Quick reference · 5 activities × 4 statuses". "Legal": "No specific restriction. Treated like any digital asset." | Kept: "Allowed", "We found no rule against it. That is not the same as a rule that allows it." |
 | "Restricted": "Permitted but with reporting requirements or licensing limits." | Kept: "Allowed, but hard", "Not forbidden, but a licence, a report or a bank stands in the way, so few offer it." |
 | "Illegal": "Specifically prohibited or fully criminalized for individuals." | Kept: "Forbidden", "The law or the regulator says no." The old words were wrong for most rows, where the ban is on exchanges and not on people. |
 | "Unclear": "Legal grey zone; no specific guidance or active enforcement." | Kept: "No clear rule", "The law does not say it clearly, or nobody applies what it says." |
@@ -462,12 +472,12 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | "The on-ramps thinned; the protocol did not." | Out. |
 | "2018-06-18". "Japan FSA · all privacy coins", "All licensed JP exchanges", "FSA orders 'anonymous virtual currencies' removed from licensed venues" | Kept with its day, and corrected: the source shows one exchange, Coincheck, that dropped it under pressure from the regulator. The bar for all is a rule of the exchanges' own association, of 30 July 2018. |
 | "2020-12-31". "BitBay (PL)", "Polish exchange", "AML directive pre-MiCA" | Out, and the day is wrong: [trading ended on 19 February 2020](https://www.coindesk.com/another-crypto-exchange-is-dropping-privacy-coin-monero-over-compliance-risk/). |
-| "2021-01-26". "Shapeshift exits all crypto", "ShapeShift", "Pivot to DEX model · indirect Monero loss" | Out, and wrong: [it took Monero off in November 2020](https://decrypt.co/47508/shapeshift-quietly-delists-monero-privacy-coin), and because of the regulators. |
+| "2021-01-26". "Shapeshift exits all crypto", "ShapeShift", "Pivot to DEX model · indirect Monero loss" | Out, and wrong: [it took Monero off in November 2020](https://decrypt.co/47508/shapeshift-quietly-delists-monero-privacy-coin), and [because of the regulators](https://decrypt.co/47823/shapeshift-confirms-regulatory-risk-led-to-privacy-coin-delistings). |
 | "2023-06-21". "Kraken UK", "Kraken UK retail", "FCA registration requirement" | The day is wrong: 26 November 2021. Kept so among the doors. |
 | "2023-11-08". "Binance · global delisting", "Binance globally on regulated rails", "Compliance with multiple jurisdictions" | The day is wrong: 20 February 2024. Kept so among the doors. |
 | "2024-12-30". "MiCA enforcement live", "All EU CASPs", "Anti-anonymity provisions of EU Markets in Crypto-Assets" | Kept: "Trading platforms may not list it". Article 76 speaks of trading platforms and not of all companies. |
 | "2025-09-15". "LocalMonero.co shuts down", "P2P platform itself", "Operator citing increasing legal complexity" | The day is wrong: 7 November 2024. Kept so among the doors, without the reason, which the source does not give. |
-| "2026-01-22". "73 delistings YTD", "Various CEXs", "Cumulative MiCA / OFAC / AUSTRAC pressure across 2025" | Wrong as a day of 2026. The 73 are of 2025, "by reports that TRM Labs cites". Elsewhere: `/monero/thesis` and `/live/markets/thesis`. |
+| "2026-01-22". "73 delistings YTD", "Various CEXs", "Cumulative MiCA / OFAC / AUSTRAC pressure across 2025" | Wrong as a day of 2026: the 73 are of 2025. Elsewhere: `/monero/thesis` and `/live/markets/thesis`. That TRM Labs only cites reports for it is said in the brief of `/monero/thesis` alone (note 24). |
 
 **Legality, the 21 notes.** Where a sentence only says that something is legal, unregulated or unaffected, it stands in the answers of the row now.
 
@@ -479,7 +489,7 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | New York. "BitLicense (23 NYCRR Part 200) creates significant regulatory barriers for BUSINESSES offering XMR services in New York — a $5,000 application fee, extensive compliance, and roughly 30 licences issued since 2015." | Kept: "A company with a BitLicense can’t add a coin that hides its users on its own. The regulator has to approve each one." The fee and the number of licences are out. |
 | "It is not a ban on the technology. Individuals may legally hold, mine, and send Monero in NY." | Kept: four answers "Allowed". |
 | "Most exchanges block NY users because of compliance cost, not because individual use is illegal." | No source. |
-| "Acquire via P2P, atomic swaps, or non-custodial venues (Haveno, Trocador)." | Elsewhere: `/live/markets`. |
+| "Acquire via P2P, atomic swaps, or non-custodial venues (Haveno, Trocador)." | Elsewhere: `/live/markets`, but for Trocador, which no other page names. |
 | Canada. "FINTRAC reporting threshold of $10K CAD applies to MSBs but not individuals." | Kept: "Exchanges must report each crypto payment of 10,000 dollars or more that they receive". |
 | "Kraken Canada still lists XMR." | Wrong: [it ended on 2 September 2025](https://support.kraken.com/articles/notice-of-delisting-xmr-canada). |
 | "Mining is taxed as business income; payment acceptance treated like any commodity." | Out. The page says nothing on taxes but for the reports in the United States. |
@@ -503,13 +513,13 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | Australia. "AUSTRAC pressured major exchanges (Coinbase, Binance) to delist privacy coins in 2020." | Corrected: "Exchanges began to drop it in 2020, and the authority lists privacy coins as a warning sign." Coinbase never listed it (`SHEETS.md`). |
 | "ATO treats Monero like any digital asset for CGT." | Out, as all on taxes. |
 | "P2P and mining unaffected." | Kept in the answers. |
-| Russia. "Crypto mining permitted for registered entities only since Nov 2024." | Corrected: "Companies that mine have to register since November 2024." By the source, people who use little power need not. |
+| Russia. "Crypto mining permitted for registered entities only since Nov 2024." | Corrected: "companies that mine have to register", with the day beside its link. By the source, people who use little power need not. |
 | "Crypto payments for goods/services within Russia are prohibited (only cross-border)." | Kept: "Paying with crypto inside the country is forbidden since 2021." The answer beside it said "Restricted" and says "Forbidden" now. |
-| China. "Total crypto ban since 2021. All transactions, exchanges, mining, and holding are prohibited." | Corrected: "All business with crypto is forbidden since September 2021, and so is mining." Keeping it is not clearly forbidden. |
+| China. "Total crypto ban since 2021. All transactions, exchanges, mining, and holding are prohibited." | Corrected: "All business with crypto is forbidden since September 2021, and so is mining. A notice of February 2026 says so again." Keeping it is not clearly forbidden. |
 | "Enforcement focuses on businesses; individual holders face confiscation." | No source. |
 | Dubai. "Dubai's VARA permits regulated venues to delist privacy assets (most have)." | Wrong: it is forbidden to licensed companies since 2023. |
 | "Free zones (ADGM, DIFC) have relaxed individual rules." | Wrong: both forbid it to their companies. Abu Dhabi has a row of its own. |
-| "P2P and self-custody fully legal." | Half wrong: keeping it is allowed, trading in person is not. See the six answers below. |
+| "P2P and self-custody fully legal." | Half wrong: keeping it is allowed, trading in person is not. See the changed answers above. |
 | Brazil. "CVM treats Monero like any crypto." | Out of date: Resolution 520 of the central bank holds since 2 February 2026. |
 | "Bitso (regional CEX) lists XMR." | No source. |
 | "Mining taxed as business activity. Merchant acceptance is common in fintech and remittance corridors." | Out, no source. |
@@ -540,15 +550,17 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | Each answer and sentence listed above | the sources |
 | Sources, days and `This is no legal advice.` stand on the card and in every row | section 3, C and E |
 | The name on the card is a list from which one can pick | each place has to be picked by keyboard and by touch |
-| The names on the globe can be clicked. They hide under the card, over the buttons and at the back of the globe, have a stronger shadow, and take the colours of the picture that is shown | legible at every turn |
+| The names on the globe can be clicked. They hide under the card, over the buttons, at the back of the globe and where another one stands already. They have a stronger shadow, and take the colours of the picture that is shown | so that they can be read |
+| A click or a tap on the globe picks the country whose land it is, and nothing where that country has no row. At sea and beside the globe it is the nearest mast | section 5: each place can be picked in the picture. In the mockup a click on the globe does nothing |
 | Seven names (New York, Germany, Switzerland, Abu Dhabi, Hong Kong, Taiwan, Vietnam) show only while they are picked or pointed at | a neighbour's name lies there |
 | New York State has a light of its own on the globe | it is one of the 31, and could not be picked in the picture before |
+| The list on the card has the height of its text line and a half | easier to hit with a finger |
 | `No clear rule` for `Unclear`, `with no clear rule` in the sums | section 3, E |
 | Eleven doors in rows of six and five, not nine and two | wider days and a link in each |
 | Months in full, `30 December 2024` | one way of writing a day on both pages |
 | The row that is picked is marked in the list | the card is out of sight there |
 | On a phone the five buttons stand in several lines, and a finger between them reaches the globe | touch alone |
-| Under the still a note says which question it shows | reduced motion |
+| Under the still a note says what it shows, and no sentence speaks of something that moves. The list on the card can be used once the script is there | reduced motion, and the page without a script |
 | The note about the moving lights is in a stronger ink | 4.5 to 1 |
 | The globe's data are packed, 20,654 lights on land. Compared one by one with the approved file | the size of the scene |
 
@@ -558,19 +570,23 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 |---|---|---|---|
 | The ten attacks | one at a time, on the card | also as a list under the drawing, each with two days and its links | section 3, E and section 5 |
 | A forged block | `Fixed in days` | `Fixed in 2 days` | 4 to 6 September 2014 |
-| Payments without cover | `Two studies show` | `A study shows` | the source answers one |
+| The lede | `These are Monero’s cracks.` | `These are ten of Monero’s cracks.` | there are more than ten |
+| Payments without cover | `Two studies show that early payments, sent without decoys, can be followed. By then every payment has to carry some.` | `A study shows that early payments, sent without decoys, can be followed, and many others through them. Decoys are a must since March 2016, and RingCT closes the rest.` | the source answers one study, and says that decoys alone did not close it |
+| The same | `Closed since March 2016` | `Closed since February 2017` | the same |
 | Coins that burn | `Fixed before it was told` | `Fixed before it was announced` | clearer |
 | Decoys badly chosen | `reported 26 July 2021`, 36 grains | 27 July, 35 grains | the first report that can be linked |
-| The same | `A fault gives some payments away when coins are spent soon after they came.` | `A fault makes a payment easier to follow when its coins are spent soon after they came.` | the report says no more |
-| Shared wallets | `Everybody is told to stop until the repair is out.` | `The advice until the repair: move nothing unless you trust them all. The repair also turns such wallets off by default.` | what the warning and the release say |
+| The same | `A fault gives some payments away when coins are spent soon after they came.` | `A fault makes a payment easier to follow when its coins are spent soon after they came. Another of the same kind turns up in 2023 and is fixed in 0.18.2.2.` | the report says no more, and there is a second one |
+| Shared wallets | `Everybody is told to stop until the repair is out.` | `The known faults are repaired, but it is still an experiment and off by default. Share one only with people you trust.` | what the release and Monero’s manual say |
 | The same | `Fixed` | `Fixed in 0.18.0.0` | the release |
 | A stolen purse | `The protocol was not touched, and` | `The report can’t say how, and` | the report |
-| A wallet that told too much | `2,700 days unseen` | 2,707 days, `open` | counted; nobody says when it was first seen |
-| How long until it held | `A flaw that is found gets closed quickly.` | `mostly closed within weeks` | shared wallets took 225 days |
+| A wallet that told too much | `2,700 days unseen` | `there for 2,707 days` | counted; nobody says when it was first seen |
+| How long until it held | `A flaw that is found gets closed quickly. The dangerous time is the one before.` | `Gold are the days from the report of a flaw to its repair, and often they are few. Grey are the days on which a flaw was simply there. That is the dangerous time.` | shared wallets took 225 days, and grey was not explained |
+| Those who are paid to look | `No one has shown in public how to read a payment of today from the chain alone. These try to come close.` | `No one has shown in public a sure way to read a payment of today from the chain alone. But a guess does better than it should: a first estimate of 2025 says that it is right about one time in four, where chance would be one in sixteen. These try to come closer.` | the estimate of 2025, with its link |
+| The shop knows your name | `What you do afterwards, it can’t.` | `What you do afterwards, it can’t, unless the coins come back to it.` | Moneropedia’s own exception |
 | The tax office | `Two companies get a contract. What they built was never shown.` | `Two companies get a contract, Chainalysis and Integra FEC.` | no source for the rest |
 | Chainalysis | `and comparing times, fees and slips of the users` | `to match payments with internet addresses` | the two reports |
 | The drawing of the days | one picture with its texts in it | text on the page and one drawing for each, exactly one grain a day, in several lines on a phone | texts can be read, found and scaled |
-| The card | | stays bright where no line can lead to its crack | reduced motion, narrow windows |
+| The card | day, name, words, end | also both days and every link. It stays bright where no line can lead to its crack, and stands lower on a low window | section 3, C; reduced motion, narrow and low windows |
 | Points | 300,000 at most | 190,000 | none is missing: the vessel has 164,825, and all are the same as in the mockup |
 | Header | | the frame's own, 7 px higher | the ground |
 
@@ -578,27 +594,37 @@ On both pages the crumb is the frame's, and the camera and what is lit move by t
 
 ### Planted faults
 
-Each assertion of the two gates was seen to fail once, on a copy that was broken on purpose, in one browser.
+Each assertion of the two gates was seen to fail once, on a copy that was broken on purpose, in one browser. Those that are new or changed since the first round of review are marked with *.
 
-**`verify-legality`, 32 assertions, all new or rewritten**
+**`verify-legality`, 43 assertions, all new or rewritten**
 
 | Assertion | The fault that turned it red |
 |---|---|
 | 31 places, 155 answers | two places with the same number |
-| each of the 50 rules and 11 doors has a link and a day | one link over `http` |
+| each of the 53 rules and 11 doors has a link and a day | one link over `http` |
 | each row says when somebody read its sources | a row checked on 5 January 2027 |
 | a row read again on another day changes the sentence | the sentence took the first day only |
 | the 20,654 lights lie where the approved globe has them | one letter of the packed globe changed |
 | the globe gives each place the light of its answer | the globe did not hear what was asked |
-| all 31 rows, word for word, without a script (390 and 1,440) | other words in Algeria's row |
-| all eleven doors with their day (390 and 1,440) | the year alone |
+| of 52 cities each lies on the land of its own row, those of other countries on nobody's, and neither does the sea * | the coast drawn too narrowly |
+| all 31 rows, word for word and mark for mark, without a script (390 and 1,440) * | the mark for `No clear rule` drawn as the one for `Allowed, but hard`; before, other words in Algeria's row |
+| all eleven doors with their day, and the one that is still open looks different (390 and 1,440) * | the open one drawn like the others; before, the year alone |
 | `This is no legal advice` can be seen (390 and 1,440) | gone from the card |
-| nothing is called legal | `Keeping and sending it yourself stays legal.` put back |
+| the word `legal` stands nowhere on the page but in `This is no legal advice` * | `Keeping it is legal nearly everywhere.` in the lede |
+| the five things to do stand in one order: card, buttons, list * | the heads of the list turned round |
+| the key shows each mark with its word and what it means * | the meaning of `Allowed` beside `No clear rule` |
+| without a script the list on the card can't be changed, and no sentence speaks of something that moves * | the list could be changed; apart from that, the words for a moving picture |
+| the names on the still lie clear of one another * | all of them shown |
 | no link tells where its visitor came from | `noreferrer` gone |
 | four answers, a word and a shape each | the half mark drawn full |
 | it opens with the European Union and exchanges | it opened with `Keep it` |
 | a click on a name picks its place | the names did not react |
+| a click on the last letter of each name does so too * | the name under the pointer did not count |
 | each of the 31 can be picked in the picture | the wrong number of the place was taken |
+| New York State and Abu Dhabi can be picked at their masts, which stand on somebody else's land * | the land always won |
+| a click on each of 31 cities picks the row of its country, and nothing where that has none * | the land did not count |
+| on the whole way no name lies over another * | all of them shown |
+| the page says that its lights move once they do * | it was never told |
 | what was picked is read out | the words were left out |
 | each of the 31 can be picked in the list | Algeria's row picked Nigeria |
 | the picture is in sight again, head and foot stay | the page as it was before the repair |
@@ -608,41 +634,44 @@ Each assertion of the two gates was seen to fail once, on a copy that was broken
 | a place can be typed into the card | the card swallowed the letters |
 | the tab key goes everywhere, and nowhere else | the links of the doors left out |
 | the space bar and the enter key | the buttons knew the mouse only |
-| reduced motion: all can be reached, and the note says what is shown | the note never came |
+| reduced motion: all can be reached, and the note says what is shown * | the note was wrong for another place; before, it never came |
 | a finger on the globe | the globe did not answer to touch |
+| a finger on each of 32 cities * | the land did not count |
 | a finger on buttons and rows, and the colours of the names | the buttons did not answer to touch; apart from that, the names in the colours of what was not shown |
 | nothing runs past the edge | the key 130% wide |
 | no feed has a say | the height of a feed shown |
 
-With November and December swapped on the page, fifteen of them were red: the gate writes each day by itself.
+With November and December swapped on the page, fifteen of the 32 of the first version were red: the gate writes each day by itself.
 
-**`verify-p-attacks`, 23 assertions, all new**
+**`verify-p-attacks`, 26 assertions, all new**
 
 | Assertion | The fault that turned it red |
 |---|---|
-| ten attacks, two days and a link each | one link over `http` |
-| what has become of each follows from its days | `Fixed in 4 days` for three |
-| what an office or a company did has a link and a day | TRM Labs without a day |
-| ten seams, nine of gold and one open | the open one of gold |
-| the seam that is picked lights up and comes to the front | the light stayed on the first |
-| all ten, word for word, without a script (390 and 1,440) | other words for the open one |
-| those who are paid, and what breaks first (390 and 1,440) | TRM Labs' day not shown |
+| ten attacks, two days and a link each, and the day in the list is one of theirs * | another month in the list; before, one link over `http` |
+| what has become of each follows from its days and links * | `Closed since March 2016`; before, `Fixed in 4 days` for three |
+| what an office or a company did has a link and a day, and so has the estimate * | the estimate without a day; before, TRM Labs without one |
+| ten seams, nine of gold and one open * | the gold drawn red; before, the open one of gold |
+| the shader is told to light up the one that is picked alone, and it comes to the front * | it was told another one |
+| and in the picture that one shines * | the shader read another one |
+| all ten, word for word, without a script, and all of it can be seen (390 and 1,440) * | what has become of each hidden; apart from that, the links hidden |
+| those who are paid, with the estimate, and what breaks first (390 and 1,440) * | the day of the estimate not shown |
+| what the page sums up is what its rows say (390 and 1,440) * | `All ten are closed.` |
 | nothing without a source | `The FBI pays too.` added |
 | no link tells where its visitor came from | `noreferrer` gone |
 | it opens with `Coins from nothing` | it opened with the first |
-| each of the ten can be picked | the ninth was not marked |
+| each of the ten can be picked, and the card says what its row says * | the card with its first link alone; before, the ninth was not marked |
 | what was picked is read out | the words were left out |
 | the vessel turns to it, and the line leads there | the vessel was always told the second |
-| the days beside each drawing | a span written out twice |
+| the days beside each drawing, and what they count * | `mended in` and `there for` left out; before, a span written out twice |
 | as many grains as days | one fewer |
 | the tab key goes everywhere, and nowhere else | one more stop |
 | the space bar and the enter key | the keys were swallowed |
-| reduced motion: all can be read, and the note says what is shown | the note never came |
-| a finger picks each | the buttons did not answer to touch |
+| reduced motion: all can be read, and the note says what is shown * | the card with its first link alone; before, the note never came |
+| a finger picks each * | the same; before, the buttons did not answer to touch |
 | nothing runs past the edge | the list 130% wide |
 | no feed has a say | the height of a feed shown |
 
-With July and August swapped on the page, eight of them were red.
+With July and August swapped on the page, eight of the 23 of the first version were red.
 
 ### What the old `verify-legality` asked and the new one does not
 
@@ -661,22 +690,24 @@ With July and August swapped on the page, eight of them were red.
 One word and one shape for each status, 5 answers in each row, a link that leads out, and a day for each stay, in the new form.
 
 **`verify-contrast`:** on this branch only the lines that open the Legality page changed. At the merge v7's version is taken whole, and each folder has the `opens.mjs` that it asks for.
+### The walk (`verify` skill), Legality on `6e6915f`, Attacks on `7a73a93`
 
-### The walk (`verify` skill), on `be3fe58`
-
-The built site, served as Vercel would. The feeds answer 501 here, so the header and the foot show an em-dash. Nothing on the two pages needs them.
+The built site, served as Vercel would. The feeds answer 501 here, so the header and the foot show an em-dash, and the site's own yellow line says that they are silent. Nothing on the two pages needs them.
 
 | Page | Width | How | What was seen |
 |---|---|---|---|
-| Legality | 1,440 | opened through the command palette, mouse | opens with the European Union and `Trade on an exchange`. The five things to do give 29/0/1/1, 4/12/1/14, 24/1/2/4, 26/2/1/2 and 19/1/2/9 (allowed, hard, no clear rule, forbidden), and each marks its line on the card |
+| Legality | 1,440 | opened through the command palette, mouse | opens with the European Union and `Trade on an exchange`. The five things to do give 29/0/1/1, 4/12/1/14, 24/1/2/4, 24/2/3/2 and 19/1/2/9 (allowed, hard, no clear rule, forbidden), and each marks its line on the card |
 | Legality | 1,440 | a click on the name `Turkey` on the globe | the globe turns, the card says Turkey: forbidden on exchanges and for paying |
+| Legality | 1,440 | a click on 130 cities that lie in front | 106 give the right row and 10 lie under the card. 14 give another one or nothing: border towns nearer to the neighbour than one light of the globe, two small islands, four under a name |
 | Legality | 1,440 | the row of Japan in the list | the picture comes back into sight with Japan on the card. Head and foot of the site stay |
-| Legality | 1,760 | the address typed, keyboard alone | Dubai typed into the card: allowed, forbidden, forbidden, allowed, forbidden |
-| Legality | 390 | finger | Nigeria picked on the globe, then `Mine it`: allowed, 26/2/1/2 |
-| Legality | 1,440 | the scene blocked on purpose | the still stays, China picked from the list: no clear rule, then four times forbidden. The note says `The picture stands still and shows “Trade on an exchange”` |
-| Attacks | 1,440 | opened through the command palette, mouse, all ten | each time the card, its two days and its link, the vessel turned, the line to the crack. The tenth is red and `Still open` |
+| Legality | 1,440 | Russia, China, Dubai and Abu Dhabi picked in the list | the changed rows: hard on exchanges in Russia, four times forbidden in China, `No clear rule` for mining in Dubai and Abu Dhabi |
+| Legality | 1,760 | the address typed, keyboard alone | Dubai typed into the card: allowed, forbidden, forbidden, no clear rule, forbidden |
+| Legality | 390 | finger | Nigeria picked on the globe, then `Mine it`: allowed, 24/2/3/2. Of 130 cities 119 give the right row |
+| Legality | 1,440 | reduced motion | the picture stands still, the note says `The arcs of light are payments`, and what the still shows once another place is picked |
+| Legality | 1,440 | the scene blocked on purpose | the still stays, China picked from the list: no clear rule, then four times forbidden. The note says `The picture stands still. It shows Europe and “Trade on an exchange”` |
+| Attacks | 1,440 | opened through the command palette, mouse, all ten | each time the card with its two days and all its links, the vessel turned, the line to the crack. The tenth is red and `Still open` |
 | Attacks | 1,760 | the address typed, keyboard, all ten | the same |
-| Attacks | 390 | finger, all ten | the same, the card above the list, the line goes up to the crack |
+| Attacks | 390 | finger, all ten | the same, the card above the list. No line there: the frame hides it on a phone, as the mockup does |
 | Attacks | 1,440 | reduced motion, all ten | the picture stands still, the card stays bright, and the note says which crack is shown |
 | Attacks | 1,440 | the scene blocked on purpose | the still stays, and all ten can be read |
 | Both | 1,440 | Indigo and Phosphor | headline, card, buttons and lines take the theme's colours. The picture keeps its own |
@@ -687,37 +718,51 @@ NOTES:
 
 *Days on which a row has to be looked at again*
 1. 1 January 2027: Dubai's financial centre drops its ban by name. The row does not speak of it any more.
-2. 21 January 2027: China's draft on what counts as mining closes. The notice of 2021 was replaced on 6 February 2026 by one that keeps the ban.
+2. 21 January 2027: China's draft on what counts as mining closes.
 3. Early 2027: Taiwan's rules are planned to start. Their drafts were open until 16 December 2026.
-4. 1 July 2027: Ukraine's law takes effect. In Russia, deals from person to person leave the list of what is permitted on the same day.
+4. 1 July 2027: Ukraine's law takes effect. In Russia trades between two people end on the same day. Both rows speak of the future until then.
 5. 10 July 2027: the second EU rule. Its sentence and its door speak of the future until then.
 6. 25 October 2027: the United Kingdom's new rules for crypto companies.
-7. No day yet: Nigeria's draft, South Africa's two drafts.
+7. No day yet: Nigeria's draft, South Africa's two drafts, the first licence in Vietnam (none by 17 December 2026).
+
+*For L2 to decide*
+
+8. **More doors have closed since June 2026.** By several reports KuCoin ended its trade in Monero on 30 November and closes withdrawals on 31 December 2026 at 08:00 UTC. MEXC stopped in the middle of November, Kraken for India on 10 April and for the Emirates on 16 June. The eleven on the page are the approved ones.
+9. **The false downloads of 18 November 2019** could be an eleventh crack: Monero's own site served a malicious wallet for fourteen hours ([Monero's warning](https://www.getmonero.org/2019/11/19/warning-compromised-binaries.html)).
 
 *Rows whose source could be stronger*
 
-8. Canada: Kraken ended Monero for its Canadian customers on [2 September 2025](https://support.kraken.com/articles/notice-of-delisting-xmr-canada). The row could say so. The day of the warning signs, 2 December 2020, comes from a second source.
-9. South Korea: the English page of section 2 does not show the ban in what could be read of it. [The Korean one](https://www.fsc.go.kr/no010101/75591) does.
-10. Russia: a law of 2026 on exchanges is said to be in force since September. That could not be confirmed, so `allowed, but hard` stays.
-11. Brazil: `Monero is not named` could not be proved from extracts. Hong Kong: neither could paragraph 12.1.8.
-12. Australia: another extract gives 1 October 2024, not 30 September, for the warning signs. Philippines: one report says the memorandum was signed on 5 June 2026. Ukraine: signed on 23 December 2026.
-13. Kraken left Ireland and Belgium on 10 June 2024, before the rest of the area. LocalMonero took no new trades after 14 May 2024. Binance still has a perpetual future on Monero.
+10. Canada: Kraken ended Monero for its Canadian customers on [2 September 2025](https://support.kraken.com/articles/notice-of-delisting-xmr-canada). The row could say so. The day of the warning signs, 2 December 2020, comes from a second source.
+11. South Korea: the English page of section 2 does not show the ban in what could be read of it. [The Korean one](https://www.fsc.go.kr/no010101/75591) does.
+12. Indonesia: Regulation 23 of 2025 changed the criteria for coins on 10 November 2025. Whether the words of Article 8 stayed could not be read. Turkey: the rule on listing may have applied only from 30 June 2025. Abu Dhabi: the rule on what shops may take leaves out the financial centres.
+13. No gate holds a second copy of the facts. A letter, a sum or a day that is changed in `facts.ts` alone goes unseen where the row's words do not speak against it.
+14. Brazil: `Monero is not named` could not be proved from extracts. Hong Kong: neither could paragraph 12.1.8. Kazakhstan: since 1 May 2026 a law (259-VIII, Article 12-1) lets coins be traded only through licensed or registered operators and not be paid with. The row cites the law as it stood in 2023.
+15. Australia: another extract gives 1 October 2024, not 30 September, for the warning signs. Philippines: the memorandum was signed on 5 June 2026. Ukraine: signed on 23 December 2026.
+16. Kraken left Ireland and Belgium on 10 June 2024, before the rest of the area. LocalMonero took no new trades after 14 May 2024. Binance still has a perpetual future on Monero.
 
 *Attacks*
 
-14. The theft of 1 September 2023 was noticed on 28 September. A donation of 2,696.73 XMR reached the general fund, by monero.observer. Monero's report only says that the fund covers the loss.
-15. Nobody has checked the Chainalysis video independently. TRM Labs says that some of the odd nodes may simply be set up wrongly.
-16. `What you do afterwards, it can’t`: Moneropedia agrees in general. Coins that go back to the same exchange several times are an exception.
+17. The theft of 1 September 2023 was noticed on 28 September. A donation of 2,696.73 XMR reached the general fund, by monero.observer. Monero's report only says that the fund will cover the loss, so `Made good` says a little more, and `Nine are closed` counts a theft whose cause nobody can tell.
+18. `Coins from nothing`: three days to the release with the repair. By the report the network was safe only with the fork of 14 April 2017.
+19. Nobody has checked the Chainalysis video independently. TRM Labs says that some of the odd nodes may simply be set up wrongly.
+20. `Whoever has the 25 words`: Moneropedia also knows seeds of 16 words, and its entry on remote nodes does not name Tor. `Its first answer` calls itself unofficial. The agenda is for the meeting of 23 December, its page is of 16 December.
+
+*Use and looks, Low, left as they are*
+
+21. Legality: Taiwan's name is away for part of the swing. `Russia` stands above the stage after Singapore and Indonesia. After a pick by keyboard in the list the focus stays in the list. Over bright land some names fall under 4.5 to 1 in parts.
+22. Attacks: on a phone a tap on a lower row changes nothing in sight but the row, as in the mockup. After a pick by keyboard the links of the card lie ten steps back. The list of ten has no heading of its own. Without a script the three drawings are empty room. In the list on the stage colour alone tells the open one, and the card and the rows below say it in words.
 
 *For other pages*
 
-17. The approved Timeline says of 18 June 2018 that Japan's licensed exchanges have to drop such coins. The source shows Coincheck. The rule for all is of 30 July 2018. Its line on Dubai's financial centre (12 January 2026) is right for that day, and the ban ends on 1 January 2027.
-18. Of the old pages that stay for now, `/learn` still says `still unfilled` of the tax office's offer, and `/monero/bottomline` counts it among the bounties. Two companies got the contract.
+23. The approved Timeline says of 18 June 2018 that Japan's licensed exchanges have to drop such coins. The source shows Coincheck. The rule for all is of 30 July 2018. Its line on Dubai's financial centre (12 January 2026) is right for that day, and the ban ends on 1 January 2027.
+24. `/monero/thesis` and `/live/markets/thesis` state 73 delistings flatly. That TRM Labs only cites reports for them is said in the brief of the first alone.
+25. Of the old pages that stay for now, `/learn` still says `still unfilled` of the tax office's offer, and `/monero/bottomline` counts it among the bounties. Two companies got the contract.
 
 *The ground*
 
-19. The still knows one state only, so a pick without the scene cannot be seen in the picture. The note under it says so.
-20. Without a script the site's own notice and menu stand above the stage and push it down by 196 px at 1,440. All that is the site's, and nothing is lost.
+26. The still knows one state only, so a pick without the scene cannot be seen in the picture. The note under it says so.
+27. Without a script the site's own notice and menu stand above the stage and push it down by 196 px at 1,440. All that is the site's, and nothing is lost.
+28. `verify-origins` asks port 4173 and does not listen to `VERIFY_BASE`, unlike the gates beside it.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
