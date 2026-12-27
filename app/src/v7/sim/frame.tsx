@@ -14,6 +14,7 @@
  * `useStage()`, as on every page.
  */
 import * as React from "react";
+import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { Stage, useStage, type Place, type StageProps, type V3, type View } from "@/stage";
 import { clamp } from "@/stage/geo";
 import { quiet } from "@/stage/host";
@@ -145,23 +146,34 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
     if (is !== stands) { stands = is; told.forEach((f) => f()); }
     onFrame?.(v, place);
   };
+  /** Hangs all again on a picture that stands, with what the page has now. */
+  const again = React.useRef(() => {});
   /** Where the scene or the engine does not come, the ground keeps the still and does not tell the page. */
   const load: typeof scene = () => {
     const both = Promise.all([scene(), import("@/stage/engine")]);
-    both.catch(() => { cut.current = true; const l = last.current; if (play.current && l && !l[0].moving) hang(...l); });
+    both.catch(() => { cut.current = true; if (play.current) again.current(); });
     return both.then(([made]) => made);
   };
   // where there is no WebGL2 the ground finds it out after the page is there, and keeps the still without a word
   React.useEffect(() => {
-    const id = window.setInterval(() => {
-      const l = last.current, stuck = cut.current || quiet();
-      if (l && !l[0].moving && stuck) hang(...l);
-      if (stuck || l?.[0].moving) window.clearInterval(id);
-    }, 400);
-    return () => window.clearInterval(id);
+    let id = 0;
+    const look = (active: boolean) => {
+      window.clearInterval(id);
+      if (active) id = window.setInterval(() => {
+        const stuck = cut.current || quiet();
+        if (stuck) again.current();
+        if (stuck || last.current?.[0].moving) window.clearInterval(id);
+      }, 400);
+    };
+    look(isPageActive());
+    const off = onPageActiveChange(look);
+    return () => { off(); window.clearInterval(id); };
   }, []);
   // a picture that stands is not drawn again, so what hangs on it is moved when the page has changed
-  useIsoLayoutEffect(() => { const l = last.current; if (l && !l[0].moving) hang(...l); });
+  useIsoLayoutEffect(() => {
+    again.current = () => { const l = last.current; if (l && !l[0].moving) hang(...l); };
+    again.current();
+  });
 
   const under = (e: React.MouseEvent): number => {
     const v = last.current?.[0];
