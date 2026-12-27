@@ -98,6 +98,25 @@ await inParts(R, [
     }
   }),
 
+  part('ring', 'the check of a ring goes round, and nothing below it moves', async (ok) => {
+    const page = await home(world());
+    await answered(page);
+    /** What stands beside the ring while its members are gone through, or when they all are, and how high its panel is then at each width. */
+    const at = async (found) => {
+      await page.waitForFunction((found) => { const step = Number(document.querySelector('[data-hm-ring]').dataset.hmRing); return found ? step > 16 : step < 6; }, found, { timeout: 20_000 });
+      const says = await page.locator('.h-ringread > span').innerText(), high = [];
+      for (const width of [360, 375, 390, 1152, 1440, 1760]) {
+        await page.setViewportSize({ width, height: 900 });
+        high.push(await page.evaluate((found) => { const panel = document.querySelector('[data-hm-ring]'); return Number(panel.dataset.hmRing) >= 16 === found ? panel.getBoundingClientRect().height : 'too late'; }, found));
+      }
+      return { says, high };
+    };
+    const [going, done] = [await at(false), await at(true)];
+    ok(going.says === 'members checked' && done.says === 'one signed · which, hidden' && going.high.every((h, i) => h > 150 && h === done.high[i]),
+      'what stands beside it changes when all sixteen are checked, and its panel stays as high as it was, at 360 px as at 1,760', JSON.stringify([going, done]));
+    await page.context().close();
+  }),
+
   part('tail', 'a payment and a block stand in the tail within one reading', async (ok) => {
     const w = world();
     const page = await home(w, { every: { fast: 400, chain: 400 }, path: '/about/terms' });

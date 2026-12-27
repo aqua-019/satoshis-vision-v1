@@ -296,9 +296,18 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
   font: 500 26px/1 var(--f-mono);
 }
 .hm .h-ringread > span {
+  display: grid;
   margin-top: 4px;
   color: var(--tx3);
   font: 400 12.5px/1.4 var(--f-mono);
+}
+/* its two lines stand in one place: the longer one makes the room, and nothing below moves when it comes */
+.hm .h-ringread > span > i {
+  grid-area: 1 / 1;
+  font-style: normal;
+}
+.hm .h-ringread .h-off {
+  visibility: hidden;
 }
 .hm .h-checks {
   margin-top: 8px;
@@ -379,9 +388,11 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
   min-width: 3px;
   border-radius: 2px;
 }
+/* 12 px and not the mockup's 12.5: where a browser rounds each letter to whole
+   pixels, those take 8 instead of 7.5, and at 1,440 px a line breaks in two */
 .hm .h-cap {
   color: var(--tx3);
-  font: 400 12.5px/1.5 var(--f-mono);
+  font: 400 12px/1.5 var(--f-mono);
 }
 .hm .h-cap b {
   color: var(--tx2);
@@ -425,6 +436,15 @@ html:is(.cb-pending, .cb-boot) .hm .h-boot {
 }
 .hm .h-vitals .h-cap {
   margin-top: 6px;
+}
+/* the room of a figure that is still to come: a caption breaks the same way with it and
+   without. As a width, because on phones the site takes every min-width away */
+.hm .h-vitals .h-cap b {
+  display: inline-block;
+  width: 2ch;
+}
+.hm .h-vitals > :last-child .h-cap b {
+  width: 4ch;
 }
 .hm .h-hosts {
   display: grid;

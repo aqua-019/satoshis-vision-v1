@@ -37,6 +37,7 @@ export const Ring = React.memo(function Ring() {
   }, [runs, still]);
 
   const step = Math.min(turn, DONE);
+  const found = step >= MEMBERS;
   return (
     <div className="h-mod" ref={box} data-hm-ring={step}>
       <h2>
@@ -61,10 +62,13 @@ export const Ring = React.memo(function Ring() {
           <b>
             {Math.min(step, MEMBERS)} / {MEMBERS}
           </b>
-          <span>{step >= MEMBERS ? "one signed · which, hidden" : "members checked"}</span>
+          <span>
+            <i className={found ? "h-off" : undefined}>members checked</i>
+            <i className={found ? undefined : "h-off"}>one signed · which, hidden</i>
+          </span>
           <ul className="h-checks">
             {CHECKS.map((check, i) => (
-              <li key={check} className={step > MEMBERS + i || (i === 0 && step >= MEMBERS) ? "h-ok" : undefined}>
+              <li key={check} className={step > MEMBERS + i || (i === 0 && found) ? "h-ok" : undefined}>
                 {check}
               </li>
             ))}

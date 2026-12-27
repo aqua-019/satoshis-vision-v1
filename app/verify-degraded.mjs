@@ -443,37 +443,44 @@ await coldBootOffBrowser(b);
     `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${simHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
   await ctx.close();
 }
-// The explorer's chunk is asked for twice before anything is tried again: by the link that Vite puts before the import, and by the import.
-for (const [what, path, chunk, there, drops] of [
-  ["Home's own", '/', 'LandingPage', '.hm .h-console', 1],
-  ['the explorer, inside a page', '/operate/superstress', 'StressnetExplorerSection', '[data-betanet-banner]', 2],
+// How often a chunk is asked for differs from one version of the browser to the next: once in a whole visit, or anew for the link that
+// Vite puts before the import, for the import and for each new try. So Home's own loses its first request, which every version takes for
+// a failure, and the one inside a page loses all of its first visit: only the one reload can bring that back.
+for (const [what, path, chunk, there, lost] of [
+  ["Home's own", '/', 'LandingPage', '.hm .h-console', (hits) => hits === 1],
+  ['the explorer, inside a page', '/operate/superstress', 'StressnetExplorerSection', '[data-betanet-banner]', (_hits, visits) => visits === 1],
 ]) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   let docLoads = 0;
   let hits = 0;
+  let dropped = 0;
   p.on('request', (req) => {
     if (req.isNavigationRequest() && req.frame() === p.mainFrame() && new URL(req.url()).pathname === path) docLoads++;
   });
   await p.route('**/api/**', (r) => r.abort());
   await p.route(`**/assets/${chunk}-*.js`, (r) => {
     hits++;
-    return hits <= drops ? r.abort() : r.continue();
+    if (!lost(hits, docLoads)) return r.continue();
+    dropped++;
+    return r.abort();
   });
   await p.goto(base + path, { waitUntil: 'load' });
-  await p.waitForTimeout(2000);
 
-  const state = await p.evaluate((there) => ({
+  const read = () => p.evaluate((there) => ({
     there: !!document.querySelector(there),
     boot: document.documentElement.dataset.boot,
     crashed: /Something failed while rendering|failed to load/i.test(document.body.innerText),
     guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
-  }), there);
+  }), there).catch(() => ({})); // while the page loads anew there is nothing to read
+  // until the chunk was let through and the page stands, or it gave up
+  let state = await read();
+  for (const end = Date.now() + 15_000; Date.now() < end && !state.crashed && !(hits > dropped && state.there && state.boot === 'ok' && state.guard === null); state = await read()) await p.waitForTimeout(100);
   const via = docLoads === 1 ? 'retry' : 'reload';
   ok(state.there && state.boot === 'ok' && !state.crashed,
     `C3: a transient drop of a chunk (${what}) recovers via ${via} without a fallback (there=${state.there}, boot=${state.boot}, crashed=${state.crashed})`);
-  ok(hits > drops && docLoads >= 1 && docLoads <= 2 && state.guard === null,
-    `C3: with <=1 reload and a cleared guard (attempts: ${hits}, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
+  ok(dropped > 0 && hits > dropped && docLoads >= 1 && docLoads <= 2 && state.guard === null,
+    `C3: with <=1 reload and a cleared guard (attempts: ${hits}, ${dropped} of them dropped, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
   await ctx.close();
 }
 
