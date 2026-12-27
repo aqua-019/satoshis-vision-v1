@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-71
 branch: claude/pensive-ride-sus1pn
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Botanical bloom, Lighthouse in fog and Camouflage tailor stand as approved: a payment that grows a stem, a beam that lets 255 boats go by, and a coat of decoys that does not fit yet."
@@ -163,10 +163,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: blocked, by one thing outside this branch: -68 is not in `v7`. Everything in section 3 is built, tested and reviewed.
-- What was seen on 27 Dec 2026 at 04:11 UTC, after three hours of looking: `origin/v7` stands at `430d9ee`, and `handoffs/HANDOFF-XMRIRISH-20261226-68.md` is not on it. The branch of -68 ends at `3fec511` with `status: blocked`. What it waited for, -54, came into `v7` at 04:03 UTC with #288, so its last steps can follow now.
-- Why four boxes of section 5 cannot close before that: one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which section 4 allows only then.
-- What lifts it: -68 takes its last steps, and Aqua merges its pull request. Then the status goes back to `in_progress`, `origin/v7` and `origin/main` come into this branch, section 6 runs, and the draft goes up.
+STATUS: in progress
 MODEL: the lead for the code, the sums, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 15 boxes, 4 open. All four wait for -68 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed on the tree with the whole of -68 in it, from its first line to its last, in CI's browser, Chromium 148, and with the fonts that CI has: all exit 0. `verify-sims` had one red line while a second run took the processor, the speed of `carrot`, one of the old ones, and none alone. The 16 gates outside section 6 whose source names the address or the folder of the simulators exit 0 as well. The tree of that rehearsal is, file for file, the one that `v7` at `430d9ee`, the branch of -68 at `3fec511` and this one give together. The merge had no clash and changed nothing outside the three folders and this file, the stills taken once more on it are the same byte for byte, and Time tide's first load is 107,120 bytes there, of 107,200 allowed. The run that counts comes after the last merge.
@@ -343,7 +340,8 @@ None has a style sheet of its own. `limits.json` of each says 110,000 and 5,500,
 - The console had the 501 of the local server and a hint of the browser about the screenshots, and nothing else.
 - UNVERIFIED: a real phone, a computer with a graphics card, any browser but Chromium, and a real screen reader. What is read out was judged by the attributes of the page and by the text that changes. Some readers may stay silent when `aria-live` turns to `polite` together with the new text, as it does for the tailor's answer and in the frame.
 
-DECISIONS: none. Aqua ruled nothing during this session.
+DECISIONS:
+1. **Ruled by L2 on 27 Dec 2026, after three hours of looking for -68 in `v7`: this one goes on without waiting for it.** `origin/v7` comes in first, then the branch of -68, each with `--no-ff`, and section 6 runs on that tree. Limits: the box on files outside YOURS is measured against the branch of -68 and not against `v7`. The draft says in its first line that it contains the commits of -68 and is merged after it. The files of -68 stay as they are, and what would have to change in one of them stands under NOTES.
 LEDGER-LINE: none.
 INFERRED:
 - **On the way to the new cut the figure rises again, a little.** It falls to 7.36 at 89 and ends at 7.58, in the approved mockup as here, cut by cut. Section 5 says that on the way it never rises by more than a tenth of a point. From one cut to the next it never does: 0.04 at most, and what the card shows goes 7.4, 7.5, 7.6. Read as "never more than a tenth above its lowest", the sentence and the mockup can't both hold. The check asks for both, the step (0.1) and how far the new cut stands above the lowest (0.25). Another curve for the real ages would be a matter for Aqua.
