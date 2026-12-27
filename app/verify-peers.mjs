@@ -35,9 +35,11 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch, BASE } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-peers');
+if (!oldPage('/operate/peers', 'the whole gate: who is counted as a partner, each brief with its pictures and its exit, the addresses with ?p=', R)) process.exit(R.finish());
 
 /* ── STATIC SOURCE CHECKS ────────────────────────────────────────────
    Partner count from data.ts, no typed numbers in pulse readout. */
@@ -1000,7 +1002,7 @@ try {
       name: document.getElementById(d?.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? '',
     };
   });
-  R.ok(exit.ways.length === 1 && /xmrhub\.org/.test(exit.ways[0].href || '') && exit.ways[0].target === '_blank' && exit.ways[0].rel.includes('noopener') && exit.ways[0].border !== '0px',
+  R.ok(exit.ways.length === 1 && /xmrhub\.io/.test(exit.ways[0].href || '') && exit.ways[0].target === '_blank' && exit.ways[0].rel.includes('noopener') && exit.ways[0].border !== '0px',
     `§12 · a brief has exactly one VISIT, which leads to its partner in a new tab, without an opener, and is drawn as a button (${JSON.stringify(exit.ways)})`);
   R.ok(exit.name.length > 0, `§12 · and the dialog is named by its own heading ("${exit.name.slice(0, 40)}…")`);
 

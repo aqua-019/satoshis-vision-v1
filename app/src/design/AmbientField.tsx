@@ -20,6 +20,7 @@ import { useReducedMotion } from "./useReducedMotion";
 import { byTier } from "./deviceTier";
 import { mulberry32 } from "./prng";
 import { useGovernorScale } from "./useAnimationClock";
+import { useFolder } from "@/v7/pages";
 
 const ORB_COUNT = { calm: 10, busy: 30, chaotic: 60 } as const;
 
@@ -99,7 +100,12 @@ export function seedOrbs(count: number): SeededOrb[] {
 type OrbCSSVars = React.CSSProperties &
   Partial<Record<"--x" | "--s" | "--d" | "--dl" | "--o" | "--sw" | "--c", string | number>>;
 
+/** For the old pages. A page in a folder of src/v7 has its own picture and the whole width. */
 export function AmbientField() {
+  return useFolder() ? null : <Field />;
+}
+
+function Field() {
   const { ambient, tier } = useVisual();
   const reduced = useReducedMotion();
 

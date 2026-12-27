@@ -51,6 +51,7 @@
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
 import { coldBootOffBrowser } from './verify-lib.mjs';
+import { folderAt } from './scripts/folders.mjs';
 
 const base = 'http://localhost:4173';
 const TXID = 'a1b2c3d4'.repeat(8); // 64 hex chars — no node here knows it, so the page opens the sheet of an unknown one
@@ -135,7 +136,11 @@ const ROUTES = [
   // to stay last.
   { path: '/about/terms',        label: '/about/terms',               tier: 'standard' },
   { path: '/__nope__',           label: '/__nope__',            tier: 'standard' },
-];
+].map((r) => {
+  // a page in a folder of src/v7 has the whole width, no rail and no .page-shell
+  const folder = folderAt(r.path === '/__nope__' ? '*' : r.path);
+  return folder ? { path: r.path, label: r.label, tier: 'fluid', folder: folder.id } : r;
+});
 const WIDTHS = [1920, 1600, 1280, 1024, 768, 390];
 const TOL = 2;      // px — overflow tolerance, matches verify-mobile.mjs
 const RAIL_TRACK = 260; // px — .shell's first grid track when the rail is up
@@ -198,6 +203,7 @@ function probe() {
       psW: shells.length ? r(shells[0]) : null,
       psDataW: shells.length ? shells[0].getAttribute('data-w') : null,
       psClass: shells.length ? shells[0].className : null,
+      folder: Array.from(document.querySelectorAll('[data-v7-page]')).map((el) => el.dataset.v7Page).join(),
       wraps: Array.from(document.querySelectorAll('.page-shell .u-wrap')).map((el) => {
         const [at, box] = [el.getBoundingClientRect(), shells[0].getBoundingClientRect()];
         return [at.width, at.left - box.left, box.right - at.right].map(Math.round);
@@ -238,6 +244,7 @@ for (const w of WIDTHS) {
     if (w === 1920) {
       if (fluid) {
         ok(m.psN === 0, `${tag}: fluid route renders ZERO .page-shell (found ${m.psN})`);
+        ok(m.folder === (route.folder ?? ''), `${tag}: page in a folder: ${m.folder || 'none'} (want ${route.folder ?? 'none'})`);
       } else {
         ok(m.psN === 1, `${tag}: exactly one .page-shell (found ${m.psN})`);
         if (m.psN === 1) {
@@ -296,6 +303,7 @@ for (const w of WIDTHS) {
 //    shell-level half stays: the NetRail is still collapsed at 1024, measured
 //    on /live/markets, because the mempool page has no rail.
 // ════════════════════════════════════════════════════════════════════════
+if (!folderAt('/live/markets')) {
 console.log('\n──────── shell rail · /live/markets@1024 ────────');
 await p.setViewportSize({ width: 1024, height: 1000 });
 await visit('/live/markets');
@@ -313,6 +321,7 @@ ok(rails.some((r) => r.shellChild),
   `/live/markets@1024: the shell-level NetRail is in the DOM (${rails.length} .rail found) — the collapse check below is not asserting over an empty set`);
 ok(rails.every((r) => !r.shellChild || r.display === 'none'),
   '/live/markets@1024: the shell-level NetRail is still collapsed at 1024');
+}
 
 // ════════════════════════════════════════════════════════════════════════
 // 6. TAB STRIPS — wrap on wide desktop, scroll (nowrap) below 1280.
@@ -320,7 +329,7 @@ ok(rails.every((r) => !r.shellChild || r.display === 'none'),
 console.log('\n──────── tab strips ────────');
 for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
   await p.setViewportSize({ width: w, height: 1000 });
-  for (const r of ['/monero', '/learn']) {
+  for (const r of ['/monero', '/learn'].filter((r) => !folderAt(r))) {
     await visit(r);
     const strip = await p.$('.tabstrip');
     if (!strip) { ok(false, `${r}@${w}: .tabstrip not found`); continue; }

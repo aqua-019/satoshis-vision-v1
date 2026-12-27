@@ -1,12 +1,12 @@
 /**
  * api/_updates-core.js — the facts of the Updates page: the check they have to pass, what is kept of
- * them, and what `/api/feeds?src=upgrade` answers (XMRIRISH-20261225-46).
+ * them, and what `/api/feeds?src=upgrade` answers, as a whole or for one part (XMRIRISH-20261225-46).
  *
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
- * 0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c, with the same shape, limits, patterns, hosts, accounts and
- * rules (XMRIRISH-20261225-53). This copy is the one that counts here. Only data is ever read from there,
+ * 83c5fe823444af0bd935101c75600ee324f130ad, with the same shape, limits, patterns, hosts, accounts and
+ * rules (XMRIRISH-20261226-70). This copy is the one that counts here. Only data is ever read from there,
  * never code, so a rule that changes there changes here only by hand.
  *
  * A problem says where it is and which rule it breaks, never what the file has there: no host, no
@@ -34,8 +34,8 @@ const HOSTS = [
   'www.nist.gov', 'www.nsa.gov', 'www.whitehouse.gov',
 ];
 const ACCOUNTS = [
-  'anthropics', 'apple', 'ArticMine', 'cake-tech', 'Cuprate', 'jeffro256', 'monero-oxide', 'monero-project', 'plowsof',
-  'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder',
+  'anthropics', 'apple', 'ArticMine', 'brainchainz', 'cake-tech', 'Cuprate', 'deverickapollo', 'jeffro256', 'monero-oxide',
+  'monero-project', 'plowsof', 'SChernykh', 'seraphis-migration', 'tevador', 'trailofbits', 'WeebDataHoarder', 'xmrig',
 ];
 
 const s = (max, min = 1) => ({ t: 'string', max, min });
@@ -87,6 +87,11 @@ const SHAPE = obj({
     parts: list(obj({ name: s(24), length: num(1, 1000), text: s(120) }), 0, 8),
     tiers: list(obj({ name: s(24), can: s(120), cannot: s(120, 0) }), 0, 8),
   }), 5, 5)),
+  versions: opt(list(obj({
+    id: oneOf('monero', 'p2pool', 'xmrig', 'monero-node', 'superbrain', 'superpay', 'monerospace', 'superstress', 'superatomic'),
+    name: s(30), value: s(16), on: day, note: s(120, 0), links,
+  }), 3, 12)),
+  sizes: opt(obj({ full: num(100, 5000), pruned: num(20, 2000), on: day, note: s(160, 0), links })),
 });
 
 const RE = {
@@ -105,6 +110,7 @@ const RE = {
   site: /(?<![\p{L}\p{N}.-])[\p{L}\p{N}.-]*[\p{L}\p{N}-]\.\p{L}{2,}/gu,
   file: /\.(?:cpp|hpp|json|toml|yml|txt|cmake)$/i,
   fork: /^(?:v\d{1,3}|Later)$/,
+  version: /^\d+(?:\.\d+){1,3}$/,
 };
 const WEB_ADDRESS = /https?:\/\/|www\./i;
 /* what may tell the date of the fork: a dated page of getmonero.org, or a release */
@@ -118,6 +124,27 @@ function isMoment(text) {
 const isDay = (v) => typeof v === 'string' && RE.day.test(v) && isMoment(`${v}T00:00:00.000Z`);
 const isTime = (v) => typeof v === 'string' && RE.time.test(v) && isMoment(v.replace('Z', '.000Z'));
 
+/* A link leads to a page to read, never to a file to save. At the hosts where anybody can leave a file only
+   these pages count. Elsewhere the name at the end of the address decides. */
+const PAGES = {
+  'github.com': /^\/[\w-]+(?:\/[\w.-]+(?:\/(?:issues|pulls|discussions|milestones|releases|tags|(?:issues|pull|discussions|milestone)\/\d+|commit\/[0-9a-f]{7,40}|releases\/(?:latest|tag\/[\w.+-]+)|(?:blob|tree)\/[\w.+/-]+))?)?\/?$/,
+  'gist.github.com': /^\/[\w-]+(?:\/[0-9a-f]{20,40})?\/?$/,
+  'repo.getmonero.org': /^\/[\w.-]+\/[\w.-]+(?:\/-\/(?:merge_requests|issues)\/\d+)?\/?$/,
+};
+const TO_READ = /\.(?:html?|md|pdf|txt)$/i;
+const ENDING = /\.(?=[a-z\d]{1,12}$)\d*[a-z][a-z\d]*$/i; // with a letter in it: 0.18.5.1 has none
+const PAPER = /^\d{4}\.\d{4,5}(?:v\d+)?$/; // 2612.13694v1 is a paper
+
+/** The address `u`, at a host on the list, leads to a page. */
+function leadsToAPage(u) {
+  let path;
+  try { path = decodeURIComponent(u.pathname); } catch (_) { return false; }
+  const page = PAGES[u.hostname];
+  if (page) return page.test(path) && (!u.search || (u.hostname === 'gist.github.com' && /^\?permalink_comment_id=\d+$/.test(u.search)));
+  const name = path.split('/').filter(Boolean).at(-1) ?? '';
+  return !ENDING.test(name) || TO_READ.test(name) || PAPER.test(name);
+}
+
 /** What is wrong with a link, or ''. */
 function linkProblem(v) {
   if (typeof v !== 'string') return 'is not a link';
@@ -128,6 +155,7 @@ function linkProblem(v) {
   if (!HOSTS.includes(u.hostname)) return 'goes to a host that is not on the list';
   if (!v.startsWith(`https://${u.hostname}/`)) return 'is not written plainly';
   if (/^(?:gist\.)?github\.com$/.test(u.hostname) && !ACCOUNTS.includes(u.pathname.split('/')[1])) return 'goes to a GitHub account that is not on the list';
+  if (!leadsToAPage(u)) return 'leads to a file and not to a page';
   return '';
 }
 
@@ -194,7 +222,7 @@ const plain = (name) => name.normalize('NFKC').toLowerCase();
 
 /* The lists that may not lose more than half of their records at once. Not among them is what goes by
    itself: `messages`, `meetings`, `targets`, `funding` and the events of `repos`. */
-const LASTING = ['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases'];
+const LASTING = ['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases', 'versions'];
 const IN_A_PROTOCOL = ['figures', 'parts', 'tiers'];
 /* The protocols whose `when` is the date of the fork, before one is set. */
 const WITH_THE_FORK = ['fcmp', 'seraphis', 'jamtis', 'carrot'];
@@ -223,7 +251,7 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   for (const key of Object.keys(SHAPE.f)) bad(previous && Object.hasOwn(previous, key) && !Object.hasOwn(d, key), `has lost ${key}`);
 
   /* a list may get shorter, but not by more than half at once */
-  const { phases = [], protocols = [] } = d;
+  const { phases = [], protocols = [], versions = [], sizes } = d;
   const few = (name, before, after) => bad(before && after && after.length < 0.5 * before.length, `${name} has less than half of the records of the last good file`);
   const byId = (records, id) => records.find((x) => x.id === id);
   if (previous) {
@@ -263,6 +291,14 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   });
   for (const [name, words] of Object.entries(d.drawings ?? {})) twice(`drawings.${name}`, words.map((x) => plain(x.text)));
   twice('curveText.names', (d.curveText?.names ?? []).map(plain));
+  const dayOfCheck = d.checkedAt.slice(0, 10);
+  twice('versions', versions.map((x) => x.id));
+  versions.forEach((x, i) => {
+    bad(!RE.version.test(x.value), `versions[${i}].value is not a version like 0.18.5.5`);
+    bad(x.on > dayOfCheck, `versions[${i}].on is after the check`);
+  });
+  bad(sizes && sizes.pruned >= sizes.full, 'sizes.pruned is not smaller than sizes.full');
+  bad(sizes && sizes.on > dayOfCheck, 'sizes.on is after the check');
 
   const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
   for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));
@@ -351,9 +387,21 @@ function upgradeEnvelope(value, now) {
 /** The answer when there is nothing to show: the same keys, null or empty. */
 const upgradeDegraded = () => answered('unavailable', storedParts(null));
 
+/* The keys of the facts that can be asked for alone, with `&part=` (XMRIRISH-20261226-56). */
+const FACT_PARTS = ['fork', 'protocols', 'versions', 'sizes'];
+
+/** The whole `answer` as it is, or only one `part` of its facts and how old that is. A part that the
+ *  file lacks is null. */
+function upgradePart(answer, part) {
+  if (!part) return answer;
+  const { source, status, facts, file } = answer;
+  return { source, status, facts: facts && { schema: facts.schema, checkedAt: facts.checkedAt, [part]: facts[part] ?? null }, file };
+}
+
 module.exports = {
   FACTS_MAX_BYTES,
-  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE], // for the test
+  FACT_PARTS,
+  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE, PAGES, TO_READ, ENDING, PAPER], // for the test
   UPGRADE_KEY,
   checkUpdates,
   isDay,
@@ -362,4 +410,5 @@ module.exports = {
   storedParts,
   upgradeEnvelope,
   upgradeDegraded,
+  upgradePart,
 };

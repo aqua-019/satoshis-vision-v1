@@ -35,6 +35,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 // v6.1.0: the route list moved to scripts/routes.mjs so the sitemap generator
 // builds from the same source. Adding a route is one edit, not two.
+import { FOLDERS } from "./folders.mjs";
 import { R, ROUTES } from "./routes.mjs";
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -73,26 +74,37 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
-// Two pages have a stylesheet of their own, the mempool page and the Updates page.
-// It comes with the page's script, which is too late for the first paint of its
-// static file: that one file links it, after the site's own, and no other file does.
-// The address is written as Vite's loader writes it, which looks for exactly that
-// before it fetches a script's stylesheet.
+// Some pages have a stylesheet of their own: the mempool page, the Updates page and
+// every page in a folder of src/v7. It comes with the page's script, which is too late
+// for the first paint of its static file: that one file links it, after the site's own,
+// and no other file does. The address is written as Vite's loader writes it, which looks
+// for exactly that before it fetches a script's stylesheet.
 const LINK_RE = /<link rel="stylesheet"[^>]*>/g;
 const assets = readdirSync(join(dist, "assets"));
 const own = {
   [R.LIVE_MEMPOOL]: assets.filter((f) => /^mm-.*\.css$/.test(f)),
   [R.FUTURE]: assets.filter((f) => /^FuturePage-.*\.css$/.test(f)),
+  ...sheetsOfFolders(),
 };
 const links = shell.match(LINK_RE)?.length ?? 0;
-if (links !== 1 || Object.values(own).some((sheets) => sheets.length !== 1)) {
-  console.error(`prerender: expected one link of the site's own stylesheet and one sheet of each page that has its own, found ${links} and ${JSON.stringify(own)}`);
+if (links !== 1 || Object.values(own).some((sheets) => sheets.length === 0)) {
+  console.error(`prerender: expected one link of the site's own stylesheet and a sheet for each page that has its own, found ${links} and ${JSON.stringify(own)}`);
   process.exit(1);
 }
-const shellOf = (route) =>
-  Object.hasOwn(own, route)
-    ? shell.replace(LINK_RE, (link) => `${link}\n    <link rel="stylesheet" crossorigin href="/assets/${own[route][0]}">`)
-    : shell;
+const linked = (sheets = []) =>
+  shell.replace(LINK_RE, (link) => [link, ...sheets.map((f) => `<link rel="stylesheet" crossorigin href="/assets/${f}">`)].join("\n    "));
+
+/** The sheets of the pages in folders, by address. Which files are theirs says the graph that this build wrote. */
+function sheetsOfFolders() {
+  const { chunks } = JSON.parse(readFileSync(join(appDir, ".perf/bundle-graph.json"), "utf8"));
+  const by = Object.fromEntries(chunks.map((c) => [c.fileName, c]));
+  /** A script and all that it loads at once. */
+  const all = (file, seen = new Set()) => { if (!seen.has(file) && by[file]) { seen.add(file); by[file].imports.forEach((f) => all(f, seen)); } return seen; };
+  const cssOf = (files) => [...files].reverse().flatMap((f) => by[f].css.map((c) => c.replace(/^assets\//, "")));
+  const site = new Set(cssOf(all(chunks.find((c) => c.isEntry).fileName)));
+  return Object.fromEntries(FOLDERS.filter((f) => f.file)
+    .map(({ id, at }) => [at, cssOf(all(chunks.find((c) => c.modules.includes(`src/v7/${id}/page.tsx`))?.fileName)).filter((f) => !site.has(f))]));
+}
 
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
@@ -129,7 +141,7 @@ for (const route of PRERENDER_TARGETS) {
     continue;
   }
 
-  const page = shellOf(route).replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
+  const page = linked(own[route]).replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
   const outDir = route === "/" ? dist : join(dist, route.slice(1));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "index.html"), page, "utf8");
@@ -155,7 +167,7 @@ if (html404 !== undefined) {
     console.error("❌ 404.html: rendered markup is missing data-route-404");
     failed++;
   } else {
-    const page404 = shell.replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
+    const page404 = linked(own["*"]).replace(ROOT_RE, () => `<div id="root">${html404}</div>`);
     writeFileSync(join(dist, "404.html"), page404, "utf8");
     console.log(`  ${"404.html".padEnd(12)} ${(html404.length / 1024).toFixed(1).padStart(6)} KB`);
   }

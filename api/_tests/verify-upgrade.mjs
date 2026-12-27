@@ -11,7 +11,9 @@
  * b01f35e46792926103f2bb88a18fa5bf8e2dd953, and of ec2f698efe09016f9c5cc07828ce0e8d9ec6b5ce, where it
  * also has the four keys that a file may do without (XMRIRISH-20261225-50). From both, one point of the
  * card `seeds` is gone, as Aqua ruled on 25 December: the rules of XMRIRISH-20261225-53 refuse it. So the
- * second is now, byte for byte, the file of 1a90aaf4d6e9bc36b6962198faee1d32474e4f5f there.
+ * second is now, byte for byte, the file of 1a90aaf4d6e9bc36b6962198faee1d32474e4f5f there. No file there
+ * has `versions` or `sizes` yet, which it may do without too (XMRIRISH-20261226-56): the third copy is
+ * the second with those of irishupdates-versions-sizes.json, which are made up.
  */
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -30,8 +32,11 @@ const fixture = (name) => readFileSync(new URL(`../_fixtures/${name}`, import.me
 
 const FILE = fixture('irishupdates-b01f35e.json');
 const FULL = fixture('irishupdates-ec2f698.json');
+const BOTH = JSON.stringify({ ...JSON.parse(FULL), ...JSON.parse(fixture('irishupdates-versions-sizes.json')) });
 /* the four keys that a file may do without, and what each has to be */
 const FOUR = { phases: 'a list', curveText: 'a record', drawings: 'a record', protocols: 'a list' };
+/* and the two that came after them */
+const TWO = { versions: 'a list', sizes: 'a record' };
 const NOW = Date.parse('2026-12-25T15:52:00Z');
 const HOUR = 3_600_000;
 const iso = (ms) => new Date(ms).toISOString();
@@ -41,6 +46,8 @@ const range = (n) => Array.from({ length: n }, (_, i) => i);
 const facts = (change = () => {}, file = FILE) => { const d = JSON.parse(file); change(d); return d; };
 /** The same for the one that has the four keys. */
 const full = (change) => facts(change, FULL);
+/** And for the one that has `versions` and `sizes` as well. */
+const both = (change) => facts(change, BOTH);
 const without = (...keys) => (d) => { for (const key of keys) delete d[key]; };
 
 /** An assertion: `make` gives what was found and what it has to be. */
@@ -332,7 +339,8 @@ const ALSO_REFUSED = [
   [(d) => { d.messages.at(-1).at = '2026-12-25T16:03:00Z'; }, 'messages[38] is in the future'],
   [(d) => { d.funding[0].goal = 0; }, 'funding[0] has no goal'],
   [dated({ href: 'https://github.com/monero-project/monero-site/releases/tag/x' }), 'fork is set without a primary source'],
-  [dated({ href: 'https://github.com/tevador/y?https://www.getmonero.org/2027/' }), 'fork is set without a primary source'],
+  [dated({ href: 'https://www.eff.org/y?https://www.getmonero.org/2027/' }), 'fork is set without a primary source'],
+  [dated({ href: 'https://www.eff.org/y?https://github.com/monero-project/monero/releases/tag/v1' }), 'fork is set without a primary source'],
   [dated({ date: null, height: 3_900_000 }), 'fork is set without a date'],
   [(d) => { d.channels['title[0]'] = ' x'; }, 'file.channels has a bad name'],
   [(d) => { d.channels.title = 'x '; }, 'file.channels[8] starts or ends with a space'],
@@ -342,15 +350,15 @@ await is(`refused: each of ${ALSO_REFUSED.length} other files that break one rul
   ALSO_REFUSED.map(([change, , options]) => problems(facts(change), options)),
   ALSO_REFUSED.map(([, problem]) => [problem]),
 ]);
-await is('the shape with its limits, the patterns in `RE`, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
+await is('the shape with its limits, the patterns in `RE`, `PAGES`, `TO_READ`, `ENDING` and `PAPER`, the hosts, the accounts and the 60 problems at most are those of the named commit', () => {
   /* the hash of the same tables in scripts/check-core.mjs of aqua-019/irishupdates at commit
-     0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c. That the lines of the big title may end in a space is said
+     83c5fe823444af0bd935101c75600ee324f130ad. That the lines of the big title may end in a space is said
      here by the shape, and there by the check */
   const [before, after, ...more] = JSON.stringify(TABLES, (_, v) => (v instanceof RegExp ? String(v) : v)).split(',"edges":true');
   const many = facts((d) => { for (const m of d.messages) Object.assign(m, { who: 5, text: 5 }); });
   return [
     [createHash('sha256').update(before + after).digest('hex'), /"head":\{"t":"object","f":\{"title":\{"t":"list","of":\{[^{}]*$/.test(before), more, problems(many).length],
-    ['1072286d41868833c429d9bb2f03b0783fae6b08d5e452469ff19213355ce221', true, [], 60],
+    ['9147e755b714e8c34993beebaa25b0b6e54046993c1134cbdf87350ed697bfe0', true, [], 60],
   ];
 });
 
@@ -384,6 +392,59 @@ await is('a problem says where, and never what the file has there', () => {
   const found = problems(marked);
   return [[found.length, found.filter((text) => text.includes(MARK))], [9, []]];
 });
+
+/* ── where a link leads ── */
+
+const HASH = '0123456789abcdef0123456789abcdef01234567';
+const CODE = 'https://github.com/monero-project/monero';
+const GIST = `https://gist.github.com/tevador/${HASH.slice(8)}`;
+const GITLAB = 'https://repo.getmonero.org/monero-project/ccs-proposals';
+const SITE = 'https://www.getmonero.org';
+const below = (address, ...ends) => ends.map((end) => address + end);
+const TO_A_PAGE = [
+  'https://github.com/tevador', 'https://github.com/tevador/', CODE,
+  ...below(`${CODE}/`, '', 'releases', 'releases/', 'releases/latest', 'releases/tag/v0.18.5.1', 'releases/tag/v0.19.0.0-beta.3+1', 'releases/tag/v0.19.0.0-beta.3%2B1', 'tags', 'issues', 'pulls', 'discussions', 'milestones'),
+  ...below(`${CODE}/`, 'issues/9000', 'issues/9000#issuecomment-1', 'pull/9000', 'pull/9000#discussion_r1', 'discussions/9000', 'milestone/9'),
+  ...below(`${CODE}/`, `commit/${HASH}`, `commit/${HASH.slice(0, 7)}`, 'blob/master/README.md', 'blob/master/src/a_b.cpp#L1-L2', 'blob/master/a.zip', 'tree/release-v0.18/src'),
+  'https://gist.github.com/tevador', ...below(GIST, '', '/', '#file-a-md', '?permalink_comment_id=5341134', '?permalink_comment_id=5341134#gistcomment-5341134'), `https://gist.github.com/tevador/${HASH.slice(20)}`,
+  ...below(GITLAB, '', '/', '/-/merge_requests/600', '/-/merge_requests/600#note_1', '/-/issues/60'),
+  ...below('https://arxiv.org/', 'abs/2612.13694', 'abs/2612.13694v1', 'pdf/2612.13694v12', 'pdf/2612.13694v1.pdf'),
+  ...below(`${SITE}/`, '', 'a', 'a/', 'a.html', 'a.html/', 'a.htm', 'a.md', 'a.txt', 'a.pdf', 'A.PDF', 'a.pdf?x=1.zip', 'a.html#a.zip', 'a.zip/b', '0.18.5.1', 'v0.18.5.1/', 'v0.18.5.1-released/', 'a%2Ehtml'),
+];
+const NOT_TO_A_PAGE = {
+  'at github.com: every other kind of address below a repository, a commit with an ending, and whatever has something behind a `?`': [
+    ...['releases/download/v1/a.zip', 'releases/latest/download/a.zip', 'releases/tag', 'releases/tag/a/b', 'releases/new', 'releases.atom', 'archive/master.zip', 'archive/refs/tags/v1.tar.gz', 'zipball/master', 'tarball/master', 'raw/master/a.exe', 'files/1/a.zip', 'assets/1/2'],
+    ...['suites/1/artifacts/2', 'actions', 'actions/runs/1/artifacts/2', 'commits', 'commits/master', 'compare/a...b', 'blame/master/a', 'wiki', 'wiki/a', 'security', 'labels/a', 'projects/1', 'blob', 'blob/', 'tree', 'releases%2Fdownload%2Fv1%2Fa.zip', '%zz'],
+    ...['issues/new', 'issues/1/a', 'issues/1.a', 'issues/a', 'pull', 'pull/1/files', 'pull/1.diff', 'pull/1.patch', 'pulls/a', 'discussions/a', 'discussions/categories/a', 'milestone', 'milestone/a', 'tags/a'],
+    ...['commit', `commit/${HASH}.patch`, `commit/${HASH}.diff`, `commit/${HASH}/a`, `commit/${HASH}0`, 'commit/012345', 'commit/master'],
+    ...['?tab=readme-ov-file', 'releases?page=2', 'releases/latest?a', 'releases/tag/v1?a=1', 'issues?q=a', 'issues/1?a=1#a', 'pull/1?diff=split', `commit/${HASH}?a=1`, 'blob/master/a.pdf?raw=true', 'blob/master/a.pdf?raw=1#a', 'tree/master?permalink_comment_id=1'],
+  ].map((path) => `${CODE}/${path}`).concat('https://github.com/tevador?tab=repositories'),
+  'at gist.github.com: everything after the number of a gist, but for `?permalink_comment_id=` with a number': [
+    ...below(GIST, '/raw', '/raw/a.txt', `/archive/${HASH}.zip`, '/revisions', '/forks', '.js', '.git', '.md', '?a=1', '?file=a', '?permalink_comment_id=', '?permalink_comment_id=a', '?permalink_comment_id=1&a=1', '?a=1&permalink_comment_id=1', '?a=1?permalink_comment_id=1', '/raw?permalink_comment_id=1'),
+    ...below('https://gist.github.com/tevador', '/starred', `/${HASH.slice(21)}`, `/${HASH}0`, '?page=2'),
+  ],
+  'at repo.getmonero.org: everything but a project, an issue and a merge request': [
+    ...below(GITLAB, '/-/raw/master/a.zip', '/-/archive/master/a.zip', '/-/blob/master/a.md', '/-/tree/master', '/-/jobs/1/artifacts/download', '/-/releases', '/-/issues', '/-/merge_requests', '/-/merge_requests/a', '/uploads/1/a.zip', '/issues/1', '/merge_requests/1', '/a'),
+    ...below(`${GITLAB}/-/merge_requests/1`, '/diffs', '.diff', '.patch', '?a=1'), ...below(`${GITLAB}/-/issues/1`, '/a', '.json', '?a=1'), `${GITLAB}?a=1`, `${GITLAB}?permalink_comment_id=1`,
+    ...below('https://repo.getmonero.org/', '', 'monero-project', 'monero-project/', '-/project/1/uploads/2/a.zip'),
+  ],
+  'elsewhere: a last part with another ending, also in capitals, before a `/`, a `?` or a `#`, and when a letter or the dot is written with `%`. And a `%` that stands for no letter': [
+    ...below(`${SITE}/a.`, 'zip', 'exe', '7z', 'mp4', 'tar.gz', 'tar.bz2', 'AppImage', 'EXE', 'Zip', 'pdf.exe', 'htmlx', '0.18.5.1.zip', 'b'.repeat(12), 'zip/', 'zip//', 'zip?a', 'zip?a=b.html', 'zip#a', 'zip#a.html', 'zip/?a#b', '%7Aip', 'z%69p', 'zi%70', '%37z', '%65x%65/', 'zip%2F'),
+    ...below(`${SITE}/a`, '%2Ezip', '%2ezip', '%2E%7a%69%70?a', '/b.zip', '%2Fb.zip', '.html%23b.zip', '.html%3Fb.zip', '%zz', '/%E0%A4%A'),
+    ...below('https://arxiv.org/', 'abs/2612.13694v1.zip', 'abs/2612.13694a', 'abs/2612.136v1', 'abs/12612.13694v1'), 'https://monero.observer/a.torrent', 'https://ccs.getmonero.org/a.msi',
+  ],
+};
+/** Those of `addresses` that do not have exactly the problems `want`, as a link in `sources` or as one in `versions`. */
+const judgedOtherwise = (addresses, want) => addresses.filter((to) =>
+  ['sources[0].href', 'versions[0].links[0]'].some((place) => !isDeepStrictEqual(problems(both(put(place, to))), want(place))));
+await is(`a link may lead to each of ${TO_A_PAGE.length} pages: an account, a repository, its releases, issues, pull requests, commits and files, a gist and a comment on it, a project, a paper, and what ends with \`/\`, .html, .md, .txt or .pdf`, () => [
+  judgedOtherwise(TO_A_PAGE, () => []),
+  [],
+]);
+for (const [what, addresses] of Object.entries(NOT_TO_A_PAGE)) await is(`refused as a link ${what} (${addresses.length} addresses)`, () => [
+  judgedOtherwise(addresses, (place) => [`file.${place} leads to a file and not to a page`]),
+  [],
+]);
 
 /* ── the four keys ── */
 
@@ -506,7 +567,7 @@ await is('once one is set, the label, the next fork and the `when` of fcmp, wher
 });
 await is('the date is from a release of Monero or a dated page of getmonero.org, by the link as it is written and as a browser reads it', () => {
   const others = [
-    ...['pull/1', 'releases', 'releases/latest', 'releases/tag'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
+    ...['pull/1', 'releases', 'releases/latest', 'tree/releases/tag/v0.20.0.0', 'releases/tag%2Fv0.20.0.0'].map((path) => `https://github.com/monero-project/monero/${path}`), 'https://github.com/seraphis-migration/monero/releases/tag/v0.20.0.0',
     ...['2027', '202/x', '20270/x', 'blog/x', 'downloads/', '2027/../downloads/', 'downloads/../2027/01/01/fork.html'].map((path) => `https://www.getmonero.org/${path}`),
   ];
   return [[RELEASE, PAGE, ...others].map((href) => problems(full(dated({ href })))), [[], [], ...others.map(() => ['fork is set without a primary source'])]];
@@ -519,15 +580,15 @@ const afterAMonth = (make, change, before = () => {}) => problems(make(change), 
 const few = (name) => `${name} has less than half of the records of the last good file`;
 /** Every list of `d` that has to keep half of its records, by its name in a problem. */
 const lasting = (d) => Object.entries({
-  ...Object.fromEntries(['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases'].map((name) => [name, d[name]])),
+  ...Object.fromEntries(['story', 'decisions', 'activation', 'strength', 'compare', 'curves', 'prs', 'repos', 'people', 'outside', 'ready', 'sources', 'phases', 'versions'].map((name) => [name, d[name]])),
   'fork.points': d.fork.points,
   ...Object.fromEntries(d.changes.map((x) => [`the points of ${x.id}`, x.points])),
   ...Object.fromEntries(d.protocols.flatMap((x) => IN_A_PROTOCOL.map((name) => [`${name} of ${x.id}`, x[name]]))),
 });
-const LISTS = lasting(full()).map(([name]) => name);
+const LISTS = lasting(both()).map(([name]) => name);
 await is(`each of ${LISTS.length} lists has to keep half of its records, and exactly half is enough`, () => {
   /* the last good file has the list twice over, which is enough, and then one record more, which is not */
-  const after = (i, ...more) => problems(full(), { previous: full((d) => { const [, list] = lasting(d)[i]; list.push(...list, ...more); }) });
+  const after = (i, ...more) => problems(both(), { previous: both((d) => { const [, list] = lasting(d)[i]; list.push(...list, ...more); }) });
   return [LISTS.map((_, i) => [after(i), after(i, {})]), LISTS.map((name) => [[], [few(name)]])];
 });
 await is('refused after a good file, with the four keys and without them: 12 of its 31 decisions, 10 of its 28 people, 4 of its 13 entries of `activation` or none, no point on the fork, one point of a change, and a change that is gone', () => {
@@ -555,6 +616,83 @@ await is('taken after a good file: the protocols in another order, another next 
   [afterAMonth(full, reversed('protocols')), afterAMonth(full, nextIs(2, 'no date set')), afterAMonth(full, nextIs(), nextIs())],
   [[], [], []],
 ]);
+
+/* ── `versions` and `sizes` ── */
+
+await is('a file may have both, one of them or none, by itself and after a good file that has none', () => {
+  const files = [both(), both(without('versions')), both(without('sizes')), full()];
+  return [files.map((d) => [problems(d), problems(d, { previous: full() })]), files.map(() => [[], []])];
+});
+await is('refused after a good file with both: one that has lost either of them, or both, or has null in its place', () => [
+  [...Object.keys(TWO).flatMap((key) => [without(key), (d) => { d[key] = null; }]), without(...Object.keys(TWO))].map((change) => problems(both(change), { previous: both() })),
+  [...Object.entries(TWO).flatMap(([key, what]) => [[`has lost ${key}`], [`file.${key} is not ${what}`]]), Object.keys(TWO).map((key) => `has lost ${key}`)],
+]);
+await is('a version is two to four numbers with dots between them, and nothing else', () => {
+  const versions = ['0.18', '1.2.3', '0.18.5.5', '26.12.100.2026'];
+  const others = ['v1.2', 'latest', '1.2.3-rc1', '1.2.3.4.5', '1', '1.', '.1', '1..2', '1.2.', '1.2b', '1,2', '1.2 3.4'];
+  return [
+    [...versions, ...others].map((value) => problems(both(put('versions[1].value', value)))),
+    [...versions.map(() => []), ...others.map(() => ['versions[1].value is not a version like 0.18.5.5'])],
+  ];
+});
+await is('each of the nine kinds of program may be there, once. A tenth kind is refused, and so is one of the nine that is there twice', () => {
+  const nine = ['monero', 'p2pool', 'xmrig', 'monero-node', 'superbrain', 'superpay', 'monerospace', 'superstress', 'superatomic'];
+  const all = (d) => { d.versions = nine.map((id) => ({ ...d.versions[0], id })); };
+  return [
+    [all, put('versions[4].id', 'feather'), put('versions[4].id', 'monero')].map((change) => problems(both(change))),
+    [[], [`file.versions[4].id is not one of ${nine.join(', ')}`], ['versions has the same record twice']],
+  ];
+});
+await is('the pruned chain is smaller than the full one: as large is refused, and larger too', () => {
+  const wrong = ['sizes.pruned is not smaller than sizes.full'];
+  return [[299, 300, 301].map((pruned) => problems(both(put('sizes.pruned', pruned)))), [[], wrong, wrong]];
+});
+await is('no version and no size of the chain is from a day after the check, whatever day it is by the clock and in the last good file. The day of the check itself is good', () => {
+  const places = ['versions[0]', 'versions[4]', 'sizes'];
+  const file = (day, on, those = places) => both((d) => { d.checkedAt = `${day}T14:20:00Z`; for (const place of those) put(`${place}.on`, on)(d); });
+  const late = (those) => those.map((place) => `${place}.on is after the check`);
+  const cases = [
+    ['2026-12-25', '2026-12-25', places, []],
+    ...places.map((place) => ['2026-12-25', '2026-12-26', [place], late([place])]),
+    ['2026-12-25', '2027-01-01', places, late(places)],
+    ['2026-12-24', '2026-12-24', places, []],
+    ['2026-12-24', '2026-12-25', places, late(places)],
+  ];
+  return [
+    cases.map(([day, on, those]) => [null, file('2026-12-23', '2026-12-23')].map((previous) => problems(file(day, on, those), { previous }))),
+    cases.map(([, , , found]) => [found, found]),
+  ];
+});
+/** The file with only `key` of the six that it may lack, or with none of them. */
+const alone = (key, change = () => {}) => both((d) => { change(d); without(...Object.keys({ ...FOUR, ...TWO }).filter((other) => other !== key))(d); });
+await is('no version, one `id` twice, a pruned chain that is too large and a day after the check are refused too when the file has only that one of the six keys, at the first record and at the last, by itself and after a good file. So they are with both keys, after a good file with both and after one with neither', () => {
+  const cases = [
+    ['versions', put('versions[0].value', 'latest'), 'versions[0].value is not a version like 0.18.5.5'],
+    ['versions', put('versions[4].value', 'latest'), 'versions[4].value is not a version like 0.18.5.5'],
+    ['versions', put('versions[4].id', 'monero'), 'versions has the same record twice'],
+    ['versions', put('versions[0].on', '2026-12-26'), 'versions[0].on is after the check'],
+    ['versions', put('versions[4].on', '2026-12-26'), 'versions[4].on is after the check'],
+    ['sizes', put('sizes.pruned', 300), 'sizes.pruned is not smaller than sizes.full'],
+    ['sizes', put('sizes.on', '2026-12-26'), 'sizes.on is after the check'],
+  ];
+  return [
+    cases.map(([key, change]) => [[alone(key, change), null], [alone(key, change), alone(key)], [both(change), both()], [both(change), full()]].map(([d, previous]) => problems(d, { previous }))),
+    cases.map(([, , problem]) => [[problem], [problem], [problem], [problem]]),
+  ];
+});
+await is('while the last good file has only one of the two, that one is asked for, and `versions` has to keep half of its records', () => [
+  [...Object.keys(TWO).map((key) => problems(alone(), { previous: alone(key) })), problems(alone('versions'), { previous: alone('versions', (d) => { d.versions.push(...d.versions, {}); }) })],
+  [...Object.keys(TWO).map((key) => [`has lost ${key}`]), [few('versions')]],
+]);
+await is('the four accounts that came with them may be linked to and have pull requests, in their own letters. In others, and at any other account, that is refused in both keys too', () => {
+  const at = (name) => [...['versions[0].links[0]', 'sizes.links[0]'].map((place) => put(place, `https://github.com/${name}/x`)), put('prs[0].repo', `${name}/x`)].map((change) => problems(both(change)));
+  const no = 'GitHub account that is not on the list';
+  const others = ['Brainchainz', 'DeverickApollo', 'schernykh', 'XMRig', 'x'];
+  return [
+    [...['brainchainz', 'deverickapollo', 'SChernykh', 'xmrig'], ...others].map(at),
+    [...Array(4).fill([[], [], []]), ...others.map(() => [[`file.versions[0].links[0] goes to a ${no}`], [`file.sizes.links[0] goes to a ${no}`], [`file.prs[0].repo is at a ${no}`]])],
+  ];
+});
 
 /* ═════════════════════════════════════════════════════════════════════════ */
 R.group('B · the job');
@@ -634,10 +772,17 @@ await is('with more repositories among the pull requests than a run asks for lis
   return [[kept.prs.readAt, reply.unread, github(w).filter((path) => path.endsWith(LIST)).length], [null, ['prs'], 3]];
 });
 await is('the last push is asked for only where the address is `https://github.com/<owner>/<name>`', async () => {
-  const others = ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador', 'https://github.com/tevador/b?x=1', 'https://gist.github.com/tevador/b'];
-  const w = world({ file: JSON.stringify(facts((d) => { others.forEach((href, i) => { d.repos[i].href = href; }); })) });
-  await run(w);
-  return [github(w).filter((path) => !path.includes('/issues')), REPOS.slice(others.length)];
+  const others = [
+    ['https://github.com/tevador/b/', 'https://github.com/tevador/b/tree/main', 'https://github.com/tevador/b#x', 'https://github.com/tevador/b?'],
+    ['https://github.com/tevador', `https://gist.github.com/tevador/${HASH.slice(20)}`, 'https://www.eff.org/y?https://github.com/tevador/b'],
+  ];
+  const asked = [];
+  for (const hrefs of others) {
+    const w = world({ file: JSON.stringify(facts((d) => { hrefs.forEach((href, i) => { d.repos[i].href = href; }); })) });
+    await run(w);
+    asked.push(github(w).filter((path) => !path.includes('/issues')));
+  }
+  return [asked, others.map((hrefs) => REPOS.slice(hrefs.length))];
 });
 await is('a merged draft reads `merged`, one closed without a merge `closed`, and an issue has no state and is not asked for again', async () => {
   const w = world();
@@ -792,6 +937,18 @@ await is('after one without them, one with them is taken by the job, and the add
   const { body } = await read(w);
   return [[file.problems, ...[file, body].map((x) => JSON.stringify(x.facts) === JSON.stringify(full()))], [0, true, true]];
 });
+await is('the same for `versions` and `sizes`: the job takes a file with both after one without, and then none that has lost either', async () => {
+  const w = world({ file: FULL });
+  await run(w);
+  const files = [BOTH, ...Object.keys(TWO).map((key) => JSON.stringify(both((d) => { d.checkedAt = '2026-12-25T15:30:00Z'; delete d[key]; })))];
+  const found = [];
+  for (const [i, file] of files.entries()) {
+    const { kept } = await run(Object.assign(w, { file }), i + 1);
+    const { body } = await read(w);
+    found.push([kept.file.problems, ...[kept.file, body].map((x) => JSON.stringify(x.facts) === BOTH)]);
+  }
+  return [found, [[0, true, true], [1, true, true], [1, true, true]]];
+});
 await is('a store that cannot be read: 500, and nothing is asked or written', async () => {
   const found = [];
   for (const failing of [{ get: () => new Response('', { status: 500 }) }, { get: () => new Response('{') }, { get: () => new Response(JSON.stringify({ result: '{' })) }, { get: () => new Response('{"error":"ERR"}') }, 'no address']) {
@@ -873,6 +1030,7 @@ await is('a part of another form in the store counts as never read, and the rest
     ['github', 'pushes', (v) => { v.repos.pushes['a/b'] = 5; }],
     ['news', 'official', (v) => { v.news.official.items[0].link = `https://${MARK}.org/`; }],
     ['news', 'official', (v) => { v.news.official.items[0].day = 'soon'; }],
+    ['news', 'observer', (v) => { v.news.observer.items[0].link = 'https://monero.observer/x.zip'; }],
     ['news', 'observer', (v) => { v.news.observer.items = {}; }],
     ['news', 'observer', (v) => { v.news.observer.readAt = 5; }],
   ];
@@ -951,10 +1109,10 @@ await is('when `Range` is not honoured the feed is dropped unread, and an answer
   }
   return [found, [[true, 0, 1], [true, 0, 1], [true, 0, 1], [true, 9 * 16_384, 1]]];
 });
-await is('a headline needs a day, and a plain link to the feed\'s own host once its entities are decoded; a feed that has none about the upgrade gives an empty list with its time', async () => {
+await is('a headline needs a day, and a plain link to a page of the feed\'s own host once its entities are decoded; a feed that has none about the upgrade gives an empty list with its time', async () => {
   const bad = [
     { ...item('FCMP++'), link: 'https://github.com/x' }, { ...item('FCMP++'), link: 'https://monero.observer.example.org/x' }, { ...item('FCMP++'), link: 'http://monero.observer/x' },
-    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), link: 'https://monero.observer/&#34;x' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
+    { ...item('FCMP++'), link: 'https://a@monero.observer/x' }, { ...item('FCMP++'), link: 'https://monero.observer/&#34;x' }, { ...item('FCMP++'), link: 'https://monero.observer/x&#46;zip' }, { ...item('FCMP++'), date: 'soon' }, { ...item('FCMP++'), date: '' },
   ];
   const fine = { title: 'FCMP++ is fine', link: 'https://monero.observer/fcmp&#43;&#x2b;-alpha/' };
   const w = world({ observer: rss([...bad, fine]), official: atom([{ title: 'Elsewhere', link: 'https://monero.observer/x' }, { title: 'No day', link: 'https://www.getmonero.org/x', day: 'x' }, post(1)]) });
@@ -1015,7 +1173,51 @@ await is('live: the last good file and what belongs to it, from one read of the 
     }],
   ];
 });
-await is('unavailable: the same keys, null or empty, for 30 s, when the store is empty, broken, unreachable, not set up, of another form, or its facts do not pass by the clock of the request', async () => {
+await is('its bytes are those of a time without parts, for a file with none of the six keys that it may lack, with four and with all: these keys in this order, and the facts as they are stored', async () => {
+  const found = [];
+  for (const file of [FILE, FULL, BOTH]) {
+    const w = world({ file });
+    const { kept: { file: { facts: stored, ...how }, prs, repos, news: { official, observer } } } = await run(w);
+    const { text } = await read(w);
+    found.push([JSON.stringify(stored) === JSON.stringify(JSON.parse(file)), text === JSON.stringify({
+      source: 'upgrade', status: 'live', facts: stored, file: how,
+      github: { states: prs.states, statesReadAt: prs.readAt, pushes: repos.pushes, pushesReadAt: repos.readAt },
+      news: { official: official.items, officialReadAt: official.readAt, observer: observer.items, observerReadAt: observer.readAt },
+    })]);
+  }
+  return [found, Array(3).fill([true, true])];
+});
+const ONLY = ['fork', 'protocols', 'versions', 'sizes'];
+await is('a part is that key as the whole answer has it, with the same `checkedAt` and `file` and nothing else, from one read of the store. One that the stored file lacks is null', async () => {
+  const found = [];
+  const want = [];
+  const sizes = [];
+  for (const file of [FILE, FULL, BOTH]) {
+    const w = world({ file });
+    await run(w);
+    await run(Object.assign(w, { file: EVIL }), 1); // so that `file` has something to tell
+    const { body: whole } = await read(w);
+    for (const part of ONLY) {
+      const { status, cache, text, body, asked } = await read(w, `src=upgrade&part=${part}`);
+      found.push([status, cache, asked, body]);
+      want.push([200, LIVE, [`get ${KEY}`], {
+        source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt: whole.facts.checkedAt, [part]: whole.facts[part] ?? null },
+        file: { readAt: iso(NOW + HOUR), refusedSince: iso(NOW + HOUR), problems: 5 },
+      }]);
+      if (file === BOTH) sizes.push(`${part} ${Buffer.byteLength(text)} (${gzipSync(text).length} with gzip)`);
+    }
+  }
+  R.info(`the bytes of each part of the third file: ${sizes.join(', ')}`);
+  return [found, want];
+});
+/* what is asked for: the whole, then each part. When there is nothing to show: */
+const ASKED = ['src=upgrade', ...ONLY.map((part) => `src=upgrade&part=${part}`)];
+const NO_PART = { source: 'upgrade', status: 'unavailable', facts: null, file: { readAt: null, refusedSince: null, problems: null } };
+const NOTHING = [{
+  ...NO_PART,
+  github: { states: {}, statesReadAt: null, pushes: {}, pushesReadAt: null }, news: { official: [], officialReadAt: null, observer: [], observerReadAt: null },
+}, ...ONLY.map(() => NO_PART)];
+await is('unavailable, the whole and each part: the same keys, null or empty, for 30 s, when the store is empty, broken, unreachable, not set up, of another form, or its facts do not pass by the clock of the request', async () => {
   const w = world();
   const { kept } = await run(w);
   const value = (change) => { const v = structuredClone(kept); change(v); return { kept: JSON.stringify(v) }; };
@@ -1028,21 +1230,38 @@ await is('unavailable: the same keys, null or empty, for 30 s, when the store is
   const found = {};
   for (const [name, over] of Object.entries(worlds)) {
     if (name === 'not set up') delete process.env.KV_REST_API_URL;
-    const { status, cache, body, asked } = await read({ ...world(), kept: w.kept, ...over });
+    found[name] = [];
+    for (const search of ASKED) {
+      const { status, cache, body, asked } = await read({ ...world(), kept: w.kept, ...over }, search);
+      found[name].push([status, cache, body, asked.filter((x) => !x.startsWith('get '))]);
+    }
     Object.assign(process.env, ENV);
-    found[name] = [status, cache, body, asked.filter((x) => !x.startsWith('get '))];
   }
-  const nothing = {
-    source: 'upgrade', status: 'unavailable', facts: null, file: { readAt: null, refusedSince: null, problems: null },
-    github: { states: {}, statesReadAt: null, pushes: {}, pushesReadAt: null }, news: { official: [], officialReadAt: null, observer: [], observerReadAt: null },
-  };
-  return [found, Object.fromEntries(Object.keys(worlds).map((name) => [name, [200, 's-maxage=30', nothing, []]]))];
+  return [found, Object.fromEntries(Object.keys(worlds).map((name) => [name, NOTHING.map((body) => [200, 's-maxage=30', body, []])]))];
 });
-await is('a second parameter or another way to write the address is a 400, and nobody is asked', async () => {
+await is('what goes wrong while an answer is made is the unavailable one, the whole and each part', async () => {
+  const w = world();
+  await run(w);
+  const tells = Date.now;
   const found = [];
-  const ways = ['src=upgrade&n=5', 'src=upgrade&repo=a/b', 'src=upgrade&x=1', 'src=Upgrade', 'SRC=upgrade', 'src=upgrade&src=upgrade', 'src=upgrade%20'];
-  for (const search of ways) { const { status, asked } = await read(world(), search); found.push([search, status, asked]); }
-  return [found, ways.map((search) => [search, 400, []])];
+  for (const search of ASKED) {
+    let looks = 0;
+    Date.now = () => { if (++looks === 1) throw new Error(MARK); return tells(); }; // the check needs the time first
+    const { status, cache, body } = await read(w, search).finally(() => { Date.now = tells; });
+    found.push([status, cache, body]);
+  }
+  return [found, NOTHING.map((body) => [200, 's-maxage=30', body])];
+});
+await is('another parameter, a part that is none, or another way to write the address is a 400, never cached, and nobody is asked', async () => {
+  const found = [];
+  const ways = [
+    'src=upgrade&n=5', 'src=upgrade&repo=a/b', 'src=upgrade&x=1', 'src=Upgrade', 'SRC=upgrade', 'src=upgrade&src=upgrade', 'src=upgrade%20',
+    ...['news', '', 'Fork', 'fork%20', 'fork,sizes', 'github', 'facts', 'constructor', ...Object.keys(TABLES[4].f).filter((key) => !ONLY.includes(key))].map((part) => `src=upgrade&part=${part}`),
+    'src=upgrade&part', 'src=upgrade&part=fork&part=fork', 'src=upgrade&part=fork&part=sizes', 'part=fork&src=upgrade', 'src=upgrade&PART=fork', 'src=upgrade&part=fork&n=5',
+    'part=fork', 'src=mrl&part=fork', 'src=blockrecord&part=fork',
+  ];
+  for (const search of ways) { const { status, cache, asked } = await read(world(), search); found.push([search, status, cache, asked]); }
+  return [found, ways.map((search) => [search, 400, 'no-store', []])];
 });
 
 /* ═════════════════════════════════════════════════════════════════════════ */

@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { makeReporter, launchChromium, BASE, coldBootOff, throttle, PHONE } from './verify-lib.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { R as RT } from './scripts/routes.mjs';
+import { folderAt, oldPage } from './scripts/folders.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
@@ -61,13 +62,8 @@ R.ok(
 const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
 R.ok(bundleGraph !== null, 'bundle-graph.json present for chunk resolution');
 
-function chunkFileFor(moduleId) {
-  if (!bundleGraph) return null;
-  const hit = bundleGraph.chunks.find((c) => c.facadeModuleId === moduleId);
-  if (hit) return hit.fileName;
-  const base = moduleId.split('/').pop().replace(/\.tsx?$/, '');
-  return bundleGraph.chunks.find((c) => c.isDynamicEntry && c.name === base)?.fileName ?? null;
-}
+/** The file that a module of the site came into. */
+const chunkFileFor = (moduleId) => bundleGraph?.chunks.find((c) => !c.isEntry && c.modules.includes(moduleId))?.fileName ?? null;
 
 /* ── deterministic /api/** fixtures (zero wall-clock dependence) ─────────── */
 const HEX = (c) => c.repeat(64);
@@ -764,7 +760,7 @@ try {
       await waitBootSettled(page, route, { waitDecided: true });
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
-      if (route === RT.LIVE_NETWORK) {
+      if (route === RT.LIVE_NETWORK && !folderAt(route)) {
         try {
           await page.waitForFunction(
             () => /Mempool size · session · 1 sample/.test(document.getElementById('root')?.textContent || ''),
@@ -866,7 +862,7 @@ try {
           return true;
         },
       },
-    ];
+    ].filter((t) => t.route !== RT.LEARN_SIM || oldPage(t.route, 'with its script three seconds late the static page stays, and then a chapter can be picked', R));
 
     for (const t of targets) {
       const chunkFile = chunkFileFor(t.moduleId);
@@ -1032,7 +1028,8 @@ try {
         JSON.stringify(got));
     }
 
-    for (const [route, module, href] of [[RT.FUTURE, UPDATES, '#changes'], [RT.OPERATE_SUPERSTRESS, 'src/pages/SuperstressPage.tsx', '#explorer'], [RT.LIVE_MEMPOOL, 'src/moneromempool/mm.tsx', '#main']])
+    const explorer = oldPage(RT.OPERATE_SUPERSTRESS, '#explorer is reached before the script is there and stays in its place when it comes, and Back leads to where the link was followed', R);
+    for (const [route, module, href] of [[RT.FUTURE, UPDATES, '#changes'], ...(explorer ? [[RT.OPERATE_SUPERSTRESS, 'src/pages/SuperstressPage.tsx', '#explorer']] : []), [RT.LIVE_MEMPOOL, 'src/moneromempool/mm.tsx', '#main']])
       for (const width of [390, 1440]) {
         const got = await early(width, route, [module], async ({ page, release, rest, scroll, follow, back, told }) => {
           const top = () => page.evaluate((h) => Math.round(document.querySelector(h)?.getBoundingClientRect().top ?? NaN), href);
@@ -1095,12 +1092,12 @@ try {
       // The page is loaded again, and the entry before is another page: that one is the router's to show, and it does so at once.
       const got = await early(1440, RT.FUTURE, [UPDATES], async ({ page, back }) => {
         const title = () => page.evaluate(() => document.getElementById('page-title')?.textContent);
-        const was = await title();
+        const was = await title(), due = await page.evaluate(async (at) => new DOMParser().parseFromString(await (await fetch(at)).text(), 'text/html').getElementById('page-title')?.textContent, RT.ABOUT_SOURCES);
         await back();
         const shows = await page.waitForFunction((old) => { const now = document.getElementById('page-title')?.textContent; return now && now !== old && now; }, was, { polling: 50, timeout: 5_000 }).then((h) => h.jsonValue(), () => 'still the page that was left');
-        return { was, shows, at: await page.evaluate(() => location.pathname), kept: 'the other page' };
+        return { was, due, shows, at: await page.evaluate(() => location.pathname), kept: 'the other page' };
       }, RT.ABOUT_SOURCES);
-      R.ok(got.was && got.shows === 'Data & sources' && got.at === RT.ABOUT_SOURCES,
+      R.ok(got.was && got.due && got.was !== got.due && got.shows === got.due && got.at === RT.ABOUT_SOURCES,
         `${RT.FUTURE} loaded again, and Back to ${RT.ABOUT_SOURCES} before its script: that page stands ("${got.shows}")`,
         JSON.stringify(got));
     }
@@ -1173,7 +1170,7 @@ try {
       { route: RT.OPERATE_SUPERSTRESS, modules: ['src/pages/SuperstressPage.tsx', 'src/pages/operate/StressnetExplorerSection.tsx'] },
       { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
       { route: RT.FUTURE, modules: ['src/pages/FuturePage.tsx'] },
-    ];
+    ].map((t) => (folderAt(t.route) ? { ...t, modules: [`src/v7/${folderAt(t.route).id}/page.tsx`] } : t));
     for (const t of preloadTargets) {
       const res = await measureChunkPreload(t.route, t.modules);
       const allFast =
@@ -1402,7 +1399,7 @@ try {
     //            before boot → React 18 ignores it (recoverable=0), wildcard would miss it,
     //            but ordinal remap catches the mis-pointed reference (§3 goes RED).
     {
-      const pair = await measureDomPair(RT.OPERATE_MINE, { swapAriaRef: true });
+      const pair = await measureDomPair(RT.LIVE_MEMPOOL, { swapAriaRef: true });
       R.ok(
         pair.hydrated.swappedRef &&
           pair.hydrated.mode === 'hydrate' &&
@@ -1442,10 +1439,10 @@ try {
       );
     }
 
-    // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /live/network
-    //            under Slow-4G + 6× CPU → NetworkPage chunk start exceeds 150 ms (§4b goes RED).
+    // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /future
+    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds 150 ms (§4b goes RED).
     {
-      const res = await measureChunkPreload(RT.LIVE_NETWORK, ['src/pages/NetworkPage.tsx'], { disablePreload: true });
+      const res = await measureChunkPreload(RT.FUTURE, ['src/pages/FuturePage.tsx'], { disablePreload: true });
       const delta = res.entries?.[0]?.delta ?? null;
       const caught =
         !res.error &&
@@ -1454,7 +1451,7 @@ try {
         delta > 150;
       R.ok(
         caught,
-        `CONTROL 6: disabling preloadCurrentRoute delays NetworkPage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
+        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
         `got ${JSON.stringify(res)}`,
       );
     }
