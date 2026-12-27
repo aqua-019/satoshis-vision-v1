@@ -47,7 +47,7 @@ import { dateText, dayOf, isoOf, monthOf, monthStart, parseTime, yearOf } from '
 import { placesOf } from './src/tree/where.ts';
 import { dayHead, esc, fmt, kindOf } from './src/tree/words.ts';
 import { faint, measure, openContext, small, visit } from './verify-contrast-page.mjs';
-import { BASE, coldBootOff, CPU_PROBE, CPU_REF_MS, CPU_THROTTLE, launchChromium, makeReporter, PHONE, THEMES, throttle } from './verify-lib.mjs';
+import { BASE, CPU_PROBE, CPU_REF_MS, CPU_THROTTLE, launchChromium, makeReporter, PHONE, THEMES, throttle } from './verify-lib.mjs';
 
 const R = makeReporter('verify-p-tree');
 const file = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
@@ -232,7 +232,6 @@ async function open({ w = 1440, h = w < 700 ? PHONE.height : 900, hook = { hold:
   page.on('pageerror', (e) => LOADS.said.push(e.message));
   const expected = typeof record === 'string' ? /^The Tree: Error: record\.json/ : /GPU stall|GL Driver/;
   page.on('console', (m) => { if (/error|warning/.test(m.type()) && !m.location().url.includes('/api/') && !expected.test(m.text())) LOADS.said.push(m.text()); });
-  await coldBootOff(ctx);
   if (hook) await ctx.addInitScript((hook) => { window.__XMR_TREE__ = hook; }, hook);
   for (const script of before) await ctx.addInitScript(script);
   await ctx.route('**/api/**', () => {}); // no feed answers, and so none fails: the site's bar for that would come in the middle of a step, and make the tree smaller
@@ -640,11 +639,13 @@ section('§8 · without scripts — the still, the key and the four tables, at t
     const seen = (s) => [...document.querySelectorAll(s)].filter((e) => { const { width, height } = e.getBoundingClientRect(); return width > 20 && height > 8 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).length;
     for (const fold of document.querySelectorAll('#record details')) fold.open = true;
     return { still: document.querySelector('.t-still').naturalWidth > 0 && seen('.t-still'), key: seen('#record .t-key > *'), days: seen('#rec-days [data-day]'), years: seen('#rec-years [data-year]'), limbs: seen('#rec-limbs [data-limb]'), roots: seen('#rec-roots article'), on: document.querySelector('#rec-days [aria-current]')?.dataset.day, wide: document.documentElement.scrollWidth - innerWidth };
-  }), asked = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.webp')).map((e) => `by ${e.initiatorType} the ${e.name === document.querySelector('.t-still').currentSrc ? 'one shown' : 'other'}`).join());
+  }), asked = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => (e.name === document.querySelector('.t-still').currentSrc ? 'the still shown' : e.name.split('.').at(-1))).filter((s) => /css|webp|still/.test(s)).sort().join());
   const want = { still: 1, key: count(keyRows(''), /<li/g), days: count(html.days, /data-day=/g), years: count(html.twelve, /data-year=/g), limbs: count(html.limbs, /data-limb=/g), roots: count(html.roots, /<article/g), on: String(NOW.last), wide: 0 };
   ok(JSON.stringify(has) === JSON.stringify(want), `${w} px: the still, the key's ${want.key} rows, ${want.days} days, ${want.years} years, ${want.limbs} limbs and ${want.roots} roots are there to be seen, and the last recorded day is marked`, `${JSON.stringify(has)} and not ${JSON.stringify(want)}`);
   const others = readdirSync(new URL('dist', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.html') && `/${f}` !== `${PATH.FUTURE_TREE}/index.html` && file(`dist/${f}`).includes('as="image"'));
-  ok(asked === 'by link the one shown' && !others.length, `${w} px: the head of the page's file asks for the still that fits and for no other, and no other file asks for one`, some([asked, ...others]));
+  // the stylesheets first: the still shows once they are there, and a browser has six connections for all that a page needs
+  const order = [...file(`dist${PATH.FUTURE_TREE}/index.html`).split('</head>')[0].matchAll(/<link rel="preload"[^>]* as="(\w+)"/g)].map(([, as]) => as).join();
+  ok(asked === 'css,css,the still shown' && order === 'style,style,image,image,font,font' && !others.length, `${w} px: the head of the page's file asks for the two stylesheets, then for the still that fits, before the fonts and each of them once. No other file asks for a still`, some([asked, order, ...others]));
   await page.context().close();
 }));
 

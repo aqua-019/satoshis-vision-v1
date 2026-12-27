@@ -95,12 +95,17 @@ const shellOf = (route) =>
     ? shell.replace(LINK_RE, (link) => `${link}\n    <link rel="stylesheet" crossorigin href="/assets/${own[route][0]}">`)
     : shell;
 
-// The still is the largest thing in the Tree's first view. The head of its file asks for it before the fonts, the one that fits
-// the reader's window, and not only the picture in the page, after everything else.
+// The still is the largest thing in the Tree's first view, and it shows once the stylesheets are there. So the head of its file
+// asks for these first, then for the still that fits the reader's window, and then for the fonts. A browser holds six connections
+// to a server that speaks HTTP/1.1, and with the file, the still and the fonts on their way the two scripts took what was left in
+// one load out of four: the stylesheet began half a second later, and with it the picture.
 const STILL_RE = /<source media="([^"]+)" srcSet="([^"]+)"[^>]*><img class="t-still" src="([^"]+)"/;
 const FONT_RE = /<link rel="preload" href="\/fonts\//;
 const askFor = (href, media) => `<link rel="preload" as="image" type="image/webp" href="${href}" media="${media}" fetchpriority="high" />\n    `;
-const withStill = (page, [, media, tall, wide]) => page.replace(FONT_RE, (font) => askFor(tall, media) + askFor(wide, `not all and ${media}`) + font);
+const withStill = (page, [, media, tall, wide]) => {
+  const sheets = page.match(LINK_RE).map((link) => `${link.replace('rel="stylesheet"', 'rel="preload" as="style"')}\n    `);
+  return page.replace(FONT_RE, (font) => sheets.join("") + askFor(tall, media) + askFor(wide, `not all and ${media}`) + font);
+};
 
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
