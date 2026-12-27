@@ -20,7 +20,8 @@
  * WHAT IT DOES NOT SEE: a part of the picture that gives less than a tenth of its light may be missing, as
  * Time tide's boat may (the measure is verify-stage's); whether a text below the picture is faint
  * (verify-contrast looks at every ?p=, where nothing moves); whether a figure in a text is true; and a fact
- * that a sentence states without a link. The simulators that have no folder yet are held by verify-sims.
+ * that a sentence states without a link. The simulators that have no folder yet are held by verify-sims, and
+ * nobody looks whether their text gets faint while they move.
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-sim.mjs [id … | frame]
  */
@@ -172,6 +173,9 @@ const badly = (page) => page.evaluate(() => {
   }
   return out;
 });
+
+/** What the shared gates asked of the old page (verify-future 17 and 18), for as long as the old one stands: words, or where a link leads. */
+const TOLD = { ...Object.fromEntries(['fcmp', 'carrot', 'seraphis', 'jamtis'].map((id) => [id, ['no date set|BETA']])), stressnet: [null, '/operate/superstress'] };
 
 /** Does what is done now make the card say something else, and is that read out? A slider may say its new value itself. */
 const speaks = async (page, act, slider) => {
@@ -492,7 +496,7 @@ const frame = async () => {
   await page.context().close();
 
   await every(old.length ? [1440, 390] : [], 2, async (width) => {
-    const page = await open(old[0].href, { width, ...(width < 700 ? { height: 844, hasTouch: true, isMobile: true } : {}) }), wrong = [];
+    const page = await open(old[0].href, { width, ...(width < 700 ? { height: 844, hasTouch: true, isMobile: true } : {}) }), wrong = [], lost = [];
     for (const s of old) {
       if (s !== old[0]) await go(page, s.href);
       if (!await until(page.waitForFunction(({ name, what, href }) => {
@@ -501,12 +505,33 @@ const frame = async () => {
       }, s, { timeout: wrong.length ? 3000 : 15_000 }))) wrong.push(s.id);
       const bad = await badly(page);
       if (bad.length) wrong.push(`${s.id}: ${bad[0]}`);
+      if (TOLD[s.id] && !await page.evaluate(([words, link]) => { const e = document.querySelector('.sim-frame'); return link ? !!e.querySelector(`a[href="${link}"]`) : new RegExp(words, 'i').test(e.textContent); }, TOLD[s.id])) lost.push(s.id);
     }
     R.ok(!wrong.length, `${width} px: the ${old.length} that have no folder yet stand in the frame as they were, one after the other`, wrong.join('\n     '));
+    if (old.some((s) => TOLD[s.id])) R.ok(!lost.length, `${width} px: of these, what belongs to the upgrade says that it has no date yet, and the stress test leads to the Superstress hub`, lost.join(', '));
     const on = await stops(page);
     R.ok(!on, `${width} px: and none of them goes on when it is left`, on);
     await page.context().close();
   });
+
+  // of the old twenty this one has a live figure
+  if (old.some((s) => s.id === 'auction')) {
+    const at = `${SIM}?p=auction`, rows = [1, 2, 3].map((i) => ({ txid: `${i}`.repeat(64), blob_size: 1500, fee: 3e7, fee_rate: 20_000, receive_time: Math.floor(Date.now() / 1000) - 60, first_seen_here: null, ring_size: 16, input_count: 1, output_count: 2 }));
+    const of = (a) => ({ pool_list: 'ok', recent_txs: rows, bytes_total: null, fee_histogram: null, median_fee_rate: null, oldest_tx_age_seconds: null, projected_block: null, ...a });
+    const depth = async (page, want) => await until(page.waitForFunction((w) => [...document.querySelectorAll('.sim-frame .stat')].find((e) => /^mempool depth/i.test(e.textContent))?.querySelector('.val').textContent === w, want, { timeout: 15_000 })) || off.push(want);
+    const off = [];
+    let pool = of({ tx_count: 2500, pool_complete: false });
+    const [page, none] = await Promise.all([open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? pool : undefined) }), open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? of({ tx_count: null, pool_list: 'unavailable', recent_txs: null }) : undefined) })]);
+    await depth(page, '2500 tx');
+    pool = of({ tx_count: null, pool_complete: false });
+    await depth(page, '— tx');
+    pool = of({ tx_count: 3 });
+    await depth(page, '3 tx');
+    for (let i = 0; i < 2; i++) await until(none.waitForResponse('**/api/xmr/mempool')); // before the first of them it is a dash anyhow
+    await depth(none, '— tx');
+    R.ok(!off.length, 'the depth in the fee auction is what the route knows of the pool: a part, a number in doubt, all of it, or nothing', `not seen: ${off.join(', ')}`);
+    await Promise.all([page, none].map((p) => p.context().close()));
+  }
 
   const marks = (page) => page.$$eval('.stage :is(.lab, .dmk)', (all) => all.filter((e) => e.checkVisibility()).map((e) => { const b = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [e.textContent, Math.round(b.x - s.x), Math.round(b.y - s.y)]; }));
   // the still is as high as the stage at 1440 px, and as wide at 1760
