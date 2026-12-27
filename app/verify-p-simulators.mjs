@@ -10,6 +10,7 @@
  */
 // ci-seconds: 30
 import { readFileSync } from 'node:fs';
+import * as P from './verify-contrast-page.mjs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
 const R = makeReporter('verify-p-simulators'), AT = '/learn/simulators';
@@ -148,6 +149,17 @@ R.group('4 · by touch, and with the keyboard alone');
   await page.keyboard.press('Enter');
   R.ok(await until(page.waitForURL('**/learn/sim?p=auction', { timeout: 8000 })), 'Enter opens the one that has the focus');
   await page.context().close();
+}
+
+{
+  // the one who looks at the wall sways behind the words of the dock, with a bright line round them: a light of up to .16. Here all of the picture has it
+  const p = await P.openContext(browser, 390);
+  await P.visit(p, BASE, AT);
+  await p.page.addStyleTag({ content: '.stage .live { background: rgb(112, 112, 112); } .stage .live > * { visibility: hidden; }' });
+  await P.rest(p);
+  const { texts } = await P.measure(p, '.stage .dock');
+  R.ok(texts.length > 1 && !texts.some(P.faint), `390 px: the ${texts.length} texts in the dock can be read, also where the picture behind them is at its brightest`, texts.map((t) => `“${t.text}” ${t.ratio?.toFixed(2)}`).join(' · '));
+  await p.ctx.close();
 }
 
 R.group('5 · the light is where the card says');
