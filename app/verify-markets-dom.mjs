@@ -113,7 +113,7 @@ function wanted(F) {
     'the price and its day': `${money(spot.usd)}${percent(spot.chg / 100)} in 24 hours`,
     'the five names in the picture': NAME.map((n, i) => n.toLowerCase() + chg[i]),
     'the highest summit': `The highest summit${money(meta.ath)}${date(ath, true)}. The lowest was ${money(meta.atl)}, in ${date(atl, true).replace(/^\d+ /, '')}.`,
-    'the nearest ridge': `Nearest ridge, 7 days${money(four[0].lo[0])} to ${money(four[0].hi[0])}Lowest and highest in this stretch, ${chg[0]} from its first price to today.`,
+    'the nearest ridge': `Nearest ridge, 7 days${money(four[0].lo[0])} to ${money(four[0].hi[0])}Lowest and highest of ${SPAN[7][0]} prices in this stretch, ${chg[0]} from its first price to today.`,
     'where the prices are from': F === A ? 'Prices from CoinGecko, 3 Mar, 14:41 UTC' : 'Prices from CoinGecko, 5 Jun, 08:05 UTC',
     'first, lowest, highest and last of each stretch': [...four, all].map((r, i) => [NAME[i], ...[r.first, r.lo, r.hi, r.last].map(([v, t]) => `${money(v)}, ${date(t)}`), chg[i]].join(' | ')),
     'the six figures': [
@@ -131,6 +131,8 @@ function wanted(F) {
     'the exchanges with less': F === A ? 'And with less: Tiny' : '',
   };
 }
+/** The highest and the lowest price ever, in the picture's card and among the six figures. */
+const records = ([hi, hiAt], [lo, loAt]) => [`The highest summit${money(hi)}${date(hiAt, true)}. The lowest was ${money(lo)}, in ${date(loAt, true).replace(/^\d+ /, '')}.`, `Highest ever${money(hi)}${date(hiAt)}`, `Lowest ever${money(lo)}${date(loAt)}`];
 
 /* ── the browser ─────────────────────────────────────────────────────── */
 
@@ -246,21 +248,35 @@ const colours = (page) => page.evaluate(() => Object.fromEntries([...document.qu
 
 /* ── the other visits ────────────────────────────────────────────────── */
 
-const [none, part, old, phone, calm, wide, bare] = await Promise.all([
+// an answer of yesterday, kept in the browser
+const YESTERDAY = { run: (all) => { for (const [k, v] of all) localStorage.setItem(k, JSON.stringify({ at: v.at, data: v.data })); }, with: [
+  ['mh:v1:ohlc|monero|usd|30', { at: A.now - DAY, data: Array.from({ length: 40 }, (_, i) => ({ t: A.now - DAY - (40 - i) * 4 * HOUR, o: 320 + i, h: 324 + i, l: 318 + i, c: 322 + i, v: 1 })) }],
+  ['mh:v1:members|peers|usd|0', { at: A.now - DAY, data: [['monero', 'XMR', 26, 321], ['zcash', 'ZEC', 11, null]].map(([id, symbol, rank, price]) => ({ id, symbol, name: symbol, rank, price, marketCap: 5e9, change24h: 1, charted: true, pinned: id === 'monero' })) }],
+  ['mh:v1:chart|zcash|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 400 - 2 * i) } }],
+  ['mh:v1:chart|monero|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 300 + i) } }],
+  ['mh:v1:samples|monero|btc|365', { at: A.now - DAY, data: { t: upTo(366, DAY, A.now - DAY), p: way(366, A.btc), v: [], stepMs: DAY } }],
+] };
+const [none, part, old, oldPhone, phone, calm, wide, bare, above, below] = await Promise.all([
   open(api(null), { calm: true }),
-  open(api(A, [90]), { path: '?range=90D' }),
-  // an answer of yesterday, kept in the browser, and nothing new
-  open(api(null), { calm: true, before: { run: (all) => { for (const [k, v] of all) localStorage.setItem(k, JSON.stringify({ at: v.at, data: v.data })); }, with: [
-    ['mh:v1:ohlc|monero|usd|30', { at: A.now - DAY, data: Array.from({ length: 40 }, (_, i) => ({ t: A.now - DAY - (40 - i) * 4 * HOUR, o: 320 + i, h: 324 + i, l: 318 + i, c: 322 + i, v: 1 })) }],
-    ['mh:v1:members|peers|usd|0', { at: A.now - DAY, data: [['monero', 'XMR', 26, 321], ['zcash', 'ZEC', 11, null]].map(([id, symbol, rank, price]) => ({ id, symbol, name: symbol, rank, price, marketCap: 5e9, change24h: 1, charted: true, pinned: id === 'monero' })) }],
-    ['mh:v1:chart|zcash|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 400 - 2 * i) } }],
-    ['mh:v1:chart|monero|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 300 + i) } }],
-  ] } }),
+  open(api(A, [90, 'price']), { path: '?range=90D' }),
+  // nothing new
+  open(api(null), { calm: true, before: YESTERDAY }),
+  open(api(null), { calm: true, before: YESTERDAY, w: 390, h: 844, touch: true }),
   open(api(A), { w: 390, h: 844, touch: true, calm: true }),
   open(api(A), { calm: true, w: 1440, h: 900 }),
   open(api(A), { calm: true, w: 1760, h: 990 }),
   open(api(null), { js: false, w: 1440, h: 900 }),
+  // CoinGecko's own two records are up to a day old: here the price of this minute is above them, and there the year went below and above them
+  open(api({ ...A, spot: { ...A.spot, usd: 901.5 } })),
+  open(api({ ...B, xmr: { ...B.xmr, 365: [410.9, 0.1111, 999.9, 102.4] } }), { now: B.now }),
 ]);
+
+{
+  const got = async ({ page }) => { await until(page, () => /\$/.test(document.querySelector('.p-markets .ath b').textContent) && /\$/.test(document.querySelector('.p-markets .quote b').textContent)); return [(await text(page, '.ath'))[0], ...(await text(page, '.now li')).slice(-2)]; };
+  const year = upTo(...SPAN[365], B.at), day = (share) => year[Math.round(366 * share)];
+  const [up, down] = [[await got(above), records([901.5, A.now], [A.meta.atl, Date.parse(A.meta.atlDate)])], [await got(below), records([999.9, day(0.9)], [0.1111, day(0.3)])]];
+  R.ok(same(...up) && same(...down), `a price beyond the highest and the lowest ever is the new one, though CoinGecko's record is still the old: "${up[0][1]}", and "${down[0][1]}" and "${down[0][2]}"`, JSON.stringify([up, down], null, 1));
+}
 
 R.group('2 · no answer, one stretch without, an old one');
 await until(none.page, () => /unavailable/.test(document.querySelector('.p-markets .cand').textContent) && /gives no answer/.test(document.querySelector('.p-markets .stretch').textContent));
@@ -281,23 +297,40 @@ await until(part.page, () => document.querySelectorAll('.p-markets .ktag i').len
 const rows = await part.page.evaluate(() => [...document.querySelectorAll('[data-stretches] tbody tr')].map((r) => r.textContent)), tags = await heights(part.page);
 R.ok(/^90 days—CoinGecko gives no answer/.test(await card(part.page)), `one stretch without an answer says so: "${await card(part.page)}"`);
 R.ok(rows.filter((s) => s.includes('No answer from CoinGecko')).length === 1 && rows[2].includes('No answer') && same(tags.map((y) => y !== null), [true, true, false, true, true]), 'and the other four keep their figures and their place in the picture', `${rows.join('\n     ')}\n     ${tags}`);
+{
+  const [quote] = await text(part.page, '.quote'), [from] = await text(part.page, '.prov-from');
+  R.ok(quote.startsWith('—') && from === 'Prices from CoinGecko, 3 Mar, 14:15 UTC', `without the price of this minute the ridges still say whose prices they are: "${from}"`, `${quote} · ${from}`);
+}
 
 await until(old.page, () => /older answer/.test(document.querySelector('.p-markets .stretch')?.textContent ?? '') || document.querySelector('.p-markets [role=slider]'));
 await old.page.locator('.p-markets .dock .seg button').nth(2).click();
 await until(old.page, () => /30 days/.test(document.querySelector('.p-markets .stretch .m').textContent));
-const kept = { card: await card(old.page), note: await text(old.page, '.cand .old'), coins: await text(old.page, '.rank li'), race: await text(old.page, '.race .old'), n: await old.page.locator('.p-markets [role=slider]').getAttribute('aria-valuemax') };
-R.ok(/^30 days\$300\.00 to \$329\.00.*to 2 March 2027\. Kept from an older answer/.test(kept.card) && kept.n === '40' && /stale · reconnecting, last 2 Mar/.test(kept.note[0]), `answers of the last visit are shown with their day, and as old ones (${kept.n} candles, "${kept.note[0]}")`, JSON.stringify(kept));
+const kept = { card: await card(old.page), from: (await text(old.page, '.prov-from'))[0], note: await text(old.page, '.cand .old'), coins: await text(old.page, '.rank li'), race: await text(old.page, '.race .old'), n: await old.page.locator('.p-markets [role=slider]').getAttribute('aria-valuemax') };
+R.ok(/^30 days\$300\.00 to \$329\.00.*to 2 March 2027\. Kept from an older answer/.test(kept.card) && kept.n === '40' && [kept.note[0], kept.from].every((s) => s === 'CoinGecko · stale · reconnecting, last 2 Mar, 14:41 UTC'), `answers of the last visit are shown with their day, and as old ones, beside the buttons and above the drawings (${kept.n} candles, "${kept.note[0]}")`, JSON.stringify(kept));
 R.ok(same(kept.coins, ['XMR26th, $321.00+9.7%', 'ZEC11th, —−14.5%']) && /stale · reconnecting/.test(kept.race[0]), `so are its coins, and the one without a price has a dash (${kept.coins.join(' · ')})`, JSON.stringify(kept));
+
+{
+  const over = [];
+  for (const [w, { page }] of [[1200, old], [390, oldPhone]]) {
+    await until(page, () => document.querySelectorAll('.p-markets .cv > .old').length === 3);
+    over.push(...await page.evaluate((w) => [...document.querySelectorAll('.p-markets .cv > .old')].flatMap((e) => {
+      const b = e.getBoundingClientRect(), box = e.parentElement, hit = [box.querySelector('canvas') ?? box, ...box.closest('section').querySelectorAll('h2, p, [data-read], .seg')].filter((o) => { const r = o.getBoundingClientRect(); return o !== e && !o.closest('.sr-only') && r.bottom > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right; });
+      return hit.length || b.left < 0 || b.right > innerWidth || !e.checkVisibility() ? [`${box.className} at ${w}: ${hit.map((o) => o.textContent.slice(0, 30) || o.tagName).join(', ')}`] : [];
+    }), w));
+  }
+  R.ok(!over.length, 'the note on an old answer stands above its drawing and hides neither it nor other words, at 1,200 and at 390 px', over.join(' · '));
+}
 
 /* ── 3 · the facts ───────────────────────────────────────────────────── */
 
 R.group('3 · the fixed facts');
 const facts = await calm.page.evaluate(() => [...document.querySelectorAll('.p-markets [data-fact]')].map((e) => ({ links: [...e.querySelectorAll('a')].map((x) => [x.href, x.rel, x.target]), day: (e.querySelector('time') ?? e.closest('section').querySelector('.sh time'))?.dateTime ?? '' })));
 const hrefs = [CLOSED.href, ...DOORS.map((d) => d.href), ...PLACES.flatMap((p) => p.href ?? [])];
-R.ok(facts.length === hrefs.length && facts.every((f, i) => f.links.length === 1 && new URL(hrefs[i]).href === f.links[0][0] && f.links[0][0].startsWith('https://')), `${facts.length} facts, each with the link of its source`, JSON.stringify(facts));
+R.ok(facts.length === hrefs.length && same(PLACES.filter((p) => !p.href).map((p) => p.name), ['Instant swaps']) && facts.every((f, i) => f.links.length === 1 && new URL(hrefs[i]).href === f.links[0][0] && f.links[0][0].startsWith('https://')), `${facts.length} facts, each with the link of its source. Only the three companies that swap at once are named without one`, JSON.stringify(facts));
 R.ok(same(facts.map((f) => f.day), [CLOSED.year, ...DOORS.map((d) => d.day), ...PLACES.flatMap((p) => (p.href ? READ_ON : []))]) && facts.every((f) => /^\d{4}(-\d\d-\d\d)?$/.test(f.day)), `each with its own day, or at least its year (${facts.map((f) => f.day).join(', ')})`);
 R.ok(facts.every((f) => f.links[0]?.[1].includes('noopener') && f.links[0][2] === '_blank'), 'and each link opens beside the page, without a way back into it');
-const said = await calm.page.evaluate(() => [...new Set([...document.querySelectorAll('.p-markets :is(h1, h2, p, li, th, td, button, caption, .m, .src)')].flatMap((e) => e.textContent.split(/(?<=[.!?])\s+/)))]), advice = said.filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap|bullish|bearish|should|will (rise|fall|reach|go|double|be worth))\b/i.test(s));
+// every sentence with a word of this kind is in the list, so that a new one is red until somebody has read it
+const said = await calm.page.evaluate(() => [...new Set([...document.querySelectorAll('.p-markets :is(h1, h2, p, li, th, td, button, caption, .m, .src, [aria-label])')].flatMap((e) => [e.getAttribute('aria-label') ?? '', ...e.textContent.split(/(?<=[.!?])\s+/)]))]), advice = said.filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap(er)?|bullish|bearish|should|will|would|could|may|might|soon|again|from here|moment|expect\w*|likely|climbs?|rises?|rising|lifts?|falls?|drops?|target|forecast|predict\w*)\b/i.test(s.replace(/\bMay\b/g, '')));
 R.ok(same(advice.map((s) => s.trim()), ['Nothing on this page is advice to buy or to sell.']), 'no sentence tells the reader to buy, to sell or what the price will do', advice.join(' · '));
 
 /* ── 4 · the long line ───────────────────────────────────────────────── */
@@ -316,7 +349,7 @@ R.group('4 · the long line');
 /* ── 5 · the controls ────────────────────────────────────────────────── */
 
 R.group('5 · each control, and what it says');
-const LOW_HIGH = wantA['first, lowest, highest and last of each stretch'].map((r) => r.split(' | ')), cards = NAME.map((n, i) => `${n}${LOW_HIGH[i][2].split(',')[0]} to ${LOW_HIGH[i][3].split(',')[0]}${i === 4 ? 'Drawn so that each doubling is the same climb.' : `Lowest and highest ${i === 3 ? 'of its daily prices' : 'in this stretch'}, ${LOW_HIGH[i][5]} from its first price to today.`}`);
+const LOW_HIGH = wantA['first, lowest, highest and last of each stretch'].map((r) => r.split(' | ')), cards = NAME.map((n, i) => `${n}${LOW_HIGH[i][2].split(',')[0]} to ${LOW_HIGH[i][3].split(',')[0]}${i === 4 ? 'Drawn so that each doubling is the same climb.' : `Lowest and highest of ${SPAN[[7, 30, 90, 365][i]][0]} prices in this stretch, ${LOW_HIGH[i][5]} from its first price to today.`}`);
 await until(calm.page, () => document.querySelector('.p-markets [role=slider]'));
 {
   const { page } = calm, heard = [], where = () => page.evaluate(() => [document.querySelector('main.main').scrollTop, history.length]);

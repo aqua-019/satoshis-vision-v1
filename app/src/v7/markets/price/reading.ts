@@ -12,7 +12,7 @@ export const STRETCHES = [
 
 /** One price and when it was. */
 export interface At { t: number; p: number }
-export interface Range { first: At; lo: At; hi: At; last: At; /** a share: .07 */ chg: number; status: SeriesStatus }
+export interface Range { first: At; lo: At; hi: At; last: At; /** a share: .07 */ chg: number; /** of how many prices */ n: number; status: SeriesStatus; /** when the answer came, 0 if that is not known */ at: number }
 
 export interface Answers {
   /** Null: no answer. */
@@ -28,24 +28,25 @@ export interface Answers {
 
 const better = <T extends { status: SeriesStatus }>(all: T[]): T | undefined => all.find((a) => a.status === "live") ?? all[0];
 
+type Answer = Stretch & Pick<Range, "status" | "at">;
 /** One answer's line of Monero, or null. */
-export function stretch(h: MarketHistory): (Stretch & { status: SeriesStatus }) | null {
-  const s = better([...h.peers.data, ...h.top.data].filter((a) => a.label === "XMR" && a.data.length > 1 && a.t?.length === a.data.length));
+export function stretch(h: MarketHistory): Answer | null {
+  const s = better([h.peers, h.top].flatMap((g) => g.data.map((a) => ({ ...a, at: g.at }))).filter((a) => a.label === "XMR" && a.data.length > 1 && a.t?.length === a.data.length));
   if (!s) return null;
   const real = s.data.map((_, i) => i).filter((i) => s.data[i] > 0);
-  return real.length > 1 ? { t: real.map((i) => s.t![i]), p: real.map((i) => s.data[i]), status: s.status } : null;
+  return real.length > 1 ? { t: real.map((i) => s.t![i]), p: real.map((i) => s.data[i]), status: s.status, at: s.at } : null;
 }
 
-function range(s: Stretch, status: SeriesStatus): Range {
+function range(s: Answer): Range {
   const at = (i: number): At => ({ t: s.t[i], p: s.p[i] }), n = s.p.length - 1;
-  return { first: at(0), last: at(n), lo: at(s.p.indexOf(Math.min(...s.p))), hi: at(s.p.indexOf(Math.max(...s.p))), chg: s.p[n] / s.p[0] - 1, status };
+  return { first: at(0), last: at(n), lo: at(s.p.indexOf(Math.min(...s.p))), hi: at(s.p.indexOf(Math.max(...s.p))), chg: s.p[n] / s.p[0] - 1, n: n + 1, status: s.status, at: s.at };
 }
 
 export function answers(h: MarketHistory[]): Answers {
   const four = h.map(stretch), year = four[3];
   const meta = better(h.map((a) => a.meta).filter((m) => m.data)) ?? h[0].meta, m = meta.data;
   const ever: Point[] = m ? [[Date.parse(m.athDate), m.ath], [Date.parse(m.atlDate), m.atl]] : [];
-  const all = year && { ...long(year, ever), status: year.status };
+  const all = year && { ...year, ...long(year, ever) };
   const five = [...four, all], asked = h.map((a) => a.peers.attempted);
   const top = all && all.t[all.p.indexOf(Math.max(...all.p))];
   const is = h.flatMap((a) => [a.peers, a.top]).flatMap((g) => {
@@ -53,8 +54,8 @@ export function answers(h: MarketHistory[]): Answers {
     return one ? [{ is: one, status: g.rankStatus, at: g.at }] : [];
   });
   return {
-    ranges: five.map((s) => s && range(s, s.status)),
-    picture: asked.every(Boolean) && five.some(Boolean) ? { r: five.map((s) => s && { t: s.t, p: s.p }), ath: m ? Date.parse(m.athDate) : (top ?? 0) } : undefined,
+    ranges: five.map((s) => s && range(s)),
+    picture: asked.every(Boolean) && five.some(Boolean) ? { r: five.map((s) => s && { t: s.t, p: s.p }), ath: top ?? (m ? Date.parse(m.athDate) : 0) } : undefined,
     asked: [...asked, asked[3]],
     meta,
     coin: better(is) ?? null,

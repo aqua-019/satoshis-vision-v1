@@ -50,7 +50,8 @@
 .p-markets .jarless { height: 340px; }
 .p-markets .quiet { position: absolute; inset: 0; display: grid; place-content: center; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
 .p-markets .old { color: #FFD25E; margin-top: 14px; }
-.p-markets .cv .old { position: absolute; right: 0; top: 0; z-index: 1; margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--bg); }
+/* above the drawing, whose top it would hide */
+.p-markets .cv .old { position: absolute; right: 0; bottom: calc(100% + 6px); margin: 0; }
 
 .p-markets .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
 .p-markets .two2.rev { grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr); }
@@ -102,6 +103,9 @@
   .p-markets .rev > .cv { order: 2; }
   .p-markets .pg { gap: 20px; }
   .p-markets .rank { min-height: 276px; }
+  /* there the note takes two lines. The candles' margin is one with the heading's */
+  .p-markets .cv:has(> .old) { margin-top: 18px; }
+  .p-markets .cand:has(> .old) { margin-top: 48px; }
   .p-markets .now { grid-template-columns: 1fr 1fr; }
   .p-markets .now li, .p-markets .now li + li { padding: 16px 12px 16px 0; border-left: 0; border-top: 1px solid var(--line); }
   .p-markets .cand, .p-markets .btc, .p-markets .race { height: 320px; }

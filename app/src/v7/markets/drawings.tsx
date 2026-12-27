@@ -30,9 +30,11 @@ const inks = (css: Css) => ({ word: css("--low"), axis: `rgba(${css("--ink")}, .
 
 /** Said in place of a drawing, and in its room: before the first answer, and when none came. */
 export const Quiet = ({ asked = false }: { asked?: boolean }) => <p className="quiet src prov-none">{asked ? "CoinGecko · unavailable. The site keeps asking." : "No answer from CoinGecko yet"}</p>;
-/** Said over a drawing whose answer is an old one. */
+/** When an answer came. */
+export const came = (at: number): string => (at ? `${dmy(at)}, ${hm(at)} UTC` : "answer unknown");
+/** Said above a drawing whose answer is an old one. */
 export const Old = ({ status, at }: { status: SeriesStatus; at: number }) =>
-  status === "stale" ? <p className="old src prov-old">CoinGecko · stale · reconnecting, last {at ? `${dmy(at)}, ${hm(at)} UTC` : "answer unknown"}</p> : null;
+  status === "stale" ? <p className="old src prov-old">CoinGecko · stale · reconnecting, last {came(at)}</p> : null;
 
 /* ── thirty days, four hours at a time ───────────────────────────── */
 

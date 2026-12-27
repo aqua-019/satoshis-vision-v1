@@ -13,11 +13,11 @@ import { useMarketHistory } from "@/data/useMarketHistory";
 import { useTickers } from "@/data/useTickers";
 import { useUrlState } from "@/routes/useUrlState";
 import { Pin, Stage, useStage, type Place, type View } from "@/stage";
-import { dmy, hm } from "@/stage/draw";
-import { Candles, InBitcoin, Jars, Old, Side, venues, type Venue } from "./drawings";
+import { dmy } from "@/stage/draw";
+import { Candles, InBitcoin, Jars, Side, came, venues, type Venue } from "./drawings";
 import { CLOSED, DOORS, HISTORY, PLACES, READ_ON } from "./facts";
 import { READ } from "./price/line";
-import { STRETCHES, answers, type Answers, type Range } from "./price/reading";
+import { STRETCHES, answers, type Answers, type At, type Range } from "./price/reading";
 import type { Reading } from "./scene";
 import { NONE, big, day, isToday, month, nth, pct, plain, usd, way, yearsSince } from "./price/say";
 import { onStill } from "./price/still";
@@ -26,7 +26,7 @@ import.meta.glob("./stills/index.ts", { eager: true });
 
 /** What `?range=` can say. Without it all five stand there. */
 const KEYS = ["all", ...STRETCHES.map((s) => s.key)] as const;
-const DAY_OF_STILL = dmy(READ, true);
+const DAY_OF_STILL = dmy(READ, true), ATH_OF_STILL = Date.UTC(2026, 0, 14);
 
 /**
  * The picture moves as soon as the reader does, and after four seconds in any case. Without a graphics
@@ -42,6 +42,14 @@ function useSpot() {
   const d = useMoneroLive(), s = d.status.market, has = hasData(s);
   // the feed begins with zeros, so a zero is no reading
   return { usd: has ? d.price : null, chg: has && d.change24h ? d.change24h / 100 : null, btc: has ? d.btcRatio : null, phase: s.phase, at: freshAt(s) };
+}
+
+/** The highest and the lowest price ever. CoinGecko's own two can be a day old, so a price beyond them that the page has itself counts, too. */
+function useEver({ meta: { data: m }, ranges: [, , , , all] }: Answers): { hi: At; lo: At } | null {
+  const s = useSpot();
+  if (!m) return null;
+  const at: At[] = [{ t: Date.parse(m.athDate), p: m.ath }, { t: Date.parse(m.atlDate), p: m.atl }, ...(all ? [all.hi, all.lo] : []), ...(s.usd ? [{ t: s.at, p: s.usd }] : [])];
+  return { hi: at.reduce((x, y) => (y.p > x.p ? y : x)), lo: at.reduce((x, y) => (y.p < x.p ? y : x)) };
 }
 
 /** A day, as it stands in the text and as a machine reads it. */
@@ -103,9 +111,9 @@ function Ridges({ a }: { a: Answers }) {
     });
   }, []);
 
-  const k = Math.max(0, sel), m = a.meta.data, top = m ? Date.parse(m.athDate) : 0;
+  const k = Math.max(0, sel), ever = useEver(a), drawn = live && a.picture ? a.picture.ath : ATH_OF_STILL;
   // the line of this card goes to the highest summit of the picture, which has to be the one it names
-  const Summit = !m || live || dmy(top, true) === "14 Jan 2026" ? Pin : Plain;
+  const Summit = !ever || dmy(ever.hi.t, true) === dmy(drawn, true) ? Pin : Plain;
   return (
     <Stage id="markets" scene={scene} data={a.picture} onFrame={onFrame}>
       <div className="crumb" />
@@ -117,18 +125,18 @@ function Ridges({ a }: { a: Answers }) {
         {STRETCHES.map((s, i) => <span key={s.key} ref={(el) => { tags.current[i] = el; }} className="ktag" style={onStill("markets", "t" + i)}>{s.name.toLowerCase()}{live && a.ranges[i] ? <Change r={a.ranges[i]} all={i === 4} /> : null}</span>)}
       </div>
       <Summit at="ath" className="ath">
-        <span className="m">The highest summit</span><b>{usd(m?.ath)}</b>
-        <p>{m ? `${day(top)}. The lowest was ${usd(m.atl)}, in ${month(Date.parse(m.atlDate))}.` : "No answer from CoinGecko yet."}</p>
+        <span className="m">The highest summit</span><b>{usd(ever?.hi.p)}</b>
+        <p>{ever ? `${day(ever.hi.t)}. The lowest was ${usd(ever.lo.p)}, in ${month(ever.lo.t)}.` : "No answer from CoinGecko yet."}</p>
       </Summit>
       <div className="pin stretch" role="status">
         <span className="m">{sel < 0 ? "Nearest ridge, 7 days" : STRETCHES[k].name}</span>
-        <Stretch r={a.ranges[k]} asked={a.asked[k]} daily={k === 3} all={k === 4} />
+        <Stretch r={a.ranges[k]} asked={a.asked[k]} all={k === 4} />
       </div>
       <div className="dock">
         <div className="seg" role="group" aria-label="Which ridge to look at">
           {KEYS.map((key, i) => <button key={key} type="button" aria-pressed={range === key} onClick={() => pick(key)}>{i ? STRETCHES[i - 1].name : "All five"}</button>)}
         </div>
-        <From />
+        <From a={a} />
       </div>
     </Stage>
   );
@@ -138,14 +146,14 @@ const Plain = ({ at: _, className, children }: { at: string; className: string; 
 const times = (chg: number): string => "×" + (chg + 1 >= 10 ? Math.round(chg + 1) : (chg + 1).toFixed(1));
 const Change = ({ r, all }: { r: Range | null; all: boolean }) => (r ? <i className={way(r.chg)}>{all ? times(r.chg) : pct(r.chg)}</i> : null);
 
-/** `daily`: a year comes as one price a day, so the highest hour of it can stand above its highest price. */
-function Stretch({ r, asked, daily, all }: { r: Range | null; asked: boolean; daily: boolean; all: boolean }) {
+/** The site's server thins a long answer out to 400 prices, and a year has one a day. So the lowest of 90 days can stand above the one of 30, and it says of how many prices it is the lowest. */
+function Stretch({ r, asked, all }: { r: Range | null; asked: boolean; all: boolean }) {
   if (!r) return <><b>{NONE}</b><p>{asked ? "CoinGecko gives no answer for this stretch. The site keeps asking." : "Lowest and highest in this stretch."}</p></>;
   const to = isToday(r.last.t) ? "today" : day(r.last.t);
   return (
     <>
       <b>{usd(r.lo.p)} to {usd(r.hi.p)}</b>
-      <p>{all ? "Drawn so that each doubling is the same climb." : `Lowest and highest ${daily ? "of its daily prices" : "in this stretch"}, ${pct(r.chg)} from its first price to ${to}.`}{r.status === "live" ? "" : " Kept from an older answer, there is no new one."}</p>
+      <p>{all ? "Drawn so that each doubling is the same climb." : `Lowest and highest of ${r.n} prices in this stretch, ${pct(r.chg)} from its first price to ${to}.`}{r.status === "live" ? "" : " Kept from an older answer, there is no new one."}</p>
     </>
   );
 }
@@ -155,12 +163,12 @@ function Quote() {
   return <div className="quote"><b>{usd(s.usd)}</b><span><i className={way(s.chg)}>{pct(s.chg)}</i> in 24 hours</span></div>;
 }
 
-/** Whose prices these are, and whether they still come. */
-function From() {
-  const s = useSpot(), when = `${dmy(s.at)}, ${hm(s.at)} UTC`, who = <Out to={HISTORY}>CoinGecko</Out>;
+/** Whose prices these are, and whether they still come: the ones of the ridges and the one of this minute together. */
+function From({ a }: { a: Answers }) {
+  const s = useSpot(), who = <Out to={HISTORY}>CoinGecko</Out>, got = [...(s.usd ? [{ status: s.phase, at: s.at }] : []), ...a.ranges.filter((r) => r !== null)], old = got.filter((g) => g.status === "stale");
   return (
     <span className="m low prov-from">
-      {s.phase === "live" ? <>Prices from {who}, {when}</> : s.phase === "stale" ? <>{who} · stale · reconnecting, last {when}</> : s.phase === "error" ? <>{who} · unavailable</> : <>Prices from {who}, no answer yet</>}
+      {old.length ? <>{who} · stale · reconnecting, last {came(Math.min(...old.map((g) => g.at)))}</> : got.length ? <>Prices from {who}, {came(Math.max(...got.map((g) => g.at)))}</> : s.phase === "error" ? <>{who} · unavailable</> : <>Prices from {who}, no answer yet</>}
     </span>
   );
 }
@@ -170,7 +178,7 @@ function From() {
 const aged = (phase: string, at: number): string => (phase === "stale" ? ` · stale${at ? `, ${dmy(at)}` : ""}` : "");
 
 function Figures({ a, all, tickers }: { a: Answers; all: Venue[]; tickers: ReturnType<typeof useTickers> }) {
-  const s = useSpot(), m = a.meta.data, c = a.coin, old = aged(a.meta.status, a.meta.at);
+  const s = useSpot(), ever = useEver(a), c = a.coin, old = aged(a.meta.status, a.meta.at);
   const li = (k: string, v: string, p: React.ReactNode) => <li key={k}><span className="m">{k}</span><b>{v}</b><p>{p}</p></li>;
   return (
     <ul className="now">
@@ -178,8 +186,8 @@ function Figures({ a, all, tickers }: { a: Answers; all: Venue[]; tickers: Retur
       {li("In bitcoin", plain(s.btc), "XMR / BTC" + aged(s.phase, s.at))}
       {li("All coins together", big(c?.is.marketCap), (c?.is.rank ? nth(c.is.rank) : NONE) + " of all coins" + aged(c?.status ?? "", c?.at ?? 0))}
       {li("Traded in 24 hours", big(all.reduce((sum, v) => sum + v.usd, 0)), `on ${all.length || NONE} ${all.length === 1 ? "exchange" : "exchanges"}` + aged(tickers.status, tickers.at))}
-      {li("Highest ever", usd(m?.ath), (m ? dmy(Date.parse(m.athDate), true) : NONE) + old)}
-      {li("Lowest ever", usd(m?.atl), (m ? dmy(Date.parse(m.atlDate), true) : NONE) + old)}
+      {li("Highest ever", usd(ever?.hi.p), (ever ? dmy(ever.hi.t, true) : NONE) + old)}
+      {li("Lowest ever", usd(ever?.lo.p), (ever ? dmy(ever.lo.t, true) : NONE) + old)}
     </ul>
   );
 }
@@ -189,7 +197,7 @@ function InFigures({ a }: { a: Answers }) {
   return (
     <div className="sr-only">
       <table data-stretches="">
-        <caption>The five stretches in figures, in dollars. One year has one price a day</caption>
+        <caption>The five stretches in figures, in dollars. Lowest and highest are of the prices drawn above</caption>
         <thead><tr><th scope="col">Stretch</th><th scope="col">First</th><th scope="col">Lowest</th><th scope="col">Highest</th><th scope="col">Last</th><th scope="col">Change</th></tr></thead>
         <tbody>
           {STRETCHES.map((s, i) => {
