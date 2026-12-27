@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-74
 branch: claude/gracious-shannon-uapkpb
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "The new engine, Address loom and The keyhole stand as approved: three gears on one shaft, one cloth from five keys, and light through a keyhole, all three by the daily facts."
