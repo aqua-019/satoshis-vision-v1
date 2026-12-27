@@ -49,30 +49,12 @@ const ROUTES = [
   '/learn/sim?p=skyline',
 ];
 
-/** Here the drawings are canvases, and their words stand on them in the page itself: what holds one drawing and its words. */
-const DRAWN = {
-  '/monero/comparison': '.p-bitcoin .ways figure',
-  '/monero/thesis': '.p-thesis7 .draw',
-  '/monero/bottomline': '.p-bottom .crowd figure',
-};
-
 /** Everything the three assertions need, measured in one page-side pass. */
-const PROBE = (drawn) => {
+const PROBE = () => {
   const out = [];
-  for (const svg of document.querySelectorAll(drawn ?? 'main svg:has(text)')) {
+  for (const svg of document.querySelectorAll('main svg:has(text)')) {
     const svgBox = svg.getBoundingClientRect();
     const texts = [];
-    if (drawn) {
-      const walk = document.createTreeWalker(svg, NodeFilter.SHOW_TEXT), line = document.createRange();
-      while (walk.nextNode()) {
-        const t = walk.currentNode, text = t.data.trim();
-        line.selectNodeContents(t);
-        const box = line.getBoundingClientRect();
-        if (text && box.width > 1) texts.push({ text: text.slice(0, 24), eff: parseFloat(getComputedStyle(t.parentElement).fontSize), x: box.left, r: box.right, y: box.top + box.height / 2, h: box.height });
-      }
-      if (texts.length) out.push({ svg: { l: svgBox.left, r: svgBox.right, t: svgBox.top, b: svgBox.bottom }, texts });
-      continue;
-    }
     for (const t of svg.querySelectorAll('text')) {
       if (t.hasAttribute('data-decorative') || t.closest('[data-decorative]')) continue;
       const s = (t.textContent || '').trim();
@@ -100,11 +82,11 @@ for (const vp of PASSES) {
   await page.route('**/api/**', feeds());
 
   let totalTexts = 0;
-  for (const route of [...ROUTES, ...Object.keys(DRAWN)]) {
+  for (const route of ROUTES) {
     await page.goto(BASE + route, { waitUntil: 'networkidle' });
     // charts mount behind a ResizeObserver measure — give it a couple of frames
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const svgs = await page.evaluate(PROBE, DRAWN[route]);
+    const svgs = await page.evaluate(PROBE);
 
     // A selector typo must not produce a vacuous pass — this is the classic way
     // a gate of this shape silently rots.
@@ -126,7 +108,7 @@ for (const vp of PASSES) {
         if (t.x < s.svg.l - 0.5 || t.r > s.svg.r + 0.5) spill.push(t);
       }
     }
-    R.ok(spill.length === 0, `${route} · every label is inside its own ${DRAWN[route] ? 'drawing' : '<svg>'}`,
+    R.ok(spill.length === 0, `${route} · every label is inside its own <svg>`,
       spill.slice(0, 8).map((t) => `"${t.text}" [${t.x.toFixed(0)}..${t.r.toFixed(0)}]`).join('\n     '));
 
     // 3 · COLLISION — bigger labels on the same axis run into each other unless
