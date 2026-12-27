@@ -45,7 +45,7 @@
    block reward. Tail emission — FINAL_SUBSIDY_PER_MINUTE (300000000000
    piconero, src/cryptonote_config.h) × the 2-minute target — which
    get_block_reward returns whenever the remaining-supply term falls below
-   it, as it has every block since height 2641623 (2022-05-15; api/xmr.js
+   it, as it has every block since height 2641623 (2022-06-09; api/xmr.js
    handleEmission states the same 0.6 XMR). */
 const BASE_REWARD_PCN = 600000000000n;
 
