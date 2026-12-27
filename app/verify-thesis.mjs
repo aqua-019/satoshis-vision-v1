@@ -58,6 +58,20 @@ const at = (page) => page.evaluate((s) => {
   const p = document.querySelector(s), card = p.querySelector('.pin'), on = (q) => [...p.querySelectorAll(q)].findIndex((b) => b.getAttribute('aria-pressed') === 'true');
   return { live: card.getAttribute('aria-live'), no: card.querySelector('.m').textContent, name: card.querySelector('b').textContent, says: card.querySelector('p').innerText, picture: on('.names button'), row: on('.dock button') - 1 };
 }, PAGE);
+/** Which of the names lie on another word or reach out of the picture, with each of the eight buttons pressed. */
+const astray = async (page) => {
+  const on = [];
+  for (let i = 0; i < 8; i++) {
+    await page.locator(`${PAGE} .dock button`).nth(i).dispatchEvent('click');
+    on.push(...await page.evaluate((s) => {
+      const p = document.querySelector(s), stage = p.querySelector('.stage').getBoundingClientRect(), box = (e) => ({ is: e.innerText.replace(/\s+/g, ' ').slice(0, 24), r: e.getBoundingClientRect() });
+      const names = [...p.querySelectorAll('.names button')].filter((e) => getComputedStyle(e).visibility === 'visible').map(box), rest = [...p.querySelectorAll('.pin, .seg, h1, .lede')].map(box);
+      const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return names.length !== 7 ? [`${names.length} names`] : names.flatMap((a, n) => [...names.slice(n + 1), ...rest].filter((b) => hit(a.r, b.r)).map((b) => `${a.is} on ${b.is}`).concat(a.r.left < stage.left || a.r.right > stage.right || a.r.top < stage.top || a.r.bottom > stage.bottom ? [`${a.is} outside`] : []));
+    }, PAGE));
+  }
+  return [...new Set(on)];
+};
 const words = async (page) => (await page.locator(PAGE).innerText()).split(/\s+/).filter(Boolean);
 
 /* What was read in the sources, typed by hand from the handoff of this page (XMRIRISH-20261226-66, section 2). */
@@ -174,6 +188,11 @@ const picked = part('§4 · one of the seven', async (ok, same) => {
   const on = await step(`${PAGE} .dock button`, 7);
   await keys.keyboard.press('Space');
   ok(on > 0 && JSON.stringify(await at(keys)) === JSON.stringify(card(6)), 'and Space on a number in the row picks that one', JSON.stringify(await at(keys)));
+
+  // the picture that moves here already, now in a window higher than wide: it has to be drawn in the new size once, then the names are there
+  await keys.setViewportSize({ width: 944, height: 949 });
+  await keys.waitForFunction((s) => { const cv = document.querySelector(`${s} .stage canvas`); return Math.abs(cv.width / cv.height - cv.clientWidth / cv.clientHeight) < 0.01; }, PAGE);
+  same(await astray(keys), [], 'and in a window higher than wide the moving picture carries no name onto another word, whichever is picked');
   await keys.context().close(); await touch.context().close();
 });
 
@@ -187,22 +206,8 @@ const seventh = part('§5 · the seventh', async (ok) => {
 });
 
 const picture = part('§6 · the picture', async (ok, same) => {
-  // the last window is higher than wide, and there the picture moves and carries the names along
-  const all = await Promise.all([1440, 1760, 1536, 1024].map((width) => open({ width })).concat(open({ width: 944, height: 949, reducedMotion: 'no-preference' })));
-  await all[4].waitForFunction((s) => [...document.querySelectorAll(`${s} .names button`)].every((b) => b.style.transform), PAGE);
-  for (const page of all) {
-    const on = [];
-    for (let i = 0; i < 8; i++) {
-      await page.locator(`${PAGE} .dock button`).nth(i).click();
-      on.push(...await page.evaluate((s) => {
-        const p = document.querySelector(s), stage = p.querySelector('.stage').getBoundingClientRect(), box = (e) => ({ is: e.innerText.replace(/\s+/g, ' ').slice(0, 24), r: e.getBoundingClientRect() });
-        const names = [...p.querySelectorAll('.names button')].filter((e) => getComputedStyle(e).visibility === 'visible').map(box), rest = [...p.querySelectorAll('.pin, .seg, h1, .lede')].map(box);
-        const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        return names.length !== 7 ? [`${names.length} names`] : names.flatMap((a, n) => [...names.slice(n + 1), ...rest].filter((b) => hit(a.r, b.r)).map((b) => `${a.is} on ${b.is}`).concat(a.r.left < stage.left || a.r.right > stage.right || a.r.top < stage.top || a.r.bottom > stage.bottom ? [`${a.is} outside`] : []));
-      }, PAGE));
-    }
-    same([...new Set(on)], [], `at ${page.viewportSize().width} px the seven names stand in the picture, on no other word, whichever is picked`);
-  }
+  const all = await Promise.all([1440, 1760, 1536, 1024].map((width) => open({ width })));
+  for (const page of all) same(await astray(page), [], `at ${page.viewportSize().width} px the seven names stand in the picture, on no other word, whichever is picked`);
   const calm = await all[0].evaluate((s) => ({ runs: document.getAnimations().filter((a) => a.playState === 'running').length, moving: document.querySelectorAll(`${s} .stage canvas, ${s} animate`).length, fetched: performance.getEntriesByType('resource').filter((r) => /\/(engine|scene|thesis7-scene)-/.test(r.name)).length }), PAGE);
   same(calm, { runs: 0, moving: 0, fetched: 0 }, 'with less motion nothing runs, and neither engine nor scene is fetched');
   for (const page of all) await page.context().close();
