@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-62
 branch: claude/practical-hopper-emhprl
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "Network stands as approved: a day of Monero round one dial, block by block, and it goes on while you look."
@@ -161,7 +161,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: IN PROGRESS. The page, its picture, its gate and both reviews are done. Still to come, as soon as -54 is in `v7`: the merge, section 6 on the merged tree, and the draft.
+STATUS: BLOCKED by -54, and by nothing else. The page, its picture, its gate and both reviews are done, and section 6 is green on this branch. At 01:06 UTC on 27 Dec 2026 -54 was not in `v7`: its branch stood at `39a44c4`, in progress, without a pull request. Still to come once it is there: the merge, section 6 on the merged tree, and the draft.
 MODEL: the lead for the page, its picture and its gate. Three readers for the old page and the shared gates, on the lead's model. `director-quality` and `design-reviewer` as the judges, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback, no second writing worker.
 EFFORT: the two judges as pinned, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 15 boxes, 4 open. They wait for the merge.
