@@ -165,23 +165,141 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: in progress
+MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
+EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: to follow
+REVIEW: to follow
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-LOG-LINE:
-NOTES:
+LOOP LOG: to follow
 
-Also give: the base commit · the list of D · every number that the gate compares with the mockup · the size of each script, scene and still · where it differs from the mockup, and why.
+*Base: `c5afca0`, the branch of -68 as it was at the start, with its later commits up to `77a9b60` merged in. To follow: `v7` with -68 in it.*
+
+**Every number that the gate compares with the mockup**
+
+| | |
+|---|---|
+| Twin engines | The words of the card in the six states. The 31,680 numbers that the picture is drawn from: six states, a whole round each. |
+| Wind tunnel | 808 storms, each place of the slider at each fee with both sizes of a payment: of each of the 2,160 blocks its size, the wait, the median and the loss. The 55,200 numbers of the picture in four storms, through all three days. At the start 140 payments a minute, 585 kB, 3.4 hours, 0.1%, 41 hours, and at hour 20 392 kB and 3.3 hours. |
+| Auction | The readings of 26 Dec 2026: 2,327 bytes, 34 payments, the four parts, the four fees, the price. 128 seats. The waits: 1, 1, 1, 1 with 34 payments a block, 4, 1, 1, 1 with 150, 36, 1, 1, 1 with 333, and 156, 57, 9, 1 with 1,200. At all 404 places of slider and fee the wait to one block, and those who sit and wait of each fee to one payment. The 39,168 numbers of the picture, and where its two labels hang. At the start 1.2, 4.9 and 19 cents, 79 of the 300 kB, 66 of 100. |
+| Each of the three | Title, chip, the parts and the controls by name, and at least as many labels, drawings and sources. The picture: 100.0 of 100 of the light is at the same place. |
+
+The rules are held against the program itself, in whole piconero: a block of 1, 1.25, 1.5 and 2 times a median of 300 kB and of 1 MB, the four fees at both, and the block that pays best at each of them.
+
+**Sizes, in bytes:** to follow
+
+**The list of D: what the old three say and let the reader do, and where it is now.** `M` = left out by the mockup.
+
+| Old | Now |
+|---|---|
+| **The old Twin engines** (`?p=cuprate`) | |
+| "MONERO PROTOCOL · CONSENSUS · TWIN ENGINES", "FIG. C1 · TWIN ENGINES · BLOCK-BY-BLOCK CROSS-CHECK" | M |
+| "Cuprate — a second engine that has to agree" | "Two programs, one chain." |
+| `Inject consensus bug`: the rows stop at that block | "A mistake in one program", and also with one program alone |
+| `Reset / repair`: the rows go on | Any other choice sends the next block in. Nothing stops, so nothing has to be repaired. |
+| "Since 2014, every reachable Monero node has run monerod", "the only lens the network has looked through since 2014", "Monoculture since 2014" | "Everybody ran the same program, so everybody had the same flaw", for 4 September 2014. The sentence itself: `/future/protocol?p=cuprate`. |
+| "One consensus bug, one poisoned dependency, one bad release, and the network stutters as one — there's no second opinion." "With only monerod, there would be nothing to compare against — the bad block would simply have been the truth." | "Nobody notices. The program has a mistake in it and takes a bad block. There is nothing to compare it with, so the mistake becomes the rule." Dependency and release: `/future/protocol?p=cuprate`. |
+| "Independent Rust implementation", "a from-scratch Rust rewrite", "not a port of monerod's C++", "vs monerod's C++" | "Each program reads the block and checks every rule by itself." "C++" and "Rust" stand below the engines. That it is a codebase of its own: `/future/protocol?p=cuprate`. |
+| "Both engines receive the same block from the P2P network and validate it independently." "Agreement is the default, expected outcome." | The picture: one block comes in, and both check it. "Both say yes." |
+| "STATUS: engines agree", "divergence caught at block …", "✓ consensus agrees", "⚠ divergence flagged", "✓ same verdict, both engines" | The card, the two lights, and "2 programs · 1 yes, 1 no" |
+| "✗ verdict diverges — flagged, not accepted", "the block is flagged instead of silently accepted", "sync is paused pending repair" | Wrong: no node compares the two, each one goes by its own program. "With a second program that shows at once, and people can look for it." |
+| "DIVERGENCES CAUGHT", a count of the reader's own clicks | M |
+| Two rows of blocks with heights from 3,305,233 and hashes, "tip · block", "⋯ earlier blocks" | Left out: the heights and the hashes were made up. |
+| "SYNC SPEED ~1.4×, model, not benchmark" | Left out: it has no source. What the project says of its first sync stands in the last part. `/future/protocol?p=cuprate` still has "~1.4× faster". |
+| "CLIENTS 1 → 2, since 2014 → 2024" | "1 program", "2 programs". The years: `/future/protocol?p=cuprate`. |
+| "Twin engines, reading the same map from two different manuals. …" | M |
+| "built by boog900 and hinto-janai" | `/future/protocol?p=cuprate` and the tab Origin of `/monero` |
+| "Its first full mainnet sync landed in June 2024" | the tab Origin of `/monero` |
+| "ALPHA · full sync working", "Not yet a drop-in replacement: Cuprate is alpha software" | Wrong today. The last part says what is out and what rests, from the daily facts. |
+| "Rust · AGPL-3.0/MIT", "Roadmap: P2P hardening → RPC parity", "the goal isn't replacing monerod, it's a meaningful share of reachable nodes running independent code" | `/future/protocol?p=cuprate` |
+| **The old Wind tunnel** (`?p=stressnet`) | |
+| "MONERO PROTOCOL · CONSENSUS · WIND TUNNEL", "FIG. S1 · WIND TUNNEL · MODELLED, NOT MEASURED" | The chip "Model, not live data". The rest: M |
+| "Stressnet — put FCMP++ in a wind tunnel" | "How much wind can it take?" |
+| Slider "Storm intensity", 0 to 100, for one block without a time | "Payments a minute", 10 to 3,000, for three days, and what they pay, and what kind |
+| "INCOMING · … of demand per block" | The wind in the picture, and the number beside the slider |
+| "BLOCK WEIGHT … median …" | The hall in the picture, "Hour 20 · block 392 kB", the columns, "the largest block in three days". The number of the median: M |
+| "2× median · hard cap" at 1,020 kB, "✗ FAILING · block-size cap exceeded", "✓ HOLDING · demand fits", "because the ratchet will not let capacity double on demand. This is the binding constraint" | Wrong: there is no fixed cap of 1,020 kB. A block may have twice the median of the last 100, and that may be 50 times the one of the last 100,000: 30 MB. What stops a block long before is that the fee no longer makes up for the loss: "At this fee it doesn’t pay to build a block that is much larger." |
+| "Below a 300 kB floor there is no penalty at all", "Calm — the penalty-free zone" | "300 kB are always free", "It fits." |
+| "the miner pays a penalty on the base reward proportional to ((B/M) − 1)², and no block may exceed 2× the median", "REWARD PENALTY … of base" | "What a larger block costs the miner", in words and as a curve, and "of his reward is the most that a miner gave up". The formula itself: M |
+| "The median is itself ratcheted by a long-term median, so capacity can rise — but only slowly, and deliberately so." | "The blocks have grown to 30 MB, and the rules allow no more so soon." That a second, slower median says how much: M, and it stands nowhere else. |
+| "That penalty is what stops a spammer buying unbounded blockspace cheaply." "Blocks expand, miners pay for it" | "So a block only grows when the fees in it make up for the loss." |
+| "FEE MULTIPLIER … low, normal, high, highest tier", "The fee market answers", "Fees are the second brake" | The multiplier was made up. The reader picks one of the four fees: "What they pay". |
+| "FCMP++ VERIFY · … s of the 120s budget", "FCMP++ proof ~3.5 kB · ~35 ms", "FCMP++ verification never leaves single-digit percentages of the block budget here" | M. The two figures are out of date, today it is 7.6 kB and 37 ms, and they would be typed. The size comes from the daily facts now. **That checking the proofs of a full block takes only seconds stands nowhere else.** |
+| "MEMPOOL BACKLOG … per block, growing", "none — demand fits under the cap" | The queue in the picture, the red line, "the longest wait" |
+| "What recovers. Drop the dial. Backlog drains, the median relaxes, penalties fall away. Capacity is elastic upward and sticky downward" | "after 41 hours everybody gets in at once." How the room shrinks after a storm: M here. The Auction says "When it leaves, the room shrinks again." |
+| "Before FCMP++ activates on mainnet the community runs it under deliberate abuse: storm campaigns, …", "The superstress net is that tunnel, and FCMP++ is the airframe" | `/operate/superstress` |
+| "The real tunnel: the Umbrel Superstress Net is a live community FCMP++ beta chain. Nothing on this page is a reading from it …" with the link "See the Superstress hub →" | M. The hub is in the navigation under Operate. |
+| "You don't learn an airframe's limits by flying it gently …" | M |
+| "Model parameters · illustrative" | The second part with its three sources, and "Worked out in your browser" |
+| **The old Auction** (`?p=auction`) | |
+| "MONERO ECONOMICS · 11 · FEE MARKET", "Per-byte auction", "Median guarantees", "Ready" | M |
+| "Two minutes. Highest paddles get a seat." | "Who gets a seat?" |
+| No control | "Payments for this block", 34 to 1,200, and "What you pay" |
+| "Every 120 seconds the auction hammer drops", "2:00 UNTIL HAMMER" with a count that runs down | The hammer falls in the picture, and the table counts in minutes. The count was made up. |
+| "The top ~80 paddles by fee rate are seated", "SEATS / BLOCK ≈ 80" | Wrong: it is 128, worked out from the size of an ordinary payment in the last 240 blocks. |
+| "The rest return to the room and bid again", "RETURNED TO ROOM · waits for next block" | "204 wait outside", and for how long at each fee |
+| 24 paddles out of the live mempool, each with its fee, the first eight lit | M: it is a model now. What waits, with its fees: `/live/mempool`. |
+| "BLOCK #…", the live height, counting on by itself | Wrong: it counted blocks that did not exist. |
+| "MEMPOOL DEPTH … tx, bidding now", live | M. `/`, `/live/network` and `/live/mempool` have it. |
+| "MEDIAN FEE ~0.5K", "TOP FEE ~1.0K piconero / B" | Wrong: the lowest is 20K today. The four fees stand there live, in XMR and cents. |
+| "When the room is half-empty, the floor price drops to the mandatory minimum." | "The lowest fee gets one as fast as the highest." "Most of the time nobody has to bid" |
+| "Bitcoin's fee market gets brutal under congestion" | M. The tab Comparison of `/monero`: "$0.40 – $40+ · volatile". |
+| "a median block size mechanism: blocks can grow when demand grows, so paddles rarely have to bid against each other" | "The room can grow", with the way to Wind tunnel |
+| "The result is the median Monero fee is ~$0.005 — about ten thousand times cheaper than Bitcoin during a mempool storm." | Left out: it has no source. |
+| "Highest paddles win. Pays in coinbase + sum of seated fees." | "The highest fee is seated first." That the miner gets the reward and the fees: the card of a block on `/live/mempool`. |
+
+**Where they differ from the mockup, and why**
+
+*All three*
+- The picture goes on from the moment of its still, so that nothing jumps when it comes. Where it stands still, the card says what it shows as soon as something else is chosen.
+- Room for the points that there are, and not for 330,000, 340,000 and more: 180,000 for Twin engines, 230,000 for the Wind tunnel, 200,000 for the Auction.
+
+*Twin engines*
+- Under Cuprate "switched off", when only one checks. The mockup makes the name paler, below 4.5 to 1.
+- A second link, for block 202,612. The day of the split has the first.
+
+*Wind tunnel*
+- **The queue is gone after the last block that leaves a wait.** The mockup takes the first block after the twentieth with less than four minutes, and said "after 1 hours" where the queue lasts for days: with payments of 1.5 kB in five places of the slider, with 7.6 kB in four. The start gives 41 hours both ways.
+- A wait begins at a minute and a half, where the page itself stops saying "the next block". In the mockup it was four.
+- Three more sentences, for what the mockup's three do not cover: "The queue gets shorter", where it shrinks and is still there after three days. "The rules allow no more so soon", where the blocks have 30 MB. "Here nobody waits, so there is no red line."
+- "after an hour" for "after 1 hours". ", or to pay more" only while no block is above 300 kB. "0%" and "under 0.1%". 999.6 kB is "1.0 MB".
+- The wait has a line of its own in the card, or the card jumps. "300 kB" stands on a plate, because it lies on the columns.
+- Two more sources, for the loss and for the 1.5 kB. All three stand beside the second part.
+- The code of the two drawings comes after the page, for the first load. If it does not come, their words stand there.
+- The wind is summed up from picture to picture, so that it does not jump when the slider moves.
+
+*Auction*
+- **Whole payments instead of parts of them,** so that those who sit and those who wait add up. In the mockup they do not at 48 of the 101 places. At 15 of the 404 waits that makes one block.
+- **`You` sits when the table says "the next block", and else waits outside.** In the mockup the two disagree at 13 places, and at the highest fee `You` stands outside at the first 14 although everybody gets in.
+- Your own payment has 1,536 bytes, from the wallet's code. The mockup has 1,533, those of the one payment that Assembly line takes apart. Only the highest fee shows it: $2.44, not $2.43.
+- The card says how many seats the fees have paid for, one or eleven, and whether your turn comes while the crowd is still there, when it gets quieter, or not within five days. The mockup draws 128 seats when 129 sit. Here the wall makes room.
+- "66 of 100 chose the lowest fee" and "twice the room" are worked out. The mockup typed "two in three".
+- "The highest fee is seated first, and of two equal ones the older", with its source. Three sources instead of one.
+- At most 40 squares in a line, 22 on a phone, and yours always among them.
+- Outside, `You` stands in the middle of your row, among those who pay the same. At its left hang the words of the room, and at its right a phone ends.
+- On a phone the slider has a line of its own.
+- The day of the readings is named, for each of the three that is not of today.
+
+**The faults that were planted:** to follow
+
+**What went, with its subject**
+
+- `verify-sims` held on Twin engines and the Wind tunnel, two of the six newest, **that they draw at least 30 frames a second on a computer six times slower.** No gate asks that of mine. What I measured by hand: to follow
+- It also held that the picture survives a change of the window's size with reduced motion. The picture is a still image now. The drawings below were looked at by hand: resized to 390 and 1,760 px with reduced motion they are drawn anew.
+- Its other rows on the three, and that of `verify-reduce`: `verify-p-sim` and the `check.mjs` hold the title, the chip, no scrolling to the side at 390 px, no motion with reduced motion, and that the two programs disagree in the picture, on the card and in the count. The badge MODEL inside the simulator is the chip now.
+- `verify-chart-legibility` held none of the three.
+- `verify-allreal-dom`, that the Auction shows how many payments wait, stepped aside with -68: the new one does not show it. `verify-future`, that the Wind tunnel links to the Superstress hub, too: see the list.
+
+**The `verify` skill:** to follow
+
+DECISIONS: none so far.
+LEDGER-LINE: none.
+INFERRED: to follow
+SCOPE SWEEP: to follow
+DISCLOSED: to follow
+PR: to follow
+LOG-LINE: to follow
+NOTES: to follow
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
