@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-64
 branch: claude/upbeat-clarke-8vkdlh
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "Overview, Origin and Tech stand as approved: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one."
@@ -184,10 +184,16 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. The three pages, their gates and this report stand; -54 is not in `v7` yet.
+STATUS: BLOCKED. It waits for Aqua to merge the draft of -54, #288, into `v7`. That draft has been green since 27 Dec 2026, 02:10 UTC. I looked from 00:29 to 03:30 UTC, the three hours that this file allows. The pages, their gates, both reviews and this report are done and pushed.
+WHAT IS LEFT once -54 is in `v7`, tried in a private copy on #288 as it stands (`e80761f`), about 45 minutes:
+1. `git merge --no-ff origin/v7`. In files of -54 its side counts.
+2. The stand-in goes: `tech/late/standing.ts` and `tech/files.d.ts` out, and `tech/late/Next.tsx` takes `useStanding` from `../../standing`. The two rules for `.pin[data-off]` in `origin/page.css` and `tech/page.css` go too, with their comment, because the frame has its own now. NOTES 2, point 7 of Origin against the mockup, two rows of the faults and the last line of DISCLOSED follow.
+3. A `limits.json` for each folder: what `verify-bundle` prints, plus 2,000 for the first two and 500 for the others.
+4. Build, the stills of all three, build. In the copy the pictures came out byte for byte the same.
+5. Section 6, the steps of `verify`, the sizes, the boxes, `status: done`, one more fetch, and the draft into `v7`. Its text stands under PR.
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: open until the last commit
+GATE-TALLY: not final, from the private copy on #288, 27 Dec 2026: typecheck, build, `verify:static`, `verify:bundle` and the 19 gates of `api/_tests` exit 0 · `verify-stage` 30, 29 and 29 passed · `verify-p-overview` 58 · `verify-p-origin` 45 · `verify-p-tech` 72 · `verify-nav` 146, 2 skipped · `verify-cls` 35 · `verify-hydrate` 44 · `verify-contrast` 163, 1 skipped · `verify-mobile` 80, 1 skipped · `verify-nojs` and `verify-origins` pass · 0 failed. From `verify-nav` on they ran before the two headlines got their new width. `verify-stage` and the three page gates pass in the browser of CI as well.
 REVIEW:
 - First round, 26 Dec 2026, each in a fresh context: three `design-reviewer`, one for a page, and two `director-quality`, one for the figures and the gates, one for the facts and the list of D. 153 things looked at, 69 findings: 2 High, 22 Medium, 45 Low. All 24 of Medium or higher are repaired. The Low ones are repaired or stand in NOTES 4 to 7.
 - Second round, 27 Dec 2026, only what changed since, four others in fresh contexts: two `design-reviewer` (Overview and Origin; Tech), two `director-quality` (figures and gates; facts, sources, words and the list of D). 80 things looked at. Of the 24 repairs of the first round they found 22 whole and 2 half done. 26 findings: 5 Medium, 21 Low. The five, all repaired: the sentence under 23 April on Origin still gave that day to the falling-out; two assertions in each of the three gates, that the drawings are drawn and that they lie in their box, held on a page where it was not so; a sentence of the old Origin was missing in the list of D; and of the Low ones of the first round not all stood in the notes, as this report said. One of the Low ones I weighed as Medium and repaired: on a phone the Tab key led to controls behind the bar at the foot. What the Low ones say about this report is mended, the others stand in NOTES 4 and 7 to 9.
@@ -232,7 +238,35 @@ DISCLOSED:
 - **A jump on Overview that both reviews and all my runs until then had missed.** A headline uses two font files. When the second came a moment after the first, Overview's went from four lines to three and back, and the page under it jumped by 43 px on a phone. `verify-stage` was red for it once, after many green runs. In 24 slow visits it came 4 times, after the repair in none of 48. Origin's headline stood less than 0.04 em away from the same, and has its room now, too. All three gates try the headline with both fonts, with either one and with none.
 - **The repairs of the second review began while two of its four reviewers still read.** They judged the last commit and the site as it was served, and saw none of it. In one of those repairs the first distance to the bar at the foot, 76 px, moved the page by 3 px at the first tap. I found that by tapping, before the commit. It is 68 px.
 - **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, the line of the chapters, NOTES 12, and the width of two headlines. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
-PR: none yet
+PR: none yet. Its text, until it is open:
+
+<details><summary>What this is, and Known limits</summary>
+
+Overview, Origin and Tech of V7, as approved on 26 Dec 2026, each a folder on the ground of -54: `/monero`, `/monero/origin`, `/monero/tech`. Into `v7`, never `main`.
+
+- **Overview** shows one payment twice: what the world sees of it, and what the two who made it see. Under it: the record line by line, all coins so far, and the eight chapters.
+- **Origin** shows Bytecoin as it was announced and as it was, an iceberg with 18 of 100 above the water and 82 below, and the seven who took over. Under it: six days in April 2014, the papers, every upgrade, and who owns nothing.
+- **Tech** takes a real payment of 26 Dec 2026 apart, 1,533 bytes in four layers. Under it: every byte, one tool for each question, and the 0.6 XMR a block that stay for good.
+
+Every live figure comes from the feeds that are there and is an em-dash when they are silent. Every fixed fact has its day and its link. Without scripts every word and every table can be read.
+
+The report with everything that changed against the old pages, sentence by sentence, stands in section 7 of `handoffs/HANDOFF-XMRIRISH-20261226-64.md`.
+
+Known limits:
+
+- **Drawn in software only.** The moving pictures were seen in Chromium without a graphics card, in versions 148 and 159. No real phone, no Firefox or Safari, no screen reader.
+- **Three sources could not be opened from the session:** bitcointalk.org, web.archive.org and ccs.getmonero.org. What rests on them stands as section 2 of the handoff gives it, where L2 read them on 26 Dec 2026.
+- **The feeds were played by the gates.** The real answers were read by hand once, on 26 Dec 2026, and the pages show them rightly. `/api/xmr/emission` gives 1,438 XMR less than Monero's own formula in the tail (0.0076 %); the page shows the feed.
+- **1,328 of the 1,533 bytes on Tech are random numbers,** marked `MODEL`. The other 205 are the payment's own.
+- **"Open it in the mempool" in a new tab** (Ctrl, Shift or the middle button) opens the mempool without the payment. Its id stands in no address, as the handoff asks, so a new tab cannot know it. A plain click, a tap and the keyboard open it.
+- **The layout for phones is not finished.** That comes with 7.1. At 390 px no text overlaps or is cut off, both buttons of each stage stand on the first screen, and the Tab key reaches every control.
+- **The title in the tab, the description and the picture of a shared link** are still the old ones. They come with -78.
+- **All page folders together will pass the limit of `verify-bundle`.** Put together in a private copy on 27 Dec, 27 folders weigh 714,112 bytes raw, and the gate allows 600,000. No branch alone sees it; the one that is merged when the sum gets there turns red (NOTES 10).
+- **Tech is close to its own limit:** its first load is about 107,200 of 110,000 bytes, and it grows by about 90 with each page folder that comes.
+- **Three rows of shared gates are skipped now,** because the old Tech page no longer runs at its address. They are named in section 7.
+
+</details>
+
 LOG-LINE:
 - XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 175 assertions hold them
 NOTES: for L2 and the next handoffs
