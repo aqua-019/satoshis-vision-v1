@@ -44,27 +44,13 @@
     <link rel="preload" href="/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="description" content="xmr.irish — Monero, in public, in private." />
     <meta name="referrer" content="no-referrer" />
-    <!-- DE-VERSIONED DELIBERATELY (p4·01). This carried a `v5.0` stamp — as did
-         the meta description above — for roughly twenty-five PRs after the era
-         became v6, so the browser tab contradicted the topbar's own gated
-         version label. `prerender.mjs` rewrites only the <html> tag and the
-         root element, so this ONE string is inherited verbatim by every
-         prerendered route: one stale claim, eighteen copies. (p4·07: that
-         warning was itself stale in seventeen copies — it said "fourteen"
-         from #175 until now, through four route additions. A count written
-         into prose beside the mechanism that multiplies it is exactly the
-         thing this comment is warning about, which is why it is stated as a
-         relationship and no longer as a number that has to be maintained
-         here: it is `ROUTES.length` in scripts/routes.mjs, and nowhere else.)
-         DE-VERSIONED rather than DERIVED, and no version number is named even
-         here, on purpose: the release identity moves every PR, so any copy of
-         it living outside `data/siteVersion.ts` — a tab label, a bookmark, or a
-         comment like this one — is a thing that rots. `verify-releases.mjs` §8
-         asserts the absence, with positive controls so a deleted title cannot
-         satisfy it. The full reasoning is in that gate's §8 header. -->
-    <title>xmr.irish — Monero, in public, in private.</title>
+    <!-- Home's own words, for the case that nothing else is there. In the static files
+         scripts/prerender.mjs puts those of each page here, from scripts/heads.json, with the
+         tags for a shared link. No version number in either: a tab and a bookmark keep what
+         they were given (verify-releases.mjs §8). -->
+    <title>XMR.IRISH · Monero, in public, in private</title>
+    <meta name="description" content="The Monero network as it is this minute, short chapters on how it keeps payments private, simulators to touch, and what comes next." />
     <script>
       // Pre-paint theme stamp — avoids a flash of the wrong palette on a
       // hard reload. design/VisualContext.tsx's <VisualProvider> makes this

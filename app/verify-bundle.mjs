@@ -776,7 +776,9 @@ const BUDGETS = {
   //   268,500 gap holds. Built 1,017,892 against the base's 1,091,582 (-73,690 B raw).
   // U-1 (the Updates page): LOWERED 1_020_250 -> 998_750, moved WITH lazyJsRaw by the same 21,500.
   //   Built 995,944 without the page's own files, which UPD_BUDGET holds, against the base's 1,017,345.
-  totalJsRaw: 998_750,
+  // -78 (a title for every page): raised 998_750 -> 999_250 (measured 999,347 B raw), moved WITH lazyJsRaw by the same 500
+  //   so the 268,500 gap holds.
+  totalJsRaw: 999_250,
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -1304,7 +1306,9 @@ const BUDGETS = {
   // U-1 (the Updates page): LOWERED 751_750 -> 730_250. Built 729,013 against the base's 750,688: the
   //   old page's script and what only it used are gone, and the new page's files are counted by
   //   UPD_BUDGET. The base ran a 1,062 B margin; 730,250 keeps at least that (1,237).
-  lazyJsRaw: 730_250,
+  // -78 (a title for every page): raised 730_250 -> 730_750, by the 500 of totalJsRaw (measured 729,742 B raw: the script that
+  //   keeps the tab right after a move, a chunk of its own)
+  lazyJsRaw: 730_750,
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
@@ -1630,7 +1634,8 @@ const ROUTE_BUDGET_GZ = {
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
                                      //           only the default sim's chunk.
-  '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
+  // -78 (a title for every page): raised 116_000 -> 116_500 (measured 116,258 B gz: every first load has about 175 more, to see which page stands)
+  '/monero':                116_500, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
   '/future':                140_857, // U-2: RAISED 131,022 -> 140,857, with the second half of the page. Measured plus
                                      //  2,000, as its handoff sets it (XMRIRISH-20261225-48). Built 138,857: 90,213
@@ -1681,7 +1686,8 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes) crossed
      it by 10 B. 93,000 restores 990 B margin. Note: /about/sources holds
      under 98,000 (97,934 B, 66 B margin) and is deliberately NOT raised while green. */
-  '/operate/node':           93_500, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
+  // -78 (a title for every page): raised 93_500 -> 93_750 (measured 93,648 B gz: every first load has about 175 more, to see which page stands)
+  '/operate/node':           93_750, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
   //   -30: raised 93_250 -> 93_500, same cause as /future/protocol above: 93,250 -> 93,267 B gz.
   // p4·04: NEW ROW — the 15th route. Built 97,918 on the FINAL tree, margin
   //  3,082. Set from measurement, never by eye, for the reason the row below

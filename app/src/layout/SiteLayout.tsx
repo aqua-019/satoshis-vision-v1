@@ -16,9 +16,9 @@
  *
  * ─── ROUTE CHROME INSIDE SUSPENSE ───────────────────────────────────────────
  * `<RouteChrome />` is a sibling of `<Outlet />` INSIDE the single
- * `<React.Suspense>` boundary so React commits scroll restoration and
- * post-navigation focus in the same commit as the resolved page — never
- * prematurely while a slow lazy chunk is still in flight. `.route-loading`
+ * `<React.Suspense>` boundary so React commits scroll restoration,
+ * post-navigation focus and the tab's title in the same commit as the resolved
+ * page — never prematurely while a slow lazy chunk is still in flight. `.route-loading`
  * reserves `100vh`/`100dvh` at `<=768px` so `<Footer>` stays below the fold
  * during client-side navigations and `createRoot` fallback loads (D1911
  * hydrates prerendered pages directly in place).
@@ -33,11 +33,42 @@ import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
 import { ChromeStatus } from "@/design/ChromeStatus";
-import { DEFAULT_SHELL, shellFor } from "@/routes/shell";
+import { DEFAULT_SHELL, pageOf, shellFor } from "@/routes/shell";
 import { Folder, useFolder } from "@/v7/pages";
+
+/** Has the head follow the page that stands. It comes with the first move, or at once where the address has a search. */
+let follow: typeof import("@/routes/heads").default | undefined;
+/** The page that stood last. */
+let stood: ReturnType<typeof pageOf> | undefined;
+/** The heading of the page that the tab names: at first that of the file, whose title the tab has. */
+let named = typeof document === "undefined" ? "" : document.getElementById("page-title")?.textContent;
+
+const load = () => void import("@/routes/heads").then((m) => (follow = m.default)(stood), () => {});
 
 function RouteChrome(): null {
   useRouteChrome();
+  const at = pageOf(useLocation());
+  // This runs in the step in which a page stands, and its end in the one in which the reader leaves.
+  React.useLayoutEffect(() => {
+    const say = () => {
+      const heading = document.getElementById("page-title")?.textContent;
+      // A page that loads a part of itself has its heading later, and the tab waits for that.
+      if (!heading) return;
+      watch.disconnect();
+      stood = at;
+      if (!follow?.(at)) {
+        // Until its title has come, a page is named by its heading. A first page can be left before it is alive, and then
+        // nothing ran at its end, so the script is asked for here, too.
+        if (heading !== named) { document.title = heading; load(); }
+        if (at.search) load();
+      }
+      named = heading;
+    };
+    const watch = new MutationObserver(say);
+    watch.observe(document, { childList: true, subtree: true });
+    say();
+    return () => { watch.disconnect(); load(); };
+  }, [at.pathname, at.search]);
   return null;
 }
 

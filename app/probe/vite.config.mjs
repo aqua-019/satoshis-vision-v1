@@ -14,7 +14,11 @@ export default defineConfig({
     enforce: "pre",
     // the site's own router, with these folders in place of those in src/v7
     transform: (code, id) => (id.endsWith("/src/v7/folders.ts") ? code.replace("./*/page.tsx", "../../probe/*/page.tsx") : null),
-    generateBundle: { order: "post", handler(_, bundle) { for (const at in PAGES) this.emitFile({ type: "asset", fileName: `${at.slice(1)}/index.html`, source: bundle["index.html"].source }); } },
+    generateBundle: { order: "post", handler(_, bundle) {
+      for (const at in PAGES) this.emitFile({ type: "asset", fileName: `${at.slice(1)}/index.html`, source: bundle["index.html"].source });
+      // The layout asks for the titles after a move. The site has them from prerender.mjs, and these pages have none.
+      this.emitFile({ type: "asset", fileName: "heads/titles.json", source: "{}" });
+    } },
   }],
   define: { __V7_AT__: JSON.stringify(PAGES) },
   resolve: { alias: { "@": fileURLToPath(new URL("../src", import.meta.url)) } },
