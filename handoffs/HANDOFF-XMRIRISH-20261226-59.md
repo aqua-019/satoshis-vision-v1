@@ -156,11 +156,11 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: DONE. Everything in section 3 is built, tested and reviewed twice. On 27 December `v7` came into the branch with -54 (`430d9ee`, #288), then `main` with #286 (`a451c2d`), then L2's ruling on the count. Section 6 is green on that. L2 may want to look first at the three plain sentences under "Where it differs", and at the note on #289.
-BASE: `2903663`, on the branch of -54, because it was not in `v7` yet.
+STATUS: DONE. Everything in section 3 is built, tested and reviewed twice. On 27 December `v7` came into the branch with -54 (`430d9ee`, #288), then `main` with #286 (`a451c2d`), then L2's ruling on the count, and then `v7` once more, with the simulators of -68 (`257b375`, #292). Section 6 is green on that. L2 may want to look first at the three plain sentences under "Where it differs", and at the note on #289.
+BASE: `v7` at `257b375` (#292), as L2 ruled. The branch began on `2903663`, on the branch of -54, because that was not in `v7` yet.
 MODEL: the lead on the session's configured model, which wrote the code and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. In both rounds the MODEL line of each return agreed with its pin. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: evaluated 16 boxes in 1 handoffs, 0 open, 1 left for the PR step, 1 left out (judged on a base branch), check.sh passed. The one for the PR step asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result.
+GATE-TALLY: evaluated 16 boxes in 1 handoffs, 0 open, 1 left for the PR step, check.sh passed. The one for the PR step asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result.
 REVIEW:
 - **Round 1,** both in a fresh context, on `ea59584`.
   - `director-quality`: FAIL, eight Medium, none higher. A 200 with nothing in it counted as a good answer · "No good answer from monero.fail" although our server had not asked it · a census of "0 public nodes" with "since 1 Jan 1970" · "public nodes" for nodes that are only listed · "Each entry has its own link", which is not so · `verify-terms` did not read the plain sentences · the plain sentences of clauses 4, 9 and 10 say something else than their clause · clause 4 says "Fourteen font files" since -54, under an unchanged day. The first seven are repaired. The day belongs to L2, see NOTES. Every fixed fact held against its source. In the list of D one loss had no name: how many nodes can be reached. The clauses are those of the old page, word for word. Not checked: the address of the fundraiser, which the network here refuses.
@@ -180,15 +180,15 @@ BOXES:
 - `verify-stage`: 148 passed, on all four pages in folders. Without scripts it finds the still, no canvas and every line that the page has with them, at 1,440 and 390 px. Read once more by hand there: no word hidden that the running page shows, and the table whole.
 - A test answer with other values, a silent feed: `verify-p-sources`, §2 and §3.
 - Fixed facts: `verify-p-mission` §2 counts three, `verify-p-sources` §1 one, each with day and link. Terms has none.
-- The numbers on Mission: `verify-origins` part 3, 630 requests on 27 pages, none elsewhere.
+- The numbers on Mission: `verify-origins` part 3, 650 requests on 27 pages, none elsewhere.
 - The clover: `verify-p-mission` §4 and the walks.
 - One job more: a real build of a copy says 2,064 trips and has a row more. `verify-p-sources` §5.
 - Each feed its own thread: `verify-p-sources` §3, the six ends outside, as L2 ruled.
 - Every control by keyboard and touch, read out, reduced motion: the page gates, and the walks with Tab alone, by touch and with reduced motion.
 - The list of D, the `verify` skill and both reviews: below.
-- The clauses: the source of the old page on `origin/v7` at `430d9ee` and the new one were compared clause by clause, and the two static pages as well. Thirteen are the same to the letter. The fourteenth is the address alone, and it stands there with its link.
-- `git diff --name-only origin/v7...HEAD`: 42 files. 37 are this branch's own (SCOPE SWEEP), five came with `main`, because section 4 asks for that merge.
-- The section 6 commands, on `e72ad97`, each with exit 0: the type check, the build, `verify:static`, `verify:bundle` 65, the 19 in `api/_tests`. Then one after the other `verify-stage` 148, `verify-p-mission` 41, `verify-p-sources` 104, `verify-site` 50, `verify-releases-dom` 23, `verify-terms` 89, `verify-nojs`, `verify-hydrate` 44, `verify-origins`, `verify-cls` 35, `verify-contrast` 163, `verify-mobile` 80 with the one skipped that `v7` skips, too.
+- The clauses: the source of the old page on `origin/v7` at `257b375` and the new one were compared clause by clause, and the two static pages as well. Thirteen are the same to the letter. The fourteenth is the address alone, and it stands there with its link.
+- `git diff --name-only origin/v7...HEAD`: 37 files, all of them this branch's own (SCOPE SWEEP).
+- The section 6 commands, on `9855f6c`, each with exit 0: the type check, the build, `verify:static`, `verify:bundle` 75, the 19 in `api/_tests`. Then one after the other `verify-stage` 202, `verify-p-mission` 41, `verify-p-sources` 104, `verify-site` 50, `verify-releases-dom` 23, `verify-terms` 89, `verify-nojs`, `verify-hydrate` 42, `verify-origins`, `verify-cls` 35, `verify-contrast` 150, `verify-mobile` 80. Three lines are skipped, as on `v7`: those of `verify-hydrate` and `verify-contrast` ask about `/learn/sim`, and that of `verify-mobile` cannot fail in this shell, so the same gate measures it in another way.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Quality round 1 of 2 · FAIL · Medium 8, Low 5 · `parts.tsx`: an-empty-answer-counts-as-good · `thread-data.ts`: census-silent-though-not-asked, census-of-nothing, listed-is-not-existing, every-entry-has-a-link · `verify-terms.mjs`: plain-sentences-not-read · `clauses.tsx`: plain-4-9-10-against-their-clause, clause-4-counts-fourteen-under-an-old-day · Low: `thread-data.ts`: claims-never-change-the-count, newest-can-be-a-prerelease, daily-checks-judged-once · `verify-releases-dom.mjs`: cannot-fail · `below.tsx`: counted-once-as-a-first-visit
@@ -207,13 +207,14 @@ DECISIONS:
   - Whether these numbers, and the number of pages, are those of now it asks only where `GITHUB_BASE_REF` is `main`, or with `--release`. Everywhere else it prints the difference and stays green.
   - The count was taken once more in this merge. After that nobody touches the file until the launch, where L2 has it counted anew.
   - None of this needs a new round of review: the gates, and one look of the lead at 390 and 1,440 px.
+- Ruled by L2, 27 December 2026, in place of the line in section 4 on fetching once more: `v7` stands still for this branch at the state that it has, `257b375` (#292). No further merge of `v7` or `main`, and no new run of section 6 because one of them moved. The draft is opened, its CI is waited for, and once it is green it stays as it is. CI and L2 test the merged tree, and L2 says so if something clashes.
 - Said by L2 on the same day about the notes below: clause 7, the line over the title and the day of the terms are on L2's list. The meaning of the five badges, and a script that is lost while answers come in, are for -69. `--in-x`, `--in-y` and `--foot` for the new header come with #289.
 LEDGER-LINE: none proposed
 INFERRED:
 - "Off by more than a tenth" (Mission), where it is judged: a kind may also be off by five, because a tenth of two pictures is nothing. The sum has to be within a tenth, and the number of pages the same.
 - "The numbers add up" (Mission): five kinds and no other, whole numbers, one document for each page that was opened, none to anybody else, and a day that has come.
 - "The ways to support are today's, character for character": their labels and addresses. The words round them are the mockup's.
-- **The branch of -54 came in five times before it was in `v7`,** at `a414522`, `e5dc013`, `9fe8a4e`, `7fd4a3a` and `e80761f`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. On 27 December `v7` itself followed with #288 (`430d9ee`), and `main` with #286 (`a451c2d`), both the same way.
+- **The branch of -54 came in five times before it was in `v7`,** at `a414522`, `e5dc013`, `9fe8a4e`, `7fd4a3a` and `e80761f`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. On 27 December `v7` itself followed with #288 (`430d9ee`), `main` with #286 (`a451c2d`), and `v7` again with #292 (`257b375`), all the same way.
 - "Take the stills again if `src/stage` has changed": it had, so all six were taken again on 27 December, in a copy. The same files came out, byte for byte.
 - **When an answer counts as too old** (Sources), measured by the time that the answer itself gives: the pools after 30 minutes, GitHub after 3 hours, the census after 24, our daily checks after 36. Each is some of the job's own rounds. Then the number stands on with STALE and its age.
 - **What `stale` means in the answer of `/api/nodes`** (Sources). On `v7` our server hands out its own copy for half an hour and calls that `stale`, mostly without having asked anybody. On 26 December the site's own server answered so. Taken for a broken thread, it would say "No good answer from monero.fail" to nearly every reader. #286 (XMRIRISH-20261226-80) repairs that, and came into this branch with `main`: from then on `stale` means that monero.fail did not answer. The page is right with both. A `stale` on a whole list breaks the thread, and only the repaired server calls a list without I2P whole. Both server files were run through an hour with a moved clock, monero.fail up and down. "Every 5 to 30 minutes" and "up to 30 min" hold for both as well.
@@ -221,7 +222,7 @@ INFERRED:
 - **A feed whose first request failed has no value** (Sources), although the site's hooks still say "loading" then. The page says "since you opened this page" and shows a dash.
 - **The share of SupportXMR** (Sources) counts a block by the proof on the chain, or else by the pool's own claim. Only then does it agree with the mempool page.
 - **The globe of nodes** in the picture of Sources keeps the 464 dots of the mockup. No word on the page counts them.
-SCOPE SWEEP: 36 files beside this one, and five that came with `main` and #286, as section 4 asks. `app/src/v7/mission/` (10), `app/src/v7/sources/` (11), `app/src/v7/terms/` (8), each with its two stills. Gates: `verify-p-mission.mjs` and `verify-p-sources.mjs` are new, `verify-site`, `verify-releases-dom`, `verify-terms` and `verify-origins` follow the new pages, `verify-contrast-page` has one line more (DISCLOSED). The five of `main`: `api/nodes.js`, `api/_tests/verify-nodes.mjs`, the handoff of -80 and `LOG.md` stand as they do there, and in `siteVersion.ts` only `SITE_PR` is `main`'s 286. Not touched: `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the shared sheets, `src/data`, `api/`, the old pages.
+SCOPE SWEEP: 36 files beside this one. `app/src/v7/mission/` (10), `app/src/v7/sources/` (11), `app/src/v7/terms/` (8), each with its two stills. Gates: `verify-p-mission.mjs` and `verify-p-sources.mjs` are new, `verify-site`, `verify-releases-dom`, `verify-terms` and `verify-origins` follow the new pages, `verify-contrast-page` has one line more (DISCLOSED). Not touched: `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the shared sheets, `src/data`, `api/`, the old pages.
 DISCLOSED:
 - One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
 - One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields. Later a second read was denied for the same reason. I did not ask again and looked into the history here.
@@ -235,8 +236,8 @@ NOTES:
 - **For the launch: the count on Mission.** `npm run build`, `node verify-origins.mjs --count`, `npm run build`, and `app/src/v7/mission/requests.json` goes into the commit. Until then the gate prints what has moved. The pull request of the release goes into `main`, so there it is red until somebody has counted.
 - On L2's list: clause 7 of the terms says of the source code "see section 10". The source code is section 11. It stands so on today's page and was carried over word for word.
 - On L2's list: the shell's "DEGRADED" bar lies over the top of `main`. On a phone it covers the first line of the title of every page in a folder. It belongs to `src/layout`, so nothing was done here.
-- **For whoever lands second, #289 or this one:** `verify-releases-dom.mjs` and `verify-terms.mjs` clash, because both change them. This branch's side stands whole in both: it finds the version label by its address and the header by its link home, wherever they stand. Both branches were joined in a copy (#289 at `ac9cf5c`, with `--in-x` and `--in-y` at 0 as they come with it), and the gates of these three pages were green there, but for the next point.
-- **For L2 and #289: with the new header the stills of every page in a folder have to be taken again.** It makes the stage at 1,440 by 900 774 px high instead of 811, and the stills have today's shape, 1,600 by 900. So `verify-stage` is red there for all of them, also for the 404 page: 79 to 90 of 100 points of light agree, at least 90 are asked. A reader would see the picture jump a little as it begins to move. Tried in the same copy: 860 instead of 900 for `wide` in `app/scripts/take-stills.mjs`, then the stills of the four pages taken again. All four are green.
+- **For whoever lands second, #289 or this one:** `verify-releases-dom.mjs` and `verify-terms.mjs` clash, because both change them. This branch's side stands whole in both: it finds the version label by its address and the header by its link home, wherever they stand. Both branches were joined in a copy (#289 at `ac9cf5c`, with `--in-x` and `--in-y` at 0 as they come with it), and the gates of these three pages were green there, but for the next point. Of the ten other drafts that were open on 27 December, 04:45 UTC, none clashes with this branch in a file where it does not clash with `v7` itself.
+- **For L2 and #289: with the new header the stills of every page in a folder have to be taken again.** It makes the stage at 1,440 by 900 774 px high instead of 811, and the stills have today's shape, 1,600 by 900. So `verify-stage` is red there for all of them, also for the 404 page: 79 to 90 of 100 points of light agree, at least 90 are asked. A reader would see the picture jump a little as it begins to move. Tried in the same copy: 860 instead of 900 for `wide` in `app/scripts/take-stills.mjs`, then the stills of the four pages taken again. All four are green. The simulators of #292 were not in that copy yet.
 - `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
 - For L2: `verify-origins` opens every page and counts, which takes about 50 seconds more than before. With it the slowest shard in CI is close to its limit of 460 seconds.
 - For -69: the badges NODE, COINGECKO, NETWORK, SESSION and MODEL had their legend on the old Sources page. The new one explains the ends in plain words and not these five. Whoever takes the old pages out has to look whether a badge is left without its meaning.
@@ -336,7 +337,7 @@ Also give: the base commit · the list of D · every live figure with its feed �
 
 **Terms.** None.
 
-**Mission.** The requests, by kind and in all: `app/src/v7/mission/requests.json`, written by `node verify-origins.mjs --count` with the day. On 27 December 2026: 630 on 27 pages, 245 code and styles, 184 live figures, 171 letters, 27 pages, 3 pictures, none elsewhere, as the day before.
+**Mission.** The requests, by kind and in all: `app/src/v7/mission/requests.json`, written by `node verify-origins.mjs --count` with the day. On 27 December 2026: 650 on 27 pages, 262 code and styles, 184 live figures, 172 letters, 27 pages, 5 pictures, none elsewhere. Before the simulators came in it was 630.
 
 **Sources**
 
@@ -375,9 +376,9 @@ Also give: the base commit · the list of D · every live figure with its feed �
 
 | Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
 |---|---|---|---|---|---|---|
-| `/about/terms` | 98,274 | 96,624 | 97,600 | 2,607 | 228,493 | 87,620 / 43,480 |
-| `/about/site` | 99,123 | 97,321 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
-| `/about/sources` | 99,764 | 97,494 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
+| `/about/terms` | 98,235 | 96,634 | 97,600 | 2,610 | 228,493 | 87,620 / 43,480 |
+| `/about/site` | 99,082 | 97,314 | 98,400 | 2,577 | 256,452 | 88,518 / 43,078 |
+| `/about/sources` | 99,730 | 97,482 | 98,800 | 3,887 | 72,194 | 75,568 / 35,844 |
 
 Of Sources, 12,130 bytes come after the first picture: the twelve numbers and all below the stage.
 
@@ -398,7 +399,7 @@ Of Sources, 12,130 bytes come after the first picture: the twelve numbers and al
 - The clover of four leaves answers as far as its leaves reach, and its place goes with the wind. The mockup had a circle of 44 px round a point on its stem, up to 60 px beside its head.
 - On the still, where nothing can light up, a golden ring shows the find.
 - After a find with the pointer the button also says "Hide it again". In the mockup it went on offering "Show me".
-- 630 requests, not 624, and fourteen font files. The count and the generations 4 to 6 have their day and their link.
+- 650 requests, not 624, and fourteen font files. The count and the generations 4 to 6 have their day and their link.
 - The two sentences over the promises and the operator's slot are back, as section 3 asks. The buttons of the ways to support have today's labels.
 
 **Sources**
@@ -554,7 +555,7 @@ It answers `/api/feeds?src=codebase`, which no page asked before. Without the li
 - Broken on purpose: without the scene's script the still stays. Without the script for the numbers, typed address or from another page: every word of the static file stays, and the button goes. Made narrow while it loads: nothing stands out.
 
 - **Once more, on the finished ground of -54** (27 December, 03:37 UTC), all five addresses at 1,760, 1,440 and 390, still as described: no error in the console, no side scrolling. `/about/terms#identity`: clause 2 stands open at the top. `/about/sources` with CoinGecko silent: three dashes and "No good answer since you opened this page. A dash until one comes.", after a good answer the last numbers with STALE and since when. The six jobs have their names and rhythms in words at 1,440 and 390.
-- After L2's ruling on the count (27 December, 04:19 UTC), `/about/site` at 1,440 and 390, moving: 630 requests, counted 27 December 2026, both fields and the five kinds agree. Nothing in the console, nothing stands out at the side. Of the pages nothing else has changed since the walk above.
+- After L2's ruling on the count, and again with the simulators in (27 December, 04:43 UTC), `/about/site` at 1,440 and 390, moving: 650 requests, counted 27 December 2026, both fields and the five kinds agree. Nothing in the console, nothing stands out at the side. Of the pages nothing else has changed since the walk above.
 - The version label pressed on `/about/terms`, `/about/site` and `/operate/node`, 1,440 and 390, 120 times: it leads to `/about/sources#release-notes`, and after a visit elsewhere Back leads there again. A link to `/about/terms#custody`, pressed on three pages, 240 times: clause 3 stands at the top each time.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
