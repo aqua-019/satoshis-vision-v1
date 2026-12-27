@@ -403,5 +403,5 @@ try {
 process.exit(R.finish());
 
 function chaptersOf() {
-  return IA.flatMap((s) => s.cols).find((c) => c.h === 'Chapters').items.filter((i) => i.p !== AT.MONERO).map((i) => [i.l, i.p, i.note ?? null]);
+  return IA.flatMap((s) => s.cols).find((c) => c.h === 'Chapters').items.filter((i) => i.p !== AT.MONERO).map((i) => [i.l, i.p, i.line ?? i.note ?? null]);
 }

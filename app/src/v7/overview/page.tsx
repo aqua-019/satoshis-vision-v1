@@ -48,7 +48,8 @@ const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 const COLOUR: Record<string, string> = { origin: "#6FD8FF", tech: "#FFC46B", legality: "#8CFFB8", bitcoin: "#FF9A4A", attacks: "#FFD25E", thesis7: "#FF7A9E", thesis: "#FF8A47", bottom: "#C4F0FF" };
 
 const chapters = (IA.flatMap((s) => s.cols).find((c) => c.h === "Chapters")?.items ?? []).filter((i) => i.p !== R.MONERO)
-  .map((i) => ({ ...i, id: Object.entries(ADDRESS).find(([, at]) => at === i.p)?.[0] ?? "" }));
+  // today a few of them have a `note`; the navigation that -55 brings has a `line` for every page
+  .map(({ l, p, line, note }: { l: string; p: string; line?: string; note?: string }) => ({ l, p, line: line ?? note, id: Object.entries(ADDRESS).find(([, at]) => at === p)?.[0] ?? "" }));
 
 const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : whole(n));
@@ -226,7 +227,7 @@ export default function Overview() {
               <li key={c.p}>
                 <a href={c.p} style={{ "--c": COLOUR[c.id] } as React.CSSProperties}>
                   {pictures[`./chapters/${c.id}.webp`] ? <img src={pictures[`./chapters/${c.id}.webp`]} width={640} height={620} alt="" loading="lazy" /> : null}
-                  <div><b>{c.l}</b>{c.note ? <p>{c.note}</p> : null}</div>
+                  <div><b>{c.l}</b>{c.line ? <p>{c.line}</p> : null}</div>
                 </a>
               </li>
             ))}
