@@ -41,11 +41,12 @@ export const COMMANDS = {
   },
   imageLog: { run: "sudo docker logs -f monerod", from: IMAGE_NOTES, root: DOCKER },
 
-  // Raspberry Pi. The hash is looked for in the signed part of the list, and nowhere else in the file.
-  piGet: { run: "wget https://downloads.getmonero.org/cli/linuxarm8", from: "https://www.getmonero.org/downloads/", check: "piCheck" },
-  piList: { run: "wget https://www.getmonero.org/downloads/hashes.txt https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc", from: GUIDE },
+  // Raspberry Pi. Whoever fetches a second time gets the new files in the place of the old ones: -O sees to that, and the
+  // folder has a name without a version. The hash is looked for in the signed part of the list, and nowhere else in the file.
+  piGet: { run: "wget -O linuxarm8 https://downloads.getmonero.org/cli/linuxarm8", from: "https://www.getmonero.org/downloads/", check: "piCheck" },
+  piList: { run: "wget -O hashes.txt https://www.getmonero.org/downloads/hashes.txt && wget -O binaryfate.asc https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc", from: GUIDE },
   piCheck: { run: `gpg --import binaryfate.asc && gpg --decrypt hashes.txt | grep "$(sha256sum linuxarm8 | cut -d ' ' -f 1)"`, from: GUIDE },
-  piOpen: { run: "tar xf linuxarm8 && cd monero-*", from: "https://www.getmonero.org/downloads/" },
+  piOpen: { run: "tar xf linuxarm8 --one-top-level=monero-cli --strip-components=1 && cd monero-cli", from: "https://www.getmonero.org/downloads/" },
   piRun: { run: `./monerod --data-dir=/YOUR_DRIVE/monero ${PRUNED}`, from: "https://github.com/monero-project/monero#on-the-raspberry-pi", own: "/YOUR_DRIVE" },
 
   // From source. The keys come in before the checkout: a released version lacks those of some who sign.

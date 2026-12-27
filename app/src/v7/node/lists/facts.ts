@@ -31,6 +31,7 @@ export const FACTS = {
   jobs: { says: "about 2 GB of memory", day: READ, link: "https://github.com/monero-project/monero#compiling-monero-from-source", of: "Build notes" },
   pruned: { says: "how much a full and a pruned chain take", day: READ, link: "https://github.com/monero-project/monero#pruning", of: "Monero’s own notes" },
   memory: { says: "2 GB at least, 4 GB is better", day: READ, link: "https://guides.monero.com/docs/tutorials/monero-node", of: "Monero’s guide" },
+  traffic: { says: "100 GB a month at least, on a line of 10 Mbps or more", day: "2026-12-27", link: "https://guides.monero.com/docs/tutorials/monero-node", of: "Monero’s guide" },
   firstSync: { says: "up to several days", day: READ, link: UMBREL, of: "Umbrel’s Monero app" },
   networks: { says: "only your own transactions go over Tor or I2P", day: READ, link: "https://github.com/monero-project/monero/blob/master/docs/ANONYMITY_NETWORKS.md", of: "Monero’s notes on Tor and I2P" },
 } satisfies Record<string, Fact>;

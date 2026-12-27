@@ -90,7 +90,7 @@ export default function Below() {
           <p>A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.</p>
           <ul>
             <li>Go on only if the check says <b>Good signature</b> with the key <code>{F.key.says}</code>, and ends with the line of your file.</li>
-            <li>In place of <code>{C.piRun.own}</code> goes the path of your drive, as <code>lsblk</code> shows it.</li>
+            <li>In place of <code>{C.piRun.own}</code> goes the folder that <code>lsblk</code> lists under <code>MOUNTPOINTS</code> for your drive.</li>
             <li>Give an external drive enough power. Monero’s own notes name the setting for it.</li>
           </ul>
           <Src of={{ key: F.key, power: F.power }}><Out href="https://www.getmonero.org/downloads/">Downloads</Out> · </Src>
@@ -159,6 +159,7 @@ export default function Below() {
         <div className="sh"><div><h2 className="t">What it <em>asks for</em></h2></div></div>
         <ul className="ask">
           <li><span className="m">Memory</span><b>2 GB</b><p>at least. 4 GB is better.</p><Src of={{ memory: F.memory }} /></li>
+          <li><span className="m">Traffic</span><b>100 GB a month</b><p>at least, on a line of 10 Mbps or more.</p><Src of={{ traffic: F.traffic }} /></li>
           <li><span className="m">First sync</span><b>{F.firstSync.says}</b><p>until it has caught up. Then it stays in step.</p><Src of={{ firstSync: F.firstSync }} /></li>
         </ul>
       </section>

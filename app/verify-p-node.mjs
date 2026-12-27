@@ -27,10 +27,10 @@ const RUN = {
   imageCheck: `cosign verify ${IMAGE} --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/sethforprivacy/simple-monerod-docker/.github/workflows/update-image-on-push.yml@refs/heads/main`,
   imageRun: `sudo docker run -d --restart unless-stopped --name="monerod" -p 127.0.0.1:18089:18089 -v bitmonero:/home/monero/.bitmonero ${IMAGE} --rpc-restricted-bind-ip=0.0.0.0 --rpc-restricted-bind-port=18089 --no-igd --no-zmq --enable-dns-blocklist --prune-blockchain`,
   imageLog: 'sudo docker logs -f monerod',
-  piGet: 'wget https://downloads.getmonero.org/cli/linuxarm8',
-  piList: 'wget https://www.getmonero.org/downloads/hashes.txt https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc',
+  piGet: 'wget -O linuxarm8 https://downloads.getmonero.org/cli/linuxarm8',
+  piList: 'wget -O hashes.txt https://www.getmonero.org/downloads/hashes.txt && wget -O binaryfate.asc https://raw.githubusercontent.com/monero-project/monero/master/utils/gpg_keys/binaryfate.asc',
   piCheck: `gpg --import binaryfate.asc && gpg --decrypt hashes.txt | grep "$(sha256sum linuxarm8 | cut -d ' ' -f 1)"`,
-  piOpen: 'tar xf linuxarm8 && cd monero-*',
+  piOpen: 'tar xf linuxarm8 --one-top-level=monero-cli --strip-components=1 && cd monero-cli',
   piRun: './monerod --data-dir=/YOUR_DRIVE/monero --prune-blockchain --no-igd --rpc-restricted-bind-ip=127.0.0.1 --rpc-restricted-bind-port=18089 --detach',
   sourceGet: 'git clone --recursive https://github.com/monero-project/monero',
   sourceCheck: 'cd monero && gpg --import utils/gpg_keys/*.asc && git verify-tag vVERSION',
@@ -52,7 +52,7 @@ const KEY = '81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92', SIGNER = '8777 
 const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
 R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
 
-/** The three rules of the list. Each gives the reason why a command breaks it, or nothing. */
+/** The rules of the list. Each gives the reason why a command breaks it, or nothing. */
 const RULES = {
   'no command opens a port to the world': ({ run }) => {
     const open = [...run.matchAll(/\s(?:-p|--publish)[ =](\S+)/g)].map((m) => m[1]).filter((p) => !p.startsWith('127.0.0.1:'));
@@ -71,6 +71,11 @@ const RULES = {
     // lists of hashes and keys are what the others are checked with, and a node of one's own is asked, not fetched
     const got = (run.match(/https?:\/\/\S+|ghcr\.io\/\S+/g) ?? []).filter((u) => /^(wget|git clone|sudo docker run|curl)\b/.test(run) && !/\.(txt|asc)$|\/\/localhost|\.onion/.test(u));
     return got.length && !COMMANDS[check] ? `fetches ${got}` : '';
+  },
+  // wget puts a second file beside the first, and the check and the start would go on with the old one
+  'what is fetched a second time takes the place of the first': ({ run }) => {
+    const part = run.split(' && ').find((p) => (/^wget /.test(p) ? !/^wget -O (\S+) https:\S+\/\1$/.test(p) : /^cd .*\*/.test(p) && !p.includes('VERSION')));
+    return part ? `leaves the old one there: ${part}` : '';
   },
 };
 for (const [rule, broken] of Object.entries(RULES)) {
@@ -95,6 +100,7 @@ const KNOWN = {
   jobs: [READ, MONERO + '#compiling-monero-from-source', 'Build notes', 'about 2 GB of memory'],
   pruned: [READ, MONERO + '#pruning', 'Monero’s own notes', 'how much a full and a pruned chain take'],
   memory: [READ, 'https://guides.monero.com/docs/tutorials/monero-node', 'Monero’s guide', '2 GB at least, 4 GB is better'],
+  traffic: ['2026-12-27', 'https://guides.monero.com/docs/tutorials/monero-node', 'Monero’s guide', '100 GB a month at least, on a line of 10 Mbps or more'],
   firstSync: [READ, UMBREL, 'Umbrel’s Monero app', 'up to several days'],
   networks: [READ, MONERO + '/blob/master/docs/ANONYMITY_NETWORKS.md', 'Monero’s notes on Tor and I2P', 'only your own transactions go over Tor or I2P'],
 };
@@ -248,7 +254,7 @@ The app ↗ · What it says of itself ↗
 Raspberry Pi 5
 A quiet box that stays on all day. Put the chain on an external NVMe drive, not on the card.
 Go on only if the check says Good signature with the key 81AC 591F E9C4 B65C 5806 AFC3 F0AF 4D46 2A0B DF92, and ends with the line of your file.
-In place of /YOUR_DRIVE goes the path of your drive, as lsblk shows it.
+In place of /YOUR_DRIVE goes the folder that lsblk lists under MOUNTPOINTS for your drive.
 Give an external drive enough power. Monero’s own notes name the setting for it.
 Downloads ↗ · How to check a download ↗ · Notes for the Pi ↗
 From source
@@ -272,6 +278,10 @@ What it asks for
 Memory
 2 GB
 at least. 4 GB is better.
+Monero’s guide ↗
+Traffic
+100 GB a month
+at least, on a line of 10 Mbps or more.
 Monero’s guide ↗
 First sync
 up to several days
@@ -348,6 +358,7 @@ for (const comes of [true, false]) {
   if (comes) {
     // figures have come and a button is pressed while they still wait: either could make React throw their text away
     await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
+    await settled(page, { newest: WANT[0][1].newest });
     await page.click('text=Pruned node');
     await page.waitForSelector('.dock [aria-pressed=true] >> text=Pruned node');
     const waiting = [await page.locator(`${ROOT} .ln code`).count(), await shows()];
@@ -567,7 +578,7 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
 R.group('§7 · the words that were ruled');
 {
   const page = await open(A, { scripts: false }), words = await text(page);
-  const gone = /takes minutes|\d+ minutes on top|12 minutes|60 seconds|Your time|Traffic|GB a day|\d+ to \d+ hours|monerod\.conf|official image|neither your IP/i.exec(words);
+  const gone = /takes minutes|\d+ minutes on top|12 minutes|60 seconds|Your time|GB a day|\d+ to \d+ hours|monerod\.conf|official image|neither your IP/i.exec(words);
   R.ok(!gone, 'none of those that nobody has measured, or that are wrong', gone?.[0]);
   const sizes = await page.$$eval(`${ROOT} *`, (all) => Math.min(...all.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))));
   R.ok(sizes >= 12, 'no text is under 12 px at 1,440 px either', `${sizes} px`);

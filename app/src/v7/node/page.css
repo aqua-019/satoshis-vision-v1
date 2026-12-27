@@ -90,7 +90,7 @@
 .p-node .drive > div { min-height: 0; overflow: hidden; }
 .p-node .drive canvas { display: block; }
 
-.p-node .ask { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: solid var(--line); border-width: 1px 0; }
+.p-node .ask { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: solid var(--line); border-width: 1px 0; }
 .p-node .ask li { padding: 24px 24px 26px; border-left: 1px solid var(--line); }
 .p-node .ask li:first-child { padding-left: 0; border: 0; }
 .p-node .ask .m { color: var(--hue); }
@@ -120,6 +120,7 @@
   .p-node .says { flex-basis: 100%; }
   .p-node .way { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px; }
   .p-node .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .p-node .ask { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .p-node .ask li { padding: 18px 12px 18px 0; border-left: 0; }
   .p-node .tor > .photo { align-self: start; height: 300px; object-position: 66% 50%; }
   .p-node .tor > div { max-width: none; padding: 262px 18px 22px; background: linear-gradient(transparent 150px, #09090B 262px); }
