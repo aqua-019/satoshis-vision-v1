@@ -1,0 +1,9 @@
+@layer frame, page;
+
+@layer page {
+/* on a phone the name and the value of the slider leave it no room, so it stands below them */
+@media (max-width: 560px) {
+  .p-sim [data-stage="sim-auction"] .sld { flex-wrap: wrap; justify-content: space-between; gap: 9px 14px; height: auto; padding-block: 13px 9px; }
+  .p-sim [data-stage="sim-auction"] .sld input { order: 1; flex: 1 0 100%; }
+}
+}
