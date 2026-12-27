@@ -22,9 +22,12 @@ import.meta.glob("./stills/index.ts", { eager: true });
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 const nf = (n: number) => n.toLocaleString("en-US");
 const whenOf = (s: Stop) => (s.day ? written(s.day) : s.word);
-/** The years since the paper, for the title. The static page has them as they were on the day it was written. */
+/** The years since the paper as a word, for the title. */
 const AGE = ["Eighteen", "Nineteen", "Twenty", "Twenty-one", "Twenty-two", "Twenty-three", "Twenty-four", "Twenty-five"];
-const ageOf = (today: number | null) => { const n = today === null ? 18 : yearsSince(EVENTS[0].day, today); return AGE[n - 18] ?? n; };
+const ageNow = () => { const n = yearsSince(EVENTS[0].day, Date.now()); return AGE[n - 18] ?? `${n}`; };
+/** The static page has the word of the day on which it was built. The browser takes its first word from there, so that the two agree. */
+const ageThen = () => (typeof document === "undefined" ? undefined : document.querySelector(".p-timeline h1")?.firstChild?.textContent) ?? ageNow();
+const never = () => () => {};
 const hueOf = (kind: Kind, name = "--c") => ({ [name]: KINDS[kind][1] }) as React.CSSProperties;
 
 function Links({ of }: { of: Stop }) {
@@ -37,7 +40,7 @@ function Links({ of }: { of: Stop }) {
 }
 
 export default function Timeline() {
-  const today = useToday(), [fork, setFork] = React.useState(built), river = React.useMemo(() => riverOf(today, fork), [today, fork]);
+  const today = useToday(), age = React.useSyncExternalStore(never, ageNow, ageThen), [fork, setFork] = React.useState(built), river = React.useMemo(() => riverOf(today, fork), [today, fork]);
   const picture = React.useMemo(() => pictureOf(river), [river]);
   const [i, setI] = React.useState(START), [off, setOff] = React.useState<readonly Kind[]>([]);
   const take = useStage(), go = (k: number) => setI(Math.min(river.length - 1, Math.max(0, k)));
@@ -73,7 +76,7 @@ export default function Timeline() {
     <>
       <Stage id="timeline" scene={() => import("./scene")} data={picture} onFrame={(v, place) => { seen.current = [v, place]; names(); }}>
         <div className="crumb" />
-        <h1 id="page-title" className="t">{ageOf(today)} years, <em>one river.</em></h1>
+        <h1 id="page-title" className="t">{age} years, <em>one river.</em></h1>
         <p className="lede">Bitcoin is the first current. Monero joins it from the side in 2014. Every lantern on the water is an event, every rock a rule.</p>
         {today !== null && (
           // the slider and the list say the same to who does not see the river

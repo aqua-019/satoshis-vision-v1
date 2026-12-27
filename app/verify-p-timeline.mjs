@@ -90,9 +90,11 @@ const named = (link) => link.replace(/ (\S+)$/, (_, to) => (to.startsWith('/') ?
 const HANGS = { 2014: '2014-10-15' };
 /** The parts of the list: their years, their name, and the last year of each. */
 const ERA = [['2008 to 2011', 'Bitcoin', 2011], ['2012 to 2014', 'A second source', 2014], ['2015 to 2021', 'Everything gets covered', 2021], ['2022 to 2025', 'The doors close', 2025], ['2026 and on', 'Now', 9999]];
+/** The years since the paper, as the static page has them: those of the day of the build, which is the day of this run. */
+const AGE = ((d) => ['Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five'][+d.slice(0, 4) - 2026 - (d.slice(5, 10) < '10-31' ? 1 : 0)])(new Date().toISOString());
 /** Every word of the page, from the first to the last, as long as nobody knows the day. */
 const ALL = (list) => [
-  'Eighteen years, one river.',
+  `${AGE} years, one river.`,
   'Bitcoin is the first current. Monero joins it from the side in 2014. Every lantern on the water is an event, every rock a rule.',
   '18 Apr 2014 · Monero', ...EVENT[18].slice(2, 4), ...EVENT[18].slice(4).map(named), '← → 19 of 50',
   'One grain is one day', '— days since the paper. Monero has been there for — of them, the violet ones. A bright grain is the day of an event. Each year reads from top to bottom.',
