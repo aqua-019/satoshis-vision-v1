@@ -187,7 +187,9 @@ const seventh = part('§5 · the seventh', async (ok) => {
 });
 
 const picture = part('§6 · the picture', async (ok, same) => {
-  const all = await Promise.all([1440, 1760, 1536, 1024].map((width) => open({ width })));
+  // the last window is higher than wide, and there the picture moves and carries the names along
+  const all = await Promise.all([1440, 1760, 1536, 1024].map((width) => open({ width })).concat(open({ width: 944, height: 949, reducedMotion: 'no-preference' })));
+  await all[4].waitForFunction((s) => [...document.querySelectorAll(`${s} .names button`)].every((b) => b.style.transform), PAGE);
   for (const page of all) {
     const on = [];
     for (let i = 0; i < 8; i++) {
