@@ -277,7 +277,7 @@ const CLAUSES = [
     </p>
   </Clause>,
   <Clause key="content" n={7} id="content" title="Content and reuse" head="Taking it with you" plain="Quote it, translate it, teach from it. If you take a large part, say where it is from.">
-    <p>The source code of this site is public and MIT-licensed; see section 10.</p>
+    <p>The source code of this site is public and MIT-licensed; see section 11.</p>
     <p>
       Written explanations, editorial content and design are the work of the operator. You are
       welcome to quote, teach from, translate and link to this material. If you republish a

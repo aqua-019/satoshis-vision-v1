@@ -1,6 +1,6 @@
 /**
  * The events on the river that are over, in the order of their days, and where each can be looked up.
- * Today and the next upgrade are the other two of the fifty: see river.ts.
+ * Today and the next upgrade are not in here, nor is Jamtis after it: see river.ts.
  */
 export type Kind = "bitcoin" | "monero" | "rules" | "both";
 

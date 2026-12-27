@@ -1,33 +1,60 @@
-/** landing/Learn.tsx — for a reader who is new: the upgrades of the network on one line, four ways in, and Node and Mine. */
+/** landing/Learn.tsx — for a reader who is new: Monero's story on one river, four ways in, and Node and Mine. */
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
-import { useHydrated } from "@/design/useHydrated";
-import { Arrow } from "./bits";
-import type { DoorFacts } from "./door-facts";
+import { Arrow, useNear } from "./bits";
+import { stopsOf, type DoorFacts } from "./door-facts";
+import type { Canvases } from "./Doors";
 import * as page from "./names";
+import { count, hues } from "./river-built";
 
-const FIRST_YEAR = 2014;
-const YEARS = 14;
-const share = (year: number) => ((year - FIRST_YEAR) / YEARS) * 100;
-const yearOf = (at: Date) => at.getUTCFullYear() + (at.getTime() - Date.UTC(at.getUTCFullYear(), 0)) / 31_557_600_000;
-
-/** Each upgrade that has happened, with where in the years it stands. */
-const PAST = [
-  { on: "Apr 2014", at: 2014.3, name: "Launch", text: "A fork of Bytecoin without the premine. Renamed Monero within days." },
-  { on: "Jan 2017", at: 2017.03, name: "RingCT", text: "Transaction amounts become hidden." },
-  { on: "Oct 2018", at: 2018.8, name: "Bulletproofs", text: "Range proofs shrink by about 80%, and fees fall with them." },
-  { on: "Nov 2019", at: 2019.92, name: "RandomX", text: "Mining moves to ordinary CPUs." },
-  { on: "Oct 2020", at: 2020.8, name: "CLSAG", text: "Smaller, faster ring signatures." },
-  { on: "Aug 2022", at: 2022.62, name: "Ring size 16", text: "With Bulletproofs+ and view tags." },
-];
-/** What comes next stands near the end of the line. That is no date. */
-const NEXT_AT = 98.2;
+const KEY = [["monero", "Monero"], ["rules", "Rules and delistings"], ["both", "Both coins"], ["bitcoin", "Bitcoin"]] as const;
 
 const lower = (s: string) => s.toLowerCase();
 
-export const Learn = React.memo(function Learn({ door }: { door: DoorFacts }) {
-  // the static page draws the line up to the day of the last check of the facts, and the page then to today
-  const today = share(yearOf(useHydrated() ? new Date() : new Date(door.checkedAt)));
+const strip = () => import("./RiverStrip");
+/** The build waits for the river's names, and so they are in the static page. */
+const Built = React.lazy(strip);
+/**
+ * The river. The browser leaves the names as it finds them in the static page, where they lead to their stops without a script, and takes them over
+ * when the reader is near. So nobody waits for that script who does not come this far.
+ */
+function River({ door, canvases }: { door: DoorFacts; canvases: React.MutableRefObject<Canvases> }) {
+  const water = React.useRef<HTMLCanvasElement | null>(null);
+  const near = useNear(water);
+  const [Names, setNames] = React.useState<Awaited<ReturnType<typeof strip>>["default"]>();
+  React.useEffect(() => {
+    if (!near) return;
+    strip().then((m) => {
+      // the names are new elements now: whoever was on one of them by the keyboard is on the same one again
+      const on = document.activeElement?.closest(".h-river a")?.getAttribute("href");
+      flushSync(() => setNames(() => m.default));
+      if (on) document.querySelector<HTMLElement>(`.h-river a[href="${on}"]`)?.focus({ preventScroll: true });
+    }, () => {});
+  }, [near]);
+  const put = React.useCallback((el: HTMLCanvasElement | null) => void (water.current = canvases.current.river = el), [canvases]);
+  return (
+    <div className="h-river">
+      <canvas className="h-water" ref={put} aria-hidden="true" />
+      {import.meta.env.SSR ? (
+        <div>
+          <React.Suspense fallback="loading…">
+            <Built door={door} water={water} />
+          </React.Suspense>
+        </div>
+      ) : Names ? (
+        <div key="names">
+          <Names door={door} water={water} />
+        </div>
+      ) : (
+        <div suppressHydrationWarning dangerouslySetInnerHTML={{ __html: "" }} />
+      )}
+    </div>
+  );
+}
+
+export const Learn = React.memo(function Learn({ door, canvases }: { door: DoorFacts; canvases: React.MutableRefObject<Canvases> }) {
+  const stops = stopsOf(count, door);
   const cards = [
     {
       kind: "History",
@@ -38,8 +65,8 @@ export const Learn = React.memo(function Learn({ door }: { door: DoorFacts }) {
     },
     {
       kind: page.timeline.name,
-      title: "Every upgrade, in order",
-      text: "2014 to today: what each fork changed, and what it answered.",
+      title: `${stops} stops on one river`,
+      text: "Upgrades, delistings, attacks and laws, from 2008 to today.",
       go: `Open the ${lower(page.timeline.name)}`,
       to: page.timeline.to,
     },
@@ -61,36 +88,27 @@ export const Learn = React.memo(function Learn({ door }: { door: DoorFacts }) {
   return (
     <section className="h-sec" id="learn" aria-labelledby="h-learn">
       <span className="h-eyebrow">{page.learn.name}</span>
-      <h2 id="h-learn">New to Monero? Start with the story</h2>
-      <div className="h-line">
-        <div className="h-axis" aria-hidden="true">
-          <i style={{ width: `${today}%` }} />
-          {Array.from({ length: YEARS + 1 }, (_, i) => (
-            <span key={i} className={i % 2 ? "h-tick" : "h-tick h-even"} style={{ left: `${(i / YEARS) * 100}%` }} />
+      <div className="h-head">
+        <h2 id="h-learn">New to Monero? Start with the story</h2>
+        <p className="h-key">
+          {KEY.map(([kind, name]) => (
+            <span key={kind}>
+              <i style={{ color: hues[kind] }} />
+              {name}
+            </span>
           ))}
-          <span className="h-now" style={{ left: `${today}%` }}>
-            <em>today</em>
-          </span>
-        </div>
-        <ol aria-label="Monero's network upgrades, 2014 to today">
-          {PAST.map((step, i) => (
-            <li key={step.name} className={i % 2 ? "h-dn" : "h-up"} style={{ left: `${share(step.at)}%` }}>
-              <Link to={page.timeline.to}>
-                <span className="h-k">{step.on}</span>
-                <b>{step.name}</b>
-                <span>{step.text}</span>
-              </Link>
-            </li>
-          ))}
-          <li className="h-up h-next" style={{ left: `${NEXT_AT}%` }}>
-            <Link to={page.updates.to}>
-              <span className="h-k">Next</span>
-              <b>FCMP++</b>
-              <span>Proposed: every spend hides among all outputs. {door.fork}.</span>
-            </Link>
-          </li>
-        </ol>
+        </p>
       </div>
+      <River door={door} canvases={canvases} />
+      <p className="h-foot">
+        <span>
+          <span className="h-point">Point at a light to read it. Press, and you stand there on the river.</span>
+          <span className="h-press">Press a light, and you stand there on the river.</span>
+        </span>
+        <Link className="h-to" to={page.timeline.to}>
+          Walk the whole river: {stops} stops <Arrow />
+        </Link>
+      </p>
       <div className="h-cards">
         {cards.map((card) => (
           <Link key={card.kind} className="h-card" to={card.to}>

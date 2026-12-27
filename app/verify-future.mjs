@@ -919,18 +919,16 @@ for (const [width, script] of [[390, true], [768, true], [1440, true], [390, fal
   ok(got.every(([, y, target, was], i) => Math.abs(y - (i ? 16 : was)) <= 2 && target), `the first to the top of the page, where the newest of the wire stands, each other to its section, 16 px below the strip (${got.map(([to, y]) => `${to} ${y}`).join(', ')})`);
 });
 
-// When the site gets no data it says so in a bar of its own, which lies where the strip is. On a phone it goes away with the page.
-for (const width of [1180, 1440]) part(`§9 · the strip while the site's own bar stands above, at ${width} px`, (ok) => visit({ width, time: AT }, async (page) => {
-  for (let i = 0; i < 60 && !(await page.locator('.degraded-banner').count()); i++) { await page.clock.runFor(1000); await settle(page); }
+for (const width of [1180, 1440]) part(`§9 · the strip under the site's own header, at ${width} px`, (ok) => visit({ width, time: AT }, async (page) => {
   const free = (sel) => page.evaluate((s) => { const all = [...document.querySelectorAll(s)]; return all.filter((el) => { const r = el.getClientRects()[0]; return [2, r.height / 2, r.height - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + y))); }).length === all.length; }, sel);
   const LINKS = '.u-strip nav a', top = [await free('#page-title'), await free(LINKS)];
   await page.keyboard.press('Tab');
   await page.locator(LINKS).first().focus();
   // it glides, and so does the site's own row
-  const out = () => until(page, () => Math.abs(document.querySelector('.u-strip').getBoundingClientRect().top - document.querySelector('.degraded-banner').getBoundingClientRect().bottom) < 1);
+  const out = () => until(page, () => { const row = document.querySelector('.n-row'), above = row.checkVisibility({ visibilityProperty: true }) ? row : document.querySelector('.n-top'); return Math.abs(document.querySelector('.u-strip').getBoundingClientRect().top - above.getBoundingClientRect().bottom) < 1; });
   await out();
   const keyed = await free(LINKS);
-  ok(same(top, [true, false]) && keyed, `at the very top the strip leaves the headline free, and comes out when the keyboard is in it (${top}, ${keyed})`);
+  ok(same(top, [true, true]) && keyed, `at the very top the strip and the headline are both free, and the strip comes up to the header when the keyboard is in it (${top}, ${keyed})`);
   const got = [];
   for (const n of [5, 4, 2, STRIP.length, 3, 6]) {
     if (!got.length) await page.evaluate(() => { document.activeElement.blur(); document.querySelector('main.main').scrollTop = 120; });
@@ -958,7 +956,7 @@ part('§9 · an address that names something around the page, or nothing', async
 });
 
 // The whole list, because a line of it is about as high as the strip and a few steps can miss it by chance. The page's time stands
-// still: after a few seconds the site would say that it has no data, and its bar for that keeps the strip clear by itself.
+// still.
 for (const width of [390, 1440]) part(`§9 · what the Tab key reaches among the sources, at ${width} px`, (ok) => visit({ width, time: AT }, async (page) => {
   const links = page.locator('.u-sources a'), all = await links.count();
   const covered = async (from, key) => {

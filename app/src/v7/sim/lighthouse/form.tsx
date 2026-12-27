@@ -41,7 +41,7 @@ export default function Lighthouse() {
       chips={<span className="chip model">Model, with {day ? `the hashrate of ${day}` : "today’s hashrate"}</span>}
       over={
         <>
-          <Label className="lab high" at={[-20, 300, -120]} x={-0.5} y={-1}><b style={two}>all miners<span>{rate ? power(rate) : "—"}</span></b></Label>
+          <Label className="lab" at={[-20, 300, -120]} x={-0.5} y={-1}><b style={two}>all miners<span>{rate ? power(rate) : "—"}</span></b></Label>
           <Label at={[236, -16, 214]} x={-0.5}><b style={YOU}>you<span>{power(mine)}</span></b></Label>
         </>
       }

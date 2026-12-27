@@ -530,52 +530,31 @@ export async function goByNav(page, path) {
 
 export { makeReporter } from './verify-reporter.mjs';
 
-/* ── The site's notice that its feeds are silent, on the pages in folders ─────────────────────────────
- * It hangs under the header's row, over the top of the picture. So the picture goes down by as much. */
+/* ── The header's row, which lies over the top of the picture on the pages in folders ── */
 
-/** In the page, at its top: the words of the stage that lie under the row's words or under the notice, by more than the air of their line, and on a desk the buttons that end below the window. */
+/** In the page, at its top: the words of the stage that lie under the row's words, by more than the air of their line, and on a desk the buttons that end below the window. */
 export const covered = () => {
-  const s = document.querySelector('.v7 .run') ?? document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), notice = document.querySelector('.degraded-banner')?.getBoundingClientRect(), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  const s = document.querySelector('.v7 .run') ?? document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
   for (let t; (t = walk.nextNode());) {
     const e = t.parentElement, line = document.createRange();
     if (!t.data.trim() || e.closest('.sr-only, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue;
     line.selectNodeContents(t);
-    if ([...line.getClientRects()].some((q) => q.width > 1 && [...row, ...(notice ? [notice] : [])].some((r) => q.top + 3 < r.bottom && q.bottom - 3 > r.top && q.right > r.left && q.left < r.right))) out.push(t.data.trim().slice(0, 30));
+    if ([...line.getClientRects()].some((q) => q.width > 1 && row.some((r) => q.top + 3 < r.bottom && q.bottom - 3 > r.top && q.right > r.left && q.left < r.right))) out.push(t.data.trim().slice(0, 30));
   }
   return [...out, ...[...s.querySelectorAll('.dock > *')].filter((e) => innerWidth > 900 && e.getBoundingClientRect().bottom > innerHeight && innerHeight >= 822).map((e) => `${e.textContent.slice(0, 30)} ends at ${Math.round(e.getBoundingClientRect().bottom)}`)];
 };
 
-/** In the page: the buttons under the picture that have words of a card over or under them. */
-const onButtons = () => {
-  const dock = [...document.querySelectorAll('[data-stage] .dock > *')].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== 'none').map((e) => e.getBoundingClientRect());
-  return [...document.querySelectorAll('[data-stage] .over *')].filter((e) => !e.closest('.dock') && e.checkVisibility() && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).filter((e) => {
-    const a = e.getBoundingClientRect();
-    return dock.some((d) => Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 2 && Math.min(a.right, d.right) - Math.max(a.left, d.left) > 2);
-  }).map((e) => e.textContent.trim().slice(0, 30));
-};
 /** A tablet held upright, one held across, a small laptop, the desk of the other steps, and a large screen. */
 const WINDOWS = [[820, 1180], [1024, 768], [1366, 768], [1440, 900], [1920, 1080]];
-/**
- * What is wrong while the notice is up, on a page that stands still and that no feed answers. The notice names every address that it can.
- * It has to be one line, no word of the picture may lie under it or under the row, and no button under a card that it does not lie under without it.
- */
-export async function noticeWrongs(page) {
-  if (!await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false)) return ['the notice did not come'];
+/** What is `covered` at each of them, on a page that stands still and that no feed answers. */
+export async function coveredAtAll(page) {
+  if (!await page.waitForSelector('.n-late', { timeout: 20_000 }).then(() => true, () => false)) return ['the header does not say that the numbers are late'];
   const wrong = [];
   for (const [width, height] of WINDOWS) {
     await page.setViewportSize({ width, height });
     // what hangs in the picture finds its place again
     await page.evaluate(() => new Promise((r) => { setTimeout(r, 200); }));
-    wrong.push(...(await page.evaluate(([covered, onButtons]) => {
-      const run = (src) => new Function(`return (${src})()`)(), e = document.querySelector('.degraded-banner'), paths = e.querySelector('.degraded-banner__paths');
-      if (!paths) return ['it says something else'];
-      paths.textContent = '/api/xmr/mempool · /api/xmr/fees · /api/xmr/network · /api/xmr/blocks';
-      const high = e.getBoundingClientRect().height, due = parseFloat(getComputedStyle(e).getPropertyValue('--degraded-h')), under = run(covered), on = run(onButtons), was = e.className;
-      Object.assign(e, { className: '' }).style.display = 'none';
-      const off = run(onButtons);
-      Object.assign(e, { className: was }).style.display = '';
-      return [...(Math.abs(high - due) <= 1 ? [] : [`the notice is ${Math.round(high)} px high and not ${due}`]), ...under.map((t) => `under it: ${t}`), ...on.filter((t) => !off.includes(t)).map((t) => `on a button: ${t}`)];
-    }, [String(covered), String(onButtons)])).map((t) => `${width} by ${height}: ${t}`));
+    wrong.push(...(await page.evaluate(covered)).map((t) => `${width} by ${height}: ${t}`));
   }
   return wrong;
 }

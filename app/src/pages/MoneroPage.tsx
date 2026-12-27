@@ -26,7 +26,6 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
 import { HASH_REDIRECTS } from "../../scripts/routes.mjs";
-import { resolveTab } from "./monero/tabs";
 import { OverviewTab } from "./monero/OverviewTab";
 import { OriginTab } from "./monero/OriginTab";
 import { TechTab } from "./monero/TechTab";
@@ -52,7 +51,7 @@ export function MoneroPage() {
   const navigate = useNavigate();
   const { hash } = useLocation();
   const { tab } = useParams();
-  const active = resolveTab(tab);
+  const active = tab ?? "overview";
 
   // Client-only redirect for the 2 hash rows — see file header. Runs before
   // paint has a chance to settle on the stale "overview" tab underneath.
@@ -85,7 +84,8 @@ export function MoneroPage() {
       );
       break;
     case "bottomline": content = <BottomLineTab {...tabProps} />; break;
-    default:           content = <OverviewTab {...tabProps} />;
+    case "overview":   content = <OverviewTab {...tabProps} />; break;
+    default:           return null; // no such chapter: the layout shows the page for a missing address
   }
 
   // Width is a property of the active tab, not of the page: Bottom Line is long-form

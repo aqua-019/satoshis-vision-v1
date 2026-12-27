@@ -1,8 +1,9 @@
-/** The fifty lanterns on the river: what is over, today, and the next upgrade. */
+/** The lanterns on the river: what is over, today, the next upgrade, and Jamtis while something ties it to that. */
 import type { Facts } from "../standing";
 import { R } from "../../../scripts/routes.mjs";
 import { EVENTS, KINDS, type Told } from "./facts";
 import type { River } from "./scene";
+import type { Jamtis } from "./shared/jamtis";
 import { startOf } from "./shared/when";
 
 /** One of them as the page shows it. */
@@ -36,7 +37,7 @@ const PACE = 330, SPRING = 2008.6, yearAt = (z: number) => SPRING - z / PACE;
 const APART = 104;
 
 /** `today` is the first millisecond of the day, or null where nobody knows it: in the static page. */
-export function riverOf(today: number | null, fork: Facts["fork"] | null): Stop[] {
+export function riverOf(today: number | null, fork: Facts["fork"] | null, jamtis: Jamtis | null): Stop[] {
   const now = today === null ? undefined : new Date(today).toISOString().slice(0, 10), start = fork?.set && fork.date ? fork.date : undefined;
   const here = {
     day: now, word: "Today", kind: "both", title: "You are here",
@@ -46,8 +47,14 @@ export function riverOf(today: number | null, fork: Facts["fork"] | null): Stop[
     day: start, word: "Next", kind: "monero", title: "FCMP++",
     text: `Rings end. A payment hides among every output there is. Its start: ${startOf(fork)}.`, links: [["Where it stands", R.FUTURE]],
   } as const;
+  const tie = jamtis?.tie, state = jamtis?.state ?? "";
+  const after = tie ? [{
+    day: undefined, word: tie === 2 ? "On its way" : "Leaning that way", kind: "monero", title: "Jamtis",
+    text: [jamtis.line, state && !/[.!?]$/.test(state) ? `${state}.` : state, tie === 2 ? "The next fork brings it." : "The next fork may bring it: the developers lean that way."].filter(Boolean).join(" "),
+    links: [["What Jamtis is", `${R.FUTURE_PROTOCOL}?p=jamtis`]],
+  } as const] : [];
   let z = APART;
-  return [...EVENTS, ...(now && start && start <= now ? [next, here] : [here, next])].map((e) => {
+  return [...EVENTS, ...(now && start && start <= now ? [next, here] : [here, next]), ...after].map((e) => {
     const day = ("hangs" in e && e.hangs) || e.day, year = day && yearOf(day);
     z = Math.min(z - APART, year ? (SPRING - year) * PACE : 0);
     return { word: "", ...e, z, era: ERAS.filter(([from]) => !year || from <= year).pop()![0] };

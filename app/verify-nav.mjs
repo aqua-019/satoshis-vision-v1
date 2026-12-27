@@ -918,15 +918,18 @@ part('§14 · pointing at a word, by a clock that stands still', async ({ tab, s
   crossed.push(await after(3000));
   same(crossed, Array(6).fill('Live'), 'a pointer that crosses all five words changes nothing');
 
-  const home = await tab('/');
-  const state = () => home.evaluate(() => [document.querySelectorAll('.n-row').length, document.querySelectorAll('.n-words [aria-current]').length, Math.round(document.querySelector('main.main').getBoundingClientRect().top)]);
-  const none = await state();
-  await home.mouse.move(...await wordAt(home, word('updates')));
-  await soft(home.waitForSelector('.n-row'));
-  const some = [await state(), await row(home)];
-  await home.mouse.move(...away);
-  await soft(home.waitForSelector('.n-row', { state: 'detached' }));
-  same([none.slice(0, 2), some, await state()], [[0, 0], [[1, 0, none[2]], rowOf(word('updates'))], none], 'on Home no word is marked and there is no row until one is pointed at, and the page does not move for it');
+  for (const [path, name] of [['/', 'Home'], ['/nowhere', 'the page of an unknown address'], ['/monero/nope', 'that of an unknown chapter']]) {
+    const bare = await tab(path);
+    /** How many rows, how many words that are marked, how far the page begins below the words, and whether a row lies over it. */
+    const state = () => bare.evaluate(() => { const row = document.querySelector('.n-row'), words = document.querySelector('.n-top').getBoundingClientRect(), r = row?.getBoundingClientRect(); return [document.querySelectorAll('.n-row').length, document.querySelectorAll('.n-words [aria-current]').length, document.querySelector('main.main').getBoundingClientRect().top - words.bottom, r && [r.top - words.bottom, r.height, row.contains(document.elementFromPoint(5, r.top + 20))].join()]; });
+    const none = await state();
+    await bare.mouse.move(...await wordAt(bare, word('updates')));
+    await soft(bare.waitForSelector('.n-row'));
+    const some = [await state(), await row(bare)];
+    await bare.mouse.move(...away);
+    await soft(bare.waitForSelector('.n-row', { state: 'detached' }));
+    same([none, some, await state()], [[0, 0, 0, null], [[1, 0, 0, '0,44,true'], rowOf(word('updates'))], [0, 0, 0, null]], `on ${name} no word is marked and there is no row, so the page begins right under the words. The row of a word that is pointed at lies over the page, which does not move`);
+  }
 });
 
 part('§15 · the keys', async ({ tab, same }) => {
@@ -1221,30 +1224,56 @@ part('§20 · the door does not come into the window while a page is on its way'
   same(got, [1440, 390].flatMap((w) => ['/learn/sim?p=decoy', '/monero/attacks'].map((p) => [w, p, 'below the window', 0])), 'neither under a simulator that is typed, nor under a page whose own part comes late, and neither the door nor the foot is pushed away');
 });
 
-part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same }) => {
-  /* It lies over the first lines of a page, so there it is a single line: neither the title nor the small line above it may be
-   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. A page in
-   * a folder begins right under the row, and goes down by as much as this line is high. */
-  const page = await tab(PAGES[0].p, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), hidden = [];
-  await page.waitForSelector('.degraded-banner', { timeout: 30000 });
-  const notice = page.locator('.degraded-banner'), said = [await notice.ariaSnapshot(), await notice.evaluate((e) => [...e.querySelectorAll(':scope > span > span')].filter((x) => x.offsetWidth > 1).map((x) => x.textContent).join())];
-  for (const x of PAGES) {
-    await page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname && document.querySelector('h1#page-title') && !document.querySelector('main [aria-busy=true]') && [...document.querySelectorAll('.n-door li a[class]')].some((a) => a.pathname + a.search === to), x.p); // the door is this page's by now, too
-    const under = await page.evaluate((may) => {
-      const n = document.querySelector('.degraded-banner').getBoundingClientRect(), out = [], walk = document.createTreeWalker(document.querySelector('main.main'), NodeFilter.SHOW_TEXT);
-      for (let t; (t = walk.nextNode()); ) {
-        const e = t.parentElement, line = document.createRange();
-        if (!t.data.trim() || e.closest(may) || !e.checkVisibility({ visibilityProperty: true })) continue;
-        line.selectNodeContents(t);
-        if ([...line.getClientRects()].some((r) => r.width > 1 && r.top < n.bottom - 1 && r.bottom > n.top + 1)) out.push(t.data.trim().slice(0, 30));
-      }
-      return out;
-    }, '.sr-only, .u-strip, .mm-vit');
-    if (under.length) hidden.push([x.p, ...under]);
-    await page.evaluate(() => document.querySelector('.n-next').click());
-  }
-  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them`);
-  same([/api\/xmr\/\w+ (· .*)?are not answering\. Every figure below is the last good value/.test(said[0]), /showing the last good values/.test(said[0]), said[1]], [true, false, 'showing the last good values'], 'its one line is short, and a screen reader gets the whole sentence', JSON.stringify(said));
+/* What the header says when the live numbers have stopped, with a light, before "All pages". Its feeds answer here, so that they can
+ * fall silent and come back: the payments that wait and the fees, which are the pair that `feedDegraded` asks for first. Whether the
+ * words can be read in each theme is measured by verify-contrast.mjs. */
+const SAID = { late: 'The Monero nodes do not answer. Every figure is the last good reading, with its age.', off: 'You are offline. Every figure is the last good reading, with its age.' };
+const fed = () => {
+  const now = Math.floor(Date.now() / 1000), TIP = 3_800_000, f = { silent: false };
+  const good = {
+    tip: { height: TIP }, fees: { fee: 20000, fees: [20000, 80000, 320000, 4000000], quantization_mask: 10000 },
+    network: { height: TIP + 1, difficulty: 7e11, hashrate: 58e8, target: 120, tx_count: 24e6, nettype: 'mainnet', version: '0.18.5.5', block_weight_limit: 6e5, block_weight_median: 3e5, database_size: 21e10, synchronized: true, top_block_hash: 'c'.repeat(64), adjusted_time: now },
+    blocks: { blocks: Array.from({ length: 30 }, (_, i) => ({ height: TIP - i, timestamp: now - 60 - i * 120, size: 9000 + i, block_weight: 9000 + i, num_txes: 5, tx_count: 5, reward: 6e11, difficulty: 7e11, hash: String(1000 + i).repeat(16) })) },
+    mempool: { pool_list: 'ok', tx_count: 9, bytes_total: 14580, recent_txs: Array.from({ length: 9 }, (_, i) => ({ txid: String(i).repeat(64), blob_size: 1500 + i, weight: 1500 + i, fee: 3e7, fee_rate: 20000, receive_time: now - i * 8 })) },
+  };
+  f.answer = (route) => {
+    const key = new URL(route.request().url()).pathname.replace('/api/xmr/', ''), json = good[key];
+    return json && !(f.silent && /mempool|fees/.test(key)) ? route.fulfill({ json }) : route.fulfill({ status: 503, json: { error: 'upstream' } });
+  };
+  return f;
+};
+for (const [width, height, late, off] of [[1440, 900, 'The numbers are late. See what is broken', 'You are offline'], [1280, 800, 'The numbers are late. See what is broken', 'You are offline'], [1000, 700, 'Numbers are late', 'You are offline'], [390, 844, 'Numbers are late', 'You are offline'], [320, 640, 'Late', 'Late']]) for (const path of [Routes.HOME, '/monero/attacks', Routes.LIVE_MEMPOOL]) part(`§21 · the numbers are late, ${width}, ${path}`, async ({ tab, same }) => {
+  const f = fed(), page = await tab(null, { viewport: { width, height } }), ctx = page.context();
+  await page.addInitScript(() => { window.__XMR_TIER_MS__ = { fast: 300, chain: 400, market: 2000 }; });
+  await page.route('**/api/**', f.answer);
+  await page.goto(BASE + path, { waitUntil: 'domcontentloaded' });
+  await alive(page);
+  await page.evaluate(async () => { await document.fonts.ready; const e = document.querySelector('.n-head [role=status]'); window.__told = []; new MutationObserver(() => { if (e.textContent) window.__told.push(e.textContent); }).observe(e, { childList: true, characterData: true, subtree: true }); });
+  const until = (kind) => soft(page.waitForFunction((k) => (document.querySelector('.n-late')?.dataset.kind ?? '') === k, kind));
+  /** Where all of the header and the first of the page stand; what the light says, what it lies on, and whether it is whole. */
+  const look = () => page.evaluate(() => {
+    const at = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map((n) => +n.toFixed(1)); }, box = (e) => e.getBoundingClientRect();
+    const all = [...document.querySelectorAll('.n-head, .n-top, .n-mark, .n-words a, .n-all, .n-row a, main.main, #page-title')], light = document.querySelector('.n-late'), l = light && box(light), said = light && [...light.children].filter((e) => box(e).width > 0);
+    return {
+      stands: JSON.stringify([...all.map(at), box(document.querySelector('.n-head')).height]),
+      says: light ? said.map((e) => e.textContent).join() : '',
+      on: light ? all.slice(2, -2).filter((e) => { const r = box(e); return r.width && r.left < l.right && r.right > l.left && r.top < l.bottom && r.bottom > l.top; }).map((e) => e.textContent) : [],
+      whole: !light || said.every((e) => { const r = box(e), t = document.createRange(); t.selectNodeContents(e); return t.getClientRects().length === 1 && r.left >= l.left && r.right <= innerWidth && e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }),
+    };
+  });
+  await until('');
+  const was = await look(), seen = [];
+  const step = async (kind) => { await until(kind); const now = await look(); seen.push([now.says, now.stands === was.stands ? 'nothing moved' : `${was.stands} is now ${now.stands}`, now.on, now.whole]); };
+  f.silent = true; await step('degraded');
+  f.silent = false; await step('');
+  await ctx.setOffline(true); await step('offline');
+  await ctx.setOffline(false); await step('');
+  same([was.says, ...seen], ['', ...[late, '', off, ''].map((w) => [w, 'nothing moved', [], true])], 'the words stand whole before "All pages" and on nothing else, nothing moves when they come or go, and they go when the numbers are back');
+  f.silent = true; await until('degraded');
+  await soft(page.click('.n-late'));
+  await soft(page.waitForURL(BASE + Routes.ABOUT_SOURCES));
+  await alive(page);
+  same([new URL(page.url()).pathname, await page.evaluate(() => window.__told)], [Routes.ABOUT_SOURCES, [SAID.late, SAID.off, SAID.late]], 'they lead to the page that shows what is broken, and each time a listener is told once, in a whole sentence');
 });
 
 const queue = parts.map((run, i) => ({ run, i })), told = [];

@@ -1,14 +1,16 @@
 /**
- * landing/door-facts.ts — what the door to the Updates page says of the upgrade: how many choices are decided, leaning and open,
- * and what the fork's date is. All of it comes from the file of facts (R-14). The build counts the file that lies in the repo
+ * landing/door-facts.ts — what Home says of the upgrade: how many choices are decided, leaning and open, what the fork's date is, and
+ * whether Jamtis comes with that fork. All of it comes from the file of facts (R-14). The build counts the file that lies in the repo
  * (vite.config.ts, vite.ssr.config.ts), and the page counts what the site's server answers with, by this same function.
  */
+import { jamtisOf, type Tie } from "../v7/timeline/shared/jamtis.ts";
 import { day } from "./dates.ts";
 
 export interface DoorFacts {
   readonly checkedAt: string;
   /** The date of the fork as the facts put it, or that there is none. */
   readonly fork: string;
+  readonly jamtis: Tie;
   readonly done: number;
   readonly lean: number;
   readonly open: number;
@@ -26,8 +28,11 @@ export function doorOf(facts: unknown): DoorFacts | null {
   const states = decisions.map((d) => (isObject(d) ? d.state : null));
   if (!states.length || !states.every((s) => (STATES as readonly unknown[]).includes(s))) return null;
   const [done, lean, open] = STATES.map((state) => states.filter((s) => s === state).length);
-  return { checkedAt, fork: set === true ? named(label, date) : label, done, lean, open };
+  return { checkedAt, fork: set === true ? named(label, date) : label, jamtis: jamtisOf(facts.protocols).tie, done, lean, open };
 }
+
+/** The Timeline page has a stop for every event, for today and for the next fork, and one for Jamtis while something ties it to that fork. */
+export const stopsOf = (events: number, { jamtis }: Pick<DoorFacts, "jamtis">): number => events + 2 + (jamtis ? 1 : 0);
 
 /** A date that is set stands in the label. Where the label does not say it, the date goes before it. */
 function named(label: string, date: unknown): string {

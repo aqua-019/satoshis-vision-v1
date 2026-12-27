@@ -301,20 +301,20 @@ section('§3 · the frame — a column from 1,700 px, a panel from 700, a sheet 
   await ctx.close();
 }));
 section(null, ...[[1760, 900], [1440, 900], [390, 844], [360, 740], [320, 640]].map(([width, height]) => async () => {
-  // the site's notice that a feed is down lies over the first lines of the page, and so over a sheet that is as high as that
+  // when a feed is down the site says so in its header, and the sheet right under that stays where it is
   const w = world();
   const { ctx, page } = await open(w, { width, height, touch: true });
   await ready(page);
-  /** The px between the notice and the panel, how much of the × can be pressed, and where the panel begins. */
-  const look = async (clear = true) => {
+  /** How much of the × can be pressed, and where the panel begins. */
+  const look = async () => {
     const see = () => page.evaluate(() => {
-      const r = (s) => document.querySelector(s)?.getBoundingClientRect(), x = r('[data-mm-close]'), p = r('[data-mm-insp]'), n = r('.degraded-banner');
+      const r = (s) => document.querySelector(s)?.getBoundingClientRect(), x = r('[data-mm-close]'), p = r('[data-mm-insp]');
       let free = 0;
       for (let i = 0; i < 100; i++) if (document.elementFromPoint(x.left + x.width * ((i % 10) + 0.5) / 10, x.top + x.height * (Math.floor(i / 10) + 0.5) / 10)?.closest('[data-mm-close]')) free++;
-      return { free, apart: n ? Math.round(p.top - n.bottom) : null, top: Math.round(p.top) };
+      return { free, top: Math.round(p.top) };
     });
     let s = await see();
-    for (let i = 0; i < 40 && clear && !(s.free === 100 && (s.apart ?? 0) >= 0); i++) { await page.waitForTimeout(50); s = await see(); }
+    for (let i = 0; i < 40 && s.free !== 100; i++) { await page.waitForTimeout(50); s = await see(); }
     return s;
   };
   const opened = async () => { await press(page, slab(H - 1)); await shows(page, `Block ${fI(H - 1)} hardening`); return look(); };
@@ -322,16 +322,12 @@ section(null, ...[[1760, 900], [1440, 900], [390, 844], [360, 740], [320, 640]].
   w.chain = 'down';
   await again(page, '/api/xmr/tip');
   await at(page, 150);
-  await page.waitForSelector('.degraded-banner', { timeout: 8000 });
+  await page.waitForSelector('.n-late', { timeout: 8000 });
   free.push(await look());
   await page.tap('[data-mm-close]', { timeout: 2000 }).catch(() => {});
   const closed = await gone(page).then(() => true, () => false);
   free.push(await opened());
-  // it scrolls away with a phone's page, and gives its place back
-  await page.evaluate(() => scrollTo(0, 700));
-  let away = width < 700 ? null : 0;
-  for (let i = 0; i < 60 && away !== 0; i++) { await page.waitForTimeout(50); away = (await look()).top - free[0].top; }
-  same([free.map((f) => f.free), free.slice(1).every((f) => f.apart >= 0), closed, away], [[100, 100, 100], true, true, 0], `${width} × ${height}: the site's notice that a feed is down covers nothing of it, whether it comes first or second: all of the × can be pressed, and closes it${width < 700 ? '; with the notice scrolled away the sheet is as high as before' : ''}`);
+  same([free.map((f) => f.free), free.map((f) => f.top - free[0].top), closed], [[100, 100, 100], [0, 0, 0], true], `${width} × ${height}: when a feed falls silent the sheet stays where it is, and one that is opened after that stands there too: all of the × can be pressed, and closes it`);
   await ctx.close();
 }));
 section(null, async () => {

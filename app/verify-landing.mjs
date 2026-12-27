@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 /**
  * verify-landing.mjs — Home as a reader finds it once the boot is over: that it fits, that its live tail shows what the feeds bring, what
- * stands there when they are silent, what its doors say, and that the orb lies in its place.
+ * stands there when they are silent, what its doors say, that every name of the river stands where the mockup has it and leads to its stop,
+ * that the water moves, and that the orb lies in its place.
  *
  * What can be known of it without opening it is the subject of verify-home.mjs, the boot's that of verify-coldboot.mjs.
  *
  *   node verify-landing.mjs                 all of it
  *   node verify-landing.mjs tail,silent     only these parts
  */
-import { CPU_THROTTLE, launchChromium, makeReporter } from './verify-lib.mjs';
-import { answered, AT, FACTS, inParts, open, part, WIDTHS, world } from './verify-home-page.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BASE, CPU_THROTTLE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { answered, APP, AT, FACTS, inParts, open, part, WIDTHS, world } from './verify-home-page.mjs';
 import { IA, PAGES } from './src/nav/ia.ts';
 import { SIMULATORS } from './src/nav/simulators.ts';
+import { NAMES } from './src/landing/river.ts';
+import { EVENTS } from './src/v7/timeline/facts.ts';
 
 const R = makeReporter('verify-landing');
 const { browser } = await launchChromium();
@@ -67,6 +72,75 @@ const lines = (page, within) => page.evaluate((within) => {
   return { all: all.length, cut, out, on };
 }, within);
 
+/** The events that have a light on the river. */
+const SINCE = EVENTS.filter((e) => (e.hangs ?? e.day) >= '2014-04-18');
+/**
+ * What stands on the river, counted from its upper left corner: the lights that have a name, with its box and its stem, and all other words. Then which of
+ * the names meet another word, a stem that is not their own, or the edge.
+ */
+const onRiver = (page) => page.evaluate(() => {
+  const river = document.querySelector('.h-river'), from = river.getBoundingClientRect();
+  const seen = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const boxOf = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const all = [...range.getClientRects()].filter((r) => r.width > 1);
+    return { l: Math.min(...all.map((r) => r.left)) - from.left, r: Math.max(...all.map((r) => r.right)) - from.left, t: Math.min(...all.map((r) => r.top)) - from.top, b: Math.max(...all.map((r) => r.bottom)) - from.top };
+  };
+  const lights = [...river.querySelectorAll('li')], paths = [...river.querySelectorAll('.h-stems g')].find(seen);
+  const names = lights.filter((li) => seen(li.querySelector('.h-word'))).map((li) => {
+    const word = li.querySelector('.h-word'), at = li.getBoundingClientRect(), x = at.left - from.left, y = at.top - from.top, own = getComputedStyle(li, '::before');
+    const upright = own.borderLeftStyle === 'none', stem = !upright && li.dataset.light ? [[x, y + parseFloat(own.top)], [x, y + parseFloat(own.top) + parseFloat(own.height)]] : null;
+    return { words: word.querySelector('b').textContent, small: word.querySelector('b + span').innerText, to: li.querySelector('a').getAttribute('href'), x, y, stem, ...boxOf(word) };
+  });
+  const stems = names.filter((n) => n.stem).map((n) => ({ of: n.words, at: n.stem }));
+  for (const path of paths ? paths.children : []) {
+    const points = path.getAttribute('d').match(/-?[\d.]+/g).map(Number), left = path.ownerSVGElement.getBoundingClientRect().left - from.left;
+    const at = [[points[0], points[1]], [points[2], points[3]], [points[4], points[3]]].map(([x, y]) => [left + x, y]);
+    stems.push({ of: names.reduce((a, b) => (Math.abs((b.t + b.b) / 2 - at[2][1]) < Math.abs((a.t + a.b) / 2 - at[2][1]) ? b : a)).words, at });
+  }
+  const others = [...river.querySelectorAll('.h-side, .h-years span, .h-now em')].filter((el) => seen(el) && el.textContent.trim()).map((el) => ({ words: el.textContent, ...boxOf(el) }));
+  const all = [...names, ...others], bad = [];
+  for (const o of others) if (o.b - o.t > 24) bad.push(`${o.words} | more than one line`);
+  for (const [i, a] of all.entries()) {
+    if (a.l < 0 || a.r > from.width || a.t < 0 || a.b > from.height) bad.push(`${a.words} | the edge`);
+    for (const b of all.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0) bad.push(`${a.words} | ${b.words}`);
+    for (const { of, at } of stems) {
+      for (let k = 1; k < at.length; k++) for (let q = 0; q <= 60; q++) {
+        const [x, y] = [0, 1].map((d) => at[k - 1][d] + ((at[k][d] - at[k - 1][d]) * q) / 60);
+        if (x > a.l && x < a.r && y > a.t && y < a.b) { bad.push(`${a.words} | the stem of ${of}`); k = at.length; break; }
+      }
+    }
+  }
+  return { names, stems: stems.length, others: others.length, lights: lights.length, bad, high: from.height, wide: from.width };
+});
+/** The same names on the mockup that Aqua approved, on the same day. */
+const onMockup = async (width) => {
+  const c = await browser.newContext({ viewport: { width, height: 900 } });
+  await c.route('**/the-mockup', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: readFileSync(join(APP, '../docs/v7-mockups/home-timeline/home-timeline.html'), 'utf8') }));
+  const page = await c.newPage();
+  await page.clock.setFixedTime(AT * 1000);
+  await page.goto(`${BASE}/the-mockup`);
+  await page.waitForSelector('.river .name');
+  const names = await page.evaluate(() => {
+    const from = document.querySelector('.river').getBoundingClientRect();
+    return [...document.querySelectorAll('.river .name')].map((el) => { const r = el.getBoundingClientRect(); return { words: el.querySelector('b').textContent, left: el.style.textAlign !== 'right', x: (el.style.textAlign === 'right' ? r.right : r.left) - from.left, y: r.top - from.top }; });
+  });
+  await c.close();
+  return names;
+};
+/** A canvas as so many numbers. */
+const pixels = (page) => page.evaluate(() => {
+  const el = document.querySelector('.h-water'), { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height), out = [];
+  for (let i = 0; i < data.length; i += 4 * 7) out.push(Math.max(data[i], data[i + 1], data[i + 2]));
+  return out;
+});
+const share = (list, of) => list.filter(of).length / list.length;
+const nearRiver = async (page) => {
+  await page.locator('.h-river').scrollIntoViewIfNeeded();
+  await page.waitForSelector('.h-water[data-drawn]', { timeout: 45_000 });
+};
+
 await inParts(R, [
   part('fit', 'it fits on the screen, and is whole on a phone', async (ok) => {
     for (const [width, height] of WIDTHS) for (const feed of ['answers', 'is silent']) {
@@ -75,14 +149,9 @@ await inParts(R, [
       const at = `${width} by ${height}, the feed ${feed}`;
       if (feed === 'answers') await answered(page);
       else {
-        // the site says so too, in a banner that lies over the first pixels of the page
+        // the header says so too
         await page.waitForSelector('[data-hm-silent]');
-        await page.waitForSelector('.degraded-banner');
-        const { high, under } = await page.evaluate(() => {
-          const banner = document.querySelector('.degraded-banner').getBoundingClientRect();
-          return { high: banner.height, under: [...document.querySelectorAll('.hm :is(h1, h2)')].filter((el) => { const r = el.getBoundingClientRect(); return r.top < banner.bottom && r.bottom > banner.top; }).map((el) => el.textContent.trim()) };
-        });
-        ok(high > 20 && under.length === 0, `${at}: the site's banner, ${Math.round(high)} px high, hides no name of a panel`, under.join(' · '));
+        await page.waitForSelector('.n-late');
       }
       if (width > 760) {
         const box = await page.evaluate(() => {
@@ -97,6 +166,30 @@ await inParts(R, [
       ok(wide <= 0, `${at}: nothing scrolls to the side`, `${wide} px`);
       await page.context().close();
     }
+  }),
+
+  part('edge', 'nothing is cut off below the header', async (ok) => {
+    // Home has no row, so its page begins and is cut off right under the words, however far it has been scrolled
+    const page = await home(world());
+    await answered(page);
+    for (const [width, height] of [[390, 844], [1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const edge = await page.evaluate(async () => {
+        const main = document.querySelector('main.main'), line = document.querySelector('.n-top').getBoundingClientRect().bottom, box = main.scrollHeight > main.clientHeight + 5 && getComputedStyle(main).overflowY !== 'visible' ? main : document.scrollingElement;
+        const rest = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))), all = [];
+        box.scrollTop = 0;
+        await rest();
+        const from = main.getBoundingClientRect().top - line;
+        for (const y of [0, 330, 900]) {
+          box.scrollTop = y;
+          await rest();
+          all.push([box.scrollTop === y, ...[0.02, 0.3, 0.7, 0.98].map((x) => [1, 20, 43].every((d) => main.contains(document.elementFromPoint(innerWidth * x, line + d))))]);
+        }
+        return { from, seen: all.flat().every(Boolean), all };
+      });
+      ok(edge.from === 0 && edge.seen, `${width} by ${height}: the page begins right under the words of the header, and what scrolls is seen up to them`, JSON.stringify(edge));
+    }
+    await page.context().close();
   }),
 
   part('ring', 'the check of a ring goes round, and nothing below it moves', async (ok) => {
@@ -223,7 +316,7 @@ await inParts(R, [
     ok(stale && live.every((k) => /\d/.test(full[k]) && kept[k] === full[k]), 'when it falls silent again, the last ones stand, and the page says that they are old', JSON.stringify([full, kept]));
     await page.context().close();
 
-    // One feed alone. The site's banner does not come for that, so each place that still shows a figure of it has to say so itself.
+    // One feed alone. The header says nothing of that, so each place that still shows a figure of it has to say so itself.
     const some = world();
     const one = await home(some, { every: { fast: 400, chain: 400 } });
     await answered(one);
@@ -266,15 +359,16 @@ await inParts(R, [
     ok(await says(page, '[data-hm="done"]', String(count(w.facts, 'done'))), `another file of facts changes the counts (${count(w.facts, 'done')} decided)`);
     const now = await figures(page);
     ok(now.lean === '0' && now.open === String(count(w.facts, 'open')) && now.choices === String(w.facts.decisions.length), 'all of them', JSON.stringify(now));
-    const next = await text(page, '#learn .h-next');
-    ok(now.fork === '12 Jun 2027' && next.includes('12 Jun 2027') && !/no date set/i.test(await text(page, '.hm')), 'and a date that is set stands in place of “no date set”, in the door and in the line of the upgrades', `${now.fork} · ${next}`);
+    await page.locator('#learn').scrollIntoViewIfNeeded();
+    const next = await says(page, '#learn .h-ahead b + span', 'Next · 12 Jun 2027');
+    ok(now.fork === '12 Jun 2027' && next && !/no date set/i.test(await text(page, '.hm')), 'and a date that is set stands in place of “no date set”, in the door and on the river', `${now.fork} · ${await text(page, '#learn .h-ahead')}`);
     await page.waitForSelector('#newest');
     ok(['upgrade', 'codebase', 'x'].every((a) => three().filter((b) => b === a).length >= 1) && three().filter((a) => a === 'codebase').length === 1 && three().filter((a) => a === 'x').length === 1, 'the feeds are asked once, when the doors come near', three().join(', '));
 
     /** The navigation's own places, by address. */
     const places = new Map([...IA.map((s) => [s.path, s.label]), ...PAGES.map((i) => [i.p, i.l])]);
     const links = await page.evaluate(() => [...document.querySelectorAll('.hm a[href^="/"]')].map((a) => ({ to: a.getAttribute('href'), text: a.innerText.replace(/\s+/g, ' ') })));
-    const lost = links.filter((l) => !places.has(l.to));
+    const lost = links.filter((l) => !places.has(l.to.replace(/\?e=.*$/, '')));
     ok(links.length >= 15 && lost.length === 0, `each of the ${links.length} links within the site leads to a place of the navigation`, lost.map((l) => l.to).join(', '));
     const within = await page.evaluate(() => [...document.querySelectorAll('.hm a[href^="#"]')].map((a) => [a.getAttribute('href'), !!document.querySelector('.hm').querySelector(a.getAttribute('href'))]));
     ok(within.length > 1 && within.every(([, there]) => there), `each of the ${within.length} links within the page leads to something on it (${within.map(([to]) => to).join(', ')})`);
@@ -291,6 +385,144 @@ await inParts(R, [
     ok(learn.includes(`Monero, in ${words[chapters]} chapters`) && learn.includes(`${models} simulators`), `the chapters and the simulators are counted there: ${words[chapters]} and ${models}`, learn.slice(0, 400));
     ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
     await page.context().close();
+  }),
+
+  part('river', 'every name of the river stands where the mockup has it, and leads to its stop', async (ok) => {
+    const COUNT = { 320: 12, 390: 12, 768: 12, 1200: 18, 1280: 18, 1440: 21, 1920: 21 };
+    const page = await home(world());
+    await answered(page);
+    for (const width of Object.keys(COUNT).map(Number)) {
+      await page.setViewportSize({ width, height: 900 });
+      const { names, stems, others, bad } = await onRiver(page), told = names.filter((n) => !/e=(next|jamtis)$/.test(n.to));
+      ok(told.length === COUNT[width] && names.length === told.length + 2 && stems === told.length && others >= (width < 1200 ? 1 : 13) && bad.length === 0,
+        `at ${width} px it has ${COUNT[width]} names and the two of what comes next, and none meets another word, a stem or the edge`, `${told.length} names, ${stems} stems, ${others} other words · ${bad.slice(0, 6).join(' · ')}`);
+      if (![390, 1280, 1440].includes(width)) continue;
+      const wanted = await onMockup(width), off = wanted.filter((m) => { const n = names.find((n) => n.words === m.words); return !n || Math.abs((m.left ? n.l : n.r) - m.x) > 2 || Math.abs(n.t - m.y) > 4; });
+      ok(wanted.length === names.length && off.length === 0, `and each stands where the mockup has it`, `${wanted.length} there · ${off.slice(0, 4).map((m) => `${m.words} at ${Math.round(m.x)}, ${Math.round(m.y)} there and ${JSON.stringify(names.find((n) => n.words === m.words))}`).join(' · ')}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const found = await page.evaluate(() => [...document.querySelectorAll('.h-river li[data-light]')].map((li) => [li.querySelector('a').getAttribute('href'), getComputedStyle(li).color]));
+    const HUES = { bitcoin: 'rgb(255, 154, 74)', monero: 'rgb(220, 203, 255)', rules: 'rgb(255, 107, 127)', both: 'rgb(127, 232, 208)' };
+    ok(JSON.stringify(found.toSorted()) === JSON.stringify(SINCE.map((e) => [`/learn/timeline?e=${e.day}`, HUES[e.kind]]).toSorted()), `each of the ${SINCE.length} events since the first block has a light of its hue, which leads to its day on the Timeline page`, JSON.stringify(found).slice(0, 400));
+    const quiet = SINCE.findLast((e) => !(e.day in NAMES)), asked = [];
+    page.on('request', (r) => /river-told/.test(r.url()) && asked.push(r.url()));
+    const early = await page.evaluate((told) => document.documentElement.outerHTML.includes(told), quiet.text);
+    await page.locator('.h-river').scrollIntoViewIfNeeded();
+    await page.locator(`.h-river li:has(a[href$="${quiet.day}"]) i`).hover();
+    const says = await page.locator('.h-told').innerText({ timeout: 15_000 }).catch(() => 'nothing');
+    ok(!early && asked.length === 1 && says.includes(quiet.title) && says.includes(quiet.text) && says.includes(quiet.day.slice(0, 4)), `a light without a name tells its day, its title and its sentence when somebody points at it, and only then are they loaded (“${quiet.title}”)`, `${early} · ${asked.length} · ${says}`);
+    await page.keyboard.press('Escape');
+    ok((await page.locator('.h-told').count()) === 0, 'and Escape closes it');
+    await page.mouse.move(2, 2); // a card that opens under the pointer would be told of it
+    const cut = [];
+    for (const width of [390, 768, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      cut.push(...await page.evaluate(async (width) => {
+        const out = [], river = document.querySelector('.h-river').getBoundingClientRect(), lights = [...document.querySelectorAll('[data-light] > a')];
+        for (const a of lights) {
+          a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+          const own = () => document.querySelector('.h-told')?.style.getPropertyValue('--x') === a.parentElement.style.getPropertyValue('--x') && document.querySelector('.h-told').style.getPropertyValue('--s') === a.parentElement.style.getPropertyValue('--s');
+          for (let i = 0; i < 120 && !own(); i++) await new Promise(requestAnimationFrame);
+          const card = own() && document.querySelector('.h-told p')?.getBoundingClientRect(), name = `${width} px: ${a.textContent}`;
+          if (!card) out.push(`${name} has none`);
+          else if (card.top < river.top || card.bottom > river.bottom || card.left < river.left || card.right > river.right) out.push(`${name}, ${Math.round(card.top - river.top)} to ${Math.round(card.bottom - river.top)} of ${Math.round(river.height)}`);
+        }
+        return lights.length > 20 ? out : ['no lights'];
+      }, width));
+    }
+    ok(cut.length === 0, 'at 390, 768, 1200 and 1440 px the card of every light lies whole in the river', cut.join(' · '));
+    ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
+    await page.context().close();
+  }),
+
+  part('takeover', 'whoever walks through the names by the keyboard stays where they are when the script of the river comes', async (ok) => {
+    for (const width of [1280, 390]) {
+      let go; const held = new Promise((r) => { go = r; }), page = await home(world(), { width });
+      await page.route('**/assets/RiverStrip-*.js', (r) => held.then(() => r.continue()));
+      const at = () => page.evaluate(() => [document.activeElement.getAttribute('href'), Object.keys(document.querySelector('.h-river li')).some((k) => k.startsWith('__reactFiber'))].join());
+      await page.locator('.h-river a[href$="2014-09-04"]').focus();
+      const before = await at();
+      go();
+      await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 15_000 }).catch(() => {});
+      const after = await at();
+      await page.keyboard.press('Shift+Tab');
+      const next = await at();
+      ok(before === '/learn/timeline?e=2014-09-04,false' && after === '/learn/timeline?e=2014-09-04,true' && next === `/learn/timeline?e=${SINCE[SINCE.findIndex((e) => e.day === '2014-09-04') - 1].day},true`, `at ${width} px the focus is on the same name before and after, and goes on from there`, [before, after, next].join(' · '));
+      ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
+      await page.context().close();
+    }
+  }),
+
+  part('next', 'what comes next follows the facts', async (ok) => {
+    const later = new Date(Date.parse(FACTS.checkedAt) + 864e5).toISOString(), stops = EVENTS.length + 2;
+    const jamtis = (when, tone) => FACTS.protocols.map((p) => (p.id === 'jamtis' ? { ...p, when, tone } : p));
+    const read = (page) => page.evaluate(() => ({ ahead: [...document.querySelectorAll('.h-ahead')].map((li) => `${li.querySelector('b').textContent}: ${li.querySelector('b + span').textContent}`), ring: [...document.querySelectorAll('.h-after')].map((li) => `${getComputedStyle(li.querySelector('i')).borderTopStyle} ${getComputedStyle(li, '::after').borderLeftStyle}`).join(), all: document.querySelector('.h-foot').innerText + document.querySelector('.h-cards').innerText }));
+    for (const [name, facts, ahead, ring, count] of [
+      ['as the repo has them', {}, ['FCMP++: Next · No date set', 'Jamtis: leaning that way'], 'dashed dashed', stops + 1],
+      ['Jamtis is on its way', { protocols: jamtis('no date set · in the next fork', 'done') }, ['FCMP++: Next · No date set', 'Jamtis: on its way'], 'solid solid', stops + 1],
+      ['Jamtis is off the fork', { protocols: jamtis('no date set', 'open') }, ['FCMP++: Next · No date set'], '', stops],
+      ['the fork has a date', { fork: { ...FACTS.fork, set: true, date: '2027-06-12', label: '12 Jun 2027' } }, ['FCMP++: Next · 12 Jun 2027', 'Jamtis: leaning that way'], 'dashed dashed', stops + 1],
+    ]) {
+      const page = await home(world({ facts: { ...FACTS, ...facts, ...(name.startsWith('as') ? {} : { checkedAt: later }) } }));
+      await page.locator('#learn').scrollIntoViewIfNeeded();
+      await page.waitForFunction((all) => [...document.querySelectorAll('.h-ahead')].map((li) => `${li.querySelector('b').textContent}: ${li.querySelector('b + span').textContent}`).join() === all, ahead.join(), { timeout: 15_000 }).catch(() => {});
+      const now = await read(page), { bad } = await onRiver(page);
+      ok(JSON.stringify(now.ahead) === JSON.stringify(ahead) && now.ring === ring && now.all.includes(`Walk the whole river: ${count} stops`) && now.all.includes(`${count} stops on one river`) && bad.length === 0,
+        `${name}: ${ahead.join(', ')}, and ${count} stops`, JSON.stringify([now, bad]));
+      await page.context().close();
+    }
+  }),
+
+  part('water', 'the water moves while somebody sees it, and is one still picture where nothing may move', async (ok) => {
+    /** Which canvases have a WebGL context. */
+    const count = { fn: () => { const has = new Set(); window.__WEBGL__ = has; const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { const c = get.call(this, kind, ...rest); if (c && /webgl/.test(kind)) has.add(this); return c; }; } };
+    const page = await home(world(), { init: count });
+    const drawn = () => page.evaluate(() => window.__XMR_STAGE__?.doors.river ?? 0);
+    const before = await drawn();
+    await nearRiver(page);
+    const [one, from, at] = [await pixels(page), await drawn(), await page.evaluate(() => performance.now())];
+    await page.waitForFunction(([from, at]) => window.__XMR_STAGE__.doors.river > from + 1 && performance.now() > at + 1000, [from, at], { timeout: 30_000 });
+    const two = await pixels(page), other = share(two, (v, i) => Math.abs(v - one[i]) > 12);
+    ok(before === 0 && share(one, (v) => v > 60) > 0.05 && other > 0.02, `two pictures a second apart are not the same (${(other * 100).toFixed(0)} % of it changed), and before the reader came near there was none`, `${before} · ${share(one, (v) => v > 60)}`);
+    await page.evaluate(() => { document.querySelector('main').scrollTop = 0; });
+    const rest = await page.evaluate(async () => {
+      const s = window.__XMR_STAGE__, next = async (n) => { const from = s.frames; while (s.frames < from + n) await new Promise((r) => requestAnimationFrame(r)); };
+      await next(3);
+      const from = s.doors.river;
+      await next(6);
+      return s.doors.river - from;
+    });
+    ok(rest === 0, 'out of view it rests', `${rest} more`);
+    ok((await page.evaluate(() => window.__WEBGL__.size)) === 1, 'the whole page has one WebGL context');
+    ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
+    await page.context().close();
+
+    for (const [name, over] of [['with reduced motion', { init: null, context: { reducedMotion: 'reduce' } }], ['without WebGL 2', {}], ['without WebGL 2, on a phone', { width: 390, height: 844 }]]) {
+      const page = await home(world(), over);
+      await nearRiver(page);
+      const fades = await page.evaluate(() => getComputedStyle(document.querySelector('.h-water')).transitionDuration);
+      // it may be drawn once more when its place is measured, and then stays
+      const same = await page.evaluate(async () => {
+        const el = document.querySelector('.h-water'), read = () => el.toDataURL(), pause = () => new Promise((r) => requestIdleCallback(() => setTimeout(r, 300)));
+        for (let last = '', k = 0; k < 20; k++) { const now = read(); if (now === last) return true; last = now; await pause(); }
+        return false;
+      });
+      const first = await pixels(page), at = await page.evaluate(() => performance.now());
+      await page.waitForFunction((at) => performance.now() > at + 1000, at);
+      const second = await pixels(page);
+      ok(same && (!over.context || fades === '0s') && share(first, (v) => v > 60) > 0.03 && first.every((v, i) => v === second[i]), `${name} it is there, and is the same a second later (${(share(first, (v) => v > 60) * 100).toFixed(0)} % of it is lit)`, `${same} · ${share(first, (v) => v > 60)} · fades in ${fades}`);
+      await page.context().close();
+    }
+  }),
+
+  part('bare', 'without a script the river stands there', async (ok) => {
+    for (const [width, count] of [[390, 12], [1440, 21]]) {
+      const page = await open(browser, world(), { width, context: { javaScriptEnabled: false }, clock: false });
+      const { names, bad, lights } = await onRiver(page), paint = await page.evaluate(() => { const el = [...document.querySelectorAll('.h-band svg')].find((s) => s.checkVisibility()); const r = el.getBoundingClientRect(); return { bands: el.querySelectorAll('path').length, long: Math.max(r.width, r.height), foot: document.querySelector('.h-foot').innerText }; });
+      ok(names.length === count + 2 && lights === SINCE.length + 2 && names.every((n) => /^\/learn\/timeline\?e=./.test(n.to) && /\w/.test(n.small)) && bad.length === 0 && paint.bands === 2 && paint.long > 700 && /^Press a light/.test(paint.foot),
+        `at ${width} px its ${count} names, their dates and links, both ends and a band of light stand in their places`, JSON.stringify([names.length, lights, bad.slice(0, 4), paint]));
+      await page.context().close();
+    }
   }),
 
   part('posts', 'posts from X show only when there are any', async (ok) => {

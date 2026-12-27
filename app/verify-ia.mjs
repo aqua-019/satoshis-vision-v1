@@ -469,6 +469,7 @@ if (ia && R.ok(routes.length > 0 && tabPaths.length === 12 && protocolIds.length
     '/learn/sim': 'simulators', '/learn/sim?p=decoy': 'simulators', '/learn/sim?p=fcmp': 'simulators', '/learn/sim?p=nothing': 'simulators',
     '/future/protocol?p=nothing': 'protocols', '/future?p=fcmp': 'updates',
     '/': '-', '/nothing': '-', '/about': '-', '/live': '-', '/learn/sim/x': '-', '/live/mempool/tx': '-', '/operate/node/x': '-', '/futures': '-',
+    '/monero/nope': '-', '/learn/nope': '-',
   };
   const off = Object.entries(ELSE).filter(([url, id]) => at(url) !== id).map(([url, id]) => `${url}: ${at(url)}, not ${id}`);
   R.ok(off.length === 0, `a simulator, a payment, an older address and one that nobody serves: ${Object.keys(ELSE).length} of them (${said(off)})`);

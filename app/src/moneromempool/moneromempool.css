@@ -2233,21 +2233,19 @@
 /* ── the inspector ─────────────────────────────────────────────────────────
    Over the page's right edge, as high as the page shows, and longer when the row of the site's header
    rolls up: `Inspector.tsx` says where in the window the page begins and how far above its end the page
-   ends (--y0, --y1), how far the site's notice about a feed that is down reaches into it (--y2), and
-   where in the window that notice ends (--y3). From 1700px a column; under 700px a sheet above the
-   phone's bar, and under the header and the notice. */
+   ends (--y0, --y1). From 1700px a column; under 700px a sheet above the phone's bar, and under the
+   header. */
 .mm .mm-insp {
   position: sticky;
   z-index: 10;
-  top: var(--y2, 0px);
+  top: 0;
   grid-area: 1 / 1;
   align-self: start;
   justify-self: end;
   display: flex;
   flex-direction: column;
   width: 460px;
-  height: calc(100dvh - max(var(--y0, 0px) + var(--y2, 0px), var(--head)) - var(--roll, 0px) - max(var(--y1, 0px), var(--bar)));
-  margin-top: var(--y2, 0px);
+  height: calc(100dvh - max(var(--y0, 0px), var(--head)) - var(--roll, 0px) - max(var(--y1, 0px), var(--bar)));
   transition: translate var(--d-2) var(--n-ease);
   border-radius: 10px 0 0 10px;
   background: var(--sf);
@@ -3060,7 +3058,7 @@
 }
 @media (max-width: 768px) {
   .mm .mm-insp {
-    top: max(var(--head), var(--y3, 0px));
+    top: var(--head);
   }
 }
 @media (max-width: 699.98px) {
@@ -3070,7 +3068,7 @@
     place-self: auto;
     width: auto;
     height: auto;
-    max-height: min(76dvh, calc(100dvh - var(--bar) - max(var(--head), var(--y3, 0px))));
+    max-height: min(76dvh, calc(100dvh - var(--bar) - var(--head)));
     margin: 0;
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -1px 0 var(--ln2), 0 -16px 40px rgba(0, 0, 0, 0.65);

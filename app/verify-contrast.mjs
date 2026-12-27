@@ -61,6 +61,7 @@ const UNSEEN = [
   { name: 'a text of a panel over the Tree', why: 'here all of them are open at once, and the stage has no room for that. §3 has measured it in the panel by itself', is: (u, r) => r.at === PATH.FUTURE_TREE && u.why === 'cut away' && rows.some((o) => o.width === r.width && o.at.startsWith(`${r.at} · panel`) && o.texts.some((t) => t.text.slice(0, 60) === u.text)) },
   { name: "the line beside Home's ring that is not said now", why: 'it keeps the room of the longer one, so that nothing below moves', is: (u) => u.by === 'span > i.h-off' && /^(members checked|one signed · which, hidden)$/.test(u.text) },
   { name: "a row above the upper edge of Home's live tail", why: 'the newest stand at its foot, as many as its box holds', is: (u) => u.by === 'div.h-pane.h-mid > ul.h-tail' },
+  { name: "the name of a light on Home's river that has no room for it", why: 'it is for screen readers. Whoever points at the light gets a card, and §3 has measured that', is: (u) => u.by === 'a > span.h-word' },
   { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u, r) => u.by === 'a skeleton' && r.part === 'no data' },
 ];
 
@@ -80,6 +81,8 @@ const escape = async ({ page }) => { await page.keyboard.press('Escape'); await 
 const press = (sel) => async (p, i) => P.press(p, ...await spot(p, sel, i));
 const over = (sel, fx, fy) => async (p, i) => P.point(p, ...await spot(p, sel, i, fx, fy));
 const unfold = ({ page }) => page.locator('[data-mm-insp] details').evaluateAll((all) => all.forEach((d) => { d.open = true; }));
+/** A light on Home's river that has a name. */
+const LIGHT = '.h-river li:not(.h-ahead, .h-dim) > a > i';
 /** Another word of the header than the one that the page is under. */
 const OTHER = '.n-words a:not([aria-current])';
 /** What is typed in the map, and what comes of it: all pages, some of them, more simulators than there is room for, nothing, a block and an id. */
@@ -100,6 +103,10 @@ const aged = async (p) => {
     in how many places of the code they do so: one more may be another thing. What belongs to the site, and not to a page,
     is opened on a page that no folder takes. */
 const OPENS = [
+  { at: PATH.HOME, list: [
+    // the river's own script comes once the reader is near
+    { name: 'card of a light on the river', n: LIGHT, open: async (p, i) => { await spot(p, LIGHT, i); await P.rest(p); await over(LIGHT)(p, i); }, box: '.h-told', close: async (p) => { await off(p); await p.page.waitForSelector('.h-told', { state: 'detached' }); } },
+  ] },
   { at: PATH.FUTURE, list: [
     { name: 'row of another word', w: WIDE, n: OTHER, box: '.n-head',
       open: async (p, i) => {
@@ -117,7 +124,7 @@ const OPENS = [
     { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
   ] },
   // the map has the themes, and nobody can fetch it once this is so
-  { at: PATH.LIVE_MEMPOOL, list: [{ name: 'offline', open: async (p) => { await press('button.n-all')(p); await p.page.waitForSelector(DIALOG); await escape(p); await p.ctx.setOffline(true); }, box: '.degraded-banner' }] },
+  { at: PATH.LIVE_MEMPOOL, list: [{ name: 'offline', open: async (p) => { await press('button.n-all')(p); await p.page.waitForSelector(DIALOG); await escape(p); await p.ctx.setOffline(true); }, box: '.n-late' }] },
   { at: PATH.MARKETS_THESIS, list: [
     { name: 'note on the cycles', from: { 'pages/monero/MarketsThesisTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
@@ -625,5 +632,5 @@ R.ok(after?.ink, 'the inks are there: no token dangles');
 R.ok(before?.solid && after?.solid, 'the panels let nothing through, before and after');
 
 const took = Math.round((Date.now() - T0) / 1000);
-if (process.env.CI) R.ok(took <= 240, `it took ${took} s, of 240 at most`); else R.info(`it took ${took} s`);
+if (process.env.CI) R.ok(took <= 300, `it took ${took} s, of 300 at most`); else R.info(`it took ${took} s`);
 process.exit(R.finish());

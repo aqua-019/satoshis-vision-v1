@@ -124,11 +124,11 @@ void main(){ vec2 uv=gl_FragCoord.xy/u_size; vec3 c=texture(u_tex,uv).rgb*.227;
   c+=(texture(u_tex,uv+u_dir*1.385).rgb+texture(u_tex,uv-u_dir*1.385).rgb)*.316;
   c+=(texture(u_tex,uv+u_dir*3.231).rgb+texture(u_tex,uv-u_dir*3.231).rgb)*.070; o=vec4(c,1.); }`;
 export const TONE = `#version 300 es
-precision highp float; uniform sampler2D u_s,u_b1,u_b2; uniform vec2 u_res,u_c; uniform float u_rad,u_glow,u_exp; out vec4 o;
+precision highp float; uniform sampler2D u_s,u_b1,u_b2; uniform vec2 u_res,u_c; uniform float u_rad,u_glow,u_edge,u_haze,u_hot,u_exp; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ vec2 f=gl_FragCoord.xy, uv=f/u_res; vec3 s=texture(u_s,uv).rgb, b=texture(u_b1,uv).rgb*.6+texture(u_b2,uv).rgb*.95;
-  vec3 x=(s+b)*u_exp; float L=max(x.r,max(x.g,x.b)); vec3 c=L>1e-5?x*((1.-exp(-L))/L):vec3(0.); c=mix(c,vec3(1.),smoothstep(2.4,9.,L)*.6);
-  vec3 bg=vec3(.043,.039,.035); vec2 d=(f-u_c)/max(u_rad,1.); bg+=vec3(.050,.019,.004)*exp(-dot(d,d)*.9)*u_glow; vec2 v=uv-.5; bg*=1.-dot(v,v)*.45;
+  vec3 x=(s+b*u_haze)*u_exp; float L=max(x.r,max(x.g,x.b)); vec3 c=L>1e-5?x*((1.-exp(-L))/L):vec3(0.); c=mix(c,vec3(1.),smoothstep(u_hot,u_hot*3.75,L)*(u_hot<2.?.9:.6));
+  vec3 bg=vec3(.043,.039,.035); vec2 d=(f-u_c)/max(u_rad,1.); bg+=vec3(.050,.019,.004)*exp(-dot(d,d)*.9)*u_glow; vec2 v=uv-.5; bg*=1.-dot(v,v)*u_edge;
   c=bg+c*(1.-bg*.5); c+=(h(f)-.5)/255.; o=vec4(c,1.); }`;
 
 const HEAD = `#version 300 es
@@ -207,3 +207,22 @@ void main(){
   else { p=lp+vec3(sin(tt*.21+seed*40.),cos(tt*.17+seed*31.),sin(tt*.19+seed*17.))*.07; c=EMB*.06*(.3+seed); }
   if(u_mir>.5){ if((status>3.5&&status<4.5)||status>6.5)vis=0.; c*=.22*exp(-max(p.y,0.)*1.5); p.y=-p.y-.015; }
 ${TAIL("5.2", ".09")}`;
+
+/**
+ * The river under "Learn": every grain drifts along its current for a while and begins anew, and the ripples drift with them. In the trough of a
+ * ripple there are fewer grains. The bloom does some of the glow here, so the soft light under the water is less than without.
+ */
+export const RIVER = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 a_p; layout(location=1) in vec4 a_m; layout(location=2) in vec3 a_c;
+uniform vec4 u_way; uniform vec2 u_box; uniform float u_time,u_mo,u_pr,u_k,u_life,u_pace,u_rip;
+out vec3 v_col; out float v_soft;
+void main(){
+  float on=step(1.,a_m.x), q=fract(u_time/u_life+a_m.z), run=(q-.5)*u_life*u_pace*on*u_mo;
+  vec2 g=a_p.xy+a_p.zw*run; float s=u_way.x+u_way.y*g.x, e=u_way.z+g.y;
+  vec2 p=mix(vec2(s,e),vec2(e,s),u_way.w);
+  float wave=u_rip*(a_m.x+run-u_time*u_pace), o=mix(step(a_m.w,12.)*.6+.4,smoothstep(-.1,.1,.64+.23*sin(wave+4.5*a_m.y+2.*sin(.149*wave))+.13*sin(.43*wave-3.*a_m.y+1.3)-fract(a_m.z*97.)),on);
+  o*=mix(1.,smoothstep(0.,.18,q)*(1.-smoothstep(.82,1.,q))*1.22,on*u_mo)*(1.+2.1*on);
+  float px=a_m.w*u_pr; gl_PointSize=max(px,1.); v_soft=clamp((a_m.w-6.)/8.,.45,1.);
+  v_col=a_c*mix(vec3(1.),a_c.b>a_c.r?vec3(.8,.72,1.):vec3(.95,.86,.42),on)*o*u_k*min(1.,px*px); gl_Position=vec4(p/u_box*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
+}`;

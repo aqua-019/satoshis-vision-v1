@@ -86,7 +86,7 @@
   position: sticky;
   top: calc(-1 * var(--in-y));
   z-index: 10;
-  translate: 0 calc(var(--roll, 0px) + var(--note, 0px));
+  translate: 0 var(--roll, 0px);
   transition: translate var(--d-2) var(--n-ease);
   background: color-mix(in oklab, var(--bg) 92%, transparent);
   box-shadow: 0 1px 0 var(--line);
@@ -99,13 +99,6 @@
    Then the page would move with each step of the Tab key through the strip. */
 .upd .u-strip * {
   scroll-margin-block: calc(-1 * var(--row)) var(--row);
-}
-/* When the site has no data, it says so in a bar of its own that lies where the strip is. The strip then stands under it, but not at
- * the very top, where it would cover the headline, unless the keyboard is in it. On a phone that bar goes away with the page. */
-@media (min-width: 769px) {
-  .upd:is(.degraded-banner ~ * *) .u-strip:is([data-away], :has(:focus-visible)) {
-    --note: var(--degraded-h, 44px);
-  }
 }
 .upd .u-strip .u-wrap {
   display: flex;
@@ -1619,13 +1612,10 @@
   .upd .u-side > .u-wire {
     visibility: visible;
   }
-  .upd:is(.degraded-banner ~ * *) .u-wire {
-    --note: var(--degraded-h, 44px);
-  }
   .upd .u-page .u-wire {
     position: sticky;
-    top: calc(66px - var(--in-y) + var(--note, 0px));
-    height: max(420px, 100dvh - var(--head) - 82px - var(--note, 0px));
+    top: calc(66px - var(--in-y));
+    height: max(420px, 100dvh - var(--head) - 82px);
     margin-top: 34px;
   }
 }

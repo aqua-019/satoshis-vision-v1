@@ -259,12 +259,6 @@ function place(el: HTMLElement | null) {
   const put = (name: string, px: number) => el.style.setProperty(name, `${Math.max(0, Math.round(px))}px`);
   put("--y0", top);
   put("--y1", window.innerHeight - page.getBoundingClientRect().bottom);
-  // The site's notice about a feed that is down lies over the first lines of the page, and over a sheet that is as high. Where it
-  // ends while the header's row is there: the stylesheet moves both with the row.
-  const bar = document.querySelector<HTMLElement>(".degraded-banner");
-  const notice = bar ? bar.parentElement!.getBoundingClientRect().top + bar.offsetTop + bar.offsetHeight : 0;
-  put("--y2", notice - top);
-  put("--y3", notice);
 }
 
 /** With fewer px of it to be seen than the smallest control has, a reader does not see where the focus is. */

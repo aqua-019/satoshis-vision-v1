@@ -13,6 +13,7 @@ export interface Canvases {
   mempool: HTMLCanvasElement | null;
   updates: HTMLCanvasElement | null;
   tree: HTMLCanvasElement | null;
+  river: HTMLCanvasElement | null;
 }
 
 const Swatch = ({ of }: { of?: string }) => <i className={of ? "h-sw" : "h-sw h-open"} style={of ? { background: of } : undefined} />;

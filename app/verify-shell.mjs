@@ -302,8 +302,8 @@ for (const vp of VIEWPORTS) {
         folder: [...document.querySelectorAll('[data-v7-page]')].map((e) => e.dataset.v7Page).join(),
         behind: document.querySelectorAll('.art-canvas, #bg-plates, #bg-fx, #bg-grain').length,
         wide: Math.abs((main?.getBoundingClientRect().width ?? 0) - (shell?.getBoundingClientRect().width ?? -9)) <= 1,
-        // its picture goes from the words of the header down to the foot of the window, and the row lies over it. While the notice that the feeds are silent is up, it stands lower by as much as that is high
-        fills: (() => { const live = document.querySelector('.v7 .live'), p = live?.getBoundingClientRect(), by = parseFloat(live && getComputedStyle(live.closest('.stage')).translate.split(' ')[1]) || 0; return !p || ((!by || by === Math.round(document.querySelector('.degraded-banner')?.offsetHeight)) && [p.top - document.querySelector('.n-top').getBoundingClientRect().bottom, p.bottom - innerHeight].every((d) => Math.abs(d - by) <= 1)); })(),
+        // its picture goes from the words of the header down to the foot of the window, and the row lies over it
+        fills: (() => { const live = document.querySelector('.v7 .live'), p = live?.getBoundingClientRect(); return !p || [p.top - document.querySelector('.n-top').getBoundingClientRect().bottom, p.bottom - innerHeight].every((d) => Math.abs(d) <= 1); })(),
       };
     });
 

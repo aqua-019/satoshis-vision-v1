@@ -1,10 +1,10 @@
 /**
- * landing/boot/engine.ts — draws Home: the boot, the orb of the first screen and the pictures in the three doors, all on one canvas with one
- * WebGL 2 context. It is a script of its own and comes after the page. Phases, camera, light and geometry are the mockup's
+ * landing/boot/engine.ts — draws Home: the boot, the orb of the first screen, the pictures in the three doors and the river, all on one canvas
+ * with one WebGL 2 context. It is a script of its own and comes after the page. Phases, camera, light and geometry are the mockup's
  * (docs/v7-mockups/boot-home.html).
  *
  * A door is drawn into the lower left of the canvas and copied from there into the door's own canvas before the first screen is drawn over
- * it, all in one frame, so nobody sees it there.
+ * it, all in one frame, so nobody sees it there. The river is drawn as a fourth door.
  */
 import { mulberry32 } from "@/design/prng";
 import { byTier, getDeviceTier } from "@/design/deviceTier";
@@ -12,11 +12,13 @@ import { governorScale, resetFrameBudgetBaseline, sampleFrameBudget } from "@/de
 import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import type { DoorFacts } from "../door-facts";
 import { full as digits, type Waiting } from "../figures";
+import { formOf, dayOf } from "../river";
 import { archOf, archView, DOOR_POINT, grown, mempoolGrains, mempoolRoom, mempoolView, treeOf, treePlay, treeView, type Piece } from "./doors";
 import { camera, clamp, ease, K, lerp, SECONDS, wound } from "./flight";
 import { contextOn, type Chain, type Points, type Program } from "./gl";
 import { beltOf, ORB_POINT, orbOf, type Cloud, type Nodes, type Vector } from "./orb";
-import { ARCH, MEMPOOL, ORB, STORM, TREE } from "./shaders";
+import { boxOf, GRAIN, lies, LIFE, PACE, RIPPLE as WAVES, riverOf } from "./river";
+import { ARCH, MEMPOOL, ORB, RIVER, STORM, TREE } from "./shaders";
 import { slices } from "./slices";
 
 export interface Live {
@@ -31,7 +33,7 @@ export interface Live {
   readonly door: DoorFacts;
 }
 
-export type DoorName = "mempool" | "updates" | "tree";
+export type DoorName = "mempool" | "updates" | "tree" | "river";
 /** What of the page is read or written here. */
 export interface Stage {
   readonly canvas: HTMLCanvasElement;
@@ -337,7 +339,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
   }
 
   /* ---------- the doors ---------- */
-  for (const name of ["mempool", "updates", "tree"] as const) {
+  for (const name of ["mempool", "updates", "tree", "river"] as const) {
     const own = stage.doors[name];
     const x = own?.getContext("2d", { alpha: false });
     if (own && x)
@@ -378,6 +380,8 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     }
   }
 
+  /** Whether the grains that the river has now are those of the one that runs down the page. */
+  const water = { down: false };
   function drawDoor(d: Door, dt: number): void {
     const { w: wide, h: high } = d;
     if (!wide || !d.program || !d.parts.length) return;
@@ -428,7 +432,19 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
         { x: 0.5 * w, y: 0.42 * h, radius: 0.8 * h, much: 1 + 0.3 * hover },
       );
       sayGrown(d, play);
-    } else
+    } else if (d.name === "river")
+      card.picture(
+        d.chain,
+        w,
+        h,
+        () => {
+          card.use(program);
+          card.set(program, { u_way: [...boxOf(wide, water.down), +water.down], u_box: [wide, high], u_time: t, u_mo: mo, u_pr: sharp, u_k: card.light * 1.6, u_life: LIFE, u_pace: PACE, u_rip: WAVES });
+          all();
+        },
+        { x: 0, y: 0, radius: 1, much: 0, edge: 0, haze: 0.5, hot: 1.9 },
+      );
+    else
       card.picture(
         d.chain,
         w,
@@ -442,6 +458,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
       );
     if (d.canvas.width !== w || d.canvas.height !== h) [d.canvas.width, d.canvas.height] = [w, h];
     d.x.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+    if (d.stale) d.canvas.dataset.drawn = "";
     d.stale = false;
     report.doors[d.name] = (report.doors[d.name] ?? 0) + 1;
   }
@@ -549,6 +566,17 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
         const d = theDoor("tree") as Door;
         await opened(d, TREE);
         refill(d, 0, await put(DOOR_POINT, await work.run(treeOf())));
+      },
+    },
+    {
+      name: "river",
+      key: () => (near("river") ? `${lies()}|${dayOf(Date.now())}` : null),
+      make: async () => {
+        const [d, down] = [theDoor("river") as Door, !lies()];
+        await opened(d, RIVER);
+        const points = await put(GRAIN, await work.run(riverOf(formOf(dayOf(Date.now()), down))));
+        water.down = down;
+        refill(d, 0, points);
       },
     },
   ];
@@ -832,7 +860,7 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
   const cut = new AbortController();
   const { signal } = cut;
   window.addEventListener("scroll", onScroll, { capture: true, passive: true, signal });
-  window.addEventListener("resize", shifted, { signal });
+  window.addEventListener("resize", () => (shifted(), void tend()), { signal });
   canvas.addEventListener("webglcontextlost", () => lost("the context was taken away"), { signal });
   const sizes = new ResizeObserver(shifted);
   sizes.observe(slot);
