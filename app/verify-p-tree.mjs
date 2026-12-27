@@ -170,6 +170,8 @@ function told(record) {
 const NOW = told(SITE), LATER = longer(SITE);
 /** A day as it is shown when one goes to it. */
 const shown = ({ F, last }, day) => (day === last ? F.now : day + 0.48);
+/** The last day whose log leads to something on the tree. On the last recorded one nothing need have happened. */
+const BUSY = range(NOW.last - SEA0 + 1, (i) => NOW.last - i).find((d) => logOf(NOW.F, NOW.M, shown(NOW, d)).rows.some((row) => row.go));
 
 /* ── the pages ─────────────────────────────────────────────────────────── */
 
@@ -638,9 +640,11 @@ section('§8 · without scripts — the still, the key and the four tables, at t
     const seen = (s) => [...document.querySelectorAll(s)].filter((e) => { const { width, height } = e.getBoundingClientRect(); return width > 20 && height > 8 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).length;
     for (const fold of document.querySelectorAll('#record details')) fold.open = true;
     return { still: document.querySelector('.t-still').naturalWidth > 0 && seen('.t-still'), key: seen('#record .t-key > *'), days: seen('#rec-days [data-day]'), years: seen('#rec-years [data-year]'), limbs: seen('#rec-limbs [data-limb]'), roots: seen('#rec-roots article'), on: document.querySelector('#rec-days [aria-current]')?.dataset.day, wide: document.documentElement.scrollWidth - innerWidth };
-  });
+  }), asked = await page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.webp')).map((e) => `by ${e.initiatorType} the ${e.name === document.querySelector('.t-still').currentSrc ? 'one shown' : 'other'}`).join());
   const want = { still: 1, key: count(keyRows(''), /<li/g), days: count(html.days, /data-day=/g), years: count(html.twelve, /data-year=/g), limbs: count(html.limbs, /data-limb=/g), roots: count(html.roots, /<article/g), on: String(NOW.last), wide: 0 };
   ok(JSON.stringify(has) === JSON.stringify(want), `${w} px: the still, the key's ${want.key} rows, ${want.days} days, ${want.years} years, ${want.limbs} limbs and ${want.roots} roots are there to be seen, and the last recorded day is marked`, `${JSON.stringify(has)} and not ${JSON.stringify(want)}`);
+  const others = readdirSync(new URL('dist', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.html') && `/${f}` !== `${PATH.FUTURE_TREE}/index.html` && file(`dist/${f}`).includes('as="image"'));
+  ok(asked === 'by link the one shown' && !others.length, `${w} px: the head of the page's file asks for the still that fits and for no other, and no other file asks for one`, some([asked, ...others]));
   await page.context().close();
 }));
 
@@ -688,12 +692,14 @@ const buttons = (page, press, places) => {
     panels: [...panels(['key', 'log', 'src']), ['a root from the sources', () => press('#t-src [data-go]'), (is) => picks(ROOT)(is) && is.view === 'roots']],
   };
 };
-/** It grows from 2014 up to the last recorded day, a year each second, and rests there. It plays on and back, and stops when it is told to. Left alone
-    it goes on to the end of the room ahead, and back to the first day. */
+/** It grows from 2014 up to the last recorded day, a year each second, and rests there. It plays on and back, and stops when it is told to: a week each
+    second there, for a press that comes when the end is reached would start it anew. Left alone it goes on to the end of the room ahead, and back to
+    the first day. */
 async function plays(page, press) {
   const T = () => page.evaluate(() => window.__XMR_TREE__.scene.clock.T), failed = [];
+  const stands = (day, ms) => comes(page, (day) => (day === null || window.__XMR_TREE__.scene.clock.T === day) && !document.querySelector('[data-time][aria-pressed="true"]') && document.querySelector('[data-time="play"] span').textContent === 'Play', day, ms);
   const ends = async (way, day) => {
-    const there = await comes(page, (day) => window.__XMR_TREE__.scene.clock.T === day && !document.querySelector('[data-time][aria-pressed="true"]') && document.querySelector('[data-time="play"] span').textContent === 'Play', day, 20_000);
+    const there = await stands(day, 20_000);
     await rests(page);
     if (!there || await T() !== day) failed.push(`${way} rests at ${await T()} and not at ${day}`);
   };
@@ -701,15 +707,17 @@ async function plays(page, press) {
   if (!await comes(page, () => window.__XMR_TREE__.scene.clock.T < 1500)) failed.push('it does not begin in 2014');
   await press('[data-speed="365.25"]');
   await ends('grow', NOW.F.now);
+  await press('[data-speed="7"]');
   for (const [way, holds] of [['play', (a, b) => b > a + 1], ['back', (a, b) => b < a - 1]]) {
     const from = await T();
     await press(`[data-time="${way}"]`);
-    if (!await comes(page, ([from, back]) => (window.__XMR_TREE__.scene.clock.T - from) * (back ? -1 : 1) > 60, [from, way === 'back'])) failed.push(`${way} does not run`);
+    if (!await comes(page, ([from, back]) => (window.__XMR_TREE__.scene.clock.T - from) * (back ? -1 : 1) > 5, [from, way === 'back'])) failed.push(`${way} does not run`);
     await press(`[data-time="${way}"]`);
-    const stops = await T();
-    await rests(page);
-    if (!holds(from, stops) || await T() !== stops) failed.push(`${way} does not stop`);
+    const still = await stands(null), stops = await T();
+    if (still) await rests(page);
+    if (!still || !holds(from, stops) || await T() !== stops) failed.push(`${way} does not stop`);
   }
+  await press('[data-speed="365.25"]');
   await press('[data-latest]');
   for (const [way, day] of [['play', NOW.F.fut - 2], ['back', 0]]) {
     await press(`[data-time="${way}"]`);
@@ -868,10 +876,22 @@ section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ 
   // The window of a small laptop.
   await page.setViewportSize({ width: 1440, height: 760 });
   await page.click('[data-open="log"]');
+  await page.evaluate((d) => window.__XMR_TREE__.scene.clock.settle(d), BUSY);
   await fits(page);
   await calm(page); // the boxes give way with the next picture
   const [shows, all, stage] = await page.evaluate(() => { const list = document.querySelector('#t-log .t-scroll'); return [list.clientHeight, list.scrollHeight, document.querySelector('.t-stage').clientHeight]; }), { over } = await covers(page, '#t-log');
   ok(shows >= Math.min(all, stage * 0.3) && !over.length, 'at 1440 × 760 px the log has room for its entries, and covers no box, nor the places, nor the bar of the days', `${shows} of ${all} px on a stage of ${stage}, over ${over.join(', ') || 'nothing'}`);
+  const entries = page.locator('#t-log [data-go]'), under = [];
+  for (const i of range(Math.min(3, await entries.count()))) {
+    const was = (await now(page)).pin[1];
+    await entries.nth(i).click();
+    await mouse.move(5, 755);
+    const opens = await comes(page, (was) => { const title = document.querySelector('.t-pin .on .t')?.textContent; return title && title !== was; }, was);
+    await calm(page);
+    const { over } = await covers(page, '.t-box.pin');
+    if (!opens || over.length) under.push(`${i + 1}: ${opens ? `under ${over.join(', ')}` : 'no box opens'}`);
+  }
+  ok(await entries.count() && !under.length, 'and the box of what an entry leads to stands clear of the log, of the places, of the bar and of the other boxes', under.join(' · '));
   await page.context().close();
 }]);
 
@@ -974,7 +994,7 @@ section('§12 · hygiene — whom it names, what is in the scripts, and the word
   const titles = [...Object.values(SITE.season).flat().map((x) => x[2]), ...Object.values(SITE.mgx).flat().map((x) => x[1]), ...SITE.out.map((x) => x[2])].filter((t) => t?.length > 40), inside = titles.filter((t) => scripts.includes(t) || scripts.includes(JSON.stringify(t).slice(1, -1)));
   ok(titles.length > 1000 && !inside.length && !scripts.includes(SITE.readAt), `none of ${fmt(titles.length)} long titles of the record is in a script`, some(inside));
 }, ...[1440, PHONE.width].map((w) => async ({ ok, info }) => {
-  const p = await openContext(browser, w), { page, ctx } = p, press = (selector) => page.$eval(selector, (e) => e.click()), bad = [], faintest = {}, names = new Set();
+  const p = await openContext(browser, w), { page, ctx } = p, press = (selector) => page.locator(selector).first().evaluate((e) => e.click()), bad = [], faintest = {}, names = new Set();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await ctx.addInitScript(() => { window.__XMR_TREE__ = { hold: [2, 0.2] }; });
   for (const script of [BLIND, FAST, STILL]) await ctx.addInitScript(script);
@@ -994,6 +1014,7 @@ section('§12 · hygiene — whom it names, what is in the scripts, and the word
   // First as it comes, with the names on the tree. Then past the last recorded day, with a thing picked, the log, and where it does not cover all, the panel for the view.
   for (const theme of THEMES) await look(theme);
   await press('[data-open="log"]');
+  await page.evaluate((d) => window.__XMR_TREE__.scene.clock.settle(d), BUSY);
   await press('#t-log [data-go]');
   if (w > 700) await press('[data-open="view"]');
   await page.evaluate((d) => window.__XMR_TREE__.scene.clock.settle(d), NOW.last + 800);

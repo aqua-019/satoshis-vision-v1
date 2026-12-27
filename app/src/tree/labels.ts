@@ -170,6 +170,20 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
     ];
   }
 
+  /** For what has to stand and has no place beside its point: the nearest one along the edges of what is taken, clear of the point
+      if it can be. Where there is no room at all, it stands between the panels. */
+  function edge({ x, y }: Wish, w: number, h: number, taken: Rect[]): Rect {
+    const { W, H } = eye, rect = (l: number, t: number): Rect => [l, t, l + w + 10, t + h + 10];
+    const ls = [left - 5, right - w - 5, ...taken.flatMap((q) => [q[2], q[0] - w - 10])], ts = [y - h / 2 - 5, ceiling, ...taken.flatMap((q) => [q[3], q[1] - h - 10])];
+    let best = rect(clamp(x + 28, left, Math.max(left, right - w)) - 5, clamp(y - h / 2, ceiling + 4, Math.max(ceiling + 6, floor - h - 12)) - 5), least = 1e9;
+    for (const r of ls.flatMap((l) => ts.map((t) => rect(l, t)))) {
+      if (r[0] < 2 || r[2] > W - 2 || r[1] < ceiling || r[3] > H - 4 || taken.some((q) => meet(r, q))) continue;
+      const off = Math.hypot(Math.max(r[0] - x, x - r[2], 0), Math.max(r[1] - y, y - r[3], 0)), price = off + (off < 1 ? W : 0) + Math.abs(r[1] + h / 2 - y) / 100;
+      if (price < least) [least, best] = [price, r];
+    }
+    return best;
+  }
+
   function lay(): void {
     for (const [key, o] of pool) {
       if (!o.fresh) continue;
@@ -208,8 +222,7 @@ export function openLabels({ scene, F, things, boxes, held, stage, layer, signal
         if (!at) {
           if (isBox) lost++;
           if (c.weight < OVER) continue;
-          const l = clamp(c.x + 28, 6, W - w - 6) - 5, t = clamp(c.y - h / 2, ceiling + 4, Math.max(ceiling + 6, floor - h - 12)) - 5;
-          [at, side] = [[l, t, l + w + 10, t + h + 10], 0];
+          [at, side] = [edge(c, w, h, taken), 0];
         }
       }
       o.side = side;

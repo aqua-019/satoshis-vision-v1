@@ -95,6 +95,13 @@ const shellOf = (route) =>
     ? shell.replace(LINK_RE, (link) => `${link}\n    <link rel="stylesheet" crossorigin href="/assets/${own[route][0]}">`)
     : shell;
 
+// The still is the largest thing in the Tree's first view. The head of its file asks for it before the fonts, the one that fits
+// the reader's window, and not only the picture in the page, after everything else.
+const STILL_RE = /<source media="([^"]+)" srcSet="([^"]+)"[^>]*><img class="t-still" src="([^"]+)"/;
+const FONT_RE = /<link rel="preload" href="\/fonts\//;
+const askFor = (href, media) => `<link rel="preload" as="image" type="image/webp" href="${href}" media="${media}" fetchpriority="high" />\n    `;
+const withStill = (page, [, media, tall, wide]) => page.replace(FONT_RE, (font) => askFor(tall, media) + askFor(wide, `not all and ${media}`) + font);
+
 // React's server renderer says of every layout effect that it does nothing there.
 // That is so and it is meant: static HTML has nothing to measure. Without those
 // lines the log shows what else is said.
@@ -139,7 +146,18 @@ for (const route of PRERENDER_TARGETS) {
     continue;
   }
 
-  const page = shellOf(route).replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
+  let head = shellOf(route);
+  if (route === R.FUTURE_TREE) {
+    const still = STILL_RE.exec(html);
+    if (!still || !FONT_RE.test(head)) {
+      console.error(`❌ ${route}: its still, or the place in the head to ask for it, was not found`);
+      failed++;
+      continue;
+    }
+    head = withStill(head, still);
+  }
+
+  const page = head.replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
   const outDir = route === "/" ? dist : join(dist, route.slice(1));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, "index.html"), page, "utf8");

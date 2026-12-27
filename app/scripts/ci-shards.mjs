@@ -17,7 +17,8 @@
  *
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
  * those of run 51951201229, and shard 2's those of run 51985121665. What has a ~
- * was not measured there. A shard may take 460 s.
+ * was not measured there. A shard may take 460 s. With the Tree's gate and its row
+ * in verify-vitals (XMRIRISH-20261226-58), 2 and 5 take a little more.
  */
 
 export const STATIC_SHARD = 1;
@@ -40,7 +41,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~450 s · verify-contrast ~130, verify-tor 90, verify-mm-insp 83, verify-mm-list 82, verify-p-tree ~65
+  // Shard 2 · ~470 s · verify-contrast ~130, verify-tor 90, verify-p-tree ~85, verify-mm-insp 83, verify-mm-list 82
   Object.freeze([
     'node verify-p-tree.mjs',
     'node verify-tor.mjs',
@@ -80,7 +81,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-protocol.mjs',
   ]),
 
-  // Shard 5 · ~454 s · verify-vitals 127, verify-coldboot 107, verify-orb 64, verify-future 62; uploads .perf/
+  // Shard 5 · ~480 s · verify-vitals ~153, verify-coldboot 107, verify-orb 64, verify-future 62; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',
