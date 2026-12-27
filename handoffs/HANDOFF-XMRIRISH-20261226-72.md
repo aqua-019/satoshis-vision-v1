@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-72
 branch: claude/loving-feynman-cvusj8
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "Assembly line, Two-key chamber and Balance stand as approved: a payment on a belt with five gates, two lights whose waves make a crystal, and sealed letters on a scale."
@@ -162,12 +162,20 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: blocked, by one thing outside this branch: -68 is not in `v7`. Everything in section 3 is built, tested, reviewed and pushed.
+- **What was seen** on 27 Dec 2026 at 03:51 UTC, after three hours of looking every ten minutes: `origin/v7` stands at `559c6a8`, the last commit of -68 is `3fec511`, and `git merge-base --is-ancestor` of the two exits 1. -68 calls itself blocked, too. It waits for -54, whose pull request #288 is open, a draft, and green.
+- **Why four boxes of section 5 cannot close before that:** one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which the handoff allows only then.
+- **What lifts it:** Aqua merges #288, then the pull request of -68. Then the status goes back to `in_progress`, and this is left to do, in this order:
+  1. `origin/v7` comes into this branch with `--no-ff`.
+  2. -68's frame wraps a long choice by itself now, so two rules here go: `ringct/form.css` with its import, and the block for phones in `balance/form.css`. In `limits.json` `cssGz` is then 0 for the Assembly line and 130 for the Balance.
+  3. The stills are taken again, six files.
+  4. Section 6 runs, and `verify-p-sim` in CI's Chromium 148 as well. This section gets its last figures, and the draft goes up into `v7`.
 MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY:
 - **Before the merge with `v7`, on `6f1ffb7`:** `verify-p-sim` for the three, 67 passed · 0 failed, in Chromium 159 and in 148. `verify-bundle`, 75 passed · 0 failed. On these and on the notes below the boxes of section 5 were closed that are closed so far.
-- **The commands of section 6, on the merged tree:** to follow
+- **Evaluated 15 boxes, 4 open:** the four that STATUS names.
+- **Section 6, rehearsed** on a copy with -68's newest code merged into this branch (`bb536cb`, only reports have changed there since) and steps 2 and 3 of STATUS done. All exit 0, in Chromium 159: typecheck, build, `verify:static`, `verify:bundle` (75 passed), the 19 files of `api/_tests` · `verify-p-sim` with the questions to the frame, 122 passed, and 95 in Chromium 148 · `verify-sims` · `verify-stage`, 121 · `verify-hydrate`, 42, 1 skipped · `verify-origins` · `verify-contrast`, 150, 1 skipped · `verify-mobile`, 80, 1 skipped. The six stills came out byte for byte as they are here. The run that counts comes after the last merge.
 REVIEW: two rounds, each in a fresh context.
 - **Round 1, on `576762e`:** `design-reviewer` three times, once for each simulator, and `director-quality` twice, for the rules with the numbers and for the list of D. 19 findings, 17 different ones: 1 High, 5 Medium, 11 Low. The Two-key chamber had none.
   - **High:** the page said that only the receiver can read the number in the two boxes. The sender knows it as well. The sentence is right now.
@@ -178,9 +186,9 @@ REVIEW: two rounds, each in a fresh context.
   - **Low:** that check was too weak at 1,440 px, too, and is repaired with it. Three quotes in the list of D and one sentence on the tab Tech were wrong here, and are right now. The other two stand in NOTES.
   - **What was repaired after round 2** was seen by the gate, by its planted faults and by me, and by no second pair of eyes. So were the shorter pieces in which the three pictures are built since then.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: to follow
+LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One rule came twice, the amounts that run together: in round 1 over the right pan of the Balance, in round 2 over the left one, on a phone. Its check looks at both pans and at both widths now.
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch when this session began. to follow*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of -68's branch when this session began. The merge with `v7` is still to come.*
 
 **Live figures:** none. The payment of the Assembly line is a real one and named as one.
 
@@ -364,9 +372,10 @@ INFERRED:
 - **The amounts in the open letters were moved apart,** because section 3 says that `Open the letters` shows them. It is the one place where a picture is not the mockup's.
 SCOPE SWEEP: the three folders and this file. Nothing else.
 DISCLOSED:
+- **What was not tested:** any browser but Chromium, and any real phone. How many frames a second the pictures reach was not measured on a real device.
 - **What I could not look up from here.** The payment: no block explorer can be reached. The session of -64 read it from the chain, and I compared with what stands on its branch: the same id, block and day, 1,533 bytes, one coin in, two boxes out, a ring of 16. Its list of the bytes, kind by kind, has the lengths of my six parts. RFC 8032: `rfc-editor.org` is refused here. L2 read it. I counted the digits: the order of the base point has 76.
-PR: to follow
-LOG-LINE: to follow
+PR: none yet, see STATUS.
+LOG-LINE: to follow, with the number of the draft.
 NOTES:
 - **Left as they are, from the review (Low):**
   - At the first gate the digits have two layers, and from the side they can read "112.5" for 12.5. The mockup has the same.
