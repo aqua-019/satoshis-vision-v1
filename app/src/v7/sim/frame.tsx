@@ -51,16 +51,19 @@ const PX = 0.9;
  * Words that follow a point of the picture. `x` and `y` move them by parts of their own size (-0.5 and -1:
  * they stand in the middle above it), `dx` and `dy` by pixels. With `apart` they are left out where they
  * would stand nearer than so many pixels, up or down, to the ones before. On a phone there are none.
+ * `style` is for what the mockup writes into the label itself: a colour, `textAlign`, a larger size. A
+ * `span` in it is its small second line. What fades there is there or not here, because half of a colour
+ * cannot be read: a place that is null hides its label.
  * Until a script moves them, page.css has them where the point is on the still.
  */
-export function Label({ at, x = 0, y = 0, dx = 0, dy = 0, apart = 0, className = "lab", children }: Partial<Omit<Hung, "el" | "at">> & { at: At; className?: string; children: React.ReactNode }) {
+export function Label({ at, x = 0, y = 0, dx = 0, dy = 0, apart = 0, className = "lab", style, children }: Partial<Omit<Hung, "el" | "at">> & { at: At; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
   const { all, stage, high } = React.useContext(Hangs)!, el = React.useRef<HTMLSpanElement>(null), rec = React.useRef<Hung | null>(null);
   const p = onStill(stage, at), key = String(at), before = [...high].filter(([k]) => k !== key).pop(), on = p && !(before && Math.abs(p[1] - before[1]) * PX < apart);
   if (on) high.set(key, p[1]);
   useIsoLayoutEffect(() => { rec.current = { el: el.current!, at, x, y, dx, dy, apart }; });
   useIsoLayoutEffect(() => { all.add(rec); return () => { all.delete(rec); }; }, [all]);
   return (
-    <span ref={el} className={className} data-on={on ? "" : undefined} style={{ "--x": p?.[0], "--y": p?.[1], transform: `translate(calc(${x * 100}% + ${dx}px), calc(${y * 100}% + ${dy}px))` } as React.CSSProperties}>{children}</span>
+    <span ref={el} className={className} data-on={on ? "" : undefined} style={{ ...style, "--x": p?.[0], "--y": p?.[1], transform: `translate(calc(${x * 100}% + ${dx}px), calc(${y * 100}% + ${dy}px))` } as React.CSSProperties}>{children}</span>
   );
 }
 
