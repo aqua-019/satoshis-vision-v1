@@ -324,12 +324,12 @@ const R = makeReporter('verify-vitals');
  * freezes the new-block render path, so the page under measurement is one that
  * never updates. */
 let TIP = 3_700_123;
-const HEX = (c) => c.repeat(64);
 const FIX = {
   tip: () => ({ height: TIP }),
   network: () => ({ height: TIP + 1, difficulty: 412_000_000_000, hashrate: 3_433_333_333, nettype: 'mainnet', version: '0.18.4.1' }),
   blocks: () => ({ blocks: Array.from({ length: 10 }, (_, i) => ({ height: TIP - i, timestamp: 1_770_000_000 - i * 120, size: 22_000, txs: 12 })) }),
-  mempool: () => ({ txs: Array.from({ length: 24 }, (_, i) => ({ id: HEX((i % 10).toString()), fee: 3_400 + i, size: 1_500 + i, receive_time: 1_770_000_000 - i })), count: 24, bytes: 41_000 }),
+  // in the form that the site's server sends: without its list an answer counts as a miss
+  mempool: () => ({ pool_list: 'ok', tx_count: 24, bytes_total: 41_000, recent_txs: Array.from({ length: 24 }, (_, i) => ({ txid: String(i).padStart(64, '0'), blob_size: 1_500 + i, fee: 30_000_000 + i, fee_rate: 20_000 + i, receive_time: 1_770_000_000 - i })) }),
   fees: () => ({ fees: [20_000, 80_000, 320_000, 4_000_000] }),
 };
 
