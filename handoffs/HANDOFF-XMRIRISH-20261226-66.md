@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-66
 branch: claude/optimistic-fermat-nhsexz
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Bitcoin, Demand and Bottom line stand as approved: two houses at night, seven forces on one core, and the end of a trail."
@@ -165,7 +165,7 @@ Bottom line:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `bitcoin`, `thesis7`, `bottom`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] `verify-stage` is green for `bitcoin`, `thesis7`, `bottom`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
 - [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every one of the 28 old sources is used again or named in section 7 with the reason.
@@ -174,11 +174,11 @@ Bottom line:
 - [x] Both sides of the comparison have the same number of lines, and none of them claims what its source does not say.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/monero/comparison`, `/monero/thesis` with each of the seven, `/monero/bottomline` with each of the four steps, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] The `verify` skill was run on `/monero/comparison`, `/monero/thesis` with each of the seven, `/monero/bottomline` with each of the four steps, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -197,10 +197,10 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress, and waiting for -54. The three pages, their gates and both rounds of review are done, on the base commit `2903663f`. Six boxes are open, all because -54 is not in `v7` yet: 1 and 10 to 12 ask for the merged tree, 14 and 15 follow from them. The merge was rehearsed in copies. The sizes, the numbers of assertions and the `verify` run below are from the last of them, with the branch of -54 at `7fd4a3a`, and are taken again after the real merge.
+STATUS: DONE. Everything in section 3 is built, tested and reviewed, and `v7` at `257b3750` (#292), the base from here on, and `main` at `a451c2d` (#286) are in the branch. L2 may want to look first at DECISION 4, at LOOP LOG 15, at the second half of DISCLOSED, and at NOTES 1, 15 and 18.
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: evaluated 15 boxes, 6 open: 1, 10, 11, 12, 14 and 15, see STATUS. The stop check counts 16 more, which are those of -54.
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result.
 REVIEW: two rounds, each in a fresh context.
 - **Round 1, on `e3a207c`,** three `design-reviewer`, one for each page, and two `director-quality`, one for the figures and the gates and one for the facts and the list of D. All five asked for changes: none high, 14 different ones medium, 26 low. The 14 are repaired, each with a check that was red before and is green now. The low ones stand in NOTES.
 - **Round 2, the last, only on what changed since,** on `7bf24f6` with the ground of -54 at `39a44c4`: one `design-reviewer`, and two `director-quality` for the same two parts as before. The one for the figures and the gates approved. The other two asked for one change each, both medium, and both are made. 13 low ones: those about a page or a gate stand in NOTES, those about this report are corrected in it.
@@ -234,6 +234,12 @@ DECISIONS:
 9. **Bottom line: 15,000 grains in place of 15,400.** The mockup counted 154 million outputs. The daily facts say `more than 150 million`, and a grain is 10,000 of them.
 10. **Bottom line without the figure.** Should the daily check no longer say how large a ring is, the page says `many` and `a ring today`, with dashes for the numbers, and leaves out the drawing.
 11. **Bitcoin: the second still lies in `before/`** and not in `stills/`, because `take-stills` empties that folder and takes only the first state. `node src/v7/bitcoin/before/take.mjs` takes it again, after `npm run build`.
+RULED by L2 on 27 Dec 2026, in one text for eight sessions, with what it means here:
+- All decisions above stand, and so do the words of NOTES 4 and 11. Nothing on the three pages changes. What follows from that text needs no new review.
+- The row `/monero` in `verify-bundle` may go to `117_000` if it turns red only because there are more folders. It is green here (116,295 of 116,600), so it was not touched.
+- A draft that is green stays as it is, also when `v7` moves on, unless GitHub says that the two clash.
+- In a second text, for this branch alone: `app/verify-chart-legibility.mjs` goes back to exactly what `v7` has, in a commit of its own. It runs in no shard of CI, -69 takes it out, and five branches change the same lines. Done in `3f8765d`. This takes the place of the last sentence of part F, and nothing else changes with it.
+- In a third text, for the sessions that are at this point: `v7` stands still for this branch at the state that it has, `257b3750` (#292). No further merge of `v7` or `main` and no new run of section 6 because one of them moved, in place of the line in section 4 that asks for it. CI and L2 test the merged tree. Once the draft is green it stays as it is.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
 - `The same number of lines` on both sides of the comparison means the points in the list, three and three, and not lines of text on the screen.
@@ -241,34 +247,36 @@ INFERRED: the brief leaves these open.
 - `Every word and every table of the pages is there` with scripts blocked: the live figures are the dash or the copy of the daily facts that is built in, and the words behind a button that does nothing there stand below it.
 - `Right against a calculation by hand` for the curve: the years 2026, 2028, 2032, 2040 and 2060, typed into the gate and not taken from the code.
 - On a phone the seven names are not in the picture, as in the mockup, and the row does it alone.
-SCOPE SWEEP: against the base commit `2903663f`, until -54 is in `v7`: the three folders, `app/verify-p-bitcoin.mjs`, `app/verify-p-bottom.mjs`, `app/verify-thesis.mjs`, the lines for these pages in `app/verify-chart-legibility.mjs`, `app/verify-contrast.mjs`, `app/verify-contrast-page.mjs`, `app/verify-hydrate.mjs`, `app/verify-origins.mjs` and `app/verify-pageshell.mjs`, and this file. The lines in `verify-contrast`, `verify-hydrate` and `verify-origins` go again with the merge, because -54 has its own there.
+SCOPE SWEEP: `git diff --name-only origin/v7...HEAD` names 40 files. 34 lie in the three folders, and beside them stand `app/verify-contrast-page.mjs`, `app/verify-p-bitcoin.mjs`, `app/verify-p-bottom.mjs`, `app/verify-pageshell.mjs`, `app/verify-thesis.mjs`, `handoffs/HANDOFF-XMRIRISH-20261226-66.md`. Nothing of this is outside YOURS.
 DISCLOSED:
 - **The session's branch was moved before the work began.** It stood at `e6a3999`, a state of `main`, without a commit of its own, and was set on `2903663f`, as the handoff says.
 - **Two more environment values were printed once, against section 4:** beside `CLAUDE_EFFORT` also the two places where the container keeps its browser. Neither is a secret, and nothing of it is in the repo.
 - **A commit of mine was amended once** before anything was pushed, because it had no signature.
-- **The branch was pushed as a backup** at 21:55 and 23:10 UTC on 26 Dec 2026, and at 00:10, 00:26, 01:00, 01:24 and 01:45 UTC on 27 Dec, before -54 was in `v7`, and without a pull request.
+- **The branch was pushed as a backup** at 21:55 and 23:10 UTC on 26 Dec 2026, and at 00:10, 00:26, 01:00, 01:24 and 01:38 UTC on 27 Dec, before -54 was in `v7`, and at 04:33 UTC with what L2's second text asks for, each time without a pull request.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **What was read outside:** the reviewers of round 1 opened public files of the projects that section 2 links to, pages of `getmonero.org`, and a public copy of the text of the report by Chainalysis, all without an account and without a word about this project. I asked the preview of the branch of -54 for three answers of `/api/xmr` and got the login page of Vercel. I did not try to get past it.
 - **Round 2:** the reader of the facts asked a web search again and tried to open Newsweek, Decrypt and TRM Labs once each, in vain. The reader of the gates planted nine faults in a copy of its own, and all three page gates stayed green: NOTES 15 says what they do not see.
 - **Faults of mine that my own checks found, and that are repaired:** the names over the picture were too faint while their stream shone; Bitcoin's two names lay under the line that says that the feeds are down, and so did the edge of Demand's card; the outer dates of Demand's first drawing stood outside of it on a phone; on Bottom line the list lay over the picture on a phone; without a script Demand had no names in the picture; each lede changed its number of lines when the font came, and all below it jumped (0.013 to 0.018 at 390 px, 0.0006 at most now); words that only a screen reader hears made the frame of the site scroll at 1,440 px; my own gates ran out of time in the Chromium of CI, where a moving picture holds up every other page of the same browser. They are measured in both now, and the look that LOOP LOG 15 added was too slow there at first, too.
 - **The preview was left alone.** A connected tool of Vercel could open it by making a share link for the deployment. That changes who can open it, so I did not use it, and the live answers stay UNVERIFIED.
 - **One read was refused** by the rule against merging through `gh api`, because its filter asked for the field `merged_at`. I read the list of open pull requests without that field.
-- **The merge was rehearsed** in copies outside the repo on four states of the branch of -54, once with all commands of section 6.
-PR: none yet, see STATUS
+- **All branches of the repo were fetched once** and not by name, to see whether another session's page leans on what NOTE 18 describes. They were only read.
+- **The merge was rehearsed** in copies outside the repo while -54 was still being written, once with all commands of section 6.
+- **`v7` and `main` were merged in as they moved,** as section 4 asks: `v7` at #288, `main` at #286, and `v7` again at #292. Section 6 ran after the first two and once more after the last.
+PR: a draft into `v7`, opened right after this commit. Its number comes with the next one.
 LOG-LINE:
 - XMRIRISH-20261226-66 · done · v7 — Bitcoin, Demand and Bottom line as approved: two houses at night, seven forces on one core, and one payment followed back through 65,536 lights; 39 fixed facts, each with its day and its link; `verify-thesis` asks the new page, `verify-p-bitcoin` and `verify-p-bottom` are new.
 NOTES: for L2 and the next handoffs
-1. **On a phone the line that says that the feeds are down covers the first line of every V7 headline.** It is 91 px high at 390 px, and the 404 page of the ground has it too. The remedy belongs into `frame.css`.
+1. **On a phone the line that says that the feeds are down covers the first line of every V7 headline.** It is 91 px high at 390 px, and the 404 page of the ground has it too. NOTE 17 of -54 gives it to -55.
 2. **The ground has no stand-in face with the widths of Geist,** as it has for the serif and the mono. A page whose lede stands above other content jumps on a phone when the font comes, if the number of lines changes. Here the lines are broken by hand. A stand-in for Geist in the ground would spare every page that.
 3. **When FCMP++ is active, Bottom line has to be written anew:** the picture and the three locks are about rings. Should the figure `ring` no longer read `<number> outputs`, the page shows a dash in its place and claims nothing.
-4. **`At least 56 towns` is a count from August 2026 that Newsweek took from DeFlock.** Later ones are higher: 149 and then 153 cities and counties by DeFlock, 209 local governments in the database of the Institute for Justice on 15 Sep and 311 on 19 Nov 2026. The sentence stays true, and L2 may want the newer number.
+4. **`At least 56 towns` is a count from August 2026 that Newsweek took from DeFlock.** Later ones are higher: 149 and then 153 cities and counties by DeFlock, 209 local governments in the database of the Institute for Justice on 15 Sep and 311 on 19 Nov 2026. The sentence stays true, and L2 has ruled that it stays.
 5. **Most sources were not opened in this session.** Of the hosts that the three pages link to, the container's network allows `github.com` and `www.getmonero.org`. All others L2 read on 26 Dec 2026. What a web search could confirm is confirmed, see REVIEW.
 6. **Lines that speak of the old pages and were left:** a comment in `verify-lib.mjs` names §4 of `verify-thesis`, which is §7 now; a message in `verify-hero.mjs` names a line of the old `BottomLineTab.tsx`; `verify-desktop.mjs`, which nothing runs, opens `/monero/bottomline` in search of a long page; `verify-future.mjs` reads the old `thesisData.ts`, which stays until -69.
-7. **`verify-chart-legibility` runs in no shard of CI, and neither does `verify-pageshell`.** Both have rows for these pages and are green here.
+7. **`verify-pageshell` runs in no shard of CI.** It looks for two figures on Bottom line and is green here. That the words of a drawing stay inside it and off each other is asked by no gate since `verify-chart-legibility` went back to what `v7` has (see RULED).
 8. **The next halving of Bitcoin is worked out** for 17 Apr 2028. The real day will be some days off, and `FACTS.btcCoins` with `coins.ts` then want the real one.
 9. **Narrower than 390 px.** At 360 px the last button of Demand's row, VII, is cut by 16 px and can still be tapped. At 320 px it lies outside of the picture, and only the keys reach it. All seven stand in the list below. At 320 px the grains of neighbouring years touch on Bitcoin, and at 360 px two labels of Demand's first drawing run together. All of it belongs to 7.1.
 10. **The payment of 1,533 bytes** is the one that the mockup's own notes name, `08cef678…` in block 3,836,454. No node could be asked from here whether it stands there. The page of Bitcoin Optech has the parts of the 222 bytes and not the 1,533, though section 2 gives it for both.
-11. **What the second review and L2 may want to weigh, none of it wrong:** Bitcoin says that of a Monero payment there is `nothing to follow`, and that it `shows nothing`, while a ring of 16 leaves odds, as Bottom line says · Bitcoin's side leaves out what many would name first, that it is the oldest and has the most miners · `since 20 Apr 2024` is not in the file that is linked for it · the upgrade of August 2022 had two days, the 13th and the 14th, one for each step · the blog post linked for the pattern that gives you away names the attack and does not explain it · Tor hides where a wallet speaks from, and not when · Ledger may have named more than 272,000 addresses later · the four dates of Demand's first drawing include July 2027, which the text beside it does not explain.
+11. **What the second review gave L2 to weigh, none of it wrong, and L2 has ruled that the words stay:** Bitcoin says that of a Monero payment there is `nothing to follow`, and that it `shows nothing`, while a ring of 16 leaves odds, as Bottom line says · Bitcoin's side leaves out what many would name first, that it is the oldest and has the most miners · `since 20 Apr 2024` is not in the file that is linked for it · the upgrade of August 2022 had two days, the 13th and the 14th, one for each step · the blog post linked for the pattern that gives you away names the attack and does not explain it · Tor hides where a wallet speaks from, and not when · Ledger may have named more than 272,000 addresses later · the four dates of Demand's first drawing include July 2027, which the text beside it does not explain.
 12. **What changes with the daily facts:** after FCMP++ has started, Demand's VII still says `of 16 since 2022` · a ring larger than 20 is drawn as 20 lights · both gates ask for the ring of 16 and the 150 million of the copy that is built in, so they turn red on a right page when that copy changes, and the expected values are then to be set anew.
 13. **Small things that were left:** a block without a reward would show `0.0000 with its fees` · Monero's `Coins today` says NODE, though the site's server works it out from the height · with less motion Demand's picture keeps the stream of II lit, whatever is picked, and on a phone a step on Bottom line changes only its button and the list · without a script Bottom line speaks of a crowd at the left and the right that only a script draws · the words of Demand's first two drawings stand about 10 px lower than in the mockup · the arrow ↗ is read out as part of each link's name · `verify-thesis` does not read the lines `One grain is …`, the dates under the first drawing, the headline and the last card.
 14. **The server answers an empty list of blocks with 200 when no node answers,** so the page then shows a dash with NODE and not with `unavailable`. That is `api/`, and not touched here.
@@ -284,10 +292,11 @@ NOTES: for L2 and the next handoffs
     - Bitcoin, `It is lighter`: the small print does not say which of the two sizes is Monero's. It has to be read from the heading and the block. Its 222 bytes come from adding up the parts that Optech lists for a payment of the common kind with a signature of 71 bytes. The calculator itself shows 140.5 for what Bitcoin counts, and 226 bytes for the oldest kind.
     - Bottom line, should the daily facts lose both figures: a heading over nothing but the link to Updates.
 17. **The footer in windows narrower than about 1,200 px** wraps onto two or three lines, 41 to 53 px high, and `frame.css` reckons with 28.5. At 901 px two pixels of Demand's row of buttons lie under it.
-18. **Scripts that are blocked by a rule and not by a switch** (NoScript, the Tor Browser at its safest level) were not tried. `(scripting: none)` may not match there. Two lines would then be missing: Bitcoin's sentence on where the coins were before, and Demand's on the stone. The site's own way, `.nojs-reveal` with the `<noscript>` of `index.html`, does not reach into a V7 page, because `frame.css` keeps shut whatever is `[hidden]`. Letting that one class through would serve every V7 page.
-19. **`ci.yml` gives its jobs no `timeout-minutes`,** so a gate that hangs would run until GitHub's own limit. It was so before.
+18. **One sentence in the guide of -54 does not hold** (HOW A PAGE IS ADDED, step 2). `hidden` with the class `nojs-reveal` stays shut inside a V7 page when no script runs, measured in Chromium 148 and 159: `.v7 [hidden]` in `frame.css` is `!important` inside a layer, and that beats the `!important` in the `<noscript>` of `index.html`. No page leans on it so far, and each session has a way of its own, here `.noscript` in the two sheets. One rule in the frame's layer would do it for all, also for a part that has a `display` of its own, which it leaves shut as long as the script runs. Tried in a copy with JavaScript off, with a bundle that never comes and on a healthy page: `.v7 .nojs-reveal[hidden]:is([data-boot="dead"] *) { display: block !important; } @media (scripting: none) { .v7 .nojs-reveal[hidden] { display: block !important; } }`.
+19. **Scripts that are blocked by a rule and not by a switch** (NoScript, the Tor Browser at its safest level) were not tried. `(scripting: none)` may not match there. Two lines would then be missing: Bitcoin's sentence on where the coins were before, and Demand's on the stone.
+20. **`ci.yml` gives its jobs no `timeout-minutes`,** so a gate that hangs would run until GitHub's own limit. It was so before.
 
-**The base commit:** `2903663f`. -54 was not in `v7` when this was written, at 01:45 UTC on 27 Dec 2026.
+**The base commit:** `2903663f`. On 27 Dec 2026 `v7` was merged in at `430d9ee1`, with -54 in it, then `main` at `a451c2d`, then `v7` at `257b3750`, which is the base from here on (see RULED). No still changed with any of them.
 
 **Every live figure and its feed**
 
@@ -311,8 +320,8 @@ A feed that stops leaves the last good value with NODE · stale.
 | | Bitcoin | Demand | Bottom line | May have |
 |---|---|---|---|---|
 | First load before | 116,294 | 132,480 | 116,294 | |
-| First load now | 103,115 | 107,435 | 104,341 | 110,000 |
-| Scene, after it | 3,470 | 2,385 | 1,693 | 5,500 |
+| First load now | 103,211 | 107,536 | 104,440 | 110,000 |
+| Scene, after it | 3,470 | 2,386 | 1,691 | 5,500 |
 | Still, wide | 83,836 | 76,168 | 79,742 | 90,000 |
 | Still, tall | 44,558 | 38,512 | 39,668 | 45,000 |
 | Still of the second state, wide and tall, only where nothing moves | 81,264 and 40,540 | | | |
@@ -365,7 +374,6 @@ Bottom line:
 | `verify-p-bitcoin` | 46 | A to J, Z, and one without the rule | the rule of the coins, the years, the 10 %, a feed that is not asked or stays, a link, a day, each fixed figure, a line of the comparison, the grains of the three drawings, the control, the second still, a dash, the line for who has no script, the frame that must not scroll |
 | `verify-thesis` | 54 | A to F, J, K, N, T, U, Z, AA, BB | a figure in each of the seven, a link, each drawing, the card by touch and keys, the picture, the daily figure, a name off its place, cut off or under the card, a word that is missing without a script |
 | `verify-p-bottom` | 39 | A, B, C, H, I, V to Z, Z2 | a word, a link, the lights of a step, the control, the ring, the crowd or the start typed in, a figure that is gone or in other words |
-| `verify-chart-legibility` | its rows for the three | L, N, R | too small, outside of its drawing, one over the other, no drawing |
 | `verify-pageshell` | 2 figures | P, Q | the steps of 4,096 and of 65,536 |
 | `verify-contrast` | the three `opens.mjs` | K | one state in each page that is too faint only after a press: Bitcoin's second sentence (2.52 to 1), Demand's card (2.45), Bottom line's list (1.99). Red at 1,440 and 390 px in all three themes |
 
@@ -388,17 +396,17 @@ Bottom line:
 - §9, the colours of the old sheet in the three themes: `verify-contrast` measures the page in all three.
 
 The other shared gates:
-- `verify-chart-legibility` asked the charts in the old pages. Its three rows ask the drawings of the new ones: 12 px, inside of the drawing, no two on each other.
+- `verify-chart-legibility` is again exactly what `v7` has, by L2's word (see RULED), and asks nothing about these pages. Part F had asked for rows, and this branch had three: every word of a drawing at 12 px or more, inside of its drawing, and on no other word. They went with `3f8765d`. Run once more from a copy, they were green on the merged pages. `verify-stage` asks for the 12 px on every page in a folder. The other two no gate asks any more.
 - `verify-pageshell` looked for `$625,000` and `$22,000,000` on Bottom line. It looks for `4,096` and `65,536` now. The two sums are in the list of D.
 - `verify-contrast-page` answers `/api/xmr/emission` too, one line, so that Bitcoin's `Coins today` is there when its colours are measured.
 - `verify-origins` and `verify-contrast` look away by themselves, with the words that -54 gave them, and no line of theirs is mine. The first opened the seven briefs of the old Demand page and asked every link for `https` and `rel`: the new §2 asks that of every link on the page. The second measured one of those briefs: it now presses what the three `opens.mjs` name.
 
-**The `verify` skill,** on a copy of this branch merged with the branch of -54 at `7fd4a3a`. The site was served as Vercel serves it, `/api` had the answers of the site's own fixtures, and the picture was drawn by the processor.
+**The `verify` skill,** on the merged tree as it stands in `1302519`. What came after it changed neither these pages nor the ground. The site was served as Vercel serves it, `/api` had the answers of the site's own fixtures, and the picture was drawn by the processor.
 
 - **`/monero/comparison`,** reached once through the palette (`vs bitcoin`, from `/monero`) and once by its address. At 1,760, 1,440 and 390 px in Classic, both states pressed, by click and on the phone by touch: with `Where the coins were before` the older houses and the ways between them come, with `Tonight` they go, and the sentence beside the buttons is read out.
 - **`/monero/thesis`,** through the palette (`thesis`) and by its address. At the three widths, `All` and each of the seven pressed: the stream lights up, the others go dim, and the card says what the row below says. In windows higher than wide (944 by 949 px in Classic and Indigo, 1,024 by 1,366 px in Phosphor) III was picked in the picture too, the camera swung, and the window was turned twice: no name lies on the card or on another.
 - **`/monero/bottomline`,** through the palette (`bottom line`) and by its address. At the three widths, each of the four steps pressed: the light goes one step further back, the picture gives it room, the list follows, and the number is read out.
-- **On all three pages and at every width** the picture moves, nothing reaches past the edge, the browser asks nobody but the site, and the console is silent.
+- **On all three pages and at every width** the picture moves, nothing reaches past the edge, the browser asks nobody but the site, and the console is silent, but for Chromium's own `GPU stall` when a script takes a picture of the screen.
 - **Indigo and Phosphor** at 1,440 px with less motion: the still stands, no picture is loaded, and every section reads well.
 - **Broken on purpose:** feeds that fall silent after they spoke keep the last values with NODE · stale. Feeds that never answer leave four dashes on Bitcoin with NODE · unavailable, and the built-in copy of the daily facts on the other two. With JavaScript off, and with a bundle that never comes, not one word is missing at 1,440 and 390 px, compared piece by piece with the healthy page. Bitcoin’s table then has the day on which its rule was read, 26 December 2026. A window that shrinks from 1,440 to 390 px while the picture loads leaves nothing past the edge.
 - UNVERIFIED: live answers of the real nodes, a graphics card, a real telephone, a screen reader, and any browser but Chromium.
