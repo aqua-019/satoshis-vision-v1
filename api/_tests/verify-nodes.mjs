@@ -17,6 +17,7 @@ const require = createRequire(import.meta.url);
 import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { isDeepStrictEqual } from 'util';
 import { makeReporter } from '../../app/verify-reporter.mjs';
 import { EXPECTED } from '../_fixtures/monerofail-health-spec.mjs';
 
@@ -637,6 +638,187 @@ try {
   }
 }
 
+/* ── 11c) A warm server as time goes by (XMRIRISH-20261226-80) ───────────────
+ * One handler that stays warm, a clock that is moved (`Date`, the one it reads),
+ * and a source that is counted and can fail. Its lists look as monero.fail's did
+ * on 26 Dec 2026: a date is `Sat, 26 Dec 2026 23:20:04 GMT`, and there is no
+ * `i2p`, because a section without a node is left out. */
+const RealDate = Date;
+const timeAt = (minute) => RealDate.UTC(2026, 11, 26, 12) + Math.round(minute * 60_000);
+const is = (got, want, label) =>
+  R.ok(isDeepStrictEqual(got, want), label, `got  ${JSON.stringify(got)}\n     want ${JSON.stringify(want)}`);
+
+/** `ask(minute, source)` sends the server one GET at that minute, while monero.fail
+ *  does what `source` does. It gives a copy of the answer, for the server keeps the
+ *  answer itself, and how often monero.fail was asked. */
+function warmServer() {
+  nodesMod._resetCache();
+  return async function ask(minute, source) {
+    const clock = timeAt(minute);
+    const originalFetch = globalThis.fetch;
+    const { res, headers, state } = makeRes();
+    let asked = 0;
+    globalThis.fetch = async () => { asked++; return source(); };
+    globalThis.Date = class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [clock])); }
+      static now() { return clock; }
+    };
+    try {
+      await nodesMod(makeReq('GET'), res);
+    } finally {
+      globalThis.fetch = originalFetch;
+      globalThis.Date = RealDate;
+    }
+    const body = state.statusCode === 200 ? structuredClone(state.body) : { status: `HTTP ${state.statusCode}` };
+    return { asked, body, cache: headers['Cache-Control'] };
+  };
+}
+const inShort = ({ asked, body, cache }) => [asked, body?.status, body?.counts?.reachable, cache];
+
+const answers = (json) => () => ({ ok: true, status: 200, json: async () => json });
+const FAILURES = {
+  'upstream-status': () => ({ ok: false, status: 503 }),
+  'upstream-timeout': () => { throw { name: 'AbortError' }; },
+  'upstream-unreachable': () => { throw new TypeError('fetch failed'); },
+  'upstream-malformed': () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad'); } }),
+};
+
+/* A section with one node for each date, and a list of `n` nodes, one of them at Tor. */
+const section = (dates, up = true) => Object.fromEntries(dates.map((date, i) =>
+  [`http://node-${i}:18089`, { available: up, checks: [up], datetime_checked: date, last_height: up ? 3_836_623 : 0 }]));
+const CHECKED = 'Sat, 26 Dec 2026 11:50:04 GMT';
+const onion = section([CHECKED]);
+const listOf = (n) => answers({ monero: { clear: section(Array(n - 1).fill(CHECKED)), onion, web_compatible: {} } });
+
+const FULL = 'public, s-maxage=300, stale-while-revalidate=900';
+const SHORT = 'public, s-maxage=45, stale-while-revalidate=45';
+
+{
+  const ask = warmServer();
+  const got = [];
+  for (const [minute, n] of [[0, 4], [1, 5], [10, 6], [20, 7]]) got.push(await ask(minute, listOf(n)));
+  is(got.map(inShort), [[1, 'live', 4, FULL], [0, 'live', 4, FULL], [1, 'live', 6, FULL], [1, 'live', 7, FULL]],
+    'asked at 0, 1, 10 and 20 minutes, a warm server passes on the first, the third and the fourth, and each of those is live with the count of then');
+  is(got[1].body, got[0].body, 'the answer of minute 1 is the one of minute 0, its times too');
+
+  const down = FAILURES['upstream-unreachable'];
+  is([await ask(26, down), await ask(57, down)], [
+    { asked: 1, cache: SHORT, body: { ...got[3].body, status: 'stale', quality: 'degraded' } },
+    { asked: 1, cache: SHORT, body: { v: 1, at: '2026-12-26T12:57:00.000Z', source: 'monero.fail', status: 'unavailable', reason: 'upstream-unreachable', upstreamStatus: null } },
+  ], 'when the source fails, the answer of minute 20 comes as stale at 26, and at 57 it is unavailable, without a count');
+}
+{
+  /* The source gives the same count at 1 and at 20 minutes: the second is as good as a new one. */
+  const got = {}, gone = {};
+  for (const [reason, fails] of Object.entries(FAILURES)) {
+    const ask = warmServer();
+    const all = [];
+    for (const [minute, source] of [[0, fails], [1, listOf(4)], [5.99, fails], [6, fails], [6.1, fails],
+      [20, listOf(4)], [49.99, fails], [50, fails], [51, listOf(5)]]) all.push(await ask(minute, source));
+    got[reason] = all.map(inShort);
+    gone[reason] = [all[0].body, all[7].body];
+  }
+  const each = (of) => Object.fromEntries(OBSERVED_REASONS.map((reason) => [reason, of(reason)]));
+  is(got, each(() => [[1, 'unavailable', undefined, SHORT], [1, 'live', 4, FULL], [0, 'live', 4, FULL], [1, 'stale', 4, SHORT], [1, 'stale', 4, SHORT],
+    [1, 'live', 4, FULL], [1, 'stale', 4, SHORT], [1, 'unavailable', undefined, SHORT], [1, 'live', 5, FULL]]),
+    'after 5 minutes each request asks the source once, and each of the four failures gives the last answer as stale until it is 30 minutes old; the next answer is live');
+  const STATUS = { 'upstream-status': 503, 'upstream-malformed': 200 };
+  is(gone, each((reason) => [0, 50].map((minute) => ({ v: 1, at: new RealDate(timeAt(minute)).toISOString(), source: 'monero.fail',
+    status: 'unavailable', reason, upstreamStatus: STATUS[reason] ?? null }))),
+    'an unavailable answer names its reason and holds no count, before the first count and after the last');
+}
+{
+  const ask = warmServer();
+  const got = [];
+  const down = FAILURES['upstream-timeout'];
+  for (const [minute, source] of [[0, listOf(4)], [5, answers({ monero: { onion } })], [5.74, down], [5.75, down], [6, listOf(5)], [10.99, down]]) {
+    got.push(inShort(await ask(minute, source)));
+  }
+  is(got, [[1, 'live', 4, FULL], [1, 'live', 1, SHORT], [0, 'live', 1, SHORT], [1, 'stale', 1, SHORT], [1, 'live', 5, FULL], [0, 'live', 5, FULL]],
+    'a partial answer takes the place of a whole one, is given again for 45 seconds and then as stale, and the next whole one takes its place');
+}
+
+/* ── 11d) What makes a list whole ── */
+{
+  const clear = section([CHECKED, CHECKED]);
+  const { body, cache } = await warmServer()(0, answers({ monero: { clear, onion, web_compatible: {} } }));
+  is([body.status, body.quality, body.partial, body.split, cache], ['live', 'full', false, { clear: 2, tor: 1, i2p: 0, total: 3 }, FULL],
+    'a list without i2p is whole: live, full, not partial, 0 for I2P, and kept as long as a full one');
+
+  const PARTS = {
+    'no clear': { monero: { onion } },
+    'no onion': { monero: { clear } },
+    'clear: null': { monero: { clear: null, onion } },
+    'onion: null': { monero: { clear, onion: null } },
+    'i2p: null': { monero: { clear, onion, i2p: null } },
+    'an unknown section': { monero: { clear, onion, lokinet: section([CHECKED]) } },
+    'clear: a text': { monero: { clear: 'error', onion } },
+    'i2p: a number': { monero: { clear, onion, i2p: 0 } },
+    'no list': {},
+    'no object': null,
+  };
+  const got = {};
+  for (const [name, json] of Object.entries(PARTS)) {
+    const ask = warmServer();
+    const first = await ask(0, answers(json));
+    got[name] = [first.body.quality, first.body.partial, first.cache, (await ask(1, answers(json))).asked];
+  }
+  is(got, Object.fromEntries(Object.keys(PARTS).map((name) => [name, ['degraded', true, SHORT, 1]])),
+    'everything else that is missing or cannot be read stays partial and degraded, and is asked for again a minute later');
+}
+
+/* ── 11e) sampledAt is the newest check by time, in the words of the source ── */
+{
+  const sampledAt = async (clear, tor = []) =>
+    (await warmServer()(0, answers({ monero: { clear: section(clear), onion: section(tor, false) } }))).body.sampledAt;
+  /* As text the evening before is the larger one in each of these nights, and `never` is larger than both.
+     The nodes at Tor do not answer: their checks count too. */
+  const NIGHTS = [
+    ['Sun, 27 Dec 2026 23:50:00 GMT', 'Mon, 28 Dec 2026 00:10:00 GMT'],
+    ['Wed, 30 Dec 2026 23:50:00 GMT', 'Thu, 31 Dec 2026 00:10:00 GMT'],
+    ['Thu, 31 Dec 2026 23:50:00 GMT', 'Fri, 01 Jan 2027 00:10:00 GMT'],
+  ];
+  const NO_DATES = ['never', 'http://a.b:18089', 'Thu, 01 Jan 2099 00:00:00 GMT (http://a.b:18089)', 'Tue, 31 Feb 2099 00:10:00 GMT', '', null, 1_798_329_600];
+  const got = [];
+  for (const [evening, morning] of NIGHTS) {
+    got.push([await sampledAt([evening, morning, ...NO_DATES]), await sampledAt([...NO_DATES, morning, evening]), await sampledAt([evening], [morning, evening])]);
+  }
+  is(got, NIGHTS.map(([, morning]) => [morning, morning, morning]),
+    'over the nights into Monday, Thursday and Friday sampledAt is the check after midnight, in any order, and what is no date is passed over');
+
+  const fixture = JSON.parse(readFileSync(join(API_DIR, '_fixtures/monerofail-health.json'), 'utf8'));
+  is([await sampledAt(NO_DATES), (await warmServer()(0, answers(fixture))).body.sampledAt], [null, EXPECTED.sampledAt],
+    `without any date sampledAt is null, and a date like ${EXPECTED.sampledAt} is one`);
+}
+
+/* ── 11f) The keys of an answer and their types, as useNodePopulation.ts checks them ── */
+{
+  const typesOf = (x) => {
+    if (x === null) return 'null';
+    if (Array.isArray(x)) return x.map(typesOf).filter((one, i, all) => all.findIndex((other) => isDeepStrictEqual(other, one)) === i);
+    return typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([key, one]) => [key, typesOf(one)])) : typeof x;
+  };
+  const clusters = [{ height: 'number', count: 'number', lag: 'number' }];
+  const TYPES = {
+    v: 'number', at: 'string', source: 'string', sampledAt: 'string', status: 'string', reason: 'null', quality: 'string',
+    counts: { seen: 'number', reachable: 'number', excluded: 'number', unknownHeight: 'number' },
+    split: { clear: 'number', tor: 'number', i2p: 'number', total: 'number' },
+    availability: [{ from: 'number', to: 'number', count: 'number' }],
+    height: { mode: 'number', clusters, lagging: { count: 'number', clusters } },
+    partial: 'boolean',
+  };
+  const fixture = JSON.parse(readFileSync(join(API_DIR, '_fixtures/monerofail-health.json'), 'utf8'));
+  const ask = warmServer();
+  const node = { available: true, checks: [true] };
+  const got = [await ask(0, answers(fixture)), await ask(6, FAILURES['upstream-status']), await ask(12, answers({ monero: { clear: { node }, onion: {} } }))];
+  is(got.map(({ body }) => [body?.status, typesOf(body)]), [['live', TYPES], ['stale', TYPES],
+    ['live', { ...TYPES, sampledAt: 'null', height: { mode: 'null', clusters: [], lagging: { count: 'number', clusters: [] } } }]],
+    'a live and a stale answer have the same keys, each with its type, and null where the list has no date and no height');
+
+  const hosts = Object.values(fixture.monero).flatMap(Object.keys).map((url) => new URL(url).hostname);
+  is([hosts.length, hosts.filter((host) => JSON.stringify(got).includes(host))], [26, []], 'neither holds a host name of the list');
+}
+
 /* ── 12) Leak discipline ── */
 /* 12a: fixture text contains hostnames (proving the fixture is real) */
 {
@@ -853,6 +1035,7 @@ R.skip('node count matches monero.fail\'s own page (± sampling)',
  * still be SWALLOWED by the handler's own catch and reported as
  * `upstream-unreachable`, which would look like a passing offline test. This
  * counts them so a forgotten stub is visible rather than absorbed. */
+await new Promise((done) => setTimeout(done, 20)); // for a request that a handler left on a timer
 R.ok(UNSTUBBED_FETCH_CALLS === 0,
   `no unstubbed fetch was attempted (${UNSTUBBED_FETCH_CALLS}) — the build job's "no network" contract`);
 
