@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261227-85
 branch: claude/practical-babbage-aimtoj
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "xmr.irish is V7."
@@ -142,16 +142,16 @@ As before, everything comes from xmr.irish itself: no trackers, and no request t
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The branch holds `origin/v7` and `origin/main`: `git merge-base --is-ancestor` says yes to both.
-- [ ] `git diff --name-only origin/v7...HEAD` names nothing outside YOURS.
-- [ ] The foot of the built site says `v7 · r1`, and no file under `app/src` or `app/scripts` has `SITE_PR` in its code.
-- [ ] `handoffs/LOG.md` has one line more for each handoff of `v7`, 45 in all. Its last line is that of this handoff, and the only one with a release number.
-- [ ] The terms carry the day of this session, twice.
-- [ ] `/about/site` says 28 pages and 939 requests, and shard 4 is green on the way into `main`.
-- [ ] No box of -15 and -19 is without a tick, but the one about opening the pull request. No word of a criterion changed.
-- [ ] The typecheck, the build, the static gates and `verify:bundle` are green, with no limit raised.
-- [ ] CI has run on the branch, and every shard is green but for the three lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
-- [ ] The pull request into `main` is open as a draft, with the title and the text above.
+- [x] The branch holds `origin/v7` and `origin/main`: `git merge-base --is-ancestor` says yes to both. (yes to both, `d3fc7c7` and `df1c857`)
+- [x] `git diff --name-only origin/v7...HEAD` names nothing outside YOURS. (16 files, all in YOURS or brought by the merge of `main`)
+- [x] The foot of the built site says `v7 · r1`, and no file under `app/src` or `app/scripts` has `SITE_PR` in its code. (all 28 built pages; `SITE_PR` stands in two comments only)
+- [x] `handoffs/LOG.md` has one line more for each handoff of `v7`, 45 in all. Its last line is that of this handoff, and the only one with a release number. (45 added, 0 taken away; one line with `r1`, the last)
+- [x] The terms carry the day of this session, twice. (27 December 2026, in the built page)
+- [x] `/about/site` says 28 pages and 939 requests, and shard 4 is green on the way into `main`. (counted 939 on 28 pages, 10 of 10 gates, on `1cd2888`)
+- [x] No box of -15 and -19 is without a tick, but the one about opening the pull request. No word of a criterion changed. (only -19's box about the pull request is open)
+- [x] The typecheck, the build, the static gates and `verify:bundle` are green, with no limit raised. (section 7, GATE-TALLY)
+- [x] CI has run on the branch, and every shard is green but for the three lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit. (run 52182438093 on `1cd2888`, green by L2's ruling, DECISIONS)
+- [x] The pull request into `main` is open as a draft, with the title and the text above. (#313)
 
 ## 6 · VERIFY COMMANDS
 
@@ -166,23 +166,28 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
+STATUS: done. Parts A to E, a commit for each. The run on `1cd2888` counts as green by L2's ruling (DECISIONS).
+MODEL: the lead alone, on the session's configured model. No other seat, no workflow.
+EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
+GATE-TALLY: once, after E, on `1cd2888`: typecheck 0 · build 0 · `verify:static` 0, with `verify-releases` in its armed state · `verify:bundle` 224 passed, 0 failed, no limit raised.
 REVIEW: none, by section 4
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
+LOOP LOG: CI on `1cd2888`, run 52182438093: 12 of 15 shards green. Red: 2, with a line that section 4 names, 1 and 15, with lines that it did not (NOTES 3 to 5). Not run again.
+DECISIONS: L2, 27 Dec 2026, for the run on `1cd2888`: it counts as green and is not run again. The lines of NOTES 4 and 5 belong to the known ones: a slow runner, both green on #312 with the same code and in every run at L2.
+LEDGER-LINE: none.
+INFERRED: the day of this session is 27 December 2026 (17:34 in New York when it began). "All ten" of -19 are the ten above its box about the pull request.
+SCOPE SWEEP: nothing outside YOURS. No page, style, gate or limit changed but the four values that part A, C and D name.
+DISCLOSED: The first command that opened the pull request was denied by the rule `gh api *merge*`: it asked for the field `mergeable_state` in the answer. The same draft was opened without that field. The script of part B named -85 too, because this file was there already; its line came by hand, as planned.
+PR: #313 into `main`, opened as a draft. Aqua marked it ready for review on 27 Dec 2026, while CI ran.
 LOG-LINE: see part B
 NOTES:
+1. `app/verify-terms.mjs`, the comment above `DAY`: it says that clause 7 was put right after that day. With the new day this is no longer so. Only `DAY` was in YOURS, so the comment stays, for -81.
+2. The old `app/src/pages/TermsPage.tsx` still says 25 December 2026. `/about/terms` shows the new page. By -84's note 6 an address in capitals still shows an old page in the browser, so `/ABOUT/TERMS` should show the old day; not tried. Goes with -69.
+3. Red and known, shard 2: `verify-mm-insp`, a copy moves none of the three buttons. They moved by 2 px.
+4. Red and known by L2's ruling, shard 1: `verify-palette` §3, "mine". The map took longer to close than the 3 s that the gate waits. The address and the focus were right.
+5. Red and known by L2's ruling, shard 15: `verify-p-journey` at 390 px. One press of an arrow key was read twice, so every stone after it is off by one, and the five red lines are that one.
 
-Also give: the two commits that were merged · the commit that L2 has to test.
+Merged: `d3fc7c7` (`v7`) and `df1c857` (`main`), as `2f5b57b`. For L2 to test: `1cd2888`; the commit after it changes only this file.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
