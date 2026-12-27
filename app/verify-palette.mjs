@@ -394,7 +394,7 @@ const parts = [
     same([got, await whole(page)], [[[1, 0, true], [1, 0, true]], ['grid', 'Where to?']], 'each press loads the page anew once, and it stays. As soon as the script can be had the next press opens the map');
   }),
   // The reader goes on before the map is there. What is held back comes after that.
-  ...[['its script is on its way', '**/assets/AllPages-*.js'], ['its script cannot be had and the site is asked whether it answers', `${BASE}/`], ['its script cannot be had and the page is being loaded anew', `${BASE}/monero/attacks`]].flatMap(([when, what], n) => [['another word', HAND], ['Escape', DESK]].map(([how, on]) => part(`§7 · ${how} while ${when}`, on, '/monero/attacks', async (page, { same }) => {
+  ...[['its script is on its way', '**/assets/AllPages-*.js'], ['its script cannot be had and the site is asked whether it answers', `${BASE}/robots.txt`], ['its script cannot be had and the page is being loaded anew', `${BASE}/monero/attacks`]].flatMap(([when, what], n) => [['another word', HAND], ['Escape', DESK]].map(([how, on]) => part(`§7 · ${how} while ${when}`, on, '/monero/attacks', async (page, { same }) => {
     let come;
     const held = new Promise((done) => { come = done; });
     if (n) await page.route('**/assets/AllPages-*.js', (r) => r.abort());
@@ -411,7 +411,7 @@ const parts = [
   }))),
   ...Object.entries({ DESK, HAND }).map(([name, on]) => part(`§7 · without a connection, ${name === 'HAND' ? 'on a phone' : 'at 1440 px'}`, on, '/monero/attacks', async (page, { log, same }) => {
     await page.context().setOffline(true);
-    const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.method() === 'HEAD', timeout: 5000 }).catch(() => {});
+    const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.url().endsWith('/robots.txt'), timeout: 5000 }).catch(() => {});
     await button(page).click();
     await failed;
     await page.waitForTimeout(300); // that nothing comes is no state one could wait for

@@ -140,7 +140,7 @@ export function NavTop() {
       async () => {
         const again = cameFor(MAP);
         forget(MAP);
-        const answers = !again && (await fetch("/", { method: "HEAD" }).then((r) => r.ok, () => false));
+        const answers = !again && (await fetch("/robots.txt", { cache: "no-store" }).then((r) => r.ok, () => false)); // its smallest file
         if (!wanted) return;
         anew = answers && reloadOnce(MAP);
         if (!anew) setMapOpen(false);
