@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-78
 branch: claude/hopeful-edison-w117ug
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Every page has its own title, its own line for search results, and its own picture when somebody shares its link."
@@ -151,7 +151,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: BLOCKED, by one thing outside this branch: -54 is not in `v7`. On 27 Dec 2026 at 03:06 UTC `origin/v7` stood at `559c6a8`, and -54 was #288, an open draft with a green CI. This handoff wants it in `v7` before section 6 and the draft pull request, and three hours of looking for it are over. Everything in section 3 is built, tested and reviewed. What depends on the merge says so below.
+STATUS: in progress again since 27 Dec 2026, 04:06 UTC: -54 is in `v7`, at `430d9ee1`. L2 allowed one more look by a fresh reviewer, at the last repair alone, before the draft pull request. What depends on the merge says so below.
 
 **What is left, in this order:**
 1. When -54 (#288) is in `v7`: `status: in_progress` again, and merge `origin/v7` with `--no-ff`, and `origin/main` too if it has moved.
