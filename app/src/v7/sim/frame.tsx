@@ -148,6 +148,15 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
     both.catch(() => { cut.current = true; const l = last.current; if (play.current && l && !l[0].moving) hang(...l); });
     return both.then(([made]) => made);
   };
+  // where there is no WebGL2 the ground finds it out after the page is there, and keeps the still without a word
+  React.useEffect(() => {
+    const id = window.setInterval(() => {
+      const l = last.current, stuck = cut.current || quiet();
+      if (l && !l[0].moving && stuck) hang(...l);
+      if (stuck || l?.[0].moving) window.clearInterval(id);
+    }, 400);
+    return () => window.clearInterval(id);
+  }, []);
   // a picture that stands is not drawn again, so what hangs on it is moved when the page has changed
   useIsoLayoutEffect(() => { const l = last.current; if (l && !l[0].moving) hang(...l); });
 
