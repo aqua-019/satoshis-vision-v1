@@ -258,6 +258,40 @@ const pt5m = em.curve_points.find((p) => p.height === 5000000);
 check('emission at block 2.4M matches Monero consensus (~17.95M, not 11.6M)', pt24m && pt24m.supply === 17950013);
 check('emission tail slope 4M -> 5M is 0.6 XMR/block (+600,000 XMR)', pt4m && pt5m && Math.round(pt5m.supply - pt4m.supply) === 600000);
 
+/* ── The coins from the exact start of the tail (XMRIRISH-20261227-82) ── */
+{
+  const TAIL_START = 2641623;
+  /* Monero's own rule, in piconero: the reward is what is still to come, divided by 2^20 while a block took
+     one minute and by 2^19 since block 1009827, and never less than 0.6 XMR after that. */
+  const ALL = 2n ** 64n - 1n;
+  const TAIL_REWARD = 600000000000n;
+  const xmrOf = (pico) => Number(pico / 10n ** 10n) / 100;
+  const byRule = {};
+  for (let height = 0, coins = 0n; height <= 2400000; height++) {
+    if (height === 400000 || height === 2400000) byRule[height] = xmrOf(coins);
+    coins += (ALL - coins) >> (height < 1009827 ? 20n : 19n);
+  }
+  const startOfTail = xmrOf(ALL - TAIL_REWARD * 2n ** 19n);
+
+  const supplyAt = (height) => handleEmission(height).current_supply_xmr;
+  const start = handleEmission(TAIL_START);
+  const steps = [0, 1, 2, 10, 1195227].map((blocks) => supplyAt(TAIL_START + blocks));
+  check(`emission: at block 2,641,623 there are 18,132,171.27 XMR, as the rule gives them, and 0.6 more for each block after it (${steps.join(' · ')})`,
+    startOfTail === 18132171.27 && steps.join() === [18132171.27, 18132171.87, 18132172.47, 18132177.27, 18849307.47].join());
+  check(`emission: the tail began on 2022-06-09, at block 2,641,623 (${start.tail_emission_started_date}, ${start.tail_emission_started_height})`,
+    start.tail_emission_started_date === '2022-06-09' && start.tail_emission_started_height === TAIL_START);
+
+  const curve = Object.fromEntries(em.curve_points.map((p) => [p.height, p.supply]));
+  check(`emission: the curve has the exact start too, and goes on from it (${curve[TAIL_START]}, ${curve[3700000]}, ${curve[4000000]})`,
+    curve[TAIL_START] === 18132171.27 && curve[3700000] === em.current_supply_xmr && curve[4000000] === supplyAt(4000000) && curve[4000000] === 18947197.47);
+  const off = [400000, 2400000].map((height) => Math.abs(curve[height] - byRule[height]));
+  check(`emission: the curve agrees with the rule to a coin at 400,000 and 2,400,000 (${off.map((x) => x.toFixed(2)).join(' and ')} off)`, off.every((x) => x < 1));
+  check('emission: the answer has the keys and types that it had',
+    JSON.stringify(Object.entries(em).map(([key, value]) => [key, Array.isArray(value) ? Object.values(value[0]).map((x) => typeof x) : typeof value]))
+      === JSON.stringify([['current_height', 'number'], ['current_supply_xmr', 'number'], ['tail_emission_started_height', 'number'], ['tail_emission_started_date', 'string'],
+        ['block_reward_current', 'number'], ['daily_emission_xmr', 'number'], ['annual_inflation_pct', 'number'], ['curve_points', ['number', 'number']]]));
+}
+
 /* ── Empty mempool list failover & offending-node recording ──────────────
    Two-polarity offline verification:
      • Positive: node 0 returns an empty/absent `transactions` list while

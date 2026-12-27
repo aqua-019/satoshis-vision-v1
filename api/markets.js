@@ -279,22 +279,52 @@ export function selectMembers(rows, { pinId, chartN, listN }) {
     return { members, excluded };
 }
 
-/** Stride-sample downsample: selects real points only (no interpolation,
- *  no averaging), always preserves index 0 and the last index exactly. */
+/** The price of a chart point, or null: what is missing or no number is no price. */
+const priceOf = (pt) => (Number.isFinite(pt?.[1]) ? pt[1] : null);
+
+/** Shortens a list to `max` of its own points, in their order (no
+ *  interpolation, no averaging). It keeps the first one, the last one, and of
+ *  each group between them the lowest and the highest price, so the lowest and
+ *  the highest of the whole list are always among them. Where only one point of
+ *  a group has a price, another one of that group comes along.
+ *  The groups take nine tenths of the places. The rest goes to the point in the
+ *  middle of the widest step, one after the other: the page takes a step of more
+ *  than three usual ones for missing data and breaks the line there
+ *  (splitSegments in app/src/pages/markets/geometry.ts), and the lowest and the
+ *  highest of two neighbours can lie that far apart. */
 export function downsample(pts, max) {
     const list = Array.isArray(pts) ? pts : [];
     const n = list.length;
     if (n <= max) return list.slice();
     if (max <= 1) return n ? [list[0]] : [];
 
-    const step = (n - 1) / (max - 1);
-    const out = new Array(max);
-    for (let i = 0; i < max; i++) {
-        out[i] = list[Math.round(i * step)];
+    const groups = Math.round((max - 2) * 0.45); // two places each
+    const startOf = (g) => 1 + Math.floor((g * (n - 2)) / groups);
+    const kept = [0];
+    for (let g = 0; g < groups; g++) {
+        const from = startOf(g);
+        const end = startOf(g + 1);
+        let low = -1;
+        let high = -1;
+        for (let i = from; i < end; i++) {
+            const price = priceOf(list[i]);
+            if (price === null) continue;
+            if (low < 0 || price < list[low][1]) low = i;
+            if (high < 0 || price >= list[high][1]) high = i;
+        }
+        if (low < 0) low = high = from; // no price in the whole group
+        if (low === high) high = low === from ? end - 1 : from;
+        kept.push(Math.min(low, high), Math.max(low, high));
     }
-    out[0] = list[0];
-    out[max - 1] = list[n - 1];
-    return out;
+    kept.push(n - 1);
+    while (kept.length < max) {
+        let widest = 1;
+        for (let k = 2; k < kept.length; k++) {
+            if (kept[k] - kept[k - 1] > kept[widest] - kept[widest - 1]) widest = k;
+        }
+        kept.splice(widest, 0, Math.floor((kept[widest - 1] + kept[widest]) / 2));
+    }
+    return kept.map((i) => list[i]);
 }
 
 /** Tiny concurrency-limited pool — runs `fn` over `items` with at most
@@ -435,7 +465,7 @@ async function fetchChartRaw(id, days) {
     const sampled = downsample(raw, 400);
     return {
         t: sampled.map((pt) => pt[0]),
-        p: sampled.map((pt) => numOrNull(pt[1])),
+        p: sampled.map(priceOf), // not numOrNull, which makes 0 of null
     };
 }
 

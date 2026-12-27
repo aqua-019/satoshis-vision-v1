@@ -156,14 +156,14 @@ try {
 /* 3b: degraded quality (no reachable nodes) */
 {
   const originalFetch = globalThis.fetch;
-  const degradedFixture = { monero: { clear: {}, onion: {}, i2p: {} } };
+  const degradedFixture = { monero: { clear: { down: { available: false, checks: [false] } }, onion: {}, i2p: {} } };
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => degradedFixture });
   try {
     nodesMod._resetCache();
     const { res, headers, state } = makeRes();
     await nodesMod(makeReq('GET'), res);
     R.ok(headers['Cache-Control'] === 'public, s-maxage=45, stale-while-revalidate=45',
-      'degraded quality (empty sections) sets Cache-Control: public, s-maxage=45, stale-while-revalidate=45');
+      'degraded quality (no node answers) sets Cache-Control: public, s-maxage=45, stale-while-revalidate=45');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -224,7 +224,7 @@ try {
   const fixture = JSON.parse(readFileSync(join(API_DIR, '_fixtures/monerofail-health.json'), 'utf8'));
   const states = [
     { name: 'full', fetch: async () => ({ ok: true, status: 200, json: async () => fixture }) },
-    { name: 'degraded', fetch: async () => ({ ok: true, status: 200, json: async () => ({ monero: {} }) }) },
+    { name: 'degraded', fetch: async () => ({ ok: true, status: 200, json: async () => ({ monero: { clear: { down: { available: false } } } }) }) },
     { name: 'timeout', fetch: async () => { throw { name: 'AbortError' }; } },
   ];
   /* Pinned like the other collection-driven groups: a states array that shrank
@@ -754,8 +754,6 @@ const SHORT = 'public, s-maxage=45, stale-while-revalidate=45';
     'an unknown section': { monero: { clear, onion, lokinet: section([CHECKED]) } },
     'clear: a text': { monero: { clear: 'error', onion } },
     'i2p: a number': { monero: { clear, onion, i2p: 0 } },
-    'no list': {},
-    'no object': null,
   };
   const got = {};
   for (const [name, json] of Object.entries(PARTS)) {
@@ -817,6 +815,102 @@ const SHORT = 'public, s-maxage=45, stale-while-revalidate=45';
 
   const hosts = Object.values(fixture.monero).flatMap(Object.keys).map((url) => new URL(url).hostname);
   is([hosts.length, hosts.filter((host) => JSON.stringify(got).includes(host))], [26, []], 'neither holds a host name of the list');
+}
+
+/* ── 11g) Only Monero's own network is counted (XMRIRISH-20261227-82) ────────
+ * The list that L2 read on 27 Dec 2026 at 04:17 UTC, with made-up hosts: 379 nodes at
+ * most 108 blocks behind the chain and 59 that do not answer, and of other networks 18
+ * that answer and 6 that do not. Two lines of it cannot be read. */
+const CHAIN = 3_836_850;
+/** One line for each height; `up` is whether the node answers, `checks` its last checks. */
+const lines = (name, heights, up, checks) => heights.map((last_height, i) =>
+  [`http://${name}-${i}.example:18089`, { available: up, checks, datetime_checked: CHECKED, last_height }]);
+const own = [
+  ...lines('own', Array.from({ length: 379 }, (_, i) => CHAIN - (i % 109)), true, [true, true]),
+  ...lines('own-down', Array.from({ length: 59 }, (_, i) => (i % 2 ? 0 : CHAIN - 5_000 - i)), false, [false, false]),
+];
+/* Half of the checks of each of the others passed, so any of them would stand in the third bar alone. */
+const others = (eleven) => [
+  ...lines('stage', eleven, true, [true, false]),
+  ...lines('test', Array.from({ length: 7 }, (_, i) => 3_160_000 + 17 * i), true, [true, false]),
+  ...lines('others-down', [2_280_100, 2_279_000, 3_159_000, 3_158_000, 1_100_000, 5_200_000], false, [true, false]),
+];
+/* Every third line goes to Tor. */
+const listed = (all) => {
+  const part = (atTor) => Object.fromEntries(all.filter((_, i) => (i % 3 === 0) === atTor));
+  return answers({ monero: { clear: { ...part(false), 'http://no-object.example': 'error' }, onion: { ...part(true), 'http://no-available.example': { last_height: 2_280_900 } } } });
+};
+const counted = ({ body }) => {
+  const heights = body.height.clusters.map(({ height }) => height);
+  return {
+    counts: body.counts, split: body.split, bars: body.availability.map(({ count }) => count),
+    heights: { nodes: body.height.clusters.reduce((sum, { count }) => sum + count, 0), top: Math.max(...heights), low: Math.min(...heights), mode: body.height.mode },
+    lagging: { nodes: body.height.lagging.count, low: Math.min(...body.height.lagging.clusters.map(({ height }) => height)) },
+  };
+};
+const OWN = {
+  counts: { seen: 438, reachable: 379, excluded: 2, unknownHeight: 0 },
+  split: { clear: 292, tor: 146, i2p: 0, total: 438 },
+  bars: [59, 0, 0, 379],
+  heights: { nodes: 379, top: CHAIN, low: CHAIN - 108, mode: CHAIN },
+  lagging: { nodes: 367, low: CHAIN - 108 },
+};
+{
+  const near = Array.from({ length: 11 }, (_, i) => 2_280_900 - 13 * i);
+  is(counted(await warmServer()(0, listed([...own, ...others(near)]))), OWN,
+    'of 462 nodes the 24 of other networks are in no count: 438 seen, 379 reachable, and none of the 24 in the split, the bars or the heights');
+  is(counted(await warmServer()(0, listed([...others(Array(11).fill(2_280_900)), ...own]))), OWN,
+    'the same when 11 of them have the very same height, which is then the most frequent one');
+}
+{
+  /* Three nodes at the chain's height and one that is `far` from it. */
+  const seenWith = async (last_height, up) => (await warmServer()(0, listed([...lines('own', [CHAIN, CHAIN, CHAIN], true, [true]),
+    ...lines('one', [last_height], up, [true])]))).body.counts.seen;
+  const got = {};
+  for (const [name, height] of [['100,000 above', CHAIN + 100_000], ['100,001 above', CHAIN + 100_001], ['100,000 below', CHAIN - 100_000],
+    ['100,001 below', CHAIN - 100_001], ['no height', undefined], ['a height of 0', 0], ['a height that is a text', '2280900']]) {
+    got[name] = [await seenWith(height, true), await seenWith(height, false)];
+  }
+  is(got, { '100,000 above': [4, 4], '100,001 above': [3, 3], '100,000 below': [4, 4], '100,001 below': [3, 3], 'no height': [4, 4], 'a height of 0': [4, 4], 'a height that is a text': [4, 4] },
+    'a node 100,000 blocks away counts and one 100,001 away does not, above and below, whether it answers or not; one without a height counts');
+}
+{
+  const down = lines('down', [CHAIN, 2_280_900, 3_160_000, 5], false, [false]);
+  const noHeight = lines('no-height', [undefined, 0], true, [true]);
+  const two = lines('two', [2_280_900, CHAIN], true, [true]);
+  const got = [];
+  for (const list of [down, [...down, ...noHeight], two, [...two].reverse()]) {
+    const { body } = await warmServer()(0, listed(list));
+    got.push([body.status, body.counts.seen, body.counts.reachable, body.height.mode]);
+  }
+  is(got, [['live', 4, 0, null], ['live', 6, 2, null], ['live', 1, 1, CHAIN], ['live', 1, 1, CHAIN]],
+    'without a reachable height nobody is left out, and of two reachable ones far apart the higher one stays');
+}
+
+/* ── 11h) An answer without a single node is no answer (XMRIRISH-20261227-82) ── */
+{
+  const EMPTY = {
+    '{}': {},
+    'null': null,
+    'a text': 'error',
+    'an empty monero': { monero: {} },
+    'an empty clear and onion': { monero: { clear: {}, onion: {} } },
+    'all sections empty': { monero: { clear: {}, onion: {}, i2p: {}, web_compatible: section([CHECKED]) } },
+    'no line that can be read': { monero: { clear: { 'http://a.example': null }, onion: { 'http://b.example': 'error' } } },
+  };
+  const each = (value) => Object.fromEntries(Object.keys(EMPTY).map((name) => [name, value]));
+  const got = {}, cold = {};
+  for (const [name, json] of Object.entries(EMPTY)) {
+    const ask = warmServer();
+    const good = await ask(0, listOf(4));
+    const after = [await ask(6, answers(json)), await ask(12, answers(json)), await ask(18, FAILURES['upstream-unreachable'])];
+    got[name] = after.map(({ asked, cache, body }) => [asked, cache, isDeepStrictEqual(body, { ...good.body, status: 'stale', quality: 'degraded' }), body.counts?.reachable]);
+    cold[name] = await warmServer()(0, answers(json));
+  }
+  is(got, each(Array(3).fill([1, SHORT, true, 4])),
+    'after a good count an answer without a node gives that count as stale, again and again, and so does a failure after it');
+  is(cold, each({ asked: 1, cache: SHORT, body: { v: 1, at: '2026-12-26T12:00:00.000Z', source: 'monero.fail', status: 'unavailable', reason: 'upstream-malformed', upstreamStatus: 200 } }),
+    'a cold server says unavailable to it, with a reason, and holds no count');
 }
 
 /* ── 12) Leak discipline ── */

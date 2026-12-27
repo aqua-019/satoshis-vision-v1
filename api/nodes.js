@@ -20,8 +20,11 @@
 
    WHEN IT ASKS: a warm instance gives its last answer again while that is
    fresh, and asks monero.fail once it is not. `stale` says that monero.fail
-   did not answer, and that this is the last count it gave, less than 30
-   minutes ago.
+   did not answer, or without a single node, and that this is the last count it
+   gave, less than 30 minutes ago.
+
+   WHOM IT COUNTS: the nodes of Monero's own network. monero.fail lists nodes
+   of the test networks among them, see ownNetwork.
 
    WHY NO CONFIG CACHING: a vercel.json `functions` entry or `headers`
    cache rule would apply a blanket Cache-Control that overrides the
@@ -35,6 +38,7 @@ const { hasUnknownKey, UNKNOWN_ADDRESS, typedAddress } = require('./_query.js');
 const ALLOWED_KEYS = new Set();
 
 const GRACE_MS = 30 * 60 * 1000; // 30 minutes
+const OWN_NETWORK_BLOCKS = 100_000; // some 140 days of blocks
 
 /* ── module-scope cache ──────────────────────────────────────────
    Survives a warm lambda instance. Last-good payload + timestamp. */
@@ -151,6 +155,24 @@ function parseHealth(json) {
     excluded,
     partial,
   };
+}
+
+/**
+ * The nodes of Monero's own network. monero.fail lists nodes of the test
+ * networks under `monero` too, and does not say which. Their chains have other
+ * heights, so a node is left out when its last height is more than
+ * OWN_NETWORK_BLOCKS from the middle one of all reachable heights, up or down.
+ * The middle one and not the most frequent: a small network whose nodes were all
+ * looked at in the same minute could win that. Of two in the middle it is the
+ * higher one, so it is always the height of a node.
+ * A node without a height stays, and without a reachable height all of them do.
+ */
+function ownNetwork(nodes) {
+  const hasHeight = (n) => Number.isInteger(n.lastHeight) && n.lastHeight > 0;
+  const heights = nodes.filter((n) => n.available === true && hasHeight(n)).map((n) => n.lastHeight).sort((a, b) => a - b);
+  if (heights.length === 0) return nodes;
+  const middle = heights[Math.floor(heights.length / 2)];
+  return nodes.filter((n) => !hasHeight(n) || Math.abs(n.lastHeight - middle) <= OWN_NETWORK_BLOCKS);
 }
 
 /**
@@ -419,6 +441,12 @@ module.exports = async function handler(req, res) {
     clearTimeout(timeoutId);
   }
 
+  // A list without a single node is no answer, and is treated like one that
+  // cannot be read: a 0 must not take the place of the last count.
+  const parsed = parseHealth(json);
+  const listed = [...parsed.clear, ...parsed.onion, ...parsed.i2p];
+  if (upstreamReason === null && listed.length === 0) upstreamReason = 'upstream-malformed';
+
   // Handle upstream failure with grace fallback
   if (upstreamReason !== null) {
     if (lastPayload !== null && now - lastPayloadAt < GRACE_MS) {
@@ -467,9 +495,8 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(body);
   }
 
-  // Parse and aggregate
-  const parsed = parseHealth(json);
-  const allNodes = [...parsed.clear, ...parsed.onion, ...parsed.i2p];
+  // Everything below counts these, and no others
+  const allNodes = ownNetwork(listed);
 
   // Counts
   const seen = allNodes.length;
@@ -535,6 +562,7 @@ module.exports = async function handler(req, res) {
 
 // Export helpers for testing
 module.exports.parseHealth = parseHealth;
+module.exports.ownNetwork = ownNetwork;
 module.exports.transportSplit = transportSplit;
 module.exports.availabilityBuckets = availabilityBuckets;
 module.exports.heightClusters = heightClusters;

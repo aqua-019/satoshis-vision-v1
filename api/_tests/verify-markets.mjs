@@ -180,6 +180,97 @@ const smallOut = downsample(small, 400);
 ok(smallOut.length === 3 && smallOut.every((pt, i) => pt === small[i]), 'downsample: n <= max returns all input points, same references');
 ok(downsample([], 400).length === 0, 'downsample([], 400) -> [] (no throw)');
 
+/* ── downsample keeps the lowest and the highest (XMRIRISH-20261227-82) ── */
+
+const HOUR = 3_600_000;
+/* One point an hour, as CoinGecko gives them for up to 90 days. */
+const hourly = (prices) => prices.map((price, i) => [startT + i * HOUR, price]);
+/* What each shortened list has to be: `max` points of the list itself, each once, in its order, with its two ends. */
+function isShortened(list, out, max) {
+  const at = new Map(list.map((pt, i) => [pt, i]));
+  return out.length === max && out[0] === list[0] && out[max - 1] === list[list.length - 1]
+    && out.every((pt, i) => at.has(pt) && (i === 0 || at.get(pt) > at.get(out[i - 1])));
+}
+
+{
+  const n = 2160;
+  const prices = Array.from({ length: n }, (_, i) => 300 + Math.sin(i / 40) * 20);
+  const wrong = [];
+  for (let low = 0; low < n; low++) {
+    for (const high of [low - 1, low + 1, n - 1 - low, (low * 7 + 1000) % n]) {
+      if (high < 0 || high >= n || high === low) continue;
+      const list = hourly(prices);
+      list[low][1] = 100;
+      list[high][1] = 900;
+      const out = downsample(list, 400);
+      if (!isShortened(list, out, 400) || !out.includes(list[low]) || !out.includes(list[high])) wrong.push([low, high]);
+    }
+  }
+  ok(wrong.length === 0, `downsample: of 2,160 prices the lowest and the highest are among the 400, at every place, with the first and the last, in order, each a real one (${wrong.length} wrong, first at ${JSON.stringify(wrong[0] ?? null)})`);
+}
+{
+  /* Groups of 11 or 12 hours. Each whole group between the ends gives its own lowest and highest, not only the list's. */
+  const list = hourly(Array.from({ length: 2160 }, (_, i) => 300 + ((i * 7919) % 2161) / 10));
+  const kept = new Set(downsample(list, 400));
+  const groups = 179;
+  const lost = [];
+  for (let g = 0; g < groups; g++) {
+    const group = list.slice(1 + Math.floor((g * 2158) / groups), 1 + Math.floor(((g + 1) * 2158) / groups));
+    const byPrice = [...group].sort((a, b) => a[1] - b[1]);
+    if (!kept.has(byPrice[0]) || !kept.has(byPrice[byPrice.length - 1])) lost.push(g);
+  }
+  ok(lost.length === 0, `downsample: each of the ${groups} groups between the ends gives its lowest and its highest price (${lost.length} did not)`);
+}
+{
+  const equal = hourly(Array(2160).fill(1));
+  ok(isShortened(equal, downsample(equal, 400), 400), 'downsample: 2,160 equal prices -> 400 points, each once, in order');
+
+  /* Two of three prices are missing, a whole day too, and one is a text. None of them is taken for a price of 0. */
+  const gaps = hourly(Array.from({ length: 2160 }, (_, i) => (i % 3 || (i > 999 && i < 1024) ? [null, undefined, NaN, '0'][i % 4] : 300 + (i % 50))));
+  gaps[1501][1] = 200;
+  gaps[1502][1] = 800;
+  const out = downsample(gaps, 400);
+  ok(isShortened(gaps, out, 400) && out.includes(gaps[1501]) && out.includes(gaps[1502]),
+    'downsample: a list with gaps -> 400 points with its lowest and its highest price, and a missing one is neither');
+
+  const walk = (n) => hourly(Array.from({ length: n }, (_, i) => 300 + ((i * 37) % 101)));
+  const [exact, one] = [walk(400), walk(401)];
+  const same = downsample(exact, 400);
+  ok(same.length === 400 && same.every((pt, i) => pt === exact[i]), 'downsample: exactly 400 points come back as they are');
+  const shorter = downsample(one, 400);
+  ok(isShortened(one, shorter, 400) && [300, 400].every((price) => shorter.some((pt) => pt[1] === price)),
+    'downsample: of 401 points 400 come back, the lowest and the highest price among them');
+
+  const wrong = [];
+  for (let max = 2; max <= 60; max++) {
+    for (const n of [max + 1, max + 2, 3 * max, 300]) {
+      const list = walk(n);
+      if (!isShortened(list, downsample(list, max), max)) wrong.push([n, max]);
+    }
+  }
+  ok(wrong.length === 0, `downsample: a longer list gives exactly as many as asked for, 2 to 60 (wrong: ${JSON.stringify(wrong)})`);
+}
+{
+  /* The page breaks a line at a step of more than three usual ones. Between two hours that both have a price there is no gap to show. */
+  const { splitSegments } = await import('../../app/src/pages/markets/geometry.ts');
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const SHAPES = {
+    'a walk': (p) => p * (1 + (random() - 0.5) / 50),
+    'noise': () => 300 + random(),
+    'rare jumps': (p) => (random() < 0.1 ? p * (1 + (random() - 0.5) / 10) : p),
+  };
+  const broken = [];
+  for (const [name, next] of Object.entries(SHAPES)) {
+    for (const n of [721, 2161]) for (let k = 0; k < 40; k++) {
+      let price = 300;
+      const list = hourly(Array.from({ length: n }, () => (price = next(price))));
+      if (splitSegments(downsample(list, 400).map(([t, v]) => ({ t, v }))).length !== 1) broken.push([name, n]);
+    }
+  }
+  ok(broken.length === 0, `downsample: the page draws a shortened list without a gap as one line, 240 made-up lists (${broken.length} broken, first ${JSON.stringify(broken[0] ?? null)})`);
+}
+
 /* ── pool ──────────────────────────────────────────────────────────── */
 
 const poolResults = await pool([1, 2, 3, 4, 5, 6, 7], 4, async (n) => {
@@ -409,6 +500,32 @@ console.log('\n-- coingecko X3 named queries, cache TTLs, failure logging & degr
       !downMktStr.includes('SENSITIVE_MARKETS_ERR_MSG') &&
       !('detail' in (downMkt.state.body || {})),
       `markets total outage -> degraded 200 status:"unavailable", s-maxage=30, no detail/err.message leaked`);
+
+    // 6) api/markets.js: a 90-day answer holds the lowest and the highest price, and null where a day has none (XMRIRISH-20261227-82)
+    resetMarketsCache();
+    const prices = Array.from({ length: 2160 }, (_, i) => [startT + i * HOUR, i >= 1000 && i < 1024 ? null : 300 + (i % 50)]);
+    prices[501][1] = 100;
+    prices[1502][1] = 900;
+    globalThis.fetch = async (url) => {
+      const path = String(url);
+      const json = path.includes('market_chart') ? { prices }
+        : path.includes('category=privacy-coins') ? privacyRows
+          : path.includes('coins/markets') ? majorsRows
+            : { market_data: { ath: { usd: 517.62 }, ath_date: { usd: '2018-01-09T00:00:00.000Z' }, atl: { usd: 0.216177 }, atl_date: { usd: '2015-01-14T00:00:00.000Z' } } };
+      return { ok: true, status: 200, text: async () => JSON.stringify(json) };
+    };
+    const chartMkt = mkRes();
+    await askMarkets({ method: 'GET', query: { days: '90' } }, chartMkt.res);
+    const { series } = chartMkt.state.body;
+    const lines = [...series.peers, ...series.majors];
+    const known = lines.map(({ p }) => p.filter((price) => price !== null));
+    ok(chartMkt.headers['X-Markets-Quality'] === 'full' && series.peers.length === 6 && series.majors.length === 9
+      && lines.every(({ t, p }, i) => t.length === 400 && p.length === 400 && known[i].length < 400
+        && Math.min(...known[i]) === 100 && Math.max(...known[i]) === 900),
+      'markets: each of the 15 lines of a 90-day answer has 400 prices with the lowest and the highest, and a missing one is null, not 0');
+    ok(lines.every((line) => Object.keys(line).join() === 'id,symbol,status,at,t,p' && line.status === 'live' && line.t.every((t) => typeof t === 'number') && known[lines.indexOf(line)].every((price) => typeof price === 'number'))
+      && Object.keys(chartMkt.state.body).join() === 'v,days,fetchedAt,partial,meta,rankings,series',
+      'markets: the answer and each of its lines have the keys and types that they had');
   } finally {
     globalThis.fetch = realFetch;
     console.warn = realWarn;
