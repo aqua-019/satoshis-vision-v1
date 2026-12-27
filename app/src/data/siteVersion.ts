@@ -46,23 +46,12 @@
  * CI can verify it under shallow `actions/checkout@v4` (fetch-depth 1)
  * without needing git history or any network call.
  *
- * ── ZERO STATE ON `v7`, AND THE V7 RELEASE INTO `main` ──────────────────
- * While `v7` is under active development, `SITE_REL` sits at `0` (`r0`)
- * and `SITE_ERA` stays `"v6"` (`v6 · r0` on `v7` previews; production is
- * untouched because `v7` is not deployed to production). No line in
- * `handoffs/LOG.md` carries a `· done · r<k> —` token yet.
- *
- * When the V7 release lands into `main`, that release:
- *   1. Writes the first release line (`r1`) in `handoffs/LOG.md`.
- *   2. Bumps `SITE_REL` from `0` to `1` (and flips `SITE_ERA` if chosen).
- *   3. Retires `SITE_PR` from this file.
- *
- * ── WHY LINES 95–100 STAY UNTOUCHED ON `v7` ─────────────────────────────
- * Until the V7 release retires `SITE_PR`, `main` still bumps `SITE_PR` on
- * line 99 in every `main` handoff. Leaving lines 95–100 (the blank
- * separator, the `SITE_PR` docblock, `export const SITE_PR`, and the
- * trailing blank line) byte-for-byte untouched on `v7` keeps every merge
- * of `main` into `v7` conflict-free.
+ * ── HOW A RELEASE MOVES IT ──────────────────────────────────────────────
+ * A pull request into `main` that changes the site adds one to `SITE_REL`
+ * and writes its line in `handoffs/LOG.md` with the same number, both in
+ * one commit. Nothing is read from GitHub and nothing is predicted. A pull
+ * request into a release branch writes no line and leaves the number alone:
+ * its `LOG-LINE:` is folded into the log by the release.
  *
  * ── THE STALENESS GATE (`verify-releases.mjs` §8) ───────────────────────
  * An equality check between two hand-maintained constants detects
@@ -90,18 +79,13 @@
  */
 
 /** The product era. The app has been the v6 SPA since v6.1.0 deleted the v4
- *  static site; v6.1.9 was the last release that carried a patch number. */
-export const SITE_ERA = "v6";
+ *  static site; v6.1.9 was the last release that carried a patch number.
+ *  V7 took the place of the v6 site with r1. */
+export const SITE_ERA = "v7";
 
-/** The pull request this build ships. Bump it in the SAME commit that opens
- *  the PR — `verify-releases.mjs` fails the build once `handoffs/LOG.md`
- *  records a newer one, which is the staleness detector described above. */
-export const SITE_PR = 304;
-
-/** The repo-owned release number (`r<k>`). Stays `0` on `v7` until the V7
- *  release into `main` writes the `r1` release line in `handoffs/LOG.md`,
- *  bumps this constant to `1`, and retires `SITE_PR`. */
-export const SITE_REL = 0;
+/** The repo-owned release number (`r<k>`). The last release line of
+ *  `handoffs/LOG.md` carries the same number. */
+export const SITE_REL = 1;
 
 /** The rendered version label (`Footer.tsx`, linking to
  *  `/about/sources#release-notes`).
