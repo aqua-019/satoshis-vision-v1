@@ -42,11 +42,12 @@ const says = ({ each, paid, ghs, coins }) => ({
 });
 const ONE = says({ each: 117, paid: 0.6012, ghs: 0.87, coins: 18_852_345 }), OTHER = says({ each: 134, paid: 0.655, ghs: 7.4, coins: 19_254_321 });
 
-const { browser } = await launchChromium({ gl: true });
+/** What moves has a browser to itself. The processor draws it here, and every other page of that browser would wait for it. */
+const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), launchChromium({ gl: true })]);
 
 /** The page as somebody has it open. `tell` is asked at each request, so a feed can fall silent. */
-async function open({ width = 1440, height = width < 700 ? 844 : 900, tell = () => null, at = DAY, quick = false, js = true, ...more } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
+async function open({ width = 1440, height = width < 700 ? 844 : 900, tell = () => null, at = DAY, quick = false, js = true, dead = false, ...more } = {}) {
+  const ctx = await (more.reducedMotion ? moving : browser).newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
   await ctx.route('**/api/**', (r) => {
     const d = tell()?.[new URL(r.request().url()).pathname.replace('/api/xmr/', '')];
     return r.fulfill(d ? { json: d } : { status: 503, json: { error: 'no' } }).catch(() => {});
@@ -59,9 +60,12 @@ async function open({ width = 1440, height = width < 700 ? 844 : 900, tell = () 
     P.clearRect = function (...a) { all.set(this.canvas, []); return clearRect.apply(this, a); };
     P.arc = function (...a) { all.get(this.canvas)?.push(a.slice(0, 3)); return arc.apply(this, a); };
   });
+  if (dead) { await ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 300; }); await ctx.route('**/assets/*.js', (r) => r.abort()); }
   const page = await ctx.newPage();
   await page.goto(URL_OF, { waitUntil: 'load' });
   await page.waitForSelector(`${PAGE} h1#page-title`);
+  // the static page stands before React has taken it over, and a button pressed until then does nothing
+  if (js && !dead) await page.waitForFunction((s) => Object.keys(document.querySelector(s)).some((k) => k.startsWith('__reactFiber$')), PAGE);
   return page;
 }
 const live = (page) => page.$$eval(`${PAGE} [data-live]`, (all) => Object.fromEntries(all.map((e) => [e.dataset.live, e.textContent])));
@@ -214,7 +218,7 @@ const control = part('§5 · the control', async (ok, same) => {
   await keys.context().close(); await touch.context().close();
 
   // that still against the engine. The share of their light that two pictures have at the same place is verify-stage's measure, and so is nine tenths
-  const page = await pressing(browser).newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await pressing(moving).newPage({ viewport: { width: 1440, height: 900 } });
   await page.route('**/api/**', (r) => r.fulfill({ status: 503, body: '' }));
   await page.addInitScript(() => { window.__still = { pr: 2 }; });
   await page.goto(URL_OF, { waitUntil: 'load' });
@@ -246,17 +250,23 @@ const still = part('§6 · without a script, and on a phone', async (ok, same) =
     await plain.context().close(); await page.context().close();
     return { width, a, b, wide, grown, h1 };
   }));
+  // the second button does nothing there, so what it says stands below the first
+  const SECOND = 'Where the coins were before: Every house that these coins were in before, and the way from each to the next.'.split(' ');
   for (const { width, a, b, wide, h1 } of all) {
-    const i = b.findIndex((w, k) => w !== a[k]);
-    ok(a.length > 300 && a.length === b.length && i < 0, `at ${width} px the page without a script says the same ${b.length} words`, `${a.length} words, the first other one: ${a.slice(i, i + 6).join(' ')} / ${b.slice(i, i + 6).join(' ')}`);
+    const from = a.findIndex((w, k) => w !== b[k]), more = a.splice(from, SECOND.length), i = b.findIndex((w, k) => w !== a[k]);
+    same(more, SECOND, `at ${width} px the page without a script says what its second button would`);
+    ok(a.length > 300 && a.length === b.length && i < 0, `and beside that the same ${b.length} words`, `${a.length} words, the first other one: ${a.slice(i, i + 6).join(' ')} / ${b.slice(i, i + 6).join(' ')}`);
     same(wide, [], `at ${width} px nothing reaches past the screen`);
     ok(h1 === 1, 'and there is one title');
   }
+  const lost = await open({ width: 390, dead: true });
+  ok(await lost.locator(`${PAGE} .dock`, { hasText: SECOND.join(' ') }).locator('.noscript').waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and so does the page whose script never comes');
+  await lost.context().close();
   // on a phone the page flows with the window, and there is no frame that could grow
   same(all[0].grown, [], 'at 1440 px, where the page scrolls in a frame, nothing around it can be scrolled');
 });
 
 const R = makeReporter('verify-p-bitcoin');
 for (const [title, found] of await Promise.all([rules, facts, feeds, sides, control, still].map((run) => run()))) { R.group(title); for (const of of found) R.ok(...of); }
-await browser.close();
+await Promise.all([browser.close(), moving.close()]);
 process.exit(R.finish());

@@ -54,6 +54,8 @@ function Dock() {
           {SHOWN.map((s, i) => <button key={s.name} type="button" aria-pressed={mode === i} onClick={() => { setMode(i); set({ mode: i }); }}>{s.name}</button>)}
         </div>
         <span className="src" aria-live="polite">{SHOWN[mode].says}</span>
+        {/* page.css shows this where no script runs, because nobody can press the second button there */}
+        <span className="src noscript">{`${SHOWN[1].name}: ${SHOWN[1].says}`}</span>
       </div>
     </>
   );

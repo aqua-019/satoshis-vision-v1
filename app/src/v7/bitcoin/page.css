@@ -16,6 +16,10 @@
 .p-bitcoin .before img { display: block; width: 100%; height: var(--stage); object-fit: cover; }
 .p-bitcoin .before::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5, 5, 6, .66), rgba(5, 5, 6, .30) 26%, transparent 44%), linear-gradient(0deg, rgba(5, 5, 6, .75), transparent 15%); }
 
+/* for where no script runs, or none has come. The site's own .nojs-reveal cannot do it here: frame.css keeps shut what is [hidden] */
+.p-bitcoin .noscript { display: none; }
+@media (scripting: none) { .p-bitcoin .noscript { display: block; } }
+.p-bitcoin:is([data-boot="dead"] *) .noscript { display: block; }
 /* what only a screen reader hears lies here too. Without it the frame of the whole site would grow by it, and scroll */
 .p-bitcoin .wrap { position: relative; }
 .p-bitcoin .sh .chip { justify-self: start; }
