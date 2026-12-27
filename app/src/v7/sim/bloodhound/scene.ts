@@ -11,14 +11,14 @@ import { Camera } from "@/stage/camera";
 import { clamp, mix3, mul, noise3, rng } from "@/stage/geo";
 import type { Scene, V3 } from "@/stage/types";
 import { GX, glide, onb, stars } from "../gx";
-import { at, height, index, trail, way } from "./trail";
+import { along, at, height, index, trail, way } from "./trail";
 
 /** Where it waits on the first stretch, and how its legs stand on the still. */
 const WAITS = 0.4, STRIDE = 2.2;
 
 export default (): Scene<{ run: number }> => {
   const g = glide(), cam = Camera({ yaw: -0.78, pitch: 0.185, d: 600, tx: 60, ty: 52, tz: 110, fov: 46, ox: 0.1, oy: -0.1 });
-  let s = WAITS, n = 0, legs = STRIDE, first = true, mark: V3 | null = null;
+  let s = WAITS, n = 0, legs = STRIDE, first = true, mark: V3 | null = null, seen = -1, look = [60, 110];
   return {
     cap: 227000,
     still: 8,
@@ -120,15 +120,20 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       first = false;
       const k = s < 1.4 ? 1 : s < 2.4 ? 2 : 3, [mx, mz] = at(k, index(real)[k]), px = v.project([mx, height(mx, mz) + 14, mz])?.[0] ?? 0;
       mark = px > 380 && px < v.w - 150 ? [mx, height(mx, mz) + 14, mz] : null;
+      // the camera follows for a moment longer. Is any of the coin's way in the picture when it rests, clear of the title, the card and the dock?
+      const dx = clamp(x, -330, 330) * 0.62, dz = Math.min(0, z - 330) * 0.62;
+      if (s < 4) seen = -1;
+      else if (seen < 0) seen = +along(real).some(([X, Y, Z]) => { const p = v.project([X + look[0] - 60 - dx, Y, Z + look[1] - 110 - dz]); return p && p[0] > (v.w > 900 ? 400 : 40) && p[0] < v.w - 50 && p[1] > 50 && p[1] < v.h * 0.75; });
+      look = [60 + g.to("x", dx, 0.05), 110 + g.to("z", dz, 0.05)];
       return {
-        cam: { ...cam, tx: 60 + g.to("x", clamp(x, -330, 330) * 0.62, 0.05), tz: 110 + g.to("z", Math.min(0, z - 330) * 0.62, 0.05), yaw: -0.78 + Math.sin(v.t * 0.05) * 0.04 },
+        cam: { ...cam, tx: look[0], tz: look[1], yaw: -0.78 + Math.sin(v.t * 0.05) * 0.04 },
         exp: 1.05, ap: 1.4, focus: 620, fog: [2400, 4400], bloom: 0.95, bg: [0.0064, 0.0078, 0.019],
         glow: [[0.62, 0.34, 1.5, 2.6, [0.024, 0.026, 0.07]], [0.62, 0.8, 1.5, 2.4, [0.03, 0.024, 0.06]]],
       };
     },
     places: {
-      /** The number of the trail, once the hound has come to its end. */
-      end: () => (n && s === 4 ? [n, 0, 0] : null),
+      /** The number of the trail, once the hound has come to its end, and 1 if some of the coin's way is in the picture then. */
+      end: () => (n && s === 4 ? [n, seen, 0] : null),
       /** Where the coin went, at the payment that the hound comes to. Null where there is no room for a word. */
       mark: () => mark,
     },

@@ -1,4 +1,5 @@
 /** What only Bloodhound has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+import { readFileSync } from 'node:fs';
 import { besideMockup } from '../fcmp/check.mjs';
 
 /** The smallest ring, how many ways it gives three payments back, and from which day the network took it. */
@@ -77,6 +78,47 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(first.join() === '-1640,1,1' && waits[0] === 470 && waits[1] < 0.01 && !waits[2] && there[0][1] === 1 && there[1][0] < 350 && !there[1][2],
     'on a new trail the hound waits at the start until its points are there, and the light of the last way does not fall on it', JSON.stringify({ first, waits, there }));
 
+  // the camera does not follow the hound all the way, so what is orange may be outside the last picture. The scene says so when the hound stands, and here the camera comes to rest
+  const { camMat } = await load('../../../stage/camera.ts'), { stepBack } = await load('../../../stage/stills.ts'), says = { yes: 0, no: 0, wrong: [] };
+  // on the last five the way is in the picture as long as the camera moves, and then it is not
+  for (const [w, h] of [[1440, 811], [1760, 901], [390, 857]]) for (const n of [...Array.from({ length: 95 }, (_, i) => i + 1), 104, 263, 448, 521, 600]) {
+    const scene = make(), a = new Float32Array(64), fit = stepBack(w, h), wide = w > 900;
+    let lens, t = 0, end;
+    const draw = () => { const { cam } = scene.state({ t: (t += 1 / 30), w, h, scroll: 0, moving: true, project: (p) => lens?.proj(...p) ?? null }, a, { run: n, open: n % 2, rev: 1 }, { run: n }); lens = camMat(fit > 1 ? { ...cam, d: cam.d * fit, ox: 0, oy: cam.oy + 0.16 } : cam, w, h); };
+    while (!(end = scene.places.end())) draw();
+    for (let i = 0; i < 90; i++) draw();
+    const at = T.along(T.trail(n).real).map((p) => lens.proj(...p)).filter(Boolean), within = (left, side, top, low) => at.some(([x, y]) => x > left && x < w - side && y > top && y < h * low);
+    says[end[1] ? 'yes' : 'no']++;
+    if (end[1] ? !within(wide ? 380 : 20, 20, 20, 0.8) : within(wide ? 430 : 60, 80, 80, 0.7)) says.wrong.push(`trail ${n} at ${w} px: ${end[1]}`);
+  }
+  R.ok(!says.wrong.length && says.yes > 60 && says.no > 60, `when a run is over the scene says whether some of the coin's way is in the picture, and once the camera rests that is so: on ${says.yes} trails of 300 it is, on ${says.no} it is not`, `${says.wrong.length}: ${says.wrong.slice(0, 5).join(' · ')}`);
+
+  // where the still has its camera
+  const poses = JSON.parse(/addStills\((.*)\);/.exec(readFileSync(new URL('./stills/index.ts', import.meta.url), 'utf8'))[1].replace(/"src":s\d+,/g, ''))['sim-bloodhound'];
+  /** On sixteen trails with rings, sixteen open ledgers and after a run: what lies over the still before the way is marked and then, how far that is from where the still's camera has the coin's way, and what the card says. */
+  const lies = async (page, { M, ...still }) => {
+    const { w, h, all } = await page.evaluate(async () => {
+      const press = async (name) => { [...document.querySelectorAll('.dock button')].find((b) => b.textContent === name).click(); await null; await null; }, all = [], { clientWidth: w, clientHeight: h } = document.querySelector('.stage .live');
+      const look = () => { const card = document.querySelector('.dcard').textContent; return [+/Trail (\d+)/.exec(card)[1], document.querySelector('.over svg path')?.getAttribute('d') ?? null, card]; };
+      for (let i = 0; i < 16; i++) { await press('A ring at each payment'); all.push(look()); await press('Show the way'); all.push(look()); await press('An open ledger'); all.push(look()); await press('Show the way'); all.push(look()); }
+      await press('A ring at each payment'); all.push(look()); await press('Let it run'); all.push(look());
+      return { w, h, all };
+    });
+    const z = Math.max(w / still.w, h / still.h) / 2, see = ([x, y, d]) => { const to = (j) => M[j] * x + M[j + 4] * y + M[j + 8] * d + M[j + 12], c = to(3); return [w / 2 + (to(0) / c) * still.w * z, h / 2 - (to(1) / c) * still.h * z]; };
+    const off = all.map(([n, d], i) => {
+      if (i % 4 === 0) return d === null ? 0 : Infinity;
+      const on = d?.slice(1, -1).split('L').map((s) => s.split(' ').map(Number)) ?? [], due = T.along(T.trail(n).real).map(see);
+      return on.length === 200 ? Math.max(...due.map(([x, y], k) => Math.hypot((on[k][0] + on[199 - k][0]) / 2 - x, (on[k][1] + on[199 - k][1]) / 2 - y))) : Infinity;
+    });
+    // the light itself, where the first stretch is half over
+    const [x, y] = see(T.along(T.trail(1).real)[12]).map(Math.round), box = await page.locator('.stage .live').boundingBox(), colour = async () => {
+      const png = await page.screenshot({ clip: { x: box.x + x - 1, y: box.y + y - 1, width: 3, height: 3 } });
+      return mock.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.drawImage(i, 0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, `data:image/png;base64,${png.toString('base64')}`);
+    };
+    const [r, g, b] = await colour(), says = all.every(([, , card], i) => i % 4 !== 3 || /There is only the one, and it is marked\./.test(card)) && /The orange one was right/.test(all.at(-1)[2]);
+    return { off: Math.max(...off), light: r > 200 && g > 100 && g < 200 && b < 130, says, colour: [r, g, b] };
+  };
+
   await Promise.all([
     // a thousand runs, one press for each
     async () => {
@@ -93,14 +135,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
       R.ok(other < 0 && Math.min(...each) >= 35 && Math.max(...each) <= 90, `a thousand runs choose each of the 16 ways between ${Math.min(...each)} and ${Math.max(...each)} times at each payment, and 62.5 is even`, `the first that is wrong: ${other} ${said[other]}`);
       R.ok(right === 1 && one.every((n) => n > 40) && score === `${right} right of 1,000 · luck alone: 1 in 4,096`, `the first payment was right ${one[0]} times, the second ${one[1]}, the third ${one[2]}, and all three ${right} time. Only then the page says “Right, for once”, and counts it`, `${right} · ${score}`);
 
-      // where the picture stands still only the words over it mark a way, and not every way has room for them
-      const laid = await page.evaluate(async () => {
-        const press = async (name) => { [...document.querySelectorAll('.dock button')].find((b) => b.textContent === name).click(); await null; await null; }, is = [];
-        for (let i = 0; i < 16; i++) { await press('A ring at each payment'); await press('An open ledger'); await press('Show the way'); is.push([document.querySelectorAll('.lab[data-on]').length, document.querySelector('.dcard').textContent]); }
-        return is;
-      });
-      const bare = laid.filter(([labels]) => !labels).length;
-      R.ok(bare > 0 && bare < laid.length && laid.every(([, text]) => /There is only the one\./.test(text) && !/marked/.test(text)), `on the still the card does not say of an open ledger that its way is marked, for on ${bare} of ${laid.length} there is no room for the words that would mark it`, laid.map(([labels, text]) => `${labels} ${text}`).find((s) => /marked/.test(s)));
+      // where the picture stands still, a band of light over it marks the way
+      const phone = await open({ width: 390, height: 844, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      await ready(phone);
+      const is = [await lies(page, poses.wide), await lies(phone, poses.tall)];
+      R.ok(is.every(({ off, light, says }) => off < 1.5 && light && says), `where the picture stands still, at 1440 and 390 px, a band of orange light lies on the way of the coin once that is marked, after a run as well, and not before: on 33 trails never more than ${Math.max(...is.map((s) => s.off)).toFixed(1)} px from where the still has it`, JSON.stringify(is));
+      await phone.context().close();
       await page.context().close();
     },
 
@@ -115,7 +155,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       const press = (name) => page.getByRole('button', { name, exact: true }).click(), text = async (q) => (await page.locator(q).first().textContent()).replace(/\s/g, ' '), says = (title) => until(page.waitForFunction((title) => document.querySelector('.dcard b').textContent === title, title, { timeout: 25_000 }));
       const comes = (k, from, to) => until(page.waitForFunction(([k, from, to]) => { const x = window.__a.at(-1)?.[k]; return x >= from && x <= to; }, [k, from, to], { timeout: 15_000 }));
       await press('Let it run');
-      const over = await says('It stands in the snow.'), [dark, stands] = await page.evaluate(() => { const at = (title) => window.__a.filter((a) => a[8] === title); return [at('It has the scent.').length > 9 && at('It has the scent.').every((a) => a[5] === 0), at('It stands in the snow.')[0]?.[1]]; }), shown = await comes(5, 0.95, 1) && await page.locator('.lab').count(), first = await text('.d-sc');
+      const over = await says('It stands in the snow.'), [dark, stands] = await page.evaluate(() => { const at = (title) => window.__a.filter((a) => a[8] === title); return [at('It has the scent.').length > 9 && at('It has the scent.').every((a) => a[5] === 0), at('It stands in the snow.')[0]?.[1]]; }), shown = await comes(5, 0.95, 1) && await page.locator('.lab').count(), first = await text('.d-sc'), near = await text('.dcard');
       await press('Show the way');
       const hidden = await comes(5, 0, 0.05) && !(await page.locator('.lab').count());
       // cut off on its way, and then on an open ledger: neither is a guess
@@ -131,6 +171,11 @@ export default async function check({ R, open, load, mock, until, ready }) {
       const then = await text('.d-sc'), due = '0 right of 1 · luck alone: 1 in 4,096';
       R.ok(over && dark && stands === -1640 && shown === 1 && first === due && hidden, 'in motion a run is over when the hound stands, it counts once, and not before then the picture hears of the right way. “Show the way” takes its light away again', JSON.stringify({ over, dark, stands, shown, first, hidden }));
       R.ok(cut && laid.join() === 'One trail.,1 way,true,true' && open_.join() === 'It has the scent.,0,true,1 way · 1 in 1,true' && then === due, 'an open ledger has one way, which is marked, and the hound comes to its end. That is no guess, and neither is a run that was cut off: none of them is counted', JSON.stringify({ cut, laid, open_, then }));
+      // the fourth trail is cut off, and at the end of the fifth nothing of the coin's way is in the picture
+      await press('Let it run');
+      await press('Let it run');
+      const far = await says('It stands in the snow.') && await text('.dcard');
+      R.ok(/^Trail 1\..* The orange one was right/.test(near) && /^Trail 5\..* One of them was right/.test(far), 'after a run the card speaks of “the orange one” where that is in the picture, and of “one of them” where it is not', `${near}\n     ${far}`);
       await page.context().close();
     },
 

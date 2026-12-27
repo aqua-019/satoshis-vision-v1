@@ -7,21 +7,23 @@ import { SIMS } from "../list";
 import { Btn, Choice, Part, Source, nf } from "../parts";
 import { rng } from "../random";
 import { ring3, ring5, ring7, ring11, ring16 } from "./facts";
-import { RING, at, height, same, trail, ways, type Path } from "./trail";
+import { RING, at, band, height, same, trail, ways, type Path } from "./trail";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
-/** `n` is the number of the trail, and `on` says that the hound has set out on it. */
-interface Now { n: number; open: boolean; on: boolean; end: boolean; rev: boolean; tries: number; hits: number }
+/** `n` is the number of the trail, `on` says that the hound has set out on it, and `seen` that the way of the coin is in the last picture. */
+interface Now { n: number; open: boolean; on: boolean; end: boolean; seen: boolean; rev: boolean; tries: number; hits: number }
 
 /** It has come to its end. On an open ledger there was nothing to guess, so that is no try. */
-const stop = (s: Now): Now => (!s.on || s.end ? s : s.open ? { ...s, end: true } : { ...s, end: true, rev: true, tries: s.tries + 1, hits: s.hits + +right(s.n) });
+const stop = (s: Now, seen = false): Now => (!s.on || s.end ? s : s.open ? { ...s, end: true, seen } : { ...s, end: true, seen, rev: true, tries: s.tries + 1, hits: s.hits + +right(s.n) });
 const right = (n: number) => { const { pick, real } = trail(n); return same(pick, real); };
 const turns = (p: Path) => `way ${p[0] + 1}, then ${p[1] + 1}, then ${p[2] + 1}`;
+/** On the still no way can light up, so that of the coin lies over it: behind the words, and in the shade that the stage has on its left. */
+const BAND: React.CSSProperties = { position: "absolute", inset: 0, zIndex: -1, width: "100%", height: "100%", fill: "#FF9A4A", stroke: "#FF9A4A", filter: "drop-shadow(0 0 5px #FF7A1F) drop-shadow(0 0 26px #E8661A)", maskImage: "linear-gradient(90deg, rgba(0,0,0,.34), rgba(0,0,0,.7) 26%, #000 44%)" };
 
 export default function Bloodhound() {
-  const [now, put] = React.useState<Now>({ n: 1, open: false, on: false, end: false, rev: false, tries: 0, hits: 0 });
-  const { n, open, on, end, rev, tries, hits } = now, set = useStage(), still = useStill(), { pick, real } = trail(n), all = nf(ways(RING)), luck = `1\u00a0in\u00a0${all}`;
+  const [now, put] = React.useState<Now>({ n: 1, open: false, on: false, end: false, seen: false, rev: false, tries: 0, hits: 0 }), lies = React.useRef<SVGPathElement>(null);
+  const { n, open, on, end, seen, rev, tries, hits } = now, set = useStage(), still = useStill(), { pick, real } = trail(n), all = nf(ways(RING)), luck = `1\u00a0in\u00a0${all}`;
   React.useEffect(() => set({ run: on ? n : 0, open: +open, rev: +rev }));
   // where the picture comes to a stand on the way, the run is over
   React.useEffect(() => { if (still) put(stop); }, [still]);
@@ -30,13 +32,22 @@ export default function Bloodhound() {
   const go = () => put((s) => { const next = { ...s, n: s.n + +s.on, on: true, end: false, rev: false }; return still ? stop(next) : next; });
   // on the still the ends of the first seven ways are outside the picture or behind the card
   const [x, z] = at(1, real[0]), mark: V3 | string | null = !still ? "mark" : real[0] > 6 ? [x, height(x, z) + 14, z] : null;
+  // the camera does not follow the hound all the way, so at the end of a run what is orange may be outside the picture
+  const lit = still || !on || (end && seen);
   const went = open ? "" : [end && `the hound took ${turns(pick)}`, rev && `the coin took ${turns(real)}`].filter(Boolean).join(", and ");
 
   return (
     <Frame
       id="bloodhound" scene={() => import("./scene")} data={{ run: n }} title={<>Where did the <em>scent go?</em></>} wide={10} past={open || end}
-      onFrame={(_, place) => { if (on && !end && place("end")?.[0] === n) put(stop); }}
-      over={(open || rev) && mark ? <Label at={mark} dx={12} dy={-34}><b style={{ font: "inherit", color: "#FFB27A" }}>where the coin went</b></Label> : null}
+      onFrame={(v, place) => {
+        lies.current?.setAttribute("d", band(real, v.project));
+        const at = place("end");
+        if (on && !end && at?.[0] === n) put((s) => stop(s, at[1] > 0));
+      }}
+      over={open || rev ? <>
+        {still ? <svg aria-hidden="true" style={BAND}><path ref={lies} /></svg> : null}
+        {mark ? <Label at={mark} dx={12} dy={-34}><b style={{ font: "inherit", color: "#FFB27A" }}>where the coin went</b></Label> : null}
+      </> : null}
       say={
         <>
           <span className="sr-only">Trail {n}. </span>
@@ -44,10 +55,10 @@ export default function Bloodhound() {
             : on ? <><b>It has the scent.</b><p>On an open ledger each payment points to the one before it. There is one way, and nothing to choose.</p></>
             : <><b>One trail.</b><p>On an open ledger each payment points to the one before it, for everybody to see and for all time.</p></>
           : end ? right(n) ? <><b>Right, for once.</b><p>One in {all} runs ends like this. The hound doesn’t know that it is the one.</p></>
-              : <><b>It stands in the snow.</b><p>After three payments there were {all} ways. {rev && !still ? "The orange one" : "One of them"} was right, and nothing tells the hound that it isn’t on it.</p></>
+              : <><b>It stands in the snow.</b><p>After three payments there were {all} ways. {rev && lit ? "The orange one" : "One of them"} was right, and nothing tells the hound that it isn’t on it.</p></>
             : on ? <><b>It has the scent.</b><p>At each payment sixteen coins could have been spent. The hound has to pick one, and then again, and again.</p></>
             : <><b>Sixteen ways, three times.</b><p>Somebody paid, was paid from it, and paid again. A hound that wants to know where the coin went has to choose at every ring.</p></>}
-          {open && rev ? <p>There is only the one{still ? "" : ", and it is marked"}.</p> : null}
+          {open && rev ? <p>There is only the one{lit ? ", and it is marked" : ""}.</p> : null}
           {still && (open || end) ? <p>The picture stands still and shows {open ? "a trail with rings" : "the start"}.</p> : null}
           {went ? <p className={still ? undefined : "sr-only"}>Counted from the left, {went}.</p> : null}
         </>

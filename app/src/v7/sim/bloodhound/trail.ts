@@ -1,5 +1,6 @@
 /** The sums of Bloodhound: the way that a coin went, the way that a hound picks, and where all of them lie in the snow. */
 import { rng } from "@/stage/geo";
+import type { V3 } from "@/stage/types";
 import { lcg } from "../random";
 
 /** So many coins could be the one that was spent, in each payment. */
@@ -33,3 +34,11 @@ export function way(l: number, i: number, f: number): [number, number] {
 }
 /** How high the snow lies there: the same sum as hh() in the shader. */
 export const height = (x: number, z: number): number => 16 * Math.sin(x * 0.0042 + z * 0.0031) + 9 * Math.sin(z * 0.0105 + 1) + 5 * Math.sin(x * 0.017);
+/** Points along a path, 25 on each of its four stretches, as high above the snow as its grains are. */
+export const along = (p: Path): V3[] => index(p).flatMap((i, l) => Array.from({ length: 25 }, (_, k): V3 => { const [x, z] = way(l, i, k / 24); return [x, height(x, z) + 2.5, z]; }));
+/** The same path as a band on the snow, as wide as its grains lie: the outline of it, for an SVG over the still. */
+export function band(p: Path, project: (at: V3) => [number, number] | null): string {
+  const side = (to: number) => along(p).flatMap(([x, y, z], k) => { const s = project([x + to * [2.5, 1.7, 1, 0.5][Math.floor(k / 25)], y, z]); return s ? [`${s[0].toFixed(1)} ${s[1].toFixed(1)}`] : []; });
+  const all = [...side(-1), ...side(1).reverse()];
+  return all.length ? `M${all.join("L")}Z` : "";
+}
