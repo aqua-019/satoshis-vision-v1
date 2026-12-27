@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-72
 branch: claude/loving-feynman-cvusj8
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Assembly line, Two-key chamber and Balance stand as approved: a payment on a belt with five gates, two lights whose waves make a crystal, and sealed letters on a scale."
@@ -162,14 +162,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: blocked, by one thing outside this branch: -68 is not in `v7`. Everything in section 3 is built, tested, reviewed and pushed.
-- **What was seen** on 27 Dec 2026 at 03:51 UTC, after three hours of looking every ten minutes: `origin/v7` stands at `559c6a8`, the last commit of -68 is `3fec511`, and `git merge-base --is-ancestor` of the two exits 1. -68 calls itself blocked, too. It waits for -54, whose pull request #288 is open, a draft, and green.
-- **Why four boxes of section 5 cannot close before that:** one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which the handoff allows only then.
-- **What lifts it:** Aqua merges #288, then the pull request of -68. Then the status goes back to `in_progress`, and this is left to do, in this order:
-  1. `origin/v7` comes into this branch with `--no-ff`.
-  2. -68's frame wraps a long choice by itself now, so two rules here go: `ringct/form.css` with its import, and the block for phones in `balance/form.css`. In `limits.json` `cssGz` is then 0 for the Assembly line and 130 for the Balance.
-  3. The stills are taken again, six files.
-  4. Section 6 runs, and `verify-p-sim` in CI's Chromium 148 as well. This section gets its last figures, and the draft goes up into `v7`.
+STATUS: in progress
 MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY:
@@ -363,7 +356,8 @@ LOOP LOG: round 1: 17 (1 High, 5 Medium, 11 Low) · round 2: 6 (0, 1, 5). One ru
 - `?p=ringct`: the six places, the slider with a finger. `?p=stealth`: four crystals to twelve and one, both ways to look, the dice. `?p=balance`: three senders, the letters open and closed, the next payment.
 - The console was quiet, but for the one line in NOTES about the palette.
 
-DECISIONS: none was needed of Aqua so far.
+DECISIONS:
+1. **Ruled by L2 on 27 Dec 2026 (UTC):** this branch does not wait until -68 is in `v7`. `origin/v7` comes into it, then the branch of -68, each with `--no-ff`, and section 6 runs on that tree. The box about files outside YOURS is measured against the branch of -68, not against `v7`. The draft says in its first line that it has the commits of -68 in it and goes in after it. The limit: the files of -68 stay as they are. If one of them had to change, it stands in NOTES.
 LEDGER-LINE: none.
 INFERRED:
 - **The payment stands in `payment.ts`, not in `facts.ts`,** because there is no page to link it to: the site links no block explorer. Its source is the chain. So the page has its day, its block and its whole id, and anybody can look it up. The id stands there as text and in no address of the site, which is L2's rule in -64.
