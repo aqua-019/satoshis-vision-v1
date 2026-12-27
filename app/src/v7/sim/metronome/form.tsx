@@ -38,14 +38,16 @@ export default function Metronome() {
     put((s) => { const now = { n: h[0], last: h[1], sum: h[2] }; return { ...s, now, card: free ? card(now, s.days) : s.card }; });
   };
 
+  // Both go on from the card that stands on the page. A block that came in this moment is not on it yet, and with that one the card would change twice, and be read out twice.
   const pass = () => {
     leave(8);
-    put((s) => { const gaps = day(s.days.k + 1), days = { k: s.days.k + 1, sum: gaps.reduce((a, b) => a + b, s.days.sum) }; return { ...s, days, card: card(s.now, days, ofDay(gaps)) }; });
+    const gaps = day(days.k + 1), to = { k: days.k + 1, sum: gaps.reduce((a, b) => a + b, days.sum) };
+    put((s) => ({ ...s, days: to, card: card(now, to, ofDay(gaps)) }));
   };
   const hurry = (to: boolean) => {
     if (to === fast) return;
     leave(2);
-    put((s) => ({ ...s, fast: to, card: { ...s.card, ear: to ? "The beat is fast now." : "The beat is slow again." } }));
+    put((s) => ({ ...s, fast: to, card: { ...c, ear: to ? "The beat is fast now." : "The beat is slow again." } }));
   };
   const next = () => put((s) => { const now = heard(s.now.n + 1); return { ...s, now, card: card(now, s.days) }; });
 

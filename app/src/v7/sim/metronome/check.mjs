@@ -88,8 +88,9 @@ export default async function check({ R, open, load, mock, until, ready }) {
       if (ms) await page.clock.fastForward(ms);
       return page.evaluate(async () => {
         for (let i = 0; i < 4; i++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-        const card = window.__card();
-        return { on: !!document.querySelector('.stage canvas.on'), card, n: +(card.match(/([\d,]+)blocks·/)?.[1].replace(',', '') ?? 9), took: document.querySelectorAll('.lab')[1].textContent, heard: window.__heard.length };
+        // between the static page and that of the script there is neither card nor words
+        const took = document.querySelectorAll('.lab')[1]?.textContent, card = took ? window.__card() : '';
+        return { on: !!document.querySelector('.stage canvas.on'), card, n: +(card.match(/([\d,]+)blocks·/)?.[1].replace(',', '') ?? 9), took, heard: window.__heard.length };
       });
     };
     await page.clock.runFor(1600);
@@ -115,6 +116,21 @@ export default async function check({ R, open, load, mock, until, ready }) {
     let stood = 0, came = n0;
     for (; stood < 60 && now.card === day; stood++) { now = await look(); came = now.card === day ? follow(now) : came; }
     R.ok(/^Adayhasgoneby\.720blocks,andthelongestwaitwas18:17/.test(day) && stood * 0.4 >= 6 && stood < 60 && came > n0 && now.heard === before + 1, `the card of a day is left for ${(stood * 0.4).toFixed(0)} seconds while ${came - n0} more blocks come, and it is read out once`, `${day} → ${now.card} · read out ${now.heard - before} times · ${came - n0} blocks`);
+
+    // a block comes in the very moment of the press: the words on the picture have moved, and the page has not shown yet what is new. So on until it was so with a day and with one of the other two
+    await page.evaluate(() => new MutationObserver(() => { const b = window.__press; window.__press = null; b?.click(); }).observe(document, { attributes: true, attributeFilter: ['style'], subtree: true }));
+    const names = ['Slow', 'Fast', 'Let a day go by'], met = new Set(), times = [];
+    for (let k = 0, wait = 9; k < 24 && !times.some((n) => n !== 1) && !(met.size > 1 && met.has(names[2])); k++) {
+      // the card is left alone for two seconds, and that of a day for eight
+      for (; wait; wait--) follow(now = await look(200));
+      const { heard } = now;
+      await page.evaluate((name) => { window.__press = [...document.querySelectorAll('.dock button')].find((b) => b.textContent === name); }, names[k % 3]);
+      const shown = follow(now = await look());
+      times.push(now.heard - heard);
+      if ((now.n - shown) % 720) met.add(names[k % 3]);
+      wait = k % 3 === 2 ? 39 : 9;
+    }
+    R.ok(first.found && times.every((n) => n === 1) && met.size > 1 && met.has(names[2]), 'a press is read out once as well where a block comes in the same moment', `read out: ${times} · with a block: ${[...met]} · ${first.found}`);
     await page.context().close();
   }].map((f) => f()));
 }
