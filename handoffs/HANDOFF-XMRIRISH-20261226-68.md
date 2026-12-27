@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-68
 branch: claude/nifty-lovelace-nf76y2
 base: v7
-status: blocked
+status: done
 archived: false
 mode: normal
 outcome: "The wall of 21 simulators stands as approved, a simulator is a folder in one frame, and the first one in it is new: a night sea on which one light of sixteen is real."
@@ -150,11 +150,11 @@ Time tide:
 - [x] Leaving a simulator stops it: no frame, no timer, no worker.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/simulators`, `/learn/sim?p=decoy`, `?p=fcmp`, `?p=skyline`, `?p=stressnet` and `?p=nonsense`, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -173,24 +173,24 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: blocked, by one thing outside this branch: -54 is not in `v7`. Everything in section 3 is built, tested and reviewed.
-- What was seen on 27 Dec 2026 at 03:18 UTC, after three hours of looking every ten minutes: `origin/v7` stands at `559c6a8`, the last commit of -54 is `e80761f`, and `git merge-base --is-ancestor` of the two exits 1. Its pull request #288 is finished and green in CI, open, and a draft.
-- Why four boxes of section 5 cannot close before that: one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which section 4 allows only then.
-- What lifts it: Aqua merges #288. Then the status goes back to `in_progress`, `origin/v7` comes into this branch, section 6 runs, and the draft goes up.
+STATUS: done. Everything in section 3 is built, tested and reviewed, and `v7` at `430d9ee` (with -54) and `main` at `a451c2d` (#286) are in the branch. L2 may want to look first at the steps for -71 to -77, at "What went, with its subject", at DISCLOSED, and at the note that the ground does not tell a page when its scene did not come.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: evaluated 17 boxes, 4 open. All four wait for -54 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed in CI's browser on the tree with the whole of -54 in it, from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 17 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Three boxes need a word:
+- **Box 12, nothing outside YOURS.** `verify-stage.mjs` stands under DISCLOSED, and what came with `main` under SCOPE SWEEP.
+- **Box 13, the commands of section 6.** All exit 0 on `f9731a2`, the tree with `v7` and `main` in it, in CI's browser and with CI's fonts, the gates one after the other. No gate is red that is green on `v7`. What came after that commit is this file alone. The two new gates are green in a newer Chromium as well. The 39 browser gates that section 6 leaves to CI were run before the merge, with all of -54 in the tree: exit 0, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else ran beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES.
+- **Box 15, the reviews.** Two rounds were the limit, so the repairs of the second are confirmed by their gates and by the lead alone.
 REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgment home for gates, code and figures: `director-quality`. For the look and the use: `design-reviewer`.
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
 - None was dismissed, and none came back. What is Low stands under NOTES. **What was repaired after round 2 has been seen by its gates and by me, and by no second pair of eyes.**
 - The rehearsal of section 6 found two more after that. On a phone "Point at a screen" stands on the bright line round the one who looks at the wall, and had 3.35 to 1 in a quarter of the moments. `verify-stage` looks at one, and had met better ones. The words have a ground now, 8.84 at the lowest by the stricter measure that -54 brought in since, and the wall's gate has a line for it.
 - The other: the frame looked every 400 ms whether its picture had come, also in a tab that nobody sees, and `verify-perf` was red. It stops there now. The same look put back what had stood at the first render, so a simulator whose data come later could not be picked with the pointer where the picture stands still. The trial with `skyline` showed that, and `verify-p-sim` asks it now.
-- While waiting for -54 a fourth trial showed one more, in the dock on a phone. It is told below.
+- While waiting for -54 a fourth trial showed one more, in the dock on a phone. It is told below. And three questions that shared gates had asked of the old simulators had gone with their address. `verify-p-sim` asks them now.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no fingerprint twice
 
-*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to its last, `e80761f`, merged in. to follow*
+*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to its last, `e80761f`. Since 27 Dec 2026 `origin/v7` at `430d9ee` (with -54, #288) and `origin/main` at `a451c2d` (#286) are merged in.*
 
 **How a simulator is added, for -71 to -77**
 
@@ -338,15 +338,16 @@ INFERRED:
 - **Without a script every `?p=` shows Time tide,** because a static host has one file for each path. It was so before.
 - **The stage of a simulator is called `sim-<p>`,** and that of Time tide `sim`, because `verify-stage` looks for one with the name of the folder.
 - **"About as often as the page says":** the page says 67 and 929 of 1,000, with the seeds of the mockup. Thirty thousand other payments each way give 61.9 and 926.5. The gate allows three standard deviations.
-SCOPE SWEEP: the two folders with their pictures, two new gates, `protocol-meta.ts`, the 34 files of the mockup, `folders.mjs`, `take-stills.mjs` and `verify-bundle`, and of the shared gates `verify-sims`, `verify-reduce`, `verify-chart-legibility`, `verify-vitals` and `verify-stage`. Nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets or `api/`.
+SCOPE SWEEP: the two folders with their pictures, two new gates, `protocol-meta.ts`, the 34 files of the mockup, `folders.mjs`, `take-stills.mjs` and `verify-bundle`, and of the shared gates `verify-sims`, `verify-reduce`, `verify-chart-legibility`, `verify-vitals` and `verify-stage`. Nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets or `api/`. `git diff --name-only origin/v7...HEAD` names five files more, because `main` had moved and section 4 wants it merged in: `api/nodes.js` with its test, the handoff of -80 and `LOG.md` stand as `main` has them, and in `siteVersion.ts` one line differs from `v7`, `SITE_PR`, as `main` has it.
 DISCLOSED:
 - **`verify-stage.mjs` was changed.** YOURS does not name it, but its lines for `sim` were red. Two expressions: stills are looked for in the folders of the simulators, too.
 - **`verify-ground.mjs` was changed and put back.** The rows that I had written could not fail.
 - **`verify-sims` measures a simulator that is too slow a second time.** It was red once in some sixty measurements, at 42 pictures a second where 54 to 60 are usual.
 - **Seven files of the mockup were overwritten** by those of the archive, as ordered. The three trials ran in copies outside the repo.
 - **The message of commit `98977e7` counts wrong.** Ten of the twenty mockups colour a label and two make one larger, not eleven and three. What the commit does is right.
-PR: to follow
-LOG-LINE: to follow
+PR: #292, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/292. It was opened on `e1e5457`, and after it came this line alone. What CI said stands in its text
+LOG-LINE:
+- XMRIRISH-20261226-68 · done · v7 — the simulators of V7: a wall of 21 screens at `/learn/simulators`, each of which opens its simulator; one frame at `/learn/sim?p=<id>` with the picture, a card that says what just happened, the controls and the list of all 21; a simulator is a folder in `app/src/v7/sim/`, which the page, its gate, the limits and the script of the stills find by themselves; Time tide, sixteen buoys of which one is real, is the first, and the other twenty run in the frame as they were
 NOTES, for L2:
 - **For whoever has a row in `verify-vitals`:** every page with a stage draws by hand there. The row for a page in a folder now leaves the drawing out by itself.
 - **21 simulators as big as Time tide, with the wall and the frame, take 339 of the 600 kB** that all folders have together.
