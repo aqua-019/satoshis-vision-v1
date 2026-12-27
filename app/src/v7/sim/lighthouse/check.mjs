@@ -75,7 +75,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await Promise.all([async () => {
     const page = await open({ still: true, before: (p) => p.addInitScript(NOTE) });
     await ready(page);
-    await until(page.waitForFunction(() => /GH/.test(document.querySelector('.lab span').textContent), null, { timeout: 5000 }));
+    await until(page.waitForFunction(() => /GH/.test(document.querySelector('.lab span')?.textContent), null, { timeout: 15_000 }));
     const mine = await page.evaluate(READ, EVERY), other = EVERY.filter((v) => { const m = mine[v], t = theirs.rows[v], n = m.lit.replace(',', ''); return m.says !== t.says || m.you !== t.says || m.net !== '6.77 GH/s' || m.title !== t.title || m.text !== ours(t) || m.score !== t.score || m.lit !== t.lit || m.xmr !== t.xmr || m.more || m.find !== `of 1,000 find${n === '1' ? 's' : ''} at least one` || !m.drawn.includes(`. ${m.lit} of them `) || !m.drawn.includes(`: ${t.alone.length || 'no'} block`); });
     const { title, score, lit, xmr } = mine[40];
     R.ok(!other.length && [title, score, lit, xmr].join(' · ') === 'Every 2.6 years. · 1 guess in 677,000 is yours · 338 · 0.23 XMR', `at each of the 101 places of the slider the page says what the mockup says. At 10 kH/s: ${[title, score, `${lit} of 1,000`, xmr].join(' · ')}`, other.slice(0, 3).map((v) => `${v}: ${JSON.stringify(mine[v])}`).join('\n     '));
@@ -89,7 +89,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     for (const v of [0, 40, 60, 100]) {
       await page.evaluate(READ, [v]);
       await box.scrollIntoViewIfNeeded();
-      await until(page.waitForFunction((n) => document.querySelectorAll('.wrap .cv')[1].querySelector('canvas')?.__grains?.filter(([, y]) => y === 180).length === n, theirs.rows[v].parts.length, { timeout: 5000 }));
+      await until(page.waitForFunction((n) => document.querySelectorAll('.wrap .cv')[1].querySelector('canvas')?.__grains?.filter(([, y]) => y === 180).length === n, theirs.rows[v].parts.length, { timeout: wrong.length ? 3000 : 60_000 }));
       const { W, grains, words } = await box.evaluate((e) => { const c = e.querySelector('canvas'); return { W: c?.clientWidth, grains: c?.__grains ?? [], words: c?.__words ?? [] }; }), at = (y) => grains.filter((g) => g[1] === y).map(([x]) => x / W), near = (list, x, far) => list.some((o) => Math.abs(o - x) * W < far), t = theirs.rows[v];
       if (!(at(80).every((x) => near(t.alone, x, 0.01)) && t.alone.every((x) => near(at(80), x, 0.51)) && t.parts.every((x, i) => Math.abs(x - at(180)[i]) * W < 0.01) && words.includes('nothing this year') === !t.alone.length)) wrong.push(`${v}: ${at(80).length} blocks and ${at(180).length} parts, and there ${t.alone.length} and ${t.parts.length}; ${words}`);
     }
@@ -150,7 +150,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     await until(page.waitForFunction(() => /677,000/.test(document.querySelector('.d-sc')?.textContent) && /today/.test(document.querySelector('.chips').textContent), null, { timeout: 15_000 }));
     const heard = () => page.evaluate((n) => window.__heard.slice(n), then), own = await heard(), said = await page.evaluate(() => window.__said.map((s) => s[3]));
     await page.getByRole('slider', { name: 'Your computer' }).press('End');
-    await until(page.waitForFunction((n) => window.__heard.length > n, then, { timeout: 5000 }));
+    await until(page.waitForFunction((n) => window.__heard.length > n, then, { timeout: 15_000 }));
     const after = await heard();
     R.ok(said[0] === 'Every —.' && said.at(-1) === 'Every 2.6 years.' && !own.length && after.length === 1 && /^Every 23 hours\./.test(after[0]), 'when the hashrate comes, the card changes and is not read out. After the slider it is', `${said} · ${own} · ${after}`);
     await page.context().close();

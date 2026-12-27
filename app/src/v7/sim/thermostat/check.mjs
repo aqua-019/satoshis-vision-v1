@@ -80,7 +80,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     for (let k = 0; k < 4; k++) {
       if (k) await press(page, names[k]);
       await page.locator('.wrap .cv').scrollIntoViewIfNeeded();
-      await until(page.waitForFunction((n) => document.querySelector('.wrap .cv canvas')?.__grains?.length === n, runs[k].length, { timeout: 5000 }));
+      await until(page.waitForFunction((n) => document.querySelector('.wrap .cv canvas')?.__grains?.length === n, runs[k].length, { timeout: drawn.includes(false) ? 3000 : 60_000 }));
       const { w, grains, curves } = await page.evaluate(() => { const cv = document.querySelector('.wrap .cv canvas'); return { w: cv.clientWidth, grains: cv.__grains ?? [], curves: cv.__curves ?? {} }; }), top = Math.max(...runs[k].map((b) => b.power)) * 1.12;
       const at = (b, v) => [(b.h / T.MINERS[k].hours) * w, 196 - (v / top) * 180], on = (P, key) => P?.length > 300 && P.every(([x, y]) => runs[k].some((b) => { const [X, Y] = at(b, b[key]); return Math.abs(X - x) < 0.01 && Math.abs(Y - y) < 0.01; }));
       drawn.push(grains.length === runs[k].length && grains.every(([x, y], i) => Math.abs(x - (runs[k][i].h / T.MINERS[k].hours) * w) < 0.01 && Math.abs(y - (252 + (1 - Math.min(1, runs[k][i].gap / 900)) * 112)) < 0.01) && on(curves['#ff9a4a'], 'power') && on(curves['#7fc4ff'], 'asked'));

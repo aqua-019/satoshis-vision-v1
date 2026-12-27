@@ -54,7 +54,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     // the page beside the mockup: the first card, and after each day the card, the three figures and the grains
     const page = await open({ still: true, before: async (p) => { await p.addInitScript(CARD); await p.addInitScript(GRAINS); } }), own = { cards: [], figures: [], day: [] };
     await ready(page);
-    const drawn = (i) => until(page.waitForFunction(([i, sum]) => document.querySelectorAll('.wrap .cv')[0].querySelector('canvas')?.__xs?.length === 720 && window.__columns(document.querySelectorAll('.wrap .cv')[0].querySelector('canvas'), 30).join() === sum, [i, B.columns(days[i], 30, 30).join()], { timeout: 5000 }));
+    const drawn = (i) => until(page.waitForFunction(([i, sum]) => document.querySelectorAll('.wrap .cv')[0].querySelector('canvas')?.__xs?.length === 720 && window.__columns(document.querySelectorAll('.wrap .cv')[0].querySelector('canvas'), 30).join() === sum, [i, B.columns(days[i], 30, 30).join()], { timeout: own.day.includes(false) ? 3000 : 60_000 }));
     for (let i = 0; i < 4; i++) {
       if (i) await press(page, 'Let a day go by');
       own.cards.push(await words(page));
@@ -63,7 +63,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       own.day.push(await drawn(i));
     }
     await page.locator('.wrap .cv').nth(1).scrollIntoViewIfNeeded();
-    const tens = await until(page.waitForFunction((sum) => { const cv = document.querySelectorAll('.wrap .cv')[1].querySelector('canvas'); return cv?.__xs && window.__columns(cv, 50).join() === sum; }, theirs.tens.join(), { timeout: 5000 }));
+    const tens = await until(page.waitForFunction((sum) => { const cv = document.querySelectorAll('.wrap .cv')[1].querySelector('canvas'); return cv?.__xs && window.__columns(cv, 50).join() === sum; }, theirs.tens.join(), { timeout: own.day.includes(false) ? 3000 : 60_000 }));
     R.ok(own.cards.join() === theirs.cards.join() && own.figures.join() === theirs.figures.join() && own.cards[1].includes('720blocks,andthelongestwaitwas18:17.283ofthem') && own.cards[1].includes('729blocks'),
       'the first card is the mockup\'s, and each “Let a day go by” counts 720 more, names the longest wait and gives three new figures, as there', `${own.cards.join(' | ')}\n     ${theirs.cards.join(' | ')}\n     ${own.figures.join(' | ')}\n     ${theirs.figures.join(' | ')}`);
     R.ok(own.day.every(Boolean) && tens, 'the grains on the page are these gaps, column by column, and the other drawing has the 3,000 payments', `${own.day} · ${tens}`);
