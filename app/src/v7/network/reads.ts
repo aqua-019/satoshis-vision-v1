@@ -35,14 +35,15 @@ export function useReads(newest: { height: number; hash: string } | undefined): 
   usePolling("record", async (signal) => {
     const { names, past } = now.current, t = Date.now();
     const old = (h: Held<unknown>, ms: number) => h.silent || t - h.at >= ms;
-    const ask = <T,>(src: string, parse: (raw: unknown) => T | null, due = true) => (due ? getJSON<unknown>(`/api/feeds?src=${src}`, { signal }).then(parse) : undefined);
+    // the name is the only one of its kind in app/src, so that `api/_tests/verify-addresses.mjs` can read each address here
+    const readFeed = <T,>(src: string, parse: (raw: unknown) => T | null, due = true) => (due ? getJSON<unknown>(`/api/feeds?src=${src}`, { signal }).then(parse) : undefined);
     const next = <T,>(h: Held<T>, value: T | null | undefined, join: (old: T | null, value: T) => T = (_, v) => v): Held<T> =>
       value ? { value: join(h.value, value), at: Date.now(), silent: false } : value === undefined || h.silent ? h : { ...h, silent: true };
     // the years are long and can come late; the three that belong to the day come in one step, so that the page moves once
-    const years = Promise.resolve(ask("chainrecord", parsePast, old(past, PAST_MS))).then((v) => { setReads((h) => ({ ...h, past: next(h.past, v) })); return v !== null; });
-    const named = (due: boolean) => ask("blockattr", parseNames, due);
+    const years = Promise.resolve(readFeed("chainrecord", parsePast, old(past, PAST_MS))).then((v) => { setReads((h) => ({ ...h, past: next(h.past, v) })); return v !== null; });
+    const named = (due: boolean) => readFeed("blockattr", parseNames, due);
     const early = named(!newest || !names.value || !foundBy(names.value, newest.height, newest.hash).pool || old(names, NAMES_MS));
-    const [record, fees] = await Promise.all([ask("blockrecord", parseRecord), ask("blockfees", parseFees)]);
+    const [record, fees] = await Promise.all([readFeed("blockrecord", parseRecord), readFeed("blockfees", parseFees)]);
     // the recorder can have a block before the list has it: then it comes with its finder
     const who = await (early ?? named(!!record && !names.value?.rows.has(Math.max(...record.map((r) => r.h)))));
     setReads((h) => ({ ...h, record: next(h.record, record, joined), fees: next(h.fees, fees, joined), names: next(h.names, who, joinedNames) }));

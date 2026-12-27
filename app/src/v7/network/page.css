@@ -104,7 +104,8 @@
 .p-network .levels .low { color: var(--low); }
 
 .p-network .cens { display: grid; gap: 14px 6px; justify-content: center; align-items: center; justify-items: center; padding: 0 7%; min-height: 400px; }
-.p-network .sun { position: relative; width: 124%; margin: -12%; aspect-ratio: 1; }
+/* its corners lie over what stands above and below it, and the link to the list has to stay in reach there */
+.p-network .sun { position: relative; width: 124%; margin: -12%; aspect-ratio: 1; pointer-events: none; }
 .p-network .sun.nil { width: 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .p-network .of { font: 500 16px/1.2 var(--sans); text-align: center; white-space: nowrap; }
 

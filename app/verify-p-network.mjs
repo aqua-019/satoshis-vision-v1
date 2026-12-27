@@ -678,7 +678,16 @@ for (const width of [1440, 390]) part('By hand', async (ok, open) => {
     if (on !== name || (await region.getAttribute('aria-live')) !== 'polite') bad.push(`${name}: ${on} is pressed`);
   }
   ok(!bad.length, touch ? 'by touch: the five buttons do what they say, and it is read out' : 'with the keyboard: the five buttons do what they say, and it is read out', list(bad));
-  if (touch) return;
+  if (touch) {
+    const under = [];
+    for (const wide of [390, 768, 1440]) {
+      await page.setViewportSize({ width: wide, height: 900 });
+      await until(page, (wide) => innerWidth === wide, wide);
+      under.push(...(await page.evaluate(() => [...document.querySelectorAll('.v7 :is(a[href], button)')].filter((e) => e.checkVisibility()).flatMap((e) => { e.scrollIntoView({ block: 'center' }); const b = e.getClientRects()[0], at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return e.contains(at) ? [] : [`${innerWidth} px: “${e.textContent.slice(0, 30)}” is under ${at?.className || at?.tagName}`]; }))));
+    }
+    ok(!under.length, 'nothing lies over a link or a button, at 390, 768 and 1440 px', list(under));
+    return;
+  }
   const stops = await page.evaluate(() => { const all = (window.__stops = [...document.querySelectorAll('.v7 :is(a[href], button)')].filter((e) => e.checkVisibility())); all[0].focus(); return all.length; }), missed = [];
   for (let i = 0; i < stops; i++) {
     const at = await page.evaluate((i) => { const e = document.activeElement; return e === window.__stops[i] && e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none' ? '' : `${window.__stops[i].textContent} (${e.textContent.slice(0, 30)})`; }, i);
