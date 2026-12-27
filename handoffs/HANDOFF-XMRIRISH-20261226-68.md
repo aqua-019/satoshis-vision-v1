@@ -176,7 +176,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: rehearsed on the ground of -54 while it is not in `v7`, in CI's browser: section 6 whole, and the 39 browser gates that it leaves to CI. All exit 0 in the end; what was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
+GATE-TALLY: rehearsed in CI's browser on the tree with the whole of -54 in it, while -54 is not in `v7`: section 6 from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
 REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgment home for gates, code and figures: `director-quality`. For the look and the use: `design-reviewer`.
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
@@ -218,11 +218,11 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 
 | | Before | Now | Scene, gzip | Stills |
 |---|---|---|---|---|
-| `/learn/simulators` | 108,954, a tab of `/learn` | 97,618 | 3,183 | 81,526 and 43,758 |
-| `/learn/sim` | 93,979 | 92,656 | | |
-| Time tide in it | | 105,540 with its form | 2,951 | 87,630 and 42,560 |
+| `/learn/simulators` | 108,954, a tab of `/learn` | 97,618 | 3,180 | 81,526 and 43,758 |
+| `/learn/sim` | 93,979 | 92,658 | | |
+| Time tide in it | | 105,643 with its form | 2,952 | 87,630 and 42,560 |
 
-**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,540 for Time tide: 90,911 are the site's own script, 1,745 the page, 4,107 the stage, 8,777 the frame, the parts and Time tide itself. That is 5,340 over the 100,200.
+**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,643 for Time tide: 90,911 are the site's own script, 1,747 the page, 4,106 the stage, 8,879 the frame, the parts and Time tide itself. That is 5,443 over the 100,200.
 
 **The list of D: what the old pages say and the new ones do not.** `M` = left out by the mockup.
 
@@ -328,7 +328,7 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 - The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
 DECISIONS:
-- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,618 and `/learn/sim` 92,656, so both keep the smaller number too.
+- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,618 and `/learn/sim` 92,658, so both keep the smaller number too.
 LEDGER-LINE: none.
 INFERRED:
 - **A folder may also have a `check.mjs`** for what only that simulator has to hold, and a `mockup.json`. It may export `has`, for what differs from the mockup on purpose. Section 3 does not name them. Without them it is judged as well.
