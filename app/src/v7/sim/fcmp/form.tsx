@@ -1,20 +1,19 @@
 /** Murmuration shows among how many a payment hides: today sixteen, with FCMP++ all of them. Ported from #fcmpsim in docs/v7-mockups/pages/src/sims. */
 import * as React from "react";
 import { useStage } from "@/stage";
-import { dmy, dotg, useDrawing } from "@/stage/draw";
+import { dmy, useDrawing, type Draw } from "@/stage/draw";
 import { useCheckedAt, useStanding } from "../../standing";
 import { Frame, Label, useStill } from "../frame";
 import { Btn, Choice, Part, nf } from "../parts";
-import { rng } from "../random";
 import { GRAINS, RING, count, real as realOf } from "./flock";
 
 import.meta.glob("./stills/index.ts", { eager: true });
+/** The drawings below the stage are fetched when they are seen. */
+const drawn = (what: "ring" | "flock"): Draw => (...on) => void import("./drawings").then((d) => d[what](...on), () => {});
 
 const BIRDS = Array.from({ length: RING }, (_, k) => `b${k}`);
 /** So long, in milliseconds, the one that was shown can be told from the others in the whole flock. */
 const SEEN = 1800;
-/** So many grains of the big drawing are drawn in one piece. */
-const PIECE = 2500;
 /** The figures of the upgrade, and what one is called that the daily facts do not have. */
 const COSTS = Object.entries({ size: "Size of a payment", "size-next": "Its size later", verify: "Time to check it", fee: "Its fee" });
 
@@ -110,35 +109,12 @@ export default function Murmuration() {
   );
 }
 
-/** One of them is yours. It is not the number of the bird that the game begins with. */
 function Ring() {
-  const box = useDrawing(null, (c, W, H) => {
-    for (let i = 0; i < RING; i++) {
-      const x = ((i % 8) + 0.5) * W / 8, y = H * (i < 8 ? 0.32 : 0.68), g = c.createRadialGradient(x, y, 0, x, y, 30);
-      g.addColorStop(0, "#B99BFF66"); g.addColorStop(1, "#B99BFF00");
-      c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x - 30, y - 30, 60, 60);
-      dotg(c, x, y, 7, i === 10 ? "#FF9A4A" : "#CDB8FF");
-    }
-  });
+  const box = useDrawing(null, drawn("ring"));
   return <div ref={box} className="cv" style={{ aspectRatio: "100 / 42" }} role="img" aria-label="16 dots, and one of them is orange." />;
 }
 
 function Flock({ says }: { says: string }) {
-  const last = React.useRef(0);
-  const box = useDrawing(null, (c, W, H) => {
-    // on a narrow screen they are smaller, or they would run into each other
-    const n = 308, w = W / n, h = H / 130, d = Math.min(1.25, 0.6 * w), r = rng(5), me = ++last.current;
-    // all at once would hold up a slow computer
-    const some = (from: number) => {
-      if (me !== last.current || !c.canvas.isConnected) return;
-      for (let i = from; i < from + PIECE; i++) {
-        c.globalAlpha = 0.25 + 0.7 * r();
-        c.fillStyle = i === 23117 ? "#FF9A4A" : "#B99BFF";
-        c.fillRect(((i % n) + 0.5) * w - d / 2, (Math.floor(i / n) + 0.5) * h - d / 2, d, d);
-      }
-      if (from + PIECE < GRAINS) window.setTimeout(some, 0, from + PIECE);
-    };
-    window.setTimeout(some, 0, 0);
-  });
+  const box = useDrawing(null, drawn("flock"));
   return <div ref={box} className="cv" style={{ aspectRatio: "100 / 42" }} role="img" aria-label={`${nf(GRAINS)} dots${says}`} />;
 }
