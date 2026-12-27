@@ -193,12 +193,12 @@ LOOP LOG:
 - Design round 2 of 2 · Medium 3, Low 6 · `node/page.css`: newest-block-over-the-years · `mine/below.tsx`: pruned-node-not-said, macos-blocks-downloads · Low: both pages: dock-under-the-bar-below-800 · `node/page.css`: dock-under-the-other-nodes-at-901 · `node/parts.tsx`: tabs-out-of-sight-after-an-address · `mine/below.tsx`: will-it-fit-lands-at-the-top · `node/below.tsx`: lsblk-wording, restart-has-no-line
 - Quality round 2 of 2 · FAIL · Medium 2, Low 6 · `verify-mine.mjs`: safety-sentences-not-held (came back from round 1, smaller) · `verify-p-node.mjs`: tor-promise-not-held · Low: `node/page.css`: places-of-the-years-share-a-name-with-a-colour-of-the-frame · `node/below.tsx`: restart-from-source, pruned-not-said-in-two-ways, lsblk-needs-a-mounted-drive · both gates: seven-gaps · this report: one-row-on-the-old-gate
 DECISIONS:
-1. **Base.** The work began on `2903663` of -54's branch and moved with it to `a414522` and `e5dc013` before the first commit. `9fe8a4e` came in with a merge. Then `f937c9e` of the same branch came in. `origin/v7` follows as soon as -54 is in it.
+1. **Base.** The work began on `2903663` of -54's branch and moved with it to `a414522` and `e5dc013` before the first commit. `9fe8a4e` came in with a merge. Then `f937c9e` and `39a44c4` of the same branch came in. `origin/v7` follows as soon as -54 is in it.
 2. **Open port.** Section 3 E says that the mockup's commands are right, section 5 that none opens a port to the world. Section 5 counts: Docker no longer publishes 18080, every `monerod` line has `--no-igd`, P2Pool has `--no-upnp`. Sentences say which ports to open on purpose, and which never.
 3. **Checks before programs.** Section 5 wants a way to check for whatever is fetched. So cosign, the signed list of hashes, the signature of Monero's source, the commit of P2Pool and the signature of XMRig's source came in as steps of their own.
 4. **The first load** holds the stage and nothing else. The sections' script comes after the picture. Until then, and if it never comes, the static text stands there with everything open.
 5. **The counts of the years** are read from the chain: the first block of each year on both sides of midnight UTC. The mockup's were up to 12 off.
-6. **Two lists a page lie one level down** (`lists/`), because `verify-stage` takes every `.ts` that lies directly in the folder for a scene.
+6. **Two lists a page lie one level down** (`lists/`), because `verify-stage` took every `.ts` that lies directly in the folder for a scene when they were written.
 7. **P2Pool on macOS.** Its release page answers 403 from here, so nobody here knows whether a ready-made file for the Mac is there. The page says: if there is one, take it and go on with step 5.
 8. **Every word is held.** Both gates have the whole text of their page, line by line: as it stands without a script, with answers, and when nobody answers. Whoever changes a sentence there has to change it in the gate, too. Lists of chosen sentences had left some out twice, on two pages where a word left out can cost somebody his coins or his privacy.
 9. **The pane "Newest block"** goes to the other side of the tower where it would lie on the figures of the last years. The mockup has it on the right at any width.
@@ -222,7 +222,7 @@ LOG-LINE: comes with the draft
 NOTES:
 For L2 to act on or to know:
 1. **No red line of `verify-stage` is left.** Line 284 wanted as many lines without a script as with one, and a page with tabs has more: Node 176 against 119 at 1,440 px, Mine 188 against 105. The session of -54 has changed it (`f937c9e`).
-2. **Node's first load** is 98,886 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,044 of them, so 93,000 had left less than 2,000 for the page.
+2. **Node's first load** is 99,032 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,043 of them, so 93,000 had left less than 2,000 for the page.
 3. **P2Pool for macOS:** open the newest release at `github.com/SChernykh/p2pool/releases`. If it has a file for the Mac, that way should come first. The page answers 403 from here, so the text holds either way.
 4. **The memory a node wants (2 GB, 4 GB is better)** was not read again. `guides.monero.com` is closed from here. L2 read it on 26 December 2026.
 5. **After New Year:** the first block of 2027 goes into `STARTS` in `node/chain.ts` (expected near 3,840,676), and Node's stills are taken again. Then 2027 has its floor and its label in the resting picture. Until then 2026 and 2027 say "about", because their ends are worked out. The line of sources under the stage still says "read from the chain" for them.
@@ -231,7 +231,7 @@ On the ground of -54:
 
 6. `nojs-reveal` does nothing inside `.v7`: `.v7 [hidden]` in the layer `frame` is `!important` and wins. These two pages use a rule of their own (`html[data-tier]:not([data-boot="dead"])`).
 7. The frame gives a stage at least 760 px. In a window lower than about 830 px whatever stands at its foot lies under the site's bar. These two pages lift their row of buttons. Other pages with a dock may need it too.
-8. `verify-stage` takes each `.ts` that lies directly in a page's folder for a scene. Lists have to lie one level down.
+8. `verify-stage` took each `.ts` that lies directly in a page's folder for a scene, so the lists of these pages lie one level down. Since `39a44c4` it knows a scene by its shader.
 9. `verify-stage` measures the contrast of the moving picture at a few moments. The labels of Node's years were at 1.91 to 1 when a block flew past behind them, and the gate was green. 40 moments for each state, in all three themes, is what found it. The lowest is 5.85 to 1 now.
 10. `.sr-only` inside the frame stretched `main` on a phone. Solved in the pages' own stylesheets.
 11. When the network fails, the site's band for it stands over the title on a phone.
@@ -386,8 +386,8 @@ In bytes, as `verify-bundle` prints them. "Before" is the old page on `v7` at `5
 | | Node | Mine |
 |---|---|---|
 | First load before, gzip | 92,984 | 100,226 |
-| First load now, gzip | 98,886 | 98,036 |
-| The scene, which comes after it, gzip | 3,009 | 3,596 |
+| First load now, gzip | 99,032 | 98,181 |
+| The scene, which comes after it, gzip | 3,011 | 3,596 |
 | Stylesheet, gzip | 5,147 | 4,714 |
 | All scripts but the scene, raw | 27,216 | 27,914 |
 | Still, wide and tall | 88,536 and 40,880 | 87,758 and 43,300 |
