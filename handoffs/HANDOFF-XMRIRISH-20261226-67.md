@@ -275,7 +275,7 @@ Read so: **wrong** = it does not hold, and what holds stands beside it. **Elsewh
 
 The pages under "elsewhere", as approved in `docs/v7-mockups/pages/src`: Overview `/monero` · Origin `/monero/origin` · Technology `/monero/tech` · Legality `/monero/legality` · Monero and Bitcoin `/monero/comparison` · Attacks `/monero/attacks` · Thesis `/monero/thesis` · Bottom line `/monero/bottomline` · Markets `/live/markets` · Market thesis `/live/markets/thesis` · Protocols `/future/protocol`. Each comes with its own handoff.
 
-**All three old pages:** the line `PRIVACY IS NOT OPTIONAL` beside the path is left out. The row of tabs is the menu now. The old titles are gone: those of the pages ("The Genesis of Privacy", "The Privacy Evolution Timeline", "Satoshi, in his own words"), of the ten chapters, of the five eras and of the events. The new ones are the mockup's, and the list below gives an event's new name where it differs.
+**All three old pages:** the line `PRIVACY IS NOT OPTIONAL` beside the path is left out. The row of tabs is the menu now. The old titles are gone: those of the pages ("The Genesis of Privacy", "The Privacy Evolution Timeline", "Satoshi, in his own words"), of the ten chapters, of the five eras and of the events. The new ones are the mockup's. An event's new name stands below only where its day alone would not find it.
 
 #### Journey, the head and ten chapters
 
@@ -442,7 +442,7 @@ The head: "Complete archive" is wrong, the archive has 581 messages until 13 Dec
 | A lot of people automatically dismiss e-currency | February 11, 2009 | Wrong day: 15 Feb 2009 |
 | If you don't believe me or don't get it | July 29, 2010 | Same |
 | It's very attractive to the libertarian viewpoint | November 2008, "Email to Hal Finney" | 14 Nov 2008, on the mailing list |
-| I am not Dorian Nakamoto. | March 7, 2014, "after 5 years of silence" | Same day, with the note that nobody knows who wrote it. The five years: left out |
+| I am not Dorian Nakamoto. | March 7, 2014, "after 5 years of silence" | Same day, with the note that it came after five years and that nobody knows who wrote it |
 | The Times 03/Jan/2009 Chancellor on brink | January 3, 2009 | Same day, with the note that it is a headline |
 | We have proposed a system for electronic transactions | October 31, 2008 | Same |
 | The nature of Bitcoin is such that once version 0.1 was released | June 17, 2010 | Same |
