@@ -231,7 +231,7 @@ DISCLOSED:
 - **`verify-shards` calls for `verify-stage` with 120 and 45 seconds.** Both are guesses, because CI has not run it yet. Here the engine took 103 s, the 404 page 23 s, and a page of eleven screens 52 s. What CI took stands with the pull request.
 - **The design review asked a documentation service one question** about font rules in CSS, though its brief ruled out requests to other hosts. Nothing of the project was in it.
 - **Two browsers beside the container's own** were loaded into the scratch folder: 148.0.7778.96, which CI has, for every figure in this section, and 159.0.8154.112 for one more run of the new gate.
-PR: a draft into `v7`, opened on this commit. Its number comes with the next one, which changes section 7 alone.
+PR: #288, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/288. It was opened on `864e0b5`, and after it came this line alone. What CI took and said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-54 · done · v7 — the ground for the pages of V7: a page is a folder in `app/src/v7/`, which the router, the static files, the size gate and CI find by themselves; one engine draws the moving picture of every page on one canvas and rests when nobody sees it; the 404 page, a missing block in the chain, is the first; `verify-stage` holds each page against its mockup
 NOTES: for L2 and the next handoffs
