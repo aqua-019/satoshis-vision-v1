@@ -17,9 +17,12 @@ export const LINE = { wide: 124, slim: 50 };
 /** How wide its box is for its height. */
 export const shape = (n: number, line: number): string => `${line} / ${1.5 * Math.ceil(n / line)}`;
 
-/** What each of the five keys of today can do. */
+/**
+ * What each of the five keys of today can do, as section 5.6 of tevador's draft has it. `Find received` knows the wallet's
+ * addresses when it sees them, but it can't make one: the public keys for that belong to the other levels. The mockup has a yes there.
+ */
 export const TABLE: Table = {
   keys: ["Address generator", "Find received", "View received", "View all", "Master"],
-  does: [["Make addresses", 0], ["Find what came in", 1], ["See the amounts", 2], ["See the balance", 3], ["Spend", 4]],
+  does: [["Make addresses", 0, 1], ["Find what came in", 1], ["See the amounts", 2], ["See the balance", 3], ["Spend", 4]],
   partly: { what: "Find what came in", says: "likely ones" },
 };

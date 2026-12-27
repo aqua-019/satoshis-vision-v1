@@ -7,7 +7,7 @@ import { MOCK, OTHER, emptyFacts, holds, listen, noFacts, oldWords, otherFacts, 
 
 export { mockFacts as feeds } from '../seraphis/check.mjs';
 
-/** The rules of the keys: every cell of the table is the mockup's, it holds for these keys alone, and whatever their number each sees more than the one before it. */
+/** The rules of the keys: every cell of the table is the mockup's (those that are not are given back), it holds for these keys alone, and whatever their number each sees more than the one before it. */
 export async function sameKeys({ mock, load }, page, table, top) {
   const K = await load('../jamtis/keys.ts'), { heads, rows } = await mock.evaluate((page) => {
     App.go(page);
@@ -51,7 +51,8 @@ export default async function check(gate) {
   const { R, open, load, mock, until, ready } = gate, L = await load('loom.ts'), their = MOCK.find((p) => p.id === 'jamtis'), lengths = their.parts.map((p) => p.length), others = OTHER[2].parts.map((p) => p.length);
 
   const same = await sameKeys(gate, 'jamtissim', L.TABLE, 4);
-  R.ok(!same.other.length && same.cells === 25, `the ${same.cells} cells of the table are the mockup's. It holds for these five keys and no others, and of any number of keys each sees more than the one before it`, same.other.join('\n     '));
+  // the one cell in which the mockup is wrong: see loom.ts
+  R.ok(same.other.join() === 'Find received · Make addresses: no, and there yes' && same.cells === 25, `of the ${same.cells} cells of the table all but one are the mockup's, and in that one the key that finds payments makes no addresses. The table holds for these five keys and no others, and of any number of keys each sees more than the one before it`, same.other.join('\n     '));
 
   const data = JSON.parse(readFileSync(new URL('mockup.json', import.meta.url), 'utf8'))['sim-jamtis'], names = their.tiers.map((t) => t.name);
   const scene = await sameScene(gate, 'jamtissim', names.map((name, lv) => [name, { lv, weave: 0 }]), { data });
