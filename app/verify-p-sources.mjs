@@ -5,7 +5,8 @@
 //       not known here. What is typed on it about the server is what the server does
 //   §2  other answers change every live number, and the words hold for one and for none
 //   §3  each end outside, made silent, breaks its own threads and no other. A broken thread says what broke,
-//       since when, and what the page shows meanwhile. An answer without the number counts as none
+//       since when, and what the page shows meanwhile. An answer without the number counts as none, and one that
+//       is drawn over counts once
 //   §4  every number is reached by the button, by pointer, keyboard and touch, and is read out. The picture follows,
 //       and no number lies on another
 //   §5  a grain for each trip of the jobs in vercel.json
@@ -21,7 +22,7 @@ import { makeReporter } from './verify-reporter.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { giveWay } from './src/v7/sources/apart.ts';
 import { RING } from './src/v7/sources/facts.ts';
-import { LOOK, PAYMENT, jobsOf, short, write } from './src/v7/sources/thread-data.ts';
+import { ENDS, LOOK, PAYMENT, jobsOf, short, write } from './src/v7/sources/thread-data.ts';
 import { TX_SHAPES } from './src/moneromempool/list.ts';
 
 const R = makeReporter('verify-p-sources');
@@ -41,7 +42,7 @@ const world = ({ usd, btc, head, waiting, ghs, seen, tor, ours, won, fork, tag, 
   '/api/xmr/network': { height: head + 1, difficulty: ghs * 120e9, hashrate_ghs: ghs, target_seconds: 120, major_version: 16, synchronized: true, nettype: 'mainnet' },
   '/api/xmr/blocks': Array.from({ length: 100 }, (_, i) => ({ height: head - i, hash: String(head - i).padStart(64, 'a'), tx_count: 9, block_weight: 9000, reward: 0.6e12, difficulty: 7.7e11, timestamp: Math.floor(NOW / 1000) - 41 - i * 120, pool_name: '' })),
   '/api/coingecko': { monero: { usd, usd_24h_change: 1.2 }, bitcoin: { usd: btc, usd_24h_change: -0.4 } },
-  // mostly our server hands out its own copy, as here in ONE. It calls that stale, and a part, because monero.fail says nothing of I2P
+  // before XMRIRISH-20261226-80 our server mostly hands out its own copy, as here in ONE. It calls that stale, and a part, because monero.fail says nothing of I2P
   '/api/nodes': { v: 1, at: iso(NOW), source: 'monero.fail', sampledAt: iso(NOW - 3 * MIN), status: ours ? 'stale' : 'live', quality: ours ? 'degraded' : 'full', reason: null, counts: { seen, reachable: seen, excluded: 0, unknownHeight: 0 }, split: { clear: seen - tor, tor, i2p: 0, total: seen }, availability: [], height: { mode: head, clusters: [], lagging: { count: 0, clusters: [] } }, partial: !!ours },
   // one of its blocks is on its own list alone, and a claim of another pool counts for nothing
   '/api/feeds?src=blockattr': { source: 'blockattr', status: 'live', updatedAt: iso(NOW - MIN), rows: Array.from({ length: 240 }, (_, i) => [head - i, i > 1 && i <= won ? 'supportxmr' : null]), claims: { status: 'live', updatedAt: iso(NOW - 4 * MIN), rows: [[head - 1, 'aa', won ? 'supportxmr' : 'p2pool'], [head - 239, 'bb', 'p2pool']] } },
@@ -57,7 +58,7 @@ const TWO_SAYS = ['$1,234.50', '0.02000 BTC', '4,000,000', '1', '12.50 GH/s', '1
 
 const { browser } = await launchChromium({ gl: true });
 /** `page.gives` are the answers from now on; an address that is not in it answers 503. */
-async function open(gives, { w = 1440, h = 900, moving = false, lost, slow, clock = true, ...more } = {}) {
+async function open(gives, { w = 1440, h = 900, moving = false, lost, slow, over, clock = true, ...more } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: moving ? 'no-preference' : 'reduce', ...more }), p = await ctx.newPage();
   p.gives = { ...gives }; p.asked = new Set(); p.said = [];
   p.on('pageerror', (e) => p.said.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) p.said.push(m.text().slice(0, 200)); });
@@ -73,8 +74,21 @@ async function open(gives, { w = 1440, h = 900, moving = false, lost, slow, cloc
     // what is asked again after seconds or minutes is asked again at once; the census has an interval of its own
     await p.addInitScript(() => { window.__XMR_TIER_MS__ = { fast: 300, chain: 400, market: 500, record: 500 }; const real = window.setInterval; window.setInterval = (f, ms, ...a) => real(f, ms === 300_000 ? 500 : ms, ...a); });
   }
+  if (over) await p.addInitScript(OVER, over);
   await p.goto(BASE + '/about/sources', { waitUntil: 'load' });
   return p;
+}
+/** In the page: the first `left` times that the fee is read, React has to pause after that step, and the button is pressed. So it begins that drawing over, and each time the site's feed gives the answer a new time. */
+function OVER(left) {
+  const seen = window.__over = { waited: 0, old: false }, state = () => document.querySelector('.ntag[data-at="n10"]')?.dataset.state;
+  const now = performance.now.bind(performance), time = Date.now, body = Response.prototype.json; let lost = 0, asked = 0;
+  performance.now = () => now() + lost; Date.now = () => time() + ++asked;
+  Response.prototype.json = async function () {
+    const it = await body.call(this), fee = it?.tiers?.[0];
+    if (fee) Object.defineProperty(it.tiers, 0, { get() { if (left-- > 0) { lost += 6; queueMicrotask(() => { if (state() === 'wait') seen.waited++; document.querySelector('.dock .btn').click(); }); } return fee; } });
+    return it;
+  };
+  new MutationObserver(() => { if (state() === 'old') seen.old = true; }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state'] });
 }
 const close = (p) => p.context().close();
 const words = (p) => p.evaluate(() => document.querySelector('.p-sources').innerText.replace(/\s+/g, ' ').trim());
@@ -109,7 +123,7 @@ R.group('§1 · the static page, and what is typed on it');
   // every figure on the page is one of these. A new one needs a feed or a source, and a line here
   const checked = iso(Date.parse(copy.checkedAt)), known = [
     '5 15', '1 16', whole.match(/([\d,]+) trips/)?.[1], '00 00 06 00 12 00 18 00 24 00', '5 10 15', // the card, the model, the day and its rhythms
-    '3 15', '5 15', '5', `${+checked.slice(8, 10)} ${checked.slice(0, 4)} ${checked.slice(11, 13)} ${checked.slice(14, 16)}`, '10', `${RING.size} ${RING.since.match(/\d+/g).join(' ')}`, // the ends
+    '3 15', '5 15', '5 30', '5', `${+checked.slice(8, 10)} ${checked.slice(0, 4)} ${checked.slice(11, 13)} ${checked.slice(14, 16)}`, '10', `${RING.size} ${RING.since.match(/\d+/g).join(' ')}`, // the ends
     '3', '3', '10', '15', '100 15', '5', '30', '240 1', '15', '5', '5', // the table
   ].join(' ');
   const said = whole.replace(copy.fork.label, '').match(/(?<![A-Za-z])(\d[\d,]*\d|\d)/g).join(' ');
@@ -121,10 +135,13 @@ R.group('§1 · the static page, and what is typed on it');
   // how long the server keeps an answer: read off its own code, address by address
   const xmr = file('../api/xmr.js'), feeds = file('../api/feeds.js'), keeps = (src, at) => Number(/s-maxage=(?!30\b)(\d+)/.exec(src.slice(src.indexOf(at)))?.[1]);
   const node = (route) => Number(new RegExp(`^  '${route}': +'s-maxage=(\\d+)`, 'm').exec(xmr)?.[1]), feed = (src) => keeps(feeds, `if (src === "${src}") {\n`);
-  const is = [node('mempool'), node('fees'), node('tip'), node('network'), node('blocks'), Number(/spot: *(?:Object\.freeze\()?\{ *edge: *(\d+)/.exec(file('../api/coingecko.js'))?.[1]), 60 * /^const GRACE_MS = (\d+) \* 60 \* 1000;/m.exec(file('../api/nodes.js'))?.[1],
+  const census = file('../api/nodes.js'), grace = /^const GRACE_MS = (\d+) \* 60 \* 1000;/m.exec(census)?.[1], fresh = /if \(quality === 'full'\) \{\s*return \{ sMaxAge: (\d+)/.exec(census)?.[1] / 60;
+  const is = [node('mempool'), node('fees'), node('tip'), node('network'), node('blocks'), Number(/spot: *(?:Object\.freeze\()?\{ *edge: *(\d+)/.exec(file('../api/coingecko.js'))?.[1]), `up to ${grace} min`,
     feed('blockattr'), feed('upgrade'), feed('codebase'), Number(/^const CACHE_CONTROL = 's-maxage=(\d+)'/m.exec(file('../api/releases.js'))?.[1]), /res\.setHeader\('Cache-Control', 'no-store'\)/.test(file('../api/status.js')) ? 0 : NaN];
-  const kept = is.map((n) => (n ? (n < 60 ? `${n} s` : `${n / 60} min`) : n === 0 ? 'not kept' : '?'));
+  const kept = is.map((n) => (typeof n === 'string' ? n : n ? (n < 60 ? `${n} s` : `${n / 60} min`) : n === 0 ? 'not kept' : '?'));
   R.ok(LOOK.map((l) => l[3]).join() === kept.join(), `1 · the table says how long the server keeps each answer (${kept.join(', ')})`, LOOK.map((l) => l[3]).join());
+
+  R.ok(ENDS.census.pace === `Every ${fresh} to ${grace} minutes while somebody reads.`, `1 · monero.fail is asked as often as the server's code says ("${ENDS.census.pace}")`);
 
   // the words about the rhythm of the server are those of its jobs
   const perDay = Object.fromEntries(crons.map((c) => [c.path.split('/').pop(), trips(c.schedule)]));
@@ -220,6 +237,18 @@ async function useless() {
   R.ok(s[2] === at('old').join() && l.tags[7].mark === 'STALE, 31 min old' && l.tags[9].mark === 'STALE, 3 h old' && l.tags[5].mark === 'STALE, 25 h old', '3 · one that is old says how old, and counts from the time of its data', l.tags.map((t) => t.mark).join(' | '));
   for (const p of [none, half, late]) await close(p);
 }
+/* On a whole list `stale` is our server's word that monero.fail gave it no answer. On a part, as in ONE, it can be the server's own copy. */
+async function stale() {
+  const p = await open({ ...ONE, '/api/nodes': { ...ONE['/api/nodes'], partial: false } });
+  await broken(p, 'census', 'old', since(NOW - 3 * MIN, '3 min'), (k) => ONE_SAYS[k], 'STALE, 3 min old', 'silent for our server');
+  await close(p);
+}
+/* A press while an answer is being drawn makes React begin over. With the third beginning the page once took one good answer for two misses. */
+async function drawn() {
+  const p = await open(ONE, { slow: '/api/xmr/fees', over: 4 }), stood = await stand(p, GOOD), { waited, old } = await p.evaluate(() => window.__over);
+  R.ok(stood === GOOD.join() && waited > 2 && !old, '3 · an answer that is drawn over, because the reader presses meanwhile, stays one good answer', `${stood}, begun over ${waited} times${old ? ', and the fee called itself old' : ''}`);
+  await close(p);
+}
 /* Or it brings one number and not the other: a price without bitcoin, payments that nobody could count, nodes without those on Tor. */
 async function part() {
   const M = '/api/xmr/mempool', G = '/api/coingecko', N = '/api/nodes', coin = (usd) => ({ ...ONE, [G]: { monero: { usd, usd_24h_change: usd / 100 } } }), only = (ks, state) => GOOD.map((g, k) => (ks.includes(k) ? state : g));
@@ -234,7 +263,7 @@ async function part() {
   await close(p);
 }
 // four at a time: with all of them at once a click takes seconds
-const jobs = [...Object.keys(OUTSIDE).map((id) => () => silent(id)), () => silent('node', NO_NODE), useless, part];
+const jobs = [...Object.keys(OUTSIDE).map((id) => () => silent(id)), () => silent('node', NO_NODE), useless, stale, drawn, part];
 await Promise.all([1, 2, 3, 4].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
 
 /* ── §4 ─────────────────────────────────────────────────────────────────── */

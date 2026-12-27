@@ -46,16 +46,20 @@ function take(id: Asked, got: T.Given | null): boolean {
  * The site takes every answer of its feeds for a good one, also one with nothing in it: no blocks, no fees, no
  * count, no bitcoin. Its time is new then, and what it seems to bring is what was there before. Here only an answer
  * with the number is good. One without is enough as long as there was none; after that it takes two, as for the site.
+ *
+ * `had` belongs to what stands on the screen. A render writes into a copy, `seen`, which counts only when it got there:
+ * React may begin a render over, and then the site's feed gives the same answer a new time, as if it were another one.
  */
 interface Had { it: number; at: number; mark: unknown; asked: unknown; missed: number }
-const had: Partial<Record<T.FeedId, Had>> = {};
+type Seen = Partial<Record<T.FeedId, Had>>;
+const had: Seen = {};
 /** `it` is the number, `mark` is another one with each answer that has it, and `asked` with each answer. The bitcoin price goes on moving without one: it is worked out from the new price and the old bitcoin. */
-function brought(id: T.FeedId, s: FeedStatus, it: number | undefined, mark: unknown = s.at, asked: unknown = s.at): T.Heard & { it?: number } {
+function brought(seen: Seen, id: T.FeedId, s: FeedStatus, it: number | undefined, mark: unknown = s.at, asked: unknown = s.at): T.Heard & { it?: number } {
   if (!s.at) return { state: s.fails ? "none" : "wait", at: 0 };
-  const was = had[id];
-  if (it !== undefined && mark !== was?.mark) had[id] = { it, at: s.at, mark, asked, missed: 0 };
-  else if (was) had[id] = was.asked !== asked ? { ...was, asked, missed: was.missed + 1 } : was.missed ? was : { ...was, at: s.at };
-  const now = had[id];
+  const was = seen[id];
+  if (it !== undefined && mark !== was?.mark) seen[id] = { it, at: s.at, mark, asked, missed: 0 };
+  else if (was) seen[id] = was.asked !== asked ? { ...was, asked, missed: was.missed + 1 } : was.missed ? was : { ...was, at: s.at };
+  const now = seen[id];
   return now ? { state: s.phase === "stale" || now.missed > 1 ? "old" : "good", at: now.at, it: now.it } : { state: "none", at: 0 };
 }
 
@@ -78,18 +82,20 @@ function useThreads({ ring }: Facts) {
 
   const taken = T.readCensus(census.data);
   if (taken) counted = taken;
+  const seen = { ...had };
+  React.useEffect(() => { Object.assign(had, seen); });
   const { status: s, price, btcRatio, btc, btcChg, change24h, blocks, hashrate, feeTiers, mempool } = live, waiting = poolCount(live);
   const site = {
-    mempool: brought("mempool", s.mempool, waiting === "—" ? undefined : waiting, mempool),
-    fees: brought("fees", s.fees, feeTiers[0], feeTiers),
-    network: brought("network", s.network, hashrate || undefined),
-    blocks: brought("blocks", s.blocks, blocks[0] && blocks[0].height + 1, blocks),
-    market: brought("market", s.market, price || undefined),
-    bitcoin: brought("bitcoin", s.market, btcRatio || undefined, `${btc} ${btcChg}`, `${price} ${change24h}`),
+    mempool: brought(seen, "mempool", s.mempool, waiting === "—" ? undefined : waiting, mempool),
+    fees: brought(seen, "fees", s.fees, feeTiers[0], feeTiers),
+    network: brought(seen, "network", s.network, hashrate || undefined),
+    blocks: brought(seen, "blocks", s.blocks, blocks[0] && blocks[0].height + 1, blocks),
+    market: brought(seen, "market", s.market, price || undefined),
+    bitcoin: brought(seen, "bitcoin", s.market, btcRatio || undefined, `${btc} ${btcChg}`, `${price} ${change24h}`),
   };
   const feeds: Record<T.FeedId, T.Heard> = {
     ...site,
-    nodes: census.status === "loading" ? T.WAIT : counted ? { state: taken && census.at - taken.at < T.LATE.census ? "good" : "old", at: counted.at } : { state: "none", at: 0 },
+    nodes: census.status === "loading" ? T.WAIT : counted ? { state: taken && !taken.silent && census.at - taken.at < T.LATE.census ? "good" : "old", at: counted.at } : { state: "none", at: 0 },
     pools: asked.pools, code: asked.code,
     facts: fork ? { state: asOf - checked > T.LATE.facts ? "old" : "good", at: checked } : { state: "none", at: 0 },
   };
@@ -283,7 +289,7 @@ function Changes() {
           : !ledger ? "The newest six stand here once the server has answered."
           : !rows.length ? "The server has no list yet. That is not the same as no changes."
           : `Read from GitHub${read ? ` ${T.day(read)}, ${T.time(read)} UTC` : ""}`}</p>
-        <ul>{rows.map(({ v, note, date, url }) => <li key={v}><a className="num" href={url} target="_blank" rel="noopener noreferrer">{v}</a><b>{note}</b><span className="num low">{T.day(Date.parse(date))}</span></li>)}</ul>
+        <ul>{rows.map(({ v, note, date, url }) => <li key={v}><a className="num" href={url} target="_blank" rel="noopener noreferrer">{v}</a><b>{T.titleOf(note)}</b><span className="num low">{T.day(Date.parse(date))}</span></li>)}</ul>
       </div>
     </section>
   );

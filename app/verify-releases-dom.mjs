@@ -5,7 +5,7 @@
 // nothing in it, the page said "0 releases" above five of them. So the subject here is what the line says
 // and what stands below it, in every state of the feed.
 //
-//   §1 live      the six newest in the order of the answer, each with its number, its link and its day
+//   §1 live      the six newest in the order of the answer, each with its number, its title, its link and its day
 //   §2 empty     a good answer without a list does not mean that nothing changed
 //   §3 failed    is said in other words, with the address. What the browser has kept stays
 //   §4 foreign   an answer of another source is refused, and not shown with a warning over it
@@ -25,13 +25,15 @@ const R = makeReporter('verify-releases-dom');
 const LIST = '/about/sources#release-notes';
 
 /* Eight in the shape of api/releases.js, two more than the page shows. The order is the server's and not one
-   by day or by number: the third is older than the fourth, and its number is higher than the second's. */
+   by day or by number: the third is older than the fourth, and its number is higher than the second's. The first
+   two titles are as GitHub has them, with a step before and the number of an order after. */
 const pull = (n, note, date) => ({ v: `#${n}`, note, date, url: `https://github.com/aqua-019/satoshis-vision-v1/pull/${n}`, body: '', bodyTruncated: false });
 const PULLS = [
-  pull(186, 'Sources: every number hangs on a thread', '2026-08-16'), pull(184, 'The hub for the stress net', '2026-08-15'),
+  pull(186, 'U-2 · the Updates page, second half (XMRIRISH-20261225-48)', '2026-08-16'), pull(184, 'Bring main (#183) into v7 · XMRIRISH-20261221-28', '2026-08-15'),
   pull(185, 'A fourth trusted peer, and a title so long that it has to break into a second line at any width at which somebody may read this list on a screen', '2026-08-02'),
   pull(183, 'Six', '2026-08-13'), pull(182, 'Five', '2026-07-31'), pull(181, 'Four', '2026-07-30'), pull(180, 'Three', '2026-07-29'), pull(179, 'Two', '2026-07-28'),
 ];
+const TITLES = ['The Updates page, second half', 'Bring main (#183) into v7', ...PULLS.slice(2).map((p) => p.note)];
 /* A week lies between the day of the data and that of the answer, so that a line made from the wrong one is seen. */
 const ledger = (over) => ({
   rev: 1, source: 'ledger', repo: 'aqua-019/satoshis-vision-v1', fetchedAt: '2026-08-17T09:30:00Z', polledAt: '2026-08-10T06:05:00Z', store: 'live', bodyCap: 2000,
@@ -74,7 +76,8 @@ R.group('§1 · a good answer');
 const live = await open(LIST, {}), a = await read(live, 'live');
 R.ok(a.title === 'What changed lately' && a.state === 'live', `1 · the section is there under its anchor, and it is ${a.state}`);
 R.ok(a.nos === SIX, `1 · the six newest of ${PULLS.length}, in the order of the answer (${a.nos})`);
-R.ok(a.rows.every((r, i) => r.note === PULLS[i].note && r.url === PULLS[i].url && r.safe), '1 · each with its note, and its number leads to its page on GitHub', JSON.stringify(a.rows));
+R.ok(a.rows.every((r, i) => r.note === TITLES[i]), '1 · each with its title, without the step before it and the number of its order after it', JSON.stringify(a.rows.map((r) => r.note)));
+R.ok(a.rows.every((r, i) => r.url === PULLS[i].url && r.safe), '1 · the number of each leads to its page on GitHub', JSON.stringify(a.rows));
 R.ok(a.rows.map((r) => r.day).join() === '16 Aug,15 Aug,2 Aug,13 Aug,31 Jul,30 Jul', `1 · each with its day (${a.rows.map((r) => r.day).join(', ')})`);
 R.ok(!/work log/.test(a.words), '1 · the commits of the answer are no changes to read, and are not among them');
 R.group('§5 · the time over it');
@@ -109,13 +112,14 @@ R.ok(new Set([a.line, b.line, c.line, e.line]).size === 4, '4 · the four states
 /* ── §6 ─────────────────────────────────────────────────────────────────── */
 R.group('§6 · the version in the header');
 {
-  const page = await open('/about/terms', {}), link = page.locator(`.brand-col a[href="${LIST}"]`), label = (await link.innerText()).trim();
+  // by its address and not by its place, because the label moves from the header into the foot with XMRIRISH-20261226-55
+  const page = await open('/about/terms', {}), link = page.locator(`a[href="${LIST}"]`).filter({ hasText: /^\s*v\d/i }), label = (await link.allInnerTexts()).map((t) => t.trim()).join(' and ');
   R.ok(/^v\d+ · r\d+$/i.test(label), `6 · names a release and not a number of a change ("${label}")`);
-  await link.click();
+  await link.first().click({ timeout: 10_000 }).catch(() => {});
   /** The whole section is in the window, and stays there once the site's letters are there and no feed is awaited any more. */
   const seen = () => page.evaluate(() => { const r = document.querySelector('#release-notes')?.getBoundingClientRect(); return { main: document.querySelector('main.main').scrollTop, top: Math.round(r?.top), end: Math.round(r?.bottom), h: innerHeight }; });
   await page.waitForFunction(() => { const r = document.querySelector('#release-notes')?.getBoundingClientRect(); return r && r.top >= 0 && r.bottom < innerHeight + 90; }, null, { timeout: 15_000 }).catch(() => {});
-  await read(page, 'live');
+  await page.waitForFunction(() => document.querySelector('#release-notes .rel')?.dataset.state === 'live', null, { timeout: 15_000 }).catch(() => {});
   await page.waitForFunction(() => document.fonts.status === 'loaded' && document.querySelector('.ntag') && !document.querySelector('.ntag[data-state="wait"]'), null, { timeout: 30_000 }).catch(() => {});
   const at = await seen();
   R.ok(at.main > 0 && at.top >= 0 && at.end < at.h + 90, '6 · it leads from another page to the list, and nothing takes the reader back', JSON.stringify(at));
