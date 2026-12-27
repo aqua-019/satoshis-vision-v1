@@ -60,7 +60,7 @@ export default function Murmuration() {
           ) : told ? (
             <>
               <b>{guess < 0 ? "This one." : guess === real ? "Right. That was luck." : "No. It was the orange one."}</b>
-              <p>The signature proves that one of the 16 paid. It never says which, and that is all that a guesser has.<span className="sr-only"> It was bird {real + 1}.</span></p>
+              <p>The signature proves that one of the 16 paid. It never says which, and that is all that a guesser gets from it.<span className="sr-only"> It was bird {real + 1}.</span></p>
             </>
           ) : <><b>One of these 16 paid.</b><p>Your wallet has tied your coin to fifteen others. Tap the bird that you think is real.</p></>}
         </>

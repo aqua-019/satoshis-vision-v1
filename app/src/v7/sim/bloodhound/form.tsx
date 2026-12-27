@@ -47,7 +47,7 @@ export default function Bloodhound() {
               : <><b>It stands in the snow.</b><p>After three payments there were {all} ways. {rev && !still ? "The orange one" : "One of them"} was right, and nothing tells the hound that it isn’t on it.</p></>
             : on ? <><b>It has the scent.</b><p>At each payment sixteen coins could have been spent. The hound has to pick one, and then again, and again.</p></>
             : <><b>Sixteen ways, three times.</b><p>Somebody paid, was paid from it, and paid again. A hound that wants to know where the coin went has to choose at every ring.</p></>}
-          {open && rev ? <p>There is only the one, and it is marked.</p> : null}
+          {open && rev ? <p>There is only the one{still ? "" : ", and it is marked"}.</p> : null}
           {still && (open || end) ? <p>The picture stands still and shows {open ? "a trail with rings" : "the start"}.</p> : null}
           {went ? <p className={still ? undefined : "sr-only"}>Counted from the left, {went}.</p> : null}
         </>
@@ -76,7 +76,7 @@ export default function Bloodhound() {
       <Part title={<>What a real tracker <em>has</em></>} text="More than luck, and less than a trail.">
         <div className="three">
           <div><b>The age of a coin</b><p>People spend coins soon after they get them. Wallets pick the fifteen others to look the same, and how well they do it is a question of its own. <To sim="ospead" /></p></div>
-          <div><b>What you tell an exchange</b><p>It knows your name, the day and the amount. What you do after that it can’t see.</p></div>
+          <div><b>What you tell an exchange</b><p>It knows your name, the day and the amount. What you do after that, it can only guess.</p></div>
           <div><b>Who runs your node</b><p>Whoever owns it sees your internet address, and that you sent something. <To sim="dandelion" /></p></div>
         </div>
       </Part>

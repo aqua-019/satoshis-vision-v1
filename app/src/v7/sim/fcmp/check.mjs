@@ -55,6 +55,11 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const cast = theirs.map((_, i) => (i ? F.cast(8 + i) : F.real(0)));
   R.ok(F.RING === 16 && theirs[0] === 4 && cast.join() === theirs.join(), `${theirs.length} payments have the mockup's bird: ${theirs.slice(0, 12).join(', ')} …`, cast.join());
 
+  // who has seen one of them must not know the next. With seeds that count on, the next is the neighbour nine times in ten
+  const steps = new Array(16).fill(0);
+  for (let i = 0; i < 1000; i++) steps[(F.real(i + 1) - F.real(i) + 16) % 16]++;
+  R.ok(Math.max(...steps) <= 100, `one real bird does not give the next away: in a thousand payments no step from one to the next comes more than ${Math.max(...steps)} times, and 62.5 is even`, steps.join());
+
   const none = { all: 0, rev: 0, real: 4, gs: -9, hv: -9 }, off = { all: 0, lit: 0, real: -9, guess: -9, hv: -9 };
   const { n, wrong } = await besideMockup({
     scene: make(), mock, name: 'fcmpsim', own: none, blind: (set) => (set.real < 0 ? [1] : []),
@@ -82,12 +87,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
       const page = await open({ reducedMotion: 'reduce' });
       await ready(page);
       const { told, looks, score } = await page.evaluate(async () => {
-        const spots = [...document.querySelectorAll('.spots button')], play = document.querySelector('.play'), card = document.querySelector('.dcard'), looks = new Set(), told = [];
+        const spots = [...document.querySelectorAll('.spots button')], play = document.querySelector('.play'), below = document.querySelector('.wrap'), card = document.querySelector('.dcard'), looks = new Set(), told = [];
         let s = 73;
         const any = () => Math.floor(((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296) * 16), press = async (k) => { spots[k].click(); await null; await null; };
         for (let i = 0; i < 1000; i++) {
           const k = any();
-          looks.add(play.outerHTML.replace(/Payment \d+/, '').replace(card.querySelector('.d-sc').outerHTML, ''));
+          looks.add(play.outerHTML.replace(/Payment \d+/, '').replace(card.querySelector('.d-sc').outerHTML, '') + below.outerHTML);
           await press(k);
           told.push([k, +/It was bird (\d+)\./.exec(card.textContent)?.[1] - 1, card.querySelector('b').textContent, spots.flatMap((e, j) => (e.hasAttribute('data-on') ? [j] : [])).join()]);
           await press(any());
@@ -96,7 +101,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       });
       const right = told.filter(([k, real]) => k === real).length, other = told.findIndex(([k, real, says, ring], i) => real !== F.real(i) || ring !== String(real) || says !== (k === real ? 'Right. That was luck.' : 'No. It was the orange one.')), each = Array.from({ length: 16 }, (_, k) => told.filter(([, real]) => real === k).length);
       R.ok(told.length === 1000 && other < 0 && right >= 42 && right <= 83 && score === `${right} right of 1,000`, `a thousand taps on random birds are right ${right} times, and one in 16 is 62.5. The card says each time what is so, and counts them`, `${score} · the first that is wrong: ${other} ${told[other]}`);
-      R.ok(looks === 1 && Math.min(...each) >= 35, `before a bird is shown the page looks the same in all thousand, whichever it is (each of the 16 is real between ${Math.min(...each)} and ${Math.max(...each)} times)`, `${looks} looks`);
+      R.ok(looks === 1 && Math.min(...each) >= 35, `before a bird is shown the page is the same in all thousand, on the stage and below it, whichever it is (each of the 16 is real between ${Math.min(...each)} and ${Math.max(...each)} times)`, `${looks} looks`);
       await page.context().close();
     },
 
@@ -135,17 +140,29 @@ export default async function check({ R, open, load, mock, until, ready }) {
     // the figures of the upgrade: as they are built in, others, and none
     async () => {
       const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('Sept', 'Sep');
+      const NUMBER = /\d[\d.,]*\d|\d/g;
       const look = async (feeds, has, o = {}) => {
         const page = await open({ reducedMotion: 'reduce', feeds, ...o });
         await ready(page);
         await until(page.waitForFunction((has) => document.querySelector('.wrap').textContent.includes(has), has, { timeout: 10_000 }));
-        await page.getByRole('button', { name: 'With FCMP++: the whole flock' }).click();
+        // all that is written on the stage and in the parts below it, or said of a drawing
+        const texts = [], read = async () => texts.push(...await page.evaluate(() => [...document.querySelectorAll('.play, .wrap > section:not(:has(.more21))')].flatMap((e) => {
+          const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), is = [...e.querySelectorAll('.cv')].map((c) => c.getAttribute('aria-label'));
+          while (w.nextNode()) is.push(w.currentNode.data);
+          return is;
+        }))), press = async (name) => { await page.getByRole('button', { name }).click(); await read(); };
+        await read();
+        await press('Show me');
+        await press('With FCMP++: the whole flock');
         const is = await page.evaluate(() => {
           const t = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent.replace(/\s+/g, ' ').trim());
           return { score: t('.d-sc')[0], coins: t('.wrap .big3')[1], dots: document.querySelectorAll('.wrap .cv')[1].getAttribute('aria-label'), state: t('.wrap .chip')[0], day: / on (.*)\.$/.exec(t('.wrap .sh p')[1])?.[1], figures: t('.wrap .three > div').join(' | '), page: t('.v7')[0], out: [...document.querySelectorAll('.v7 :is(.play, .wrap) *')].filter((e) => !e.closest('.live') && e.getBoundingClientRect().right > innerWidth + 0.5).length };
         });
-        return [page, is];
+        await press('Show me');
+        return [page, { ...is, numbers: [...new Set(texts.join(' ').match(NUMBER))] }];
       };
+      // beside those of the facts there are the 16, the 40,000 grains, and which payment and which bird it is
+      const typed = (is, ...facts) => is.numbers.filter((x) => !['1', '2', '16', '40,000', String(F.real(0) + 1), ...facts.join(' ').match(NUMBER)].includes(x));
       const same = (is, due) => Object.keys(due).filter((k) => is[k] !== due[k]).map((k) => `${k}: “${is[k]}” and not “${due[k]}”`).join('\n     ');
       const four = ['size', 'size-next', 'verify', 'fee'], line = (f) => `${f.value}${f.name}${f.note ? `: ${f.note}.` : '.'}`;
       const now = F.count(figure('set').note), grain = now && `${now.n % 40_000 ? 'about ' : ''}${Math.round(now.n / 40_000).toLocaleString('en-US')}`;
@@ -161,6 +178,8 @@ export default async function check({ R, open, load, mock, until, ready }) {
       R.ok(!first && !gone.length, `without an answer the page has the figures that were built in: ${copy.score}, a grain is ${grain ?? 'not counted'}`, `${first} ${gone.join(', ')}`);
       const changed = same(later, { score: '1 in roughly 163,840,007 · block 9,000,000 · fork v99', coins: 'roughly 163,840,007with FCMP++: every coin on the chain. One grain stands for about 4,096', dots: '40,000 dots, each for about 4,096 coins.', state: 'In the release of the other day', day: '2 May 2099', figures: four.map((id) => line(other[id])).join(' | '), out: 0 });
       R.ok(!changed && old.length > 12 && !left.length, `another file of facts changes the card, the state, the day, the four figures and what a grain stands for, and none of the ${old.length} old values is left`, `${changed} left: ${left.join(', ')}`);
+      const more = [...typed(later, JSON.stringify(other), 'block 9,000,000 · fork v99', '2 May 2099', '4,096'), ...typed(nothing, '2 May 2099')];
+      R.ok(!more.length && later.numbers.length > 9, `no figure of the upgrade is typed: with another file of facts each of the ${later.numbers.length} numbers on the page is one of its own, and with an empty one ${nothing.numbers.length} are left (${nothing.numbers.join(' · ')})`, more.join(' · '));
       const holds = [
         same(less, { score: '1 in — · Block 9,100,000', coins: '—with FCMP++: every coin on the chain', dots: '40,000 dots for all the coins on the chain.', figures: `—Size of a payment: not known at the moment. | ${line(figure('size-next'))} | ${line(figure('verify'))} | ${line({ ...figure('fee'), note: '' })}` }),
         same(nothing, { score: '1 in — · no date set', coins: '—with FCMP++: every coin on the chain', state: 'State: —', figures: ['Size of a payment', 'Its size later', 'Time to check it', 'Its fee'].map((s) => `—${s}: not known at the moment.`).join(' | ') }),
@@ -176,9 +195,10 @@ export default async function check({ R, open, load, mock, until, ready }) {
         count('arc'); count('fillRect');
       }) });
       await ready(page);
-      const drawn = async (i, what, n) => { await page.locator('.wrap .cv').nth(i).scrollIntoViewIfNeeded(); await until(page.waitForFunction(([i, what, n]) => document.querySelectorAll('.wrap .cv')[i].querySelector('canvas')?.drawn?.[what].length >= n, [i, what, n], { timeout: 10_000 })); return page.evaluate(([i, what]) => { const s = document.querySelectorAll('.wrap .cv')[i].querySelector('canvas').drawn; return { n: s[what].length, orange: s[what].filter((c) => c === '#ff9a4a').length, most: Math.max(...s.pieces) }; }, [i, what]); };
+      const drawn = async (i, what, n) => { await page.locator('.wrap .cv').nth(i).scrollIntoViewIfNeeded(); await until(page.waitForFunction(([i, what, n]) => document.querySelectorAll('.wrap .cv')[i].querySelector('canvas')?.drawn?.[what].length >= n, [i, what, n], { timeout: 10_000 })); return page.evaluate(([i, what]) => { const s = document.querySelectorAll('.wrap .cv')[i].querySelector('canvas').drawn; return { n: s[what].length, orange: s[what].filter((c) => c === '#ff9a4a').length, at: s[what].indexOf('#ff9a4a'), most: Math.max(...s.pieces) }; }, [i, what]); };
       const ring = await drawn(0, 'arc', 16), all = await drawn(1, 'fillRect', 40_000);
       R.ok(ring.n === 16 && ring.orange === 1 && all.n === 40_000 && all.orange === 1 && all.most <= 2500, `the drawings have ${ring.n} dots and ${all.n} grains, one of them orange in each, and no more than 2,500 are drawn in one piece`, JSON.stringify({ ring, all }));
+      R.ok(ring.at >= 0 && ring.at !== F.real(0), `the orange one of the 16 dots is number ${ring.at + 1}, and that is not the bird that the game begins with`, `both are ${F.real(0) + 1}`);
       await page.context().close();
     },
   ].map((f) => f()));
