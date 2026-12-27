@@ -1,0 +1,76 @@
+/** What only Twin engines has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+export default async function check({ R, open, load, mock, until, ready }) {
+  const { COMES, verdicts, count } = await load('engines.ts'), { default: make } = await load('scene.ts');
+  const states = [false, true].flatMap((one) => COMES.map((name, comes) => ({ name, comes, one })));
+  const texts = (root) => [...root.querySelectorAll('.d-say b, .d-say p, .d-sc')].map((e) => e.textContent.trim()).join(' ');
+
+  // the numbers that the picture is drawn from, sixty times a second and for longer than a round, and what the card says
+  const [numbers, cards] = await mock.evaluate(([states, texts]) => {
+    const A = App.pages.cupratesim, read = (0, eval)(`(${texts})`), press = (k, v) => A.root.querySelector(`[data-${k}="${v}"]`).click();
+    window.__film = true;
+    const numbers = states.map(({ comes, one }) => { Object.assign(A, { kindb: comes, one: +one, t0: 100, ok: undefined }); return Array.from({ length: 480 }, (_, i) => [...A.state(100 + i / 60).a.slice(0, 11)]); });
+    window.__film = false;
+    const cards = states.map(({ comes, one }) => { press('cv', +one); press('cu', comes); return read(A.root); });
+    press('cv', 0); press('cu', 0);
+    return [numbers, cards];
+  }, [states, String(texts)]);
+  const wrong = states.flatMap(({ name, comes, one }, k) => {
+    const scene = make(), a = new Float32Array(64), at = numbers[k].findIndex((due, i) => { scene.state({ t: 100 + i / 60, moving: true }, a, { comes, one: +one, turn: 1 }); return due.some((x, j) => Math.abs(x - a[j]) > 1e-6); });
+    return at < 0 ? [] : [`${name}, ${one ? 'one' : 'two'}: after ${(at / 60).toFixed(2)} s`];
+  });
+  R.ok(numbers.flat(2).length === 6 * 480 * 11 && !wrong.length, `in each of the six states the ${numbers.flat(2).length} numbers that the picture is drawn from are the mockup's, for a whole round`, wrong.join(' · '));
+
+  // the lights as they are in the picture: the colour of each lip, right above the name of its engine
+  const eyes = () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+    window.__lights = () => [...document.querySelectorAll('.stage .lab')].map((e) => {
+      const cv = document.querySelector('.stage canvas'), s = cv.getBoundingClientRect(), b = e.getBoundingClientRect(), q = cv.width / s.width;
+      c.clearRect(0, 0, 1, 1);
+      c.drawImage(cv, (b.x + b.width / 2 - s.x - 20) * q, (b.y - 48 - s.y) * q, 40 * q, 26 * q, 0, 0, 1, 1);
+      const [r, g, blue] = c.getImageData(0, 0, 1, 1).data;
+      return Math.max(r, g, blue) < 50 ? 'off' : g > r && g > blue ? 'yes' : r > 1.5 * g && blue > 0.9 * g ? 'no' : '';
+    }).join();
+  };
+  const found = [];
+  await Promise.all([false, true].map(async (one) => {
+    const page = await open();
+    await page.waitForSelector('.stage canvas.on', { timeout: 60_000 });
+    await page.evaluate(eyes);
+    // the good block comes last of the two that check, and first of the one: so every press is a change
+    for (const s of states.filter((s) => s.one === one).sort((a, b) => (one ? a.comes - b.comes : (a.comes || 3) - (b.comes || 3)))) {
+      await page.getByRole('button', { name: one && !s.comes ? 'Only one' : s.name, exact: true }).click();
+      const due = verdicts(s.comes, one).map((v) => (v === null ? 'off' : v ? 'yes' : 'no'));
+      // a new block comes in, with both lights out, and then they have to say it, and nothing else before
+      const began = await until(page.waitForFunction(() => !/yes|no/.test(window.__lights()), null, { polling: 'raf' }));
+      const seen = await page.evaluate(async (due) => {
+        const seen = new Set(), from = performance.now();
+        while (performance.now() - from < 12_000) { await new Promise((r) => requestAnimationFrame(r)); seen.add(window.__lights()); if (seen.has(due)) break; }
+        return [...seen];
+      }, due.join());
+      const lights = began && seen.at(-1) === due.join() && seen.every((l) => l.split(',').every((x, i) => !x || x === due[i]));
+      const card = await page.evaluate((f) => (0, eval)(`(${f})`)(document), String(texts)), name = await page.locator('.stage .lab').nth(1).innerText();
+      const n = due.filter((d) => d !== 'off'), says = n.length === 1 ? '1 program · 0 to compare it with' : `2 programs · ${count(verdicts(s.comes, one))}`;
+      const words = card === cards[states.indexOf(s)] && card.endsWith(says) && [...says.matchAll(/(\d) (yes|no)/g)].every(([, k, w]) => +k === n.filter((d) => d === w).length);
+      if (!lights || !words || /switched off/.test(name) !== one) found.push(`${s.name}, ${one ? 'one' : 'two'}: due ${due}, lights ${seen.join(' → ')}, card “${card}”, name “${name.replace('\n', ' ')}”`);
+    }
+    await page.context().close();
+  }));
+  R.ok(!found.length, 'in each of the six states the two lights in the picture, the card and the count say the same, and the card has the words of the mockup', found.join('\n     '));
+
+  const calm = await open({ reducedMotion: 'reduce' }), stands = /The picture stands still and shows a good block and two programs\./, says = () => calm.locator('.dcard').innerText();
+  await ready(calm);
+  const first = await says();
+  await calm.getByRole('button', { name: 'Only one', exact: true }).click();
+  const then = await says();
+  await calm.getByRole('button', { name: 'Two check', exact: true }).click();
+  R.ok(!stands.test(first) && stands.test(then) && !stands.test(await says()), 'where the picture stands still, the card says what it shows as soon as that is something else', then);
+  await calm.context().close();
+
+  // a newer answer of the site's own server takes the place of the copy that is built in
+  const cuprate = { id: 'cuprate', state: 'Out of its beta', now: 'It is out, and people run it.', figures: [{ id: 'release', name: 'Newest release', value: '1.0.0', note: 'the first one' }] };
+  const page = await open({ still: true, feeds: (url) => (url.search === '?src=upgrade&part=protocols' ? { status: 'live', facts: { schema: 1, checkedAt: '2100-01-01T00:00:00Z', protocols: [cuprate] } } : null) });
+  const part = page.locator('.wrap section').nth(1), live = await until(page.waitForFunction((s) => [...document.querySelectorAll('.wrap .chip.on')].some((e) => e.textContent === s), cuprate.state));
+  const reads = (await part.innerText()).replace(/\s+/g, ' ');
+  R.ok(live && /It is out, and people run it\. OUT OF ITS BETA 1\.0\.0 Newest release: the first one\. — First sync of the chain\.$/i.test(reads), 'where Cuprate stands comes from the site\'s own server, and a figure that is not there is an em-dash', reads);
+  await page.context().close();
+}
