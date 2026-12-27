@@ -200,7 +200,7 @@ DISCLOSED:
 - **One shared gate has another comment:** `verify-chartkit`. `verify-chart-legibility` had a line less until L2 had it put back.
 - **Two parts of a gate had gone without a word.** `verify-resilience-dom` A and B look for the placeholders of the old page and pass when there are none. I found that only on the merged tree, after both reviews, and then compared what CI's 31 browser gates that go to this address say about the old page and about the new one, line by line. The last table has the result.
 - **Chromium 148,** which CI has, was downloaded into the scratch folder. The container's own browser is another one, and the page was not tried in it.
-PR: a draft into `v7`, opened after this commit. The next one has its number.
+PR: #301, a draft into `v7`.
 LOG-LINE:
 - XMRIRISH-20261226-62 · done · v7 — Network is a page of V7: a day of Monero round one dial, 720 blocks where the clock put them with a grain for each payment, and it goes on with every new block. Under it the waits against pure chance, the room up to the two limits, who found the last 240 blocks with a full, a half or an empty mark, the difficulty since 2014, what a payment costs, the public nodes, the latest blocks and the node that is read. Every figure comes from its feed or is an em-dash, and an old one says from when it is. Four fixed facts, each with its day and its link. `verify-p-network` has 75 checks, and every one was red once.
 NOTES: for L2 and the next handoffs. The first two are about the ground and the new shell. The others are Low, and none of them is repaired.
