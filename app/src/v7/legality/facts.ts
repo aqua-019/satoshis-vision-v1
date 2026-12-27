@@ -92,7 +92,7 @@ export const PLACES: readonly Row[] = [
   { id: 6, name: "South Korea", lon: 128, lat: 36, answers: "LXULL", checked: "2026-12-26",
     words: "Exchanges may not handle it since March 2021.",
     rules: [
-      { what: "Financial Services Commission", day: "2021-03-25", url: "https://fsc.go.kr/eng/pr010101/75563" },
+      { what: "Financial Services Commission, in Korean", day: "2021-03-25", url: "https://www.fsc.go.kr/no010101/75591" },
     ] },
   { id: 9, name: "Australia", lon: 134, lat: -25, answers: "LRLLL", checked: "2026-12-26",
     words: "We found no ban. Exchanges began to drop it in 2020, and the authority lists privacy coins as a warning sign.",
@@ -230,7 +230,7 @@ export const AT_FIRST = { act: 1, sel: 3, lon: 20, lat: 38 };
 /** The doors that closed, and the one that will. */
 export const DOORS: readonly { day: string; who: string; what: string; by: string; url: string; ahead?: true }[] = [
   { day: "2018-06-18", who: "Japan", what: "Coincheck drops it, under pressure from the regulator", by: "Business Insider Japan", url: "https://www.businessinsider.jp/article/167666/" },
-  { day: "2021-03-25", who: "South Korea", what: "Exchanges may no longer handle it", by: "FSC", url: "https://fsc.go.kr/eng/pr010101/75563" },
+  { day: "2021-03-25", who: "South Korea", what: "Exchanges may no longer handle it", by: "Financial Services Commission, in Korean", url: "https://www.fsc.go.kr/no010101/75591" },
   { day: "2021-11-26", who: "Kraken", what: "Drops it in the United Kingdom", by: "CryptoSlate", url: "https://cryptoslate.com/jesse-powell-addresses-reasons-for-kraken-dropping-monero-in-the-u-k/" },
   { day: "2022-04-01", who: "Thailand", what: "Licensed companies may not offer it", by: "Tilleke & Gibbins", url: "https://www.tilleke.com/insights/thailands-sec-updates-regulatory-framework-for-digital-asset-business-operators/" },
   { day: "2024-01-05", who: "OKX", what: "Everywhere", by: "Cointelegraph", url: "https://cointelegraph.com/news/monero-drops-multi-month-lows-binance-delisting" },
