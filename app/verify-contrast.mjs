@@ -53,6 +53,7 @@ const used = new Map(EXCUSED.map((e) => [e, []]));
 const UNSEEN = [
   { name: 'a link past the menu, or past a list', why: 'it shows itself when it has the focus', is: (u) => /\.(skip-link|u-skip)$/.test(u.at) },
   { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span[data-label]' },
+  { name: "the line beside Home's ring that is not said now", why: 'it keeps the room of the longer one, so that nothing below moves', is: (u) => u.by === 'span > i.h-off' && /^(members checked|one signed · which, hidden)$/.test(u.text) },
   { name: "a row above the upper edge of Home's live tail", why: 'the newest stand at its foot, as many as its box holds', is: (u) => u.by === 'div.h-pane.h-mid > ul.h-tail' },
   { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u, r) => u.by === 'a skeleton' && r.part === 'no data' },
 ];
