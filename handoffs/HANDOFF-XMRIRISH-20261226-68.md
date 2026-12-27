@@ -181,6 +181,7 @@ REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgmen
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
 - None was dismissed, and none came back. What is Low stands under NOTES. **What was repaired after round 2 has been seen by its gates and by me, and by no second pair of eyes.**
+- The rehearsal of section 6 found one more after that. On a phone "Point at a screen" stands on the bright line round the one who looks at the wall, and had 3.35 to 1 in a quarter of the moments. `verify-stage` looks at one, and had met better ones. The words have a ground now, 11.47 at the lowest, and the wall's gate has a line for it.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no fingerprint twice
 
@@ -270,7 +271,7 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 *The wall*
 - The shader of the mockup takes `pow()` of numbers below zero. Here they are squared by hand.
 - The zoom before a screen opens was for the film. A click opens the screen that is lit. A finger lights one up first and opens it with the second tap.
-- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink, for 4.5 to 1. Without a script it goes on: "or take one from the list below".
+- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink and a thin dark ground, for 4.5 to 1. Without a script it goes on: "or take one from the list below".
 - Where the picture stands still, no other screen can light up. A line goes round the one that the card names.
 
 *The frame*
@@ -293,7 +294,7 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 
 | Gate | Fault → what turned red |
 |---|---|
-| `verify-p-simulators`, 28 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · two simulators with each other's address · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide · the dock with nothing but "Point at a screen". *In use:* the line always round Murmuration · a line in every picture that stands · no line where the scene does not come · a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer |
+| `verify-p-simulators`, 29 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · two simulators with each other's address · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide · the dock with nothing but "Point at a screen". *In use:* the line always round Murmuration · a line in every picture that stands · no line where the scene does not come · a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer · the words in the dock without their ground (3.28 to 1) |
 | `verify-p-sim`, for each folder | the day of the fact gone · a drawing without a height · "Show me" off while the picture stands · the dock swallows keys · an interval that never ends · labels at 30% ink · a text of 11 px · the dock covered at 390 px · a `console.error` · the camera turned by .04 (picture 86.0, still 85.4 of 100), and once by .2 under live data (81.7 and 81.7) · another title of a part, two labels and a drawing less · a source that is no fact · no picture at 390 px, twice red · a slider that says nothing, while one whose words change with every third step passes · below the stage a dead button and a dead row, while working ones pass, the row that is picked already among them · a `has` with a number for a list · no scene at all: 7 lines red · all 21 as copies of `decoy`: 20 wrong titles, 20 wrong pictures, 2 wrong chips · no folder at all: "0 in folders" |
 | `verify-p-sim`, Time tide's own | another cast · another seed · other words on the card · a wrong age · a count that is not set back · a link that leads elsewhere · no light for "Show me" · ages times 1.01 · the buoys called "from the left" · a wrong number for the real one · no ring at the edge |
 | `verify-p-sim`, the frame | `aria-live` off · a seed that is .001 off · easing by picture instead of time · a name that is not encoded · a name that every object has, `constructor` and two others · the page not at its top after a link · the chip gone · an interval that never ends · labels in the wrong unit · the chip not without a script · the words about controls and figures not without a script · a scene or an engine that does not come and nobody notices · the same without WebGL2 · the card without its line where there is no script · no boundary round a simulator · another one as the first · the static page gone too early · a drawing without its words |
@@ -318,6 +319,7 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 - `?p=fcmp`, `?p=skyline`, `?p=stressnet`: the old ones in the new frame, whole. `?p=nonsense`: "There is no machine by that name. You asked for “nonsense”." and the wall with its 21 links.
 - After the first review, and again on the ground's next commit: the still wall by mouse and by touch, from 900 to 1,760 px, with motion switched on and off while it is open, in three themes. `?p=constructor`. "Show me" six times on a phone, with motion and without. Scene and engine blocked, each once. Scripts held back for a second: the static page stands until then. Both pages without a script.
 - After the second: Time tide without a script at the three widths, and without WebGL2 by its address, from the wall and by touch: the chip and the rings are there 0.9 seconds after loading, before anything is pressed.
+- After the rehearsal: the words in the dock of the wall at 390 px in the three themes, moving, still and without a script, at 1,440 px from the palette, and at 1,760 px.
 - The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
 DECISIONS:
