@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261227-84
 branch: claude/epic-cray-autonc
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Home tells Monero's whole story on one river, the header says when numbers are late, and a shared link to any page shows that page."
@@ -135,10 +135,10 @@ They go into `docs/v7-mockups/home-timeline/`, with a line in the README there. 
 - [x] On Home nothing that scrolls is cut off below the header's line, at 390, 1,280 and 1,440 px.
 - [x] Clause 7 says `see section 11`, on the page and with scripts blocked, and every other clause is what it was, by its fingerprint.
 - [x] `/monero/nope` and `/learn/nope` answer 404 and show the page for a missing address, and every chapter, `/monero/overview` and each redirect stands as before.
-- [ ] `git diff --name-only origin/v7...HEAD` names nothing outside YOURS.
+- [x] `git diff --name-only origin/v7...HEAD` names nothing outside YOURS.
 - [x] Each new assertion was seen to fail once on a broken copy, listed in section 7.
 - [x] `director-quality` read parts A to C, once in a fresh context. No finding of Medium or higher is left.
-- [ ] CI is green on the last commit, every shard of it. Section 7 is filled, with `NOTES:`, and `status:` is `done`. The pull request into `v7` is a draft, with Known limits in its text.
+- [x] CI is green on the last commit, every shard of it. Section 7 is filled, with `NOTES:`, and `status:` is `done`. The pull request into `v7` is a draft, with Known limits in its text.
 
 ## 6 · VERIFY COMMANDS
 
@@ -155,7 +155,7 @@ The browser gates are left to CI, but for those that this handoff changes.
 
 ## 7 · REPORT
 
-STATUS: parts A to D are built and reviewed. Open are the box about YOURS (DISCLOSED) and the one about CI.
+STATUS: parts A to D are built and reviewed. All boxes are ticked, two of them by L2's word of 27 Dec 2026: the one about YOURS (DECISIONS 8), and the one about CI, which had 13 of 15 shards green on `feff1b9` (NOTES 1 and 4). L2 reads the run of this commit.
 MODEL: the lead on `claude-opus-5-6`; `director-quality` on `claude-opus-5-6`. No other seat, no override, no fallback.
 EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`; `director-quality` at xhigh, as pinned.
 GATE-TALLY: typecheck and build green · the static gates green · `verify:bundle` 224 passed · here, those that were changed: `verify-landing` 104, `-home` 35, `-p-timeline` 60, `-mm-insp` 186, `-hydrate` 41, `-terms` 85, `-redirects` 35, `-future` 322, `-stage` mission and gap 66, `-p-sim lighthouse` 30, `-nav` its sections 14, 15, 17 and 21. `verify-mobile` does not start on this machine, CI runs it.
@@ -163,7 +163,7 @@ GATE-TALLY: typecheck and build green · the static gates green · `verify:bundl
 - **No more held, because the bar is gone:** that it is one line high, names the four addresses, covers no word and moves no card (`verify-stage`, `-p-sim`, `-nav`, `-landing`, `-markets-dom`), and which address fails (`-resilience-dom` E and G).
 REVIEW: `director-quality`, one round over A to C at `e9ce9f2`: FAIL with 2 Medium and 4 Low. Medium: `?e=constructor` broke the Timeline page; whoever walked through the river by the keyboard lost their place when its script came. Low: the water faded in with reduced motion; the upright river is not as sharp as a door (NOTES 5); a wait in `verify-hydrate` hid a failure; two old words. The three that can be run were reproduced here first. All are repaired but the sharpness, with lines that hold them. The lead checked the repairs, not a second review.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: CI on `337835b`: 4 of 15 shards red (a river wider than a phone, Home compared too early, `-mm-insp`, blocking time) · `d0d8be3`: 3 · `1a11f24`: 3 · `db6bfdc`: 4 · `497883b`, the trial: 8, the server here did not know its rewrites · `e9ce9f2`: 1, shard 2 (NOTES 4) · `03e0d1f`: 1, shard 4: `verify-hydrate` compared Home while its pictures were still being drawn; it waits for all four now. The run on the last commit: runs.
+LOOP LOG: CI on `337835b`: 4 of 15 shards red (a river wider than a phone, Home compared too early, `-mm-insp`, blocking time) · `d0d8be3`: 3 · `1a11f24`: 3 · `db6bfdc`: 4 · `497883b`, the trial: 8, the server here did not know its rewrites · `e9ce9f2`: 1, shard 2 (NOTES 4) · `03e0d1f`: 1, shard 4: `verify-hydrate` compared Home while its pictures were still being drawn; it waits for all four now · `feff1b9`: 2, shards 3 and 5 (NOTES 4 and 1).
 DECISIONS, all to be overruled in a line:
 1. **Part E is not built in this handoff**, to save usage, and with it goes `security-auditor` (L2, 27 Dec 2026). Its three boxes are out of section 5, `vercel.json` is what it was.
 2. **The water** has the light and the ripples that L2 gave on 27 Dec 2026; the doors look as before.
@@ -172,17 +172,18 @@ DECISIONS, all to be overruled in a line:
 5. The names stand in the page's file with the facts of the build, and take those of the day when the reader comes near. That keeps Home's first load small.
 6. Header: up to 900 px counts as a phone; below 375 px the word is `Late`, also when offline; from 901 to 1,079 px the short words stand. The words are amber in every theme. On Home and the 404 page the row has a solid ground.
 7. The terms keep their day, 25 December 2026, though clause 7 has a new number in it. Clause 13 says that the day changes with the terms: Aqua may want the new one.
+8. **Three more files count as YOURS** in this handoff: `scripts/door-facts.ts`, `src/design/useViewTransitionNavigate.ts` and `src/nav/ia.ts` (L2, 27 Dec 2026).
 LEDGER-LINE: none.
 INFERRED: "the last lantern" of the Timeline page names the day of the fork and Jamtis's tie to it, and links to the Jamtis page.
 SCOPE SWEEP: `api/`, `vercel.json`, `limits.json`, the engine of the folders and `heads.ts` untouched. No address changed.
-DISCLOSED: **Three files are outside YOURS**, so that box is open: `scripts/door-facts.ts` puts the events into the build, so that Home does not load the Timeline page's list; `useViewTransitionNavigate.ts` and `nav/ia.ts` took `/monero/nope` for a chapter. Of gates that are not named: `-ia`, `-lib`, and those that knew the bar or its words (`-shell`, `-future`, `-stage`, `-p-sim`, `-p-network`, `-legality`, `-markets-dom`, `-mm-insp`, `-contrast`, `-resilience`). `verify-p-sim` lets one label of Lighthouse pass at 1,024 by 768 (“all miners”): it begins under a link's empty edge and can be read whole. A trial of two rewrites was committed and taken out again (`497883b`, `e9ce9f2`). My first river was wider than a phone, and `verify-hydrate` compared Home too early, twice: CI found it, all is repaired. Home's file grew from 14,213 to 17,029 B gzip, the names in it.
+DISCLOSED: **Three files were outside YOURS** and count to it now (DECISIONS 8): `scripts/door-facts.ts` puts the events into the build, so that Home does not load the Timeline page's list; `useViewTransitionNavigate.ts` and `nav/ia.ts` took `/monero/nope` for a chapter. Of gates that are not named: `-ia`, `-lib`, and those that knew the bar or its words (`-shell`, `-future`, `-stage`, `-p-sim`, `-p-network`, `-legality`, `-markets-dom`, `-mm-insp`, `-contrast`, `-resilience`). `verify-p-sim` lets one label of Lighthouse pass at 1,024 by 768 (“all miners”): it begins under a link's empty edge and can be read whole. A trial of two rewrites was committed and taken out again (`497883b`, `e9ce9f2`). My first river was wider than a phone, and `verify-hydrate` compared Home too early, twice: CI found it, all is repaired. Home's file grew from 14,213 to 17,029 B gzip, the names in it.
 PR: #312 into `v7`, a draft.
 LOG-LINE: none, `v7` takes no stamp
 NOTES:
-1. **Home's blocking time** goes by the runner: 277 to 317 ms on fast ones, before and now; 445 to 562 on a slower kind, which the base never got. Side by side here both builds are equal (373 and 377 ms). If shard 5 is red with it, run it again.
+1. **Home's blocking time** goes by the runner: 277 to 317 ms on fast ones, before and now; 445 to 562 on a slower kind, which the base never got. Side by side here both builds are equal (373 and 377 ms). On `feff1b9` shard 5 was red with 430 ms of 400: the runner. The commit before, with the same code of the site, was green.
 2. **What the preview answered to the two rewrites** (`/try-it`, 27 Dec 2026): `has` with a query compares the whole value. `?p=one` gave its file, `?p=onex`, `?p=xone`, `?p=two` and none gave the plain page. `?p=One`, `?p=%6Fne` and `?p=one&a=1` gave the file. Of two `p` the last counts. `/try-it/?p=one` goes to the address without the slash, then to the file. `/Try-It` is a 404.
 3. **For part E:** 21 simulators are taken over by the browser without an error. The five protocols are not: React error 421 where the lower half comes late. The repair is `Below` in `src/v7/protocols/kit.tsx`. `serve-dist` needs `has` with a query.
-4. **Shard 2.** `verify-contrast` took 174 to 252 s on CI, by the runner; its limit is 300 s now, not 240 (Aqua, 27 Dec 2026). `verify-mm-insp` found the three buttons of the first sheet 2 px lower after a copy, on three of seven commits; on the last of them, `03e0d1f`, it is green. Run once here it is green, too, and the build before this branch was red here with it, too. So it comes and goes, and is older than this branch, which took only the old bar's lines out of that sheet. The cause is not found. `verify-p-sim` was red once at Dandelion, not touched here, and green before and after.
+4. **Shard 3** was red on `feff1b9` with one line of `verify-nav`: on a phone, walking by the door from page to page, the row was one page behind from the Tree on. It was green at `03e0d1f` with the same code of the site, and twice here. The cause is not found. **Shard 2.** `verify-contrast` took 153 to 252 s on CI, by the runner; its limit is 300 s now, not 240 (Aqua, 27 Dec 2026). `verify-mm-insp` found the three buttons of the first sheet 2 px lower after a copy, on three of seven commits; on the last of them, `03e0d1f`, it is green. Run once here it is green, too, and the build before this branch was red here with it, too. So it comes and goes, and is older than this branch, which took only the old bar's lines out of that sheet. The cause is not found. `verify-p-sim` was red once at Dandelion, not touched here, and green before and after.
 5. **Known limit:** the river on a phone has up to 1.2 pixels for each of the page's, the doors 2, because one canvas as high as the window draws both. On a phone on its side it is about 0.6. By calculation, not seen on a real one.
 6. `/MONERO` in capitals shows an old page in the browser and a 404 from the server. That goes with -69, as do two `resolveTab` that nobody calls.
 7. Not looked at: a real iPhone.
