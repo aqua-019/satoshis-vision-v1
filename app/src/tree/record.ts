@@ -2,8 +2,9 @@
 
    The page types no figure of its own. A newer record is a newer file, and nothing here changes with it.
    The check knows the file's shape and its order in time. It holds the lists against each other as well:
-   a repository's monthly history counts as many merges as are listed one by one, and a day's hours add up to
-   its messages. The build stops on a file that fails, and a page that meets one keeps its still and its words.
+   a repository's monthly history counts as many merges as are listed one by one, and as many commits from
+   `since` on as the season dates, and a day's hours add up to its messages. The build stops on a file that
+   fails, and a page that meets one keeps its still and its words.
 
    Times are days since the genesis block, see ./time.ts. Lists that stand in time run forward. */
 
@@ -115,7 +116,7 @@ export function readRecord(input: unknown): TreeRecord {
   need(r.schema === 1, "schema", "is not 1");
   const now = day(r.readAt, "readAt"), since = day(r.since, "since");
   need(r.readAt.length > 10, "readAt", "has no time of day");
-  need(r.since.length === 10 && since <= now, "since", "is not a day before readAt");
+  need(/^.{8}01$/.test(r.since) && since <= now, "since", "is not the first day of a month before readAt");
   obj(r.until, "until", PARTS);
   // A part is recorded until the end of its day. The last one may have been read later than the check that gave `readAt`.
   const until = {} as Record<Part, number>;
@@ -163,11 +164,11 @@ export function readRecord(input: unknown): TreeRecord {
       return [+y, n as number];
     });
   obj(r.hist, "hist", repos);
-  const merges: Record<string, number> = {};
+  const merges: Record<string, number> = {}, dated: Record<string, number> = {};
   for (const id of repos) {
     const w = `hist.${id}`, h = obj(r.hist[id], w, ["first", "m", "au", "n"]) as History;
     inOrder([h.first], 0, until.hist, `${w}.first`);
-    let n = 0, mm = 0, last = monthOf(h.first) - 1;
+    let n = 0, mm = 0, late = 0, last = monthOf(h.first) - 1;
     const inYears = new Set<number>();
     list(h.m, `${w}.m`).forEach((m, i) => {
       list(m, `${w}.m[${i}]`, 3);
@@ -176,12 +177,13 @@ export function readRecord(input: unknown): TreeRecord {
       last = m[0];
       n += m[1] + m[2];
       mm += m[2];
+      if (m[0] >= monthOf(since)) late += m[1] + m[2];
       inYears.add(yearOfMonth(m[0]));
     });
     need(h.m.length > 0 && h.m[0][0] === monthOf(h.first), w, "does not begin in the month of its first commit");
     need(n === h.n, w, `its months add up to ${n} commits, not ${h.n}`);
     need(years(h.au, `${w}.au`).map(([y]) => y).join() === [...inYears].join(), w, "its authors are not of the years of its commits");
-    merges[id] = mm;
+    [merges[id], dated[id]] = [mm, late];
   }
   const tagList = (x: unknown, to: number, where: string): void => {
     list(x, where).forEach((t, i) => texts(`${where}[${i}]`, list(t, `${where}[${i}]`, 2)[0]));
@@ -215,6 +217,7 @@ export function readRecord(input: unknown): TreeRecord {
     });
     merges[id] -= rows.length;
   }
+  const merged = new Set<string>();
   for (const id of repos) {
     const w = `season.${id}`;
     list(r.season[id], w).forEach((x: Merge | Direct, i) => {
@@ -223,14 +226,17 @@ export function readRecord(input: unknown): TreeRecord {
       texts(at, x[2], x[3]);
       need(/^[0-9a-f]{7,40}$/.test(String(x[x.length - 1])), at, "has no hash");
       need(x[0] === null ? !isMerge(x) : isCount(x[0]) && x[0] > 0, at, "has no number");
+      dated[id]--;
       if (!isMerge(x)) return;
       need(list(x[5], at).length === x[4], at, "its commits are not as many as it says");
       inOrder(x[5], r.hist[id].first, x[1], `${at} commits`);
       need(list(x[6], at).every(isText), at, "a reviewer is missing");
       merges[id]--;
+      dated[id] -= x[5].filter((t) => t >= since).length;
+      merged.add(`${id}:${x[0]}`);
     });
     inOrder(r.season[id].map((x) => x[1]), since, until.season, w);
-    need(merges[id] === 0, w, `its history counts ${Math.abs(merges[id])} merges ${merges[id] > 0 ? "more" : "fewer"} than are listed`);
+    for (const [n, what] of [[merges[id], "merges"], [dated[id], "commits"]] as const) need(n === 0, w, `its history counts ${Math.abs(n)} ${what} ${n > 0 ? "more" : "fewer"} than are listed`);
   }
   for (const ch in obj(r.logs, "logs")) {
     const w = `logs.${ch}`, days = Object.keys(obj(r.logs[ch], w));
@@ -263,6 +269,7 @@ export function readRecord(input: unknown): TreeRecord {
       texts(w, x.en);
       inOrder([x.e[0]], x.o ?? 0, until.named, `${w}.e`);
     }
+    need(x.e?.[1] === "merged" || !merged.has(`${x.r}:${x.n}`), w, "is merged in the season's list, and not here");
     if (x.o !== null) inOrder([x.o], 0, until.named, `${w}.o`);
     inOrder((x.ev ?? []).map((e) => e[0]), x.o ?? 0, end, `${w}.ev`);
     (x.ev ?? []).forEach((e, j) => {

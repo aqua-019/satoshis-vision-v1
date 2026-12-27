@@ -23,8 +23,9 @@ export function startClock({ now, fut }: Facts, signal: AbortSignal) {
       if (T !== before) for (const hear of followers) hear(T, Math.floor(T) !== Math.floor(before));
     },
     /** A day as it is shown when one goes to it: far enough on for what it brought to stand, the last recorded one whole. */
+    at: (day: number): number => (day === today ? now : day + 0.48),
     settle(day: number): void {
-      clock.set(day === today ? now : day + 0.48);
+      clock.set(clock.at(day));
     },
     /** Tells at once, and again whenever the day shown changes. */
     follow(hear: Follower, until: AbortSignal = signal): void {

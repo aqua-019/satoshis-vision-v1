@@ -71,13 +71,11 @@ export function letItPlay({ scene, F, hand, panel, signal }: { scene: Scene; F: 
         clock.settle(day);
       }
     } else if (way) {
-      const { T } = clock, to = T + way * rate() * dt;
-      if (way > 0 && T < F.now && to >= F.now) {
+      // It goes to the last recorded day, from there to the last one of the room ahead, and back to the first.
+      const { T } = clock, to = T + way * rate() * dt, end = way < 0 ? 0 : T < F.now ? F.now : last;
+      if (way > 0 ? to >= end : to <= end) {
         rest();
-        clock.set(F.now);
-      } else if (way > 0 ? to >= last : to <= 0) {
-        rest();
-        clock.set(way > 0 ? last : 0);
+        clock.set(end);
       } else {
         if (growing && T < F.sea0 && to >= F.sea0) scene.go("crown", 2600);
         clock.set(to);

@@ -102,6 +102,19 @@ export const SLOW_4G = {
   latency: 150,
 };
 export const CPU_THROTTLE = 6;
+/** The CPU reference: a busy-loop of fixed work under that throttle, in ms.
+ *  Measured 241-262 ms across 24 sandbox runs. verify-vitals.mjs judges by it
+ *  whether a runner is contended, and verify-p-tree.mjs sets the throttle by
+ *  it, so that its slow phone is the same one on every machine. */
+export const CPU_REF_MS = 260;
+/** That work, consumed so it cannot be optimised away. */
+export const CPU_PROBE = () => {
+  const t0 = performance.now();
+  let x = 0;
+  for (let i = 0; i < 3_000_000; i++) x = (x + i * 2166136261) % 4294967296;
+  window.__CPU_SINK__ = x;
+  return performance.now() - t0;
+};
 export const PHONE = { width: 390, height: 844, deviceScaleFactor: 3 };
 /** Deterministic stand-in for real feed latency. See asymmetry 2 above. */
 export const MOCK_LATENCY_MS = 120;

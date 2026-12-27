@@ -119,12 +119,11 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
   stage.append(layer);
   const isOpen = (id: string): boolean => !at(`#t-${id}`).hidden, narrow = (): boolean => stage.clientWidth <= 820;
   const all = (): string[] => [...layer.querySelectorAll(".t-panel")].map((p) => p.id.slice(2));
-  /* How much of the stage's end is the time panel's, how much of its side the rail's, and how much of its top lies under the site's
-     bar for missing data, which is as high as its text is long: the panels keep clear of all three. */
+  /* How much of the stage's end is the time panel's, and how much of its top lies under the site's bar for missing data, which is as
+     high as its text is long: the panels keep clear of both. */
   const measure = (): void => {
-    const rail = at(".t-rail") as HTMLElement | null, bar = document.querySelector<HTMLElement>(".degraded-banner");
+    const bar = document.querySelector<HTMLElement>(".degraded-banner");
     layer.style.setProperty("--tb", `${stage.clientHeight - at(".t-time").offsetTop + 8}px`);
-    layer.style.setProperty("--rail", `${rail ? rail.offsetHeight + 8 : 0}px`);
     if (narrow()) for (const id of all().filter(isOpen).slice(0, -1)) toggle(id, false); // it was wide before
     if (!bar) return;
     sizes.observe(bar);
@@ -210,7 +209,6 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
     await pause();
     layer.prepend(canvas);
     const { begin, goTo } = await bringToLife({ gl, stage, layer, clock, F, M, hand, held, grow: (rho, pd) => ask("grow", rho, pd), say: day.say, end, signal: life.signal });
-    sizes.observe(at(".t-rail"));
     begin(() => {
       performance.measure("tree", "tree:start");
       void pause().then(async () => {

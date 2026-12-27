@@ -31,22 +31,21 @@ export function openThings(F: Facts, S: Shape, where: Places, eye: Eye) {
       const x = nth(first.get(kind + id)!), spot = kind in S.spots ? S.spots[kind as keyof Shape["spots"]] : null;
       return spot ? { ...x, at: { x: spot[id * 3], y: spot[id * 3 + 1], z: spot[id * 3 + 2] } } : x;
     },
-    /** What a code of the words names (./words.ts), and the last recorded day but the one it has just come on, if that is earlier.
-        A limb is shown as it is on the day shown, unless it is new by then, and a root has no day. */
+    /** What a code of the words names (./words.ts), and the day to show it on: the one it has just come on, or the last recorded one, if
+        that is earlier. A limb is shown as it is on the day shown, unless it is new by then, and a root has no day. */
     named(code: string, T: number): [thing: Thing, day: number] {
       // The name of a limb can have a colon of its own.
       const [, kind, rest] = /^(.):(.*)$/.exec(code)!, [id, day] = rest.split(":"), x = things.of(({ i: "b", a: "n" }[kind] ?? kind) as Thing["ty"], kind === "l" ? F.limbs.findIndex((L) => L.id === rest) : +id);
-      const to = (): number => {
+      const come = (): number => {
         switch (x.ty) {
           case "b": return Math.max(+day + 0.48, F.items[x.id].tO + 0.6);
           case "n": return x.from + 0.5;
           case "t": case "u": return x.from + 1;
-          case "l": return T < x.from + 30 ? F.now : T;
-          case "g": case "r": return T;
           default: return Math.floor(x.from) + 0.99;
         }
       };
-      return [x, Math.min(F.now, to())];
+      if (x.ty === "g" || x.ty === "r" || (x.ty === "l" && T >= x.from + 30)) return [x, T];
+      return [x, x.ty === "l" ? F.now : Math.min(F.now, come())];
     },
     /** Where it stands on a day. Null before it is there, and once it is gone. */
     at(x: Thing, T: number): Point | null {

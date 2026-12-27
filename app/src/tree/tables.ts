@@ -8,7 +8,7 @@ import { handleOf } from "./record.ts";
 import type { Words } from "./slots.ts";
 import { dateOf, dateText, isoOf, monthOf, MONTHS, monthStart, YEAR, yearOf, yearOfMonth, yearStart } from "./time.ts";
 import {
-  capital, chatUrl, commitsUrl, dayHead, dayLines, dots, esc, fmt, hour, inWords, itemName, itemUrl, limbUrl, mergeName, mergeUrl, plural, spanText, type Line,
+  capital, chatUrl, commitsBy, commitsUrl, dayHead, dayLines, dots, esc, fmt, hour, inWords, itemName, itemUrl, limbUrl, mergeName, mergesBy, mergeUrl, plural, spanText, type Line,
 } from "./words.ts";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -69,7 +69,7 @@ const monthName = (m: number, long = false): string => `${(long ? LONG : MONTHS)
 function listedBy(F: Facts, M: Merges): number[] {
   const n = new Array<number>(F.months).fill(0);
   for (const t of M.tm) n[monthOf(t)]++;
-  for (const it of F.items) if (it.git) n[monthOf(it.tE!)]++;
+  for (const it of F.items) if (it.listed) n[monthOf(it.tE!)]++;
   return n;
 }
 
@@ -109,7 +109,7 @@ export function mergesTable(F: Facts, M: Merges, year: number): [month: number, 
   const add = (t: number, text: string, url: string, w: string, limb: string, go: string): void => {
     (by[monthOf(t)] ??= []).push([t, { mark: "merged", text, url, sub: dots(dateText(t, false), handleOf(w), limb !== F.limbs[0].id && F.repos[limb].name), go }]);
   };
-  for (const it of F.items) if (it.git && yearOf(it.tE!) === year) add(it.tE!, itemName(it), itemUrl(F, it), it.w ?? "", it.r, `i:${it.id}:${Math.floor(it.tE!)}`);
+  for (const it of F.items) if (it.listed && yearOf(it.tE!) === year) add(it.tE!, itemName(it), itemUrl(F, it), it.w ?? "", it.r, `i:${it.id}:${Math.floor(it.tE!)}`);
   M.tm.forEach((t, i) => {
     const limb = F.limbs[M.limb[i]].id;
     if (yearOf(t) === year) add(t, mergeName(n[i], title[i]), mergeUrl(F, limb, n[i]), who[i], limb, `a:${i}`);
@@ -144,16 +144,16 @@ function rootsTable(F: Facts): string[] {
 
 /** Every slot of the page, see ./slots.ts. A long one is in pieces, so that a script can put them in one after the other. */
 export function wordsOf(F: Facts, M: Merges): Record<keyof Words, string[]> {
-  const today = dateText(F.now), all = F.nowMonth + 1, stats: [string, number][] = [
-    ["Days recorded", Math.floor(F.now) - F.sea0 + 1], ["Commits", F.cumC[all]], ["Merges", F.cumM[all]], ["Release tags", F.tags.length],
+  const today = dateText(F.now), stats: [string, number][] = [
+    ["Days recorded", Math.floor(F.now) - F.sea0 + 1], ["Commits", commitsBy(F, F.now)], ["Merges", mergesBy(F, F.now)], ["Release tags", F.tags.length],
     ["Chat messages", sum(F.days.map((d) => d.msg))], ["Sources", F.roots.length],
   ];
   const repos = F.limbs.filter((L) => !L.release && L.sapling === undefined).length;
   return {
-    years: [age(F)], now: [dayHead(F, F.now)], merges: [fmt(F.cumM[all])],
+    years: [age(F)], now: [dayHead(F, F.now)], merges: [fmt(mergesBy(F, F.now))],
     real: [
       `<p><b>What is real.</b> Fibres, amber twigs, release boughs, tags and limb ages come from the git history of ${repos} repositories, read on ${today}. Twigs, beads, leaves, weather and roots come from the daily checks. Motes are message counts from the public chat logs, ${spanText(F.sea0, F.until.logs)}.</p>`,
-      `<p><b>What is not.</b> Past ${today} nothing is recorded. Growth there is a model at the ${F.paceYear} pace, with no named items. Where a branch’s opening date was not read, it is drawn at a nominal length. Repositories that squash their merges show beads, not twigs. Some titles are short descriptions, not the exact GitHub titles.</p>`,
+      `<p><b>What is not.</b> Past ${today} nothing is recorded. Growth there is a model at the ${F.paceYear} pace, with no named items. Where a branch’s opening date was not read, it is drawn at a nominal length. Commits before ${dateText(F.sea0)} are known only by month, so their sum on a given day is an estimate. Repositories that squash their merges show beads, not twigs. Some titles are short descriptions, not the exact GitHub titles.</p>`,
     ],
     stats: stats.map(([name, n]) => `<div><dt>${name}</dt><dd>${fmt(n)}</dd></div>`),
     days: daysTable(F), twelve: yearsTable(F, M), limbs: limbsTable(F), roots: rootsTable(F),

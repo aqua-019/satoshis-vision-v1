@@ -6,7 +6,7 @@ import type { Thing } from "./pick.ts";
 import { handleOf } from "./record.ts";
 import { dateOf, dateText, YEAR, yearOf, yearStart } from "./time.ts";
 import {
-  chatUrl, commitsOf, commitsUrl, commitUrl, dots, esc, fmt, hour, itemName, itemUrl, kindOf, limbUrl, mergeUrl, plural, tagUrl, upgradesUrl,
+  about, chatUrl, commitsBy, commitsUrl, commitUrl, dots, esc, fmt, hour, itemName, itemUrl, kindOf, limbUrl, mergeUrl, plural, tagUrl, upgradesUrl,
 } from "./words.ts";
 
 /** Everything in it is plain text but `means`, which has words in bold. */
@@ -68,15 +68,15 @@ export function openBoxes(F: Facts, M: Merges, S: Shape) {
         link: [limbUrl(F, L), "GitHub"],
       };
     }
-    const about = F.repos[L.id], repo = isRepo(about), age = (Math.min(T, F.fut) - L.born) / YEAR, commits = commitsOf(F, L.id, T);
-    const told: Box["told"] = about.note ? ["Note", about.note] : L.trunk ? ["How it grows", "Each year lays a new sheath of fibres over the whole trunk, one fibre for every six commits. So the base holds every year at once, and the tip holds only this one. Nothing already drawn ever moves."] : undefined;
+    const own = F.repos[L.id], repo = isRepo(own), days = Math.floor(T) - Math.floor(L.born), commits = commitsBy(F, T, L.id);
+    const told: Box["told"] = own.note ? ["Note", own.note] : L.trunk ? ["How it grows", "Each year lays a new sheath of fibres over the whole trunk, one fibre for every six commits. So the base holds every year at once, and the tip holds only this one. Nothing already drawn ever moves."] : undefined;
     return {
-      look: "limb", kind: L.trunk ? "Trunk · repository" : repo ? "Limb · repository" : "Sapling · not a repository", title: about.name,
-      lines: [about.role, dots(`${repo ? "First commit" : "First read"} ${dateText(L.born)}`, age >= 1 ? `${age.toFixed(1)} years` : plural(Math.max(1, Math.round(age * 365)), "day"), commits && `${plural(commits, "commit")} by ${T > F.now ? dateText(F.now) : "the day shown"}`)],
+      look: "limb", kind: L.trunk ? "Trunk · repository" : repo ? "Limb · repository" : "Sapling · not a repository", title: own.name,
+      lines: [own.role, dots(`${repo ? "First commit" : "First read"} ${dateText(L.born)}`, days >= YEAR ? `${(days / YEAR).toFixed(1)} years` : plural(Math.max(1, days), "day"), commits && `${about(F, T)}${plural(commits, "commit")} by ${kindOf(F, T) === "model" ? dateText(F.now) : "the day shown"}`)],
       told: detail === 2 ? told : undefined,
       means: `<b>Length</b> = time, ${L.trunk ? K : KL} units a year. ${
         L.trunk ? "A limb leaves the trunk at the height of its first commit." : repo ? `It left the trunk at the height of ${dateText(L.born)}.` : "It stands in the soil beside the tree because the checks read it, but it is not part of Monero’s code."}`,
-      link: about.url ? [about.url, new URL(about.url).hostname === "github.com" ? "GitHub" : "GitLab"] : undefined,
+      link: own.url ? [own.url, new URL(own.url).hostname === "github.com" ? "GitHub" : "GitLab"] : undefined,
     };
   }
 

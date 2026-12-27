@@ -3,7 +3,7 @@
 
 import { isRepo, type Commit, type Facts, type Item, type Limb, type TagMark, type Talk } from "./facts.ts";
 import { handleOf } from "./record.ts";
-import { clamp, dateText, isoOf, monthOf, monthStart, yearOf } from "./time.ts";
+import { dateText, isoOf, yearOf } from "./time.ts";
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
 export const esc = (s: string | number): string => String(s).replace(/[&<>"]/g, (c) => ENTITIES[c]);
@@ -77,27 +77,22 @@ export function dayLines(F: Facts, day: number): Line[] {
     day begins after the last recorded day, which counts to its end. */
 export const kindOf = (F: Facts, T: number): "git" | "rec" | "model" => (Math.floor(T) > Math.floor(F.now) ? "model" : T >= F.sea0 ? "rec" : "git");
 
-/** How much of a month has gone by at a moment. Within it all is spread evenly, for the history has it by month. */
-function gone(F: Facts, i: number, T: number): number {
-  const from = monthStart(i), to = i === F.nowMonth ? F.now : monthStart(i + 1);
-  return clamp((Math.min(T, F.now) - from) / (to - from), 0, 1);
-}
-/** All commits, or merges, up to a moment. */
-function soFar(F: Facts, before: number[], within: number[], T: number): number {
-  const i = monthOf(Math.min(T, F.now));
-  return before[i] + within[i] * gone(F, i, T);
-}
-/** The commits of one limb up to a moment, counted as all of them are: so no limb has more than the whole tree. */
-export const commitsOf = (F: Facts, limb: string, T: number): number =>
-  Math.round(Object.entries(F.by[limb] ?? {}).reduce((sum, [i, [commits]]) => sum + commits * gone(F, +i, T), 0));
+/** The sums stop with the last recorded day. */
+const counted = (F: Facts, T: number): number => Math.min(Math.floor(T), Math.floor(F.now));
+/** All merges by the end of a day. */
+export const mergesBy = (F: Facts, T: number): number => F.merges[counted(F, T)];
+/** The commits of one repository by the end of a day, or of all. Before the season they are known only by month, so the words say `about`. */
+export const commitsBy = (F: Facts, T: number, limb?: string): number =>
+  (limb ? [F.commits[limb]] : Object.values(F.commits)).reduce((n, by) => n + (by?.[counted(F, T)] ?? 0), 0);
+export const about = (F: Facts, T: number): string => (kindOf(F, T) === "git" ? "about " : "");
 
-/** What stands under the title on a day: the date, its kind, and the sums up to it. */
+/** What stands under the title on a day: the date, its kind, and the sums by its end. */
 export function dayHead(F: Facts, T: number): string {
-  const kind = kindOf(F, T), limbs = F.limbs.filter((L) => isRepo(F.repos[L.id] ?? { from: 0 }) && L.born <= T).length;
+  const kind = kindOf(F, T), limbs = F.limbs.filter((L) => isRepo(F.repos[L.id] ?? { from: 0 }) && Math.floor(L.born) <= T).length;
   const chip = { git: "Git history", rec: "Recorded day", model: `MODEL · ${F.paceYear} pace` }[kind];
   const b = (n: number, one: string): string => plural(n, one).replace(/^\S+/, "<b>$&</b>");
   return `<p class="t-now"><b>${dateText(T)}</b><span class="t-chip" data-kind="${kind}">${chip}</span></p><p class="t-tally">${dots(
-    b(soFar(F, F.cumC, F.mC, T), "commit"), b(soFar(F, F.cumM, F.mM, T), "merge"), b(limbs, "limb"),
+    about(F, T) + b(commitsBy(F, T), "commit"), b(mergesBy(F, T), "merge"), b(limbs, "limb"),
     kind === "rec" && (Math.floor(T) > F.until.logs ? "chat not read" : `${b(F.days[Math.floor(T) - F.sea0].msg, "message")} that day`),
     kind === "model" && `counts stop at ${dateText(F.now)}`,
   )}</p>`;

@@ -135,7 +135,11 @@ const OPENS = [
     { name: 'stage of the wheel', n: '.u-brief button', open: async (p, i) => { await press('.u-brief button')(p, i); await p.page.waitForSelector(`.u-field[data-stage="${i + 1}"]`); }, box: '.u-field' },
     { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
   ] },
-  { at: PATH.FUTURE_TREE, list: ['key', 'log', 'src'].map((id) => ({ name: `panel “${id}”`, open: press(`[data-open="${id}"]`), box: `#t-${id}`, close: press(`[data-close="${id}"]`) })) },
+  { at: PATH.FUTURE_TREE, list: [
+    // The stage is as high as the window, and §2 looks at a page in one that is as high as the page: there the still lies otherwise behind its words.
+    { name: 'stage, as a window shows it', open: () => {}, box: '.t-stage' },
+    ...['key', 'log', 'src'].map((id) => ({ name: `panel “${id}”`, open: press(`[data-open="${id}"]`), box: `#t-${id}`, close: press(`[data-close="${id}"]`) })),
+  ] },
   { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: { 'pages/future/EcoPopup.tsx': 1 }, n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
 ];
 /** Laid open where they stand, so §2 has them. */

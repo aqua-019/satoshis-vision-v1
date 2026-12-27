@@ -33,7 +33,6 @@
   --in-x: var(--pad-main);
   /* how high above the stage's end things can stand: the app sets it to the height of the time panel, which has the end */
   --tb: 12px;
-  --rail: 0px;
   gap: 0;
   width: auto;
   max-width: none;
@@ -134,7 +133,11 @@
 .tree .t-caption {
   position: absolute;
   top: 100%;
+  left: -6px;
   margin-top: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(5, 5, 6, 0.88); /* on a phone the still's bright tip is behind it, and the title's shade is thin */
   color: var(--low);
   font-size: 12px;
 }
@@ -313,7 +316,11 @@
 .tree .t-panel:where(#t-log) {
   top: calc(var(--bar) + 50px);
   right: var(--gr);
-  max-height: calc(100% - var(--bar) - 58px - var(--tb) - var(--rail));
+  max-height: calc(100% - var(--bar) - 50px - var(--tb));
+}
+/* beside the places, where there are any: over them, as in the mockup, a laptop's window leaves no room for its entries */
+.tree :where([data-app]:not([data-app="still"])) .t-panel:where(#t-log) {
+  right: calc(var(--gr) + 112px);
 }
 .tree .t-log li {
   position: relative;
@@ -449,7 +456,6 @@
 /* Sizes that change with this panel's own, or with the site's bar, are of no use in it: a change of them ends here. */
 .tree .t-time {
   --tb: 0px;
-  --rail: 0px;
   --bar: 0px;
   --degraded-h: 0px;
   position: absolute;
@@ -738,6 +744,9 @@
 }
 .tree #t-key:not([hidden]) ~ .t-keys {
   left: calc(var(--gl) + 332px);
+}
+.tree #t-log:not([hidden]) ~ .t-keys {
+  right: 440px;
 }
 .tree :is(#t-src, #t-view):not([hidden]) ~ .t-keys {
   right: 348px;

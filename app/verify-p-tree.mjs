@@ -6,13 +6,13 @@
      §1  the record — every entry of the mockup's, and what is changed, missing or misplaced in a list is found
      §2  a month more — a record that was read 31 days later moves the last day, the tables and the model's border
      §3  the picture — beside the mockup's, from five places on three days
-     §4  MODEL — on each day after the last recorded one, and on none before
+     §4  the days — MODEL on each after the last recorded one and on none before, and what is counted until each
      §5  the making — no task over 50 ms on the slow phone
      §6  at rest — no frame while nobody looks or nothing moves, and the context is given back
      §7  the still — where the tree cannot live, nothing of it is asked for, and the day can be set all the same
      §8  without scripts — the still, the key and the four tables, at two widths
      §9  by keyboard alone, by touch alone, and with a mouse
-     §10 the sources — of each limb, year, day and root, and where the links lead
+     §10 the sources — of each limb, year, day, root and entry, and where the links lead
      §11 the address — in every list that has to know it
      §12 hygiene — whom it names, what is in the scripts, and the words on the tree
      and, of every load of this gate: whom the browser spoke to, and whether it had to complain
@@ -43,17 +43,18 @@ import { openThings } from './src/tree/pick.ts';
 import { groups } from './src/tree/panels.ts';
 import { handleOf, PARTS, readRecord } from './src/tree/record.ts';
 import { mergesTable, wordsOf } from './src/tree/tables.ts';
-import { dateText, dayOf, isoOf, monthOf, parseTime, yearOf } from './src/tree/time.ts';
+import { dateText, dayOf, isoOf, monthOf, monthStart, parseTime, yearOf } from './src/tree/time.ts';
 import { placesOf } from './src/tree/where.ts';
 import { dayHead, esc, fmt, kindOf } from './src/tree/words.ts';
 import { faint, measure, openContext, small, visit } from './verify-contrast-page.mjs';
-import { BASE, coldBootOff, launchChromium, makeReporter, PHONE, THEMES, throttle } from './verify-lib.mjs';
+import { BASE, coldBootOff, CPU_PROBE, CPU_REF_MS, CPU_THROTTLE, launchChromium, makeReporter, PHONE, THEMES, throttle } from './verify-lib.mjs';
 
 const R = makeReporter('verify-p-tree');
 const file = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const range = (n, f = (i) => i) => Array.from({ length: n }, (_, i) => f(i));
 const count = (s, what) => s.match(what)?.length ?? 0;
 const some = (list, n = 6) => `${list.length}: ${list.slice(0, n).join(' · ')}${list.length > n ? ' · …' : ''}`;
+const number = (s = '') => +s.replace(/\D/g, ''), plain = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 
 /* ── the sections ──────────────────────────────────────────────────────── */
 
@@ -115,6 +116,29 @@ function apart(r) {
 const refusal = (r) => {
   try { readRecord(r); return ''; } catch (e) { return e.message; }
 };
+
+/* What the site's record lists, read from the file itself and not by the page's own code. Each entry: its time, the address it leads
+   to, and words that have to stand beside that address. */
+const SEA0 = parseTime(SITE.since), isMerge = (x) => x.length === 8, HOME = Object.fromEntries([...SITE.repos, ...SITE.saplings].map((x) => [x.id, x.url])), [{ id: STEM }] = SITE.repos;
+const NAMED = new Map(SITE.named.map((x) => [`${x.r}:${x.n}`, x])), numbered = (id, n, what = 'pull') => (typeof n === 'number' ? `${HOME[id]}/${what}/${n}` : `${HOME[id]}/commit/${n}`);
+/** A merge that is followed by name stands on the day on which it ended there. */
+const MERGES = [...Object.entries(SITE.mgx).flatMap(([id, list]) => list.map(([n, title], i) => [id, SITE.mg[id][i * 3], n, title])), ...Object.entries(SITE.season).flatMap(([id, list]) => list.filter(isMerge).map((x) => [id, NAMED.get(`${id}:${x[0]}`)?.e[0] ?? x[1], x[0], x[2]]))]
+  .map(([id, t, n, title]) => [t, numbered(id, n), typeof n === 'number' ? `#${n} ` : title]);
+const TAGS = [[STEM, SITE.tags.filter(([tag]) => /^v0\.\d/.test(tag))], ...Object.entries(SITE.otags)].flatMap(([id, tags]) => tags.filter(([, t]) => t >= SITE.hist[id].first).map(([tag, t]) => [t, `${HOME[id]}/releases/tag/${encodeURIComponent(tag)}`, `Release tag ${tag}`]));
+const LISTED = [
+  ...Object.entries(SITE.season).flatMap(([id, list]) => list.map((x) => (isMerge(x) ? !NAMED.has(`${id}:${x[0]}`) && [x[1], numbered(id, x[0]), `Merged: #${x[0]} `] : [x[1], `${HOME[id]}/commit/${x[4]}`, x[2]])).filter(Boolean)),
+  ...SITE.named.flatMap(({ r, k, n, t = n, url, o, e, ev = [] }) => {
+    const to = url ?? (typeof n === 'number' ? numbered(r, n, k === 'pr' ? 'pull' : 'issues') : HOME[r]), name = typeof n === 'number' ? `#${n} ` : t;
+    return [...(o === null ? [] : [[o, to, `Opened: ${name}`]]), ...(e ? [[e[0], to, `${e[1][0].toUpperCase()}${e[1].slice(1)}: ${name}`]] : []), ...ev.map(([day]) => [day, to, ` on ${name}`])];
+  }),
+  ...TAGS, ...SITE.out.map(([t, name, , url]) => [t, url, name]),
+  ...Object.entries(SITE.logs).flatMap(([ch, days]) => Object.keys(days).map((d) => [+d, `https://libera.monerologs.net/${ch}/${isoOf(+d).replaceAll('-', '')}`, `#${ch}`])),
+].filter(([t]) => t >= SEA0);
+/** All that the log of a month before the season has to choose from. */
+const inMonth = (m) => [
+  ...[...MERGES, ...TAGS].filter(([t]) => monthOf(t) === m), ...SITE.upgrades.filter(([t]) => monthOf(Math.max(0, t)) === m).map(([t, name]) => [t, `${HOME[STEM]}#scheduled-software-upgrades`, `Network upgrade: ${name}`]),
+  ...SITE.repos.flatMap(({ id, name, url }) => [...(monthOf(SITE.hist[id].first) === m ? [[0, url, `: ${name}`]] : []), ...SITE.hist[id].m.filter(([i]) => i === m).map(([, c, g]) => [0, url, `${fmt(c + g)} commit`])]),
+];
 
 /** The same record 31 days later, with merges, a commit, a tag and chat on the new days, and one day on which nothing was read. */
 function longer(from) {
@@ -187,6 +211,15 @@ const FAST = () => {
 };
 /** The light stands still from the first frame on. While it moves there is a frame after every other. */
 const STILL = () => { let its; Object.defineProperty(window.__XMR_TREE__, 'scene', { get: () => its, set: (scene) => { its = scene; scene.on.light = false; } }); };
+/** The slow phone of verify-vitals, whatever the machine: the work that is timed there takes as long here as on the one it was set by.
+    Gives back how many times this one is slowed down for that. */
+async function slowPhone(ctx, page) {
+  const cdp = await throttle(ctx, page), took = [];
+  while (took.length < 3) took.push(await page.evaluate(CPU_PROBE));
+  const rate = Math.max(1, CPU_THROTTLE * CPU_REF_MS / Math.min(...took));
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+  return rate;
+}
 /** `hook`: what the page finds at `window.__XMR_TREE__`, so that it draws without a graphics card, too. `hold` stops the dial at so many eighths
     of the filling and so many million picture points. */
 async function open({ w = 1440, h = w < 700 ? PHONE.height : 900, hook = { hold: [2, 0.2] }, record, scripts = true, reduced = false, slow = false, before = [BLIND, FAST, STILL], at = PATH.FUTURE_TREE, within = browser } = {}) {
@@ -202,9 +235,9 @@ async function open({ w = 1440, h = w < 700 ? PHONE.height : 900, hook = { hold:
   for (const script of before) await ctx.addInitScript(script);
   await ctx.route('**/api/**', () => {}); // no feed answers, and so none fails: the site's bar for that would come in the middle of a step, and make the tree smaller
   if (record) await ctx.route('**/tree/record.json', (r) => (typeof record === 'string' ? r.fulfill({ body: record }) : r.fulfill({ json: record })));
-  if (slow) await throttle(ctx, page);
+  const rate = slow && await slowPhone(ctx, page);
   await page.goto(BASE + at);
-  return { ctx, page, asked, tree: () => asked.filter((u) => /\/(life|geometry|parts)-/.test(u)) };
+  return { ctx, page, asked, rate, tree: () => asked.filter((u) => /\/(life|geometry|parts)-/.test(u)) };
 }
 const waits = (page, f, arg, timeout = 30_000) => page.waitForFunction(f, arg, { timeout, polling: 25 });
 /** The tree stands in the middle of what the bars and panels leave free. */
@@ -214,11 +247,11 @@ const fits = (page) => waits(page, () => {
 });
 /** It lives, and all can be done with it. */
 const lives = async (page) => { await page.waitForSelector('#record[data-lives]', { state: 'attached' }); await fits(page); };
-/** Nothing moves by itself any more, and what was set going has arrived. */
+/** Nothing moves by itself any more, what was set going has arrived, and what went away has faded. */
 const calm = (page) => waits(page, () => {
   const { on, stats, wake } = window.__XMR_TREE__.scene;
   if (on.light) { on.light = false; wake(); }
-  return !stats().busy;
+  return !stats().busy && !document.querySelector('.tree').getAnimations({ subtree: true }).some((a) => a instanceof CSSTransition);
 });
 /** What the page shows, read from its words, and from the scene where there is one. */
 const now = (page) => page.evaluate(() => {
@@ -231,7 +264,7 @@ const now = (page) => page.evaluate(() => {
   };
 });
 /** Waits until the page says it, for as long as it may take, and gives back whether it did. */
-const comes = (page, f, arg) => waits(page, f, arg, 5000).then(() => true, () => false);
+const comes = (page, f, arg, ms = 5000) => waits(page, f, arg, ms).then(() => true, () => false);
 /** The log, the tables and the words under the title are all at a day. */
 const at = (page, T, { F }) => comes(page, ([date, day, log]) => {
   const $ = (s) => document.querySelector(s), marked = $('#rec-days [aria-current]')?.dataset.day ?? null;
@@ -249,6 +282,7 @@ const FAULTS = {
 };
 const LISTS = {
   month: (r) => r.hist[TRUNK].m, tag: (r) => r.tags, 'tag of a limb': (r) => Object.values(r.otags).find((x) => x.length > 2), 'older merge': (r) => r.mgx[TRUNK], 'merge of the season': (r) => r.season[TRUNK],
+  'commit of the season': (r) => Object.values(r.season).find((x) => x.length > 2 && !x.some(isMerge)),
   'day of chat': (r) => Object.values(r.logs)[0], upgrade: (r) => r.upgrades, 'twig by name': (r) => r.named, story: (r) => r.story, 'note of a day': (r) => r.notes, statement: (r) => r.out, source: (r) => r.roots[0][2], task: (r) => r.tasks,
 };
 section('§1 · the record — every entry of the mockup\'s, and a fault in any list is found', ({ ok, info }) => {
@@ -265,12 +299,13 @@ section('§1 · the record — every entry of the mockup\'s, and a fault in any 
   ok(!apart(FIRST).length && !missed.length, `one entry changed, missing or misplaced in each of ${Object.keys(LISTS).length} lists: all ${copies.length} copies are found out`, some(missed.map((c) => c.name)));
 
   // The page has nothing to hold a record against. It knows the order in time, the sums, and what belongs to what.
-  const own = 'month changed|month missing|month misplaced|tag misplaced|tag of a limb misplaced|older merge missing|merge of the season changed|merge of the season missing|merge of the season misplaced|day of chat changed|upgrade misplaced|statement misplaced'.split('|');
+  const own = 'month changed|month missing|month misplaced|tag misplaced|tag of a limb misplaced|older merge missing|merge of the season changed|merge of the season missing|merge of the season misplaced|commit of the season changed|commit of the season missing|day of chat changed|upgrade misplaced|statement misplaced'.split('|');
   const more = Object.entries({
-    'a part that nobody knows': (r) => { r.more = 1; }, 'an entry from after its part ends': (r) => { r.tags.push(['v9', DAY + 2]); }, 'a link that is none': (r) => { r.out[0][3] = 'javascript:alert(1)'; },
-    'a day of reading that is none': (r) => { r.readAt = '2026-13-14T11:31:12Z'; }, 'no file of ours': (r) => { delete r.schema; },
-  }).map(([name, make]) => { const r = structuredClone(FIRST); make(r); return { name, refused: refusal(r) }; });
-  const passed = [...copies.filter((c) => own.includes(c.name)), ...more].filter((c) => !c.refused.startsWith('record.json, '));
+    'a part that nobody knows': ['top level: "more"', (r) => { r.more = 1; }], 'an entry from after its part ends': ['tags', (r) => { r.tags.push(['v9', DAY + 2]); }], 'a link that is none': ['out[0]', (r) => { r.out[0][3] = 'javascript:alert(1)'; }],
+    'a day of reading that is none': ['readAt', (r) => { r.readAt = '2026-13-14T11:31:12Z'; }], 'no file of ours': ['top level: "schema"', (r) => { delete r.schema; }], 'a season from within a month': ['since', (r) => { r.since = '2026-08-30'; }],
+    'a merge that is open by name': ['named', (r) => { r.named.find((x) => x.r === TRUNK && !x.e).n = r.season[TRUNK].find(isMerge)[0]; }],
+  }).map(([name, [place, make]]) => { const r = structuredClone(FIRST); make(r); return { name, place, refused: refusal(r) }; });
+  const passed = [...copies.filter((c) => own.includes(c.name)), ...more].filter((c) => !c.refused.startsWith(`record.json, ${c.place ?? ''}`));
   ok(!passed.length && !refusal(SITE), `the page's own check stops ${own.length + more.length} of such files and says where the fault is, and the site's record passes it`, some(passed.map((c) => c.name)) + refusal(SITE));
 });
 
@@ -278,10 +313,9 @@ section('§1 · the record — every entry of the mockup\'s, and a fault in any 
 
 /** The rows of a table, by what they are called. */
 const bands = (html, name) => Object.fromEntries([...html.matchAll(new RegExp(`<(article|details|tr)[^>]* (?:id="${name}-|data-${name}=")([^"]+)".*?</\\1>`, 'gs'))].map(([row, , key]) => [key, row]));
-const plain = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 section('§2 · a month more — the last day, the tables and the model\'s border move by themselves', [({ ok }) => {
   const L = told(LATER), to = NOW.last + 31, days = [bands(NOW.html.days, 'day'), bands(L.html.days, 'day')];
-  const limb = ({ html }) => plain(bands(html.limbs, 'limb')[TRUNK]).split(' '), number = (s) => +s.replace(/\D/g, '');
+  const limb = ({ html }) => plain(bands(html.limbs, 'limb')[TRUNK]).split(' ');
   const more = Object.keys(days[1]).filter((d) => !days[0][d]);
   ok(L.last === to && more.length === 31 && more.includes(String(to)) && Object.keys(days[0]).every((d) => days[1][d]), `the days go on to ${dateText(to)}: 31 more, and each earlier one is still there`, some(more));
   const y = String(yearOf(to)), years = bands(L.html.twelve, 'year'), merges = [NOW, L].map(({ words }) => number(words.stats[2]));
@@ -386,10 +420,12 @@ section('§3 · the picture — beside the mockup\'s, from five places on three 
   await Promise.all([one.close(), two.close()]);
 });
 
-/* ══ §4 · MODEL ═══════════════════════════════════════════════════════════ */
+/* ══ §4 · the days ════════════════════════════════════════════════════════ */
 
+/** What is counted, in words such as "about 5,648 commits · 3,012 merges" or "5,648 commits by the day shown". */
+const counts = (words) => { const [, about, commits, , merges] = /(about )?([\d,]+) commits? (· ([\d,]+) merges?|by )/.exec(words) ?? []; return { about: Boolean(about), commits: number(commits), merges: number(merges) }; };
 const SHAPE = growTree(NOW.F, NOW.M, 0.5, 1), PLACES = placesOf(NOW.F, SHAPE), THINGS = openThings(NOW.F, SHAPE, PLACES, {}), BOXES = openBoxes(NOW.F, NOW.M, SHAPE);
-section('§4 · MODEL — on each day after the last recorded one, and on none before', [({ ok }) => {
+section('§4 · the days — MODEL on each after the last recorded one and on none before, and what is counted until each', [({ ok }) => {
   const { F, M, last, days, words, html } = NOW, trunk = THINGS.of('l', 0);
   const wrong = range(days).filter((d) => {
     const T = shown(NOW, d), said = [dayHead(F, T), logOf(F, M, T).head, BOXES.html(BOXES.of(trunk, T, 2), 2), BOXES.words(BOXES.of(trunk, T, 2))];
@@ -397,6 +433,34 @@ section('§4 · MODEL — on each day after the last recorded one, and on none b
   });
   ok(!wrong.length, `on each of ${days} days the words under the title, the log and a box on the tree say it after ${dateText(last)} and not before, and then the log has no entry`, some(wrong.map((d) => dateText(d))));
   ok(!/MODEL/.test(Object.values(html).join('')) && words.real[1].includes(`Past ${dateText(last)} nothing is recorded`), 'the static page, which stands on the last recorded day, says it nowhere, and says what a model is');
+
+  // Counted here from the lists alone. The commits before the season are known only by month: within one the page says "about", and at its end it has the history's sum.
+  const months = Object.values(SITE.hist).flatMap((h) => h.m), before = (m) => months.reduce((n, [i, c, g]) => n + (i < m ? c + g : 0), 0), until = (list, d) => list.filter((t) => t < d + 1).length;
+  const merged = MERGES.map(([t]) => t), dated = Object.values(SITE.season).flat().flatMap((x) => (isMerge(x) ? [...x[5], x[1]] : [x[1]])).filter((t) => t >= SEA0), repos = F.limbs.flatMap((L, i) => (SITE.hist[L.id] ? [THINGS.of('l', i)] : []));
+  const off = range(days).filter((d) => {
+    const T = shown(NOW, d), e = Math.min(d, last), m = monthOf(e), all = counts(plain(dayHead(F, T))), each = repos.map((x) => counts(BOXES.words(BOXES.of(x, T, 1)))).filter((x) => x.commits);
+    const right = e >= SEA0 ? all.commits === before(monthOf(SEA0)) + until(dated, e) : monthOf(e + 1) > m ? all.commits === before(m + 1) : all.commits >= before(m) && all.commits <= before(m + 1);
+    return !right || all.merges !== until(merged, e) || each.reduce((n, x) => n + x.commits, 0) !== all.commits || [all, ...each].some((x) => x.about !== e < SEA0);
+  });
+  ok(!off.length, `on each day the words under the title have the merges that the record lists until its end, ${fmt(merged.length)} on the last, and its commits, and so have the boxes of the limbs together. Before the season, where commits are known only by month, they say "about"`, some(off.map((d) => `${dateText(d)}: ${plain(dayHead(F, shown(NOW, d)))}`), 3));
+}, async ({ ok }) => {
+  const { F, last, html } = NOW, { page } = await open(), limbs = Object.keys(bands(html.limbs, 'limb')).map((id) => F.limbs.find((L) => L.id === id)), long = (L, T) => Math.round(grown(L, Math.min(T, L.stop)));
+  await lives(page);
+  const goes = async (...times) => {
+    for (const T of times) {
+      await page.evaluate((T) => window.__XMR_TREE__.scene.clock.set(T), T);
+      if (!await at(page, T, NOW)) return 'the page does not follow';
+    }
+    return page.evaluate(() => [document.querySelector('.t-tally').textContent, ...[...document.querySelectorAll('#rec-limbs [data-limb]')].map((row) => `${row.querySelector('td span').textContent}${row.matches('[data-yet]') ? ' not yet' : ''}`)].join(' | '));
+  };
+  // Days on which a length that followed the hour would be another one in the evening than in the morning.
+  const turns = (d) => (limbs.some((L) => long(L, d + 0.02) !== long(L, d + 0.97)) ? d : turns(d + 1)), odd = [];
+  for (const d of [turns(805), SEA0 - 1, SEA0, last]) {
+    const T = shown(NOW, d), want = [/<p class="t-tally">(.*?)<\/p>/.exec(dayHead(F, T))[1].replace(/<[^>]*>/g, ''), ...limbs.map((L) => `${long(L, T)}${d < Math.floor(L.born) ? ' not yet' : ''}`)].join(' | ');
+    for (const says of [await goes(d - 0.5, d + 0.02), await goes(d + 1.5, d + 0.97)]) if (says !== want) odd.push(`${dateText(d)}: ${says} and not ${want}`);
+  }
+  ok(!odd.length, 'the page says the same sums and lengths of a day whether one comes to it from the day before or from the day after', some(odd, 2));
+  await page.context().close();
 }, async ({ ok }) => {
   const { page } = await open(), { last, days } = NOW;
   await lives(page);
@@ -443,7 +507,7 @@ const LONG = () => {
 };
 section('§5 · the making — no task over 50 ms on the slow phone', async ({ ok, info }) => {
   const run = async () => {
-    const { page } = await open({ w: PHONE.width, slow: true, before: [BLIND, LONG] });
+    const { page, rate } = await open({ w: PHONE.width, slow: true, before: [BLIND, LONG] });
     await lives(page);
     const got = await page.evaluate(async () => {
       const [{ startTime, duration }] = performance.getEntriesByName('tree'), nap = (ms) => new Promise((r) => setTimeout(r, ms)), end = performance.now();
@@ -453,14 +517,14 @@ section('§5 · the making — no task over 50 ms on the slow phone', async ({ o
       return { made: Math.round(duration), took: Math.round(end - startTime), own: long(startTime, end), probe: window.__long.some(([t, ms]) => t >= end && ms >= 80) };
     });
     await page.context().close();
-    return got;
+    return { ...got, rate };
   };
   // The machine that runs this has other work too: the page's own is what the quietest of three loads takes.
   const runs = [];
   do runs.push(await run()); while (runs.at(-1).own.length && runs.length < 3);
-  const { made, took, own, probe } = runs.at(-1);
+  const { made, took, own, probe, rate } = runs.at(-1);
   ok(!own.length && probe, 'from the start of the tree until all can be done with it no task holds the page for more than 50 ms, and one of 80 ms, made on purpose, is seen', runs.map((r) => some(r.own)).join(' | '));
-  info(`the tree was made in ${made} ms, and lived after ${took}. Drawing it is left out`);
+  info(`the tree was made in ${made} ms, and lived after ${took}. Drawing it is left out. To be the slow phone of verify-vitals this machine is slowed down ${rate.toFixed(1)} times`);
 }, { alone: true });
 
 /* ══ §6 · at rest ═════════════════════════════════════════════════════════ */
@@ -624,13 +688,19 @@ const buttons = (page, press, places) => {
     panels: [...panels(['key', 'log', 'src']), ['a root from the sources', () => press('#t-src [data-go]'), (is) => picks(ROOT)(is) && is.view === 'roots']],
   };
 };
-/** It grows from 2014 up to the last recorded day, a year each second, and stops there. Then it plays on, and back. */
+/** It grows from 2014 up to the last recorded day, a year each second, and rests there. It plays on and back, and stops when it is told to. Left alone
+    it goes on to the end of the room ahead, and back to the first day. */
 async function plays(page, press) {
   const T = () => page.evaluate(() => window.__XMR_TREE__.scene.clock.T), failed = [];
+  const ends = async (way, day) => {
+    const there = await comes(page, (day) => window.__XMR_TREE__.scene.clock.T === day && !document.querySelector('[data-time][aria-pressed="true"]') && document.querySelector('[data-time="play"] span').textContent === 'Play', day, 20_000);
+    await rests(page);
+    if (!there || await T() !== day) failed.push(`${way} rests at ${await T()} and not at ${day}`);
+  };
   await press('[data-time="grow"]');
   if (!await comes(page, () => window.__XMR_TREE__.scene.clock.T < 1500)) failed.push('it does not begin in 2014');
   await press('[data-speed="365.25"]');
-  if (!await comes(page, ([now]) => window.__XMR_TREE__.scene.clock.T === now && document.querySelector('[data-time="grow"]').getAttribute('aria-pressed') === 'false', [NOW.F.now])) failed.push(`it stops at ${await T()}`);
+  await ends('grow', NOW.F.now);
   for (const [way, holds] of [['play', (a, b) => b > a + 1], ['back', (a, b) => b < a - 1]]) {
     const from = await T();
     await press(`[data-time="${way}"]`);
@@ -639,6 +709,11 @@ async function plays(page, press) {
     const stops = await T();
     await rests(page);
     if (!holds(from, stops) || await T() !== stops) failed.push(`${way} does not stop`);
+  }
+  await press('[data-latest]');
+  for (const [way, day] of [['play', NOW.F.fut - 2], ['back', 0]]) {
+    await press(`[data-time="${way}"]`);
+    await ends(way, day);
   }
   await press('[data-latest]');
   return failed;
@@ -656,11 +731,11 @@ async function tabTo(page, selector) {
   }
   throw new Error(`the keyboard does not get to ${selector}`);
 }
-/** How high the strip with the keys is, and what it covers. */
-const strip = (page) => page.evaluate(() => {
-  const k = document.querySelector('.t-keys').getBoundingClientRect(), meets = (b) => b.left < k.right && b.right > k.left && b.top < k.bottom && b.bottom > k.top;
-  return { high: k.height, over: [...document.querySelectorAll('.t-box.on, .t-panel:not([hidden]), .t-rail, .t-time')].filter((e) => meets(e.getBoundingClientRect())).map((e) => e.id || e.textContent.slice(0, 40)) };
-});
+/** How high a part of the stage is, such as the strip with the keys, and what it covers. */
+const covers = (page, part) => page.evaluate((part) => {
+  const own = document.querySelector(part), k = own.getBoundingClientRect(), meets = (b) => b.left < k.right && b.right > k.left && b.top < k.bottom && b.bottom > k.top;
+  return { high: k.height, over: [...document.querySelectorAll('.t-box.on, .t-panel:not([hidden]), .t-rail, .t-time')].filter((e) => e !== own && meets(e.getBoundingClientRect())).map((e) => e.id || e.textContent.slice(0, 40)) };
+}, part), strip = (page) => covers(page, '.t-keys');
 
 section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ ok }) => {
   const { page } = await open({ before: [BLIND, FAST] });
@@ -684,7 +759,7 @@ section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ 
     failed.push(...await does(page, keys([['Home', on(ends[0])], ['ArrowRight', by(1)], ['PageUp', by(30)], ['ArrowLeft', by(-1)], ['End', on(ends[1])]])));
   }
   failed.push(...await does(page, [B.days.at(-1)]), ...await plays(page, press));
-  ok(!failed.length, 'keyboard: the day goes on and back by keys, by the buttons and on both rails, and the tree grows from 2014, plays on and plays back', failed.join(' · '));
+  ok(!failed.length, 'keyboard: the day goes on and back by keys, by the buttons and on both rails, and the tree grows from 2014, plays on to its end and back to the first day', failed.join(' · '));
 
   await to('.t-hit');
   failed = await does(page, keys([['l', picks(LIMB)], ['l', (is, was) => picks(LIMB)(is) && is.pin[1] !== was.pin[1]], ['Shift+L', (is, was) => picks(LIMB)(is) && is.pin[1] !== was.pin[1]], ['t', picks(TWIG)], ['r', picks(ROOT)], ['m', picks(MOTES)], ['Escape', (is) => !is.pin[0]]]));
@@ -730,7 +805,7 @@ section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ 
   const a = await rail('era', 0.3), b = await rail('era', 0.5), c = await rail('sea', 0.4);
   failed = await does(page, [...B.days, ['a tap on the long rail', () => page.touchscreen.tap(...a), near(0.3 * fut)], ['a finger along it', drag([a], [b]), near(0.5 * fut)], ['a tap on the short rail', () => page.touchscreen.tap(...c), (is) => Math.abs(is.T - sea0 - 0.4 * seaDays) < 2], B.days.at(-1)]);
   failed.push(...await plays(page, press));
-  ok(!failed.length, 'touch: the day goes on and back by the buttons and on both rails, and the tree grows from 2014, plays on and plays back', failed.join(' · '));
+  ok(!failed.length, 'touch: the day goes on and back by the buttons and on both rails, and the tree grows from 2014, plays on to its end and back to the first day', failed.join(' · '));
 
   // The eye goes near a thing, and a finger taps on it.
   const T = NOW.F.now, tap = ([kind, reads, high]) => [kind, async () => {
@@ -789,6 +864,14 @@ section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ 
   await mouse.move(...at, { steps: 4 });
   if (!await comes(page, () => [...document.querySelectorAll('.t-box.on .k')].some((e) => e.textContent.startsWith('Trunk')))) failed.push('no box opens under the pointer');
   ok(!failed.length, 'mouse: a drag turns, with Shift it slides, the wheel comes nearer and goes, a click picks and lets go, and a box opens under the pointer', failed.join(' · '));
+
+  // The window of a small laptop.
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await page.click('[data-open="log"]');
+  await fits(page);
+  await calm(page); // the boxes give way with the next picture
+  const [shows, all, stage] = await page.evaluate(() => { const list = document.querySelector('#t-log .t-scroll'); return [list.clientHeight, list.scrollHeight, document.querySelector('.t-stage').clientHeight]; }), { over } = await covers(page, '#t-log');
+  ok(shows >= Math.min(all, stage * 0.3) && !over.length, 'at 1440 × 760 px the log has room for its entries, and covers no box, nor the places, nor the bar of the days', `${shows} of ${all} px on a stage of ${stage}, over ${over.join(', ') || 'nothing'}`);
   await page.context().close();
 }]);
 
@@ -797,7 +880,7 @@ section('§9 · by keyboard alone, by touch alone, and with a mouse', [async ({ 
 const links = (html) => [...html.matchAll(/<a ([^>]*)>/g)].map(([, a]) => ({ to: /href="([^"]*)"/.exec(a)[1].replaceAll('&amp;', '&'), safe: a.includes('target="_blank" rel="noopener noreferrer"') }));
 /** All that the page can say of its record: the tables with the merges of each year, the log of each day, and a box for all that one can go to. */
 const SAID = (() => {
-  const { F, M, html, last } = NOW, tables = [...Object.values(html), groups(F, true)], lost = [], boxes = [];
+  const { F, M, html, last } = NOW, tables = [...Object.values(html), groups(F, true)], lost = [], astray = [], boxes = [], ahead = F.now + 400;
   for (let y = yearOf(0); y <= F.nowYear; y++) tables.push(...mergesTable(F, M, y).map(([, rows]) => rows));
   const logs = range(last + 1).filter((d) => d >= F.sea0 || dateText(d).startsWith('1 ')).flatMap((d) => { const { rows } = logOf(F, M, shown(NOW, d)); return [logRows(rows, true), logRows(rows, false)]; }), codes = new Set([...tables, ...logs].join('').match(/data-go="[^"]+/g).map((s) => s.slice(9)));
   for (const code of codes) {
@@ -805,12 +888,24 @@ const SAID = (() => {
     try {
       const [x, T] = THINGS.named(code, F.now);
       if (!THINGS.at(x, T)) lost.push(code);
+      const from = THINGS.named(code, ahead)[1];
+      if ('lgr'.includes(code[0]) ? from !== ahead : from > F.now) astray.push(code);
       boxes.push(BOXES.html(BOXES.of(x, T, 2), 2));
     } catch { lost.push(code); }
   }
-  return { tables, logs, boxes, codes, lost };
+  return { tables, logs, boxes, codes, lost, astray };
 })();
-section('§10 · the sources — of each limb, year, day and root, and where the links lead', ({ ok, info }) => {
+/** The rows that the record does not list, and the entries of it that have no row: each by where it leads to and the words beside that. */
+const held = (html, wanted) => {
+  const rows = (html.match(/<li.*?<\/li>/gs) ?? []).map((row) => [links(row)[0]?.to ?? 'no link', plain(row)]);
+  const lost = wanted.filter(([, to, words]) => {
+    const i = rows.findIndex(([at, text]) => at === to && text.includes(plain(esc(words))));
+    if (i >= 0) rows.splice(i, 1);
+    return i < 0;
+  });
+  return { odd: rows.map((x) => x.join(' ')), lost: lost.map(([, ...x]) => x.join(' ')) };
+};
+section('§10 · the sources — of each limb, year, day, root and entry, and where the links lead', ({ ok, info }) => {
   const { F, html } = NOW, address = (id) => (SITE.repos.find((x) => x.id === id) ?? SITE.repos[0]).url, first = (row) => links(row)[0]?.to ?? 'no link';
   const limbs = Object.entries(bands(html.limbs, 'limb')).filter(([id, row]) => {
     const { release: S } = F.limbs.find((L) => L.id === id), to = first(row);
@@ -824,12 +919,28 @@ section('§10 · the sources — of each limb, year, day and root, and where the
   const kids = SITE.roots.flatMap(([, , kids]) => kids), rows = html.roots.match(/<li class="rt">.*?<\/li>/gs), bare = kids.filter(([, , url], i) => (url ? first(rows[i]) !== url : !rows[i].includes('no public page'))), empty = Object.entries(bands(html.roots, 'roots')).filter(([, row]) => !links(row).length);
   ok(rows.length === kids.length && !bare.length && !empty.length, `each of ${SITE.roots.length} roots leads to a source. Of its ${kids.length} rootlets each leads to the address in the record, or says that there is no public page`, some([...bare.map(([name]) => name), ...empty.map(([id]) => id)]));
 
+  // Entry by entry, held against the lists of the file.
+  const { M } = NOW, on = (day) => LISTED.filter(([t]) => Math.floor(t) === day), table = bands(html.days, 'day'), season = range(NOW.last - SEA0 + 1, (i) => SEA0 + i), months = range(monthOf(SEA0));
+  const wrong = (...all) => all.flatMap(({ odd, lost }) => [...odd.map((x) => `not in the record: ${x}`), ...lost.map((x) => `without a row: ${x}`)]);
+  const entries = season.flatMap((d) => wrong(held(table[d], on(d))));
+  ok(LISTED.length > 500 && !entries.length, `each of ${fmt(LISTED.length)} entries of the season stands on its day under its own address, and no other does`, some(entries, 3));
+  const years_ = range(F.nowYear - yearOf(0) + 1, (i) => yearOf(0) + i).flatMap((y) => mergesTable(F, M, y)), merges = wrong(...years_.map(([m, rows]) => held(rows, MERGES.filter(([t]) => monthOf(t) === m))));
+  ok(count(years_.map(([, rows]) => rows).join(''), /<li/g) === MERGES.length && !merges.length, `each of ${fmt(MERGES.length)} merges stands in its month under its own address, and no other does`, some(merges, 3));
+  // A log leaves out what is too much for it, and says so in a row that leads nowhere.
+  const logged = (d, wanted) => held(logRows(logOf(F, M, shown(NOW, d)).rows, false), wanted).odd.filter((x) => !/^no link (and .* more|Nothing recorded|No commits)/.test(x)), logs = [...season.flatMap((d) => logged(d, on(d))), ...months.flatMap((m) => logged(Math.max(0, monthStart(m)), inMonth(m)))];
+  const own = Map.groupBy([
+    ...LISTED, ...MERGES, ...TAGS, ...months.flatMap(inMonth), ...TAGS.map(([t, to, words]) => [t, to, `release-${/v0\.\d+/.exec(words)?.[0]}`]), ...Object.keys(SITE.rel).map((k) => [0, `${HOME[STEM]}/tree/release-${k}`, `release-${/v0\.\d+/.exec(k)[0]}`]),
+    ...SITE.saplings.map(({ name, url }) => [0, url, name]), ...SITE.roots.flatMap(([, , kids]) => kids.map(([name, , url]) => [0, url, name])),
+  ], ([, to]) => to), boxes = SAID.boxes.filter((box) => links(box).some(({ to }) => !own.get(to)?.some(([, , words]) => plain(box).includes(plain(esc(words.replace(/^((Opened|Merged|Closed|Network upgrade)?: | on |Release tag )/, '')))))));
+  ok(!logs.length && !boxes.length, `so does each row of the logs, and the link of each of ${fmt(SAID.boxes.length)} boxes leads to what the box tells of`, some([...logs, ...boxes.map(plain)], 3));
+
   const all = links([...SAID.tables, ...SAID.logs, ...SAID.boxes].join('')), out = all.filter(({ to }) => !/^#day-|^\/tree\/record\.json$/.test(to)), hosts = {};
   for (const { to } of out) { const { hostname } = new URL(to); hosts[hostname] = (hosts[hostname] ?? 0) + 1; }
   const strange = out.filter(({ to, safe }) => !/^https:/.test(to) || !known(to) || !safe);
   ok(!strange.length && out.length > 10_000, `all ${fmt(out.length)} links of the tables, the logs and the boxes go to github.com or to a host of the facts file, in a page of their own that is told nothing`, some(strange.map(({ to }) => to)));
   info(Object.entries(hosts).sort((a, b) => b[1] - a[1]).map(([host, n]) => `${host} ${fmt(n)}`).join(' · '));
   ok(!SAID.lost.length, `each of ${fmt(SAID.codes.size)} arrows leads up to a thing that stands on the tree on its day`, some(SAID.lost));
+  ok(!SAID.astray.length, 'and from a day in the model back to a recorded one, but for a limb\'s and a root\'s, which keep the day', some(SAID.astray));
 });
 
 /* ══ §11 · the address ════════════════════════════════════════════════════ */
@@ -851,10 +962,14 @@ section('§11 · the address — in every list that has to know it', ({ ok, info
 /** The kinds of words that stand over the tree, each of which has to have been looked at. */
 const WORDS = { title: /t-head > h1/, day: /t-now/, tally: /t-tally/, name: /t-plate/, year: /t-year/, box: /t-box/, model: /i\.model/, button: /t-btn/, rail: /t-axis/ };
 
-section('§12 · hygiene — whom it names, what is in the scripts, and the words on the tree', [({ ok }) => {
+section('§12 · hygiene — whom it names, what is in the scripts, and the words on the tree', [({ ok, info }) => {
   const people = new Set([...SITE.named.map((x) => x.w), ...Object.values(SITE.season).flat().flatMap((x) => [x[3], ...(x[6] ?? [])]), ...Object.values(SITE.mgx).flat().map((x) => x[2])].filter((w) => w && !handleOf(w) && w.length > 3));
-  const said = new Set([...SAID.tables, ...SAID.logs, ...SAID.boxes].flatMap((html) => html.match(/<small>.*?<\/small>|<p>.*?<\/p>/gs) ?? []).map((s) => ` ${plain(s)} `)), named = [...people].filter((w) => [...said].some((s) => s.includes(` ${w} `) || s.includes(` ${esc(w)} `)));
-  ok(people.size > 100 && !named.length, `none of the ${people.size} people whom the record knows by a written name is named anywhere`, some(named));
+  // A title that somebody gave in git may name a person itself. It stands as it is, and all else has to do without.
+  const names = (s, w) => { for (let i = s.indexOf(w); i >= 0; i = s.indexOf(w, i + 1)) if (!/[\p{L}\d]/u.test(`${s[i - 1] ?? ''}${s[i + w.length] ?? ''}`)) return true; return false; };
+  const given = [...Object.values(SITE.season).flat().map((x) => x[2]), ...Object.values(SITE.mgx).flat().map((x) => x[1])].filter((title) => [...people].some((w) => names(title, w)));
+  const said = given.reduce((s, title) => s.replaceAll(esc(title), ''), [...new Set([...SAID.tables, ...SAID.logs, ...SAID.boxes].flatMap((html) => html.split(/<[^>]*>/)))].join('\n')), named = [...people].filter((w) => names(said, esc(w)));
+  ok(people.size > 100 && said.length > 100_000 && !named.length, `none of the ${people.size} people whom the record knows by a written name is named anywhere, but where a title in git does so itself`, some(named));
+  info(`titles that do: ${some(given)}`);
   const scripts = readdirSync(new URL('dist/assets', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => file(`dist/assets/${f}`)).join('\n');
   const titles = [...Object.values(SITE.season).flat().map((x) => x[2]), ...Object.values(SITE.mgx).flat().map((x) => x[1]), ...SITE.out.map((x) => x[2])].filter((t) => t?.length > 40), inside = titles.filter((t) => scripts.includes(t) || scripts.includes(JSON.stringify(t).slice(1, -1)));
   ok(titles.length > 1000 && !inside.length && !scripts.includes(SITE.readAt), `none of ${fmt(titles.length)} long titles of the record is in a script`, some(inside));

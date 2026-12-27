@@ -35,7 +35,8 @@ export function followDay({ F, M, page, layer, clock, signal }: { F: Facts; M: M
   /** The month that was opened here, and not by the reader. */
   let opened: HTMLDetailsElement | null = null;
   function markTables(): void {
-    const { T, day } = clock, band = $(record, `[data-day="${day}"]`), fold = band?.closest("details") ?? null;
+    // Time may have stopped anywhere in the day. The tables say the same of all of it.
+    const { day } = clock, T = clock.at(day), band = $(record, `[data-day="${day}"]`), fold = band?.closest("details") ?? null;
     record.querySelectorAll("[aria-current]").forEach((old) => old.removeAttribute("aria-current"));
     band?.setAttribute("aria-current", "date");
     if (opened && opened !== fold) {
@@ -47,8 +48,8 @@ export function followDay({ F, M, page, layer, clock, signal }: { F: Facts; M: M
     for (const on of record.querySelectorAll("[data-on]:not([data-year])")) on.textContent = `${dateText(T)}${kindOf(F, T) === "model" ? " · MODEL" : ""}`;
     for (const row of record.querySelectorAll<HTMLElement>("[data-limb]")) {
       const L = F.limbs.find((x) => x.id === row.dataset.limb)!;
-      row.toggleAttribute("data-yet", T < L.born);
-      $(row, "td span")!.textContent = T < L.born ? "0" : String(Math.round(grown(L, Math.min(T, L.stop))));
+      row.toggleAttribute("data-yet", day < Math.floor(L.born));
+      $(row, "td span")!.textContent = String(Math.round(grown(L, Math.min(T, L.stop))));
     }
   }
 

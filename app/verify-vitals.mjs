@@ -38,7 +38,7 @@
 // them to ignore yellow.
 // THRESHOLD: if this gate reports INCONCLUSIVE on 3 consecutive CI runs, it is
 // not a gate any more, it is a comment. Fix the runner or delete the budget.
-import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
+import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, CPU_REF_MS, CPU_PROBE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
          coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 /* `RT` because `R` in this file is the reporter. Same alias verify-cls.mjs
  * uses, and for the same reason: keys that are string literals drift away
@@ -172,12 +172,10 @@ const BUDGETS = {
  *  Measured worst across routes: 176 ms (/markets range button). */
 const INTERACTION_BUDGET_MS = 400;
 
-/** The CPU reference. A busy-loop of fixed work under the same throttle; if
- *  this box takes much longer than the reference, the runner is contended and
- *  an LCP measured on it says nothing about the tree. A load-vs-control ratio
- *  cannot detect that — both halves inflate together.
- *  Measured 241-262 ms across 24 sandbox runs. */
-const CPU_REF_MS = 260;
+/** Against the CPU reference in verify-lib.mjs: if this box takes much longer
+ *  than that, the runner is contended and an LCP measured on it says nothing
+ *  about the tree. A load-vs-control ratio cannot detect that — both halves
+ *  inflate together. */
 const CPU_INCONCLUSIVE_RATIO = 1.6;
 
 /* D1910 · max/min across a route's LCP runs, above which the ENVIRONMENT is
@@ -398,15 +396,6 @@ const PROBE = () => {
       if (e.duration > cur) V.ev[e.interactionId] = e.duration;
     }
   }, { durationThreshold: 16 });
-};
-
-/** Fixed integer work, consumed so it cannot be optimised away. */
-const CPU_PROBE = () => {
-  const t0 = performance.now();
-  let x = 0;
-  for (let i = 0; i < 3_000_000; i++) x = (x + i * 2166136261) % 4294967296;
-  window.__CPU_SINK__ = x;
-  return performance.now() - t0;
 };
 
 const { browser } = await launchChromium();

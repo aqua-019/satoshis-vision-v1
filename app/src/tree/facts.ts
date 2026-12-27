@@ -5,7 +5,7 @@
    pace the model keeps and the end of the room ahead all follow from `readAt` and `since`. */
 
 import { isMerge, type Event, type Repo, type Sapling, type TreeRecord } from "./record.ts";
-import { clamp, dateText, dayOf, dateOf, monthOf, parseTime, YEAR, yearOf, yearOfMonth, yearStart } from "./time.ts";
+import { clamp, dateText, dayOf, dateOf, monthOf, monthStart, parseTime, YEAR, yearOf, yearOfMonth, yearStart } from "./time.ts";
 
 /** Units a year: the trunk, the limbs, and the boughs of release lines that left only tags. */
 export const K = 46, KL = 52, KB = 30;
@@ -30,8 +30,8 @@ export interface Item {
   tO: number; tE: number | null; st: "merged" | "closed" | null; L: number;
   ot: string; en?: string; o?: number | null; h?: string; url?: string; b?: string;
   days?: number[]; acks?: string[]; ev?: Event[];
-  /** from git, or followed by name in the checks */
-  git?: true; named?: true; hot?: true; draft?: true;
+  /** from git, or followed by name in the checks. `listed`: one of the merges that the git history counts */
+  git?: true; named?: true; listed?: true; hot?: true; draft?: true;
 }
 export interface Commit { id: number; r: string; n: number | null; t: string; w: string; h: string; at: number; tt: number }
 export interface TagMark { id: number; t: string; tt: number; r?: string; k?: string }
@@ -53,7 +53,7 @@ export interface Merges { limb: Uint8Array; tm: Float64Array; dur: Float64Array;
 
 export interface Facts {
   readAt: string; now: number; sea0: number; seaDays: number; fut: number;
-  nowYear: number; paceYear: number; months: number; nowMonth: number;
+  nowYear: number; paceYear: number; months: number;
   until: Record<string, number>;
   repos: Record<string, Repo | Sapling>;
   limbs: Limb[];
@@ -62,8 +62,10 @@ export interface Facts {
   items: Item[]; directs: Commit[]; tags: TagMark[]; upgrades: Upgrade[]; out: Statement[]; talk: Talk[]; roots: Root[]; groups: RootGroup[];
   hoops: { y: number; t: number }[];
   days: DayFacts[];
-  /** all commits and merges of each month, their sums before it, and each repository's own */
-  mC: number[]; mM: number[]; cumC: number[]; cumM: number[]; by: Record<string, Record<number, [number, number]>>;
+  /** all commits and merges of each month, and each repository's own */
+  mC: number[]; mM: number[]; by: Record<string, Record<number, [number, number]>>;
+  /** the commits of each repository, and all merges, by the end of each recorded day */
+  commits: Record<string, Uint32Array>; merges: Uint32Array;
   /** commits of each limb by year, and the trunk's authors and merges by year */
   years: Record<string, Record<number, number>>; authors: Record<string, number>; trunkMerges: Record<number, number>;
   /** merges listed one by one, by year and by limb */
@@ -158,7 +160,7 @@ export function factsOf(r: TreeRecord): { facts: Facts; merges: Merges } {
         const branch = /^Merge pull request #\d+ from \S+?\/(.+)$/.exec(x[2]);
         twig({
           r: id, k: "pr", n: x[0], t: branch ? `Branch ${branch[1]}` : x[2], w: x[3], tO, tE: seen(tm), st: "merged", L: clamp((tm - tO) * TW, 3, TWMAX),
-          days, acks: x[6], h: x[7], ot: `First commit dated ${dateText(tO)}`, en: `Merged ${dateText(tm)}`, git: true,
+          days, acks: x[6], h: x[7], ot: `First commit dated ${dateText(tO)}`, en: `Merged ${dateText(tm)}`, git: true, listed: true,
         });
       }
     }
@@ -166,7 +168,8 @@ export function factsOf(r: TreeRecord): { facts: Facts; merges: Merges } {
   for (const { e, draft, hot, len = 0, ...d } of r.named) {
     const tE = e ? seen(e[0] + 0.5) : null, end = tE ?? now;
     const L = d.o === null ? Math.min(TWMAX, len * 1.9) : clamp((end - (d.o + 0.3)) * TW, 4, TWMAX) + (hot ? 4 : 0);
-    twig({ ...d, tE, st: e ? e[1] : null, tO: d.o === null ? end - L / TW : d.o + 0.3, L, named: true, ...(draft && { draft: true }), ...(hot && { hot: true }) });
+    const inGit = r.season[d.r]?.some((x) => isMerge(x) && x[0] === d.n);
+    twig({ ...d, tE, st: e ? e[1] : null, tO: d.o === null ? end - L / TW : d.o + 0.3, L, named: true, ...(inGit && { listed: true }), ...(draft && { draft: true }), ...(hot && { hot: true }) });
   }
 
   /* Rings, hoops, statements and talk. */
@@ -204,16 +207,31 @@ export function factsOf(r: TreeRecord): { facts: Facts; merges: Merges } {
       if (L.trunk) add(trunkMerges, yearOfMonth(m), g);
     }
   }
-  const sums = (a: number[]): number[] => a.reduce((s, v) => (s.push(s[s.length - 1] + v), s), [0]);
   const listed: Record<number, number> = {}, mergesOf: Record<string, number> = {};
-  for (const m of from) {
-    add(listed, yearOf(m.v[0]), 1);
-    add(mergesOf, limbs[m.i].id, 1);
-  }
-  for (const it of items) {
-    if (!it.git) continue;
-    add(listed, yearOf(it.tE!), 1);
-    add(mergesOf, it.r, 1);
+
+  /* The sums by the end of each recorded day. A merge is listed with its day, and so is a commit of the season. The commits before it
+     are known by month, and within one they are spread evenly. */
+  const last = Math.floor(now), eachDay = (): Float64Array => new Float64Array(last + 1), commits: Facts["commits"] = {};
+  const count = (on: Float64Array, t: number): number => on[Math.min(Math.floor(t), last)]++;
+  const sums = (on: Float64Array): Uint32Array => {
+    let n = 0;
+    return Uint32Array.from(on, (x) => Math.round((n += x)));
+  };
+  const mergedOn = eachDay(), merged = (limb: string, t: number): void => {
+    count(mergedOn, t);
+    add(listed, yearOf(t), 1);
+    add(mergesOf, limb, 1);
+  };
+  for (const m of from) merged(limbs[m.i].id, m.v[0]);
+  for (const it of items) if (it.listed) merged(it.r, it.tE!);
+  for (const id in by) {
+    const { first, m } = r.hist[id], on = eachDay();
+    for (const [i, c, g] of m) {
+      const start = Math.max(monthStart(i), Math.floor(first)), end = monthStart(i + 1);
+      if (end <= sea0) on.fill((c + g) / (end - start), start, end);
+    }
+    for (const x of r.season[id]) for (const t of isMerge(x) ? [...x[5], x[1]] : [x[1]]) if (t >= sea0) count(on, t);
+    commits[id] = sums(on);
   }
 
   /* The season day by day. */
@@ -249,11 +267,11 @@ export function factsOf(r: TreeRecord): { facts: Facts; merges: Merges } {
   return {
     merges,
     facts: {
-      readAt: r.readAt, now, sea0, seaDays, fut, nowYear, paceYear, months, nowMonth: monthOf(now),
+      readAt: r.readAt, now, sea0, seaDays, fut, nowYear, paceYear, months,
       until: Object.fromEntries(Object.entries(r.until).map(([k, v]) => [k, parseTime(v)])),
       repos: Object.fromEntries([...r.repos, ...r.saplings].map((x) => [x.id, x])),
       limbs, season, items, directs, tags, upgrades, out, talk, roots, groups, hoops, days,
-      mC, mM, cumC: sums(mC), cumM: sums(mM), by, years, authors: r.hist[trunk.id].au, trunkMerges, listed, mergesOf,
+      mC, mM, by, commits, merges: sums(mergedOn), years, authors: r.hist[trunk.id].au, trunkMerges, listed, mergesOf,
       story: r.story, notes: r.notes, tagNotes: r.tagNotes, meet: r.meet, tasks: r.tasks, show: r.show,
     },
   };
