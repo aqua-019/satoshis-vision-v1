@@ -216,10 +216,11 @@ NOTES:
 12. Some words describe the approved page and not the one that stands until it is built: `/learn/quotes` says twenty-eight passages in four drawers, and the page today says `Complete archive · 31 quotes`.
 13. At `?p=` the file names the page above as its address, and the script then names the page itself. Until -69 a search engine that runs scripts gets two answers.
 14. (follows with the merge of `v7`)
-15. **Tried together with the two drafts that are open beside this one,** each in a copy, joined by hand:
+15. **Tried together with the three drafts for `v7` that are open beside -54's,** each in a copy, joined by hand. `verify-p-heads` is green with each of them:
    - **The new Home** (-57, #287 at `d4abe84`) does not clash with this branch. What clashes is between -54 and -57: a comment in `prerender.mjs`, and `verify-future`, `verify-nojs` and `verify-pageshell`. By hand the tab is right through the new boot, a link and Back, at 1,440 and 390 px.
    - **The new navigation** (-55, #289 at `81a7da3`) clashes in `SiteLayout.tsx`, mostly with -54: both sides stay, the rule for the title as it is, and the door and the foot after the page. Its menu no longer has the simulators, and this gate would have turned red for whoever lands second. The gate takes them from `views/protocol-meta.ts` now.
-   - `verify-p-heads` is green with either of them, and `verify-releases` and `verify-mobile` with -55. `verify-bundle` is not: with -54 and -55 together three limits are too low, the one for CSS by 2,375 bytes.
+     `verify-releases` and `verify-mobile` are green there, `verify-bundle` is not: with -54 and -55 together three limits are too low, the one for CSS by 2,375 bytes.
+   - **The Tree** (-58, #290 at `5b27276`) clashes in one place of `prerender.mjs`, where a page's file is put together. Both sides stay: first its still goes into the shell, then the words of the page; each of the two calls something else `head`. Then `/future/tree` has its title, address, picture and place in the sitemap without another line, and the gate says that nothing is left to be built. Between -54 and -58, `import.meta.glob` is declared twice, in `src/stage/files.d.ts` and in `src/tree/still.ts`.
 
 **The base commit:** `2903663f`, the head of `claude/charming-cori-k4vc63` on 26 Dec 2026.
 
