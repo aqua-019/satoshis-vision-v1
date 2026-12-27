@@ -115,6 +115,8 @@ function Pick({ says, names }: { says: readonly Says[]; names: React.MutableRefO
           <button {...pick(-1)}>All</button>
           {FORCES.map((f, i) => <button key={f.no} aria-label={`${f.no}, ${f.name}`} {...pick(i)}>{f.no}</button>)}
         </div>
+        {/* what the card says behind All, and the list below does not. page.css shows it where no script runs */}
+        <span className="src noscript">The stone in the middle: money that nobody can read.</span>
       </div>
     </>
   );

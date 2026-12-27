@@ -16,7 +16,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
-import { png } from './verify-contrast-page.mjs';
 import { R as ROUTE } from './scripts/routes.mjs';
 import { FACTS } from './src/v7/thesis7/facts.ts';
 
@@ -29,11 +28,12 @@ const part = (title, check) => async () => {
   return [title, found];
 };
 
-const { browser } = await launchChromium({ gl: true });
+/** What moves has a browser to itself. The processor draws it here, and every other page of that browser would wait for it. */
+const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), launchChromium({ gl: true })]);
 
 /** The page as somebody has it open. Every grain set on a canvas is noted, and forgotten when the canvas is wiped. */
-async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1760: 990 }[width] ?? 900, at = DAY, js = true, ...more } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
+async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1760: 990 }[width] ?? 900, at = DAY, js = true, dead = false, ...more } = {}) {
+  const ctx = await (more.reducedMotion ? moving : browser).newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
   await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'no' } }).catch(() => {}));
   if (js) await ctx.clock.setFixedTime(new Date(at));
   if (js) await ctx.addInitScript(() => {
@@ -43,9 +43,12 @@ async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1
     note('arc', (c, [x, y, r]) => all.get(c.canvas)?.push({ x, y, r, a: c.globalAlpha }));
     note('fillRect', (c, [, , w]) => all.get(c.canvas)?.push({ w, a: c.globalAlpha }));
   });
+  if (dead) { await ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 300; }); await ctx.route('**/assets/*.js', (r) => r.abort()); }
   const page = await ctx.newPage();
   await page.goto(`${BASE}${ROUTE.MONERO}/thesis`, { waitUntil: 'load' });
   await page.waitForSelector(`${PAGE} h1#page-title`);
+  // the static page stands before React has taken it over, and a button pressed until then does nothing
+  if (js && !dead) await page.waitForFunction((s) => Object.keys(document.querySelector(s)).some((k) => k.startsWith('__reactFiber$')), PAGE);
   return page;
 }
 const row = (no) => `${PAGE} li[data-force="${no}"]`;
@@ -153,10 +156,14 @@ const picked = part('§4 · one of the seven', async (ok, same) => {
   await keys.waitForSelector(`${PAGE} .stage canvas`, { timeout: 60_000 });
   const step = async (sel, n) => { for (let i = 0; i < 90; i++) { await keys.keyboard.press('Tab'); if (await keys.evaluate(([s, n]) => document.activeElement === document.querySelectorAll(s)[n], [sel, n])) return i + 1; } return 0; };
   // how bright the stream is beside its name: that of II ends right of it, that of VI begins left of it
-  const glow = async () => {
-    const box = async (n, side) => { const b = await keys.locator(`${PAGE} .names button`).nth(n).boundingBox(); return { x: side > 0 ? b.x + b.width + 4 : b.x - 64, y: b.y - 30, width: 60, height: 60 }; };
-    return Promise.all([box(1, 1), box(5, -1)].map(async (b) => { const { px, n } = await png(await keys.screenshot({ clip: await b })); let sum = 0; for (let i = 0; i < px.length; i += n) sum += Math.max(px[i], px[i + 1], px[i + 2]); return (sum * n) / px.length; }));
-  };
+  const glow = () => keys.evaluate((s) => {
+    const cv = document.querySelector(`${s} .stage canvas`), of = cv.getBoundingClientRect(), k = cv.width / of.width;
+    return [[1, 1], [5, -1]].map(([n, side]) => {
+      const b = document.querySelectorAll(`${s} .names button`)[n].getBoundingClientRect(), x = side > 0 ? b.right + 4 : b.left - 64, c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 }).getContext('2d');
+      c.drawImage(cv, (x - of.left) * k, (b.top - 30 - of.top) * k, 60 * k, 60 * k, 0, 0, 60, 60);
+      const px = c.getImageData(0, 0, 60, 60).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += Math.max(px[i], px[i + 1], px[i + 2]); return sum / 3600;
+    });
+  }, PAGE);
   const rest = async (is) => { let now; for (let i = 0; i < 40; i++) { now = await glow(); if (is(now)) break; await keys.waitForTimeout(400); } return now; };
   const first = await rest(([a, b]) => a > 1.4 * b);
   const far = await step(`${PAGE} .names button`, 5);
@@ -211,13 +218,19 @@ const still = part('§7 · without a script, and on a phone', async (ok, same) =
     await plain.context().close(); await page.context().close();
     return { width, a, b, wide, small, h1 };
   }));
+  // nobody can press All there, so what its card says of the stone stands beside the row
+  const STONE = 'The stone in the middle: money that nobody can read.'.split(' ');
   for (const { width, a, b, wide, small, h1 } of all) {
-    const i = b.findIndex((w, k) => w !== a[k]);
-    ok(a.length > 300 && a.length === b.length && i < 0, `at ${width} px the page without a script says the same ${b.length} words`, `${a.length} words, the first other one: ${a.slice(i, i + 6).join(' ')} / ${b.slice(i, i + 6).join(' ')}`);
+    const from = a.findIndex((w, k) => w !== b[k]), more = a.splice(from, STONE.length), i = b.findIndex((w, k) => w !== a[k]);
+    same(more, STONE, `at ${width} px the page without a script says what the stone in the middle is`);
+    ok(a.length > 300 && a.length === b.length && i < 0, `and beside that the same ${b.length} words`, `${a.length} words, the first other one: ${a.slice(i, i + 6).join(' ')} / ${b.slice(i, i + 6).join(' ')}`);
     same(wide, [], `at ${width} px nothing reaches past the screen`);
     same(small, [], `at ${width} px no text is smaller than 12 px`);
     ok(h1 === 1, 'and there is one title');
   }
+  const lost = await open({ width: 390, dead: true });
+  ok(await lost.locator(`${PAGE} .dock`, { hasText: STONE.join(' ') }).locator('.noscript').waitFor({ timeout: 20_000 }).then(() => true, () => false), 'and so does the page whose script never comes');
+  await lost.context().close();
   // the static page places the seven names by the still that the window gets, the wide one or the tall one, and the page then by the picture
   for (const [width, height] of [[1440, 900], [1024, 1366]]) {
     const [plain, page] = await Promise.all([open({ width, height, js: false }), open({ width, height })]);
@@ -232,5 +245,5 @@ const still = part('§7 · without a script, and on a phone', async (ok, same) =
 
 const R = makeReporter('verify-thesis');
 for (const [title, found] of await Promise.all([sentences, facts, drawings, picked, seventh, picture, still].map((run) => run()))) { R.group(title); for (const of of found) R.ok(...of); }
-await browser.close();
+await Promise.all([browser.close(), moving.close()]);
 process.exit(R.finish());
