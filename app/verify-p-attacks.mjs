@@ -13,7 +13,7 @@
 // What it cannot know is whether a link still says what it said when somebody read it. It has its own way to write
 // a day and to count days, so that a mistake in those of the page shows.
 //
-// ci-seconds: 40
+// ci-seconds: 20
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

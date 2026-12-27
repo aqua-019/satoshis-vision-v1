@@ -12,7 +12,7 @@
 //
 // The page has no live figure, and it asks for none.
 //
-// ci-seconds: 45
+// ci-seconds: 32
 //
 // Run from app/, with the built site served (scripts/serve-dist.mjs).
 

@@ -15,7 +15,7 @@
 // The copy that is built into the site always has the date of the fork and the five protocols, and no answer takes a part away
 // again. So the silent parts here are answers with an empty list in them, which look the same to the page.
 //
-// ci-seconds: 40
+// ci-seconds: 22
 //
 // Run from app/, with the built site served (scripts/serve-dist.mjs).
 

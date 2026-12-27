@@ -7,7 +7,7 @@
 
      cd app && npm run build && node scripts/serve-dist.mjs 4173 &
      node verify-p-network.mjs                                                                         */
-// ci-seconds: 70
+// ci-seconds: 160
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';

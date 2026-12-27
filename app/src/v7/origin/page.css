@@ -10,7 +10,7 @@
 .p-origin .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-origin .above { left: 39%; top: 60px; width: 230px; --pin: #D9F1FF; }
 .p-origin .below { right: 28px; bottom: 104px; width: 262px; --pin: #5FB6F2; }
-.p-origin .boat { right: 28px; top: 28px; width: 262px; --pin: #FFB45E; }
+.p-origin .boat { right: 28px; top: 54px; width: 262px; --pin: #FFB45E; }
 .p-origin .chip { height: 20px; padding: 0 7px; vertical-align: 2px; }
 
 /* the page's end, until the shell has the card for the next page there */

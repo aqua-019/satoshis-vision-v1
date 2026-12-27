@@ -4,7 +4,7 @@
 .p-thesis7 { --hue: #8FDCFF; --hue2: #DDF5FF; }
 .p-thesis7 h1.t { margin-top: 24px; max-width: 6.27em; font-size: clamp(40px, 4.4vw, 64px); }
 .p-thesis7 .lede { margin-top: 18px; width: fit-content; }
-.p-thesis7 .stage .pin { right: 28px; top: 40px; width: 290px; }
+.p-thesis7 .stage .pin { right: 28px; top: 54px; width: 290px; }
 
 /* the names beside their streams: where the still has them, and once the picture moves the page carries them along */
 .p-thesis7 .over > .names { position: absolute; inset: 0; container-type: size; pointer-events: none; }

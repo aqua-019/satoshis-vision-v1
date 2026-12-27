@@ -11,7 +11,7 @@
  *
  * Run against serve-dist, after `npm run build`. It never opens `/`, so it needs no word to the cold boot.
  */
-// ci-seconds: 50
+// ci-seconds: 52
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';

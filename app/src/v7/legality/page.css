@@ -27,7 +27,7 @@
 .p-legality .gtag::after { content: ""; position: absolute; z-index: -1; inset: 5px 5px 5px 21px; border-radius: 6px; background: #0006; box-shadow: 0 0 6px 6px #0006; }
 
 /* the card */
-.p-legality .lcard { right: 28px; top: 40px; width: 276px; }
+.p-legality .lcard { right: 28px; top: 54px; width: 276px; }
 .p-legality .lcard .m { display: block; font-size: 13px; }
 .p-legality .lcard select { width: calc(100% + 4px); height: 1.75em; margin: 0 0 0 -4px; padding: 2px 0; border: 0; border-radius: 4px; background: transparent; color: inherit; color-scheme: dark; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 /* until the page can answer, the list is no more than the name of the place */

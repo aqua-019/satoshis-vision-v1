@@ -74,9 +74,10 @@ export async function launch() {
  *
  * `gl` gives it WebGL, drawn by the processor, for a machine that has no graphics card.
  */
-export async function launchChromium({ gl = false } = {}) {
+/** `flat`: without 3D, so every page keeps the still of its picture. For what is asked of the page round it. */
+export async function launchChromium({ gl = false, flat = false } = {}) {
   const executablePath = findChrome();
-  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(gl ? { args: GL_ARGS } : {}) });
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(gl ? { args: GL_ARGS } : flat ? { args: ['--disable-3d-apis'] } : {}) });
   return { browser, engine: 'chromium' };
 }
 const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

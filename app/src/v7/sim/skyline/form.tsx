@@ -54,7 +54,7 @@ export default function Skyline() {
         <>
           {/* the card is taller there, and would cover half of the name at the left end */}
           {houses.map((h, i) => (
-            <Label key={i} at={still ? over(THEN, i) : `h${i}`} x={-0.5} y={-1} dx={still && join && i === 8 ? 44 : 0} style={{ textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></Label>
+            <Label key={i} at={still ? over(THEN, i) : `h${i}`} x={-0.5} y={-1} dx={still && join && i === 8 ? 60 : 0} style={{ textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></Label>
           ))}
           {still ? null : <Label at="half" y={-1.2} style={{ color: "#FF9AAA" }}>half of all blocks</Label>}
         </>

@@ -19,7 +19,7 @@
 // Once in many runs the browser itself stands still: a page waits for its own compositor without end and answers nothing any
 // more. A run in which that happens ends, and the gate begins again, once, in a new browser.
 //
-// ci-seconds: 200
+// ci-seconds: 410
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';

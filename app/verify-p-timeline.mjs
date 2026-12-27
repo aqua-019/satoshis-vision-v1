@@ -15,7 +15,7 @@
  *
  * Run from app/, with the built site served by scripts/serve-dist.mjs: node verify-p-timeline.mjs
  */
-// ci-seconds: 35
+// ci-seconds: 37
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';

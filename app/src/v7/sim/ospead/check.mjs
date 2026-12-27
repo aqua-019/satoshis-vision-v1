@@ -1,4 +1,5 @@
 /** What only Camouflage tailor has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+// ci-seconds: 93
 import { readFileSync } from 'node:fs';
 
 export default async function check({ R, open, load, until, ready }) {

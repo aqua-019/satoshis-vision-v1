@@ -344,9 +344,9 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
     const here = places.filter(([on]) => old[on]), [got, want] = [1, 2].map((i) => here.map((place) => place[i]).join(' | '));
     if (here.length) ok(got === want, `E: ${what} reads "${want}"${got === want ? '' : ` — got "${got}"`}`);
   };
-  /** The tile that each of the three pages has, with this figure on it. A page in a folder has it in its own way, so nothing is waited for there. */
+  /** What each of the three pages has with this figure on it: Home its line on the pool, the others a tile. A page in a folder has it in its own way, so nothing is waited for there. */
   const ANY = /(?:)/;
-  const everywhere = (n) => Object.fromEntries(Object.keys(PATHS).map((id) => [id, old[id] ? new RegExp(`mempool(?: depth)?${n}(?!\\d)`) : ANY]));
+  const everywhere = (n) => Object.fromEntries(Object.keys(PATHS).map((id) => [id, !old[id] ? ANY : new RegExp(id === 'home' ? `Pool${n.toLocaleString('en-US')} tx` : `mempool(?: depth)?${n}(?!\\d)`)]));
 
   // 412 waiting, 100 sent, 300 fit in the next block.
   const weight = sum(ROWS.map((r) => r.size));

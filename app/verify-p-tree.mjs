@@ -27,7 +27,7 @@
    WHAT THIS GATE CANNOT SEE: how fast a graphics card draws the tree, and whether that holds the page up; a tab that is
    really hidden (`document.hidden` is played here); whether a source says what the record says of it; and whether the
    whole looks right, which is judged by looking. */
-// ci-seconds: 117
+// ci-seconds: 106
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -6,7 +6,7 @@
 // site's server, with none, by keyboard alone, by touch alone, and with a picture that moves.
 //
 // It opens this one page and no other: verify-coldboot-live §0 reads the file for that.
-// ci-seconds: 45
+// ci-seconds: 60
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { COMMANDS } from './src/v7/node/lists/commands.ts';
@@ -547,18 +547,24 @@ for (const [what, want, width, height] of [[A, WANT[0][1], 1280, 800], [B, WANT[
 /* ══ §6 · touch, and a picture that moves ═════════════════════════════════ */
 R.group('§6 · by touch, 390 px, and the first sync as it plays');
 {
+  // the words of a button stand in one line, and all three in one row. From 375 px on the row shows them whole, and on a smaller phone it can be pushed until the last stands in it
+  const phone = await open(A, { width: 390, height: 844, touch: true }), rows = [];
+  await settled(phone, WANT[0][1]);
+  for (const width of [390, 375, 320]) {
+    await phone.setViewportSize({ width, height: 844 });
+    rows.push(await phone.$eval(`${ROOT} .dock .seg`, async (seg) => {
+      const all = [...seg.children], line = (b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }, right = (e) => Math.round(e.getBoundingClientRect().right);
+      const out = { page: innerWidth, wide: document.documentElement.scrollWidth, names: all.map((b) => b.textContent).join(), one: all.every((b) => line(b) === 1) && new Set(all.map((b) => b.getBoundingClientRect().top)).size === 1, size: getComputedStyle(all[0]).fontSize, ends: right(seg), last: right(all.at(-1)) };
+      seg.scrollLeft = seg.scrollWidth; await new Promise((r) => requestAnimationFrame(r));
+      return { ...out, pushed: right(all.at(-1)) };
+    }));
+  }
+  R.ok(rows.every((r) => r.names === 'Full node,Pruned node,Play the first sync' && r.one && r.ends <= r.page - 16 && r.pushed <= r.ends && r.wide === r.page && parseFloat(r.size) >= 12) && rows[0].last <= rows[0].ends && rows[1].last <= rows[1].ends,
+    `the three buttons stand in one line each and in one row: at 390 and 375 px the last ends at ${rows[0].last} and ${rows[1].last}, inside the row, and at 320 it can be pushed there`, JSON.stringify(rows));
+  await phone.context().close();
   const page = await open(A, { width: 390, height: 844, touch: true, moving: true });
   await settled(page, WANT[0][1]);
   await page.waitForSelector(`${ROOT} .live canvas.on`, { timeout: 60000 });
-  // the words of a button stand in one line, all three in one row, and what the phone does not show of them can be pushed into sight
-  const row = await page.$eval(`${ROOT} .dock .seg`, async (seg) => {
-    const all = [...seg.children], line = (b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }, last = all.at(-1);
-    const out = { names: all.map((b) => b.textContent), lines: all.map(line), tops: new Set(all.map((b) => b.getBoundingClientRect().top)).size, ends: Math.round(seg.getBoundingClientRect().right), page: document.documentElement.scrollWidth };
-    seg.scrollLeft = seg.scrollWidth; await new Promise((r) => requestAnimationFrame(r));
-    out.last = Math.round(last.getBoundingClientRect().right); seg.scrollLeft = 0;
-    return out;
-  });
-  R.ok(row.names.join() === 'Full node,Pruned node,Play the first sync' && row.lines.every((n) => n === 1) && row.tops === 1 && row.ends <= 390 - 16 && row.last <= row.ends && row.page === 390, `the three buttons stand in one line each and in one row, which ends at ${row.ends} px and can be pushed until the last stands in it`, JSON.stringify(row));
   await page.tap('text=Pruned node');
   const says = () => page.$eval('.says [role=status]', (e) => e.textContent);
   await page.waitForFunction((s) => document.querySelector('.says [role=status]').textContent.startsWith(s), SAYS[1]);

@@ -11,7 +11,7 @@
 // are true is checked by verify-origins.mjs, which counts them.
 //
 // Run: npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-p-mission.mjs
-// ci-seconds: 60
+// ci-seconds: 42
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { BASE, launchChromium } from './verify-lib.mjs';

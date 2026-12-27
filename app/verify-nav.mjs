@@ -47,7 +47,7 @@
 // target really did reach 400. A restore test that silently ran against an
 // unscrollable element would pass forever and prove nothing.
 
-import { BASE, launch, makeReporter, ROUTES, goByNav, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { BASE, launch, launchChromium, makeReporter, ROUTES, goByNav, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { R as Routes } from './scripts/routes.mjs';
 import { folderAt, oldPage } from './scripts/folders.mjs';
 import { HOME, IA, NAV_IA, PAGES, wordOf } from './src/nav/ia.ts';
@@ -814,12 +814,15 @@ R.group('── §12 · the door at the end of a page ────────�
  * desk and on a phone (§17), and the phone's bar (§18). The pill has no
  * successor: the line under the open word is a part of that word. */
 
-/** The parts below, each in tabs of its own and a few at a time. One that breaks off is a failure, and the others go on. */
+/** The parts below, each in tabs of its own and a few at a time. One that breaks off is a failure, and the others go on. They look at
+ *  the header, the row and the door. Nearly every page has a picture that moves, and without a graphics card a few of them at once
+ *  keep a machine so busy that a page takes ten seconds to answer. So this browser has no 3D, and the stills stay. */
+const { browser: flat } = await launchChromium({ flat: true });
 const parts = [];
 const part = (title, run) => parts.push(async () => {
   const said = [() => R.group(`── ${title}`)], tabs = [];
   const tab = async (path, on = {}) => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...on });
+    const ctx = await flat.newContext({ viewport: { width: 1440, height: 900 }, ...on });
     tabs.push(ctx);
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
@@ -1220,8 +1223,8 @@ part('§20 · the door does not come into the window while a page is on its way'
 
 part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same }) => {
   /* It lies over the first lines of a page, so there it is a single line: neither the title nor the small line above it may be
-   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. The title
-   * of a page in a folder begins right under the row, so there it does lie under this line, until -79 has put the line into the header. */
+   * under it. On the Mempool and on Updates that place has the page's own strip, which it covers as it does on a desk. A page in
+   * a folder begins right under the row, and goes down by as much as this line is high. */
   const page = await tab(PAGES[0].p, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), hidden = [];
   await page.waitForSelector('.degraded-banner', { timeout: 30000 });
   const notice = page.locator('.degraded-banner'), said = [await notice.ariaSnapshot(), await notice.evaluate((e) => [...e.querySelectorAll(':scope > span > span')].filter((x) => x.offsetWidth > 1).map((x) => x.textContent).join())];
@@ -1236,11 +1239,11 @@ part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same
         if ([...line.getClientRects()].some((r) => r.width > 1 && r.top < n.bottom - 1 && r.bottom > n.top + 1)) out.push(t.data.trim().slice(0, 30));
       }
       return out;
-    }, `.sr-only, .u-strip, .mm-vit${folderAt(x.p) ? ', #page-title' : ''}`);
+    }, '.sr-only, .u-strip, .mm-vit');
     if (under.length) hidden.push([x.p, ...under]);
     await page.evaluate(() => document.querySelector('.n-next').click());
   }
-  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them, but the title of one in a folder (${PAGES.filter((x) => folderAt(x.p)).length})`);
+  same(hidden, [], `it hides no word of any of the ${PAGES.length} pages, their titles and the lines above these among them`);
   same([/api\/xmr\/\w+ (· .*)?are not answering\. Every figure below is the last good value/.test(said[0]), /showing the last good values/.test(said[0]), said[1]], [true, false, 'showing the last good values'], 'its one line is short, and a screen reader gets the whole sentence', JSON.stringify(said));
 });
 
@@ -1248,5 +1251,5 @@ const queue = parts.map((run, i) => ({ run, i })), told = [];
 await Promise.all(Array.from({ length: 3 }, async () => { for (let next; (next = queue.shift()); ) told[next.i] = await next.run(); }));
 told.forEach((say) => say());
 
-await browser.close();
+await Promise.all([browser, flat].map((b) => b.close()));
 process.exit(R.finish());

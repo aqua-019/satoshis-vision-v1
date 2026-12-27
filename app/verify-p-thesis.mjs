@@ -13,7 +13,7 @@
  *
  * Run: npm run build, node scripts/serve-dist.mjs 4173 &, npm run wait-preview, node verify-p-thesis.mjs
  */
-// ci-seconds: 60
+// ci-seconds: 42
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { AGAINST, COINGECKO, STEPS, WHY } from './src/v7/thesis/more/facts.ts';
 import { BINANCE, FALLS, long, priceAt } from './src/v7/markets/price/line.ts';

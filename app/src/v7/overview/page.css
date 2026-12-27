@@ -6,7 +6,7 @@
 .p-overview h1.t { position: relative; margin-top: 24px; max-width: 4.8em; }
 .p-overview .lede { margin-top: 18px; max-width: 19.2em; }
 .p-overview .who { left: 28px; top: 468px; width: 236px; }
-.p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }
+.p-overview .much { left: 45%; top: 54px; width: 236px; --pin: #FFC46B; }
 .p-overview .whom { right: 28px; top: 70px; width: 240px; --pin: #6FE8C4; }
 /* over the picture the lower ink would fall under 4.5 to 1 in places */
 .p-overview .say { text-transform: none; letter-spacing: .02em; color: var(--mut); }

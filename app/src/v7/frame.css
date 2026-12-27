@@ -58,7 +58,7 @@ body:has(.main--page)::before { animation: none; }
 
 /* the stage: the still, the canvas over it, a veil, and then lines and text */
 .v7 .stage { position: relative; height: var(--stage); overflow: hidden; isolation: isolate; }
-.v7 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 5, 6, .66), rgba(5, 5, 6, .30) 26%, transparent 44%), linear-gradient(0deg, rgba(5, 5, 6, .75), transparent 15%); }
+.v7 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(5, 5, 6, .66), rgba(5, 5, 6, .30) 26%, transparent 44%), linear-gradient(0deg, rgba(5, 5, 6, .75) var(--gone, 0px), transparent calc(15% + var(--gone, 0px))); }
 .v7 .live, .v7 .live img, .v7 .live canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
 .v7 .live img { object-fit: cover; }
 .v7 .live canvas { opacity: 0; transition: opacity .25s; }
@@ -118,12 +118,14 @@ body:has(.main--page)::before { animation: none; }
 .v7 .photo { display: block; width: 100%; height: auto; }
 
 /* The site's notice that its feeds are silent hangs under the row, over the top of the picture. So the stage goes down by as much,
-   moved and not laid out anew, its buttons stay above the foot of the window, and the row is not seen through until it is gone.
+   and what comes after it: moved, and not laid out anew. On a desk its buttons stay above the foot of the window, and the row is not seen through until it is gone. What
+   is behind the buttons then stood higher in the picture, and is brighter there. So the dark ground at its foot reaches further up.
    Where one walks through a picture, cards pass over it that know their places in it. There only the title and its lede go down. */
+.shell:has(> .main--page) { --degraded-h: 30px; }
+.degraded-banner:has(~ .main--page) { padding-block: 6px; }
+.degraded-banner ~ * .stage:not(.run > *), .degraded-banner ~ * .stage:not(.run > *) ~ *, .degraded-banner ~ * .run :is(h1.t, .lede) { translate: 0 30px; }
 @media (min-width: 901px) {
-  .shell:has(> .main--page) { --degraded-h: 30px; }
-  .degraded-banner:has(~ .main--page) { padding-block: 6px; }
-  .degraded-banner ~ * .stage:not(.run > *), .degraded-banner ~ * .run :is(h1.t, .lede) { translate: 0 30px; }
+  .degraded-banner ~ * .stage:not(.run > *) { --gone: 60px; }
   .degraded-banner ~ * .stage:not(.run > *) .dock { translate: 0 -30px; }
   :root:has(.degraded-banner ~ .main--page) .n-row { background-color: #050506; }
 }

@@ -1,4 +1,5 @@
 /** What only Skyline has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+// ci-seconds: 92
 import { readFileSync } from 'node:fs';
 import { points } from './points.mjs';
 
@@ -153,8 +154,9 @@ export default async function check({ R, open, load, mock, until, ready }) {
     const says = (await card(page)).join(' '), chips = await page.locator('.chips').innerText(), past = await page.locator('.play').evaluate((e) => 'past' in e.dataset), names = await plates(page), below = [await page.locator('.wrap .cv').first().getAttribute('aria-label'), (await page.locator('.big3').innerText()).replace(/\s+/g, ' '), await page.locator('.wrap').first().innerText()].join(' ');
     R.ok(says === 'A window for each block. The more blocks a pool finds, the taller its house. These are 240 blocks of 26 Dec 2026. The last 240 blocks are below. The tallest has 31% · tap a house' && /^blocks of 26 dec 2026\s+still picture$/i.test(chips) && !past && names.join() === theirs.houses.map((d) => `${d[0]} ${d[1]}`).join() && ['140 are full, 100 half and 0 empty', '3 pools would have to join', 'The last 240 blocks in the order'].every((s) => below.includes(s)),
       'with reduced motion the picture, its names, their figures and the card are all of 26 Dec 2026, it is not dimmed, and the last blocks are below', [says, chips, past, names, below.slice(0, 300)].join(' · '));
-    const [w, h] = await page.locator('.stage').evaluate((e) => [e.clientWidth, e.clientHeight]), lens = camMat(S.state({ t: S.still, w, h, scroll: 0, moving: false, project: () => null }, new Float32Array(64), {}, q).cam, w, h), hung = await page.$$eval('.stage .lab', (all) => all.map((e) => { const b = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [b.left + b.width / 2 - s.left, b.bottom - s.top]; }));
-    const off = hung.map(([x, y], i) => { const [a, b] = lens.proj(...T.over(q, i)); return Math.round(Math.hypot(x - a, y - b)); });
+    // what stands there is the still, 1600 by 900, as large as it takes to cover the stage
+    const [w, h] = await page.locator('.stage').evaluate((e) => [e.clientWidth, e.clientHeight]), lens = camMat(S.state({ t: S.still, w: 1600, h: 900, scroll: 0, moving: false, project: () => null }, new Float32Array(64), {}, q).cam, 1600, 900), wide = Math.max(w / 1600, h / 900), hung = await page.$$eval('.stage .lab', (all) => all.map((e) => { const b = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [b.left + b.width / 2 - s.left, b.bottom - s.top]; }));
+    const off = hung.map(([x, y], i) => { const [a, b] = lens.proj(...T.over(q, i)); return Math.round(Math.hypot(x - w / 2 - (a - 800) * wide, y - h / 2 - (b - 450) * wide)); });
     const under = () => page.evaluate(() => { const c = document.querySelector('.dcard').getBoundingClientRect(); return [...document.querySelectorAll('.stage .lab')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < c.right && b.bottom > c.top; }).map((e) => e.textContent); }), alone = await under();
     await press(page, 'The two largest join');
     const joined = [(await card(page)).join(' ').includes('shows them side by side'), ...await under()];

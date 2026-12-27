@@ -52,7 +52,21 @@ const watch = (ours) => {
   Error.stackTraceLimit = 40;
   const mine = () => { const s = new Error().stack; return ours.filter((f) => s.includes(f)); }, asks = (what, by) => { if (by.length) window.__asked.push({ what, by }); return by.length > 0; };
   for (const k of ['drawArrays', 'drawElements']) { const was = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.__drawn++; window.__size ??= [this.canvas.width, this.canvas.height]; return was.apply(this, a); }; }
-  for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) { const was = window[k]; window[k] = function (...a) { asks(k, mine()); return was.apply(this, a); }; }
+  // and what still stands of it: a timer that has not run out or been cleared, a worker that has not been ended
+  const stands = (window.__stands = new Map());
+  for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) {
+    const was = window[k];
+    window[k] = function (f, ...a) {
+      const by = mine();
+      asks(k, by);
+      if (k === 'requestAnimationFrame' || !by.length) return was.call(this, f, ...a);
+      const id = was.call(this, k === 'setInterval' || typeof f !== 'function' ? f : (...x) => { stands.delete(id); f.apply(window, x); }, ...a);
+      stands.set(id, { what: k, by });
+      return id;
+    };
+  }
+  for (const k of ['clearTimeout', 'clearInterval']) { const was = window[k]; window[k] = function (id) { stands.delete(id); return was.call(this, id); }; }
+  if (window.Worker) window.Worker = class extends window.Worker { constructor(...a) { super(...a); const by = mine(); if (by.length) stands.set(this, { what: 'Worker', by }); } terminate() { stands.delete(this); super.terminate(); } };
   const T = EventTarget.prototype, [on, off] = [T.addEventListener, T.removeEventListener], ears = (window.__ears = new Map());
   T.addEventListener = function (type, f, ...a) { const by = /scroll|wheel|touchmove/.test(type) ? mine() : []; if (asks(`listener on ${type}`, by)) ears.set(f, by); return on.call(this, type, f, ...a); };
   T.removeEventListener = function (type, f, ...a) { ears.delete(f); return off.call(this, type, f, ...a); };
@@ -127,26 +141,34 @@ const stage = () => {
 const near = (a, b, by) => a.length === b.length && a.every((p, i) => (!p && !b[i]) || (p && b[i] && Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) <= by));
 const show = (ends) => ends.map((p) => (p ? p.map((v) => v.toFixed(1)).join(', ') : 'nowhere')).join(' · ');
 
-/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. `of`: only what these files ask for counts, where another page is open by now. */
+/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. `of`: only what these files ask for counts, where another page is open by now, and no timer and no worker of theirs may still be there. */
 const rests = async (p, of = null) => {
   await p.waitForFunction(() => { const [n, t] = [window.__drawn, performance.now()]; if (window.__was?.n !== n) window.__was = { n, t }; return t - window.__was.t > 300; }, null, { timeout: 20_000 }).catch(() => null);
-  const look = () => p.evaluate((of) => { const counts = (by) => !of || by.some((f) => of.includes(f)), all = window.__asked.filter((a) => counts(a.by)); return [window.__drawn, all.length, all.slice(-3).map((a) => `${a.what} by ${a.by.join(' ')}`), [...window.__ears.values()].filter(counts).length]; }, of);
+  const look = () => p.evaluate((of) => { const counts = (by) => !of || by.some((f) => of.includes(f)), all = window.__asked.filter((a) => counts(a.by)); return [window.__drawn, all.length, all.slice(-3).map((a) => `${a.what} by ${a.by.join(' ')}`), [...window.__ears.values()].filter(counts).length, of ? [...window.__stands.values()].filter((a) => counts(a.by)).map((a) => `${a.what} by ${a.by.join(' ')}`) : []]; }, of);
   const from = await look();
   await p.waitForTimeout(2000);
   const now = await look();
-  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3] };
+  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3] && !now[4].length, drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3], left: now[4] };
 };
 
-/** In the page, at its top: the words of the stage that lie under the row's words or under the notice, by more than the air of their line, and the buttons that end below the window. */
+/** In the page, without the notice: the cards of the stage that begin under the header's second row, even where its words leave them free. */
+const tucked = () => {
+  const notice = document.querySelector('.degraded-banner'), was = notice?.className, row = document.querySelector('.n-row').getBoundingClientRect();
+  if (notice) { notice.className = ''; notice.style.display = 'none'; }
+  const out = [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
+  if (notice) { notice.className = was; notice.style.display = ''; }
+  return out;
+};
+/** In the page, at its top: the words of the stage that lie under the row's words or under the notice, by more than the air of their line, and on a desk the buttons that end below the window. */
 const covered = () => {
-  const s = document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), notice = document.querySelector('.degraded-banner')?.getBoundingClientRect(), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  const s = document.querySelector('.v7 .run') ?? document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), notice = document.querySelector('.degraded-banner')?.getBoundingClientRect(), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
   for (let t; (t = walk.nextNode());) {
     const e = t.parentElement, line = document.createRange();
     if (!t.data.trim() || e.closest('.sr-only, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue;
     line.selectNodeContents(t);
     if ([...line.getClientRects()].some((q) => q.width > 1 && [...row, ...(notice ? [notice] : [])].some((r) => q.top + 3 < r.bottom && q.bottom - 3 > r.top && q.right > r.left && q.left < r.right))) out.push(t.data.trim().slice(0, 30));
   }
-  return [...out, ...[...s.querySelectorAll('.dock > *')].filter((e) => e.getBoundingClientRect().bottom > innerHeight && innerHeight >= 822).map((e) => `${e.textContent.slice(0, 30)} ends at ${Math.round(e.getBoundingClientRect().bottom)}`)];
+  return [...out, ...[...s.querySelectorAll('.dock > *')].filter((e) => innerWidth > 900 && e.getBoundingClientRect().bottom > innerHeight && innerHeight >= 822).map((e) => `${e.textContent.slice(0, 30)} ends at ${Math.round(e.getBoundingClientRect().bottom)}`)];
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -370,11 +392,10 @@ for (const f of asked) {
     R.ok(first.late > 1 && first.shift <= 0.005, `§4 ${name}: nothing moves its place while the page comes, though ${first.late} fonts come after the first text (${first.shift.toFixed(4)})`);
     const edges = await page.evaluate(() => ({ h1: document.querySelectorAll('h1#page-title').length, wide: Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('main.main').scrollWidth - document.querySelector('main.main').clientWidth), over: [...document.querySelectorAll('[data-v7-page] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.live, [data-wide]'); }).map((e) => `${e.tagName.toLowerCase()}.${e.className}`).slice(0, 4) }));
     R.ok(edges.h1 === 1 && edges.wide <= 1 && !edges.over.length, `§4 ${name}: one heading, and nothing reaches past the edge`, JSON.stringify(edges));
-    if (name === '1440 px') {
-      // no feed answers here, so the site's notice is up: it hangs under the row, and both lie over the top of the picture
-      const notice = await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false), under = await page.evaluate(covered);
-      R.ok(notice && !under.length, `§4 ${name}: no word of the picture lies under the header's row or under the notice that the feeds are silent, and its buttons stay in the window`, under.join(' | ') || 'the notice did not come');
-    }
+    // no feed answers here, so the site's notice is up: it hangs under the row, and both lie over the top of the picture
+    const notice = await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false), under = await page.evaluate(covered), cards = await page.evaluate(tucked);
+    R.ok(notice && !under.length, `§4 ${name}: no word of the picture lies under the header's row or under the notice that the feeds are silent${name === '1440 px' ? ', and its buttons stay in the window' : ''}`, under.join(' | ') || 'the notice did not come');
+    R.ok(!cards.length, `§4 ${name}: and without the notice no card of the picture begins under the header's second row`, cards.join(' | '));
     for (const l of await legible(page, name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic'])) {
       R.ok(l.title && !l.bad.length, `§4 ${name}, ${l.theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, l.bad.slice(0, 5).join(' | '));
     }
@@ -521,7 +542,7 @@ async function probe() {
     await go(page, FLAT);
     await page.waitForFunction(() => !document.querySelector('[data-stage]') && window.__held.Buffer === 0, null, { timeout: 20_000 }).catch(() => null);
     const without = await held(page), idle = await rests(page, own);
-    R.ok(/^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(without) && ['engine', 'balls', 'Stage'].every((k) => own.some((f) => f.includes(`/${k}-`))) && idle.ok, `on a page without a stage nothing of a scene is left, and none of the ${own.length} scripts of stage, engine and scene asks for anything (${without})`, JSON.stringify({ idle, own }));
+    R.ok(/^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(without) && ['engine', 'balls', 'Stage'].every((k) => own.some((f) => f.includes(`/${k}-`))) && idle.ok, `on a page without a stage nothing of a scene is left, and none of the ${own.length} scripts of stage, engine and scene asks for anything or has a timer or a worker there (${without})`, JSON.stringify({ idle, own }));
     await go(page, PHOTO);
     await live(page);
     canvas.push(await same());
