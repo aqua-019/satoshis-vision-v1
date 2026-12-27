@@ -156,6 +156,8 @@ export function feeds(failed = () => false) {
     if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
     const cg = p === '/api/coingecko' ? coingecko(q) : null;
     if (cg) return json(cg);
+    // the newest Monero, on /about/sources
+    if (p === '/api/feeds' && q.get('src') === 'codebase') return json({ source: 'codebase', status: 'live', polledAt: iso(NOW - HOUR), releases: { mainnet: [{ tag: 'v0.18.4.1' }] } });
     if (!FEEDS.test(p + u.search)) UNANSWERED.add(p + u.search);
     return mempool(route);
   };
