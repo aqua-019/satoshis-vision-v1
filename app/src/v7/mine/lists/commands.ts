@@ -10,10 +10,10 @@
 import type { Command } from "../../node/lists/commands.ts";
 
 const P2POOL = "https://github.com/SChernykh/p2pool", XMRIG = "https://github.com/xmrig/xmrig";
-const WINDOWS = `${P2POOL}#mining-on-windows`, LINUX = `${P2POOL}#mining-on-gnulinux`, MACOS = `${P2POOL}#macos`;
+const WINDOWS = `${P2POOL}#mining-on-windows`, LINUX = `${P2POOL}#mining-on-gnulinux`;
 const NODE = "--zmq-pub tcp://127.0.0.1:18083 --out-peers 32 --in-peers 64 --add-priority-node=p2pmd.xmrvsbeast.com:18080 --add-priority-node=nodes.hashvault.pro:18080 --enforce-dns-checkpointing --enable-dns-blocklist --no-igd";
 const POOL = "--host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini --no-upnp";
-/** Homebrew and Termux check for themselves what they fetch. */
+/** Termux checks for itself what it fetches. */
 const ITSELF = "itself";
 
 export const COMMANDS = {
@@ -28,12 +28,6 @@ export const COMMANDS = {
   pool: { run: `./p2pool ${POOL}`, from: LINUX, own: "YOUR_WALLET_ADDRESS" },
   miner: { run: "./xmrig -o 127.0.0.1:3333", from: LINUX },
   log: { run: "grep -E 'WARNING|ERROR' p2pool.log", from: LINUX },
-
-  // macOS. P2Pool signs none of its source, so what there is to compare is the commit.
-  macNeeds: { run: "brew update && brew install git cmake libuv zmq libpgm curl", from: MACOS, check: ITSELF },
-  macGet: { run: "git clone --recursive https://github.com/SChernykh/p2pool", from: MACOS, check: "macCheck" },
-  macCheck: { run: "git -C p2pool log -1 --format=%H", from: `${P2POOL}/commits/master` },
-  macBuild: { run: "cd p2pool && mkdir build && cd build && cmake .. && make -j$(sysctl -n hw.logicalcpu)", from: MACOS },
 
   // Android. XMRig signs each commit of a release, and its key lies beside the source.
   phoneNeeds: { run: "pkg install git build-essential cmake libuv libzmq libcurl openssl", from: `${P2POOL}#android-termux`, check: ITSELF },

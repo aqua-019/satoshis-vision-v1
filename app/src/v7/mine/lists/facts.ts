@@ -22,7 +22,7 @@ export const FACTS = {
   tips: { says: "a new wallet, and a user account with few rights", day: READ, link: "https://github.com/SChernykh/p2pool#general-considerations", of: "Its authors’ advice" },
   firstSync: { says: "no more than ten minutes", day: READ, ...STEPS },
   upload: { says: "10 Mbit", day: READ, ...STEPS },
-  unsigned: { says: "P2Pool doesn’t sign its source", day: READ, link: "https://github.com/SChernykh/p2pool/commits/master", of: "P2Pool’s list of commits" },
+  mac: { says: "macos-aarch64 for an Apple chip, macos-x64 for an Intel one", day: "2026-12-27", link: "https://github.com/SChernykh/p2pool/releases/latest", of: "P2Pool" },
   termux: { says: "from F-Droid or its own GitHub page, not from Google Play", day: READ, link: "https://github.com/termux/termux-app#installation", of: "Termux’s own notes" },
   key: { says: "9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409", day: READ, link: "https://github.com/xmrig/xmrig/blob/master/doc/gpg_keys/xmrig.asc", of: "XMRig’s key" },
   superbrain: { says: "P2Pool and XMRig in one app", day: READ, link: "/operate/superstress", of: "Superbrain" },

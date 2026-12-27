@@ -10,11 +10,9 @@
 // belong to verify-stage, colours to verify-contrast, and the width of a phone to verify-mobile.
 //
 // NO COLD-BOOT BYPASS HERE, and none is to be added: this gate never goes to `/`, holds no array with '/' in
-// it, names no R.HOME and does not iterate the canonical ROUTES (it asks that list whether a link is in it).
-// verify-coldboot-live §0 reads this file for that.
+// it, names no R.HOME and does not iterate the canonical ROUTES. verify-coldboot-live §0 reads this file for that.
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
-import { ROUTES } from './scripts/routes.mjs';
 import { COMMANDS } from './src/v7/mine/lists/commands.ts';
 import { FACTS } from './src/v7/mine/lists/facts.ts';
 import { CPUS, dollars, equals, speed, wait } from './src/v7/mine/rig.ts';
@@ -37,10 +35,6 @@ const RUN = {
   pool: './p2pool --host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini --no-upnp',
   miner: './xmrig -o 127.0.0.1:3333',
   log: "grep -E 'WARNING|ERROR' p2pool.log",
-  macNeeds: 'brew update && brew install git cmake libuv zmq libpgm curl',
-  macGet: 'git clone --recursive https://github.com/SChernykh/p2pool',
-  macCheck: 'git -C p2pool log -1 --format=%H',
-  macBuild: 'cd p2pool && mkdir build && cd build && cmake .. && make -j$(sysctl -n hw.logicalcpu)',
   phoneNeeds: 'pkg install git build-essential cmake libuv libzmq libcurl openssl',
   phoneGet: 'git clone https://github.com/xmrig/xmrig && mkdir xmrig/build && cd xmrig/build',
   phoneCheck: 'pkg install gnupg && gpg --import ../doc/gpg_keys/xmrig.asc && git verify-commit HEAD',
@@ -51,7 +45,7 @@ const RUN = {
 const TERMS = {
   windows: ['Command prompt', '1 · Your node', 'winNode', '2 · P2Pool, once the node is synced', 'winPool', '3 · The miner', 'winMiner'],
   linux: ['Terminal', '1 · Large pages for all three', 'pages', '2 · Your node', 'node', '3 · P2Pool, once the node is synced', 'pool', '4 · The miner', 'miner', '5 · A quiet answer here is a good one', 'log'],
-  macos: ['Terminal', '1 · What the build needs', 'macNeeds', '2 · Get P2Pool', 'macGet', '3 · See which commit you have', 'macCheck', '4 · Build it', 'macBuild', '5 · Your node', 'node', '6 · P2Pool, once the node is synced', 'pool', '7 · The miner', 'miner'],
+  macos: ['Terminal', '1 · Your node', 'node', '2 · P2Pool, once the node is synced', 'pool', '3 · The miner', 'miner'],
   android: ['Termux', '1 · What the build needs', 'phoneNeeds', '2 · Get the miner', 'phoneGet', '3 · Check who signed it', 'phoneCheck', '4 · Build it', 'phoneBuild', '5 · Point it at a P2Pool you run at home', 'phoneMiner'],
 };
 const KEY = '9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409';
@@ -75,7 +69,7 @@ const RULES = {
   'none fetches a program without the one that checks it': ({ run, check }) => {
     const got = /https?:\/\/\S+|\b(brew|pkg|apt|pip) install\b/.exec(run)?.[0];
     if (!got || /^pkg install gnupg /.test(run)) return ''; // what the check itself is made with, by Termux, which checks it
-    if (check === 'itself') return /^(brew update && brew install|pkg install) [\w -]+$/.test(run) ? '' : `fetches ${got} and says that it checks itself`;
+    if (check === 'itself') return /^pkg install [\w -]+$/.test(run) ? '' : `fetches ${got} and says that it checks itself`;
     return COMMANDS[check] ? '' : `fetches ${got}`;
   },
   'and each word that is the reader’s own is marked as one': ({ run, own }) => {
@@ -104,7 +98,7 @@ const KNOWN = {
   tips: [READ, P2POOL + '#general-considerations', 'Its authors’ advice', 'a new wallet, and a user account with few rights'],
   firstSync: [READ, ...STEPS, 'no more than ten minutes'],
   upload: [READ, ...STEPS, '10 Mbit'],
-  unsigned: [READ, P2POOL + '/commits/master', 'P2Pool’s list of commits', 'P2Pool doesn’t sign its source'],
+  mac: ['2026-12-27', P2POOL + '/releases/latest', 'P2Pool', 'macos-aarch64 for an Apple chip, macos-x64 for an Intel one'],
   termux: [READ, 'https://github.com/termux/termux-app#installation', 'Termux’s own notes', 'from F-Droid or its own GitHub page, not from Google Play'],
   key: [READ, XMRIG + '/blob/master/doc/gpg_keys/xmrig.asc', 'XMRig’s key', KEY],
   superbrain: [READ, '/operate/superstress', 'Superbrain', 'P2Pool and XMRig in one app'],
@@ -120,7 +114,7 @@ const LINKS = [
   ['P2Pool’s own steps', P2POOL + '#mining-on-windows'], ['Open research', 'https://github.com/monero-project/research-lab/issues'],
 ].map(([name, to]) => `${name} → ${to}`);
 /** And every link inside the site, in the order of the page. */
-const INSIDE = ['The Mempool page → /live/mempool', 'Will it fit on your drive? → /operate/node', 'Node → /operate/node', 'Superbrain → /operate/superstress'];
+const INSIDE = ['The Mempool page → /live/mempool', 'Legality → /monero/legality', 'Will it fit on your drive? → /operate/node', 'Node → /operate/node', 'Superbrain → /operate/superstress'];
 const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link, f.of, f.says]]));
 R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the words, the day and the source this gate knows`, differ(facts, KNOWN));
 
@@ -263,6 +257,7 @@ P2Pool’s chain is open to read, and it pays miners directly. So make a new wal
 Two more tips from its authors: mine from a separate user account with few rights, and use Tor or I2P if you need to.
 Its authors’ advice ↗
 Start on what you have
+Is mining allowed where you are? Legality has an answer for each country on its list.
 Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put the address of a wallet made just for mining, the kind that starts with 4, in place of YOUR_WALLET_ADDRESS.
 Your node comes first. It fetches the whole chain${chain}, and that can take several days ↗. Will it fit on your drive? If not, add --prune-blockchain to the line that starts your node. P2Pool works with a pruned one too.
 {p2pool}
@@ -272,13 +267,14 @@ ready-made programs
 Linux
 ready-made or from source
 macOS
-P2Pool is a short build
+ready-made, Apple or Intel
 Android
 Termux and a compiler
 Windows
-Get the newest P2Pool and XMRig, unpack both into one folder, and put Monero’s programs into a folder named Monero inside it. Run XMRig once as administrator, so that it gets large memory pages.
+Get the newest P2Pool and XMRig, unpack both into one folder, and put Monero’s programs into a folder named Monero inside it.
 Before you unpack a file, compare its SHA-256 with the one on the page you got it from. In PowerShell, Get-FileHash shows yours.
 Windows may still block files from the internet. Open each program once, choose More info, then Run anyway, and close it again. If its firewall asks, choose Allow.
+Then run XMRig once as administrator, so that it gets large memory pages.
 Open a command prompt for each step in the folder with P2Pool in it. Typing cmd into its address bar does that.
 XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
 The address in the P2Pool line is the one that gets paid.
@@ -293,16 +289,15 @@ The address in the P2Pool line is the one that gets paid.
 Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
 Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s own steps ↗
 macOS
-Monero and XMRig come ready-made. P2Pool is built from source here, in a few commands. Start each one in its own folder.
-If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.
-P2Pool doesn’t sign its source. What you can compare is the commit: step 3 has to print the newest one on its own list.
+Get Monero, P2Pool and XMRig, and start each one in its own folder. All three come ready-made.
+P2Pool has two files for Macs. Take the one with macos-aarch64 in its name for an Apple chip, and the one with macos-x64 for an Intel one.
 Before you unpack a file, compare its SHA-256 with the one on the page you got it from. shasum -a 256 shows yours.
 macOS may still block a program from the internet. If its SHA-256 was right, go to System Settings, Privacy & Security, and choose Open Anyway.
 A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.
 XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
 The address in the P2Pool line is the one that gets paid.
 Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
-Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s list of commits ↗
+Monero ↗ · P2Pool ↗ · XMRig ↗
 Android
 To take part, not to earn. The phone must be 64-bit. Install Termux from F-Droid or its own GitHub page, not from Google Play, and don’t mix the two.
 Full load means heat, and heat ages a battery. Mine on a charger, somewhere cool, for short stretches.
@@ -366,7 +361,8 @@ for (const width of [390, 1440]) {
   R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(Object.keys(KNOWN).filter((id) => !seen.facts.some(([had]) => had === id))));
   R.ok(seen.warned, 'the warning that an address is public stands before the first line that asks for one');
   R.ok(!seen.fields, 'and the page has no field to put one in', `${seen.fields} are there`);
-  R.ok(same(seen.inside, INSIDE) && INSIDE.every((l) => ROUTES.includes(l.split(' → ')[1])), 'the page leads on to Node, and each link inside the site to the page it names', seen.inside.join('\n     '));
+  const there = await Promise.all(seen.inside.map(async (l) => (await fetch(BASE + l.split(' → ')[1])).status));
+  R.ok(same(seen.inside, INSIDE) && there.every((s) => s === 200), 'each link inside the site has its name and its place, and the page behind it is there', seen.inside.map((l, k) => `${l}: ${there[k]}`).join('\n     '));
   R.ok(seen.small >= 12, 'no text is under 12 px', `${seen.small} px`);
   const figures = await live(page), words = await text(page);
   R.ok(!differ(figures, SILENT) && !BROKEN.test(words), 'no figure stands there but those of the build’s own copy', differ(figures, SILENT));
@@ -382,6 +378,7 @@ for (const comes of [true, false]) {
   if (comes) {
     // figures have come and a button is pressed while they still wait: either could make React throw their text away
     await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
+    await settled(page, { network: WANT[0][1].network });
     await page.click('.dock >> text=Light mode');
     await page.waitForSelector('.dock [aria-pressed=true] >> text=Light mode');
     const waiting = [await page.locator(`${ROOT} .ln code`).count(), await open4()];
@@ -479,6 +476,8 @@ for (const [what, k, many, most] of [[A, 0, [3999, 13329], 13329], [B, 1, [7843,
   let free;
   const held = new Promise((done) => (free = done));
   const page = await open(A, { before: (p) => p.route('**/api/xmr/network', async (r) => { await held; await r.fallback(); }) }), said = () => page.$eval('.dr [role=status]', (e) => e.textContent);
+  // a button of the static file answers only once its part of the page is awake, and there the version is another
+  await settled(page, { p2pool: WANT[0][1].p2pool });
   await page.click('text=Intel i9-9900K');
   const early = await page.waitForSelector('.dr [role=status]:not(:empty)', { state: 'attached' }).then(said);
   free();
