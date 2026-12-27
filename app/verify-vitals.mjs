@@ -797,13 +797,13 @@ const BOOT_FPS = 30;
 async function measureBoot(width, height, deviceScaleFactor) {
   const ctx = await newBareContext({ viewport: { width, height }, deviceScaleFactor });
   await ctx.addInitScript(PROBE);
-  // the time of each frame that the storm has drawn, and with how many grains
+  // the time of each frame that the storm has drawn, and with how many grains and how sharp
   await ctx.addInitScript(() => {
     const at = (window.__FRAMES__ = []);
     let n = -1;
     const look = () => {
       const s = window.__XMR_STAGE__;
-      if (s?.phase === 'boot' && s.frames !== n) { n = s.frames; at.push(performance.now()); at.grains = s.grains || at.grains; }
+      if (s?.phase === 'boot' && s.frames !== n) { n = s.frames; at.push(performance.now()); [at.grains, at.sharp] = [s.grains || at.grains, s.sharp]; }
       requestAnimationFrame(look);
     };
     look();
@@ -816,7 +816,7 @@ async function measureBoot(width, height, deviceScaleFactor) {
   const ended = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'rest', null, { timeout: 60_000 }).then(() => true).catch(() => false);
   // what the landing brings into sight counts too, so it is drawn a few times more
   if (ended) await page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, (await page.evaluate(() => window.__XMR_STAGE__.frames)) + 10, { timeout: 20_000 }).catch(() => {});
-  const got = await page.evaluate(() => ({ ...window.__V__, now: performance.now(), at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__XMR_STAGE__?.sharp }));
+  const got = await page.evaluate(() => ({ ...window.__V__, now: performance.now(), at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__FRAMES__.sharp }));
   const cpuMs = await page.evaluate(CPU_PROBE);
   await ctx.close();
   if (!ended || !got.made || got.at.length < 2) return null;

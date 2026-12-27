@@ -74,6 +74,12 @@ const seen = (page) => page.evaluate(() => ({ ...window.__seen, canvases: window
 const engine = '**/assets/engine-*.js';
 /** So many more frames of the page: what does not come in them does not come. A slow machine gets as many looks as a fast one. */
 const frames = (page, n = 30) => page.evaluate((n) => new Promise((done) => { const next = () => (n-- > 0 ? requestAnimationFrame(next) : done()); next(); }), n);
+/** Whether the stage comes to rest: nothing of it is being made, and for so many frames of the page it draws no picture. */
+const standsStill = (page, n = 30) => page.waitForFunction((n) => {
+  const s = window.__XMR_STAGE__, was = (window.__still ??= { frames: -1, for: 0 });
+  if (s?.phase !== 'rest' || s.frames !== was.frames) window.__still = { frames: s?.frames, for: 0 };
+  return window.__still.for++ >= n;
+}, n, { timeout: 15_000 }).then(() => true, () => false);
 /** Everything that the page asks for by itself is there. */
 const loaded = (page) => page.waitForLoadState('networkidle');
 
@@ -256,9 +262,8 @@ const rest = part('rest', '4 · without motion, with saved data, without WebGL 2
     if (grains === 'none') ok(asked.length === 0 && s.stage === null, `${name}: nothing of the boot is even loaded, so no grain is made`, asked.join());
     else {
       ok(s.stage?.made === null && s.stage.grains === 0, `${name}: no grain is made`, JSON.stringify(s.stage));
-      const drawn = s.stage.frames;
-      await frames(page);
-      ok(drawn > 0 && (await seen(page)).stage.frames === drawn, `${name}: the orb is drawn (${drawn} times) and then stands still`);
+      const still = await standsStill(page), drawn = (await seen(page)).stage.frames;
+      ok(still && drawn > 0, `${name}: the orb is drawn (${drawn} times) and then stands still`);
     }
     await page.evaluate(() => document.querySelector('#doors').scrollIntoView());
     await page.waitForFunction(() => { const c = document.querySelector('[data-hm-door="tree"] canvas, #door-tree canvas'); if (!c?.width) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] + d[i + 1] + d[i + 2] > 120) lit++; return lit > 300; }, null, { timeout: 12_000 }).then(() => true, () => false).then((drawn) => ok(drawn, `${name}: the doors have their pictures`));
@@ -335,8 +340,44 @@ const held = part('held', '7 · the page holds still while the storm is made', a
   await page.close();
 });
 
+const thin = part('thin', '8 · where its pictures come too slowly', async (ok) => {
+  /* How fast a machine really is decides nothing here: in this page each picture comes so many milliseconds after the one before it. The
+     storm is held at one moment, and goes on being thinned out there. */
+  const clock = (each) => {
+    window.__XMR_STAGE_HOLD__ = { T: 0.6, seconds: 4.5 };
+    const ask = window.requestAnimationFrame.bind(window);
+    let [was, at] = [0, performance.now()];
+    window.requestAnimationFrame = (go) => ask((now) => { if (now !== was) [was, at] = [now, at + each]; go(at); });
+  };
+  const storm = async (each) => {
+    const page = await open(browser, world(), { boot: true, init: { fn: clock, arg: each }, clock: false }); // Playwright's own clock would bring its own pictures
+    await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.frames > 0, null, { timeout: 20_000 });
+    return page;
+  };
+  const drawn = (page) => page.evaluate(() => { const { grains, sharp, frames } = window.__XMR_STAGE__; return { grains, sharp: +sharp.toFixed(3), frames }; });
+  const later = (page, from, n) => page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, from.frames + n, { timeout: 30_000 });
+  {
+    const page = await storm(40);
+    const there = await page.waitForFunction(() => window.__XMR_STAGE__.grains <= 12_000 && window.__XMR_STAGE__.sharp < 0.221, null, { timeout: 30_000 }).then(() => true, () => false);
+    const at = await drawn(page);
+    ok(there && at.grains === 12_000, 'pictures 40 ms apart thin it out to 12,000 grains, 0.22 as sharp', JSON.stringify(at));
+    await later(page, at, 30);
+    const then = await drawn(page);
+    ok(then.grains === at.grains && then.sharp === at.sharp, 'and no further', JSON.stringify(then));
+    await page.close();
+  }
+  {
+    const page = await storm(16);
+    const at = await drawn(page);
+    await later(page, at, 60);
+    const then = await drawn(page);
+    ok(at.grains >= 12_000 && then.grains >= at.grains && then.sharp === at.sharp, 'pictures 16 ms apart never do', `${JSON.stringify(at)} → ${JSON.stringify(then)}`);
+    await page.close();
+  }
+});
+
 // The boot lasts seven and a half seconds whatever else goes on, and the others can be looked at meanwhile. The ways out are timed, so they are alone.
-await inParts(R, [quiet, session, rest, late, leave, held]);
+await inParts(R, [quiet, session, rest, late, leave, held, thin]);
 await inParts(R, [ways]);
 await browser.close();
 process.exit(R.finish());
