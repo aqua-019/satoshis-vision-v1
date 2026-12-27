@@ -214,17 +214,21 @@ const parts = [
     await page.evaluate((id) => { document.body.dataset.test = id; }, ID);
     got.push(await kept(ID));
     await page.evaluate(() => { delete document.body.dataset.test; });
+    /** The caches and databases there are. A new one could hold anything, so none may come. */
+    const stores = () => page.evaluate(async () => [await caches.keys(), (await indexedDB.databases()).map((d) => d.name)]);
     for (const take of [() => page.keyboard.press('Enter'), () => map(page).getByRole('button', { name: /^Payment or block/ }).click()]) {
       await page.goto(BASE + '/learn?k=v', { waitUntil: 'domcontentloaded' });
       await alive(page);
       await opened(page);
+      const before = JSON.stringify(await stores());
       const { more } = await asked(page, ` ${ID} `), tag = await map(page).locator('[role="status"] > :first-child').evaluate((e) => e.localName), typed = await kept(ID);
-      await take();
+      // until the lookup was answered: what is written down late counts as well
+      await Promise.all([page.waitForResponse((r) => r.url().toLowerCase().endsWith(`/${ID.toLowerCase()}`), { timeout: 20000 }).then((r) => r.finished()), take()]);
       await page.waitForFunction(() => location.pathname === '/live/mempool' && document.querySelector('[data-mm-heading]'), null, { timeout: 15000 }).catch(() => {});
-      got.push([more, tag, typed, await at(page), await page.evaluate(() => navigation.entries().slice(-2).map((e) => new URL(e.url).pathname + new URL(e.url).search)), await kept(ID)]);
+      got.push([more, tag, typed, await at(page), await page.evaluate(() => navigation.entries().slice(-2).map((e) => new URL(e.url).pathname + new URL(e.url).search)), await kept(ID), JSON.stringify(await stores()) === before]);
     }
-    const TAKEN = [[[`Payment or block ${ID.slice(0, 8)}… opens in the Mempool, and stays out of the address`]], 'button', [], '/live/mempool', ['/learn?k=v', '/live/mempool'], []];
-    same(got, [['body[data-test]'], TAKEN, TAKEN], 'an id of 64 characters opens in the Mempool, with Enter and with a press. It is in no address, no history entry, no store and no attribute, neither while it stands in the field nor afterwards');
+    const TAKEN = [[[`Payment or block ${ID.slice(0, 8)}… opens in the Mempool, and stays out of the address`]], 'button', [], '/live/mempool', ['/learn?k=v', '/live/mempool'], [], true];
+    same(got, [['body[data-test]'], TAKEN, TAKEN], 'an id of 64 characters opens in the Mempool, with Enter and with a press. It is in no address, no history entry, no store and no attribute, neither while it stands in the field nor afterwards, and no cache or database has come');
   }),
   part('§5 · the colours', DESK, null, async (page, { ctx, same, ok }) => {
     const theme = (page) => page.evaluate(() => document.documentElement.dataset.theme), KEY = 'xmri.theme';
@@ -262,8 +266,9 @@ const parts = [
     await page.route('**/assets/*.js', (r) => r.abort());
     await page.reload({ waitUntil: 'domcontentloaded' });
     same(await theme(page), 'phosphor', 'what was chosen stands after a reload before the site\'s script has run');
-    const files = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)), from = (rx) => files.filter((f) => rx.test(readFileSync(`src/${f}`, 'utf8'))).sort();
-    same([from(/\bsetTheme\(/), from(/["'`]xmri\.theme/)], [['nav/AllPages.tsx'], ['design/VisualContext.tsx']], 'and nothing else offers a colour: only the map sets one, and only one file stores it');
+    // by the word and not by the call, because a file can give the setter another name or hand it on
+    const files = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(`src/${f}`, 'utf8').replace(/\/\*[^]*?\*\/|(?<!:)\/\/.*/g, '')]), from = (rx) => files.filter(([, code]) => rx.test(code)).map(([f]) => f).sort(), HOME = 'design/VisualContext.tsx';
+    same([from(/\bsetTheme\b/), from(/setAttribute\(\s*["'`]data-theme|dataset\.theme\s*=[^=]/), from(/["'`]xmri\.theme/)], [[HOME, 'nav/AllPages.tsx'], [HOME], [HOME]], 'and nothing else offers a colour: beside the file that sets and stores it only the map knows the setter');
   }),
   part('§6 · on a phone', HAND, '/monero/attacks', async (page, { same, ok }) => {
     await opened(page);
@@ -280,6 +285,17 @@ const parts = [
     const all = Object.values(got);
     same([[...new Set(all.flatMap((x) => x.small))], all.filter((x) => x.over > 0).length], [[], 0], 'at 390 and 320 px every target has 44 px, and nothing runs off the side, whatever is typed');
     same([got['390 '].on.length, got['390 '].words.length, got['390 node'].on, got['390 node'].words, got['390 zzz'].on, got['390 zzz'].words], [PAGES.length, IA.length, ['Network', 'Cuprate', 'Node'], ['Live', 'Updates', 'Take part'], [], []], 'with nothing typed all pages are there, and then only what was found, under its words');
+    await page.setViewportSize(HAND.viewport);
+    const low = [];
+    for (const typed of ['node', 'simulator', 'view key', ...'abcdefghijklmnopqrstuvwxyz']) {
+      await field(page).fill(typed);
+      const [first, end] = await map(page).evaluate((e) => {
+        const [[box, a] = []] = [...e.querySelectorAll('.ap-words a')].filter((x) => x.checkVisibility()).map((x) => [x.getBoundingClientRect(), x]).sort(([x], [y]) => x.top - y.top);
+        return a ? [a.matches('.is-top'), box.bottom] : [!e.querySelector('.is-top'), 0];
+      });
+      if (!first || end > HAND.viewport.height / 2) low.push(`${typed} ${Math.round(end)}`);
+    }
+    same(low, [], 'for "node", "simulator", "view key" and each letter the page that Enter opens stands first, and in the upper half of the window, which the keyboard leaves free');
     await page.keyboard.press('Escape');
     await gone(page);
     await opened(page);
@@ -291,6 +307,22 @@ const parts = [
     await touch('touchEnd');
     await page.waitForFunction(() => document.querySelector('[role="dialog"]').parentElement.scrollTop > 0, null, { timeout: 3000 }).catch(() => {});
     same([first, await now()], [['Where to?', false], [null, true]], 'here too the field has the focus, and the map begins at its top. Pulled at, the map moves and the field lets the focus go, and with it the keyboard that covers the pages');
+  }),
+  part('§6 · the first press on a phone, with its script still on its way', HAND, '/about/terms', async (page, { same }) => {
+    let come;
+    const held = new Promise((done) => { come = done; });
+    await page.route('**/assets/AllPages-*.js', async (r) => { await held; await r.continue(); });
+    // at the window the press comes last, after React
+    await page.evaluate(() => window.addEventListener('click', () => { window.within = [document.activeElement.tagName, document.activeElement.ariaLabel]; }, { once: true }));
+    await button(page).tap();
+    const within = await page.evaluate(() => window.within);
+    come();
+    await map(page).waitFor();
+    await still(page);
+    const there = [await whole(page), await page.locator('.n-hold').count()];
+    await map(page).getByRole('button', { name: 'Close' }).tap();
+    await gone(page);
+    same([within, there, await page.evaluate(() => document.activeElement.matches('button.n-all'))], [['INPUT', 'Where to?'], [['grid', 'Where to?'], 0], true], 'before the press is over a field has the focus, because Safari brings the keyboard for nothing that comes later. The field of the map takes it over, nothing else is left of the first one, and at the end the button has the focus');
   }),
   ...['classic', 'indigo', 'phosphor'].map((theme) => part(`§6 · it can be read, ${theme}`, DESK, null, async (page, { ok }) => {
     await page.addInitScript((t) => localStorage.setItem('xmri.theme', t), theme);
@@ -361,19 +393,35 @@ const parts = [
     await still(page);
     same([got, await whole(page)], [[[1, 0, true], [1, 0, true]], ['grid', 'Where to?']], 'each press loads the page anew once, and it stays. As soon as the script can be had the next press opens the map');
   }),
-  part('§7 · without a connection', DESK, '/monero/attacks', async (page, { log, same }) => {
+  // The reader goes on before the map is there. What is held back comes after that.
+  ...[['its script is on its way', '**/assets/AllPages-*.js'], ['its script cannot be had and the site is asked whether it answers', `${BASE}/`], ['its script cannot be had and the page is being loaded anew', `${BASE}/monero/attacks`]].flatMap(([when, what], n) => [['another word', HAND], ['Escape', DESK]].map(([how, on]) => part(`§7 · ${how} while ${when}`, on, '/monero/attacks', async (page, { same }) => {
+    let come;
+    const held = new Promise((done) => { come = done; });
+    if (n) await page.route('**/assets/AllPages-*.js', (r) => r.abort());
+    await page.route(what, async (r) => { await held; await r.continue().catch(() => {}); });
+    // asked for now, because Playwright's questions wait for a page that is on its way
+    const word = await page.locator('.n-bar a, .n-words a').filter({ hasText: 'Explore', visible: true }).boundingBox();
+    await page.evaluate(() => { window.first = true; });
+    await Promise.all([page.waitForRequest(what), button(page).click()]);
+    if (how === 'Escape') await page.keyboard.press('Escape');
+    else { await page.touchscreen.tap(word.x + word.width / 2, word.y + word.height / 2); await page.waitForURL('**/learn'); }
+    come();
+    await page.waitForTimeout(700); // that nothing comes is no state one could wait for
+    same(await page.evaluate(() => [window.first, location.pathname, document.querySelectorAll('[role="dialog"], .n-hold').length, sessionStorage.length]), [true, how === 'Escape' ? '/monero/attacks' : '/learn', 0, 0], `the reader ${how === 'Escape' ? 'stays on this page' : 'goes to the other page and stays there'}, and no map comes unasked`);
+  }))),
+  ...Object.entries({ DESK, HAND }).map(([name, on]) => part(`§7 · without a connection, ${name === 'HAND' ? 'on a phone' : 'at 1440 px'}`, on, '/monero/attacks', async (page, { log, same }) => {
     await page.context().setOffline(true);
     const failed = page.waitForEvent('requestfailed', { predicate: (r) => r.method() === 'HEAD', timeout: 5000 }).catch(() => {});
     await button(page).click();
     await failed;
     await page.waitForTimeout(300); // that nothing comes is no state one could wait for
-    const without = [await map(page).count(), log.filter((p) => p === '/monero/attacks').length];
+    const without = [await map(page).count(), log.filter((p) => p === '/monero/attacks').length, await page.evaluate(() => [document.activeElement.className, document.querySelectorAll('.n-hold').length])];
     await page.context().setOffline(false);
     await button(page).click();
     await map(page).waitFor({ timeout: 15000 });
     await still(page);
-    same([without, await whole(page)], [[0, 1], ['grid', 'Where to?']], 'the page stays and nothing opens. Once there is one again the next press opens the map, whole');
-  }),
+    same([without, await whole(page)], [[0, 1, ['n-btn n-all', 0]], ['grid', 'Where to?']], 'the page stays, nothing opens, and the button has the focus. Once there is one again the next press opens the map, whole');
+  })),
   part('§7 · with reduced motion', { ...DESK, reducedMotion: 'reduce' }, '/monero/attacks', async (page, { same }) => {
     await opened(page);
     await field(page).fill('node');

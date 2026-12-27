@@ -146,6 +146,21 @@ ok(/getmonero\.org/i.test(moneroHref), `no-JS: getmonero.org link is a real anch
     `no-JS: each of the ${docs.length} static files ends with all ${PAGES.length} pages by word, and those are plain links${wrong.length ? ` (not ${wrong.slice(0, 4).join(', ')})` : ''}`);
   for (const [width, height] of [[390, 844], [1440, 900]]) {
     const small = await b.newContext({ viewport: { width, height }, javaScriptEnabled: false }), page = await small.newPage();
+    // pressed in every file, because a page has its own stylesheet and its own box that scrolls
+    const next = docs.map((f) => (f === '404.html' ? '/nowhere' : `/${f.replace(/\/?index\.html$/, '')}`)).values(), not = [];
+    await Promise.all([0, 1, 2].map(async () => {
+      const tab = await small.newPage();
+      for (const at of next) {
+        await tab.goto(base + at, { waitUntil: 'load' });
+        await tab.click('.n-head a[href="#pages"]:visible');
+        const [n, first] = await tab.evaluate(() => {
+          const all = [...document.querySelectorAll('#pages a')].filter((a) => a.checkVisibility()), r = all[0]?.getBoundingClientRect();
+          return [all.length, r && r.top >= document.querySelector('.n-head').getBoundingClientRect().bottom && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === all[0]];
+        });
+        if (n !== PAGES.length || !first) not.push(`${at}: ${n} shown${n && !first ? ', and the first is not in the window' : ''}`);
+      }
+    }));
+    ok(not.length === 0, `no-JS at ${width} px: in each of the ${docs.length} files "All pages" leads to all ${PAGES.length}, on show and with the first in the window${not.length ? ` (not ${not.join('; ')})` : ''}`);
     await page.goto(base + '/about/terms', { waitUntil: 'load' });
     await page.click('.n-head a[href="#pages"]:visible');
     const top = await page.locator('.n-head').boundingBox(), seen = await page.locator('#pages a').first().boundingBox();

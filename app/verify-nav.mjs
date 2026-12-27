@@ -1007,20 +1007,34 @@ const MARKED = [
   ...PAGES.map((x) => [x.p, `${wordOf(x) === ABOUT ? '-' : wordOf(x).label} › ${x.l}`]),
   [Routes.LEARN_SIM, 'Explore › Simulators'], [`${Routes.LEARN_SIM}?p=fcmp`, 'Explore › Simulators'], [TX_PATH, 'Live › Mempool'], ['/', '- › -'], ['/nowhere', '- › -'],
 ];
-for (const [width, height] of [[1440, 900], [390, 844]]) for (const script of [false, true]) part(`§17 · the word and the page are marked, ${width}, ${script ? 'once the script runs' : 'in the static page'}`, async ({ tab, ok }) => {
+/** In every frame from the first on: how high the header is, and where the page begins. */
+const watch = () => {
+  window.__held = [];
+  (function look() {
+    const [head, main] = ['.n-head', 'main.main'].map((s) => document.querySelector(s)?.getBoundingClientRect()), is = head && main && [head.height, main.top + scrollY].map(Math.round).join(' / ');
+    if (is && is !== window.__held.at(-1)) window.__held.push(is);
+    requestAnimationFrame(look);
+  })();
+};
+for (const [width, height, some] of [[1440, 900], [390, 844], [820, 1180, ['/', '/nowhere', '/live/mempool', '/future', '/monero/attacks']]]) for (const script of some ? [true] : [false, true]) part(`§17 · the word and the page are marked, ${width}, ${script ? 'once the script runs' : 'in the static page'}`, async ({ tab, ok }) => {
   // the static page of the protocols does not know which one is asked for
-  const all = script ? MARKED : MARKED.filter(([p]) => !p.includes('?')), bad = [], next = all.entries();
+  const all = MARKED.filter(([p]) => (some ? some.includes(p) : script || !p.includes('?'))), bad = [], moved = [], next = all.entries();
   await Promise.all([0, 1].map(async () => {
     const page = await tab(null, { viewport: { width, height }, javaScriptEnabled: script });
+    if (script) await page.addInitScript(watch);
     for (const [, [path, want]] of next) {
       await page.goto(BASE + path, { waitUntil: script ? 'domcontentloaded' : 'load' });
       if (script) await soft(alive(page));
       const got = await marks(page);
       if (got !== want) bad.push(`${path}: ${got}, not ${want}`);
+      const held = script ? await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(window.__held))))) : ['-'];
+      if (held.length !== 1) moved.push(`${path}: ${held.join(', then ')}`);
     }
   }));
-  ok(all.length > 25 && bad.length === 0, `at ${all.length} addresses the word is marked and the open page is in view in its row`, bad.join('; '));
+  ok(all.length >= (some?.length ?? 26) && bad.length === 0, `at ${all.length} addresses the word is marked and the open page is in view in its row`, bad.join('; '));
   if (!script) return;
+  ok(moved.length === 0, 'at each of them the header keeps its height and the page its place, from the first frame until the script runs', moved.join('; '));
+  if (some) return;
   const page = await tab('/learn/sim?p=decoy', { viewport: { width, height } });
   const [name, hue, colours] = await page.evaluate(() => {
     const [w, x] = [document.querySelector(innerWidth > 900 ? '.n-words [aria-current]' : '.n-bar [aria-current]'), document.querySelector('.n-row [aria-current]')];
@@ -1069,6 +1083,20 @@ part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
     edge.push([words.length, top]);
   }
   same(edge, [[5, 0], [0, 5]], 'up to 900 px the words are in the bar, and from 901 in the header');
+
+  // the row follows a reader who does not load an address, but goes on by the door, by a word of the bar and with Back
+  const goes = await tab('/monero', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), lost = [];
+  const follows = async (how, { l, p }) => {
+    const there = await soft(goes.waitForFunction(([l, p]) => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return location.pathname === p && a?.textContent === l && b.left >= 0 && b.right <= innerWidth; }, [l, p], { timeout: 4000 }));
+    if (!there) lost.push(`${how} ${l}: ${await goes.evaluate(() => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return `${a?.textContent} at ${Math.round(b?.left)} to ${Math.round(b?.right)}`; })}`);
+  };
+  const learn = pagesOf(word('learn')), take = pagesOf(NAV_IA.at(-1))[0];
+  for (const x of learn.slice(1)) { await goes.locator('.n-next').tap(); await follows('the door to', x); }
+  await goes.locator('.n-bar a').last().tap();
+  await follows('the bar to', take);
+  await goes.goBack();
+  await follows('Back to', learn.at(-1));
+  ok(learn.length > 7 && lost.length === 0, `by the door through the ${learn.length} pages of Learn, by the bar to ${take.l} and with Back: the open page is in view in the row each time`, lost.join('; '));
 
   // the page is held by its place in the window, and what stays there must not push it on
   const page = await tab('/monero/attacks', { viewport: { width: 390, height: 844 } });
