@@ -2624,9 +2624,13 @@ async function handleDifficulty(range, rpcImpl = rpc) {
 }
 
 function handleEmission(currentHeight) {
-  // Pre-computed emission curve + live height annotation (0.6 XMR/block tail emission)
+  /* Pre-computed emission curve + live height annotation (0.6 XMR/block tail emission).
+     The reward of a block is what is still to come of 2^64 - 1 piconero, divided by 2^19, and never
+     less than 0.6 XMR. So it reaches 0.6 when (2^64 - 1 - 0.6e12 * 2^19) piconero exist. Block 2641623
+     is the first that pays exactly 0.6 and its fees: 9 June 2022, 00:28:57 UTC. */
   const TAIL_START = 2641623;
-  const tailSupplyAt = (h) => Math.round((18132000 + Math.max(0, h - TAIL_START) * 0.6) * 100) / 100;
+  const TAIL_SUPPLY = 18132171.27;
+  const tailSupplyAt = (h) => Math.round((TAIL_SUPPLY + Math.max(0, h - TAIL_START) * 0.6) * 100) / 100;
   const curve = [
     { height: 0,       supply: 0 },
     { height: 400000,  supply: 5850257 },
@@ -2635,7 +2639,7 @@ function handleEmission(currentHeight) {
     { height: 1600000, supply: 16162181 },
     { height: 2000000, supply: 17381468 },
     { height: 2400000, supply: 17950013 },
-    { height: TAIL_START, supply: 18132000 },
+    { height: TAIL_START, supply: TAIL_SUPPLY },
     { height: currentHeight, supply: tailSupplyAt(currentHeight) },
     { height: 4000000, supply: tailSupplyAt(4000000) },
     { height: 5000000, supply: tailSupplyAt(5000000) },
@@ -2644,13 +2648,13 @@ function handleEmission(currentHeight) {
     .filter(p => p.height <= 6000000)
     .sort((a, b) => a.height - b.height);
 
-  const currentSupply = 18132000 + Math.max(0, currentHeight - TAIL_START) * 0.6;
+  const currentSupply = tailSupplyAt(currentHeight);
 
   return {
     current_height: currentHeight,
-    current_supply_xmr: Math.round(currentSupply * 100) / 100,
+    current_supply_xmr: currentSupply,
     tail_emission_started_height: TAIL_START,
-    tail_emission_started_date: '2022-05-15',
+    tail_emission_started_date: '2022-06-09',
     block_reward_current: 0.6,
     daily_emission_xmr: 432,
     annual_inflation_pct: parseFloat((432 * 365 / currentSupply * 100).toFixed(2)),
