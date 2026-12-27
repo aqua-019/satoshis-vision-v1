@@ -351,7 +351,9 @@ async function crowds(p, sizes) {
 
 {
   // each number has a third line, and no answer comes any more: what gives way now does it with the picture. The lowest one has no room, so the one that comes down has to stay up
-  const p = await open(ONE, { moving: true, w: 1220, h: 960 }); await stand(p, GOOD); await p.waitForSelector('.stage canvas.on', { state: 'attached', timeout: 30_000 });
+  // it needs a picture of 870 px, however high the site's header is
+  const p = await open(ONE, { moving: true, w: 1220, h: 960 }), tall = await p.$eval('.stage', (e) => e.offsetHeight); await p.setViewportSize({ width: 1220, height: 960 + 870 - tall });
+  await stand(p, GOOD); await p.waitForSelector('.stage canvas.on', { state: 'attached', timeout: 30_000 });
   p.gives = {}; await stand(p, OLD); await p.evaluate(() => { window.fetch = () => new Promise(() => {}); }); await p.waitForLoadState('networkidle');
   const way = () => p.$eval('.ntag[data-at="n4"]', (e) => parseFloat(e.style.getPropertyValue('--down')) || 0), was = await way();
   await tug(p, 4); const bad = await crowded(p, 60), now = await way(); // in each picture it sinks by a part of what is left

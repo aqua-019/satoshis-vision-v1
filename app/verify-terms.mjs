@@ -496,17 +496,16 @@ R.group('§4 · the fifteen sections render, in the shipped order');
   // about privacy and then leaks. There is exactly one outbound scheme here
   // and it is mailto:, which issues no request until a reader clicks it.
   const anchors = await p.evaluate(() => {
-    const main = document.querySelector('main');
-    const all = main ? [...main.querySelectorAll('a[href]')] : [];
+    const all = [...document.querySelectorAll('main .p-terms a[href]')]; // the page itself, and nothing that the site puts round it
     return {
       total: all.length,
       offOrigin: all.map((a) => a.href).filter((h) => h.startsWith('http') && !h.startsWith(location.origin)),
     };
   });
-  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a <main>
+  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a page
   // that renders no anchors at all, or by a selector that found nothing.
   R.ok(anchors.total >= 2,
-    `4 · <main> carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
+    `4 · the page carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
   R.ok(anchors.offOrigin.length === 0,
     `4 · and NONE of them leaves this origin (${anchors.offOrigin.length})`,
     anchors.offOrigin.join(', '));
@@ -616,12 +615,24 @@ R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
   }
 }
 
-/** Where a clause stands, below what scrolls, and whether the site's header is still in the window. Without a script the
- *  window itself scrolls past the site's notice, whose height is no whole number of pixels: hence the one pixel. */
-const standing = (p, id) => p.evaluate((id) => {
-  const main = document.querySelector('main'), li = document.getElementById(id), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
-  return { below: Math.round(li.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0)), header: !inside || document.querySelector('.nav-shell').getBoundingClientRect().top > -1 };
-}, id);
+/** Once the letters are there: where a clause's title stands below the top of what scrolls, and whether the site's header
+ *  is still in the window. The header is the box beside `main` with the link home, whatever it is called. Letters that come
+ *  in the moment of the jump can take a line from the text above. Then the title stands 23 px higher, and still whole.
+ *  Without a script the window itself scrolls past the site's notice, whose height is no whole number of pixels: hence the
+ *  one pixel. Looked at twice, because the site sets the place of a page for its first 12 frames. */
+async function standing(p, id) {
+  for (let i = 0, last; ; i++) {
+    const at = await p.evaluate((id) => {
+      const main = document.querySelector('main'), title = document.querySelector(`#${id} h3`), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
+      let head = [...document.querySelectorAll('a[href="/"]')].find((a) => !main.contains(a) && a.checkVisibility());
+      while (!head.parentElement.contains(main)) head = head.parentElement;
+      const it = head.getBoundingClientRect(), below = Math.round(title.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0));
+      return { below, top: below >= 0 && below <= 30, header: !inside || (it.height > 30 && it.top > -1), letters: document.fonts.status };
+    }, id);
+    if ((at.letters === 'loaded' && at.top && last === at.below) || i === 20) return at;
+    last = at.below; await p.waitForTimeout(300);
+  }
+}
 
 /* ══ §8 · without scripts ═══════════════════════════════════════════════ */
 R.group('§8 · with scripts off an anchor leads to its clause, and a clause unfolds');
@@ -630,7 +641,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
   const p = await ctx.newPage();
   await p.goto(`${BASE}${TERMS}#custody`, { waitUntil: 'load' });
   const at = await standing(p, 'custody'), full = p.locator('#custody .full');
-  R.ok(Math.abs(at.below) <= 2 && at.header, `8 · ${width}: #custody opens with clause 3 at the top, and the navigation is where it was`, JSON.stringify(at));
+  R.ok(at.top && at.header, `8 · ${width}: #custody opens with clause 3 at the top, its title whole, and the navigation is where it was`, JSON.stringify(at));
   const before = await full.isVisible();
   const box = await p.locator('#custody summary').boundingBox();
   await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // `click` can wait for ever on a page without a script
@@ -640,16 +651,17 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
 }
 
 /* ══ §9 · from another page ═════════════════════════════════════════════ */
-R.group('§9 · a link from another page leads to a clause too');
+R.group('§9 · a link on another page leads to a clause too');
 {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   await p.goto(`${BASE}/about/sources`, { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => document.documentElement.dataset.boot === 'ok');
-  await p.evaluate((to) => { window.__same = true; history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate', { state: {} })); }, `${TERMS}#custody`);
-  const there = await p.waitForFunction(() => { const li = document.getElementById('custody'), main = document.querySelector('main'); return li && Math.abs(li.getBoundingClientRect().top - main.getBoundingClientRect().top) <= 2; }, null, { timeout: 8000 }).then(() => true, () => false);
+  await p.waitForFunction(() => window.__XMR_NAV_DEBUG__); // from now on the site answers a press on a link itself
+  await p.evaluate((to) => { window.__same = true; document.body.insertAdjacentHTML('beforeend', `<a id="way" href="${to}" style="position:fixed;inset:50% auto auto 50%;z-index:99999">x</a>`); }, `${TERMS}#custody`);
+  await p.click('#way');
+  await p.waitForSelector('#custody h3', { timeout: 8000 }).catch(() => {});
   const at = await standing(p, 'custody').catch(() => null), same = await p.evaluate(() => window.__same === true && document.querySelectorAll('#clauses > li').length === 14);
-  R.ok(there && at?.header && same, '9 · the page opens in place with clause 3 at the top, all fourteen are there, and the navigation is where it was', JSON.stringify(at));
+  R.ok(at?.top && at.header && same, '9 · the page opens in place with clause 3 at the top, its title whole, all fourteen are there, and the navigation is where it was', JSON.stringify(at));
   await ctx.close();
 }
 
