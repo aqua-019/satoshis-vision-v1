@@ -161,7 +161,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: BLOCKED by -54, and by nothing else. The page, its picture, its gate and both reviews are done, and section 6 is green on this branch. At 01:06 UTC on 27 Dec 2026 -54 was not in `v7`: its branch stood at `39a44c4`, in progress, without a pull request. Still to come once it is there: the merge, section 6 on the merged tree, and the draft.
+STATUS: BLOCKED by -54, which is not in `v7` yet, and by nothing else. It is done and has its draft, #288. The page, its picture, its gate and both reviews are done, and section 6 is green on this branch, which has the finished state of -54 in it. Still to come once #288 is in `v7`: the merge, section 6 on the merged tree, and the draft.
 MODEL: the lead for the page, its picture and its gate. Three readers for the old page and the shared gates, on the lead's model. `director-quality` and `design-reviewer` as the judges, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback, no second writing worker.
 EFFORT: the two judges as pinned, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 15 boxes, 4 open. They wait for the merge.
@@ -183,68 +183,70 @@ INFERRED:
 - **The three marks:** the busiest block's and the longest wait's go with their blocks. The one at the nodes has no block to go with. It hangs on the nearest light, as in the mockup.
 - **The dates of 2016 and 2019** have no link of their own in section 2. They stand in the table that it names for 6 Apr 2018, so they ship.
 - **The gates in F “follow or go”:** -54 lets them pass over a page that has a folder, so none had to be rewritten. To delete those that only read the old page takes `ci-shards.mjs` and `package.json`, which are not mine. That belongs to -69.
-SCOPE SWEEP: against -54's branch at `39a44c4`: beside this file the folder `app/src/v7/network/` with 16 files and `app/verify-p-network.mjs`, and `app/verify-chart-legibility.mjs` and `app/verify-chartkit.mjs`, both named in F. Against `v7` it is done after the merge.
+SCOPE SWEEP: against -54's branch at `e80761f`: beside this file the folder `app/src/v7/network/` with 16 files and `app/verify-p-network.mjs`, and `app/verify-chart-legibility.mjs` and `app/verify-chartkit.mjs`, both named in F. Against `v7` it is done after the merge.
 DISCLOSED:
-- **Handoff 54's branch was merged into this one three times** before it was in `v7`, at `a414522`, `9fe8a4e` and `39a44c4`, to have its hook, its limits and its gates. None had a conflict.
+- **Handoff 54's branch was merged into this one four times** before it was in `v7`, at `a414522`, `9fe8a4e`, `39a44c4` and `e80761f`, to have its hook, its limits and its gates. None had a conflict.
 - **`useStanding` was a stand-in of mine** until `b7a3629`.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **Faults of my own gate, found on the way and closed:** it judged before the last feed had answered, so one planted fault slipped through; it moved the clock while an answer was still on its way; it did not see that something round the page could be scrolled.
 - **One correction of mine was wrong at first:** it counted every block without a claim as one that nobody had looked at. The gate caught it before it was in the tree.
 - **After the second round two things changed, without a third.** Between 580 and 900 px the box round the nodes took the taps for the link to `monero.fail`. That is rated Low, but section 5 wants every control to work by touch, so the box takes none now, as the judge proposed. The new check was red without that line. And a helper in `reads.ts` has another name: `verify-addresses` reads the addresses in `app/src` by the name of what they are given to, and it took this one for others of the same name.
+- **With the last state of -54 a card without its place looks another way,** and no judge has seen that here. The ground used to fade it, and this page had a rule against that. Now the ground turns it grey, so the rule went (`ba735c2`). That happens when a feed is silent from the start. Its lines have 5.5 to 1 or more at 1,440 and 390 px in all three colours.
 - **Beyond Medium, two things were repaired in the first round,** because the line beside them changed: 720 blocks in less than 20 hours were called a short day, and a link that was pressed with the mouse held its list still.
 - **The contrast of the letters over the picture** was first measured without the light that goes round behind them. The gate asks for it at 1,440 px. At 390 and 1,760 px I measured it by hand: 5.1 and 5.4 to 1 at least.
 - **Two shared gates have a line less or another comment:** `verify-chart-legibility` and `verify-chartkit`, see the last table.
 - **Chromium 148,** which CI has, was downloaded into the scratch folder. The container's own browser is another one, and the page was not tried in it.
-PR: none yet. It waits for -54 in `v7`.
+PR: none yet. It waits for #288, the draft of -54, in `v7`.
 LOG-LINE:
 - XMRIRISH-20261226-62 · done · v7 — Network is a page of V7: a day of Monero round one dial, 720 blocks where the clock put them with a grain for each payment, and it goes on with every new block. Under it the waits against pure chance, the room up to the two limits, who found the last 240 blocks with a full, a half or an empty mark, the difficulty since 2014, what a payment costs, the public nodes, the latest blocks and the node that is read. Every figure comes from its feed or is an em-dash, and an old one says from when it is. Four fixed facts, each with its day and its link. `verify-p-network` has 75 checks, and every one was red once.
-NOTES: for L2 and the next handoffs. The first is about the ground. The others are Low, and none of them is repaired.
-1. **`useStanding` puts the copy of every part into the first load of a page that asks for one.** This page needs `fork`, 0.6 kB gzip, and carries 3.2, most of it `protocols`. When the facts file has `versions` and `sizes`, or longer texts, the first load of this page goes over its limit, although nothing of it has changed: 116,329 of 116,400 today. A copy for each part in `standing.ts` would give 2.5 kB back to every such page.
-2. **For -69:** `verify-bands` and `verify-confirmations` hold files of the old page, and `verify-nodes-dom`, `verify-stream` and `verify-failure` have nothing left to ask. They go with the old page. One thing goes that nobody else asks: `verify-tiers-dom` E, a list that never has the newest block costs one pull a check and marks no feed. That is the site's polling and not this page's.
-3. **For the server, `api/nodes.js`:** it does not look at the network of a node. 18 of the 421 that answered stood near the heights 3,160,000 and 2,280,900 and are probably test networks (not checked), and they count among the 463. A node on I2P would count as one on the open internet. `sampledAt` is the largest by its letters, so “Sun, 27 Dec” beats “Mon, 28 Dec”. And `partial` is true every day, because the list never has an I2P part.
-4. **The foot of the site counts blocks and calls it the height:** it is one more than the page's newest block.
-5. **When every feed is silent from the start,** the site's banner speaks of the last good value while the page has only dashes.
-6. **The site's banner lies over the page,** on every page and on purpose, so that nothing moves when it comes. Here it covers 4 px of the upper mark at 1,440 px, and at 390 px, where it has five lines, the first line and a half of the headline. The card at the end of the page touches the bar at the foot. That goes when the door of -55 comes.
-7. **For the phone (7.1):** the last line of the lede stands over columns of grains at 390 px. Its letters have 5.1 to 1 against the mean of what is behind them, and less against a single bright grain. The buttons are 34 px high, links in a line 16 to 21, and the table of the blocks is pushed sideways. Under the four columns of the fees the names stand two by two, so “Normal” is under the second column. A press on “Since 2014” moves both buttons by 49 px, because the two sentences differ in length.
-8. **From 768 to 1,200 px** the word at the line of 2018 crosses the line of 2019, as in the mockup, and between 640 and 900 px the glow round the nodes ends at the edge of its drawing.
-9. **At 900 px and below** the list of the pools comes before its heading for the Tab key, because it stands on the left at the desk.
-10. **Without a script** both rows of buttons are there and do nothing.
-11. **The outline of a block's number** in the table is cut off on the left by the box that scrolls.
-12. **“Last 0 hours”** stands over Room to grow when the record is silent and the list has only blocks of the last half hour.
-13. **The lines about ASICs and RandomX** stay under the last 24 hours, and “One grain is one payment” stays when there is no payment.
-14. **`si` writes “1000.0 G”** just below 1 T.
-15. **After a gap of 50 minutes** the colours by age change in one picture and not slowly.
-16. **In Size and Waiting time** a block with a single grain stands at half its height. The mockup's formula does that.
-17. **The average payment is counted in bytes of size.** Monero charges by weight, which was about 5 % more in the pool of that evening. The record holds only the size.
-18. **Two links are short of their fact:** the one for the first 300 kB says “from v5”, and the day of version 5 is in the list of upgrades. That list has 6 Apr 2018 and does not name ASICs.
-19. **“Most nodes never show up on such a list”** is the mockup's sentence and has no source. “The block itself shows it” is approved, and for P2Pool it takes the key that its observers publish. “From one node at a time” leaves out that a few questions go to several.
-20. **What `verify-p-network` does not see:** a wrong date or a wrong link of a fact, the words of Proven and Claimed changed over, a block's number that opens its neighbour, the violet of the nodes behind Tor without motion, and a time that is local and says UTC.
-21. **The approved colours of the pools are too close for some eyes:** green and yellow, and two pale ones. Every row has its name in letters, so none hangs on the colour.
-22. **There is no reading under the pointer,** as in the mockup.
-23. **The narrow still has 43,278 of its 45,000 bytes.** A picture with more light would not fit.
-24. **`verify-stage` measures the light of a live picture without its data.** With a day in it, only the page's own gate looks.
-25. **What is read out after a press stays in the page.** A screen reader that goes line by line meets the sentence about the difficulty twice, the second time with the figure from the press.
-26. **“Not looked at yet: 4.”** does not say that the 4 are among the “Not known”, it wraps at 1,440 px, and at 0 it could go. When the last such row leaves the table, its columns move by up to 40 px.
-27. **With several new blocks just over 300 kB** their grains cover the “kB” of “free up to here, 300 kB”. The mockup stacks them the same way.
-28. **When both feeds of the blocks are out and the names are there,** the list of pools says “Not read yet.”, though it is the blocks that are missing.
-29. **One planted fault turns the gate red only as “did not finish”:** a mark on the ring for a block that nobody has looked at. The log does not say what is wrong.
-30. **For the Mempool page:** a block that the pools' lists have not answered for yet is called one that no pool has a claim to, or P2Pool's by its form. This page says “Not looked at yet”.
+NOTES: for L2 and the next handoffs. The first two are about the ground and the new shell. The others are Low, and none of them is repaired.
+1. **`useStanding` puts the copy of every part into the first load of a page that asks for one.** This page needs `fork`, 0.6 kB gzip, and carries 3.2, most of it `protocols`. When the facts file has `versions` and `sizes`, or longer texts, the first load of this page goes over its limit, although nothing of it has changed: 116,341 of 116,400 today. A copy for each part in `standing.ts` would give 2.5 kB back to every such page.
+2. **When -54 and -55 come together, three lines are missing.** On a trial merge of #289 at `695406e` into this branch, outside the repo, every page in a folder could be pushed sideways, by 22 px at 1,440 and 12 on a phone, the 404 page as well as this one: the new foot takes back an inset that `.main--page` does not have. `--in-x: 0px; --in-y: 0px;` in that rule of `frame.css` closes it. `--foot: 0px` gives the stage the height of the window. And `app/probe/main.tsx` has to import `styles-nav.css`, else `verify-stage engine` ends with a timeout. With the three, `verify-p-network` (75), `verify-stage network` (29) and `engine` (40) are green, and the page looks right in the new shell at 1,440 and 390 px. On a phone the room for the bar stands under the foot twice then.
+3. **For -69:** `verify-bands` and `verify-confirmations` hold files of the old page, and `verify-nodes-dom`, `verify-stream` and `verify-failure` have nothing left to ask. They go with the old page. One thing goes that nobody else asks: `verify-tiers-dom` E, a list that never has the newest block costs one pull a check and marks no feed. That is the site's polling and not this page's.
+4. **For the server, `api/nodes.js`:** it does not look at the network of a node. 18 of the 421 that answered stood near the heights 3,160,000 and 2,280,900 and are probably test networks (not checked), and they count among the 463. A node on I2P would count as one on the open internet. `sampledAt` is the largest by its letters, so “Sun, 27 Dec” beats “Mon, 28 Dec”. And `partial` is true every day, because the list never has an I2P part.
+5. **The foot of the site counts blocks and calls it the height:** it is one more than the page's newest block. That goes with -55.
+6. **When every feed is silent from the start,** the site's banner speaks of the last good value while the page has only dashes.
+7. **The site's banner lies over the page,** on every page and on purpose, so that nothing moves when it comes. Here it covers 4 px of the upper mark at 1,440 px, and at 390 px, where it has five lines, the first line and a half of the headline. The card at the end of the page touches the bar at the foot. Both go with -55: on a phone its banner has one line, and its door stands under the card.
+8. **For the phone (7.1):** the last line of the lede stands over columns of grains at 390 px. Its letters have 5.1 to 1 against the mean of what is behind them, and less against a single bright grain. The buttons are 34 px high, links in a line 16 to 21, and the table of the blocks is pushed sideways. Under the four columns of the fees the names stand two by two, so “Normal” is under the second column. A press on “Since 2014” moves both buttons by 49 px, because the two sentences differ in length.
+9. **From 768 to 1,200 px** the word at the line of 2018 crosses the line of 2019, as in the mockup, and between 640 and 900 px the glow round the nodes ends at the edge of its drawing.
+10. **At 900 px and below** the list of the pools comes before its heading for the Tab key, because it stands on the left at the desk.
+11. **Without a script** both rows of buttons are there and do nothing.
+12. **The outline of a block's number** in the table is cut off on the left by the box that scrolls.
+13. **“Last 0 hours”** stands over Room to grow when the record is silent and the list has only blocks of the last half hour.
+14. **The lines about ASICs and RandomX** stay under the last 24 hours, and “One grain is one payment” stays when there is no payment.
+15. **`si` writes “1000.0 G”** just below 1 T.
+16. **After a gap of 50 minutes** the colours by age change in one picture and not slowly.
+17. **In Size and Waiting time** a block with a single grain stands at half its height. The mockup's formula does that.
+18. **The average payment is counted in bytes of size.** Monero charges by weight, which was about 5 % more in the pool of that evening. The record holds only the size.
+19. **Two links are short of their fact:** the one for the first 300 kB says “from v5”, and the day of version 5 is in the list of upgrades. That list has 6 Apr 2018 and does not name ASICs.
+20. **“Most nodes never show up on such a list”** is the mockup's sentence and has no source. “The block itself shows it” is approved, and for P2Pool it takes the key that its observers publish. “From one node at a time” leaves out that a few questions go to several.
+21. **What `verify-p-network` does not see:** a wrong date or a wrong link of a fact, the words of Proven and Claimed changed over, a block's number that opens its neighbour, the violet of the nodes behind Tor without motion, and a time that is local and says UTC.
+22. **The approved colours of the pools are too close for some eyes:** green and yellow, and two pale ones. Every row has its name in letters, so none hangs on the colour.
+23. **There is no reading under the pointer,** as in the mockup.
+24. **The narrow still has 43,278 of its 45,000 bytes.** A picture with more light would not fit.
+25. **`verify-stage` measures the light of a live picture without its data.** With a day in it, only the page's own gate looks.
+26. **What is read out after a press stays in the page.** A screen reader that goes line by line meets the sentence about the difficulty twice, the second time with the figure from the press.
+27. **“Not looked at yet: 4.”** does not say that the 4 are among the “Not known”, it wraps at 1,440 px, and at 0 it could go. When the last such row leaves the table, its columns move by up to 40 px.
+28. **With several new blocks just over 300 kB** their grains cover the “kB” of “free up to here, 300 kB”. The mockup stacks them the same way.
+29. **When both feeds of the blocks are out and the names are there,** the list of pools says “Not read yet.”, though it is the blocks that are missing.
+30. **One planted fault turns the gate red only as “did not finish”:** a mark on the ring for a block that nobody has looked at. The log does not say what is wrong.
+31. **For the Mempool page:** a block that the pools' lists have not answered for yet is called one that no pool has a claim to, or P2Pool's by its form. This page says “Not looked at yet”.
 
 ### The base and the weights
 
-The base commit is `2903663f`, and since then -54's branch was merged into this one with `--no-ff`: at `a414522`, at `9fe8a4e`, and at `39a44c4`. `v7` itself comes in as soon as -54 is there.
+The base commit is `2903663f`, and since then -54's branch was merged into this one with `--no-ff`: at `a414522`, at `9fe8a4e`, at `39a44c4`, and at `e80761f`, its finished state. `v7` itself comes in as soon as -54 is there.
 
 | | Before | Now | Limit |
 |---|---|---|---|
-| First load of `/live/network`, gzip | 117,187 | 116,329 | 116,400 |
+| First load of `/live/network`, gzip | 117,187 | 116,341 | 116,400 |
 | Scripts of the page | – | 48,947 | 50,200 |
-| Stylesheet of the page, gzip | – | 5,181 | 5,600 |
-| Scene, gzip, fetched after the first load | – | 3,951 | 4,400 |
+| Stylesheet of the page, gzip | – | 5,177 | 5,600 |
+| Scene, gzip, fetched after the first load | – | 3,953 | 4,400 |
 | Still, wide and narrow | – | 70,806 and 43,278 bytes | 90,000 and 45,000 |
 
 ### Section 6
 
-On `bcdfc2d`, before the last merge, every command exits 0. After the merge they run once more.
+On `bcdfc2d` every command exits 0. With the finished state of -54 in it, `ba735c2`, I ran `typecheck`, `build`, `verify:bundle`, `verify-stage`, `verify-p-network` and the states below again, with the same result. After the merge with `v7` all of them run once more.
 
 - `typecheck`, `build`, `verify:static`, `verify:bundle` (59 checks), and the 19 files of `api/_tests/`.
 - `verify-stage` 94 checks, `verify-p-network` 75, `verify-contrast` 163, `verify-mobile` 80, `verify-chart-legibility` 74, `verify-bands` 52, `verify-hydrate` 44, `verify-cls` 33, `verify-resilience-dom` 12. `verify-charts`, `verify-chartkit`, `verify-confirmations`, `verify-tiers-dom`, `verify-nojs` and `verify-origins` pass as well.
@@ -292,14 +294,14 @@ All statements of the old page were read one by one, in `NetworkPage.tsx`, `page
 | The old page | Why not any more |
 |---|---|
 | **The head** | |
-| “xmr.irish / Live / Network / Chain telemetry” | Left out by the mockup. The menu marks Live |
+| “xmr.irish / Live / Network / Chain telemetry” | Left out by the mockup. The header marks Live |
 | “Network telemetry”, “Network — the numbers.” | The mockup has its own title |
 | “Pools, blocks, hashrate, difficulty, fees, fork readiness.” | Wrong: it named no pool and measured no readiness |
 | “The raw telemetry for the chain you trust.” | Wrong: the hashrate was worked out, the waits were filtered, and the nodes are somebody else's list |
 | The light that pulses before “Block target 2:00” and before the height | Wrong: it pulsed also while no node answered |
 | “NODE live node telemetry”, “NETWORK public node population”, and at each panel NODE or NETWORK with “loading”, “stale”, “unavailable” | Left out by the mockup as labels. The new page says it in words where it matters: “as of 14:08 UTC”, “Not read yet.”, “Our own record does not answer right now.”, “List: monero.fail”. NETWORK was wrong: that list is not the network |
 | “in band”, “above band”, “outside band”, and every sentence about a band, its σ, its window and its samples | Left out by the mockup, which has no bands. Partly wrong as well: “above band” also stood for a value below it, and a single wait was judged although the same page says that this cannot be done |
-| LIVE, STALE · reconnecting, CONNECTING, NO NODE RESPONSE, OFFLINE and their explanations | Said elsewhere: the header has them on every page, and the banner under it |
+| LIVE, STALE · reconnecting, CONNECTING, NO NODE RESPONSE, OFFLINE and their explanations | Said elsewhere: in the site's foot on every page, and in the banner under the header. Until -55 in the header as well |
 | “UPDATED 14:03:22” | Wrong: it was UTC and did not say so. An old figure now says itself from when it is |
 | “Block height”, also as “Chain tip” and in the rail | Wrong: it was the number of blocks, one more than the height of the newest block. The new page shows the newest block |
 | “live” under two figures | Wrong: typed, it stood beside an em-dash too |
@@ -318,7 +320,7 @@ All statements of the old page were read one by one, in `NetworkPage.tsx`, `page
 | The curves of this visit for hashrate, waiting payments and price, “N samples”, ▲ and ▼ in percent | Left out by the mockup. The percentages did not say over what time |
 | “Δ 812.73G” | Wrong: Δ is a change, and this was the difficulty itself |
 | “Difficulty · last 14 blocks”, “Difficulty is the retarget controller's output; the cadence strip below is the process it controls.” | Left out by the mockup |
-| The links to the simulators Thermostat, Metronome and Skyline | Said elsewhere: in the menu under Learn |
+| The links to the simulators Thermostat, Metronome and Skyline | Said elsewhere: on the page of the simulators, which has all three |
 | “Difficulty · streaming · 24 h”, “streamed”, “seeded history + chain tier”, “chain tier only — seed unavailable”, “The line above is current.” | Wrong: nothing streamed. It was every third block of the day and the last hundred, asked for once, and the last two also stood there while that was still being read |
 | “The window and its label come from the endpoint's own envelope …”, “N headers carried no usable timestamp and were dropped …” | Left out by the mockup |
 | “Depth is mempool bytes ÷ the node's own dynamic block weight limit. The divisor is node-reported, not assumed. Right now: 0.02 blocks deep” | Left out by the mockup. The Mempool page shows the next block and how full it gets |
@@ -354,7 +356,7 @@ All statements of the old page were read one by one, in `NetworkPage.tsx`, `page
 | The bar of the median against the limit, “penalty zone”, “quadratic”, “is 2× the median” | In plain words: “a bigger block costs a part of it”. Room to grow has both limits as lines with their figures. The bar was always half full, by rule |
 | “Age 3m20s”, twelve rows | Wrong: the age stood still after the list was read. Now the time in UTC, and ten rows as in the mockup |
 | **The left rail** | |
-| XMR/USD and its day | Said elsewhere: in the header |
+| XMR/USD and its day | Said elsewhere: on Markets. Until -55 in the header as well |
 | XMR/BTC | Said elsewhere: on Markets |
 | The price of this visit with “max” and “min” | Left out by the mockup |
 | The clock | Left out by the mockup. It was the time of the node's last answer and did not say so. A figure that is old now has that time beside it |
