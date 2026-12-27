@@ -84,9 +84,11 @@ export interface V6ModalProps {
    *  its `.v6-modal-veil.is-open` stylesheet assertion are untouched. Omitted
    *  by every pre-existing caller, which therefore renders byte-identically. */
   variant?: string;
+  /** What gets the focus at the end where the one that had it is gone. */
+  back?: React.RefObject<HTMLElement>;
 }
 
-export function V6Modal({ open, onClose, labelledBy, children, variant }: V6ModalProps) {
+export function V6Modal({ open, onClose, labelledBy, children, variant, back }: V6ModalProps) {
   const boxRef = React.useRef<HTMLDivElement | null>(null);
   const veilRef = React.useRef<HTMLDivElement | null>(null);
   const priorFocusRef = React.useRef<HTMLElement | null>(null);
@@ -141,9 +143,10 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
     return () => {
       // Up to 768 px `main`'s page scrolls in the window, and the lock below makes the body scroll instead. The header, which
       // sticks to that, is far above then, and a focus that scrolls would take the reader to it.
-      priorFocusRef.current?.focus({ preventScroll: true });
+      const prior = priorFocusRef.current;
+      (prior?.isConnected ? prior : back?.current)?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, back]);
 
   // Scroll lock on document.body and main.main, saving/restoring each
   // previous inline overflow value exactly.

@@ -104,9 +104,11 @@ export const warm = () => PAGES.forEach(({ id }) => void (new Image().src = `/na
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** The button that opens it. */
+  back: React.RefObject<HTMLElement>;
 }
 
-export function AllPages({ open, onClose }: Props) {
+export function AllPages({ open, onClose, back }: Props) {
   const title = React.useId();
   const field = React.useRef<HTMLInputElement>(null);
 
@@ -128,7 +130,7 @@ export function AllPages({ open, onClose }: Props) {
   }, [pathname]);
 
   return (
-    <V6Modal open={open} onClose={onClose} labelledBy={title} variant="map">
+    <V6Modal open={open} onClose={onClose} labelledBy={title} variant="map" back={back}>
       <Pages title={title} field={field} onClose={onClose} />
     </V6Modal>
   );
@@ -146,6 +148,7 @@ function Pages({ title, field, onClose }: { title: string; field: React.RefObjec
   const top = found.find((x) => x.l.toLowerCase().startsWith(q.toLowerCase())) ?? found[0];
   const more = extras(q);
   const best: Target | undefined = more[0]?.opens ? more[0] : top ?? more[0];
+  const some = matchMedia("(max-width: 900px)").matches ? 3 : 6; // a phone's keyboard leaves half of the window to them and to the pages
 
   const go = ({ p, opens }: Target) => {
     // closed first, because the dialog gives the focus back then, and what is opened takes it
@@ -191,14 +194,14 @@ function Pages({ title, field, onClose }: { title: string; field: React.RefObjec
       </div>
 
       <div className="ap-more" role="status">
-        {more.slice(0, 6).map((x) => {
+        {more.slice(0, some).map((x) => {
           const inside = <>{x.l} <small>{x.says}</small></>;
           const className = x.opens ? "n-btn is-first" : "n-btn";
           return x.opens?.kind === "tx"
             ? <button key={x.l} type="button" className={className} onClick={press(x)}>{inside}</button>
             : <a key={x.p} href={x.p} className={className} onClick={press(x)}>{inside}</a>;
         })}
-        {more.length > 6 ? <span>and {more.length - 6} more simulators</span> : null}
+        {more.length > some ? <span>and {more.length - some} more simulators</span> : null}
         {!q ? <span>Type a word, a block’s height or a payment’s id.</span> : null}
         {q && !best ? <span>Nothing here has that name. Try fee, node, price or ring.</span> : null}
         {best ? <span className="sr-only">Enter opens {best.l}.</span> : null}

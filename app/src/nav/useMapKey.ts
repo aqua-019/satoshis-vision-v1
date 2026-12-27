@@ -3,7 +3,7 @@
  * open and close it, ⌘K and Ctrl K, and Back, which closes it.
  *
  * It is apart from nav/AllPages.tsx because it has to listen before that script
- * is there. Escape, the focus and the scroll are the dialog's own
+ * is there. The focus and the scroll are the dialog's own
  * (pages/future/V6Modal.tsx).
  */
 
@@ -29,6 +29,7 @@ export function useMapKey(): [open: boolean, setOpen: (open: boolean) => void] {
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (open && e.key === "Escape") setOpen(false); // the dialog does so too, but its script may still be on its way
       if (e.key.toLowerCase() !== "k" || (!e.metaKey && !e.ctrlKey)) return;
       if (!open) {
         // Another field of the page keeps what the reader types into it,

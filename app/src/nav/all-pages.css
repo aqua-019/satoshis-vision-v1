@@ -244,6 +244,13 @@
     .ap.is-asked .ap-words :is(a:not(.is-hit), section:not(:has(.is-hit))) {
       display: none;
     }
+    /* what Enter opens stands first, or it could lie under the keyboard */
+    .ap-words ul {
+      display: grid;
+    }
+    .ap-words :is(section, li):has(.is-top) {
+      order: -1;
+    }
     .ap-colours label {
       padding: 12px 4px;
     }

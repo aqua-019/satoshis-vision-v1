@@ -9,7 +9,9 @@
  * pointed at (layout/NavTop.tsx).
  *
  * Where the reader saves data only the first of these happens. A fetch that
- * fails is forgotten, and the press asks again.
+ * fails is forgotten, and the press asks again. A browser may keep a failed
+ * script as failed for as long as the page stands: then the page is loaded
+ * anew, once (`retryImport`, and the map's button with `reloadOnce`).
  */
 
 import * as React from "react";
@@ -40,6 +42,12 @@ export function reloadOnce(key: string): boolean {
   }
   location.reload();
   return true;
+}
+
+/** Stops that, as long as the page that was there still stands. */
+export function callOff(): void {
+  sessionStorage.removeItem(RELOAD_KEY);
+  window.stop();
 }
 
 /** Whether the page was loaded anew for this. */

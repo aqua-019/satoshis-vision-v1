@@ -145,6 +145,18 @@
     color: var(--n-low);
     font: 500 12px/1 var(--f-mono);
   }
+  /* holds a phone's keyboard until the map has come (NavTop.tsx). Safari zooms in on a field with smaller letters. */
+  .n-hold {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+  }
   /* the site's script did not come: nothing would answer it, and words and row lead everywhere */
   [data-boot="dead"] button.n-all {
     display: none;

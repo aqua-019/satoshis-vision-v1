@@ -20,7 +20,7 @@ import { Link, useLocation } from "react-router-dom";
 import { HOME, NAV_IA, pageAt, wordOf, type IaSection } from "@/nav/ia";
 import { SIMULATORS } from "@/nav/simulators";
 import { MAP, useMapKey } from "@/nav/useMapKey";
-import { cameFor, forget, mayFetchAhead, POINT_MS, reloadOnce } from "@/nav/usePrefetch";
+import { callOff, cameFor, forget, mayFetchAhead, POINT_MS, reloadOnce } from "@/nav/usePrefetch";
 import { shellFor } from "@/routes/shell";
 import { R } from "../../scripts/routes.mjs";
 
@@ -105,11 +105,33 @@ export function NavTop() {
 
   // The map's script comes with the first press, or when its button is pointed at. If it cannot be had but the site answers, the
   // page is loaded anew and tries once by itself. Where that fails, or the site does not answer, the page stays until the next press.
+  // Whoever presses something else before the map is there goes on without it, and the new load is stopped before that begins.
   const [mapOpen, setMapOpen] = useMapKey();
   const [AllPages, setAllPages] = React.useState<Awaited<ReturnType<typeof loadMap>>["AllPages"] | null>(null);
+  const button = React.useRef<HTMLButtonElement>(null);
+  const hold = React.useRef<HTMLInputElement | null>(null);
+  const press = () => {
+    // Safari on a phone brings its keyboard only for a focus that is given within the press, and the script comes after that. So a
+    // field that nobody sees takes the focus now, and the map's own takes it over.
+    if (!AllPages && matchMedia("(pointer: coarse)").matches) {
+      hold.current ??= document.body.appendChild(Object.assign(document.createElement("input"), { className: "n-hold", ariaLabel: "Where to?" }));
+      hold.current.focus({ preventScroll: true });
+    }
+    setMapOpen(true);
+  };
+  React.useEffect(() => {
+    // the map's effects ran before this one, so its field has the focus; or the map could not be had
+    if (!hold.current || (mapOpen && !AllPages)) return;
+    if (document.activeElement === hold.current) button.current!.focus({ preventScroll: true });
+    hold.current.remove();
+    hold.current = null;
+  }, [mapOpen, AllPages]);
   React.useEffect(() => {
     if (!mapOpen || AllPages) return;
     let wanted = true;
+    let anew = false;
+    const goOn = () => flushSync(() => setMapOpen(false));
+    window.addEventListener("click", goOn, true);
     loadMap().then(
       (m) => {
         forget(MAP);
@@ -119,10 +141,16 @@ export function NavTop() {
         const again = cameFor(MAP);
         forget(MAP);
         const answers = !again && (await fetch("/", { method: "HEAD" }).then((r) => r.ok, () => false));
-        if (wanted && !(answers && reloadOnce(MAP))) setMapOpen(false);
+        if (!wanted) return;
+        anew = answers && reloadOnce(MAP);
+        if (!anew) setMapOpen(false);
       },
     );
-    return () => void (wanted = false);
+    return () => {
+      wanted = false;
+      window.removeEventListener("click", goOn, true);
+      if (anew) callOff();
+    };
   }, [mapOpen, AllPages, setMapOpen]);
 
   const running = new URLSearchParams(search).get("p") || SIMULATORS[0]!.id;
@@ -167,13 +195,14 @@ export function NavTop() {
             ))}
           </nav>
           <button
+            ref={button}
             type="button"
             className="n-btn n-all"
             aria-haspopup="dialog"
             onPointerEnter={() => void (timer.current = window.setTimeout(mapAhead, POINT_MS))}
             onPointerLeave={() => clearTimeout(timer.current)}
             onFocus={() => ask(null)}
-            onClick={() => setMapOpen(true)}
+            onClick={press}
           >
             All pages <kbd aria-hidden="true">⌘K</kbd>
           </button>
@@ -198,7 +227,7 @@ export function NavTop() {
           </Link>
         ))}
       </nav>
-      {AllPages ? <AllPages open={mapOpen} onClose={() => setMapOpen(false)} /> : null}
+      {AllPages ? <AllPages open={mapOpen} onClose={() => setMapOpen(false)} back={button} /> : null}
     </>
   );
 }
