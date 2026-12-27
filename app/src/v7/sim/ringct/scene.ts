@@ -50,6 +50,8 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
 }`,
     *build(G, amount) {
       const r = rng(12);
+      // a letter takes its while when it is drawn for the first time, so each has a slice of its own
+      for (const ch of new Set(MIST + amount)) { glyph(ch, 30); yield; }
       for (let i = 0; i < 34000; i++) {
         const x = (r() * 2 - 1) * 1000, t = r();
         if (t < .80) G.pt(x, 1.5, (r() * 2 - 1) * 66, [.34, .36, .56], 1.35, 0, r(), 0, 0);

@@ -14,6 +14,8 @@ const BRASS: V3 = [.92, .70, .40];
 const SHOWN = ["16.87", "6.92", "11.24", "12.54"];
 /** Where the letters lie in their pans, and how large: two on the left, the payment, the change, and the fee as a coin. */
 const LIE = [[-34, 24, 16, 1], [36, 24, -10, .92], [0, 0, 0, 0], [-34, 24, 14, 1], [34, 24, -12, .95], [2, 16, 48, 1]].flat();
+/** The two amounts over the right pan can have five signs each. So far apart are they, or the minus of the third sender would stand in the 8 beside it. */
+const APART: Record<number, number> = { 3: -12, 4: 12 };
 
 export default (): Scene<string> => {
   const g = glide(), cam = Camera({ yaw: -.16, pitch: .075, d: 980, tx: 0, ty: 84, tz: 0, fov: 40, ox: .20, oy: .02 });
@@ -41,12 +43,13 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
 }`,
     *build(G, data) {
       const r = rng(33), says = data.split("|"), fee = says.pop()!;
-      const tube = (a: V3, b: V3, ra: number, rb: number, n: number, br: number, col = BRASS) => {
+      const tube = function* (a: V3, b: V3, ra: number, rb: number, n: number, br: number, col = BRASS) {
         const d = nrm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), u = nrm(Math.abs(d[1]) > .9 ? [1, 0, 0] : [-d[2], 0, d[0]]), v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
         for (let i = 0; i < n; i++) {
           const f = r(), t = r() * 6.2832, R = ra + (rb - ra) * f, w = Math.cos(t), s = Math.sin(t);
           const sh = .35 + .85 * Math.max(0, .5 + .5 * (w * u[0] + s * v[0]) * .4 + .5 * (w * u[1] + s * v[1]) * .5 + .25 * (w * u[2] + s * v[2])) ** 2;
           G.pt(a[0] + (b[0] - a[0]) * f + (u[0] * w + v[0] * s) * R, a[1] + (b[1] - a[1]) * f + (u[1] * w + v[1] * s) * R, a[2] + (b[2] - a[2]) * f + (u[2] * w + v[2] * s) * R, mul(col, br * sh), 1.35, 1, r(), 0);
+          if (i % 5000 === 0) yield;
         }
       };
       /** What a lathe makes of an outline: [how far from the middle, how high]. */
@@ -60,16 +63,17 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
           if (i % 5000 === 0) yield;
         }
       };
+      // a letter takes its while when it is drawn for the first time, so each has a slice of its own
+      for (const ch of new Set([...SHOWN, ...says].join(""))) { glyph(ch, 24); yield; }
       yield* lathe([[0, 0], [112, 0], [116, 8], [96, 16], [58, 24], [30, 40], [17, 66], [12, 120], [15, 150], [11, 170], [10, 300], [14, 318], [9, 330], [9, 372], [0, 392]], 34000, 0, 0, -122, .62);
-      tube([-240, 262, 0], [240, 262, 0], 4.4, 4.4, 13000, .7);
-      yield;
+      yield* tube([-240, 262, 0], [240, 262, 0], 4.4, 4.4, 13000, .7);
       for (const s of [-1, 1]) {
-        tube([s * 22, 262, 0], [s * 236, 262, 0], 10, 3, 5200, .6);
+        yield* tube([s * 22, 262, 0], [s * 236, 262, 0], 10, 3, 5200, .6);
         for (let i = 0; i < 2600; i++) { const f = r(), a = f * Math.PI * 3.2, R = 26 * (1 - f * .72); G.pt(s * (62 + R * Math.cos(a)), 262 + 13 + R * Math.sin(a) * .8, (r() - .5) * 3, mul(BRASS, .5 + .4 * r()), 1.4, 1, r(), 0); }
         yield;
       }
       for (let i = 0; i < 1500; i++) { const p = onb(r, 15); G.pt(p[0], 262 + p[1], p[2], mul(BRASS, .35 + .4 * r()), 1.4, 1, r(), 0); }
-      tube([0, 262, 0], [0, 150, 0], 1.6, .7, 900, .9, [1.2, .9, .5]);
+      yield* tube([0, 262, 0], [0, 150, 0], 1.6, .7, 900, .9, [1.2, .9, .5]);
       for (const s of [0, 1]) {
         for (let k = 0; k < 3; k++) { const a = k / 3 * 6.2832 + .5; seg(G, r, [0, 0, 0], [Math.cos(a) * 98, -206, Math.sin(a) * 98], 420, mul(BRASS, .55), 1.3, 2, s, .8); }
         yield* lathe([[0, -13], [60, -11], [92, -5], [104, 2], [108, 3]], 17000, 2, s, -208, .58);
@@ -88,7 +92,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         // another amount has other digits, and nothing else of the picture moves
         const own = says[i] === SHOWN[i] ? r : rng(k + 1);
         if (own !== r) for (const ch of SHOWN[i]) glyph(ch, 24).forEach(r);
-        [...says[i]].forEach((ch, j, all) => { for (const [x, y, a] of glyph(ch, 24)) G.pt((j - (all.length - 1) / 2) * 15.5 + x * 25, y * 25, 5, [a, a, a], 1.5, 4, own(), k, side, 0, 0); });
+        [...says[i]].forEach((ch, j, all) => { for (const [x, y, a] of glyph(ch, 24)) G.pt((j - (all.length - 1) / 2) * 15.5 + x * 25 + (APART[k] ?? 0), y * 25, 5, [a, a, a], 1.5, 4, own(), k, side, 0, 0); });
         yield;
       }
       for (let i = 0; i < 1500; i++) { const t = r() * 6.2832, e = r() < .5, R = e ? 11 : Math.sqrt(r()) * 11; G.pt(Math.cos(t) * R, -14 + (r() - .5) * 4, Math.sin(t) * R, mul([1, 1, 1], e ? .8 : .4), 1.35, 3, r(), 5, 1, 0, 0); }

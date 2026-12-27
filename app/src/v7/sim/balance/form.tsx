@@ -46,7 +46,7 @@ export default function Balance() {
     >
       <Part
         title={<>Weigh them <em>yourself</em></>}
-        text="Each amount is locked into a number that gives nothing away, because a random one goes in with it. Multiply the locks on both sides, and they agree exactly when the amounts do: the random ones are picked so that they cancel out. The numbers are small here. The real sums run on a curve, where points are added."
+        text="Each hidden amount is locked into a number that gives nothing away, because a random one goes in with it. Multiply the locks on both sides, and they agree exactly when the amounts do: the random ones are picked so that they cancel out. The numbers are small here, and the random ones never change. In Monero they are new for every payment, and the sums run on a curve, where points are added."
         side={<span className="chip model">Toy numbers, real sums</span>}
       >
         <div className="lck">

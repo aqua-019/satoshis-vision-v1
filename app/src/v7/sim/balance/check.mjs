@@ -3,10 +3,12 @@
 const SENDERS = ['An honest payment', 'Make up some coins', 'A box with less than nothing'];
 const nf = (x) => x.toLocaleString('en-US'), xmr = (x) => (x < 0 ? '−' : '') + (Math.abs(x) / 100).toFixed(2);
 
-/** Of each picture the 64 numbers that the scene gives to it, and how many points it has. */
+/** Of each picture the 64 numbers that the scene gives to it, how many points it has, where they are and what each one is, and the camera. */
 const watching = (page) => page.addInitScript(() => {
-  const { uniform1fv: put, drawArrays: draw } = WebGL2RenderingContext.prototype;
+  const { uniform1fv: put, uniformMatrix4fv: look, bufferData: send, drawArrays: draw } = WebGL2RenderingContext.prototype;
   WebGL2RenderingContext.prototype.uniform1fv = function (at, a) { if (a.length === 64) window.__a = Array.from(a); return put.call(this, at, a); };
+  WebGL2RenderingContext.prototype.uniformMatrix4fv = function (at, turned, m) { window.__m = Array.from(m); return look.call(this, at, turned, m); };
+  WebGL2RenderingContext.prototype.bufferData = function (to, data, use) { if (data.length > 1e5) window.__sent = [...(window.__sent ?? []), data.slice()].slice(-4); return send.call(this, to, data, use); };
   WebGL2RenderingContext.prototype.drawArrays = function (mode, first, n) { if (mode === this.POINTS) window.__points = n; return draw.call(this, mode, first, n); };
 });
 
@@ -30,11 +32,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(theirs.length === 120 && !other.length && theirs[0][0] === 12 && lock(0, 1) === 7 && lock(1) === 3_914_491, `${theirs.length} payments are the mockup's: every amount, every lock and both products. A lock is 7 to the power of a random number times 3,914,491 to the power of the amount`, other.slice(0, 2).map((t) => JSON.stringify([t, mine(t)])).join('\n     '));
 
   // a thousand payments of each sender, and the scale against the amounts themselves
-  const odd = [], sum = (l) => l.in[0] + l.in[1] - l.pay - l.change - l.fee, holds = (x) => x >= 0 && x <= most.xmr * 100, tally = [0, 0, 0];
+  const odd = [], sum = (l) => l.in[0] + l.in[1] - l.pay - l.change - l.fee, holds = (x) => x >= 0 && x <= most.xmr * 100, tally = [0, 0, 0], signs = [0, 0, 0, 0];
   for (let n = 0; n < 1000; n++) for (const sender of [0, 1, 2]) {
     const l = letters(n, sender), w = weigh(l);
     if (w.level !== (sum(l) === 0) || w.proven !== [l.pay, l.change].every(holds) || sum(l) !== [0, -500, 0][sender] || (sender === 2 && l.change !== -300) || (sender < 2 && !w.proven)) odd.push(`${n}, sender ${sender}`);
     if (w.level && w.proven) tally[sender]++;
+    [...l.in, l.pay, l.change].forEach((x, i) => { signs[i] = Math.max(signs[i], xmr(x).length); });
   }
   R.ok(!odd.length && tally.join() === '1000,0,0', 'a thousand payments of each sender: the products agree when the amounts do and differ when they do not. The one with minus three agrees as well, and is refused all the same', `${odd.slice(0, 5).join(' · ')} · let through: ${tally}`);
 
@@ -101,6 +104,22 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await comes('and that letter is red', 15, 0.95, 1);
   await click('Open the letters');
   await comes('they open', 1, 0.95, 1);
+  // 16.87 and 6.92, 26.78 and −3.00: no payment has longer ones
+  const room = await live.evaluate(() => {
+    const [P, , , K] = window.__sent, a = window.__a, m = window.__m, at = [[], [], [], [], []];
+    for (let i = 0; i < K.length / 4; i++) {
+      const [kind, , k] = K.subarray(4 * i), b = 16 + 4 * k, s = k < 2 ? -1 : 1;
+      if (kind !== 4 || k > 4) continue;
+      // as the shader hangs them over their pans
+      const [x, y, z] = [s * Math.cos(a[0]) * 236, 54 + s * Math.sin(a[0]) * 236, 0].map((v, j) => v + a[b + j] + (P[3 * i + j] + (j === 1 ? 50 : 0)) * a[b + 3]);
+      at[k].push(((m[0] * x + m[4] * y + m[8] * z + m[12]) / (m[3] * x + m[7] * y + m[11] * z + m[15])) * innerWidth / 2);
+    }
+    at.forEach((all) => all.sort((p, q) => p - q));
+    // between two digits of one amount no point lies, and those steps are longer than the ones inside of a digit
+    const digits = at.flatMap((all) => all.slice(1).map((x, i) => x - all[i]).filter((step) => step > 3));
+    return { over: [[0, 1], [3, 4]].map(([p, q]) => at[q][0] - at[p].at(-1)), digits: Math.min(...digits), n: digits.length };
+  });
+  R.ok(signs.join() === '5,4,5,5' && room.n === 15 && room.over.every((x) => x > room.digits), `with the letters open the two amounts over a pan can be told apart, even the longest: ${room.over.map((x) => x.toFixed(1)).join(' and ')} px lie between them, and ${room.digits.toFixed(1)} between two digits`, JSON.stringify([signs, room]));
   const points = await live.evaluate(() => window.__points);
   await click('Another payment');
   seen['they hold the next amounts'] = await until(live.waitForFunction((n) => window.__points > 100_000 && window.__points !== n, points, { timeout: 15_000 }));

@@ -1,7 +1,7 @@
 /**
  * The payment that the Assembly line takes apart, and which gate made each of its bytes. The payment is
- * a real one, the same that /monero/tech shows byte by byte. No React and no page here: the gate runs
- * this file in Node.
+ * a real one, the one that docs/v7-mockups has for /monero/tech. No React and no page here: the gate
+ * runs this file in Node.
  */
 
 /** As the chain has it: one coin in, two boxes out. */

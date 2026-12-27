@@ -23,13 +23,13 @@ export default async function check({ R, open, load, mock, until, ready }) {
   });
   const tech = readFileSync(new URL('monero/30-tech.js', MOCKUPS), 'utf8').match(/GR3=\{.*?\};/s)[0], [who, much, whom, bare] = [...tech.matchAll(/,(\d+)\]/g)].map((m) => +m[1]);
   R.ok(PARTS.length === 6 && all(PARTS.map((p) => p.bytes)) === 1533 && PAYMENT.size === 1533 && PARTS.slice(0, 5).map((p) => p.bytes).join() === theirs.legend.join() && theirs.legend.join() === '80,74,110,640,608' && by['In the open'] === 21, `six parts by rule, ${PARTS.map((p) => p.bytes).join(' + ')} = ${all(PARTS.map((p) => p.bytes))} bytes, and the first five are the mockup's ${theirs.legend.join(', ')}`);
-  R.ok([who, much, whom, bare].join() === '682,720,110,21' && by.Ring + by.Seal === who && by.Amount + by.Range === much && by['Two boxes'] === whom && by['In the open'] === bare, `they agree with the four of /monero/tech: who paid ${who}, how much ${much}, to whom ${whom}, in the open ${bare}`, JSON.stringify(by));
+  R.ok([who, much, whom, bare].join() === '682,720,110,21' && by.Ring + by.Seal === who && by.Amount + by.Range === much && by['Two boxes'] === whom && by['In the open'] === bare, `they agree with the four in the mockup of /monero/tech: who paid ${who}, how much ${much}, to whom ${whom}, in the open ${bare}`, JSON.stringify(by));
 
   // the page says them, names the payment, and draws a grain for each byte
   const page = await open({ still: true });
   await ready(page);
   const says = await page.evaluate(() => ({ figures: [...document.querySelectorAll('.wrap .fig')].map((e) => +e.textContent), text: document.querySelector('.wrap section').innerText.replace(/\s+/g, ' '), to: [...document.querySelectorAll('.wrap .sh p a')].map((a) => a.getAttribute('href')) }));
-  R.ok(says.figures.join() === theirs.legend.join() && ['1,533 bytes', 'A real payment of 26 December 2026, in block 3,836,454: one coin in, two boxes out', 'The last 21 come from no gate'].every((t) => says.text.includes(t)) && PAYMENT.block === 3836454 && PAYMENT.day === '2026-12-26' && /^[0-9a-f]{64}$/.test(PAYMENT.id) && says.to.includes('/monero/tech'), 'the page names the payment as a real one, with its day and its block, says where all its bytes are, and leads to the page that takes the same one apart', JSON.stringify(says));
+  R.ok(says.figures.join() === theirs.legend.join() && ['1,533 bytes', 'A real payment of 26 December 2026, in block 3,836,454: one coin in, two boxes out', 'The last 21 come from no gate'].every((t) => says.text.includes(t)) && PAYMENT.block === 3836454 && PAYMENT.day === '2026-12-26' && /^[0-9a-f]{64}$/.test(PAYMENT.id) && says.text.includes(`by its id: ${PAYMENT.id}`) && says.to.includes('/monero/tech'), 'the page names the payment as a real one, with its day, its block and its whole id, says where all its bytes are, and leads to the tools behind the gates', JSON.stringify(says));
   await page.locator('.wrap .cv').scrollIntoViewIfNeeded();
   await page.waitForSelector('.wrap .cv canvas');
   // the colour of each dot, in the mockup's row of 111, as [which of the six, how many one after the other]

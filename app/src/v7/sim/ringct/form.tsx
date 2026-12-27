@@ -28,7 +28,7 @@ const GATES = [
 const BYTES = [
   ["#FFC46B", "Two locks, and what the receiver needs to read them."],
   ["#B99BFF", `The way to ${RING} earlier coins, and the mark of the one that was spent.`],
-  ["#6FE8C4", "Two one-time addresses, two bytes for the wallets, the key to them, and a number that only the receiver can read."],
+  ["#6FE8C4", "Two one-time addresses, two bytes for the wallets, the key to them, and a number that only you and the receiver can read."],
   ["#8CFFB8", "The proof that nothing lies below zero. More boxes make it only a little longer."],
   ["#F5EFE6", `The signature of one in ${RING}, and the lock on what goes in.`],
   ["#8F86A8", "counters, types and the fee"],
@@ -67,7 +67,7 @@ export default function Ringct() {
     >
       <Part
         title={<>{nf(PAYMENT.size)} bytes, <em>and who made them</em></>}
-        text={<>A real payment of 26 December 2026, in block {nf(PAYMENT.block)}: one coin in, two boxes out, a grain for each byte. The colour says which gate it comes from. <a href={ADDRESS.tech}>The same payment, taken apart byte by byte →</a></>}
+        text={<>A real payment of 26 December 2026, in block {nf(PAYMENT.block)}: one coin in, two boxes out, a grain for each byte. The colour says which gate it comes from. <a href={ADDRESS.tech}>The tools behind the gates, one by one →</a></>}
         side={<Source of={rings}>ring of {rings.ring} and {rings.proof}, since {dmy(Date.parse(rings.since), true)}</Source>}
       >
         <Bytes />
@@ -80,6 +80,7 @@ export default function Ringct() {
           ))}
         </div>
         <p className="mut" style={{ marginTop: 24 }}>The last {PARTS[5].bytes} come from no gate. They stand in the open: {BYTES[5][1]}.</p>
+        <p className="src" style={{ marginTop: 14, overflowWrap: "anywhere" }}>Look this payment up anywhere by its id: {PAYMENT.id}</p>
       </Part>
       <Part title={<>Take one <em>away</em></>} text="No gate is enough by itself. Each of them closes what the others leave open.">
         <div className="three">
