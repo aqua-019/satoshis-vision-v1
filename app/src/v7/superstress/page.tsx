@@ -39,13 +39,20 @@ function Fixed({ id, children }: { id: keyof typeof FIXED; children: React.React
   return <><Out href={href} data-fact={id}>{children}</Out>, <time dateTime={on}>{day(on)}</time></>;
 }
 
+/** False in the static file and until the page runs. Until then a button could do nothing, so it takes no focus and is a word. */
+function useRuns() {
+  const [runs, run] = React.useState(false);
+  React.useEffect(() => run(true), []);
+  return runs;
+}
+
 /** Says in its own place, for a moment, whether the browser took the text. */
 function Copy({ text }: { text: string }) {
-  const [said, say] = React.useState("");
+  const [said, say] = React.useState(""), runs = useRuns();
   React.useEffect(() => { if (!said) return; const t = setTimeout(say, 1500, ""); return () => clearTimeout(t); }, [said]);
   // a browser without a clipboard throws at once, and inside the promise that is a refusal, too
   const copy = () => { (async () => navigator.clipboard.writeText(text))().then(() => say("Copied"), () => say("Refused")); };
-  return <><button type="button" className="cp" onClick={copy}>{said || "Copy"}</button><span className="sr-only" role="status">{said}</span></>;
+  return <><button type="button" className="cp" disabled={!runs} onClick={copy}>{said || "Copy"}</button><span className="sr-only" role="status">{said}</span></>;
 }
 
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
@@ -61,7 +68,7 @@ function useHash() {
 
 export default function Superstress() {
   useHash();
-  const [open, setOpen] = React.useState(3), set = useStage();
+  const [open, setOpen] = React.useState(3), set = useStage(), runs = useRuns();
   const pick = (k: number) => { setOpen(k); set({ app: k }); };
   const versions = useStanding("versions"), fork = useStanding("fork"), fcmp = useStanding("protocols")?.find((p) => p.id === "fcmp");
   const versionsAt = useCheckedAt("versions"), forkAt = useCheckedAt("fork");
@@ -79,7 +86,7 @@ export default function Superstress() {
         <Pin at="storm" className="storm"><span className="m">The test chain</span><b>A chain that exists to be broken</b><p>Not mainnet. Test coins only.</p></Pin>
         <Pin at="node" className="node"><span className="m">Monero Node {version("monero-node")}</span><b>The node four of them read</b><p>Install it first. It is a mainnet node, not the test chain.</p></Pin>
         <div className="dock">
-          <div className="seg" role="group" aria-label="Which app">{APPS.map((a, k) => <button type="button" key={a.id} aria-pressed={k === open} onClick={() => pick(k)}>{a.name}</button>)}</div>
+          <div className="seg" role="group" aria-label="Which app">{APPS.map((a, k) => <button type="button" key={a.id} disabled={!runs} aria-pressed={k === open} onClick={() => pick(k)}>{a.name}</button>)}</div>
           <a className="btn" href="#install">Install them ↓</a>
         </div>
       </Stage>

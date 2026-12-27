@@ -12,11 +12,12 @@
 .p-peers time { white-space: nowrap; }
 
 /* A name stands over its light. The still covers the stage as a picture does that is cut at the edges, and --x and --y
-   count from its middle. As soon as the page runs, it says itself where each one stands. */
+   count from its middle. As soon as the page runs, it says itself where each one stands. --room is what a name needs to
+   the right of its line: where its light stands at the edge or beyond it, the name stays on the stage. */
 .p-peers .tags { position: absolute; inset: 0; container-type: size; pointer-events: none; }
-.p-peers .htag { --up: 0px; position: absolute; left: 0; top: 0; margin-top: calc(-44px - var(--up)); padding-block: 1px 2px; padding-inline-start: 11px; border-inline-start: 2px solid var(--c); text-align: start; white-space: nowrap; text-decoration: none; text-shadow: var(--dark), var(--dark); pointer-events: auto;
-  transform: translate(calc(50cqw + var(--x) * max(100cqw, 100cqh * 16 / 9)), calc(50cqh + var(--y) * max(100cqh, 100cqw * 9 / 16))); }
-@media (max-aspect-ratio: 1/1) { .p-peers .htag { transform: translate(calc(50cqw + var(--u) * max(100cqw, 100cqh * 4 / 5)), calc(50cqh + var(--v) * max(100cqh, 100cqw * 5 / 4))); } }
+.p-peers .htag { --up: 0px; --room: calc(100% + 6px); position: absolute; left: 0; top: 0; margin-top: calc(-44px - var(--up)); padding-block: 1px 2px; padding-inline-start: 11px; border-inline-start: 2px solid var(--c); text-align: start; white-space: nowrap; text-decoration: none; text-shadow: var(--dark), var(--dark); pointer-events: auto;
+  transform: translate(min(50cqw + var(--x) * max(100cqw, 100cqh * 16 / 9), 100cqw - var(--room)), calc(50cqh + var(--y) * max(100cqh, 100cqw * 9 / 16))); }
+@media (max-aspect-ratio: 1/1) { .p-peers .htag { transform: translate(min(50cqw + var(--u) * max(100cqw, 100cqh * 4 / 5), 100cqw - var(--room)), calc(50cqh + var(--v) * max(100cqh, 100cqw * 5 / 4))); } }
 /* a name that stands higher keeps its line, and the light itself can be picked, too */
 .p-peers .htag::before { content: ""; position: absolute; inset-inline-start: -2px; top: 100%; width: 2px; height: var(--up); background: var(--c); }
 .p-peers .htag::after { content: ""; position: absolute; inset-inline-start: -23px; top: calc(100% + var(--up)); width: 44px; height: 44px; }
@@ -51,15 +52,17 @@
 .p-peers .peers9 .btn { height: 44px; margin-top: auto; }
 .p-peers .peers9 .btn[aria-current] { background: var(--c); color: #0B0A09; box-shadow: none; }
 
-/* between a phone and a wide screen nine names have no room side by side: every second one of the back row stands higher,
-   and the outer ones to the left of their lines, which `direction` does as long as no name begins or ends with a sign */
+/* between a phone and a wide screen nine names have no room side by side: two of the back row stand higher. The outermost
+   one stands to the left of its line, which `direction` does as long as no name begins or ends with a sign, and it does so
+   in every window that is not wide. There the sentence ends before the first light, too. */
 @media (min-width: 901px) and (max-width: 1280px) {
-  .p-peers .htag:is([data-light="kycrip"], [data-light="superbrain"], [data-light="privacygateway"]) { --up: 64px; }
-  .p-peers .htag[data-light="privacygateway"] { direction: rtl; translate: -100% 0; }
+  .p-peers .htag:is([data-light="xmrhub"], [data-light="xmrclub"]) { --up: 64px; }
 }
-@media (min-width: 901px) and (max-width: 1280px) and (max-aspect-ratio: 1/1) {
-  .p-peers .htag[data-light="privacygateway"] { --up: 140px; }
-  .p-peers .htag[data-light="xmrhub"] { direction: rtl; translate: -100% 0; }
+@media (min-width: 901px) and (max-width: 1280px), (min-width: 901px) and (max-aspect-ratio: 10/7) {
+  .p-peers .htag[data-light="privacygateway"] { --up: 84px; --room: 6px; direction: rtl; translate: -100% 0; }
+}
+@media (min-width: 901px) and (max-width: 1080px), (min-width: 901px) and (max-aspect-ratio: 10/7) {
+  .p-peers .lede { max-width: min(19ch, 23vw - 40px); }
 }
 /* without scripts a name leads to its card and a card to its name, and what was picked shows itself */
 @media (scripting: none) {

@@ -63,8 +63,23 @@
 .p-superstress .dial input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: #F5EFE6; box-shadow: 0 0 0 6px rgba(217, 139, 255, .25); }
 .p-superstress .dial input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #F5EFE6; box-shadow: 0 0 0 6px rgba(217, 139, 255, .25); }
 .p-superstress .dial .num { min-width: 84px; text-align: right; color: var(--mut); }
-.p-superstress .blocks { width: 100%; aspect-ratio: 1300 / 372; min-height: 290px; margin-top: 16px; }
+/* the drawing has room for all twelve blocks. Where its box is narrower it can be pushed sideways, and the words at its two
+   lines stand over it; else they stand at the lines */
+.p-superstress .flow { position: relative; margin-top: 16px; container-type: inline-size; }
+.p-superstress .pan { overflow-x: auto; overscroll-behavior-x: contain; }
+.p-superstress .blocks { width: 100%; min-width: 860px; aspect-ratio: 1300 / 372; min-height: 290px; }
 .p-superstress .blocks canvas { display: block; width: 100%; height: 100%; }
+.p-superstress .marks { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 14px; font: 500 12.5px/1.2 var(--mono); }
+.p-superstress .marks span { color: rgba(255, 210, 94, .8); }
+.p-superstress .marks span:first-child { color: rgba(255, 122, 142, .85); }
+@media (scripting: enabled) {
+  .p-superstress .marks span::before { content: ""; display: inline-block; width: 21px; margin-right: 8px; border-top: 1px dashed; vertical-align: .3em; }
+  @container (min-width: 940px) {
+    .p-superstress .marks { display: block; margin: 0; }
+    .p-superstress .marks span { position: absolute; right: 2px; margin-bottom: 5px; }
+    .p-superstress .marks span::before { content: none; }
+  }
+}
 .p-superstress .say { margin-top: 12px; color: var(--mut); }
 .p-superstress .tst { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .p-superstress .tst li { padding: 16px 14px 0 0; }
@@ -72,10 +87,13 @@
 .p-superstress .tst b { display: block; margin-top: 6px; font: 500 27px/1.15 var(--sans); letter-spacing: -.02em; }
 .p-superstress .tst p { font-size: 14px; color: var(--low); }
 
-/* without scripts the slider and the drawing do nothing, and the figures stand for the storm that is written beside them;
-   “Copy” is a word and no button, and a click on the command beside it picks the whole of it */
+/* without scripts the slider and the drawing do nothing, and the figures stand for the storm that is written beside them.
+   The names under the rack and “Copy” are words and no buttons, and a click on the command beside it picks the whole of it */
 @media (scripting: none) {
-  .p-superstress .dial input, .p-superstress .blocks { display: none; }
+  .p-superstress .dial input, .p-superstress .pan { display: none; }
+  .p-superstress .seg { padding: 0; background: none; box-shadow: none; backdrop-filter: none; }
+  .p-superstress .seg button { padding: 0 18px 0 0; background: none; color: var(--mut); }
+  .p-superstress .seg button[aria-pressed="true"] { color: var(--tx); }
   .p-superstress .cp { box-shadow: none; pointer-events: none; }
   .p-superstress .ln:has(.cp) code { user-select: all; }
   .p-superstress .ln u { user-select: none; }

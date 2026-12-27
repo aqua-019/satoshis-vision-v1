@@ -87,7 +87,7 @@ export default function Peers() {
     if (window.innerWidth <= 900) return;
     IDS.forEach((id, i) => {
       const p = place(id), at = p && v.project(p), el = tags.current[i];
-      if (at && el) el.style.transform = `translate(${at[0].toFixed(1)}px, ${at[1].toFixed(1)}px)`;
+      if (at && el) el.style.transform = `translate(min(${at[0].toFixed(1)}px, 100cqw - var(--room)), ${at[1].toFixed(1)}px)`;
     });
   }, []);
 

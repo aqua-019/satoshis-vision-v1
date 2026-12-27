@@ -3,8 +3,8 @@
 //   §1  every fixed fact has its link and its day
 //   §2  each of the nine lights can be picked in the picture and in the list, by pointer, touch and keyboard
 //   §3  each light has an address, and the way back works
-//   §4  each name stands over its light, with and without a script
-//   §5  the picked light shines in the moving picture
+//   §4  each name stands over its light, with and without a script, and lies on no other words
+//   §5  the picked light shines in the moving picture, and the names lie on nothing there, either
 //   §6  every word is there without a script, and the names and the cards lead to each other
 //
 // What the page says, its links and its pictures are in verify-peers, the moving picture is in verify-stage.
@@ -59,6 +59,25 @@ const settled = (page) => page.evaluate(() => new Promise((done) => {
 const gone = (page) => page.waitForSelector(`${PAGE} [data-panel]`, { state: 'detached', timeout: 4000 }).catch(() => {});
 /** The place over a lamp where its name stands, on the screen. The stylesheet and the script both put it there by `transform`. */
 const place = (e) => { const s = e.closest('.tags').getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(e).transform); return [s.x + m.e, s.y + m.f]; };
+/** What is wrong with the names in the picture: one that leaves it, that cannot be picked, or that lies on another or, with its line, on the words of the stage. */
+const crowd = (page) => page.evaluate((s) => {
+  const out = [], stage = document.querySelector(`${s} .tags`).getBoundingClientRect(), lines = [], to = (x, y) => document.elementFromPoint(x, y)?.closest('[data-light]')?.dataset.light ?? 'nothing';
+  const lies = (r, q) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3, range = (e) => { const w = document.createRange(); w.selectNodeContents(e); return w; };
+  for (const e of document.querySelectorAll(`${s} :is(h1, .lede, .dock > *)`)) for (const r of range(e).getClientRects()) lines.push(['', e.textContent, r]);
+  const own = lines.length;
+  for (const e of document.querySelectorAll(`${s} [data-light]`)) {
+    const b = e.getBoundingClientRect(), c = getComputedStyle(e), x = c.direction === 'rtl' ? b.right - 1 : b.left + 1, foot = b.bottom + parseFloat(c.getPropertyValue('--up'));
+    for (const [other, text, q] of lines) if (!other && x > q.left && x < q.right && b.top < q.bottom && foot > q.top) out.push(`the line of ${e.dataset.light} runs through “${text}”`);
+  }
+  for (const e of document.querySelectorAll(`${s} [data-light]`)) for (const c of e.children) {
+    const r = range(c).getBoundingClientRect(), id = e.dataset.light;
+    if (r.left < stage.left || r.right > stage.right) out.push(`“${c.textContent}” leaves the picture`);
+    for (const f of [0.05, 0.5, 0.95]) if (to(r.left + r.width * f, r.top + r.height / 2) !== id) out.push(`“${c.textContent}” cannot be picked at ${f}`);
+    for (const [other, text, q] of lines) if (other !== id && lies(r, q)) out.push(`“${c.textContent}” lies on “${text}”`);
+    lines.push([id, c.textContent, r]);
+  }
+  return own >= 7 && lines.length === own + 18 ? out : [`${own} lines on the stage and ${lines.length - own} of the names were found`];
+}, PAGE);
 
 try {
   R.group('§1 · every fixed fact has its link and its day');
@@ -172,29 +191,18 @@ try {
   R.ok(layers.join() === '1,superbrain,0,superbrain,', 'the command palette opens over a panel, the first Escape closes it alone, and the second one the panel', layers.join());
   await cold.context().close();
 
-  R.group('§4 · each name stands over its light, with and without a script');
-  const windows = await Promise.all([[1440, 900], [1760, 990], [1024, 768], [1000, 1300]].map(async ([width, height]) => {
+  R.group('§4 · each name stands over its light, with and without a script, and lies on no other words');
+  const windows = await Promise.all([[1440, 900], [1760, 990], [1440, 1080], [1440, 1400], [1280, 1024], [1024, 768], [1000, 1300]].map(async ([width, height]) => {
     const p = await open({ width, height }), dry = await open({ width, height, javaScriptEnabled: false });
     const spots = (q) => q.$$eval(`${PAGE} [data-light]`, (els) => els.map((e) => { const s = e.closest('.tags').getBoundingClientRect(), m = new DOMMatrixReadOnly(getComputedStyle(e).transform); return [m.e, m.f, s.width, s.height]; }));
     const [on, off] = [await spots(p), await spots(dry)], apart = Math.max(...on.flatMap((a, k) => a.map((n, i) => Math.abs(n - off[k][i]))));
-    const clash = await p.evaluate((s) => {
-      const out = [], stage = document.querySelector(`${s} .tags`).getBoundingClientRect(), lines = [], to = (x, y) => document.elementFromPoint(x, y)?.closest('[data-light]')?.dataset.light ?? 'nothing';
-      for (const e of document.querySelectorAll(`${s} [data-light]`)) for (const c of e.children) {
-        const w = document.createRange(); w.selectNodeContents(c);
-        const r = w.getBoundingClientRect(), id = e.dataset.light;
-        if (r.left < stage.left || r.right > stage.right) out.push(`“${c.textContent}” leaves the picture`);
-        for (const f of [0.05, 0.5, 0.95]) if (to(r.left + r.width * f, r.top + r.height / 2) !== id) out.push(`“${c.textContent}” cannot be picked at ${f}`);
-        for (const [other, text, q] of lines) if (other !== id && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3) out.push(`“${c.textContent}” lies on “${text}”`);
-        lines.push([id, c.textContent, r]);
-      }
-      return out;
-    }, PAGE);
+    const clash = await crowd(p);
     await p.context().close(); await dry.context().close();
-    return [`${width} x ${height}: the script and the stylesheet put all nine at the same places (${apart.toFixed(1)} px apart), inside the picture and none on another`, on.length === 9 && apart <= 1 && !clash.length, clash];
+    return [`${width} x ${height}: the script and the stylesheet put all nine at the same places (${apart.toFixed(1)} px apart), inside the picture, and none on another or on the words of the stage`, on.length === 9 && apart <= 1 && !clash.length, clash];
   }));
   for (const [says, ok, clash] of windows) R.ok(ok, says, clash.join('\n'));
 
-  R.group('§5 · the picked light shines in the moving picture');
+  R.group('§5 · the picked light shines in the moving picture, and the names lie on nothing there, either');
   const lit = await launchChromium({ gl: true });
   try {
     const p = await (await lit.browser.newContext({ viewport: { width: 960, height: 600 }, reducedMotion: 'no-preference' })).newPage();
@@ -213,6 +221,16 @@ try {
     }), [PAGE, id, ['xmrhub', 'mac']]);
     const [hub1, mac1] = await towers('xmrhub'), [hub2, mac2] = await towers('mac');
     R.ok(hub1 > hub2 * 1.05 && mac2 > mac1 * 1.05, `each of two towers is brighter while its own light is picked than while the other’s is (XMRHUB ${hub1.toFixed(0)} and ${hub2.toFixed(0)}, Monero Arts Culture ${mac2.toFixed(0)} and ${mac1.toFixed(0)}, of 255)`);
+    // on a stage that is less wide the camera steps back, and the names stand elsewhere than on the still
+    await p.keyboard.press('Escape');
+    await gone(p);
+    for (const [width, height] of [[1440, 1080], [1024, 768]]) {
+      const was = await p.$eval(`${PAGE} [data-light="xmrhub"]`, (e) => e.style.transform);
+      await p.setViewportSize({ width, height });
+      await p.evaluate(([s, was]) => new Promise((done) => { let last = was, moved = 0; (function look() { const now = document.querySelector(s).style.transform; if (now !== last) { last = now; moved++; } if (moved < 3) requestAnimationFrame(look); else done(); })(); }), [`${PAGE} [data-light="xmrhub"]`, was]);
+      const clash = await crowd(p);
+      R.ok(!clash.length, `${width} x ${height}: all nine names are inside the moving picture, and none lies on another or on the words of the stage`, clash.join('\n'));
+    }
   } finally {
     await lit.browser.close();
   }

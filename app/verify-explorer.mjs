@@ -8,6 +8,7 @@
 //   §2  it says MODEL where the reader looks, and nothing in it claims a live reading
 //   §3  no parameter of the test chain is made up, and no live view is promised
 //   §4  its figures come from the model and from nowhere else, and they follow the slider
+//       all twelve blocks are drawn at every width, and the words at the two lines stand clear of them
 //   §5  reduced motion, and a second visit
 //
 // The controls by keyboard and by touch, and the two figures of the daily facts, are in verify-p-superstress.
@@ -65,6 +66,24 @@ const picture = async (page) => {
   });
 };
 
+/** What the drawing shows: how many blocks have their number under them, and for each word at a line whether it is seen, stands clear of the grains, and is near its line or over the drawing. */
+const drawn = async (page) => {
+  await picture(page);
+  return page.evaluate(() => {
+    const cv = document.querySelector('#explorer .blocks canvas'), c = cv.getContext('2d'), k = cv.width / cv.clientWidth, w = cv.clientWidth, h = cv.clientHeight, at = cv.getBoundingClientRect(), card = document.querySelector('#explorer .tunnel').getBoundingClientRect();
+    const lit = (x, y, wide, high) => { const { data, width } = c.getImageData(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(wide * k)), Math.max(1, Math.round(high * k))), out = []; for (let i = 3; i < data.length; i += 4) if (data[i]) out.push([((i >> 2) % width) / k, Math.floor((i >> 2) / width) / k]); return out; };
+    // the numbers stand in one row, next to the word for the heap that waits, and there are more than 8 px between two of them
+    const row = [...new Set(lit(0, h - 40, w, 10).map(([x]) => Math.round(x)))].sort((a, b) => a - b), names = row.filter((x, i) => !i || x - row[i - 1] > 8).length;
+    // right of the last block nothing is drawn but the two lines
+    const lines = [...new Set(lit(w - 30, 0, 30, h).map(([, y]) => Math.round(y)))].filter((y, i, all) => !i || y - all[i - 1] > 3);
+    return { names, lines, words: [...document.querySelectorAll('#explorer .marks span')].map((e, i) => {
+      const r = e.getBoundingClientRect(), over = Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > 0;
+      const gap = (over ? at.top + lines[i] : at.top) - r.bottom;
+      return { says: e.textContent, seen: e.checkVisibility() && r.left >= card.left && r.right <= card.right, clear: !over || !lit(r.left - at.left, r.top - at.top, r.width, r.height).length, near: gap >= 0 && gap < (over ? 12 : 60) };
+    }) };
+  });
+};
+
 try {
   R.group('§1 · every way there leads to the wind tunnel');
   const pages = [];
@@ -101,7 +120,7 @@ try {
   R.ok(sentences(text).length > 10 && !sentences(text).some((s) => lie.test(s)) && control.every((s) => lie.test(s)),
     `no sentence claims to be a reading of a chain (${sentences(text).length} read, and the same look finds ${control.length} planted ones)`, sentences(text).filter((s) => lie.test(s)).join(' | '));
   const label = await page.$eval('#explorer .blocks', (e) => `${e.getAttribute('role')}: ${e.ariaLabel}`);
-  R.ok(/^img: Blocks built of grains, under a line that marks the most a block can hold, \S+ [kM]B, and one at the median, \S+ [kM]B$/.test(label), `who can’t see the picture is told what it shows (${label.slice(0, 40)}…)`);
+  R.ok(label === 'img: Twelve blocks built of grains, the newest first, under a line that marks the most a block can hold and one at the median', `who can’t see the picture is told what it shows (${label.slice(0, 40)}…)`);
   const { dir } = folderAt(HUB), files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f)), code = files.map((f) => readFileSync(join(dir, f), 'utf8')).join('\n');
   R.ok(files.length >= 5 && !/MoneroLive|\/api\/xmr/.test(code), `the page doesn’t read the feed of the main chain, so nothing of it can stand beside the model (${files.length} files)`);
   const hex = text.match(/\b[0-9a-f]{16,}\b/gi) ?? [];
@@ -140,6 +159,16 @@ try {
   const between = await turn(page, 50);
   R.ok(between.say.startsWith('It holds.') && between.rows['Left waiting'] === 'nothing' && parseFloat(between.rows['Cost to the miner']) > 0, `between them it holds at a cost (${Object.values(between.rows).join(', ')})`);
   R.ok(calmPicture.lit > 0.005 && stormPicture.lit > calmPicture.lit * 1.5, `the picture follows: grains and lines cover ${(calmPicture.lit * 100).toFixed(1)}% of it at 8 and ${(stormPicture.lit * 100).toFixed(1)}% at 96`);
+  for (const [width, p] of pages) {
+    const said = [];
+    for (const [at, middle] of [[8, null], [96, median]]) {
+      await turn(p, at);
+      const d = await drawn(p), wants = [`the most a block can hold, ${cap}`, middle && `median, ${middle} kB`];
+      if (d.names !== 13 || d.lines.length !== 2) said.push(`at ${at}: ${d.names - 1} blocks and ${d.lines.length} lines`);
+      if (d.words.length !== 2 || d.words.some((t, i) => !t.seen || !t.clear || !t.near || (wants[i] ? t.says !== wants[i] : !/^median, \d+ kB$/.test(t.says) || t.says === `median, ${median} kB`))) said.push(`at ${at}: ${JSON.stringify(d.words)}`);
+    }
+    R.ok(!said.length, `${width} px: all twelve blocks are drawn, and the words at the two lines are in sight and clear of the grains, in the smallest storm and in the largest`, said.join('\n'));
+  }
   R.ok(!/Math\.random/.test(code) && /import \{ rng \} from "@\/stage\/geo"/.test(code) && /from "@\/protocols\/stressnet-model"/.test(code), 'its grains are laid by a seeded generator and its numbers are the model’s, nothing is drawn by lot');
 
   R.group('§5 · reduced motion, and a second visit');

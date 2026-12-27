@@ -226,6 +226,27 @@ try {
     await p.context().close();
   }
 
+  // on a narrow screen the twelve blocks are wider than their box
+  for (const [by, options, push] of [
+    ['keyboard', {}, async (p) => {
+      for (let k = 0; k < 60 && !await p.evaluate(() => document.activeElement.matches('#explorer [data-wide]')); k++) await p.keyboard.press('Tab');
+      for (let k = 0; k < 16; k++) await p.keyboard.press('ArrowRight');
+    }],
+    ['touch', { hasTouch: true, isMobile: true }, async (p) => {
+      const b = await p.locator('#explorer [data-wide]').boundingBox(), cdp = await p.context().newCDPSession(p);
+      const finger = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: b.y + b.height / 2 }] });
+      for (let k = 0; k < 4; k++) { await finger('touchStart', 330); for (let x = 315; x > 30; x -= 15) await finger('touchMove', x); await finger('touchEnd'); }
+    }],
+  ]) {
+    const p = await open(null, { width: 390, ...options });
+    await p.waitForFunction(() => { const e = document.querySelector('#explorer [data-wide]'); e.scrollIntoView({ block: 'center' }); return e.tabIndex === 0; }, null, { timeout: 5000 }).catch(() => {});
+    await push(p);
+    const end = await p.waitForFunction(() => { const e = document.querySelector('#explorer [data-wide]'); return e.scrollWidth - e.clientWidth > 300 && e.scrollLeft >= e.scrollWidth - e.clientWidth - 1; }, null, { timeout: 5000 }).then(() => true, () => false);
+    const box = await p.$eval('#explorer [data-wide]', (e) => ({ is: `${e.getAttribute('role')} “${e.ariaLabel}”`, stop: e.getAttribute('tabindex'), at: Math.round(e.scrollLeft), of: e.scrollWidth - e.clientWidth, focus: e === document.activeElement, ring: getComputedStyle(e).outlineStyle !== 'none' }));
+    R.ok(end && box.is === 'group “Twelve blocks side by side”' && box.stop === '0' && (by === 'touch' || (box.focus && box.ring)), `${by}: at 390 px the blocks can be pushed sideways to the oldest one, and their box has a name (${box.is})`, JSON.stringify(box));
+    await p.context().close();
+  }
+
   R.group('§6 · each app has its own place in the rack');
   for (const width of [1440, 390]) {
     const p = await open(null, { width }), dots = [];
@@ -244,11 +265,14 @@ try {
     await dry.goto(BASE + HUB, { waitUntil: 'load' });
     const on = await each(p), without = await each(dry), lost = on.filter((w) => !without.includes(w));
     R.ok(on.length > 120 && !lost.length, `${width} px: all ${on.length} pieces of text`, lost.join(' | '));
-    const idle = await dry.$$eval(`${PAGE} button, ${PAGE} input`, (els) => els.filter((e) => e.checkVisibility()).map((e) => e.textContent || e.id));
-    R.ok(idle.join() === 'Superbrain,SuperPay,MoneroSpace,Superstress,SuperAtomic,Copy', `${width} px: the slider, which would do nothing, is not there`, idle.join());
+    // a link works by itself. Whatever else takes the focus would do nothing
+    const reached = [], links = await dry.$$eval(`${PAGE} a[href]`, (els) => els.length);
+    for (let k = 0; k < 80; k++) { await dry.keyboard.press('Tab'); const at = await dry.evaluate((s) => { const e = document.activeElement; return e.closest(s) && `${e.matches('a[href]') ? '' : e.tagName}${e.textContent}`; }, PAGE); if (at) reached.push(at); else if (reached.length) break; }
+    R.ok(reached.length === links && links > 10 && !reached.some((t) => /^(?:BUTTON|INPUT|DIV)/.test(t)), `${width} px: nothing takes the focus that would do nothing: Tab goes to the ${links} links and to no button, slider or box`, reached.join(' | '));
     await dry.locator(`${PAGE} .ln:has(.cp) code`).click();
-    const [look, picked] = await dry.$eval(`${PAGE} .cp`, (e) => [getComputedStyle(e).boxShadow, getSelection().toString().trim()]);
-    R.ok(look === 'none' && picked === COMMAND, `${width} px: “Copy” does not look like a button, and one click picks the command beside it, whole and without the prompt`, `${look} “${picked}”`);
+    const picked = await dry.evaluate(() => getSelection().toString().trim()), plain = (e) => { const c = getComputedStyle(e); return c.boxShadow === 'none' && c.backgroundColor === 'rgba(0, 0, 0, 0)'; };
+    const words = [await dry.$eval(`${PAGE} .cp`, plain), await dry.$eval(`${PAGE} .seg`, plain), ...await dry.$$eval(`${PAGE} .seg button`, (els) => els.map((e) => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'))];
+    R.ok(words.length === 7 && words.every(Boolean) && picked === COMMAND, `${width} px: the five names under the rack and “Copy” look like words and not like buttons, and one click picks the command, whole and without the prompt`, `${words} “${picked}”`);
     await p.context().close(); await dry.context().close();
   }
 
