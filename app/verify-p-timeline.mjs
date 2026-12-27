@@ -40,7 +40,7 @@ const EVENT = [
   ['2009-11-25', 'Bitcoin', 'How anonymous is it?', 'Satoshi answers on the forum: only as long as nobody knows which addresses are yours.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/11/'],
   ['2010-05-22', 'Bitcoin', 'Two pizzas', 'Laszlo Hanyecz pays 10,000 bitcoins for them.', 'Bitcoin Forum https://bitcointalk.org/index.php?topic=137.0'],
   ['2010-08-13', 'Bitcoin', '“Not a suggestion”', 'In this thread Satoshi thinks aloud about hiding who signs and who receives.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/356/'],
-  ['2010-08-15', 'Bitcoin', '184 billion too many', 'A fault makes coins out of nothing. It is repaired within hours.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/376/'],
+  ['2010-08-15', 'Bitcoin', '184 billion too many', 'A fault makes coins out of nothing. It is repaired within hours.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/376/', 'Bitcoin Wiki https://en.bitcoin.it/wiki/CVE-2010-5139'],
   ['2010-12-11', 'Bitcoin', 'The hornet’s nest', 'WikiLeaks looks at Bitcoin, and Satoshi is worried about the attention.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/542/'],
   ['2010-12-12', 'Bitcoin', 'The last public post', 'It is about protection against floods of data.', 'Nakamoto Institute https://satoshi.nakamotoinstitute.org/posts/bitcointalk/543/'],
   ['2011-04-23', 'Bitcoin', '“Other things”', 'Satoshi writes to a developer that it is in good hands, and is gone.', 'The emails to Mike Hearn https://plan99.net/~mike/satoshi-emails/thread5.html'],
@@ -64,7 +64,7 @@ const EVENT = [
   ['2020-08-31', 'Both', '“We can trace it”', 'CipherTrace says so. No proof is shown in public.', 'BankInfoSecurity https://www.bankinfosecurity.com/irs-seeks-fresh-ways-to-trace-cryptocurrency-transactions-a-14992'],
   ['2020-09-30', 'Rules', '$625,000 for a trace', 'The American tax office hires two companies.', 'SAM.gov https://sam.gov/opp/5ab94eae1a8d422e88945b64181c6018/view'],
   ['2020-10-17', 'Monero', 'CLSAG', 'Signatures become smaller and faster to check.', 'getmonero.org https://www.getmonero.org/2020/08/18/network-upgrade-october-2020.html'],
-  ['2021-03-25', 'Rules', 'South Korea', 'Exchanges may no longer handle it.', 'Financial Services Commission https://fsc.go.kr/eng/pr010101/75563'],
+  ['2021-03-25', 'Rules', 'South Korea', 'Exchanges may no longer handle it.', 'Financial Services Commission, in Korean https://www.fsc.go.kr/no010101/75591'],
   ['2021-11-14', 'Bitcoin', 'Taproot', 'Bitcoin’s complicated payments look more like simple ones. Sender, receiver and amount stay open.', 'The Block https://www.theblock.co/linked/124276/bitcoin-taproot-activated'],
   ['2022-06-09', 'Monero', '0.6 for good', 'From now on every block makes 0.6 new coins, without an end.', 'getmonero.org https://www.getmonero.org/get-started/faq/#max-supply'],
   ['2022-08-13', 'Monero', 'A ring of 16', 'And view tags, which let a wallet skip 255 of 256 outputs.', 'getmonero.org https://www.getmonero.org/2022/04/20/network-upgrade-july-2022.html'],
@@ -212,7 +212,7 @@ const says = (page, i, all = FIFTY) => page.waitForFunction(card, all[i], { time
 R.group('§1 · what is said, and where it leads');
 {
   const flat = EVENTS.map((e) => [e.day, ...e.links.map((l) => l.join(' '))].join(' ')), want = EVENT.map(([day, , , , ...to]) => [day, ...to].join(' '));
-  R.ok(want.length === 48 && EVENT.flatMap((e) => e.slice(4)).length === 52 && flat.join() === want.join(), '48 fixed facts with 52 links, each with its day, the name of its source and the link to it', differ(flat, want));
+  R.ok(want.length === 48 && EVENT.flatMap((e) => e.slice(4)).length === 53 && flat.join() === want.join(), '48 fixed facts with 53 links, each with its day, the name of its source and the link to it', differ(flat, want));
   R.ok(EVENTS.every((e) => /^\d{4}(-\d\d-\d\d)?$/.test(e.day) && !Number.isNaN(Date.parse(e.day)) && e.links.every(([, href]) => href.startsWith('https://'))), 'each day is one, or as much of it as its source names');
   const same = STONES.flatMap((s) => s.facts).filter((f) => EVENTS.some((e) => e.day === f.day)), days = [...new Set(same.map((f) => f.day))];
   const other = days.filter((d) => !same.some((f) => f.day === d && EVENTS.some((e) => e.day === d && e.links.some((l) => l[1] === f.href))));
