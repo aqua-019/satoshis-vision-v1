@@ -22,7 +22,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, covered, launchChromium, makeReporter, noticeWrongs } from './verify-lib.mjs';
 import { FOLDERS } from './scripts/folders.mjs';
 import { createDistServer } from './scripts/serve-dist.mjs';
 
@@ -159,17 +159,6 @@ const tucked = () => {
   const out = [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
   if (notice) { notice.className = was; notice.style.display = ''; }
   return out;
-};
-/** In the page, at its top: the words of the stage that lie under the row's words or under the notice, by more than the air of their line, and on a desk the buttons that end below the window. */
-const covered = () => {
-  const s = document.querySelector('.v7 .run') ?? document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), notice = document.querySelector('.degraded-banner')?.getBoundingClientRect(), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
-  for (let t; (t = walk.nextNode());) {
-    const e = t.parentElement, line = document.createRange();
-    if (!t.data.trim() || e.closest('.sr-only, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue;
-    line.selectNodeContents(t);
-    if ([...line.getClientRects()].some((q) => q.width > 1 && [...row, ...(notice ? [notice] : [])].some((r) => q.top + 3 < r.bottom && q.bottom - 3 > r.top && q.right > r.left && q.left < r.right))) out.push(t.data.trim().slice(0, 30));
-  }
-  return [...out, ...[...s.querySelectorAll('.dock > *')].filter((e) => innerWidth > 900 && e.getBoundingClientRect().bottom > innerHeight && innerHeight >= 822).map((e) => `${e.textContent.slice(0, 30)} ends at ${Math.round(e.getBoundingClientRect().bottom)}`)];
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -377,7 +366,9 @@ for (const f of asked) {
     if (two !== one) await close(two);
   }
   R.ok(!one.said.length && !calm.said.length, '§3 the console has no error, standing still', [...one.said, ...calm.said].slice(0, 3).join(' | '));
-  await close(calm, one);
+  const silent = await visit(to, { reducedMotion: 'reduce' }), wrongs = await noticeWrongs(silent);
+  R.ok(!wrongs.length, "§4 from 820 to 1920 px wide: the notice that the feeds are silent is one line, also with all four addresses in it, and hides no word of the picture and pushes no card onto a button", wrongs.slice(0, 6).join(' | '));
+  await close(calm, one, silent);
 
   // §4
   for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE]]) {
@@ -591,7 +582,7 @@ async function probe() {
     await live(page);
     const photo = () => page.evaluate(() => ({ n: window.__photos, own: document.querySelector('[data-photo]').src.startsWith('data:') }));
     /** The page knows that the small picture is in view, or that it is not: it watches for that itself, and was there first. */
-    const told = (yes) => page.evaluate((yes) => new Promise((r) => { new IntersectionObserver((l, o) => { if (l.at(-1).isIntersecting === yes) { o.disconnect(); setTimeout(r); } }).observe(document.querySelector('[data-photo]')); }), yes);
+    const told = (yes) => page.evaluate((yes) => new Promise((r, fail) => { setTimeout(() => fail(new Error(`the photo did not come ${yes ? 'into' : 'out of'} sight`)), 15_000); new IntersectionObserver((l, o) => { if (l.at(-1).isIntersecting === yes) { o.disconnect(); setTimeout(r); } }).observe(document.querySelector('[data-photo]')); }), yes);
     const top = () => page.evaluate(() => document.querySelector('main.main').scrollTo({ top: 0, behavior: 'instant' }));
     const seen = async () => { await page.locator('[data-photo]').scrollIntoViewIfNeeded(); await told(true); return photo(); };
     /** It has a picture of its own, and the `n`th that was made. */

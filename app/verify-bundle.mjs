@@ -2229,8 +2229,9 @@ const FOLDERS_RAW = 1_141_000;
  *  212 raw a line, up to 889 and 505 a cut. */
 const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
 /** Home has no such room. It may go above the 105,000 bytes that XMRIRISH-20261226-57 gives it by exactly what V7 has added to it since that
- *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 (the names of the files change it a little) with the header of -55, the titles of -78 and the pages on the shared stage. In
- *  the site's entry the header took 1,631 away, the titles brought 181, and the names of the files of all those pages 930. */
+ *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 now (the names of the files change it a little). Measured merge by merge, it is
+ *  all in the site's entry, 33,560 then and 33,954 now: the pages on the shared stage brought 2,200, the header of -55 took 1,707 away, the
+ *  titles of -78 brought 87 and what -83 repaired 15, and 201 fell away because Home and the header drop some of the same lines. */
 const HOME_ADDS = 280;
 /** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
  *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */

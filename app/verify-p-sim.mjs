@@ -34,7 +34,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import * as P from './verify-contrast-page.mjs';
-import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter, noticeWrongs } from './verify-lib.mjs';
 import { SIMULATORS } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-p-sim'), APP = fileURLToPath(new URL('.', import.meta.url)), SIM = '/learn/sim';
@@ -432,6 +432,11 @@ const ask = async ({ p, at, dir }, ok) => {
       const wrong = await byTouch(page), bad = await badly(page), runs = await page.locator('.stage canvas.on').count();
       ok(runs === 1 && !wrong.length, '390 px, with motion: every control works by touch alone, and what follows is read out, or seen in the parts below', wrong.join(' · ') || `${runs} pictures`);
       ok(!bad.length, '390 px: no text is under 12 px, and nothing stands out to the side', bad.slice(0, 5).join('\n     '));
+      await page.context().close();
+    },
+    async () => {
+      const page = await open(at, { reducedMotion: 'reduce' }), wrong = await noticeWrongs(page);
+      ok(!wrong.length, 'from 820 to 1920 px wide the notice that the feeds are silent is one line, hides no word of the picture and pushes no card onto a button', wrong.slice(0, 6).join(' | '));
       await page.context().close();
     },
   ]) { await whole(ok, look); await shut(); }

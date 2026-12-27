@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261227-83
 branch: claude/festive-cori-bf6csi
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "The last seven drafts of V7 stand together in one branch, and CI is green on it, twice in a row."
@@ -126,20 +126,20 @@ Section 7 of the seven handoffs has what their sessions knew. Read it where a cl
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The heads of all seven branches are contained in this one: `git merge-base --is-ancestor` says so for each.
-- [ ] A file that only one side changed is as that side has it. Each file with a clash is named in section 7 with the number of the rule.
-- [ ] `verify-bundle` finds all 21 simulators and every page in its folder, and the build has the same.
-- [ ] The map, the door and the foot name the Tree, and `verify-ia` holds it.
-- [ ] Every one of the 58 addresses has its own title, line and picture, also at `/`, at `/future/tree` and at the protocol pages.
-- [ ] CI makes one call for each simulator and one for the frame. Fails when: a simulator has no call, or two are open at the same time.
-- [ ] A simulator that leaves a timer, a frame or a worker behind turns its call red, also when the next page has a stage of its own.
-- [ ] A month beside the start of the upgrade turns `verify-future` red on a protocol page, and so does an entry with a day after the day of the facts.
-- [ ] `verify-stage` §4 is green for Mission, Jamtis, FCMP++ and the overview of the protocols, at 390 and 1,440 px.
-- [ ] The buttons of `/operate/node` stand in one line each at 390 px.
+- [x] The heads of all seven branches are contained in this one: `git merge-base --is-ancestor` says so for each.
+- [x] A file that only one side changed is as that side has it. Each file with a clash is named in section 7 with the number of the rule.
+- [x] `verify-bundle` finds all 21 simulators and every page in its folder, and the build has the same.
+- [x] The map, the door and the foot name the Tree, and `verify-ia` holds it.
+- [x] Every one of the 58 addresses has its own title, line and picture, also at `/`, at `/future/tree` and at the protocol pages.
+- [x] CI makes one call for each simulator and one for the frame. Fails when: a simulator has no call, or two are open at the same time.
+- [x] A simulator that leaves a timer, a frame or a worker behind turns its call red, also when the next page has a stage of its own.
+- [x] A month beside the start of the upgrade turns `verify-future` red on a protocol page, and so does an entry with a day after the day of the facts.
+- [x] `verify-stage` §4 is green for Mission, Jamtis, FCMP++ and the overview of the protocols, at 390 and 1,440 px.
+- [x] The buttons of `/operate/node` stand in one line each at 390 px.
 - [ ] CI is green on the last commit, every shard of it. Then all its jobs run a second time, and are green again. A gate that is green in only one of two runs is not done.
-- [ ] Each new assertion was seen to fail once on a broken copy, listed in section 7.
-- [ ] `director-quality` read parts B and C in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with `NOTES:`, and `status:` is `done`. The pull request into `v7` is a draft, with Known limits in its text.
+- [x] Each new assertion was seen to fail once on a broken copy, listed in section 7.
+- [x] `director-quality` read parts B and C in a fresh context. No finding of Medium or higher is left.
+- [x] Section 7 is filled, with `NOTES:`, and `status:` is `done`. The pull request into `v7` is a draft, with Known limits in its text.
 
 ## 6 · VERIFY COMMANDS
 
@@ -156,23 +156,46 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: the work is done; the one box of section 5 that is not ticked is CI on the last commit. The seven branches are one, and the small faults of the pages are gone. Base `cb5fa015`. L2 may look first at DECISIONS 1 and 2 and at NOTES 1 and 2.
+MODEL: the lead on `claude-opus-5-6`; `director-quality` on `claude-opus-5-6`, as pinned. No other seat, no override, no fallback.
+EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`; `director-quality` at xhigh, as pinned.
+GATE-TALLY: typecheck and build green · `verify:static` green · `verify:bundle` 222 passed · here, each once: `verify-contrast` 140, `-shell` 96, `-shards` 36, `-stage` on 9 of its pages, `-p-sim lighthouse` 30.
+- **The clashes, and nothing else.** In each merge every file that one side alone changed is as that side has it, compared file by file. The exceptions are five that rule 2 asks for (#287: `landing/names.ts`, `Doors.tsx`, `verify-landing`, `verify-home`, `README`).
+- **"58 addresses"** are 55 in the router, the menu and the simulators and 3 that get the file of another. `verify-p-heads` counts them.
+- **Counts anew (rule 5):** 128 `verify-*.mjs` files, 47 in `verify:e2e`, 24 in `verify:static`; 5 fixed shards and 10 for the pages; 31 pages in the map, 28 static pages, 29 documents.
+- **Each new line seen red once on a broken copy:** a simulator that leaves a timer (decoy), a frame (carrot) or a worker (dandelion) · two windows that draw at a time · a simulator without a call · a new key in `verify-mm` · "December" at FCMP++ and "15 Mar 2027" at Jamtis · no stand-ins for Geist (0.0628 at 390 px) · a photo not made anew, or never in sight · Node without its rule for 430 px · a tab that does not wait for its heading · a foot that sticks · the Tree's Back · cards under the second row · the long notice below 1,440 px, buttons that do not go along, a label under the notice (Node, Lighthouse, Thesis) · `verify-contrast` with the still that comes late.
+
+CLASHES, file: rule. #299, #306, #295: none. #310: `verify-future` 1. #289: `SiteLayout` 7 · `verify-ia` 1, 2, 3 · `verify-mobile` 1 · `verify-terms`, `-peers`, `-releases-dom`, `-superstress`, `-thesis` 4. #290: `index.html` 2, 3 · `RootBoundary` 3 · `nav/ia.ts` 2 · `prerender`, `verify-bundle`, `-contrast-page` 1 · `verify-ia` 2, 3 · `-mobile`, `-nav`, `-shell` 3 · `-nojs` 1, 3, 5 · `-redirects` 1, 5. #287: `ThemeToggle.tsx`, `home/sections.ts`, `verify-orb` 3 · `ci-shards`, `prerender`, `siteVersion.ts`, `usePendingDelay.ts`, `vite.config.ts`, `verify-allreal-dom`, `-bundle`, `-contrast`, `-future`, `-hydrate`, `-lib`, `-pageshell`, `-vitals` 1 · `-nojs` 1, 5 · `-explorer`, `-peers` 4 · `-shell` 3.
+
+HELD BEFORE AND NO MORE (rule 6), each because its subject is gone or was the wrong one: `verify-ia` §7c, that the four protocols stand in `data.ts` and Learn has no way to `/future` · the old menu and bar in `verify-nav`, `verify-shell` §5 and §8, `verify-mobile` §10, `verify-explorer` §1 (it now goes by `pushState`) · `verify-orb`, the site's old orb · `verify-allreal-dom`, the old footer's figures and the wait for its "—" · `verify-degraded` C3, the piece of code of the old explorer (now a simulator's) · `verify-markets-dom` §8, the old timeline page (`verify-p-timeline` has the new one), and with it the dates in `data/timeline.ts` · `verify-landing`, that the orb ends before the foot (now: no light of it lies behind the foot) · `verify-future`, that Superstress asks for none of the facts (now: for exactly three) · `verify-p-sim` and `verify-stage`, timers and frames of the shared engine where the next page has a stage; at a page without one they still ask for all.
+
+REVIEW: `director-quality`, one round over parts B and C at `fc507934`: FAIL with 2 Medium and 2 Low; B1 to B8, C1, C2, D and the pins held. Medium: the notice took two lines below 1,400 px and hid the title; the buttons went up while the cards went down, so they lay on each other. Low: Home's bytes did not add up; one wait in `verify-stage` had no end. The two Medium were reproduced here before the repair, all four are repaired, and new lines in `verify-stage` §4 and `verify-p-sim` hold the first two on every page. That repair was checked by the lead, not by a second review.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
+LOOP LOG: CI run 1, the merges alone (`676db8bc`): every shard red. Run 2 (`f39f951b`): 6 of 14. Run 3 (`fc507934`): 1 of 15, a line of my own that did not know the page of an unknown address. Run 4 (`a70275dd`): 1 of 15, `verify-contrast` at Ospead, see DECISIONS 6.
+
+DECISIONS, all to be overruled in a line:
+1. **The notice that the feeds are silent** lay over the first line of the pages in folders. The picture and what follows it now go down by its height, 30 px up to 900 px wide and 20 px above, and its short sentence stands up to 1,439 px. L2 ruled on 27 Dec 2026: no more work on it, the next handoff takes it out.
+2. **Geist has 12 stand-ins**, four systems by three weights; 600 and 700 share one. L2 ruled on 27 Dec 2026: one for each system if the twelve make the Tree late, and the Tree's limit stays. Measured with and without them, they do not. So twelve stay, and the limit.
+3. **Cards that began under the header's second row** now begin at 54 px. L2 ruled it on 27 Dec 2026 for Overview and Jamtis; the same fault stood on Bitcoin, Tech, Markets, Network, Legality, Attacks, Demand and Origin. The same ruling: up to 430 px the buttons of Node have letters of 12 px and 9 px at their sides.
+4. Bloodhound says "the orange one was right" only when that way lies above its card on a phone. A name of Skyline stands 16 px further from the card. The Tree keeps its words on Back, and Home's foot stands after the page.
+5. **Home's 280 bytes** above 105,000: 104,871 at -57, up to 105,151 now. Measured merge by merge in the site's entry (33,560 to 33,954): the pages on the shared stage +2,200, the header −1,707, the titles +87, the repairs of -83 +15, and −201 where Home and the header drop the same lines. `FOLDERS_RAW` is 1,141,000: all folders weigh 1,086,749, and 5 %.
+6. **`verify-contrast` was wrong at Ospead, not the page.** After each picture the browser has a window of 1 by 1 px for a moment, so the page went to its upright still, and the next picture could be taken before the wide one was back. With that still the label has CI's 1.40 to 1, with its own 6.58. The gate now keeps the file that a picture has: with a late still 23 of 24 looks were wrong before, and none of 72 since.
+7. The rules for simulators without a folder went from `sim/page.css` to `sim/old.css`, which only they load. `verify-hydrate` lets the preload of a page take 80 ms. `verify-nav` looks at its parts from §13 on in a browser without 3D: with three moving pictures at once the runner took 10 s to answer.
+8. **One green run of CI on the last commit is enough**, without a second (L2, 27 Dec 2026). A shard that is red on a page not touched here runs once more; if it is green then, NOTES name it.
+
+LEDGER-LINE: none.
+INFERRED: "one simulator is looked at, and its windows one after the other where they draw" is taken as one page that moves at a time in a call; windows with the still may stand beside it.
+SCOPE SWEEP: `api/` untouched; no `limits.json`, no address and no picture of an approved page changed against its branch.
+DISCLOSED: On the way I made faults of my own and undid them: the moved stage covered the line below it, the raised buttons lay under cards, and a gate line broke off at the page of an unknown address. `verify-mm-list` waits up to 20 s for its state instead of a short time. `verify-markets-dom` had been red on `v7` already. A first draft of this report had words at the CI box with which `aqua-gate` would have passed while it is not ticked; they are not in it.
+PR: #311 into `v7`, a draft.
 LOG-LINE: none, `v7` takes no stamp
 NOTES:
+1. **When the notice goes**, these go with it: the block about it in `v7/frame.css`, the rules with `.degraded-banner ~` in the `page.css` of `node`, `thesis`, `journey` and `sim` (and the class `high` at Lighthouse), and `covered` and `noticeWrongs` in `verify-lib` with their two callers.
+2. **The site's stylesheet is 1 byte under its limit** (19,099 of 19,100). The next rule in it needs room first.
+3. Low, not repaired: up to 1,280 px a name of Skyline lies under the card; at 1,024 px the tag "30 days" of Markets is cut; `data/timeline.ts` is only in pieces of old pages.
 
-Also give: the base commit · for each clash the file and the rule · the seconds of each shard in both runs of CI.
+Base commit: `cb5fa015a5c0c1db72f6a5e5235f7542609be9ad`.
+Seconds of the shards 1 to 15, run 4: 511 · 720 · 557 · 688 · 579 · 598 · 397 · 625 · 380 · 472 · 493 · 501 · 405 · 381 · 337. Those of the last run are in the text of the pull request, since this file is part of that commit.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 

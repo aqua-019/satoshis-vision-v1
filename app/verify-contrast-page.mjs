@@ -563,6 +563,9 @@ export const IN_PAGE = () => {
       const all0 = sel ? [...document.querySelectorAll(sel)] : [document.body], roots = all0.filter((r) => !all0.some((o) => o !== r && o.contains(r)));
       if (!roots.length) return { none: true };
       for (const a of (held = moving())) settled(a);
+      // once it has taken a picture, the browser has a window of 1 by 1 px for a moment. A page would go to the still of a phone then, and be
+      // seen with that one until its own has come again. So each picture keeps the file that it has
+      for (const s of document.querySelectorAll('picture > source[media]')) if (!('textKept' in s.dataset)) Object.assign(s, { media: matchMedia(s.media).matches ? 'all' : 'not all' }).dataset.textKept = '';
       moved = w.lay(open);
       if (!sel) { moved ||= scrollY > 0; scrollTo({ top: 0, behavior: 'instant' }); }
       spot = new Map();
@@ -606,7 +609,7 @@ export const IN_PAGE = () => {
     let last = '', same = 0;
     const look = () => {
       const now = `${document.body.textContent.length} ${document.getElementsByTagName('*').length} ${document.querySelector('.main')?.scrollHeight ?? 0}`;
-      const begun = de.dataset.boot === 'ok' && document.querySelector('main') && !document.querySelector('main .route-loading') && document.fonts.status === 'loaded';
+      const begun = innerWidth > 1 && de.dataset.boot === 'ok' && document.querySelector('main') && !document.querySelector('main .route-loading') && document.fonts.status === 'loaded';
       same = begun && now === last ? same + 1 : 0;
       last = now;
       if (same >= frames) done();

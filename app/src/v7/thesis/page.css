@@ -73,6 +73,8 @@
 @media (max-width: 900px) {
   .p-thesis .lede { max-width: none; }
   .p-thesis .stage .dock { order: 0; right: auto; margin-top: 14px; padding-top: 0; }
+  /* it stands right under the lede, which gives way to the site's notice */
+  .p-thesis:is(.degraded-banner ~ * *) .stage .dock { translate: 0 var(--degraded-h); }
   .p-thesis .dock .low { background: rgba(8, 7, 8, .3); box-shadow: 0 0 6px 5px rgba(8, 7, 8, .3); }
   .p-thesis .ytag, .p-thesis .mtag:not([data-on]) { display: none; }
   .p-thesis .seg { align-self: stretch; bottom: 88px; margin: 0 16px 12px; background: #0a090b; }

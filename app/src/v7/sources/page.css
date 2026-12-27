@@ -100,8 +100,6 @@
   .p-sources .live { height: var(--stage); bottom: auto; mask-image: linear-gradient(#000 90%, transparent); }
   .p-sources :is(.pin, .dock) { translate: 0 calc(-1 * var(--grid)); }
 }
-/* the card stands on the buttons, and they keep their place when the stage gives way to the site's notice */
-@media (min-width: 1180px) { .p-sources:is(.degraded-banner ~ * *) .pin { translate: 0 calc(-1 * var(--degraded-h)); } }
 @media (max-width: 900px) {
   .p-sources .tags { order: 7; grid-template-columns: 1fr 1fr; margin-top: 24px; }
   .p-sources .stag2 { display: none; }
