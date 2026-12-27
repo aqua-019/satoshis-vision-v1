@@ -189,16 +189,21 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 **How a simulator is added, for -71 to -77**
 
 1. Make `app/src/v7/sim/<p>/`, with the name that `?p=` has today. No other file changes. `decoy/` is the example, and the head of `sim/page.tsx` lists the files. Two more, for the gate alone, stand in step 9.
-2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s, `spots` what can be picked in the picture, each with a name for the ear that says what it is, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
+2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s (`style` takes the colour, the alignment and the size that the mockup writes into one, and a `span` in it is its small second line), `spots` what can be picked in the picture, each with a name for the ear that says what it is, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
 3. `scene.ts` is the mockup's, one to one, with `GX`, `stars`, `seg` and the others from `../gx`. `glide()` replaces what the mockup eases by a constant for each picture. `pow()` of what may be below zero becomes a product. More than 100,000 points go into a `*build` with a `yield` every 5,000: a `yield` draws no random number, so it changes nothing in the picture.
 4. The sums stand in a file without React, with `lcg` and `rng` from `../random`. Drawn in the same order, the random numbers are the mockup's, and so are its figures.
 5. In `facts.ts` every export has `href` and `day`, and a `<Source of={…}>` shows it. The gate counts them, and a source that is none of them is red.
-6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out by its own clock reaches the page as a place, read in `onFrame`. With a slider the words change within five steps of an arrow key.
+6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out or moves by its own clock reaches the page as a place, read in `onFrame`. Where the picture stands still there is no scene, so the page takes the last value at once. With a slider the words change within five steps of an arrow key.
 7. `Thousand` and `Grains` are there. The canvas of a drawing of your own lies `position: absolute` in a box of fixed height, or it grows with every frame. Its `aria-label` is what stands there without a script.
 8. `npm run build`, `node scripts/take-stills.mjs sim/<p>`, `npm run build`. Then `limits.json`, from what `npm run verify:bundle` prints.
 9. `node verify-p-sim.mjs <p>` asks the rest. **It compares yours with the mockup's:** the parts and the controls by name, and at least as many labels, drawings and sources. Controls below the stage count too, a row of a table that can be picked among them: Jamtis, Carrot, the two-key chamber and the tailor have some. It works each one, and something there or on the card has to change. What only yours has to hold goes into a `check.mjs` in the folder, as `decoy/` has one. Where yours differs from the mockup on purpose, that file exports `has`, with the reason beside it, and the line of the gate prints what differs. With live data it exports `feeds` as well, and a `mockup.json` holds the mockup's.
 10. **Where the picture stands still,** `useStill()` is true: with reduced motion, saved data or no WebGL2, and when the scene or the engine does not come. The last two show a moment after the page is there. The frame has the chip and the rings. What else your picture would have shown, the card says.
 11. `verify-sims`, `verify-reduce` and `verify-chart-legibility` leave the old one out by themselves. What they held and yours loses, name it.
+
+**Tried with two folders, in throwaway copies.** `metronome`, as the handoff asks, and `ospead`, the hardest of the twenty: a slider, a scene that moves its own value, a button below the stage and drawings of its own.
+- The page, the gate, the limits and the script of the stills found each by themselves. Nothing outside its folder had changed, and without it the old one stands there again.
+- `ospead` passed all 16 lines of `verify-p-sim` at its first run, with 100.0 of 100 of the light in the same place. It showed one gap, that a `Label` took no `style`, and that is closed. Its first load is 107,553 bytes with its form, its scene 2,983.
+- With all 21 in folders, the other 18 made out of these two, every limit holds. The second folder moves Time tide's first load by 900 bytes, because the shared parts get a file of their own, and each one after it by 40. The gate takes four minutes then.
 
 **Live figures:** none. Time tide is a model, and so is the wall.
 
@@ -327,7 +332,7 @@ DISCLOSED:
 - **`verify-stage.mjs` was changed.** YOURS does not name it, but its lines for `sim` were red. Two expressions: stills are looked for in the folders of the simulators, too.
 - **`verify-ground.mjs` was changed and put back.** The rows that I had written could not fail.
 - **`verify-sims` measures a simulator that is too slow a second time.** It was red once in some sixty measurements, at 42 pictures a second where 54 to 60 are usual.
-- **Seven files of the mockup were overwritten** by those of the archive, as ordered. The trial with the metronome ran in a second working tree, which is gone.
+- **Seven files of the mockup were overwritten** by those of the archive, as ordered. The trials with the metronome and the tailor ran in copies outside the repo.
 PR: to follow
 LOG-LINE: to follow
 NOTES, for L2:
