@@ -1,4 +1,4 @@
-# v7 design mockups — the five final pictures V7 builds against
+# v7 design mockups — the five final pictures V7 builds against, and the 30 pages
 
 Status: added by XMRIRISH-20261220-18 (V7-01, housekeeping on `v7`; no `app/`, `api/` or
 `relay/` change).
@@ -8,6 +8,24 @@ Tree, on 20 Dec 2026). They used to exist only as artifacts, so every handoff th
 against one needed it attached by hand. Committing them turns "see attached" into "read this
 path at this line", which is the whole purpose of this directory. `docs/v6-mockups/` is the
 precedent.
+
+## The 30 pages, in `pages/`
+
+Added by XMRIRISH-20261226-54: 222 files, exactly as they came out of the XMR.IRSH project.
+They are the 30 pages of V7 and its navigation, with their sources. Aqua ruled them final on
+26 Dec 2026. `pages/README.md` says how to open them and how to photograph one at an exact
+second, and `pages/SHEETS.md` says for each page its address, what is live in it and what the
+old text had wrong.
+
+**The scenes in `pages/src/` and the engine in `pages/kit/` are there to be ported.** That is
+the difference to the five files below, which are pictures. The engine is ported already: it is
+`app/src/stage/`. A page is ported into its own folder, `app/src/v7/<id>/`. Shader, geometry and
+camera of a scene are taken over one to one. What a page shows as a number is not: it comes from
+its live source, or it is an em-dash.
+
+What is said further down holds for these files too: nothing in the app imports them, nobody
+edits them, and a file that is added has to pass `app/verify-future.mjs`. Unlike the five, they
+carry their fonts with them and ask no other server for anything.
 
 ## The five files
 
@@ -58,7 +76,7 @@ still holds when you build from any of them: a live number is real or it is an e
 ## These are pictures, not code to copy
 
 Nothing under `docs/v7-mockups/` is imported, bundled, typechecked, routed or served. Treat
-every file as a picture of an intended surface, not as an implementation to copy.
+each of the five files as a picture of an intended surface, not as an implementation to copy.
 
 - **Do not edit a mockup**, to tidy it or to match an implementation. These are the design
   record. A mockup rewritten to agree with the code it specified has stopped being a spec.
@@ -73,6 +91,6 @@ every file as a picture of an intended surface, not as an implementation to copy
   this directory.
 
 One gate reads the files here: `app/verify-future.mjs` §15 walks the whole repo for `.md` and
-`.html` and fails on an unproven lineage claim about MoneroSpace (`LINEAGE_RX`). All six
-files in this directory were tested against it before they were committed, and none
+`.html` and fails on an unproven lineage claim about MoneroSpace (`LINEAGE_RX`). Every
+file in this directory was tested against it before it was committed, and none
 matches. Any file added here later must pass the same test.

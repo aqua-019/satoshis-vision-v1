@@ -24,6 +24,7 @@
 // Run: npm run build && (npm run preview &) && sleep 2 && node verify-charts.mjs
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync } from 'node:fs';
+import { oldPage } from './scripts/folders.mjs';
 // v6.1.8 cold boot: this gate's route array at :119 is
 // ['/live/markets', '/live/network', '/'] — Home is the THIRD element, which
 // is why a grep for a leading '/' route literal missed this file.
@@ -160,7 +161,7 @@ for (const path of ['/live/markets', '/live/network', '/']) {
 }
 
 /* ── 2+3 · hover readout, and the resize-mid-hover lock ────────────── */
-{
+if (oldPage('/live/network', '2, 3: a chart reads out the point under the pointer, the same one at every width')) {
   const p = await newPage();
   await p.goto(base + '/live/network', { waitUntil: 'load' });
   await p.waitForTimeout(2000);
@@ -250,7 +251,7 @@ for (const path of ['/live/markets', '/live/network', '/']) {
 }
 
 /* ── 4 · reduced motion: readable and still interactive ────────────── */
-{
+if (oldPage('/live/network', '4: with reduced motion each chart is there in full, moves nothing and still reads out')) {
   const p = await newPage({ reducedMotion: 'reduce' });
   await p.goto(base + '/live/network', { waitUntil: 'load' });
   await p.waitForTimeout(2000);
@@ -284,7 +285,7 @@ for (const path of ['/live/markets', '/live/network', '/']) {
 }
 
 /* ── 5 · edge-peak marker label nudge ────────────────────────────── */
-{
+if (oldPage('/live/network', '5: the label of a peak at the edge of the difficulty chart stays inside of it')) {
   const p = await newPage();
 
   // Fixture with max difficulty at series index 0 (oldest block, leftmost).

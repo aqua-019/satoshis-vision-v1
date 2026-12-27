@@ -98,17 +98,18 @@ const session = part('session', '1 · once in a session, and only on Home', asyn
   ok(!again.dimmed && again.least === 1 && again.stage.made === null && again.stage.grains === 0, 'the page stands in every frame of it, and no storm is made', JSON.stringify(again));
   await page.close();
 
-  const other = await visit({ path: '/learn' });
+  // the Updates page, whose place no folder of src/v7 takes: those have a picture, and WebGL for it
+  const other = await visit({ path: '/future' });
   await other.waitForSelector('#page-title');
   await loaded(other);
   await frames(other);
-  const learn = await seen(other);
-  ok(!learn.dimmed && learn.canvases === 0 && learn.stage === null, 'another page has no boot and asks for no WebGL');
+  const there = await seen(other);
+  ok(!there.dimmed && there.canvases === 0 && there.stage === null, 'another page has no boot and asks for no WebGL');
   await other.locator('a[href="/"]:visible').first().click();
   ok((await decided(other)) === 'boot', 'the way from there to Home, the first in the session, opens with the boot');
   await runs(other);
   await other.goBack();
-  await other.waitForFunction(() => location.pathname === '/learn' && window.__XMR_STAGE__.phase === 'closed', null, { timeout: 8000 });
+  await other.waitForFunction(() => location.pathname === '/future' && window.__XMR_STAGE__.phase === 'closed', null, { timeout: 8000 });
   const left = () => other.evaluate(() => ({
     root: document.documentElement.className, shows: +getComputedStyle(document.querySelector('.shell')).opacity, frames: window.__XMR_STAGE__.frames,
     contexts: [...window.__seen.canvases].map((c) => (c.getContext('webgl2').isContextLost() && !c.isConnected ? 'given back' : 'kept')).join(),
@@ -303,8 +304,8 @@ const leave = part('leave', '6 · one context, and it is given back', async (ok)
   await page.waitForFunction(() => { const d = window.__XMR_STAGE__.doors; return d.mempool > 2 && d.updates > 2 && d.tree > 2; }, null, { timeout: 20_000 });
   const here = await seen(page);
   ok(here.canvases === 1, `landing and doors are drawn with one WebGL context (${here.canvases})`);
-  await page.locator('#learn a[href^="/learn"]:visible').first().click();
-  await page.waitForFunction(() => location.pathname.startsWith('/learn'), null, { timeout: 8000 });
+  await page.locator('#door-updates').click();
+  await page.waitForFunction(() => location.pathname === '/future', null, { timeout: 8000 });
   const gone = () => page.evaluate(() => { const c = [...window.__seen.canvases][0]; return { lost: c.getContext('webgl2')?.isContextLost() ?? true, there: c.isConnected, frames: window.__XMR_STAGE__.frames, phase: window.__XMR_STAGE__.phase }; });
   await page.waitForFunction(() => window.__XMR_STAGE__.phase === 'closed', null, { timeout: 8000 }).catch(() => {});
   const first = await gone();

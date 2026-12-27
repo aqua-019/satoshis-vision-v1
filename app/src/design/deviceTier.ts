@@ -84,7 +84,7 @@ export function prefersReducedMotion(): boolean {
   }
 }
 
-function prefersSaveData(): boolean {
+export function prefersSaveData(): boolean {
   try {
     return (navigator as PerfNavigator).connection?.saveData === true;
   } catch {

@@ -142,7 +142,7 @@ h1, h2, h3, h4 { text-wrap: balance; }
      nothing overrode it — only .edu-head h2 was handled (styles.css).
      A 34px hero eats the fold on a 390×844 phone, which is what pushes
      the legal page's summary line below it. */
-  .main header h1 { font-size: 25px !important; line-height: 1.15; }
+  .main header h1:where(:not(.v7 *)) { font-size: 25px !important; line-height: 1.15; }
 }
 
 /* ══ THE PHONE'S SIZES — p4·02, XMRIRISH-20261225-51 ═══════════════════
@@ -198,6 +198,6 @@ h1, h2, h3, h4 { text-wrap: balance; }
      typographic change reaches it — it is per-panel flex composition,
      which is p4·03's subject. Recorded with numbers rather than
      half-fixed. */
-  .main, .main * { overflow-wrap: break-word; }
+  .main, .main :where(:not(.v7 *)) { overflow-wrap: break-word; }
 }
 }

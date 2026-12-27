@@ -23,6 +23,7 @@
     "verify:coldboot": "node verify-coldboot-live.mjs && node verify-coldboot.mjs && node verify-boot-picture.mjs",
     "verify:perf-runtime": "node verify-perf.mjs",
     "verify:pageshell": "node verify-pageshell.mjs",
+    "verify:stage": "node verify-stage.mjs",
     "verify:mm": "node verify-mm.mjs",
     "verify:mm-list": "node verify-mm-list.mjs",
     "verify:mm-insp": "node verify-mm-insp.mjs",
