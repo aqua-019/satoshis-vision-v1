@@ -5,8 +5,9 @@
 //       not known here. What is typed on it about the server is what the server does
 //   §2  other answers change every live number, and the words hold for one and for none
 //   §3  each end outside, made silent, breaks its own threads and no other. A broken thread says what broke,
-//       since when, and what the page shows meanwhile
-//   §4  every number is reached by the button, by pointer, keyboard and touch, and is read out. The picture follows
+//       since when, and what the page shows meanwhile. An answer without the number counts as none
+//   §4  every number is reached by the button, by pointer, keyboard and touch, and is read out. The picture follows,
+//       and no number lies on another
 //   §5  a grain for each trip of the jobs in vercel.json
 //   §6  the table has every address that the page asks and no other, and the time that the reader's browser measured
 //
@@ -18,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
+import { giveWay } from './src/v7/sources/apart.ts';
 import { RING } from './src/v7/sources/facts.ts';
 import { LOOK, PAYMENT, jobsOf, short, write } from './src/v7/sources/thread-data.ts';
 import { TX_SHAPES } from './src/moneromempool/list.ts';
@@ -31,15 +33,16 @@ const copy = JSON.parse(file('src/updates/snapshot/updates.json')), { crons } = 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR, iso = (t) => new Date(t).toISOString();
 /** 14:05:30, a hundred days after the copy of the facts that is built into the site. */
 const NOW = Math.floor(Date.parse(copy.checkedAt) / DAY) * DAY + 100 * DAY + 14 * HOUR + 5.5 * MIN;
-const LABELS = ['price of one XMR', 'the same in bitcoin', 'blocks so far', 'payments waiting', 'of mining', 'public nodes', 'of them on Tor', 'blocks by SupportXMR', 'start of FCMP++', 'newest Monero', 'an ordinary fee', 'a lucky guess'];
-const world = ({ usd, btc, head, waiting, ghs, seen, tor, won, fork, tag, rate, asks }) => ({
+const LABELS = ['price of one XMR', 'the same in bitcoin', 'blocks so far', 'payments waiting', 'of mining', 'public nodes listed', 'of them on Tor', 'blocks by SupportXMR', 'start of FCMP++', 'newest Monero', 'an ordinary fee', 'a lucky guess'];
+const world = ({ usd, btc, head, waiting, ghs, seen, tor, ours, won, fork, tag, rate, asks }) => ({
   '/api/xmr/mempool': { recent_txs: Array.from({ length: waiting }, (_, i) => ({ txid: String(i).padStart(64, '0'), blob_size: 1500, fee: 3e7, fee_rate: 20_000 })), tx_count: waiting, bytes_total: 1500 * waiting, fee_histogram: [], pool_list: 'ok' },
   '/api/xmr/fees': { tiers: [rate, rate * 4, rate * 16, rate * 200] },
   '/api/xmr/tip': { height: head },
   '/api/xmr/network': { height: head + 1, difficulty: ghs * 120e9, hashrate_ghs: ghs, target_seconds: 120, major_version: 16, synchronized: true, nettype: 'mainnet' },
   '/api/xmr/blocks': Array.from({ length: 100 }, (_, i) => ({ height: head - i, hash: String(head - i).padStart(64, 'a'), tx_count: 9, block_weight: 9000, reward: 0.6e12, difficulty: 7.7e11, timestamp: Math.floor(NOW / 1000) - 41 - i * 120, pool_name: '' })),
   '/api/coingecko': { monero: { usd, usd_24h_change: 1.2 }, bitcoin: { usd: btc, usd_24h_change: -0.4 } },
-  '/api/nodes': { v: 1, at: iso(NOW), source: 'monero.fail', sampledAt: iso(NOW - 3 * MIN), status: 'live', quality: 'full', reason: null, counts: { seen, reachable: seen, excluded: 0, unknownHeight: 0 }, split: { clear: seen - tor, tor, i2p: 0, total: seen }, availability: [], height: { mode: head, clusters: [], lagging: { count: 0, clusters: [] } }, partial: false },
+  // mostly our server hands out its own copy, as here in ONE. It calls that stale, and a part, because monero.fail says nothing of I2P
+  '/api/nodes': { v: 1, at: iso(NOW), source: 'monero.fail', sampledAt: iso(NOW - 3 * MIN), status: ours ? 'stale' : 'live', quality: ours ? 'degraded' : 'full', reason: null, counts: { seen, reachable: seen, excluded: 0, unknownHeight: 0 }, split: { clear: seen - tor, tor, i2p: 0, total: seen }, availability: [], height: { mode: head, clusters: [], lagging: { count: 0, clusters: [] } }, partial: !!ours },
   // one of its blocks is on its own list alone, and a claim of another pool counts for nothing
   '/api/feeds?src=blockattr': { source: 'blockattr', status: 'live', updatedAt: iso(NOW - MIN), rows: Array.from({ length: 240 }, (_, i) => [head - i, i > 1 && i <= won ? 'supportxmr' : null]), claims: { status: 'live', updatedAt: iso(NOW - 4 * MIN), rows: [[head - 1, 'aa', won ? 'supportxmr' : 'p2pool'], [head - 239, 'bb', 'p2pool']] } },
   '/api/feeds?src=codebase': { source: 'codebase', status: 'live', polledAt: iso(NOW - 15 * MIN), releases: { mainnet: [{ tag }, { tag: 'v0.18.5.5' }] } },
@@ -47,7 +50,7 @@ const world = ({ usd, btc, head, waiting, ghs, seen, tor, won, fork, tag, rate, 
   '/api/releases': { rev: 1, source: 'ledger', repo: 'aqua-019/satoshis-vision-v1', fetchedAt: iso(NOW), polledAt: iso(NOW), store: 'empty', bodyCap: 2000, counts: { pulls: 0, commits: 0 }, pulls: [], commits: [] },
   '/api/status': { ...STATUS_FIXTURE, cascade: { ...STATUS_FIXTURE.cascade, referenceCount: asks, networks: { ...STATUS_FIXTURE.cascade.networks, mainnet: asks } } },
 });
-const ONE = world({ usd: 321.45, btc: 97_000, head: 3_700_123, waiting: 57, ghs: 6.42, seen: 431, tor: 178, won: 61, fork: '14 Oct 2027', tag: 'v0.18.9.9', rate: 20_000, asks: 6 });
+const ONE = world({ usd: 321.45, btc: 97_000, head: 3_700_123, waiting: 57, ghs: 6.42, seen: 431, tor: 178, ours: true, won: 61, fork: '14 Oct 2027', tag: 'v0.18.9.9', rate: 20_000, asks: 6 });
 const ONE_SAYS = ['$321.45', '0.00331 BTC', '3,700,124', '57', '6.42 GH/s', '431', '178', '61 of 240', '14 Oct 2027', 'v0.18.9.9', '1.0 cents', '1 in 16'];
 const TWO = world({ usd: 1234.5, btc: 61_725, head: 3_999_999, waiting: 1, ghs: 12.5, seen: 1, tor: 0, won: 0, fork: 'Block 3,900,000', tag: 'v0.19.0.0', rate: 100_000, asks: 1 });
 const TWO_SAYS = ['$1,234.50', '0.02000 BTC', '4,000,000', '1', '12.50 GH/s', '1', '0', '0 of 240', 'Block 3,900,000', 'v0.19.0.0', '19 cents', '1 in 16'];
@@ -83,14 +86,17 @@ const read = (p) => p.evaluate(() => {
     ends: Object.fromEntries(all('.ends li').map((li) => [li.dataset.end, t(li.querySelector('.src'))])), names: all('.ends b').map(t), over: all('.stag2').map(t), three: all('.nx').map(t),
   };
 });
-/** Waits until the twelve threads stand like that, and says how they stand. */
-const stand = async (p, want) => {
-  await p.waitForFunction((s) => [...document.querySelectorAll('.ntag')].map((b) => b.dataset.state).join() === s, want.join(), { timeout: 20_000 }).catch(() => {});
+/** Waits until the twelve threads stand like that, and says how they stand. With `on` the clock goes on meanwhile, because an answer is told from the last one by its time. */
+const stand = async (p, want, on) => {
+  const is = () => p.waitForFunction((s) => [...document.querySelectorAll('.ntag')].map((b) => b.dataset.state).join() === s, want.join(), { timeout: on ? 500 : 20_000 }).then(() => true, () => false);
+  for (let s = 1; !(await is()) && on && s <= 25; s++) await p.clock.setFixedTime(NOW + s * 1000);
   return (await p.$$eval('.ntag', (bs) => bs.map((b) => b.dataset.state))).join();
 };
 const GOOD = LABELS.map(() => 'good');
+/** So they stand when nobody answers any more: the site has the facts built in, and the model needs nobody. */
+const OLD = GOOD.map((g, k) => ([8, 11].includes(k) ? g : 'old'));
 /** Waits until `sel` says it. */
-const says = (p, sel, what) => p.waitForFunction(([s, x]) => (document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() ?? '').includes(x), [sel, what], { timeout: 10_000 }).then(() => true, () => false);
+const says = (p, sel, what, timeout = 10_000) => p.waitForFunction(([s, x]) => (document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() ?? '').includes(x), [sel, what], { timeout }).then(() => true, () => false);
 /** A click that does not land is a red line further on, and no end of the gate. */
 const press = (what, how = 'click') => what[how]({ timeout: 15_000 }).catch(() => {}), pull = (p, k) => press(p.locator('.ntag').nth(k));
 
@@ -103,8 +109,8 @@ R.group('§1 · the static page, and what is typed on it');
   // every figure on the page is one of these. A new one needs a feed or a source, and a line here
   const checked = iso(Date.parse(copy.checkedAt)), known = [
     '5 15', '1 16', whole.match(/([\d,]+) trips/)?.[1], '00 00 06 00 12 00 18 00 24 00', '5 10 15', // the card, the model, the day and its rhythms
-    '3 15', '5 15', '5', '5', `${+checked.slice(8, 10)} ${checked.slice(0, 4)} ${checked.slice(11, 13)} ${checked.slice(14, 16)}`, '10', `${RING.size} ${RING.since.match(/\d+/g).join(' ')}`, // the ends
-    '3', '3', '10', '15', '100 15', '5', '5', '240 1', '15', '5', '5', // the table
+    '3 15', '5 15', '5', `${+checked.slice(8, 10)} ${checked.slice(0, 4)} ${checked.slice(11, 13)} ${checked.slice(14, 16)}`, '10', `${RING.size} ${RING.since.match(/\d+/g).join(' ')}`, // the ends
+    '3', '3', '10', '15', '100 15', '5', '30', '240 1', '15', '5', '5', // the table
   ].join(' ');
   const said = whole.replace(copy.fork.label, '').match(/(?<![A-Za-z])(\d[\d,]*\d|\d)/g).join(' ');
   R.ok(said === known, '1 · and there is no other figure on the page', `\n      it has  ${said}\n      known  ${known}`);
@@ -115,7 +121,7 @@ R.group('§1 · the static page, and what is typed on it');
   // how long the server keeps an answer: read off its own code, address by address
   const xmr = file('../api/xmr.js'), feeds = file('../api/feeds.js'), keeps = (src, at) => Number(/s-maxage=(?!30\b)(\d+)/.exec(src.slice(src.indexOf(at)))?.[1]);
   const node = (route) => Number(new RegExp(`^  '${route}': +'s-maxage=(\\d+)`, 'm').exec(xmr)?.[1]), feed = (src) => keeps(feeds, `if (src === "${src}") {\n`);
-  const is = [node('mempool'), node('fees'), node('tip'), node('network'), node('blocks'), Number(/spot: *(?:Object\.freeze\()?\{ *edge: *(\d+)/.exec(file('../api/coingecko.js'))?.[1]), Number(/quality === 'full'\) \{\s*return \{ sMaxAge: (\d+)/.exec(file('../api/nodes.js'))?.[1]),
+  const is = [node('mempool'), node('fees'), node('tip'), node('network'), node('blocks'), Number(/spot: *(?:Object\.freeze\()?\{ *edge: *(\d+)/.exec(file('../api/coingecko.js'))?.[1]), 60 * /^const GRACE_MS = (\d+) \* 60 \* 1000;/m.exec(file('../api/nodes.js'))?.[1],
     feed('blockattr'), feed('upgrade'), feed('codebase'), Number(/^const CACHE_CONTROL = 's-maxage=(\d+)'/m.exec(file('../api/releases.js'))?.[1]), /res\.setHeader\('Cache-Control', 'no-store'\)/.test(file('../api/status.js')) ? 0 : NaN];
   const kept = is.map((n) => (n ? (n < 60 ? `${n} s` : `${n / 60} min`) : n === 0 ? 'not kept' : '?'));
   R.ok(LOOK.map((l) => l[3]).join() === kept.join(), `1 · the table says how long the server keeps each answer (${kept.join(', ')})`, LOOK.map((l) => l[3]).join());
@@ -146,7 +152,7 @@ R.group('§2 · other answers, other numbers');
   R.ok(stood.every((s) => s === GOOD.join()) && of(x) === ONE_SAYS.join(' | '), `2 · twelve threads hold: ${of(x)}`, `${stood} — ${ONE_SAYS.join(' | ')}`);
   R.ok(of(y) === TWO_SAYS.join(' | '), `2 · other answers change all eleven: ${of(y)}`, TWO_SAYS.join(' | '));
   R.ok(ONE_SAYS.filter((v, k) => v === TWO_SAYS[k]).join() === '1 in 16', '2 · and the twelfth, the model, is the only one that no answer changes');
-  R.ok(x.tags.map((t) => t.label).join() === LABELS.join() && y.tags[3].label === 'payment waiting' && y.tags[5].label === 'public node', '2 · one payment is waiting, and one public node is there: the words hold for one', y.tags.map((t) => t.label).join(' | '));
+  R.ok(x.tags.map((t) => t.label).join() === LABELS.join() && y.tags[3].label === 'payment waiting' && y.tags[5].label === 'public node listed', '2 · one payment is waiting, and one public node is listed: the words hold for one', y.tags.map((t) => t.label).join(' | '));
   R.ok(x.over[0] === 'Six Monero nodes' && x.names[0] === 'Six Monero nodes' && y.over[0] === 'One Monero node' && y.names[0] === 'One Monero node', '2 · how many nodes are asked in turn comes from /api/status', `${x.over[0]}, ${x.names[0]}, ${y.over[0]}, ${y.names[0]}`);
   R.ok(x.three.join(' | ') === '$321.45 | $321.45 under a minute old | —' && y.three[0] === '$1,234.50', '2 · the three states of a thread are shown with the price of now', x.three.join(' | '));
   const cents = [[20_000, 321.45, '1.0 cents'], [2_000, 321.45, '0.1 cents'], [200, 321.45, 'under 0.1 cents'], [200_000, 321.45, '9.8 cents'], [204_000, 321.45, '10 cents'], [2_100_000, 321.45, '$1.03']].filter(([r, p, w]) => write.fee(r, p) !== w);
@@ -168,12 +174,14 @@ const OUTSIDE = {
 };
 const without = (at) => Object.fromEntries(Object.entries(ONE).filter(([k]) => !k.startsWith(at)));
 const hhmm = (t) => iso(t).slice(11, 16), MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), date = (t) => { const d = new Date(t); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+/** What our server says when no node answers it: 200 with nothing in it, except for the network. The site takes these for good answers. */
+const NO_NODE = { '/api/xmr/mempool': { pool_list: 'unavailable', tx_count: null, bytes_total: null, fee_histogram: null, recent_txs: null }, '/api/xmr/fees': { tiers: null }, '/api/xmr/tip': { height: 0, target: null, difficulty: 0 }, '/api/xmr/blocks': [] };
 /** What stands where, when the threads of `id` are broken with `sentence(from)`; `from` is " from CoinGecko", or "" under its own name. */
-async function broken(p, id, mode, sentence, shown, mark) {
+async function broken(p, id, mode, sentence, shown, mark, how = 'silent') {
   const { of, who } = OUTSIDE[id], want = GOOD.map((g, k) => (of.includes(k) ? mode : g)), stood = await stand(p, want), when = mode === 'old' ? 'after a good answer' : 'from the start';
   if (mark) await says(p, `.ntag[data-at="n${of[0]}"] i`, mark);
   const s = await read(p), hangs = of.map((k) => LABELS[k]).join(', ');
-  R.ok(stood === want.join() && s.tags.every((t, k) => (of.includes(k) ? t.value === shown(k) && t.mark === mark : t.value === ONE_SAYS[k] && t.mark === (k === 11 ? 'MODEL' : ''))), `3 · ${who}, silent ${when}: ${hangs}, and no other. They show ${of.map(shown).join(', ')}`, `${stood}\n      ${s.tags.map((t) => `${t.value} ${t.mark}`).join(' | ')}`);
+  R.ok(stood === want.join() && s.tags.every((t, k) => (of.includes(k) ? t.value === shown(k) && t.mark === mark : t.value === ONE_SAYS[k] && t.mark === (k === 11 ? 'MODEL' : ''))), `3 · ${who}, ${how} ${when}: ${hangs}, and no other. They show ${of.map(shown).join(', ')}`, `${stood}\n      ${s.tags.map((t) => `${t.value} ${t.mark}`).join(' | ')}`);
   const lines = Object.entries(s.ends).filter(([, l]) => /No good answer/.test(l)).map(([k, l]) => `${k}: ${l}`), due = [`${id}: ${sentence('')}`, ...(of.includes(10) ? [`you: ${sentence(` from ${who}`)}`] : [])];
   R.ok(lines.join('\n') === due.join('\n'), `3 · …its line in the list says it, and only its own: "${lines[0]?.split(': ')[1]}"`, `${lines.join(' ¦ ')} — not: ${due.join(' ¦ ')}`);
   const heard = [];
@@ -186,34 +194,47 @@ async function broken(p, id, mode, sentence, shown, mark) {
 }
 const never = (from) => `No good answer${from} since you opened this page. A dash until one comes.`, dash = () => '—';
 const since = (t, old) => (from) => `No good answer${from} since ${Math.floor(t / DAY) === Math.floor(NOW / DAY) ? '' : `${date(t)}, `}${hhmm(t)} UTC. You see the last good one, ${old} old.`;
-async function silent(id) {
-  const { at, last, of } = OUTSIDE[id], p = await open(without(at));
+async function silent(id, empty) {
+  const { at, last, of } = OUTSIDE[id], gone = { ...without(at), ...empty }, how = empty && 'with an answer that has nothing in it,', p = await open(gone);
   // the site has the facts built in, so there is always one to show, with its age
   if (id === 'facts') { const t = Date.parse(copy.checkedAt), old = `${Math.floor((NOW - t) / DAY)} days`; await broken(p, id, 'old', since(t, old), () => copy.fork.label, `STALE, ${old} old`); return close(p); }
-  await broken(p, id, 'none', never, dash, '');
+  await broken(p, id, 'none', never, dash, '', how);
   await close(p);
   const q = await open(ONE); await stand(q, GOOD);
-  q.gives = without(at); await stand(q, GOOD.map((g, k) => (of.includes(k) ? 'old' : g)));
+  q.gives = gone; await stand(q, GOOD.map((g, k) => (of.includes(k) ? 'old' : g)), !!empty);
   const told = (await read(q)).said;
-  await q.clock.setFixedTime(NOW + 4 * MIN);
-  await broken(q, id, 'old', since(NOW - last * MIN, `${last + 4} min`), (k) => ONE_SAYS[k], `STALE, ${last + 4} min old`);
+  await q.clock.setFixedTime(NOW + 4.5 * MIN);
+  await broken(q, id, 'old', since(NOW - last * MIN, `${last + 4} min`), (k) => ONE_SAYS[k], `STALE, ${last + 4} min old`, how);
   R.ok(told.startsWith(`No good answer from ${OUTSIDE[id].who} since ${hhmm(NOW - last * MIN)} UTC.`), `3 · …and it was read out when it broke`, told);
   if (id === 'market') { q.gives = ONE; R.ok(await says(q, '.dock [role="status"]', 'Good answers again from CoinGecko.') && await stand(q, GOOD) === GOOD.join(), '3 · …as it is when good answers come again, and the marks go'); }
   R.ok(!p.said.length && !q.said.length, '3 · …without an error', [...p.said, ...q.said].join(' · '));
   await close(q);
 }
-/* An answer can come and be no good: the server has nothing, or what it has is old. Three feeds say so themselves. */
+/* An answer can come and be no good: the server has nothing, or what it has is old. Three feeds say so themselves, and a census without a node is none. */
 async function useless() {
   const put = (over) => ({ ...ONE, ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, { ...ONE[k], ...v }])) }), P = '/api/feeds?src=blockattr', C = '/api/feeds?src=codebase', N = '/api/nodes';
   const at = (state) => GOOD.map((g, k) => ([5, 6, 7, 9].includes(k) ? state : g));
-  const [none, half, late] = await Promise.all([open(put({ [P]: { status: 'unavailable' }, [C]: { status: 'unavailable' }, [N]: { status: 'unavailable', sampledAt: null } })), open(put({ [P]: { claims: { status: 'unavailable', updatedAt: null, rows: [] } }, [C]: { source: 'getmonero' } })), open(put({ [P]: { updatedAt: iso(NOW - 31 * MIN) }, [C]: { polledAt: iso(NOW - 181 * MIN) }, [N]: { sampledAt: iso(NOW - 25 * HOUR) } }))]);
-  const s = [await stand(none, at('none')), await stand(half, GOOD.map((g, k) => ([7, 9].includes(k) ? 'none' : g))), await stand(late, at('old'))], l = await read(late);
-  R.ok(s[0] === at('none').join() && s[1] === GOOD.map((g, k) => ([7, 9].includes(k) ? 'none' : g)).join(), '3 · an answer that says itself that it has nothing breaks its thread like no answer, and so does one of another source', s.slice(0, 2).join('\n      '));
+  const [none, half, late] = await Promise.all([open(put({ [P]: { status: 'unavailable' }, [C]: { status: 'unavailable' }, [N]: { status: 'unavailable', reason: 'upstream-timeout', upstreamStatus: null } })), open(put({ [P]: { claims: { status: 'unavailable', updatedAt: null, rows: [] } }, [C]: { source: 'getmonero' }, [N]: { partial: false, split: { clear: 0, tor: 0, i2p: 0, total: 0 }, sampledAt: null } })), open(put({ [P]: { updatedAt: iso(NOW - 31 * MIN) }, [C]: { polledAt: iso(NOW - 181 * MIN) }, [N]: { sampledAt: iso(NOW - 25 * HOUR) } }))]);
+  const s = [await stand(none, at('none')), await stand(half, at('none')), await stand(late, at('old'))], l = await read(late);
+  R.ok(s[0] === at('none').join() && s[1] === s[0], '3 · an answer that says itself that it has nothing breaks its thread like no answer, and so does one of another source, and a count of no node', s.slice(0, 2).join('\n      '));
   R.ok(s[2] === at('old').join() && l.tags[7].mark === 'STALE, 31 min old' && l.tags[9].mark === 'STALE, 3 h old' && l.tags[5].mark === 'STALE, 25 h old', '3 · one that is old says how old, and counts from the time of its data', l.tags.map((t) => t.mark).join(' | '));
   for (const p of [none, half, late]) await close(p);
 }
+/* Or it brings one number and not the other: a price without bitcoin, payments that nobody could count, nodes without those on Tor. */
+async function part() {
+  const M = '/api/xmr/mempool', G = '/api/coingecko', N = '/api/nodes', coin = (usd) => ({ ...ONE, [G]: { monero: { usd, usd_24h_change: usd / 100 } } }), only = (ks, state) => GOOD.map((g, k) => (ks.includes(k) ? state : g));
+  const p = await open({ ...coin(321.45), [M]: { ...ONE[M], tx_count: null, pool_complete: false }, [N]: { ...ONE[N], split: { clear: 253, tor: 0, i2p: 0, total: 253 } } });
+  const stood = await stand(p, only([1, 3, 5, 6], 'none')), { tags, ends } = await read(p);
+  R.ok(stood === only([1, 3, 5, 6], 'none').join() && tags[0].value === '$321.45' && [1, 3, 5, 6].every((k) => tags[k].value === '—') && ends.market === `the same in bitcoin: ${never('')}` && ends.node === `payments waiting: ${never('')}`, '3 · a price without bitcoin, payments that nobody could count and nodes without those on Tor break the thread of what is missing, and not that of the rest', `${stood}\n      ${ends.market} ¦ ${ends.node}`);
+  // everything comes, and then bitcoin is missing again: its last price must not go on as one of now. The clock goes on until each price is there, as in stand
+  p.gives = ONE; await stand(p, GOOD); let s = 0;
+  for (const usd of [400, 401]) for (p.gives = coin(usd); !(await says(p, '.ntag[data-at="n0"] b', `$${usd}.00`, 500)) && s < 40; ) await p.clock.setFixedTime(NOW + ++s * 1000);
+  const then = await stand(p, only([1], 'old')), t = (await read(p)).tags;
+  R.ok(then === only([1], 'old').join() && t[0].value === '$401.00' && t[1].value === ONE_SAYS[1] && t[1].mark === 'STALE', '3 · …when bitcoin goes missing later, its last price says that it is old, while that of XMR goes on', `${then}\n      ${t[0].value} | ${t[1].value} ${t[1].mark}`);
+  await close(p);
+}
 // four at a time: with all of them at once a click takes seconds
-const jobs = [...Object.keys(OUTSIDE).map((id) => () => silent(id)), useless];
+const jobs = [...Object.keys(OUTSIDE).map((id) => () => silent(id)), () => silent('node', NO_NODE), useless, part];
 await Promise.all([1, 2, 3, 4].map(async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
 
 /* ── §4 ─────────────────────────────────────────────────────────────────── */
@@ -225,6 +246,23 @@ const holds = async (p, k) => {
   const s = await read(p), lit = await p.$$eval('.stag2.on', (es) => es.map((e) => e.textContent));
   return s.on.join() === String(k) && s.card.startsWith(`${k > 9 ? 'Made here' : 'From outside'}${NAMES[k]}`) && s.said.startsWith(`${ONE_SAYS[k]}, ${LABELS[k]}. `) && s.said.includes(NAMES[k]) && lit.join() === NAMES[k];
 };
+/** What of the stage lies on something else now, letters on letters, or is cut off by its edge. Line by line, because the box of a label is wider than what it says. */
+const CROWD = () => {
+  const ink = document.createRange(), stage = document.querySelector('.stage').getBoundingClientRect(), box = (r, up = 0, low = 0) => ({ l: r.left, r: r.right, t: r.top + r.height * up, b: r.bottom - r.height * low });
+  const lines = (e) => [...e.childNodes].flatMap((n) => { ink.selectNodeContents(n); return [...ink.getClientRects()].filter((r) => r.width).map((r) => box(r, 0.18, 0.16)); });
+  const all = [...['.pin', '.dock .btn'].map((s) => ({ name: s, of: [box(document.querySelector(s).getBoundingClientRect())] })), ...[...document.querySelectorAll('h1, .hang')].map((e) => ({ name: e.dataset.at ?? 'the title', of: lines(e) }))];
+  const meet = (x, y) => Math.min(x.r, y.r) > Math.max(x.l, y.l) && Math.min(x.b, y.b) > Math.max(x.t, y.t);
+  return [...all.flatMap((a, i) => all.slice(0, i).filter((b) => a.of.some((x) => b.of.some((y) => meet(x, y)))).map((b) => `${a.name} on ${b.name}`)), ...all.filter((a) => a.of.some((x) => x.b > stage.bottom || x.l < stage.left || x.r > stage.right)).map((a) => `${a.name} is cut`)];
+};
+/** The same over so many pictures, one after the other. */
+const crowded = (p, n = 1) => p.evaluate(`(async () => { const see = ${CROWD}, bad = new Set(); for (let i = 0; i < ${n}; i++) { await new Promise(requestAnimationFrame); see().forEach((x) => bad.add(x)); } return [...bad]; })()`);
+const tug = (p, k) => p.evaluate((k) => document.querySelectorAll('.ntag')[k].click(), k);
+/** In each window, with each of the twelve pulled. */
+async function crowds(p, sizes) {
+  const bad = [];
+  for (const [w, h] of sizes) { await p.setViewportSize({ width: w, height: h }); await crowded(p, 2); for (let k = 0; k < 12; k++) { await tug(p, k); bad.push(...(await crowded(p)).map((c) => `${w}x${h}, ${k} pulled: ${c}`)); } }
+  return bad;
+}
 {
   const p = await open(ONE); await stand(p, GOOD);
   const went = []; for (let i = 1; i <= 12; i++) { await press(p.locator('.dock .btn')); went.push(await holds(p, i % 12)); }
@@ -238,6 +276,15 @@ const holds = async (p, k) => {
     }));
     R.ok(free.every(Boolean), `4 · ${w}: no number and no name lies under anything else (${free.filter(Boolean).length} of 12)`, LABELS.filter((_, k) => !free[k]).join(', '));
   }
+  // the card and the edges push the numbers together, most of all in a window that is almost square, or wide and low
+  const tight = await crowds(p, [[1440, 900], [1760, 1000], [1760, 800], [1366, 768], [1366, 1024], [1280, 1024], [1180, 1124], [1179, 1124], [1024, 768]]);
+  R.ok(!tight.length, '4 · in nine windows, also almost square ones and a low one, no line lies on another, whichever is pulled, and none is cut', tight.join(' · '));
+  p.gives = {}; await p.clock.setFixedTime(NOW + 4.5 * MIN); await stand(p, OLD);
+  const three = await crowds(p, [[1440, 900], [1760, 800]]), marks = (await read(p)).tags.filter((t) => t.mark).length;
+  R.ok(!three.length && marks === 11, `4 · nor when ${marks} of them have a third line, with a mark`, three.join(' · '));
+  p.gives = ONE; await p.clock.setFixedTime(NOW + 5 * MIN); await p.setViewportSize({ width: 1440, height: 900 }); await stand(p, GOOD);
+  const plain = []; for (const [w, h] of [[1760, 800], [1280, 1024]]) { const bare = await open({}, { javaScriptEnabled: false, w, h }); plain.push(...(await bare.evaluate(CROWD)).map((c) => `${w}x${h}: ${c}`)); await close(bare); }
+  R.ok(!plain.length, '4 · nor without a script, where the stylesheet alone keeps them off the edge', plain.join(' · '));
   await pull(p, 7); R.ok(await holds(p, 7), '4 · by pointer: a number itself can be pulled');
   await p.locator('#page-title').click(); // from here Tab goes on
   const path = []; for (let i = 0; i < 80 && path.length < 13; i++) { await p.keyboard.press('Tab'); const at = await p.evaluate(() => (document.activeElement.closest('.dock') ? 'button' : document.activeElement.dataset.at)); if (at) path.push(at); }
@@ -264,7 +311,6 @@ const holds = async (p, k) => {
   await until(0, (v) => v > 5);
   const [was0, was5] = [await light(0), await light(5)], five = await p.locator('.ntag').nth(5).boundingBox();
   await p.mouse.click(five.x + five.width / 2, five.y + five.height / 2); // it moves with the picture, so nothing waits for it to stand
-  
   const is5 = await until(5, (v) => v > was5 * 1.3), is0 = await until(0, (v) => v < was0 * 0.8);
   R.ok(is5 > was5 * 1.3 && is0 < was0 * 0.8, `4 · the picture follows: the drop that is pulled lights up (${was5.toFixed(0)} to ${is5.toFixed(0)}), the one before goes down (${was0.toFixed(0)} to ${is0.toFixed(0)})`);
   p.gives = without('/api/coingecko'); await stand(p, GOOD.map((g, k) => (OUTSIDE.market.of.includes(k) ? 'old' : g)));
@@ -272,6 +318,22 @@ const holds = async (p, k) => {
   R.ok(dim < is0 * 0.7 && other > 5, `4 · and a thread that breaks takes the light from its drop (${is0.toFixed(0)} to ${dim.toFixed(0)}, while another keeps ${other.toFixed(0)})`);
   R.ok(!p.said.length, '4 · no error', p.said.join(' · '));
   await close(p);
+}
+
+{
+  // each number has a third line, and no answer comes any more: what gives way now does it with the picture. The lowest one has no room, so the one that comes down has to stay up
+  const p = await open(ONE, { moving: true, w: 1220, h: 960 }); await stand(p, GOOD); await p.waitForSelector('.stage canvas.on', { state: 'attached', timeout: 30_000 });
+  p.gives = {}; await stand(p, OLD); await p.evaluate(() => { window.fetch = () => new Promise(() => {}); }); await p.waitForLoadState('networkidle');
+  const way = () => p.$eval('.ntag[data-at="n4"]', (e) => parseFloat(e.style.getPropertyValue('--down')) || 0), was = await way();
+  await tug(p, 4); const bad = await crowded(p, 60), now = await way(); // in each picture it sinks by a part of what is left
+  R.ok(was - now > 8 && !bad.length, `4 · nor while the picture moves: a number that is pulled sinks, and the label stays ${(was - now).toFixed(0)} px higher, off the one below it`, `${was} to ${now} px, ${bad.join(' · ')}`);
+  await close(p);
+}
+{
+  // two lines of 100 by 16 px that come nearer from the side, half a pixel at a time, the second 6 px lower. Then the same without room below
+  const line = (left, top) => [{ left, right: left + 100, top, bottom: top + 16 }], ways = [999, 22].map((end) => Array.from({ length: 80 }, (_, i) => giveWay([line(0, 0), line(120 - i / 2, 6)], end)));
+  const step = Math.max(...ways.flatMap((w) => w.slice(1).flatMap((d, i) => d.map((v, k) => Math.abs(v - w[i][k]))))), ends = ways.flatMap((w) => [w[0], w.at(-1)]).map((d) => d.map((v) => v + 0).join()).join(' ');
+  R.ok(ends === '0,0 0,8 0,0 -8,0' && step <= 1, `4 · and they give way little by little, the lower one down or, without room, the upper one up: never more than ${step.toFixed(1)} px at once`, ends);
 }
 
 /* ── §5 ─────────────────────────────────────────────────────────────────── */

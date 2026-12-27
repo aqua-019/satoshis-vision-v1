@@ -9,6 +9,7 @@ import * as React from "react";
 import { RootBoundary } from "@/design/RootBoundary";
 import { lazyWithRetry } from "@/nav/usePrefetch";
 import { Stage, type Place, type View } from "@/stage";
+import { apart, labels } from "./apart";
 import { RING } from "./facts";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -16,12 +17,13 @@ import.meta.glob("./stills/index.ts", { eager: true });
 const parts = () => import("./parts");
 const Front = lazyWithRetry("sources", parts, "Front"), Below = lazyWithRetry("sources", parts, "Below");
 
-/** Each label follows its place in the scene, between the bounds of the stylesheet. They come with a script of their own, so they are looked up by name. */
+/** Each label follows its place in the scene, between the bounds of the stylesheet. */
 function follow(v: View, place: Place) {
-  for (const el of document.getElementsByClassName("hang") as HTMLCollectionOf<HTMLElement>) {
+  for (const el of labels()) {
     const p = place(el.dataset.at!), s = p && v.project(p);
-    if (s) el.style.translate = `clamp(var(--from), calc(${s[0]}px - 50%), var(--to)) ${s[1]}px`;
+    if (s) el.style.translate = `clamp(var(--from), calc(${s[0]}px - 50%), var(--to)) min(${s[1]}px, var(--end))`;
   }
+  apart();
 }
 
 /** What the static file says in this place stays, if the script for it never comes. */
@@ -44,7 +46,7 @@ export default function Sources() {
       <Stage id="sources" scene={() => import("./scene")} onFrame={follow}>
         <div className="crumb" />
         <h1 id="page-title" className="t">Every number hangs <em>on a thread.</em></h1>
-        <Rest at="front"><Front ring={RING} /></Rest>
+        <Rest at="front"><Front ring={RING} apart={apart} /></Rest>
       </Stage>
       <Rest at="wrap"><Below ring={RING} /></Rest>
     </>

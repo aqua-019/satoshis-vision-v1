@@ -10,10 +10,11 @@
  * The labels over the picture. Until it moves, each stands where the still has its place: --x and --y are that
  * place from the middle of the still, in its own pixels, and --z is how large the still is shown. The script then
  * writes `translate` itself, so nothing here has a place in the flow that could jump. A number never goes under the
- * card or over the edge, where a part of it would read as another number.
+ * card or over an edge, where a part of it would read as another number, and --down is how far it goes out of the way
+ * of another one.
  */
-.p-sources .hang { --z: max(100cqw / 1600, var(--stage) / 900); --from: 8px; --to: calc(100cqw - 100% - 8px); position: absolute; left: 0; top: 0; translate: clamp(var(--from), calc(50cqw + var(--x) * var(--z) - 50%), var(--to)) calc(var(--stage) / 2 + var(--y) * var(--z)); white-space: nowrap; }
-.p-sources .ntag { --from: calc(var(--card) + 36px); transform: translateY(19px); padding: 2px 6px; text-align: center; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 16px #000; }
+.p-sources .hang { --z: max(100cqw / 1600, var(--stage) / 900); --to: calc(100cqw - 100% - 8px); --end: calc(var(--stage) - 100% - 25px); position: absolute; left: 0; top: 0; translate: clamp(var(--from), calc(50cqw + var(--x) * var(--z) - 50%), var(--to)) min(calc(var(--stage) / 2 + var(--y) * var(--z)), var(--end)); white-space: nowrap; }
+.p-sources .ntag { --from: calc(var(--card) + 36px); transform: translateY(calc(19px + var(--down, 0px))); padding: 2px 6px; text-align: center; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 16px #000; }
 .p-sources .ntag > * { display: block; }
 .p-sources .ntag b { max-width: 200px; margin: 0 auto; white-space: normal; font: 500 21px/1.15 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .p-sources .ntag span { margin-top: 4px; font: 500 12.5px/1.35 var(--mono); color: var(--mut); }
@@ -22,7 +23,8 @@
 .p-sources .ntag:hover b { color: var(--c); }
 .p-sources .ntag[aria-pressed="true"] b { color: var(--c); font-size: 26px; }
 .p-sources .ntag[aria-pressed="true"] span { color: var(--tx); }
-.p-sources .stag2 { transform: translateY(-50%); font: 500 12.5px/1 var(--mono); color: var(--mut); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
+/* beside the title, not over it */
+.p-sources .stag2 { --from: calc(28px + 3.6 * clamp(44px, 5.3vw, 78px)); transform: translateY(calc(-50% + var(--down, 0px))); font: 500 12.5px/1 var(--mono); color: var(--mut); text-shadow: 0 0 8px #000, 0 0 3px #000; pointer-events: none; }
 .p-sources .stag2.on { color: var(--c); }
 /* three threads run behind this one */
 .p-sources .stag2.rg { padding: 9px 16px; color: var(--tx); background: radial-gradient(closest-side, rgb(0 0 0 / .62) 50%, transparent); }
@@ -74,8 +76,8 @@
 .p-sources .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; padding-bottom: 72px; }
 .p-sources .lead { margin-top: 14px; max-width: 46ch; }
 .p-sources .two2 .btn { margin-top: 20px; }
-/* room for the six before they are there */
-.p-sources .rel { min-height: 372px; }
+/* room for the six before they are there, and what stands there instead of them stands beside the heading */
+.p-sources .rel { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 372px; }
 .p-sources .rel ul { list-style: none; margin: 12px 0 0; padding: 0; }
 .p-sources .rel li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 70px; gap: 14px; align-items: baseline; padding: 15px 0; border-top: 1px solid var(--line); }
 .p-sources .rel .num { font-size: 13.5px; color: var(--hue); text-decoration-color: var(--line2); text-underline-offset: 3px; }
@@ -87,6 +89,7 @@
 /* the numbers would lie on each other here, so they stand below the picture */
 @media (max-width: 1179px) {
   .p-sources .over { display: flex; flex-direction: column; }
+  .p-sources .hang { --down: 0px !important; }
   .p-sources .tags { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; align-items: start; margin-top: auto; }
   .p-sources .ntag { position: static; transform: none; translate: none !important; padding: 4px 0; text-align: left; white-space: normal; }
   .p-sources .ntag b { max-width: none; }
@@ -108,7 +111,7 @@
   .p-sources .day li > div:first-child { display: flex; justify-content: space-between; gap: 12px; padding: 0; }
   .p-sources .tb1 td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 158px; }
   /* here the titles break into three lines and more, and the end of the page stands right below them */
-  .p-sources .rel { min-height: clamp(372px, 880px - 66vw, 620px); }
+  .p-sources .rel { align-content: start; min-height: clamp(372px, 880px - 66vw, 620px); }
   .p-sources .rel li { grid-template-columns: 54px minmax(0, 1fr) 56px; }
 }
 }

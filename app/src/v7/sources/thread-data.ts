@@ -23,9 +23,9 @@ interface End {
 export const ENDS = {
   node: { c: "#8CFFB8", name: "Monero nodes", who: "the Monero nodes", text: "Height, hashrate, difficulty, fees, waiting payments and every block. Public nodes are asked in turn, so one that is down is no trouble.", pace: "Every 3 to 15 seconds while somebody reads. The record of blocks grows every minute, always." },
   market: { c: "#FFC46B", name: "CoinGecko", who: "CoinGecko", text: "Price, volume, market value and the price history.", pace: "At most every 5 minutes, the history every 15 minutes to an hour." },
-  census: { c: "#7FC4FF", name: "monero.fail", who: "monero.fail", text: "How many public nodes there are and how many of them are on Tor. A count, never a map of people.", pace: "At most every 5 minutes." },
+  census: { c: "#7FC4FF", name: "monero.fail", who: "monero.fail", text: "How many public nodes it lists, answering or not, and how many of them are on Tor. A count, never a map of people.", pace: "About every half hour while somebody reads." },
   pools: { c: "#FF9A4A", name: "The pools themselves", who: "the pools", text: "The blocks that a pool says it found. Where a pool shows its view key, we check the claim against the chain, and then the mark is filled.", pace: "Every 5 minutes." },
-  facts: { c: "#B99BFF", name: "Our daily checks", who: "our daily checks", text: "Everything about the next upgrade: dates, reviews, people, papers. Each entry has its own link, and an entry without a source is refused.", pace: "Checked once a day, read every hour." },
+  facts: { c: "#B99BFF", name: "Our daily checks", who: "our daily checks", text: "Everything about the next upgrade: dates, reviews, people, papers. Nearly every entry has its own link. A start date without a link to Monero’s own site or release is refused.", pace: "Checked once a day, read every hour." },
   code: { c: "#6FE8C4", name: "GitHub", who: "GitHub", text: "Releases and open work of Monero, and the changes of this site.", pace: "Every 10 minutes to an hour." },
   you: { c: "#F5EFE6", name: "Your own browser", text: "Some numbers are worked out here from the others: a fee in cents is the fee times the price.", pace: "At once. It leaves your machine for nobody." },
   model: { c: "#FF9CC2", name: "A model", text: "Only in the simulators and where a page says so. It shows how something works and is no measurement.", pace: "When you press the button." },
@@ -40,17 +40,18 @@ export const nodesName = (n: number): string => (n ? `${COUNT[n] ?? n} Monero ${
 
 /* ── the numbers, and the feeds that each of them needs ─────────────────── */
 
-export type FeedId = "mempool" | "fees" | "network" | "blocks" | "market" | "nodes" | "pools" | "facts" | "code";
-const END_OF: Record<FeedId, EndId> = { mempool: "node", fees: "node", network: "node", blocks: "node", market: "market", nodes: "census", pools: "pools", facts: "facts", code: "code" };
+/** `bitcoin` is the half of the price answer that its other number needs. */
+export type FeedId = "mempool" | "fees" | "network" | "blocks" | "market" | "bitcoin" | "nodes" | "pools" | "facts" | "code";
+const END_OF: Record<FeedId, EndId> = { mempool: "node", fees: "node", network: "node", blocks: "node", market: "market", bitcoin: "market", nodes: "census", pools: "pools", facts: "facts", code: "code" };
 
 /** In the order of the scene, which has their places, and of `Pull the next one`. Two labels: the first is for exactly one. */
 export const NUMBERS: readonly { label: string | [string, string]; end: EndId; needs: readonly FeedId[] }[] = [
   { label: "price of one XMR", end: "market", needs: ["market"] },
-  { label: "the same in bitcoin", end: "market", needs: ["market"] },
+  { label: "the same in bitcoin", end: "market", needs: ["bitcoin"] },
   { label: "blocks so far", end: "node", needs: ["blocks"] },
   { label: ["payment waiting", "payments waiting"], end: "node", needs: ["mempool"] },
   { label: "of mining", end: "node", needs: ["network"] },
-  { label: ["public node", "public nodes"], end: "census", needs: ["nodes"] },
+  { label: ["public node listed", "public nodes listed"], end: "census", needs: ["nodes"] },
   { label: "of them on Tor", end: "census", needs: ["nodes"] },
   { label: "blocks by SupportXMR", end: "pools", needs: ["pools"] },
   { label: "start of FCMP++", end: "facts", needs: ["facts"] },
@@ -103,6 +104,16 @@ export const LATE = { pools: HOUR / 2, code: 3 * HOUR, census: DAY, facts: 36 * 
 export interface Given { value: string; at: number }
 const given = (value: string, ...times: unknown[]): Given | null => { const at = Math.min(...times.map((t) => Date.parse(String(t)))); return at > 0 ? { value, at } : null; };
 
+interface CensusAnswer { status: string; sampledAt?: string | null; partial?: boolean; split?: { clear: number; tor: number; total: number } }
+/**
+ * How many public nodes monero.fail lists, how many of them are on Tor, and when it last looked at one. For half an
+ * hour our server hands out its own copy as `stale`, mostly without having asked anybody: that is as good as its time.
+ */
+export function readCensus(b: CensusAnswer | null): { nodes: number; tor: number; at: number } | null {
+  const { clear = 0, tor = 0, total = 0 } = b?.split ?? {}, at = Date.parse(b?.sampledAt ?? "");
+  // without its open nodes or without those on Tor it is a part, and no count
+  return b?.status !== "unavailable" && total && at > 0 && !(b!.partial && !(clear && tor)) ? { nodes: total, tor, at } : null;
+}
 interface PoolsAnswer { source: string; status: string; updatedAt: string; rows: [height: number, pool: string | null][]; claims: { status: string; updatedAt: string; rows: [height: number, hash: string, pool: string | null][] } }
 /** How many of the last blocks SupportXMR found: those that its view key proves, and those on its own list where nothing else names a pool. */
 export function readPools(b: Partial<PoolsAnswer> | null): Given | null {
@@ -174,7 +185,7 @@ export const LOOK: readonly [address: string, brings: string, from: string, kept
   ["/api/xmr/network", "Hashrate, difficulty, size", "Monero nodes", "15 s"],
   ["/api/xmr/blocks?limit=100", "The last blocks", "Monero nodes", "15 s"],
   ["/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true", "The price", "CoinGecko", "5 min"],
-  ["/api/nodes", "Public nodes, counted", "monero.fail", "5 min"],
+  ["/api/nodes", "Public nodes, counted", "monero.fail", "30 min"],
   ["/api/feeds?src=blockattr", "Who found the last 240 blocks", "The pools themselves", "1 min"],
   ["/api/feeds?src=upgrade&part=fork", "Facts on the next upgrade", "Our daily checks", "15 min"],
   ["/api/feeds?src=codebase", "Releases of Monero", "GitHub", "5 min"],

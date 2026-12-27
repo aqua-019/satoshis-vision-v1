@@ -136,7 +136,7 @@ const CLAUSES = [
       own terms apply, and we have no visibility into and no control over it.
     </p>
   </Clause>,
-  <Clause key="data" n={4} id="data" title="Data: what is collected, and what is honestly still true" head="Your data" plain="We keep no log and set no cookie. If you look up a payment, its ID goes to a node, and we don’t store it.">
+  <Clause key="data" n={4} id="data" title="Data: what is collected, and what is honestly still true" head="Your data" plain="We keep no log and set no cookie. If you look up a payment, its ID goes through our server to a node, and we don’t store it.">
     <p>
       <strong>We operate a strict no-log policy.</strong> xmr.irish keeps no logs of its own: no access
       log, no analytics store, no user database, no search history, no record of which
@@ -299,7 +299,7 @@ const CLAUSES = [
       one has no such pressure, and so it has built itself to be incapable.
     </p>
   </Clause>,
-  <Clause key="legal" n={9} id="legal" title="Legal process, takedown requests, and abuse complaints" head="Demands from others" plain="We read each one and answer it. What we don’t have, we can’t hand over.">
+  <Clause key="legal" n={9} id="legal" title="Legal process, takedown requests, and abuse complaints" head="Demands from others" plain="We weigh each one on its merits. What we don’t have, we can’t hand over.">
     <p>
       We evaluate any takedown request, abuse complaint, or third-party demand on its merits,
       in writing, rather than acting on it automatically.
@@ -328,7 +328,7 @@ const CLAUSES = [
       .
     </p>
   </Clause>,
-  <Clause key="use" n={10} id="use" title="Acceptable use" head="Please don’t" plain="Break it, or hammer it. That is all.">
+  <Clause key="use" n={10} id="use" title="Acceptable use" head="Please don’t" plain="Break it, break in, or hammer it. That is all.">
     <p>
       Use of this site is subject to almost nothing, but not quite nothing. Do not:
     </p>

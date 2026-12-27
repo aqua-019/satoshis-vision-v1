@@ -173,7 +173,8 @@ function nokycFailures(html) {
   const block = nokycBlock(html);
   if (block === null) out.push('2b: no [data-terms-nokyc] element');
   else {
-    const bt = textOf(block).toLowerCase();
+    // and in the plain sentence before it, which many will read instead
+    const bt = `${textOf(block)} ${plainOf(html, 'identity')}`.toLowerCase();
     for (const h of HEDGES) if (bt.includes(h)) out.push(`2b: hedge "${h}" inside the guarantee`);
   }
 
@@ -199,6 +200,29 @@ const CLAUSES = [
   ['source', '94d0ac6d0a93'], ['warranty', 'ba36a05fb5f4'], ['changes', '3c6a306c879a'], ['contact', 'eec960ed3ee4'],
 ];
 
+/**
+ * What stands before the clauses, in the same order. Many will read only this, so it may promise neither more nor less
+ * than its clause does. Whoever changes a line here has read that clause against it.
+ */
+const PLAIN = [
+  'What this is: A place to learn, and a window on the chain. It is not a bank and not a shop.',
+  'Who you are: We never ask. Not today and not later. This clause can’t be changed.',
+  'Your money: We never hold it, so we can’t freeze it, lose it or send it back.',
+  'Your data: We keep no log and set no cookie. If you look up a payment, its ID goes through our server to a node, and we don’t store it.',
+  'Who may come in: Anyone, from anywhere, also through Tor and without JavaScript.',
+  'Is it right?: A live figure is one that we received, or it is a dash. Check what matters with your own node. Nothing here is advice.',
+  'Taking it with you: Quote it, translate it, teach from it. If you take a large part, say where it is from.',
+  'Who pays: Gifts, and the operator. So there is nobody who could ask for an exception.',
+  'Demands from others: We weigh each one on its merits. What we don’t have, we can’t hand over.',
+  'Please don’t: Break it, break in, or hammer it. That is all.',
+  'The code: It is public, under the MIT licence.',
+  'No guarantee: You use the site as it is, and at your own risk.',
+  'If this changes: The date at the top changes too. Clause 2 stays as it is.',
+  'Write to us: aqua@xmr.irish',
+];
+/** Heading and plain sentence of the clause `id`. */
+const plainOf = (html, id) => (html.match(new RegExp(`<li id="${id}"[\\s\\S]*?<h3>([\\s\\S]*?)</h3><p class="pl">([\\s\\S]*?)</p>`)) ?? []).slice(1).map(wordsOf).join(': ');
+
 /** textOf, with a space where a block ends: the last word of a paragraph and the first of the next stay two. */
 const wordsOf = (html) => textOf(html.replace(/<\/?(?:p|li|ul|div|h2|h3|summary|details|span)\b[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
@@ -212,11 +236,11 @@ function clauseFailures(html) {
   at.forEach((m, i) => {
     const li = all.slice(m.index, at[i + 1]?.index), [id, print] = CLAUSES[i], n = li.match(/<span class="no">(\d+)<\/span>/)?.[1];
     if (m[1] !== id || m[2] !== id || n !== String(i + 1)) out.push(`7a: number ${i + 1} should be #${id}, and is number ${n}, #${m[1]}`);
-    const title = wordsOf(li.match(/full clause: ([\s\S]*?)<\/(?:summary|p)>/)?.[1] ?? ''), plain = li.match(/<p class="pl">([\s\S]*?)<\/p>/), folded = li.indexOf('<details');
+    const title = wordsOf(li.match(/full clause: ([\s\S]*?)<\/(?:summary|p)>/)?.[1] ?? ''), plain = li.match(/<p class="pl">([\s\S]*?)<\/p>/), says = plainOf(li, id), folded = li.indexOf('<details');
     const full = folded < 0 ? plain?.[1] ?? '' : li.slice(li.indexOf('<div class="full">'), li.lastIndexOf('</details>'));
     const got = createHash('sha256').update(`${n} ${title} ${wordsOf(full)}`).digest('hex').slice(0, 12);
     if (got !== print) out.push(`7b: clause ${i + 1} (${id}) does not read as it did on ${DAY}: ${got}`);
-    if (!wordsOf(plain?.[1] ?? '') || (folded >= 0 && folded < plain.index)) out.push(`7c: no plain sentence before clause ${i + 1} (${id})`);
+    if (says !== PLAIN[i] || (folded >= 0 && folded < plain.index)) out.push(`7c: before clause ${i + 1} (${id}) stands "${says}"`);
     if (/<details open/.test(li) !== (id === 'identity')) out.push(`7d: clause ${i + 1} (${id}) stands ${id === 'identity' ? 'folded' : 'open'}`);
   });
   const text = wordsOf(html);
@@ -340,6 +364,9 @@ R.group('§2 · the no-KYC guarantee — present, verbatim, unhedged, and perman
     '2d · CONTROL: and §2a is among the failures — the SENTENCE check is what catches it');
   R.ok(controlFails.some((f) => f.includes('currently')),
     '2d · CONTROL: the hedge sweep independently catches "currently" — two checks, one mutation');
+  const PLAINLY = PRE.replace('We never ask. Not today', 'We never ask at this time. Not today');
+  R.ok(PLAINLY !== PRE && nokycFailures(PLAINLY).some((f) => f.includes('at this time')),
+    '2d · CONTROL: a hedge in the plain sentence before the guarantee is caught too');
   R.info(`control failures: ${controlFails.join(' | ')}`);
 }
 
@@ -567,7 +594,7 @@ R.group('§6 · LICENSE no longer advertises an integration that does not exist'
 R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
 {
   const fails = clauseFailures(PRE);
-  R.ok(fails.length === 0, `7 · fourteen clauses in order, word for word, each with its number, its anchor and a plain sentence before it, and only the second one open`, fails.join('\n     '));
+  R.ok(fails.length === 0, `7 · fourteen clauses in order, word for word, each with its number, its anchor and its plain sentence before it, and only the second one open`, fails.join('\n     '));
 
   // One planted fault for each of the checks, through the same function.
   const FAULTS = [
@@ -576,6 +603,7 @@ R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
     ['7b', 'one word of clause 9 is another', (h) => h.replace('We evaluate any takedown request', 'We follow any takedown request')],
     ['7b', 'a title is another', (h) => h.replace('Custody and funds', 'Custody')],
     ['7c', 'a plain sentence is gone', (h) => h.replace(/<p class="pl">Break it[^<]*/, '<p class="pl">')],
+    ['7c', 'one promises what its clause does not', (h) => h.replace('We weigh each one on its merits.', 'We read each one and answer it.')],
     ['7d', 'the guarantee is folded', (h) => h.replace('<details open=""', '<details')],
     ['7d', 'a second clause is open', (h) => h.replace('<details><summary>The full clause: <!-- -->Source code', '<details open=""><summary>The full clause: <!-- -->Source code')],
     ['7e', 'the clause no longer counts', (h) => h.replace('The full clause is the one that counts.', '')],

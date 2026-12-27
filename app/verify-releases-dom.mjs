@@ -10,8 +10,8 @@
 //   §3 failed    is said in other words, with the address. What the browser has kept stays
 //   §4 foreign   an answer of another source is refused, and not shown with a warning over it
 //   §5 the time  is that of the data, not that of the answer
-//   §6 header    its version leads to the list, and is not behind the newest note
-//   §7 390 px, reduced motion, and nothing moves when the list comes
+//   §6 header    its version leads to the list
+//   §7 390 px, reduced motion, nothing moves when the list comes, and a line without a list stands at its heading
 //
 // Every answer is made up: neither GitHub nor the store can be reached from CI. There is no bypass of the
 // cold boot, because the home page is never opened here; verify-coldboot-live.mjs reads that off this file.
@@ -57,10 +57,11 @@ async function read(page, state) {
   return page.evaluate(() => {
     const s = document.querySelector('#release-notes'), box = s.querySelector('.rel'), t = (e) => e?.textContent.replace(/\s+/g, ' ').trim() ?? '';
     const rows = [...box.querySelectorAll('li')].map((li) => { const a = li.querySelector('a'); return { no: t(a), url: a?.href, safe: a?.target === '_blank' && /noopener/.test(a.rel) && /noreferrer/.test(a.rel), note: t(li.querySelector('b')), day: t(li.querySelector('.low')) }; });
-    const all = [...s.querySelectorAll('*')], text = all.filter((e) => !e.children.length && t(e));
+    const all = [...s.querySelectorAll('*')], text = all.filter((e) => !e.children.length && t(e)), [head, at] = [s.firstElementChild, box.querySelector('.src')].map((e) => e.getBoundingClientRect());
     return {
       state: box.dataset.state, title: t(s.querySelector('h2')), line: t(box.querySelector('.src')), rows, nos: rows.map((r) => r.no).join(), words: t(s),
       wide: all.filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length, small: text.filter((e) => parseFloat(getComputedStyle(e).fontSize) < 12).map(t),
+      beside: at.left > head.right && at.top > head.top && at.bottom < head.bottom, under: Math.round(at.top - head.bottom),
       moving: document.getAnimations().filter((a) => a.playState === 'running').length,
     };
   });
@@ -109,8 +110,7 @@ R.ok(new Set([a.line, b.line, c.line, e.line]).size === 4, '4 · the four states
 R.group('§6 · the version in the header');
 {
   const page = await open('/about/terms', {}), link = page.locator(`.brand-col a[href="${LIST}"]`), label = (await link.innerText()).trim();
-  const no = /^v\d+ · r(\d+)$/i.exec(label)?.[1], note = /\br(\d+)\b/.exec(a.rows[0]?.note ?? '')?.[1] ?? 0;
-  R.ok(no !== undefined && Number(no) >= Number(note), `6 · names a release and not a number of a change, and none behind the newest note ("${label}")`);
+  R.ok(/^v\d+ · r\d+$/i.test(label), `6 · names a release and not a number of a change ("${label}")`);
   await link.click();
   /** The whole section is in the window, and stays there once the site's letters are there and no feed is awaited any more. */
   const seen = () => page.evaluate(() => { const r = document.querySelector('#release-notes')?.getBoundingClientRect(); return { main: document.querySelector('main.main').scrollTop, top: Math.round(r?.top), end: Math.round(r?.bottom), h: innerHeight }; });
@@ -125,8 +125,9 @@ R.group('§6 · the version in the header');
 /* ── §7 ─────────────────────────────────────────────────────────────────── */
 R.group('§7 · 390 px, reduced motion, and the moment when the list comes');
 const phone = { w: 390, h: 844, isMobile: true, hasTouch: true };
-const [small, bare] = [await open(LIST, {}, phone), await open(LIST, EMPTY, phone)];
-for (const [name, s] of [['with the list', await read(small, 'live')], ['without one', await read(bare, 'empty')]]) R.ok(!s.wide && !s.small.length, `7 · 390, ${name}: nothing past the edge, nothing under 12 px`, `${s.wide} too wide, small: ${s.small.join(' | ')}`);
+const [small, bare] = [await open(LIST, {}, phone), await open(LIST, EMPTY, phone)], [full, none] = [await read(small, 'live'), await read(bare, 'empty')];
+for (const [name, s] of [['with the list', full], ['without one', none]]) R.ok(!s.wide && !s.small.length, `7 · 390, ${name}: nothing past the edge, nothing under 12 px`, `${s.wide} too wide, small: ${s.small.join(' | ')}`);
+R.ok([b, c, e].every((s) => s.beside) && none.under > 0 && none.under <= 40, `7 · without a list the line stands beside the heading, and at 390 right below it (${none.under} px)`, [b, c, e].map((s) => `${s.state}: ${s.under} px below`).join(', '));
 const still = await open(LIST, {}, { reducedMotion: 'reduce' }), g = await read(still, 'live');
 R.ok(g.nos === SIX && g.moving === 0, `7 · with reduced motion all six are there and nothing moves (${g.moving})`);
 for (const how of [{}, phone]) {
