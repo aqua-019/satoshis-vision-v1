@@ -33,6 +33,7 @@
     "verify:mobile": "node verify-mobile.mjs",
     "verify:mine": "node verify-mine.mjs",
     "verify:site": "node verify-site.mjs",
+    "verify:p-tree": "node verify-p-tree.mjs",
     "verify:terms": "node verify-terms.mjs",
     "verify:explorer": "node verify-explorer.mjs"
   },

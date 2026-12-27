@@ -103,12 +103,12 @@ function auditPrerenderHtml(route, html) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * §0 · static prerender audit (27 dist/<route>/index.html files + 404.html + controls)
+ * §0 · static prerender audit (28 dist/<route>/index.html files + 404.html + controls)
  * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
+R.group('§0 · prerendered HTML chrome parity (static, 28 routes + 404.html)');
 {
   const files = existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).sort() : [];
-  R.ok(files.length === 27, `0a · found ${files.length} prerendered dist/**/index.html files (expected 27)`);
+  R.ok(files.length === 28, `0a · found ${files.length} prerendered dist/**/index.html files (expected 28)`);
 
   const bad = [];
   const sampleHtml = new Map();

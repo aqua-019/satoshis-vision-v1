@@ -602,7 +602,7 @@ for (const vp of [PHONE, NARROW]) {
   const { MONERO_TABS } = await import('./src/pages/monero/tabs.ts'), { EDU_TABS } = await import('./src/pages/_education/tabs.ts');
   const files = [...ROUTES, ...MONERO_TABS.slice(1).map((t) => `/monero/${t.id}`), ...EDU_TABS.slice(1).map((t) => `/learn/${t.id}`)];
   const paths = new Set([HOME, ...PAGES].map((x) => x.p.split('?')[0])), out = files.filter((f) => !paths.has(f));
-  R.ok(files.length === 27 && out.join() === '/learn/sim', `10e · so every one of the ${files.length} static addresses is reached but ${out.join(', ')}: a simulator is in no list, the page Simulators leads to it`);
+  R.ok(files.length === 28 && out.join() === '/learn/sim', `10e · so every one of the ${files.length} static addresses is reached but ${out.join(', ')}: a simulator is in no list, the page Simulators leads to it`);
 }
 
 await browser.close();

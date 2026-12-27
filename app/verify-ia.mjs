@@ -103,7 +103,7 @@ function stripStrings(src) {
 // ============================================================================
 // §1 · routes.mjs canonical list
 // ============================================================================
-R.group('§1 · routes.mjs exports exactly 17 ROUTES in specified order');
+R.group('§1 · routes.mjs exports exactly 18 ROUTES in specified order');
 
 try {
   const routesModule = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
@@ -140,12 +140,13 @@ try {
     // -11 (V7-03 part 2): 19 -> 17. /future/outlook folded into /future#outlook
     // and /operate/superstress/explorer folded into /operate/superstress#explorer;
     // both keep 301 redirects. All THREE literals (group title, length, expected).
-    R.ok(routes.length === 17, `ROUTES length: ${routes.length} (expected 17)`);
+    // The Tree (/future/tree), after the Updates page: 17 -> 18, all three again.
+    R.ok(routes.length === 18, `ROUTES length: ${routes.length} (expected 18)`);
 
     const expected = [
       '/', '/live/mempool', '/live/markets', '/live/markets/thesis',
       '/live/network', '/learn', '/learn/sim', '/monero', '/future',
-      '/future/protocol', '/operate/node', '/operate/mine',
+      '/future/tree', '/future/protocol', '/operate/node', '/operate/mine',
       '/operate/superstress',
       '/operate/peers', '/about/sources', '/about/site', '/about/terms',
     ];
@@ -411,11 +412,10 @@ if (ia && R.ok(routes.length > 0 && tabPaths.length === 12 && protocolIds.length
     'About is the sixth, in the foot and not among the words');
   R.ok(IA.every((s) => s.path === s.cols[0].items[0].p), 'a word leads to the first page of its list');
 
-  /* The tree has no route yet. When it has one and its line in ia.ts still
-   * stands, this and the next two are red. */
-  const tree = routes.includes('/future/tree');
-  R.ok(PAGES.length === (tree ? 31 : 30) && PAGES.some((p) => p.id === 'tree') === tree,
-    `${PAGES.length} pages, ${tree ? 'with' : 'without'} the tree`);
+  /* The map, the door and the foot all draw this list. */
+  const updates = IA.find((s) => s.key === 'updates')?.cols[0].items.map((x) => x.p) ?? [];
+  R.ok(PAGES.length === 31 && updates.slice(0, 3).join() === '/future,/future/tree,/future/protocol',
+    `${PAGES.length} pages, and Updates leads to the page of the upgrade, then to the tree, then to the protocols (${updates.slice(0, 3).join(', ')})`);
   const missing = [...routes.filter((r) => r !== '/' && r !== '/learn/sim'), ...tabPaths, ...protocolIds.map((id) => `/future/protocol?p=${id}`)]
     .filter((p) => !PAGES.some((x) => x.p === p));
   R.ok(missing.length === 0, `every route but Home and the simulators, every tab and every protocol is in the list (missing: ${said(missing)})`);
@@ -429,7 +429,7 @@ if (ia && R.ok(routes.length > 0 && tabPaths.length === 12 && protocolIds.length
     `no address and no id stands twice (${said([...twice(PAGES.map((x) => x.p)), ...twice(PAGES.map((x) => x.id))])})`);
   const bare = PAGES.filter((x) => !x.l.trim() || !x.line.trim() || !/^#[0-9A-F]{6}$/.test(x.hue) || !WORDS[x.id]).map((x) => x.id);
   R.ok(bare.length === 0, `each page has a name, a line, a colour and words to find it by (bare: ${said(bare)})`);
-  const stray = Object.keys(WORDS).filter((id) => id !== 'tree' && !PAGES.some((x) => x.id === id));
+  const stray = Object.keys(WORDS).filter((id) => !PAGES.some((x) => x.id === id));
   R.ok(stray.length === 0, `and no words stand for a page that is not there (${said(stray)})`);
 
   /* Its pictures: the small one in the map, the wide one on the door that leads to it. */

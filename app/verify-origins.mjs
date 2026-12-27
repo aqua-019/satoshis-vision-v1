@@ -242,7 +242,7 @@ if (!countOnly) {
      phase 1 is satisfied by that sweep's own stated carve-out (an <a href>
      issues no request until a reader clicks it) and phase 2 should read ZERO,
      with no popup to open first, unlike /operate/peers or /monero/thesis. */
-  for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/monero', '/learn',
+  for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/future/tree', '/monero', '/learn',
                        '/about/site', '/about/terms', '/future/protocol', '/operate/peers',
                        '/operate/superstress', '/monero/thesis']) {
     await p.goto(base + route, { waitUntil: 'load' }).catch(() => {});

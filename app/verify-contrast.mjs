@@ -57,6 +57,8 @@ const used = new Map(EXCUSED.map((e) => [e, []]));
 const UNSEEN = [
   { name: 'a link past the menu, or past a list', why: 'it shows itself when it has the focus', is: (u) => /\.(skip-link|u-skip)$/.test(u.at) },
   { name: 'a label of the wheel on the Updates page', why: 'it belongs to another stage', is: (u) => u.by === 'div.u-labels > span[data-label]' },
+  { name: 'a word about the living tree, in the record under it', why: 'without a tree that lives it would not be true', is: (u) => /\.on-tree$/.test(u.by) },
+  { name: 'a text of a panel over the Tree', why: 'here all of them are open at once, and the stage has no room for that. §3 has measured it in the panel by itself', is: (u, r) => r.at === PATH.FUTURE_TREE && u.why === 'cut away' && rows.some((o) => o.width === r.width && o.at.startsWith(`${r.at} · panel`) && o.texts.some((t) => t.text.slice(0, 60) === u.text)) },
   { name: 'the body of a panel', why: 'its data is awaited, and a skeleton stands in its place', is: (u, r) => u.by === 'a skeleton' && r.part === 'no data' },
   { name: 'a line of the cold boot\'s log', why: 'on a phone the first ones have rolled out of it', is: (u, r) => r.part === 'cold boot' && PHONE(r.width) && u.why === 'cut away' && /\[data-cb-log\]$/.test(u.by) },
 ];
@@ -140,6 +142,11 @@ const OPENS = [
   { at: `${PATH.MONERO}/legality`, list: [
     { name: 'note on a country', from: { 'pages/monero/legality/JurisdictionRow.tsx': 2 }, w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
     { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },
+  ] },
+  { at: PATH.FUTURE_TREE, list: [
+    // The stage is as high as the window, and §2 looks at a page in one that is as high as the page: there the still lies otherwise behind its words.
+    { name: 'stage, as a window shows it', open: () => {}, box: '.t-stage' },
+    ...['key', 'log', 'src'].map((id) => ({ name: `panel “${id}”`, open: press(`[data-open="${id}"]`), box: `#t-${id}`, close: press(`[data-close="${id}"]`) })),
   ] },
   { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: { 'pages/future/EcoPopup.tsx': 1 }, n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
 ];
@@ -395,6 +402,7 @@ const PLANTED = [
   ['a mark that blinks', '<p class="planted-blink">●', 12, 21],
   ['at the head of a list', '<ul style="list-style: inside"><li class="planted-item">own', 11, 21, 'small'],
   ['in a box that scrolls, and that one in another', '<div style="width: 200px; overflow: auto"><div style="width: 200px; margin-left: 900px; overflow: auto; white-space: nowrap"><span style="margin-left: 900px; color: #777">', 12, 4.48, 'faint'],
+  ['at the end of a box that scrolls and is as wide as the page', '<div style="position: fixed; inset: auto 0 0; z-index: 10; overflow: auto; white-space: nowrap; background: #fff"><span style="margin-left: 200vw; color: #777">', 12, 4.48, 'faint'],
   ['far down in a box that scrolls, on the ground of the one around it', '<div style="padding-bottom: 200px"><div style="height: 40px; background: #000"><div style="height: 40px; overflow: auto"><p style="margin-top: 99px; color: #777">', 12, 4.69],
   ['under what sticks to the window, in its place', '<div style="position: sticky; top: 0; z-index: 9; height: 60px; margin-bottom: -60px; background: #000"></div><p style="color: #777">', 12, 4.48, 'faint'],
   ['far down in a box that scrolls and ends where the window does', '<div style="position: fixed; inset: 200px 0 0; overflow: auto; background: #fff"><p style="margin-top: 999px; color: #777">', 12, 4.48, 'faint', true],

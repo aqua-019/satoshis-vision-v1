@@ -143,7 +143,7 @@ ok(/getmonero\.org/i.test(moneroHref), `no-JS: getmonero.org link is a real anch
     const has = list.length === 2 && [...list[1].split('</nav>')[0].matchAll(/<b>([^<]+)<\/b>(.*?)<\/div>/g)].map(([, word, links]) => [word, ...[...links.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((x) => `${x[2]} ${x[1]}`)].join(', ')).join(' | ');
     return has !== want.replace(/&/g, '&amp;');
   });
-  ok(docs.length === 28 && PAGES.length > 25 && PAGES.some((x) => x.p === '/about/terms') && wrong.length === 0,
+  ok(docs.length === 29 && PAGES.length > 25 && PAGES.some((x) => x.p === '/about/terms') && wrong.length === 0,
     `no-JS: each of the ${docs.length} static files ends with all ${PAGES.length} pages by word, and those are plain links${wrong.length ? ` (not ${wrong.slice(0, 4).join(', ')})` : ''}`);
   for (const [width, height] of [[390, 844], [1440, 900]]) {
     const small = await b.newContext({ viewport: { width, height }, javaScriptEnabled: false }), page = await small.newPage();
@@ -180,7 +180,7 @@ ok(/getmonero\.org/i.test(moneroHref), `no-JS: getmonero.org link is a real anch
 // whole site collapsed to one page — the links navigated and changed nothing.
 // Distinct, substantial bodies are the proof that is fixed.
 const bodies = new Map();
-for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future', '/operate/superstress']) {
+for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/future', '/future/tree', '/operate/superstress']) {
   await p.goto(base + r, { waitUntil: 'load' });
   const snap = await p.evaluate(() => ({
     text: document.getElementById('root')?.innerText ?? '',
@@ -252,13 +252,13 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
   const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
   const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
-  // The Updates page is the second with a style of its own, and each page in a folder has one. Every other document has the site's and nothing else
+  // The Updates page and the Tree have a style of their own, too, and so has each page in a folder. Every other document has the site's and nothing else
   const inFolder = new Map(FOLDERS.filter((f) => f.file).map((f) => [f.file, f.id])), text = (f) => readFileSync(DIST + f, 'utf8');
-  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/ };
+  const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/, 'future/tree/index.html': /^\/assets\/TreePage-[^/]+\.css$/ };
   const site = sheets.get('index.html').join(), own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
-  ok(docs.length === 28 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
+  ok(docs.length === 29 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
     && docs.every((f) => (Object.hasOwn(STYLED, f) || inFolder.has(f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
-  `the two pages with a stylesheet of their own, the mempool's and the Updates, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
+  `the three pages with a stylesheet of their own, the mempool's, the Updates and the Tree, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
   const foreign = new Set([...inFolder.keys()].flatMap((f) => sheets.get(f).slice(1)));
   const wrong = docs.filter((f) => (inFolder.has(f)
     ? !(sheets.get(f)[0] === site && foreign.size && ['.v7', `.p-${inFolder.get(f)}`].every((rule) => sheets.get(f).slice(1).some((css) => existsSync(DIST + css) && text(css).includes(rule))))

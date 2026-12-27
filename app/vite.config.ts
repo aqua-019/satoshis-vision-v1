@@ -135,6 +135,11 @@ export default defineConfig({
       },
     },
   },
+  // The Tree's worker fetches the tree's geometry only where a tree is drawn. Such an import inside a worker takes a module.
+  worker: {
+    format: "es",
+    rollupOptions: { output: { entryFileNames: "assets/[name]-[hash:8].js", chunkFileNames: "assets/[name]-[hash:8].js" } },
+  },
   // Dev-only proxy: forward /api and /ws to a live v4 origin so `npm run dev`
   // exercises the real endpoints SAME-ORIGIN (no CORS, no browser→third-party).
   // Production serves /api same-origin from the Vercel functions, so no proxy

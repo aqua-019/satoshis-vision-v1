@@ -38,7 +38,7 @@
 // them to ignore yellow.
 // THRESHOLD: if this gate reports INCONCLUSIVE on 3 consecutive CI runs, it is
 // not a gate any more, it is a comment. Fix the runner or delete the budget.
-import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
+import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, CPU_REF_MS, CPU_PROBE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
          coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 /* `RT` because `R` in this file is the reporter. Same alias verify-cls.mjs
  * uses, and for the same reason: keys that are string literals drift away
@@ -97,6 +97,7 @@ const BUDGETS = {
   [RT.LIVE_MARKETS]: { lcpMs: 2600, blockingMs: 400 }, // sandbox: LCP 1896 (1868-1924) · block 170.0 · CI #161: 2052 / 141
   [RT.LEARN_SIM]:    { lcpMs: 6000, blockingMs: 500 }, // sandbox: LCP 2292 median · block 253.5 — but see BIMODAL below
   [RT.FUTURE]:       { lcpMs: 3000, blockingMs: 400 }, // ruled with the Updates page (XMRIRISH-20261225-47), not set from a measurement
+  [RT.FUTURE_TREE]:  { lcpMs: 3000, blockingMs: 400 }, // ruled with the Tree (XMRIRISH-20261226-58), not set from a measurement
 };
 
 /* ── THE MEMPOOL CEILING: 4000 → 4350, AND WHY IT IS A CALIBRATION ─────────
@@ -172,12 +173,10 @@ const BUDGETS = {
  *  Measured worst across routes: 176 ms (/markets range button). */
 const INTERACTION_BUDGET_MS = 400;
 
-/** The CPU reference. A busy-loop of fixed work under the same throttle; if
- *  this box takes much longer than the reference, the runner is contended and
- *  an LCP measured on it says nothing about the tree. A load-vs-control ratio
- *  cannot detect that — both halves inflate together.
- *  Measured 241-262 ms across 24 sandbox runs. */
-const CPU_REF_MS = 260;
+/** Against the CPU reference in verify-lib.mjs: if this box takes much longer
+ *  than that, the runner is contended and an LCP measured on it says nothing
+ *  about the tree. A load-vs-control ratio cannot detect that — both halves
+ *  inflate together. */
 const CPU_INCONCLUSIVE_RATIO = 1.6;
 
 /* D1910 · max/min across a route's LCP runs, above which the ENVIRONMENT is
@@ -403,15 +402,6 @@ const PROBE = () => {
  *  processor and the main thread waits for it, 60 to 130 ms, on every such page. With a card there is no wait. So the calls that
  *  draw do nothing here. The scene is fetched, built, handed over and worked out for each frame as ever, and the row judges that. */
 const UNDRAWN = () => { const G = window.WebGL2RenderingContext?.prototype; if (G) G.drawArrays = G.drawElements = () => {}; };
-
-/** Fixed integer work, consumed so it cannot be optimised away. */
-const CPU_PROBE = () => {
-  const t0 = performance.now();
-  let x = 0;
-  for (let i = 0; i < 3_000_000; i++) x = (x + i * 2166136261) % 4294967296;
-  window.__CPU_SINK__ = x;
-  return performance.now() - t0;
-};
 
 const { browser } = await launchChromium();
 // v6.1.8: `/` is a budgeted route. An LCP measured against the splash is a

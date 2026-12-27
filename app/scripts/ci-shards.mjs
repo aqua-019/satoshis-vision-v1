@@ -16,10 +16,11 @@
  *     `mm-insp`, `cls`, `hydrate`, `coldboot`.
  *
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
- * those of run 51951201229, and ~175 for verify-contrast, which measures every
- * page since XMRIRISH-20261225-51. A shard may take 460 s.
+ * those of run 51951201229, and in shards 2 and 5 those of run 52043998020. A shard
+ * may take 460 s. With the Tree's row in verify-vitals (XMRIRISH-20261226-58) shard 5
+ * takes 509.
  *
- * The gates of the pages in folders (app/src/v7/<id>) are in no list: any file app/verify-p-<name>.mjs
+ * The gates of the pages in folders (app/src/v7/<id>), and the Tree's, are in no list: any file app/verify-p-<name>.mjs
  * runs in one more shard after these five, and in two or more when it takes longer than a shard may.
  * Such a file says how long it runs in CI, in a line of its own: `// ci-seconds: 40`. With them run the
  * calls of verify-stage.mjs: one for the engine, and one for each folder.
@@ -49,7 +50,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 · ~451 s · verify-contrast ~175, verify-mm-insp 96, verify-mm-list 91, verify-tor 89
+  // Shard 2 · 419 s · verify-contrast 156, verify-mm-insp 89, verify-tor 89, verify-mm-list 85
   Object.freeze([
     'node verify-tor.mjs',
     'node verify-mm-list.mjs',
@@ -88,7 +89,7 @@ export const CI_SHARDS = Object.freeze([
     'node verify-protocol.mjs',
   ]),
 
-  // Shard 5 · ~454 s · verify-vitals 127, verify-coldboot 107, verify-orb 64, verify-future 62; uploads .perf/
+  // Shard 5 · 509 s · verify-vitals 159, verify-coldboot 106, verify-future 81, verify-orb 65; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
     'node verify-orb.mjs',

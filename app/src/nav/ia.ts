@@ -42,9 +42,7 @@ const page = (id: string, l: string, p: string, hue: string, line: string): IaIt
 
 // The marks tell the bundler that nothing but the result counts. `ia.ts?words` then holds the search words alone.
 /* @__NO_SIDE_EFFECTS__ */
-function section(key: string, label: string, blurb: string, h: string, pages: IaItem[], nav?: "footer"): IaSection {
-  const items = pages
-    .filter(({ id }) => id !== "tree") // /future/tree has no route yet. Whoever lands second, -55 or -58, takes this line away.
+function section(key: string, label: string, blurb: string, h: string, items: IaItem[], nav?: "footer"): IaSection {
   return { key, label, path: items[0].p, blurb, cols: [{ h, items }], nav };
 }
 
@@ -73,7 +71,7 @@ export const IA: readonly IaSection[] = [
   ]),
   section("updates", "Updates", "What comes next for Monero", "Updates", [
     page("updates", "The upgrade", R.FUTURE, "#B99BFF", "What is known about it, checked every day"),
-    page("tree", "The tree", `${R.FUTURE}/tree`, "#8CFFB8", "The whole idea in one picture"),
+    page("tree", "The tree", R.FUTURE_TREE, "#8CFFB8", "The whole idea in one picture"),
     page("protocols", "Protocols", R.FUTURE_PROTOCOL, "#C9B6FF", "All five at a glance"),
     page("fcmp", "FCMP++", `${R.FUTURE_PROTOCOL}?p=fcmp`, "#B99BFF", "From a ring to the whole chain"),
     page("jamtis", "Jamtis", `${R.FUTURE_PROTOCOL}?p=jamtis`, "#7CF0B4", "Addresses with separate powers"),
