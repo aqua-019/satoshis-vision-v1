@@ -52,7 +52,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   let pairs = 0;
   for (let a = 1; a < 240; a++) for (let b = 1; b <= a && a + b <= 240; b++, pairs++) {
     const t = T.build(Array.from({ length: 240 }, (_, i) => [i + 1, i < a ? 'A' : i < a + b ? 'B' : null, i < a + b ? 'claimed' : 'nobody'])), { roof, line, words } = tower(t);
-    if (words !== line || (roof > line) !== (a + b > 120) || Math.abs(roof - line) < 8 || t.houses.some((h) => (h.h > t.line[0]) !== (h.n > 120))) near.push(`${a} and ${b}: ${roof} at ${line}, ${t.houses.map((h) => `${h.n} is ${h.h}`)} at ${t.line[0]}`);
+    if (words !== line || (roof > line) !== (a + b > 120) || Math.abs(roof - line) < 8 || t.houses.slice(2).some((h) => h.h > line && h.n <= 120) || t.houses.some((h) => (h.h > t.line[0]) !== (h.n > 120))) near.push(`${a} and ${b}: ${roof} at ${line}, ${t.houses.map((h) => `${h.n} is ${h.h}`)} at ${t.line[0]}`);
   }
   R.ok(!near.length && tower(T.FIRST).line === theirs.level, `above the line of one half stands only what has more than half, and all that has: of ${pairs} pairs each alone, and both in one. With the blocks of 26 Dec 2026 it is as high as in the mockup`, `${near.length}: ${near.slice(0, 5).join(' · ')}`);
   const p = await points({ load, mock }, 'skyline', T.picture(T.FIRST));
@@ -77,7 +77,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const wrong = [], seen = {};
   let towns = 0;
   for (const all of [1, 2, 3, 11, 40, 100, 239, 240]) for (const pools of [0, 1, 2, 3, 5, 9, 10, 11, 20]) for (const known of [0, 0.3, 0.5, 0.8, 1]) for (const flat of [0.3, 1, 2.5]) {
-    const blocks = Array.from({ length: all }, (_, i) => (pools && i < Math.ceil(known * all) ? [flat > 2 && i % 2 ? 'P2Pool' : `Pool ${String.fromCharCode(65 + Math.floor(pools * Math.pow(r(), flat)))}`, null] : [null, any('nobody', 'nobody', 'disputed', 'shape')])).map(([name, how]) => [name, name ? (name === 'P2Pool' ? 'sidechain' : name.charCodeAt(5) % 2 ? 'list' : 'viewkey') : how]);
+    const blocks = Array.from({ length: all }, (_, i) => (pools && i < Math.ceil(known * all) ? [(flat > 2 ? i % 2 : flat < 1 && i % 9 === 4) ? 'P2Pool' : `Pool ${String.fromCharCode(65 + Math.floor(pools * Math.pow(r(), flat)))}`, null] : [null, any('nobody', 'nobody', 'disputed', 'shape')])).map(([name, how]) => [name, name ? (name === 'P2Pool' ? 'sidechain' : name.charCodeAt(5) % 2 ? 'list' : 'viewkey') : how]);
     const t = town(blocks), by = {};
     for (const [name] of blocks) if (name) by[name] = (by[name] ?? 0) + 1;
     const sizes = Object.values(by).sort((a, b) => b - a), pair = (sizes[0] ?? 0) + (sizes[1] ?? 0), free = all - sum(sizes);
@@ -95,7 +95,10 @@ export default async function check({ R, open, load, mock, until, ready }) {
     bad(!shared || (alone.every((h) => shared.pools.every((q) => q.n <= h.n)) && shared.pools.every((q) => T.card(t, t.houses.indexOf(shared), false).text.includes(`${q.name} ${q.n}`)) && shared.pools.length + alone.length === sizes.length), 'the smallest share one, and all of them are named');
     if (sizes.length > 1) {
       bad(joined.head === (2 * pair > all ? 'More than half.' : 2 * pair === all ? 'Exactly half.' : 'Not half yet.') && joined.text.includes(`together found ${pair} of the last ${all} blocks`) && Math.abs(pc(joined) - v) <= 0.5 && (!(v > 48 && v < 52 && v !== 50) || /\d\.\d%/.test(joined.fig[1])), 'more than half is said only when it is, and near it with a decimal');
-      bad(joined.text.includes('P2Pool has no owner') === [...Object.entries(by)].sort((a, b) => b[1] - a[1] || t.pools.findIndex((q) => q.name === a[0]) - t.pools.findIndex((q) => q.name === b[0])).slice(0, 2).some(([n]) => n === 'P2Pool'), 'P2Pool cannot agree to anything');
+      // word for word: which of its sentences is the right one follows from the blocks
+      const [p, q] = t.pools.map((d) => d.name), alone = 2 * by[p] > all;
+      bad(by[p] === sizes[0] && by[q] === sizes[1] && joined.text === `${p} and ${q} together found ${pair} of the last ${all} blocks.${alone ? ` ${p} alone has more than half.` : ''}${[p, q].includes('P2Pool') ? ' But P2Pool has no owner who could agree to it.' : alone ? '' : 2 * pair > all ? ' One owner would have the say over which payments go in.'
+        : needed === 3 ? ' It would take a third.' : needed ? ` It would take ${['four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][needed - 4] ?? needed} of them.` : ` All the pools ${whose} have no more than half together.`}`, 'what the two largest could do, or how many it would take, and P2Pool cannot agree to anything');
     } else bad(!/together|half/i.test(joined.head + joined.text) && (sizes.length ? Math.abs(pc(joined) - 100 * sizes[0] / all) <= 0.5 : joined.fig[1] === '—'), 'one alone joins nobody');
     bad(`${big} ${what}` === (needed > 1 ? `${needed} pools would have to join to have more than half of ${these}` : needed ? `1 pool has more than half of ${these} by itself` : own.length > 1 ? `— all the pools ${whose} have no more than half of ${these} together`
       : own.length ? `— the only pool ${whose.replace('are', 'is')} has no more than half of ${these}` : `— no pool ${sizes.length ? 'with an owner ' : ''}is known to have found any of ${these}`), 'how many would have half, without P2Pool');
