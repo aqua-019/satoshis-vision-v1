@@ -144,7 +144,8 @@ const open = async (at, { width = 1440, height = 900, still = false, data, size,
   await page.goto(BASE + at, { waitUntil: 'load' });
   return page;
 };
-const inView = (page) => until(page.waitForSelector('.v7 h1#page-title', { timeout: 15_000 }));
+/** The page itself. The static one that stands before it has a headline as well, and between the two there is none: this one is React's. */
+const inView = (page) => until(page.waitForFunction(() => Object.keys(document.querySelector('.v7 h1#page-title') ?? {}).some((k) => k.startsWith('__react')), null, { timeout: 15_000 }));
 /** Its controls answer: the picture stands or moves, and what hangs on it has its place. */
 const ready = (page) => until(page.waitForFunction(() => document.querySelector('.play[data-still], .stage canvas.on') || window.__stills, null, { timeout: 60_000 }));
 /** To another address without loading the page anew, as a link does it. */
