@@ -3,11 +3,9 @@
  * daily facts with it, and this page shows one line of one. So it comes after the page, which begins with that line alone.
  */
 import * as React from "react";
-import { useStanding } from "../../journey/standing";
+import { useStanding, type Facts } from "../../standing";
 
-type Fork = ReturnType<typeof useStanding>;
-
-export default function Upgrade({ tell }: { readonly tell: (fork: Fork) => void }) {
+export default function Upgrade({ tell }: { readonly tell: (fork: Facts["fork"] | null) => void }) {
   const fork = useStanding("fork");
   React.useEffect(() => tell(fork), [fork]);
   return null;

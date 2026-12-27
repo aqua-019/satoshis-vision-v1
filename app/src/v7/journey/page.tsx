@@ -15,12 +15,12 @@ import { Stage } from "@/stage";
 import { R } from "../../../scripts/routes.mjs";
 import { folders } from "../folders";
 import { ADDRESS } from "../ids";
+import { useStanding } from "../standing";
 import { startOf, useToday } from "../timeline/shared/when";
 import { STONES, WALLETS } from "./facts";
 import letters from "./img/quotes.webp";
 import machines from "./img/simulators.webp";
 import river from "./img/timeline.webp";
-import { useStanding } from "./standing";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 

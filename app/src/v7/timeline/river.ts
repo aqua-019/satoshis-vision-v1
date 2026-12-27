@@ -1,5 +1,5 @@
 /** The fifty lanterns on the river: what is over, today, and the next upgrade. */
-import type { Fork } from "@/updates/snapshot/updates.json?fork";
+import type { Facts } from "../standing";
 import { R } from "../../../scripts/routes.mjs";
 import { EVENTS, KINDS, type Told } from "./facts";
 import type { River } from "./scene";
@@ -36,7 +36,7 @@ const PACE = 330, SPRING = 2008.6, yearAt = (z: number) => SPRING - z / PACE;
 const APART = 104;
 
 /** `today` is the first millisecond of the day, or null where nobody knows it: in the static page. */
-export function riverOf(today: number | null, fork: Fork | null): Stop[] {
+export function riverOf(today: number | null, fork: Facts["fork"] | null): Stop[] {
   const now = today === null ? undefined : new Date(today).toISOString().slice(0, 10), start = fork?.set && fork.date ? fork.date : undefined;
   const here = {
     day: now, word: "Today", kind: "both", title: "You are here",
