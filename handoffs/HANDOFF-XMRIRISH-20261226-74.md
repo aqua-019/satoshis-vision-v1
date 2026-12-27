@@ -173,7 +173,7 @@ REVIEW: two rounds, both in fresh contexts that did not build it, on this branch
   6. The new engine: its card became a live region only in the step that changed its words. No screen reader was at hand to hear whether that is too late. It is one from the start now.
   7. Address loom: the lines over the three parts of the address were grey, and not in their colours.
 - Round 2, only on what had changed: both pass. No finding of Medium or higher is left, none came back, and no repair did harm elsewhere. `director-quality` rebuilt seven faults of its own against the rewritten checks, and all were caught. 7 findings, all Low: two were rows of this report and are put right, the others stand under NOTES.
-- The merge with `v7`, and what came after round 2, has been seen by the gates and by me, and by no second pair of eyes.
+- **What came after round 2** has been seen by the gates and by me, and by no second pair of eyes: the merge with `v7`, and in the three checks the question whether a date is left when the facts are others.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Round 1: FAIL, 8 Medium in 7 faults. `seraphis/form.tsx · rule` · `jamtis and seraphis/check.mjs · page not read` · `jamtis/form.tsx · link` (twice) · `carrot/form.tsx and list of D · view key` · `jamtis/form.tsx · read again` · `seraphis/form.tsx · live region` · `jamtis/keys.css · colour`. All repaired, and each but the texts has a line in a check that was red with the old state.
@@ -192,7 +192,7 @@ LOOP LOG:
 | "A modular engine, not a single cast part. Pull on any thread and the whole proof unravels." "Touch one property and you re-derive the whole thing." | `Today: one piece`, then `Change the first part`: "It stands still. All three jobs hang on one signature. Whoever wants to change one of them has to build a new engine." |
 | "Signature size −30%", "Verify time +40%", and "≈−48%*", "≈+70%*" for the other proof | No source, so they do not ship. The old page itself calls the second pair "illustrative only". The first pair stands on today's `/future/protocol?p=seraphis`, until its page in V7 comes. |
 | The names "composition proof" for the ownership and "Bulletproof+ range proof" for the amount | "That none lies below zero has a proof of its own, today as well." The name Bulletproofs+ stands in today's `?p=ringct` and `?p=fcmp`, and in the approved pages of Balance and of the tabs Origin and Tech of `/monero`. The composition proof: M, and it stands nowhere else. |
-| "BETA, audit in progress", "Ships after FCMP++", "no date set", "complementary upgrades, not competing ones", "pre-audit" | Wrong now. Its state, its sentence and three figures of the daily facts are the first thing below the stage: off the path to the fork, FCMP++ split from it in 2024. |
+| "BETA, audit in progress", "Ships after FCMP++", "complementary upgrades, not competing ones", "pre-audit" | Wrong now. Its state, its sentence and three figures of the daily facts are the first thing below the stage: off the path to the fork, FCMP++ split from it in 2024. |
 | "Pairs with Jamtis" | "What goes on from it: Jamtis, as a cut-down draft for the new curves." |
 | Six buttons for a ladder of six keys: "Generate-address", "Find-received", "Unlock-amounts", "View-balance", "Prove-spend", "Master", each with what it can and cannot | Those were the levels of Seraphis's own wallet, which went with the plan. The levels of today are in Address loom (five) and The keyhole (four), and each can be picked there. A level that makes a part of the proof and cannot spend alone, "Prove-spend", is in neither of them. |
 | Who holds which: "Exchange address server", "Payment processor", "Hardware wallet" | M. Address loom says: "Whoever looks after a shop, a tax return or a wallet on a phone needs to see something, and not everything." The three holders stand on today's `/future/protocol?p=seraphis`. |
@@ -212,7 +212,7 @@ LOOP LOG:
 | "A look-alike address that fools the eye still fails the checksum. A wallet UI can point at the exact span that's wrong." | Wrong: a look-alike is an address of its own and has a checksum that fits, and a checksum does not say where the mistake is. What helps against it in the draft: its first 30 characters come out differently, and those are what people compare. The approved page for Jamtis in V7 begins with that. |
 | "Designed by tevador (author of RandomX) alongside Seraphis", "Paired protocol", "For the next fork the developers lean to a cut-down form of it" | The facts' sentence names tevador and what the developers lean to. That it began with Seraphis stands in The new engine. "Author of RandomX": M, and it stands on today's `/future/protocol?p=jamtis`. |
 | "Model, not spec: this checksum is a deterministic hash, tevador's is a different algorithm. Real spec: gist.github.com/tevador" | There is no checksum here any more. The chip says "Model, not live data". The link to the draft stands on today's `/future/protocol?p=jamtis` and on the approved one. |
-| "BETA", "View keys 2", "Status BETA, no date set", "−21%" | The facts' own state, and as many keys as they have. |
+| "BETA", "View keys 2", "Status BETA", "−21%" | The facts' own state, and as many keys as they have. |
 | **The old Carrot** (`?p=carrot`) | |
 | "A keyhole, not the front door." "An accountant standing outside can watch money arrive, never what sits in the vault." | The picture, with "The keyhole" as its name. |
 | Two panes: "Sealed forever" with spends, change and balance, and "Auditor view" | One wallet behind one wall. Three heaps of coins, "came in", "your change" and "spent", are dark until a key shows them. |
@@ -227,7 +227,9 @@ LOOP LOG:
 | "The exact key-splitting mechanism is still spec-draft", "Carrot is not finalized or deployed" | The first half is wrong now: the design is written down and was reviewed. The figures say "Reviewed from outside: the design and the core code" and "Its core code: #9559, not merged". |
 | "Cryptonote Address on Rerandomizable-RingCT Output Transactions", "jeffro256's answer to the institutional question: how does a business prove revenue to an accountant?" | M. Both stand on today's `/future/protocol?p=carrot`. |
 | "No fork, wallet-by-wallet": "An addressing protocol, not a consensus change", "to stay compatible with today's addresses" | "Addresses of today: would have stayed valid, on today's curves only." That it needs no fork of its own: M, and it stands on today's `/future/protocol?p=carrot`. |
-| "On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place." "BETA · unlikely on the new curves", "No date set" | The facts' sentence and state. |
+| "On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place." "BETA · unlikely on the new curves" | The facts' sentence and state. |
+| **All three** | |
+| "no date set" | M. The new ones name no date of the upgrade at all. That none is set stands in the line at the foot of every page on a wide screen, on `/future`, on today's `/future/protocol`, and in V7 on the approved page of Jamtis. |
 | "See github.com/jeffro256/carrot for the current draft" | M. It stands on today's `/future/protocol?p=carrot` and on the approved one. |
 
 **When the old `/future/protocol` goes,** these go with it, because the approved pages of V7 do not say them: the three holders of Seraphis's keys, that tevador wrote RandomX, Carrot's full name, and that Carrot needed no fork of its own.
@@ -281,9 +283,9 @@ In The keyhole the page also tells the shader how many teeth the key shows. The 
 
 | | First load with its form | Scripts of its own, unpacked | Sheet of its own, gzip | Scene, gzip | Stills |
 |---|---|---|---|---|---|
-| The new engine | 109,843 | 5,238 | 0 | 2,643 | 84,070 and 42,330 |
-| Address loom | 110,458 | 5,084 | 542, shared with The keyhole | 2,947 | 85,262 and 41,972 |
-| The keyhole | 109,857 | 3,329 | 542, shared with Address loom | 3,271 | 88,558 and 40,154 |
+| The new engine | 109,840 | 5,238 | 0 | 2,643 | 84,070 and 42,330 |
+| Address loom | 110,453 | 5,084 | 542, shared with The keyhole | 2,947 | 85,262 and 41,972 |
+| The keyhole | 109,854 | 3,329 | 542, shared with Address loom | 3,271 | 88,558 and 40,154 |
 
 `limits.json` has 110,000 for the first load of each. The gate adds 100 bytes for each page and each simulator in a folder, so its line is 110,700 now.
 
@@ -298,7 +300,7 @@ In The keyhole the page also tells the shader how many teeth the key shows. The 
 | four seconds after the last press, read out once | the four seconds do not begin again with a second press · that it runs again is read out · the card is no live region before a press |
 | the card on the page, and the questions over the wheels with what answers them | they stay over the one piece · the first answer stays "one of 16" · two of them over each other's wheel · the card without its last line |
 | its two fixed facts | one without a day |
-| other facts | one of the three figures left out · its state typed |
+| other facts, and no date | one of the three figures left out · its state typed · a year typed |
 | no facts | nothing said about it · figures that are `null` break the page |
 | *Address loom:* the cells of the table | one cell · the mockup's own yes for "Find received" · a table that holds for any five keys |
 | the points and the numbers | the row on the loom at 40.6 instead of 40.62 · a part three threads too wide |
@@ -308,7 +310,7 @@ In The keyhole the page also tells the shader how many teeth the key shows. The 
 | a key picked in the table | a row that is dead · names that are dead for the keyboard only · the card without what the key can't · the card goes on speaking of the new row |
 | the parts below, with their colours | the lines over them grey |
 | the names over the cloth, the key, the rows | the picture does not hear of a new row · not of the key · the names over the wrong parts |
-| other facts | the number of colours typed · "Five keys" typed |
+| other facts, and no date | the number of colours typed · "Five keys" typed · a month typed |
 | no facts | the link without `?p=jamtis` · "Five keys" typed |
 | *The keyhole:* the cells of the table | one cell · a table that holds for any four keys |
 | the points and the numbers | the bow of the key 1 wider |
@@ -317,13 +319,14 @@ In The keyhole the page also tells the shader how many teeth the key shows. The 
 | the table on the page, at both widths | yes and no swapped, dot and word |
 | a key picked in the table | a row that is dead · names that are dead for the keyboard only · the card without what the key can't |
 | what is lit and named, and the teeth | the teeth do not hear of the key · the names never go · two heaps with each other's name |
-| other facts | the number of levels typed |
+| other facts, and no date | the number of levels typed · a month typed with its year |
 | no facts | "these levels" where there are none · figures that are `null` break the page |
 
 **What went, with its subject**
 
 - `verify-sims` §4, **the checksum of a Jamtis address:** it fits at first, one changed character breaks it, and then nothing says any more that it fits. The control comes back with the page of Jamtis in V7, and until then nobody has it or checks it. Held here: the link there, in every state of the facts.
 - `verify-sims` §6, **the sealed pane of Carrot:** it has no field for an amount, it always says that it is sealed, and the other pane never names a spend or a balance. There are no amounts any more. Held here: which heaps each key lights and names, for one to eight keys, and that none is half lit.
+- `verify-future` §18, which `verify-p-sim` asks of the old ones only since 27 December: **that Carrot, Seraphis and Jamtis say that there is no date yet.** The mockup does not say it, and so the new ones do not. Held here: with other facts no month and no year is left on the page, but 2020 as that of CLSAG.
 - `verify-sims` §1, §3 and §8, a name of its own, the chip and no sideways scrolling at 390 px: `verify-p-sim` asks them.
 - `verify-sims` §9, **the picture survives a change of the window with reduced motion:** that was about a canvas that is wiped. There is none now, only an image.
 - `verify-sims` §10, **the pictures a second on a processor six times slower:** nobody asks it of these three any more. `verify-stage` holds that the engine draws fewer pixels when its pictures come late.
@@ -367,7 +370,7 @@ NOTES, for L2:
 - **`aloud={false}` of the frame** makes the card a live region in the same step that changes its words. No screen reader was at hand to hear whether that is too late. The new engine is left with it in one place: the first press after its four seconds, so perhaps "That was try number 2." is not heard. It would be gone if the card were listened to again a moment after the step back.
 - **With motion no line of a check holds** that the sentence on a new row goes when a key is picked. It is asked where the picture stands still, and was seen by hand with motion.
 - **Address loom with a still picture:** the card says "New row number 1 is being woven." right above "The picture stands still." "Is woven" would fit there better.
-- **What the frame does not do for a simulator with a table or many keys,** solved in my folders: the ground of a label over a bright picture is too thin for 4.5 to 1, `.seg` does not wrap, and `.tb5` is 640 px wide on a phone.
+- **What the frame does not do for a simulator with a table or many keys,** solved in my folders: the ground of a label over a bright picture is too thin for 4.5 to 1, and `.tb5` is 640 px wide on a phone. A choice of three places or more wraps by itself there since the last change of the frame. `keys.css` does it for two long names as well.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
