@@ -14,6 +14,7 @@
  * `useStage()`, as on every page.
  */
 import * as React from "react";
+import { isPageActive, onPageActiveChange } from "@/design/usePageActive";
 import { Stage, useStage, type Place, type StageProps, type V3, type View } from "@/stage";
 import { clamp } from "@/stage/geo";
 import { quiet } from "@/stage/host";
@@ -51,16 +52,19 @@ const PX = 0.9;
  * Words that follow a point of the picture. `x` and `y` move them by parts of their own size (-0.5 and -1:
  * they stand in the middle above it), `dx` and `dy` by pixels. With `apart` they are left out where they
  * would stand nearer than so many pixels, up or down, to the ones before. On a phone there are none.
+ * `style` is for what the mockup writes into the label itself: a colour, `textAlign`, a larger size. A
+ * `span` in it is its small second line. What fades there is there or not here, because half of a colour
+ * cannot be read: a place that is null hides its label.
  * Until a script moves them, page.css has them where the point is on the still.
  */
-export function Label({ at, x = 0, y = 0, dx = 0, dy = 0, apart = 0, className = "lab", children }: Partial<Omit<Hung, "el" | "at">> & { at: At; className?: string; children: React.ReactNode }) {
+export function Label({ at, x = 0, y = 0, dx = 0, dy = 0, apart = 0, className = "lab", style, children }: Partial<Omit<Hung, "el" | "at">> & { at: At; className?: string; style?: React.CSSProperties; children: React.ReactNode }) {
   const { all, stage, high } = React.useContext(Hangs)!, el = React.useRef<HTMLSpanElement>(null), rec = React.useRef<Hung | null>(null);
   const p = onStill(stage, at), key = String(at), before = [...high].filter(([k]) => k !== key).pop(), on = p && !(before && Math.abs(p[1] - before[1]) * PX < apart);
   if (on) high.set(key, p[1]);
   useIsoLayoutEffect(() => { rec.current = { el: el.current!, at, x, y, dx, dy, apart }; });
   useIsoLayoutEffect(() => { all.add(rec); return () => { all.delete(rec); }; }, [all]);
   return (
-    <span ref={el} className={className} data-on={on ? "" : undefined} style={{ "--x": p?.[0], "--y": p?.[1], transform: `translate(calc(${x * 100}% + ${dx}px), calc(${y * 100}% + ${dy}px))` } as React.CSSProperties}>{children}</span>
+    <span ref={el} className={className} data-on={on ? "" : undefined} style={{ ...style, "--x": p?.[0], "--y": p?.[1], transform: `translate(calc(${x * 100}% + ${dx}px), calc(${y * 100}% + ${dy}px))` } as React.CSSProperties}>{children}</span>
   );
 }
 
@@ -142,14 +146,34 @@ export function Frame<D = undefined>({ id, scene, data, onFrame, title, wide = 1
     if (is !== stands) { stands = is; told.forEach((f) => f()); }
     onFrame?.(v, place);
   };
+  /** Hangs all again on a picture that stands, with what the page has now. */
+  const again = React.useRef(() => {});
   /** Where the scene or the engine does not come, the ground keeps the still and does not tell the page. */
   const load: typeof scene = () => {
     const both = Promise.all([scene(), import("@/stage/engine")]);
-    both.catch(() => { cut.current = true; const l = last.current; if (play.current && l && !l[0].moving) hang(...l); });
+    both.catch(() => { cut.current = true; if (play.current) again.current(); });
     return both.then(([made]) => made);
   };
+  // where there is no WebGL2 the ground finds it out after the page is there, and keeps the still without a word
+  React.useEffect(() => {
+    let id = 0;
+    const look = (active: boolean) => {
+      window.clearInterval(id);
+      if (active) id = window.setInterval(() => {
+        const stuck = cut.current || quiet();
+        if (stuck) again.current();
+        if (stuck || last.current?.[0].moving) window.clearInterval(id);
+      }, 400);
+    };
+    look(isPageActive());
+    const off = onPageActiveChange(look);
+    return () => { off(); window.clearInterval(id); };
+  }, []);
   // a picture that stands is not drawn again, so what hangs on it is moved when the page has changed
-  useIsoLayoutEffect(() => { const l = last.current; if (l && !l[0].moving) hang(...l); });
+  useIsoLayoutEffect(() => {
+    again.current = () => { const l = last.current; if (l && !l[0].moving) hang(...l); };
+    again.current();
+  });
 
   const under = (e: React.MouseEvent): number => {
     const v = last.current?.[0];
