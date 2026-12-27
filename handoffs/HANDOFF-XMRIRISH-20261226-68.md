@@ -176,7 +176,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow
+GATE-TALLY: rehearsed on the ground of -54 while it is not in `v7`, in CI's browser: section 6 whole, and the 39 browser gates that it leaves to CI. All exit 0 in the end; what was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
 REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgment home for gates, code and figures: `director-quality`. For the look and the use: `design-reviewer`.
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
@@ -345,6 +345,7 @@ NOTES, for L2:
 - **21 simulators as big as Time tide, with the wall and the frame, take 339 of the 600 kB** that all folders have together.
 - **On a phone the line "DEGRADED" lies over the first line of the headline** of every page with a stage, -54's page for a wrong address too. On the old pages it lies over the line above the headline.
 - When the script of a page in a folder does not come, the site's own error page stands there, with none of the words of the static page.
+- **`verify-contrast` can be red now and then, and the pages are not the reason.** Its step "panels that fail" makes the panels of `/live/network` throw while React still takes the static page over. With eight pages at once 22 of 660 then stayed static, and the step waits in vain. Without the throw 400 of 400 came alive, so no reader meets it. It would be gone if the panels threw only once the page is alive.
 - `verify-contrast` §1 wants to know every dialog. No simulator of the mockup has one. If one ever does, it belongs into a file `opens.mjs`.
 - `src/nav/registries.d.mts` still names the old four groups. -55 takes the file away.
 - The tab says the name of the site for every `?p=`. -78 brings the titles.
