@@ -1,4 +1,7 @@
 /** What only Twin engines has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+
+/** What each source says, and where it leads. */
+const SOURCES = ['MRL-0002: https://www.getmonero.org/resources/research-lab/pubs/MRL-0002.pdf', 'Block 202,612 in the code: https://github.com/monero-project/monero/blob/master/src/cryptonote_basic/cryptonote_format_utils.cpp'];
 export default async function check({ R, open, load, mock, until, ready }) {
   const { COMES, verdicts, count } = await load('engines.ts'), { default: make } = await load('scene.ts');
   const states = [false, true].flatMap((one) => COMES.map((name, comes) => ({ name, comes, one })));
@@ -72,9 +75,24 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await ready(page);
   // the day it happened, what the program counted wrongly, the block, and which of the two is written in what: the mockup says it word for word
   const told = (root) => { const t = (e) => e.textContent.replace(/\s+/g, ' ').trim(); return [t(root.querySelector('.wrap p')), root.querySelector('.wrap :is(canvas, .cv)').getAttribute('aria-label'), ...[...root.querySelectorAll('.stage .lab')].map((e) => t(e).replace(/(?=C\+\+|Rust)/, ': '))]; };
-  const [theirs, ours, linked] = await Promise.all([mock.evaluate((f) => (0, eval)(`(${f})`)(App.pages.cupratesim.root), String(told)), page.evaluate((f) => (0, eval)(`(${f})`)(document), String(told)), page.locator('.wrap section').first().locator('.src a, a.src, a').allInnerTexts()]);
+  const [theirs, ours, linked] = await Promise.all([mock.evaluate((f) => (0, eval)(`(${f})`)(App.pages.cupratesim.root), String(told)), page.evaluate((f) => (0, eval)(`(${f})`)(document), String(told)), page.locator('.wrap .src a').evaluateAll((l) => l.map((a) => `${a.textContent.replace(/\s*↗$/, '')}: ${a.href}`))]);
   const { split, block } = await load('facts.ts'), day = new Date(`${/^On (\d+ \w+ \d{4}) /.exec(theirs[0])?.[1]} UTC`).toISOString().slice(0, 10);
-  R.ok(theirs.join('\n') === ours.join('\n') && ours[2] === 'monerod: C++' && ours[3] === 'Cuprate: Rust' && split.day === day && block.day === day && linked.some((t) => t.includes(`Block ${/block ([\d,]+)/.exec(theirs[1])[1]} in the code`)), 'the day it happened, the 514 entries, the two that were left out, block 202,612, and what each of the two is written in are the mockup\'s', `${ours.join(' · ')} · ${split.day}, ${block.day} · ${linked}, and there ${theirs.join(' · ')}`);
+  R.ok(theirs.join('\n') === ours.join('\n') && ours[2] === 'monerod: C++' && ours[3] === 'Cuprate: Rust' && split.day === day && block.day === day && linked.join() === SOURCES.join(), 'the day it happened, the 514 entries, the two that were left out, block 202,612, and what each of the two is written in are the mockup\'s, and each source leads to what it names', `${ours.join(' · ')} · ${split.day}, ${block.day} · ${linked}, and there ${theirs.join(' · ')}`);
+
+  // the split as it is drawn: in each of 22 strips how high the blue stands and how high the red, and where the word stands
+  const drawn = (cv) => {
+    const q = cv.width / cv.clientWidth, px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, of = Array.from({ length: 22 }, () => [[0, 0], [0, 0]]), word = [0, 0, 0];
+    for (let y = 0, i = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++, i += 4) {
+      if (px[i + 3] < 60) continue;
+      const cold = px[i + 2] - px[i], strip = of[Math.floor((x * 22) / cv.width)];
+      if (Math.abs(cold) > 60) { strip[+(cold < 0)][0] += y / q; strip[+(cold < 0)][1]++; } else { word[0] += x / q; word[1] += y / q; word[2]++; }
+    }
+    return [...of.map((two) => two.map(([y, n]) => (n > 20 ? Math.round(y / n) : null))), word.slice(0, 2).map((x) => Math.round(x / word[2]))];
+  };
+  await page.locator('.wrap .cv').first().scrollIntoViewIfNeeded();
+  await until(page.waitForFunction(() => document.querySelector('.wrap .cv canvas')?.width));
+  const [chain, due] = await Promise.all([page.evaluate((f) => (0, eval)(`(${f})`)(document.querySelector('.wrap .cv canvas')), String(drawn)), mock.evaluate((f) => { App.go('cupratesim'); return (0, eval)(`(${f})`)(App.pages.cupratesim.root.querySelector('.wrap canvas')); }, String(drawn))]);
+  R.ok(chain.length === 23 && chain.every((is, i) => is.every((at, k) => (at === null || due[i][k] === null ? at === due[i][k] : Math.abs(at - due[i][k]) <= (i < 22 ? 2 : 4)))), 'the drawing of that day is the mockup\'s: one chain that splits into a blue one above and a red one below, and the block is named where it does', `${JSON.stringify(chain)}, and there ${JSON.stringify(due)}`);
 
   const part = page.locator('.wrap section').nth(1), live = await until(page.waitForFunction((s) => [...document.querySelectorAll('.wrap .chip.on')].some((e) => e.textContent === s), cuprate.state));
   const reads = (await part.innerText()).replace(/\s+/g, ' ');
