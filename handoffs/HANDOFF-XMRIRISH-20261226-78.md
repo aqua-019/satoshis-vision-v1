@@ -199,8 +199,8 @@ DISCLOSED:
 - **The random walk stays out of the repo.** It is a probe, no gate: its delays are drawn by chance, and it takes minutes.
 - **Chromium 148.0.7778.96,** the one of CI, was downloaded into the scratch folder, and `open-graph-scraper` 6.14.2 for the second reading of the heads. So were Firefox 162 and WebKitGTK 2.52, the engine of Safari, for one walk each. Nothing was installed in the repo.
 - **Once, a gate was red only because of my own ports:** `verify-origins` and `verify-degraded` always read port 4173, and nothing was served there. The base was red in the same way, and both are green on that port.
-PR: the draft into `v7` follows this commit, and its number comes with the next one
-LOG-LINE: `XMRIRISH-20261226-78 · done · every page has its own title, line and picture for shared links, in its static file and after a move · PR #…`
+PR: #295, a draft into `v7`
+LOG-LINE: `XMRIRISH-20261226-78 · done · every page has its own title, line and picture for shared links, in its static file and after a move · PR #295`
 NOTES:
 1. **A phone's share button now shares the canonical address.** So what a reader opened on a page is no longer in a link shared that way: a block or a payment on the mempool page (which is good), but also `?range=` and `?v=` on the markets, `?e=` on the timeline and `?p=` of a brief on `/operate/peers`. The address bar still has them. Read in Chromium's source; Safari and Firefox were not looked at.
 2. **Two lines name a year of history:** 2014 at `/monero/origin` and 2008 at `/learn/timeline`. I read the pin as meant for the upgrade alone.
