@@ -180,13 +180,15 @@ const { browser } = await launchChromium();
 const LOADS = { n: 0, asked: new Set(), said: [] };
 
 /** Nothing is drawn unless `__draws` says so, or somebody looks. Then the next picture is, and it is read from the canvas: the mean red,
-    green and blue of each square of 8 px. The contexts, and the drawings asked for, are counted. */
+    green and blue of each square of 8 px. The contexts, and the drawings asked for, are counted: the mockup's and the Tree's, and not
+    those of the stage that the pages in folders share, whose canvas has neither a name nor a class. */
 const BLIND = () => {
-  const P = WebGL2RenderingContext.prototype, open = HTMLCanvasElement.prototype.getContext;
+  const P = WebGL2RenderingContext.prototype, open = HTMLCanvasElement.prototype.getContext, trees = (canvas) => canvas.id || canvas.className;
   Object.assign(window, { __look: null, __draws: false, __drawn: 0, __contexts: [] });
   for (const k of ['drawArrays', 'drawElements']) {
     const draw = P[k];
     P[k] = function (...a) {
+      if (!trees(this.canvas)) return;
       const look = window.__look;
       window.__drawn++;
       if (!look && !window.__draws) return;
@@ -199,7 +201,7 @@ const BLIND = () => {
       look({ w, h, squares: Array.from(sum, (x, at) => Math.round(x / n[at] * 100) / 100) });
     };
   }
-  HTMLCanvasElement.prototype.getContext = function (...a) { const gl = open.apply(this, a); if (gl instanceof WebGL2RenderingContext) window.__contexts.push(gl); return gl; };
+  HTMLCanvasElement.prototype.getContext = function (...a) { const gl = open.apply(this, a); if (gl instanceof WebGL2RenderingContext && trees(this)) window.__contexts.push(gl); return gl; };
 };
 /** One frame follows the other at once, and each counts for `__ms`: a flight of a second takes a tenth of it. */
 const FAST = () => {
@@ -376,6 +378,8 @@ async function mockup(within) {
 async function ours(within, record, below) {
   const { page } = await open({ within, record, hook: { hold: [8, POINTS] } });
   await lives(page);
+  // the mockup's picture is 810 px high, and here the header takes its part of the window
+  await page.setViewportSize({ width: 1440, height: 900 + 810 - await page.$eval('.t-stage', (e) => e.clientHeight) });
   await page.evaluate((below) => { document.querySelector('.t-free').style.inset = `60px 16px ${below}px`; }, below);
   await fits(page);
   await calm(page);
@@ -640,13 +644,13 @@ section('§8 · without scripts — the still, the key and the four tables, at t
     const seen = (s) => [...document.querySelectorAll(s)].filter((e) => { const { width, height } = e.getBoundingClientRect(); return width > 20 && height > 8 && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).length;
     for (const fold of document.querySelectorAll('#record details')) fold.open = true;
     return { still: document.querySelector('.t-still').naturalWidth > 0 && seen('.t-still'), key: seen('#record .t-key > *'), days: seen('#rec-days [data-day]'), years: seen('#rec-years [data-year]'), limbs: seen('#rec-limbs [data-limb]'), roots: seen('#rec-roots article'), on: document.querySelector('#rec-days [aria-current]')?.dataset.day, wide: document.documentElement.scrollWidth - innerWidth };
-  }), asked = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => (e.name === document.querySelector('.t-still').currentSrc ? 'the still shown' : e.name.split('.').at(-1))).filter((s) => /css|webp|still/.test(s)).sort().join());
+  }), asked = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => (e.name === document.querySelector('.t-still').currentSrc ? 'the still shown' : e.name === document.querySelector('.n-door img').currentSrc ? 'the door' : e.name.split('.').at(-1))).filter((s) => /css|webp|still|door/.test(s)).sort().join());
   const want = { still: 1, key: count(keyRows(''), /<li/g), days: count(html.days, /data-day=/g), years: count(html.twelve, /data-year=/g), limbs: count(html.limbs, /data-limb=/g), roots: count(html.roots, /<article/g), on: String(NOW.last), wide: 0 };
   ok(JSON.stringify(has) === JSON.stringify(want), `${w} px: the still, the key's ${want.key} rows, ${want.days} days, ${want.years} years, ${want.limbs} limbs and ${want.roots} roots are there to be seen, and the last recorded day is marked`, `${JSON.stringify(has)} and not ${JSON.stringify(want)}`);
   const others = readdirSync(new URL('dist', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.html') && `/${f}` !== `${PATH.FUTURE_TREE}/index.html` && file(`dist/${f}`).includes('as="image"'));
   // the stylesheets first: the still shows once they are there, and a browser has six connections for all that a page needs
   const order = [...file(`dist${PATH.FUTURE_TREE}/index.html`).split('</head>')[0].matchAll(/<link rel="preload"[^>]* as="(\w+)"/g)].map(([, as]) => as).join();
-  ok(asked === 'css,css,the still shown' && order === 'style,style,image,image,font,font' && !others.length, `${w} px: the head of the page's file asks for the two stylesheets, then for the still that fits, before the fonts and each of them once. No other file asks for a still`, some([asked, order, ...others]));
+  ok(asked === 'css,css,the door,the still shown' && order === 'style,style,image,image,font,font,font' && !others.length, `${w} px: the head of the page's file asks for the two stylesheets, then for the still that fits, before the fonts and each of them once. Further down only the door has a picture, and no other file asks for a still`, some([asked, order, ...others]));
   await page.context().close();
 }));
 

@@ -211,8 +211,10 @@
     content: "›";
     content: "›" / "";
   }
-  /* at the top of a page nothing lies under it yet. The script says so, and without one it is never seen through. */
+  /* at the top of a page nothing lies under it yet. The script says so, and without one it is never seen through. What stands
+     there beside its words can be pressed. */
   [data-top] > .n-row {
+    pointer-events: none;
     border-color: transparent;
     background-color: transparent;
     backdrop-filter: none;
@@ -220,6 +222,14 @@
       0 0 9px #050506,
       0 0 4px #050506,
       0 1px 12px #050506;
+  }
+  .n-row > * {
+    pointer-events: auto;
+  }
+  /* a moon or a beam of light may stand right behind a word there. So the dark around the words lies under them, too */
+  [data-top] > .n-row > :not(:hover) {
+    background: rgb(5 5 6 / 0.45);
+    box-shadow: 0 0 7px 1px rgb(5 5 6 / 0.45);
   }
   :root[data-up] .n-row {
     visibility: hidden;

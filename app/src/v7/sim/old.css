@@ -1,0 +1,22 @@
+@layer frame, page;
+
+/* What a simulator without a folder needs beside page.css. All 21 have one now, so it comes with old.tsx and not with the page. */
+/* a simulator without a folder is as it was: nothing of these two layers reaches into it */
+@layer frame { .p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; } }
+
+@layer page {
+.p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; }
+
+/* it inherits what it did, and has the same width */
+.p-sim:not(#x) .sim-frame { margin: 34px 0 0; color: var(--ink-100); font: 16px/normal var(--f-sans); -webkit-font-smoothing: auto; }
+@media (max-width: 1199px) { .p-sim:not(#x) .sim-frame { margin-inline: 18px; } }
+/* the site's blanket rules for a phone leave out the pages in folders, and here are those that it had */
+@media (max-width: 768px) {
+  .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { min-width: 0 !important; overflow-wrap: anywhere; }
+  .p-sim .sim-frame [style*="grid-template-columns"]:not(.kpi-grid, .col-2, .col-3, .ob-row, .keep-cols) { grid-template-columns: 1fr !important; }
+  .p-sim .sim-frame :is(.card, [class*="panel"]) { padding: 14px !important; }
+  .p-sim:not(#x) .sim-frame { margin-inline: 14px; }
+}
+@media (max-width: 720px) { .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { overflow-wrap: break-word; } }
+@media (max-width: 479px) { .p-sim:not(#x) .sim-frame { margin-inline: 12px; } }
+}

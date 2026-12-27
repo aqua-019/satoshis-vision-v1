@@ -11,7 +11,7 @@ import { groups, panelsOf } from "./panels.ts";
 import { pause } from "./pause.ts";
 import { toPlace } from "./place.ts";
 import { openRails, timePanel, type Hand } from "./rails.ts";
-import type { Words } from "./slots.ts";
+import { standing, type Words } from "./slots.ts";
 import type { Answer, Answers, Question } from "./tree.worker.ts";
 
 /** A question to the worker is a promise of its answer. */
@@ -93,6 +93,12 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
     }
     toPlace(location.hash);
   }
+  // Who comes back has the words at once, and with them the place that was read. Those under the title follow the day shown: they are kept as they began.
+  const slots = [...page.querySelectorAll<HTMLElement>("[data-slot]")], now = slots.find((slot) => slot.dataset.slot === "now")!.innerHTML;
+  signal.addEventListener("abort", () => {
+    for (const slot of slots) standing[slot.dataset.slot as keyof Words] = slot.innerHTML;
+    standing.now = now;
+  });
 
   /** A year's merges come when its fold is opened. */
   async function showMerges(fold: HTMLElement): Promise<void> {

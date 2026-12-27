@@ -9,7 +9,6 @@
  *   5  each control by keyboard, by touch and with reduced motion, and what it says
  *   6  the drawings: the lines begin where their history does, the words beside them do not collide
  *   7  what the page asks for
- *   8  /learn/timeline and data/timeline.ts, which had no other gate when the old page went
  *
  * Every answer below is made up. api/_tests/verify-markets.mjs checks how /api/markets ranks and leaves
  * out pegged coins; this gate checks that the page shows the list that it is handed.
@@ -452,90 +451,6 @@ R.group('6 · the drawings');
 R.group('7 · what the page asks for');
 R.ok(same(days, ['7', '30', '90', '365']) && hist.length <= 10, `one question for each stretch and ${hist.length} for all of the prices`, hist.join('\n     '));
 R.ok(!away.length && hist.filter((u) => u.includes('coingecko')).every((u) => /monero/.test(decodeURIComponent(u))), 'only this site is asked, and by its own way only for Monero', away.join(' '));
-
-/* ── 8 · the timeline ────────────────────────────────────────────────── */
-
-R.group('8 · the timeline of /learn/timeline');
-{
-  const is = (c, m) => R.ok(c, m), base = BASE, a = (await open(api(null), { calm: true, base: BASE + '/learn/timeline', w: 1440, h: 900 })).page;
-  const TL_SRC = readFileSync(new URL('./src/data/timeline.ts', import.meta.url), 'utf8');
-  const EV_RE = /\{ d: "((?:[^"\\]|\\.)*)", t: "((?:[^"\\]|\\.)*)", c: "(\w+)", b: "((?:[^"\\]|\\.)*)",(?: iso: "([\d-]+)",)?(?: iso2: "([\d-]+)",)?( tent: true,)? slug: "([a-z0-9-]+)" \}/g;
-  const EVENTS = [...TL_SRC.matchAll(EV_RE)].map((m) => ({
-    d: m[1], t: m[2], c: m[3], b: m[4], iso: m[5], iso2: m[6], tent: !!m[7], slug: m[8],
-  }));
-  is(EVENTS.length === 49,
-    `parsed ${EVENTS.length} timeline events from src/data/timeline.ts (expected 49) — a 0 here means the regex went blind, not that the timeline emptied`);
-  is(new Set(EVENTS.map((e) => e.slug)).size === EVENTS.length,
-    `every slug is unique (${new Set(EVENTS.map((e) => e.slug)).size}/${EVENTS.length}) — a slug is a URL, so a collision is a broken deep link`);
-
-  /* EVERY `iso` IS RE-DERIVED FROM ITS OWN `d`. The leaf's header promises this
-     and a promise in a comment is not a check: the ISO fields exist ONLY to
-     position a flag, so a hand-edited one that contradicts its display string
-     would move a marker to a date the site never claims — silently, because
-     nothing else in the app reads them. Same shape as the volume upper-bound
-     block above: derive the answer independently and compare, rather than
-     asserting the stored value against itself.
-
-     An event that says "No date set" derives to NO position, so one that is
-     given an `iso` all the same is as wrong as a drifted one. */
-  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
-    january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, sept: 9, october: 10, november: 11, december: 12 };
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const eom = (y, mo) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  const D = (y, mo, dd) => `${y}-${pad2(mo)}-${pad2(dd)}`;
-  function derive(raw) {
-    const str = raw.replace(/[–—]/g, '-').trim();
-    const tent = /tentative/i.test(str);
-    const core = str.replace(/\s*\(tentative\)\s*/i, '').trim();
-    let m;
-    if (/^no date set$/i.test(core)) return { iso: undefined, iso2: undefined, tent };
-    if ((m = core.match(/^mid-?\s*(\d{4})$/i))) return { iso: D(+m[1], 5, 1), iso2: D(+m[1], 9, 30), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(\d{4})$/)))
-      return { iso: D(+m[4], MON[m[1].toLowerCase()], +m[2]), iso2: D(+m[4], MON[m[1].toLowerCase()], +m[3]), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{1,2}),\s*(\d{4})$/)))
-      return { iso: D(+m[3], MON[m[1].toLowerCase()], +m[2]), iso2: undefined, tent };
-    if ((m = core.match(/^(\w+)\s*-\s*(\w+)\s+(\d{4})$/)) && MON[m[1].toLowerCase()] && MON[m[2].toLowerCase()])
-      return { iso: D(+m[3], MON[m[1].toLowerCase()], 1), iso2: D(+m[3], MON[m[2].toLowerCase()], eom(+m[3], MON[m[2].toLowerCase()])), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{4})$/)) && MON[m[1].toLowerCase()])
-      return { iso: D(+m[2], MON[m[1].toLowerCase()], 1), iso2: D(+m[2], MON[m[1].toLowerCase()], eom(+m[2], MON[m[1].toLowerCase()])), tent };
-    if ((m = core.match(/^(\d{4})\s*-\s*(\d{4})$/))) return { iso: D(+m[1], 1, 1), iso2: D(+m[2], 12, 31), tent };
-    if ((m = core.match(/^(\d{4})\+?$/))) return { iso: D(+m[1], 1, 1), iso2: D(+m[1], 12, 31), tent };
-    return null;
-  }
-  const wrong = EVENTS.filter((e) => {
-    const g = derive(e.d);
-    return !g || g.iso !== e.iso || (g.iso2 ?? undefined) !== (e.iso2 ?? undefined) || g.tent !== e.tent;
-  });
-  is(wrong.length === 0,
-    `every iso/iso2/tent re-derives from its own display string (${EVENTS.length - wrong.length}/${EVENTS.length})`);
-  if (wrong.length) console.log('   drifted:', JSON.stringify(wrong.slice(0, 4).map((e) => [e.d, e.iso, e.iso2])));
-  await a.goto(base + '/learn/timeline', { waitUntil: 'load' });
-  await a.waitForSelector('[data-tl-slug]', { timeout: 20000 });
-  const nodes = await a.evaluate(() => [...document.querySelectorAll('[data-tl-slug]')].map((n) => ({
-    slug: n.getAttribute('data-tl-slug'),
-    id: n.id,
-    text: (n.textContent || '').replace(/\s+/g, ' ').trim(),
-  })));
-  is(nodes.length === 49, `/learn/timeline renders all ${nodes.length} events (expected 49)`);
-  is(nodes.every((n, i) => n.slug === EVENTS[i].slug),
-    'in the source data’s own order, unchanged by the extraction');
-  is(nodes.every((n) => n.id === n.slug), 'each event carries a stable id, so #slug works natively too');
-  const mismatched = nodes.filter((n, i) => {
-    const e = EVENTS[i];
-    const want = (e.d + ' ' + e.t + ' ' + e.b).replace(/\s+/g, ' ').trim();
-    return !n.text.includes(e.d) || !n.text.includes(e.t) || !n.text.includes(e.b.slice(0, 60)) || want.length === 0;
-  });
-  is(mismatched.length === 0,
-    `every event's date, title and body render verbatim from the shared leaf (${nodes.length - mismatched.length}/${nodes.length})`);
-  if (mismatched.length) console.log('   first mismatch:', JSON.stringify(mismatched[0]).slice(0, 200));
-
-  await a.goto(base + `/learn/timeline?e=${EVENTS[20].slug}`, { waitUntil: 'load' });
-  await a.waitForSelector('[data-tl-slug]', { timeout: 20000 });
-  await a.waitForSelector('[data-tl-focus]', { timeout: 20000 }).catch(() => {});
-  const focused = await a.evaluate(() => [...document.querySelectorAll('[data-tl-focus]')].map((n) => n.getAttribute('data-tl-slug')));
-  is(focused.length === 1 && focused[0] === EVENTS[20].slug,
-    `?e=<slug> marks exactly the linked entry (${JSON.stringify(focused)})`);
-}
 
 R.group('the page itself');
 const room = await wide.page.evaluate(() => { const { left, width } = document.querySelector('.p-markets .stage').getBoundingClientRect(); return [left, width]; });

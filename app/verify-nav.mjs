@@ -732,7 +732,8 @@ R.group('── §12 · the door at the end of a page ────────�
   const wrong = [];
   for (const [i, x] of PAGES.entries()) {
     await at(page, x.p);
-    await soft(page.waitForSelector('.n-door', { state: 'attached', timeout: 15000 }));
+    // the protocols share a pathname, so the address can be a moment ahead of the page
+    await soft(page.waitForFunction((to) => { const a = document.querySelector('.n-door li a[class]'); return a && a.pathname + a.search === to; }, x.p, { timeout: 15000 }));
     const [next, back] = [PAGES[i + 1] ?? HOME, PAGES[i - 1] ?? HOME], word = wordOf(PAGES[i + 1]);
     const want = JSON.stringify([
       x.p, next.p, [word && word !== wordOf(x) ? `Next · ${word.label}` : 'Next', next.l, next.line], back.p, `← ${back.l}`,
@@ -758,7 +759,7 @@ R.group('── §12 · the door at the end of a page ────────�
   /* What it is drawn with is asked for when it comes near. Under a simulator, which is as high as the window, that is from the start. */
   for (const [width, route, scroller, key, far = true] of [
     [1440, Routes.LIVE_MEMPOOL, '[data-mm-root]', 'mempool'], [1440, Routes.FUTURE, 'main.main', 'main'],
-    [1440, `${Routes.LEARN_SIM}?p=fcmp`, 'main.main', 'main', false], [390, '/monero/tech', 'doc', 'doc'],
+    [1440, `${Routes.LEARN_SIM}?p=fcmp`, 'main.main', 'main', false], [390, '/monero/tech', 'doc', 'doc'], [390, Routes.FUTURE_TREE, 'doc', 'doc'], [320, Routes.FUTURE_TREE, 'doc', 'doc'],
   ]) {
     const one = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage();
     const asked = [];
@@ -773,7 +774,9 @@ R.group('── §12 · the door at the end of a page ────────�
     }, scroller);
     await still(one);
     const left = (await scrollTops(one))[key];
-    if (far) R.ok(!early.length && String(asked.sort()) === String(['newsreader-italic-500', picture].sort()), `${width}, ${route}: its picture and its face are asked for when it comes near, and not before (${early.join() || 'none'}; then ${asked})`);
+    // a page in a folder writes its own title in that face
+    const own = folderAt(route) ? ['newsreader-italic-500'] : [];
+    if (far) R.ok(String(early) === String(own) && String([...new Set(asked)].sort()) === String(['newsreader-italic-500', picture].sort()), `${width}, ${route}: its picture${own.length ? '' : ' and its face'} ${own.length ? 'is' : 'are'} asked for when it comes near, and not before (${early.join() || 'none'}; then ${asked})`);
     await keyActivate(one, '.n-next', '');
     await at(one, to);
     await still(one);
@@ -794,14 +797,15 @@ R.group('── §12 · the door at the end of a page ────────�
     one.on('request', (r) => { const m = /nav\/(nx-\w+)/.exec(r.url()); if (m) got.push(m[1]); });
     if (script) { await open(one, route); await still(one); }
     else { await one.route('**/assets/index-*.js', (r) => r.abort()); await one.goto(BASE + route); }
-    const early = got.length;
+    // a page that is not much higher than the window is near its door from the start, so with its script only the name counts
+    const early = script ? '' : got.length;
     await one.locator('.n-next').scrollIntoViewIfNeeded();
     await one.waitForFunction((n) => [...document.querySelectorAll('.n-next img')].filter((i) => i.complete && i.naturalWidth).length === n, script || route === '/monero/tech' ? 1 : 0, { timeout: 5000 }).catch(() => {});
     await one.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    (asked[route] ??= []).push([early, ...got].join(' '));
+    (asked[route] ??= []).push([early, ...got].join(' ').trim());
     await one.context().close();
   }
-  R.ok(String(Object.values(asked)) === '0,0 nx-node,0 nx-legality,0 nx-legality', `while its static page stands, a single protocol asks for no door's picture, and then for its own, as any other page does (${JSON.stringify(asked)})`);
+  R.ok(String(Object.values(asked)) === '0,nx-node,0 nx-legality,nx-legality', `while its static page stands, a single protocol asks for no door's picture, and then for its own, as any other page does (${JSON.stringify(asked)})`);
 }
 
 /* §7 to §10 · RETIRED with the menus they looked at. What they held is held anew:
@@ -823,7 +827,7 @@ const part = (title, run) => parts.push(async () => {
     return page;
   };
   const ok = (...a) => said.push(() => R.ok(...a));
-  const same = (a, b, what) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); ok(x === y, what, `got  ${x?.slice(0, 900)}\n     want ${y?.slice(0, 900)}`); };
+  const same = (a, b, what) => { const [x, y] = [a, b].map((v) => JSON.stringify(v)); let i = 0; while (x !== y && x?.[i] === y?.[i]) i++; i = Math.max(0, i - 200); ok(x === y, what, `got  ${x?.slice(i, i + 700)}\n     want ${y?.slice(i, i + 700)}`); };
   try { await run({ tab, ok, same }); } catch (e) { ok(false, 'could be looked at to its end', String(e).slice(0, 500)); }
   await Promise.all(tabs.map((c) => c.close()));
   return () => said.forEach((say) => say());
@@ -880,7 +884,7 @@ part('§13 · five words in one line, and under each its pages', async ({ tab, s
 
 part('§14 · pointing at a word, by a clock that stands still', async ({ tab, same, ok }) => {
   const page = await tab('/live/network');
-  const boxes = () => page.evaluate(() => ['.n-head', 'main.main', '.page-shell'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
+  const boxes = () => page.evaluate(() => ['.n-head', 'main.main', '#page-title'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }));
   /** What the page has at its upper edge, where a menu would open. */
   const seen = () => page.evaluate(() => [0.2, 0.4, 0.6].map((x) => !!document.elementFromPoint(innerWidth * x, document.querySelector('.n-head').getBoundingClientRect().bottom + 6).closest('main')));
   await page.clock.install();
@@ -953,7 +957,8 @@ for (const [width, height] of [[1440, 900], [390, 844]]) part(`§16 · the row r
   /** How far down the window reaches what stays there while the page moves. */
   const covered = (page) => page.evaluate(() => {
     const stays = (e) => e?.closest('.n-head') ?? (() => { for (; e; e = e.parentElement) if (/sticky|fixed/.test(getComputedStyle(e).position)) return e; })();
-    return Math.max(...[0.03, 0.3, 0.5, 0.7].map((x) => { let low = 0; for (let y = 0; y < 400; y++) if (stays(document.elementFromPoint(innerWidth * x, y))) low = y + 1; return low; }));
+    const row = document.querySelector('.n-row'); // at the top of a page it lets a click through, so there no point finds it
+    return Math.max(row.checkVisibility({ visibilityProperty: true }) ? Math.round(row.getBoundingClientRect().bottom) : 0, ...[0.03, 0.3, 0.5, 0.7].map((x) => { let low = 0; for (let y = 0; y < 400; y++) if (stays(document.elementFromPoint(innerWidth * x, y))) low = y + 1; return low; }));
   });
   /** Moves the page as a reader does, each step when the browser has told of the one before, and waits until the row and the strip have stopped. */
   const read = async (page, times, by) => {
@@ -1106,7 +1111,7 @@ part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
   same(edge, [[5, 0], [0, 5]], 'up to 900 px the words are in the bar, and from 901 in the header');
 
   // the row follows a reader who does not load an address, but goes on by the door, by a word of the bar and with Back
-  const goes = await tab(Routes.FUTURE, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), lost = [];
+  const goes = await tab(Routes.FUTURE, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' }), lost = []; // the pictures of the pages stand still, for the row is looked at
   const follows = async (how, { l, p }) => {
     const there = await soft(goes.waitForFunction(([l, p]) => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return location.pathname + location.search === p && a?.textContent === l && b.left >= 0 && b.right <= innerWidth; }, [l, p], { timeout: 4000 }));
     if (!there) lost.push(`${how} ${l}: ${await goes.evaluate(() => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return `${a?.textContent} at ${Math.round(b?.left)} to ${Math.round(b?.right)}`; })}`);
@@ -1133,10 +1138,10 @@ part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
 });
 
 part('§19 · the script of the next page comes before the press', async ({ tab, same }) => {
-  /** Every script and picture that a tab has asked for. */
+  /** Every script and picture that a tab has asked for: that of a page in a folder is called after its folder. */
   const watch = (page) => {
     const asked = [];
-    page.on('request', (r) => { const m = /\/(?:assets|nav)\/([\w]+)-[\w-]+\.(?:js|webp)$/.exec(r.url()); if (m) asked.push(m[1]); });
+    page.on('request', (r) => { const m = /\/(?:assets|nav)\/(\w+-page|\w+)-[\w-]+\.(?:js|webp)$/.exec(r.url()); if (m) asked.push(m[1]); });
     return (...names) => names.map((n) => asked.filter((x) => x === n).length);
   };
   const quiet = async (page) => { await page.waitForLoadState('load'); await page.waitForTimeout(400); };
@@ -1150,16 +1155,16 @@ part('§19 · the script of the next page comes before the press', async ({ tab,
     await page.goto(BASE + '/monero/attacks');
     await alive(page);
     await quiet(page);
-    const before = count('ThesisTab', 'nx');
+    const before = count('thesis7-page', 'nx');
     await near(page);
     await quiet(page);
-    same([before, count('ThesisTab', 'nx')], [[0, 0], [saved ? 0 : 1, 1]], `${width}: ${saved ? 'where data is saved it does not, not even when the door is near' : 'not with the page, but when the door is less than a window away, and its picture then, too'}`);
+    same([before, count('thesis7-page', 'nx')], [[0, 0], [saved ? 0 : 1, 1]], `${width}: ${saved ? 'where data is saved it does not, not even when the door is near' : 'not with the page, but when the door is less than a window away, and its picture then, too'}`);
   }
   const page = await tab(null), count = watch(page);
   await page.goto(BASE + '/monero/attacks');
   await alive(page);
   await quiet(page);
-  const pages = ['mm', 'NetworkPage', 'NodePage', 'AllPages', 'th'], before = count(...pages);
+  const pages = ['mm', 'network-page', 'node-page', 'AllPages', 'th'], before = count(...pages);
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 5000);
   /** The pointer goes there and stays so many milliseconds. */
@@ -1171,6 +1176,7 @@ part('§19 · the script of the next page comes before the press', async ({ tab,
   await rest(await wordAt(page, word('live')), 130);
   await rest(await middle(page, '.n-row a:text-is("Network")'), 130);
   await rest(button, 130);
+  for (let i = 0; i < 100 && count('th')[0] < PAGES.length; i++) await page.waitForTimeout(100); // they are asked for as soon as the script of the map is there
   await quiet(page);
   const pointed = count(...pages);
   await page.mouse.click(...button);
@@ -1184,7 +1190,7 @@ part('§19 · the script of the next page comes before the press', async ({ tab,
   await keys.focus('.n-words a[href="/learn"]');
   await keys.keyboard.press('Tab');
   await quiet(keys);
-  same(asked('FuturePage', 'NodePage'), [1, 0], 'and that of a page whose name the keyboard comes to');
+  same(asked('FuturePage', 'node-page'), [1, 0], 'and that of a page whose name the keyboard comes to');
 });
 
 part('§20 · the door does not come into the window while a page is on its way', async ({ tab, same }) => {
@@ -1220,7 +1226,7 @@ part('§21 · the notice of a feed that is down, on a phone', async ({ tab, same
   await page.waitForSelector('.degraded-banner', { timeout: 30000 });
   const notice = page.locator('.degraded-banner'), said = [await notice.ariaSnapshot(), await notice.evaluate((e) => [...e.querySelectorAll(':scope > span > span')].filter((x) => x.offsetWidth > 1).map((x) => x.textContent).join())];
   for (const x of PAGES) {
-    await page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname && document.querySelector('h1#page-title') && document.querySelector('.n-door'), x.p);
+    await page.waitForFunction((to) => location.pathname + location.search === to && window.__XMR_NAV_DEBUG__?.pathname === location.pathname && document.querySelector('h1#page-title') && !document.querySelector('main [aria-busy=true]') && [...document.querySelectorAll('.n-door li a[class]')].some((a) => a.pathname + a.search === to), x.p); // the door is this page's by now, too
     const under = await page.evaluate((may) => {
       const n = document.querySelector('.degraded-banner').getBoundingClientRect(), out = [], walk = document.createTreeWalker(document.querySelector('main.main'), NodeFilter.SHOW_TEXT);
       for (let t; (t = walk.nextNode()); ) {

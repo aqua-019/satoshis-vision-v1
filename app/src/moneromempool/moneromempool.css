@@ -41,8 +41,8 @@
   --ln: rgba(var(--ink), 0.16);
   --ln2: rgba(var(--ink), 0.3);
   --ring: 0 0 0 1px rgba(var(--ink), 0.14);
-  --fs: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --fm: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --fs: var(--f-sans);
+  --fm: var(--f-mono);
   --fv: "Newsreader", Georgia, serif;
   --eio: linear(0, 0.0058 4.55%, 0.0147 9.09%, 0.0282 13.64%, 0.0485 18.18%, 0.0783 22.73%, 0.1212 27.27%, 0.1806 31.82%,
     0.259 36.36%, 0.3538 40.91%, 0.4492 45.45%, 0.5 50%, 0.5508 54.55%, 0.6462 59.09%, 0.741 63.64%, 0.8194 68.18%,

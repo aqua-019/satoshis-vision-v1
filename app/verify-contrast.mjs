@@ -194,11 +194,12 @@ const alone = async (browser, width, how, f) => {
 };
 /** An address with a query shows the page at its path, unless a folder is there for it alone. */
 const isSim = (a) => a.startsWith(`${PATH.LEARN_SIM}?`), pageOf = (a) => folderAt(a)?.id ?? a.split('?')[0];
-/** What the page itself says, each text with the class it has. The foot is the site's: it has the time, and how the feeds are. */
+/** What the page itself says, each text with the class it has. The foot is the site's: it has the time, and how the feeds are.
+    A text is what one element says, as it is for the measure: React writes “{n} blocks” as two pieces, and they are one text. */
 const said = (p) => p.page.evaluate(() => {
-  const out = new Set(), walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\S/.test(n.data) && !n.parentElement.closest('.n-foot') && n.parentElement.getClientRects().length) out.add(`${n.parentElement.getAttribute('class')} ${n.data.trim()}`);
-  return [...out];
+  const all = new Map(), walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { const e = n.parentElement; if (/\S/.test(n.data) && !e.closest('.n-foot') && e.getClientRects().length) all.set(e, (all.get(e) ?? '') + n.data); }
+  return [...new Set([...all].map(([e, text]) => `${e.getAttribute('class')} ${text.trim()}`))];
 });
 
 // §2, and from what it finds the rest: a page that names the node, the market or the network as its source is also

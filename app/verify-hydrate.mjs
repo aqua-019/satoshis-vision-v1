@@ -11,7 +11,7 @@
  *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 28 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4a · Reading on in the static page, and following its links, before the page's script is there
- *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
+ *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤80 ms after __XMR_BOOT__.at
  *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
  *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
@@ -31,6 +31,8 @@ const GRAPH_PATH = join(APP_DIR, '.perf', 'bundle-graph.json');
 const R = makeReporter('verify-hydrate');
 
 const HYDRATION_ERR_RE = /Hydration|#41[89]|#42[1-5]|did not match|server-rendered HTML/i;
+/** So many ms after the start of the script the page's own is asked for. On CI it takes 16 to 36, and without the preload 149 to 250. */
+const SOON = 80;
 const FIXED_TIME_ISO = '2026-12-11T12:00:00.000Z';
 const FIXED_TIME_MS = Date.parse(FIXED_TIME_ISO);
 
@@ -1085,9 +1087,9 @@ try {
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §4b · Preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at)
+   * §4b · Preload timing on hydrate path (≤80 ms of __XMR_BOOT__.at)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 4b · chunk preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at) ──');
+  R.group(`── 4b · chunk preload timing on hydrate path (≤${SOON} ms of __XMR_BOOT__.at) ──`);
 
   async function measureChunkPreload(route, moduleIds, { disablePreload = false } = {}) {
     const chunkFiles = moduleIds.map((m) => ({ moduleId: m, file: chunkFileFor(m) }));
@@ -1163,13 +1165,13 @@ try {
         res.consoleErrors.length === 0 &&
         res.pageErrors.length === 0 &&
         res.entries.length === t.modules.length &&
-        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= 150);
+        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= SOON);
       const summary = res.entries
         .map((e) => `${e.file.replace(/^assets\//, '')} ${e.delta === null ? 'null' : `${e.delta >= 0 ? '+' : ''}${e.delta.toFixed(1)}ms`}`)
         .join(', ');
       R.ok(
         allFast,
-        `${t.route}: chunk fetch started ≤150 ms of __XMR_BOOT__.at (${summary})`,
+        `${t.route}: chunk fetch started ≤${SOON} ms of __XMR_BOOT__.at (${summary})`,
         allFast ? '' : JSON.stringify(res),
       );
     }
@@ -1421,7 +1423,7 @@ try {
     }
 
     // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /future
-    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds 150 ms (§4b goes RED).
+    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds SOON (§4b goes RED).
     {
       const res = await measureChunkPreload(RT.FUTURE, ['src/pages/FuturePage.tsx'], { disablePreload: true });
       const delta = res.entries?.[0]?.delta ?? null;
@@ -1429,10 +1431,10 @@ try {
         !res.error &&
         res.mode === 'hydrate' &&
         delta !== null &&
-        delta > 150;
+        delta > SOON;
       R.ok(
         caught,
-        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
+        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past ${SOON} ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > ${SOON}ms)`,
         `got ${JSON.stringify(res)}`,
       );
     }

@@ -44,6 +44,8 @@
 .p-journey .next a > span > span { display: block; color: var(--mut); font-size: 15px; margin-top: 5px; }
 .p-journey .next a:hover b { color: var(--c); }
 
+/* its title does not stand in the stage, whose words make room for the notice that the feeds are silent */
+@media (min-width: 901px) { .p-journey:is(.degraded-banner ~ * *) h1.t { translate: 0 var(--degraded-h); } }
 @media (max-width: 900px) {
   .p-journey .first > div { padding: 18px 16px 24px; }
   .p-journey .lede { position: static; margin-top: 14px; }

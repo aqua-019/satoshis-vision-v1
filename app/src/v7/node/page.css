@@ -117,6 +117,9 @@
   .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; }
   .p-node .ytag { position: static; padding: 0; background: none; white-space: normal; line-height: 1.5; transform: none !important; }
   .p-node .ytag i { display: block; margin: 0; }
+  /* each button keeps its words in one line, and where the three are wider than the phone, a finger pushes them aside */
+  .p-node .dock .seg { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .p-node .dock .seg button { flex: none; white-space: nowrap; outline-offset: -3px; }
   .p-node .says { flex-basis: 100%; }
   .p-node .way { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px; }
   .p-node .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }

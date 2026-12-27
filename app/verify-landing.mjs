@@ -391,13 +391,18 @@ await inParts(R, [
         return x.getImageData(0, 0, picture.width, picture.height).data.reduce((most, v, i) => (i % 4 < 3 && v > most ? v : most), 0);
       }, [png, part]);
     };
-    for (const [part, name, high, down] of [['.n-head', 'bar', 900, 320], ['.n-foot', 'foot', 640, 0]]) {
-      await page.setViewportSize({ width: 1440, height: high });
-      const from = await page.evaluate((down) => { document.querySelector('main').scrollTop = down; return window.__XMR_STAGE__.frames; }, down);
-      await page.waitForFunction((n) => window.__XMR_STAGE__.frames > n + 4, from, { timeout: 15_000 });
-      const [shown, whole] = [await behind(part, ''), await behind(part, 'none')];
-      ok(shown < 40 && whole > 100, `where the orb would lie behind the words of the site's ${name}, it ends before it (${shown} of 255 at its brightest, ${whole} if it went on)`);
-    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const from = await page.evaluate(() => { document.querySelector('main').scrollTop = 320; return window.__XMR_STAGE__.frames; });
+    await page.waitForFunction((n) => window.__XMR_STAGE__.frames > n + 4, from, { timeout: 15_000 });
+    const [shown, whole] = [await behind('.n-head', ''), await behind('.n-head', 'none')];
+    ok(shown < 40 && whole > 100, `where the orb would lie behind the words of the site's bar, it ends before it (${shown} of 255 at its brightest, ${whole} if it went on)`);
+    // the foot does not stand in the window any more, it comes after the page
+    await page.setViewportSize({ width: 1440, height: 640 });
+    const foot = () => page.evaluate(() => { const b = document.querySelector('.n-foot').getBoundingClientRect(); return b.top < innerHeight && b.bottom <= innerHeight + 1; });
+    const above = await page.evaluate(() => { document.querySelector('main').scrollTop = 0; return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }).then(foot);
+    const end = await page.evaluate(() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; return new Promise((r) => setTimeout(r, 400)); }).then(foot);
+    const under = end ? await behind('.n-foot', '') : NaN;
+    ok(!above && end && under < 40, `the foot stands after the page and not in the orb's window, and at the end no light of the orb lies behind its words (${under} of 255 at the brightest)`, JSON.stringify({ above, end }));
     ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
 
     const without = await open(browser, world({ down: new Set(['/api/nodes']) }));

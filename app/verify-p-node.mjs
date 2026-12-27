@@ -550,6 +550,15 @@ R.group('§6 · by touch, 390 px, and the first sync as it plays');
   const page = await open(A, { width: 390, height: 844, touch: true, moving: true });
   await settled(page, WANT[0][1]);
   await page.waitForSelector(`${ROOT} .live canvas.on`, { timeout: 60000 });
+  // the words of a button stand in one line, all three in one row, and what the phone does not show of them can be pushed into sight
+  const row = await page.$eval(`${ROOT} .dock .seg`, async (seg) => {
+    const all = [...seg.children], line = (b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; }, last = all.at(-1);
+    const out = { names: all.map((b) => b.textContent), lines: all.map(line), tops: new Set(all.map((b) => b.getBoundingClientRect().top)).size, ends: Math.round(seg.getBoundingClientRect().right), page: document.documentElement.scrollWidth };
+    seg.scrollLeft = seg.scrollWidth; await new Promise((r) => requestAnimationFrame(r));
+    out.last = Math.round(last.getBoundingClientRect().right); seg.scrollLeft = 0;
+    return out;
+  });
+  R.ok(row.names.join() === 'Full node,Pruned node,Play the first sync' && row.lines.every((n) => n === 1) && row.tops === 1 && row.ends <= 390 - 16 && row.last <= row.ends && row.page === 390, `the three buttons stand in one line each and in one row, which ends at ${row.ends} px and can be pushed until the last stands in it`, JSON.stringify(row));
   await page.tap('text=Pruned node');
   const says = () => page.$eval('.says [role=status]', (e) => e.textContent);
   await page.waitForFunction((s) => document.querySelector('.says [role=status]').textContent.startsWith(s), SAYS[1]);

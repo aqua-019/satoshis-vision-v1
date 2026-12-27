@@ -146,6 +146,8 @@ const open = async (width, { one, ...how } = {}, answers = { status: 503, body: 
   page.asked = [];
   page.on('request', (r) => { if (r.url().includes('/api/')) page.asked.push(r); });
   await page.goto(AT, { waitUntil: 'load' });
+  // on a desk the picture gives way to the site's notice that its feeds are silent, so nobody measures it before that has come
+  if (answers.status === 503 && how.javaScriptEnabled !== false) await page.waitForSelector('.degraded-banner', { timeout: 20000 });
   return page;
 };
 /** The page is on its feet: it answers, and the scene is on the canvas. */
@@ -341,7 +343,8 @@ await up(page);
   R.ok(!lost.length, 'each of the 31 can be picked in the list, and the card and the list show the same row', lost.join(' · '));
   const stands = await page.evaluate(() => {
     const top = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
-    return { picture: top('.stage') - top('main'), frame: top('.art'), pushed: [...document.querySelectorAll('html, body, body *')].filter((e) => e.scrollTop && !e.closest('main')).map((e) => e.className) };
+    // the picture stands as far under its edge as the notice moves it
+    return { picture: top('.stage') - top('main') - (parseFloat(getComputedStyle(document.querySelector('.stage')).translate.split(' ')[1]) || 0), frame: top('.art'), pushed: [...document.querySelectorAll('html, body, body *')].filter((e) => e.scrollTop && !e.closest('main')).map((e) => e.className) };
   });
   R.ok(!stands.picture && !stands.frame && !stands.pushed.length, 'and the picture is in sight again, while the head and the foot of the site stay where they are', JSON.stringify(stands));
 }

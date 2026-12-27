@@ -306,8 +306,8 @@ async function mockup(id, [w, h], t) {
   return got;
 }
 
-/** What a reader has in front of them, block by block. */
-const words = () => { const t = document.querySelector('main').innerText; return t.split(/\n+/).map((s) => s.trim()).filter(Boolean); };
+/** What a reader has in front of them, block by block. The door at the end, too: far from the window it is not laid out, and has no words yet. */
+const words = () => { document.querySelector('.n-door')?.style.setProperty('content-visibility', 'visible'); const t = document.querySelector('main').innerText; return t.split(/\n+/).map((s) => s.trim()).filter(Boolean); };
 
 for (const f of asked) {
   R.group(`${f.id} · ${f.at === '*' ? 'every address that the site does not know' : f.at}`);

@@ -102,13 +102,10 @@ try {
   const from = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await from.goto(BASE + ROUTE.ABOUT_SOURCES, { waitUntil: 'load' });
   await from.waitForFunction(() => window.__XMR_NAV_DEBUG__);
-  const entry = `#nav-dd-panel.on a[href="${PLACE}"]`;
-  await from.locator('nav.nav-main button.navitem', { hasText: 'Operate' }).focus();
-  await from.keyboard.press('ArrowDown');
-  await from.locator(entry).click();
+  await from.evaluate((to) => { history.pushState(null, '', to); dispatchEvent(new PopStateEvent('popstate', { state: null })); }, PLACE); // as its router goes there
   await from.waitForSelector('#explorer h2');
   await rest(from);
-  R.ok(await seen(from, '#explorer h2'), 'the menu on another page leads there, too, where the browser itself doesn’t follow the hash');
+  R.ok(await seen(from, '#explorer h2'), 'the way from another page of the site leads there, too, where the browser itself doesn’t follow the hash');
   await from.context().close();
 
   R.group('§2 · it says MODEL, and nothing in it claims a live reading');

@@ -70,7 +70,7 @@ function useWalk(walk: React.RefObject<HTMLDivElement>, turn: React.RefObject<HT
       const way = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Escape: 0 }[e.key], at = e.target as Element;
       if (way === undefined || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (at !== document.body && !box.closest("main")!.contains(at)) return;
-      const view = scroller(box), top = view === document.scrollingElement ? 0 : view.getBoundingClientRect().top;
+      const view = scroller(box), top = (view === document.scrollingElement ? 0 : view.getBoundingClientRect().top) + parseFloat(getComputedStyle(stage).top);
       const a = run.getBoundingClientRect(), high = stage.clientHeight;
       if (a.top - top > high / 2 || a.bottom - top < high * 0.9) return;
 

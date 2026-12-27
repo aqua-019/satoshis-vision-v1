@@ -9,6 +9,8 @@
 .p-fcmp [data-pin="sea"] { right: 28px; top: 520px; }
 /* the sea is bright behind this line */
 .p-fcmp .dock .low { color: var(--mut); }
+/* while the notice that the feeds are silent moves the picture down, a lighter part of it lies under this line */
+.p-fcmp:is(.degraded-banner ~ * *) .dock .low { color: var(--tx); }
 /* where the picture stands still, it and the cards show what the buttons chose. The still covers the stage, so its ring is found from the middle, in sizes of the picture */
 .p-fcmp .back { position: absolute; inset: 0 0 auto; height: var(--stage); z-index: -1; pointer-events: none; --x: var(--xw); --y: var(--yw); --r: var(--rw); --w: max(100vw, var(--stage) * 16 / 9); --h: max(100vw * 9 / 16, var(--stage)); --to: calc(var(--r) * var(--h)); --left: calc(50% + var(--x) * var(--w)); --top: calc(var(--stage) / 2 + var(--y) * var(--h)); }
 @media (max-aspect-ratio: 1/1) { .p-fcmp .back { --x: var(--xt); --y: var(--yt); --r: var(--rt); --w: max(100vw, var(--stage) * 4 / 5); --h: max(100vw * 5 / 4, var(--stage)); } }

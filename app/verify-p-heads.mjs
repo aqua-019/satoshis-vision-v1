@@ -221,7 +221,7 @@ const strange = (said, at) => { const want = headOf(at); return [...said.filter(
 
 R.group('§8 · a walk');
 {
-  const STOPS = ['/', AT.MONERO, `${AT.MONERO}/legality`, `${AT.MONERO}/thesis`, `${AT.LEARN_SIM}?p=decoy`, `${AT.LEARN_SIM}?p=stealth`, AT.LIVE_MARKETS, AT.FUTURE, `${AT.FUTURE_PROTOCOL}?p=fcmp`,
+  const STOPS = ['/', AT.MONERO, `${AT.MONERO}/legality`, `${AT.MONERO}/thesis`, `${AT.LEARN_SIM}?p=decoy`, `${AT.LEARN_SIM}?p=stealth`, AT.LIVE_MARKETS, AT.FUTURE, AT.FUTURE_TREE, `${AT.FUTURE_PROTOCOL}?p=fcmp`,
     `${AT.FUTURE_PROTOCOL}?p=carrot`, `${AT.LEARN}/quotes`, AT.LEARN, AT.LIVE_MEMPOOL, AT.OPERATE_MINE, AT.ABOUT_SITE];
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await ctx.addInitScript(watch);

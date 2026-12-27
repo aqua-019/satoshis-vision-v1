@@ -459,7 +459,7 @@ for (const [at, chunk, says] of DROPPED) {
 // a failure, and the one inside a page loses all of its first visit: only the one reload can bring that back.
 for (const [what, path, chunk, there, lost] of [
   ["Home's own", '/', 'LandingPage', '.hm .h-console', (hits) => hits === 1],
-  ['the explorer, inside a page', '/operate/superstress', 'StressnetExplorerSection', '[data-betanet-banner]', (_hits, visits) => visits === 1],
+  ['a simulator, inside a page', '/learn/sim?p=decoy', 'form', '.p-sim[data-v7-page] .dcard', (_hits, visits) => visits === 1],
 ]) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
@@ -467,7 +467,7 @@ for (const [what, path, chunk, there, lost] of [
   let hits = 0;
   let dropped = 0;
   p.on('request', (req) => {
-    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && new URL(req.url()).pathname === path) docLoads++;
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url() === base + path) docLoads++;
   });
   await p.route('**/api/**', (r) => r.abort());
   await p.route(`**/assets/${chunk}-*.js`, (r) => {

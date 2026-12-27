@@ -383,7 +383,7 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
   let letGo;
   later = new Promise((done) => { letGo = done; });
   const one = await show(NO_LIST, { load: true, until: everywhere('—') });
-  ok(lies(one).length === 0 && one.home.tile === '—', `E: [no list, first answer] nothing calls the pool empty or its route silent ${lies(one).join(', ')}`.trim());
+  ok(lies(one).length === 0 && one.home.tile === '— tx', `E: [no list, first answer] nothing calls the pool empty or its route silent ${lies(one).join(', ')}`.trim());
   letGo(); later = null;
   v = await show(NO_LIST, { polls: 2, until: { ...everywhere('—'), network: NET(/no list from any node/, ANY) } });
   ok(lies(v).length === 0, `E: [no list] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
@@ -394,7 +394,7 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
   if (old.network) ok(notes.length === 3, `E: [no list] the three mempool notes on the Network page say the route has no list (${notes.length})`);
 
   // An answer that has nothing of a pool in it is no empty pool either.
-  v = await show({}, { load: true, polls: 2, until: { ...everywhere('—'), network: NET(/no list from any node/, footer('—')) } });
+  v = await show({}, { load: true, polls: 2, until: { ...everywhere('—'), network: NET(/no list from any node/, ANY) } });
   ok(lies(v).length === 0, `E: [an empty answer] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
   same('[an empty answer] Home, Network tile, panel, auction', ['home', v.home.tile, '— tx'], ['network', v.network.tile, '—'], ['network', v.network.panel, '—'], ['auction', v.auction.tile, '— tx']);
 

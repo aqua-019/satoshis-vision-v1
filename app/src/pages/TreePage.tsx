@@ -6,7 +6,7 @@
  */
 
 import * as React from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { PageShell } from "@/layout/PageShell";
@@ -28,6 +28,8 @@ const Table = ({ name }: { name: keyof Words }) => <Slot name={name} wait='<p cl
 export function TreePage() {
   const { hash, key } = useLocation();
   React.useLayoutEffect(() => toPlace(hash), [hash, key]);
+  // Back from another page: the words are here still, and with the layout of all parts the reader stands where they read.
+  const [back] = React.useState(useNavigationType() === "POP" && typeof window !== "undefined" && !!standing.days);
 
   const stage = React.useRef<HTMLElement>(null), app = React.useRef<App | null>(null);
   React.useEffect(() => {
@@ -67,7 +69,7 @@ export function TreePage() {
         </nav>
       </section>
 
-      <div id="record" className="t-record" tabIndex={-1}>
+      <div id="record" className="t-record" tabIndex={-1} data-whole={back ? "" : undefined}>
         <nav className="t-bar" aria-label="Sections of the record">
           <div className="t-wrap">
             <b>The record</b>

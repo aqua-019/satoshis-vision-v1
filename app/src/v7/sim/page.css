@@ -5,25 +5,7 @@
  * .p-sim before each rule. The tables and lists at the end are for the ones that are still to come.
  */
 
-/* a simulator without a folder is as it was: nothing of these two layers reaches into it */
-@layer frame { .p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; } }
-
 @layer page {
-.p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; }
-
-/* it inherits what it did, and has the same width */
-.p-sim:not(#x) .sim-frame { margin: 34px 0 0; color: var(--ink-100); font: 16px/normal var(--f-sans); -webkit-font-smoothing: auto; }
-@media (max-width: 1199px) { .p-sim:not(#x) .sim-frame { margin-inline: 18px; } }
-/* the site's blanket rules for a phone leave out the pages in folders, and here are those that it had */
-@media (max-width: 768px) {
-  .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { min-width: 0 !important; overflow-wrap: anywhere; }
-  .p-sim .sim-frame [style*="grid-template-columns"]:not(.kpi-grid, .col-2, .col-3, .ob-row, .keep-cols) { grid-template-columns: 1fr !important; }
-  .p-sim .sim-frame :is(.card, [class*="panel"]) { padding: 14px !important; }
-  .p-sim:not(#x) .sim-frame { margin-inline: 14px; }
-}
-@media (max-width: 720px) { .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { overflow-wrap: break-word; } }
-@media (max-width: 479px) { .p-sim:not(#x) .sim-frame { margin-inline: 12px; } }
-
 .p-sim h1.t { margin-top: 22px; }
 .p-sim .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
 /* the chip that says so where the picture stands still: the reader wants it so, there is no script, or the stage found out */
@@ -31,9 +13,6 @@
 @media (prefers-reduced-motion: reduce), (scripting: none) { .p-sim .chip.stands { display: inline-flex; } }
 .p-sim .play[data-still] .chip.stands { display: inline-flex; }
 .p-sim .play[data-near] { cursor: pointer; }
-/* the empty part of the dock lies over the picture, on a phone over all of it */
-.p-sim .stage .dock { pointer-events: none; }
-.p-sim .stage .dock > * { pointer-events: auto; }
 /* three places to choose from, or up to six as in Assembly line, go on in a second line where a phone has no room for them */
 .p-sim .dock .seg:has(> :nth-child(3)) { flex-wrap: wrap; }
 .p-sim .dock .seg > button { flex-grow: 1; }
@@ -121,7 +100,6 @@
 .p-sim .lck .sum { border-top: 1px solid var(--line2); grid-template-columns: minmax(0, 1fr) auto; }
 .p-sim .lck .sum i { display: none; }
 .p-sim .lck .sum b { font-size: 25px; }
-.p-sim .tw { overflow-x: auto; }
 .p-sim .tb5 { width: 100%; border-collapse: collapse; }
 .p-sim .tb5 th { padding: 0 14px 12px 0; font: 500 12px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; text-align: left; color: var(--low); }
 .p-sim .tb5 td { padding: 15px 14px 15px 0; border-top: 1px solid var(--line); font-size: 16px; }

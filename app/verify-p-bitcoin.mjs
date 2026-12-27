@@ -219,9 +219,10 @@ const control = part('§5 · the control', async (ok, same) => {
   await keys.context().close(); await touch.context().close();
 
   // that still against the engine. The share of their light that two pictures have at the same place is verify-stage's measure, and so is nine tenths
-  const page = await pressing(moving).newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await pressing(moving).newPage({ viewport: { width: 1600, height: 900 } });
   await page.route('**/api/**', (r) => r.fulfill({ status: 503, body: '' }));
-  await page.addInitScript(() => { window.__still = { pr: 2 }; });
+  // the picture is as large as the still, whatever height the head of the site leaves to the stage: so it is when the still is taken
+  await page.addInitScript(() => { window.__still = { pr: 2 }; const s = new CSSStyleSheet(); s.replaceSync('.v7 .live { inset: 0 auto auto 0; width: 1600px; height: 900px }'); document.adoptedStyleSheets = [s]; });
   await page.goto(URL_OF, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__stills?.bitcoin, null, { timeout: 60_000 });
   const alike = await page.evaluate(async (s) => {

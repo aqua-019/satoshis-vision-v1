@@ -2219,12 +2219,19 @@ const CHUNK_BAND = 4;
  * A simulator is a folder in the folder of its page, src/v7/sim/<p>/, and has its own limits.json. Its
  * first load is that of the page with its form, its cssGz what it links beside the sheet of the page, or
  * 0. The page has a line for each of them, and room for it, so that adding one moves no other limit. */
-const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000, FOLDERS_RAW = 600_000;
+const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000;
+/** All 51 folders weigh 1,086,731 bytes together, with the engine, and this is 5 % more (XMRIRISH-20261227-83). A reader loads only the
+ *  one that he opens, and each has its own limit. */
+const FOLDERS_RAW = 1_141_000;
 /** What the folders cost the pages outside them: each has a LINE in the entry, and what one shares with an
  *  old page is CUT out into a chunk of its own, which packs worse. The old pages get that much more room,
  *  so that a session that adds a folder has no limit to raise here. Measured with 30 folders: 70 B gzip and
  *  212 raw a line, up to 889 and 505 a cut. */
 const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
+/** Home has no such room. It may go above the 105,000 bytes that XMRIRISH-20261226-57 gives it by exactly what V7 has added to it since that
+ *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 (the names of the files change it a little) with the header of -55, the titles of -78 and the pages on the shared stage. In
+ *  the site's entry the header took 1,631 away, the titles brought 181, and the names of the files of all those pages 930. */
+const HOME_ADDS = 280;
 /** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
  *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */
 const STAGE_GZ = 4_000;
@@ -2545,7 +2552,7 @@ for (const route of PATHS) {
   const closure = new Set([...EAGER, ...staticClosure(found[0].fileName)]);
   const gz = sum([...closure], 'gz') + INFLATE;
   routeMeasured[route] = gz;
-  const budget = (ROUTE_BUDGET_GZ[route] += room('gz', closure));
+  const budget = (ROUTE_BUDGET_GZ[route] += route === '/' ? HOME_ADDS : room('gz', closure));
   const by = FOLDERS.find((f) => f.at === route)?.id;
   R.info(`${route.padEnd(11)} ${kb(gz)}    ${budget ? kb(budget) : '       —'}   ${budget ? pct(gz, budget) : '    —'}   (${closure.size} chunks${by ? `; the old page, the address opens the folder ${by}` : ''})`);
 }
