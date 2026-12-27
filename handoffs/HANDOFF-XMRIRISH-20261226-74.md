@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-74
 branch: claude/gracious-shannon-uapkpb
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "The new engine, Address loom and The keyhole stand as approved: three gears on one shaft, one cloth from five keys, and light through a keyhole, all three by the daily facts."
@@ -127,19 +127,19 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-p-sim` is green for `seraphis`, `jamtis` and `carrot`, at 390 and 1,440 px, with motion and without.
-- [ ] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
-- [ ] A test file of facts with six levels, other lengths and other states changes all three, their pictures and their counts, and no old value is left. A set of levels that the tables do not know shows no table.
-- [ ] A protocol that the facts lack, or a part that is `null`, leaves the simulator whole with the words that do not change.
-- [ ] A search of the three folders for `383`, `v17`, `v18`, `247`, `Beta` and a year finds ids, comments and settled history only.
-- [ ] The widths of the cloth's parts stand in the ratio of their lengths, within a twentieth.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old three.
+- [x] `verify-p-sim` is green for `seraphis`, `jamtis` and `carrot`, at 390 and 1,440 px, with motion and without.
+- [x] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
+- [x] A test file of facts with six levels, other lengths and other states changes all three, their pictures and their counts, and no old value is left. A set of levels that the tables do not know shows no table.
+- [x] A protocol that the facts lack, or a part that is `null`, leaves the simulator whole with the words that do not change.
+- [x] A search of the three folders for `383`, `v17`, `v18`, `247`, `Beta` and a year finds ids, comments and settled history only.
+- [x] The widths of the cloth's parts stand in the ratio of their lengths, within a twentieth.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/sim?p=seraphis`, `/learn/sim?p=jamtis` and `/learn/sim?p=carrot`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/sim?p=seraphis`, `/learn/sim?p=jamtis` and `/learn/sim?p=carrot`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -159,10 +159,14 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: blocked, by one thing outside this branch: -68 is not in `v7`. Everything in section 3 is built, tested, reviewed and pushed.
+- What was seen on 27 Dec 2026 at 03:45 UTC: `origin/v7` stands at `559c6a8`. -68 stands at `3fec511` and is blocked itself, because -54 is not in `v7`. The pull request of -54, #288, is finished, green in CI, open, and a draft. The three simulators were built by 00:53, and from 01:18 on `v7` was looked at every ten minutes.
+- Why four boxes of section 5 are open: one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which comes only then.
+- What lifts it: Aqua merges #288, -68 finishes and is merged, and this session hears of it.
+- What is left then, in this order: the status back to `in_progress` · `origin/v7` into this branch with `--no-ff` · the stills again, which came out byte for byte the same in a trial merge · section 6 · the draft, whose text stands at the end of this section · CI · this section as `done`.
 MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: rehearsed on this branch merged with the newest state of -68, in the browser of CI, while -68 is not in `v7`: section 6 whole, every command exits 0, `verify-p-sim` for the three with 74 passed. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 15 boxes, 4 open, all four for the reason above. Section 6 is rehearsed on a trial merge with all of -54 and all of -68 in it, from its first line to its last, in one run of 12 minutes, with the browser version of CI. All exit 0: `verify-p-sim` for the three 74 passed · `verify-bundle` 75 · `verify-sims` all · `verify-stage` 121 · `verify-hydrate` 42 and 1 skipped · `verify-origins` all · `verify-contrast` 150 and 1 skipped · `verify-mobile` 80 and 1 skipped. Before that, on earlier trial merges, also the whole `verify-p-sim`, `verify-p-simulators`, `verify-nojs`, `verify-reduce`, `verify-cls`, `verify-ground` and `verify-perf`, which are left to CI. The run that counts comes after the last merge.
 REVIEW: two rounds, both in fresh contexts that did not build it, on this branch merged with the newest state of -68. One re-judgment home for the rules, the numbers, the list of D and the checks: `director-quality`. For the look and the use: `design-reviewer`.
 - Round 1: 16 findings, no High, 8 Medium, 8 Low. Two of the Medium ones are the same fault, so there were seven:
   1. The new engine: "nothing lies below zero" stood among what the one signature shows. It has a proof of its own.
@@ -173,13 +177,13 @@ REVIEW: two rounds, both in fresh contexts that did not build it, on this branch
   6. The new engine: its card became a live region only in the step that changed its words. No screen reader was at hand to hear whether that is too late. It is one from the start now.
   7. Address loom: the lines over the three parts of the address were grey, and not in their colours.
 - Round 2, only on what had changed: both pass. No finding of Medium or higher is left, none came back, and no repair did harm elsewhere. `director-quality` rebuilt seven faults of its own against the rewritten checks, and all were caught. 7 findings, all Low: two were rows of this report and are put right, the others stand under NOTES.
-- **What came after round 2** has been seen by the gates and by me, and by no second pair of eyes: the merge with `v7`, and in the three checks the question whether a date is left when the facts are others.
+- **What came after round 2** has been seen by the gates and by me, and by no second pair of eyes: in the three checks, the question whether a date is left when the facts are others. The merge with `v7` will be the same.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Round 1: FAIL, 8 Medium in 7 faults. `seraphis/form.tsx · rule` · `jamtis and seraphis/check.mjs · page not read` · `jamtis/form.tsx · link` (twice) · `carrot/form.tsx and list of D · view key` · `jamtis/form.tsx · read again` · `seraphis/form.tsx · live region` · `jamtis/keys.css · colour`. All repaired, and each but the texts has a line in a check that was red with the old state.
 - Round 2: PASS and PASS. Medium or higher: 8, then 0.
 
-*Base: `c5afca038367`, the head of the branch of -68 when this began. The merge with `v7` is to follow, and the first loads below are those of the rehearsal.*
+*Base: `c5afca038367`, the head of the branch of -68 when this began. The merge with `v7` is to follow, and the first loads below are those of the trial merge.*
 
 **The list of D: what the old three say or let the reader do, and where it is now.** `M` = left out by the mockup.
 
@@ -371,6 +375,40 @@ NOTES, for L2:
 - **With motion no line of a check holds** that the sentence on a new row goes when a key is picked. It is asked where the picture stands still, and was seen by hand with motion.
 - **Address loom with a still picture:** the card says "New row number 1 is being woven." right above "The picture stands still." "Is woven" would fit there better.
 - **What the frame does not do for a simulator with a table or many keys,** solved in my folders: the ground of a label over a bright picture is too thin for 4.5 to 1, and `.tb5` is 640 px wide on a phone. A choice of three places or more wraps by itself there since the last change of the frame. `keys.css` does it for two long names as well.
+
+**The text for the pull request,** ready but for two places in brackets. Its title: The new engine, Address loom and The keyhole (XMRIRISH-20261226-74)
+
+> For `v7` (never `main`). Visible on `v7` previews only, until V7 is released.
+>
+> **Goal.** Three of the approved simulators replace their old ones on `/learn/sim`: **The new engine** (`?p=seraphis`), **Address loom** (`?p=jamtis`) and **The keyhole** (`?p=carrot`). What each shows is worked out by the rule that it explains, or comes from the daily facts, and nothing true that the old three say is lost without a word. The handoff is `handoffs/HANDOFF-XMRIRISH-20261226-74.md`. Its section 7 has the list of old against new, the numbers, where they differ from the mockup and why, and the faults that were planted.
+>
+> **What a reader sees**
+> - **The new engine:** one signature that answers three questions, or three wheels on one shaft. "Change the first part" swaps the first of the three and the other two go on. With one piece everything stands still for four seconds. What has become of Seraphis is the first thing below it.
+> - **Address loom:** an address of the new kind, woven part by part, and the five keys with what each can and can't do. "Weave another" weaves the next one.
+> - **The keyhole:** four keys, and which of three heaps of coins each of them lights: what came in, your change, what was spent.
+> - **Nothing of the upgrade is typed.** States, levels, lengths and sentences come from the daily facts. With other facts the pages say something else, and with none a dash.
+> - **Three sentences are not the mockup's,** because their sources say something else: the key that finds payments cannot make addresses, today's view key shows your change too, and that no amount lies below zero has a proof of its own.
+>
+> **Checked** (section 5)
+> (the boxes of section 5, as they stand then)
+>
+> **Known limits**
+> - **Only Chromium,** 148 as in CI and 159. No Firefox, no Safari, no real phone.
+> - **No screen reader was at hand.** That each press changes the card once, and that the card is a live region then, is checked. How it sounds is not.
+> - **The daily facts were the copy in the build and test files,** not the answer of the live server.
+> - **Nobody can change a character of an address for now.** The old Address loom could show how the checksum catches that. It comes back with the page of Jamtis in V7. Until then the link leads to today's `/future/protocol?p=jamtis`, which speaks of the checksum and has nothing to try.
+> - **Without a script every `?p=` shows Time tide,** as before, because a static host has one file for each path.
+> - **Not asked of these three any more:** the pictures a second on a processor six times slower, that a page has no `<animate>`, and that each says in words that no date is set. They name no date at all, and that is asked instead. Section 7 names what went, with its subject.
+> - **With the longest facts that the server lets through,** at 1,440 px, the dock covers the last line of the card in Address loom, and names over the cloth overlap.
+>
+> **CI on the last commit**
+> (what CI says of it)
+>
+> **For the merge:** a merge commit, no squash, because the branch holds the merge of `v7`. `v7` takes no stamp, so `SITE_PR` and the log are as `main` has them.
+>
+> 🤖 Generated with [Claude Code](https://claude.com/claude-code)
+>
+> https://claude.ai/code/session_01FEoGjaWYQpgXqu3WtkNLJX
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
