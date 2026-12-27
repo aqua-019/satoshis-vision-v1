@@ -103,7 +103,7 @@ await inParts(R, [
     await answered(page);
     /** What stands beside the ring while its members are gone through, or when they all are, and how high its panel is then at each width. */
     const at = async (found) => {
-      await page.waitForFunction((found) => { const step = Number(document.querySelector('[data-hm-ring]').dataset.hmRing); return found ? step > 16 : step < 6; }, found, { timeout: 20_000 });
+      await page.waitForFunction((found) => { const step = Number(document.querySelector('[data-hm-ring]').dataset.hmRing); return found ? step > 16 : step > 1 && step < 6; }, found, { timeout: 20_000 });
       const says = await page.locator('.h-ringread > span').innerText(), high = [];
       for (const width of [360, 375, 390, 1152, 1440, 1760]) {
         await page.setViewportSize({ width, height: 900 });
