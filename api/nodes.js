@@ -10,7 +10,7 @@
    They share no code and must not.
 
    CommonJS module (matching api/status.js, api/feeds.js pattern).
-   Single fetch per invocation from https://monero.fail/health.json
+   At most one fetch per invocation, from https://monero.fail/health.json
    with 8s timeout. Returns aggregated data without republishing any
    hostnames.
 
@@ -18,11 +18,16 @@
    400 `unknown address`, never cached, and monero.fail is not asked
    (api/_query.js).
 
+   WHEN IT ASKS: a warm instance gives its last answer again while that is
+   fresh, and asks monero.fail once it is not. `stale` says that monero.fail
+   did not answer, and that this is the last count it gave, less than 30
+   minutes ago.
+
    WHY NO CONFIG CACHING: a vercel.json `functions` entry or `headers`
    cache rule would apply a blanket Cache-Control that overrides the
    handler's setHeader calls. Caching at the source (module scope) and
    deciding cache headers AFTER quality is known is the correct pattern
-   (see api/markets.js:541-560, the warm-lambda grace precedent).
+   (see withCache in api/markets.js, the warm-lambda grace precedent).
    ═══════════════════════════════════════════════════════════════ */
 
 const { boundedJson, MAX_UPSTREAM_BYTES } = require('./_bounded.js');
@@ -44,8 +49,9 @@ let lastPayloadQuality = null;
 /**
  * Parse the monero.fail health.json structure.
  * Reads .monero.clear / .onion / .i2p sections.
- * Missing/null section → [] + partial:true
- * Present but empty {} → [] without partial penalty
+ * Missing clear or onion, or a null section → [] + partial:true
+ * Present but empty {}, or no i2p at all → [] without partial penalty:
+ * monero.fail leaves out a section that has no node in it
  * Returns { clear, onion, i2p, excluded, partial }
  */
 function parseHealth(json) {
@@ -129,14 +135,12 @@ function parseHealth(json) {
   const onion = sections.onion || [];
   const i2p = sections.i2p || [];
 
-  // Check for missing/null sections
+  // Check for missing/null sections. An i2p that is null is marked in the loop
+  // above, and one that is missing is empty.
   if (!monero.hasOwnProperty('clear') || monero.clear === null || monero.clear === undefined) {
     partial = true;
   }
   if (!monero.hasOwnProperty('onion') || monero.onion === null || monero.onion === undefined) {
-    partial = true;
-  }
-  if (!monero.hasOwnProperty('i2p') || monero.i2p === null || monero.i2p === undefined) {
     partial = true;
   }
 
@@ -274,6 +278,29 @@ function heightClusters(nodes) {
 }
 
 /**
+ * The newest checkedAt by time, in monero.fail's own words, or null when none
+ * of them is a date. It writes `Sun, 27 Dec 2026 23:50:00 GMT`, and as text
+ * that comes after `Mon, 28 Dec 2026 00:10:00 GMT`.
+ * A text is a date when a date prints as exactly that, in this form or as
+ * `2026-12-28T00:10:00Z`. Date.parse alone is no test: it finds a year in
+ * `http://a.b:18089`.
+ */
+function newestCheck(nodes) {
+  let newest = null;
+  let newestTime = -Infinity;
+  for (const { checkedAt } of nodes) {
+    const time = Date.parse(checkedAt);
+    if (!(time > newestTime)) continue; // not newer, or NaN
+    const date = new Date(time);
+    const iso = date.toISOString();
+    if (![date.toUTCString(), iso, iso.replace('.000Z', 'Z')].includes(checkedAt)) continue;
+    newest = checkedAt;
+    newestTime = time;
+  }
+  return newest;
+}
+
+/**
  * Determine payload quality from structure and content.
  * 'degraded' when: partial, reachable === 0, or body fails shape guard
  */
@@ -333,30 +360,16 @@ module.exports = async function handler(req, res) {
 
   const now = Date.now();
 
-  // Check warm-lambda grace cache first
+  // A warm instance's last answer, while it is fresh. Once it is not, monero.fail
+  // is asked below, and the last answer is only for when that fails.
   if (lastPayload !== null && lastPayloadAt !== null) {
-    const age = now - lastPayloadAt;
     const { sMaxAge, swr } = cacheHeadersFor(lastPayloadQuality);
-    const freshMs = sMaxAge * 1000;
-    const graceMs = GRACE_MS;
 
-    if (age < freshMs) {
-      // Within fresh window: serve as live
+    if (now - lastPayloadAt < sMaxAge * 1000) {
       res.setHeader('Cache-Control', `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
       res.setHeader('X-Cache', 'hit');
       res.setHeader('X-Nodes-Quality', lastPayloadQuality);
       return res.status(200).json(lastPayload);
-    } else if (age < graceMs) {
-      // Within grace window: serve as stale
-      const staleBody = {
-        ...lastPayload,
-        status: 'stale',
-        quality: 'degraded',
-      };
-      res.setHeader('Cache-Control', `public, s-maxage=45, stale-while-revalidate=45`);
-      res.setHeader('X-Cache', 'hit (stale)');
-      res.setHeader('X-Nodes-Quality', 'degraded');
-      return res.status(200).json(staleBody);
     }
   }
 
@@ -441,11 +454,11 @@ module.exports = async function handler(req, res) {
       upstreamStatus,
     };
 
-    /* 45/45, NOT no-store — matching the two sibling degraded exits above and
-       this file's own header. `no-store` here would remove the CDN collapse
+    /* 45/45, NOT no-store — matching the sibling degraded exit above and
+       cacheHeadersFor. `no-store` here would remove the CDN collapse
        precisely during an outage, turning every visitor request into a fresh
        upstream fetch: an origin stampede against a third party that is
-       already struggling. DEGRADED_S_MAXAGE exists to retry SOON while still
+       already struggling. The 45 seconds exist to retry SOON while still
        collapsing concurrent visitors; opting out of the second half is not a
        faster retry, it is an amplifier. */
     const { sMaxAge: dm, swr: dw } = cacheHeadersFor('degraded');
@@ -467,20 +480,12 @@ module.exports = async function handler(req, res) {
   const split = transportSplit(allNodes);
   const availability = availabilityBuckets(allNodes, 4);
 
-  // Sample max checkedAt for sampledAt
-  let sampledAt = null;
-  for (const n of allNodes) {
-    if (n.checkedAt && (!sampledAt || n.checkedAt > sampledAt)) {
-      sampledAt = n.checkedAt;
-    }
-  }
-
   // Build response
   const body = {
     v: 1,
     at: new Date().toISOString(),
     source: 'monero.fail',
-    sampledAt,
+    sampledAt: newestCheck(allNodes),
     status: 'live',
     /* Explicit null, not absent. The client narrows a discriminated union on
        `status`, and a shape guard that reads `typeof body.reason` sees
@@ -533,6 +538,7 @@ module.exports.parseHealth = parseHealth;
 module.exports.transportSplit = transportSplit;
 module.exports.availabilityBuckets = availabilityBuckets;
 module.exports.heightClusters = heightClusters;
+module.exports.newestCheck = newestCheck;
 module.exports.payloadQuality = payloadQuality;
 module.exports.cacheHeadersFor = cacheHeadersFor;
 module.exports._resetCache = _resetCache;
