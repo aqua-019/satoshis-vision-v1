@@ -16,8 +16,9 @@ export const penalty = {
   day: "2026-12-26",
 };
 
-/** A payment with one input and two outputs, in kB: `estimate_rct_tx_size` of the wallet gives 1,536 bytes. */
+/** A payment with one input and two outputs: so many bytes come out of `estimate_rct_tx_size` of the wallet. */
 export const payment = {
+  bytes: 1536,
   kb: 1.5,
   href: "https://github.com/monero-project/monero/blob/master/src/wallet/wallet2.cpp",
   day: "2026-12-27",
