@@ -98,4 +98,5 @@
   .p-thesis .stop { inset: 0 auto auto; }
   .p-thesis :is(.jar, .grains) { display: none; }
 }
+@media (scripting: none) and (max-width: 900px) { .p-thesis .seg { justify-self: stretch; } }
 }

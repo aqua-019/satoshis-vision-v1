@@ -100,11 +100,12 @@ const jars = (page) => page.evaluate(() => [...document.querySelectorAll('.p-the
 const opening = (page) => page.evaluate(() => document.querySelector('.p-thesis .lede').textContent);
 const month = async (page) => (await cards(page))[6];
 const at = (page, words) => until(page, (w) => window.__head() === w, words), head = (page) => page.evaluate(() => window.__head());
-/** A step is on: the reader stands at its place, its card is the one, and nothing covers it, neither the window's edge nor the buttons nor the site's notice that a feed is down. */
+/** A step is on: the reader stands at its place, its card is the one, and nothing covers it, neither the window's edge nor the buttons nor the site's notice that a feed is down. On a wide window no card covers the note on the scale. */
 const ON = (go) => {
   const c = document.querySelector(`.p-thesis .chp[data-fact="${go}"]`), b = c.getBoundingClientRect(), on = document.querySelectorAll('.p-thesis .chp[data-on]');
-  const off = c.querySelector('.stop').getBoundingClientRect().top - document.querySelector('.p-thesis .stage').getBoundingClientRect().top;
+  const off = c.querySelector('.stop').getBoundingClientRect().top - document.querySelector('.p-thesis .stage').getBoundingClientRect().top, note = document.querySelector('.p-thesis .dock .low').getBoundingClientRect();
   return Math.abs(off) < 2 && on.length === 1 && on[0] === c && getComputedStyle(c).opacity === '1' && document.querySelector('.p-thesis .seg [aria-current=step]')?.textContent === go
+    && (innerWidth <= 900 || [...document.querySelectorAll('.p-thesis .chp')].every((e) => { const r = e.getBoundingClientRect(); return r.bottom <= note.top || r.top >= note.bottom; }))
     && [[0.5, 0.5], [0.06, 0.06], [0.94, 0.06], [0.06, 0.94], [0.94, 0.94]].every(([x, y]) => c.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height * y)));
 };
 /** Every piece of text with a figure in it, but for the labels in the picture. */
@@ -169,9 +170,9 @@ R.ok(/^Height is the price, and each step up is ten times more\. CoinGecko, 3 Ma
 
 const kept = (F) => { const [y, h] = [365, 90].map((d) => points(F, d)), [t, p] = [0, 1].map((k) => [y, h].map((P) => P.map((a) => a[k]))); return [['mh:v1:members|peers|usd|0', { at: F.at, data: [XMR(p[0].at(-1))] }], ['mh:v1:chart|monero|usd|365', { at: F.at, data: { t: t[0], data: p[0] } }], ['mh:v1:samples|monero|usd|90', { at: F.at, data: { t: t[1], p: p[1], v: [], stepMs: HOUR } }]]; };
 const turned = { ...A, hours: [240.8, 361.1, 221.9, 344.4] }, level = { ...A, year: [300, 300, 300, 300], hours: [300, 300, 300, 300] }, summit = { ...A, hours: [240.8, 221.9, 300, 344.4] };
-const [none, old, order, equal, up, noYear, noHours, phone, bare] = await Promise.all([
+const [none, old, order, equal, up, noYear, noHours, phone, bare, small] = await Promise.all([
   open(api(null), { w: 1440, h: 900 }), open(api(null), { now: A.at + DAY, before: kept(A), calm: false, w: 920, h: 640 }), open(api(turned)), open(api(level)), open(api(summit)), open(api(A, 'year')), open(api(A, 'hours')),
-  open(api(A), { w: 390, h: 844, touch: true }), open(api(null), { js: false, w: 1440, h: 900 }),
+  open(api(A), { w: 390, h: 844, touch: true }), open(api(null), { js: false, w: 1440, h: 900 }), open(api(null), { js: false, w: 390, h: 844, touch: true }),
 ]);
 
 R.group('2 · no answer, an old one, half of one, and odd prices');
@@ -225,9 +226,13 @@ R.group('3 · the fixed facts');
   const lit = [await drawn('.jars'), await drawn('.why')], said = await jars(b.page);
   R.ok(same(said.slice(0, 3), JARS.map((j) => j.join(' | '))) && same(lit[0], said.map((s) => +s.match(/(\d+) of 100 left/)[1])) && same([0, 1, 2, 4].map((i) => lit[1][i]), [48, 82, 43, 49]), `as many grains are lit as the words say: ${lit[0].join(', ')} in the jars, and ${lit[1].filter((_, i) => i < 5 && i !== 3).join(', ')} above the reasons`, JSON.stringify([said, lit]));
 
-  const pages = [a, b, none, old, equal], lines = new Set((await Promise.all(pages.map(({ page }) => page.evaluate(() => [...document.querySelectorAll('.p-thesis :is(h1, h2, p, b, .num, .m, .src, .chip)')].flatMap((e) => e.textContent.split(/(?<=[.!?])\s+/)))))).flat().map((s) => s.trim()));
-  const advice = [...lines].filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap|bullish|bearish|should|will (rise|fall|reach|go|double|be worth))\b/i.test(s));
-  R.ok(same(advice, ['Every exchange that leaves makes it harder to buy and easier to move the price.', 'Not advice to buy or to sell']), 'no sentence tells the reader to buy, to sell or what the price will do', advice.join(' · '));
+  const pages = [a, b, none, old, equal], lines = new Set((await Promise.all(pages.map(({ page }) => page.evaluate(() => [...document.querySelectorAll('.p-thesis :is(h1, h2, p, b, .num, .m, .src, .chip, [aria-label])')].flatMap((e) => [e.getAttribute('aria-label') ?? '', ...e.textContent.split(/(?<=[.!?])\s+/)]))))).flat().map((s) => s.trim()));
+  // every sentence with a word of this kind is in the list, so that a new one is red until somebody has read it
+  const advice = [...lines].filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap(er)?|bullish|bearish|should|will|would|could|may|might|soon|again|from here|moment|expect\w*|likely|climbs?|rises?|rising|lifts?|falls?|drops?|target|forecast|predict\w*)\b/i.test(s.replace(/\bMay\b/g, ''))).sort();
+  R.ok(same(advice, [
+    'Deep falls', 'Every exchange that leaves makes it harder to buy and easier to move the price.', 'From 10 July 2027 companies in the EU may not offer accounts for coins that hide their users.', 'It has never been cheaper.', 'Not advice to buy or to sell',
+    'On 6 February Binance says that it will stop trading Monero.', 'Others may follow.', 'The Senate would not take up the American market law, CLARITY, on 15 September 2026.', 'The crowd leaves again, and by June 2022 the price is $104.',
+  ]), 'no sentence tells the reader to buy, to sell or what the price will do', advice.join(' · '));
 }
 
 /* ── 4 · the walk ────────────────────────────────────────────────────── */
@@ -257,9 +262,9 @@ R.ok(back.every(([, there]) => there) && Math.min(...apart) > 200, `backwards ea
   R.ok(got.every(([, there, room]) => there && room >= 0), `touch, 390 px: a tap leads to each step, and its card stands free above the buttons (${got.map((g) => g[2]).join(', ')} px)`, JSON.stringify(got));
 }
 {
-  const { page } = bare, got = [];
-  for (const [i, s] of STEPS.entries()) { await page.locator('.p-thesis .seg a').nth(i).click(); got.push(await page.evaluate((go) => { const c = document.querySelector(`.p-thesis .chp[data-fact="${go}"]`), b = c.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }, s.go)); }
-  R.ok(got.length === 8 && got.every(Boolean), 'without a script: each button leads to its card', got.join(' '));
+  const got = [];
+  for (const { page } of [bare, small]) for (const [i, s] of STEPS.entries()) { const link = page.locator('.p-thesis .seg a').nth(i), { width } = await link.boundingBox(); await link.click(); got.push(width >= 40 && await page.evaluate((go) => { const c = document.querySelector(`.p-thesis .chp[data-fact="${go}"]`), b = c.getBoundingClientRect(); return b.top > -1 && b.bottom <= innerHeight && c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }, s.go)); }
+  R.ok(got.length === 16 && got.every(Boolean), 'without a script, at 1,440 and at 390 px: each button is wide enough for a finger and leads to its card', got.join(' '));
 }
 
 /* ── 5 · what it asks for ────────────────────────────────────────────── */
