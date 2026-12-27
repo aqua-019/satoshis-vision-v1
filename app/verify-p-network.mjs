@@ -414,7 +414,7 @@ part('When feeds are silent', async (ok, open) => {
   await silence(page, w, EVERY);
   const bad = await settled(page, { ...w, dead: new Set() });
   ok(!first.length && !bad.length, 'once all fall silent the last good figures stay, with the time from which they are', list([...first, ...bad]));
-  ok(await page.locator('.degraded-banner[data-kind=degraded]').isVisible(), 'and the site says that they are old');
+  ok(await page.locator('.n-late[data-kind=degraded]').isVisible(), 'and the site says that they are old');
 });
 
 for (const width of [390, 1440]) part('Without a script', async (ok, open) => {

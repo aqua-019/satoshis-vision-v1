@@ -146,8 +146,6 @@ const open = async (width, { one, ...how } = {}, answers = { status: 503, body: 
   page.asked = [];
   page.on('request', (r) => { if (r.url().includes('/api/')) page.asked.push(r); });
   await page.goto(AT, { waitUntil: 'load' });
-  // on a desk the picture gives way to the site's notice that its feeds are silent, so nobody measures it before that has come
-  if (answers.status === 503 && how.javaScriptEnabled !== false) await page.waitForSelector('.degraded-banner', { timeout: 20000 });
   return page;
 };
 /** The page is on its feet: it answers, and the scene is on the canvas. */

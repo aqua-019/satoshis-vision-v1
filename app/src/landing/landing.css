@@ -677,15 +677,6 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   background: linear-gradient(var(--tx3), transparent);
 }
 
-/* While the site's banner says that a feed is silent it lies over the first pixels of the page. The console makes room for it, and
-   nothing below the console moves. */
-.hm:is(.degraded-banner ~ * *) .h-console {
-  translate: 0 var(--degraded-h, 44px);
-}
-.hm:is(.degraded-banner ~ * *) .h-cue {
-  display: none;
-}
-
 /* ---------- below it ---------- */
 .hm .h-home {
   container-type: inline-size;
@@ -1112,7 +1103,8 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   width: 280px;
   padding-block: 12px;
 }
-.hm .h-told.h-over {
+/* above it, but on the upright river the first ones have no room there */
+.hm .h-told.h-over:not(.h-first) {
   transform: translateY(-100%);
 }
 .hm .h-told p {
@@ -1250,6 +1242,9 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   }
   .hm .h-river .h-told {
     left: clamp(12px, var(--at) - 140px, 100cqw - 292px);
+  }
+  .hm .h-told.h-over {
+    transform: translateY(-100%);
   }
   .hm .h-river .h-ahead {
     top: var(--y);
@@ -1604,10 +1599,6 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   .hm .h-hosts {
     grid-template-columns: minmax(0, 1fr);
     min-height: 121px;
-  }
-  /* the site's banner has four or five lines here: the name of the first panel goes down once more by as much, into the room of the orb */
-  .hm:is(.degraded-banner ~ * *) .h-right h2 {
-    translate: 0 var(--degraded-h, 44px);
   }
   .hm {
     --in-y: 10px;

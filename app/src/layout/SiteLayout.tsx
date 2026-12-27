@@ -1,7 +1,7 @@
 /**
  * layout/SiteLayout.tsx — D0721 persistent layout route.
  *
- * Renders the site chrome (ArtBackground, skip link, NavTop, ChromeStatus,
+ * Renders the site chrome (ArtBackground, skip link, NavTop,
  * NetRail, `<main id="main">`, Footer) ONCE at the layout-route level so client
  * navigations keep the chrome mounted and swap only the content inside `#main`.
  * Per-route chrome settings come from `routes/shell.ts` (`shellFor(pathname)`).
@@ -31,7 +31,6 @@ import { NetRail } from "./NetRail";
 import { Footer } from "./Footer";
 import { ArtBackground } from "@/design/ArtBackground";
 import { useRouteChrome } from "@/routes/useRouteChrome";
-import { ChromeStatus } from "@/design/ChromeStatus";
 import { Door } from "@/nav/Door";
 import { DEFAULT_SHELL, isMempool, pageOf, shellFor } from "@/routes/shell";
 import { Folder, useFolder } from "@/v7/pages";
@@ -91,10 +90,6 @@ export function SiteLayout() {
         <a className="skip-link" href="#main">Skip to content</a>
         <NavTop />
         <div className="shell" style={rail ? undefined : { gridTemplateColumns: "1fr" }}>
-          {/* D0888/D0870: absolutely positioned against `.shell`. First child so
-              it reads before the rail and the content for a screen reader. Out of
-              flow, so zero CLS. */}
-          <ChromeStatus />
           {rail ? <NetRail /> : null}
           <main id="main" tabIndex={-1} aria-labelledby="page-title" className={"main" + (page ? " main--page" : fluid ? " main--fluid" : "")}>
             <React.Suspense fallback={<div className="mono dim route-loading">loading…</div>}>

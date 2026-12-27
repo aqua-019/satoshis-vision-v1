@@ -782,7 +782,7 @@ export async function fail(p) {
   p.failed = true;
   // a step is longer than any wait between two questions, and each tier asks three times
   for (let i = 0; i < 4; i++) { await p.page.clock.fastForward(200_000); await rest(p, 3); }
-  await p.page.waitForSelector('.degraded-banner[data-kind="degraded"]');
+  await p.page.waitForSelector('.n-late[data-kind="degraded"]');
   await stir(p);
 }
 

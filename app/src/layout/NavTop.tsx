@@ -17,6 +17,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 
+import { ChromeStatus } from "@/design/ChromeStatus";
 import { HOME, NAV_IA, pageAt, wordOf, type IaSection } from "@/nav/ia";
 import { SIMULATORS } from "@/nav/simulators";
 import { MAP, useMapKey } from "@/nav/useMapKey";
@@ -195,6 +196,7 @@ export function NavTop() {
               </Link>
             ))}
           </nav>
+          <ChromeStatus />
           <button
             ref={button}
             type="button"

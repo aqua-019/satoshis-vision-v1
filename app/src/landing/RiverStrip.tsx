@@ -171,7 +171,7 @@ export default React.memo(function River({ door, water }: { door: DoorFacts; wat
           ) : null}
         </ol>
         {one && (
-          <div className={one.className.includes("h-dn") ? "h-told h-over" : "h-told"} style={one.style as React.CSSProperties}>
+          <div className={`h-told${one.className.includes("h-dn") ? " h-over" : ""}${Number(one.style["--s"]) < 0.2 ? " h-first" : ""}`} style={one.style as React.CSSProperties}>
             <p id="h-told">
               <span>{day(one.at.length < 5 ? undefined : one.at) || one.at}</span>
               <b>{one.title}</b>

@@ -149,14 +149,9 @@ await inParts(R, [
       const at = `${width} by ${height}, the feed ${feed}`;
       if (feed === 'answers') await answered(page);
       else {
-        // the site says so too, in a banner that lies over the first pixels of the page
+        // the header says so too
         await page.waitForSelector('[data-hm-silent]');
-        await page.waitForSelector('.degraded-banner');
-        const { high, under } = await page.evaluate(() => {
-          const banner = document.querySelector('.degraded-banner').getBoundingClientRect();
-          return { high: banner.height, under: [...document.querySelectorAll('.hm :is(h1, h2)')].filter((el) => { const r = el.getBoundingClientRect(); return r.top < banner.bottom && r.bottom > banner.top; }).map((el) => el.textContent.trim()) };
-        });
-        ok(high > 20 && under.length === 0, `${at}: the site's banner, ${Math.round(high)} px high, hides no name of a panel`, under.join(' · '));
+        await page.waitForSelector('.n-late');
       }
       if (width > 760) {
         const box = await page.evaluate(() => {
@@ -171,6 +166,30 @@ await inParts(R, [
       ok(wide <= 0, `${at}: nothing scrolls to the side`, `${wide} px`);
       await page.context().close();
     }
+  }),
+
+  part('edge', 'nothing is cut off below the header', async (ok) => {
+    // Home has no row, so its page begins and is cut off right under the words, however far it has been scrolled
+    const page = await home(world());
+    await answered(page);
+    for (const [width, height] of [[390, 844], [1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const edge = await page.evaluate(async () => {
+        const main = document.querySelector('main.main'), line = document.querySelector('.n-top').getBoundingClientRect().bottom, box = main.scrollHeight > main.clientHeight + 5 && getComputedStyle(main).overflowY !== 'visible' ? main : document.scrollingElement;
+        const rest = () => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))), all = [];
+        box.scrollTop = 0;
+        await rest();
+        const from = main.getBoundingClientRect().top - line;
+        for (const y of [0, 330, 900]) {
+          box.scrollTop = y;
+          await rest();
+          all.push([box.scrollTop === y, ...[0.02, 0.3, 0.7, 0.98].map((x) => [1, 20, 43].every((d) => main.contains(document.elementFromPoint(innerWidth * x, line + d))))]);
+        }
+        return { from, seen: all.flat().every(Boolean), all };
+      });
+      ok(edge.from === 0 && edge.seen, `${width} by ${height}: the page begins right under the words of the header, and what scrolls is seen up to them`, JSON.stringify(edge));
+    }
+    await page.context().close();
   }),
 
   part('ring', 'the check of a ring goes round, and nothing below it moves', async (ok) => {
@@ -297,7 +316,7 @@ await inParts(R, [
     ok(stale && live.every((k) => /\d/.test(full[k]) && kept[k] === full[k]), 'when it falls silent again, the last ones stand, and the page says that they are old', JSON.stringify([full, kept]));
     await page.context().close();
 
-    // One feed alone. The site's banner does not come for that, so each place that still shows a figure of it has to say so itself.
+    // One feed alone. The header says nothing of that, so each place that still shows a figure of it has to say so itself.
     const some = world();
     const one = await home(some, { every: { fast: 400, chain: 400 } });
     await answered(one);
@@ -394,6 +413,24 @@ await inParts(R, [
     ok(!early && asked.length === 1 && says.includes(quiet.title) && says.includes(quiet.text) && says.includes(quiet.day.slice(0, 4)), `a light without a name tells its day, its title and its sentence when somebody points at it, and only then are they loaded (“${quiet.title}”)`, `${early} · ${asked.length} · ${says}`);
     await page.keyboard.press('Escape');
     ok((await page.locator('.h-told').count()) === 0, 'and Escape closes it');
+    await page.mouse.move(2, 2); // a card that opens under the pointer would be told of it
+    const cut = [];
+    for (const width of [390, 768, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      cut.push(...await page.evaluate(async (width) => {
+        const out = [], river = document.querySelector('.h-river').getBoundingClientRect(), lights = [...document.querySelectorAll('[data-light] > a')];
+        for (const a of lights) {
+          a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+          const own = () => document.querySelector('.h-told')?.style.getPropertyValue('--x') === a.parentElement.style.getPropertyValue('--x') && document.querySelector('.h-told').style.getPropertyValue('--s') === a.parentElement.style.getPropertyValue('--s');
+          for (let i = 0; i < 120 && !own(); i++) await new Promise(requestAnimationFrame);
+          const card = own() && document.querySelector('.h-told p')?.getBoundingClientRect(), name = `${width} px: ${a.textContent}`;
+          if (!card) out.push(`${name} has none`);
+          else if (card.top < river.top || card.bottom > river.bottom || card.left < river.left || card.right > river.right) out.push(`${name}, ${Math.round(card.top - river.top)} to ${Math.round(card.bottom - river.top)} of ${Math.round(river.height)}`);
+        }
+        return lights.length > 20 ? out : ['no lights'];
+      }, width));
+    }
+    ok(cut.length === 0, 'at 390, 768, 1200 and 1440 px the card of every light lies whole in the river', cut.join(' · '));
     ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
     await page.context().close();
   }),

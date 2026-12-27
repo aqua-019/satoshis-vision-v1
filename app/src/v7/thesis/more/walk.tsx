@@ -69,7 +69,7 @@ export function Walk({ now, frames, fed, setFed }: { now: Now; frames: Frames; f
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey) return;
               e.preventDefault();
-              // to the very edge, which scrollIntoView() would keep free for the site's notice that a feed is down. On a phone the window scrolls,
+              // to the very edge, which scrollIntoView() would keep free for the header's row. On a phone the window scrolls,
               // and the picture stands under the words of the header
               const main = find(".stop")[i].closest("main")!, [box, edge] = innerWidth > 768 ? [main, main.getBoundingClientRect().top] : [window, parseFloat(getComputedStyle(main.querySelector(".stage")!).top)];
               box.scrollBy({ top: find(".stop")[i].getBoundingClientRect().top - edge, behavior: prefersReducedMotion() ? "auto" : "smooth" });

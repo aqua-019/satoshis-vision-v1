@@ -22,7 +22,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASE, covered, launchChromium, makeReporter, noticeWrongs } from './verify-lib.mjs';
+import { BASE, covered, coveredAtAll, launchChromium, makeReporter } from './verify-lib.mjs';
 import { FOLDERS } from './scripts/folders.mjs';
 import { createDistServer } from './scripts/serve-dist.mjs';
 
@@ -151,14 +151,11 @@ const rests = async (p, of = null) => {
   return { ok: now[0] === from[0] && now[1] === from[1] && !now[3] && !now[4].length, drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3], left: now[4] };
 };
 
-/** In the page, without the notice: the cards of the stage that begin under the header's second row, even where its words leave them free. The page of an unknown address belongs to no section, so it has no such row. */
+/** In the page: the cards of the stage that begin under the header's second row, even where its words leave them free. The page of an unknown address belongs to no section, so it has no such row. */
 const tucked = () => {
-  const notice = document.querySelector('.degraded-banner'), was = notice?.className, row = document.querySelector('.n-row')?.getBoundingClientRect();
+  const row = document.querySelector('.n-row')?.getBoundingClientRect();
   if (!row) return document.querySelector('[data-v7-page="gap"]') ? [] : ['there is no second row'];
-  if (notice) { notice.className = ''; notice.style.display = 'none'; }
-  const out = [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
-  if (notice) { notice.className = was; notice.style.display = ''; }
-  return out;
+  return [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -366,8 +363,8 @@ for (const f of asked) {
     if (two !== one) await close(two);
   }
   R.ok(!one.said.length && !calm.said.length, '§3 the console has no error, standing still', [...one.said, ...calm.said].slice(0, 3).join(' | '));
-  const silent = await visit(to, { reducedMotion: 'reduce' }), wrongs = await noticeWrongs(silent);
-  R.ok(!wrongs.length, "§4 from 820 to 1920 px wide: the notice that the feeds are silent is one line, also with all four addresses in it, and hides no word of the picture and pushes no card onto a button", wrongs.slice(0, 6).join(' | '));
+  const silent = await visit(to, { reducedMotion: 'reduce' }), wrongs = await coveredAtAll(silent);
+  R.ok(!wrongs.length, "§4 from 820 to 1920 px wide, with the feeds silent: no word of the picture lies under the header's row, and its buttons stay in the window", wrongs.slice(0, 6).join(' | '));
   await close(calm, one, silent);
 
   // §4
@@ -384,10 +381,10 @@ for (const f of asked) {
     R.ok(first.late > 1 && first.shift <= 0.005, `§4 ${name}: nothing moves its place while the page comes, though ${first.late} fonts come after the first text (${first.shift.toFixed(4)})`);
     const edges = await page.evaluate(() => ({ h1: document.querySelectorAll('h1#page-title').length, wide: Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('main.main').scrollWidth - document.querySelector('main.main').clientWidth), over: [...document.querySelectorAll('[data-v7-page] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.live, [data-wide]'); }).map((e) => `${e.tagName.toLowerCase()}.${e.className}`).slice(0, 4) }));
     R.ok(edges.h1 === 1 && edges.wide <= 1 && !edges.over.length, `§4 ${name}: one heading, and nothing reaches past the edge`, JSON.stringify(edges));
-    // no feed answers here, so the site's notice is up: it hangs under the row, and both lie over the top of the picture
-    const notice = await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false), under = await page.evaluate(covered), cards = await page.evaluate(tucked);
-    R.ok(notice && !under.length, `§4 ${name}: no word of the picture lies under the header's row or under the notice that the feeds are silent${name === '1440 px' ? ', and its buttons stay in the window' : ''}`, under.join(' | ') || 'the notice did not come');
-    R.ok(!cards.length, `§4 ${name}: and without the notice no card of the picture begins under the header's second row`, cards.join(' | '));
+    // no feed answers here, and the picture stands where it does when they do
+    const late = await page.waitForSelector('.n-late', { timeout: 20_000 }).then(() => true, () => false), under = await page.evaluate(covered), cards = await page.evaluate(tucked);
+    R.ok(late && !under.length, `§4 ${name}: no word of the picture lies under the header's row, also when the feeds are silent${name === '1440 px' ? ', and its buttons stay in the window' : ''}`, under.join(' | ') || 'the header does not say that the numbers are late');
+    R.ok(!cards.length, `§4 ${name}: and no card of the picture begins under the header's second row`, cards.join(' | '));
     for (const l of await legible(page, name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic'])) {
       R.ok(l.title && !l.bad.length, `§4 ${name}, ${l.theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, l.bad.slice(0, 5).join(' | '));
     }

@@ -270,26 +270,26 @@ R.group('D · offline precedence');
   await page.waitForTimeout(400);
 
   const off = await page.evaluate(() => {
-    const b = document.querySelector('.degraded-banner');
-    return { present: !!b, kind: b && b.getAttribute('data-kind'), text: b ? b.textContent || '' : '' };
+    const b = document.querySelector('.n-late');
+    return { present: !!b, kind: b && b.getAttribute('data-kind'), text: b ? b.parentElement.textContent || '' : '' };
   });
-  R.ok(off.present, 'D: a banner is shown when the browser goes offline');
+  R.ok(off.present, 'D: the header says so when the browser goes offline');
   R.ok(off.kind === 'offline',
     `D: offline OUTRANKS a simultaneously-degraded feed (data-kind=${off.kind}) — blaming the node operators for a dropped wifi is a false accusation`);
-  R.ok(!/DEGRADED/.test(off.text), 'D: the degraded wording is suppressed entirely while offline');
+  R.ok(/You are offline/.test(off.text) && !/are late|do not answer/.test(off.text), 'D: nothing is said of the nodes while offline');
 
   await ctx.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(400);
   const back = await page.evaluate(() => {
-    const b = document.querySelector('.degraded-banner');
+    const b = document.querySelector('.n-late');
     return b ? b.getAttribute('data-kind') : null;
   });
-  R.ok(back !== 'offline', `D: coming back online clears the offline banner (now ${back})`);
+  R.ok(back !== 'offline', `D: coming back online clears the offline words (now ${back})`);
   await ctx.close();
 }
 
-/* ── E · the banner obeys the pair-AND, not a worst-of ────────────────────── */
+/* ── E · the header obeys the pair-AND, not a worst-of ────────────────────── */
 R.group('E · feedDegraded is a pair-AND global');
 {
   const one = await newCtx(browser);
@@ -297,9 +297,9 @@ R.group('E · feedDegraded is a pair-AND global');
   const p1 = await one.newPage();
   await p1.goto(BASE + '/live/network', { waitUntil: 'load' });
   await p1.waitForTimeout(2000);
-  const single = await p1.evaluate(() => !!document.querySelector('.degraded-banner'));
+  const single = await p1.evaluate(() => !!document.querySelector('.n-late'));
   R.ok(!single,
-    'E: ONE failing endpoint does NOT raise the global banner — that is the pair-AND, and blurring it would undo PR C');
+    'E: for ONE failing endpoint the header says nothing — that is the pair-AND, and blurring it would undo PR C');
   await one.close();
 
   const two = await newCtx(browser);
@@ -308,12 +308,12 @@ R.group('E · feedDegraded is a pair-AND global');
   await p2.goto(BASE + '/live/network', { waitUntil: 'load' });
   await p2.waitForTimeout(2500);
   const pair = await p2.evaluate(() => {
-    const b = document.querySelector('.degraded-banner');
-    return { present: !!b, text: b ? b.textContent || '' : '' };
+    const b = document.querySelector('.n-late');
+    return { present: !!b, text: b ? b.parentElement.textContent || '' : '' };
   });
-  R.ok(pair.present, 'E: BOTH members of a pair failing DOES raise the banner');
-  R.ok(/\/api\/xmr\/(mempool|fees)/.test(pair.text),
-    'E: the banner names the endpoints that are actually failing, not "the feed"');
+  R.ok(pair.present, 'E: once BOTH members of a pair fail it says so');
+  R.ok(/The Monero nodes do not answer\. Every figure is the last good reading/.test(pair.text),
+    'E: and names who does not answer, and what the figures are then');
   await two.close();
 }
 
@@ -379,9 +379,9 @@ R.group('G · empty / zero-result / failure copy is distinct');
   R.ok(!SUSPENDED_RE.test(healthy), 'G: no rendered copy on a healthy /network matches SUSPENDED_RE');
   R.ok(!SUSPENDED_RE.test(failed), 'G: no rendered copy on a FAILED /network matches SUSPENDED_RE');
 
-  const failureSentences = failed.split('\n').filter((l) => /\/api\/xmr\//.test(l) && l.trim().length > 12);
+  const failureSentences = failed.split('\n').filter((l) => /numbers are late|do not answer/.test(l));
   R.ok(failureSentences.length > 0,
-    `G: the failed state names endpoints in its copy (${failureSentences.length} line(s))`);
+    `G: the failed state says so in its copy (${failureSentences.length} line(s))`);
   R.ok(!failureSentences.some((l) => healthy.includes(l.trim())),
     'G: no failure sentence also appears in the healthy render — failure copy and empty copy are genuinely different strings');
 }

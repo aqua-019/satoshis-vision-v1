@@ -23,8 +23,6 @@
 .p-node .ytag b { margin-right: 9px; font-weight: 500; color: var(--tx); }
 .p-node .ytag i { margin-left: 9px; font-style: normal; color: var(--hue); }
 .p-node .pin { z-index: 1; }
-/* the newest year stands at the height of the header's row, where the site's notice would lie on it */
-@media (min-width: 901px) { .p-node:is(.degraded-banner ~ * *) .ytag:last-child { translate: 0 20px; } }
 @media (max-aspect-ratio: 1/1) {
   .p-node .stage { --k: max(100cqw / 800, 100cqh / 1000); }
   .p-node [data-pin="top"] { right: 28px; }

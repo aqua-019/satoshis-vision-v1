@@ -125,15 +125,10 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
   stage.append(layer);
   const isOpen = (id: string): boolean => !at(`#t-${id}`).hidden, narrow = (): boolean => stage.clientWidth <= 820;
   const all = (): string[] => [...layer.querySelectorAll(".t-panel")].map((p) => p.id.slice(2));
-  /* How much of the stage's end is the time panel's, and how much of its top lies under the site's bar for missing data, which is as
-     high as its text is long: the panels keep clear of both. */
+  /* How much of the stage's end is the time panel's: the other panels keep clear of it. */
   const measure = (): void => {
-    const bar = document.querySelector<HTMLElement>(".degraded-banner");
     layer.style.setProperty("--tb", `${stage.clientHeight - at(".t-time").offsetTop + 8}px`);
     if (narrow()) for (const id of all().filter(isOpen).slice(0, -1)) toggle(id, false); // it was wide before
-    if (!bar) return;
-    sizes.observe(bar);
-    for (const part of [stage, page.querySelector<HTMLElement>(".t-bar")!]) part.style.setProperty("--degraded-h", `${bar.offsetHeight}px`);
   };
   let soon = 0;
   const sizes = new ResizeObserver(() => { // it changes the size of what is observed, so not at once
@@ -141,7 +136,7 @@ async function run(stage: HTMLElement, signal: AbortSignal, life: AbortControlle
     soon = window.setTimeout(measure);
   });
   measure();
-  for (const part of [stage, at(".t-time"), at(".t-free")]) sizes.observe(part); // `t-free` changes when that bar comes or goes
+  for (const part of [stage, at(".t-time")]) sizes.observe(part);
   signal.addEventListener("abort", () => {
     sizes.disconnect();
     clearTimeout(soon);

@@ -300,12 +300,6 @@ R.ok(!/\btoday\b|\bnow\b|\$\d|[+−×]\d/.test(silent), 'silent: no sentence say
 const dash = await none.page.evaluate(() => [...document.querySelectorAll('.p-markets :is(.quote b, .ath b, .stretch b, .now b, .big, [data-read])')].map((e) => e.textContent));
 R.ok(dash.length === 11 && dash.every((s) => s === '—'), `silent: an em-dash stands for each of the ${dash.length} figures`, dash.join(' '));
 R.ok((await text(none.page, '.quiet')).filter((s) => /unavailable/.test(s)).length === 3 && !(await text(none.page, '.rank li, .jars li')).length, 'silent: the drawings say that CoinGecko is unavailable, and no coin and no exchange is made up');
-await until(none.page, () => document.querySelector('.degraded-banner'));
-const under = await none.page.evaluate(() => {
-  const foot = document.querySelector('.degraded-banner')?.getBoundingClientRect().bottom ?? 1e9;
-  return [...document.querySelectorAll('.p-markets .stage :is(h1, p, b, .m, .ktag, button)')].filter((e) => !e.closest('.sr-only') && e.getClientRects().length && e.getBoundingClientRect().top < foot).map((e) => e.textContent);
-});
-R.ok(!under.length, 'silent: the notice of the site that its feeds are down lies over no word of the stage', under.join(' · '));
 {
   await until(calm.page, () => /169 prices/.test(document.querySelector('.p-markets .stretch').textContent));
   const room = await Promise.all([bare, none, calm].map(({ page }) => page.evaluate(() => Math.round(document.querySelector('.p-markets .stretch').getBoundingClientRect().height))));

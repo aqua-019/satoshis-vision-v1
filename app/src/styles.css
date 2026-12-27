@@ -845,45 +845,6 @@ header > div > h1.serif {
 }
 .panel-b { padding: 10px 12px; }
 
-/* ── D0888/D0870 · degraded + offline banner ────────────────────────────────
-   Out of flow on purpose: verify-cls loads with NO route mocking and
-   serve-dist answers /api/xmr/* with 200 text/html, so failures accumulate and
-   feedDegraded can go true inside the 3s measurement window. In flow this would
-   be ~32px at an 844px viewport = ~0.038 CLS, roughly 4x the gate ceiling.
-   Spans the rail column too — the claim is global, so scoping it to the content
-   column would understate it. */
-.degraded-banner {
-  position: absolute; inset: var(--over, 0px) 0 auto; z-index: 300;
-  /* Above page content and the mobile bar (200);
-     below the modal layer (1000) and the skip link (9999). */
-  display: flex; align-items: center; gap: 8px;
-  min-height: var(--degraded-h, 44px);
-  /* it lies over the page: at this size, and without letter spacing, it is one line at 1440 px */
-  padding: 10px 12px;
-  font: 12px/1.45 var(--f-mono);
-  color: var(--ink-80);
-  background: rgba(12, 9, 6, 0.94);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  border-bottom: 1px solid var(--rule);
-  /* D0612: it comes without a slide — a banner that animates in moves content
-     perceptually even when it does not move it in layout. It only goes with the
-     header's row when that rolls up (styles-nav.css). Reduce zeroes --d-2, which
-     turns both into a hard cut and loses nothing. */
-  transition: opacity var(--d-2) var(--e-standard), translate var(--d-2) var(--n-ease);
-}
-.degraded-banner[data-kind="offline"] { border-bottom-color: var(--r-50); }
-.degraded-banner[data-kind="degraded"] { border-bottom-color: var(--y-50); }
-.degraded-banner b { color: var(--y-50); letter-spacing: 0.04em; }
-.degraded-banner[data-kind="offline"] b { color: var(--r-50); }
-.degraded-banner__paths { color: var(--ink-100); }
-.degraded-banner__short { display: none; }
-@media (max-width: 1439px) {
-  /* one line here, and no higher than that, or it lies over the page's title and the small line above it. The whole
-     sentence would take two. A screen reader has it all the same */
-  .degraded-banner__short { display: inline; }
-  .degraded-banner__all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .degraded-banner { min-height: 0; padding-block: 6px; }
-}
 /* D0858: reserved like .panel-updated's 7ch above — the chip appears and
    disappears on every refresh round, so an unreserved slot would reflow the
    header twice a minute on a healthy feed. `· checking` is 10 chars, and it

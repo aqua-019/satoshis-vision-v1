@@ -22,8 +22,6 @@
 .p-sim .lab, .p-sim .dmk { --px: max(100vw / 1600, var(--stage) / 900); position: absolute; left: calc(50% + var(--x, 0) * var(--px)); top: calc(50% + var(--y, 0) * var(--px)); display: none; white-space: nowrap; pointer-events: none; border-radius: 3px; background: rgba(5, 5, 6, .3); box-shadow: 0 0 0 5px rgba(5, 5, 6, .3); }
 .p-sim :is(.lab, .dmk)[data-on] { display: block; }
 .p-sim .lab { font: 500 13px/1.3 var(--sans); color: var(--tx); text-shadow: 0 0 10px #000, 0 0 3px #000; }
-/* one that stands at the height of the header's row, where the site's notice would lie on it */
-.p-sim:is(.degraded-banner ~ * *) .lab.high { translate: 0 24px; }
 .p-sim .lab span { display: block; font: 500 12px/1.5 var(--mono); color: var(--mut); }
 .p-sim .dmk { text-transform: none; letter-spacing: .02em; font-size: 13px; color: var(--tx); text-shadow: 0 0 8px #000, 0 0 3px #000; }
 /* what can be picked in it: the pointer is told by the picture, so these are for the keyboard. Where the picture stands still they are rings */
