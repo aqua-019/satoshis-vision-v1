@@ -59,13 +59,13 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const after = await names();
   R.ok(before[0] === 'the sender' && after === 'heard here first' && before[1] > 40 && left <= before[1] / 4, `“What a listener sees” puts the light of the sender out (${before[1]} → ${left}), and the name stands at the bloom`, `${before[0]} → ${after}`);
 
-  /** Where the name of the bloom hangs, 104 px above it, and how far from that bloom the red round it lies, up or down: these are the listener's rings. */
+  /** Where the name of the bloom hangs, 104 px above it, and how far from there its light lies, up or down: the seeds are violet, the listener's rings rose, and the stem and the sender orange. */
   const bloom = () => live.evaluate(() => {
-    const cv = document.querySelector('.stage canvas'), s = cv.getBoundingClientRect(), w = 720, h = Math.round((w * s.height) / s.width), c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'), red = [];
+    const cv = document.querySelector('.stage canvas'), s = cv.getBoundingClientRect(), w = 720, h = Math.round((w * s.height) / s.width), c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'), light = [];
     c.drawImage(cv, 0, 0, w, h);
     const px = c.getImageData(0, 0, w, h).data, name = [...document.querySelectorAll('.stage .lab')].find((e) => e.textContent === 'heard here first' && e.checkVisibility())?.getBoundingClientRect().y;
-    for (let i = 0; i < px.length; i += 4) if (px[i] > px[i + 1] + 30 && px[i] > px[i + 2] + 30) red.push(Math.floor(i / 4 / w));
-    return name === undefined ? null : { name, off: s.y + (red[red.length >> 1] * s.width) / w - name - 104 };
+    for (let i = 0; i < px.length; i += 4) if (px[i] > px[i + 1] + 20 && px[i + 2] > px[i + 1]) light.push(Math.floor(i / 4 / w));
+    return name === undefined || light.length < 5000 ? null : { name, off: s.y + (light[light.length >> 1] * s.width) / w - name - 104 };
   });
   // both times the light may lie 30 px beside it, so the names have to be more than 60 apart: a light that stays where it was never fits both
   const grown = async (not) => { let b; for (let i = 0; i < 100; i++) { b = await bloom(); if (b && Math.abs(b.name - not) > 60 && Math.abs(b.off) <= 30) break; await live.waitForTimeout(150); } return b; };
