@@ -189,19 +189,20 @@ MODEL: the lead on the session's configured model, which wrote the pages and the
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: open until the last commit
 REVIEW:
-- First round, 26 Dec 2026, each in a fresh context: three `design-reviewer`, one for a page, and two `director-quality`, one for the figures and the gates, one for the facts and the list of D. 153 things looked at, 69 findings: 2 High, 22 Medium, 45 Low. All 24 of Medium or higher are repaired. Of the Low ones, those about this report are mended, and the others stand in NOTES 7.
-- Second round, only what changed since: open.
+- First round, 26 Dec 2026, each in a fresh context: three `design-reviewer`, one for a page, and two `director-quality`, one for the figures and the gates, one for the facts and the list of D. 153 things looked at, 69 findings: 2 High, 22 Medium, 45 Low. All 24 of Medium or higher are repaired. The Low ones are repaired or stand in NOTES 4 to 7.
+- Second round, 27 Dec 2026, only what changed since, four others in fresh contexts: two `design-reviewer` (Overview and Origin; Tech), two `director-quality` (figures and gates; facts, sources, words and the list of D). 80 things looked at. Of the 24 repairs of the first round they found 22 whole and 2 half done. 26 findings: 5 Medium, 21 Low. The five, all repaired: the sentence under 23 April on Origin still gave that day to the falling-out; two assertions in each of the three gates, that the drawings are drawn and that they lie in their box, held on a page where it was not so; a sentence of the old Origin was missing in the list of D; and of the Low ones of the first round not all stood in the notes, as this report said. One of the Low ones I weighed as Medium and repaired: on a phone the Tab key led to controls behind the bar at the foot. What the Low ones say about this report is mended, the others stand in NOTES 4 and 7 to 9.
+- After the second round no reviewer has looked again, as section 4 has it. The repairs were checked by their assertions, each seen red once, and by hand at 390 and 1,440 px.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: round 1: 24 of Medium or higher, all repaired, no fingerprint twice · round 2: open
+LOOP LOG: round 1: 24 of Medium or higher, all repaired · round 2: 5, and one weighed up, all repaired. One cause came back, lower than before: the day of the falling-out on Origin, High in round 1 and Medium in round 2. The page gives no day for it now, because no source does.
 DECISIONS:
 1. **What the three pages share stands in `overview/shared/`:** the links beside a fact, the still of the second state, the coins, the payment, the years. The three folders are the only place that is ours, and copies would drift apart.
 2. **Every state has a still.** The engine keeps one still for each stage, that of the state it opens with. For the other one a second picture lies over it as soon as it is asked for and the picture stands still (reduced motion, saved data, no WebGL2). It is taken by `take-stills.mjs` like any other `Photo`, once wide and once tall. On Tech the part that is lit is shown in the still by a veil over the other three.
 3. **Without scripts a button would be a promise that nothing keeps.** So the row of buttons gives way to a sentence that names the state shown and tells the other one, in the words that are read out for it.
-4. **All coins so far are carried on from the feed to the tip.** The feed is asked once. Each block that the tip has gone on since adds the reward that the feed named, so the figure moves with the chain and nothing is asked every few seconds. If the tip falls silent or never came, the badge beside the figures says `stale`.
+4. **All coins so far are carried on from the feed to the tip.** The feed is asked once. Each block that the tip has gone on since adds the reward that the feed named, so the figure moves with the chain and nothing is asked every few seconds. If the requests for the tip fail, or never brought one, the badge beside the figures says `stale` (its two limits stand in NOTES 8).
 5. **205 bytes of the payment are the real ones, 1,328 are random numbers,** as in the mockup, and `MODEL` says so. The real ones were read from the chain and stand in the order in which the payment travels. The random ones are the sealed amounts, the range proof and the signature.
 6. **The payment opens in the mempool without its id in any address.** The page hands it over in memory, by the same way as the search does (`wanted` in `routes/shell`). `verify-p-overview` and `verify-p-tech` look at address, history, storage and title after it.
 7. **Tech loads two small parts after the page:** the card on FCMP++, because `useStanding` brings about 4 kB of all protocols, and the six drawings. Until the card is there, the rows of the static file stand in it, and they stay if it never comes; whoever comes from another page sees a dash there meanwhile. The drawings have a picture each, for a reader without scripts and for one who never gets theirs. The six pictures were saved from the page itself.
-8. **What is on the first screen of a phone.** The two buttons of the stage stood half under the bar at the foot. The finished layout is 7.1, but the second state would have gone unseen until then, so each page gives its picture a little less room there. Nothing of the frame was touched.
+8. **What is on the first screen of a phone.** The two buttons of the stage stood half under the bar at the foot. The finished layout is 7.1, but the second state would have gone unseen until then, so each page gives its picture a little less room there. And what the Tab key reaches stops above that bar, by the rule that Updates and the mempool have. Nothing of the frame was touched.
 9. **A fact that has no day of its own** (how work is paid for, the meetings, the core team, no company, one-time addresses) has the day on which its page was read. `facts.ts` holds it, and the page shows the link alone.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
@@ -210,7 +211,7 @@ INFERRED: the brief leaves these open.
 - `Each byte shows to which part it belongs`: by the line over the map and by its colour. By keyboard the map is one slider that the arrow keys walk through.
 - `What it changes is read out`: one line with `role="status"` on each page, and the slider's own value.
 - `The old pages` are the three tabs Overview, Origin and Tech of `MoneroPage.tsx`, as they were built from the base commit.
-- `The old addresses with a hash` are the two rows of `HASH_REDIRECTS`. Any other hash stays on `/monero`, as before.
+- `The old addresses with a hash` are the two rows of `HASH_REDIRECTS`, behind `/monero`. Any other hash stays there, as before. `/monero/overview`, the page's other address, shows Overview as well: that came with the ground.
 - `A sentence round a live figure has to hold for every value`: the figures stand in sentences without a comparison ("so far", "at block", "more in a year"), so none can turn wrong.
 SCOPE SWEEP: the folders `app/src/v7/overview`, `origin` and `tech` with their pictures, three new gates, this file, and lines of three shared gates: `verify-ia.mjs` §8 reads the page that runs at `/monero` now; `verify-chart-legibility.mjs` loses one row; `verify-contrast-page.mjs` gets four lines, an answer for `/api/xmr/emission`, because that gate turns red at a request that it has no answer for and Overview and Tech are the first pages that ask for it. Nothing in `src/stage`, `src/nav`, `src/layout`, `api/` or any sheet of the site.
 What went from the shared gates, with its subject:
@@ -221,33 +222,39 @@ DISCLOSED:
 - **Where the work began.** The session's branch stood on the remote at `e6a3999`, a state of `main`, without a commit of its own. It was put on `2903663`, as the first paragraph of this file says.
 - **The pages were written before -54 was in `v7`,** with a stand-in for `useStanding` in `tech/late/`. The merge with the branch of -54 was tried in a private copy outside the repo, with all shared gates on it, and nothing was pushed from there. The stand-in went with the real merge.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
-- **Three assertions stayed green under their fault and were repaired:** the count of titles in `verify-p-origin` and `verify-p-tech` looked for `h1#page-title` alone, so a second `h1` passed; all three gates count every `h1` now. The place of the two buttons on a phone was asked 3 px inside their edges, and Tech's lay only 5 px too low; it is asked 1 px inside now.
+- **Three assertions stayed green under their fault and were repaired:** the count of titles in `verify-p-origin` and `verify-p-tech` looked for `h1#page-title` alone, so a second `h1` passed; all three gates count every `h1` now. The place of the two buttons on a phone was asked 3 px inside their edges, and Tech's lay only 5 px too low; it is asked 1 px inside now. Two more held on a broken page until the second review found it: they counted canvases without looking whether anything is painted on them, and compared the size of a drawing with its box and not the place.
 - **Faults of mine that my own checks found, and that are repaired:** lines of Overview and Origin that a reader without scripts did not get; a headline on Tech that broke differently until its font was there, and moved the page; 37 years with hidden texts for screen readers, so many that `verify-contrast` saw fewer texts than the page says (each bar has a label now); rows of the daily facts that weighed as much as half of Tech and took it over its limit; and an error that was thrown whenever a reader left Tech.
 - **The live feeds were read once from the site itself.** The preview answers only after a login, so four reads (`GET`, nothing sent) went through the connected Vercel account to the address of the running production deployment. The tool that does this makes a temporary share link for the deployment, or takes the one that is there; such a link ends by itself after 23 hours.
 - **Every gate and the whole first review had measured at one device pixel for each pixel of the page.** On a sharp screen the map of the bytes on Tech was twice as large as its box and ran out of the page. I found it afterwards, by hand. It is repaired, and all three gates measure their drawings at two device pixels now, as the second review did.
 - **Three sources could not be reached from here,** see part C below.
 - **Shared lines touched beyond the two gates that F names:** four lines of `verify-contrast-page.mjs`, see SCOPE SWEEP.
-- **A wrong number in a commit message:** `2be68ff` says 27 more assertions. They are 29, and 34 more that run.
+- **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 172.
 PR: none yet
 LOG-LINE:
-- XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every figure comes from the node, every fact has its link, and 169 assertions hold them
+- XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 172 assertions hold them
 NOTES: for L2 and the next handoffs
 1. **The emission feed names 15 May 2022 as the start of the tail** (`tail_emission_started_date`), against June in section 2, and gives 1,438 XMR less than Monero's formula in the tail (0.0076 %), because it counts from 18,132,000 at block 2,641,623. The page shows neither the date nor the difference. `api/` was out of scope.
 2. **For the frame (-54's ground), solved in the folders here:** a pin whose place is not in the picture goes to 30 % opacity, which is under 4.5 to 1. `useDrawing` hangs its canvas into the flow, so a page that forgets `position: absolute` grows without end, and it begins with an empty box at every change of its data. The sans face has no stand-in of the same width, so a headline can break differently until its font is there. `useStanding` brings about 4 kB of all protocols into the first load of a page. On a phone the buttons of the stage stand half under the bar at the foot.
 3. **For whoever builds the next pages:** a late part of a page may take in only shared chunks and its own files, or Vite no longer names the page's chunk and `verify-bundle` cannot find it. A part that loads late stands behind `React.memo`, or a change of the page throws the static file's rows away. Many small texts for screen readers turn `verify-contrast` red. Look at every canvas at two device pixels too: one without a width and a height of its own is twice as large there.
-4. **Three sentences stand as the mockup has them, and their sources say a little less:** that a proposal names its price is not said outright on getmonero.org; "or not" in Origin's upgrades leaves out that a node that stays behind can no longer take part; "Change to" in Overview's record is a guess, because every payment has two outputs, also when nothing comes back.
+4. **Where a source says a little less than the page or section 2:** that a proposal names its price is not said outright on getmonero.org; "or not" in Origin's upgrades leaves out that a node that stays behind can no longer take part; "Change to" in Overview's record is a guess, because every payment has two outputs, also when nothing comes back; the notice linked beside the view tags gives their day and that a wallet gets 30 to 40 % faster, and neither the one byte nor the 255 of 256; the amber grains begin at about 3:50 on 23 April, as in the mockup, and no source gives the hour.
 5. **The timeline under Learn gives other days than the three pages,** and theirs have the sources: tail emission August 2022 (9 June 2022), view tags July 2023 (13 August 2022), Bulletproofs March 2018 (October 2018), CryptoNote v2 March 2013 (17 October 2013), the takeover September 2014 (end of April 2014). That page is -67's.
 6. **Old addresses under Origin and Tech.** `#outlook` and `#markets-thesis` sent a reader on from every tab of the old page. `/monero` still does it. Behind `/monero/origin` and `/monero/tech` they stay where they are now. No link of the site leads there.
-7. **Low, from the first review, and not repaired:**
-   - *On a phone, for 7.1:* the links beside the facts are 16 px high and close to each other; "since 2026" takes two lines; the pins of Tech stand under the picture that they light.
-   - *Without scripts:* the badge beside the live figures says `NODE · LOADING`, and nothing will load; the map on Tech is announced as a slider, and its pins and its list as buttons, and they do nothing; the coins with a past are plain coloured dots.
+7. **Low, from the two reviews, and not repaired:**
+   - *Words that could be better.* Origin: "One grain is four blocks, at the planned one a minute, and amber since the coin has its new name" would read better as two sentences ("A grain turns amber once the coin has its new name."). "Two of them used their own name" stands near "the one in which two of them leave", and they are not the same two: David Latapie and eizh left, so the link could name them. The link "where its code came from" opens a paper of about 150 pages, and the words on Bytecoin are on its page 152 (printed 144). Overview: "less for a block over the usual size" stands with the whole years and not with the 0.6 a block, of which Moneropedia also says "or less". Tech: "16 since 13 August 2022: the upgrade, ring signatures." is hard for a newcomer; "the new curves" and "jbabb" on the card of FCMP++ are words of the daily facts, and nothing explains them.
+   - *On a phone, for 7.1:* the links beside the facts are 16 px high and close to each other; "since 2026" takes two lines; the pins of Tech stand under the picture that they light. When one of the lower six entries of the list on Tech is tapped in the middle of the screen, the map that it lights is above it. The ring round a chosen byte is cut off at the edge of the map.
+   - *Without scripts:* the badge beside the live figures says `NODE · LOADING`, and nothing will load; the map on Tech is announced as a slider, and its pins and its list as buttons, and they do nothing; the coins with a past are plain coloured dots; the sentence that names the state shown is followed by the words of the other one, with nothing to say that they are about the other picture.
+   - *A new tab* (Ctrl, Shift or the middle button) opens the mempool without the payment, because no address holds its id.
    - *The still of the second state* is chosen once, wide or narrow. A window that changes its shape after that keeps the wrong one. In the still of Tech with "Who paid" lit, the strip of the amber layer that lies over the violet one stays bright. In the moving picture both are right.
+   - *While the drawings of Tech are on their way* the six cards show their few words in empty boxes. The pictures come only when the script has failed.
+   - *The amount in the lit orb* of Overview is drawn in points, "2.5", and its point touches the foot of the 2, so it can be read as 25. The mockup has it so, and the card beside it says 2.5 XMR.
    - *Six of the eight chapters* have no line of their own in `nav/ia.ts`, so their cards have a name alone.
-   - *Daily facts of a wrong shape:* an entry `fcmp` without figures would throw the whole of Tech. The server checks the shape today. The card names no day of its check.
+   - *Daily facts of a wrong shape:* an entry `fcmp` without figures would throw the whole of Tech. The server checks the shape today. The card names no day of its check, and does not say when it shows the build's own copy.
    - *"At block N"* is the number of blocks, one more than the newest, as in the foot of the site and on Network. The mempool counts the other way.
    - *The slider on Tech* goes down in value with the arrow up, because its map runs from the top to the bottom. The column of 2026 is as bright as the years before it, though part of it is worked out.
-   - *Held by no gate:* that the emission is asked again after half a minute, and that an answer of another shape is refused; how many lanterns and grains the pictures have; the years under the curve on Tech; that Back works after an old address.
+   - *Held by no gate:* that the emission is asked again after half a minute, and that an answer of another shape is refused; how many lanterns and grains the pictures have; the years under the curve on Tech; that Back works after an old address; days that stand in running text and not in a `<time>` ("waiting in the mempool on 26 December 2026", "Since June 2022"); that a `MODEL` is not hidden by the stylesheet, or only on a phone; which of the six pictures of the tools stands where; that no request holds the payment's id before somebody opens it; Ctrl and click, where the middle button is tried; "One of these sixteen" in the pins; that the line with the id is not cut off; that the badge goes back to `NODE` when the tip comes back.
    - *Older than this branch:* a row of the palette that is chosen with the mouse adds two entries to the history.
+8. **For whoever owns the feed** (`data/xmrirish-feed.ts`), and `/live/network` has it too: when the node was silent and answers again at the same block, the badge says `stale` until the next block comes, five minutes at most, although the figures are right. And the request for the tip carries no signal that ends it, so a node that keeps it open and never answers does not count as silent: the badge goes on saying `NODE`. The coins hardly move in that time, the block falls behind.
+9. **For the frame, or 7.1:** on a phone the site's bar covers what the Tab key reaches at the foot of the window. The three folders have the rule for it that Updates and the mempool have (`scroll-margin-bottom`). Every other page folder will need it, so it belongs in `frame.css`.
 
 ### Base
 
@@ -273,7 +280,7 @@ The feed of the emission is asked once, and again every half minute until it ans
 Overview 2 and the payment, Origin 14 and the table of the 11 upgrades, Tech 7. All stand in the `facts.ts` of the page with a day and at least one link, and the page shows both. Where a thing goes on and has no day of its own (how work is paid for, the meetings, the core team, no company, one-time addresses), the day is the one on which its page was read, 26 Dec 2026, and the page shows the link without it.
 
 - **Five links more than section 2 has,** because a sentence needed them: the project's report of 5 January 2015, which all seven signed and which says that they took over at the end of April 2014; its answers to common questions, for "no company"; `Zero to Monero`, which says that the code came from Bytecoin; the news of 9 June 2022 with block 2,641,623, because Moneropedia says "end of May" and the code has no day; and the file of Monero's code that has the formula for the coins of the whole years.
-- **Read here:** everything on getmonero.org, Monero's code and its table of upgrades. All 11 rows agree with the table.
+- **Read here:** everything on getmonero.org, Monero's code and its table of upgrades. All 11 rows agree with the table. The list of the meetings was read by the first review: weekly ones, those of 16 and 23 December 2026 among them.
 - **Not reachable from this container:** bitcointalk.org, web.archive.org and ccs.getmonero.org. Those facts stand on section 2's word.
 - **Left out for want of a link:** on Origin "One grain is 2.5 million coins", which rests on Bytecoin's whole supply, "no token sale", and that nobody has found out who wrote the paper. The other facts without a source are in the list of D.
 - **The payment** was read from the chain here and agrees with section 2: block 3,836,454 of 26 Dec 2026, 14:18:36 UTC, 1,533 bytes, a fee of 0.00049056 XMR, 1 input, 2 outputs, a ring of 16.
@@ -305,12 +312,13 @@ Said on the new page too: the headline · no identity on the chain ("one of 16 e
 | "Lineage · CryptoNote · founders", "Lineage · 2012 → today" | Mockup. |
 | "Bytecoin was a botched launch. BitMonero was a quiet rebellion. Monero is what happened when nobody was in charge." | Mockup. "Bytecoin's start was not" sound, and "Nobody owns it", keep the sense. |
 | "OCT 2012", "CryptoNote v2 whitepaper" | Wrong: 12 December 2012 is the date on version 1.0, 17 October 2013 the one on 2.0. The page has both. |
-| "Anonymous “Nicolas van Saberhagen” publishes the foundational privacy framework." | The paper and the name are there. No link for "anonymous", so the page says what can be seen: "Its author signed as Nicolas van Saberhagen." |
+| "Anonymous “Nicolas van Saberhagen” publishes the foundational privacy framework." | The paper and the name are there. "Anonymous" is said by what can be seen: "Its author signed as Nicolas van Saberhagen." Zero to Monero, which the page links, calls the name a pseudonym. |
 | "Ring signatures, stealth addresses, one-time keys" as what the paper brought | Elsewhere: Tech, one tool for each question. |
 | "Trust evaporates within weeks." | No link. The thread that counted the 82% is of August 2014, five months later. |
 | "Monero v0.1 (the rename)" | The rename is there, 23 April 2014. No link for "v0.1". |
 | "Seven anonymous developers — known as the Core Team"; "seven pseudonyms forked his fork. None of them had a name. None of them have one today."; "7 pseudonyms" | Wrong: two used their own name, Riccardo Spagni and David Latapie. |
-| "Community rejects his unilateral changes within 5 days." | Wrong as to the time: by the report of the seven they took over at the end of April, and the founder's last change is of the 30th. The page says so, with both links. |
+| "Community rejects his unilateral changes within 5 days." | No link for the five days. Monero's history names no day, and by the report of the seven they took over at the end of April, the founder's last commit being of the 30th. The page says "By the end of the month", with both links. |
+| "No founder ever sold a stake; there was no stake to sell."; "no equity, no token allocation" | No link. The page says what its links do: "nothing was mined in advance, and no share of the blocks goes to the makers". |
 | "no token sale" (twice) | No link: neither Monero's history nor its answers speak of a sale. The page says what they do say, "nothing was mined in advance". |
 | "no CEO" | Said in short: "There is no company". The answers that the page links there say both. |
 | "Pseudonymous core team." | Said of the first seven: "Two of them used their own name. The others never had to give one." No link for today's. |
@@ -329,7 +337,7 @@ Said on the new page too: the headline · no identity on the chain ("one of 16 e
 | "No token holders, no DAO, no quadratic vote." | Mockup. "Who decides" says how it is done instead. |
 | "Protocol changes happen through MRL (Monero Research Lab) papers, public IRC/Matrix review, and CCS funding." | Said in short: "argued out in public, in weekly meetings whose logs stay online". |
 | "A change must clear three filters: cryptographic correctness, performance acceptable to node operators, and rough consensus among ~30 active contributors. The bar is high; very few proposals ever ship." | No link. |
-| "Conflict, openly": "fluffypony's resignation, the 2018 bulletproof timeline debate, the tail-emission dispute. None of these caused a fork. The community ships its disagreements as PRs and CCS proposals, not as token-vote referendums." | No link. |
+| "Conflict, openly": "one of the few protocols with a public record of internal disagreements — fluffypony's resignation, the 2018 bulletproof timeline debate, the tail-emission dispute. None of these caused a fork. The community ships its disagreements as PRs and CCS proposals, not as token-vote referendums." | No link. |
 | "Pseudonymous credibility": "By staying pseudonymous, contributors limit legal exposure as anti-privacy regulation accelerates. There is no “Monero Foundation CEO” to subpoena, no compliance officer to threaten. The Bitcoin “Satoshi” departure created a power vacuum; Monero's design avoids the vacuum by never having a king." | No link, an opinion. |
 | "Notable shipping in the last 36 months": "2023-04", "Bulletproofs+ shipped · v15 hardfork", "binaryFate, with audit by Kudelski Security" | Wrong: 13 August 2022. The page has it. |
 | "2023-08", "P2Pool v3 · stratum hardening", "SChernykh + community" | No link. P2Pool: `/operate/mine`. |
@@ -370,10 +378,12 @@ Said on the new page too, each under its question ("To whom?", "Who paid?", "How
 
 ### Where the pages differ from the mockup, and why
 
+Every sentence of the mockup was compared with every sentence of the pages, both ways. What is not named here stands as it stood.
+
 **All three**
 1. Without scripts the buttons cannot do anything. In their place stands which state the picture shows, and the other one in words (section 5, first box).
 2. The state that is not the first has a still of its own, for a reader whose picture stands still.
-3. Drawings (six days, coins, dust, tools, columns) have their words as text of the page and not in the canvas. Without scripts the map of the bytes and the columns on Tech stand in a plain form and the six tools as pictures; the days, the years and the coins keep their words and their figures.
+3. Drawings (six days, coins, dust, tools, columns) have their words as text of the page and not in the canvas, and labels for screen readers in place of the mockup's captions. Without scripts the map of the bytes and the columns on Tech stand in a plain form and the six tools as pictures; the days, the years and the coins keep their words and their figures.
 4. The widths of the headline and of the line under it are given in em and not in ch, so that nothing moves when the fonts come late.
 5. The card that leads on, the pager and the foot belong to the shell. So does the line "Learn / Overview" over the headline: the frame keeps its place free, and nothing stands there yet.
 6. Links and days beside the facts (part C), without the small arrow behind each link.
@@ -382,35 +392,37 @@ Said on the new page too, each under its question ("To whom?", "Who paid?", "How
 **Overview**
 1. "Nobody else can." is now "Nobody else can, unless one of you shows them.": a view key can be given away.
 2. "Only the right key finds this door." is now "Only you and the receiver know that it is this one.": the door of an output is on the chain for all to see.
-3. The record says "was waiting in the mempool on 26 December 2026" and "Block 3,836,454, 26 Dec 2026, 14:18 UTC" in place of "Seen 14:17", and the fee in full, 0.00049056 XMR. The covered lines have the word "covered" for screen readers.
-4. "the network checked them, but nobody can read them" is now "the network checked that the amounts add up, but the chain does not show them": the two who made the payment can read them.
-5. "Where every coin carries its past" is now "shows its past", and "Where no coin has a past" is "Where no coin shows a past": it has one, and nobody sees it. `MODEL` at "2.5 XMR" and at the coins with a past.
-6. The figure of all coins is live, with "about 157,788 XMR more in a year", `NODE`, and a line with the links, which also says that a block over the usual size brings less. The last column is "since 2026" and grows.
-7. The chapters come from `src/nav/ia.ts`. Six of the eight have no line there, so they stand with their name alone.
-8. New: "Open it in the mempool". Without scripts, the whole id in its place.
+3. "waiting in the mempool today" is now "on 26 December 2026", and the record says "Block 3,836,454, 26 Dec 2026, 14:18 UTC" in place of "Seen 14:17": the payment is in the chain by now. The fee stands in full, 0.00049056 XMR. The covered lines have the word "covered" for screen readers.
+4. "The covered ones exist, and the network checked them, but nobody can read them" is now "exist as well, and the network checked that the amounts add up, but the chain does not show them": the two who made the payment can read them.
+5. "Where every coin carries its past" is now "shows its past", and "Where no coin has a past" is "Where no coin shows a past": it has one, and nobody sees it. `MODEL` at "2.5 XMR" and at the coins with a past, because both are made up.
+6. The figure of all coins is live, as section 2 has it, with "about 157,788 XMR more in a year", `NODE`, and a line with the links. That line also says that a block over the usual size brings less, because the years are worked out without that. The last column is "since 2026" and grows, because the year is not over.
+7. The chapters take their names and lines from `src/nav/ia.ts`, as part E asks. Six of the eight have no line there, so they stand with their name alone.
+8. New: "Open it in the mempool", because the payment is a real one and part E lets Tech open it. Without scripts the whole id stands in its place.
 9. The line beside the buttons is a shade brighter, for 4.5 to 1 over the moving picture.
 
 **Origin**
 1. "two years old" is now "almost two years old": July 2012 to March 2014.
-2. "One grain is 2.5 million coins" is now "Every grain stands for as many coins as the next, on both sides of the water." (no link for the figure).
+2. "One grain is 2.5 million coins" is now "Every grain stands for as many coins as the next, on both sides of the water.": no link for the figure.
 3. "start again from the first block" is now "on a chain that has just begun": it was not Bytecoin's chain that began again.
 4. "Two of them used their own name", as section 2 rules. Beside it both reports with their days: 5 January 2015, which all seven signed, and 10 February 2016, in which two of them leave.
-5. The six days are the planned ones, a block a minute, with `MODEL`, and the page says what the amber grains are: those since the coin has its new name. New in front of it: "thankful_for_today took Bytecoin’s open code and started a new coin with it, BitMonero." Under 23 April the mockup had the seven take over on that day. Their own report says "from the end of April", so now: "BitMonero becomes Monero. The community rejects the founder’s changes, and by the end of the month seven others have taken over."
-6. The upgrades follow Monero's table: "took effect at a block that was set beforehand", "the smallest ring it allowed", "or more" for v6 and v7, "new rules for how blocks grow" for v10.
+5. The six days are the planned ones, a block a minute, with `MODEL`, and the page says what the amber grains are: those since the coin has its new name. New in front of it: "thankful_for_today took Bytecoin’s open code and started a new coin with it, BitMonero.", because the page speaks of the founder further down. Under 23 April the mockup had the seven take over on that day. Their own report says "from the end of April", so now: "BitMonero becomes Monero. By the end of the month the community has rejected the founder’s changes, and seven others have taken over."
+6. The upgrades follow Monero's table. "the whole network moved to it on one day" is now "took effect at a block that was set beforehand": four of them came in two steps, a day apart. "The dots are the ring" is now "the smallest ring it allowed", and "A ring of 5" and "of 7" have "or more": until October 2018 a larger one was possible. "Blocks grow more slowly" is now "new rules for how blocks grow": the table says no more.
 7. The pin of the state that is not shown keeps an ink that can be read, in place of 30 % opacity.
 8. "and nobody has found out who that is" went, and "no token sale" is now "nothing was mined in advance": the first has no source, and no linked page speaks of a sale.
 
 **Tech**
 1. The bytes stand in the order in which the payment travels, as the page says. 205 of them are the real ones, 1,328 are random numbers. `MODEL` says so on the stage, over the map, and in the line of each such byte. The list has eleven kinds; the mockup said twelve and showed eleven.
 2. "All but 21 of them keep a secret" is now "Nearly all of them": four bytes of the 110 are tags and lengths as well.
-3. "Together they leave nothing to read" is now "Together they hide who paid, who was paid and how much": the fee, the size and the time stay open.
-4. Pins: "a few zeros", "each made for this payment only", "neither is below zero".
-5. One-time address: "Apart from the sender, nobody can link that one to you, or to your next", and "Your own address never appears on the chain." from the old page. Hidden amounts: "nothing coming out is below zero". Dandelion++: "usually not where it began". View tags: "about 255 of 256 outputs that are not its own". FCMP++: "will hide".
-6. "Start: no date set" and the sizes are live and have their links.
-7. The curve is worked out from the coins of each year and from the rule. "Today" is live, the years after it say `MODEL`, and 2050 is 0.70 %. "about" stands before 157,788.
-8. Each byte can be asked with the pointer, a tap and the arrow keys, and the line above the map names it. The list lights one kind, the pins one part, both also by keyboard and touch. On a phone a row has 64 bytes and not 88, so that a finger finds one, and the map and its list fit on one screen.
-9. The head of the dandelion is flatter, because the mockup's frame cut it.
-10. The card on FCMP++ and the six drawings load after the page, for the first load.
+3. "The proofs are drawn as random bytes, which is how they look" is now "Sealed amounts and proofs", because the amounts are random here too, and "nearly how they look", because the numbers in a proof cannot take every value.
+4. "Each hides exactly one thing. Together they leave nothing to read." is now "Together they hide who paid, who was paid and how much.": a view tag hides nothing, and the fee, the size and the time stay open.
+5. The pins say what is there: "a few zeros", where a lock and the amounts would stand in the open; "each made for this payment only" in place of "used once, and never again", because such a key is used again, when it is spent and in the rings of others; "neither is below zero" in place of "honest", because that is what the proof shows.
+6. One-time address: "Apart from the sender, nobody can link that one to you, or to your next", because the sender knows whom they paid; "Your own address never appears on the chain." is from the old page. Hidden amounts: "nothing coming out is below zero", because the proof is about the outputs. Dandelion++: "usually not where it began", because it makes that likely and not certain. View tags: "every new output", because the older ones have none, and "about 255 of 256 outputs that are not its own", because its own are never thrown away. FCMP++: "will hide", because it has not begun.
+7. "Start: no date set" is live, from the daily facts, with the sizes and their links. New: the height, the reward and the share under "for good", which section 2 asks for.
+8. The curve is worked out from the coins of each year and from the rule. "Today" is live, the years after it say `MODEL`, and 2050 is 0.70 %. "about" stands before 157,788, because years differ in length.
+9. Each byte can be asked with the pointer, a tap and the arrow keys, and the line above the map names it (section 5, sixth box). The list lights one kind, the pins one part, both also by keyboard and touch. On a phone a row has 64 bytes and not 88, so that the bytes are larger and the map and its list still fit on one screen. A byte is 5.6 by 8 px there: a tap names the one it lands on, which is not always the one that was meant.
+10. New beside the map: the short id, the block with its time, and "Open it in the mempool" (part E).
+11. The head of the dandelion is flatter, because the mockup's frame cut it.
+12. The card on FCMP++ and the six drawings load after the page, for the first load.
 
 ### Sizes
 
@@ -435,9 +447,9 @@ First load is gzip, as `verify-bundle` adds it up: what every page takes in, and
 
 ### The new and changed assertions, and the fault that turned each red
 
-One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once. In brackets: how many run, and how many different ones they are. Those marked ⁺ are new since the first review.
+One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once. In brackets: how many run, and how many different ones they are. Those marked ⁺ came after the first review, those marked ⁺⁺ came or were made stricter after the second.
 
-**`verify-p-overview`** (56 run, 43 different)
+**`verify-p-overview`** (57 run, 44 different)
 
 | It holds | The fault |
 |---|---|
@@ -478,11 +490,12 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | By click and by keyboard the payment opens, no address holds its id (2) | `?tx=` with the id |
 | ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
 | No pin on another, the title or the buttons | one pin laid on another |
-| Nothing goes past the edge, ⁺ and no drawing past its box on a sharp screen | a paragraph 2,200 px wide; a canvas of 104 % |
-| ⁺ All 18 drawings are drawn, and the page keeps its height | the covered lines have none; a canvas that stands in the flow |
+| Nothing goes past the edge, ⁺⁺ and every drawing lies on its box, on all four sides and on a sharp screen | a paragraph 2,200 px wide; a canvas of 104 %; the grains of the years twice as large and cut off |
+| ⁺⁺ On all 18 drawings something is painted, and the page keeps its height | the covered lines have none; the two hundreds are blank; a canvas that stands in the flow |
+| ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 | ⁺ Nothing was thrown, also not when the reader went on | something that still reads the page when it is gone |
 
-**`verify-p-origin`** (43 run, 31 different)
+**`verify-p-origin`** (44 run, 32 different)
 
 | It holds | The fault |
 |---|---|
@@ -513,10 +526,11 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | The seven, and nobody else | BinaryFate for NoodleDoodle |
 | Two used their own name | "the name on their passport" |
 | ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
-| Layout: no pin on another · nothing past the edge, ⁺ no drawing past its box · 6 drawn, same height · ⁺ nothing thrown (4) | as on Overview |
+| Layout: no pin on another · nothing past the edge, ⁺⁺ every drawing on its box · ⁺⁺ something is painted on all 6, same height · ⁺ nothing thrown (4) | as on Overview; the days 12 px too low; the days blank |
+| ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 | The gate ran to its end | printed only when it broke off, as it did under two of these faults |
 
-**`verify-p-tech`** (70 run, 56 different)
+**`verify-p-tech`** (71 run, 57 different)
 
 | It holds | The fault |
 |---|---|
@@ -568,7 +582,8 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | ⁺ No address in the file or on the page holds the id, and a new tab opens at `/live/mempool` | the link itself has `?tx=` |
 | By click and by keyboard the payment opens, no address holds its id (2) | `?tx=` with the id |
 | ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
-| Layout: nothing on anything else · nothing past the edge, ⁺ no drawing past its box · all drawn, the map stays, same height · ⁺ nothing thrown (4) | as on Overview; the map without a size of its own, twice as large on a sharp screen; the page before the repair, which threw when it was left |
+| Layout: nothing on anything else · nothing past the edge, ⁺⁺ every drawing on its box · ⁺⁺ something is painted on all 8, the map stays, same height · ⁺ nothing thrown (4) | as on Overview; the map without a size of its own, twice as large on a sharp screen; the map 12 px to the right; the six tools blank; the page before the repair, which threw when it was left |
+| ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 
 **`verify-ia` §8** (3 changed): the page reads the fragment · it takes the pairs from `HASH_REDIRECTS` · it has no copy of their names. The fault for each: the fragment read in another way than the three that the gate knows · a list of its own · one name in it.
 
