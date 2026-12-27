@@ -58,12 +58,14 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(before[0] === 'the sender' && after === 'heard here first' && before[1] > 40 && left <= before[1] / 4, `“What a listener sees” puts the light of the sender out (${before[1]} → ${left}), and the name stands at the bloom`, `${before[0]} → ${after}`);
   await live.context().close();
 
-  // after 19 seconds the next one comes by itself, and nobody is interrupted by it. A clock of the gate's own goes 0.4 seconds in one picture
-  const later = await open({ before: (p) => p.clock.install() }), first = () => later.locator('.dcard b').first().textContent();
+  // the next one comes by itself after 19 seconds of the picture, and nobody is interrupted by it. The page's clock goes in steps of 0.4 seconds, the longest that a picture may take
+  const later = await open({ before: (p) => p.clock.install() });
   for (let i = 0; i < 100 && !await later.$('.stage canvas.on'); i++) await later.clock.fastForward(400);
-  const heard = await later.evaluate(() => window.__heard.length);
-  let n = 0;
-  for (; n < 60 && await first() === '7 hops in the dark.'; n++) await later.clock.fastForward(400);
-  R.ok(n >= 20 && n <= 40 && await first() === `${theirs[1][0]} hops in the dark.` && await later.evaluate(() => window.__heard.length) === heard, `the next payment comes by itself after a while (${(n * 0.4).toFixed(0)} seconds here), and it is not read out`, `“${await first()}” after ${n} pictures`);
+  const heard = () => later.evaluate(() => window.__heard.length), was = await heard(), gone = async (says) => {
+    for (let i = 0; i < 90; i++) { const [now, at] = await later.evaluate(() => [document.querySelector('.dcard .sr-only').textContent, performance.now() / 1000]); if (now !== says) return at; await later.clock.fastForward(400); }
+    return NaN;
+  };
+  const second = await gone('Payment 1. '), third = await gone('Payment 2. '), took = third - second;
+  R.ok(took > 18.5 && took < 22 && await heard() === was, `by itself the next payment comes after ${took.toFixed(0)} seconds, and it is not read out`, `after ${took.toFixed(1)} seconds · read out ${await heard() - was} times`);
   await later.context().close();
 }
