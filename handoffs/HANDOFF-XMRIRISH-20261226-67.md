@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-67
 branch: claude/nice-darwin-v2y2mu
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Journey, Timeline and Quotes stand as approved: ten stones by lantern light, eighteen years as one river, and an empty chair with twenty-eight letters."
@@ -219,7 +219,7 @@ Quotes, in the words of the mockup, which L2 compared with the archive letter by
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `journey`, `timeline`, `quotes`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] `verify-stage` is green for `journey`, `timeline`, `quotes`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
 - [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every quote is the mockup's, letter by letter, with the day and the link of section 2. Fails when: one word or one day differs.
@@ -228,11 +228,11 @@ Quotes, in the words of the mockup, which L2 compared with the archive letter by
 - [x] The two counts of days are right on 29 Feb 2028 and on the day after a new year.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn` from the first stone to the morning and back, `/learn/timeline` with one kind switched off, `/learn/quotes` with the first, the last and one in the middle, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -251,12 +251,14 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: IN PROGRESS. The pages, their gates, the list of D and both rounds of review are done. What is left waits for -54 in `v7`: the merge, the real `useStanding` in place of the stand-in, `limits.json`, section 6 on the merged tree, and the draft. L2 may want to look first at DECISION 6, where eleven events differ from section 2, then at DECISIONS 1 and 2 and at the list of D.
+STATUS: DONE. Everything in section 3 is built, tested and reviewed. L2 has confirmed DECISIONS 1, 2 and 6 (RULED). What is left to look at first is the list of D.
 MODEL: the lead on the session's configured model, which wrote the pages, the scenes and the gates. `design-reviewer` and `director-quality`, each on the model pinned for its seat in CLAUDE.md's lineup. The MODEL line of each return agreed with its pin. No fallback, no other seat, no other writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: evaluated 15 boxes, 5 open. Boxes 1, 10, 11, 14 and 15 need the merge of -54 into `v7`. On a copy that has its newest state (`7fd4a3a`) all of section 6 is green already, `verify-stage` with the three pages among it. Two boxes need a word:
-- `each lies on the river at its day, within a week`: see DECISION 1.
+GATE-TALLY: evaluated 15 boxes, 1 open, the last one: it asks for the pull request and for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Four boxes need a word:
+- `each lies on the river at its day, within a week`: see DECISION 1, which L2 has confirmed.
 - `Every fixed fact has a link`: the links are those of section 2 but for DECISION 6. About 20 sources were read in full, about 25 more only as a search shows them, because their hosts are closed to this session: NOTES names what stayed open.
+- `names nothing outside YOURS`: but for the five files that the merge of `main` brings, which section 4 asks for. SCOPE SWEEP names them.
+- `The section 6 commands exit 0`: they do, on `5b7a830`, after which only this file changed. `verify:static`, `verify:bundle` 65 lines, all 19 files of `api/_tests`, `verify-stage` 149, `verify-p-journey` 35, `verify-p-timeline` 53, `verify-p-quotes` 52, `verify-nojs`, `verify-hydrate` 44, `verify-origins`, `verify-cls` 35, `verify-contrast` 163, `verify-mobile` 80 with one line skipped by its own design. Beside them `verify-mm-insp` 186 and `verify-mm-cells` 155. Of the gates that section 6 leaves to CI these ran here, too, and are green: `verify-coldboot-live` 21, `verify-palette` 54, `verify-nav` 157, `verify-shell` 112, `verify-markets-dom`, `verify-redirects` 35, `verify-future` 321, `verify-site` 81, `verify-nodes-dom` 22.
 REVIEW: two rounds, all in fresh contexts and on a copy of the built pages that nobody changed meanwhile. None of the judges had written any of it. What each found stands in the LOOP LOG.
 - **Round 1.** `design-reviewer` three times, one for each page: every section and state beside the mockup, still and moving, in Classic, with a look each at Indigo and Phosphor. APPROVE for the Timeline, REQUEST CHANGES for the Journey and Quotes, 2 Medium, 12 Low. `director-quality` three times: the figures and the facts against their sources, the list of D against the old pages, and the three gates with faults of its own. FAIL three times, 1 High, 20 Medium, 9 Low. Every High and Medium is repaired but one: the lanterns that hang more than a week behind their day. That one is DECISION 1, and the judge of the second round found it told plainly.
 - **Round 2, the last,** only on what had changed. `design-reviewer`: PASS, 2 Low. `director-quality` on the facts and the list: FAIL, 2 Medium, 6 Low. On the gates: FAIL, 3 Medium, 2 Low. The five are repaired. The two about words by the words that the judge proposed. The three about the gates by new lines that turn red on the judge's own faults, and are green on the right pages.
@@ -273,13 +275,23 @@ LOOP LOG:
 - Quality round 2 of 2, the gates · FAIL · High 0, Medium 3, Low 2 · `verify-p-journey.mjs`: gate-sun-and-lit-numbers-not-asked (the rest of numbers-gate-and-morning-not-looked-at) · all three: one-point-per-line (the rest of cut-off-text-passes) · `verify-p-timeline.mjs`, `verify-p-quotes.mjs`: names-legend-and-2014-not-by-place · Low: new-link-on-old-words, a-sentence-that-comes-with-the-script, five-lines-turned-red-not-one. The three Mediums are repaired, each seen red on a planted fault
 - Design round 2 of 2, all three · PASS · High 0, Medium 0, Low 2 · `quotes/page.tsx`: end-of-the-card-under-the-bar-after-a-pick-at-390 · `timeline/page.tsx`: words-over-a-drawing-that-is-not-there-without-scripts. Both in NOTES
 - After it, found by the lead with every clock moved on, and repaired: `timeline/page.tsx`: static-title-has-its-years-typed (`ea79f32`)
+- After it, found by the lead with CI's fonts, and repaired: `timeline/page.css`: card-moves-by-a-line-when-the-font-comes (`e67a503`)
+RULED on 27 December 2026, by L2 on the report as it was pushed, and handed over by Aqua:
+- DECISIONS 1, 2 and 6 stand as they were made.
+- `184 billion too many` gets the Bitcoin Wiki as a second link, because it has the number. `South Korea` leads to the Korean release of the Financial Services Commission, which has the ban and the day. Both are in (`5b7a830`). L2 opened the release. What the Wiki says was seen here as a search shows it, too: block 74638, 184,467,440,737 bitcoins, 15 August 2010. Both hosts are closed to this session.
+- What these two links change needs no new round of review. The gates and one look of the lead at 390 and 1,440 px are enough.
+- NOTE 2 is on L2's list for the launch, NOTES 17 to 20 go to #289.
+- `v7` stands still for this branch at `430d9ee` (#288). What goes into `v7` or `main` after it is not taken in, and section 6 is not run again because of it. This takes the place of that line in section 4. L2 tests the merged tree and says so if something clashes.
+- Once the draft is green it stays as it is.
+- The row `/monero` of `verify-bundle` may go up to 117,000 where more folders turn it red. That was not needed here.
+
 DECISIONS:
 1. **A lantern lies at its day, but never closer than one lantern to the next.** That is the mockup's own rule, and its picture is kept. On an even scale 34 of the 49 lanterns that have a day or a year hang more than a week behind it, at most 543 days (`Tracing becomes a business`), because up to six events fall into one year and there is room for three. None hangs before its day. The order is never broken. The box of section 5, `each lies on the river at its day, within a week`, is read as: at its day within a week, or one lantern behind the one before, and the gate holds each of the fifty to that. To hold the box to the letter, lanterns and names would have to lie over one another.
 2. **`Of the fifty events two have no link` became: both have one into the site.** `You are here` leads to the payments of today, `FCMP++` to the Updates page. So every line of the list can be followed.
 3. **`Eighteen years` counts on.** The mockup has the word fixed. From 31 October 2027 on it says `Nineteen`. The static page has the word of the day on which it was built.
 4. **A link of the old Timeline still works.** `?e=<slug>` opens the event of that day: 41 of the 49 old names have one among the fifty, the other 8 open the page as it stands. The Markets page and the Mine page link this way today.
 5. **The Timeline loads in two steps.** Its fifty events, the slider and the list stand in the first load, with the upgrade as the build knows it. The names on the water, the drawing of the days, the old links and `useStanding` come after it (`after/`). In one step it is over the limit.
-6. **Where a source says something else than its card, the card follows the source.** The fresh look at the facts found this for eleven events, and section 5 leaves no finding of Medium or higher. So five sentences and three links differ from section 2, and three events have a second link. Each is one line in `timeline/facts.ts` and one in its gate, should L2 want another wording:
+6. **Where a source says something else than its card, the card follows the source.** The fresh look at the facts found this for eleven events, and section 5 leaves no finding of Medium or higher. L2 added a twelfth, South Korea. So five sentences and four links differ from section 2, and four events have a second link. The gate counts 48 facts with 53 links. Each is one line in `timeline/facts.ts` and one in its gate:
 
    | Event | It was | Now | Why |
    |---|---|---|---|
@@ -289,7 +301,8 @@ DECISIONS:
    | 2024-11-07 · LocalMonero closes | `… Haveno goes on.` | `… Its team points to Haveno.` | The article is of May 2024 and calls Haveno upcoming |
    | 2026-01-12 · Dubai's financial centre | `Coins that hide their users are forbidden there.` | `The ban on coins that hide their users stays, and now covers funds, too.` | The ban is of 1 November 2022, and this day widened it |
    | 2009-11-25 · How anonymous is it? | post 10 | post 11 | 10 is the question, 11 is Satoshi's answer |
-   | 2010-08-15 · 184 billion too many | post 362 | post 376 | 362 is about a compiler, 376 brings the repair |
+   | 2010-08-15 · 184 billion too many | post 362 | post 376 and the Bitcoin Wiki | 362 is about a compiler, 376 brings the repair, and the Wiki has the block, the day and the number |
+   | 2021-03-25 · South Korea | the English release | the Korean one | It has the ban as well as the day |
    | 2022-06-09 · 0.6 for good | Moneropedia | the FAQ of getmonero.org | Moneropedia says `at the end of May 2022`, the FAQ has the block and the day |
    | 2016-03-22 · No payment without cover, 2017-01-05 · RingCT | the release | the release and Monero's table of upgrades | The rule and the day stand only in the table |
    | 2024-02-20 · Binance | the notice | the notice and CoinGecko | The notice cannot know what the price does afterwards |
@@ -301,20 +314,22 @@ INFERRED:
 - The years without a public word go up on 13 December, at midnight UTC, as the days do.
 - A day of the upgrade that is past is no longer called `Next`, on the Journey and on the Timeline.
 - `Each has its link` holds for the list and the card. The names on the water lead to the card.
-SCOPE SWEEP: `app/src/v7/`: the folders `journey`, `timeline` and `quotes`, each with its page, facts, scene, stylesheet and stills. New gates: `verify-p-journey`, `verify-p-timeline`, `verify-p-quotes`. One line each, with its constant, in `verify-mm-insp` and `verify-mm-cells`. Nothing else was touched: not the stage, the frame, the menu, `api/`, the old pages, nor `data/timeline.ts`.
+SCOPE SWEEP: 41 files beside this one. `app/src/v7/`: the folders `journey`, `timeline` and `quotes`, each with its page, facts, scene, stylesheet, limits and stills. New gates: `verify-p-journey`, `verify-p-timeline`, `verify-p-quotes`. One line each, with its constant, in `verify-mm-insp` and `verify-mm-cells`. Nothing else was touched: not the stage, the frame, the menu, `api/`, the old pages, nor `data/timeline.ts`. `git diff --name-only origin/v7...HEAD` names five files more. They came with the merge of `main` that section 4 asks for, and are what `main` made of them in #286: `api/nodes.js`, `api/_tests/verify-nodes.mjs`, the line `SITE_PR` in `app/src/data/siteVersion.ts`, `handoffs/LOG.md` and the handoff of -80.
 DISCLOSED:
 - **A criterion of section 5 got an easier reading, and the gate has that one.** `each lies on the river at its day, within a week` is not met to the letter: 34 of the 49 lanterns that have a day or a year hang more than a week behind it. DECISION 1 says why, and what it would take.
 - **Two shared gates allow one read more.** `verify-mm-insp` and `verify-mm-cells` each list every request that the mempool page may send, and both walk on to `/learn`, where the Journey asks for `/api/feeds?src=upgrade&part=fork`. Each allows this one read now, from one load at most. Two faults in one copy, a mempool page that asks for it itself and a Journey that asks for another part, too, turn these two lines red, and in `verify-mm-cells` four older ones of §13 as well. That the Journey asks at all is `verify-p-journey` §5's: the mempool gates leave `/learn` so soon that it often has not asked yet.
 - **One shared assertion has lost its subject.** `verify-markets-dom`, part e: `all 49 events in their order, word for word from src/data/timeline.ts, each with its id, and ?e=<slug> marks the one it names`. The page that it read is the old one. `verify-p-timeline` §1, §3 and §6 hold the same of the new page. The marks on the Markets page itself are still checked.
-- **The gates were first built against a stand-in of `useStanding`,** as section 3 allows, and later run against the real one. The stand-in goes out with the merge.
+- **The gates were first built against a stand-in of `useStanding`,** as section 3 allows, and later run against the real one. The stand-in is out.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **Release notes of Bitcoin Core were read from its public repository,** for one line of the list of D (BIP-324). Read only.
 - **Chromium 148.0.7778.96** was downloaded into the scratch folder, because the container's own browser is another one than CI's. Nothing was installed in the repo.
-- **What changed after the second review was not judged a third time,** because section 4 allows two rounds: the Timeline asks for the upgrade in its second step (`after/upgrade.tsx`), its static title counts from the day of the build, the sentence on `Japan`, two lines of the list of D, words of this report, and the new lines in the three page gates. All of it was run. The faults that the judge had found green turn the gates red now, each for its own reason.
+- **What changed after the second review was not judged a third time,** because section 4 allows two rounds: the Timeline asks for the upgrade in its second step (`after/upgrade.tsx`), its static title counts from the day of the build, on a phone its opening sentence has room for a fifth line, the sentence on `Japan`, the two links that L2 ruled, two lines of the list of D, words of this report, and the new lines in the three page gates. All of it was run. The faults that the judge had found green turn the gates red now, each for its own reason.
 - **One Low was more than that, and only the lead saw it.** The static page of the Timeline had `Eighteen` typed. From 31 October 2027 on the live page says `Nineteen`, and `verify-stage` would have turned red on that day for every pull request of the site. The build writes the word now (`ea79f32`). `verify-stage` was run with the browser's clock 400 days on, and the three page gates with every clock on 1 January 2027, 1 November 2027 and 31 January 2028: nothing else turned red.
+- **A red that only CI would have shown.** On a phone the card of the Timeline moved up by one line when the web font came, 0.0151 where `verify-stage` allows 0.005. The container has five packages of fonts more than CI, and with those nothing moved. Repaired (`e67a503`), and all of section 6 was run with CI's browser and CI's fonts.
+- **The script that ran the gates here printed `exit 0` for each, also for a red one,** until 03:20 UTC on 27 December. It was found on a red `verify-stage` and put right. The runs before it were read again by the last line of each log: all green. The run of section 6 that counts came after.
 - **Four findings of the first round that were Low are repaired,** though section 4 says to note them: the slider under the phone's bar and the empty box without scripts, because a Medium had the same cause, and two lines of the gates that were rewritten anyway.
 - **The fixed facts were checked again,** though L2 had read them on 26 December: eleven of them do not hold as they stood. DECISION 6 has each. Whether the repo contradicts section 2 was asked, and it does not: the sources do.
-PR: none yet: the draft comes after the merge of -54 into `v7`
+PR: none yet: it is opened on this commit, and its number follows in a commit of its own
 LOG-LINE:
 - XMRIRISH-20261226-67 · done · v7 — Journey, Timeline and Quotes as approved, each in its folder with its scene, its still and its gate: ten stones that can be walked with the arrow keys and left at any of them, fifty events on one river with the days counted from today and the next upgrade from the facts file, and 28 letters word for word with the day and the link of the archive; every fixed fact leads to its source, and section 7 of the handoff lists what the three old pages said and the new ones do not
 NOTES:
@@ -322,9 +337,9 @@ NOTES:
 *For L2, about facts (from the review)*
 
 1. The Legality page of V7 has two of the facts of DECISION 6 in its own words: `Licensed exchanges dropped it in 2018` for Japan, and the financial centre of Dubai `since 12 January 2026`. That ban is of 1 November 2022.
-2. Dubai once more: on 15 December 2026 the regulator said that it takes the terms `privacy token` and `privacy device` out of its rules on 1 January 2027: <https://www.dfsa.ae/news/dfsa-publishes-amendments-crypto-and-investment-token-definitions>, seen as a search shows it. That may be a 51st event. The card of 12 January 2026 says that the ban `stays`: true of its day, and to be looked at together with it.
-3. `184 billion too many`: post 376 has the repair, and not the number. The sources of section 2 give none for it.
-4. South Korea, 25 March 2021: the day and the law are in the linked release. That exchanges may no longer handle such coins stands in the press of that time. Whether the release says it, too, could not be read from here, so please open it once.
+2. Dubai once more: on 15 December 2026 the regulator said that it takes the terms `privacy token` and `privacy device` out of its rules on 1 January 2027: <https://www.dfsa.ae/news/dfsa-publishes-amendments-crypto-and-investment-token-definitions>, seen as a search shows it. That may be a 51st event. The card of 12 January 2026 says that the ban `stays`: true of its day, and to be looked at together with it. *On L2's list for the launch.*
+3. `184 billion too many`: post 376 has the repair, and not the number. *Answered: a second link has it, see RULED.*
+4. South Korea, 25 March 2021: the English release of section 2 has the day and the law. Whether it has the ban, too, could not be read from here. *Answered: the Korean release has both, see RULED.*
 5. Low, not changed: `One pool has enough computers to replace them` (14 September 2025) is surer than the article, which says that nobody has shown who it was. `A paper nobody noticed`: five people wrote 17 answers within 16 days. Bytecoin says it is `two years old`, by its own date it was 20 months.
 6. `day` of `The 80%` in `journey/facts.ts` is that of the upgrade, and the linked post is of 7 December 2017. No reader sees that field.
 
@@ -344,7 +359,7 @@ NOTES:
 15. On a phone `--stage` leaves out the header and not the bar at the foot. So what stands at the foot of a stage lies under that bar on the first screen. The Journey's `Scroll to walk` and the Timeline's slider are lifted in their own sheets. Every other page with a stage has the same to look at, or `frame.css` does it once.
 16. The footer says `FCMP++ no date set` as fixed words. Once a day is set, it says something else than the Timeline above it. #289 takes that line away.
 
-*When the navigation meets this ground (#289, tried on a copy with its commit `ac9cf5c`)*
+*When the navigation meets this ground (tried on a copy with commit `ac9cf5c` of #289, to which L2 has sent NOTES 17 to 20)*
 
 17. The three page gates are green there, and my pages needed no change. `verify-stage` is red on these three and on the 404 page until two values are set.
 18. `--foot: 0px` beside `--head`: the 28.5 px of the old bar at the foot are still taken off, so the stage has 774 px in a window of 900, and the still agrees with the picture to 82 to 87 of 100 only.
@@ -370,17 +385,21 @@ NOTES:
 35. on a phone, when a letter is picked from a drawer and is higher than the one before it, the end of its card can land under the bar at the foot: 8 of the 28, seven of them by 5 px and `I am not Dorian Nakamoto.` by 27. The page scrolls before the new letter is drawn.
 36. without scripts the words over the drawing of the days still speak of violet and bright grains, and the drawing is not there.
 
+*One more for the ground (after L2 had read the notes above)*
+
+37. `frame.css` has stand-ins of the right width for the italic of the headlines, and none for Geist. Where the reader's own font is as wide as DejaVu Sans, as on CI, a sentence of four lines takes five until Geist is there, and what stands below it on a phone moves. The Timeline keeps room for that line (`page.css`). Another page with a sentence above its card may need the same, or `frame.css` a stand-in.
+
 KNOWN LIMITS (also in the pull request):
-- **Only Chromium,** 148 as in CI and the container's own. No Firefox, no Safari, no real phone, no real graphics card: the pictures were drawn in software here.
+- **Only Chromium,** 148 as in CI, with CI's fonts, and the container's own. No Firefox, no Safari, no real phone, no real graphics card: the pictures were drawn in software here.
 - **What the server says was put in by the gates,** in the form that its own check allows. The preview on Vercel with its live answers was not opened.
 - **The river:** a lantern can hang behind its day, at most 543 days, where several events fall into one year (DECISION 1). The card, the list and the drawing of the days have the day itself.
-- **The facts:** eleven events say or link something else than section 2 of the handoff (DECISION 6). About 20 sources were read in full and about 25 only as a search shows them, because their hosts are closed to this session. One of them wants a look: the release of South Korea's regulator (NOTE 4).
-- **Two rounds of review were the limit.** What was repaired after the second one was run and not judged again: the sentence on `Japan`, the step in which the Timeline asks for the upgrade, two lines of the list of old against new, and the new lines in the three page gates.
-- **On a phone** everything is there and can be used at 390 px. The finished layout is 7.1's. NOTES 22 and 29 name what is small or stands low there.
+- **The facts:** twelve events say or link something else than section 2 of the handoff (DECISION 6, confirmed by L2). About 20 sources were read in full and about 25 only as a search shows them, because their hosts are closed to this session. The release of South Korea's regulator was opened by L2 and not here.
+- **Two rounds of review were the limit.** What was repaired after the second one was run and not judged again: the sentence on `Japan`, two links of the Timeline, the step in which the Timeline asks for the upgrade, the word for the years in its static title, the room for one more line under that title on a phone, two lines of the list of old against new, and the new lines in the three page gates.
+- **On a phone** everything is there and can be used at 390 px. The finished layout is 7.1's. NOTES 28 and 35 name what is small or stands low there.
 - **The title in the tab, the description and the picture of a shared link** are still those of the old pages. They come with -78.
 - **With reduced motion** the picture stays the still of the opening, also when another stone, event or letter is chosen. The words change.
 
-BASE COMMIT: `2903663`, the state of -54's branch that section 0 names. The merge of `v7` comes once -54 is in it. A trial merge with its branch, with `v7` and with `main` has no conflict.
+BASE COMMIT: `2903663`, the state of -54's branch that section 0 names. Merged with `--no-ff` and without a conflict once -54 was in: `origin/v7` at `430d9ee` (`a937f07`) and `origin/main` at `a451c2d` (`420ea2f`). `v7` at `430d9ee` is the base, and nothing later was taken in (RULED).
 
 ### Every live figure with its feed
 
@@ -396,15 +415,15 @@ Tried with a clock and with other answers:
 
 ### The first load before and after, and the size of each scene and still
 
-In bytes, measured on a copy that has the newest state of -54 (`7fd4a3a`). `limits.json` is written after the merge.
+In bytes. What `limits.json` holds stands in brackets.
 
 | | `/learn` | `/learn/timeline` | `/learn/quotes` |
 |---|---|---|---|
 | First load before, the old page, gzip | 109,151 | 109,151 | 109,151 |
-| First load now, gzip, 108,400 at most | 104,322 | 104,783 | 101,558 |
-| The page's own scripts, not packed | 10,870 | 26,525 | 12,165 |
-| Its stylesheet with the frame's, gzip | 3,908 | 4,331 | 3,716 |
-| Its scene, gzip, 5,500 at most, after the page | 2,976 | 2,165 | 2,414 |
+| First load now, gzip, 108,400 at most | 104,319 (106,338) | 104,813 (106,800) | 101,553 (103,571) |
+| The page's own scripts, not packed | 10,870 (12,870) | 26,596 (28,525) | 12,165 (14,165) |
+| Its stylesheet with the frame's, gzip | 3,908 (4,408) | 4,355 (4,855) | 3,716 (4,216) |
+| Its scene, gzip, 5,500 at most, after the page | 2,976 (3,476) | 2,165 (2,665) | 2,414 (2,914) |
 | Still, wide · tall, 90,000 · 45,000 at most | 81,690 · 40,188 | 88,820 · 44,708 | 86,808 · 34,910 |
 
 The three old pages were tabs of one page, so they had one first load.
@@ -437,6 +456,7 @@ In Classic with the picture running, on the built site, whose `/api/` answers 50
 - **`/learn/quotes` at the same widths,** through the menu: letter 22 lies in the light. Six times `Later` leads to the last, one more to the first, fourteen times `Earlier` to the 15th. `I've moved on to other things.` picked from its drawer: the card has it whole, and `Later` has the focus.
 - **After the review,** at 1,440 and 390 px: three old links into the Timeline open `Silk Road is closed`, `A thousand dollars` and `Binance` with their new words and links, three presses on `ArrowRight` lead to `LocalMonero closes`, and `Dubai’s financial centre` comes from the list. Stone four shows `An email of April 2011`. With scripts blocked, the months of Quotes are told in a sentence, and neither page has an empty box. On a phone, by touch: the first screen of the Journey invites to walk, clear of the bar at the foot, and the invitation fades with the first swipe. In the Timeline three taps on `Later` lead from the first screen to `Tracing becomes a business`.
 - **Once more, when the day of the upgrade had moved into the second step,** at 1,440 and 390 px: with 5 June 2027 from the server the last lantern, its card and the last line of the list say that day. With the feed cut off they say `Next` and `no date set`. `Japan`, picked from the list by mouse and by touch, has its new words and its link.
+- **On the final build,** with -54 and the two links of 27 December in, at 1,440 and 390 px: the three walks once more, the same at every step. `You are here` says 27 Dec 2026. `184 billion too many` has its two links and `South Korea` the Korean release, in the list and on the card, and nothing sticks out of the window.
 
 ### Where the pages differ from the mockup, and why
 
