@@ -272,10 +272,11 @@ LOOP LOG:
 - Quality round 2 of 2, facts and list · FAIL · High 0, Medium 2, Low 6 · `timeline/facts.ts`: japan-four-coins-that-hide (a new error in the repair of japan-was-one-exchange) · section 7: five-years-is-kept-not-left-out · Low: new-names-not-in-the-rows, ten-events-are-eleven, five-lines-turned-red-not-one, header-height-without-a-width, two-unnamed-words, dubai-stays-ages. Both Mediums and the five Lows that are words of this report are put right, the sixth is in NOTES
 - Quality round 2 of 2, the gates · FAIL · High 0, Medium 3, Low 2 · `verify-p-journey.mjs`: gate-sun-and-lit-numbers-not-asked (the rest of numbers-gate-and-morning-not-looked-at) · all three: one-point-per-line (the rest of cut-off-text-passes) · `verify-p-timeline.mjs`, `verify-p-quotes.mjs`: names-legend-and-2014-not-by-place · Low: new-link-on-old-words, a-sentence-that-comes-with-the-script, five-lines-turned-red-not-one. The three Mediums are repaired, each seen red on a planted fault
 - Design round 2 of 2, all three · PASS · High 0, Medium 0, Low 2 · `quotes/page.tsx`: end-of-the-card-under-the-bar-after-a-pick-at-390 · `timeline/page.tsx`: words-over-a-drawing-that-is-not-there-without-scripts. Both in NOTES
+- After it, found by the lead with every clock moved on, and repaired: `timeline/page.tsx`: static-title-has-its-years-typed (`ea79f32`)
 DECISIONS:
 1. **A lantern lies at its day, but never closer than one lantern to the next.** That is the mockup's own rule, and its picture is kept. On an even scale 34 of the 49 lanterns that have a day or a year hang more than a week behind it, at most 543 days (`Tracing becomes a business`), because up to six events fall into one year and there is room for three. None hangs before its day. The order is never broken. The box of section 5, `each lies on the river at its day, within a week`, is read as: at its day within a week, or one lantern behind the one before, and the gate holds each of the fifty to that. To hold the box to the letter, lanterns and names would have to lie over one another.
 2. **`Of the fifty events two have no link` became: both have one into the site.** `You are here` leads to the payments of today, `FCMP++` to the Updates page. So every line of the list can be followed.
-3. **`Eighteen years` counts on.** The mockup has the word fixed. From 31 October 2027 on it says `Nineteen`.
+3. **`Eighteen years` counts on.** The mockup has the word fixed. From 31 October 2027 on it says `Nineteen`. The static page has the word of the day on which it was built.
 4. **A link of the old Timeline still works.** `?e=<slug>` opens the event of that day: 41 of the 49 old names have one among the fifty, the other 8 open the page as it stands. The Markets page and the Mine page link this way today.
 5. **The Timeline loads in two steps.** Its fifty events, the slider and the list stand in the first load, with the upgrade as the build knows it. The names on the water, the drawing of the days, the old links and `useStanding` come after it (`after/`). In one step it is over the limit.
 6. **Where a source says something else than its card, the card follows the source.** The fresh look at the facts found this for eleven events, and section 5 leaves no finding of Medium or higher. So five sentences and three links differ from section 2, and three events have a second link. Each is one line in `timeline/facts.ts` and one in its gate, should L2 want another wording:
@@ -309,7 +310,8 @@ DISCLOSED:
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **Release notes of Bitcoin Core were read from its public repository,** for one line of the list of D (BIP-324). Read only.
 - **Chromium 148.0.7778.96** was downloaded into the scratch folder, because the container's own browser is another one than CI's. Nothing was installed in the repo.
-- **What changed after the second review was not judged a third time,** because section 4 allows two rounds: the Timeline asks for the upgrade in its second step (`after/upgrade.tsx`), the sentence on `Japan`, two lines of the list of D, words of this report, and the new lines in the three page gates. All of it was run. The faults that the judge had found green turn the gates red now, each for its own reason.
+- **What changed after the second review was not judged a third time,** because section 4 allows two rounds: the Timeline asks for the upgrade in its second step (`after/upgrade.tsx`), its static title counts from the day of the build, the sentence on `Japan`, two lines of the list of D, words of this report, and the new lines in the three page gates. All of it was run. The faults that the judge had found green turn the gates red now, each for its own reason.
+- **One Low was more than that, and only the lead saw it.** The static page of the Timeline had `Eighteen` typed. From 31 October 2027 on the live page says `Nineteen`, and `verify-stage` would have turned red on that day for every pull request of the site. The build writes the word now (`ea79f32`). `verify-stage` was run with the browser's clock 400 days on, and the three page gates with every clock on 1 January 2027, 1 November 2027 and 31 January 2028: nothing else turned red.
 - **Four findings of the first round that were Low are repaired,** though section 4 says to note them: the slider under the phone's bar and the empty box without scripts, because a Medium had the same cause, and two lines of the gates that were rewritten anyway.
 - **The fixed facts were checked again,** though L2 had read them on 26 December: eleven of them do not hold as they stood. DECISION 6 has each. Whether the repo contradicts section 2 was asked, and it does not: the sources do.
 PR: none yet: the draft comes after the merge of -54 into `v7`
@@ -340,24 +342,33 @@ NOTES:
 *For the frame (from the review)*
 
 15. On a phone `--stage` leaves out the header and not the bar at the foot. So what stands at the foot of a stage lies under that bar on the first screen. The Journey's `Scroll to walk` and the Timeline's slider are lifted in their own sheets. Every other page with a stage has the same to look at, or `frame.css` does it once.
-16. The footer says `FCMP++ no date set` as fixed words. Once a day is set, it says something else than the Timeline above it.
+16. The footer says `FCMP++ no date set` as fixed words. Once a day is set, it says something else than the Timeline above it. #289 takes that line away.
+
+*When the navigation meets this ground (#289, tried on a copy with its commit `ac9cf5c`)*
+
+17. The three page gates are green there, and my pages needed no change. `verify-stage` is red on these three and on the 404 page until two values are set.
+18. `--foot: 0px` beside `--head`: the 28.5 px of the old bar at the foot are still taken off, so the stage has 774 px in a window of 900, and the still agrees with the picture to 82 to 87 of 100 only.
+19. `--in-x: 0px; --in-y: 0px` on `.main--page`: a page in a folder has no padding, and the new foot reaches out by the padding that it expects, 22 px past the window at 1,440 and 12 on a phone.
+20. With both set one line stays red, on the Timeline and on the 404 page: with reduced motion the pin stands 2.7 and 2.1 px from where it is on the drawn picture, and the gate allows 2. The taller header gives the stage another shape than the still has.
+21. On a phone the new door stands 4 px from the edge on these pages, for the same missing padding.
+22. The door to the Timeline says `Eighteen years, one river` as fixed words (`nav/ia.ts`). From 31 October 2027 on the page itself says `Nineteen`.
 
 *Low, not changed (from the review)*
 
-17. the names on the water stand on plates that can be seen where they cross the river. A soft halo would be prettier, if the dates keep 4.5 to 1 over the brightest water.
-18. with reduced motion the line from the card goes to where the lantern would be, also where the still does not show it.
-19. the drawing of the days has one grain more than the sentence counts, for the first day itself.
-20. in the drawers of Quotes only the words can be pressed and not the date, because the place beside it is a link.
-21. on the Journey the chip `Esc leaves the path` goes when Tab leads from a stone into its links. Escape still works there.
-22. on the Journey the links of a stone are 16 px high on a phone, and at stone nine two rows of them stand 23 px apart.
-23. the static page of the Journey tells a screen reader about the arrow keys also where no script runs.
-24. the river's land ends at z -7480 and its water at -7400 (`timeline/scene.ts`, as in the mockup). The last lantern stands at -6475 today and at -7166 on 1 January 2030, so in the years after that the river needs more length.
-25. without scripts the title says `Eighteen years` also after 30 October 2027. The static page cannot know the day on which it is read, and a word that the build puts in would not agree with the first moment in the browser.
-26. with reduced motion the still keeps its own lantern or letter lit while the card changes.
-27. the three page gates, §1, compare all words of the static page and the links in their places. A new link on words that were there before, or a sentence that comes only with the script, turns nothing red.
-28. `verify-p-timeline` §5: when a kind cannot be switched off by touch, the next line, about the slider by touch, turns red, too, with the same words. When only the slider is broken, that line says so.
-29. on a phone, when a letter is picked from a drawer and is higher than the one before it, the end of its card can land under the bar at the foot: 8 of the 28, seven of them by 5 px and `I am not Dorian Nakamoto.` by 27. The page scrolls before the new letter is drawn.
-30. without scripts the words over the drawing of the days still speak of violet and bright grains, and the drawing is not there.
+23. the names on the water stand on plates that can be seen where they cross the river. A soft halo would be prettier, if the dates keep 4.5 to 1 over the brightest water.
+24. with reduced motion the line from the card goes to where the lantern would be, also where the still does not show it.
+25. the drawing of the days has one grain more than the sentence counts, for the first day itself.
+26. in the drawers of Quotes only the words can be pressed and not the date, because the place beside it is a link.
+27. on the Journey the chip `Esc leaves the path` goes when Tab leads from a stone into its links. Escape still works there.
+28. on the Journey the links of a stone are 16 px high on a phone, and at stone nine two rows of them stand 23 px apart.
+29. the static page of the Journey tells a screen reader about the arrow keys also where no script runs.
+30. the river's land ends at z -7480 and its water at -7400 (`timeline/scene.ts`, as in the mockup). The last lantern stands at -6475 today and at -7166 on 1 January 2030, so in the years after that the river needs more length.
+31. the static page of the Timeline has the years of the day on which it was built. If the site is not built again after 30 October 2027, a reader without scripts sees `Eighteen` until it is.
+32. with reduced motion the still keeps its own lantern or letter lit while the card changes.
+33. the three page gates, §1, compare all words of the static page and the links in their places. A new link on words that were there before, or a sentence that comes only with the script, turns nothing red.
+34. `verify-p-timeline` §5: when a kind cannot be switched off by touch, the next line, about the slider by touch, turns red, too, with the same words. When only the slider is broken, that line says so.
+35. on a phone, when a letter is picked from a drawer and is higher than the one before it, the end of its card can land under the bar at the foot: 8 of the 28, seven of them by 5 px and `I am not Dorian Nakamoto.` by 27. The page scrolls before the new letter is drawn.
+36. without scripts the words over the drawing of the days still speak of violet and bright grains, and the drawing is not there.
 
 KNOWN LIMITS (also in the pull request):
 - **Only Chromium,** 148 as in CI and the container's own. No Firefox, no Safari, no real phone, no real graphics card: the pictures were drawn in software here.
@@ -378,7 +389,7 @@ Tried with a clock and with other answers:
 | Page | What | Where from | While nobody knows |
 |---|---|---|---|
 | Timeline | the days since the paper and since Monero's first block | today in UTC, from 31 Oct 2008 and 18 Apr 2014 | — |
-| Timeline | the years in the headline | today, from 31 Oct 2008 | `Eighteen` |
+| Timeline | the years in the headline | today, from 31 Oct 2008 | those of the day of the build |
 | Timeline | the day of `You are here`, its place and its grain | today | `Today` |
 | Timeline, Journey | when FCMP++ starts, and on the river its place | `useStanding("fork")`, that is `/api/feeds?src=upgrade&part=fork` | — |
 | Quotes | the years without a public word, and the months of the picture | today, from 13 Dec 2010 | — |
@@ -390,8 +401,8 @@ In bytes, measured on a copy that has the newest state of -54 (`7fd4a3a`). `limi
 | | `/learn` | `/learn/timeline` | `/learn/quotes` |
 |---|---|---|---|
 | First load before, the old page, gzip | 109,151 | 109,151 | 109,151 |
-| First load now, gzip, 108,400 at most | 104,329 | 104,687 | 101,564 |
-| The page's own scripts, not packed | 10,870 | 26,368 | 12,165 |
+| First load now, gzip, 108,400 at most | 104,322 | 104,783 | 101,558 |
+| The page's own scripts, not packed | 10,870 | 26,525 | 12,165 |
 | Its stylesheet with the frame's, gzip | 3,908 | 4,331 | 3,716 |
 | Its scene, gzip, 5,500 at most, after the page | 2,976 | 2,165 | 2,414 |
 | Still, wide · tall, 90,000 · 45,000 at most | 81,690 · 40,188 | 88,820 · 44,708 | 86,808 · 34,910 |
@@ -408,7 +419,7 @@ Each assertion of the three gates was red at least once on a broken copy, and fo
 | §3 | the stones stand 7.6 % apart and not 8 · a key goes two stones on, or counts double · `Morning.` is never shown, or stays cut away · the numbers are cut into the stones backwards, or one is black · a stone lies under the ground, or stands on the wrong side of the path · the gate is not built, or has no lintel · the sun stands beside it, or is not there · it is morning from the first step · a stone says nothing when it has the focus · its links are cut off |
 | §4 | on a phone the invitation to walk lies under the bar at the foot · Escape does nothing · the skip link leads nowhere, or stays hidden · a finger cannot scroll · it scrolls slowly with reduced motion · the sources take no focus · the keys are held after the path |
 | §5, §6 | none known says `soon` · another answer is never taken · a silent feed is taken for none known · the month is cut short · the day that is past still says `Next` · an error after Escape, or in the console |
-| `verify-p-timeline` §1, §2 | a day, a link, a name or a sentence is another one · a sentence too many · two sources of one event have each other's name · a second `h1` · the list cuts its lines off, with an ellipsis or without, or something lies over their second half · without scripts the drawing leaves an empty box |
+| `verify-p-timeline` §1, §2 | a day, a link, a name or a sentence is another one · the years of the title are typed, in a build of 1 November 2027 (`verify-stage` §2 is red then, too) · a sentence too many · two sources of one event have each other's name · a second `h1` · the list cuts its lines off, with an ellipsis or without, or something lies over their second half · without scripts the drawing leaves an empty box |
 | §3, §4 | the lanterns stand 60 apart · from the 31st on none is drawn · the bright grains lie 100 days too early · today has no grain · the names of the years stand the wrong way round · the first day is counted too · the day of the place and not of UTC · no timer for midnight |
 | §5 | the picture is never told which event is chosen · the slider goes past its ends, or is one off · nothing has the focus after a pick, or the stage stands too high or too low · the read-out line is gone · names over one another, at the next lantern, on too thin a ground, or 11 px high · a kind never goes · on a phone the slider lies under the bar at the foot, or takes no touch |
 | §6, §7 | an old link leads nowhere, or to a day that is none of the fifty · the upgrade is never known · what the server says of it never comes through |
@@ -449,7 +460,7 @@ In Classic with the picture running, on the built site, whose `/api/` answers 50
 
 - The counts are true differences, one less than in the mockup, which counted the first day too.
 - `A bright grain is the day of an event` stands for `The bright grains are the fifty events`: two of the fifty have no day, or none yet, so 48 are bright on 26 December 2026.
-- The number of years in the headline counts on. The static page has `Eighteen`.
+- The number of years in the headline counts on. The static page has that of the day on which it was built.
 - The names on the water stand on a dark ground, their dates never fall under 12 px, and none is dimmer than can be read. In the mockup the far ones had 8 px and 1.1 to 1. So a far name may find no room: at the opening seven stand where the mockup had eight.
 - The label of the drawing of the days speaks of grains where the mockup says dots, as the sentence above it does. A line for screen readers counts the events that the switches leave in the list.
 - These names belong to the picture. They are hidden from a screen reader, because the slider, the card and the list say the same, and they are not in the static page.
